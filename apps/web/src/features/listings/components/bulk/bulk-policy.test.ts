@@ -16,6 +16,7 @@ import {
   productCategoryIdOf,
   roundHalfUp,
   type ComputeBlockersInput,
+  descriptionPresentFor,
 } from './bulk-policy';
 
 // #1096 - `needs-product-parameters` is emitted by Allegro's row validator
@@ -1338,5 +1339,25 @@ describe('variantMissingParameterNames (#4456)', () => {
     expect(
       variantMissingParameterNames(row, variant, { schemaByCategory: new Map([['cat-1', schema]]) }, undefined),
     ).toBeUndefined();
+  });
+});
+
+describe('descriptionPresentFor', () => {
+  const row = (description: string | null, override?: string | null): BulkWizardRow =>
+    ({
+      product: { description },
+      override: override === undefined ? {} : { overrides: { description: override } },
+    }) as unknown as BulkWizardRow;
+
+  it('should read the override first, a cleared one as none, then the master description', () => {
+    const noAi = { generateDescription: false };
+    expect(descriptionPresentFor(row('<p>Opis</p>'), null, noAi)).toBe(true);
+    expect(descriptionPresentFor(row('<p> </p>'), null, noAi)).toBe(false);
+    expect(descriptionPresentFor(row('Opis', null), null, noAi)).toBe(false);
+    expect(descriptionPresentFor(row(null, 'Nowy opis'), null, noAi)).toBe(true);
+  });
+
+  it('should count a description AI writes for the batch', () => {
+    expect(descriptionPresentFor(row(null), null, { generateDescription: true })).toBe(true);
   });
 });
