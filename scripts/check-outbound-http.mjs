@@ -56,6 +56,7 @@ const SCAN_ROOTS = [
   'libs/integrations/dhl-parcel',
   'libs/integrations/dpd-polska',
   'libs/integrations/erli',
+  'libs/integrations/mirakl',
   'libs/integrations/fx',
   'libs/integrations/infakt',
   'libs/integrations/inpost',
