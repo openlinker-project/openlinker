@@ -44168,7 +44168,8 @@ button.followers-count:focus-visible {
 }
 .release-panel {
   width: min(460px, calc(100vw - 28px));
-  max-height: calc(100dvh - var(--shell-topbar-height) - 20px);
+  /* dvh ignores the text-size zoom, so the height is written in the zoom-adjusted unit (see --ui-dvh). */
+  max-height: calc(100 * var(--ui-dvh) - var(--shell-topbar-height) - 20px);
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   padding: 0;
@@ -45439,7 +45440,7 @@ button.followers-count:focus-visible {
 @media (min-width: 1024px) {
   .whats-new__rail { align-self: stretch; align-content: start; }
   .whats-new__index { position: sticky; top: 76px; }
-  .whats-new__index ul { max-height: min(24rem, calc(100dvh - 190px)); }
+  .whats-new__index ul { max-height: min(24rem, calc(100 * var(--ui-dvh) - 190px)); }
 }
 
 /* Step list (What's new and the bell): one quiet note instead of a hint under every step. */
