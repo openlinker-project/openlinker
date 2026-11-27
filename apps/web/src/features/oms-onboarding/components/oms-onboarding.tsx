@@ -81,6 +81,7 @@ import {
   type ShippingCoverageMap,
   type SourceShippingCoverage,
 } from '../lib/shipping-coverage';
+import { AutomaticLabelsSection } from '../../auto-dispatch';
 import { FirstOrderPanel } from './first-order-panel';
 import { PackingStatus } from './packing-status';
 import { ShippingCoverageProbes } from './shipping-coverage-probe';
@@ -595,6 +596,16 @@ function OnboardingFlow(props: OnboardingFlowProps): ReactElement {
                 },
               }
             : null
+        }
+        afterSetup={
+          packingConnection === null ? null : (
+            <AutomaticLabelsSection
+              connectionId={packingConnection.id}
+              canWrite={canWrite}
+              writeVisible={write.visible}
+              demoReadOnly={write.demoReadOnly}
+            />
+          )
         }
         onContinueSetup={() => {
           const next = setup?.left[0];

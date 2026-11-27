@@ -5,7 +5,8 @@
  * worker reads it when a packer accepts a parcel. The write is a `configPatch`
  * of this one key, merged by the server under a row lock, so a concurrent save
  * of another key (the pack policy, #4387) is never reverted. The connection is
- * still read fresh, to keep the saved size and weight when only `enabled` moves.
+ * still read fresh, to keep the saved size and weight when only `enabled` moves,
+ * and the saved `trigger` always.
  *
  * Switching off keeps the size, box and weight: the operator's choice is to
  * stop buying, not to forget how to buy, and turning it back on should not
@@ -17,7 +18,12 @@ import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/r
 
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { connectionsQueryKeys, type Connection } from '../../connections';
-import { readAutoDispatch, withAutoDispatch, type AutoDispatchSettings } from '../lib/config-merge';
+import {
+  AUTO_DISPATCH_KEY,
+  readAutoDispatch,
+  withAutoDispatch,
+  type AutoDispatchSettings,
+} from '../lib/config-merge';
 
 export type SetAutoDispatchInput =
   | {
@@ -43,7 +49,10 @@ export function useSetAutoDispatchMutation(): UseMutationResult<Connection, Erro
           ? input.settings
           : { ...(readAutoDispatch(fresh.config) ?? {}), enabled: input.enabled };
       return apiClient.connections.update(input.packingConnectionId, {
-        configPatch: withAutoDispatch({}, settings),
+        configPatch: withAutoDispatch(
+          { [AUTO_DISPATCH_KEY]: fresh.config[AUTO_DISPATCH_KEY] },
+          settings
+        ),
       });
     },
     onSettled: async () => {

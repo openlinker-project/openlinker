@@ -88,3 +88,4 @@
 @import './styles/app/71-buyer-email-editor.css' layer(app);
 @import './styles/app/72-automation-composer.css' layer(app);
 @import './styles/app/73-payment-kinds.css' layer(app);
+@import './styles/app/74-automatic-labels.css' layer(app);

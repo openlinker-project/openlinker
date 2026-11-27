@@ -1,0 +1,97 @@
+{
+  "parcel": {
+    "boxHelp": "Default box (mm), for a carrier that needs exact dimensions. Set all three or none.",
+    "height": "Height",
+    "help": "Used when OpenLinker has to decide the parcel itself. A weight on the product wins over these.",
+    "legend": "Parcel defaults",
+    "length": "Length",
+    "template": "Size template",
+    "templateHelp": "The carrier's size code, for example \"small\". Leave empty if the carrier takes a box.",
+    "weight": "Fallback weight per unit (g)",
+    "weightEmptyNote": "With no fallback weight, an order containing a product without a weight is refused, not guessed.",
+    "weightHelp": "Used for a product that has no weight of its own. Leave it empty if every product has one.",
+    "width": "Width"
+  },
+  "preview": {
+    "boxValue": "{length} × {width} × {height} mm",
+    "empty": "This connection has no recent orders to preview yet.",
+    "failedTitle": "Could not run the preview",
+    "help": "Shows which recent orders would get a label with the values above, before you save. Nothing is bought and nothing is saved.",
+    "none": "-",
+    "parcel": "Weight: {weight} · Template: {template} · Box: {box}",
+    "reasons": {
+      "no-address": "No deliverable address, e-mail or phone",
+      "no-dimensions": "The carrier needs a box size",
+      "no-weight": "No weight on the product and no fallback weight",
+      "order-unreadable": "The order could not be read"
+    },
+    "refused": "Would be refused",
+    "run": "Preview",
+    "running": "Checking…",
+    "summary": "{labelled} would get a label, {refused} would be refused.",
+    "title": "Try these settings on recent orders",
+    "unreadable": "The preview came back in a shape this version cannot read.",
+    "weightValue": "{grams} g",
+    "wouldLabel": "Gets a label"
+  },
+  "refusals": {
+    "attempts": "Attempt {attempt} of {max}",
+    "codes": {
+      "carrier-refused": "The carrier did not accept the label.",
+      "no-address": "The order has no deliverable address, e-mail or phone. Fix the order.",
+      "no-delivery-method": "The connected carrier cannot ship this delivery method.",
+      "no-dimensions": "The carrier needs a box size and none is set. Set a default box above.",
+      "no-weight": "A product has no weight and there is no fallback weight. Set one above.",
+      "not-enabled": "Automatic labels were switched off when this ran.",
+      "payload-invalid": "The label request was malformed.",
+      "shipment-claimed-by-sibling-work": "Another parcel of this order already has a label. Buy this one by hand.",
+      "unknown": "A reason this version does not recognise.",
+      "work-not-eligible": "The order is on hold or not paid yet."
+    },
+    "emptyBody": "Every recent order that reached this point got its label.",
+    "emptyBucket": "Nothing here.",
+    "emptyTitle": "No refusals",
+    "help": "Orders where an automatic label was not bought, and why.",
+    "loadFailedTitle": "Could not read the refusals",
+    "needsInput": "Needs your input",
+    "needsInputHelp": "Nothing changes until someone acts.",
+    "openOrder": "Open order",
+    "retrying": "Retrying automatically",
+    "retryingHelp": "Still being retried; it may clear on its own.",
+    "title": "Recent refusals",
+    "unreadable": "The refusal list came back in a shape this version cannot read."
+  },
+  "section": {
+    "enabled": "Buy labels automatically",
+    "intro": "Buy the shipping label for you, so a packer only has to print and pack. This changes nothing until fulfilment routing is on and this connection is the one doing the packing.",
+    "loadFailedTitle": "Could not read the current settings",
+    "loading": "Reading the current settings…",
+    "readOnly": "You can see these settings, but you do not have permission to change them.",
+    "retry": "Try again",
+    "revert": "Discard changes",
+    "save": "Save settings",
+    "saveFailedTitle": "Settings not saved",
+    "saved": "Automatic label settings saved.",
+    "saving": "Saving…",
+    "title": "Automatic shipping labels",
+    "triggerLegend": "When the label is bought",
+    "unrecognisedTrigger": "The saved moment is not one this version knows, so it is read as \"When the task is accepted\". Choose one below and save to replace it."
+  },
+  "triggers": {
+    "on-accept": {
+      "description": "The label is bought as soon as OpenLinker accepts the order for packing.",
+      "label": "When the task is accepted"
+    },
+    "on-parcel-closed": {
+      "description": "The label is bought when the last item is scanned and the box closes itself. Nothing is bought at acceptance.",
+      "label": "When the parcel is closed at the bench"
+    }
+  },
+  "validation": {
+    "height": "Height must be a number greater than 0",
+    "length": "Length must be a number greater than 0",
+    "partialBox": "Set length, width and height together, or leave all three empty",
+    "weight": "Weight must be a number greater than 0",
+    "width": "Width must be a number greater than 0"
+  }
+}

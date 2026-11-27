@@ -98,6 +98,12 @@ export interface PackingStatusProps {
   readonly onStartAgain: () => void;
   /** The Shipping row; `null` for a role that cannot read the routing. */
   readonly shipping: PackingStatusShipping | null;
+  /**
+   * Rendered under the setup list: the automatic-labels settings (#3572). A slot
+   * rather than an import, so this view stays presentational and the page that
+   * owns the packing connection decides what to mount.
+   */
+  readonly afterSetup?: ReactElement | null;
 }
 
 export function PackingStatus(props: PackingStatusProps): ReactElement {
@@ -319,6 +325,8 @@ export function PackingStatus(props: PackingStatusProps): ReactElement {
         <h2 className="oms-onboarding__panel-title">{COPY.status.setupTitle}</h2>
         <SetupChecklist rows={rows} testId="setup-status-list" />
       </section>
+
+      {props.afterSetup ?? null}
 
       <p>
         <Link className="button button--ghost button--sm" to="/settings/packing/rules" data-testid="packing-rules-link">

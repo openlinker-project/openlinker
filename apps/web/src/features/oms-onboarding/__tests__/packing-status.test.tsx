@@ -72,6 +72,17 @@ describe('PackingStatus', () => {
     expect(onStartAgain).toHaveBeenCalledTimes(1);
   });
 
+  it('should render the slot under the setup list, and nothing when it is empty', () => {
+    const { unmount } = renderWithProviders(
+      <PackingStatus {...baseProps({ afterSetup: <p data-testid="after-setup" /> })} />
+    );
+    expect(screen.getByTestId('setup-status').nextElementSibling).toBe(screen.getByTestId('after-setup'));
+    unmount();
+
+    renderWithProviders(<PackingStatus {...baseProps()} />);
+    expect(screen.queryByTestId('after-setup')).not.toBeInTheDocument();
+  });
+
   it('should disable the action for a non-admin', () => {
     renderWithProviders(<PackingStatus {...baseProps({ canWrite: false })} />);
 

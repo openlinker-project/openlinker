@@ -18,6 +18,7 @@ import amazon from './amazon.json';
 import analytics from './analytics.json';
 import app from './app.json';
 import auth from './auth.json';
+import autoDispatch from './auto-dispatch.json';
 import automation from './automation.json';
 import bench from './bench.json';
 import bundleReturns from './bundle-returns.json';
@@ -81,6 +82,7 @@ export const en = {
   analytics,
   app,
   auth,
+  'auto-dispatch': autoDispatch,
   automation,
   bench,
   'bundle-returns': bundleReturns,
