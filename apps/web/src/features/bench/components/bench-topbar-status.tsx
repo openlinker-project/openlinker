@@ -12,15 +12,46 @@
  *
  * @module apps/web/src/features/bench/components
  */
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 
 import { useMessages } from '../../../shared/i18n';
 import { useBenchMetricsQuery } from '../hooks/use-bench-activity-query';
+import { interpolate } from '../../../shared/i18n';
+import { isBenchAudioMuted, playScanSound, setBenchAudioMuted } from '../lib/bench-scan-sound';
 import { BenchConnectivityIndicator } from './bench-connectivity-indicator';
+import { BenchIcon } from './bench-icons';
 
 export interface BenchTopbarStatusProps {
   /** Staff (operator/admin) get the install-wide count; a packer does not. */
   readonly staff: boolean;
+}
+
+/**
+ * The sound switch in the bar (#4355). Silencing the bench never silences the
+ * screen: every refusal still renders. Two modes today (all / off); "errors
+ * only" arrives with the settings sheet (#4359).
+ */
+function BenchSoundButton(): ReactElement {
+  const copy = useMessages('bench').stage.sound;
+  const [muted, setMuted] = useState(isBenchAudioMuted);
+  const mode = muted ? copy.off : copy.all;
+  return (
+    <button
+      type="button"
+      className={`bench-icon-btn${muted ? ' is-off' : ''}`}
+      aria-label={interpolate(copy.aria, { mode })}
+      onClick={() => {
+        const next = !muted;
+        setBenchAudioMuted(next);
+        setMuted(next);
+        // Switching it ON is heard, so the packer knows it works.
+        if (!next) playScanSound('confirm');
+      }}
+    >
+      <BenchIcon.Volume size={18} />
+      <small>{mode}</small>
+    </button>
+  );
 }
 
 export function BenchTopbarStatus({ staff }: BenchTopbarStatusProps): ReactElement {
@@ -39,6 +70,7 @@ export function BenchTopbarStatus({ staff }: BenchTopbarStatusProps): ReactEleme
           {copy.packedTodayEveryone} <b>{metrics.data.packedToday}</b>
         </span>
       ) : null}
+      <BenchSoundButton />
     </>
   );
 }

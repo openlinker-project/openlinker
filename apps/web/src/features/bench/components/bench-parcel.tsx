@@ -75,6 +75,7 @@
  * @module apps/web/src/features/bench/components
  */
 import { Fragment, useEffect, useRef, useState, type ReactElement } from 'react';
+import { createPortal } from 'react-dom';
 import { bundleBlockingClose, bundleGroups, clusterBundleLines } from '../lib/bench-bundle-groups';
 
 import { Alert } from '../../../shared/ui/alert';
@@ -93,6 +94,7 @@ import {
 } from '../hooks/bench-open-box-context';
 import { useBenchLayout, useBenchStationLayout } from '../hooks/use-bench-layout';
 import { useBenchKeymap } from '../hooks/use-bench-keymap';
+import { useBenchBoxSlot } from '../hooks/bench-box-slot-context';
 import { useBenchPresenceQuery } from '../hooks/use-bench-presence';
 import { isUnreachableFailure, useBenchReachability } from '../hooks/use-bench-reachability';
 import { useBenchReachabilityContext } from '../hooks/bench-reachability-context';
@@ -128,6 +130,8 @@ import { BenchBuyerNote } from './bench-buyer-note';
 import { BenchOfficeNotes } from './bench-office-notes';
 import { BenchSourceChange } from './bench-source-change';
 import { BenchAnswerRow } from './bench-answer-row';
+import { BenchBoxSide } from './bench-box-side';
+import { BenchClosed } from './bench-closed';
 import { BenchOrderHeader, type BenchOrderState } from './bench-order-header';
 import { BenchScanLine } from './bench-scan-line';
 import { BenchStage } from './bench-stage';
@@ -237,6 +241,7 @@ export function BenchParcelView({
   const [pickedLineId, setPickedLineId] = useState<string | null>(null);
   const layout = useBenchLayout();
   const stationLayout = useBenchStationLayout();
+  const boxSlot = useBenchBoxSlot();
   const stageCopy = useMessages('bench').stage;
   // The scan answer, the scanner's last read and the last three codes (#4348, #4349).
   const [answer, setAnswer] = useState<BenchAnswer | null>(null);
@@ -751,6 +756,26 @@ export function BenchParcelView({
   };
   undoRef.current = undoLastScan;
 
+  /** E6: the one correction path a closed box has. */
+  const runReopen = (): void => {
+    setReopenNotice(null);
+    reopen.mutate(
+      { workId, expectedVersion: parcel.version },
+      {
+        onSuccess: (result) => {
+          setReopenNotice(
+            result.outcome === 'refused'
+              ? describeReopenRefusal(result.reason)
+              : copy.closed.reopenedNotice
+          );
+        },
+        onError: () => {
+          setReopenNotice(copy.closed.reopenFailed);
+        },
+      }
+    );
+  };
+
   const nextLine = parcel.lines.find((line) => benchLineState(line) !== 'verified');
   const picked =
     pickedLineId === null
@@ -792,6 +817,10 @@ export function BenchParcelView({
   const hasBins = parcel.lines.some((line) => line.binCode !== null);
   const deadline = describeBenchDeadline(parcel.dispatchByAt);
   const isDesktop = layout === 'desktop';
+  // With the page's right column available the box (lines, documents, history)
+  // renders there; otherwise (compact layouts, a pane mounted alone) it stays
+  // inline below the stage.
+  const boxInColumn = isDesktop && boxSlot !== null;
   const orderState: BenchOrderState =
     parcel.refusal !== null ? 'held' : parcel.completedAt !== null ? 'done' : closed ? 'closed' : 'open';
   const totalInFlight = Object.values(inFlight).reduce((sum, n) => sum + n, 0);
@@ -1156,7 +1185,17 @@ export function BenchParcelView({
         </Alert>
       )}
 
-      {closed ? (
+      {closed && boxInColumn ? (
+        <BenchClosed
+          parcel={parcel}
+          workId={workId}
+          canWrite={canWrite}
+          units={totals.verified}
+          onReopen={runReopen}
+          reopening={reopen.isPending}
+          reopenNotice={reopenNotice}
+        />
+      ) : closed ? (
         <div className="bench-parcel__closed" data-testid="bench-parcel-closed">
           <h2 className="bench-parcel__closed-title">{copy.closed.title}</h2>
           <p className="bench-parcel__closed-summary">
@@ -1210,7 +1249,7 @@ export function BenchParcelView({
             <p className="bench-parcel__reopen-hint">{copy.closed.reopenHint}</p>
           ) : null}
         </div>
-      ) : (
+      ) : boxInColumn ? null : (
         <div className="bench-parcel__lines-wrap">
           {/* The mockup's `.lines-wrap__head` plus its column labels. Labels
               are `aria-hidden`: each row already carries its own words, so a
@@ -1314,6 +1353,48 @@ export function BenchParcelView({
         </div>
       )}
 
+      {boxInColumn && boxSlot !== null
+        ? createPortal(
+            <BenchBoxSide
+              workId={workId}
+              lines={parcel.lines}
+              activeId={heroLine?.workLineId ?? null}
+              distinguishingAttributes={distinguishingAttributes}
+              canConfirm={canWrite && !closed && !refused}
+              onConfirmLine={(target) => {
+                sequence.current += 1;
+                const gesture = beginGesture(target.workLineId, Date.now());
+                submit(target, gesture.gestureId, sequence.current);
+              }}
+            >
+              {blockingBundle === null ? null : (
+                <Alert tone="warning" title={bundleCopy.bench.missingTitle}>
+                  {interpolate(bundleCopy.bench.missingDetail, {
+                    name: blockingBundle.name ?? bundleCopy.bench.bundleFallbackName,
+                    total: blockingBundle.lines.length,
+                    done: blockingBundle.lines.length - blockingBundle.missingNames.length,
+                    missing: blockingBundle.missingNames.join(', '),
+                  })}
+                </Alert>
+              )}
+              {canWrite ? (
+                <div className="bench-sys">
+                  <h3 className="bench-h">{stageCopy.box.labelDoc}</h3>
+                  <BenchDocumentsPanel
+                    workId={workId}
+                    unitsPacked={totals.verified}
+                    closed={closed}
+                    route={parcel.route}
+                  />
+                </div>
+              ) : null}
+            </BenchBoxSide>,
+            boxSlot
+          )
+        : null}
+
+      {boxInColumn ? null : (
+        <>
       {/* Surface F, on EVERY state (#3401). It used to render only inside the
           `closed` branch, so the paper that travels with the box was invisible
           for the whole time the box was being filled — and the mockup shows
@@ -1366,6 +1447,9 @@ export function BenchParcelView({
             <span>{copy.footer.keyboardHint}</span>
           </span>
         </footer>
+      )}
+
+        </>
       )}
 
       {/* The compact bench's own scan surface (#3401). It replaces the hero

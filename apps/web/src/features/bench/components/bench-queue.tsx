@@ -436,7 +436,7 @@ export function BenchQueue({
               <div key={entry.workId} className="bench-qlog" data-testid="bench-packed-today-row">
                 <code>{entry.orderReference}</code>
                 <span>{entry.buyerName}</span>
-                <time>{new Date(entry.closedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+                <time>{new Date(entry.closedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}</time>
               </div>
             ))}
             <p className="bench-fine bench-qmore">{queueCopy.footer.logNote}</p>

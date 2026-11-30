@@ -51,6 +51,8 @@
  */
 import { useState, type ReactElement } from 'react';
 
+import { BenchBoxSlotContext } from '../../features/bench/hooks/bench-box-slot-context';
+
 import {
   BenchNoBox,
   BenchParcelView,
@@ -108,7 +110,9 @@ export function BenchPage(): ReactElement {
   const layout = useBenchStationLayout();
   const [rail, toggleRail] = useQueueRail();
   const [searchSeed, setSearchSeed] = useState<{ value: string; nonce: number } | undefined>(undefined);
+  const [boxSlot, setBoxSlot] = useState<HTMLElement | null>(null);
   const floating = layout === 'narrow' || layout === 'desk' || layout === 'wide';
+  const hasBox = floating && openWorkId !== null;
 
   const list = (
     <BenchQueue
@@ -144,9 +148,10 @@ export function BenchPage(): ReactElement {
 
   return (
     <BenchSurface>
+      <BenchBoxSlotContext.Provider value={hasBox ? boxSlot : null}>
       <div className={`bench-station bench-station--${layout}`} data-testid="bench-station">
         <div
-          className={`bench-columns${floating && rail ? ' is-rail-off' : ''}${floating ? '' : ' is-onecol'}`}
+          className={`bench-columns${floating && rail ? ' is-rail-off' : ''}${floating ? '' : ' is-onecol'}${hasBox ? ' has-box' : ''}`}
           data-testid="bench-grid"
         >
           {floating ? (
@@ -174,6 +179,14 @@ export function BenchPage(): ReactElement {
               {!floating && openWorkId === null ? <div className="bench-inline-queue">{list}</div> : stage}
             </div>
           </main>
+          {hasBox ? (
+            <aside
+              ref={setBoxSlot}
+              className="bench-float bench-float--right"
+              aria-label={benchCopy.stage.box.head}
+              data-testid="bench-box-column"
+            />
+          ) : null}
         </div>
         {/* OVER the stage, never instead of it: the parcel subtree stays
             mounted, so every scan and the idle lock survive a packer glancing
@@ -211,6 +224,7 @@ export function BenchPage(): ReactElement {
           </div>
         ) : null}
       </div>
+      </BenchBoxSlotContext.Provider>
     </BenchSurface>
   );
 }

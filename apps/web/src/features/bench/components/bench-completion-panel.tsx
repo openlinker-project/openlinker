@@ -50,7 +50,7 @@
  *
  * @module apps/web/src/features/bench/components
  */
-import { useState, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { useApiClient } from '../../../app/api/api-client-provider';
@@ -70,6 +70,8 @@ import {
 } from '../lib/bench-parcel-presentation';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { printBlob } from '../lib/bench-print';
+import { useBenchKeymap } from '../hooks/use-bench-keymap';
+import { useToast } from '../../../shared/ui/toast-provider';
 
 export interface BenchCompletionPanelProps {
   readonly workId: string;
@@ -92,6 +94,19 @@ export function BenchCompletionPanel({
   const queryClient = useQueryClient();
   const documents = useBenchDocumentsQuery(workId);
   const complete = useBenchCompleteMutation();
+  const stageCopy = useMessages('bench').stage.closed;
+  const { showToast } = useToast();
+  // `G` marks the box done through the same handler as the button (and its
+  // print check); registered before the completed branch returns.
+  const primaryRef = useRef<() => void>(() => undefined);
+  useBenchKeymap(
+    {
+      g: () => {
+        primaryRef.current();
+      },
+    },
+    parcel.completedAt === null
+  );
   const undoCompletion = useBenchUndoCompletionMutation();
 
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -152,7 +167,22 @@ export function BenchCompletionPanel({
       { workId, expectedVersion: parcel.version },
       {
         onSuccess: (result) => {
-          if (result.outcome === 'completed' || result.reason === 'already-completed') {
+          if (result.outcome === 'completed') {
+            // "Done" is reversible from the toast as well as from the closed box
+            // (the version is the one the completion answered with).
+            showToast({
+              tone: 'success',
+              description: interpolate(stageCopy.toast, { ref: parcel.orderReference }),
+              action: {
+                label: stageCopy.toastUndo,
+                onClick: () => {
+                  undoCompletion.mutate({ workId, expectedVersion: result.parcel.version });
+                },
+              },
+            });
+            return;
+          }
+          if (result.reason === 'already-completed') {
             // The pane STAYS OPEN on the completed state. It used to call
             // `onCompleted`, wired straight to `onClose`, so the parcel shut
             // the moment it was marked done - and once #3415 gave a
@@ -189,6 +219,8 @@ export function BenchCompletionPanel({
     }
     runCompletion();
   };
+
+  primaryRef.current = handlePrimaryClick;
 
   // Both prints re-read the PARCEL afterwards — not just the documents —
   // because `*PrintedAt` lives on the parcel and is what this panel's own gap
@@ -260,7 +292,7 @@ export function BenchCompletionPanel({
       >
         {copy.action}
       </Button>
-      <p className="bench-parcel__completion-hint">{copy.hint}</p>
+      <p className="bench-parcel__completion-hint">{stageCopy.nextStay}</p>
 
       <ConfirmDialog
         open={confirmOpen}
