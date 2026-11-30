@@ -18,9 +18,10 @@
  *
  * @module apps/web/src/features/shipments/components
  */
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { LabelTagIcon } from '../../../shared/ui';
+import { renderPdfFirstPage } from '../lib/render-pdf-first-page';
 
 export interface LabelPreviewProps {
   /** The label bytes; `null` while none are in hand. */
@@ -37,10 +38,20 @@ function isImage(blob: Blob): boolean {
   return blob.type.startsWith('image/');
 }
 
+function isPdf(blob: Blob): boolean {
+  return blob.type === 'application/pdf';
+}
+
+/** Device pixels for the slot's width, so the page stays sharp on a dense screen. */
+const PDF_RENDER_WIDTH_PX = 400;
+
 export function LabelPreview(props: LabelPreviewProps): ReactElement {
   const copy = useMessages('shipments').labelCard.preview;
   const { blob } = props;
   const [url, setUrl] = useState<string | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  // `rendered` flips once page 1 is on the canvas; `pdfFailed` keeps the sheet.
+  const [pdfState, setPdfState] = useState<'idle' | 'rendered' | 'failed'>('idle');
 
   useEffect(() => {
     if (blob === null || !isImage(blob)) {
@@ -51,6 +62,25 @@ export function LabelPreview(props: LabelPreviewProps): ReactElement {
     setUrl(next);
     return () => {
       URL.revokeObjectURL(next);
+    };
+  }, [blob]);
+
+  useEffect(() => {
+    setPdfState('idle');
+    if (blob === null || !isPdf(blob)) return undefined;
+    let cancelled = false;
+    const canvas = canvasRef.current;
+    if (canvas === null) return undefined;
+    renderPdfFirstPage(blob, canvas, PDF_RENDER_WIDTH_PX).then(
+      () => {
+        if (!cancelled) setPdfState('rendered');
+      },
+      () => {
+        if (!cancelled) setPdfState('failed');
+      },
+    );
+    return () => {
+      cancelled = true;
     };
   }, [blob]);
 
@@ -84,9 +114,19 @@ export function LabelPreview(props: LabelPreviewProps): ReactElement {
     );
   }
 
+  const showCanvas = !props.error && blob !== null && isPdf(blob) && pdfState !== 'failed';
   return (
     <div className={className} data-testid="label-preview">
-      <div className="label-preview__sheet">
+      {showCanvas ? (
+        <canvas
+          ref={canvasRef}
+          className="label-preview__img"
+          hidden={pdfState !== 'rendered'}
+          role="img"
+          aria-label={interpolate(copy.alt, { carrier: props.carrier, tracking: props.tracking })}
+        />
+      ) : null}
+      <div className="label-preview__sheet" hidden={showCanvas && pdfState === 'rendered'}>
         <span className="label-preview__pdf">
           <span className="label-preview__pdf-sheet">
             <LabelTagIcon size={18} />
