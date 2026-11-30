@@ -376,6 +376,10 @@
     "failed": "Nieudane",
     "nothing-to-do": "Nic do zrobienia"
   },
+  "stepChain": {
+    "label": "Kroki",
+    "neverReached": "Nie dojdzie do tego kroku, bo wcześniejszy jeszcze nie działa."
+  },
   "stepStatuses": {
     "done": "Gotowe",
     "failed": "Nieudane",

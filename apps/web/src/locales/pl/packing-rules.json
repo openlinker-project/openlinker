@@ -5,6 +5,32 @@
     "restoreFailed": "Nie udało się przywrócić ustawień domyślnych.",
     "title": "Na każdym stanowisku osobno"
   },
+  "flow": {
+    "done": {
+      "nextFree": "dostaje następną wolną.",
+      "nextMine": "otwiera się następna jego paczka.",
+      "printed": "Przypomnienie o wydrukach, potem ",
+      "stay": "zostaje na spakowanej paczce.",
+      "title": "Gotowe"
+    },
+    "label": "Jak pracuje pakowacz z tymi zasadami",
+    "last": {
+      "body": "Karton zamyka się sam, kanał dostaje „wysłane”.",
+      "title": "Ostatni skan"
+    },
+    "open": {
+      "accept": "Etykieta zwykle już czeka na wydruk.",
+      "office": "Etykieta jest, jeśli biuro ją wygenerowało.",
+      "title": "Otwiera paczkę"
+    },
+    "scan": {
+      "hold": "Nieznaleziony produkt wstrzymuje paczkę.",
+      "report": "Nieznaleziony produkt idzie do biura.",
+      "title": "Skanuje produkty"
+    },
+    "title": "Tak pracuje pakowacz",
+    "tryAtBench": "Sprawdź na stanowisku"
+  },
   "labelWhen": {
     "accept": {
       "hint": "Etykieta zwykle czeka gotowa, zanim ktoś otworzy paczkę. Przewoźnika wybierają reguły wysyłki, rozmiar i wagę ustawiasz niżej.",
@@ -33,6 +59,18 @@
     },
     "saveFailed": "Nie udało się zapisać zasady. Poprzednia wartość zostaje.",
     "title": "Etykieta przewoźnika"
+  },
+  "packed": {
+    "active": "Włączona",
+    "body": "Co system robi sam po ostatnim skanie: to są automatyzacje zdarzenia „Zamówienie zostaje oznaczone jako spakowane”.",
+    "clash": "Reguła „{name}” też kupuje etykietę. Gdy jej krok zacznie działać, każde zamówienie dostanie dwie etykiety: z ustawienia powyżej i z reguły. Zostaw jedno z nich.",
+    "empty": "Nic. Kanał dostaje „wysłane” i tak, bo robi to samo zamknięcie kartonu.",
+    "errorMessage": "Nie udało się wczytać automatyzacji. Reszta strony działa.",
+    "inactive": "Wyłączona",
+    "loadingTitle": "Wczytujemy automatyzacje",
+    "open": "Otwórz w automatyzacjach",
+    "title": "Po spakowaniu",
+    "viewer": "Automatyzacje widzą administrator i operator."
   },
   "page": {
     "back": "Ustawienia",

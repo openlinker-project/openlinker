@@ -75,7 +75,7 @@ export function parseBoxCm(text: string): [number, number, number] | null {
     .filter((part) => part !== '');
   if (parts.length !== 3) return null;
   const numbers = parts.map(parseNumber);
-  return numbers.every((n): n is number => n !== null) ? [numbers[0]!, numbers[1]!, numbers[2]!] : null;
+  return numbers.every((n): n is number => n !== null) ? [numbers[0], numbers[1], numbers[2]] : null;
 }
 
 export type LabelDraftResult =
