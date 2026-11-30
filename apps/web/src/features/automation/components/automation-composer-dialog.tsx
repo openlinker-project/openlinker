@@ -230,7 +230,6 @@ export function AutomationComposerDialog({
     resetEvaluate();
     setTestedFingerprint(null);
     // `legalActions` / `copy` are derived from the very inputs listed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-seed only when the dialog opens for a different source
   }, [open, rule?.id, duplicateOf?.id, initialTrigger, prefillSuggested]);
 
   const currentFingerprint = fingerprintDraft({ trigger, triggerConfigValue, conditions, actions });
@@ -270,7 +269,6 @@ export function AutomationComposerDialog({
         rules: allRules,
       }),
     // `watch` returns the live value; the listed fields are what the check reads.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [trigger, triggerConfigValue, conditions, actions, effectiveTo, watch('effectiveFrom'), configKey, rule?.id, allRules],
   );
 
