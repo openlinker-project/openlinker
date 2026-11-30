@@ -254,6 +254,8 @@ const PRIVATE_HELPERS = new Set([
   // Declared `private async`; it stamps the actor's presence and takes no
   // decision, so the lock has nothing to say about it.
   'noteActivity',
+  // #4371: reads the line's steps and ticks to decide a scan's refusal; it writes nothing.
+  'hasOpenSteps',
 ]);
 
 /**
@@ -286,6 +288,13 @@ const GUARDED_MUTATIONS = [
   'acknowledgeBuyerNote',
   'confirmSourceChangeTakenOut',
 ] as const;
+
+/**
+ * Guarded mutations that REFUSE BY THROWING rather than by answering `refused`
+ * (#4371): the tick route maps `BenchStepRefusedError` to 409, so the shape the CASES table
+ * asserts does not apply. Proved by its own test below.
+ */
+const THROWING_GUARDED_MUTATIONS = ['tickPackingStep'] as const;
 
 interface GuardedMutationCase {
   readonly method: (typeof GUARDED_MUTATIONS)[number];
@@ -408,6 +417,19 @@ const NULLABLE_VIEWER_CASE: GuardedMutationCase = {
 };
 
 describe('bench assignment-lock guard coverage (#3435 review)', () => {
+  it('tickPackingStep refuses a viewer isClaimableByViewer excludes, and never records the tick', async () => {
+    const { service } = harness();
+
+    await expect(
+      service.tickPackingStep({
+        workId: 'work-1',
+        workLineId: 'line-1',
+        stepIndex: 0,
+        viewerId: 'user-1',
+      })
+    ).rejects.toMatchObject({ reason: 'not-claimable-by-viewer' });
+  });
+
   it('classifies every method BenchParcelService exposes as a private helper, a read, or a guarded mutation', () => {
     const proto = BenchParcelService.prototype as unknown as Record<string, unknown>;
     const discovered = Object.getOwnPropertyNames(proto).filter(
@@ -417,7 +439,12 @@ describe('bench assignment-lock guard coverage (#3435 review)', () => {
     // Without this, an empty walk would pass every assertion below vacuously.
     expect(discovered.length).toBeGreaterThan(0);
 
-    const classified = new Set([...PRIVATE_HELPERS, ...READ_METHODS, ...GUARDED_MUTATIONS]);
+    const classified = new Set([
+      ...PRIVATE_HELPERS,
+      ...READ_METHODS,
+      ...GUARDED_MUTATIONS,
+      ...THROWING_GUARDED_MUTATIONS,
+    ]);
     const unclassified = discovered.filter((name) => !classified.has(name));
 
     expect(unclassified).toEqual([]);

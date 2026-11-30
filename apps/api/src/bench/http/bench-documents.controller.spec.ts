@@ -51,6 +51,7 @@ function work(overrides: Partial<FulfillmentWorkView> = {}): FulfillmentWorkView
 function documentsView(overrides: Partial<BenchDocumentsView> = {}): BenchDocumentsView {
   return {
     workId: 'work-1',
+    slip: { state: 'none' },
     invoice: { state: 'missing', blockReason: null, unresolvedReason: null },
     document: null,
     noDocument: { documentKind: null, blockReason: null, unresolvedReason: null },

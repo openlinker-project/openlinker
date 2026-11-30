@@ -971,7 +971,12 @@ describe('BenchWorkService (#2416)', () => {
 
       const result = await service.getMetrics(new Date());
 
-      expect(result).toEqual({ packedToday: 0, packedYesterday: 0, toPackAllBenches: 0 });
+      expect(result).toEqual({
+        packedToday: 0,
+        packedYesterday: 0,
+        toPackAllBenches: 0,
+        packedTodayByViewer: 0,
+      });
       expect(list).not.toHaveBeenCalled();
     });
   });

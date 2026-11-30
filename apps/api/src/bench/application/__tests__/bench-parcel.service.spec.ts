@@ -35,6 +35,7 @@ import type { BenchPackingPolicyResolver } from '../services/bench-packing-polic
 import type { BenchRouteResolver } from '../services/bench-route.resolver';
 import {
   BenchParcelNotAtThisBenchError,
+  BenchStepRefusedError,
   BenchParcelService,
 } from '../services/bench-parcel.service';
 import { BENCH_ELIGIBILITY_FIXTURES, expectedRefusalFor } from './bench-eligibility.fixture';
@@ -121,6 +122,9 @@ function harness(options: {
   /** #3586 — pictures of the variant / its product. */
   variantImages?: string[] | null;
   productImages?: string[] | null;
+  /** #4371 - packing steps per variant id, and the ticks already recorded. */
+  steps?: Map<string, Array<{ text: string }>>;
+  ticks?: Array<{ workLineId: string; stepIndex: number }>;
 }) {
   const work = options.work ?? workView();
 
@@ -178,6 +182,7 @@ function harness(options: {
     findByIds: jest.fn().mockResolvedValue([
       {
         internalOrderId: 'ol_order_1',
+        shippingNotice: {},
         buyerNoteState: options.buyerNoteState,
         hasBuyerNote: options.hasBuyerNote ?? options.buyerNoteState !== undefined,
         bundleLines: options.bundleLines ?? [],
@@ -230,7 +235,7 @@ function harness(options: {
 
   const users = {
     recordBenchActivity: jest.fn().mockResolvedValue(undefined),
-    getDisplayNames: jest.fn(),
+    getDisplayNames: jest.fn().mockResolvedValue(new Map()),
   } as unknown as IUserManagementService;
 
   const notes = {
@@ -271,7 +276,14 @@ function harness(options: {
     accept: jest.fn(),
   };
 
+  const stepTicks = {
+    listForWork: jest.fn().mockResolvedValue(options.ticks ?? []),
+    clearForWork: jest.fn().mockResolvedValue(0),
+    tick: jest.fn().mockResolvedValue(undefined),
+  } as unknown as IFulfillmentStepTickService;
+
   return {
+    stepTicks,
     service: new BenchParcelService(
       executors,
       worklist,
@@ -287,12 +299,10 @@ function harness(options: {
       sourceAmendment as never,
       routes,
       channels,
-      { resolveForVariants: jest.fn().mockResolvedValue(new Map()) } as unknown as IPackingStepsService,
       {
-        listForWork: jest.fn().mockResolvedValue([]),
-        clearForWork: jest.fn().mockResolvedValue(0),
-        tick: jest.fn(),
-      } as unknown as IFulfillmentStepTickService,
+        resolveForVariants: jest.fn().mockResolvedValue(options.steps ?? new Map()),
+      } as unknown as IPackingStepsService,
+      stepTicks,
       policies
     ),
     sourceAmendment,
@@ -729,6 +739,12 @@ describe('BenchParcelService (#2418)', () => {
           'buyerNoteAcknowledgedByUserId',
           'otherParcelBuyerNoteAcknowledgements',
           'carrierName',
+          // #4367, #4368, #4372, #4366: channel chips, the gift flag, who packed, the slip stamp.
+          'channel',
+          'channels',
+          'isGiftOrder',
+          'packedByName',
+          'slipPrintedAt',
           'closedAt',
           'currency',
           'dispatchByAt',
@@ -771,6 +787,8 @@ describe('BenchParcelService (#2418)', () => {
           'imageUrl',
           'lengthMm',
           'name',
+          // #4371: the product's packing steps with this parcel's ticks.
+          'packingSteps',
           'productVariantId',
           'requiredQuantity',
           'sku',
@@ -1456,6 +1474,7 @@ describe('BenchParcelService (#2418)', () => {
         orderItems: [{ id: 'ol_line_1', quantity }],
         physicalItems: [{ id: 'ol_line_1', quantity }],
         bundleLines: [],
+        shippingNotice: {},
         orderSnapshot: {},
       }) as unknown as OrderRecord;
 
@@ -1571,5 +1590,77 @@ describe('BenchParcelService packing policy (#4394)', () => {
     await service.getParcel('work-1');
 
     expect(policies.resolve).toHaveBeenCalledWith('work-1', expect.anything());
+  });
+});
+
+describe('BenchParcelService packing steps (#4371)', () => {
+  const steps = new Map([['ol_variant_1', [{ text: 'Wrap in foil' }, { text: 'Fragile sticker' }]]]);
+  const scan = {
+    workId: 'work-1',
+    workLineId: 'line-1',
+    gestureId: 'g-1',
+    verifiedByUserId: 'packer-1',
+  };
+
+  it('should refuse a scan with steps-pending when a step is not ticked', async () => {
+    const { service, verification } = harness({ steps, ticks: [{ workLineId: 'line-1', stepIndex: 0 }] });
+
+    const result = await service.verifyUnit(scan);
+
+    expect(result.outcome).toBe('refused');
+    expect(result.reason).toBe('steps-pending');
+    expect(verification.verifyUnit).not.toHaveBeenCalled();
+  });
+
+  it('should not block a scan when the line carries no steps', async () => {
+    const { service, verification } = harness({});
+    (verification.verifyUnit as jest.Mock).mockResolvedValue({ outcome: 'verified', state: state() });
+
+    await service.verifyUnit(scan).catch(() => undefined);
+
+    expect(verification.verifyUnit).toHaveBeenCalled();
+  });
+
+  it('should not block a scan when every step is ticked', async () => {
+    const { service, verification } = harness({
+      steps,
+      ticks: [
+        { workLineId: 'line-1', stepIndex: 0 },
+        { workLineId: 'line-1', stepIndex: 1 },
+      ],
+    });
+    (verification.verifyUnit as jest.Mock).mockResolvedValue({ outcome: 'verified', state: state() });
+
+    await service.verifyUnit(scan).catch(() => undefined);
+
+    expect(verification.verifyUnit).toHaveBeenCalled();
+  });
+
+  it('should record a tick as the viewer when the step exists', async () => {
+    const { service, stepTicks } = harness({ steps });
+
+    await service.tickPackingStep({ workId: 'work-1', workLineId: 'line-1', stepIndex: 1, viewerId: 'packer-1' });
+
+    expect(stepTicks.tick).toHaveBeenCalledWith(
+      expect.objectContaining({ workId: 'work-1', workLineId: 'line-1', stepIndex: 1, userId: 'packer-1' })
+    );
+  });
+
+  it('should refuse a tick for a step that does not exist', async () => {
+    const { service, stepTicks } = harness({ steps });
+
+    await expect(
+      service.tickPackingStep({ workId: 'work-1', workLineId: 'line-1', stepIndex: 2, viewerId: 'packer-1' })
+    ).rejects.toMatchObject({ reason: 'no-such-step' });
+    expect(stepTicks.tick).not.toHaveBeenCalled();
+  });
+
+  it('should refuse a tick on a closed parcel', async () => {
+    const { service, verification } = harness({ steps });
+    (verification.getState as jest.Mock).mockResolvedValue(state({ closedAt: new Date() }));
+
+    await expect(
+      service.tickPackingStep({ workId: 'work-1', workLineId: 'line-1', stepIndex: 0, viewerId: 'packer-1' })
+    ).rejects.toBeInstanceOf(BenchStepRefusedError);
   });
 });
