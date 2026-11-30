@@ -3087,3 +3087,15 @@ repositories.
 **Applies to**: `scripts/check-release-center-catalog.mjs`, `release-highlights.ts`, any invariant that reads generated files.
 
 **Source**: #4262, ADR-086 amendment
+
+## Build a list panel from the existing list primitives before writing a new pattern
+
+**Context**: the Insights panels and the dashboard "not syncing" banner were reworked for an install with 288 connections. The first passes invented their own tabs, row layout and pager (`.ledger*`, ~60 px two-line rows, a second "1 / 29" pager) beside `StatusTabs`, `DataTable`, `FilterDropdown`, `.list-search` and `ListPagination`.
+
+**Problem**: every invented part looked slightly different from the rest of the app, which is what reads as unprofessional: a row height the style guide does not list, a pager that is not the app's pager, tabs without the sliding underline and keyboard handling the real ones have. Three review rounds went into polishing the copies instead of using the originals.
+
+**Rule**: for a list or table, start from `docs/frontend-ui-style-guide.md` (Density & Row Heights, MVP Primitives) and `/dev/ui`, and compose `StatusTabs` + `.list-search` + `FilterDropdown` + `DataTable` (+ `ListPagination` AFTER the table) the way `/promotions` and `/orders` do. Two mechanics that are easy to get wrong: `DataTable`'s `footer` prop is the fixed bulk-action rail, not a place for pagination; and `.data-table td .mono-text` is capped at `20ch`, so a mono column that IS the row's content needs that cap lifted for its own class.
+
+**Applies to**: `apps/web` list and table surfaces, `pages/insights/*`.
+
+**Source**: list-overflow audit (branch `list-overflow-audit`)

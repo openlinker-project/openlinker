@@ -58,7 +58,8 @@
       "sourceDeleted": "Item deleted at the source - this order references a product that was removed at the master.",
       "sourceDeletedRemedy": "It cannot be fulfilled until the product reappears or the line is cancelled.",
       "title": "Order received"
-    }
+    },
+    "showEarlier": "Show {count} earlier events"
   },
   "afterIssueAttention": {
     "cancelled": {

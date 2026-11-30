@@ -28,6 +28,8 @@
  *
  * @module apps/web/src/features/automation/components
  */
+import { useClientList } from '../../../shared/hooks/use-client-list';
+import { ClientListNoMatches, ClientListPager, ClientListSearch } from '../../../shared/ui/client-list-controls';
 import { useState, type ReactElement } from 'react';
 import { Alert } from '../../../shared/ui/alert';
 import { Button } from '../../../shared/ui/button';
@@ -88,6 +90,8 @@ export function AutomationRulesList({
   // is comparing side by side.
   const [expandedRuleId, setExpandedRuleId] = useState<string | null>(null);
 
+  const list = useClientList(rules, (r) => `${r.name} ${r.trigger}`);
+
   if (rules.length === 0) {
     return (
       <EmptyState
@@ -116,8 +120,10 @@ export function AutomationRulesList({
       )}
       {canWrite ? null : <Alert tone="info">{copy.readOnly}</Alert>}
 
+      <ClientListSearch list={list} total={rules.length} />
+      <ClientListNoMatches list={list} />
       <ul className="automation-rules__list">
-        {rules.map((rule) => (
+        {list.pageItems.map((rule) => (
           <li key={rule.id} className="panel panel--dense automation-rules__item">
             <div className="panel__header">
               <div>
@@ -177,6 +183,7 @@ export function AutomationRulesList({
           </li>
         ))}
       </ul>
+      <ClientListPager list={list} />
 
       <ConfirmDialog
         open={armingRule !== null}

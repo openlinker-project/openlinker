@@ -5427,6 +5427,9 @@ a.delivery-rider-banner__button:focus-visible {
   gap: 6px;
   background: transparent;
   border: none;
+  /* The global button style adds a shadow; a header label is not a raised control. */
+  box-shadow: none;
+  height: auto;
   padding: 0;
   color: inherit;
   font: inherit;
@@ -38754,48 +38757,28 @@ legend.analytics-settings-dialog__label {
   color: var(--text-secondary);
 }
 
-.health-strip {
-  display: flex;
-  gap: 3px;
-  height: 6px;
-}
-
-.health-strip__segment {
-  flex: 1 1 0;
-  min-width: 4px;
-  border-radius: 2px;
-  background: var(--status-success);
-}
+.health-strip { display: flex; gap: 3px; height: 6px; }
+.health-strip__segment { flex: 1 1 0; min-width: 4px; border-radius: 2px; background: var(--status-success); }
 .health-strip__segment--attention { background: var(--status-warning); }
 .health-strip__segment--off { background: var(--border-strong); }
 .health-strip__segment--error { background: var(--status-error); }
-
-.health-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-
-.health-legend__item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.health-legend__item::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-success);
-}
+.health-legend { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: 0; padding: 0; list-style: none; font-size: 0.75rem; color: var(--text-muted); }
+.health-legend__item { display: inline-flex; align-items: center; gap: 6px; }
+.health-legend__item::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--status-success); }
 .health-legend__item--attention::before { background: var(--status-warning); }
 .health-legend__item--off::before { background: var(--border-strong); }
 .health-legend__item--error::before { background: var(--status-error); }
+.health-bar { display: flex; gap: 3px; height: 8px; overflow: hidden; border-radius: 999px; }
+.health-bar__part { min-width: 6px; border-radius: 999px; transform-origin: left center; }
+.health-bar__part--attention { background: var(--status-warning); }
+.health-bar__part--healthy { background: var(--status-success); }
+.health-bar__part--off { background: var(--border-strong); }
+@media (prefers-reduced-motion: no-preference) {
+  .health-bar__part { animation: health-bar-in 620ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  .health-bar__part--healthy { animation-delay: 90ms; }
+  .health-bar__part--off { animation-delay: 180ms; }
+}
+@keyframes health-bar-in { from { transform: scaleX(0); opacity: 0.4; } }
 
 .conn-health__table {
   width: 100%;
@@ -39222,6 +39205,7 @@ legend.analytics-settings-dialog__label {
   background: var(--status-success);
   box-shadow: 0 0 0 3px var(--status-success-soft);
 }
+.sys-health__note { margin: 0; padding: var(--space-1) 0 var(--space-2); font-size: 0.75rem; color: var(--text-muted); }
 .sys-health__row--warning .sys-health__dot {
   background: var(--status-warning);
   box-shadow: 0 0 0 3px var(--status-warning-soft);
@@ -47184,3 +47168,211 @@ button.followers-count:focus-visible {
 .release-card__fold[data-open='false'] .release-card__fold-inner { visibility: hidden; transition: visibility 0s linear 280ms; }
 :is(.release-panel, .whats-new__setup) .release-card .release-card__toggle:not(.release-card__toggle--static) { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .release-card__fold, .release-card__chevron { transition: none; } }
+
+/* ==========================================================================
+   Bounded lists (#list-overflow). A list that grows with the tenant (one chip
+   per connection, one row per connection or failure signature) never renders
+   whole. Three shapes, all on the shared tokens:
+   - OverflowChips: the first few chips plus a "+N more" popover.
+   - CollapsibleList: a native <details> with a count, for a section with room.
+   - List panels on DataTable + StatusTabs (Insights): see the Insights block.
+   ========================================================================== */
+
+/* -- OverflowChips: "+N more" matches CappedBadges' affordance ------------ */
+.overflow-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); min-width: 0; }
+.overflow-chips__item { display: inline-flex; max-width: 100%; min-width: 0; }
+.overflow-chips__more {
+  height: auto;
+  padding: 0 5px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: none;
+  box-shadow: none;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
+}
+.overflow-chips__more:hover { color: var(--text-primary); background: var(--bg-surface-hover); border-color: var(--border-strong); }
+.overflow-chips__more[aria-expanded='true'] { color: var(--text-primary); border-style: solid; background: var(--bg-surface-hover); }
+/* A long connection label truncates; the n/m counter beside it always shows. */
+.coverage-pill { max-width: 100%; min-width: 0; }
+.coverage-pill__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* -- The popover and the accordion body share one searchable list -------- */
+.overflow-list__popover {
+  width: min(22.5rem, calc(var(--ui-vw, 1vw) * 100 - 2rem));
+  max-height: min(30rem, calc(var(--ui-vh, 1vh) * 70));
+  overflow: auto;
+  padding: var(--space-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-lg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .overflow-list__popover[data-state='open'] {
+    transform-origin: var(--radix-popover-content-transform-origin);
+    animation: overflow-popover-in var(--duration-normal) var(--ease-out);
+  }
+}
+@keyframes overflow-popover-in { from { opacity: 0; transform: translateY(-4px) scale(0.96); } }
+
+.overflow-list__body { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.overflow-list__search { display: flex; align-items: center; gap: var(--space-3); }
+.overflow-list__search .list-search { max-width: none; }
+.overflow-list__count { flex: none; font-size: 0.75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.overflow-list__empty { margin: 0; padding: var(--space-3) 0; text-align: center; font-size: 0.8125rem; color: var(--text-muted); }
+.overflow-list__items { list-style: none; margin: 0; padding: 0; max-height: 20rem; overflow: auto; overscroll-behavior: contain; }
+.overflow-list__items--wrap { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.overflow-list__items--stack { display: flex; flex-direction: column; }
+.overflow-list__items--stack > .overflow-list__item {
+  /* The list scrolls inside a max-height; without this its rows would shrink into each other. */
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+}
+.overflow-list__items--stack > .overflow-list__item:hover { background: var(--bg-surface-hover); }
+
+/* -- CollapsibleList: native <details>, so keyboard and find-in-page work -- */
+.overflow-accordion {
+  width: 100%;
+  min-width: 0;
+  overflow: clip;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+.overflow-accordion__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  list-style: none;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.overflow-accordion__summary::-webkit-details-marker { display: none; }
+.overflow-accordion__summary:hover { background: var(--bg-surface-hover); }
+.overflow-accordion__summary:focus-visible { outline: none; box-shadow: inset var(--shadow-focus); }
+.overflow-accordion__title { flex: 1; min-width: 0; }
+.overflow-accordion__chevron {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 3px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  color: var(--text-muted);
+  transform: rotate(-45deg);
+  transition: transform var(--duration-normal) var(--ease-out);
+}
+.overflow-accordion[open] > .overflow-accordion__summary { border-bottom: 1px solid var(--border-subtle); }
+.overflow-accordion[open] > .overflow-accordion__summary .overflow-accordion__chevron { transform: rotate(45deg); }
+.overflow-accordion__count {
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-strong);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+.overflow-accordion > .overflow-list__body { padding: var(--space-2) var(--space-3) var(--space-3); }
+@media (prefers-reduced-motion: no-preference) {
+  /* Progressive: where ::details-content is supported the body eases open. */
+  .overflow-accordion { interpolate-size: allow-keywords; }
+  .overflow-accordion::details-content {
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    transition: block-size var(--duration-slow) var(--ease-out), opacity var(--duration-normal) var(--ease-out),
+      content-visibility var(--duration-slow) allow-discrete;
+  }
+  .overflow-accordion[open]::details-content { block-size: auto; opacity: 1; }
+}
+
+/* -- Insights list panels: DataTable + StatusTabs, the list-page toolbar --- */
+/* A grid item sizes to its min-content by default; the tab row would widen the panel past a phone screen. */
+.panel:has(> .conn-health), .panel:has(> .sys-health) { min-width: 0; }
+.conn-health__statusbar, .sys-health__statusbar { min-width: 0; margin-bottom: 0; }
+.conn-health__search, .sys-health__search { max-width: none; }
+.conn-health-table .data-table, .sys-health-table .data-table, .incidents-table .data-table { width: 100%; table-layout: fixed; }
+.conn-health-table .conn-health__name { display: flex; min-width: 0; }
+.conn-health-table .conn-health__platform { color: var(--text-secondary); }
+.conn-health-table .conn-health__failed { font-size: 0.75rem; }
+.sys-health-table tr.sys-health__row { display: table-row; padding: 0; border-bottom: 0; }
+.sys-health-table .sys-health__body { gap: 2px; }
+.sys-health-table .sys-health__message { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+.sys-health-table .sys-health__row--error .sys-health__message { color: var(--status-error-fg); }
+.incidents-table__type, .incidents-table__clip { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The job type IS this column's content, so it takes the column width instead of the 20ch id cap. */
+.incidents-table .data-table td .incidents-table__type { max-width: none; }
+.incidents-table .insights-incidents__actions { flex-wrap: nowrap; }
+.insights-incidents__toolbar { margin-bottom: var(--space-3); }
+.incidents-table__footer { display: flex; flex-direction: column; gap: var(--space-2); }
+.incidents-table__capped { margin: 0; font-size: 0.75rem; color: var(--text-muted); }
+.conn-health__pager, .incidents-table__footer, .sys-health .pagination, .client-list-pager { margin-top: var(--space-3); }
+
+/* With a bordered table under it, a group title is a plain label, not a second band. */
+.sys-health .sys-health__group-title { margin: 0 0 var(--space-2); padding: 0; border: 0; background: none; color: var(--text-secondary); font-size: 0.8125rem; font-weight: 600; }
+.sys-health .sys-health__group + .sys-health__group { margin-top: var(--space-2); }
+
+/* -- ListPagination variant="quiet": a pager inside a panel ---------------- */
+.pagination--quiet { font-size: 0.8125rem; }
+.pagination--quiet .pagination__actions { gap: var(--space-2); }
+
+/* -- ClientListSearch: the list-page search box, plus a match count -------- */
+.client-list-search { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.client-list-search .list-search { flex: 1 1 auto; }
+.client-list-search__count { flex: none; font-size: 0.75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+/* -- SearchableSelect: a filter box over the native select (>10 options) --- */
+.searchable-select { display: grid; gap: var(--space-1); min-width: 0; }
+.searchable-select > input { font-size: 0.8125rem; }
+
+/* -- Bounded tables: the Structured-error-list language (/dev/ui > Patterns) on a DataTable.
+      Severity is a 3 px tone strip on the row, never a pill in every cell; row actions surface
+      on hover or focus; a new tab, page or sort brings its rows in once, quickly. -------- */
+.bounded-table .bounded-table__row > td:first-child { box-shadow: inset 3px 0 0 transparent; }
+.bounded-table .bounded-table__row--error > td:first-child { box-shadow: inset 3px 0 0 var(--status-error); }
+.bounded-table .bounded-table__row--warning > td:first-child { box-shadow: inset 3px 0 0 var(--status-warning); }
+.incidents-table__count, .conn-health-table .conn-health__failed {
+  color: var(--status-error-fg);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.conn-health-table .conn-health__failed { padding: 0; border: 0; background: none; border-radius: 0; text-decoration: none; }
+.conn-health-table .conn-health__failed:hover { text-decoration: underline; text-underline-offset: 0.16em; }
+.conn-health-table .conn-health__none { color: var(--text-disabled); font-family: var(--font-mono); font-size: 0.8125rem; }
+.sys-health-table--compact thead {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+@media (hover: hover) and (pointer: fine) {
+  .incidents-table .insights-incidents__actions { opacity: 0; transition: opacity var(--duration-fast) var(--ease-out); }
+  .incidents-table tr:hover .insights-incidents__actions,
+  .incidents-table tr:focus-within .insights-incidents__actions { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bounded-table tbody .bounded-table__row { animation: bounded-row-in var(--duration-normal) var(--ease-out) backwards; }
+  .bounded-table tbody .bounded-table__row:nth-child(2) { animation-delay: 20ms; }
+  .bounded-table tbody .bounded-table__row:nth-child(3) { animation-delay: 40ms; }
+  .bounded-table tbody .bounded-table__row:nth-child(4) { animation-delay: 60ms; }
+  .bounded-table tbody .bounded-table__row:nth-child(5) { animation-delay: 80ms; }
+  .bounded-table tbody .bounded-table__row:nth-child(6) { animation-delay: 100ms; }
+  .bounded-table tbody .bounded-table__row:nth-child(n + 7) { animation-delay: 120ms; }
+}
+@keyframes bounded-row-in { from { opacity: 0; transform: translateY(3px); } }

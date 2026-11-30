@@ -253,6 +253,7 @@
       "errors": "Errors",
       "noErrors": "No structured error detail was recorded.",
       "offer": "Offer",
+      "showMoreErrors": "Show {count} more errors",
       "status": "Status",
       "title": "Record failure detail",
       "updated": "Updated"
@@ -1125,6 +1126,7 @@
       "noVariants": "no variants",
       "perVariant": "per variant",
       "productFallback": "product",
+      "showMoreVariants": "Show {count} more variants",
       "variantCount": {
         "one": "{n} variant",
         "other": "{n} variants"
@@ -2335,6 +2337,7 @@
         "one": "{n} running",
         "other": "{n} running"
       },
+      "showMore": "Show {count} more",
       "title": "Bulk publish"
     },
     "single": {

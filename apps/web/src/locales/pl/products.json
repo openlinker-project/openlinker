@@ -182,6 +182,7 @@
     "openConnection": "Otwórz połączenie dla {platform} {externalId}"
   },
   "listingsCoveragePills": {
+    "accordionTitle": "Listingi wg połączeń",
     "pillTitle": {
       "few": "{label}: wystawiono {listed} z {n} wariantów",
       "many": "{label}: wystawiono {listed} z {n} wariantów",
@@ -274,6 +275,7 @@
       "moreSummary": "korekta stanu, koszt, historia",
       "moreTitle": "Więcej o stanach i wariantach",
       "noSource": "Brak źródła",
+      "offersAccordionTitle": "Oferty wg połączenia",
       "photoCount": {
         "few": "{n} zdjęcia",
         "many": "{n} zdjęć",
@@ -351,6 +353,8 @@
     },
     "noVariants": "Nie znaleziono wariantów tego produktu.",
     "reservedShort": "/ rez. {n}",
+    "showAllVariants": "Pokaż wszystkie warianty ({n})",
+    "showFewerVariants": "Pokaż pierwsze {n} wariantów",
     "stockError": "Nie udało się wczytać stanów",
     "variantsError": {
       "notFound": "Nie znaleziono produktu",
@@ -651,12 +655,14 @@
       "other": "{n} braku"
     },
     "listings": {
+      "accordionTitle": "Oferty",
       "empty": "Żadna oferta w marketplace nie odwołuje się jeszcze do tego wariantu.",
       "heading": "Oferty",
       "headingWithCount": "Oferty ({n})",
       "legend": "Wysyła = to, co publikuje OpenLinker. Ilość = to, co oferta pokazuje teraz, odczytane na żywo po otwarciu wiersza. Ostatnie sprawdzenie = synchronizacja statusu ofert, która sprawdza 100 ofert na godzinę.",
       "loadError": "Nie udało się wczytać ofert.",
-      "loading": "Wczytywanie ofert…"
+      "loading": "Wczytywanie ofert…",
+      "truncated": "Pokazano pierwsze {shown} z {total} ofert."
     },
     "meta": {
       "ean": "EAN {ean}",
@@ -697,6 +703,8 @@
       "plain": "Wysyła {n}",
       "withBuffer": "Wysyła {n} ({buffer} w rezerwie)"
     },
+    "showAllVariants": "Pokaż wszystkie warianty ({n})",
+    "showFewerVariants": "Pokaż pierwsze {n} wariantów",
     "table": {
       "caption": "Warianty produktu, stany magazynowe i oferty w marketplace",
       "columns": {

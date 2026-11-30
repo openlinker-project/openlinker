@@ -30,6 +30,7 @@ import { Button } from '../../../shared/ui/button';
 import { FormField } from '../../../shared/ui/form-field';
 import { Input } from '../../../shared/ui/input';
 import { Select } from '../../../shared/ui/select';
+import { SearchableSelect } from '../../../shared/ui/searchable-select';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { AUTOMATION_AMOUNT_OP_VALUES } from '../api/automation.types';
 import type {
@@ -103,14 +104,14 @@ export function AutomationConditionRow({
           name={`condition-${index}-value`}
           error={errors.value}
         >
-          <Select {...register(`conditions.${index}.value`)}>
+          <SearchableSelect {...register(`conditions.${index}.value`)}>
             <option value="">{copy.selectConnection}</option>
             {connections.map((connection) => (
               <option key={connection.id} value={connection.id}>
                 {connection.name}
               </option>
             ))}
-          </Select>
+          </SearchableSelect>
         </FormField>
       ) : null}
 

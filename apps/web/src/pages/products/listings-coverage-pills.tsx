@@ -20,12 +20,15 @@ import type { ProductListingsCoverage } from '../../features/products/api/produc
 import { usePlatforms } from '../../shared/plugins';
 import { findPlatformDisplayName } from '../../features/mappings';
 import { useMessages, usePlural } from '../../shared/i18n';
+import { CollapsibleList, OverflowChips, type OverflowItem } from '../../shared/ui/overflow-list';
 
 export interface ListingsCoveragePillsProps {
   coverage: ProductListingsCoverage[] | undefined;
   variantCount: number;
   /** Active publish-destination connections - the pill set is derived from these. */
   connections: readonly Connection[];
+  /** 'accordion' folds a long list into a collapsible section (product drawer); default is inline chips. */
+  layout?: 'chips' | 'accordion';
 }
 
 type CoverageState = 'full' | 'partial' | 'none';
@@ -40,6 +43,7 @@ export function ListingsCoveragePills({
   coverage,
   variantCount,
   connections,
+  layout = 'chips',
 }: ListingsCoveragePillsProps): ReactElement | null {
   const platforms = usePlatforms();
   const copy = useMessages('products').listingsCoveragePills;
@@ -52,33 +56,43 @@ export function ListingsCoveragePills({
     listedByConnection.set(row.connectionId, row.listedVariants);
   }
 
-  return (
-    <span className="coverage-pills">
-      {connections.map((connection) => {
-        const listed = listedByConnection.get(connection.id) ?? 0;
-        const state = coverageState(listed, variantCount);
-        // Label by platform display name when it is the only connection of
-        // that platform; fall back to the connection name to disambiguate
-        // multiple shops/accounts on the same platform.
-        const soleOfPlatform =
-          connections.filter((c) => c.platformType === connection.platformType).length === 1;
-        const label = soleOfPlatform
-          ? (findPlatformDisplayName(platforms, connection) ?? connection.name)
-          : connection.name;
-        return (
-          <span
-            key={connection.id}
-            className={`coverage-pill coverage-pill--${state}`}
-            data-channel={connection.platformType}
-            title={plural(variantCount, copy.pillTitle, { label, listed })}
-          >
-            {label}
-            <span className="coverage-pill__count tabular">
-              {listed}/{variantCount}
-            </span>
+  const items: OverflowItem[] = connections.map((connection) => {
+    const listed = listedByConnection.get(connection.id) ?? 0;
+    const state = coverageState(listed, variantCount);
+    // Label by platform display name when it is the only connection of
+    // that platform; fall back to the connection name to disambiguate
+    // multiple shops/accounts on the same platform.
+    const soleOfPlatform =
+      connections.filter((c) => c.platformType === connection.platformType).length === 1;
+    const label = soleOfPlatform
+      ? findPlatformDisplayName(platforms, connection) ?? connection.name
+      : connection.name;
+    return {
+      key: connection.id,
+      searchText: `${label} ${connection.name} ${connection.platformType}`,
+      node: (
+        <span
+          className={`coverage-pill coverage-pill--${state}`}
+          data-channel={connection.platformType}
+          title={plural(variantCount, copy.pillTitle, { label, listed })}
+        >
+          <span className="coverage-pill__label">{label}</span>
+          <span className="coverage-pill__count tabular">
+            {listed}/{variantCount}
           </span>
-        );
-      })}
-    </span>
-  );
+        </span>
+      ),
+    };
+  });
+
+  if (layout === 'accordion' && items.length > 3) {
+    return (
+      <CollapsibleList
+        className="coverage-pills-accordion"
+        title={copy.accordionTitle}
+        items={items}
+      />
+    );
+  }
+  return <OverflowChips className="coverage-pills" items={items} />;
 }
