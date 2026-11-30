@@ -173,7 +173,9 @@ export function LabelRule({ context }: { context: PackingRulesContext }): ReactE
                 onBlur={() => saveFromDraft(draft)}
               />
             </label>
-            <label className="packing-rule__field">
+          </div>
+          <div className="packing-rule__row">
+            <label className="packing-rule__field packing-rule__field--auto">
               <span>{copy.more.box}</span>
               <input
                 value={draft.box}
