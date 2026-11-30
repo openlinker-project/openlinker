@@ -138,6 +138,11 @@ export interface Shipment {
   deliveredAt: string | null;
   cancelledAt: string | null;
   failedAt: string | null;
+  /**
+   * When a void the carrier did not confirm was recorded (#4334). Optional
+   * until the backend sends it: absent reads as "no in-doubt void".
+   */
+  voidInDoubtAt?: string | null;
   errorMessage: string | null;
   createdAt: string;
   updatedAt: string;
