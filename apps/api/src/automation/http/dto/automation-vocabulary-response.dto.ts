@@ -31,6 +31,7 @@ import {
   AutomationConditionOutcomeValues,
   AutomationNonFiringReasonValues,
   AutomationRunOutcomeValues,
+  AutomationStepReasonCodeValues,
   AutomationStepStatusValues,
   AutomationTriggerValues,
   availabilityForAction,
@@ -94,6 +95,11 @@ export class AutomationVocabularyResponseDto {
   runOutcomes!: string[];
   @ApiProperty({ type: [String], description: 'Closed per-step statuses (§5.6).' })
   stepStatuses!: string[];
+  @ApiProperty({
+    type: [String],
+    description: 'Closed machine reasons a step carries as `reasonCode` (#4417); old runs carry none.',
+  })
+  stepReasonCodes!: string[];
   @ApiProperty({ type: [String], description: 'Closed non-firing reasons — the dry run renders these.' })
   nonFiringReasons!: string[];
   @ApiProperty({ type: [String], description: 'Closed per-condition outcomes.' })
@@ -136,6 +142,7 @@ export class AutomationVocabularyResponseDto {
     dto.stepBounds = { min: AUTOMATION_ACTION_MIN_STEPS, max: AUTOMATION_ACTION_MAX_STEPS };
     dto.runOutcomes = [...AutomationRunOutcomeValues];
     dto.stepStatuses = [...AutomationStepStatusValues];
+    dto.stepReasonCodes = [...AutomationStepReasonCodeValues];
     dto.nonFiringReasons = [...AutomationNonFiringReasonValues];
     dto.conditionOutcomes = [...AutomationConditionOutcomeValues];
     return dto;

@@ -92,6 +92,7 @@ export class UnavailableActionExecutorService implements AutomationActionExecuto
       stepIndex: input.stepIndex,
       action,
       status: 'failed',
+      reasonCode: 'action-unavailable',
       detail: reason,
       // OpenLinker's own statement about its own build (#2387) — no external
       // operation was reached, so there is nobody else to attribute it to.

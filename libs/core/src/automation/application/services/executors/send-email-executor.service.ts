@@ -77,6 +77,7 @@ export class SendEmailExecutorService implements AutomationActionExecutorPort {
       return {
         ...step,
         status: 'failed',
+        reasonCode: 'email-wrong-step',
         detail: 'Step is not a send-email action.',
         report: {
           attributedTo: ATTRIBUTION_OPENLINKER,
@@ -106,6 +107,7 @@ export class SendEmailExecutorService implements AutomationActionExecutorPort {
       return {
         ...step,
         status: 'failed',
+        reasonCode: 'email-no-sender',
         detail: declared ?? 'No email sender is configured in this process, so no email was sent.',
         // OpenLinker's own refusal, not a re-wording of anyone else's (#2387).
         report: {
@@ -133,6 +135,7 @@ export class SendEmailExecutorService implements AutomationActionExecutorPort {
         return {
           ...step,
           status: 'failed',
+          reasonCode: 'email-no-buyer-address',
           detail:
             'No buyer email is stored for this order, so nothing was sent. Send to a fixed address instead, or enable buyer-detail storage.',
         };
@@ -160,6 +163,7 @@ export class SendEmailExecutorService implements AutomationActionExecutorPort {
       return {
         ...step,
         status: 'failed',
+        reasonCode: 'email-failed',
         detail: `Sending the email failed: ${message}`,
         // The mailer's own words, verbatim (#2387).
         report: { attributedTo: AUTOMATION_MAILER_REPORTER, message },
@@ -180,7 +184,12 @@ export class SendEmailExecutorService implements AutomationActionExecutorPort {
     step: { stepIndex: number; action: 'send-email' }
   ): Promise<AutomationStepResult> {
     if (input.action.action !== 'send-email' || input.action.buyerEmailTemplate === undefined) {
-      return { ...step, status: 'failed', detail: 'Step is not a buyer-email action.' };
+      return {
+        ...step,
+        status: 'failed',
+        reasonCode: 'email-wrong-step',
+        detail: 'Step is not a buyer-email action.',
+      };
     }
     const notifications = this.delegates.resolve<IBuyerEmailNotificationService>({
       barrel: '@openlinker/core/orders',
@@ -191,6 +200,7 @@ export class SendEmailExecutorService implements AutomationActionExecutorPort {
       return {
         ...step,
         status: 'failed',
+        reasonCode: 'email-buyer-emails-unavailable',
         detail: message,
         report: { attributedTo: ATTRIBUTION_OPENLINKER, message },
       };
@@ -200,6 +210,7 @@ export class SendEmailExecutorService implements AutomationActionExecutorPort {
       return {
         ...step,
         status: 'failed',
+        reasonCode: 'email-order-unreadable',
         detail: message,
         report: { attributedTo: ATTRIBUTION_OPENLINKER, message },
       };
@@ -229,12 +240,14 @@ export class SendEmailExecutorService implements AutomationActionExecutorPort {
         return {
           ...step,
           status: 'nothing-to-do',
+          reasonCode: 'email-suppressed',
           detail: `${result.message} Nothing was sent.`,
         };
       case 'bounced':
         return {
           ...step,
           status: 'failed',
+          reasonCode: 'email-bounced',
           detail: `The buyer's mail server refused the address: ${result.message}`,
           report: { attributedTo: AUTOMATION_MAILER_REPORTER, message: result.message },
         };
@@ -242,6 +255,7 @@ export class SendEmailExecutorService implements AutomationActionExecutorPort {
         return {
           ...step,
           status: 'failed',
+          reasonCode: 'email-failed',
           detail: `Sending the email failed: ${result.message}`,
           report: { attributedTo: AUTOMATION_MAILER_REPORTER, message: result.message },
         };
