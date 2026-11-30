@@ -412,6 +412,7 @@
       "closeList": "Wróć do paczki",
       "closeSheet": "Zamknij",
       "inBox": "{packed}/{total} w kartonie",
+      "inBoxShort": "w kartonie",
       "itemOf": "Produkt {index} z {total}",
       "itemsHeading": "Produkty w tej paczce",
       "keepScanning": "Skanuj dalej - aparat pozostanie włączony, dopóki ten produkt nie zostanie zeskanowany.",
@@ -697,6 +698,7 @@
     },
     "closed": {
       "backList": "Wróć do listy",
+      "clickToPrint": "kliknij, aby wydrukować",
       "dimsLink": "Inne wymiary albo waga? Zmień je",
       "dispatch": "Karton zamknięty. Etykietą zajmie się dział wysyłki",
       "docInProgress": "wystawia się…",
@@ -910,7 +912,7 @@
       "title": "To stanowisko"
     },
     "shipBy": "wyślij do {time}",
-    "shipIn": " · za {rel}",
+    "shipIn": " · {rel}",
     "sound": {
       "all": "wszystko",
       "aria": "Dźwięk: {mode}",

@@ -10,7 +10,7 @@
  */
 import type { ReactElement, ReactNode } from 'react';
 
-import { formatVariantAttributes, narrowAttributes } from '../../../shared/lib/variant-attributes';
+import { formatVariantValues, narrowAttributes } from '../../../shared/lib/variant-attributes';
 import { useMessages } from '../../../shared/i18n';
 import type { BenchStationLayout } from '../hooks/use-bench-layout';
 import type { BenchParcelLine } from '../api/bench-parcel.types';
@@ -39,6 +39,8 @@ export interface BenchStageProps {
   readonly blocked?: boolean;
   /** Phone only: the hand-confirm button under the tiles. */
   readonly onConfirm?: () => void;
+  /** Under the quantity row, inside the info column (steps, the "cannot find it" link). */
+  readonly info?: ReactNode;
   readonly children?: ReactNode;
 }
 
@@ -51,12 +53,13 @@ export function BenchStage({
   offline,
   blocked = false,
   onConfirm,
+  info,
   children,
 }: BenchStageProps): ReactElement {
   const copy = useMessages('bench');
   const stage = copy.stage;
   const visible = narrowAttributes(line.attributes, distinguishingAttributes);
-  const attributes = visible === null ? null : formatVariantAttributes(visible);
+  const attributes = visible === null ? null : formatVariantValues(visible);
   const compact = layout === 'phone';
   const kit = line.bundle?.name ?? null;
   return (
@@ -111,6 +114,7 @@ export function BenchStage({
               {stage.confirmHand}
             </button>
           ) : null}
+          {info}
         </div>
       </div>
       {lines.length > 8 ? <BenchNextUp lines={lines} currentId={line.workLineId} /> : null}

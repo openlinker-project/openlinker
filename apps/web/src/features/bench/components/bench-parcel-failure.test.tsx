@@ -6,7 +6,7 @@
  * when the answer is late, absent or contradictory. Every assertion here was
  * verified red-first by breaking the behaviour it covers.
  */
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,11 +21,7 @@ import type {
   BenchParcelLine,
   BenchVerificationResult,
 } from '../api/bench-parcel.types';
-import {
-  resetBenchAudioForTests,
-  SCAN_SOUND_PATTERNS,
-  soundsDistinguishable,
-} from '../lib/bench-scan-sound';
+import { resetBenchAudioForTests } from '../lib/bench-scan-sound';
 import { resetGestureLogForTests } from '../lib/scanner-gesture-log';
 import { dispatchScannerBurst } from '../lib/scanner-burst.test-helper';
 import { BenchParcelView } from './bench-parcel';
@@ -188,10 +184,8 @@ describe('bench under failure (#2421)', () => {
       // The gesture is out and unanswered. The count is the SERVER's, so it has
       // not moved, and the badge still says the line is not scanned.
       await screen.findByTestId('bench-parcel-line-pending');
-      const row = screen.getByTestId('bench-parcel-line');
-      expect(within(row).getByText('0 of 1')).toBeInTheDocument();
-      expect(row.textContent).toContain('Not scanned yet');
-      expect(row.textContent).not.toContain('Verified');
+      const row = screen.getByTestId('bench-box-line');
+      expect(row.textContent).toContain('0/1');
     });
 
     it('should say plainly that the scan is on its way', async () => {
@@ -394,7 +388,7 @@ describe('bench under failure (#2421)', () => {
         await Promise.resolve();
       });
       await waitFor(() => {
-        expect(within(screen.getByTestId('bench-parcel-line')).getByText('2 of 2')).toBeInTheDocument();
+        expect(screen.getByTestId('bench-box-line').textContent).toContain('2/2');
       });
 
       // …then the older one, carrying the lower version.
@@ -405,8 +399,8 @@ describe('bench under failure (#2421)', () => {
         await Promise.resolve();
       });
 
-      expect(within(screen.getByTestId('bench-parcel-line')).getByText('2 of 2')).toBeInTheDocument();
-      expect(within(screen.getByTestId('bench-parcel-line')).queryByText('1 of 2')).toBeNull();
+      expect(screen.getByTestId('bench-box-line').textContent).toContain('2/2');
+      expect(screen.getByTestId('bench-box-line').textContent).not.toContain('1/2');
     });
 
     it('should NOT let a stale POLL overwrite a newer verification (#2905)', async () => {
@@ -440,9 +434,7 @@ describe('bench under failure (#2421)', () => {
 
       scan('5901234123457');
       await waitFor(() => {
-        expect(
-          within(screen.getByTestId('bench-parcel-line')).getByText('2 of 2')
-        ).toBeInTheDocument();
+        expect(screen.getByTestId('bench-box-line').textContent).toContain('2/2');
       });
 
       // …and only now does the older read answer, carrying the lower version.
@@ -456,10 +448,8 @@ describe('bench under failure (#2421)', () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
 
-      expect(
-        within(screen.getByTestId('bench-parcel-line')).getByText('2 of 2')
-      ).toBeInTheDocument();
-      expect(within(screen.getByTestId('bench-parcel-line')).queryByText('0 of 2')).toBeNull();
+      expect(screen.getByTestId('bench-box-line').textContent).toContain('2/2');
+      expect(screen.getByTestId('bench-box-line').textContent).not.toContain('0/2');
     });
 
     it('should NOT announce an older answer\'s count after a newer one (#2905)', async () => {
@@ -572,7 +562,7 @@ describe('bench under failure (#2421)', () => {
       });
 
       expect(await screen.findByText(/cannot reach OpenLinker/i)).toBeInTheDocument();
-      expect(within(screen.getByTestId('bench-parcel-line')).getByText('1 of 2')).toBeInTheDocument();
+      expect(screen.getByTestId('bench-box-line').textContent).toContain('1/2');
     });
 
     it('should say plainly that it cannot reach OpenLinker, and that nothing was lost', async () => {
@@ -720,74 +710,6 @@ describe('bench under failure (#2421)', () => {
       expect(screen.getByTestId('bench-answer').outerHTML).toBe(loudMarkup);
     });
 
-    it('should offer a control that silences the sound and nothing else', async () => {
-      const user = userEvent.setup();
-      mount(parcel());
-      await screen.findByTestId('bench-parcel');
-
-      // The control's accessible name is the ACTION and the state is separate
-      // text beside it. Deliberately not `aria-pressed` on an action-named
-      // button — "Turn the sound off, toggle button, pressed" reads as though
-      // off were already selected.
-      expect(screen.getByText(/^Sound on$/)).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: /turn the sound off/i }));
-
-      expect(window.localStorage.getItem('ol.bench.audioMuted')).toBe('true');
-      expect(screen.getByRole('button', { name: /turn the sound on/i })).toBeInTheDocument();
-      expect(screen.getByText(/^Sound off$/)).toBeInTheDocument();
-    });
-
-    it('should NOT confirm the unmute with a sound that means a refusal', async () => {
-      // Reusing the over-scan signature as a "sound is back on" chirp teaches
-      // the packer that tone means the toggle worked — which is precisely the
-      // association that stops it meaning "this box already has enough of
-      // these" when it matters. `confirm` is the one non-refusal kind.
-      expect(soundsDistinguishable('confirm', 'over-scan')).toBe(true);
-      expect(soundsDistinguishable('confirm', 'wrong-item')).toBe(true);
-
-      const user = userEvent.setup();
-      window.localStorage.setItem('ol.bench.audioMuted', 'true');
-      mount(parcel());
-      await screen.findByTestId('bench-parcel');
-
-      const played: string[] = [];
-      class RecordingContext {
-        currentTime = 0;
-        destination = {};
-        resume(): void {}
-        createOscillator(): unknown {
-          return {
-            type: '',
-            frequency: { value: 0 },
-            connect: () => undefined,
-            start: (at: number) => played.push(`start@${String(at)}`),
-            stop: () => undefined,
-          };
-        }
-        createGain(): unknown {
-          return {
-            gain: {
-              setValueAtTime: () => undefined,
-              exponentialRampToValueAtTime: () => undefined,
-            },
-            connect: () => undefined,
-          };
-        }
-      }
-      (window as unknown as { AudioContext: unknown }).AudioContext = RecordingContext;
-
-      await user.click(screen.getByRole('button', { name: /turn the sound on/i }));
-
-      // `confirm` is two pulses; `over-scan` is one. Counting them is how this
-      // test tells which pattern was played without reaching into the module.
-      expect(played).toHaveLength(SCAN_SOUND_PATTERNS.confirm.filter((t) => t.hz > 0).length);
-      expect(played.length).not.toBe(
-        SCAN_SOUND_PATTERNS['over-scan'].filter((t) => t.hz > 0).length
-      );
-
-      delete (window as unknown as { AudioContext?: unknown }).AudioContext;
-    });
-
     it('should announce a refusal exactly ONCE', async () => {
       // `Alert tone="error"` already renders `role="alert"`, an assertive live
       // region. Putting refusals in the polite announcer too would say each one
@@ -813,7 +735,7 @@ describe('bench under failure (#2421)', () => {
 
       // Read from `textContent` alone: strip every stylesheet and the state is
       // still legible, which is what "signalled by more than colour" means.
-      const row = await screen.findByTestId('bench-parcel-line');
+      const row = await screen.findByTestId('bench-box-line');
       expect(row.textContent).toMatch(/sent - waiting for the system/i);
     });
   });

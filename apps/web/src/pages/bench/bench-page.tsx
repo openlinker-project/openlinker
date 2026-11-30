@@ -165,7 +165,6 @@ function BenchStation(): ReactElement {
         onClose={() => {
           setOpenWorkId(null);
         }}
-        onSwitchParcel={floating ? undefined : () => setDrawerOpen(true)}
         onOpenParcel={(workId) => {
           vt('parcel', () => { setOpenWorkId(workId); });
         }}
@@ -202,7 +201,22 @@ function BenchStation(): ReactElement {
           <main className="bench-center">
             <div className="bench-measure">
               {/* With nothing open on a tablet or phone the queue is the page. */}
-              {!floating && openWorkId === null ? <div className="bench-inline-queue">{list}</div> : stage}
+              {!floating && openWorkId === null ? (
+                <>
+                  <div className="bench-inline-queue">{list}</div>
+                  <BenchNoBox
+                    dockOnly
+                    onOpenParcel={(workId) => {
+                      vt('parcel', () => { setOpenWorkId(workId); });
+                    }}
+                    onNarrow={(value) => {
+                      setSearchSeed((previous) => ({ value, nonce: (previous?.nonce ?? 0) + 1 }));
+                    }}
+                  />
+                </>
+              ) : (
+                stage
+              )}
             </div>
           </main>
           {hasBox ? (

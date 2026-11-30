@@ -17,9 +17,13 @@ import { useEffect, useRef, useState, type ReactElement, type ReactNode } from '
 import { useQueryClient } from '@tanstack/react-query';
 
 import { useApiClient } from '../../../app/api/api-client-provider';
+import { useIsAdmin, usePermission } from '../../../shared/auth/use-permission';
 import { usePlatform } from '../../../shared/plugins';
 import { PlatformChip } from '../../../shared/ui';
-import { ShippingNoticeList, type ShippingNoticeRow } from '../../orders';
+import { ShippingNoticeList } from '../../orders';
+import { LabelPreview } from '../../shipments';
+import { useBenchLabelPreviewQuery } from '../hooks/use-bench-label-preview-query';
+import { toNoticeRows } from '../lib/bench-notice-rows';
 import { Alert } from '../../../shared/ui/alert';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { interpolate, useMessages } from '../../../shared/i18n';
@@ -170,6 +174,7 @@ export function BenchClosed({
     );
   };
   const labelPrinted = sent.label || parcel.labelPrintedAt !== null;
+  const labelPreview = useBenchLabelPreviewQuery(workId, label?.state === 'ready');
   const labelChipName = label?.carrier ?? parcel.route?.processorName ?? null;
   const showSizeLink =
     canWrite && !completed && (label?.state === 'ready' || label?.state === 'pending') && label.shipmentId !== null;
@@ -306,20 +311,10 @@ export function BenchClosed({
     }
   })();
 
-  const KNOWN_STATES = ['pending', 'ok', 'rejected', 'retry', 'unsupported'] as const;
-  const noticeRows: ShippingNoticeRow[] =
-    (parcel.channels ?? []).length > 0
-      ? (parcel.channels ?? []).map((entry) => ({
-          connectionId: entry.connectionId,
-          role: entry.role,
-          state: (KNOWN_STATES as readonly string[]).includes(entry.state)
-            ? (entry.state as (typeof KNOWN_STATES)[number])
-            : null,
-          at: entry.at,
-        }))
-      : parcel.channel == null
-        ? []
-        : [{ connectionId: parcel.channel.connectionId, role: 'source', state: null }];
+  // Staff see the notice open beside their tasks; a packer gets the one-line summary (mock).
+  const staff = usePermission('orders:write');
+  const isAdmin = useIsAdmin();
+  const noticeRows = toNoticeRows(parcel);
   const noticeOk = noticeRows.filter((row) => row.state === 'ok').length;
   const noticeAllWaiting = noticeRows.every((row) => row.state === null || row.state === 'pending');
 
@@ -355,11 +350,28 @@ export function BenchClosed({
             </div>
           ) : null}
           {label?.state === 'ready' ? (
-            <div className="bench-nolabel bench-nolabel--calm">
-              <b>{label.carrier ?? copy.labelRow}</b>
-              <small>{copy.labelReady}</small>
-              {label.trackingNumber === null ? null : <code>{label.trackingNumber}</code>}
-            </div>
+            <button
+              type="button"
+              className={`bench-labbtn${labelPrinted ? ' is-printed' : ''}`}
+              onClick={() => {
+                printFlow('label', (id) => apiClient.bench.downloadLabel(id));
+              }}
+              disabled={!canWrite}
+              aria-label={copy.printAction}
+              data-testid="bench-label-slip"
+            >
+              <LabelPreview
+                blob={labelPreview.blob}
+                loading={labelPreview.isLoading}
+                error={labelPreview.isError}
+                carrier={label.carrier ?? ''}
+                tracking={label.trackingNumber ?? ''}
+              />
+              <small className="bench-labbtn__act">
+                <BenchIcon.Printer size={13} />
+                {labelPrinted ? `${copy.sentToPrint} · ${copy.printAgain}` : copy.clickToPrint}
+              </small>
+            </button>
           ) : null}
           {voided && !voidAcknowledged ? (
             <div className="bench-nolabel" role="alert">
@@ -431,7 +443,11 @@ export function BenchClosed({
             )}
           </ul>
         </div>
-        {noticeRows.length === 0 ? null : (
+        {noticeRows.length === 0 ? null : staff ? (
+          <div className="bench-conns" data-testid="bench-shipping-notice">
+            <ShippingNoticeList entries={noticeRows} showErrorDetail={isAdmin} />
+          </div>
+        ) : (
           <details className="bench-conns bench-connsum" data-testid="bench-shipping-notice">
             <summary>
               {copy.noticeTitle}:{' '}

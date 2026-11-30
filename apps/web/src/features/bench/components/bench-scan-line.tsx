@@ -140,7 +140,7 @@ export function BenchScanLine({
             if (event.key.length === 1) keys.current.push(performance.now());
           }}
         />
-        <kbd className="bench-code-k" aria-hidden="true">
+        <kbd className="bench-codebox__k" aria-hidden="true">
           {focused ? (value === '' ? stage.keys.esc : stage.keys.enter) : '/'}
         </kbd>
       </form>

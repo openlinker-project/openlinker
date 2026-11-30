@@ -11,7 +11,7 @@
  */
 import { useState, type ReactElement, type ReactNode } from 'react';
 
-import { formatVariantAttributes, narrowAttributes } from '../../../shared/lib/variant-attributes';
+import { formatVariantAttributes, formatVariantValues, narrowAttributes } from '../../../shared/lib/variant-attributes';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import type { BenchParcelLine } from '../api/bench-parcel.types';
 import { useBenchActivityQuery } from '../hooks/use-bench-activity-query';
@@ -29,6 +29,8 @@ export interface BenchBoxSideProps {
   /** The box may take units (not closed, not refused, bench writable). */
   readonly canConfirm: boolean;
   readonly onConfirmLine: (line: BenchParcelLine) => void;
+  /** Scans sent and not yet answered, per line (H2): the count never moves ahead of the server. */
+  readonly pendingByLine?: Readonly<Record<string, number>>;
   /** Label and document section (and later the shipping notice). */
   readonly children?: ReactNode;
 }
@@ -42,10 +44,12 @@ export function BenchBoxSide({
   distinguishingAttributes,
   canConfirm,
   onConfirmLine,
+  pendingByLine,
   children,
 }: BenchBoxSideProps): ReactElement {
   const copy = useMessages('bench').stage.box;
   const stepsCopy = useMessages('bench').stage.steps;
+  const inFlightCopy = useMessages('bench').parcel.inFlight;
   const [history, setHistory] = useState(false);
   const [filter, setFilter] = useState<LineFilter>('left');
   const [query, setQuery] = useState('');
@@ -73,7 +77,7 @@ export function BenchBoxSide({
     const isActive = activeId === line.workLineId && canConfirm;
     const noCode = line.ean === null;
     const attrs = narrowAttributes(line.attributes, distinguishingAttributes);
-    const attrText = attrs === null ? '' : formatVariantAttributes(attrs);
+    const attrText = attrs === null ? '' : formatVariantValues(attrs);
     return (
       <li
         key={line.workLineId}
@@ -98,6 +102,14 @@ export function BenchBoxSide({
               </>
             ) : null}
           </small>
+          {(pendingByLine?.[line.workLineId] ?? 0) > 0 ? (
+            <span className="bench-line__pending" data-testid="bench-parcel-line-pending">
+              {inFlightCopy.sent}
+              {(pendingByLine?.[line.workLineId] ?? 0) > 1
+                ? ` (${String(pendingByLine?.[line.workLineId] ?? 0)})`
+                : ''}
+            </span>
+          ) : null}
         </span>
         <span className="bench-line__q">
           <b>{line.verifiedQuantity}</b>/{line.requiredQuantity}
@@ -144,8 +156,8 @@ export function BenchBoxSide({
         <div className="bench-group">
           <p className="bench-group__h">
             <BenchIcon.Bundle size={14} />
-            {line.bundle?.name ?? ''}
-            <span>
+            <span data-testid="bench-bundle-header">{line.bundle?.name ?? ''}</span>
+            <span data-testid="bench-bundle-progress">
               {group.filter(done).length}/{group.length} · {copy.kit}
             </span>
           </p>

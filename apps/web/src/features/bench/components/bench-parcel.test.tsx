@@ -173,6 +173,13 @@ function verified(over: Partial<BenchVerificationResult> = {}): BenchVerificatio
   };
 }
 
+/** The closed screen asks before it reopens: the trigger first, then the dialog's own confirm. */
+async function reopenThroughDialog(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await user.click(await screen.findByRole('button', { name: /^reopen$/i }));
+  const buttons = await screen.findAllByRole('button', { name: /^reopen$/i });
+  await user.click(buttons[buttons.length - 1]);
+}
+
 describe('BenchParcelView (#2418)', () => {
   beforeEach(() => {
     resetGestureLogForTests();
@@ -239,10 +246,13 @@ describe('BenchParcelView (#2418)', () => {
         // They show the code itself with a glyph; neither commits anything.
         'OL-4471',
         '5901234123457',
-        // E4's hand-confirm — one per unverified line, and the fixture has one.
-        'Confirm this item',
-        // C4's sound toggle. Renders one of two labels; this is the muted-off one.
-        'Turn the sound off',
+        // E4's hand-confirm — one icon-only button per unverified line in the box list, and the
+        // fixture has one.
+        '',
+        // The "cannot find the product" link under the quantity (#4364): a hold, never a close.
+        'Cannot find the product? Hold the parcel',
+        // The box column's history toggle: a read.
+        'Parcel history',
         // #3405 (epic #3401) — the OPPOSITE of a commit: voids the single most
         // recent scan on an OPEN parcel, and cannot reach a closed box. A
         // deliberate addition to this allowlist, not an oversight.
@@ -409,9 +419,9 @@ describe('BenchParcelView (#2418)', () => {
     await screen.findByTestId('bench-parcel');
     scan('5901234123457');
     await waitFor(() => {
-      expect(screen.getByTestId('bench-parcel-line').textContent).toContain('1 of 2');
+      expect(screen.getByTestId('bench-box-line').textContent).toContain('1/2');
     });
-    const scannedMarkup = screen.getByTestId('bench-parcel-line').outerHTML;
+    const scannedMarkup = screen.getByTestId('bench-box-line').outerHTML;
     const scannedRequest = (scanned.apiClient.bench.verifyUnit as ReturnType<typeof vi.fn>).mock
       .calls[0];
     scanned.unmount();
@@ -421,9 +431,9 @@ describe('BenchParcelView (#2418)', () => {
     await screen.findByTestId('bench-parcel');
     await user.click(screen.getByRole('button', { name: /confirm by hand/i }));
     await waitFor(() => {
-      expect(screen.getByTestId('bench-parcel-line').textContent).toContain('1 of 2');
+      expect(screen.getByTestId('bench-box-line').textContent).toContain('1/2');
     });
-    const confirmedMarkup = screen.getByTestId('bench-parcel-line').outerHTML;
+    const confirmedMarkup = screen.getByTestId('bench-box-line').outerHTML;
     const confirmedRequest = (confirmed.apiClient.bench.verifyUnit as ReturnType<typeof vi.fn>).mock
       .calls[0];
 
@@ -654,7 +664,7 @@ describe('BenchParcelView (#2418)', () => {
     scan('5901234123457');
 
     expect(await screen.findByText(/Too many: Ceramic mug/i)).toBeInTheDocument();
-    expect(within(screen.getByTestId('bench-parcel-line')).getByText('2 of 2')).toBeInTheDocument();
+    expect(screen.getByTestId('bench-box-line').textContent).toContain('2/2');
   });
 
   it('should render a server-side over-pack refusal in the same words', async () => {
@@ -681,9 +691,8 @@ describe('BenchParcelView (#2418)', () => {
     );
 
     expect(await screen.findByTestId('bench-parcel-closed')).toBeInTheDocument();
-    expect(
-      screen.getByText(/The last scan closed it - there was nothing to press\./i)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Box closed by the last scan/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /close (this )?box|seal|finish/i })).toBeNull();
   });
 
   it('should offer a reopen on a closed box, sending the version it was shown', async () => {
@@ -695,7 +704,7 @@ describe('BenchParcelView (#2418)', () => {
     });
     mount(parcel({ closedAt: '2026-09-04T14:32:00Z', version: 9 }), { reopenParcel });
 
-    await user.click(await screen.findByRole('button', { name: /reopen this box/i }));
+    await reopenThroughDialog(user);
 
     await waitFor(() => {
       expect(reopenParcel).toHaveBeenCalledWith('w-1', 9);
@@ -711,7 +720,7 @@ describe('BenchParcelView (#2418)', () => {
     });
     mount(parcel({ closedAt: '2026-09-04T14:32:00Z' }), { reopenParcel });
 
-    await user.click(await screen.findByRole('button', { name: /reopen this box/i }));
+    await reopenThroughDialog(user);
 
     expect(
       await screen.findByText(/the goods are not in the building any more/i)
@@ -727,7 +736,7 @@ describe('BenchParcelView (#2418)', () => {
     });
     mount(parcel({ closedAt: '2026-09-04T14:32:00Z' }), { reopenParcel });
 
-    await user.click(await screen.findByRole('button', { name: /reopen this box/i }));
+    await reopenThroughDialog(user);
 
     expect(await screen.findByText(/there is nothing to reopen/i)).toBeInTheDocument();
   });
@@ -1142,10 +1151,10 @@ describe('BenchParcelView (#2418)', () => {
           ],
         })
       );
-      expect(await screen.findByTestId('bench-bundle-header')).toHaveTextContent('Bundle: Zestaw poranny');
-      expect(screen.getByTestId('bench-bundle-progress')).toHaveTextContent('1 of 3 in the box');
+      expect(await screen.findByTestId('bench-bundle-header')).toHaveTextContent('Zestaw poranny');
+      expect(screen.getByTestId('bench-bundle-progress')).toHaveTextContent('1/2');
       // Both components sit before the ordinary line.
-      const ids = screen.getAllByTestId('bench-parcel-line').map((el) => el.getAttribute('data-line-id'));
+      const ids = screen.getAllByTestId('bench-box-line').map((el) => el.getAttribute('data-line-id'));
       expect(ids).toEqual(['a', 'b', 'solo']);
     });
 

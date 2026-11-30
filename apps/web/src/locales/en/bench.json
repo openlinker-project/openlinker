@@ -406,6 +406,7 @@
       "closeList": "Back to the box",
       "closeSheet": "Close",
       "inBox": "{packed}/{total} in the box",
+      "inBoxShort": "in the box",
       "itemOf": "Item {index} of {total}",
       "itemsHeading": "Items in this box",
       "keepScanning": "Keep scanning - the camera stays open until this item is done.",
@@ -683,6 +684,7 @@
     },
     "closed": {
       "backList": "Back to the list",
+      "clickToPrint": "click to print",
       "dimsLink": "Different size or weight? Change it",
       "dispatch": "Box closed. Dispatch takes care of the label",
       "docInProgress": "being issued…",
@@ -896,7 +898,7 @@
       "title": "This bench"
     },
     "shipBy": "ship by {time}",
-    "shipIn": " · in {rel}",
+    "shipIn": " · {rel}",
     "sound": {
       "all": "all",
       "aria": "Sound: {mode}",

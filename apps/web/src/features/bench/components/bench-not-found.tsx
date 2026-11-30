@@ -12,6 +12,7 @@ import { useState, type ReactElement } from 'react';
 
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
+import { BenchIcon } from './bench-icons';
 import type { BenchShelfRule } from '../lib/bench-shelf-rule';
 
 export interface BenchNotFoundProps {
@@ -48,6 +49,7 @@ export function BenchNotFound({
           setOpen(true);
         }}
       >
+        <BenchIcon.Alert size={14} />
         {copy.link[rule]}
       </button>
       <ConfirmDialog

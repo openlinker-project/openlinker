@@ -34,9 +34,11 @@ export interface BenchNoBoxProps {
   readonly onOpenParcel: (workId: string) => void;
   /** Narrow the queue's search to this text (several parcels matched). */
   readonly onNarrow: (search: string) => void;
+  /** Phone and tablet: the queue is the page, so only the scan dock and the open prompt render. */
+  readonly dockOnly?: boolean;
 }
 
-export function BenchNoBox({ onOpenParcel, onNarrow }: BenchNoBoxProps): ReactElement {
+export function BenchNoBox({ onOpenParcel, onNarrow, dockOnly = false }: BenchNoBoxProps): ReactElement {
   const copy = useMessages('bench').stage;
   const workQuery = useBenchWorkQuery();
   const works: readonly BenchWork[] = workQuery.data?.works ?? [];
@@ -108,6 +110,71 @@ export function BenchNoBox({ onOpenParcel, onNarrow }: BenchNoBoxProps): ReactEl
   };
   const due = pick === null ? null : describeQueueDeadline(pick.work.dispatchByAt, new Date());
 
+  const pickNode = pick === null ? null : (
+        <div
+      className="bench-pick"
+      role="alertdialog"
+      aria-labelledby="bench-pick-title"
+      data-testid="bench-open-prompt"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          setPick(null);
+        }
+      }}
+    >
+      <p className="bench-eyebrow">{interpolate(copy.nobox.found, { code: pick.code })}</p>
+      <h2 id="bench-pick-title">
+        {interpolate(copy.nobox.openQ, { ref: pick.work.orderReference })}
+      </h2>
+      <p className="bench-pick__row">
+        {pick.work.buyerName === null ? null : <>{pick.work.buyerName} · </>}
+        {interpolate(copy.nobox.units, { n: pick.work.unitsToVerify })}
+        {due === null || due.time === '' ? null : (
+          <> · {interpolate(copy.shipBy, { time: due.time })}</>
+        )}
+      </p>
+      <span className="bench-pick__acts">
+        <button
+          type="button"
+          className="bench-btn bench-btn--primary bench-btn--lg"
+          autoFocus
+          onClick={open}
+        >
+          {copy.nobox.open}
+          <kbd className="bench-kbd">{copy.keys.enter}</kbd>
+        </button>
+        <button
+          type="button"
+          className="bench-btn bench-btn--ghost"
+          onClick={() => {
+            setPick(null);
+          }}
+        >
+          {copy.nobox.cancel}
+          <kbd className="bench-kbd">{copy.keys.esc}</kbd>
+        </button>
+      </span>
+    </div>
+  );
+
+  if (dockOnly) {
+    return (
+      <>
+        {pickNode}
+        <BenchAnswerRow answer={answer} pending={0} />
+        <IdleDock
+          offline={offline}
+          onRead={(value) => {
+            read(value, false);
+          }}
+          problemOpen={camProblem}
+          setProblemOpen={setCamProblem}
+        />
+      </>
+    );
+  }
+
   return (
     <section className="bench-stage bench-nobox" aria-labelledby="bench-nobox-title" data-testid="bench-no-box">
       {pick === null && queueEmpty && workQuery.data !== undefined ? (
@@ -124,51 +191,7 @@ export function BenchNoBox({ onOpenParcel, onNarrow }: BenchNoBoxProps): ReactEl
           <p className="bench-nobox__p">{copy.nobox.body}</p>
         </>
       ) : (
-        <div
-          className="bench-pick"
-          role="alertdialog"
-          aria-labelledby="bench-pick-title"
-          data-testid="bench-open-prompt"
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              event.stopPropagation();
-              setPick(null);
-            }
-          }}
-        >
-          <p className="bench-eyebrow">{interpolate(copy.nobox.found, { code: pick.code })}</p>
-          <h2 id="bench-pick-title">
-            {interpolate(copy.nobox.openQ, { ref: pick.work.orderReference })}
-          </h2>
-          <p className="bench-pick__row">
-            {pick.work.buyerName === null ? null : <>{pick.work.buyerName} · </>}
-            {interpolate(copy.nobox.units, { n: pick.work.unitsToVerify })}
-            {due === null || due.time === '' ? null : (
-              <> · {interpolate(copy.shipBy, { time: due.time })}</>
-            )}
-          </p>
-          <span className="bench-pick__acts">
-            <button
-              type="button"
-              className="bench-btn bench-btn--primary bench-btn--lg"
-              autoFocus
-              onClick={open}
-            >
-              {copy.nobox.open}
-              <kbd className="bench-kbd">{copy.keys.enter}</kbd>
-            </button>
-            <button
-              type="button"
-              className="bench-btn bench-btn--ghost"
-              onClick={() => {
-                setPick(null);
-              }}
-            >
-              {copy.nobox.cancel}
-              <kbd className="bench-kbd">{copy.keys.esc}</kbd>
-            </button>
-          </span>
-        </div>
+        pickNode
       )}
       <BenchAnswerRow answer={answer} pending={0} />
       <BenchScanLine
@@ -181,7 +204,7 @@ export function BenchNoBox({ onOpenParcel, onNarrow }: BenchNoBoxProps): ReactEl
         tape={tape}
         idleText={copy.nobox.idle}
       />
-      {phone ? (
+      {phone && !dockOnly ? (
         <IdleDock
           offline={offline}
           onRead={(value) => {

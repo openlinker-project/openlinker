@@ -74,20 +74,17 @@
  *
  * @module apps/web/src/features/bench/components
  */
-import { Fragment, useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
-import { bundleBlockingClose, bundleGroups, clusterBundleLines } from '../lib/bench-bundle-groups';
+import { bundleBlockingClose } from '../lib/bench-bundle-groups';
 
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
 import { ApiError } from '../../../shared/api/api-error';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { formatAbsoluteTime } from '../../../shared/format/format-date';
-import { formatAmount } from '../../../shared/format/format-amount';
 import type { BenchParcel, BenchParcelLine } from '../api/bench-parcel.types';
 import { usePermission } from '../../../shared/auth/use-permission';
 import { useBenchInteractive } from '../hooks/use-bench-interactive';
-import { vt } from '../lib/bench-view-transition';
+import { toNoticeRows } from '../lib/bench-notice-rows';
+import { ShippingNoticeList } from '../../orders';
 import { useBenchWorkQuery } from '../hooks/use-bench-work-query';
 import { BenchBoxSkeleton } from './bench-parcel-skeleton';
 import { useBenchParcelQuery } from '../hooks/use-bench-parcel-query';
@@ -105,7 +102,6 @@ import { useBenchReopenMutation } from '../hooks/use-bench-reopen-mutation';
 import { useBenchUndoMutation } from '../hooks/use-bench-undo-mutation';
 import { useBenchVerifyMutation } from '../hooks/use-bench-verify-mutation';
 import { useScannerInput } from '../hooks/use-scanner-input';
-import { describeBenchDeadline } from '../lib/bench-work-presentation';
 import {
   benchLineState,
   describeParcelRefusal,
@@ -116,19 +112,14 @@ import {
   parcelTotals,
 } from '../lib/bench-parcel-presentation';
 import { distinguishingAttributeKeys } from '../../../shared/lib/variant-attributes';
-import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
+import { interpolate, useMessages } from '../../../shared/i18n';
 import {
-  isBenchAudioMuted,
   playScanSound,
-  setBenchAudioMuted,
   type ScanSoundKind,
 } from '../lib/bench-scan-sound';
 import { matchScanToParcelLine, outstandingScanCodes } from '../lib/parcel-scan-match';
 import { beginGesture, settleGesture } from '../lib/scanner-gesture-log';
-import { BenchActivityPanel } from './bench-activity-panel';
-import { BenchCompletionPanel } from './bench-completion-panel';
 import { BenchIcon } from './bench-icons';
-import { BenchCopyButton } from './bench-copy-button';
 import { BenchDocumentsPanel } from './bench-documents';
 import { BenchBuyerNote } from './bench-buyer-note';
 import { BenchOfficeNotes } from './bench-office-notes';
@@ -154,19 +145,12 @@ import { BenchStage } from './bench-stage';
 import { useBenchTickStepMutation } from '../hooks/use-bench-tick-step-mutation';
 import { makeAnswer, type BenchAnswer } from '../lib/bench-answer';
 import { useBenchSourceChangeTakenOutMutation } from '../hooks/use-bench-source-change-taken-out-mutation';
-import { BenchParcelLineRow } from './bench-parcel-line';
 import { BenchScanDock } from './bench-scan-dock';
 
 export interface BenchParcelProps {
   readonly workId: string;
   /** Leaving this box. The bench's only exit from the parcel, per story C2. */
   readonly onClose: () => void;
-  /**
-   * Opens the work list (mobile-first rebuild, #3401). On a compact bench the
-   * rail is a sheet rather than a pane beside this one, so the dock needs a
-   * way to summon it. Absent on desktop, where the rail is always on screen.
-   */
-  readonly onSwitchParcel?: () => void;
   /** Opens another parcel (after "done" under the `nextMine` / `nextFree` rule, #4394). */
   readonly onOpenParcel?: (workId: string) => void;
 }
@@ -188,12 +172,9 @@ type ScanNotice = { readonly seq: number } & (
 export function BenchParcelView({
   workId,
   onClose,
-  onSwitchParcel,
   onOpenParcel,
 }: BenchParcelProps): ReactElement {
   const copy = useMessages('bench').parcel;
-  const plural = usePlural();
-  const format = useFormat();
   const query = useBenchParcelQuery(workId);
   const verify = useBenchVerifyMutation();
   const reopen = useBenchReopenMutation();
@@ -239,35 +220,15 @@ export function BenchParcelView({
   // A3. False while the idle lock covers the bench.
   const interactive = useBenchInteractive();
 
-  const [notice, setNotice] = useState<ScanNotice | null>(null);
+  const [, setNotice] = useState<ScanNotice | null>(null);
   const [interrupted, setInterrupted] = useState<string | null>(null);
   const [reopenNotice, setReopenNotice] = useState<string | null>(null);
-  const [undoNotice, setUndoNotice] = useState<string | null>(null);
-  const [muted, setMuted] = useState(() => isBenchAudioMuted());
-  /**
-   * The mockup's `Group by location`, renamed for what it does here: it sorts
-   * THIS parcel's own items by bin. Deliberately not a picking route across
-   * several orders, which is what most tools mean by the phrase — the note
-   * beside the control says so, because the difference matters to a packer
-   * who has used one of those tools.
-   */
-  const [groupByBin, setGroupByBin] = useState(false);
-  /**
-   * Which line the scan surface is counting into (#3401).
-   *
-   * `null` means "whichever is next", which is what the desktop hero has
-   * always shown. The compact bench's accordion lets a packer PICK one
-   * instead - a box where the next unscanned item is not the one in their
-   * hand is the ordinary case on a phone, where they are walking a shelf
-   * rather than working a laid-out tote.
-   *
-   * Cleared the moment the picked line is satisfied, so the surface falls
-   * back to "whichever is next" rather than parking on a finished item.
-   */
-  const [pickedLineId, setPickedLineId] = useState<string | null>(null);
+  const [, setUndoNotice] = useState<string | null>(null);
+  const [pickedLineId] = useState<string | null>(null);
   const layout = useBenchLayout();
   const stationLayout = useBenchStationLayout();
   const boxSlot = useBenchBoxSlot();
+  const inlineBoxRef = useRef<HTMLDivElement | null>(null);
   const workList = useBenchWorkQuery();
   const seed = workList.data?.works.find((row) => row.workId === workId);
   const stageCopy = useMessages('bench').stage;
@@ -878,21 +839,7 @@ export function BenchParcelView({
         .catch(() => undefined);
     }
   };
-  /**
-   * A COPY, sorted — never a mutation of `parcel.lines`, which is the query
-   * cache's own array. A line with no bin sorts last rather than first, so
-   * turning the control on never buries the items that do have one.
-   */
-  // #3624 - components of one bundle stay together whichever order was chosen.
-  const orderedLines = clusterBundleLines(
-    groupByBin
-      ? [...parcel.lines].sort((a, b) => (a.binCode ?? '\uffff').localeCompare(b.binCode ?? '\uffff'))
-      : parcel.lines,
-  );
-  const bundleGroupByLine = new Map(bundleGroups(parcel.lines).map((group) => [group.lineId, group]));
   const blockingBundle = bundleBlockingClose(parcel.lines);
-  const progressPercent =
-    totals.required === 0 ? 100 : Math.round((totals.verified / totals.required) * 100);
   /**
    * Computed once for the whole box, never per row: which attribute actually
    * tells these items apart is a fact about the box's contents. See
@@ -900,16 +847,6 @@ export function BenchParcelView({
    * print — the demo catalogue sends three attributes identical on every line.
    */
   const distinguishingAttributes = distinguishingAttributeKeys(parcel.lines);
-  /**
-   * Whether ANY line in this box has a bin. `binCode` is real and
-   * operator-authored (#3402), but an install that has never entered one
-   * renders an empty Location column on every row and a "Group by bin"
-   * checkbox that regroups nothing — a heading promising information that is
-   * not coming, and a control that cannot do anything. Both come back the
-   * moment a single bin is set.
-   */
-  const hasBins = parcel.lines.some((line) => line.binCode !== null);
-  const deadline = describeBenchDeadline(parcel.dispatchByAt);
   const isDesktop = layout === 'desktop';
   // With the page's right column available the box (lines, documents, history)
   // renders there; otherwise (compact layouts, a pane mounted alone) it stays
@@ -930,118 +867,12 @@ export function BenchParcelView({
           {copy.preview.body}
         </Alert>
       )}
-      {isDesktop ? (
-        <BenchOrderHeader
-          parcel={parcel}
-          state={orderState}
-          phone={false}
-          onBack={onClose}
-        />
-      ) : (
-      <>
-      <header className="bench-parcel__header">
-        <div className="bench-parcel__identity">
-          <span className="bench-parcel__field-label">{copy.header.orderLabel}</span>
-          <span className="bench-parcel__reference">
-            {parcel.orderReference}
-            <BenchCopyButton
-              value={parcel.orderReference}
-              what={copy.copy.orderReference}
-            />
-          </span>
-        </div>
-        {parcel.buyerName === null ? null : (
-          <div className="bench-parcel__identity">
-            <span className="bench-parcel__field-label">{copy.header.buyerLabel}</span>
-            <span className="bench-parcel__buyer">{parcel.buyerName}</span>
-          </div>
-        )}
-        {/* D3. Always shown, on every state — never conditional like the
-            fields below it. Rendered as a FIELD (#3418), matching the
-            mockup's own Order/Buyer/Parcel/Total/Carrier/Ship-by row, rather
-            than the badge it was before; the parcel-index STATUS pill is the
-            state signal now, so a badge here would duplicate that role. */}
-        <div className="bench-parcel__identity">
-          <span className="bench-parcel__field-label">{copy.header.parcelLabel}</span>
-          <span>{interpolate(copy.header.parcelOf, { index: parcel.parcelIndex, total: parcel.parcelTotal })}</span>
-        </div>
-        {/* #3409 (epic #3401) — a deliberate PII-exclusion reversal. */}
-        {parcel.totalAmount === null ? null : (
-          <div className="bench-parcel__identity">
-            <span className="bench-parcel__field-label">{copy.header.totalLabel}</span>
-            <span className="bench-parcel__total">
-              {formatAmount(parcel.totalAmount, parcel.currency ?? undefined)}
-            </span>
-          </div>
-        )}
-        {parcel.carrierName === null ? null : (
-          <div className="bench-parcel__identity">
-            <span className="bench-parcel__field-label">{copy.header.carrierLabel}</span>
-            <span>{parcel.carrierName}</span>
-          </div>
-        )}
-        {parcel.dispatchByAt === null ? null : (
-          <div className="bench-parcel__identity">
-            <span className="bench-parcel__field-label">
-              {copy.header.dispatchByLabel}
-            </span>
-            {/* The CLOCK TIME, as the mockup shows it — a packer reads this
-                against the clock on the wall — AND how long is left, which
-                used to live only in a `title`. This is a touch kiosk with no
-                hover, so a tooltip is unreachable here; the mockup's own round-3
-                note ("every tooltip-only hint moved onto the screen as visible
-                text") is the rule being followed. Without it the head read
-                `5:44 AM` while the row the packer had just left read
-                `Past its deadline` — two surfaces, one parcel, no way to tell
-                from this one that the time had already gone. */}
-            <span className="bench-parcel__ship-by">
-              <span className="mono">{formatAbsoluteTime(parcel.dispatchByAt)}</span>
-              {deadline.remaining === null ? null : (
-                <span
-                  className={`bench-parcel__ship-by-remaining bench-parcel__ship-by-remaining--${
-                    deadline.level ?? 'ok'
-                  }`}
-                >
-                  {deadline.remaining}
-                </span>
-              )}
-            </span>
-          </div>
-        )}
-        <div className="bench-parcel__header-spacer" />
-        {/* Grouped so the pill and the exit wrap TOGETHER — split across two
-            rows, "Back to the list" sat alone under the fields. */}
-        <div className="bench-parcel__header-trailing">
-          {/* #3418 — the order-head's own status pill. `pulse` only on the
-            genuinely in-progress state, matching the mockup's own
-            `status-badge--pulse`; a held/cancelled/packed box is a settled
-            fact, not something happening right now. */}
-          {parcel.refusal === 'held' ? (
-            <StatusBadge tone="error" withDot>
-              {copy.header.statusHeld}
-            </StatusBadge>
-          ) : parcel.refusal === 'cancelled' ? (
-            <StatusBadge tone="neutral" withDot>
-              {copy.header.statusCancelled}
-            </StatusBadge>
-          ) : closed ? (
-            <StatusBadge tone="success" withDot>
-              {copy.header.statusPacked}
-            </StatusBadge>
-          ) : (
-            <StatusBadge tone="warning" pulse>
-              {copy.header.statusInProgress}
-            </StatusBadge>
-          )}
-          <Button tone="ghost" onClick={onClose}>
-            {copy.header.backAction}
-          </Button>
-        </div>
-      </header>
-
-      <p className="bench-parcel__scope">{copy.header.thisBoxOnly}</p>
-      </>
-      )}
+      <BenchOrderHeader
+        parcel={parcel}
+        state={orderState}
+        phone={layout === 'phone'}
+        onBack={onClose}
+      />
 
       {/* #3406 — advisory, and deliberately `info` rather than `warning`: two
           packers on one box is a normal, supported situation, and a tone that
@@ -1063,7 +894,7 @@ export function BenchParcelView({
           next, with the visible scan field. Derived, never stored — see
           `BenchParcelHero`'s own docblock. Absent once every line is in,
           because there is no next item to put in front of the packer. */}
-      {heroLine === undefined || !isDesktop || !canWrite ? null : (
+      {heroLine === undefined || !canWrite ? null : (
         <BenchStage
           line={heroLine}
           lines={parcel.lines}
@@ -1072,7 +903,17 @@ export function BenchParcelView({
           pending={inFlight[heroLine.workLineId] ?? 0}
           offline={reachability.unreachable}
           blocked={interrupted !== null || refused}
-        >
+          onConfirm={
+            closed || refused
+              ? undefined
+              : () => {
+                  sequence.current += 1;
+                  const gesture = beginGesture(heroLine.workLineId, Date.now());
+                  submit(heroLine, gesture.gestureId, sequence.current);
+                }
+          }
+          info={
+            <>
           <BenchPackingSteps
             steps={heroLine.packingSteps ?? []}
             disabled={reachability.unreachable || refused}
@@ -1123,6 +964,9 @@ export function BenchParcelView({
               );
             }}
           />
+            </>
+          }
+        >
           <BenchAnswerRow answer={answer} pending={totalInFlight} />
           <BenchScanLine
             inputRef={fieldRef}
@@ -1133,7 +977,8 @@ export function BenchParcelView({
             paused={closed || refused}
             scannerSeen={scannerSeen}
             tape={tape}
-            showActions={!closed && !refused}
+            compact={layout === 'phone'}
+            showActions={!closed && !refused && layout === 'desktop'}
             canConfirm
             onConfirm={() => {
               sequence.current += 1;
@@ -1145,42 +990,6 @@ export function BenchParcelView({
             onUndo={closed ? undefined : undoLastScan}
           />
         </BenchStage>
-      )}
-
-      {/* The mockup's `.progress-block`. The BAR is an addition to the words
-          beside it, never their replacement — deleting this whole block
-          leaves the count on screen and the surface correct. */}
-      {isDesktop ? null : (
-      <div className="bench-parcel__progress-block">
-        <div className="bench-parcel__progress-top">
-          <span>{interpolate(copy.header.progress, { verified: totals.verified, required: totals.required })}</span>
-          <span className="mono">{format.percent(progressPercent / 100)}</span>
-        </div>
-        <div
-          className="bench-parcel__progress-track"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={totals.required}
-          aria-valuenow={totals.verified}
-          aria-label={interpolate(copy.header.progress, { verified: totals.verified, required: totals.required })}
-        >
-          <div
-            className="bench-parcel__progress-fill"
-            style={{ width: `${String(progressPercent)}%` }}
-          />
-        </div>
-      </div>
-
-      )}
-
-      {undoNotice === null || isDesktop ? null : (
-        <p
-          className="bench-parcel__undo-notice"
-          role="status"
-          data-testid="bench-parcel-undo-notice"
-        >
-          {undoNotice}
-        </p>
       )}
 
       {/* H2's running answer to "did that count?". POLITE, and carrying only
@@ -1265,55 +1074,7 @@ export function BenchParcelView({
         </Alert>
       )}
 
-      {notice === null || isDesktop ? null : (
-        <Alert
-          tone="error"
-          title={
-            notice.kind === 'wrong-item'
-              ? copy.verify.wrongItemTitle
-              : notice.kind === 'failed'
-                ? copy.inFlight.unresolvedTitle
-                : notice.kind === 'unreachable'
-                  ? copy.unreachable.refusedTitle
-                  : copy.verify.overPackedBadge
-          }
-          action={
-            <Button
-              tone="secondary"
-              onClick={() => {
-                setNotice(null);
-              }}
-            >
-              {copy.verify.dismissAction}
-            </Button>
-          }
-        >
-          {notice.kind === 'wrong-item' ? (
-            <>
-              {notice.expected.length === 0
-                ? interpolate(copy.verify.wrongItemBody.nothingLeft, { scanned: notice.scanned })
-                : interpolate(copy.verify.wrongItemBody.waiting, {
-                    scanned: notice.scanned,
-                    expected: format.list(notice.expected, 'unit'),
-                  })}{' '}
-              <span className="bench-parcel__scanned">
-                {copy.verify.scannedLabel}: <code>{notice.scanned}</code>
-              </span>
-            </>
-          ) : notice.kind === 'failed' ? (
-            // Names WHICH scan, because with several gestures in flight a bare
-            // "that did not go through" leaves the packer unable to tell which
-            // one — the state H2 forbids.
-            interpolate(copy.inFlight.unresolved, { name: notice.lineName })
-          ) : notice.kind === 'unreachable' ? (
-            copy.unreachable.refusedBody
-          ) : (
-            notice.message
-          )}
-        </Alert>
-      )}
-
-      {closed && boxInColumn ? (
+      {closed ? (
         <BenchClosed
           parcel={parcel}
           workId={workId}
@@ -1326,270 +1087,112 @@ export function BenchParcelView({
           afterDone={parcel.packingPolicy?.afterDone}
           onCompleted={afterDone}
         />
-      ) : closed ? (
-        <div className="bench-parcel__closed" data-testid="bench-parcel-closed">
-          <h2 className="bench-parcel__closed-title">{copy.closed.title}</h2>
-          <p className="bench-parcel__closed-summary">
-            {interpolate(copy.closed.summary, {
-              orderReference: parcel.orderReference,
-              index: parcel.parcelIndex,
-              total: parcel.parcelTotal,
-            })}
-          </p>
-          <p>{plural(totals.verified, copy.closed.body)}</p>
-          <p className="bench-parcel__closed-next">{copy.closed.next}</p>
+      ) : null}
 
-          {/* Pack-bench completion — the second, explicit act after a box
-              closes. See `BenchCompletionPanel`'s own docblock: this is a
-              genuine write with a genuine control, distinct from the
-              no-commit rule above, which is about the box's CONTENTS having
-              nothing to press rather than about this later question. */}
-          {canWrite ? <BenchCompletionPanel workId={workId} parcel={parcel} /> : null}
-
-          {reopenNotice === null ? null : <Alert tone="warning">{reopenNotice}</Alert>}
-
-          {/* E6. The only correction path this surface has, because auto-close
-              removed the pause a mistake would have been caught in. */}
-          {canWrite ? (
-            <Button
-              tone="secondary"
-              disabled={reopen.isPending}
-              onClick={() => {
-                setReopenNotice(null);
-                reopen.mutate(
-                  { workId, expectedVersion: parcel.version },
-                  {
-                    onSuccess: (result) => {
-                      setReopenNotice(
-                        result.outcome === 'refused'
-                          ? describeReopenRefusal(result.reason)
-                          : copy.closed.reopenedNotice
-                      );
-                    },
-                    onError: () => {
-                      setReopenNotice(copy.closed.reopenFailed);
-                    },
-                  }
-                );
-              }}
-            >
-              {copy.closed.reopenAction}
-            </Button>
-          ) : null}
-          {canWrite ? (
-            <p className="bench-parcel__reopen-hint">{copy.closed.reopenHint}</p>
-          ) : null}
-        </div>
-      ) : boxInColumn ? null : (
-        <div className="bench-parcel__lines-wrap">
-          {/* The mockup's `.lines-wrap__head` plus its column labels. Labels
-              are `aria-hidden`: each row already carries its own words, so a
-              screen reader reading six column headings before every line
-              would say each fact twice. */}
-          <div className="bench-parcel__lines-caption">
-            <span>{copy.lines.allItemsCaption}</span>
-            {hasBins ? (
-              <label className="bench-parcel__group-by">
-                <input
-                  type="checkbox"
-                  checked={groupByBin}
-                  onChange={(event) => {
-                    setGroupByBin(event.target.checked);
-                  }}
-                />
-                {copy.lines.groupByLocationLabel}
-              </label>
-            ) : null}
-          </div>
-          {hasBins ? (
-            <p className="bench-parcel__lines-note">{copy.lines.groupByLocationNote}</p>
-          ) : null}
-          <div
-            className={`bench-parcel__lines-head${hasBins ? '' : ' bench-parcel__lines-head--no-bins'}`}
-            aria-hidden="true"
-          >
-            <span />
-            <span>{copy.lines.colItem}</span>
-            <span>{copy.lines.colIdentifiers}</span>
-            {hasBins ? <span>{copy.lines.colLocation}</span> : <span />}
-            <span className="bench-parcel__lines-head-right">
-              {copy.lines.colScanned}
-            </span>
-            <span className="bench-parcel__lines-head-right">
-              {copy.lines.colStatus}
-            </span>
-            <span />
-          </div>
-          {/* #3624 - the only thing keeping the parcel open is a bundle with a
-              component missing. The box still closes by itself on the system's
-              count; this says why it has not, in plain words. */}
-          {blockingBundle === null ? null : (
-            <Alert
-              tone="warning"
-              title={bundleCopy.bench.missingTitle}
-              data-testid="bench-component-missing-alert"
-            >
-              <span data-testid="bench-missing-detail">
-                {interpolate(bundleCopy.bench.missingDetail, {
-                  name: blockingBundle.name ?? bundleCopy.bench.bundleFallbackName,
-                  total: blockingBundle.lines.length,
-                  done: blockingBundle.lines.length - blockingBundle.missingNames.length,
-                  missing: blockingBundle.missingNames.join(', '),
-                })}
-              </span>
-            </Alert>
-          )}
-          <ul className="bench-parcel__lines" data-testid="bench-lines">
-            {orderedLines.map((line, lineIndex) => (
-              <Fragment key={line.workLineId}>
-                {line.bundle && orderedLines[lineIndex - 1]?.bundle?.lineId !== line.bundle.lineId ? (
-                  <li
-                    className="bench-parcel__bundle-head"
-                    data-testid="bench-bundle-group"
-                    style={{ listStyle: 'none', padding: 'var(--space-2) var(--space-3)', background: 'var(--bg-surface-muted)', display: 'flex', gap: 'var(--space-3)', alignItems: 'center' }}
-                  >
-                    <span data-testid="bench-bundle-header">
-                      {interpolate(bundleCopy.bench.bundleHeader, {
-                        name: line.bundle.name ?? bundleCopy.bench.bundleFallbackName,
-                      })}
-                    </span>
-                    <span className="text-muted" data-testid="bench-bundle-progress">
-                      {interpolate(bundleCopy.bench.bundleProgress, {
-                        done: bundleGroupByLine.get(line.bundle.lineId)?.done ?? 0,
-                        total: bundleGroupByLine.get(line.bundle.lineId)?.total ?? 0,
-                      })}
-                    </span>
-                  </li>
-                ) : null}
-              <BenchParcelLineRow
-                key={line.workLineId}
-                line={line}
+      {boxInColumn && boxSlot !== null ? (
+        createPortal(
+          <BenchBoxSide
+                workId={workId}
+                lines={parcel.lines}
+                activeId={heroLine?.workLineId ?? null}
                 distinguishingAttributes={distinguishingAttributes}
-                hasBins={hasBins}
-                open={!refused && canWrite}
-                pendingCount={inFlight[line.workLineId] ?? 0}
-                unreachable={reachability.unreachable}
-                // E4 sends exactly what a scan sends, through the SAME mint. The
-                // id therefore has the identical shape, and the request the
-                // identical body — D20 by construction rather than by discipline.
-                onConfirm={(target) => {
+                canConfirm={canWrite && !closed && !refused}
+                pendingByLine={inFlight}
+              onConfirmLine={(target) => {
                   sequence.current += 1;
                   const gesture = beginGesture(target.workLineId, Date.now());
                   submit(target, gesture.gestureId, sequence.current);
                 }}
-              />
-              </Fragment>
-            ))}
-          </ul>
+              >
+                {parcel.isGiftOrder === true ? (
+                  <div className="bench-giftflag" data-testid="bench-gift-flag">
+                    <BenchIcon.Gift size={16} />
+                    <span>
+                      <b>{stageCopy.closed.giftFlagTitle}</b>
+                      <small>{stageCopy.closed.giftFlagBody}</small>
+                    </span>
+                  </div>
+                ) : null}
+                {blockingBundle === null ? null : (
+                  <Alert tone="warning" title={bundleCopy.bench.missingTitle}>
+                    {interpolate(bundleCopy.bench.missingDetail, {
+                      name: blockingBundle.name ?? bundleCopy.bench.bundleFallbackName,
+                      total: blockingBundle.lines.length,
+                      done: blockingBundle.lines.length - blockingBundle.missingNames.length,
+                      missing: blockingBundle.missingNames.join(', '),
+                    })}
+                  </Alert>
+                )}
+                {canWrite ? (
+                  <div className="bench-sys">
+                    <h3 className="bench-h">{stageCopy.box.labelDoc}</h3>
+                    <BenchDocumentsPanel
+                      workId={workId}
+                      unitsPacked={totals.verified}
+                      closed={closed}
+                      route={parcel.route}
+                    />
+                  </div>
+                ) : null}
+                {canWrite && toNoticeRows(parcel).length > 0 ? (
+                  <div className="bench-sys" data-testid="bench-box-notice">
+                    <ShippingNoticeList entries={toNoticeRows(parcel)} showErrorDetail={false} />
+                  </div>
+                ) : null}
+              </BenchBoxSide>,
+          boxSlot
+        )
+      ) : boxInColumn ? null : (
+        <div className="bench-inline-box" data-testid="bench-inline-box" ref={inlineBoxRef}>
+          <BenchBoxSide
+                workId={workId}
+                lines={parcel.lines}
+                activeId={heroLine?.workLineId ?? null}
+                distinguishingAttributes={distinguishingAttributes}
+                canConfirm={canWrite && !closed && !refused}
+                onConfirmLine={(target) => {
+                  sequence.current += 1;
+                  const gesture = beginGesture(target.workLineId, Date.now());
+                  submit(target, gesture.gestureId, sequence.current);
+                }}
+              >
+                {parcel.isGiftOrder === true ? (
+                  <div className="bench-giftflag" data-testid="bench-gift-flag">
+                    <BenchIcon.Gift size={16} />
+                    <span>
+                      <b>{stageCopy.closed.giftFlagTitle}</b>
+                      <small>{stageCopy.closed.giftFlagBody}</small>
+                    </span>
+                  </div>
+                ) : null}
+                {blockingBundle === null ? null : (
+                  <Alert tone="warning" title={bundleCopy.bench.missingTitle}>
+                    {interpolate(bundleCopy.bench.missingDetail, {
+                      name: blockingBundle.name ?? bundleCopy.bench.bundleFallbackName,
+                      total: blockingBundle.lines.length,
+                      done: blockingBundle.lines.length - blockingBundle.missingNames.length,
+                      missing: blockingBundle.missingNames.join(', '),
+                    })}
+                  </Alert>
+                )}
+                {canWrite ? (
+                  <div className="bench-sys">
+                    <h3 className="bench-h">{stageCopy.box.labelDoc}</h3>
+                    <BenchDocumentsPanel
+                      workId={workId}
+                      unitsPacked={totals.verified}
+                      closed={closed}
+                      route={parcel.route}
+                    />
+                  </div>
+                ) : null}
+                {canWrite && toNoticeRows(parcel).length > 0 ? (
+                  <div className="bench-sys" data-testid="bench-box-notice">
+                    <ShippingNoticeList entries={toNoticeRows(parcel)} showErrorDetail={false} />
+                  </div>
+                ) : null}
+              </BenchBoxSide>
         </div>
-      )}
-
-      {boxInColumn && boxSlot !== null
-        ? createPortal(
-            <BenchBoxSide
-              workId={workId}
-              lines={parcel.lines}
-              activeId={heroLine?.workLineId ?? null}
-              distinguishingAttributes={distinguishingAttributes}
-              canConfirm={canWrite && !closed && !refused}
-              onConfirmLine={(target) => {
-                sequence.current += 1;
-                const gesture = beginGesture(target.workLineId, Date.now());
-                submit(target, gesture.gestureId, sequence.current);
-              }}
-            >
-              {parcel.isGiftOrder === true ? (
-                <div className="bench-giftflag" data-testid="bench-gift-flag">
-                  <BenchIcon.Gift size={16} />
-                  <span>
-                    <b>{stageCopy.closed.giftFlagTitle}</b>
-                    <small>{stageCopy.closed.giftFlagBody}</small>
-                  </span>
-                </div>
-              ) : null}
-              {blockingBundle === null ? null : (
-                <Alert tone="warning" title={bundleCopy.bench.missingTitle}>
-                  {interpolate(bundleCopy.bench.missingDetail, {
-                    name: blockingBundle.name ?? bundleCopy.bench.bundleFallbackName,
-                    total: blockingBundle.lines.length,
-                    done: blockingBundle.lines.length - blockingBundle.missingNames.length,
-                    missing: blockingBundle.missingNames.join(', '),
-                  })}
-                </Alert>
-              )}
-              {canWrite ? (
-                <div className="bench-sys">
-                  <h3 className="bench-h">{stageCopy.box.labelDoc}</h3>
-                  <BenchDocumentsPanel
-                    workId={workId}
-                    unitsPacked={totals.verified}
-                    closed={closed}
-                    route={parcel.route}
-                  />
-                </div>
-              ) : null}
-            </BenchBoxSide>,
-            boxSlot
-          )
-        : null}
-
-      {boxInColumn ? null : (
-        <>
-      {/* Surface F, on EVERY state (#3401). It used to render only inside the
-          `closed` branch, so the paper that travels with the box was invisible
-          for the whole time the box was being filled — and the mockup shows
-          both doc cards beside the open parcel, because a packer prints the
-          invoice while they pack rather than after. The panel already states
-          per document whether it is ready, so an open box is never told a
-          label exists that does not — nor told an open box is closed. */}
-      {canWrite ? (
-        <BenchDocumentsPanel
-          workId={workId}
-          unitsPacked={totals.verified}
-          closed={closed}
-          route={parcel.route}
-        />
-      ) : null}
-
-      {/* #3411 (epic #3401). Rendered on every state — activity happened
-          throughout packing, not only once the box is open. */}
-      <BenchActivityPanel workId={workId} />
-
-      {/* E5's promise. Rendered while verifying, where the missing button is. */}
-      {closed || !canWrite ? null : (
-        <footer className="bench-parcel__footer">
-          <span>{copy.footer.noCommit}</span>
-          <span className="bench-parcel__footer-right">
-            {/* C4. Silencing the bench must not silence the screen — the mute
-                reaches `bench-scan-sound` and nothing else, so every refusal
-                still renders. `bench-scan-sound.test.tsx` compares the markup
-                with sound on and off and requires it identical. */}
-            <Button
-              tone="ghost"
-              onClick={() => {
-                const next = !muted;
-                setBenchAudioMuted(next);
-                setMuted(next);
-                // A short confirmation the packer can hear, so switching the
-                // sound ON tells them it works without waiting for a refusal.
-                // `confirm`, never a refusal signature: hearing the over-scan
-                // tone as a "sound is on" chirp is exactly what would stop it
-                // meaning "this box already has enough of these".
-                if (!next) playScanSound('confirm');
-              }}
-            >
-              {muted ? copy.audio.unmuteAction : copy.audio.muteAction}
-            </Button>
-            <span className="bench-parcel__audio-state">
-              {muted ? copy.audio.offLabel : copy.audio.onLabel}
-            </span>
-            <span>{copy.footer.scannerReady}</span>
-            <span>{copy.footer.keyboardHint}</span>
-          </span>
-        </footer>
-      )}
-
-        </>
       )}
 
       {/* The compact bench's own scan surface (#3401). It replaces the hero
@@ -1598,36 +1201,19 @@ export function BenchParcelView({
           could read differently. */}
       {layout === 'desktop' || !canWrite ? null : (
         <BenchScanDock
-          layout={layout}
-          lines={parcel.lines}
-          activeLine={heroLine}
+          packed={totals.verified}
+          total={totals.required}
           open={!closed && !refused}
+          closed={closed}
           unreachable={reachability.unreachable}
-          pendingCount={heroLine === undefined ? 0 : inFlight[heroLine.workLineId] ?? 0}
-          onSelectLine={(line) => {
-            vt(
-              'item',
-              () => {
-                setPickedLineId(line.workLineId);
-              },
-              {
-                source: () => document.querySelector<HTMLElement>('.bench-now .bench-plinth'),
-                target: () =>
-                  document.querySelector<HTMLElement>(`[data-line-id="${line.workLineId}"] .bench-plinth`),
-              }
-            );
-          }}
           onScanValue={(value) => {
             processScannedValue(value, null);
           }}
-          onConfirm={(target) => {
-            sequence.current += 1;
-            const gesture = beginGesture(target.workLineId, Date.now());
-            submit(target, gesture.gestureId, sequence.current);
-          }}
           onUndo={closed ? undefined : undoLastScan}
           undoing={undo.isPending}
-          onSwitchParcel={onSwitchParcel}
+          onShowBox={() => {
+            inlineBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
         />
       )}
     </section>

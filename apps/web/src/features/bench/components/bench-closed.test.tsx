@@ -136,7 +136,7 @@ describe('BenchClosed task rows (#4357)', () => {
     expect(screen.queryByText('PAR/16243')).toBeNull();
   });
 
-  it('should summarise the shipping notice outcomes', async () => {
+  it('should list every connection answer open beside the tasks for staff', async () => {
     mount(
       parcel({
         channels: [
@@ -147,7 +147,9 @@ describe('BenchClosed task rows (#4357)', () => {
       documents()
     );
 
-    expect(await screen.findByText(/1 of 2 accepted/i)).toBeInTheDocument();
+    const notice = await screen.findByTestId('bench-shipping-notice');
+    expect(notice.tagName).toBe('DIV');
+    expect(await screen.findByText(/accepted ✓/i)).toBeInTheDocument();
   });
 
   it('should name who packed the box in the sub line (#4372)', async () => {
