@@ -8,6 +8,7 @@ import { PosthogSettingsTile } from '../../features/posthog-settings/components/
 import { McpTokensTile } from '../../features/mcp-tokens/components/mcp-tokens-tile';
 import { SalesDocumentsTile } from '../../features/sales-documents';
 import { WhoDecidesTile } from '../../features/fulfillment-authority';
+import { PackingRulesTile } from '../../features/packing-rules';
 import { SourcingRulesTile } from '../../features/oms';
 import { ReleaseCenterRow, SyncPacingTile } from '../../features/settings';
 import { InventoryLocationsTile } from '../../features/inventory';
@@ -114,6 +115,8 @@ export function SettingsPage(): ReactElement {
       <SalesDocumentsTile key="documents" locked={locked} />,
       // Deliberately NOT locked for a read-only role - see `WhoDecidesTile`'s docblock.
       <WhoDecidesTile key="who" />,
+      // Also NOT locked: an operator and a viewer can read connections, so they can read the rules.
+      <PackingRulesTile key="packing" />,
       <OrderTagsSettingsTile key="tags" locked={locked} />,
       <BuyerEmailsTile key="emails" locked={locked} />,
       <BuyerDataTile key="buyer-data" locked={locked} />,

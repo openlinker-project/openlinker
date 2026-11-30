@@ -1,0 +1,54 @@
+{
+  "labelWhen": {
+    "accept": {
+      "hint": "Etykieta zwykle czeka gotowa, zanim ktoś otworzy paczkę. Przewoźnika wybierają reguły wysyłki, rozmiar i wagę ustawiasz niżej.",
+      "title": "Kupuj od razu po przyjęciu zamówienia"
+    },
+    "description": "Stanowisko samo nigdy nie kupuje etykiety, żeby awaria przewoźnika nie zatrzymała pakowania.",
+    "more": {
+      "box": "Karton (cm)",
+      "boxPlaceholder": "30 × 20 × 10",
+      "note": "Działa od następnego przyjętego zamówienia. Zamówienia już przyjęte nie dostaną etykiety same. Bez wagi albo wymiarów etykieta się nie kupi i zamówienie czeka na biuro.",
+      "size": "Gabaryt paczkomatu",
+      "sizeNone": "Wybierz",
+      "sizeOther": "Inny: {code}",
+      "weight": "Waga sztuki bez wagi w katalogu (g)"
+    },
+    "office": {
+      "hint": "Etykietę tworzy się przyciskiem „Wygeneruj etykietę” w zamówieniu. Pakowacz widzi ją, gdy już jest.",
+      "tag": "jak dziś",
+      "title": "Generuje ją biuro"
+    },
+    "problems": {
+      "box-invalid": "Karton to trzy liczby w cm, na przykład 30 × 20 × 10.",
+      "box-range": "Wymiar kartonu musi mieścić się między 0 a 500 cm.",
+      "weight-invalid": "Waga to liczba gramów większa od zera.",
+      "weight-required": "Podaj wagę sztuki, żeby włączyć kupowanie etykiet. Bez niej etykieta się nie kupi."
+    },
+    "saveFailed": "Nie udało się zapisać zasady. Poprzednia wartość zostaje.",
+    "title": "Etykieta przewoźnika"
+  },
+  "page": {
+    "back": "Ustawienia",
+    "connection": "Połączenie OMS",
+    "errorMessage": "Spróbuj ponownie za chwilę.",
+    "errorTitle": "Nie udało się wczytać połączeń",
+    "idleSave": "Zapisuje się od razu",
+    "lead": "Zasady stanowisk pakowania jednego połączenia OMS. Każda zasada mówi, od kiedy działa.",
+    "listLabel": "Zasady pakowania",
+    "loadingMessage": "Pobieramy połączenia OMS.",
+    "loadingTitle": "Wczytujemy zasady pakowania",
+    "noOmsAction": "Włącz pakowanie",
+    "noOmsBody": "Zasady pakowania należą do połączenia OMS. Najpierw włącz pakowanie.",
+    "noOmsTitle": "Pakowanie w OpenLinker nie jest jeszcze włączone",
+    "readOnly": "Widzisz zasady, ale zmienić je może tylko administrator.",
+    "retry": "Spróbuj ponownie",
+    "saved": "Zapisano {time}",
+    "title": "Pakowanie"
+  },
+  "tile": {
+    "description": "Jak pracują stanowiska pakowania: etykieta, wydruki przed zamknięciem, co dalej i brak produktu.",
+    "linkLabel": "Otwórz zasady pakowania",
+    "title": "Pakowanie"
+  }
+}

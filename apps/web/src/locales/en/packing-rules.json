@@ -1,0 +1,54 @@
+{
+  "labelWhen": {
+    "accept": {
+      "hint": "The label is usually ready before anyone opens the parcel. Delivery rules pick the carrier; set size and weight below.",
+      "title": "Buy as soon as the order is accepted"
+    },
+    "description": "The bench never buys the label itself, so a carrier outage never stops packing.",
+    "more": {
+      "box": "Box (cm)",
+      "boxPlaceholder": "30 × 20 × 10",
+      "note": "Applies from the next accepted order. Orders already accepted get no label by themselves. Without a weight or dimensions no label is bought and the order waits for the office.",
+      "size": "Locker size",
+      "sizeNone": "Choose",
+      "sizeOther": "Other: {code}",
+      "weight": "Unit weight when the catalogue has none (g)"
+    },
+    "office": {
+      "hint": "The label is made with “Generate a label” on the order. The packer sees it once it exists.",
+      "tag": "as today",
+      "title": "The office generates it"
+    },
+    "problems": {
+      "box-invalid": "The box is three numbers in cm, for example 30 × 20 × 10.",
+      "box-range": "A box side must be between 0 and 500 cm.",
+      "weight-invalid": "The weight is a number of grams above zero.",
+      "weight-required": "Enter a unit weight to turn label buying on. Without it no label is bought."
+    },
+    "saveFailed": "The rule could not be saved. The previous value stays.",
+    "title": "Carrier label"
+  },
+  "page": {
+    "back": "Settings",
+    "connection": "OMS connection",
+    "errorMessage": "Try again in a moment.",
+    "errorTitle": "Could not load the connections",
+    "idleSave": "Saves as you go",
+    "lead": "Rules for the pack benches of one OMS connection. Each rule says from when it applies.",
+    "listLabel": "Packing rules",
+    "loadingMessage": "Fetching the OMS connections.",
+    "loadingTitle": "Loading the packing rules",
+    "noOmsAction": "Turn packing on",
+    "noOmsBody": "Packing rules belong to an OMS connection. Turn packing on first.",
+    "noOmsTitle": "Packing in OpenLinker is not turned on yet",
+    "readOnly": "You can see the rules, but only an admin can change them.",
+    "retry": "Try again",
+    "saved": "Saved {time}",
+    "title": "Packing"
+  },
+  "tile": {
+    "description": "How the pack benches work: the label, printouts before closing, what comes next and a missing product.",
+    "linkLabel": "Open the packing rules",
+    "title": "Packing"
+  }
+}
