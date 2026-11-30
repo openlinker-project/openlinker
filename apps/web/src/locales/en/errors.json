@@ -42,6 +42,7 @@
     "BENCH_PACKER_UNIDENTIFIED": "Your session does not identify a packer. Sign in again.",
     "BENCH_PARCEL_NOT_FOUND": "This parcel is not available at this bench.",
     "BENCH_RECEIPT_NOT_FOUND": "This order has no receipt to open.",
+    "BENCH_SLIP_NOT_AVAILABLE": "This order is not a gift, so it has no packing slip.",
     "BULK_CURRENCY_MISMATCH": "A price in {overrideCurrency} does not match the batch currency {batchCurrency}.",
     "BULK_EAN_DUPLICATE": "The barcode {ean} is used by more than one selected variant.",
     "BULK_EAN_INVALID": "The barcode {ean} has an invalid check digit.",

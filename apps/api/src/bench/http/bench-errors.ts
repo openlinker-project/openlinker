@@ -25,6 +25,16 @@ export function benchParcelNotFound(): HttpException {
   );
 }
 
+/** The order is not a present, so there is no packing slip to print (#4369). */
+export function benchSlipNotAvailable(workId: string): HttpException {
+  return codedHttpError(
+    HttpStatus.NOT_FOUND,
+    'BENCH_SLIP_NOT_AVAILABLE',
+    'This order is not a gift, so it has no packing slip',
+    { workId }
+  );
+}
+
 /** The parcel's invoice exists but cannot be printed; the box goes without it. */
 export function benchInvoiceNotPrintable(workId: string): HttpException {
   return codedHttpError(

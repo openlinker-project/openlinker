@@ -162,6 +162,7 @@ function harness() {
   const orders = {
     markPacked: jest.fn().mockResolvedValue({} as OrderRecord),
     markBuyerNoteRead: jest.fn(),
+    setGiftOrder: jest.fn(),
     findByIds: jest.fn().mockResolvedValue([]),
   } as unknown as IOrderRecordService;
 

@@ -157,6 +157,7 @@ function harness(options: {
     listVerifications: jest.fn().mockResolvedValue([]),
     markInvoicePrinted: jest.fn().mockResolvedValue(true),
     markLabelPrinted: jest.fn().mockResolvedValue(true),
+    markSlipPrinted: jest.fn().mockResolvedValue(true),
     acknowledgeBuyerNote: options.acknowledgeBuyerNote ?? jest.fn().mockResolvedValue(true),
     complete: options.complete ?? jest.fn().mockResolvedValue({ outcome: 'completed' }),
     undoCompletion:

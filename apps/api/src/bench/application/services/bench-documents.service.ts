@@ -132,12 +132,19 @@ export class BenchDocumentsService implements IBenchDocumentsService {
   ) {}
 
   async getDocuments(work: FulfillmentWorkView, canSeeCarrierText: boolean): Promise<BenchDocumentsView> {
-    const [invoice, salesDocument, label] = await Promise.all([
+    const [invoice, salesDocument, label, [order]] = await Promise.all([
       this.describeInvoice(work.orderId),
       this.describeSalesDocument(work.orderId),
       this.describeLabel(work, canSeeCarrierText),
+      this.orders.findByIds([work.orderId]),
     ]);
-    return { workId: work.id, invoice, ...salesDocument, label };
+    return {
+      workId: work.id,
+      invoice,
+      ...salesDocument,
+      label,
+      slip: { state: order?.isGiftOrder === true ? 'ready' : 'none' },
+    };
   }
 
   /**

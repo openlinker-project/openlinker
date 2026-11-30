@@ -289,6 +289,13 @@ const PACKER_GRANTED_ROUTES: readonly string[] = [
   // it reads through the sales-document projection, never a fiscalization route.
   'BenchDocumentsController.downloadReceipt',
   'BenchDocumentsController.listUnlabelled',
+  // #4369. The priceless packing slip of a GIFT order, granted because it is the
+  // paper that goes in that very box. It discloses LESS than the invoice route
+  // above: the recipient's address the label already carries, the lines of this
+  // box and the buyer's message - never a price, total, currency, phone or email
+  // (its renderer input type has no such field). Reached through the work, so it
+  // cannot be walked to another parcel; 404 for an order that is not a gift.
+  'BenchDocumentsController.downloadPackingSlip',
   // #3415. The label, and it is granted for a NARROWER reason than the invoice
   // above: the sheet goes on the outside of the box and `ShipmentResponseDto`
   // carries no recipient, so the bytes disclose less than the invoice a packer

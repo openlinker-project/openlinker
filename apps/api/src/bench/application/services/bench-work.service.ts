@@ -507,6 +507,7 @@ export class BenchWorkService implements IBenchWorkService {
       version: work.version,
       channel:
         order === undefined ? null : (channelById.get(order.sourceConnectionId) ?? null),
+      isGiftOrder: order?.isGiftOrder ?? false,
       orderId: work.orderId,
       orderReference: readOrderReference(order) ?? work.orderId,
       buyerName: readBuyerName(order),

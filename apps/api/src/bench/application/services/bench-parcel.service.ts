@@ -957,6 +957,7 @@ export class BenchParcelService implements IBenchParcelService {
       carrierName: order?.sourceDeliveryMethodName ?? null,
       route,
       channel,
+      isGiftOrder: order?.isGiftOrder ?? false,
       dispatchByAt: order?.dispatchByAt?.toISOString() ?? null,
       parcelIndex: index >= 0 ? index + 1 : 1,
       parcelTotal: parcels.length > 0 ? parcels.length : 1,
@@ -975,6 +976,7 @@ export class BenchParcelService implements IBenchParcelService {
       assignedToUserId: work.assignedToUserId,
       invoicePrintedAt: work.invoicePrintedAt?.toISOString() ?? null,
       labelPrintedAt: work.labelPrintedAt?.toISOString() ?? null,
+      slipPrintedAt: work.slipPrintedAt?.toISOString() ?? null,
       completedAt: work.completedAt?.toISOString() ?? null,
       lines,
       // D12 (#3531) - flagged notes only, read only, no tags. Absent from the

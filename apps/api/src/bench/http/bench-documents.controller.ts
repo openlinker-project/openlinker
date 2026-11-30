@@ -113,7 +113,8 @@ import {
   BenchUnlabelledParcelListResponseDto,
 } from './dto/bench-documents-response.dto';
 import { codedHttpError } from '../../common/errors/coded-http.exception';
-import { benchInvoiceNotPrintable, benchParcelNotFound } from './bench-errors';
+import { benchInvoiceNotPrintable, benchParcelNotFound, benchSlipNotAvailable } from './bench-errors';
+import { BenchPackingSlipService } from '../application/services/bench-packing-slip.service';
 
 // The invoice and receipt Content-Type is adapter-declared, ultimately a
 // provider's own value. Only types a browser displays without executing
@@ -148,7 +149,8 @@ export class BenchDocumentsController {
     @Inject(SHIPMENT_LABEL_SERVICE_TOKEN)
     private readonly labelDocuments: IShipmentLabelService,
     @Inject(SALES_DOCUMENT_VIEW_SERVICE_TOKEN)
-    private readonly salesDocuments: ISalesDocumentViewService
+    private readonly salesDocuments: ISalesDocumentViewService,
+    private readonly packingSlips: BenchPackingSlipService
   ) {}
 
   @Get('work/:workId/documents')
@@ -277,6 +279,41 @@ export class BenchDocumentsController {
 
     this.setProviderDocumentHeaders(res, document.contentType, `invoice-${record.id}`);
     return new StreamableFile(Buffer.from(document.content));
+  }
+
+  @Get('work/:workId/documents/packing-slip')
+  @Roles('admin', 'operator', 'packer')
+  @ApiOperation({
+    summary: "Print this gift parcel's packing slip, without prices",
+    description:
+      'An A4 PDF for a gift order (#4369): the recipient, what is in THIS box and the buyer message when ' +
+      'there is one. It carries no price, total or currency, and no address beyond what the label already ' +
+      'carries. Stamps `slipPrintedAt` the first time bytes are served, best-effort, like the label route. ' +
+      '404 `BENCH_SLIP_NOT_AVAILABLE` for an order that is not a gift.',
+  })
+  @ApiProduces('application/pdf')
+  @ApiResponse({ status: 200, description: 'PDF bytes' })
+  @ApiResponse({ status: 404, description: 'No such parcel, or its order is not a gift' })
+  async downloadPackingSlip(
+    @Param('workId') workId: string,
+    @Res({ passthrough: true }) res: Response
+  ): Promise<StreamableFile> {
+    const work = await this.resolveWork(workId);
+    const pdf = await this.packingSlips.render(work);
+    if (pdf === null) throw benchSlipNotAvailable(workId);
+
+    try {
+      await this.verification.markSlipPrinted(work.id, new Date());
+    } catch (error) {
+      this.logger.warn(
+        `bench_slip_print_stamp_failed workId=${workId}: ` +
+          `${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="packing-slip-${work.id}.pdf"`);
+    return new StreamableFile(pdf);
   }
 
   @Get('work/:workId/documents/receipt')
@@ -473,6 +510,7 @@ export class BenchDocumentsController {
     // key — #939's rule, which is why every field below is always present.
     return {
       workId: view.workId,
+      slip: { state: view.slip.state },
       invoice: {
         state: invoice.state,
         invoiceId: invoice.state === 'missing' ? null : invoice.invoiceId,

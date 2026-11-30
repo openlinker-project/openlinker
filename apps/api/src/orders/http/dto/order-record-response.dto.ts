@@ -460,6 +460,13 @@ export class OrderRecordResponseDto {
 
   @ApiProperty({
     description:
+      'This order is a present (#4368): the pack bench shows a gift chip and prints a priceless packing slip. ' +
+      'NOT the free-item gift line (`giftUnits`). False for every order that predates the flag.',
+  })
+  isGiftOrder!: boolean;
+
+  @ApiProperty({
+    description:
       'Whether the order froze at least one bundle definition at ingestion (#3935). On the SHARED ' +
       'projection so the list can mark bundle orders without the detail-only bundle lines.',
   })

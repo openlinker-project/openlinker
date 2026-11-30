@@ -230,6 +230,16 @@ export class BenchReceiptLinkResponseDto {
   url!: string;
 }
 
+export class BenchSlipResponseDto {
+  @ApiProperty({
+    enum: ['ready', 'none'],
+    description:
+      'The priceless packing slip (#4369): `ready` for a gift order, `none` otherwise. OpenLinker renders it ' +
+      'itself, so there is no provider state beyond this.',
+  })
+  state!: 'ready' | 'none';
+}
+
 export class BenchDocumentsResponseDto {
   @ApiProperty() workId!: string;
 
@@ -267,6 +277,9 @@ export class BenchDocumentsResponseDto {
 
   @ApiProperty({ type: BenchLabelResponseDto, description: 'Goes ON the box' })
   label!: BenchLabelResponseDto;
+
+  @ApiProperty({ type: BenchSlipResponseDto, description: 'Goes IN a gift box instead of the invoice' })
+  slip!: BenchSlipResponseDto;
 }
 
 export class BenchUnlabelledParcelResponseDto {

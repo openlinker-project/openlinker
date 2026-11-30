@@ -235,6 +235,8 @@ export interface BenchParcelView {
   readonly route: BenchParcelRouteView | null;
   /** The sales channel the order came from (#4367); `null` when its connection is gone. */
   readonly channel: BenchChannelView | null;
+  /** The order is a present (#4368): a gift chip and a priceless slip. */
+  readonly isGiftOrder: boolean;
   /** The order's dispatch deadline, mirroring the same field on `BenchWorkView`. */
   readonly dispatchByAt: string | null;
   /** `null` when the parcel may be packed. See `BenchParcelRefusal`. */
@@ -271,6 +273,8 @@ export interface BenchParcelView {
 
   /** The label sibling of `invoicePrintedAt` (pack-bench completion). Same reading. */
   readonly labelPrintedAt: string | null;
+  /** When the packing slip was first fetched for printing (#4369), or `null`. */
+  readonly slipPrintedAt: string | null;
   /**
    * When an operator declared this parcel finished and off the bench
    * (pack-bench completion), or `null` until that act — a distinct, later completion instant
@@ -647,6 +651,11 @@ export interface BenchDocumentsView {
   /** Present exactly when {@link document} is `null`. */
   readonly noDocument: BenchNoSalesDocumentView | null;
   readonly label: BenchLabelView;
+  /**
+   * The priceless packing slip (#4369): `ready` for a gift order, `none` otherwise. A slip
+   * is OpenLinker's own sheet, so unlike the label there is no provider state to report.
+   */
+  readonly slip: { readonly state: 'ready' | 'none' };
 }
 
 /**

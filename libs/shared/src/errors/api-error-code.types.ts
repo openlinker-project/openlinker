@@ -260,6 +260,8 @@ export const ApiErrorCodeValues = [
   'BENCH_INVOICE_NOT_PRINTABLE',
   /** The parcel's order has no receipt to open. params: `workId`. */
   'BENCH_RECEIPT_NOT_FOUND',
+  /** The order is not a gift, so it has no packing slip. params: `workId`. */
+  'BENCH_SLIP_NOT_AVAILABLE',
   /** The parcel has no label yet. params: `workId`. */
   'BENCH_LABEL_NOT_READY',
   /** The label could not be retrieved; check with dispatch. params: `workId`. */

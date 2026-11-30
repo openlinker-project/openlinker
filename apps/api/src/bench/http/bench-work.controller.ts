@@ -203,6 +203,7 @@ export class BenchWorkController {
         parcelTotal: work.parcelTotal,
         lineCount: work.lineCount,
         channel: toChannelResponseDto(work.channel),
+        isGiftOrder: work.isGiftOrder,
         // Field by field, never a spread — the DTO module's own rule.
         items: work.items.map((item) => ({
           name: item.name,

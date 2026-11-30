@@ -73,6 +73,8 @@ import type { BenchChannelView } from './bench-channel.types';
 export interface BenchWorkView {
   /** The sales channel the order came from (#4367); `null` when its connection is gone. */
   readonly channel: BenchChannelView | null;
+  /** The order is a present (#4368): a gift chip and a priceless slip. Not `giftUnits`. */
+  readonly isGiftOrder: boolean;
   readonly workId: string;
   /** The optimistic token. Required on any action; a stale one answers 409. */
   readonly version: number;

@@ -256,6 +256,13 @@ export class BenchParcelResponseDto {
   })
   channel!: BenchChannelResponseDto | null;
 
+  @ApiProperty({
+    description:
+      'The order is a present (#4368): the bench shows a gift chip and a packing slip without prices. ' +
+      'Not the free-item gift line.',
+  })
+  isGiftOrder!: boolean;
+
   @ApiProperty({ nullable: true, description: 'The dispatch deadline' })
   dispatchByAt!: string | null;
 
@@ -312,6 +319,12 @@ export class BenchParcelResponseDto {
     description: 'The label sibling of invoicePrintedAt. Same reading.',
   })
   labelPrintedAt!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    description: 'When the packing slip was first fetched for printing (#4369). Same reading as labelPrintedAt.',
+  })
+  slipPrintedAt!: string | null;
 
   @ApiProperty({
     nullable: true,

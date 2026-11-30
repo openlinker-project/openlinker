@@ -203,6 +203,9 @@ importers:
       passport-jwt:
         specifier: 4.0.1
         version: 4.0.1
+      pdfkit:
+        specifier: ^0.20.2
+        version: 0.20.2
       pg:
         specifier: 8.11.3
         version: 8.11.3
@@ -264,6 +267,9 @@ importers:
       '@types/passport-jwt':
         specifier: 4.0.1
         version: 4.0.1
+      '@types/pdfkit':
+        specifier: ^0.17.7
+        version: 0.17.7
       '@types/supertest':
         specifier: 6.0.2
         version: 6.0.2

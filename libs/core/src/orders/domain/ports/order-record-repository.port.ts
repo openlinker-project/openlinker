@@ -879,6 +879,12 @@ export interface OrderRecordRepositoryPort {
   markBuyerNoteRead(internalOrderId: string, readAt: Date, readByUserId: string): Promise<boolean>;
 
   /**
+   * Narrow absolute-set on `isGiftOrder` only (#4368). `false` means no such
+   * order. Sole writer of the column.
+   */
+  setGiftOrder(internalOrderId: string, isGiftOrder: boolean): Promise<boolean>;
+
+  /**
    * Buyer data retention (#4289): count the orders a scope would hide and
    * erase, apart from the ones it must skip. Reads only; the trial run and the
    * live sweep share this predicate, so what the operator is shown is what the

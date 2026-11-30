@@ -585,7 +585,12 @@ export class OrderRecord {
      * When the source's retention period removed the buyer's data (#4178);
      * `null` = not redacted. Sole writer `redactBuyerData`. Appended LAST.
      */
-    public readonly buyerDataRedactedAt: Date | null = null
+    public readonly buyerDataRedactedAt: Date | null = null,
+    /**
+     * This order is a present (#4368). Sole writer `setGiftOrder`; `false`
+     * for every order that predates the column. Appended LAST.
+     */
+    public readonly isGiftOrder: boolean = false
   ) {}
 
   /**

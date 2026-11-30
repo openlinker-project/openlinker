@@ -459,6 +459,12 @@ export interface IOrderRecordService {
   markBuyerNoteRead(internalOrderId: string, readByUserId: string): Promise<OrderRecord>;
 
   /**
+   * Mark or unmark this order as a present (#4368). Throws
+   * `OrderRecordNotFoundException` for an unknown order; returns the fresh record.
+   */
+  setGiftOrder(internalOrderId: string, isGiftOrder: boolean): Promise<OrderRecord>;
+
+  /**
    * Clear this order's packed fact (#2287), nulling both columns together.
    * Clearing an already-unpacked order is a no-op that returns the record
    * unchanged; an unknown order throws `OrderRecordNotFoundException`.

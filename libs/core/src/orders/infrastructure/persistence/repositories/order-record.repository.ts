@@ -3588,6 +3588,11 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
    * first mark win and a replay affect zero rows, and both columns move in one
    * statement so the instant and the actor are never split across two callers.
    */
+  async setGiftOrder(internalOrderId: string, isGiftOrder: boolean): Promise<boolean> {
+    const result = await this.repository.update({ internalOrderId }, { isGiftOrder });
+    return (result.affected ?? 0) > 0;
+  }
+
   async markBuyerNoteRead(
     internalOrderId: string,
     readAt: Date,
@@ -5020,7 +5025,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       readSalesDocumentBlockParams(entity.salesDocumentBlockParams),
       entity.hiddenAt ?? null,
       entity.personalDataErasedAt ?? null,
-      entity.buyerDataRedactedAt ?? null
+      entity.buyerDataRedactedAt ?? null,
+      entity.isGiftOrder ?? false
     );
   }
 

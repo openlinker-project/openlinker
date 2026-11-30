@@ -34,6 +34,7 @@
  * | `invoicePrintedAt` | `markInvoicePrinted` (pack-bench completion) | fill-in-when-NULL, `WHERE "invoicePrintedAt" IS NULL`; DOES NOT bump `version` — a display-only fact, the `fulfilledQuantity` reading above |
  * | `buyerNoteAcknowledgedAt` / `buyerNoteAcknowledgedByUserId` | `acknowledgeBuyerNote` (pack-bench buyer-note acknowledgement, #3538) | fill-in-when-NULL on `buyerNoteAcknowledgedAt`, both columns in ONE statement; DOES NOT bump `version` - display-only like `invoicePrintedAt` |
  * | `labelPrintedAt` | `markLabelPrinted` (pack-bench completion) | same shape as `invoicePrintedAt`, called from a SIBLING context (`shipping`, off `Shipment.fulfillmentWorkId`) rather than from this one |
+ * | `slipPrintedAt` | `markSlipPrinted` (#4369) | same shape as `invoicePrintedAt`: fill-in-when-NULL, display-only, no version bump |
  * | `completedAt` / `completedByUserId` | `claimCompletion` (pack-bench completion), `undoCompletion` (#3340 follow-up), `reopenParcel` (#3340 follow-up) | `claimCompletion` is one pair, one statement, at-most-once — guarded `"completedAt" IS NULL AND "parcelClosedAt" IS NOT NULL` (the `claimParcelClose` idiom). `undoCompletion` is its mirror, guarded `"completedAt" IS NOT NULL` — the undo an operator's mis-tap needs without `reopenParcel`'s destructive re-verification. `reopenParcel` is a THIRD, NAMED writer: reopening the box always clears a stale completion in the SAME statement, because a parcel cannot be both reopened and completed and a second write here is exactly the crash window that stranded a completed-then-reopened parcel in no list at all. All three bump `version`: the terminal legality-gated act on this surface |
  *
  * **`recordLineProgress` deliberately does NOT bump the header's `version`.**
@@ -276,6 +277,7 @@ export class FulfillmentWorkRepository implements FulfillmentWorkRepositoryPort 
     // `null` here would fabricate history for a parcel nobody has touched yet.
     header.invoicePrintedAt = null;
     header.labelPrintedAt = null;
+    header.slipPrintedAt = null;
     header.buyerNoteAcknowledgedAt = null;
     header.buyerNoteAcknowledgedByUserId = null;
     header.completedAt = null;
@@ -944,6 +946,16 @@ export class FulfillmentWorkRepository implements FulfillmentWorkRepositoryPort 
         .set({ buyerNoteAcknowledgedAt: at, buyerNoteAcknowledgedByUserId: byUserId })
         .where('"id" = :id', { id: workId })
         .andWhere('"buyerNoteAcknowledgedAt" IS NULL')
+    );
+  }
+
+  async markSlipPrinted(workId: string, at: Date): Promise<boolean> {
+    // Same shape as `markInvoicePrinted`: fill-in-when-NULL, no version bump.
+    return this.applyGuardedUpdate('markSlipPrinted', (qb) =>
+      qb
+        .set({ slipPrintedAt: at })
+        .where('"id" = :id', { id: workId })
+        .andWhere('"slipPrintedAt" IS NULL')
     );
   }
 
@@ -1629,6 +1641,7 @@ export class FulfillmentWorkRepository implements FulfillmentWorkRepositoryPort 
       packedByService: header.packedByService,
       invoicePrintedAt: header.invoicePrintedAt,
       labelPrintedAt: header.labelPrintedAt,
+      slipPrintedAt: header.slipPrintedAt ?? null,
       buyerNoteAcknowledgedAt: header.buyerNoteAcknowledgedAt,
       buyerNoteAcknowledgedByUserId: header.buyerNoteAcknowledgedByUserId,
       completedAt: header.completedAt,

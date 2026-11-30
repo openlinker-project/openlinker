@@ -32,6 +32,7 @@ export function toParcelResponseDto(view: BenchParcelView): BenchParcelResponseD
     carrierName: view.carrierName,
     route: toRouteResponseDto(view.route),
     channel: toChannelResponseDto(view.channel),
+    isGiftOrder: view.isGiftOrder ?? false,
     assignedToUserId: view.assignedToUserId,
     dispatchByAt: view.dispatchByAt,
     parcelIndex: view.parcelIndex,
@@ -46,6 +47,7 @@ export function toParcelResponseDto(view: BenchParcelView): BenchParcelResponseD
     packedByUserId: view.packedByUserId,
     invoicePrintedAt: view.invoicePrintedAt,
     labelPrintedAt: view.labelPrintedAt,
+    slipPrintedAt: view.slipPrintedAt ?? null,
     completedAt: view.completedAt,
     lines: view.lines.map((line) => ({
       workLineId: line.workLineId,

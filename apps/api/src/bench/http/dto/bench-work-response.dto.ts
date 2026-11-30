@@ -66,6 +66,11 @@ export class BenchWorkResponseDto {
   channel!: BenchChannelResponseDto | null;
 
   @ApiProperty({
+    description: 'The order is a present (#4368). Not the free-item `giftUnits`.',
+  })
+  isGiftOrder!: boolean;
+
+  @ApiProperty({
     type: [BenchWorkItemResponseDto],
     description:
       'What is in the box, capped at a few lines so one rail row stays glanceable. ' +
