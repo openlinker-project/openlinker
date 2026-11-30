@@ -175,7 +175,7 @@ export function LabelRule({ context }: { context: PackingRulesContext }): ReactE
             </label>
           </div>
           <div className="packing-rule__row">
-            <label className="packing-rule__field packing-rule__field--auto">
+            <label className="packing-rule__field">
               <span>{copy.more.box}</span>
               <input
                 value={draft.box}
