@@ -88,6 +88,7 @@ function createMockProductsService(): jest.Mocked<IProductsService> {
     countVariants: jest.fn(),
     getVariantCountsByProductIds: jest.fn(),
     getStaleVariantCountsByProductIds: jest.fn(),
+    getProductIdsWithPackingSteps: jest.fn(),
     markVariantsStaleExcept: jest.fn(),
     clearPriceBasisPending: jest.fn(),
   recordProductTaxRate: jest.fn(),
@@ -243,6 +244,7 @@ describe('ProductsController', () => {
     shopProductMappings.countListedVariantsByProducts.mockResolvedValue([]);
     productsService.getVariantCountsByProductIds.mockResolvedValue(new Map());
     productsService.getStaleVariantCountsByProductIds.mockResolvedValue(new Map());
+    productsService.getProductIdsWithPackingSteps.mockResolvedValue(new Set());
     identifierMapping.getExternalIds.mockResolvedValue([]);
     productsService.getVariantsByProductIds.mockResolvedValue([]);
     availability.getPromisableQuantities.mockResolvedValue([]);
@@ -393,6 +395,7 @@ describe('ProductsController', () => {
       productsService.getStaleVariantCountsByProductIds.mockResolvedValue(
         new Map([['ol_product_1', 1]])
       );
+      productsService.getProductIdsWithPackingSteps.mockResolvedValue(new Set(['ol_product_1']));
       identifierMapping.getExternalIds.mockResolvedValue([
         {
           externalId: '42',
@@ -421,6 +424,9 @@ describe('ProductsController', () => {
       expect(item.stockUpdatedAt).toBe('2026-05-01T12:00:00.000Z');
       expect(item.variantCount).toBe(3);
       expect(item.staleVariantCount).toBe(1);
+      // One batched read for the page, never one per row (#4363).
+      expect(productsService.getProductIdsWithPackingSteps).toHaveBeenCalledTimes(1);
+      expect(item.hasPackingSteps).toBe(true);
       // Offer (marketplace) and ShopProduct (shop) coverage rows merge into
       // the same per-product list (#1838 follow-up fix).
       expect(item.listingsCoverage).toEqual([

@@ -42,6 +42,12 @@ export interface ProductRepositoryPort {
   /** Narrow absolute-set on `packingSteps` only (#4370); `false` = no such product. Sole writer. */
   setPackingSteps(productId: string, steps: readonly PackingStep[]): Promise<boolean>;
 
+  /**
+   * Which of these products carry packing steps, on the product or on any of its variants (#4363),
+   * in ONE query: the list's marker, with no per-row read.
+   */
+  findIdsWithPackingSteps(productIds: readonly string[]): Promise<Set<string>>;
+
   /** The stored steps, or `null` when the product does not exist. */
   getPackingSteps(productId: string): Promise<PackingStep[] | null>;
 

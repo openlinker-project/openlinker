@@ -573,6 +573,8 @@
     "row": {
       "capReached": "Osiągnięto maksimum {max} produktów na partię",
       "capTooltip": "Maks. {max} na partię",
+      "packingStepsMark": "Kroki pakowania",
+      "packingStepsTitle": "Ten produkt ma kroki pakowania, które stanowisko pokazuje pakowaczowi",
       "publish": "+ Opublikuj",
       "select": "Zaznacz {name}",
       "sku": "SKU: <value>{sku}</value>",

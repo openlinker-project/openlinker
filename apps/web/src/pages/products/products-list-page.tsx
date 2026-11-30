@@ -575,6 +575,15 @@ function ProductsListPageBody(): ReactElement {
                         {plural(product.variantCount ?? 0, copy.row.variantsBadge)}
                       </StatusBadge>
                     ) : null}
+                    {product.hasPackingSteps === true ? (
+                      <span
+                        className="cx-tag cx-tag--quiet"
+                        data-testid={`product-has-packing-steps-${product.sku ?? product.id}`}
+                        title={copy.row.packingStepsTitle}
+                      >
+                        {copy.row.packingStepsMark}
+                      </span>
+                    ) : null}
                     {renderStalenessBadge(product)}
                   </span>
                   {/* Labelled, not a bare mono string (#2092): unlabelled, an

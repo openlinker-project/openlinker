@@ -135,6 +135,8 @@ export interface Product {
   totalReserved?: number;
   stockUpdatedAt?: string | null;
   variantCount?: number;
+  /** The product, or any variant, has packing steps (#4363, list only). */
+  hasPackingSteps?: boolean;
   listingsCoverage?: ProductListingsCoverage[];
   /**
    * Number of the product's variants deleted at the master (#1599, list only).

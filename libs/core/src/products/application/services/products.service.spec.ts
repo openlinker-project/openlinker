@@ -53,6 +53,7 @@ describe('ProductsService', () => {
     findById: jest.fn(),
     setPackingSteps: jest.fn(),
     getPackingSteps: jest.fn(),
+    findIdsWithPackingSteps: jest.fn(),
     findByIds: jest.fn(),
     findMany: jest.fn(),
     findManyRows: jest.fn(),

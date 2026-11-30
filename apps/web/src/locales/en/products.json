@@ -531,6 +531,8 @@
     "row": {
       "capReached": "Maximum {max} products per batch reached",
       "capTooltip": "Max {max} per batch",
+      "packingStepsMark": "Packing steps",
+      "packingStepsTitle": "This product has packing steps the bench shows the packer",
       "publish": "+ Publish",
       "select": "Select {name}",
       "sku": "SKU: <value>{sku}</value>",

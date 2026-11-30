@@ -330,6 +330,7 @@ export class ProductsController {
         atpByProduct,
         bundleByProduct,
         usedInBundles,
+        withPackingSteps,
       ] = await Promise.all([
         this.inventoryQuery.getProductStockAggregates(ids),
         this.offerMappings.countListedVariantsByProducts(ids),
@@ -348,6 +349,8 @@ export class ProductsController {
         this.resolveProductAtp(ids, pageVariants),
         this.resolveBundleMarks(ids, pageVariants),
         this.resolveUsedInBundlesCounts(pageVariants),
+        // ONE EXISTS query for the page (#4363): the packing-steps marker, no per-row read.
+        this.productsService.getProductIdsWithPackingSteps(ids),
       ]);
 
       const aggregateByProduct = new Map(aggregates.map((a) => [a.productId, a]));
@@ -371,6 +374,7 @@ export class ProductsController {
           ? aggregate.stockUpdatedAt.toISOString()
           : null;
         dto.variantCount = variantCounts.get(dto.id) ?? 0;
+        dto.hasPackingSteps = withPackingSteps.has(dto.id);
         dto.staleVariantCount = staleVariantCounts.get(dto.id) ?? 0;
         dto.bundle = bundleByProduct.get(dto.id) ?? null;
         const usedInCount = usedInBundles?.get(dto.id);

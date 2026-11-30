@@ -102,6 +102,21 @@ export class ProductRepository implements ProductRepositoryPort {
     return (result.affected ?? 0) > 0;
   }
 
+  async findIdsWithPackingSteps(productIds: readonly string[]): Promise<Set<string>> {
+    if (productIds.length === 0) return new Set();
+    const rows = await this.repository
+      .createQueryBuilder('product')
+      .select('product.id', 'id')
+      .where('product.id IN (:...ids)', { ids: [...productIds] })
+      .andWhere(
+        `(jsonb_array_length(product."packingSteps") > 0 OR EXISTS (
+           SELECT 1 FROM product_variants variant
+           WHERE variant."productId" = product.id AND jsonb_array_length(variant."packingSteps") > 0))`
+      )
+      .getRawMany<{ id: string }>();
+    return new Set(rows.map((row) => row.id));
+  }
+
   async getPackingSteps(productId: string): Promise<PackingStep[] | null> {
     const row = await this.repository.findOne({ where: { id: productId }, select: ['id', 'packingSteps'] });
     return row === null ? null : (row.packingSteps ?? []).map((step) => ({ text: step.text }));
