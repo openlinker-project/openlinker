@@ -64,7 +64,7 @@ describe('BenchTopbarStatus (#4342)', () => {
 
   it.each([
     ['ok', 'All working'],
-    ['link-down', 'No network · scans paused'],
+    ['link-down', 'No network · paused'],
     ['server-unreachable', 'System not answering · scans paused'],
   ] as const)('reads the shared reachability state %s', (state, label) => {
     mount(true, state);

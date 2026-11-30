@@ -60,7 +60,7 @@ describe('the connectivity readout (#3422, on #3407\'s decision)', () => {
       'data-connectivity',
       'link-down'
     );
-    expect(screen.getByText('No network · scans paused')).toBeInTheDocument();
+    expect(screen.getByText('No network · paused')).toBeInTheDocument();
   });
 
   it('never promises that scans will sync later', () => {

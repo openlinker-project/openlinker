@@ -3,7 +3,7 @@
     "connectivity": {
       "linkDown": {
         "detail": "This terminal has no network. Nothing already counted is lost, and new scans are turned down until it is back.",
-        "label": "No network · scans paused",
+        "label": "No network · paused",
         "short": "No network"
       },
       "ok": {
@@ -630,21 +630,21 @@
     },
     "back": "Back to the list",
     "banners": {
+      "lastSaved": "Last saved unit: {name} · {time}",
       "linkDownTitle": "No connection",
       "serverTitle": "The system is not answering",
-      "since": "No connection since {time}.",
-      "lastSaved": "Last saved unit: {name} · {time}"
+      "since": "No connection since {time}."
     },
     "blocker": {
-      "heldTitle": "This parcel has just been put on hold",
-      "cancelledTitle": "This order has just been cancelled",
-      "unknownTitle": "This parcel can no longer be packed",
-      "heldInstruction": "Put the box with the held parcels.",
-      "cancelledInstruction": "Cancelled - nothing to pack. Put the products back where you took them from.",
-      "unknownInstruction": "Stop packing and go back to the list.",
+      "back": "Back to the list",
       "body": "Units already packed stay in the parcel history.",
+      "cancelledInstruction": "Cancelled - nothing to pack. Put the products back where you took them from.",
+      "cancelledTitle": "This order has just been cancelled",
+      "heldInstruction": "Put the box with the held parcels.",
+      "heldTitle": "This parcel has just been put on hold",
       "setAside": "Set aside, back to the list",
-      "back": "Back to the list"
+      "unknownInstruction": "Stop packing and go back to the list.",
+      "unknownTitle": "This parcel can no longer be packed"
     },
     "box": {
       "confirm": "Confirm",
@@ -733,10 +733,10 @@
     "copyAria": "Copy {text}",
     "countLeft": "{n} more of the same product, scan each one",
     "event": {
-      "reassigned": "This parcel now belongs to another packer",
+      "back": "Back to the list",
       "doneElsewhere": "Someone else already marked this parcel as done",
       "gone": "This parcel is no longer at this bench",
-      "back": "Back to the list"
+      "reassigned": "This parcel now belongs to another packer"
     },
     "gift": "Free item · confirm by hand if it has no barcode",
     "inFlight": "in flight {n}",
@@ -745,10 +745,10 @@
       "esc": "Esc"
     },
     "load": {
-      "loadingTitle": "Opening the parcel",
-      "loadingBody": "One moment.",
-      "errorTitle": "Could not open the parcel",
       "errorBody": "Nothing changed. Try again.",
+      "errorTitle": "Could not open the parcel",
+      "loadingBody": "One moment.",
+      "loadingTitle": "Opening the parcel",
       "retry": "Try again"
     },
     "next": "Next:",
@@ -771,30 +771,30 @@
       "units": "{n} units"
     },
     "notFound": {
-      "link": {
-        "hold": "Cannot find the product? Hold the parcel",
-        "report": "Cannot find the product? Tell the office"
-      },
+      "answerReportedSub": "Keep packing the rest. {product}: the office got a note.",
+      "answerReportedTitle": "Reported to the office",
+      "failed": "That did not work. Nothing changed - try again.",
       "hold": {
-        "title": "Hold parcel {ref}?",
+        "cancel": "Cancel",
+        "confirm": "Hold the parcel",
         "missing": "Missing: {product}.",
         "p1": "The parcel goes to held with the reason \"Out of stock\".",
         "p2": "{n} of {total} units stay recorded.",
         "p3": "Put the box with the held parcels.",
-        "confirm": "Hold the parcel",
-        "cancel": "Cancel"
+        "title": "Hold parcel {ref}?"
+      },
+      "link": {
+        "hold": "Cannot find the product? Hold the parcel",
+        "report": "Cannot find the product? Tell the office"
       },
       "report": {
-        "title": "Tell the office it is missing?",
+        "cancel": "Cancel",
+        "confirm": "Tell the office",
         "missing": "Missing: {product}.",
         "p1": "The office gets a note.",
         "p2": "Keep packing the rest - the box closes only once the office decides.",
-        "confirm": "Tell the office",
-        "cancel": "Cancel"
-      },
-      "answerReportedTitle": "Reported to the office",
-      "answerReportedSub": "Keep packing the rest. {product}: the office got a note.",
-      "failed": "That did not work. Nothing changed - try again."
+        "title": "Tell the office it is missing?"
+      }
     },
     "now": "Now",
     "of": "of",
@@ -829,13 +829,13 @@
       "open": "open"
     },
     "steps": {
-      "title": "Packing steps from the product card",
       "allDone": "Steps ticked. You can scan.",
-      "firstTitle": "Tick the packing steps first",
       "firstSub": "{name}: {steps}. Nothing was recorded.",
-      "metaN": "{n} steps",
+      "firstTitle": "Tick the packing steps first",
       "metaDone": "steps ✓",
-      "stepLogged": "Step: {text}"
+      "metaN": "{n} steps",
+      "stepLogged": "Step: {text}",
+      "title": "Packing steps from the product card"
     },
     "unitsAria": "{v} of {q} units"
   },

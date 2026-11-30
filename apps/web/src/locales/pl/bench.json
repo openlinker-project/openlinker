@@ -3,7 +3,7 @@
     "connectivity": {
       "linkDown": {
         "detail": "Ten terminal nie ma sieci. Nic, co zostało już policzone, nie przepada, a nowe skany są odrzucane, dopóki sieć nie wróci.",
-        "label": "Brak sieci · skany wstrzymane",
+        "label": "Brak sieci · pauza",
         "short": "Brak sieci"
       },
       "ok": {
@@ -644,21 +644,21 @@
     },
     "back": "Wróć do listy",
     "banners": {
+      "lastSaved": "Ostatnia zapisana sztuka: {name} · {time}",
       "linkDownTitle": "Brak połączenia",
       "serverTitle": "System nie odpowiada",
-      "since": "Bez połączenia od {time}.",
-      "lastSaved": "Ostatnia zapisana sztuka: {name} · {time}"
+      "since": "Bez połączenia od {time}."
     },
     "blocker": {
-      "heldTitle": "Ta paczka właśnie została wstrzymana",
-      "cancelledTitle": "To zamówienie właśnie zostało anulowane",
-      "unknownTitle": "Tej paczki nie można już spakować",
-      "heldInstruction": "Odstaw karton do wstrzymanych paczek.",
-      "cancelledInstruction": "Anulowana - nic do spakowania. Odnieś produkty tam, skąd je wziąłeś.",
-      "unknownInstruction": "Przestań pakować i wróć do listy.",
+      "back": "Wróć do listy",
       "body": "Spakowane już sztuki zostają w historii paczki.",
+      "cancelledInstruction": "Anulowana - nic do spakowania. Odnieś produkty tam, skąd je wziąłeś.",
+      "cancelledTitle": "To zamówienie właśnie zostało anulowane",
+      "heldInstruction": "Odstaw karton do wstrzymanych paczek.",
+      "heldTitle": "Ta paczka właśnie została wstrzymana",
       "setAside": "Odłożone, wracam do listy",
-      "back": "Wróć do listy"
+      "unknownInstruction": "Przestań pakować i wróć do listy.",
+      "unknownTitle": "Tej paczki nie można już spakować"
     },
     "box": {
       "confirm": "Potwierdź",
@@ -747,10 +747,10 @@
     "copyAria": "Kopiuj {text}",
     "countLeft": "zostało {n} szt. tego samego produktu, skanuj każdą",
     "event": {
-      "reassigned": "Ta paczka należy teraz do innego pakowacza",
+      "back": "Wróć do listy",
       "doneElsewhere": "Ktoś inny oznaczył już tę paczkę jako gotową",
       "gone": "Tej paczki nie ma już na tym stanowisku",
-      "back": "Wróć do listy"
+      "reassigned": "Ta paczka należy teraz do innego pakowacza"
     },
     "gift": "Gratis · jeśli nie ma kodu, potwierdź ręcznie",
     "inFlight": "w drodze {n}",
@@ -759,10 +759,10 @@
       "esc": "Esc"
     },
     "load": {
-      "loadingTitle": "Otwieranie paczki",
-      "loadingBody": "Chwilę.",
-      "errorTitle": "Nie udało się otworzyć paczki",
       "errorBody": "Nic się nie zmieniło. Spróbuj ponownie.",
+      "errorTitle": "Nie udało się otworzyć paczki",
+      "loadingBody": "Chwilę.",
+      "loadingTitle": "Otwieranie paczki",
       "retry": "Spróbuj ponownie"
     },
     "next": "Dalej:",
@@ -785,30 +785,30 @@
       "units": "{n} szt."
     },
     "notFound": {
-      "link": {
-        "hold": "Nie możesz znaleźć produktu? Wstrzymaj paczkę",
-        "report": "Nie możesz znaleźć produktu? Zgłoś biuru"
-      },
+      "answerReportedSub": "Pakuj resztę. {product}: biuro dostało notatkę.",
+      "answerReportedTitle": "Zgłoszone do biura",
+      "failed": "Nie udało się. Nic się nie zmieniło - spróbuj ponownie.",
       "hold": {
-        "title": "Wstrzymać paczkę {ref}?",
+        "cancel": "Anuluj",
+        "confirm": "Wstrzymaj paczkę",
         "missing": "Brakuje: {product}.",
         "p1": "Paczka trafia do wstrzymanych z powodem „Brak towaru”.",
         "p2": "{n} z {total} szt. zostają zapisane.",
         "p3": "Odstaw karton do wstrzymanych paczek.",
-        "confirm": "Wstrzymaj paczkę",
-        "cancel": "Anuluj"
+        "title": "Wstrzymać paczkę {ref}?"
+      },
+      "link": {
+        "hold": "Nie możesz znaleźć produktu? Wstrzymaj paczkę",
+        "report": "Nie możesz znaleźć produktu? Zgłoś biuru"
       },
       "report": {
-        "title": "Zgłosić brak do biura?",
+        "cancel": "Anuluj",
+        "confirm": "Zgłoś biuru",
         "missing": "Brakuje: {product}.",
         "p1": "Biuro dostaje notatkę.",
         "p2": "Pakuj resztę - karton zamknie się dopiero, gdy biuro zdecyduje.",
-        "confirm": "Zgłoś biuru",
-        "cancel": "Anuluj"
-      },
-      "answerReportedTitle": "Zgłoszone do biura",
-      "answerReportedSub": "Pakuj resztę. {product}: biuro dostało notatkę.",
-      "failed": "Nie udało się. Nic się nie zmieniło - spróbuj ponownie."
+        "title": "Zgłosić brak do biura?"
+      }
     },
     "now": "Teraz",
     "of": "z",
@@ -843,13 +843,13 @@
       "open": "otwarta"
     },
     "steps": {
-      "title": "Kroki pakowania z karty produktu",
       "allDone": "Kroki odhaczone. Możesz skanować.",
-      "firstTitle": "Najpierw odhacz kroki pakowania",
       "firstSub": "{name}: {steps}. Nic nie zostało zapisane.",
-      "metaN": "{n} kroki",
+      "firstTitle": "Najpierw odhacz kroki pakowania",
       "metaDone": "kroki ✓",
-      "stepLogged": "Krok: {text}"
+      "metaN": "{n} kroki",
+      "stepLogged": "Krok: {text}",
+      "title": "Kroki pakowania z karty produktu"
     },
     "unitsAria": "{v} z {q} sztuk"
   },

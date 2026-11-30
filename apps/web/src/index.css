@@ -46963,7 +46963,6 @@ html button:where([class*="bench-btn"], [class*="bench-q"], [class*="bench-link"
 .bench-qrow__hit { position: absolute !important; inset: 0; z-index: 0; border-radius: 10px !important; }
 .bench-qrow__hit:disabled { cursor: default; }
 .bench-qacts { display: flex; flex-wrap: wrap; gap: 4px 12px; pointer-events: auto; }
-.bench-qacts .bench-link { font-size: 12px; padding: 0 !important; }
 .bench-qlock { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); position: relative; z-index: 1; }
 .bench-qmsg { margin: 0; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; line-height: 1.4; background: var(--status-success-soft); color: var(--status-success-fg); }
 .bench-qmsg.is-warn { background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--elev-1); }
@@ -47895,7 +47894,6 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 .bench-nobox { justify-items: start; padding: 34px 36px 20px; }
 .bench-nobox h2 { margin: 0; font-size: 28px; letter-spacing: -0.015em; }
 .bench-nobox__p { margin: 0; font-size: 16px; line-height: 1.55; color: var(--text-secondary); max-width: 60ch; }
-.bench-nobox .bench-answer, .bench-nobox .bench-scan { width: 100%; }
 .bench-pick { display: grid; gap: 10px; width: 100%; }
 .bench-pick h2 { margin: 0; }
 .bench-pick__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 15px; color: var(--text-secondary); }
@@ -47983,14 +47981,10 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-box .bench-histbtn { margin-top: 10px; }
 .bench-box .bench-slips { margin-top: 12px; }
 .bench-order__cols .bench-h { margin: 0 0 8px; }
-@media (prefers-reduced-motion: reduce) {
-}
 .bench-float--right { overflow-x: hidden; }
 .bench-docs-in { animation: none; }
 .bench-docs-in > :not(h3) { animation: bench-sw-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 .bench-sys .bench-ship { width: 100%; }
-@media (prefers-reduced-motion: reduce) {
-}
 /* Three columns once a parcel is open: queue, stage, box. */
 .bench-station {
   --bench-bw: 360px;
@@ -48012,9 +48006,6 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
   grid-template-columns: var(--bench-rw) minmax(0, 1fr) var(--bench-bw);
 }
 
-.bench-float--right {
-  overflow-x: hidden;
-}
 
 .bench-box > ul {
   list-style: none;
