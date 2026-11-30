@@ -22,12 +22,12 @@ import {
   type CardAction,
   type CardOverflowAction,
 } from '../../../shared/ui';
-import { useMessages } from '../../../shared/i18n';
 import { printBlob } from '../../../shared/lib/print-blob';
 import { useToast } from '../../../shared/ui/toast-provider';
-import type {
-  SalesDocumentCardActionId,
-  SalesDocumentCardState,
+import {
+  useDocumentCardCopy,
+  type SalesDocumentCardActionId,
+  type SalesDocumentCardState,
 } from '../../sales-documents';
 
 export interface SalesDocumentCardActionsProps {
@@ -42,7 +42,7 @@ export interface SalesDocumentCardActionsProps {
 
 export function SalesDocumentCardActions(props: SalesDocumentCardActionsProps): ReactElement | null {
   const { state, invoiceId } = props;
-  const copy = useMessages('sales-documents').documentCard.actions;
+  const copy = useDocumentCardCopy().actions;
   const apiClient = useApiClient();
   const { showToast } = useToast();
   const rendered = useInvoiceRenderedDocumentDownload();

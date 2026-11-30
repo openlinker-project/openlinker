@@ -26,7 +26,9 @@ import {
   StatusCardBadge,
   type FactRow,
 } from '../../../shared/ui';
+import { usePlatform } from '../../../shared/plugins';
 import { resolveSalesDocumentCardState } from '../lib/sales-document-card-state';
+import { useDocumentCardCopy } from '../lib/use-document-card-copy';
 import type {
   SalesDocumentCardInput,
   SalesDocumentCardState,
@@ -70,6 +72,8 @@ export interface SalesDocumentCardProps {
   calloutBody?: ReactNode;
   /** Panel: the action row. */
   actions?: ReactNode;
+  /** Panel: the provider's own sentence for "waiting on the provider" (a plugin's wording). */
+  providerWaitingNote?: string | null;
   /** Panel: the provider details disclosure. */
   details?: ReactNode;
   className?: string;
@@ -415,8 +419,8 @@ function PanelCard(
       case 'waiting':
         return {
           body:
-            input.providerPlatformType === 'eparagony'
-              ? p.callout.waitingEparagony
+            props.providerWaitingNote != null
+              ? props.providerWaitingNote
               : interpolate(p.callout.waitingKsef, {
                   provider: input.providerPlatformType === 'ksef' ? copy.title.invoice : provider,
                 }),
@@ -484,8 +488,8 @@ function PanelCard(
 }
 
 export function SalesDocumentCard(props: SalesDocumentCardProps): ReactElement {
-  const messages = useMessages('sales-documents');
-  const copy = messages.documentCard;
+  const copy = useDocumentCardCopy();
+  const providerPlatform = usePlatform(props.input.providerPlatformType ?? undefined);
   const state = resolveSalesDocumentCardState(props.input);
   const { input } = props;
 
@@ -520,7 +524,7 @@ export function SalesDocumentCard(props: SalesDocumentCardProps): ReactElement {
         className={props.className}
         data-testid="sales-document-card-panel"
       >
-        <PanelCard {...props} state={state} copy={copy} />
+        <PanelCard {...props} providerWaitingNote={providerPlatform?.documentWaitingNote ?? null} state={state} copy={copy} />
       </StatusCard>
     );
   }
@@ -528,7 +532,7 @@ export function SalesDocumentCard(props: SalesDocumentCardProps): ReactElement {
   const known = state.stage !== 'none' && state.stage !== 'unknown';
   const providerSentence =
     input.providerPlatformType !== null && state.noun === 'invoice'
-      ? (copy.provider as Record<string, string>)[input.providerPlatformType]
+      ? providerPlatform?.documentRouteNote
       : undefined;
   const showInside =
     state.noun === 'invoice' &&
