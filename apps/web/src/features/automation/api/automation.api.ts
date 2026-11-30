@@ -199,7 +199,7 @@ export function createAutomationsApi(request: ApiRequest): AutomationsApi {
       if (filters.outcome) params.set('outcome', filters.outcome);
       if (filters.from) params.set('from', filters.from);
       if (filters.to) params.set('to', filters.to);
-      if (filters.orderId) params.set('orderId', filters.orderId);
+      if (filters.reference) params.set('reference', filters.reference);
       if (filters.attentionOnly) params.set('attentionOnly', 'true');
       if (pagination?.limit !== undefined) params.set('limit', String(pagination.limit));
       if (pagination?.offset !== undefined) params.set('offset', String(pagination.offset));
