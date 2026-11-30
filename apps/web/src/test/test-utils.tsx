@@ -1169,6 +1169,10 @@ export function createMockApiClient(
       downloadLabel: vi
         .fn<BenchApi['downloadLabel']>()
         .mockRejectedValue(new Error('bench.downloadLabel not stubbed')),
+      // #4335 — looks at the label without marking it printed.
+      downloadLabelPreview: vi
+        .fn<BenchApi['downloadLabelPreview']>()
+        .mockRejectedValue(new Error('bench.downloadLabelPreview not stubbed')),
       replaceLabel: vi
         .fn<BenchApi['replaceLabel']>()
         .mockRejectedValue(new Error('bench.replaceLabel not stubbed')),

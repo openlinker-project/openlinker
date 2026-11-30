@@ -224,4 +224,42 @@ describe('Bench label states (#4333, #4334, #4336)', () => {
 
     expect((await readLabel(work.id, token)).parcel).toBeNull();
   });
+
+  async function labelPrintedAt(workId: string): Promise<unknown> {
+    const rows: Array<{ labelPrintedAt: unknown }> = await harness
+      .getDataSource()
+      .query(`SELECT "labelPrintedAt" FROM "fulfillment_works" WHERE "id" = $1`, [workId]);
+    return rows[0]?.labelPrintedAt ?? null;
+  }
+
+  it('lets a packer preview a label route and leaves labelPrintedAt null, whatever the fetch answers', async () => {
+    const { work, connectionId } = await seedWork();
+    const token = await loginAsPacker(harness.getHttp(), harness.getDataSource());
+    await labelled(work, connectionId, 'PREVIEW-1');
+
+    const res = await harness
+      .getHttp()
+      .get(`/v1/bench/work/${work.id}/documents/label/preview`)
+      .set('Authorization', `Bearer ${token}`);
+
+    // The stand has no carrier to fetch from, so a 409 is as valid an answer as a
+    // 200; what must hold is that the route is open to a packer and wrote nothing.
+    expect([200, 409]).toContain(res.status);
+    expect(await labelPrintedAt(work.id)).toBeNull();
+  });
+
+  it('answers the preview of a voided label with 404 and stamps nothing', async () => {
+    const { work, connectionId } = await seedWork();
+    const token = await loginAsPacker(harness.getHttp(), harness.getDataSource());
+    await cancel(await labelled(work, connectionId, 'PREVIEW-VOID-1'));
+
+    const res = await harness
+      .getHttp()
+      .get(`/v1/bench/work/${work.id}/documents/label/preview`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(404);
+
+    expect(JSON.stringify(res.body)).toContain('BENCH_LABEL_NOT_READY');
+    expect(await labelPrintedAt(work.id)).toBeNull();
+  });
 });

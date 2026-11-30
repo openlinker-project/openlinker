@@ -349,36 +349,7 @@ export class BenchDocumentsController {
     @Param('workId') workId: string,
     @Res({ passthrough: true }) res: Response
   ): Promise<StreamableFile> {
-    const work = await this.resolveWork(workId);
-    // `canSeeCarrierText: false` — this route only needs the label's
-    // `shipmentId`, never the carrier's own rejection prose.
-    const view = await this.documents.getDocuments(work, false);
-    if (view.label.state !== 'ready') {
-      throw codedHttpError(
-        HttpStatus.NOT_FOUND,
-        'BENCH_LABEL_NOT_READY',
-        'No label for this parcel',
-        {
-          workId,
-        }
-      );
-    }
-
-    let document: Awaited<ReturnType<IShipmentLabelService['fetchLabel']>>;
-    try {
-      document = await this.labelDocuments.fetchLabel(view.label.shipmentId);
-    } catch (error) {
-      this.logger.warn(
-        `bench_label_fetch_failed workId=${workId} shipmentId=${view.label.shipmentId}: ` +
-          `${error instanceof Error ? error.message : String(error)}`
-      );
-      throw codedHttpError(
-        HttpStatus.CONFLICT,
-        'BENCH_LABEL_UNAVAILABLE',
-        'This label could not be retrieved. Check with dispatch.',
-        { workId }
-      );
-    }
+    const { work, document } = await this.readLabel(workId);
 
     // Stamped AFTER the bytes are already in hand, in its OWN try/catch
     // (pack-bench completion, see the module header): the print already
@@ -397,6 +368,78 @@ export class BenchDocumentsController {
     res.setHeader('Content-Type', document.contentType);
     res.setHeader('Content-Disposition', `attachment; filename="ol-shipment-label-${workId}.${ext}"`);
     return new StreamableFile(Buffer.from(document.body));
+  }
+
+  @Get('work/:workId/documents/label/preview')
+  @Roles('admin', 'operator', 'packer')
+  @ApiOperation({
+    summary: "Show this parcel's label without printing it",
+    description:
+      'The same bytes as the print route, served inline, and it never stamps ' +
+      '`FulfillmentWork.labelPrintedAt`: looking at a label is not printing it, and a stamp here ' +
+      'would silence the prompt that warns a box is about to close with no printed label. Same ' +
+      'work resolution and the same readiness check as the print route.',
+  })
+  @ApiProduces('application/pdf')
+  @ApiResponse({ status: 200, description: 'Label document bytes, inline (Content-Type per provider)' })
+  @ApiResponse({ status: 404, description: 'No such parcel at this bench, or no label for it' })
+  @ApiResponse({
+    status: 409,
+    description: 'The label could not be retrieved from the shipping provider.',
+  })
+  async previewLabel(
+    @Param('workId') workId: string,
+    @Res({ passthrough: true }) res: Response
+  ): Promise<StreamableFile> {
+    const { document } = await this.readLabel(workId);
+    const ext = extensionForContentType(document.contentType);
+    res.setHeader('Content-Type', document.contentType);
+    res.setHeader('Content-Disposition', `inline; filename="ol-shipment-label-${workId}.${ext}"`);
+    return new StreamableFile(Buffer.from(document.body));
+  }
+
+  /**
+   * The label bytes for the shipment linked to this work, shared by the print
+   * route and the preview so the two can never disagree about readiness or about
+   * what a failed fetch is called. Deliberately stamps nothing: marking a print
+   * is the print route's own act.
+   */
+  private async readLabel(
+    workId: string
+  ): Promise<{
+    work: FulfillmentWorkView;
+    document: Awaited<ReturnType<IShipmentLabelService['fetchLabel']>>;
+  }> {
+    const work = await this.resolveWork(workId);
+    // `canSeeCarrierText: false` — this route only needs the label's
+    // `shipmentId`, never the carrier's own rejection prose.
+    const view = await this.documents.getDocuments(work, false);
+    if (view.label.state !== 'ready') {
+      throw codedHttpError(
+        HttpStatus.NOT_FOUND,
+        'BENCH_LABEL_NOT_READY',
+        'No label for this parcel',
+        {
+          workId,
+        }
+      );
+    }
+
+    try {
+      const document = await this.labelDocuments.fetchLabel(view.label.shipmentId);
+      return { work, document };
+    } catch (error) {
+      this.logger.warn(
+        `bench_label_fetch_failed workId=${workId} shipmentId=${view.label.shipmentId}: ` +
+          `${error instanceof Error ? error.message : String(error)}`
+      );
+      throw codedHttpError(
+        HttpStatus.CONFLICT,
+        'BENCH_LABEL_UNAVAILABLE',
+        'This label could not be retrieved. Check with dispatch.',
+        { workId }
+      );
+    }
   }
 
   @Get('unlabelled-parcels')
