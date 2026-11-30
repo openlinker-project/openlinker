@@ -17,8 +17,8 @@
 import type { AutomationTrigger } from './automation-trigger.types';
 
 export const AUTOMATION_TRIGGER_EMITTED = {
-  'order.hold.placed': false,
-  'order.hold.released': false,
+  'order.hold.placed': true,
+  'order.hold.released': true,
   'order.on_hold_for': false,
   'order.dispatch_deadline_near': true,
   'order.packed': true,

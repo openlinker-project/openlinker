@@ -11,11 +11,13 @@ describe('AUTOMATION_TRIGGER_EMITTED', () => {
     );
   });
 
-  it('should mark the six emitted triggers true and the five unbuilt ones false', () => {
+  it('should mark exactly the triggers with an emitter true', () => {
     const emitted = AutomationTriggerValues.filter((t) => AUTOMATION_TRIGGER_EMITTED[t]).sort();
     expect(emitted).toEqual(
       [
         'order.dispatch_deadline_near',
+        'order.hold.placed',
+        'order.hold.released',
         'order.document_issued',
         'order.packed',
         'order.received',
