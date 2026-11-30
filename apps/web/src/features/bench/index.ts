@@ -22,8 +22,8 @@ export {
 } from './hooks/use-bench-identity';
 
 // #2416 — Surface B. The page composes the list inside `BenchSurface`.
-export { BenchWorkList } from './components/bench-work-list';
-export type { BenchWorkListProps } from './components/bench-work-list';
+export { BenchQueue } from './components/bench-queue';
+export type { BenchQueueProps } from './components/bench-queue';
 
 // #2416 — Surface C. The primitive #2418/#2420 consume, and the durable
 // per-gesture id that makes a legitimate second scan a second unit (G3).
@@ -48,7 +48,6 @@ export type { BenchParcelProps } from './components/bench-parcel';
 // #3401's two-pane rebuild. The page composes the metric row above the grid
 // and the placeholder in the parcel pane while nothing is open — both are
 // facts about the WHOLE bench, so neither belongs inside the rail.
-export { BenchMetricRow } from './components/bench-metric-row';
 export { BenchParcelPlaceholder } from './components/bench-parcel-placeholder';
 
 // The mobile-first rebuild. The PAGE picks the layout, because the compact

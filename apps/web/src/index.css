@@ -32821,45 +32821,18 @@ legend.analytics-settings-dialog__label {
 /* `.bench-shell`, NOT `.bench-body` — the identity overlay already owns that
    class for the subtree it conceals, and two elements carrying it nested one
    inside the other applied the page gutter twice (48px instead of 24px). */
-.bench-shell {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-  padding: var(--space-5);
-  min-height: calc(100 * var(--ui-vh));
-  background: var(--bg-canvas);
-}
 
-.bench-grid {
-  display: grid;
-  grid-template-columns: 340px minmax(0, 1fr);
-  gap: var(--space-5);
-  align-items: start;
-}
 
-@media (max-width: 900px) {
-  .bench-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
+
+
+
 
 /* Both panes carry the mockup's `.panel` chrome — a surface, a hairline and
    a radius — so the rail reads as a column rather than as loose rows on the
    canvas. */
-.bench-panel {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-xs);
-  overflow: hidden;
-}
 
-.bench-rail {
-  position: sticky;
-  top: var(--space-4);
-  max-height: calc(calc(100 * var(--ui-vh)) - var(--space-6));
-  overflow-y: auto;
-}
+
+
 
 .bench-parcel-placeholder {
   display: grid;
@@ -32885,269 +32858,83 @@ legend.analytics-settings-dialog__label {
   text-wrap: pretty;
 }
 
-.bench-work-list {
-  display: flex;
-  flex-direction: column;
-}
 
-.bench-rail__search {
-  padding: var(--space-4);
-}
 
-.bench-rail__search input {
-  width: 100%;
-  height: 36px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-default);
-  background: var(--bg-surface-muted);
-  color: var(--text-primary);
-  padding: 0 var(--space-3);
-  font-size: 0.8125rem;
-}
 
-.bench-rail__search input::placeholder {
-  color: var(--text-disabled);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-}
 
-.bench-rail__search input:focus-visible {
-  outline: none;
-  border-color: var(--accent-primary);
-  box-shadow: var(--shadow-focus);
-}
 
-.bench-rail__take-next {
-  display: grid;
-  gap: 6px;
-  padding: 0 var(--space-4) var(--space-3);
-}
 
-.bench-rail__take-next .bench-work-list__take-next-notice {
-  padding: 0;
-  margin: 0;
-  font-size: 0.7rem;
-  text-align: center;
-}
 
-.bench-rail__take-next .button {
-  width: 100%;
-  min-height: 2.75rem;
-}
 
-.bench-rail__tabs {
-  display: flex;
-  border-bottom: 1px solid var(--border-subtle);
-}
 
-.bench-rail__tab {
-  flex: 1;
-  text-align: center;
-  padding: var(--space-2) var(--space-1);
-  min-height: 0;
-  height: 36px;
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  color: var(--text-muted);
-  font-size: 0.75rem;
-  font-weight: 500;
-  cursor: pointer;
-}
 
-.bench-rail__tab[aria-selected='true'] {
-  color: var(--text-primary);
-  border-bottom-color: var(--accent-primary);
-}
 
-.bench-rail__tab .mono {
-  margin-left: 4px;
-  color: var(--text-disabled);
-}
 
-.bench-rail__section-label {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-3) var(--space-4) var(--space-2);
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  font-weight: 400;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* The mockup accents the section a packer's own work is in, and tints the
    hold section's label with the status hue it already uses on those rows. */
-.bench-rail__section-label--mine {
-  color: var(--accent-primary-hover);
-}
 
-.bench-rail__section-label--hold {
-  color: var(--status-error-fg);
-}
 
-.bench-rail__list {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 0 var(--space-2) var(--space-3);
-  list-style: none;
-}
 
-.bench-work-list__ordering {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
 
-.bench-work-list__scope,
-.bench-work-list__search-hint,
-.bench-work-list__truncated,
-.bench-work-list__no-matches {
-  margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.55;
-  color: var(--text-secondary);
-  text-wrap: pretty;
-}
+
+
+
+
+
 
 /* ── Metric row (#3413, mockup-parity epic #3401) ────────────────────────── */
-.bench-metric-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: var(--space-4);
-}
 
-.bench-metric-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-4);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface);
-}
 
-.bench-metric-card__label {
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 500;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
 
-.bench-metric-card__value {
-  font-size: 1.75rem;
-  font-weight: 600;
-  line-height: 1.05;
-  font-variant-numeric: tabular-nums;
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-}
 
-.bench-metric-card__trend {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  color: var(--status-success-fg);
-  font-weight: 500;
-}
 
-.bench-work-list__search {
-  display: grid;
-  gap: var(--space-2);
-}
 
-.bench-work-list__search label {
-  font-size: 0.9375rem;
-  font-weight: 600;
-}
 
-.bench-work-list__search input {
-  /* Deliberately oversized: this is the one field on the surface, and D11 makes
-     it the only way a parcel is found. */
-  height: 3.5rem;
-  padding: 0 var(--space-3);
-  font-family: var(--font-mono);
-  font-size: 1.25rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
-  background: var(--bg-surface);
-  border: 2px solid var(--border-strong);
-  border-radius: var(--radius-md);
-}
 
-.bench-work-list__search input:focus {
-  outline: none;
-  border-color: var(--accent-primary);
-  box-shadow: var(--shadow-focus);
-}
 
-.bench-work-list__section {
-  display: grid;
-  gap: var(--space-2);
-}
 
-.bench-work-list__section-heading {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-secondary);
-}
 
-.bench-work-list__rows {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* The mockup's `.rail-row`: a compact card sized for a 340 px column, not
    the four-column dashboard grid this was before #3401. State is still
    carried by WORDS and by SECTION — every tint below is an addition. */
-.bench-work-row {
-  display: grid;
-  gap: 3px;
-  padding: var(--space-3);
-  background: transparent;
-  border: 1px solid transparent;
-  border-left: 3px solid transparent;
-  border-radius: var(--radius-md);
-}
 
-.bench-work-row:hover {
-  background: var(--bg-surface-muted);
-}
 
-.bench-work-row--mine {
-  border-color: var(--accent-primary-border);
-  background: var(--accent-primary-soft);
-}
+
+
+
 
 /* Unassigned: available to anyone, and visually quieter than a row that is
    already yours. The mockup's own `.rail-row--open` treatment. */
-.bench-work-row--open {
-  border-style: dashed;
-  border-color: var(--border-default);
-}
 
-.bench-work-row[aria-current='true'] {
-  background: var(--accent-primary-soft);
-  border-color: var(--border-default);
-  border-left-color: var(--accent-primary);
-}
+
+
 
 /* The whole card is the target — see the component docblock. */
 /* Undoes the global `button, .button` rule near the top of this file, which
@@ -33163,74 +32950,23 @@ legend.analytics-settings-dialog__label {
    always from the right, i.e. the badge. `minmax(0, 1fr)` caps the track at
    the rail's own width so every child is forced to size — and, where it
    can't, shrink — within it instead. */
-.bench-work-row__surface {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 3px;
-  width: 100%;
-  height: auto;
-  min-height: 0;
-  text-align: left;
-  padding: 0;
-  margin: 0;
-  border: none;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  white-space: normal;
-  font: inherit;
-  font-weight: 400;
-  color: inherit;
-  cursor: pointer;
-}
+
 
 /* The same global rule paints `button:hover` / `:active` solid accent with
    white text. A bare `<button>` used as a LAYOUT surface has to opt out of
    every one of those states, not just the resting one — a pointer left over
    a clicked row turned the whole card orange. */
-.bench-work-row__surface:hover,
-.bench-work-row__surface:active,
-.bench-rail-row__open:hover,
-.bench-rail-row__open:active,
-.bench-rail__tab:hover,
-.bench-rail__tab:active {
-  background: none;
-  border-color: transparent;
-  color: inherit;
-  box-shadow: none;
-}
 
-.bench-rail-row__open,
-.bench-rail__tab {
-  height: auto;
-  min-height: 2.75rem;
-  font-weight: 500;
-  border-radius: 0;
-  box-shadow: none;
-  white-space: normal;
-  font-weight: inherit;
-}
 
-.bench-rail__tab {
-  border-bottom: 2px solid transparent;
-  height: 36px;
-  min-height: 0;
-  font-weight: 500;
-}
 
-.bench-rail__tab[aria-selected='true'] {
-  border-bottom-color: var(--accent-primary);
-}
 
-.bench-work-row__surface--static {
-  cursor: default;
-}
 
-.bench-work-row__surface:focus-visible {
-  outline: none;
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-focus);
-}
+
+
+
+
+
+
 
 /* `min-width: 0` overrides a grid item's default `auto` (content-based)
    minimum — the same reason a flex item needs it — so this row can actually
@@ -33238,24 +32974,11 @@ legend.analytics-settings-dialog__label {
    pushing that track wider. The badge (B4's one carrier of state, never
    truncated) is pinned at its full size; the reference is the one that
    gives, in the rule below. */
-.bench-work-row__top {
-  display: flex;
-  /* `flex-start`, not `baseline`: this row now holds a stacked list of items
-     beside the badge, and a baseline would pin the badge to the FIRST item's
-     text and leave it drifting as the list grows. */
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-width: 0;
-}
 
-.bench-work-row__top .status-badge {
-  flex-shrink: 0;
-}
 
-.bench-work-row__buyer {
-  font-size: 0.8125rem;
-}
+
+
+
 
 /* ── Rail row: what is in the box (#3415) ────────────────────────────────
    The row leads with the goods. A packer scanning this rail is choosing
@@ -33267,112 +32990,45 @@ legend.analytics-settings-dialog__label {
 
 /* The badge's own line. `flex-start` so a badge never stretches to the rail
    width - it is a chip, and a full-width chip reads as a banner. */
-.bench-work-row__flag {
-  display: flex;
-  justify-content: flex-start;
-  margin-bottom: var(--space-1);
-}
 
-.bench-work-row__items {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-  flex: 1 1 auto;
-}
 
-.bench-work-row__item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
+
+
+
 
 /* The fallback line for a parcel whose every unit was cancelled. Muted,
    because it is a statement about an absence rather than a product. */
-.bench-work-row__item--empty {
-  font-size: 0.8125rem;
-  color: var(--text-muted);
-}
+
 
 /* 28px, deliberately smaller than the parcel pane's own thumb: this is a
    recognition cue in a scrolling list, not the picture a packer checks the
    item against once the box is open. */
-.bench-work-row__thumb {
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  border-radius: var(--radius-sm);
-  object-fit: cover;
-  background: var(--bg-surface-muted);
-}
 
-.bench-work-row__thumb--empty {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  color: var(--text-muted);
-}
+
+
 
 /* Fixed base so every name starts at the same x, whatever the quantity. A
    ragged left edge down a list of three is what made the old meta line hard
    to scan. */
-.bench-work-row__item-qty {
-  flex: 0 0 auto;
-  min-width: 2.25rem;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-muted);
-}
+
 
 /* Truncated, never wrapped, for the reason the reference was: a wrapping
    name makes row height depend on the length of a product name, and a rail
    of uneven rows cannot be scanned. The full name rides in `title`. */
-.bench-work-row__item-name {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--text-primary);
-}
+
 
 /* A line whose variant is not in the catalogue. Italic and muted so it reads
    as a missing answer rather than as a product called that. */
-.bench-work-row__item-name--unnamed {
-  font-style: italic;
-  font-weight: 500;
-  color: var(--text-muted);
-}
 
-.bench-work-row__item-more {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  /* Indented to the name column, so it reads as the tail of the list rather
-     than as a new fact about the parcel. */
-  padding-left: calc(28px + var(--space-2) + 2.25rem + var(--space-2));
-}
+
+
 
 /* Tint and left rule follow the state the row already states in words. */
-.bench-work-row--held {
-  background: var(--status-error-soft);
-  border-color: var(--status-error-border);
-  border-left-color: var(--status-error);
-}
 
-.bench-work-row--cancelled {
-  background: var(--bg-surface-muted);
-  border-left-color: var(--text-muted);
-}
 
-.bench-work-row__deadline-headline {
-  font-weight: 600;
-  color: var(--text-primary);
-}
+
+
+
 
 /* Truncates rather than wrapping. Two things this fixes at once: it's what
    gives room to the badge above (the reference is the one that gives, never
@@ -33382,42 +33038,13 @@ legend.analytics-settings-dialog__label {
    row height depend on the shape of the id rather than its content. A
    reference is recognisable from its first characters, so truncating the
    tail loses nothing a packer reads it for. */
-.bench-work-row__reference {
-  min-width: 0;
-  /* Capped so a 36-character uuid cannot push the work id onto a third line
-     of grey. A reference is recognisable from its head; the tail is what a
-     packer copies, and the `title` carries it in full. */
-  max-width: 14ch;
-  display: inline-block;
-  vertical-align: bottom;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  /* Sits in the meta line since #3415, so it takes that line's size and
-     colour rather than the heading weight it used to carry - it is the value
-     a packer reads out on the phone, not the one they pick a trolley by. */
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-}
 
-.bench-work-row__meta,
-.bench-work-row__note {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  text-wrap: pretty;
-}
 
-.bench-work-row__state,
-.bench-work-row__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
 
-.bench-work-row__actions {
-  margin-top: 6px;
-}
+
+
+
+
 
 /* Small enough for a 340 px column, and still over the 44 px touch floor the
    section header insists on — height comes from `min-height`, not from type.
@@ -33428,46 +33055,19 @@ legend.analytics-settings-dialog__label {
    difference is invisible to the audience: both controls are write-gated, so
    a PACKER sees a row of exactly the mockup's height and only an operator
    sees the taller one. */
-.bench-work-row__actions .button {
-  padding-inline: var(--space-2);
-  font-size: 0.7rem;
-}
+
 
 /* Every remaining prose block in the rail is inset to the panel's own gutter;
    at full width they ran past the column's border. */
-.bench-work-list__scope,
-.bench-work-list__truncated,
-.bench-work-list__no-matches,
-.bench-work-list__done-note,
-.bench-work-list__take-next-notice {
-  padding-inline: var(--space-4);
-  font-size: 0.75rem;
-}
 
-.bench-work-list__footer {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  margin-top: var(--space-2);
-  border-top: 1px solid var(--border-subtle);
-  font-size: 0.7rem;
-  line-height: 1.5;
-  color: var(--text-muted);
-  text-wrap: pretty;
-}
+
+
 
 /* The 44 px floor, unconditional. See the section header. */
-.bench-work-row__actions .button {
-  min-height: 2.75rem;
-  min-width: 2.75rem;
-}
+
 
 /* #3341 — replaces the open control when the viewer may not claim this parcel. */
-.bench-work-row__locked-note {
-  font-size: 0.8125rem;
-  text-align: right;
-  white-space: nowrap;
-}
+
 
 .bench-work-empty {
   display: grid;
@@ -33504,68 +33104,23 @@ legend.analytics-settings-dialog__label {
    their meaning at a narrow width, and reflowing keeps every part visible
    rather than hiding the state column — which is the one part story B4 says
    must never depend on anything but text and position. */
-@media (max-width: 768px) {
-  .bench-work-row {
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-  }
-}
+
 
 /* ── Rail row (#3416, mockup-parity epic #3401) ──────────────────────────
  * The lighter row used by the "waiting on carrier" and "packed today"
  * sections — flex rather than `.bench-work-row`'s four-column grid, since
  * neither row carries a deadline countdown or an actions column. */
-.bench-rail-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-height: 3.5rem;
-  padding: var(--space-2) var(--space-3);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
-}
 
-.bench-rail-row--done {
-  background: var(--bg-surface-muted);
-}
 
-.bench-rail-row__open {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: 2.75rem;
-  padding: 0;
-  background: none;
-  border: none;
-  text-align: left;
-  cursor: pointer;
-  font: inherit;
-  color: inherit;
-}
 
-.bench-rail-row__identity {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
 
-.bench-rail-row__reference {
-  font-family: var(--font-mono);
-  font-size: 1rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-}
 
-.bench-rail-row__meta {
-  font-size: 0.8125rem;
-  color: var(--text-secondary);
-  text-wrap: pretty;
-}
+
+
+
+
+
+
 
 /* ── Pack bench — the open box (#2418 layout, #2421 story C4) ────────────────
  *
@@ -34052,16 +33607,9 @@ legend.analytics-settings-dialog__label {
  * The 44 px touch floor is at its most load-bearing here, and every control
  * below clears it unconditionally.
  */
-.bench-shell--compact {
-  padding: var(--space-3);
-  gap: var(--space-3);
-  /* The dock is sticky inside the scroll, so the shell must not clip it. */
-  overflow: visible;
-}
 
-.bench-shell--compact .bench-panel {
-  overflow: visible;
-}
+
+
 
 /* ── The two-storey dock ───────────────────────────────────────────────── */
 .bench-dock {
@@ -34583,23 +34131,9 @@ legend.analytics-settings-dialog__label {
 }
 
 /* ── The work list, as a sheet over the box ────────────────────────────── */
-.bench-sheet {
-  position: fixed;
-  inset: 0;
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg-canvas);
-}
 
-.bench-sheet__bar {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-shell);
-}
+
+
 
 .bench-sheet__close {
   display: inline-flex;
@@ -34625,11 +34159,7 @@ legend.analytics-settings-dialog__label {
   box-shadow: none;
 }
 
-.bench-sheet__body {
-  flex-grow: 1;
-  min-height: 0;
-  overflow-y: auto;
-}
+
 
 /* ── Bench connectivity readout (#3422, moved by #3653, restyled by #4342) ──
  * Lives in the shared topbar's `beforeProfile` slot. Colour is never the only
@@ -37067,19 +36597,8 @@ legend.analytics-settings-dialog__label {
   min-height: 2.25rem;
 }
 
-.bench-work-row__buyer-note {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-  text-wrap: pretty;
-}
-.bench-work-row__buyer-note strong {
-  font-weight: 600;
-  color: var(--status-info-fg);
-}
+
+
 
 /* Order cancel dialog and result notice (#3541, mockup M1) */
 .order-cancel-impact {
@@ -40408,7 +39927,7 @@ tr:hover .pm-move,tr:focus-within .pm-move{opacity:1}
   text-transform: uppercase;
 }
 
-.bench-work-row__gifts { font-size: 0.8125rem; color: var(--status-info-fg); }
+
 
 /* ── Stock movement peek (#3935) ─────────────────────────────────────────── */
 .stock-movement-peek__facts {
@@ -47510,4 +47029,240 @@ button.followers-count:focus-visible {
   .bench-drawer {
     animation: none;
   }
+}
+
+/* Bench primitives (#4345): the mockup's button, keycap, link and fine-print
+   classes, renamed. The reset sits at (0,0,2) so every rule below wins, while
+   the app's bare-button primary styling loses. */
+html button:where([class*="bench-btn"], [class*="bench-q"], [class*="bench-link"], [class*="bench-rail-col"]) {
+  display: inline-flex;
+  height: auto;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: normal;
+  white-space: normal;
+  box-shadow: none;
+  justify-content: normal;
+  align-items: center;
+  gap: 0;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+html button:where([class*="bench-btn"], [class*="bench-q"], [class*="bench-link"]):hover,
+html button:where([class*="bench-btn"], [class*="bench-q"], [class*="bench-link"]):active {
+  background-color: transparent;
+  color: inherit;
+  border-color: transparent;
+}
+
+html button:where([class*="bench-btn"], [class*="bench-q"], [class*="bench-link"]):disabled {
+  background-color: transparent;
+  cursor: default;
+}
+
+html button:where([class*="bench-btn"], [class*="bench-q"], [class*="bench-link"]):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--accent-primary);
+}
+
+:root {
+  --bench-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.bench-kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 5px; font-size: 11px; font-weight: 500;
+  background: var(--bg-surface); color: var(--text-secondary); box-shadow: 0 0 0 1px var(--border-default), 0 1px 0 1px var(--border-default); }
+.bench-btn { gap: 8px; justify-content: center !important; min-height: 38px; padding: 0 14px !important; border-radius: 10px !important; font-size: 14px !important; font-weight: 600 !important; white-space: nowrap; transition: background 160ms var(--bench-ease), box-shadow 160ms var(--bench-ease); }
+.bench-btn--primary { background: var(--accent-primary) !important; color: var(--text-on-primary, #fff) !important; }
+.bench-btn--primary:hover:not(:disabled) { background: var(--accent-primary-hover) !important; }
+.bench-btn--primary .bench-kbd { background: rgb(255 255 255 / 0.2); color: #fff; box-shadow: none; }
+.bench-btn--ink { background: var(--ink) !important; color: var(--on-ink) !important; }
+.bench-btn--quiet { background: var(--bg-surface) !important; color: var(--text-primary) !important; box-shadow: var(--elev-1) !important; }
+.bench-btn--quiet:hover:not(:disabled) { background: var(--bg-surface-hover) !important; }
+.bench-btn--ghost { color: var(--text-secondary) !important; font-weight: 500 !important; }
+.bench-btn--ghost:hover:not(:disabled) { background: var(--bg-surface-hover) !important; color: var(--text-primary) !important; }
+.bench-btn:disabled { opacity: 0.45; }
+.bench-btn--lg { min-height: 48px; padding: 0 20px !important; font-size: 15px !important; }
+.bench-btn--wide { width: 100%; }
+.bench-link { gap: 6px; font-size: 13px; font-weight: 500; color: var(--text-secondary); padding: 4px 2px !important; border-radius: 6px !important; }
+.bench-link:hover { color: var(--text-primary) !important; }
+.bench-fine { margin: 0; font-size: 12.5px; color: var(--text-muted); line-height: 1.45; }
+.bench-qacts .bench-link { font-size: 12px; padding: 0 !important; }
+.bench-btn--danger { background: var(--status-error-fg) !important; color: var(--bg-surface) !important; border-color: transparent !important; }
+/* ── The queue (#4345) ── */
+.bench-queue { display: grid; grid-template-rows: auto 1fr auto; min-height: 0; box-shadow: inset -1px 0 0 var(--border-subtle); }
+.bench-queue__list { overflow: auto; padding: 4px 8px; display: grid; align-content: start; gap: 2px; }
+.bench-queue__none { margin: 16px 10px; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+.bench-queue__cta { padding: 12px; display: grid; gap: 8px; box-shadow: inset 0 1px 0 var(--border-subtle); }
+.bench-queue__why { margin: 0; font-size: 12.5px; color: var(--text-secondary); line-height: 1.4; }
+.bench-queue__foot { margin: 0; font-size: 11.5px; color: var(--text-muted); line-height: 1.4; }
+.bench-queue--sheet { box-shadow: none; }
+@keyframes bench-spin { to { transform: rotate(360deg); } }
+.bench-queue { display: grid; grid-template-rows: auto auto auto auto 1fr auto; height: 100%; min-height: 0; }
+.bench-queue__head { display: flex; justify-content: space-between; align-items: center; padding: 14px 14px 2px; }
+.bench-qlabel { margin: 0; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.11em; color: var(--text-muted); }
+.bench-qsearch { margin: 6px 12px 0; display: flex; gap: 8px; align-items: center; height: 34px; padding: 0 10px; border-radius: 9px; background: var(--bg-surface); box-shadow: var(--elev-1); color: var(--text-muted); }
+.bench-qsearch input { all: unset; flex: 1; min-width: 0; font-size: 13px; color: var(--text-primary); }
+.bench-qsearch--in { margin: 0; }
+.bench-qgroup { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; margin: 8px 0 2px; padding: 6px 12px; background: var(--bg-shell); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.11em; color: var(--text-muted); }
+.bench-qgroup span { font-family: var(--font-mono); letter-spacing: 0; }
+.bench-qmore { display: grid; gap: 4px; justify-items: start; padding: 10px 12px; font-size: 12.5px; color: var(--text-muted); }
+.bench-qmore p { margin: 0; }
+.bench-spin { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid var(--border-default); border-top-color: var(--ink); animation: bench-spin 800ms linear infinite; }
+.bench-spin--lg { width: 28px; height: 28px; border-width: 3px; }
+.bench-qrow__hit { position: absolute !important; inset: 0; z-index: 0; border-radius: 10px !important; }
+.bench-qrow__hit:disabled { cursor: default; }
+.bench-qacts { display: flex; flex-wrap: wrap; gap: 4px 12px; pointer-events: auto; }
+.bench-qacts .bench-link { font-size: 12px; padding: 0 !important; }
+.bench-qlock { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); position: relative; z-index: 1; }
+.bench-qmsg { margin: 0; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; line-height: 1.4; background: var(--status-success-soft); color: var(--status-success-fg); }
+.bench-qmsg.is-warn { background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--elev-1); }
+.bench-inline-queue { margin-top: 16px; background: var(--bg-shell); border: 1px solid var(--border-subtle); border-radius: 14px; box-shadow: var(--shadow-sm); padding: 4px; }
+.bench-inline-queue .bench-queue { max-height: none; }
+.bench-qstats { display: flex; gap: 12px; margin: 2px 0 8px; font-size: 12px; color: var(--text-muted); }
+.bench-qstats b { color: var(--text-primary); font-variant-numeric: tabular-nums; font-size: 13px; }
+.bench-qstats .up { color: var(--status-success-text, var(--text-muted)); }
+.bench-qstats { padding: 0 14px; flex-wrap: wrap; }
+.bench-inline-queue .bench-queue { height: auto; grid-template-rows: none; }
+.bench-queue__head { padding: 14px 14px 4px; }
+.bench-qstats { display: flex; align-items: baseline; gap: 6px; margin: 0; padding: 0 14px 12px; font-size: 12.5px; color: var(--text-muted); }
+.bench-qstats b { font-size: 16px; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.bench-queue .bench-qsearch { margin: 0 12px 10px; }
+.bench-qtabs { display: flex; gap: 18px; padding: 0 14px; box-shadow: inset 0 -1px 0 var(--border-subtle); }
+button.bench-qtab { display: inline-flex; align-items: baseline; gap: 5px; padding: 8px 0 9px; margin: 0; border: 0; background: none; border-radius: 0; font-size: 13px; font-weight: 500; color: var(--text-secondary); box-shadow: inset 0 -2px 0 transparent; cursor: pointer; min-height: 0; }
+button.bench-qtab:hover { color: var(--text-primary); background: none; }
+button.bench-qtab[aria-selected='true'] { color: var(--text-primary); box-shadow: inset 0 -2px 0 var(--accent-primary); }
+.bench-qtab span { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.bench-queue .bench-queue__list { padding: 6px 6px 8px; gap: 2px; }
+.bench-qr { position: relative; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; column-gap: 11px; align-items: start; padding: 10px 10px 10px 10px; border-radius: 10px; min-height: 64px; }
+.bench-qr:hover { background: var(--bg-surface-hover); }
+.bench-qr.is-open { background: var(--bg-selected); box-shadow: inset 2px 0 0 var(--ink); }
+.bench-qr.is-picked { background: var(--bg-surface); box-shadow: var(--elev-1); }
+.bench-qr.is-locked, .bench-qr.is-muted { opacity: 0.74; }
+.bench-qr > span { position: relative; z-index: 1; pointer-events: none; min-width: 0; }
+.bench-qr__thumb { position: relative; width: 36px; height: 36px; margin-top: 1px; }
+.bench-qr__thumb .bench-qr__plinth { border-radius: 8px; box-shadow: none; }
+.bench-qr__thumb b { position: absolute; right: -4px; bottom: -4px; padding: 0 4px; border-radius: 6px; background: var(--bg-shell); box-shadow: 0 0 0 1.5px var(--bg-shell); font: 600 10px/16px var(--font-mono); color: var(--text-secondary); }
+.bench-qr__body { display: grid; gap: 2px; }
+.bench-qr__1 { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.bench-qr__1 b { font-size: 13.5px; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.bench-qr__1 small { flex: none; font-size: 12px; color: var(--text-muted); }
+.bench-qr__2 { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 12.5px; color: var(--text-secondary); }
+.bench-qr__2 code { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.bench-qr__2 span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.bench-qr__3 { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 10px; margin-top: 2px; font-size: 12px; color: var(--text-muted); }
+.bench-qr__3 svg { flex: none; }
+.bench-qr__open { font-weight: 600; color: var(--text-primary); }
+.bench-qch { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.bench-qch::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--chip-dot, var(--text-muted)); }
+.bench-qch[data-channel='allegro']::before { background: oklch(0.68 0.19 40); }
+.bench-qch[data-channel='erli']::before { background: oklch(0.62 0.2 320); }
+.bench-qch[data-channel='prestashop']::before { background: oklch(0.6 0.15 240); }
+.bench-qch[data-channel='woocommerce']::before { background: oklch(0.55 0.16 300); }
+.bench-qflag { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.bench-qflag.is-warn { color: var(--status-warning-fg); }
+.bench-qr__due { display: grid; justify-items: end; align-content: start; gap: 1px; padding-top: 1px; text-align: right; }
+.bench-qr__due b { font: 600 13px/1.3 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.bench-qr__due small { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; color: var(--text-muted); white-space: nowrap; }
+.bench-qr__due.is-soon small { color: var(--status-warning-fg); }
+.bench-qr__due.is-late b, .bench-qr__due.is-late small { color: var(--status-error-fg); }
+.bench-qr__due.is-late small { font-weight: 600; }
+.bench-qr__pin { color: var(--accent-primary); line-height: 0; }
+.bench-qmenu { position: relative; pointer-events: auto; margin-top: 2px; }
+button.bench-qmore { display: grid; place-items: center; width: 26px; height: 22px; padding: 0; margin: 0; border: 0; border-radius: 6px; background: none; color: var(--text-muted); opacity: 0; transition: opacity 120ms; cursor: pointer; }
+.bench-qr:hover .bench-qmore, .bench-qr:focus-within .bench-qmore, .bench-qmore[aria-expanded='true'] { opacity: 1; }
+button.bench-qmore:hover { background: var(--bg-surface); color: var(--text-primary); }
+.bench-qmenu__pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; display: grid; min-width: 200px; padding: 4px; border-radius: 10px; background: var(--bg-surface); box-shadow: var(--elev-3, var(--shadow-md)); border: 1px solid var(--border-subtle); }
+.bench-qmenu__pop button { justify-content: flex-start; padding: 8px 10px; margin: 0; border: 0; border-radius: 6px; background: none; font-size: 13px; color: var(--text-primary); text-align: left; cursor: pointer; }
+.bench-qmenu__pop button:hover { background: var(--bg-surface-hover); }
+@media (hover: none), (pointer: coarse) {
+  .bench-qr { min-height: 72px; }
+  button.bench-qmore { opacity: 1; width: 44px; height: 44px; }
+}
+.bench-qgroup { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 6px; margin: 10px 0 2px; padding: 10px 10px 6px; background: var(--bg-shell); box-shadow: inset 0 1px 0 var(--border-subtle); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.bench-qgroup span { margin-left: auto; font-family: var(--font-mono); letter-spacing: 0; }
+button.bench-qgroup--btn { width: 100%; border: 0; border-radius: 0; cursor: pointer; text-align: left; justify-content: flex-start; min-height: 0; }
+.bench-qgroup--btn svg { transition: transform 160ms; }
+.bench-qgroup--btn[aria-expanded='true'] svg { transform: rotate(90deg); }
+.bench-qnote { display: flex; gap: 6px; align-items: flex-start; margin: 10px 8px 6px; }
+.bench-qlog { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; padding: 9px 10px; font-size: 12.5px; color: var(--text-secondary); box-shadow: inset 0 -1px 0 var(--border-subtle); }
+.bench-qlog span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bench-qlog time { font-family: var(--font-mono); color: var(--text-muted); }
+.bench-qtoday { justify-self: center; font-size: 12.5px; }
+.bench-queue .bench-queue__cta { gap: 6px; padding: 10px 12px 12px; }
+.bench-qr > .bench-qrow__hit { border: 0 !important; background: none !important; box-shadow: none !important; outline: none; padding: 0; margin: 0; }
+.bench-qr > .bench-qrow__hit:focus-visible { box-shadow: var(--shadow-focus) !important; }
+.bench-qr { grid-template-columns: 36px minmax(0, 1fr) auto; column-gap: 12px; }
+.bench-qr__due { min-width: 40px; gap: 4px; }
+.bench-qrel { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.bench-qrel.is-soon { color: var(--status-warning-fg); }
+.bench-qrel.is-late { color: var(--status-error-fg); font-weight: 600; }
+.bench-qr__3 { gap: 2px 9px; }
+.bench-queue .bench-queue__list { display: flex; flex-direction: column; gap: 2px; }
+.bench-queue .bench-queue__list > * { flex: none; }
+.bench-qr__due b { display: inline-flex; align-items: center; gap: 3px; }
+.bench-qr { flex: none; }
+.bench-qr.is-open { box-shadow: none; }
+.bench-qr.is-open::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--ink); }
+.bench-qr__bar { position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--ink); view-transition-name: q-open; z-index: 2; }
+.bench-qr.is-open::before { content: none; }
+.bench-qstats { flex-wrap: wrap; }
+.bench-qr { height: 76px; min-height: 0; transition: background-color 160ms ease, box-shadow 160ms ease, opacity 160ms ease; }
+.bench-qr__body { min-width: 0; }
+.bench-qr__3 { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); }
+.bench-qr__3 > * { flex: none; }
+.bench-qr__open { animation: bench-swap-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.bench-qr__bar { transition: top 200ms ease, bottom 200ms ease; }
+button.bench-qmore { transition: opacity 160ms ease, background-color 160ms ease; }
+@media (hover: none), (pointer: coarse) {
+  .bench-qr { height: 80px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bench-qr, button.bench-qmore { transition: none; }
+  .bench-qr__open { animation: none; }
+}
+.bench-queue { display: flex !important; flex-direction: column; }
+.bench-queue > * { flex: none; }
+.bench-queue > .bench-queue__list { flex: 1 1 auto; min-height: 0; }
+.bench-inline-queue .bench-queue > .bench-queue__list { flex: none; }
+.bench-qhelp { margin: 0 10px 6px; font-size: 12px; line-height: 1.45; color: var(--text-muted); }
+.bench-qr__who { position: absolute; right: -6px; bottom: -6px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(135deg, oklch(0.75 0.12 30), oklch(0.68 0.13 330)); color: #fff; font-size: 8.5px; font-weight: 600; line-height: 1; font-style: normal; letter-spacing: 0; box-shadow: 0 0 0 2px var(--bg-shell); pointer-events: auto; }
+.bench-qinfo { display: flex; align-items: center; gap: 10px; margin: 10px 4px 4px; padding: 10px 12px; border-radius: 10px; background: var(--bg-surface-muted); color: var(--text-primary); text-decoration: none; font-size: 13px; transition: background-color 160ms ease; }
+.bench-qinfo:hover { background: var(--bg-surface-hover); }
+.bench-qinfo > svg:first-child { color: var(--status-warning-fg); flex: none; }
+.bench-qinfo span { display: grid; flex: 1; min-width: 0; }
+.bench-qinfo small { font-size: 12px; color: var(--text-muted); }
+.bench-qinfo > svg:last-child { color: var(--text-muted); }
+.bench-qr__plinth {
+  width: 36px;
+  height: 36px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 8px;
+  background: oklch(96% 0.004 260);
+  box-shadow: none;
+  overflow: hidden;
+  color: var(--text-muted);
+  object-fit: contain;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+:root[data-theme='dark'] .bench-qr__plinth {
+  background: oklch(28% 0.01 270);
+}
+
+.bench-queue__foot-msg {
+  margin: 0;
+}
+
+.bench-qnote svg {
+  flex: none;
+  margin-top: 3px;
 }

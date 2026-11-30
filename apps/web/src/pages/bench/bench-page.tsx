@@ -54,9 +54,9 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import {
   BenchParcelPlaceholder,
   BenchParcelView,
+  BenchQueue,
   BenchQueueRail,
   BenchSurface,
-  BenchWorkList,
   useBenchQueueDrawer,
   useBenchStationLayout,
 } from '../../features/bench';
@@ -136,8 +136,9 @@ export function BenchPage(): ReactElement {
   const floating = layout === 'narrow' || layout === 'desk' || layout === 'wide';
 
   const list = (
-    <BenchWorkList
+    <BenchQueue
       activeWorkId={openWorkId}
+      onCollapse={floating ? toggleRail : undefined}
       onOpenParcel={(workId) => {
         setOpenWorkId(workId);
         setDrawerOpen(false);

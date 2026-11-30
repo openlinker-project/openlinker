@@ -1,0 +1,526 @@
+/**
+ * The bench's queue (#4345; grown from the work list of #2416 / #3416)
+ *
+ * What a packer reads off the left column while their hands are in the box:
+ * three tabs (Mine / Free / On hold, or Assigned for staff), a search that finds
+ * a parcel by order number or buyer, and a footer that claims the next task. The
+ * list is the routing's own dispatch, never a deadline-derived queue.
+ *
+ * ## Every scan on THIS surface is unrecognised (until #4350)
+ *
+ * OpenLinker prints no barcode, so a code read here names nothing. The surface
+ * says so and records nothing (story C3).
+ *
+ * ## Opening a row never reshuffles the list
+ *
+ * Order is expedited first, then nearest deadline, and depends on nothing about
+ * which parcel is open.
+ *
+ * ## No links out of the flow (C2)
+ *
+ * There is no anchor and no router link in this subtree.
+ *
+ * @module apps/web/src/features/bench/components
+ */
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+
+import { describeApiError } from '../../../shared/api/describe-api-error';
+import { useWriteAccess, usePermission } from '../../../shared/auth/use-permission';
+import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
+import { getMessages, interpolate, useMessages, usePlural } from '../../../shared/i18n';
+import { Alert } from '../../../shared/ui/alert';
+import { Button } from '../../../shared/ui/button';
+import { useDemoMode } from '../../system';
+import type { BenchWork } from '../api/bench-work.types';
+import { useBenchOpenBox, useBenchParcelClosed } from '../hooks/bench-open-box-context';
+import { useBenchPackedTodayQuery, useBenchMetricsQuery } from '../hooks/use-bench-activity-query';
+import {
+  useBenchClaimMutation,
+  useBenchClaimNextMutation,
+} from '../hooks/use-bench-claim-mutation';
+import { useBenchUnlabelledQuery } from '../hooks/use-bench-documents-query';
+import { useBenchExpediteMutation } from '../hooks/use-bench-expedite-mutation';
+import { useBenchInteractive } from '../hooks/use-bench-interactive';
+import { useBenchWorkQuery } from '../hooks/use-bench-work-query';
+import { useScannerInput } from '../hooks/use-scanner-input';
+import { compareQueueOrder, describeQueueDeadline } from '../lib/bench-queue-deadline';
+import {
+  groupBenchWork,
+  matchesBenchSearch,
+  matchesBenchTextSearch,
+} from '../lib/bench-work-presentation';
+import { isEditableTarget } from '../lib/scanner-gesture';
+import { BenchIcon } from './bench-icons';
+import { BenchQueueRow } from './bench-queue-row';
+import { BenchWorkEmpty } from './bench-work-empty';
+
+export interface BenchQueueProps {
+  /** Injected in tests so deadline phrasing is deterministic. */
+  readonly now?: Date;
+  readonly onOpenParcel?: (workId: string) => void;
+  /** The parcel on the stage, so its row is marked. */
+  readonly activeWorkId?: string | null;
+  /** Folds the column to a rail; absent where there is no rail (drawer, sheet). */
+  readonly onCollapse?: () => void;
+}
+
+type QueueTab = 'mine' | 'free' | 'hold';
+
+/** Past this many free rows the list is grouped by deadline. */
+const GROUP_FROM = 20;
+/** The most rows the free tab draws; the rest is said, not hidden. */
+const FREE_CAP = 50;
+
+/**
+ * Which sentence a refused claim gets - "take next task" or a direct claim.
+ *
+ * `not-claimable` is the standing ADR-074 lock (retrying changes nothing); the
+ * rest is a lost race a retry can win. An unrecognised reason reads as the race:
+ * not knowing the word is not evidence of a lock or an empty queue.
+ */
+function claimRefusalNotice(reason: string | null): string {
+  const tabs = getMessages('bench').work.tabs;
+  if (reason === 'held') return tabs.takeNextHeld;
+  if (reason === 'cancelled') return tabs.takeNextCancelled;
+  if (reason === 'not-claimable') return tabs.takeNextLocked;
+  return tabs.takeNextTaken;
+}
+
+function useNow(injected: Date | undefined): Date {
+  const [now, setNow] = useState(() => injected ?? new Date());
+  useEffect(() => {
+    if (injected !== undefined) return undefined;
+    const id = window.setInterval(() => {
+      setNow(new Date());
+    }, 30_000);
+    return () => {
+      window.clearInterval(id);
+    };
+  }, [injected]);
+  return injected ?? now;
+}
+
+export function BenchQueue({
+  now: injectedNow,
+  onOpenParcel,
+  activeWorkId = null,
+  onCollapse,
+}: BenchQueueProps): ReactElement {
+  const copy = useMessages('bench');
+  const queueCopy = copy.queue;
+  const workCopy = copy.work;
+  const plural = usePlural();
+  const now = useNow(injectedNow);
+  const query = useBenchWorkQuery();
+  const unlabelledQuery = useBenchUnlabelledQuery();
+  const packedTodayQuery = useBenchPackedTodayQuery();
+  const expedite = useBenchExpediteMutation();
+  const claim = useBenchClaimMutation();
+  const claimNext = useBenchClaimNextMutation();
+  const demoMode = useDemoMode();
+  // `bench:write` (not `orders:write`) gates claiming: a packer holds it, and the
+  // claim routes accept a packer (#3424). Expedite is the opposite - the route is
+  // admin/operator only - so it is gated on `orders:write` (#4347).
+  const write = useWriteAccess('bench:write', demoMode);
+  const staff = usePermission('orders:write');
+  const canExpedite = useWriteAccess('orders:write', demoMode).canWrite;
+  const interactive = useBenchInteractive();
+  const openBox = useBenchOpenBox();
+  const parcelClosed = useBenchParcelClosed();
+  const metrics = useBenchMetricsQuery({ enabled: staff });
+
+  const [search, setSearch] = useState('');
+  const [tab, setTab] = useState<QueueTab>('mine');
+  const [showLog, setShowLog] = useState(false);
+  const [rejectedScan, setRejectedScan] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ text: string; warn: boolean } | null>(null);
+  const takeNextRef = useRef<() => void>(() => undefined);
+
+  // "N" takes the next task (the mockup's legend), bound here because this
+  // component owns the mutation. A locked bench takes no input at all (A3).
+  useEffect(() => {
+    if (!interactive || !write.canWrite) return undefined;
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (isEditableTarget(event.target)) return;
+      if (event.key.toLowerCase() !== 'n') return;
+      event.preventDefault();
+      takeNextRef.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [interactive, write.canWrite]);
+
+  useScannerInput({
+    enabled: interactive,
+    onScan: (gesture) => {
+      setRejectedScan(gesture.value);
+    },
+  });
+
+  const works = useMemo(() => query.data?.works ?? [], [query.data]);
+  const { toPack, doNotPack } = useMemo(() => groupBenchWork(works), [works]);
+  const matches = (rows: readonly BenchWork[]): BenchWork[] =>
+    rows.filter((work) => matchesBenchSearch(work, search)).sort(compareQueueOrder);
+
+  const mineRows = useMemo(
+    () =>
+      matches(
+        toPack.filter((work) =>
+          staff
+            ? work.assignmentState === 'mine' || work.assignmentState === 'assigned-other'
+            : work.assignmentState === 'mine'
+        )
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `matches` closes over `search`, listed.
+    [toPack, search, staff]
+  );
+  const freeAll = useMemo(
+    () => toPack.filter((work) => work.assignmentState === 'unassigned'),
+    [toPack]
+  );
+  const freeRows = useMemo(
+    () => matches(freeAll),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above.
+    [freeAll, search]
+  );
+  const holdRows = useMemo(
+    () => matches(doNotPack),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above.
+    [doNotPack, search]
+  );
+  const mineCount = toPack.filter((work) =>
+    staff
+      ? work.assignmentState === 'mine' || work.assignmentState === 'assigned-other'
+      : work.assignmentState === 'mine'
+  ).length;
+
+  const unlabelled = unlabelledQuery.data?.parcels ?? [];
+  const packedToday = packedTodayQuery.data?.works ?? [];
+  const packedTotal = packedTodayQuery.data?.total ?? packedToday.length;
+  const visibleLog = packedToday.filter((row) =>
+    matchesBenchTextSearch(row.orderReference, row.buyerName, search)
+  );
+
+  // Only on the FIRST load, never on a background refetch: keying on a pending
+  // query would blank the search field mid-word on every 30 s poll.
+  const loading = query.data === undefined && query.isPending;
+  const failed = query.error !== null && query.data === undefined;
+
+  const takeNextTask = (): void => {
+    setMessage(null);
+    claimNext.mutate(undefined, {
+      onSuccess: (result) => {
+        if (result.outcome === 'nothing-to-claim') {
+          setMessage({ text: workCopy.tabs.takeNextEmpty, warn: true });
+        } else if (result.outcome === 'refused') {
+          setMessage({ text: claimRefusalNotice(result.reason), warn: true });
+        }
+      },
+    });
+  };
+  takeNextRef.current = takeNextTask;
+
+  const claimRow = (target: BenchWork): void => {
+    setMessage(null);
+    claim.mutate(target.workId, {
+      onSuccess: (result) => {
+        // A refusal arrives as a 200, so `claim.error` stays null: say it here.
+        if (result.outcome === 'refused') {
+          setMessage({ text: claimRefusalNotice(result.reason), warn: true });
+        }
+      },
+    });
+  };
+
+  const routingReady = query.data?.routing.ready ?? true;
+  const nothingAtAll = works.length === 0 && unlabelled.length === 0;
+  const nothingOpen = activeWorkId === null || parcelClosed;
+
+  const openLabelFor = (work: BenchWork): string | null => {
+    if (work.workId !== activeWorkId) return null;
+    if (work.completedAt !== null) return queueCopy.row.done;
+    if (parcelClosed) return queueCopy.row.closed;
+    if (openBox === null) return null;
+    return interpolate(queueCopy.row.open, { done: openBox.verified, total: openBox.total });
+  };
+
+  const row = (work: BenchWork, muted = false): ReactElement => (
+    <BenchQueueRow
+      key={work.workId}
+      work={work}
+      now={now}
+      active={work.workId === activeWorkId && !muted}
+      openLabel={openLabelFor(work)}
+      muted={muted}
+      canClaim={write.canWrite}
+      canExpedite={canExpedite}
+      claiming={claim.isPending}
+      expediting={expedite.isPending}
+      onOpen={onOpenParcel}
+      onClaim={claimRow}
+      onExpedite={(target, action) => {
+        expedite.mutate({
+          workId: target.workId,
+          action,
+          // From the row AS RENDERED - never re-read from the cache.
+          expectedVersion: target.version,
+        });
+      }}
+    />
+  );
+
+  const groupHead = (title: string, n: number): ReactElement => (
+    <p className="bench-qgroup" key={`g-${title}`}>
+      {title}
+      <span>{n}</span>
+    </p>
+  );
+
+  const renderFree = (): ReactElement => {
+    const shown = freeRows.slice(0, FREE_CAP);
+    const grouped = freeAll.length > GROUP_FROM;
+    const bucketTitle = (bucket: number, time: string): string =>
+      bucket === 0
+        ? queueCopy.buckets.late
+        : bucket === 1
+          ? interpolate(queueCopy.buckets.today, { time })
+          : bucket === 2
+            ? queueCopy.buckets.later
+            : bucket === 3
+              ? queueCopy.buckets.tomorrow
+              : queueCopy.buckets.none;
+    let lastBucket: number | null = null;
+    const children: ReactElement[] = [];
+    for (const work of shown) {
+      if (grouped) {
+        const d = describeQueueDeadline(work.dispatchByAt, now);
+        if (d.bucket !== lastBucket) {
+          lastBucket = d.bucket;
+          const inBucket = freeRows.filter(
+            (other) => describeQueueDeadline(other.dispatchByAt, now).bucket === d.bucket
+          ).length;
+          children.push(groupHead(bucketTitle(d.bucket, '15:00'), inBucket));
+        }
+      }
+      children.push(row(work));
+    }
+    return (
+      <>
+        {children}
+        {freeRows.length > FREE_CAP || (query.data?.total ?? 0) > works.length ? (
+          <p className="bench-qmore" data-testid="bench-queue-cap">
+            {queueCopy.cap}
+          </p>
+        ) : null}
+      </>
+    );
+  };
+
+  const searching = search.trim().length > 0;
+  const visible = tab === 'mine' ? mineRows : tab === 'free' ? freeRows : holdRows;
+  const tabs: readonly (readonly [QueueTab, string, number])[] = [
+    ['mine', staff ? queueCopy.tabs.assigned : queueCopy.tabs.mine, mineCount],
+    ['free', queueCopy.tabs.free, freeAll.length],
+    ['hold', queueCopy.tabs.hold, doNotPack.length],
+  ];
+
+  return (
+    <div className="bench-queue" data-testid="bench-work-list">
+      <div className="bench-queue__head">
+        <p className="bench-qlabel">{queueCopy.title}</p>
+        {onCollapse === undefined ? null : (
+          <button
+            type="button"
+            className="bench-link"
+            onClick={onCollapse}
+            aria-label={queueCopy.collapse}
+            title={queueCopy.collapse}
+          >
+            <kbd className="bench-kbd">L</kbd>
+          </button>
+        )}
+      </div>
+
+      {staff && metrics.data !== undefined ? (
+        <p className="bench-qstats" title={queueCopy.everyBenchTitle}>
+          <b>{metrics.data.toPackAllBenches}</b> {queueCopy.everyBench}
+        </p>
+      ) : null}
+
+      <label className="bench-qsearch">
+        <BenchIcon.Search size={15} />
+        <input
+          id="bench-search"
+          type="search"
+          inputMode="search"
+          autoComplete="off"
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+          }}
+          placeholder={queueCopy.searchPlaceholder}
+          aria-label={queueCopy.searchLabel}
+        />
+      </label>
+
+      <div className="bench-qtabs" role="tablist" title={queueCopy.tabs.orderTitle}>
+        {tabs.map(([key, label, count]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key && !showLog}
+            className="bench-qtab"
+            onClick={() => {
+              setTab(key);
+              setShowLog(false);
+            }}
+          >
+            {label}
+            <span>{count}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="bench-queue__list" data-testid={`bench-tab-panel-${tab}`}>
+        {rejectedScan === null ? null : (
+          <Alert
+            tone="error"
+            title={workCopy.scan.unrecognisedTitle}
+            action={
+              <Button
+                tone="secondary"
+                onClick={() => {
+                  setRejectedScan(null);
+                }}
+              >
+                {workCopy.scan.dismissAction}
+              </Button>
+            }
+          >
+            {workCopy.scan.unrecognisedBody}{' '}
+            <span>
+              {workCopy.scan.scannedLabel}: <code>{rejectedScan}</code>
+            </span>
+          </Alert>
+        )}
+        {expedite.error ? <Alert tone="warning">{workCopy.row.expediteFailed}</Alert> : null}
+        {claim.error ? <Alert tone="warning">{workCopy.tabs.claimFailed}</Alert> : null}
+        {write.demoReadOnly ? <Alert tone="info">{demoReadOnlyActionMessage()}</Alert> : null}
+
+        {loading ? (
+          <p className="bench-queue__none">
+            <span className="bench-spin" /> {queueCopy.loading}
+          </p>
+        ) : failed ? (
+          <div className="bench-queue__none">
+            <p>{queueCopy.loadFailed}</p>
+            <p className="bench-fine">{describeApiError(query.error, 'bench')}</p>
+            <button
+              type="button"
+              className="bench-btn bench-btn--quiet"
+              onClick={() => {
+                void query.refetch();
+              }}
+            >
+              {queueCopy.retry}
+            </button>
+          </div>
+        ) : nothingAtAll ? (
+          <BenchWorkEmpty routingReady={routingReady} />
+        ) : showLog ? (
+          <>
+            {groupHead(
+              staff ? queueCopy.footer.logStaff : queueCopy.footer.logPacker,
+              packedTotal
+            )}
+            {visibleLog.map((entry) => (
+              <div key={entry.workId} className="bench-qlog" data-testid="bench-packed-today-row">
+                <code>{entry.orderReference}</code>
+                <span>{entry.buyerName}</span>
+                <time>{new Date(entry.closedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+              </div>
+            ))}
+            <p className="bench-fine bench-qmore">{queueCopy.footer.logNote}</p>
+          </>
+        ) : (
+          <>
+            {tab === 'hold' && visible.length > 0 ? (
+              <p className="bench-queue__none bench-qnote">
+                <BenchIcon.Pause size={13} />
+                {staff ? queueCopy.hold.noteStaff : queueCopy.hold.notePacker}
+              </p>
+            ) : null}
+            {searching && visible.length === 0 ? (
+              <p className="bench-queue__none" data-testid="bench-search-no-matches">
+                {queueCopy.noMatches}
+              </p>
+            ) : null}
+            {tab === 'mine' ? visible.map((work) => row(work)) : null}
+            {tab === 'free' ? renderFree() : null}
+            {tab === 'hold' ? visible.map((work) => row(work, true)) : null}
+            {tab === 'mine' && staff && !searching && unlabelled.length > 0 ? (
+              <button
+                type="button"
+                className="bench-qinfo"
+                onClick={() => {
+                  onOpenParcel?.(unlabelled[0].workId);
+                }}
+              >
+                <BenchIcon.Label size={15} />
+                <span>
+                  <b>
+                    {plural(unlabelled.length, {
+                      one: queueCopy.unlabelled.one,
+                      other: queueCopy.unlabelled.other,
+                    })}
+                  </b>
+                  <small>{queueCopy.unlabelled.hint}</small>
+                </span>
+                <BenchIcon.Chevron size={14} />
+              </button>
+            ) : null}
+          </>
+        )}
+      </div>
+
+      <div className="bench-queue__cta">
+        {message === null ? null : (
+          <p className={`bench-qmsg${message.warn ? ' is-warn' : ''}`} role="status">
+            {message.text}
+          </p>
+        )}
+        {claimNext.error ? <Alert tone="warning">{workCopy.tabs.takeNextFailed}</Alert> : null}
+        {works.length > 0 && write.canWrite ? (
+          <button
+            type="button"
+            className="bench-btn bench-btn--quiet bench-btn--wide"
+            disabled={claimNext.isPending}
+            onClick={takeNextTask}
+          >
+            {queueCopy.footer.takeNext}
+            {nothingOpen ? <kbd className="bench-kbd">N</kbd> : null}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="bench-link bench-qtoday"
+          aria-pressed={showLog}
+          onClick={() => {
+            setShowLog((value) => !value);
+          }}
+        >
+          <BenchIcon.Clock size={13} />
+          {showLog
+            ? queueCopy.footer.back
+            : interpolate(staff ? queueCopy.footer.todayStaff : queueCopy.footer.todayPacker, {
+                n: packedTotal,
+              })}
+        </button>
+      </div>
+    </div>
+  );
+}

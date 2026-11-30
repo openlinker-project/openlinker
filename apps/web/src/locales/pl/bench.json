@@ -489,6 +489,95 @@
       "wrongItemTitle": "Ten produkt nie należy do tej paczki"
     }
   },
+  "queue": {
+    "buckets": {
+      "late": "Po terminie",
+      "later": "Dziś później",
+      "none": "Bez terminu",
+      "today": "Dziś do {time}",
+      "tomorrow": "Jutro"
+    },
+    "cap": "Pracy jest więcej, niż się tu mieści. Spakuj część, a pojawi się reszta.",
+    "collapse": "Schowaj kolejkę (L)",
+    "deadline": {
+      "inHours": "za {h} h",
+      "inHoursMinutes": "za {h} h {m} min",
+      "inMinutes": "za {m} min",
+      "lateHours": "po terminie {h} h",
+      "lateMinutes": "po terminie {m} min",
+      "none": "bez terminu",
+      "tomorrow": "jutro"
+    },
+    "everyBench": "do spakowania na wszystkich stanowiskach",
+    "everyBenchTitle": "Wszystkie stanowiska razem",
+    "footer": {
+      "back": "Wróć do kolejki",
+      "logNote": "To tylko dziennik. Nic stąd się nie otwiera.",
+      "logPacker": "Spakowane dziś przez Ciebie",
+      "logStaff": "Spakowane dziś, wszyscy",
+      "takeNext": "Weź następne zadanie",
+      "todayPacker": "Twoje spakowane dziś ({n})",
+      "todayStaff": "Spakowane dziś ({n})"
+    },
+    "hold": {
+      "cancelled": "Anulowane · odnieś produkty na miejsce",
+      "cancelledTag": "anulowana",
+      "free": "wolna",
+      "generic": "Wstrzymane",
+      "heldTag": "wstrzymana",
+      "notePacker": "Twoje i wolne paczki, które są wstrzymane. Nie pakuj ich - wrócą na listę same, gdy biuro je zwolni.",
+      "noteStaff": "Wstrzymane paczki wszystkich. Wrócą na listę same, gdy biuro je zwolni.",
+      "reasons": {
+        "address-invalid": "Błędny adres",
+        "awaiting-amendment": "Czeka na zmianę",
+        "awaiting-customer-confirmation": "Czeka na kupującego",
+        "external": "Wstrzymane przez kanał",
+        "fraud-review": "Weryfikacja nadużyć",
+        "operator": "Wstrzymane przez operatora",
+        "payment-review": "Weryfikacja płatności",
+        "stock-shortfall": "Brak towaru"
+      },
+      "yours": "Twoja"
+    },
+    "loadFailed": "Nie udało się wczytać pracy dla tego stanowiska.",
+    "loading": "Wczytywanie pracy dla tego stanowiska. Chwilę.",
+    "noMatches": "Nic tu nie pasuje do wpisanego tekstu. Wyczyść pole, aby znowu zobaczyć wszystko.",
+    "retry": "Ponów próbę",
+    "row": {
+      "assignedTo": "Przypisana: {name}",
+      "claim": "Przejmij tę paczkę",
+      "closed": "Zamknięta",
+      "done": "Gotowa",
+      "expedite": "Przenieś na początek",
+      "gift": "Prezent",
+      "locked": "Otworzyć ją może tylko przypisany pakowacz",
+      "menu": "Więcej akcji",
+      "moreOne": "+{n} inny",
+      "moreOther": "+{n} inne",
+      "note": "Notatka kupującego",
+      "open": "Otwarta · {done}/{total}",
+      "openAria": "Otwórz paczkę {reference}: {goods}",
+      "parcel": "paczka {n} z {total}",
+      "pin": "Na początku kolejki",
+      "releaseExpedite": "Przywróć kolejność wg terminu",
+      "units": "{n} szt."
+    },
+    "searchLabel": "Znajdź paczkę - wpisz numer zamówienia lub nazwisko kupującego",
+    "searchPlaceholder": "Numer zamówienia lub nazwisko",
+    "tabs": {
+      "assigned": "Przypisane",
+      "free": "Wolne",
+      "hold": "Wstrzymane",
+      "mine": "Moje",
+      "orderTitle": "Kolejność: przeniesione na początek, potem najbliższy termin."
+    },
+    "title": "Kolejka",
+    "unlabelled": {
+      "hint": "Otwórz ją tutaj, żeby wydrukować etykietę, gdy będzie.",
+      "one": "1 spakowana paczka nie ma etykiety",
+      "other": "{n} spakowane paczki bez etykiety"
+    }
+  },
   "sourceChange": {
     "countLabel": "Wyjmij",
     "ean": "EAN {ean}",

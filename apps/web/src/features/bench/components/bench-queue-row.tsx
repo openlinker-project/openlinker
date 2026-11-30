@@ -1,0 +1,262 @@
+/**
+ * One parcel in the queue (#4345)
+ *
+ * Leads with what the packer recognises: the goods (photo and first item), then
+ * the order and buyer, then the deadline on the right. The whole row is the open
+ * control; actions sit behind one menu so they cannot be hit by a thumb aiming
+ * at the row. State is words as well as colour.
+ *
+ * @module apps/web/src/features/bench/components
+ */
+import { useEffect, useState, type ReactElement } from 'react';
+
+import { interpolate, useMessages, type Messages, type ResolvedCopy } from '../../../shared/i18n';
+import type { BenchWork } from '../api/bench-work.types';
+import {
+  describeQueueDeadline,
+  type QueueDeadline,
+  type QueueRelative,
+} from '../lib/bench-queue-deadline';
+import { expediteActionFor } from '../lib/bench-work-presentation';
+import { BenchIcon } from './bench-icons';
+import { BenchThumb } from './bench-thumb';
+
+type QueueCopy = ResolvedCopy<Messages['bench']>['queue'];
+
+export function formatQueueRelative(relative: QueueRelative, copy: QueueCopy['deadline']): string {
+  switch (relative.kind) {
+    case 'none':
+      return copy.none;
+    case 'tomorrow':
+      return copy.tomorrow;
+    case 'date':
+      return relative.date.toLocaleDateString();
+    case 'in':
+      if (relative.hours === 0) return interpolate(copy.inMinutes, { m: relative.minutes });
+      return relative.minutes === 0
+        ? interpolate(copy.inHours, { h: relative.hours })
+        : interpolate(copy.inHoursMinutes, { h: relative.hours, m: relative.minutes });
+    case 'late':
+      return relative.hours === 0
+        ? interpolate(copy.lateMinutes, { m: relative.minutes })
+        : interpolate(copy.lateHours, { h: relative.hours });
+  }
+}
+
+interface QueueMenuProps {
+  readonly items: readonly { readonly label: string; readonly run: () => void }[];
+  readonly label: string;
+}
+
+function QueueMenu({ items, label }: QueueMenuProps): ReactElement | null {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (): void => {
+      setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') close();
+    };
+    window.addEventListener('click', close);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('click', close);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+  if (items.length === 0) return null;
+  return (
+    <span className="bench-qmenu">
+      <button
+        type="button"
+        className="bench-qmore"
+        aria-label={label}
+        aria-expanded={open}
+        onClick={(event) => {
+          event.stopPropagation();
+          setOpen((value) => !value);
+        }}
+      >
+        <BenchIcon.More size={16} />
+      </button>
+      {open ? (
+        <span className="bench-qmenu__pop" role="menu">
+          {items.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              role="menuitem"
+              onClick={(event) => {
+                event.stopPropagation();
+                setOpen(false);
+                item.run();
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+export interface BenchQueueRowProps {
+  readonly work: BenchWork;
+  readonly now: Date;
+  /** This parcel is the one on the stage. */
+  readonly active?: boolean;
+  /** "Open · 3/6" / "Closed" / "Done", only for the active row. */
+  readonly openLabel?: string | null;
+  readonly canClaim: boolean;
+  readonly canExpedite: boolean;
+  readonly claiming?: boolean;
+  readonly expediting?: boolean;
+  /** A held or cancelled row: muted, with its reason in place of the deadline. */
+  readonly muted?: boolean;
+  readonly onOpen?: (workId: string) => void;
+  readonly onClaim?: (work: BenchWork) => void;
+  readonly onExpedite?: (work: BenchWork, action: 'expedite' | 'release_expedite') => void;
+}
+
+export function BenchQueueRow({
+  work,
+  now,
+  active = false,
+  openLabel = null,
+  canClaim,
+  canExpedite,
+  claiming = false,
+  expediting = false,
+  muted = false,
+  onOpen,
+  onClaim,
+  onExpedite,
+}: BenchQueueRowProps): ReactElement {
+  const copy = useMessages('bench').queue;
+  const due: QueueDeadline = describeQueueDeadline(work.dispatchByAt, now);
+  const first = work.items[0];
+  const goods = first?.name ?? interpolate(copy.row.units, { n: work.unitsToVerify });
+  const more = Math.max(0, work.lineCount - 1);
+  const locked = !work.claimable && work.assignmentState === 'assigned-other';
+  const expedited = work.expeditedAt !== null;
+  const expediteAction = expediteActionFor(work);
+  const showClaim = canClaim && work.assignmentState === 'unassigned' && !muted;
+  const menu: { label: string; run: () => void }[] = [];
+  if (showClaim && onClaim !== undefined && !claiming) {
+    menu.push({ label: copy.row.claim, run: () => onClaim(work) });
+  }
+  if (canExpedite && expediteAction !== null && onExpedite !== undefined && !expediting && !muted) {
+    menu.push({
+      label: expediteAction === 'expedite' ? copy.row.expedite : copy.row.releaseExpedite,
+      run: () => onExpedite(work, expediteAction),
+    });
+  }
+
+  const flags: ReactElement[] = [];
+  if ((work.giftUnits ?? 0) > 0) {
+    flags.push(<BenchIcon.Gift key="g" size={13} aria-label={copy.row.gift} />);
+  }
+  if (work.hasBuyerNote) {
+    flags.push(<BenchIcon.Note key="n" size={13} aria-label={copy.row.note} />);
+  }
+  if (work.parcelTotal > 1) {
+    flags.push(
+      <span key="p" className="bench-qflag">
+        {interpolate(copy.row.parcel, { n: work.parcelIndex, total: work.parcelTotal })}
+      </span>
+    );
+  }
+
+  const cancelled = work.state === 'cancelled';
+  return (
+    <div
+      className={[
+        'bench-qr',
+        active ? 'is-open' : '',
+        locked ? 'is-locked' : '',
+        muted ? 'is-muted' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      data-testid="bench-work-row"
+      data-work-id={work.workId}
+      data-assignment-state={work.assignmentState}
+      title={first?.name ?? undefined}
+    >
+      {active ? <i className="bench-qr__bar" aria-hidden="true" /> : null}
+      {muted || onOpen === undefined ? null : (
+        <button
+          type="button"
+          className="bench-qrow__hit"
+          disabled={locked}
+          aria-current={active ? 'true' : undefined}
+          aria-label={interpolate(copy.row.openAria, {
+            reference: work.orderReference,
+            goods,
+          })}
+          onClick={() => {
+            onOpen(work.workId);
+          }}
+        />
+      )}
+      <span className="bench-qr__thumb">
+        <BenchThumb className="bench-qr__plinth" imageUrl={first?.imageUrl ?? null} name={first?.name ?? null} />
+      </span>
+      <span className="bench-qr__body">
+        <span className="bench-qr__1">
+          <b>{goods}</b>
+          {more > 0 ? (
+            <small>
+              {interpolate(more === 1 ? copy.row.moreOne : copy.row.moreOther, { n: more })}
+            </small>
+          ) : null}
+        </span>
+        <span className="bench-qr__2">
+          <code>{work.orderReference}</code>
+          {work.buyerName === null ? null : <span>{work.buyerName}</span>}
+        </span>
+        <span className="bench-qr__3">
+          {muted ? (
+            <span className={`bench-qflag${cancelled ? '' : ' is-warn'}`}>
+              {cancelled ? <BenchIcon.Cancel size={12} /> : <BenchIcon.Pause size={12} />}
+              {cancelled
+                ? copy.hold.cancelled
+                : (copy.hold.reasons as Readonly<Record<string, string>>)[work.holdReason ?? ''] ??
+                  copy.hold.generic}
+            </span>
+          ) : (
+            <>
+              {active && openLabel !== null ? <b className="bench-qr__open">{openLabel}</b> : null}
+              <span className={`bench-qrel is-${due.tone}`}>
+                {due.tone === 'late' ? <BenchIcon.Alert size={11} /> : null}
+                {formatQueueRelative(due.relative, copy.deadline)}
+              </span>
+              {locked ? (
+                <span className="bench-qflag" title={copy.row.locked}>
+                  <BenchIcon.Lock size={12} />
+                </span>
+              ) : null}
+              {flags}
+            </>
+          )}
+        </span>
+      </span>
+      <span className={`bench-qr__due is-${muted ? 'none' : due.tone}`}>
+        {!muted && due.time !== '' ? (
+          <b>
+            {expedited ? (
+              <span className="bench-qr__pin" title={copy.row.pin}>
+                <BenchIcon.Bolt size={11} />
+              </span>
+            ) : null}
+            {due.time}
+          </b>
+        ) : null}
+        {muted ? <small>{cancelled ? copy.hold.cancelledTag : copy.hold.heldTag}</small> : null}
+        <QueueMenu items={menu} label={copy.row.menu} />
+      </span>
+    </div>
+  );
+}

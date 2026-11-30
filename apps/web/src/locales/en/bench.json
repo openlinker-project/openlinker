@@ -479,6 +479,95 @@
       "wrongItemTitle": "That item does not belong in this box"
     }
   },
+  "queue": {
+    "buckets": {
+      "late": "Overdue",
+      "later": "Later today",
+      "none": "No deadline",
+      "today": "Today by {time}",
+      "tomorrow": "Tomorrow"
+    },
+    "cap": "There is more work than fits here. Pack some and the rest appears.",
+    "collapse": "Hide the queue (L)",
+    "deadline": {
+      "inHours": "in {h} h",
+      "inHoursMinutes": "in {h} h {m} min",
+      "inMinutes": "in {m} min",
+      "lateHours": "late by {h} h",
+      "lateMinutes": "late by {m} min",
+      "none": "no deadline",
+      "tomorrow": "tomorrow"
+    },
+    "everyBench": "to pack at every bench",
+    "everyBenchTitle": "All benches together",
+    "footer": {
+      "back": "Back to the queue",
+      "logNote": "This is only a log. Nothing opens from here.",
+      "logPacker": "Packed today by you",
+      "logStaff": "Packed today, everyone",
+      "takeNext": "Take the next task",
+      "todayPacker": "Yours packed today ({n})",
+      "todayStaff": "Packed today ({n})"
+    },
+    "hold": {
+      "cancelled": "Cancelled · put the products back",
+      "cancelledTag": "cancelled",
+      "free": "free",
+      "generic": "On hold",
+      "heldTag": "on hold",
+      "notePacker": "Your and free parcels that are on hold. Do not pack them - they come back by themselves when the office releases them.",
+      "noteStaff": "Everyone's held parcels. They come back by themselves when the office releases them.",
+      "reasons": {
+        "address-invalid": "Invalid address",
+        "awaiting-amendment": "Awaiting a change",
+        "awaiting-customer-confirmation": "Awaiting the buyer",
+        "external": "Held by the channel",
+        "fraud-review": "Fraud review",
+        "operator": "Held by an operator",
+        "payment-review": "Payment review",
+        "stock-shortfall": "Stock shortfall"
+      },
+      "yours": "Yours"
+    },
+    "loadFailed": "Could not load work for this bench.",
+    "loading": "Loading work for this bench. One moment.",
+    "noMatches": "Nothing here matches. Clear the field to see everything again.",
+    "retry": "Try again",
+    "row": {
+      "assignedTo": "Assigned to {name}",
+      "claim": "Claim this parcel",
+      "closed": "Closed",
+      "done": "Done",
+      "expedite": "Move to the top",
+      "gift": "Gift",
+      "locked": "Only the assigned packer can open it",
+      "menu": "More actions",
+      "moreOne": "+{n} more",
+      "moreOther": "+{n} more",
+      "note": "Buyer note",
+      "open": "Open · {done}/{total}",
+      "openAria": "Open parcel {reference}: {goods}",
+      "parcel": "parcel {n} of {total}",
+      "pin": "At the top of the queue",
+      "releaseExpedite": "Back to deadline order",
+      "units": "{n} units"
+    },
+    "searchLabel": "Find a parcel - type an order number or buyer name",
+    "searchPlaceholder": "Order number or name",
+    "tabs": {
+      "assigned": "Assigned",
+      "free": "Free",
+      "hold": "On hold",
+      "mine": "Mine",
+      "orderTitle": "Order: moved to the top first, then the nearest deadline."
+    },
+    "title": "Queue",
+    "unlabelled": {
+      "hint": "Open it here to print the label once there is one.",
+      "one": "1 packed parcel has no label",
+      "other": "{n} packed parcels have no label"
+    }
+  },
   "sourceChange": {
     "countLabel": "Take out",
     "ean": "EAN {ean}",
