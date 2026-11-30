@@ -25,6 +25,7 @@ import { playScanSound } from '../lib/bench-scan-sound';
 import { useBenchStationLayout } from '../hooks/use-bench-layout';
 import { useBarcodeCamera } from '../hooks/use-barcode-camera';
 import { BenchCameraButton, BenchCameraSheet } from './bench-camera-sheet';
+import { BenchWorkEmpty } from './bench-work-empty';
 import { BenchAnswerRow } from './bench-answer-row';
 import { BenchIcon } from './bench-icons';
 import { BenchScanLine } from './bench-scan-line';
@@ -37,7 +38,10 @@ export interface BenchNoBoxProps {
 
 export function BenchNoBox({ onOpenParcel, onNarrow }: BenchNoBoxProps): ReactElement {
   const copy = useMessages('bench').stage;
-  const works: readonly BenchWork[] = useBenchWorkQuery().data?.works ?? [];
+  const workQuery = useBenchWorkQuery();
+  const works: readonly BenchWork[] = workQuery.data?.works ?? [];
+  // Nothing to pack at all: the centre says so, instead of inviting a scan (#4372, mock `empty`).
+  const queueEmpty = workQuery.data !== undefined && workQuery.data.works.length === 0;
   const interactive = useBenchInteractive();
   const offline = useBenchReachabilityContext()?.unreachable ?? false;
   const [answer, setAnswer] = useState<BenchAnswer | null>(null);
@@ -106,7 +110,12 @@ export function BenchNoBox({ onOpenParcel, onNarrow }: BenchNoBoxProps): ReactEl
 
   return (
     <section className="bench-stage bench-nobox" aria-labelledby="bench-nobox-title" data-testid="bench-no-box">
-      {pick === null ? (
+      {pick === null && queueEmpty && workQuery.data !== undefined ? (
+        <BenchWorkEmpty
+          routingReady={workQuery.data.routing.ready}
+          reason={workQuery.data.routing.reason ?? null}
+        />
+      ) : pick === null ? (
         <>
           <span className="bench-block__ic">
             <BenchIcon.Scan size={26} />

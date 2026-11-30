@@ -26,6 +26,7 @@
  *
  * @module apps/web/src/features/bench/hooks
  */
+import { vt } from '../lib/bench-view-transition';
 import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
 
 import { ApiError } from '../../../shared/api/api-error';
@@ -69,10 +70,26 @@ export function useBenchVerifyMutation(): UseMutationResult<
       // EARLIER answer land last and show a lower count than the server holds.
       // See `isNewerParcelRead` for why that is invisible under D18's
       // auto-close.
-      queryClient.setQueryData<BenchParcel>(
-        benchQueryKeys.parcel(variables.workId),
-        (cached) => (isNewerParcelRead(result.parcel, cached) ? result.parcel : cached)
-      );
+      // Applied inside the item hand-off transition (#4361): the hero photo flies to the
+      // row of the unit just counted while the next item takes its place. The motion is a
+      // no-op under reduced motion or without the API, where `vt` just runs the update.
+      const apply = (): void => {
+        queryClient.setQueryData<BenchParcel>(
+          benchQueryKeys.parcel(variables.workId),
+          (cached) => (isNewerParcelRead(result.parcel, cached) ? result.parcel : cached)
+        );
+      };
+      if (result.outcome === 'refused') {
+        apply();
+      } else {
+        vt('item', apply, {
+          source: () => document.querySelector<HTMLElement>('.bench-now .bench-plinth'),
+          target: () =>
+            document.querySelector<HTMLElement>(
+              `[data-line-id="${variables.workLineId}"] .bench-plinth`
+            ),
+        });
+      }
       // The list holds this parcel's row; a box that just closed must not keep
       // sitting in the queue behind the packer.
       void queryClient.invalidateQueries({ queryKey: benchQueryKeys.work() });

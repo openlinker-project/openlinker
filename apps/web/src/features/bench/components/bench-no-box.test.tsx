@@ -118,4 +118,11 @@ describe('BenchNoBox (#4350)', () => {
     expect(await screen.findByText('Not recognised: 602200000000027')).toBeInTheDocument();
     expect(onOpenParcel).not.toHaveBeenCalled();
   });
+
+  it('should say there is nothing to pack, instead of inviting a scan, when the queue is empty', async () => {
+    mount([]);
+
+    expect(await screen.findByTestId('bench-work-empty-idle')).toBeInTheDocument();
+    expect(screen.queryByText('You have no open parcel')).not.toBeInTheDocument();
+  });
 });
