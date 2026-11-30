@@ -91,3 +91,5 @@ export type {
   SalesDocumentRegulatoryStatus,
 } from './lib/sales-document-card-state.types';
 export { isKsefPlatform, toRegulatoryStatus } from './lib/regulatory-status';
+export { SalesDocumentCard } from './components/sales-document-card';
+export type { SalesDocumentCardProps } from './components/sales-document-card';

@@ -182,6 +182,7 @@ export class BenchDocumentsService implements IBenchDocumentsService {
           kind: 'invoice',
           recordId: document.identity.recordId,
           connectionId: document.identity.connectionId,
+          platformType: document.identity.providerType,
           status: document.status,
           failureMode: document.failureMode,
           documentNumber: document.identity.documentNumber,

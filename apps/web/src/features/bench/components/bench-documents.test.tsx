@@ -127,12 +127,10 @@ function mount(
 
 describe('BenchDocumentsPanel (#2418)', () => {
   // ── F1 ──────────────────────────────────────────────────────────────────
-  it('should say both papers were made elsewhere, and offer only to print them', async () => {
+  it('should offer only to print the two papers, and never to make one', async () => {
     mount();
 
-    expect(await screen.findByText(/Both papers are waiting to print/i)).toBeInTheDocument();
-    expect(screen.getByText(/Printing them here does not create anything/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /print invoice/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /print invoice/i })).toBeInTheDocument();
     expect(
       within(screen.getByTestId('label-card-bench')).getByRole('button', { name: 'Print' }),
     ).toBeInTheDocument();
@@ -142,111 +140,55 @@ describe('BenchDocumentsPanel (#2418)', () => {
     }
   });
 
-  it('should distinguish what goes inside the box from what goes on it', async () => {
+  it('should say the invoice goes INSIDE the box and put the label on its own card', async () => {
     mount();
-    expect(await screen.findByText('Goes INSIDE the box')).toBeInTheDocument();
-    expect(screen.getByText('Goes ON the box')).toBeInTheDocument();
+    expect(await screen.findByText(/Goes INSIDE the box/)).toBeInTheDocument();
+    expect(screen.getByTestId('label-card-bench')).toBeInTheDocument();
   });
 
   // ── F2 — named, never silently skipped, and it blocks nothing ────────────
-  it('should name a missing invoice in the existing block vocabulary and block nothing', async () => {
-    mount({
-      invoice: invoice({
-        state: 'missing',
-        invoiceId: null,
-        documentNumber: null,
-        issuedAt: null,
-        blockReason: 'missing-tax-rate',
-        unresolvedReason: null,
-      }),
-    });
+  it('should name a missing document and block nothing', async () => {
+    mount(
+      withDocument(null, { blockReason: 'missing-tax-rate' })
+    );
 
-    expect(await screen.findByText(/Carry on packing - one paper is not coming/i)).toBeInTheDocument();
-    expect(screen.getByText(/does not stop the box going out/i)).toBeInTheDocument();
-    // The reason comes from the guarded sales-document map, not a second copy.
-    expect(screen.getByText(/Tax rate missing/)).toBeInTheDocument();
+    const card = await screen.findByTestId('sales-document-card-bench');
+    expect(within(card).getByText('Keep packing - one document will not arrive')).toBeInTheDocument();
+    expect(within(card).getByText(/No VAT rate/)).toBeInTheDocument();
     // The label still prints — nothing is gated on the missing document.
     expect(
       within(screen.getByTestId('label-card-bench')).getByRole('button', { name: 'Print' }),
     ).toBeInTheDocument();
     // And nothing offers to make the invoice here.
-    expect(screen.queryByRole('button', { name: /print invoice/i })).toBeNull();
+    expect(within(card).queryByRole('button')).toBeNull();
   });
 
-  it('should say plainly when nothing recorded a reason, rather than leaving a gap', async () => {
-    mount({
-      invoice: invoice({
-        state: 'missing',
-        invoiceId: null,
-        documentNumber: null,
-        issuedAt: null,
-        blockReason: null,
-        unresolvedReason: null,
-      }),
-    });
+  it('should say plainly that no connection issues documents when nothing recorded a reason', async () => {
+    mount(withDocument(null));
 
-    expect(await screen.findByText(/Nothing on this order says why/i)).toBeInTheDocument();
+    const card = await screen.findByTestId('sales-document-card-bench');
+    expect(within(card).getByText(/no connection issues receipts or invoices for this channel/i)).toBeInTheDocument();
+    expect(within(card).getByText(/Nobody was told/i)).toBeInTheDocument();
   });
 
-  // ── Who else knows (#3340 follow-up) ────────────────────────────────────
-  //
-  // The panel used to claim, for EVERY reason and for none, that the order was
-  // "already on their list … you do not need to tell anyone". That is true of
-  // exactly one of these three cases. The other two are the reassuring
-  // direction of wrong: a packer told somebody knows does not mention it.
-  describe('whether anyone else knows the invoice is missing', () => {
-    const missingWith = (blockReason: string | null) =>
-      invoice({
-        state: 'missing',
-        invoiceId: null,
-        documentNumber: null,
-        issuedAt: null,
-        blockReason,
-        unresolvedReason: null,
-      });
+  it.each([
+    ['trigger-model-manual', /Nobody is told automatically/i, /only on request/i],
+    ['trigger-model-batched', /comes with the next batch/i, /in batches/i],
+  ])('should say why for the %s block reason', async (blockReason, state, why) => {
+    mount(withDocument(null, { blockReason }));
 
-    it('should say the office can see it when the reason really is counted', async () => {
-      mount({ invoice: missingWith('missing-tax-rate') });
-
-      expect(await screen.findByText(/The office can see this one/i)).toBeInTheDocument();
-      expect(screen.getByText(/you do not need to write it down/i)).toBeInTheDocument();
-    });
-
-    it('should say nobody is told when the shop only invoices on request', async () => {
-      mount({ invoice: missingWith('trigger-model-manual') });
-
-      // `trigger-model-manual` is excluded from SalesDocumentAttentionReasonValues,
-      // so it enters no count and matches no filter — nothing has been flagged.
-      expect(await screen.findByText(/Nobody is told automatically/i)).toBeInTheDocument();
-      expect(screen.getByText(/tell the office/i)).toBeInTheDocument();
-      expect(screen.queryByText(/The office can see this one/i)).toBeNull();
-    });
-
-    it('should not claim anyone was told when nothing recorded a reason', async () => {
-      mount({ invoice: missingWith(null) });
-
-      expect(await screen.findByText(/Nobody has been told/i)).toBeInTheDocument();
-      expect(screen.getByText(/not on any list OpenLinker keeps/i)).toBeInTheDocument();
-    });
-
-    it('should not claim anyone was told for a reason this build cannot place', async () => {
-      // A reason added to the backend union and not yet mirrored here cannot be
-      // matched by the filter's own `IN (…)` either, so it is not on a list.
-      mount({ invoice: missingWith('some-future-reason') });
-
-      expect(await screen.findByText(/Nobody has been told/i)).toBeInTheDocument();
-    });
+    const card = await screen.findByTestId('sales-document-card-bench');
+    expect(within(card).getByText(state)).toBeInTheDocument();
+    expect(within(card).getByText(why)).toBeInTheDocument();
   });
 
   it('should say there is nothing to print when the document is not printable', async () => {
     mount({ invoice: invoice({ state: 'issued-not-printable' }) });
 
-    // A neutral fact, not a warning: the invoice exists, it just cannot be
-    // printed here - so the card names it and its number.
-    expect(await screen.findByText('Issued, not printable')).toBeInTheDocument();
-    expect(screen.getByText('Invoice FV/2026/09/0412')).toBeInTheDocument();
-    expect(screen.getByText('Issued, but it cannot be printed here.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /print invoice/i })).toBeNull();
+    const card = await screen.findByTestId('sales-document-card-bench');
+    expect(within(card).getByText('Issued, not printable')).toBeInTheDocument();
+    expect(within(card).getByText('FV/2026/09/0412')).toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: /print/i })).toBeNull();
   });
 
   // ── a label that failed (the shared label card, #4323) ───────────────────
@@ -438,47 +380,34 @@ function withDocument(
 }
 
 describe('BenchDocumentsPanel - sales documents (#3647)', () => {
+  const card = async (): Promise<HTMLElement> => screen.findByTestId('sales-document-card-bench');
+
   it('should never say no invoice was made for an order with a registered receipt', async () => {
     mount(withDocument(receiptDoc()));
 
-    expect(await screen.findByText('Receipt 16240')).toBeInTheDocument();
-    expect(screen.getByText('Receipt made')).toBeInTheDocument();
-    expect(screen.getByText('Receipt for this order')).toBeInTheDocument();
-    expect(screen.queryByText(/No invoice was made/i)).toBeNull();
-    expect(screen.queryByText(/Issued on request/i)).toBeNull();
-    expect(screen.queryByText(/tell the office/i)).toBeNull();
+    const c = await card();
+    expect(within(c).getByText('Receipt for this order')).toBeInTheDocument();
+    expect(within(c).getByText('Receipt issued')).toBeInTheDocument();
+    expect(within(c).getByText('16240')).toBeInTheDocument();
+    expect(within(c).queryByText(/Keep packing/i)).toBeNull();
   });
 
-  it('should offer a link receipt as a plain new-tab link, and not as ready to print', async () => {
+  it('should offer a link receipt as a plain new-tab link', async () => {
     mount(withDocument(receiptDoc()));
 
-    const link = await screen.findByRole('link', { name: 'Open receipt' });
+    const link = await screen.findByRole('link', { name: 'Open the receipt' });
     expect(link).toHaveAttribute('href', 'https://receipts.example.test/r/16240');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-    expect(screen.getByText('Open with the link below.')).toBeInTheDocument();
-    const card = screen.getByTestId('bench-documents-receipt');
-    expect(within(card).queryByText('Ready to print')).toBeNull();
-    expect(screen.queryByRole('button', { name: /print receipt/i })).toBeNull();
+    expect(screen.getByText('Open it with the link below.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /print the receipt/i })).toBeNull();
   });
 
   it('should say nothing about paper, the box, or the buyer receiving the receipt', async () => {
     mount(withDocument(receiptDoc()));
 
-    const card = await screen.findByTestId('bench-documents-receipt');
-    expect(card.textContent ?? '').not.toMatch(/paper|inside the box|in the box|sent|delivered|received/i);
-  });
-
-  it('should keep Open receipt disabled until the link arrives', async () => {
-    mount(withDocument(receiptDoc()), {
-      getReceiptLink: vi
-        .fn<(workId: string) => Promise<{ url: string }>>()
-        .mockReturnValue(new Promise(() => undefined)),
-    });
-
-    const button = await screen.findByRole('button', { name: 'Open receipt' });
-    expect(button).toBeDisabled();
-    expect(screen.queryByRole('link', { name: 'Open receipt' })).toBeNull();
+    const c = await card();
+    expect(c.textContent ?? '').not.toMatch(/paper|inside the box|in the box|sent|delivered|received/i);
   });
 
   it('should say the link is on its way while it is fetched, never that there is nothing to open', async () => {
@@ -488,10 +417,10 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
         .mockReturnValue(new Promise(() => undefined)),
     });
 
-    const pending = await screen.findByText('Getting the link. One moment.');
-    expect(pending).toHaveAttribute('role', 'status');
-    expect(screen.queryByText('There is no link to this receipt in OpenLinker.')).toBeNull();
-    expect(screen.queryByText(/The link did not load/)).toBeNull();
+    expect(await screen.findByText('Fetching the link. One moment.')).toBeInTheDocument();
+    expect(screen.queryByText('The system has no link to this receipt.')).toBeNull();
+    expect(screen.queryByText('Could not load the link.')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open the receipt' })).toBeNull();
   });
 
   it('should show the pending state, not the old failure, while a retry is in flight', async () => {
@@ -501,12 +430,12 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
       .mockReturnValue(new Promise(() => undefined));
     mount(withDocument(receiptDoc()), { getReceiptLink });
 
-    expect(await screen.findByText(/The link did not load/)).toBeInTheDocument();
+    expect(await screen.findByText('Could not load the link.')).toBeInTheDocument();
     act(() => {
       screen.getByRole('button', { name: 'Try again' }).click();
     });
-    expect(await screen.findByText('Getting the link. One moment.')).toBeInTheDocument();
-    expect(screen.queryByText(/The link did not load/)).toBeNull();
+    expect(await screen.findByText('Fetching the link. One moment.')).toBeInTheDocument();
+    expect(screen.queryByText('Could not load the link.')).toBeNull();
   });
 
   it.each(['javascript:alert(document.domain)', 'data:text/html,<script>alert(1)</script>'])(
@@ -517,8 +446,8 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
         getReceiptLink: () => Promise.resolve().then(() => parseBenchReceiptLink({ url })),
       });
 
-      expect(await screen.findByText(/The link did not load/)).toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: 'Open receipt' })).toBeNull();
+      expect(await screen.findByText('Could not load the link.')).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Open the receipt' })).toBeNull();
     }
   );
 
@@ -529,11 +458,11 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
       .mockResolvedValue({ url: 'https://receipts.example.test/r/16240' });
     mount(withDocument(receiptDoc()), { getReceiptLink });
 
-    expect(await screen.findByText(/The link did not load/)).toBeInTheDocument();
+    expect(await screen.findByText('Could not load the link.')).toBeInTheDocument();
     act(() => {
       screen.getByRole('button', { name: 'Try again' }).click();
     });
-    expect(await screen.findByRole('link', { name: 'Open receipt' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Open the receipt' })).toBeInTheDocument();
   });
 
   it('should print a receipt that came as a file', async () => {
@@ -547,7 +476,7 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
       )
     );
 
-    const button = await screen.findByRole('button', { name: 'Print receipt' });
+    const button = await screen.findByRole('button', { name: 'Print the receipt' });
     act(() => {
       button.click();
     });
@@ -559,21 +488,19 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
   it('should show a registered receipt with nothing attached as made, with no action', async () => {
     mount(withDocument(receiptDoc({ artefacts: [] })));
 
-    expect(await screen.findByText('There is no link to this receipt in OpenLinker.')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Open receipt' })).toBeNull();
+    expect(await screen.findByText('The system has no link to this receipt.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open the receipt' })).toBeNull();
   });
 
   it('should show a receipt that is still being registered as on its way', async () => {
     mount(withDocument(receiptDoc({ status: 'registering', artefacts: null, documentNumber: null })));
 
-    expect(await screen.findByText('Receipt on its way')).toBeInTheDocument();
-    expect(screen.getByText('Being registered')).toBeInTheDocument();
-    expect(screen.getByText('It does not stop the box going out.')).toBeInTheDocument();
+    expect(await screen.findByText('Receipt on its way · registering')).toBeInTheDocument();
   });
 
   it('should tell a rejected receipt apart from an unconfirmed one', async () => {
     mount(withDocument(receiptDoc({ status: 'failed', failureMode: 'rejected', artefacts: null })));
-    expect(await screen.findByText('The receipt did not go through')).toBeInTheDocument();
+    expect(await screen.findByText('The receipt failed to register')).toBeInTheDocument();
     expect(screen.getByText(/Mention it to the office/)).toBeInTheDocument();
   });
 
@@ -581,28 +508,41 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
     mount(withDocument(receiptDoc({ status: 'failed', failureMode: 'in-doubt', artefacts: null })));
 
     expect(await screen.findByText('Receipt not confirmed')).toBeInTheDocument();
-    expect(screen.getByText(/OpenLinker does not know if this receipt was made/)).toBeInTheDocument();
-    expect(screen.queryByText(/did not go through/)).toBeNull();
+    expect(screen.getByText(/does not know whether this receipt was issued/)).toBeInTheDocument();
+    expect(screen.queryByText(/failed to register/)).toBeNull();
   });
 
   it.each([
-    [{ status: 'issuing' }, 'Invoice on its way'],
-    [{ status: 'failed', failureMode: 'rejected' }, 'The invoice did not go through'],
-    [{ status: 'failed', failureMode: 'in-doubt' }, 'Invoice not confirmed'],
+    [{ status: 'issuing' }, /Invoice on its way/],
+    [{ status: 'failed', failureMode: 'rejected' }, /The invoice failed to issue/],
+    [{ status: 'failed', failureMode: 'in-doubt' }, /Invoice not confirmed/],
   ] as const)('should show an invoice %o as %s, never as missing', async (over, title) => {
     mount(withDocument(invoiceDoc({ ...over, printable: false })));
 
     expect(await screen.findByText(title)).toBeInTheDocument();
-    expect(screen.queryByText(/No invoice was made/i)).toBeNull();
+    expect(screen.queryByText(/Keep packing/i)).toBeNull();
     expect(screen.queryByRole('button', { name: /print invoice/i })).toBeNull();
   });
 
-  it('should render an issued printable invoice exactly as before', async () => {
+  it('should render an issued printable invoice with its number and a Print control', async () => {
     mount(withDocument(invoiceDoc()));
 
-    expect(await screen.findByText('Invoice FV/2026/09/0412')).toBeInTheDocument();
-    expect(screen.getByText('Goes INSIDE the box')).toBeInTheDocument();
+    const c = await card();
+    expect(within(c).getByText('FV/2026/09/0412')).toBeInTheDocument();
+    expect(within(c).getByText(/Goes INSIDE the box/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /print invoice/i })).toBeInTheDocument();
+  });
+
+  it('should show the KSeF number under an issued invoice, and hold printing until KSeF accepts it', async () => {
+    const { unmount } = mount(
+      withDocument(invoiceDoc({ regulatoryStatus: 'accepted', clearanceReference: '5252556107-20261127-AB' }))
+    );
+    expect(await screen.findByText('5252556107-20261127-AB')).toBeInTheDocument();
+    unmount();
+
+    mount(withDocument(invoiceDoc({ printable: false, regulatoryStatus: 'submitted' })));
+    expect(await screen.findByText(/waiting for KSeF/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /print invoice/i })).toBeNull();
   });
 
   describe('an invoice the authority links to instead of rendering (#3649)', () => {
@@ -610,24 +550,22 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
     const linkDoc = (): BenchSalesDocument =>
       invoiceDoc({ printable: false, verificationUrl: KSEF_URL });
 
-    it('should offer the invoice number and an open-in-KSeF link, and not say ready to print', async () => {
+    it('should offer the invoice number and an open-online link, and not a print control', async () => {
       mount(withDocument(linkDoc()));
 
-      const link = await screen.findByRole('link', { name: 'Open invoice online' });
+      const link = await screen.findByRole('link', { name: 'Open the invoice online' });
       expect(link).toHaveAttribute('href', KSEF_URL);
       expect(link).toHaveAttribute('target', '_blank');
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-      expect(screen.getByText('Invoice FV/2026/09/0412')).toBeInTheDocument();
-      // Scoped to the invoice card: the label card legitimately says it too.
-      const card = screen.getByTestId('bench-documents-invoice');
-      expect(within(card).queryByText('Ready to print')).toBeNull();
-      expect(within(card).queryByRole('button', { name: /print invoice/i })).toBeNull();
+      const c = await card();
+      expect(within(c).getByText('FV/2026/09/0412')).toBeInTheDocument();
+      expect(within(c).queryByRole('button', { name: /print/i })).toBeNull();
     });
 
     it('should read the link from the legacy invoice slot of an API older than #3646', async () => {
       mount({ invoice: invoice({ state: 'link', verificationUrl: KSEF_URL }), document: undefined });
 
-      expect(await screen.findByRole('link', { name: 'Open invoice online' })).toHaveAttribute(
+      expect(await screen.findByRole('link', { name: 'Open the invoice online' })).toHaveAttribute(
         'href',
         KSEF_URL
       );
@@ -637,7 +575,7 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
       mount(withDocument(invoiceDoc({ printable: true, verificationUrl: null })));
 
       expect(await screen.findByRole('button', { name: /print invoice/i })).toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: 'Open invoice online' })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Open the invoice online' })).toBeNull();
     });
 
     it('should say there is no printable version on a 409, not a generic failure', async () => {
@@ -673,15 +611,14 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
   it('should report the block reason only when there is no document of any kind', async () => {
     mount(withDocument(null, { blockReason: 'trigger-model-manual' }));
 
-    expect(await screen.findByText(/No invoice was made for this order/i)).toBeInTheDocument();
-    expect(screen.getByText(/Nobody is told automatically/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Nobody is told automatically/i)).toBeInTheDocument();
   });
 
   it('should render a neutral card for a document kind this build does not know', async () => {
     mount(withDocument(receiptDoc({ kind: 'credit-memo' })));
 
     expect(await screen.findByText('This screen cannot show this document')).toBeInTheDocument();
-    expect(screen.queryByText(/No invoice was made/i)).toBeNull();
+    expect(screen.queryByText(/Keep packing/i)).toBeNull();
   });
 
   describe('the per-integration slot', () => {
@@ -703,16 +640,14 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
       mount(withDocument(receiptDoc()), { plugins: [slotPlugin('eparagony')] });
 
       expect(await screen.findByTestId('plugin-receipt-body')).toHaveTextContent('Plugin body for 16240');
-      // Badge, top line and title are the host's, never the plugin's.
-      expect(screen.getByText('Receipt made')).toBeInTheDocument();
+      // The title is the host's, never the plugin's.
       expect(screen.getByText('Receipt for this order')).toBeInTheDocument();
-      expect(screen.getByText('Receipt 16240')).toBeInTheDocument();
     });
 
     it('should use the host default when the receipt belongs to a different integration', async () => {
       mount(withDocument(receiptDoc()), { plugins: [slotPlugin('another-provider')] });
 
-      expect(await screen.findByText('Open with the link below.')).toBeInTheDocument();
+      expect(await screen.findByText('Open it with the link below.')).toBeInTheDocument();
       expect(screen.queryByTestId('plugin-receipt-body')).toBeNull();
     });
   });
@@ -745,11 +680,11 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
           }),
         });
 
-        expect(await screen.findByText('Receipt on its way')).toBeInTheDocument();
+        expect(await screen.findByText('Receipt on its way · registering')).toBeInTheDocument();
         await act(async () => {
           await vi.advanceTimersByTimeAsync(5_000);
         });
-        expect(await screen.findByText('Receipt 16240')).toBeInTheDocument();
+        expect(await screen.findByText('Receipt issued')).toBeInTheDocument();
 
         const callsWhenMade = getDocuments.mock.calls.length;
         await act(async () => {

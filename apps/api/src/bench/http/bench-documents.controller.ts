@@ -489,7 +489,7 @@ export class BenchDocumentsController {
               kind: document.kind,
               recordId: document.recordId,
               connectionId: document.connectionId,
-              platformType: document.kind === 'fiscal-receipt' ? document.platformType : null,
+              platformType: document.platformType,
               status: document.status,
               failureMode: document.failureMode,
               documentNumber:

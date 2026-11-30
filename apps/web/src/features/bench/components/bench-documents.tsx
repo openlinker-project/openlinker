@@ -57,11 +57,11 @@ import { useSession } from '../../../shared/auth/use-session';
 import { usePlatform } from '../../../shared/plugins';
 import { Alert } from '../../../shared/ui/alert';
 import { Button } from '../../../shared/ui/button';
-import { getMessages, interpolate, useMessages } from '../../../shared/i18n';
+import { interpolate, useMessages } from '../../../shared/i18n';
 import { PlatformChip } from '../../../shared/ui';
 import { toCardRole } from '../../../shared/types/card-role.types';
-import { StatusBadge } from '../../../shared/ui/status-badge';
 import { LabelCard } from '../../shipments';
+import { SalesDocumentCard } from '../../sales-documents';
 import { useDemoMode } from '../../system';
 import type {
   BenchLabelReplaceResult,
@@ -71,36 +71,11 @@ import {
   useBenchDocumentsQuery,
   useBenchReceiptLinkQuery,
 } from '../hooks/use-bench-documents-query';
-import {
-  describeInvoiceAbsenceAudience,
-  describeInvoiceBlock,
-} from '../lib/bench-parcel-presentation';
+import { toBenchSalesDocumentCardInput } from '../lib/to-sales-document-card-input';
 import { toBenchLabelCardInput } from '../lib/to-label-card-input';
 import { printBlob } from '../lib/bench-print';
 import { describeBenchDocumentCard, type BenchDocumentCard } from '../lib/bench-sales-document';
 import { BenchChangeParcelDialog } from './bench-change-parcel-dialog';
-
-/**
- * Maps the three audiences onto their copy. A `Record` rather than a chain of
- * ternaries so that adding a fourth audience is a compile error here, not a
- * silently-unreachable branch — the bug this whole seam exists to fix was a
- * message that rendered where it did not apply.
- */
-function audienceCopy(
-  audience: ReturnType<typeof describeInvoiceAbsenceAudience>
-): { readonly title: string; readonly body: string } {
-  const copy = getMessages('bench').parcel.documents.audience;
-  const byAudience: Record<
-    ReturnType<typeof describeInvoiceAbsenceAudience>,
-    { readonly title: string; readonly body: string }
-  > = {
-    'on-office-list': copy.onOfficeList,
-    'issued-on-request': copy.issuedOnRequest,
-    'waiting-for-batch': copy.waitingForBatch,
-    'nobody-told': copy.nobodyTold,
-  };
-  return byAudience[audience];
-}
 
 export interface BenchDocumentsPanelProps {
   readonly workId: string;
@@ -165,11 +140,28 @@ export function BenchDocumentsPanel({
     enabled: receiptMade?.handover === 'link',
   });
   const platform = usePlatform(receiptMade?.platformType ?? undefined);
+  const [documentPrinted, setDocumentPrinted] = useState(false);
+  const invoicePlatformType =
+    data?.document?.kind === 'invoice' ? data.document.platformType : null;
+  const invoicePlatform = usePlatform(invoicePlatformType ?? undefined);
   const ReceiptSection = platform?.benchReceiptSection ?? null;
 
   if (data === undefined || card === null) return null;
 
   const label = data.label;
+  const receiptLinkReading =
+    receiptMade?.handover !== 'link'
+      ? ('idle' as const)
+      : receiptLink.data?.url !== undefined
+        ? ('ready' as const)
+        : receiptLink.isError && !receiptLink.isFetching
+          ? ('failed' as const)
+          : ('loading' as const);
+  const documentInput = toBenchSalesDocumentCardInput({
+    documents: data,
+    role: toCardRole(session.user?.role),
+    receiptLink: receiptLinkReading,
+  });
   // The same neutral input the order page's label card is fed from (#4320).
   const baseLabelInput = toBenchLabelCardInput({
     label,
@@ -216,11 +208,6 @@ export function BenchDocumentsPanel({
   const printReceipt = (): void => {
     print((id) => apiClient.bench.downloadReceipt(id));
   };
-  const bothPrint =
-    (card.kind === 'invoice-ready' ||
-      (card.kind === 'receipt-made' && card.handover === 'document')) &&
-    label.state === 'ready';
-
   const printLabel = (onFailure?: () => void): void => {
     setPrintError(null);
     if (label.shipmentId === null) {
@@ -270,55 +257,53 @@ export function BenchDocumentsPanel({
         </Alert>
       ) : null}
 
-      {/* F1, said before either control: neither paper is made here. */}
-      {bothPrint ? (
-        <div className="bench-documents__intro">
-          <h3>{copy.documents.readyTitle}</h3>
-          <p>{copy.documents.readyBody}</p>
-        </div>
-      ) : null}
-
       {/* The mockup's `.docs`: the two papers side by side as cards, so a
           packer sees at a glance that one goes IN the box and one goes ON it.
           The grid takes 1 or 2 children — the label card is suppressed while
           the parcel is unlabelled, which has its own treatment above. */}
       <div className="bench-documents__cards">
-      {/* ── The sales document: an invoice or a fiscal receipt. ──────────── */}
-      <div
-        className={`bench-documents__card ${
-          isReceiptCard(card) ? 'bench-documents__receipt' : 'bench-documents__invoice'
-        }`}
-        data-testid={isReceiptCard(card) ? 'bench-documents-receipt' : 'bench-documents-invoice'}
-        data-card={card.kind}
-      >
-        {renderDocumentCard(card, {
-          printInvoice,
-          defaultReceiptBody:
-            receiptMade === null
-              ? null
-              : renderDefaultReceiptBody(receiptMade, {
-                  printReceipt,
-                  linkUrl: receiptLink.data?.url ?? null,
-                  // A retry keeps the query in `error` while it refetches, so
-                  // the card shows the pending state for it, not the old failure.
-                  linkFailed: receiptLink.isError && !receiptLink.isFetching,
-                  retryLink: () => {
-                    void receiptLink.refetch();
-                  },
-                }),
-          ReceiptSection:
-            receiptMade === null || ReceiptSection === null
-              ? null
-              : (defaultBody: ReactNode): ReactNode => (
-                  <ReceiptSection
-                    workId={workId}
-                    documentReference={receiptMade.documentReference}
-                    artefacts={receiptMade.artefacts}
-                    defaultBody={defaultBody}
-                  />
-                ),
-        })}
-      </div>
+      {/* ── The sales document: an invoice or a fiscal receipt. One shared
+             card (#4327), decided by the same resolver the order page reads. ── */}
+      <SalesDocumentCard
+        variant="bench"
+        input={documentInput}
+        connection={
+          receiptMade !== null && receiptMade.platformType !== null ? (
+            <PlatformChip
+              platform={receiptMade.platformType}
+              name={platform?.displayName ?? receiptMade.platformType}
+            />
+          ) : documentInput.providerPlatformType === null ? null : (
+            <PlatformChip
+              platform={documentInput.providerPlatformType}
+              name={invoicePlatform?.displayName ?? documentInput.providerPlatformType}
+            />
+          )
+        }
+        providerName={invoicePlatform?.displayName ?? null}
+        printed={documentPrinted}
+        onPrint={() => {
+          if (documentInput.kind === 'fiscal-receipt') printReceipt();
+          else printInvoice();
+          setDocumentPrinted(true);
+        }}
+        receiptUrl={receiptLink.data?.url ?? null}
+        onRetryReceiptLink={() => {
+          void receiptLink.refetch();
+        }}
+        receiptSection={
+          receiptMade === null || ReceiptSection === null
+            ? null
+            : (defaultBody: ReactNode): ReactNode => (
+                <ReceiptSection
+                  workId={workId}
+                  documentReference={receiptMade.documentReference}
+                  artefacts={receiptMade.artefacts}
+                  defaultBody={defaultBody}
+                />
+              )
+        }
+      />
 
       {/* ── The label: on the box. One shared card (#4323) decides every state
              from the same resolver the order page reads. ─────────────────── */}
@@ -376,287 +361,3 @@ export function BenchDocumentsPanel({
     </section>
   );
 }
-
-/** A document's title: its number when it has one, the generic name when not. */
-function invoiceTitle(
-  forms: { readonly numbered: string; readonly unnumbered: string },
-  number: string | null
-): string {
-  return number === null ? forms.unnumbered : interpolate(forms.numbered, { number, reference: number });
-}
-
-function isReceiptCard(card: BenchDocumentCard): boolean {
-  return card.kind.startsWith('receipt-');
-}
-
-interface DocumentCardActions {
-  readonly printInvoice: () => void;
-  readonly defaultReceiptBody: ReactNode;
-  /** Set when the receipt's integration registers `benchReceiptSection`. */
-  readonly ReceiptSection: ((defaultBody: ReactNode) => ReactNode) | null;
-}
-
-/**
- * The host frame of every document card: badge, top line and title. A plugin
- * never replaces these - they are the statement of status, and the host owns it.
- */
-function CardFrame({
-  tone,
-  badge,
-  slot,
-  title,
-  children,
-}: {
-  readonly tone: 'success' | 'warning' | 'info' | 'neutral';
-  readonly badge: string;
-  readonly slot: string;
-  readonly title: string;
-  readonly children?: ReactNode;
-}): ReactElement {
-  return (
-    <>
-      <StatusBadge tone={tone} withDot>
-        {badge}
-      </StatusBadge>
-      <span className="bench-documents__slot">{slot}</span>
-      <h3>{title}</h3>
-      {children}
-    </>
-  );
-}
-
-function renderDocumentCard(card: BenchDocumentCard, actions: DocumentCardActions): ReactNode {
-  const copy = getMessages('bench').parcel.documents;
-  const stillGoes = copy.doesNotStop;
-  const tellOffice = `${copy.doesNotStop} ${copy.mentionOffice}`;
-
-  switch (card.kind) {
-    case 'invoice-ready':
-      return (
-        <CardFrame
-          tone="success"
-          badge={copy.readyBadge}
-          slot={copy.insideLabel}
-          title={invoiceTitle(copy.invoiceTitle, card.documentNumber)}
-        >
-          <p>{copy.invoiceHint}</p>
-          <Button tone="secondary" onClick={actions.printInvoice}>
-            {copy.printInvoiceAction}
-          </Button>
-        </CardFrame>
-      );
-    case 'invoice-not-printable':
-      return (
-        <CardFrame
-          tone="neutral"
-          badge={copy.notPrintableBadge}
-          slot={copy.insideLabel}
-          title={invoiceTitle(copy.notPrintableTitle, card.documentNumber)}
-        >
-          <p>{copy.notPrintableBody}</p>
-        </CardFrame>
-      );
-    case 'invoice-link':
-      return (
-        <CardFrame
-          tone="info"
-          badge={copy.link.badge}
-          slot={copy.insideLabel}
-          title={invoiceTitle(copy.invoiceTitle, card.documentNumber)}
-        >
-          <p>{copy.link.body}</p>
-          <a
-            className="button button--secondary"
-            href={card.verificationUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {copy.link.openAction}
-          </a>
-        </CardFrame>
-      );
-    case 'invoice-in-progress':
-      return (
-        <CardFrame
-          tone="info"
-          badge={copy.invoiceStatus.inProgressBadge}
-          slot={copy.insideLabelMissing}
-          title={copy.invoiceStatus.inProgressTitle}
-        >
-          <p>{stillGoes}</p>
-        </CardFrame>
-      );
-    case 'invoice-rejected':
-      return (
-        <CardFrame
-          tone="warning"
-          badge={copy.invoiceStatus.rejectedBadge}
-          slot={copy.insideLabelMissing}
-          title={copy.invoiceStatus.rejectedTitle}
-        >
-          <p>{tellOffice}</p>
-        </CardFrame>
-      );
-    case 'invoice-not-confirmed':
-      return (
-        <CardFrame
-          tone="warning"
-          badge={copy.invoiceStatus.notConfirmedBadge}
-          slot={copy.insideLabelMissing}
-          title={copy.invoiceStatus.notConfirmedTitle}
-        >
-          <p>{`${copy.invoiceStatus.notConfirmedBody} ${tellOffice}`}</p>
-        </CardFrame>
-      );
-    case 'receipt-in-progress':
-      return (
-        <CardFrame
-          tone="info"
-          badge={copy.receipt.inProgressBadge}
-          slot={copy.receipt.slot}
-          title={copy.receipt.inProgressTitle}
-        >
-          <p>{stillGoes}</p>
-        </CardFrame>
-      );
-    case 'receipt-made':
-      return (
-        <CardFrame
-          tone="success"
-          badge={copy.receipt.madeBadge}
-          slot={copy.receipt.slot}
-          title={invoiceTitle(copy.receipt.title, card.documentReference)}
-        >
-          {actions.ReceiptSection === null
-            ? actions.defaultReceiptBody
-            : actions.ReceiptSection(actions.defaultReceiptBody)}
-        </CardFrame>
-      );
-    case 'receipt-rejected':
-      return (
-        <CardFrame
-          tone="warning"
-          badge={copy.receipt.rejectedBadge}
-          slot={copy.receipt.slot}
-          title={copy.receipt.rejectedTitle}
-        >
-          <p>{tellOffice}</p>
-        </CardFrame>
-      );
-    case 'receipt-not-confirmed':
-      return (
-        <CardFrame
-          tone="warning"
-          badge={copy.receipt.notConfirmedBadge}
-          slot={copy.receipt.slot}
-          title={copy.receipt.notConfirmedTitle}
-        >
-          <p>{`${copy.receipt.notConfirmedBody} ${tellOffice}`}</p>
-        </CardFrame>
-      );
-    case 'missing': {
-      const invoiceBlock = describeInvoiceBlock(card.blockReason, card.unresolvedReason);
-      const invoiceAudience = audienceCopy(describeInvoiceAbsenceAudience(card.blockReason));
-      return (
-        <CardFrame
-          tone="warning"
-          badge={copy.nothingToPrintBadge}
-          slot={copy.insideLabelMissing}
-          title={copy.missingTitle}
-        >
-          {/* F2 — named, never silently skipped, and it blocks nothing. */}
-          <p>{copy.missingBody}</p>
-          <h4>{copy.missingInvoiceTitle}</h4>
-          <p>{copy.missingInvoiceBody}</p>
-          <p className="bench-documents__missing-reason">
-            {copy.missingReasonLabel}:{' '}
-            {invoiceBlock === null
-              ? copy.missingReasonUnknown
-              : `${invoiceBlock.short} — ${invoiceBlock.detail}`}
-          </p>
-          {/* Whether anyone else knows — three different answers, never one
-              reassuring one. See `invoice-absence-audience.ts`. */}
-          <p className="bench-documents__flagged">
-            <strong>{invoiceAudience.title}</strong> {invoiceAudience.body}
-          </p>
-        </CardFrame>
-      );
-    }
-    case 'unknown':
-      return (
-        <CardFrame
-          tone="neutral"
-          badge={copy.unknownDocument.badge}
-          slot={copy.unknownDocument.slot}
-          title={copy.unknownDocument.title}
-        >
-          <p>{stillGoes}</p>
-        </CardFrame>
-      );
-  }
-}
-
-/**
- * The host's neutral body for a registered receipt, by what it can be handed
- * over as: a file prints, a link opens, and nothing attached says so. Never a
- * word about paper or the box.
- */
-function renderDefaultReceiptBody(
-  card: Extract<BenchDocumentCard, { kind: 'receipt-made' }>,
-  options: {
-    readonly printReceipt: () => void;
-    readonly linkUrl: string | null;
-    readonly linkFailed: boolean;
-    readonly retryLink: () => void;
-  }
-): ReactNode {
-  const copy = getMessages('bench').parcel.documents.receipt;
-
-  if (card.handover === 'document') {
-    return (
-      <Button tone="secondary" onClick={options.printReceipt}>
-        {copy.printAction}
-      </Button>
-    );
-  }
-
-  if (card.handover === 'link') {
-    return (
-      <>
-        <p>{copy.linkBody}</p>
-        {options.linkUrl !== null ? (
-          <a
-            className="button button--secondary"
-            href={options.linkUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {copy.openAction}
-          </a>
-        ) : options.linkFailed ? (
-          <p className="bench-documents__receipt-link-failed">
-            {copy.linkFailed}{' '}
-            <Button tone="ghost" onClick={options.retryLink}>
-              {copy.retryAction}
-            </Button>
-          </p>
-        ) : (
-          // Disabled until the link arrives, so what is pressed is always a real
-          // link; the status line says it is on its way, so a slow fetch never
-          // reads as "nothing to open" or as a failure.
-          <>
-            <p className="bench-documents__receipt-link-pending" role="status">
-              {copy.linkPending}
-            </p>
-            <Button tone="secondary" disabled>
-              {copy.openAction}
-            </Button>
-          </>
-        )}
-      </>
-    );
-  }
-
-  return <p>{copy.noArtefactBody}</p>;
-}
-

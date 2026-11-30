@@ -564,6 +564,8 @@ export type BenchSalesDocumentView =
       readonly kind: 'invoice';
       readonly recordId: string;
       readonly connectionId: string;
+      /** The issuing integration (`InvoiceRecord.providerType`), for its presentation. */
+      readonly platformType: string | null;
       readonly status: InvoiceStatus;
       /**
        * `null` unless `failed`. An ABSENT mode on a failed row means the same as
