@@ -57,6 +57,7 @@ import {
   useLabelDownload,
   resolveLabelDownloadError,
   type GenerateLabelInput,
+  LOCKER_TEMPLATE_GABARYT,
 } from '../../shipments';
 import {
   COD_CURRENCY_VALUES,
@@ -105,17 +106,6 @@ interface GenerateLabelFormProps {
 }
 
 const SLOW_NOTICE_DELAY_MS = 5_000;
-
-/**
- * InPost gabaryt (size class) shown as a subtle hint on each locker-size option
- * (#1425). Small → A, Medium → B, Large → C — the operator-facing shorthand
- * InPost prints on the locker doors.
- */
-const LOCKER_TEMPLATE_GABARYT: Record<LockerTemplate, string> = {
-  small: 'A',
-  medium: 'B',
-  large: 'C',
-};
 
 /**
  * Window during which a missing Allegro pickup-point is considered "still
