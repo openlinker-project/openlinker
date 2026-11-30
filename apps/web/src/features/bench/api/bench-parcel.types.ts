@@ -352,6 +352,16 @@ export interface BenchSalesDocument {
   /** Invoices only: issued AND printable. */
   readonly printable: boolean;
   /**
+   * Invoices only (#4338): the authority-assigned KSeF number. Optional until the
+   * backend sends it; absent reads as "not reported", never as "none".
+   */
+  readonly ksefNumber?: string | null;
+  /**
+   * Invoices only (#4338): where the authority's clearance stands, as
+   * `RegulatoryStatus` spells it. Absent on an API older than #4338.
+   */
+  readonly regulatoryStatus?: string | null;
+  /**
    * Invoices only (#3648): the authority's public link, present when the
    * provider cannot render a document but can point at one a person prints from.
    * Built by the backend - the browser never assembles it.
