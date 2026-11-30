@@ -328,6 +328,26 @@ describe('bench under failure (#2421)', () => {
       expect(await screen.findByText(/Too many: Ceramic mug/i)).toBeInTheDocument();
     });
 
+    it('should resend the SAME gesture id when the same line is scanned again after an unanswered scan (#4351)', async () => {
+      const verifyUnit = vi
+        .fn()
+        .mockRejectedValueOnce(networkFailure())
+        .mockResolvedValue({ outcome: 'verified', parcel: parcel({ version: 2 }) });
+      mount(parcel(), { verifyUnit });
+      await screen.findByTestId('bench-parcel');
+
+      scan('5901234123457');
+      await screen.findByText(/This scan has no answer yet/i);
+      scan('5901234123457');
+
+      await waitFor(() => {
+        expect(verifyUnit).toHaveBeenCalledTimes(2);
+      });
+      const firstId = (verifyUnit.mock.calls[0] as [string, { gestureId: string }])[1].gestureId;
+      const secondId = (verifyUnit.mock.calls[1] as [string, { gestureId: string }])[1].gestureId;
+      expect(secondId).toBe(firstId);
+    });
+
     it('should say a scan with NO answer is not counted, and name which one', async () => {
       mount(parcel(), { verifyUnit: vi.fn().mockRejectedValue(networkFailure()) });
       await screen.findByTestId('bench-parcel');

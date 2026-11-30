@@ -340,7 +340,7 @@
       "recordedAnnouncement": "{name} counted. {verified} of {required}.",
       "sent": "Sent - waiting for the system",
       "sentAnnouncement": "{name} sent. Waiting for the system.",
-      "unresolved": "{name} was sent and we have no answer yet. It is not counted. Scan the same item again - one scan is never counted twice.",
+      "unresolved": "{name}: it is not known whether this scan was saved. Look at the counter on the product. Scan again only if the counter did not change.",
       "unresolvedTitle": "That scan has no answer yet"
     },
     "interrupt": {

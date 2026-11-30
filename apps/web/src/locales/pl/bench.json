@@ -344,7 +344,7 @@
       "recordedAnnouncement": "{name} policzono. {verified} z {required}.",
       "sent": "Wysłano - oczekiwanie na system",
       "sentAnnouncement": "{name} wysłano. Oczekiwanie na system.",
-      "unresolved": "{name} wysłano, ale nie ma jeszcze odpowiedzi. Skan nie jest policzony. Zeskanuj ten sam produkt ponownie - jeden skan nigdy nie jest liczony dwa razy.",
+      "unresolved": "{name}: nie wiadomo, czy ten skan się zapisał. Spójrz na licznik przy produkcie. Skanuj ponownie tylko wtedy, gdy licznik się nie zmienił.",
       "unresolvedTitle": "Ten skan nie ma jeszcze odpowiedzi"
     },
     "interrupt": {
