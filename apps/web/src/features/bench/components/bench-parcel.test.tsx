@@ -211,7 +211,7 @@ describe('BenchParcelView (#2418)', () => {
     // the inventory below is the box as the packer sees it, not whatever had
     // rendered by the time the parcel did — reading too early hid its two
     // print controls and made this pass or fail on timing.
-    await screen.findByRole('button', { name: 'Print label' });
+    await screen.findByRole('button', { name: 'Print' });
 
     // Asserts the PERMITTED set, not a denied word list (#2905 review). A grep
     // for `done|finish|commit` can only refuse the spellings somebody thought
@@ -254,8 +254,8 @@ describe('BenchParcelView (#2418)', () => {
         'Undo last scan',
         // The documents panel's two print controls. Printing makes paper; it
         // neither commits the contents nor closes the box.
+        'Print',
         'Print invoice',
-        'Print label',
       ].sort()
     );
   });
@@ -293,7 +293,7 @@ describe('BenchParcelView (#2418)', () => {
   // "0 of 1", because it keyed on the label state alone. The parcel view is
   // the one place that knows whether the box is closed, so it must pass it.
   describe('a missing label on an OPEN box (G03-6)', () => {
-    it('should show the pending label card, not the unlabelled block, while the box is open', async () => {
+    it('should say the carrier did not issue a label, not that the box is packed, while it is open', async () => {
       mount(parcel(), {
         getDocuments: vi.fn().mockResolvedValue({
           workId: 'w-1',
@@ -318,8 +318,9 @@ describe('BenchParcelView (#2418)', () => {
         }),
       });
 
-      expect(await screen.findByTestId('bench-documents-label-pending')).toBeInTheDocument();
-      expect(screen.queryByTestId('bench-documents-unlabelled')).not.toBeInTheDocument();
+      const card = await screen.findByTestId('label-card-bench');
+      expect(card).toHaveTextContent('The carrier did not issue a label');
+      expect(card).not.toHaveTextContent('Packed, but no label');
     });
   });
 

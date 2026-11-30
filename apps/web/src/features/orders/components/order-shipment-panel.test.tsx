@@ -154,7 +154,7 @@ describe('OrderShipmentPanel — capability gating (AC-8)', () => {
     });
 
     // The empty state renders once the connections + shipments queries settle.
-    await screen.findByText('No shipment yet');
+    await screen.findByTestId('label-card-panel');
     expect(container.querySelector('.order-shipment-panel')).not.toBeNull();
   });
 });
@@ -173,7 +173,8 @@ describe('OrderShipmentPanel — empty state', () => {
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
-    expect(await screen.findByText('No shipment yet')).toBeInTheDocument();
+    expect(await screen.findByTestId('label-card-panel')).toBeInTheDocument();
+    expect(screen.getByText('No shipment', { selector: '.status-card__badge' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Generate label/i })).toBeInTheDocument();
   });
 
@@ -197,7 +198,8 @@ describe('OrderShipmentPanel — empty state', () => {
       sessionAdapter: createAuthenticatedSessionAdapter(viewer),
     });
 
-    expect(await screen.findByText('No shipment yet')).toBeInTheDocument();
+    expect(await screen.findByTestId('label-card-panel')).toBeInTheDocument();
+    expect(screen.getByText('No shipment', { selector: '.status-card__badge' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Generate label/i })).not.toBeInTheDocument();
   });
 
@@ -260,7 +262,7 @@ describe('OrderShipmentPanel — empty state', () => {
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
-    expect(await screen.findByText('Shipped by the shop')).toBeInTheDocument();
+    expect(await screen.findByText('No carrier', { selector: '.status-card__badge' })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Choose a carrier' }));
     const dialog = await screen.findByRole('dialog');
     expect(screen.getByText('Who ships Allegro orders')).toBeInTheDocument();
@@ -307,7 +309,9 @@ describe('OrderShipmentPanel — empty state', () => {
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
-    expect(await screen.findByText('Dispatched outside OpenLinker')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Sent outside the system', { selector: '.status-card__badge' }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Generate label/i })).not.toBeInTheDocument();
   });
 
@@ -335,7 +339,7 @@ describe('OrderShipmentPanel — empty state', () => {
 
     // Populated state (carrier row) plus the inline route note - the reason is
     // visible without hovering the disabled Generate-label button.
-    expect(await screen.findByText('InPost')).toBeInTheDocument();
+    expect((await screen.findAllByText('InPost')).length).toBeGreaterThan(0);
     expect(screen.getByText(/that connection is disabled/i)).toBeInTheDocument();
   });
 
@@ -384,10 +388,10 @@ describe('OrderShipmentPanel — populated state', () => {
     // Status badge — pulsing for dispatched (assert via class — the badge
     // word `dispatched` collides case-insensitively with the "Dispatched at"
     // KeyValueList label).
-    expect(container.querySelector('.status-badge--pulse')).not.toBeNull();
+    expect(container.querySelector('.status-card__badge.is-pulse')).not.toBeNull();
 
     // Carrier display name (canonical)
-    expect(screen.getByText('InPost')).toBeInTheDocument();
+    expect(screen.getAllByText('InPost').length).toBeGreaterThan(0);
 
     // Paczkomat — operator-selected caption (shipping connection is InPost
     // own-contract, NOT Allegro Delivery)
@@ -750,7 +754,7 @@ describe('OrderShipmentPanel — persisted rejection (#1800)', () => {
       await screen.findByText(/sender postal code is not serviceable/i),
     ).toBeInTheDocument();
     // failedAt renders as a relative/absolute time — the "Failed" label anchors it.
-    expect(screen.getByText(/^Failed/)).toBeInTheDocument();
+    expect(screen.getByText(/The carrier rejected the label ·/)).toBeInTheDocument();
   });
 
   it('should redact the raw errorMessage for a viewer session (#1826) — the order-detail panel is one click away from the /shipments row this fix also applies to', async () => {
@@ -780,7 +784,7 @@ describe('OrderShipmentPanel — persisted rejection (#1800)', () => {
       sessionAdapter: createAuthenticatedSessionAdapter(viewer),
     });
 
-    expect(await screen.findByText('Details hidden for this role.')).toBeInTheDocument();
+    expect(await screen.findByText('Operators can see the error text.')).toBeInTheDocument();
     expect(
       screen.queryByText(/sender postal code is not serviceable/i),
     ).not.toBeInTheDocument();
@@ -805,7 +809,7 @@ describe('OrderShipmentPanel — persisted rejection (#1800)', () => {
       apiClient,
     });
 
-    await screen.findByText('Shipment');
+    await screen.findByTestId('label-card-panel');
     expect(screen.queryByText('previous transient error')).toBeNull();
     expect(container.querySelector('.order-shipment-panel__error')).toBeNull();
   });
@@ -844,7 +848,7 @@ describe('OrderShipmentPanel — default-open form on the Shipping tab (#4286)',
     });
 
     // The empty state renders (the shipments read finished) and the form stays closed.
-    await screen.findByText('No shipment yet');
+    await screen.findByTestId('label-card-panel');
     expect(screen.queryByRole('heading', { name: 'Generate label', level: 4 })).toBeNull();
   });
 
@@ -854,7 +858,7 @@ describe('OrderShipmentPanel — default-open form on the Shipping tab (#4286)',
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
-    await screen.findByText('No shipment yet');
+    await screen.findByTestId('label-card-panel');
     expect(screen.queryByRole('heading', { name: 'Generate label', level: 4 })).toBeNull();
   });
 });
@@ -944,7 +948,7 @@ describe('OrderShipmentPanel — deep-link auto-open (#1826)', () => {
       { apiClient, sessionAdapter: createAuthenticatedSessionAdapter(viewer) },
     );
 
-    await screen.findByText('Shipment');
+    await screen.findByTestId('label-card-panel');
     expect(screen.queryByText('Recipient')).toBeNull();
     expect(screen.queryByDisplayValue('POZ08A')).toBeNull();
   });

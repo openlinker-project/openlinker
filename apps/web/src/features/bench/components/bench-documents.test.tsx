@@ -133,7 +133,9 @@ describe('BenchDocumentsPanel (#2418)', () => {
     expect(await screen.findByText(/Both papers are waiting to print/i)).toBeInTheDocument();
     expect(screen.getByText(/Printing them here does not create anything/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /print invoice/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /print label/i })).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('label-card-bench')).getByRole('button', { name: 'Print' }),
+    ).toBeInTheDocument();
     // The bench never issues, so no control here may offer to make one.
     for (const button of screen.getAllByRole('button')) {
       expect(button.textContent ?? '').not.toMatch(/issue|create|generate/i);
@@ -164,7 +166,9 @@ describe('BenchDocumentsPanel (#2418)', () => {
     // The reason comes from the guarded sales-document map, not a second copy.
     expect(screen.getByText(/Tax rate missing/)).toBeInTheDocument();
     // The label still prints — nothing is gated on the missing document.
-    expect(screen.getByRole('button', { name: /print label/i })).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('label-card-bench')).getByRole('button', { name: 'Print' }),
+    ).toBeInTheDocument();
     // And nothing offers to make the invoice here.
     expect(screen.queryByRole('button', { name: /print invoice/i })).toBeNull();
   });
@@ -245,150 +249,101 @@ describe('BenchDocumentsPanel (#2418)', () => {
     expect(screen.queryByRole('button', { name: /print invoice/i })).toBeNull();
   });
 
-  // ── F3/F4 ───────────────────────────────────────────────────────────────
-  it('should hold the packed-but-unlabelled state and tell the packer not to reopen it', async () => {
-    mount(
-      {
-        label: label({
-          state: 'unavailable',
-          trackingNumber: null,
-          providerCode: 'LOCKER_FULL',
-        }),
-      },
-      { unlabelledTotal: 3, closed: true }
-    );
+  // ── a label that failed (the shared label card, #4323) ───────────────────
+  const failedLabel = (over: Partial<BenchLabel> = {}): BenchLabel =>
+    label({ state: 'unavailable', trackingNumber: null, providerCode: 'LOCKER_FULL', ...over });
 
-    expect(await screen.findByText(/Packed, but there is no label/i)).toBeInTheDocument();
-    expect(screen.getByText(/Do not open it and do not check it again/i)).toBeInTheDocument();
-    // NO retry control, ever, on this arm — a label that exists is reported
-    // `ready` and its Print control re-fetches; this arm is reached only when
-    // none was produced, which the bench cannot fix.
-    expect(screen.queryByRole('button', { name: /try the label again/i })).toBeNull();
-    // The counts line, from the one read dispatch also uses.
-    expect(await screen.findByText('1 box waiting here · 2 in dispatch')).toBeInTheDocument();
+  it('should say a closed box is packed without a label, and offer no way to retry it', async () => {
+    mount({ label: failedLabel() }, CLOSED);
+
+    const card = await screen.findByTestId('label-card-bench');
+    expect(within(card).getByText('Packed, but no label')).toBeInTheDocument();
+    expect(within(card).getByText(/It cannot be retried from this bench/i)).toBeInTheDocument();
+    // NO control on this arm, ever: buying a label needs the address and the
+    // measurements, which are not on this screen.
+    expect(within(card).queryByRole('button')).toBeNull();
+  });
+
+  it('should not say "packed" about a box that is still open', async () => {
+    mount({ label: failedLabel() });
+
+    const card = await screen.findByTestId('label-card-bench');
+    expect(within(card).getByText('The carrier did not issue a label')).toBeInTheDocument();
+    expect(within(card).queryByText('Packed, but no label')).toBeNull();
   });
 
   it('should render the carrier code when the carrier prose is withheld from a packer', async () => {
-    mount({
-      label: label({
-        state: 'unavailable',
-        trackingNumber: null,
-        providerCode: 'LOCKER_FULL',
-        // `null` for anyone without `shipments:write` — the raw text may embed
-        // address fragments. An empty quotation would read as the carrier having
-        // said nothing.
-        carrierMessage: null,
-        carrierMessageRedacted: true,
-      }),
-    }, CLOSED);
+    mount(
+      { label: failedLabel({ carrierMessage: null, carrierMessageRedacted: true }) },
+      CLOSED
+    );
 
-    expect(await screen.findByText(/turned it down with code LOCKER_FULL/i)).toBeInTheDocument();
-    expect(screen.queryByText('“”')).toBeNull();
+    expect(await screen.findByText(/rejected it with code LOCKER_FULL/i)).toBeInTheDocument();
   });
 
   it('should say the carrier gave no reason rather than render an empty quotation', async () => {
-    mount({
-      label: label({
-        state: 'unavailable',
-        trackingNumber: null,
-        providerCode: null,
-        carrierMessage: null,
-        carrierMessageRedacted: false,
-      }),
-    }, CLOSED);
+    mount(
+      {
+        label: failedLabel({
+          providerCode: null,
+          carrierMessage: null,
+          carrierMessageRedacted: false,
+        }),
+      },
+      CLOSED
+    );
 
-    expect(await screen.findByText(/The carrier did not say why/i)).toBeInTheDocument();
+    expect(await screen.findByText('The carrier gave no reason.')).toBeInTheDocument();
+    expect(screen.queryByText(/What the carrier said/i)).toBeNull();
   });
 
   it('should not claim the carrier was silent when the reason is merely hidden', async () => {
-    // A packer never sees the carrier's own words. Saying "the carrier did not
-    // say why" when it did is this screen stating something false, so the two
-    // facts get two sentences.
-    mount({
-      label: label({
-        state: 'unavailable',
-        trackingNumber: null,
-        providerCode: null,
-        carrierMessage: null,
-        carrierMessageRedacted: true,
-      }),
-    }, CLOSED);
+    mount(
+      {
+        label: failedLabel({
+          providerCode: null,
+          carrierMessage: null,
+          carrierMessageRedacted: true,
+        }),
+      },
+      CLOSED
+    );
 
     expect(await screen.findByText(/not shown at the bench/i)).toBeInTheDocument();
-    expect(screen.queryByText(/The carrier did not say why/i)).toBeNull();
-  });
-
-  it('should offer no retry at all and say who owns buying a label', async () => {
-    mount({
-      label: label({
-        state: 'unavailable',
-        trackingNumber: null,
-        providerCode: 'NO_LABEL',
-      }),
-    }, CLOSED);
-
-    expect(await screen.findByText(/Packed, but there is no label/i)).toBeInTheDocument();
-    // A control that cannot succeed is worse than none — buying a label needs
-    // the address and the box measurements, which are not on this screen.
-    expect(screen.queryByRole('button', { name: /try the label again/i })).toBeNull();
-    expect(screen.getByText(/dispatch does it/i)).toBeInTheDocument();
+    expect(screen.queryByText('The carrier gave no reason.')).toBeNull();
   });
 
   it('should still offer the invoice for inside the box while the label is outstanding', async () => {
-    mount({
-      label: label({ state: 'unavailable', trackingNumber: null }),
-    }, CLOSED);
+    mount({ label: failedLabel() }, CLOSED);
 
     expect(await screen.findByRole('button', { name: /print invoice/i })).toBeInTheDocument();
-    expect(screen.getByText(/it is not missing later/i)).toBeInTheDocument();
   });
 
-  // ── G03-6 — an OPEN box with no label yet is not "packed" ────────────────
-  //
-  // The unlabelled block says the box "is finished and correct … and it is
-  // closed". G03-6 found it on a parcel at "0 of 1": the panel keyed on the
-  // label state alone. The open arm must say the label is not ready and let
-  // packing carry on — and must not ask dispatch's list while it is open.
-  describe('a box that is still open while no label exists', () => {
-    const unavailable = label({ state: 'unavailable', trackingNumber: null, shipmentId: null });
-
-    it('should not render the unlabelled block when the box is open', async () => {
-      const { apiClient } = mount({ label: unavailable });
-
-      await screen.findByTestId('bench-documents-label-pending');
-      expect(screen.queryByTestId('bench-documents-unlabelled')).not.toBeInTheDocument();
-      expect(screen.queryByText(/This box cannot go out/i)).not.toBeInTheDocument();
-      expect(screen.queryByText(/it is closed/i)).not.toBeInTheDocument();
-      expect(screen.queryByText(/it is not missing later/i)).not.toBeInTheDocument();
-      expect(apiClient.bench.listUnlabelledParcels).not.toHaveBeenCalled();
+  it('should show a label still being bought as pending, never as a refusal', async () => {
+    mount({
+      label: label({
+        state: 'pending',
+        phase: 'purchasing',
+        shipmentId: null,
+        trackingNumber: null,
+        carrier: 'inpost',
+      }),
     });
 
-    it('should show a neutral label card that lets packing carry on when the box is open', async () => {
-      mount({ label: unavailable });
+    const card = await screen.findByTestId('label-card-bench');
+    expect(within(card).getByText(/has not arrived yet/)).toBeInTheDocument();
+    expect(within(card).queryByText(/did not issue/)).toBeNull();
+    expect(within(card).queryByRole('button')).toBeNull();
+  });
 
-      const card = await screen.findByTestId('bench-documents-label-pending');
-      expect(card).toHaveTextContent('Goes ON the box');
-      expect(card).toHaveTextContent('The label is not ready yet');
-      expect(card).toHaveTextContent(/Carry on packing/);
-      // Nothing to press: the label is dispatch's to buy, not this bench's.
-      expect(within(card).queryByRole('button')).toBeNull();
-      // The invoice card is unaffected.
-      expect(screen.getByRole('button', { name: /print invoice/i })).toBeInTheDocument();
+  it('should tell the packer not to stick on a voided label', async () => {
+    mount({
+      label: label({ state: 'voided', voidState: 'in-doubt', trackingNumber: '6201' }),
     });
 
-    it('should render the unlabelled block, not the pending card, once the box is closed', async () => {
-      mount({ label: unavailable }, CLOSED);
-
-      expect(await screen.findByTestId('bench-documents-unlabelled')).toBeInTheDocument();
-      expect(screen.queryByTestId('bench-documents-label-pending')).not.toBeInTheDocument();
-    });
-
-    it('should render no pending card when the label is ready', async () => {
-      mount();
-
-      await screen.findByTestId('bench-documents-label');
-      expect(screen.queryByTestId('bench-documents-label-pending')).not.toBeInTheDocument();
-    });
+    const card = await screen.findByTestId('label-card-bench');
+    expect(within(card).getByText(/may already be void/)).toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: 'Print' })).toBeNull();
   });
 
   // #3420 was reverted: a control that does nothing is not rescued by a
@@ -831,36 +786,23 @@ const FAILED_LABEL = label({
 });
 
 describe('BenchDocumentsPanel - label card by route (#3958)', () => {
-  it('should name the carrier on a ready label when the route buys it', async () => {
+  it('should print a ready label for the carrier the route buys', async () => {
     mount({}, { route: route() });
 
-    expect(await screen.findByText('Label from InPost is ready')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /print label/i })).toBeInTheDocument();
+    const card = await screen.findByTestId('label-card-bench');
+    expect(within(card).getByText('InPost')).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Print' })).toBeInTheDocument();
   });
 
-  it('should say OpenLinker buys the label on close when the route buys one and none exists yet', async () => {
+  it('should say dispatch prints the label when the route buys one and none exists yet', async () => {
     mount({ label: NO_LABEL }, { route: route() });
 
-    const card = await screen.findByTestId('bench-documents-label-route');
-    expect(card).toHaveAttribute('data-route', 'buys-label');
-    expect(
-      within(card).getByText('OpenLinker buys the label when you close the box')
-    ).toBeInTheDocument();
-    expect(within(card).getByText('Label on close')).toBeInTheDocument();
-    expect(within(card).getByText(/InPost Paczkomat goes with InPost/)).toBeInTheDocument();
-    // Nothing to print yet, and a packer cannot buy a label here.
+    const card = await screen.findByTestId('label-card-bench');
+    expect(within(card).getByText(/Dispatch prints the labels/)).toBeInTheDocument();
     expect(within(card).queryByRole('button')).toBeNull();
   });
 
-  it('should not say "when you close it" about a box that is already closed', async () => {
-    mount({ label: NO_LABEL }, { route: route(), closed: true });
-
-    const card = await screen.findByTestId('bench-documents-label-route');
-    expect(within(card).getByText('OpenLinker buys the label for this box')).toBeInTheDocument();
-    expect(within(card).queryByText(/when you close the box/i)).toBeNull();
-  });
-
-  it('should say the shop ships it when a rule routes the method to the shop', async () => {
+  it('should say the shop prepares the label when a rule routes the method to the shop', async () => {
     mount(
       { label: NO_LABEL },
       {
@@ -872,16 +814,12 @@ describe('BenchDocumentsPanel - label card by route (#3958)', () => {
       }
     );
 
-    const card = await screen.findByTestId('bench-documents-label-route');
-    expect(card).toHaveAttribute('data-route', 'shop-ships');
-    expect(within(card).getByText('Kawiarnia Shop ships Courier DPD orders')).toBeInTheDocument();
-    expect(
-      within(card).getByText('Close the box and put it with the shop’s parcels.')
-    ).toBeInTheDocument();
-    expect(within(card).getByText('No OpenLinker label')).toBeInTheDocument();
+    const card = await screen.findByTestId('label-card-bench');
+    expect(within(card).getByText(/Kawiarnia Shop prepares the label/)).toBeInTheDocument();
+    expect(within(card).getByText(/Courier DPD · Kawiarnia Shop ships this method/)).toBeInTheDocument();
   });
 
-  it('should say nobody has chosen when no rule exists for the method', async () => {
+  it('should say nobody chose a carrier when no rule exists, and offer packers nothing', async () => {
     mount(
       { label: NO_LABEL },
       {
@@ -894,29 +832,13 @@ describe('BenchDocumentsPanel - label card by route (#3958)', () => {
       }
     );
 
-    const card = await screen.findByTestId('bench-documents-label-route');
-    expect(card).toHaveAttribute('data-route', 'no-carrier');
-    expect(within(card).getByText('Nobody has chosen who ships Personal pickup')).toBeInTheDocument();
-    expect(
-      within(card).getByText(
-        'Close the box and leave it aside. An admin can choose a carrier in Shipping settings.'
-      )
-    ).toBeInTheDocument();
-    expect(within(card).getByText('No carrier set')).toBeInTheDocument();
+    const card = await screen.findByTestId('label-card-bench');
+    expect(within(card).getByText('Dispatch takes care of the label.')).toBeInTheDocument();
+    expect(within(card).getByText(/No carrier is set for this shipping method yet/)).toBeInTheDocument();
+    expect(within(card).getByText('no carrier')).toBeInTheDocument();
     // Packers get no edit action: routing is an admin's.
     expect(within(card).queryByRole('button')).toBeNull();
     expect(within(card).queryByRole('link')).toBeNull();
-  });
-
-  it('should fall back to a neutral method name when the source reports none', async () => {
-    mount(
-      { label: NO_LABEL },
-      { route: route({ processorKind: 'omp_fulfilled', fromRule: false, methodLabel: null }) }
-    );
-
-    expect(
-      await screen.findByText('Nobody has chosen who ships this delivery method')
-    ).toBeInTheDocument();
   });
 
   it('should never blame the carrier for a failed shipment the shop ships', async () => {
@@ -928,36 +850,29 @@ describe('BenchDocumentsPanel - label card by route (#3958)', () => {
       }
     );
 
-    expect(await screen.findByTestId('bench-documents-label-route')).toHaveAttribute(
-      'data-route',
-      'shop-ships'
-    );
-    expect(screen.queryByTestId('bench-documents-unlabelled')).not.toBeInTheDocument();
-    expect(screen.queryByText(/What the carrier said/i)).toBeNull();
-    expect(screen.queryByText(/carrier would not give us a label/i)).toBeNull();
+    const card = await screen.findByTestId('label-card-bench');
+    expect(within(card).getByText(/Kawiarnia Shop prepares the label/)).toBeInTheDocument();
+    expect(within(card).queryByText(/What the carrier said/i)).toBeNull();
+    expect(within(card).queryByText(/Packed, but no label/)).toBeNull();
   });
 
   it('should keep the carrier refusal when the route buys a label and it failed', async () => {
     mount({ label: FAILED_LABEL }, { ...CLOSED, route: route() });
 
-    expect(await screen.findByTestId('bench-documents-unlabelled')).toBeInTheDocument();
-    expect(screen.getByText(/What the carrier said/i)).toBeInTheDocument();
-    expect(screen.queryByTestId('bench-documents-label-route')).not.toBeInTheDocument();
+    const card = await screen.findByTestId('label-card-bench');
+    expect(within(card).getByText('Packed, but no label')).toBeInTheDocument();
   });
 
-  it('should say no label is coming when the routed carrier is switched off', async () => {
+  it('should say the label will not come when the routed carrier is switched off', async () => {
     mount({ label: NO_LABEL }, { route: route({ processorAvailable: false }) });
 
-    const card = await screen.findByTestId('bench-documents-label-route');
-    expect(card).toHaveAttribute('data-route', 'carrier-off');
-    expect(within(card).getByText('InPost is switched off, so no label is coming')).toBeInTheDocument();
-    expect(within(card).queryByText(/buys the label/i)).toBeNull();
+    const card = await screen.findByTestId('label-card-bench');
+    expect(within(card).getByText(/InPost is switched off right now/)).toBeInTheDocument();
   });
 
-  it('should render no route card when the route is not known', async () => {
+  it('should render the shared card even when the route is not known', async () => {
     mount({ label: NO_LABEL }, { route: null });
 
-    await screen.findByTestId('bench-documents');
-    expect(screen.queryByTestId('bench-documents-label-route')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('label-card-bench')).toBeInTheDocument();
   });
 });

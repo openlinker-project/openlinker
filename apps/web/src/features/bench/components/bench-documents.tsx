@@ -58,6 +58,7 @@ import { usePlatform } from '../../../shared/plugins';
 import { Alert } from '../../../shared/ui/alert';
 import { Button } from '../../../shared/ui/button';
 import { getMessages, interpolate, useMessages } from '../../../shared/i18n';
+import { PlatformChip } from '../../../shared/ui';
 import { toCardRole } from '../../../shared/types/card-role.types';
 import { StatusBadge } from '../../../shared/ui/status-badge';
 import { LabelCard } from '../../shipments';
@@ -126,7 +127,6 @@ export function BenchDocumentsPanel({
   route = null,
 }: BenchDocumentsPanelProps): ReactElement | null {
   const benchMessages = useMessages('bench');
-  const shipmentMessages = useMessages('shipments');
   const copy = benchMessages.parcel;
   const [labelPrinted, setLabelPrinted] = useState(false);
   const apiClient = useApiClient();
@@ -171,12 +171,22 @@ export function BenchDocumentsPanel({
 
   const label = data.label;
   // The same neutral input the order page's label card is fed from (#4320).
-  const labelInput = toBenchLabelCardInput({
+  const baseLabelInput = toBenchLabelCardInput({
     label,
     route,
     closed,
     role: toCardRole(session.user?.role),
   });
+  // Right after a Change size that voided the label and bought nothing, the
+  // documents read can still say the old label is live (an in-doubt void leaves
+  // the row as it was). The card must never offer to print it meanwhile.
+  const labelInput =
+    voidNotice !== null && replaceOutcome?.outcome === 'cancelled-not-replaced'
+      ? {
+          ...baseLabelInput,
+          voidOutcome: replaceOutcome.voidState === 'confirmed' ? ('confirmed' as const) : ('in-doubt' as const),
+        }
+      : baseLabelInput;
 
   const print = (
     download: (id: string) => Promise<Blob>,
@@ -321,11 +331,9 @@ export function BenchDocumentsPanel({
           redacted: label.carrierMessageRedacted,
         }}
         connection={
-          labelInput.carrierName === null ? (
-            <span className="status-card__nochip">{shipmentMessages.labelCard.bench.noCarrierChip}</span>
-          ) : (
-            <span className="status-card__chip">{labelInput.carrierName}</span>
-          )
+          labelInput.carrierName === null
+            ? null
+            : <PlatformChip platform={null} name={labelInput.carrierName} />
         }
         printed={labelPrinted}
         onPrint={() => {

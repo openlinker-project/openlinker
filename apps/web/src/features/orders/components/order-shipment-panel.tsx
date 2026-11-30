@@ -20,7 +20,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 
-import { useConnectionsQuery } from '../../connections';
+import { ConnectionChip, useConnectionsQuery } from '../../connections';
 import { captureDemoEvent } from '../../demo';
 import {
   buildCarrierTrackingUrl,
@@ -38,10 +38,13 @@ import {
   type Messages,
   type ResolvedCopy,
 } from '../../../shared/i18n';
+import { PlatformChip } from '../../../shared/ui';
+import { usePlatform } from '../../../shared/plugins';
 import { toCardRole } from '../../../shared/types/card-role.types';
 import { Alert } from '../../../shared/ui/alert';
 import { LoadingState, ErrorState } from '../../../shared/ui/feedback-state';
 import { Button } from '../../../shared/ui/button';
+import { StatusBadge } from '../../../shared/ui/status-badge';
 
 import type { OrderDeliveryRider, OrderRecord } from '../api/orders.types';
 import { parseOrderSnapshot } from '../api/order-snapshot.schema';
@@ -133,7 +136,6 @@ export function OrderShipmentPanel({
   const routeOrigin = ordersCopy.shippingRouteOrigin;
   const copy = ordersCopy.orderShipmentPanel;
   const connectionsQuery = useConnectionsQuery();
-  const labelMessages = useMessages('shipments').labelCard;
   const format = useFormat();
   const shipmentsQuery = useOrderShipmentsQuery(order.internalOrderId);
   const [manualOpen, setManualOpen] = useState(false);
@@ -292,6 +294,16 @@ export function OrderShipmentPanel({
       ? takeoverMessage(rider, candidateCarrier, copy.takeover)
       : shopFulfilledMessage(shopConnectionName, copy.shopFulfilled);
 
+  // Active-shipment resolution: in v1 there's at most one shipment per order.
+  // Show the most recent non-terminal one when present, otherwise the most
+  // recent terminal row (so operators can see the history). Resolved above the
+  // early returns because the platform lookup below is a hook.
+  const activeShipment = pickActiveShipment(shipmentsQuery.data?.items ?? null);
+  const shippingConnection = activeShipment
+    ? (connectionsQuery.data ?? []).find((c) => c.id === activeShipment.connectionId)
+    : undefined;
+  const shippingPlatform = usePlatform(shippingConnection?.platformType ?? undefined);
+
   // AC-8 — global capability gate. If no connection declares
   // ShippingProviderManager, render nothing (the operator has no way to
   // dispatch anything). Wait for the connections query to settle so we
@@ -322,13 +334,6 @@ export function OrderShipmentPanel({
     return null;
   }
 
-  // Active-shipment resolution: in v1 there's at most one shipment per order.
-  // Show the most recent non-terminal one when present, otherwise the most
-  // recent terminal row (so operators can see the history).
-  const activeShipment = pickActiveShipment(shipmentsQuery.data?.items ?? null);
-  const shippingConnection = activeShipment
-    ? (connectionsQuery.data ?? []).find((c) => c.id === activeShipment.connectionId)
-    : undefined;
 
   // No OL shipment row but the rollup already reads dispatched/delivered → the
   // order was fulfilled outside OpenLinker; there is no label to generate here.
@@ -407,8 +412,16 @@ export function OrderShipmentPanel({
           variant="panel"
           input={labelInput}
           connection={
-            labelInput.carrierName === null ? null : (
-              <span className="status-card__chip">{labelInput.carrierName}</span>
+            shippingConnection === undefined ? (
+              labelInput.carrierName === null ? null : (
+                <PlatformChip platform={null} name={labelInput.carrierName} />
+              )
+            ) : (
+              <ConnectionChip
+                connectionId={shippingConnection.id}
+                name={shippingConnection.name}
+                channel={{ platformType: shippingConnection.platformType, label: null }}
+              />
             )
           }
           failure={
@@ -422,11 +435,47 @@ export function OrderShipmentPanel({
           }
           addressText={addressText}
           pickupLabel={
-            activeShipment?.shippingMethod === 'pickup'
-              ? labelMessages.facts.pickupPoint
-              : activeShipment?.paczkomatId != null
-                ? 'Paczkomat'
-                : null
+            activeShipment === null || activeShipment.paczkomatId === null
+              ? null
+              : activeShipment.shippingMethod === 'pickup'
+                ? copy.fields.pickupPoint
+                : copy.fields.paczkomat
+          }
+          pickupCaption={
+            activeShipment === null || activeShipment.paczkomatId === null
+              ? null
+              : shippingPlatform?.pickupPointResolvesAsync === true
+                ? interpolate(copy.fields.buyerSelectedVia, { provider: shippingPlatform.displayName })
+                : copy.fields.operatorSelected
+          }
+          extraFacts={
+            paymentStatus === 'cod'
+              ? [
+                  {
+                    key: 'cod',
+                    label: copy.fields.payment,
+                    value: (
+                      <span className="fact-list__row">
+                        <StatusBadge tone="warning" withDot>
+                          {copy.fields.cod}
+                        </StatusBadge>
+                        <span className="fact-list__sub">{copy.fields.codNote}</span>
+                      </span>
+                    ),
+                  },
+                ]
+              : undefined
+          }
+          failedAtText={activeShipment?.failedAt ? format.dateTime(activeShipment.failedAt) : null}
+          calloutBody={activeShipment === null && !formOpen ? noRouteMessage : null}
+          trackAriaLabel={
+            activeShipment === null
+              ? undefined
+              : getCarrierDisplayName(activeShipment.carrier) !== null
+                ? interpolate(ordersCopy.shipmentTrackingLink.trackOn, {
+                    carrier: getCarrierDisplayName(activeShipment.carrier) ?? '',
+                  })
+                : ordersCopy.shipmentTrackingLink.track
           }
           handedOverAt={activeShipment?.dispatchedAt ? format.dateTime(activeShipment.dispatchedAt) : null}
           deliveredAt={activeShipment?.deliveredAt ? format.dateTime(activeShipment.deliveredAt) : null}

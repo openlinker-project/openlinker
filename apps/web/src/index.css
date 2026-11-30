@@ -46719,6 +46719,9 @@ button.followers-count:focus-visible {
   align-items: center;
   gap: 8px;
 }
+.fact-list__row .status-card__link {
+  margin-left: auto;
+}
 .fact-list__sub {
   font-size: 12px;
   color: var(--text-muted);

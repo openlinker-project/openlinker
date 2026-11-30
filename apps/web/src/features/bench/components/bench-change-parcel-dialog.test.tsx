@@ -8,7 +8,7 @@
  * nothing was cancelled, a demo viewer sees the control locked rather than
  * hidden, and a double click sends one request.
  */
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -126,7 +126,7 @@ describe('unit conversion (#3655)', () => {
 describe('Change size (#3655)', () => {
   it('should hide the control from a session without bench:write', async () => {
     mount(() => Promise.resolve(REPLACED), { permissions: [] });
-    expect(await screen.findByRole('button', { name: /print label/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Print' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /change size/i })).toBeNull();
   });
 
@@ -226,8 +226,9 @@ describe('Change size (#3655)', () => {
     expect(warning).toHaveTextContent(/do not use it/i);
     expect(warning).not.toHaveTextContent(/the old label is void/i);
     // The row still reads live after an in-doubt void; the card must not offer it.
-    expect(screen.queryByTestId('bench-documents-label')).toBeNull();
-    expect(screen.queryByRole('button', { name: /print label/i })).toBeNull();
+    expect(
+      within(screen.getByTestId('label-card-bench')).queryByRole('button', { name: 'Print' }),
+    ).toBeNull();
     expect(screen.queryByTestId('bench-label-replaced')).toBeNull();
   });
 

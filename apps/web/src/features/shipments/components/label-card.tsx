@@ -44,13 +44,26 @@ export interface LabelCardFailure {
 export interface LabelCardProps {
   variant: 'bench' | 'panel';
   input: LabelCardInput;
-  /** The connection chip for the card head; the host renders it. */
+  /**
+   * The carrier connection chip, rendered by the host: a `ConnectionChip` where it
+   * has the connection id, a `PlatformChip` where it has only a name.
+   */
   connection?: ReactNode;
   failure?: LabelCardFailure | null;
   /** Panel: the delivery address line. */
   addressText?: string | null;
   /** Panel: a pickup point's own label, e.g. "Paczkomat". */
   pickupLabel?: string | null;
+  /** Panel: the small note after the pickup point id ("operator-selected"). */
+  pickupCaption?: string | null;
+  /** Panel: facts the host knows and the card does not (cash on delivery). */
+  extraFacts?: readonly FactRow[];
+  /** Panel: replaces the callout's body when the host knows more (a rider's reason). */
+  calloutBody?: string | null;
+  /** Panel: when the label failed, already formatted; shown after the failure title. */
+  failedAtText?: string | null;
+  /** Panel: the accessible name of the tracking link. */
+  trackAriaLabel?: string;
   /** Panel: pre-formatted handover and delivery instants. */
   handedOverAt?: string | null;
   deliveredAt?: string | null;
@@ -127,6 +140,10 @@ function calloutText(state: LabelCardState, input: LabelCardInput, copy: LabelCa
   }
 }
 
+function chip(props: LabelCardProps): ReactNode {
+  return props.connection ?? null;
+}
+
 function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelCardCopy }): ReactElement {
   const { state, copy, input } = props;
   const rows: FactRow[] = [];
@@ -140,7 +157,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
         <span className="status-card__nochip">{copy.facts.notAssigned}</span>
       ) : (
         <span className="fact-list__row">
-          {props.connection}
+          {chip(props)}
           {facts.carrier === 'connection' && input.methodLabel !== null ? (
             <span>{input.methodLabel}</span>
           ) : null}
@@ -155,7 +172,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
           value: (
             <span className="fact-list__row">
               <code>{input.pickupPoint}</code>
-              <span className="fact-list__sub">{copy.facts.chosenByBuyer}</span>
+              <span className="fact-list__sub">{props.pickupCaption ?? copy.facts.chosenByBuyer}</span>
             </span>
           ),
         }
@@ -195,7 +212,13 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
         <span className="fact-list__row">
           <code>{input.trackingNumber}</code>
           {props.trackUrl == null ? null : (
-            <a className="status-card__link" href={props.trackUrl} target="_blank" rel="noreferrer">
+            <a
+              className="status-card__link"
+              href={props.trackUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={props.trackAriaLabel}
+            >
               {copy.facts.track}
             </a>
           )}
@@ -209,6 +232,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
       ),
     muted: facts.tracking !== 'value',
   });
+  if (props.extraFacts !== undefined) rows.push(...props.extraFacts);
   if (facts.handedOver !== null) {
     rows.push({
       key: 'handed',
@@ -256,7 +280,14 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
       )}
       <FactList rows={rows} />
       {callout === null ? null : state.stage === 'failed' ? (
-        <Callout tone={callout.tone} title={copy.callout.failedTitle}>
+        <Callout
+          tone={callout.tone}
+          title={
+            props.failedAtText == null
+              ? copy.callout.failedTitle
+              : `${copy.callout.failedTitle} · ${props.failedAtText}`
+          }
+        >
           {!callout.detailVisible
             ? copy.callout.failedHidden
             : failure?.carrierMessage != null && failure.carrierMessage.trim() !== ''
@@ -270,7 +301,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
         </Callout>
       ) : (
         <Callout tone={callout.tone} title={text.title} spinner={callout.spinner}>
-          {text.body}
+          {props.calloutBody ?? text.body}
         </Callout>
       )}
       {props.actions}
@@ -461,7 +492,12 @@ export function LabelCard(props: LabelCardProps): ReactElement {
         variant="compact"
         icon={LABEL_ICON}
         title={copy.bench.title}
-        aside={props.connection}
+        aside={
+          chip(props) ??
+          (state.stage === 'unmapped' ? (
+            <span className="status-card__nochip">{copy.bench.noCarrierChip}</span>
+          ) : null)
+        }
         className={props.className}
         data-testid="label-card-bench"
       >

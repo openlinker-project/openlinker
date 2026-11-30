@@ -221,3 +221,5 @@ export { CardActions } from './card-actions';
 export type { CardAction, CardActionsProps, CardOverflowAction } from './card-actions';
 export { ProviderDetails } from './provider-details';
 export type { ProviderDetailsProps } from './provider-details';
+export { PlatformChip } from './platform-chip';
+export type { PlatformChipProps } from './platform-chip';
