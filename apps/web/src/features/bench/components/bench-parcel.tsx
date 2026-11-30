@@ -511,6 +511,7 @@ export function BenchParcelView({
             0
           );
           // A closing scan hands over to the closed box; nothing to say here.
+          playScanSound(left === 0 ? 'closed' : 'ok');
           setAnswer(
             left === 0
               ? null

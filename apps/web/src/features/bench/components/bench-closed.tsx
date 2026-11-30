@@ -13,7 +13,7 @@
  *
  * @module apps/web/src/features/bench/components
  */
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { useApiClient } from '../../../app/api/api-client-provider';
@@ -28,6 +28,7 @@ import { benchQueryKeys } from '../api/bench-work.query-keys';
 import { useBenchChangeSize } from '../hooks/bench-open-box-context';
 import { useBenchDocumentsQuery } from '../hooks/use-bench-documents-query';
 import { printBlob } from '../lib/bench-print';
+import { useBenchSettings } from '../lib/bench-settings';
 import { describeBenchDocumentCard } from '../lib/bench-sales-document';
 import { BenchCompletionPanel } from './bench-completion-panel';
 import { BenchIcon } from './bench-icons';
@@ -178,6 +179,46 @@ export function BenchClosed({
     platformType === null ? null : (
       <PlatformChip platform={platformType} name={documentPlatform?.displayName ?? platformType} />
     );
+
+  // Auto-print (#4359): once per paper per mounted box, only for what this bench switched
+  // on, and only for what the box would print by hand (a gift never prints the document).
+  const [settings] = useBenchSettings();
+  const autoDone = useRef({ label: false, doc: false, slip: false });
+  useEffect(() => {
+    if (completed || documents === undefined || !canWrite) return;
+    if (settings.autoPrint.label && label?.state === 'ready' && !labelPrinted && !autoDone.current.label) {
+      autoDone.current.label = true;
+      printFlow('label', (id) => apiClient.bench.downloadLabel(id));
+    }
+    const docPrintable =
+      card?.kind === 'invoice-ready' || (card?.kind === 'receipt-made' && card.handover === 'document');
+    if (
+      settings.autoPrint.document &&
+      !gift &&
+      docPrintable &&
+      !(sent.doc || parcel.invoicePrintedAt !== null) &&
+      !autoDone.current.doc
+    ) {
+      autoDone.current.doc = true;
+      printFlow(
+        'doc',
+        card?.kind === 'invoice-ready'
+          ? (id) => apiClient.bench.downloadInvoice(id)
+          : (id) => apiClient.bench.downloadReceipt(id)
+      );
+    }
+    if (
+      settings.autoPrint.slip &&
+      gift &&
+      documents.slip?.state === 'ready' &&
+      !(sent.slip || parcel.slipPrintedAt != null) &&
+      !autoDone.current.slip
+    ) {
+      autoDone.current.slip = true;
+      printFlow('slip', (id) => apiClient.bench.downloadPackingSlip(id));
+    }
+    // printFlow and the derived flags change identity every render; the refs above make a repeat harmless.
+  }, [settings, documents, completed, canWrite, labelPrinted]);
 
   const documentRow = ((): ReactElement => {
     if (card === null) {

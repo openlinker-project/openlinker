@@ -48273,3 +48273,11 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .order-ship-docs .sales-document-panel .doc-slot--filled { background: none; border: 0; padding: 0; }
 .order-ship-docs .order-shipment-panel { padding: 0; }
 .bench-connsum > summary { cursor: pointer; font-size: 13px; color: var(--text-secondary); }
+/* ── Bench settings sheet (#4359) ── */
+.bench-settings { display: grid; gap: 22px; }
+.bench-settings section { display: grid; gap: 10px; }
+.bench-settings__test { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bench-settings__auto { display: grid; gap: 4px; }
+.bench-settings__auto small { color: var(--text-muted); font-size: 12.5px; padding-left: 44px; }
+.bench-settings__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
+.bench-settings__foot small { color: var(--text-muted); font-size: 12.5px; }

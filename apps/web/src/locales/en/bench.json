@@ -822,6 +822,66 @@
       "whyUnseen": "The browser cannot see a USB scanner until it scans something. A scanner acts like a keyboard.",
       "works": "Scanner works"
     },
+    "settings": {
+      "adminLink": "Settings → Packing",
+      "auto": {
+        "document": "Receipt or invoice",
+        "label": "Label",
+        "slip": "Slip without prices"
+      },
+      "autoHeading": "Print by itself when the box closes",
+      "description": "This bench's settings: printing and sound.",
+      "done": "Done",
+      "effect": {
+        "document": {
+          "dialog": "The print dialog opens once the document is issued.",
+          "kiosk": "The issued document comes out by itself. Never for a gift.",
+          "off": "You print the document yourself from the card beside."
+        },
+        "label": {
+          "dialog": "The label print dialog opens once the box closes.",
+          "kiosk": "The label comes out of the printer by itself once the box closes.",
+          "off": "You print the label yourself from the card beside."
+        },
+        "slip": {
+          "dialog": "For a gift the slip print dialog opens.",
+          "kiosk": "The slip without prices comes out by itself when the box closes a gift.",
+          "off": "You print the slip without prices yourself."
+        }
+      },
+      "kicker": "Settings",
+      "listen": "Listen",
+      "menu": "Bench settings",
+      "mode": {
+        "dialog": {
+          "body": "The browser asks for a printer on every print.",
+          "title": "Print dialog"
+        },
+        "kiosk": {
+          "body": "Chrome started with --kiosk-printing prints without asking. This page cannot check that it is.",
+          "title": "Kiosk mode"
+        },
+        "printnode": {
+          "body": "Coming soon (v2).",
+          "title": "PrintNode"
+        }
+      },
+      "note": "Saved in this browser. Other benches have their own.",
+      "printHeading": "How paper comes out",
+      "sharedRules": "The rules shared by the warehouse are set by an administrator.",
+      "sound": {
+        "all": "Every scan",
+        "errors": "Errors only",
+        "off": "Silent"
+      },
+      "soundHeading": "Sound",
+      "testAction": "Print a test page",
+      "testBody": "If you read this on paper, printing works.",
+      "testFailed": "Could not send to print.",
+      "testSent": "Sent to print. Check that the paper came out.",
+      "testTitle": "Bench test page",
+      "title": "This bench"
+    },
     "shipBy": "ship by {time}",
     "shipIn": " · in {rel}",
     "sound": {

@@ -56,7 +56,8 @@
  *
  * @module app/layouts
  */
-import { useCallback, type PropsWithChildren, type ReactElement } from 'react';
+import { useCallback, useState, type PropsWithChildren, type ReactElement } from 'react';
+import { BenchSettingsSheet } from '../../features/bench/components/bench-settings-sheet';
 import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, useNavigate } from 'react-router-dom';
 
@@ -101,6 +102,8 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
   const { showToast } = useToast();
   const copy = useMessages('app');
   const benchCopy = useMessages('bench');
+  const settingsCopy = benchCopy.stage.settings;
+  const [settingsOpen, setSettingsOpen] = useState(false);
   useDensity();
   const leave = useBenchLeave();
   const stationLayout = useBenchStationLayout();
@@ -156,6 +159,9 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
     menuExtra: (): ReactElement => (
       <>
         <GiftsGuideMenuItem variant="bench" />
+        <DropdownMenuItem onSelect={() => { setSettingsOpen(true); }}>
+          {settingsCopy.menu}
+        </DropdownMenuItem>
         {staff ? (
           <DropdownMenuItem onSelect={leave.requestLeave}>{benchCopy.leave.back}</DropdownMenuItem>
         ) : null}
@@ -165,6 +171,7 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
 
   return (
     <GiftsGuide variant="bench">
+      <BenchSettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} />
       {/* The brand light behind the bench; it settles on a closed parcel. */}
       <DashboardGlow closed={parcelClosed} />
       <div className="shell shell--no-sidebar shell--bench">

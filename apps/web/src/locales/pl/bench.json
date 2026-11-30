@@ -836,6 +836,66 @@
       "whyUnseen": "Przeglądarka nie widzi skanera USB, dopóki ten czegoś nie zeskanuje. Skaner działa jak klawiatura.",
       "works": "Skaner działa"
     },
+    "settings": {
+      "adminLink": "Ustawienia → Pakowanie",
+      "auto": {
+        "document": "Paragon lub faktura",
+        "label": "Etykieta",
+        "slip": "List bez cen"
+      },
+      "autoHeading": "Drukuj samo po zamknięciu kartonu",
+      "description": "Ustawienia tego stanowiska: druk i dźwięk.",
+      "done": "Gotowe",
+      "effect": {
+        "document": {
+          "dialog": "Gdy dokument będzie wystawiony, otworzy się okno druku.",
+          "kiosk": "Wystawiony dokument wyjdzie z drukarki sam. Nie drukuje się przy prezencie.",
+          "off": "Dokument drukujesz sam z karty obok."
+        },
+        "label": {
+          "dialog": "Po zamknięciu kartonu otworzy się okno druku etykiety.",
+          "kiosk": "Etykieta wyjdzie z drukarki sama po zamknięciu kartonu.",
+          "off": "Drukujesz etykietę sam z karty obok."
+        },
+        "slip": {
+          "dialog": "Przy prezencie otworzy się okno druku listu.",
+          "kiosk": "List bez cen wyjdzie z drukarki sam, gdy karton zamknie prezent.",
+          "off": "List bez cen drukujesz sam."
+        }
+      },
+      "kicker": "Ustawienia",
+      "listen": "Posłuchaj",
+      "menu": "Ustawienia stanowiska",
+      "mode": {
+        "dialog": {
+          "body": "Przeglądarka pyta o drukarkę przy każdym wydruku.",
+          "title": "Okno druku"
+        },
+        "kiosk": {
+          "body": "Chrome uruchomiony z --kiosk-printing drukuje bez pytania. Ta strona nie sprawdzi, czy tak jest.",
+          "title": "Tryb kiosku"
+        },
+        "printnode": {
+          "body": "Wkrótce (v2).",
+          "title": "PrintNode"
+        }
+      },
+      "note": "Zapisane w tej przeglądarce. Inne stanowiska mają swoje.",
+      "printHeading": "Jak wychodzi kartka",
+      "sharedRules": "Zasady wspólne dla magazynu ustawia administrator.",
+      "sound": {
+        "all": "Każdy skan",
+        "errors": "Tylko błędy",
+        "off": "Cisza"
+      },
+      "soundHeading": "Dźwięk",
+      "testAction": "Wydrukuj stronę testową",
+      "testBody": "Jeśli to czytasz na papierze, druk działa.",
+      "testFailed": "Nie udało się wysłać do druku.",
+      "testSent": "Wysłano do druku. Sprawdź, czy kartka wyszła.",
+      "testTitle": "Strona testowa stanowiska",
+      "title": "To stanowisko"
+    },
     "shipBy": "wyślij do {time}",
     "shipIn": " · za {rel}",
     "sound": {

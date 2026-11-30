@@ -51,6 +51,9 @@ export const SCAN_SOUND_KIND_VALUES = [
   'unreachable',
   'failed',
   'confirm',
+  // Not refusals (#4359): a counted scan and a closed box. Heard only in `all` mode.
+  'ok',
+  'closed',
 ] as const;
 export type ScanSoundKind = (typeof SCAN_SOUND_KIND_VALUES)[number];
 
@@ -102,7 +105,20 @@ export const SCAN_SOUND_PATTERNS: Readonly<Record<ScanSoundKind, readonly ScanTo
     { hz: 0, ms: 40 },
     { hz: 880, ms: 110 },
   ],
+  // One very short high tick: "counted." Quieter and shorter than anything a refusal sounds like.
+  ok: [{ hz: 1319, ms: 40 }],
+  // Three rising notes: "the box is shut."
+  closed: [
+    { hz: 659, ms: 70 },
+    { hz: 0, ms: 30 },
+    { hz: 880, ms: 70 },
+    { hz: 0, ms: 30 },
+    { hz: 1109, ms: 160 },
+  ],
 };
+
+/** The kinds that are not refusals: silent unless the bench is set to every scan. */
+export const SUCCESS_SOUND_KINDS: readonly ScanSoundKind[] = ['confirm', 'ok', 'closed'];
 
 /** Total wall-clock length of a pattern, rests included. */
 export function scanSoundDurationMs(kind: ScanSoundKind): number {
@@ -229,7 +245,7 @@ export function playScanSound(kind: ScanSoundKind): void {
   const mode = getBenchSoundMode();
   if (mode === 'off') return;
   // Refusals only: the success chirp is silent.
-  if (mode === 'errors' && kind === 'confirm') return;
+  if (mode !== 'all' && SUCCESS_SOUND_KINDS.includes(kind)) return;
 
   const context = acquireContext();
   if (context === null) return;
