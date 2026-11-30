@@ -80,4 +80,10 @@ export interface GenerateLabelResult {
    * should not interpret it beyond passing it back to the adapter or
    * rendering as a link. */
   labelPdfRef: string;
+  /**
+   * The carrier service the label was bought for, as the carrier names it (an
+   * opaque string; core never interprets it). Omitted by a carrier that reports
+   * none, which leaves the shipment's `serviceCode` null (#4337).
+   */
+  serviceCode?: string;
 }

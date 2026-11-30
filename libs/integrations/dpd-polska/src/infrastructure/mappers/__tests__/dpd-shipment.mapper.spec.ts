@@ -9,6 +9,7 @@
  */
 import type { GenerateLabelCommand } from '@openlinker/core/shipping';
 import { ShippingProviderRejectionException } from '@openlinker/core/shipping';
+import { DPD_SERVICE_CODE_DPD_PICKUP } from '../../../domain/types/dpd-rest.types';
 import type { DpdConnectionConfig } from '../../../domain/types/dpd-config.types';
 import type {
   DpdGeneratePackagesNumbersResponse,
@@ -440,6 +441,15 @@ describe('toGenerateLabelResult', () => {
       trackingNumber: 'WB1',
       labelPdfRef: 'WB1',
     });
+  });
+
+  it('should name the DPD Pickup service for a parcel-shop label and no service for a courier one (#4337)', () => {
+    expect(toGenerateLabelResult('WB1', { shippingMethod: 'pickup' }).serviceCode).toBe(
+      DPD_SERVICE_CODE_DPD_PICKUP,
+    );
+    expect(toGenerateLabelResult('WB1', { shippingMethod: 'kurier' })).not.toHaveProperty(
+      'serviceCode',
+    );
   });
 });
 

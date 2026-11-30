@@ -100,6 +100,12 @@ export interface ShipXShipment {
    * assuming the server-side filter did its job.
    */
   reference?: string | null;
+  /**
+   * The ShipX service the shipment was created under (`inpost_locker_standard`,
+   * `inpost_courier_standard`, ...). Optional: a response that omits it leaves
+   * the shipment's service unrecorded rather than guessed (#4337).
+   */
+  service?: string | null;
 }
 
 /**

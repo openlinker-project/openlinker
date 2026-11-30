@@ -585,6 +585,11 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
         // Some providers issue tracking asynchronously; leave null when absent.
         trackingNumber: result.trackingNumber ?? undefined,
         labelPdfRef: result.labelPdfRef,
+        // What the label was bought as (#4337): the carrier's own service name, and
+        // the COD that actually went to it. A carrier that reports no service
+        // leaves the column null rather than guessing one.
+        serviceCode: result.serviceCode ?? null,
+        cod: cod ?? null,
       });
       // Project the order's fulfillment rollup (#1108) — best-effort, never throws.
       await this.fulfillmentProjection.recompute(input.orderId);

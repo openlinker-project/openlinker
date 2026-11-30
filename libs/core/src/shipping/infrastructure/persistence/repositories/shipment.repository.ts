@@ -33,6 +33,7 @@ import {
   toShipmentParcelRecord,
   type ShipmentParcelRecord,
 } from '../../../domain/types/shipment-parcel-record.types';
+import type { ShipmentCod } from '../../../domain/types/shipment-cod.types';
 import type { ShipmentParcel } from '../../../domain/types/shipment-parcel.types';
 import { ShipmentNotFoundException } from '../../../domain/exceptions/shipment-not-found.exception';
 import type { ShipmentRepositoryPort } from '../../../domain/ports/shipment-repository.port';
@@ -389,6 +390,8 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     entity.paczkomatId = input.paczkomatId ?? null;
     entity.sourceDeliveryMethodId = input.sourceDeliveryMethodId ?? null;
     Object.assign(entity, this.parcelColumns(input.parcel));
+    entity.serviceCode = null;
+    Object.assign(entity, this.codColumns(input.cod));
     entity.trackingNumber = input.trackingNumber ?? null;
     entity.labelPdfRef = null;
     entity.dispatchedAt = input.dispatchedAt ?? null;
@@ -491,6 +494,8 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     if (patch.cancelledAt !== undefined) payload.cancelledAt = patch.cancelledAt;
     if (patch.failedAt !== undefined) payload.failedAt = patch.failedAt;
     if (patch.parcel !== undefined) Object.assign(payload, this.parcelColumns(patch.parcel));
+    if (patch.serviceCode !== undefined) payload.serviceCode = patch.serviceCode;
+    if (patch.cod !== undefined) Object.assign(payload, this.codColumns(patch.cod));
     if (patch.voidInDoubtAt !== undefined) payload.voidInDoubtAt = patch.voidInDoubtAt;
     if (patch.errorMessage !== undefined) payload.errorMessage = patch.errorMessage;
     if (patch.carrier !== undefined) payload.carrier = patch.carrier;
@@ -528,7 +533,23 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
       this.toDeliveredRelayState(entity),
       entity.voidInDoubtAt,
       this.toParcelRecord(entity),
+      entity.serviceCode ?? null,
+      this.toCod(entity),
     );
+  }
+
+  private codColumns(
+    cod: ShipmentCod | null | undefined,
+  ): Pick<ShipmentOrmEntity, 'codAmount' | 'codCurrency'> {
+    return { codAmount: cod?.amount ?? null, codCurrency: cod?.currency ?? null };
+  }
+
+  private toCod(entity: ShipmentOrmEntity): ShipmentCod | null {
+    // A numeric column reads back as a string with its scale ("39.00"): the
+    // command's own decimal string, never a float.
+    if (entity.codAmount === null || entity.codAmount === undefined) return null;
+    if (entity.codCurrency === null || entity.codCurrency === undefined) return null;
+    return { amount: entity.codAmount, currency: entity.codCurrency.trim() };
   }
 
   private parcelColumns(
