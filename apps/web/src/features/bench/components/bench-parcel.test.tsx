@@ -966,7 +966,7 @@ describe('BenchParcelView (#2418)', () => {
       );
 
       // The unlabelled panel's own claim: this box cannot go out.
-      expect(await screen.findByTestId('label-card-bench')).toHaveTextContent(/packed, but no label|did not issue a label/i);
+      expect(await screen.findByTestId('label-card-bench')).toHaveTextContent(/packed, but no label/i);
 
       // The completion control is still offered — the packer's part is done —
       // and its hint never claims the box is labelled or sent.
