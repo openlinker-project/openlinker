@@ -121,6 +121,12 @@ describe('resolveSalesDocumentCardState', () => {
       expect(resolveSalesDocumentCardState(input()).facts.ksefNumber).toBeNull();
     });
 
+    it('should say nothing about the buyer email when the send history was not read', () => {
+      expect(resolveSalesDocumentCardState(input({ mailed: null })).facts.toBuyer).toBeNull();
+      expect(resolveSalesDocumentCardState(input({ mailed: false })).facts.toBuyer).toBe('not-sent');
+      expect(resolveSalesDocumentCardState(input({ mailed: true })).facts.toBuyer).toBe('emailed');
+    });
+
     it('should hold the buyer email until KSeF accepts', () => {
       expect(resolveSalesDocumentCardState(input({ ...KSEF, regulatoryStatus: 'submitted' })).facts.toBuyer).toBe('after-ksef');
       expect(resolveSalesDocumentCardState(input({ ...KSEF, regulatoryStatus: 'rejected' })).facts.toBuyer).toBe('held');
@@ -213,9 +219,9 @@ describe('resolveSalesDocumentCardState', () => {
       expect(ids({ status: 'rejected', role: 'admin' })).toEqual(['retry', 'issueElsewhere', 'openConnection']);
     });
 
-    it('should offer a provider check for a receipt in doubt but not for an invoice', () => {
+    it('should offer a provider check for a document in doubt, receipt or invoice', () => {
       expect(ids({ kind: 'fiscal-receipt', status: 'in-doubt' })).toEqual(['checkProvider']);
-      expect(ids({ status: 'in-doubt' })).toEqual([]);
+      expect(ids({ status: 'in-doubt' })).toEqual(['checkProvider']);
     });
 
     it('should offer the held-document, batch and request actions', () => {

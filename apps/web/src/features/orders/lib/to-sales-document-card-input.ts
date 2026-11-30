@@ -89,6 +89,12 @@ export interface OrderSalesDocumentCardInputArgs {
   readonly fiscalRegistrations: readonly FiscalRegistrationRecord[];
   readonly role: CardRole;
   readonly receiptLink?: ReceiptLinkReading;
+  /**
+   * A receipt is being registered right now (queued, running or held by a peer):
+   * the card says so even when no record exists yet, or when the newest record
+   * is the refused attempt the next one will replace.
+   */
+  readonly receiptInFlight?: boolean;
 }
 
 export function toOrderSalesDocumentCardInput(
@@ -96,6 +102,18 @@ export function toOrderSalesDocumentCardInput(
 ): SalesDocumentCardInput {
   const common = { surface: 'order', gift: false, role: args.role } as const;
   const picked = pickRecord(args.invoice, args.fiscalRegistrations);
+
+  if (args.receiptInFlight === true && args.invoice === null) {
+    return {
+      ...EMPTY,
+      ...common,
+      kind: 'fiscal-receipt',
+      status: 'issuing',
+      providerPlatformType: picked !== null && 'fiscal' in picked ? picked.fiscal.providerType : null,
+      blockReason: null,
+      unresolvedReason: null,
+    };
+  }
 
   if (picked === null) {
     return {

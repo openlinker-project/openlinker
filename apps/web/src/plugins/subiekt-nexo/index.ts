@@ -34,6 +34,9 @@ export const subiektNexoPlugin: OpenLinkerPlugin = definePlugin({
     routes: [subiektNexoSetupRoute],
   },
   platform: {
+    get documentRouteNote(): string {
+      return getSubiektNexoMessages().plugin.documentRouteNote;
+    },
     displayName: 'Subiekt nexo (Sfera bridge)',
     shortLabel: 'Subiekt nexo',
     // Getters, not values: the card is read at render, so the copy follows

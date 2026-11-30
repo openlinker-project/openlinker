@@ -324,6 +324,36 @@ describe('ShipmentDispatchService', () => {
     repository.update.mockResolvedValue(makeShipment({ status: 'generated', providerShipmentId: 'shipx-1' }));
   }
 
+  describe('the carrier service is stored on the shipment (#4337)', () => {
+    it('should persist the service the carrier reports', async () => {
+      arrangeOlManagedCarrierHappyPath();
+      adapter.generateLabel.mockResolvedValue({
+        providerShipmentId: 'shipx-1',
+        trackingNumber: null,
+        labelPdfRef: 'shipx:label:shipx-1',
+        serviceCode: 'inpost_locker_standard',
+      });
+
+      await service.dispatch(makeInput());
+
+      expect(repository.update).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ serviceCode: 'inpost_locker_standard' }),
+      );
+    });
+
+    it('should leave serviceCode null when the carrier reports none', async () => {
+      arrangeOlManagedCarrierHappyPath();
+
+      await service.dispatch(makeInput());
+
+      expect(repository.update).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ serviceCode: null }),
+      );
+    });
+  });
+
   describe('the parcel is stored on the shipment (#4336)', () => {
     it.each([
       [{ template: 'medium' }],
@@ -710,6 +740,32 @@ describe('ShipmentDispatchService', () => {
 
       expect(adapter.generateLabel).toHaveBeenCalledWith(
         expect.objectContaining({ cod: { amount: '510.94', currency: 'PLN' } }),
+      );
+    });
+
+    it('should persist the COD that was actually sent with the label (#4337)', async () => {
+      primeCodDispatch();
+      orders.getOrderRecord.mockResolvedValue(
+        makeOrderRecord('cod', { amount: '510.94', currency: 'PLN' }),
+      );
+
+      await service.dispatch(makeInput({ cod: { amount: '1.00', currency: 'PLN' } }));
+
+      expect(repository.update).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ cod: { amount: '510.94', currency: 'PLN' } }),
+      );
+    });
+
+    it('should persist no COD for a prepaid order whose caller COD was stripped (#4337)', async () => {
+      primeCodDispatch();
+      orders.getOrderRecord.mockResolvedValue(makeOrderRecord('paid'));
+
+      await service.dispatch(makeInput({ cod: { amount: '39.99', currency: 'PLN' } }));
+
+      expect(repository.update).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ cod: null }),
       );
     });
 

@@ -54,6 +54,14 @@ export class ShipmentParcelResponseDto {
   weightGrams!: number | null;
 }
 
+export class ShipmentCashOnDeliveryResponseDto {
+  @ApiProperty({ type: Number, description: 'Amount to collect, in the currency below.' })
+  amount!: number;
+
+  @ApiProperty({ description: 'ISO 4217 currency code.' })
+  currency!: string;
+}
+
 export class ShipmentResponseDto {
   @ApiProperty({ description: 'Internal shipment id (ol_shipment_*)' })
   id!: string;
@@ -141,6 +149,21 @@ export class ShipmentResponseDto {
   })
   parcel!: ShipmentParcelResponseDto | null;
 
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      "The carrier service the label was bought for, as the carrier names it. Null when the carrier reported none, or for a shipment created before it was stored.",
+  })
+  serviceCode!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: () => ShipmentCashOnDeliveryResponseDto,
+    description: 'The cash on delivery the label was bought with. Null when none.',
+  })
+  cashOnDelivery!: ShipmentCashOnDeliveryResponseDto | null;
+
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   failedAt!: string | null;
 
@@ -220,6 +243,11 @@ export class ShipmentResponseDto {
     dto.cancelledAt = shipment.cancelledAt?.toISOString() ?? null;
     dto.voidInDoubtAt = shipment.voidInDoubtAt?.toISOString() ?? null;
     dto.parcel = shipment.parcel === null ? null : { ...shipment.parcel };
+    dto.serviceCode = shipment.serviceCode;
+    dto.cashOnDelivery =
+      shipment.cod === null
+        ? null
+        : { amount: Number(shipment.cod.amount), currency: shipment.cod.currency };
     dto.failedAt = shipment.failedAt?.toISOString() ?? null;
     dto.errorMessage =
       canWrite || shipment.errorMessage === null ? shipment.errorMessage : REDACTED_ERROR_MESSAGE;

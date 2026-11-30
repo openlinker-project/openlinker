@@ -360,6 +360,8 @@ export function BenchDocumentsPanel({
         open={changeSizeOpen}
         onOpenChange={setChangeSizeOpen}
         templates={label.parcelTemplates ?? []}
+        currentTemplate={label.parcel?.template ?? null}
+        currentTracking={label.trackingNumber}
         onResolved={(result) => {
           setChangeSizeOpen(false);
           setReplaceOutcome(result);

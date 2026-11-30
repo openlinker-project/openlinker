@@ -139,6 +139,11 @@ export interface BenchApi {
    */
   downloadLabel: (workId: string) => Promise<Blob>;
   /**
+   * The same label, to LOOK at (#4335): served inline and never marks the label
+   * printed, so showing it in the box is not claimed as a print.
+   */
+  downloadLabelPreview: (workId: string) => Promise<Blob>;
+  /**
    * Cancel the box's label and buy a new one with corrected parcel data (#3655).
    *
    * Parcel data only - the server derives recipient and carrier method. A 409
@@ -265,6 +270,9 @@ export function createBenchApi(request: ApiRequest, requestBlob: ApiBlobRequest)
     },
     async downloadLabel(workId): Promise<Blob> {
       return requestBlob(`${work(workId)}/documents/label`);
+    },
+    async downloadLabelPreview(workId): Promise<Blob> {
+      return requestBlob(`${work(workId)}/documents/label/preview`);
     },
     async replaceLabel(workId, input): Promise<BenchLabelReplaceResult> {
       try {

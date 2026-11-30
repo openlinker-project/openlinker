@@ -26,6 +26,7 @@
 
 import type { DeliveredRelayState } from '../types/delivered-relay.types';
 import type { WaybillRelayFailure } from '../types/waybill-relay-failure.types';
+import type { ShipmentCod } from '../types/shipment-cod.types';
 import type { ShipmentParcelRecord } from '../types/shipment-parcel-record.types';
 import type { ShipmentDirection } from '../types/shipment-direction.types';
 import type { ShipmentStatus } from '../types/shipment-status.types';
@@ -201,5 +202,11 @@ export class Shipment {
     // The parcel the label was bought with (#4336). `null` for a shipment that
     // predates the columns - nothing is backfilled.
     public readonly parcel: ShipmentParcelRecord | null = null,
+    // The carrier service the label was bought for (#4337), as the carrier names
+    // it. `null` when the carrier reported none or the row predates the column.
+    public readonly serviceCode: string | null = null,
+    // Cash on delivery the label was bought with (#4337); `null` = none. The
+    // amount is a decimal string, like the command it came from.
+    public readonly cod: ShipmentCod | null = null,
   ) {}
 }

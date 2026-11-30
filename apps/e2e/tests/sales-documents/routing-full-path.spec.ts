@@ -336,10 +336,10 @@ test.describe('sales documents: routing full path (#3196)', () => {
     const panel = await gotoOrder(page, ROUTING_SEED_ORDER_IDS.receiptIssued);
 
     await expect(panel.getByTestId('sales-document-status')).toContainText('Fiscal receipt');
-    // `registration-final` renders only on a terminally registered record, so
-    // its presence IS the assertion that this is a settled receipt rather than
-    // one mid-flight.
-    await expect(panel.getByTestId('registration-final')).toBeVisible();
+    // The card's "registration is final" callout renders only on a registered
+    // record, so its presence IS the assertion that this is a settled receipt
+    // rather than one mid-flight.
+    await expect(panel.getByText(/A receipt registration is final/)).toBeVisible();
 
     const records = await api.fiscalRegistrations.listForOrder(
       ROUTING_SEED_ORDER_IDS.receiptIssued,
@@ -600,24 +600,13 @@ test.describe('sales documents: routing full path (#3196)', () => {
     // (scenario C3), so the correction affordance has a document to correct.
     const panel = await gotoOrder(page, ROUTING_SEED_ORDER_IDS.invoiceIssued);
 
-    // Scoped to the `<details className="sales-document-panel__correction">`
-    // wrapper — the exact "Issue correction" text also names the button
-    // nested inside it, so an unscoped `getByText`/`getByRole` would be
-    // ambiguous between the two.
-    const correctionDisclosure = panel.locator('.sales-document-panel__correction');
-    const correctionSummary = correctionDisclosure.locator('summary');
-    await expect(correctionSummary).toBeVisible({ timeout: 20_000 });
-    await correctionSummary.click();
-
-    const openCorrectionButton = correctionDisclosure.getByRole('button', {
-      name: 'Issue correction',
-    });
-    await expect(openCorrectionButton).toBeVisible();
-
-    const lockWrapper = page.locator('.read-only-lock').filter({ has: openCorrectionButton });
-    if (await lockWrapper.count()) {
-      await lockWrapper.click();
-      await expect(page.getByRole('tooltip')).toBeVisible();
+    // The correction is an overflow action of the shared document card; it is
+    // not drawn at all for a session that cannot run it (read-only demo).
+    const more = panel.getByRole('button', { name: 'More actions' });
+    await expect(more).toBeVisible({ timeout: 20_000 });
+    await more.click();
+    const openCorrectionButton = page.getByRole('menuitem', { name: 'Issue a correction' });
+    if ((await openCorrectionButton.count()) === 0) {
       await shot(page, '21-eparagony-correction-readonly');
       return;
     }

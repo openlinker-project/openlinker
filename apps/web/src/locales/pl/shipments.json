@@ -163,6 +163,11 @@
       "trackingAfterLabel": "pojawi się z etykietą",
       "trackingShop": "poda go sklep"
     },
+    "preview": {
+      "alt": "Etykieta {carrier} {tracking}",
+      "loading": "Czekam na etykietę",
+      "pdfSheet": "Etykieta PDF od przewoźnika"
+    },
     "rail": {
       "cancelled": "Anulowana",
       "created": "Utworzona",

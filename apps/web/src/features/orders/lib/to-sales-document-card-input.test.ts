@@ -33,9 +33,16 @@ const run = (
   inv: InvoiceRecord | null,
   fis: FiscalRegistrationRecord[],
   order = {},
+  receiptInFlight = false,
 ): ReturnType<typeof resolveSalesDocumentCardState> =>
   resolveSalesDocumentCardState(
-    toOrderSalesDocumentCardInput({ order, invoice: inv, fiscalRegistrations: fis, role: 'operator' }),
+    toOrderSalesDocumentCardInput({
+      order,
+      invoice: inv,
+      fiscalRegistrations: fis,
+      role: 'operator',
+      receiptInFlight,
+    }),
   );
 
 describe('toOrderSalesDocumentCardInput', () => {
@@ -88,5 +95,21 @@ describe('toOrderSalesDocumentCardInput', () => {
   it('should use the newest of two live documents', () => {
     const newer = receipt({ createdAt: '2026-11-29T10:00:00Z' });
     expect(run(invoice(), [newer]).noun).toBe('receipt');
+  });
+
+  it('should read a receipt being registered as issuing, with or without a record', () => {
+    const queued = toOrderSalesDocumentCardInput({
+      order: { salesDocumentBlockReason: null, salesDocumentUnresolvedReason: null },
+      invoice: null,
+      fiscalRegistrations: [],
+      role: 'admin',
+      receiptInFlight: true,
+    });
+    expect(queued.kind).toBe('fiscal-receipt');
+    expect(queued.status).toBe('issuing');
+    // The newest record is the refused attempt the next one replaces.
+    expect(
+      run(null, [receipt({ status: 'failed', failureMode: 'rejected' })], {}, true).stage,
+    ).toBe('issuing');
   });
 });

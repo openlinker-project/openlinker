@@ -16671,6 +16671,13 @@ a.kpi-card:focus-visible {
 .connection-chip[data-channel='woocommerce'] { --chip-hue: var(--channel-woocommerce); }
 .connection-chip[data-channel='amazon']      { --chip-hue: var(--channel-amazon); }
 .connection-chip[data-channel='shopify']     { --chip-hue: var(--channel-shopify); }
+.connection-chip[data-channel='inpost']        { --chip-hue: oklch(78% 0.15 85); }
+.connection-chip[data-channel='dpd']           { --chip-hue: oklch(55% 0.2 25); }
+.connection-chip[data-channel='eparagony']     { --chip-hue: oklch(62% 0.12 200); }
+.connection-chip[data-channel='infakt']        { --chip-hue: oklch(60% 0.15 280); }
+.connection-chip[data-channel='ksef']          { --chip-hue: oklch(55% 0.13 250); }
+.connection-chip[data-channel='subiekt-gt'],
+.connection-chip[data-channel='subiekt-nexo']  { --chip-hue: oklch(58% 0.14 30); }
 
 .connection-chip__face {
   position: relative;
@@ -48144,3 +48151,102 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-blocker--event > svg { color: var(--text-muted); }
 .bench-blocker--load { justify-content: space-between; }
 .bench-stage.is-blocked { opacity: 0.45; pointer-events: none; }
+||||||| c948c209b
+
+/* ── LabelPreview (#4332): one fixed slot for every state of the label picture ── */
+.label-preview {
+  --lab-w: 184px;
+  display: grid;
+  place-items: center;
+  width: var(--lab-w);
+  height: calc((var(--lab-w) - 16px) * 795 / 560 + 48px);
+  max-width: 100%;
+}
+.label-preview__sheet {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 8px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  border-radius: 10px;
+  background: var(--bg-surface);
+  box-shadow: var(--elev-2);
+  color: var(--text-primary);
+}
+.label-preview__img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 4px;
+  background: var(--bg-surface);
+  box-shadow: var(--ring-hairline);
+  animation: label-preview-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes label-preview-in {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+  }
+}
+.label-preview__pdf {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.label-preview__pdf-sheet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.label-preview__pdf code {
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  color: var(--text-primary);
+}
+.label-preview__note {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+.label-preview__skeleton {
+  display: grid;
+  grid-template-rows: 18% 1fr 14%;
+  gap: 6px;
+  height: 100%;
+  padding: 6px;
+  border-radius: 4px;
+  box-shadow: var(--ring-hairline);
+}
+.label-preview__skeleton i {
+  display: block;
+  border-radius: 3px;
+  background: var(--bg-surface-muted);
+  animation: label-preview-breathe 1.2s ease-in-out infinite;
+}
+.label-preview__sk-bars {
+  grid-row: 2;
+  width: 34%;
+}
+.label-preview__sk-lines {
+  grid-row: 2;
+  grid-column: 1;
+  justify-self: end;
+  align-self: center;
+  width: 52%;
+  height: 60%;
+}
+@keyframes label-preview-breathe {
+  50% {
+    opacity: 0.5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .label-preview__img,
+  .label-preview__skeleton i {
+    animation: none;
+  }
+}
