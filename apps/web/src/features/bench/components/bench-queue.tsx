@@ -6,10 +6,11 @@
  * a parcel by order number or buyer, and a footer that claims the next task. The
  * list is the routing's own dispatch, never a deadline-derived queue.
  *
- * ## Every scan on THIS surface is unrecognised (until #4350)
+ * ## Scans are not read here
  *
- * OpenLinker prints no barcode, so a code read here names nothing. The surface
- * says so and records nothing (story C3).
+ * ADR-088 amends D11: an order-number scan opens a parcel, but that is the
+ * stage's job (`BenchNoBox`), not this list's. The queue only narrows its search
+ * when the stage tells it several parcels matched.
  *
  * ## Opening a row never reshuffles the list
  *
@@ -29,7 +30,6 @@ import { useWriteAccess, usePermission } from '../../../shared/auth/use-permissi
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { getMessages, interpolate, useMessages, usePlural } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
 import { useDemoMode } from '../../system';
 import type { BenchWork } from '../api/bench-work.types';
 import { useBenchOpenBox, useBenchParcelClosed } from '../hooks/bench-open-box-context';
@@ -42,14 +42,13 @@ import { useBenchUnlabelledQuery } from '../hooks/use-bench-documents-query';
 import { useBenchExpediteMutation } from '../hooks/use-bench-expedite-mutation';
 import { useBenchInteractive } from '../hooks/use-bench-interactive';
 import { useBenchWorkQuery } from '../hooks/use-bench-work-query';
-import { useScannerInput } from '../hooks/use-scanner-input';
+import { useBenchKeymap } from '../hooks/use-bench-keymap';
 import { compareQueueOrder, describeQueueDeadline } from '../lib/bench-queue-deadline';
 import {
   groupBenchWork,
   matchesBenchSearch,
   matchesBenchTextSearch,
 } from '../lib/bench-work-presentation';
-import { isEditableTarget } from '../lib/scanner-gesture';
 import { BenchIcon } from './bench-icons';
 import { BenchPersonFilter, initialsOf } from './bench-person-filter';
 import { BenchQueueRow } from './bench-queue-row';
@@ -64,6 +63,8 @@ export interface BenchQueueProps {
   readonly activeWorkId?: string | null;
   /** Folds the column to a rail; absent where there is no rail (drawer, sheet). */
   readonly onCollapse?: () => void;
+  /** Narrows the search to this text when `nonce` changes (several parcels matched a scan). */
+  readonly searchSeed?: { readonly value: string; readonly nonce: number };
 }
 
 type QueueTab = 'mine' | 'free' | 'hold';
@@ -107,6 +108,7 @@ export function BenchQueue({
   onOpenParcel,
   activeWorkId = null,
   onCollapse,
+  searchSeed,
 }: BenchQueueProps): ReactElement {
   const copy = useMessages('bench');
   const queueCopy = copy.queue;
@@ -132,38 +134,29 @@ export function BenchQueue({
   const metrics = useBenchMetricsQuery({ enabled: staff });
 
   const [search, setSearch] = useState('');
+  useEffect(() => {
+    if (searchSeed !== undefined) setSearch(searchSeed.value);
+  }, [searchSeed?.nonce]);
   const [tab, setTab] = useState<QueueTab>('mine');
   const [person, setPerson] = useState<string | null>(null);
   // Names for the assignee badges; staff only, so a packer never reads the roster.
   const roster = usePackersQuery({ enabled: staff }).data?.packers ?? [];
   const [showLog, setShowLog] = useState(false);
-  const [rejectedScan, setRejectedScan] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; warn: boolean } | null>(null);
   const takeNextRef = useRef<() => void>(() => undefined);
 
-  // "N" takes the next task (the mockup's legend), bound here because this
-  // component owns the mutation. A locked bench takes no input at all (A3).
-  useEffect(() => {
-    if (!interactive || !write.canWrite) return undefined;
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (isEditableTarget(event.target)) return;
-      if (event.key.toLowerCase() !== 'n') return;
-      event.preventDefault();
-      takeNextRef.current();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [interactive, write.canWrite]);
-
-  useScannerInput({
-    enabled: interactive,
-    onScan: (gesture) => {
-      setRejectedScan(gesture.value);
+  const nothingOpenRef = useRef(true);
+  // "N" takes the next task, only with nothing open or the box closed (the
+  // keycap says so). Through the shared keymap, so a letter inside a scanner
+  // burst never claims a parcel.
+  useBenchKeymap(
+    {
+      n: () => {
+        if (nothingOpenRef.current) takeNextRef.current();
+      },
     },
-  });
+    interactive && write.canWrite
+  );
 
   const works = useMemo(() => query.data?.works ?? [], [query.data]);
   const { toPack, doNotPack } = useMemo(() => groupBenchWork(works), [works]);
@@ -255,6 +248,7 @@ export function BenchQueue({
   const routingReady = query.data?.routing.ready ?? true;
   const nothingAtAll = works.length === 0 && unlabelled.length === 0;
   const nothingOpen = activeWorkId === null || parcelClosed;
+  nothingOpenRef.current = nothingOpen;
 
   const openLabelFor = (work: BenchWork): string | null => {
     if (work.workId !== activeWorkId) return null;
@@ -408,27 +402,6 @@ export function BenchQueue({
       </div>
 
       <div className="bench-queue__list" data-testid={`bench-tab-panel-${tab}`}>
-        {rejectedScan === null ? null : (
-          <Alert
-            tone="error"
-            title={workCopy.scan.unrecognisedTitle}
-            action={
-              <Button
-                tone="secondary"
-                onClick={() => {
-                  setRejectedScan(null);
-                }}
-              >
-                {workCopy.scan.dismissAction}
-              </Button>
-            }
-          >
-            {workCopy.scan.unrecognisedBody}{' '}
-            <span>
-              {workCopy.scan.scannedLabel}: <code>{rejectedScan}</code>
-            </span>
-          </Alert>
-        )}
         {expedite.error ? <Alert tone="warning">{workCopy.row.expediteFailed}</Alert> : null}
         {claim.error ? <Alert tone="warning">{workCopy.tabs.claimFailed}</Alert> : null}
         {write.demoReadOnly ? <Alert tone="info">{demoReadOnlyActionMessage()}</Alert> : null}

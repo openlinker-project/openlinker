@@ -49,14 +49,15 @@
  *
  * @module apps/web/src/pages/bench
  */
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 
 import {
-  BenchParcelPlaceholder,
+  BenchNoBox,
   BenchParcelView,
   BenchQueue,
   BenchQueueRail,
   BenchSurface,
+  useBenchKeymap,
   useBenchQueueDrawer,
   useBenchStationLayout,
 } from '../../features/bench';
@@ -91,34 +92,7 @@ function useQueueRail(): readonly [boolean, () => void] {
       return next;
     });
   };
-  const toggleRef = useRef(toggle);
-  toggleRef.current = toggle;
-
-  useEffect(() => {
-    let pending: number | null = null;
-    const onKeyDown = (event: KeyboardEvent): void => {
-      const target = event.target as HTMLElement | null;
-      const tag = target?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
-        return;
-      }
-      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
-      if (pending !== null) {
-        window.clearTimeout(pending);
-        pending = null;
-      }
-      if (event.key.toLowerCase() !== 'l') return;
-      pending = window.setTimeout(() => {
-        pending = null;
-        toggleRef.current();
-      }, 60);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      if (pending !== null) window.clearTimeout(pending);
-    };
-  }, []);
+  useBenchKeymap({ l: toggle }, true);
 
   return [rail, toggle] as const;
 }
@@ -133,12 +107,14 @@ export function BenchPage(): ReactElement {
   const [drawerOpen, setDrawerOpen] = useBenchQueueDrawer();
   const layout = useBenchStationLayout();
   const [rail, toggleRail] = useQueueRail();
+  const [searchSeed, setSearchSeed] = useState<{ value: string; nonce: number } | undefined>(undefined);
   const floating = layout === 'narrow' || layout === 'desk' || layout === 'wide';
 
   const list = (
     <BenchQueue
       activeWorkId={openWorkId}
       onCollapse={floating ? toggleRail : undefined}
+      searchSeed={searchSeed}
       onOpenParcel={(workId) => {
         setOpenWorkId(workId);
         setDrawerOpen(false);
@@ -148,7 +124,14 @@ export function BenchPage(): ReactElement {
 
   const stage =
     openWorkId === null ? (
-      <BenchParcelPlaceholder />
+      <BenchNoBox
+        onOpenParcel={(workId) => {
+          setOpenWorkId(workId);
+        }}
+        onNarrow={(value) => {
+          setSearchSeed((previous) => ({ value, nonce: (previous?.nonce ?? 0) + 1 }));
+        }}
+      />
     ) : (
       <BenchParcelView
         workId={openWorkId}

@@ -91,7 +91,8 @@ import {
   useBenchOpenBoxPublisher,
   useBenchParcelClosedPublisher,
 } from '../hooks/bench-open-box-context';
-import { useBenchLayout } from '../hooks/use-bench-layout';
+import { useBenchLayout, useBenchStationLayout } from '../hooks/use-bench-layout';
+import { useBenchKeymap } from '../hooks/use-bench-keymap';
 import { useBenchPresenceQuery } from '../hooks/use-bench-presence';
 import { isUnreachableFailure, useBenchReachability } from '../hooks/use-bench-reachability';
 import { useBenchReachabilityContext } from '../hooks/bench-reachability-context';
@@ -118,7 +119,6 @@ import {
   type ScanSoundKind,
 } from '../lib/bench-scan-sound';
 import { matchScanToParcelLine, outstandingScanCodes } from '../lib/parcel-scan-match';
-import { isEditableTarget } from '../lib/scanner-gesture';
 import { beginGesture } from '../lib/scanner-gesture-log';
 import { BenchActivityPanel } from './bench-activity-panel';
 import { BenchCompletionPanel } from './bench-completion-panel';
@@ -126,8 +126,12 @@ import { BenchCopyButton } from './bench-copy-button';
 import { BenchDocumentsPanel } from './bench-documents';
 import { BenchBuyerNote } from './bench-buyer-note';
 import { BenchOfficeNotes } from './bench-office-notes';
-import { BenchParcelHero } from './bench-parcel-hero';
 import { BenchSourceChange } from './bench-source-change';
+import { BenchAnswerRow } from './bench-answer-row';
+import { BenchOrderHeader, type BenchOrderState } from './bench-order-header';
+import { BenchScanLine } from './bench-scan-line';
+import { BenchStage } from './bench-stage';
+import { makeAnswer, type BenchAnswer } from '../lib/bench-answer';
 import { useBenchSourceChangeTakenOutMutation } from '../hooks/use-bench-source-change-taken-out-mutation';
 import { BenchParcelLineRow } from './bench-parcel-line';
 import { BenchScanDock } from './bench-scan-dock';
@@ -232,6 +236,13 @@ export function BenchParcelView({
    */
   const [pickedLineId, setPickedLineId] = useState<string | null>(null);
   const layout = useBenchLayout();
+  const stationLayout = useBenchStationLayout();
+  const stageCopy = useMessages('bench').stage;
+  // The scan answer, the scanner's last read and the last three codes (#4348, #4349).
+  const [answer, setAnswer] = useState<BenchAnswer | null>(null);
+  const [scannerSeen, setScannerSeen] = useState<string | null>(null);
+  const [tape, setTape] = useState<readonly string[]>([]);
+  const fieldRef = useRef<HTMLInputElement | null>(null);
   const bundleCopy = useMessages('bundles');
 
   /**
@@ -350,10 +361,11 @@ export function BenchParcelView({
   }, [query.isFetching, query.isSuccess, query.isError, query.error, reachability]);
 
   /** The one place a refusal is both shown and sounded, so the two cannot drift. */
-  const raise = (next: ScanNotice, sound: ScanSoundKind): void => {
+  const raise = (next: ScanNotice, sound: ScanSoundKind, spoken?: BenchAnswer): void => {
     // Only a NEWER gesture may replace what is on screen. An older answer
     // arriving late leaves the packer's most recent refusal standing.
     setNotice((current) => (current !== null && current.seq > next.seq ? current : next));
+    if (spoken !== undefined) setAnswer(spoken);
     playScanSound(sound);
   };
 
@@ -418,7 +430,15 @@ export function BenchParcelView({
             // C4's named pair. `over-packed` is the box being full, which is a
             // different act from the item being wrong, so it gets its own
             // sound rather than sharing the generic refusal one.
-            result.reason === 'over-packed' ? 'over-scan' : 'failed'
+            result.reason === 'over-packed' ? 'over-scan' : 'failed',
+            result.reason === 'over-packed'
+              ? makeAnswer(
+                  'err',
+                  'Plus',
+                  interpolate(stageCopy.answer.tooMany, { name: lineName(line) }),
+                  interpolate(stageCopy.answer.tooManySub, { q: answered?.requiredQuantity ?? line.requiredQuantity })
+                )
+              : makeAnswer('err', 'X', describeVerificationRefusal(result.reason, answered))
           );
           return;
         }
@@ -441,6 +461,29 @@ export function BenchParcelView({
         }
         // Clears only what this gesture or an older one put up.
         setNotice((current) => (current !== null && current.seq > seq ? current : null));
+        if (seq >= announcedSeq.current && answered !== undefined) {
+          const left = result.parcel.lines.reduce(
+            (sum, l) => sum + Math.max(0, l.requiredQuantity - l.verifiedQuantity),
+            0
+          );
+          // A closing scan hands over to the closed box; nothing to say here.
+          setAnswer(
+            left === 0
+              ? null
+              : makeAnswer(
+                  'ok',
+                  'Check',
+                  interpolate(stageCopy.answer.ok, {
+                    name: lineName(line),
+                    v: answered.verifiedQuantity,
+                    q: answered.requiredQuantity,
+                  }),
+                  left === 1
+                    ? stageCopy.answer.lastOne
+                    : interpolate(stageCopy.answer.unitsLeft, { n: left })
+                )
+          );
+        }
       })
       .catch((error: unknown) => {
         adjustInFlight(line.workLineId, -1);
@@ -448,7 +491,16 @@ export function BenchParcelView({
         // The gesture id is deliberately NOT settled on this path (see the
         // mutation's docblock), so scanning the same item again reuses it and
         // the server records one unit however many times it arrives.
-        raise({ seq, kind: 'failed', lineName: lineName(line) }, 'failed');
+        raise(
+          { seq, kind: 'failed', lineName: lineName(line) },
+          'failed',
+          makeAnswer(
+            'warn',
+            'Clock',
+            stageCopy.answer.unansTitle,
+            interpolate(stageCopy.answer.unansSub, { name: lineName(line) })
+          )
+        );
       });
   };
 
@@ -470,13 +522,38 @@ export function BenchParcelView({
     sequence.current += 1;
     const seq = sequence.current;
 
+    // A command barcode runs the same action as its key. Only UNDO exists at this
+    // bench so far; any other code is named rather than treated as a product.
+    if (value.trim().toUpperCase().startsWith('OLCMD:')) {
+      const command = value.trim().slice(6).toUpperCase();
+      if (command === 'UNDO') {
+        undoRef.current();
+      } else {
+        raise(
+          { seq, kind: 'failed', lineName: value.trim() },
+          'failed',
+          makeAnswer(
+            'warn',
+            'Search',
+            interpolate(stageCopy.answer.unknownCommand, { code: value.trim() }),
+            stageCopy.answer.unknownCommandSub
+          )
+        );
+      }
+      return;
+    }
+
     // H1, and FIRST. The listener stays attached while the bench is out of
     // touch precisely so this branch can run: detaching it would swallow the
     // scan, which is the failure C3 exists to prevent one state over. Nothing
     // is stored and nothing will be replayed — the packer is told to scan the
     // item again once the bench is back.
     if (reachabilityRef.current) {
-      raise({ seq, kind: 'unreachable' }, 'unreachable');
+      raise(
+        { seq, kind: 'unreachable' },
+        'unreachable',
+        makeAnswer('err', 'X', copy.unreachable.refusedTitle, copy.unreachable.refusedBody)
+      );
       return;
     }
 
@@ -504,11 +581,18 @@ export function BenchParcelView({
           }),
           overPacked: true,
         },
-        'over-scan'
+        'over-scan',
+        makeAnswer(
+          'err',
+          'Plus',
+          interpolate(stageCopy.answer.tooMany, { name: lineName(match.line) }),
+          interpolate(stageCopy.answer.tooManySub, { q: match.line.requiredQuantity })
+        )
       );
       return;
     }
 
+    const waiting = current.lines.find((candidate) => benchLineState(candidate) !== 'verified');
     raise(
       {
         seq,
@@ -516,11 +600,31 @@ export function BenchParcelView({
         scanned: value,
         expected: outstandingScanCodes(current),
       },
-      'wrong-item'
+      'wrong-item',
+      makeAnswer(
+        'err',
+        'X',
+        stageCopy.answer.wrongTitle,
+        waiting === undefined
+          ? interpolate(stageCopy.answer.wrongNone, { scanned: value })
+          : interpolate(stageCopy.answer.wrongSub, { name: lineName(waiting), scanned: value })
+      )
     );
   };
 
-  const scannerInput = useScannerInput({
+  /** A code read by the scanner or typed in the field: tape, scanner clock, then the one matcher. */
+  const readCode = (value: string, viaScanner: boolean, gestureId: string | null): void => {
+    if (viaScanner) {
+      const now = new Date();
+      setScannerSeen(
+        `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+      );
+    }
+    setTape((current) => [value.trim(), ...current].slice(0, 3));
+    processScannedValue(value, gestureId);
+  };
+
+  useScannerInput({
     // Off while the box is closed, refused or still loading: a scan made then
     // has nothing it could legitimately record, and accepting it would be the
     // surface pretending to work.
@@ -530,93 +634,49 @@ export function BenchParcelView({
     // to whoever walked away. See `use-bench-interactive.ts`.
     enabled: interactive && canWrite && parcel !== undefined && !closed && !refused,
     onScan: (gesture) => {
-      processScannedValue(gesture.value, gesture.gestureId);
+      readCode(gesture.value, true, gesture.gestureId);
     },
   });
 
   /**
-   * "C" hand-confirms the first not-yet-satisfied line — a keyboard
-   * equivalent of pressing the topmost visible "Confirm this item" button
-   * (#3339, mockup fix). Deliberately NOT a full ShipStation-style hotkey
-   * set: the mockup also demonstrated "U" (undo) and "N" (take next task),
-   * but neither has a real counterpart here — this app has no undo
-   * capability at all (scans are append-only, matching the codebase's
-   * general act-ledger discipline), and "take next task" lives in a sibling
-   * component this one does not reach. Inventing either would be UI with no
-   * capability behind it.
-   *
-   * Same enabled-gate as the scanner listener above (`interactive && !closed
-   * && !refused`). While unreachable, the shortcut raises the SAME
-   * `unreachable` notice the scan path does two dozen lines up — a shown
-   * control with no feedback would be the one way to record a unit that
-   * never says why it failed (#3339 review).
-   *
-   * ## Why the scanner burst check exists, and why capture-phase (#3339 review)
-   *
-   * `useScannerInput`'s own module docblock is explicit that its listener is
-   * on `document` and needs no focused element — which means DURING A SCAN
-   * there is no focused element either, `isEditableTarget` returns `false`
-   * for the document body, and a scanned value containing a stray "c"/"C"
-   * (SKU scanning against alphanumeric codes is normal here) would otherwise
-   * pass every guard below and hand-confirm a line nobody scanned.
-   *
-   * `scannerInput.isBurstInProgress()` guards against that by reading
-   * `useScannerInput`'s own keystroke buffer. Registering THIS listener with
-   * `{ capture: true }` is what makes the check answer the right question:
-   * capture-phase listeners on `document` run before bubble-phase ones for
-   * the same event, so this handler sees the buffer as it stood BEFORE the
-   * scanner hook (a plain, bubble-phase listener) appends the current
-   * keystroke — i.e. "was a burst already under way", not "does the buffer
-   * now contain this keystroke" (which would be true for every press,
-   * including a genuine standalone "C").
-   *
-   * No `preventDefault()` — the scanner hook declines it on purpose (see its
-   * module docblock), and a plain "c" keypress with nothing focused has no
-   * browser default to suppress anyway.
+   * The single-key map (#4349): `C` confirms the first line still short, `U`
+   * undoes, `/` and `Enter` go to the code field. A key inside a scanner burst
+   * never runs (see `useBenchKeymap`); while unreachable, `C` raises the same
+   * refusal a scan does, since a control that does nothing silently would be the
+   * one way to lose a unit without saying why.
    */
-  useEffect(() => {
-    if (!interactive || !canWrite || closed || refused) return;
-
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (isEditableTarget(event.target)) return;
-      const key = event.key.toLowerCase();
-      if (key !== 'c' && key !== 'u') return;
-      if (scannerInput.isBurstInProgress()) return;
-
-      if (reachabilityRef.current) {
+  useBenchKeymap(
+    {
+      c: () => {
+        if (reachabilityRef.current) {
+          sequence.current += 1;
+          raise(
+            { seq: sequence.current, kind: 'unreachable' },
+            'unreachable',
+            makeAnswer('err', 'X', copy.unreachable.refusedTitle, copy.unreachable.refusedBody)
+          );
+          return;
+        }
+        const current = parcelRef.current;
+        if (current === undefined) return;
+        const next = current.lines.find((candidate) => benchLineState(candidate) !== 'verified');
+        if (next === undefined) return;
         sequence.current += 1;
-        raise({ seq: sequence.current, kind: 'unreachable' }, 'unreachable');
-        return;
-      }
-
-      if (key === 'u') {
-        event.preventDefault();
+        const gesture = beginGesture(next.workLineId, Date.now());
+        submit(next, gesture.gestureId, sequence.current);
+      },
+      u: () => {
         undoRef.current();
-        return;
-      }
-
-      const current = parcelRef.current;
-      if (current === undefined) return;
-      const next = current.lines.find((candidate) => benchLineState(candidate) !== 'verified');
-      if (next === undefined) return;
-
-      sequence.current += 1;
-      const gesture = beginGesture(next.workLineId, Date.now());
-      submit(next, gesture.gestureId, sequence.current);
-    };
-
-    document.addEventListener('keydown', handleKeyDown, { capture: true });
-    return () => document.removeEventListener('keydown', handleKeyDown, { capture: true });
-    // Deliberate dep list: this project's ESLint config carries no
-    // `react-hooks/exhaustive-deps` rule (verified via `pnpm lint`), so there
-    // is no suppression to add. `submit`/`raise` close over state via refs
-    // (parcelRef/reachabilityRef) by the same convention useScannerInput's
-    // onScan above uses; `scannerInput.isBurstInProgress` is a `useCallback`
-    // with an empty dep list and is therefore stable across renders, the
-    // same reason `settle` needs no entry either. Re-running per parcel
-    // change would thrash the listener on every poll tick.
-  }, [interactive, canWrite, closed, refused]);
+      },
+      '/': () => {
+        fieldRef.current?.focus();
+      },
+      Enter: () => {
+        fieldRef.current?.focus();
+      },
+    },
+    interactive && canWrite && parcel !== undefined && !closed && !refused
+  );
 
   if (parcel === undefined && query.isPending) {
     return (
@@ -660,11 +720,10 @@ export function BenchParcelView({
     undo.mutate(workId, {
       onSuccess: (result) => {
         if (result.outcome === 'refused') {
-          setUndoNotice(
-            result.reason === 'parcel-closed'
-              ? copy.undo.parcelClosed
-              : copy.undo.nothingToUndo
-          );
+          const refusal =
+            result.reason === 'parcel-closed' ? copy.undo.parcelClosed : copy.undo.nothingToUndo;
+          setUndoNotice(refusal);
+          setAnswer(makeAnswer('info', 'Info', refusal));
           return;
         }
         const lineName =
@@ -672,6 +731,21 @@ export function BenchParcelView({
         setUndoNotice(lineName === null
             ? copy.undo.voidedNotice.unnamed
             : interpolate(copy.undo.voidedNotice.named, { name: lineName }));
+        const undone = result.parcel.lines.find((l) => l.workLineId === result.workLineId);
+        if (undone !== undefined) {
+          setAnswer(
+            makeAnswer(
+              'info',
+              'Undo',
+              interpolate(stageCopy.answer.undone, {
+                name: undone.name ?? copy.lines.unnamed,
+                v: undone.verifiedQuantity,
+                q: undone.requiredQuantity,
+              }),
+              stageCopy.answer.undoneSub
+            )
+          );
+        }
       },
     });
   };
@@ -717,6 +791,10 @@ export function BenchParcelView({
    */
   const hasBins = parcel.lines.some((line) => line.binCode !== null);
   const deadline = describeBenchDeadline(parcel.dispatchByAt);
+  const isDesktop = layout === 'desktop';
+  const orderState: BenchOrderState =
+    parcel.refusal !== null ? 'held' : parcel.completedAt !== null ? 'done' : closed ? 'closed' : 'open';
+  const totalInFlight = Object.values(inFlight).reduce((sum, n) => sum + n, 0);
 
   return (
     <section
@@ -729,6 +807,15 @@ export function BenchParcelView({
           {copy.preview.body}
         </Alert>
       )}
+      {isDesktop ? (
+        <BenchOrderHeader
+          parcel={parcel}
+          state={orderState}
+          phone={false}
+          onBack={onClose}
+        />
+      ) : (
+      <>
       <header className="bench-parcel__header">
         <div className="bench-parcel__identity">
           <span className="bench-parcel__field-label">{copy.header.orderLabel}</span>
@@ -830,6 +917,8 @@ export function BenchParcelView({
       </header>
 
       <p className="bench-parcel__scope">{copy.header.thisBoxOnly}</p>
+      </>
+      )}
 
       {/* #3406 — advisory, and deliberately `info` rather than `warning`: two
           packers on one box is a normal, supported situation, and a tone that
@@ -856,29 +945,43 @@ export function BenchParcelView({
           next, with the visible scan field. Derived, never stored — see
           `BenchParcelHero`'s own docblock. Absent once every line is in,
           because there is no next item to put in front of the packer. */}
-      {heroLine === undefined || layout !== 'desktop' || !canWrite ? null : (
-        <BenchParcelHero
+      {heroLine === undefined || !isDesktop || !canWrite ? null : (
+        <BenchStage
           line={heroLine}
+          lines={parcel.lines}
           distinguishingAttributes={distinguishingAttributes}
-          open={!closed && !refused}
-          unreachable={reachability.unreachable}
-          pendingCount={inFlight[heroLine.workLineId] ?? 0}
-          onScanValue={(value) => {
-            processScannedValue(value, null);
-          }}
-          onConfirm={(target) => {
-            sequence.current += 1;
-            const gesture = beginGesture(target.workLineId, Date.now());
-            submit(target, gesture.gestureId, sequence.current);
-          }}
-          onUndo={closed ? undefined : undoLastScan}
-          undoing={undo.isPending}
-        />
+          layout={stationLayout}
+          pending={inFlight[heroLine.workLineId] ?? 0}
+          offline={reachability.unreachable}
+        >
+          <BenchAnswerRow answer={answer} pending={totalInFlight} />
+          <BenchScanLine
+            inputRef={fieldRef}
+            onSubmit={(value, typed) => {
+              readCode(value, !typed, null);
+            }}
+            offline={reachability.unreachable}
+            paused={closed || refused}
+            scannerSeen={scannerSeen}
+            tape={tape}
+            showActions={!closed && !refused}
+            canConfirm
+            onConfirm={() => {
+              sequence.current += 1;
+              const gesture = beginGesture(heroLine.workLineId, Date.now());
+              submit(heroLine, gesture.gestureId, sequence.current);
+            }}
+            canUndo={totals.verified > 0}
+            undoing={undo.isPending}
+            onUndo={closed ? undefined : undoLastScan}
+          />
+        </BenchStage>
       )}
 
       {/* The mockup's `.progress-block`. The BAR is an addition to the words
           beside it, never their replacement — deleting this whole block
           leaves the count on screen and the surface correct. */}
+      {isDesktop ? null : (
       <div className="bench-parcel__progress-block">
         <div className="bench-parcel__progress-top">
           <span>{interpolate(copy.header.progress, { verified: totals.verified, required: totals.required })}</span>
@@ -899,7 +1002,9 @@ export function BenchParcelView({
         </div>
       </div>
 
-      {undoNotice === null ? null : (
+      )}
+
+      {undoNotice === null || isDesktop ? null : (
         <p
           className="bench-parcel__undo-notice"
           role="status"
@@ -1003,7 +1108,7 @@ export function BenchParcelView({
         </Alert>
       )}
 
-      {notice === null ? null : (
+      {notice === null || isDesktop ? null : (
         <Alert
           tone="error"
           title={

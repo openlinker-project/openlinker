@@ -230,28 +230,22 @@ describe('BenchParcelView (#2418)', () => {
         'Back to the list',
         // Documents panel's label-size control, rendered for a session that may write (#3734).
         'Change size',
-        // Two copy controls (mockup-parity epic #3401): the order reference on
-        // the head, and the hero's barcode. They render a glyph, so their
-        // `textContent` is that glyph rather than their accessible name — the
-        // name is `aria-label`, which this assertion deliberately does not
-        // read, since what it is guarding is the VISIBLE control inventory.
-        // Neither commits anything: both write to the clipboard.
-        '⧉',
-        '⧉',
+        // The scan line's own hand-confirm (#4349). The SAME act as the row's,
+        // on the one line the box is waiting for next, through the same
+        // `submit`. Its visible text carries the key it is bound to.
+        'Confirm by handC',
+        // Two copy controls: the order reference on the head and the barcode.
+        // They show the code itself with a glyph; neither commits anything.
+        'OL-4471',
+        '5901234123457',
         // E4's hand-confirm — one per unverified line, and the fixture has one.
-        'Confirm this item',
-        // The hero card's own hand-confirm (mockup-parity epic #3401). The
-        // SAME act as the row's, on the one line the box is waiting for next,
-        // and it goes through the same `submit` — so it commits nothing the
-        // row could not already commit. A deliberate addition to this
-        // allowlist, not an oversight.
         'Confirm this item',
         // C4's sound toggle. Renders one of two labels; this is the muted-off one.
         'Turn the sound off',
         // #3405 (epic #3401) — the OPPOSITE of a commit: voids the single most
         // recent scan on an OPEN parcel, and cannot reach a closed box. A
         // deliberate addition to this allowlist, not an oversight.
-        'Undo last scan',
+        'UndoU',
         // The documents panel's two print controls. Printing makes paper; it
         // neither commits the contents nor closes the box.
         'Print',
@@ -373,10 +367,10 @@ describe('BenchParcelView (#2418)', () => {
     });
     mount(parcel(), { undoLastScan });
 
-    await user.click(await screen.findByRole('button', { name: 'Undo last scan' }));
+    await user.click(await screen.findByRole('button', { name: /^Undo/ }));
 
     expect(undoLastScan).toHaveBeenCalledWith('w-1');
-    expect(await screen.findByTestId('bench-parcel-undo-notice')).toHaveTextContent(
+    expect(await screen.findByTestId('bench-answer')).toHaveTextContent(
       /Ceramic mug, matte white, 350 ml/
     );
   });
@@ -391,9 +385,9 @@ describe('BenchParcelView (#2418)', () => {
     });
     mount(parcel(), { undoLastScan });
 
-    await user.click(await screen.findByRole('button', { name: 'Undo last scan' }));
+    await user.click(await screen.findByRole('button', { name: /^Undo/ }));
 
-    expect(await screen.findByTestId('bench-parcel-undo-notice')).toHaveTextContent(
+    expect(await screen.findByTestId('bench-answer')).toHaveTextContent(
       'Nothing to undo yet.'
     );
   });
@@ -424,7 +418,7 @@ describe('BenchParcelView (#2418)', () => {
     resetGestureLogForTests();
     const confirmed = mount(parcel(), { verifyUnit: vi.fn().mockResolvedValue(after) });
     await screen.findByTestId('bench-parcel');
-    await user.click(screen.getByRole('button', { name: /confirm this item/i }));
+    await user.click(screen.getByRole('button', { name: /confirm by hand/i }));
     await waitFor(() => {
       expect(screen.getByTestId('bench-parcel-line').textContent).toContain('1 of 2');
     });
@@ -463,7 +457,10 @@ describe('BenchParcelView (#2418)', () => {
         await Promise.resolve();
       });
 
-      expect(verifyUnit).toHaveBeenCalledTimes(1);
+      // The keymap waits a beat so a letter inside a scanner burst is never a key.
+      await waitFor(() => {
+        expect(verifyUnit).toHaveBeenCalledTimes(1);
+      });
       const request = verifyUnit.mock.calls[0][1] as { workLineId: string; gestureId: string };
       expect(request.workLineId).toBe('wl-1');
       expect(Object.keys(request).sort()).toEqual(['gestureId', 'workLineId']);
@@ -554,10 +551,10 @@ describe('BenchParcelView (#2418)', () => {
 
     scan('4006381333931');
 
-    expect(await screen.findByText(/does not belong in this box/i)).toBeInTheDocument();
-    // What it expected, and what it got — both named, per E2.
-    const refusal = screen.getByRole('alert');
-    expect(refusal.textContent).toContain('5901234123457');
+    expect(await screen.findByText(/not part of this parcel/i)).toBeInTheDocument();
+    // What it is still waiting for, and what it got — both named, per E2.
+    const refusal = screen.getByTestId('bench-answer');
+    expect(refusal.textContent).toContain('Ceramic mug, matte white, 350 ml');
     expect(refusal.textContent).toContain('4006381333931');
     // Nothing recorded: no request at all.
     expect(verifyUnit).not.toHaveBeenCalled();
@@ -607,30 +604,29 @@ describe('BenchParcelView (#2418)', () => {
   // ── D2 / D3 ─────────────────────────────────────────────────────────────
   it('should always say which parcel of the order this is', async () => {
     mount(parcel());
-    expect(await screen.findByText('Parcel 1 of 2')).toBeInTheDocument();
-    expect(screen.getByText(/belongs in this box only/i)).toBeInTheDocument();
+    expect(await screen.findByText(/parcel 1 of 2/i)).toBeInTheDocument();
   });
 
   // ── #3418 (epic #3401) — the order-head status pill ────────────────────
   describe('the order-head status pill', () => {
     it('reads "In progress" for an open, un-refused box', async () => {
       mount(parcel({ refusal: null, closedAt: null }));
-      expect(await screen.findByText('In progress')).toBeInTheDocument();
+      expect(await screen.findByText('open')).toBeInTheDocument();
     });
 
     it('reads "On hold" for a held box', async () => {
       mount(parcel({ refusal: 'held', holdReason: 'payment_review', closedAt: null }));
-      expect(await screen.findByText('On hold')).toBeInTheDocument();
+      expect(await screen.findByText('stopped')).toBeInTheDocument();
     });
 
     it('reads "Cancelled" for a cancelled box', async () => {
       mount(parcel({ refusal: 'cancelled', closedAt: null }));
-      expect(await screen.findByText('Cancelled')).toBeInTheDocument();
+      expect(await screen.findByText('stopped')).toBeInTheDocument();
     });
 
     it('reads "Packed" for a closed, un-refused box', async () => {
       mount(parcel({ refusal: null, closedAt: '2026-09-04T14:36:00Z' }));
-      expect(await screen.findByText('Packed')).toBeInTheDocument();
+      expect(await screen.findByText('closed')).toBeInTheDocument();
     });
   });
 
@@ -640,7 +636,7 @@ describe('BenchParcelView (#2418)', () => {
     expect(await screen.findByText(/On hold - do not pack this box/i)).toBeInTheDocument();
     expect(screen.getByText(/payment_review/)).toBeInTheDocument();
     // And no confirm control while the box may not be packed.
-    expect(screen.queryByRole('button', { name: /confirm this item/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /confirm by hand/i })).toBeNull();
   });
 
   it('should say a refusal it does not recognise is still a refusal', async () => {
@@ -656,9 +652,7 @@ describe('BenchParcelView (#2418)', () => {
 
     scan('5901234123457');
 
-    expect(
-      await screen.findByText(/this box takes 2\. The count stayed at 2\. The bench beeped\./i)
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Too many: Ceramic mug/i)).toBeInTheDocument();
     expect(within(screen.getByTestId('bench-parcel-line')).getByText('2 of 2')).toBeInTheDocument();
   });
 
@@ -673,9 +667,7 @@ describe('BenchParcelView (#2418)', () => {
 
     scan('5901234123457');
 
-    expect(
-      await screen.findByText(/this box takes 2\. The count stayed at 2\./i)
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Too many: Ceramic mug/i)).toBeInTheDocument();
   });
 
   // ── E5 / E6 ─────────────────────────────────────────────────────────────

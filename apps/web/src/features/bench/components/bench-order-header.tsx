@@ -1,0 +1,74 @@
+/**
+ * The order line above the stage (#4348)
+ *
+ * Chrome, not content: it stays put while the parcel below changes. Back to the
+ * list (icon only on a phone), the copyable reference, the buyer, the parcel's
+ * state in a word, the order total (hidden on a phone) and the ship-by time with
+ * what is left. The channel chip (#4367) and gift chip (#4368) join when the API
+ * carries them.
+ *
+ * @module apps/web/src/features/bench/components
+ */
+import type { ReactElement } from 'react';
+
+import { formatAmount } from '../../../shared/format/format-amount';
+import { interpolate, useMessages } from '../../../shared/i18n';
+import type { BenchParcel } from '../api/bench-parcel.types';
+import { describeQueueDeadline } from '../lib/bench-queue-deadline';
+import { formatQueueRelative } from './bench-queue-row';
+import { BenchCopyCode } from './bench-copy-code';
+import { BenchIcon } from './bench-icons';
+
+export type BenchOrderState = 'open' | 'closed' | 'held' | 'done';
+
+export interface BenchOrderHeaderProps {
+  readonly parcel: BenchParcel;
+  readonly state: BenchOrderState;
+  readonly phone: boolean;
+  readonly onBack: () => void;
+  readonly now?: Date;
+}
+
+export function BenchOrderHeader({
+  parcel,
+  state,
+  phone,
+  onBack,
+  now = new Date(),
+}: BenchOrderHeaderProps): ReactElement {
+  const copy = useMessages('bench');
+  const stage = copy.stage;
+  const due = describeQueueDeadline(parcel.dispatchByAt, now);
+  return (
+    <div className="bench-order" data-testid="bench-order-header">
+      <button type="button" className="bench-btn bench-btn--ghost bench-back-list" onClick={onBack}>
+        <BenchIcon.Back size={15} />
+        {phone ? null : stage.back}
+      </button>
+      <BenchCopyCode text={parcel.orderReference} />
+      {parcel.buyerName === null ? null : (
+        <span className="bench-order__buyer">{parcel.buyerName}</span>
+      )}
+      <span className="bench-qmeta">{stage.state[state]}</span>
+      {parcel.totalAmount === null || phone ? null : (
+        <span className="bench-order__muted">
+          {formatAmount(parcel.totalAmount, parcel.currency ?? undefined)}
+        </span>
+      )}
+      <span className="bench-sp" />
+      {parcel.dispatchByAt === null ? null : (
+        <span className="bench-order__due">
+          <BenchIcon.Clock size={15} />
+          {interpolate(stage.shipBy, { time: due.time })}
+          {phone || due.tone === 'late' ? null : (
+            <span>
+              {interpolate(stage.shipIn, {
+                rel: formatQueueRelative(due.relative, copy.queue.deadline),
+              })}
+            </span>
+          )}
+        </span>
+      )}
+    </div>
+  );
+}

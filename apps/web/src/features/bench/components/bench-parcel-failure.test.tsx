@@ -325,7 +325,7 @@ describe('bench under failure (#2421)', () => {
         await Promise.resolve();
       });
 
-      expect(await screen.findByText(/The count stayed at 2/i)).toBeInTheDocument();
+      expect(await screen.findByText(/Too many: Ceramic mug/i)).toBeInTheDocument();
     });
 
     it('should say a scan with NO answer is not counted, and name which one', async () => {
@@ -334,13 +334,13 @@ describe('bench under failure (#2421)', () => {
 
       scan('5901234123457');
 
-      const alert = await screen.findByText(/That scan has no answer yet/i);
+      const alert = await screen.findByText(/This scan has no answer yet/i);
       expect(alert).toBeInTheDocument();
       // Names the ITEM. With several gestures in flight a bare "that did not go
       // through" leaves the packer unable to tell which — the state H2 forbids.
-      expect(screen.getByRole('alert').textContent).toContain('Ceramic mug');
-      expect(screen.getByRole('alert').textContent).toMatch(/It is not counted/i);
-      expect(screen.getByRole('alert').textContent).toMatch(/never counted twice/i);
+      // And it sends the packer to the counter before any rescan (#4351).
+      expect(screen.getByTestId('bench-answer').textContent).toContain('Ceramic mug');
+      expect(screen.getByTestId('bench-answer').textContent).toMatch(/Look at the counter/i);
     });
 
     it('should NOT let an older answer lower a count a newer answer already raised', async () => {
@@ -496,7 +496,7 @@ describe('bench under failure (#2421)', () => {
       scan('5901234123457'); // gesture 1 — will be refused, slowly
       scan('4006381333931'); // gesture 2 — wrong item, refused in the browser
 
-      await screen.findByText(/does not belong in this box/i);
+      await screen.findByText(/not part of this parcel/i);
 
       await act(async () => {
         slowRefusal.resolve({
@@ -507,8 +507,8 @@ describe('bench under failure (#2421)', () => {
         await Promise.resolve();
       });
 
-      expect(screen.getByText(/does not belong in this box/i)).toBeInTheDocument();
-      expect(screen.queryByText(/The count stayed at 2/i)).toBeNull();
+      expect(screen.getByText(/not part of this parcel/i)).toBeInTheDocument();
+      expect(screen.queryByText(/Too many: Ceramic mug/i)).toBeNull();
     });
 
     it('should NOT let an older success erase a newer refusal', async () => {
@@ -521,14 +521,14 @@ describe('bench under failure (#2421)', () => {
       scan('5901234123457'); // gesture 1 — accepted, but slowly
       scan('4006381333931'); // gesture 2 — wrong item, refused in the browser
 
-      await screen.findByText(/does not belong in this box/i);
+      await screen.findByText(/not part of this parcel/i);
 
       await act(async () => {
         slowAccept.resolve(verified());
         await Promise.resolve();
       });
 
-      expect(screen.getByText(/does not belong in this box/i)).toBeInTheDocument();
+      expect(screen.getByText(/not part of this parcel/i)).toBeInTheDocument();
     });
   });
 
@@ -604,7 +604,7 @@ describe('bench under failure (#2421)', () => {
 
       // Shown-and-refused, not hidden: a control that vanishes reads as a
       // missing feature and the packer hunts for it.
-      const confirm = await screen.findByRole('button', { name: /confirm this item/i });
+      const confirm = await screen.findByRole('button', { name: /confirm by hand/i });
       expect(confirm).toBeDisabled();
       expect(screen.getByText(/Not while the bench is out of touch/i)).toBeInTheDocument();
       await user.click(confirm);
@@ -684,8 +684,8 @@ describe('bench under failure (#2421)', () => {
       const loud = mount(full);
       await screen.findByTestId('bench-parcel');
       scan('5901234123457');
-      await screen.findByText(/The count stayed at 2/i);
-      const loudMarkup = screen.getByRole('alert').outerHTML;
+      await screen.findByText(/Too many: Ceramic mug/i);
+      const loudMarkup = screen.getByTestId('bench-answer').outerHTML;
       loud.unmount();
 
       resetGestureLogForTests();
@@ -694,9 +694,9 @@ describe('bench under failure (#2421)', () => {
       mount(full);
       await screen.findByTestId('bench-parcel');
       scan('5901234123457');
-      await screen.findByText(/The count stayed at 2/i);
+      await screen.findByText(/Too many: Ceramic mug/i);
 
-      expect(screen.getByRole('alert').outerHTML).toBe(loudMarkup);
+      expect(screen.getByTestId('bench-answer').outerHTML).toBe(loudMarkup);
     });
 
     it('should offer a control that silences the sound and nothing else', async () => {
@@ -776,11 +776,11 @@ describe('bench under failure (#2421)', () => {
       await screen.findByTestId('bench-parcel');
 
       scan('5901234123457');
-      await screen.findByText(/The count stayed at 2/i);
+      await screen.findByText(/Too many: Ceramic mug/i);
 
       const announcer = screen.getByTestId('bench-parcel-announcer');
       expect(announcer).toHaveAttribute('aria-live', 'polite');
-      expect(announcer.textContent ?? '').not.toMatch(/count stayed|turned down|does not belong/i);
+      expect(announcer.textContent ?? '').not.toMatch(/too many|turned down|not part of this parcel/i);
     });
 
     it('should carry the in-flight state in text, not in colour or motion alone', async () => {

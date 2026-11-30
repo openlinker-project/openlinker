@@ -48,7 +48,6 @@ export type { BenchParcelProps } from './components/bench-parcel';
 // #3401's two-pane rebuild. The page composes the metric row above the grid
 // and the placeholder in the parcel pane while nothing is open — both are
 // facts about the WHOLE bench, so neither belongs inside the rail.
-export { BenchParcelPlaceholder } from './components/bench-parcel-placeholder';
 
 // The mobile-first rebuild. The PAGE picks the layout, because the compact
 // bench is a different tree rather than the same one narrowed — see
@@ -95,3 +94,6 @@ export {
 } from './hooks/bench-open-box-context';
 
 export { BenchQueueRail } from './components/bench-queue-rail';
+
+export { BenchNoBox } from './components/bench-no-box';
+export { useBenchKeymap } from './hooks/use-bench-keymap';

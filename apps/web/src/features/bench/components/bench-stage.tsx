@@ -1,0 +1,117 @@
+/**
+ * The stage: one product in the middle, big (#4348)
+ *
+ * The photo, a free-item or kit chip, the name, attributes, copyable EAN and SKU,
+ * the unit tiles or count bar and, past eight lines, the next-up strip. The
+ * answer row and the scan line are passed in below it. The line shown is the
+ * caller's derived one (first not-full, never stored).
+ *
+ * @module apps/web/src/features/bench/components
+ */
+import type { ReactElement, ReactNode } from 'react';
+
+import { formatVariantAttributes, narrowAttributes } from '../../../shared/lib/variant-attributes';
+import { useMessages } from '../../../shared/i18n';
+import type { BenchStationLayout } from '../hooks/use-bench-layout';
+import type { BenchParcelLine } from '../api/bench-parcel.types';
+import { BenchCopyCode } from './bench-copy-code';
+import { BenchIcon } from './bench-icons';
+import { BenchNextUp } from './bench-next-up';
+import { BenchPhoto } from './bench-photo';
+import { BenchTiles } from './bench-tiles';
+
+const PHOTO: Record<BenchStationLayout, number> = {
+  phone: 112,
+  tablet: 200,
+  narrow: 248,
+  desk: 248,
+  wide: 300,
+};
+
+export interface BenchStageProps {
+  readonly line: BenchParcelLine;
+  readonly lines: readonly BenchParcelLine[];
+  readonly distinguishingAttributes: ReadonlySet<string>;
+  readonly layout: BenchStationLayout;
+  readonly pending: number;
+  readonly offline: boolean;
+  /** Phone only: the hand-confirm button under the tiles. */
+  readonly onConfirm?: () => void;
+  readonly children?: ReactNode;
+}
+
+export function BenchStage({
+  line,
+  lines,
+  distinguishingAttributes,
+  layout,
+  pending,
+  offline,
+  onConfirm,
+  children,
+}: BenchStageProps): ReactElement {
+  const copy = useMessages('bench');
+  const stage = copy.stage;
+  const visible = narrowAttributes(line.attributes, distinguishingAttributes);
+  const attributes = visible === null ? null : formatVariantAttributes(visible);
+  const compact = layout === 'phone';
+  const kit = line.bundle?.name ?? null;
+  return (
+    <section
+      className={`bench-stage${offline ? ' is-offline' : ''}`}
+      aria-label={stage.now}
+      data-testid="bench-stage"
+    >
+      <div className="bench-now">
+        <BenchPhoto
+          imageUrl={line.imageUrl}
+          name={line.name}
+          size={PHOTO[layout]}
+          className="bench-now__photo"
+        />
+        <div className="bench-now__info">
+          {line.gift === true || kit !== null ? (
+            <p className="bench-chips">
+              {line.gift === true ? (
+                <span className="bench-chip">
+                  <BenchIcon.Gift size={14} />
+                  {stage.gift}
+                </span>
+              ) : null}
+              {kit === null ? null : (
+                <span className="bench-chip">
+                  <BenchIcon.Bundle size={14} />
+                  {kit}
+                </span>
+              )}
+            </p>
+          ) : null}
+          <h2 className="bench-now__name">{line.name ?? copy.parcel.lines.unnamed}</h2>
+          <p className="bench-now__meta">
+            {attributes === null ? null : <span className="bench-now__attr">{attributes}</span>}
+            {line.ean === null ? null : <BenchCopyCode text={line.ean} />}
+            {line.sku === null ? null : <code className="bench-sku">{line.sku}</code>}
+          </p>
+          <BenchTiles
+            verified={line.verifiedQuantity}
+            required={line.requiredQuantity}
+            pending={pending}
+          />
+          {compact && onConfirm !== undefined ? (
+            <button
+              type="button"
+              className="bench-btn bench-btn--quiet bench-confirm"
+              onClick={onConfirm}
+              disabled={offline}
+            >
+              <BenchIcon.Check size={16} />
+              {stage.confirmHand}
+            </button>
+          ) : null}
+        </div>
+      </div>
+      {lines.length > 8 ? <BenchNextUp lines={lines} currentId={line.workLineId} /> : null}
+      {children}
+    </section>
+  );
+}
