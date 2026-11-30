@@ -23,7 +23,20 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 }
 
-export function vt(kind: BenchTransitionKind, fn: () => void): void {
+/**
+ * The item hand-off flight (#4361): the hero photo flies to its row in the box. The two
+ * ends get DIFFERENT names - the source before the DOM swap, the target after it - so
+ * the browser never sees two elements with one name at once (a collision that aborts the
+ * whole transition).
+ */
+export interface BenchFlight {
+  readonly source: () => HTMLElement | null;
+  readonly target: () => HTMLElement | null;
+}
+export const BENCH_FLIGHT_PHOTO = 'bench-flight-photo';
+export const BENCH_FLIGHT_ROW = 'bench-flight-row';
+
+export function vt(kind: BenchTransitionKind, fn: () => void, flight?: BenchFlight): void {
   const start = (document as unknown as { startViewTransition?: StartViewTransition })
     .startViewTransition;
   if (typeof start !== 'function' || prefersReducedMotion()) {
@@ -32,17 +45,27 @@ export function vt(kind: BenchTransitionKind, fn: () => void): void {
   }
   const root = document.documentElement;
   root.classList.add(`bench-vt-${kind}`);
+  const named: HTMLElement[] = [];
+  const name = (el: HTMLElement | null, value: string): void => {
+    if (el === null) return;
+    el.style.viewTransitionName = value;
+    named.push(el);
+  };
+  name(flight?.source() ?? null, BENCH_FLIGHT_PHOTO);
   try {
     const transition = start.call(document, () => {
       flushSync(fn);
+      name(flight?.target() ?? null, BENCH_FLIGHT_ROW);
     });
     void transition.finished
       .catch(() => undefined)
       .finally(() => {
         root.classList.remove(`bench-vt-${kind}`);
+        for (const el of named) el.style.viewTransitionName = '';
       });
   } catch {
     root.classList.remove(`bench-vt-${kind}`);
+    for (const el of named) el.style.viewTransitionName = '';
     fn();
   }
 }

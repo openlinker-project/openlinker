@@ -9,32 +9,42 @@
 import type { ReactElement } from 'react';
 
 import { useMessages } from '../../../shared/i18n';
+import type { BenchWork } from '../api/bench-work.types';
+import { BenchStageSkeleton } from './bench-parcel-skeleton';
 
 export interface BenchLoadStateProps {
   readonly kind: 'loading' | 'error';
   readonly onRetry?: () => void;
   /** Loading only: show the skeleton (the caller delays it so a quick open never flashes one). */
   readonly skeleton?: boolean;
+  /** The queue row this parcel was opened from: its facts render at once. */
+  readonly seed?: BenchWork;
 }
 
-export function BenchLoadState({ kind, onRetry, skeleton = true }: BenchLoadStateProps): ReactElement {
+export function BenchLoadState({ kind, onRetry, skeleton = true, seed }: BenchLoadStateProps): ReactElement {
   const copy = useMessages('bench').stage.load;
   if (kind === 'loading' && !skeleton) {
     // The box has not taken shape yet: keep the stage's space, say nothing (a quick open never flashes).
     return <section className="bench-blocker bench-blocker--load bench-blocker--quiet" aria-busy="true" data-testid="bench-load-state" />;
   }
+  if (kind === 'loading') {
+    return (
+      <div role="status" data-testid="bench-load-state">
+        <BenchStageSkeleton seed={seed} />
+      </div>
+    );
+  }
   return (
     <section
       className="bench-blocker bench-blocker--load"
-      role={kind === 'error' ? 'alert' : 'status'}
-      aria-busy={kind === 'loading'}
-      data-testid={kind === 'error' ? 'bench-load-error' : 'bench-load-state'}
+      role="alert"
+            data-testid="bench-load-error"
     >
       <div>
-        <h2>{kind === 'error' ? copy.errorTitle : copy.loadingTitle}</h2>
-        <p>{kind === 'error' ? copy.errorBody : copy.loadingBody}</p>
+        <h2>{copy.errorTitle}</h2>
+        <p>{copy.errorBody}</p>
       </div>
-      {kind === 'error' && onRetry !== undefined ? (
+      {onRetry !== undefined ? (
         <button type="button" className="bench-btn bench-btn--primary bench-btn--lg" onClick={onRetry}>
           {copy.retry}
         </button>

@@ -79,6 +79,7 @@ export function BenchBoxSide({
         key={line.workLineId}
         className={`bench-line${isDone ? ' is-done' : ''}${isActive ? ' is-act' : ''}`}
         data-testid="bench-box-line"
+        data-line-id={line.workLineId}
       >
         <BenchPhoto imageUrl={line.imageUrl} name={line.name} size={40} />
         <span className="bench-line__n">

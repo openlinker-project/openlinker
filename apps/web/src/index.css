@@ -48325,3 +48325,31 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-idle { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--bg-surface); box-shadow: inset 0 -1px 0 var(--border-subtle); font-size: 14px; }
 .bench-idle > span { flex: 1; }
 .bench-welcome { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 10px 16px; background: var(--status-success-soft); color: var(--status-success-fg); font-size: 14px; }
+
+/* ── Bench skeletons (#4361) ── */
+.bench-sk { display: block; position: relative; overflow: hidden; border-radius: 8px; background: color-mix(in oklab, var(--text-primary) 7%, transparent); }
+.bench-sk::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--bg-surface) 70%, transparent), transparent); animation: bench-shimmer 1100ms ease-in-out infinite; }
+@keyframes bench-shimmer { to { transform: translateX(100%); } }
+.bench-skel { pointer-events: none; }
+.bench-sk--photo { width: 248px; height: 248px; border-radius: 16px; flex: none; }
+.bench-station--wide .bench-sk--photo { width: 300px; height: 300px; }
+.bench-station--phone .bench-sk--photo { width: 112px; height: 112px; }
+.bench-skel__info { display: grid; gap: 12px; align-content: start; flex: 1; min-width: 0; }
+.bench-sk--chip { width: 120px; height: 22px; border-radius: 999px; }
+.bench-sk--h { width: 78%; height: 30px; } .bench-sk--h2 { width: 46%; height: 30px; }
+.bench-sk--meta { width: 60%; height: 16px; }
+.bench-skel__tiles { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
+.bench-sk--tile { width: 56px; height: 56px; border-radius: 12px; } .bench-sk--n { width: 48px; height: 28px; }
+.bench-sk--line { height: 40px; border-radius: 10px; }
+.bench-sk--pill { width: 92px; height: 26px; border-radius: 999px; } .bench-sk--ref { width: 120px; height: 26px; } .bench-sk--buyer { width: 140px; height: 18px; }
+.bench-sk--lab { width: 60px; height: 12px; } .bench-sk--cnt { width: 48px; height: 16px; }
+.bench-sk--bar { height: 4px; margin: 10px 0 12px; border-radius: 4px; }
+.bench-skel__row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 32px; gap: 12px; align-items: center; padding: 8px 6px; }
+.bench-skel__row .bench-sk::after { animation-delay: calc(var(--i) * 90ms); }
+.bench-sk--thumb { width: 40px; height: 40px; border-radius: 9px; }
+.bench-skel__lines { display: grid; gap: 6px; } .bench-sk--l1 { height: 13px; width: 80%; } .bench-sk--l2 { height: 10px; width: 50%; }
+.bench-sk--q { height: 14px; }
+.bench-sk--card { height: 92px; border-radius: 12px; margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { .bench-sk::after { animation: none; } }
+.bench-skel__li { display: grid; grid-template-columns: 40px minmax(0, 1fr) 32px; gap: 12px; align-items: center; padding: 8px 6px; list-style: none; }
+.bench-skel ul { margin: 0; padding: 0; }

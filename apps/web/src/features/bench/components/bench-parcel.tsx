@@ -87,6 +87,9 @@ import { formatAmount } from '../../../shared/format/format-amount';
 import type { BenchParcel, BenchParcelLine } from '../api/bench-parcel.types';
 import { usePermission } from '../../../shared/auth/use-permission';
 import { useBenchInteractive } from '../hooks/use-bench-interactive';
+import { vt } from '../lib/bench-view-transition';
+import { useBenchWorkQuery } from '../hooks/use-bench-work-query';
+import { BenchBoxSkeleton } from './bench-parcel-skeleton';
 import { useBenchParcelQuery } from '../hooks/use-bench-parcel-query';
 import {
   useBenchOpenBoxPublisher,
@@ -265,6 +268,8 @@ export function BenchParcelView({
   const layout = useBenchLayout();
   const stationLayout = useBenchStationLayout();
   const boxSlot = useBenchBoxSlot();
+  const workList = useBenchWorkQuery();
+  const seed = workList.data?.works.find((row) => row.workId === workId);
   const stageCopy = useMessages('bench').stage;
   // The scan answer, the scanner's last read and the last three codes (#4348, #4349).
   const [answer, setAnswer] = useState<BenchAnswer | null>(null);
@@ -739,7 +744,14 @@ export function BenchParcelView({
   );
 
   if (loadingNow || skeletonOn) {
-    return <BenchLoadState kind="loading" skeleton={skeletonOn} />;
+    return (
+      <>
+        <BenchLoadState kind="loading" skeleton={skeletonOn} seed={seed} />
+        {skeletonOn && seed !== undefined && layout === 'desktop' && boxSlot !== null
+          ? createPortal(<BenchBoxSkeleton rows={Math.max(1, seed.lineCount)} />, boxSlot)
+          : null}
+      </>
+    );
   }
 
   if (parcel === undefined) {
@@ -1593,7 +1605,17 @@ export function BenchParcelView({
           unreachable={reachability.unreachable}
           pendingCount={heroLine === undefined ? 0 : inFlight[heroLine.workLineId] ?? 0}
           onSelectLine={(line) => {
-            setPickedLineId(line.workLineId);
+            vt(
+              'item',
+              () => {
+                setPickedLineId(line.workLineId);
+              },
+              {
+                source: () => document.querySelector<HTMLElement>('.bench-now .bench-plinth'),
+                target: () =>
+                  document.querySelector<HTMLElement>(`[data-line-id="${line.workLineId}"] .bench-plinth`),
+              }
+            );
           }}
           onScanValue={(value) => {
             processScannedValue(value, null);
