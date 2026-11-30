@@ -22,7 +22,12 @@ import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import type { Connection } from '../../connections';
 import { useDemoMode } from '../../system';
+import { readAutoDispatch } from '../../oms-onboarding';
+import type { LabelWhen } from '../lib/label-rule';
+import { readPackPolicy } from '../lib/pack-policy';
 import { LabelRule } from './label-rule';
+import { RuleFlow } from './rule-flow';
+import { PackedAutomations } from './packed-automations';
 import { PackingDeviceNote } from './packing-device-note';
 import { PackPolicyRules } from './pack-policy-rules';
 import { PackingGlyph } from './packing-rules-icons';
@@ -56,6 +61,7 @@ export function PackingRules({
   const [savedAt, setSavedAt] = useState<string | null>(null);
 
   const onSaved = useCallback((): void => setSavedAt(new Date().toISOString()), []);
+  const labelWhen: LabelWhen = readAutoDispatch(connection.config)?.enabled === true ? 'accept' : 'office';
   const disabled = !write.canWrite;
   const context: PackingRulesContext = {
     connection,
@@ -112,8 +118,12 @@ export function PackingRules({
         <div className="packing-rules__list" aria-label={copy.listLabel}>
           <LabelRule context={context} />
           <PackPolicyRules context={context} />
+          <PackedAutomations context={context} />
           <PackingDeviceNote context={context} />
         </div>
+        <aside className="packing-rules__aside">
+          <RuleFlow labelWhen={labelWhen} policy={readPackPolicy(connection.config)} />
+        </aside>
       </div>
     </main>
   );

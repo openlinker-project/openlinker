@@ -5,6 +5,32 @@
     "restoreFailed": "The defaults could not be restored.",
     "title": "On each bench separately"
   },
+  "flow": {
+    "done": {
+      "nextFree": "they get the next free one.",
+      "nextMine": "their next parcel opens.",
+      "printed": "A printout reminder, then ",
+      "stay": "they stay on the packed parcel.",
+      "title": "Done"
+    },
+    "label": "How a packer works with these rules",
+    "last": {
+      "body": "The box closes by itself, the channel is told “shipped”.",
+      "title": "The last scan"
+    },
+    "open": {
+      "accept": "The label is usually waiting to print.",
+      "office": "The label is there if the office generated it.",
+      "title": "Opens a parcel"
+    },
+    "scan": {
+      "hold": "A product not found holds the parcel.",
+      "report": "A product not found goes to the office.",
+      "title": "Scans the products"
+    },
+    "title": "How a packer works",
+    "tryAtBench": "Try it at the bench"
+  },
   "labelWhen": {
     "accept": {
       "hint": "The label is usually ready before anyone opens the parcel. Delivery rules pick the carrier; set size and weight below.",
@@ -33,6 +59,18 @@
     },
     "saveFailed": "The rule could not be saved. The previous value stays.",
     "title": "Carrier label"
+  },
+  "packed": {
+    "active": "On",
+    "body": "What the system does by itself after the last scan: the automations of “An order is marked as packed”.",
+    "clash": "Rule “{name}” also buys a label. Once its step works, every order gets two labels: from the setting above and from the rule. Keep only one.",
+    "empty": "Nothing. The channel is told “shipped” anyway, because closing the box does that.",
+    "errorMessage": "The automations could not be loaded. The rest of the page works.",
+    "inactive": "Off",
+    "loadingTitle": "Loading the automations",
+    "open": "Open in automations",
+    "title": "After packing",
+    "viewer": "Only an admin and an operator can see the automations."
   },
   "page": {
     "back": "Settings",
