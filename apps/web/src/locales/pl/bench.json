@@ -36,7 +36,10 @@
       "body": "Użyj własnego konta. Działa na każdym stanowisku w tym magazynie.",
       "title": "Zaloguj się na tym stanowisku"
     },
-    "warning": "Wylogowanie za {seconds} s - dotknij dowolnego miejsca, aby sesja pozostała aktywna."
+    "stay": "Zostaję",
+    "warning": "Wylogowanie za {seconds} s - dotknij dowolnego miejsca, aby sesja pozostała aktywna.",
+    "welcomeBack": "Witaj z powrotem.",
+    "welcomeBackSub": "To ta sama paczka, w tym samym miejscu."
   },
   "labelRoute": {
     "buysLabelBadge": "Etykieta przy zamknięciu",

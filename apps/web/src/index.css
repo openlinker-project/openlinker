@@ -48315,3 +48315,13 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .automation-chain__s + .automation-chain__s::after { content: ''; position: absolute; left: -13px; top: 50%; width: 8px; height: 1.5px; background: var(--border-strong); }
 .automation-chain__s.is-off { background: transparent; outline: 1px dashed var(--border-strong); outline-offset: -1px; color: var(--text-muted); text-decoration: line-through; text-decoration-color: color-mix(in oklab, var(--text-muted) 60%, transparent); }
 .automation-chain__s.is-never { opacity: 0.5; }
+/* ── Bench lock, idle bar and welcome back (#4360) ── */
+.bench-overlay { display: grid; place-items: center; background: var(--bg-canvas); }
+.bench-lock__card { width: min(420px, 100%); display: grid; gap: 12px; justify-items: start; padding: 32px; border-radius: 20px; background: var(--bg-surface); box-shadow: var(--elev-2); }
+.bench-lock__ic { display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--ink); color: var(--on-ink); }
+.bench-lock__card h2 { margin: 0; font-size: 24px; }
+.bench-lock__card p { margin: 0; color: var(--text-secondary); line-height: 1.5; font-size: 14px; }
+.bench-lock__card form { width: 100%; }
+.bench-idle { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--bg-surface); box-shadow: inset 0 -1px 0 var(--border-subtle); font-size: 14px; }
+.bench-idle > span { flex: 1; }
+.bench-welcome { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 10px 16px; background: var(--status-success-soft); color: var(--status-success-fg); font-size: 14px; }

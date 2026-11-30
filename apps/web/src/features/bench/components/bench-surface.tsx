@@ -9,9 +9,8 @@
  *
  * @module apps/web/src/features/bench/components
  */
-import type { ReactElement, ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 
-import { Alert } from '../../../shared/ui/alert';
 import { resolveBenchIdleTimeoutMs, useBenchIdentity } from '../hooks/use-bench-identity';
 import { BenchInteractiveContext } from '../hooks/use-bench-interactive';
 import { interpolate, useMessages } from '../../../shared/i18n';
@@ -49,6 +48,21 @@ export function BenchSurface({ children, idleTimeoutMs }: BenchSurfaceProps): Re
   // why a second call of the hook would be inert rather than merely redundant.
   // The layout holds it when there is one (the topbar reads it too); a surface
   // mounted on its own keeps the pre-#4342 behaviour of holding its own.
+  // "Welcome back" (#4360): the sign-in that ends a lock says the parcel is exactly where it was.
+  const [welcome, setWelcome] = useState(false);
+  const previousState = useRef(identity.state);
+  useEffect(() => {
+    const wasLocked = previousState.current === 'locked';
+    previousState.current = identity.state;
+    if (!wasLocked || identity.state !== 'open') return undefined;
+    setWelcome(true);
+    const timer = window.setTimeout(() => {
+      setWelcome(false);
+    }, 6000);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [identity.state]);
   const ownReachability = useBenchReachability();
   const reachability = useBenchReachabilityContext() ?? ownReachability;
 
@@ -60,10 +74,19 @@ export function BenchSurface({ children, idleTimeoutMs }: BenchSurfaceProps): Re
           via `useIdleTimeout`'s own onActivity handler, which is what makes
           "tap anywhere to stay signed in" true without a dismiss button. */}
       {identity.warningSecondsRemaining === null ? null : (
-        <Alert tone="warning" data-testid="bench-idle-warning">
-          {interpolate(identityCopy.warning, { seconds: identity.warningSecondsRemaining })}
-        </Alert>
+        <div className="bench-idle" role="alert" data-testid="bench-idle-warning">
+          <span>{interpolate(identityCopy.warning, { seconds: identity.warningSecondsRemaining })}</span>
+          <button type="button" className="bench-btn bench-btn--ghost">
+            {identityCopy.stay}
+          </button>
+        </div>
       )}
+      {welcome ? (
+        <div className="bench-welcome" role="status" data-testid="bench-welcome-back">
+          <b>{identityCopy.welcomeBack}</b>
+          <span>{identityCopy.welcomeBackSub}</span>
+        </div>
+      ) : null}
       <BenchIdentityOverlay state={identity.state}>
         {/* A3's client half. The overlay hides the body visually; this is what
             takes the scanner off it — `aria-hidden` and `inert` say nothing to

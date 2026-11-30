@@ -36,7 +36,10 @@
       "body": "Use your own account. It works at any bench in this warehouse.",
       "title": "Sign in to this bench"
     },
-    "warning": "You'll be signed out in {seconds}s - tap anywhere to stay signed in."
+    "stay": "Stay",
+    "warning": "You'll be signed out in {seconds}s - tap anywhere to stay signed in.",
+    "welcomeBack": "Welcome back.",
+    "welcomeBackSub": "Same parcel, same place."
   },
   "labelRoute": {
     "buysLabelBadge": "Label on close",

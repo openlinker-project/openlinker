@@ -29,7 +29,7 @@
  */
 import type { ReactElement, ReactNode } from 'react';
 
-import { Alert } from '../../../shared/ui/alert';
+import { BenchIcon } from './bench-icons';
 import { LoginForm } from '../../auth';
 import type { BenchIdentityState } from '../hooks/use-bench-identity';
 import { useMessages } from '../../../shared/i18n';
@@ -65,18 +65,23 @@ export function BenchIdentityOverlay({
       </div>
 
       {state === 'locked' && (
-        <div className="bench-overlay" role="dialog" aria-modal="true" data-testid="bench-locked">
-          <h2>{copy.locked.title}</h2>
-          <p>{copy.locked.body}</p>
-          <Alert tone="info">{copy.locked.progressReassurance}</Alert>
-          <h3>{copy.signIn.title}</h3>
-          <p>{copy.signIn.body}</p>
-          {/* Spec D13: the warning the retired handover screen carried. The
-              next packer signs in here, so this is where they must read it. */}
-          <p data-testid="bench-attribution-notice">{copy.signIn.attribution}</p>
-          {/* The ordinary account form. ADR-071 rejects a PIN pad and a badge
-              reader, so there is deliberately nothing else here. */}
-          <LoginForm />
+        <div className="bench-overlay" role="dialog" aria-modal="true" aria-labelledby="bench-lock-title" data-testid="bench-locked">
+          <div className="bench-lock__card">
+            <span className="bench-lock__ic" aria-hidden="true">
+              <BenchIcon.Lock size={24} />
+            </span>
+            <h2 id="bench-lock-title">{copy.locked.title}</h2>
+            <p>{copy.locked.body}</p>
+            <p className="bench-fine">{copy.locked.progressReassurance}</p>
+            {/* The ordinary account form. ADR-071 rejects a PIN pad and a badge
+                reader, so there is deliberately nothing else here. */}
+            <LoginForm />
+            {/* Spec D13: the warning the retired handover screen carried. The
+                next packer signs in here, so this is where they must read it. */}
+            <p className="bench-fine" data-testid="bench-attribution-notice">
+              {copy.signIn.attribution}
+            </p>
+          </div>
         </div>
       )}
 

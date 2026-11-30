@@ -374,6 +374,8 @@ describe('BenchSurface (#2413)', () => {
     await awaitSignedIn();
     // The incoming packer inherits the parcel, untouched.
     expect(screen.getByTestId('verified-count')).toHaveTextContent('0');
+    // And is told so (#4360).
+    expect(screen.getByTestId('bench-welcome-back')).toHaveTextContent(/Welcome back/i);
 
     // Second lock. Without `reset()` the hook stays fired and this never
     // happens: a bench that locks exactly once and then never again, which
