@@ -61,3 +61,23 @@ export function InfoIcon(props: IconProps): ReactElement {
     </Glyph>
   );
 }
+
+/** A right-pointing chevron: a disclosure that opens downward when rotated. */
+export function ChevronRightIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph {...props}>
+      <path d="m6 3.5 4.5 4.5L6 12.5" />
+    </Glyph>
+  );
+}
+
+/** Three dots: more actions. */
+export function MoreIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph {...props}>
+      <circle cx="3.5" cy="8" r="0.6" />
+      <circle cx="8" cy="8" r="0.6" />
+      <circle cx="12.5" cy="8" r="0.6" />
+    </Glyph>
+  );
+}
