@@ -1010,6 +1010,24 @@ describe('OrderDetailPage - tabs (#4286)', () => {
     ).not.toBeNull();
   });
 
+  it('should put the notes above the timeline on History and keep technical data closed (#4379)', async () => {
+    renderAt('/orders/ol_order_abc123');
+    await screen.findByText('ol_order_abc123');
+    const history = tabPanel('history');
+    expect(history?.querySelector('#order-notes')).not.toBeNull();
+    expect(history?.querySelector('details#order-technical')).not.toHaveAttribute('open');
+  });
+
+  it('should open the technical section for #order-raw-snapshot and the legacy ?tab=technical (#4379)', async () => {
+    renderAt('/orders/ol_order_abc123#order-raw-snapshot');
+    await screen.findByText('ol_order_abc123');
+    expect(tabPanel('history')?.querySelector('details#order-technical')).toHaveAttribute('open');
+    cleanup();
+    renderAt('/orders/ol_order_abc123?tab=technical');
+    await screen.findByText('ol_order_abc123');
+    expect(tabPanel('history')?.querySelector('details#order-technical')).toHaveAttribute('open');
+  });
+
   it('should keep inactive panels mounted so their state survives a tab change', async () => {
     renderAt('/orders/ol_order_abc123');
     await screen.findByText('ol_order_abc123');

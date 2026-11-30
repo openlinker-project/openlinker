@@ -46485,3 +46485,8 @@ button.followers-count:focus-visible {
 .release-card__fold[data-open='false'] .release-card__fold-inner { visibility: hidden; transition: visibility 0s linear 280ms; }
 :is(.release-panel, .whats-new__setup) .release-card .release-card__toggle:not(.release-card__toggle--static) { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .release-card__fold, .release-card__chevron { transition: none; } }
+
+/* Order detail: the closed "Technical data" section at the bottom of History (#4379). */
+.order-technical { margin-top: var(--space-4); border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); }
+.order-technical__summary { cursor: pointer; font-size: 0.875rem; font-weight: 600; color: var(--text-secondary); }
+.order-technical__body { display: grid; gap: var(--space-4); margin-top: var(--space-3); }

@@ -38,6 +38,7 @@ import {
   type OrderDetailTabId,
 } from '../../features/orders/lib/order-detail-tabs';
 import { KeyValueList, type KeyValueItem } from '../../shared/ui/key-value-list';
+import { OrderTechnicalSection } from '../../features/orders/components/order-technical-section';
 import { RawPayloadPanel } from '../../shared/ui/raw-payload-panel';
 import { StatusBadge, type StatusBadgeTone } from '../../shared/ui/status-badge';
 import { TimeDisplay } from '../../shared/ui/time-display';
@@ -270,6 +271,9 @@ export function OrderDetailPage(): ReactElement {
     hasRetryShipmentId: retryShipmentId !== undefined && !retryTabConsumed,
   });
   const activeTab: OrderDetailTabId = resolvedTab;
+  // "Technical data" is closed unless the URL points at something inside it: the failed-destinations "view raw" link or the legacy `?tab=technical` (#4379).
+  const technicalTargeted =
+    searchParams.get('tab') === 'technical' || location.hash === `#${RAW_SNAPSHOT_ANCHOR_ID}`;
   const tabForTarget = (anchorId: string): OrderDetailTabId | null => tabForAnchor(anchorId);
   const handleTabChange = useCallback(
     (value: string): void => {
@@ -1184,11 +1188,13 @@ export function OrderDetailPage(): ReactElement {
       <TabsContent value="history" forceMount className="order-detail__tab">
           {/* #3531/#3533 — beside Hold and Packing: notes are a fact about
               every order, independent of which integration it came through. */}
-          <OrderNotesPanel
-            key={order.internalOrderId}
-            internalOrderId={internalOrderId}
-            channelNames={orderChannelNames}
-          />
+          <div id="order-notes" tabIndex={-1}>
+            <OrderNotesPanel
+              key={order.internalOrderId}
+              internalOrderId={internalOrderId}
+              channelNames={orderChannelNames}
+            />
+          </div>
 
       <section className="detail-section">
         <h3 className="detail-section__title">{copy.activityTitle}</h3>
@@ -1228,6 +1234,10 @@ export function OrderDetailPage(): ReactElement {
         />
       </section>
 
+      <OrderTechnicalSection
+        title={copy.tabs.technical}
+        forceOpen={technicalTargeted}
+      >
           <section className="detail-section">
             <h3 className="detail-section__title">
               {order.syncStatus.length > 0
@@ -1278,6 +1288,7 @@ export function OrderDetailPage(): ReactElement {
       <section className="detail-section" id={RAW_SNAPSHOT_ANCHOR_ID}>
         <RawPayloadPanel title={copy.rawSnapshotTitle} payload={order.orderSnapshot} />
       </section>
+      </OrderTechnicalSection>
 
       </TabsContent>
 
