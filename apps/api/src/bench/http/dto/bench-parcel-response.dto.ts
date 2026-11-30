@@ -166,6 +166,13 @@ export class BenchPackerNoteResponseDto {
 }
 
 /** The sales channel the order came from (#4367): its source connection. */
+export class BenchShippingNoticeEntryResponseDto {
+  @ApiProperty() connectionId!: string;
+  @ApiProperty({ enum: ['source', 'mirror'] }) role!: 'source' | 'mirror';
+  @ApiProperty({ description: 'pending | ok | rejected | retry | unsupported' }) state!: string;
+  @ApiProperty({ description: 'When this entry last changed (ISO 8601)' }) at!: string;
+}
+
 export class BenchChannelResponseDto {
   @ApiProperty() connectionId!: string;
   @ApiProperty({ description: "The connection's operator-given name, e.g. the shop's name" })
@@ -270,6 +277,14 @@ export class BenchParcelResponseDto {
       'The sales channel this order came from (#4367). Null when the source connection is gone.',
   })
   channel!: BenchChannelResponseDto | null;
+
+  @ApiProperty({
+    type: [BenchShippingNoticeEntryResponseDto],
+    description:
+      'What each connection answered when OpenLinker told it the order shipped (#4383), the source channel ' +
+      'first. Empty until something was relayed. No platform error text: a packer cannot act on it.',
+  })
+  channels!: BenchShippingNoticeEntryResponseDto[];
 
   @ApiProperty({
     description:

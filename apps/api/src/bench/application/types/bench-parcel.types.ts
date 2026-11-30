@@ -240,6 +240,11 @@ export interface BenchParcelView {
   readonly route: BenchParcelRouteView | null;
   /** The sales channel the order came from (#4367); `null` when its connection is gone. */
   readonly channel: BenchChannelView | null;
+  /**
+   * What each connection answered to "this order shipped" (#4383), the source channel first. Empty
+   * until something was relayed. Never carries the platform's error text: a packer cannot act on it.
+   */
+  readonly channels: readonly BenchShippingNoticeEntryView[];
   /** The order is a present (#4368): a gift chip and a priceless slip. */
   readonly isGiftOrder: boolean;
   /** The order's dispatch deadline, mirroring the same field on `BenchWorkView`. */
@@ -642,6 +647,15 @@ export interface BenchNoSalesDocumentView {
   readonly documentKind: SalesDocumentKind | null;
   readonly blockReason: SalesDocumentGateBlockReason | null;
   readonly unresolvedReason: SalesDocumentUnresolvedReason | null;
+}
+
+/** One connection's answer to a shipping notice, as the bench shows it (#4383). */
+export interface BenchShippingNoticeEntryView {
+  readonly connectionId: string;
+  readonly role: 'source' | 'mirror';
+  /** `pending | ok | rejected | retry | unsupported`, or a state a newer build invented. */
+  readonly state: string;
+  readonly at: string;
 }
 
 /** What goes INSIDE the box, and what goes ON it. */

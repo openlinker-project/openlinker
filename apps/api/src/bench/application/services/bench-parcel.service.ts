@@ -111,6 +111,7 @@ import type {
   BenchCompleteResultView,
   BenchUndoCompletionResultView,
   BenchParcelLineView,
+  BenchShippingNoticeEntryView,
   BenchParcelSourceChangeView,
   BenchParcelRefusal,
   BenchParcelView,
@@ -140,6 +141,23 @@ function toRouteQuery(order: OrderRecord | undefined): BenchRouteQuery | null {
     sourceDeliveryMethodId: order.sourceDeliveryMethodId ?? null,
     methodLabel: order.sourceDeliveryMethodName ?? null,
   };
+}
+
+/** The stored shipping notice as bench entries, source first, without any platform error text. */
+function toShippingNoticeEntries(order: OrderRecord | undefined): BenchShippingNoticeEntryView[] {
+  if (order === undefined) return [];
+  const entries = Object.entries(order.shippingNotice).map(
+    ([connectionId, entry]): BenchShippingNoticeEntryView => ({
+      connectionId,
+      role: connectionId === order.sourceConnectionId ? 'source' : 'mirror',
+      state: entry.state,
+      at: entry.at,
+    })
+  );
+  return [
+    ...entries.filter((entry) => entry.role === 'source'),
+    ...entries.filter((entry) => entry.role === 'mirror'),
+  ];
 }
 
 /** A packing-step tick was turned down (#4371). */
@@ -1062,6 +1080,7 @@ export class BenchParcelService implements IBenchParcelService {
       carrierName: order?.sourceDeliveryMethodName ?? null,
       route,
       channel,
+      channels: toShippingNoticeEntries(order),
       isGiftOrder: order?.isGiftOrder ?? false,
       dispatchByAt: order?.dispatchByAt?.toISOString() ?? null,
       parcelIndex: index >= 0 ? index + 1 : 1,

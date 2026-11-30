@@ -32,6 +32,12 @@ export function toParcelResponseDto(view: BenchParcelView): BenchParcelResponseD
     carrierName: view.carrierName,
     route: toRouteResponseDto(view.route),
     channel: toChannelResponseDto(view.channel),
+    channels: (view.channels ?? []).map((entry) => ({
+      connectionId: entry.connectionId,
+      role: entry.role,
+      state: entry.state,
+      at: entry.at,
+    })),
     isGiftOrder: view.isGiftOrder ?? false,
     assignedToUserId: view.assignedToUserId,
     dispatchByAt: view.dispatchByAt,
