@@ -987,13 +987,29 @@ export interface PlatformContribution {
    */
   invoiceDetailSection?: ComponentType<InvoiceDetailSectionProps>;
   /**
-   * Shipping: the carrier-specific facts on the order's label card (#4326).
+   * Shipping: the carrier's own facts on the order page's label card (#4326).
    * Resolved via `usePlatform(connection.platformType)`.
+   *
+   * Content-only: the host owns the card, the heading, the "from {provider}"
+   * disclosure and the decision to render it at all; the plugin returns the
+   * facts (service, locker, COD, parcel as the carrier names them) and nothing
+   * that decides state. It never draws a print, void or replace control, and it
+   * never re-reads the shipment's status: the label's state is the shared
+   * resolver's answer, so a section that restated it could disagree with the
+   * card above it. Absent => the card shows only the neutral facts.
    */
   shipmentDetailsSection?: ComponentType<ShipmentDetailsSectionProps>;
   /**
    * Fiscalization: the integration's own facts on a registered receipt on the
    * order page (#4330). Resolved via `usePlatform(connection.platformType)`.
+   *
+   * Content-only, on the same terms as `shipmentDetailsSection`: the host owns
+   * the card and the disclosure, rendered only for a REGISTERED receipt, and the
+   * plugin returns what the provider reports (device, mode, document ids).
+   * It states nothing about whether the buyer received the receipt: an
+   * artefact's disposition is a hint, not evidence. Absent => the neutral
+   * receipt facts stand alone. (The bench's receipt body is the separate
+   * `benchReceiptSection`.)
    */
   receiptDetailsSection?: ComponentType<ReceiptDetailsSectionProps>;
   /**
