@@ -1,8 +1,8 @@
 /**
- * Availability panel tests (#2364)
+ * Availability panel tests (#4398)
  *
- * The panel's whole job is to be complete and honest, so both properties are
- * asserted rather than assumed.
+ * Complete and honest: every action is listed, a working one says so, and a
+ * blocked one gives our own sentence (the server's reason is only a fallback).
  */
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -10,49 +10,38 @@ import { renderWithProviders } from '../../../test/test-utils';
 import { AutomationActionAvailabilityPanel } from './automation-action-availability-panel';
 import type { AutomationActionVocabulary } from '../api/automation.types';
 
-const EMAIL_REASON = 'Automation emails currently require the API process.';
-const HOLD_REASON = 'Order holds are not built yet, so an automation cannot place one.';
-
 const ACTIONS: AutomationActionVocabulary[] = [
   { action: 'relay-status-to-source', availability: 'available', reason: null, irreversible: false },
-  { action: 'send-email', availability: 'partial', reason: EMAIL_REASON, irreversible: false },
-  { action: 'place-hold', availability: 'unavailable', reason: HOLD_REASON, irreversible: false },
-  {
-    action: 'dispatch-shipment',
-    availability: 'unavailable',
-    reason: 'Buying a shipping label is not built yet.',
-    irreversible: true,
-  },
+  { action: 'send-email', availability: 'partial', reason: 'API process only', irreversible: false },
+  { action: 'place-hold', availability: 'unavailable', reason: 'Server wording', irreversible: false },
+  { action: 'dispatch-shipment', availability: 'unavailable', reason: 'Server wording', irreversible: true },
+  { action: 'mystery', availability: 'unavailable', reason: 'Only the server knows', irreversible: false },
 ];
 
 describe('AutomationActionAvailabilityPanel', () => {
   it('should list every action, including the ones that cannot run', () => {
     renderWithProviders(<AutomationActionAvailabilityPanel actions={ACTIONS} />);
 
-    // Hiding an unavailable action leaves the operator unable to understand
-    // why nothing fires; showing it as ready is worse.
-    for (const action of ACTIONS) {
-      expect(screen.getByText(action.action)).toBeInTheDocument();
-    }
+    expect(screen.getAllByRole('listitem')).toHaveLength(ACTIONS.length);
   });
 
-  it('should distinguish ready, sometimes and not-built', () => {
+  it('should say Works for a working or partial action', () => {
     renderWithProviders(<AutomationActionAvailabilityPanel actions={ACTIONS} />);
 
-    expect(screen.getByText('Ready')).toBeInTheDocument();
-    expect(screen.getByText('Works in some cases')).toBeInTheDocument();
-    expect(screen.getAllByText('Not built yet')).toHaveLength(2);
+    expect(screen.getAllByText('Works.')).toHaveLength(2);
   });
 
-  it("should render the backend's reason verbatim", () => {
+  it('should use our own sentence for a blocked action and the server reason only as a fallback', () => {
     renderWithProviders(<AutomationActionAvailabilityPanel actions={ACTIONS} />);
 
-    expect(screen.getByText(EMAIL_REASON)).toBeInTheDocument();
-    expect(screen.getByText(HOLD_REASON)).toBeInTheDocument();
+    expect(screen.getByText(/Hold an order by hand on its detail page/)).toBeInTheDocument();
+    expect(screen.getByText('Only the server knows')).toBeInTheDocument();
+    expect(screen.queryByText('Server wording')).toBeNull();
   });
 
-  it('should flag an irreversible action', () => {
+  it('should flag an action that spends money', () => {
     renderWithProviders(<AutomationActionAvailabilityPanel actions={ACTIONS} />);
-    expect(screen.getByText('Cannot be undone')).toBeInTheDocument();
+
+    expect(screen.getAllByText('spends money')).toHaveLength(1);
   });
 });
