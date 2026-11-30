@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { getMessages } from '../../../shared/i18n';
 import {
   createAutomationActionDraftSchema,
+  createAutomationComposerSchema,
   createAutomationConditionDraftSchema,
   newActionDraft,
   newConditionDraft,
@@ -180,5 +181,50 @@ describe('toActionInput', () => {
     expect(toActionInput({ ...newActionDraft(), action: 'issue-sales-document' })).toEqual({
       action: 'issue-sales-document',
     });
+  });
+});
+
+describe('composer rules added in the redesign (#4402)', () => {
+  it('should require a two-letter country code', () => {
+    const draft = { ...newConditionDraft(), field: 'orderCountry' as const };
+    expect(automationConditionDraftSchema.safeParse({ ...draft, value: 'PL' }).success).toBe(true);
+    const result = automationConditionDraftSchema.safeParse({ ...draft, value: 'POL' });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0].message).toBe(schemaCopy.countryShape);
+  });
+
+  it('should require a valid email address for a fixed recipient', () => {
+    const draft = { ...newActionDraft(), action: 'send-email' as const, recipientKind: 'address' as const, body: 'x' };
+    expect(automationActionDraftSchema.safeParse({ ...draft, address: 'office@shop.pl' }).success).toBe(true);
+    expect(automationActionDraftSchema.safeParse({ ...draft, address: 'office' }).success).toBe(false);
+  });
+
+  const valid = {
+    name: 'Rule',
+    trigger: 'order.on_hold_for',
+    triggerConfigValue: '48',
+    conditions: [],
+    actions: [{ ...newActionDraft(), action: 'relay-status-to-source' as const }],
+    isActive: false,
+    moneyAcknowledged: false,
+    effectiveFrom: '2026-11-01',
+    effectiveTo: '',
+  };
+
+  it('should cap the name at 200 characters', () => {
+    const schema = createAutomationComposerSchema(schemaCopy);
+    expect(schema.safeParse({ ...valid, name: 'x'.repeat(201) }).success).toBe(false);
+    expect(schema.safeParse(valid).success).toBe(true);
+  });
+
+  it('should require at least one hour only for an event that carries hours', () => {
+    const clock = createAutomationComposerSchema(schemaCopy, { requiresHours: true });
+    expect(clock.safeParse({ ...valid, triggerConfigValue: '0' }).success).toBe(false);
+    expect(clock.safeParse({ ...valid, triggerConfigValue: '4' }).success).toBe(true);
+    expect(createAutomationComposerSchema(schemaCopy).safeParse({ ...valid, triggerConfigValue: '0' }).success).toBe(true);
+  });
+
+  it('should require the start date', () => {
+    expect(createAutomationComposerSchema(schemaCopy).safeParse({ ...valid, effectiveFrom: '' }).success).toBe(false);
   });
 });

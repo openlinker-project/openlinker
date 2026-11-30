@@ -29535,7 +29535,6 @@ button.auto-rule__name:hover { text-decoration: underline; text-underline-offset
 .auto-foot { margin-top: 12px; }
 
 /* composer: a right-hand sheet reading as one sentence */
-.auto-composer { position: fixed; z-index: 81; top: 12px; right: 12px; bottom: 12px; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(720px, calc(100vw - 24px)); border-radius: 16px; background: var(--bg-shell); border: 1px solid var(--border-subtle); box-shadow: var(--shadow-lg, 0 24px 60px rgba(0, 0, 0, 0.3)); animation: auto-sheet 280ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 @keyframes auto-sheet { from { opacity: 0; transform: translateX(28px); } }
 .auto-composer__head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border-subtle); }
 .auto-composer__head h2 { margin: 0; font-size: 17px; }
@@ -29591,7 +29590,6 @@ textarea.auto-in { resize: vertical; font-family: var(--font-sans); }
   .auto-run, .auto-runs--compact .auto-run { grid-template-columns: minmax(0, 1fr); gap: 6px; } .auto-run__acts { justify-items: start; grid-auto-flow: column; }
   .auto-sent__part { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .auto-dry__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .auto-composer { top: auto; left: 8px; right: 8px; bottom: 8px; max-height: calc(100dvh - 16px); width: auto; }
 }
 @media (prefers-reduced-motion: reduce) { .auto-composer, .auto-dry__res, .auto-switch span { animation: none; transition: none; } }
 .auto-rule__k { margin-right: 0; font: inherit; letter-spacing: 0; text-transform: none; color: var(--text-muted); }
@@ -46634,3 +46632,9 @@ button.auto-more { display: grid; box-shadow: none; place-items: center; width: 
 button.auto-more:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
 button.auto-more:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
 .auto-inline-link { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ── Automation composer sheet (#4402) ── */
+.dialog__content.auto-composer { position: fixed; top: 12px; right: 12px; bottom: 12px; left: auto; transform: none; display: grid; grid-template-rows: auto minmax(0, 1fr); width: min(720px, calc(100vw - 24px)); max-width: none; max-height: none; padding: 0; gap: 0; overflow: hidden; border-radius: 16px; border: 1px solid var(--border-subtle); background: var(--bg-shell); box-shadow: var(--shadow-lg); }
+.auto-composer__form { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; margin: 0; }
+.auto-merge button { padding: 2px 6px; margin: 0; border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--bg-surface); box-shadow: none; cursor: pointer; }
+@media (max-width: 720px) { .dialog__content.auto-composer { top: 0; right: 0; bottom: 0; left: 0; width: auto; border-radius: 0; } }
