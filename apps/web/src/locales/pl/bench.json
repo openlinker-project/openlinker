@@ -410,6 +410,7 @@
       "cameraNoDevice": "To urządzenie nie ma aparatu. Wpisz kod.",
       "cameraUnsupported": "Ta przeglądarka nie potrafi odczytać kodu kreskowego z aparatu. Wpisz kod - liczy się dokładnie tak samo.",
       "closeList": "Wróć do paczki",
+      "closeSheet": "Zamknij",
       "inBox": "{packed}/{total} w kartonie",
       "itemOf": "Produkt {index} z {total}",
       "itemsHeading": "Produkty w tej paczce",
@@ -417,6 +418,7 @@
       "lastRead": "Odczytano",
       "scanAction": "Skanuj kamerą",
       "scanClose": "Zamknij aparat",
+      "scanIdle": "Skanuj numer albo list",
       "stillToScanShort": {
         "few": "Zostały {n}",
         "many": "Zostało {n}",
@@ -933,6 +935,7 @@
     "unitsAria": "{v} z {q} sztuk"
   },
   "station": {
+    "brand": "OpenLinker",
     "queue": "Kolejka",
     "showQueue": "Pokaż kolejkę (L)"
   },

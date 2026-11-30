@@ -48353,3 +48353,16 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .bench-sk::after { animation: none; } }
 .bench-skel__li { display: grid; grid-template-columns: 40px minmax(0, 1fr) 32px; gap: 12px; align-items: center; padding: 8px 6px; list-style: none; }
 .bench-skel ul { margin: 0; padding: 0; }
+
+/* ── Camera sheet restyle, error chip and dock variants (#4362) ── */
+.bench-camera__torch { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: none; border-radius: var(--radius-pill); background: var(--bg-surface); color: var(--text-primary); font-size: 13px; box-shadow: none; }
+.bench-camera__torch[aria-pressed='true'] { background: var(--text-primary); color: var(--bg-canvas); }
+.bench-camera--err { align-items: center; justify-content: center; gap: var(--space-4); padding: var(--space-6); text-align: center; }
+.bench-camera__err { max-width: 280px; margin: 0; line-height: 1.5; color: var(--text-primary); }
+.bench-dock__undo { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 48px; height: 48px; min-height: 48px; padding: 0; border-radius: var(--radius-pill); border: 1px solid var(--border-default); background: var(--bg-surface); color: var(--text-primary); box-shadow: none; }
+.bench-dock__undo[disabled] { opacity: 0.5; }
+.bench-dock--idle { display: flex; padding: var(--space-3) var(--space-4); }
+.bench-dock--idle .bench-dock__camera { flex: 1 1 auto; }
+.bench-brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.bench-brand__name { font-size: 15px; }
+.bench-drawer__head { display: flex; align-items: center; justify-content: space-between; }

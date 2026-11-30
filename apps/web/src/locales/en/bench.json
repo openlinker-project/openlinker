@@ -404,6 +404,7 @@
       "cameraNoDevice": "No camera on this device. Type the code instead.",
       "cameraUnsupported": "This browser cannot read a barcode from the camera. Type the code instead - it counts exactly the same.",
       "closeList": "Back to the box",
+      "closeSheet": "Close",
       "inBox": "{packed}/{total} in the box",
       "itemOf": "Item {index} of {total}",
       "itemsHeading": "Items in this box",
@@ -411,6 +412,7 @@
       "lastRead": "Read",
       "scanAction": "Scan with camera",
       "scanClose": "Close the camera",
+      "scanIdle": "Scan a number or waybill",
       "stillToScanShort": {
         "one": "{n} left",
         "other": "{n} left"
@@ -919,6 +921,7 @@
     "unitsAria": "{v} of {q} units"
   },
   "station": {
+    "brand": "OpenLinker",
     "queue": "Queue",
     "showQueue": "Show the queue (L)"
   },

@@ -41,6 +41,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactElement } from '
 import { Alert } from '../../../shared/ui/alert';
 import { Button } from '../../../shared/ui/button';
 import type { BenchParcelLine } from '../api/bench-parcel.types';
+import { BenchCameraButton, BenchCameraSheet } from './bench-camera-sheet';
 import { useBarcodeCamera } from '../hooks/use-barcode-camera';
 import { benchLineState } from '../lib/bench-parcel-presentation';
 import { interpolate, useMessages, type Messages, type ResolvedCopy } from '../../../shared/i18n';
@@ -114,6 +115,16 @@ export function BenchScanDock({
   }, [open, camera]);
 
   const problem = cameraProblem(copy.mobile, camera.support, camera.error);
+  const [problemOpen, setProblemOpen] = useState(false);
+  const showProblem = problem !== null && (problemOpen || camera.error !== null);
+  const startCamera = (): void => {
+    if (camera.support === 'ready') {
+      setProblemOpen(false);
+      camera.start();
+    } else {
+      setProblemOpen(true);
+    }
+  };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -125,45 +136,14 @@ export function BenchScanDock({
 
   return (
     <>
-      {camera.active ? (
-        <div className="bench-camera" data-testid="bench-camera">
-          <div className="bench-camera__bar">
-            <button
-              type="button"
-              className="bench-camera__round"
-              aria-label={copy.mobile.scanClose}
-              onClick={camera.stop}
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-            </button>
-            {camera.torchAvailable ? (
-              <button
-                type="button"
-                className={`bench-camera__round${camera.torchOn ? ' bench-camera__round--on' : ''}`}
-                aria-label={copy.mobile.torch}
-                aria-pressed={camera.torchOn}
-                onClick={camera.toggleTorch}
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 2L5 14h6l-1 8 8-12h-6z" /></svg>
-              </button>
-            ) : null}
-          </div>
-
-          <div className="bench-camera__frame">
-            {/* Muted and inline-playable, or iOS refuses to start the stream. */}
-            <video ref={camera.videoRef} className="bench-camera__video" muted playsInline />
-            <span className="bench-camera__reticle" aria-hidden="true" />
-          </div>
-
-          <p className="bench-camera__aim">{copy.mobile.aim}</p>
-          {camera.lastValue === null ? null : (
-            <p className="bench-camera__read" data-testid="bench-camera-read">
-              {copy.mobile.lastRead} <code>{camera.lastValue}</code>
-            </p>
-          )}
-          <p className="bench-camera__note">{copy.mobile.keepScanning}</p>
-        </div>
-      ) : null}
+      <BenchCameraSheet
+        camera={camera}
+        problem={problem}
+        showProblem={showProblem}
+        onDismissProblem={() => {
+          setProblemOpen(false);
+        }}
+      />
 
       <div className={`bench-dock bench-dock--${layout}`} data-testid="bench-dock">
         {/* ── Storey 1: the item switcher ─────────────────────────────── */}
@@ -286,28 +266,26 @@ export function BenchScanDock({
                   column collapses cleanly when the browser has no decoder and
                   the camera button is not offered at all. */}
               <div className="bench-dock__primary">
-              {camera.support === 'ready' && !camera.active ? (
-                <button
-                  type="button"
-                  className="bench-dock__camera"
-                  disabled={unreachable}
-                  onClick={camera.start}
-                >
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7h3l2-2h8l2 2h3v12H3z" /><circle cx="12" cy="13" r="3.5" /></svg>
-                  {copy.mobile.scanAction}
-                </button>
+              {!camera.active ? (
+                <BenchCameraButton
+                  label={copy.mobile.scanAction}
+                  waiting={unreachable}
+                  onClick={startCamera}
+                />
               ) : null}
 
               {onUndo === undefined ? null : (
-                <Button
-                  tone="ghost"
+                <button
+                  type="button"
+                  className="bench-dock__undo"
+                  aria-label={copy.undo.action}
                   disabled={undoing || unreachable}
                   onClick={() => {
                     onUndo();
                   }}
                 >
-                  {copy.undo.action}
-                </Button>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 010 12h-3" /></svg>
+                </button>
               )}
               </div>
 
@@ -339,14 +317,6 @@ export function BenchScanDock({
                 </Button>
               </form>
 
-              {/* Shown-and-explained rather than hidden: a camera button that
-                  is simply absent reads as a missing feature, and the packer's
-                  next move is to hunt for it. */}
-              {problem === null ? null : (
-                <p className="bench-dock__problem" data-testid="bench-dock-camera-problem">
-                  {problem}
-                </p>
-              )}
             </div>
           ) : null}
 
