@@ -42,6 +42,11 @@
  * @implements {IBenchParcelService}
  */
 import { Inject, Injectable } from '@nestjs/common';
+import {
+  FULFILLMENT_STEP_TICK_SERVICE_TOKEN,
+  type IFulfillmentStepTickService,
+} from '@openlinker/core/fulfillment';
+import { PACKING_STEPS_SERVICE_TOKEN, type IPackingStepsService } from '@openlinker/core/products';
 import { Logger } from '@openlinker/shared/logging';
 import {
   FULFILLMENT_VERIFICATION_SERVICE_TOKEN,
@@ -137,6 +142,16 @@ function toRouteQuery(order: OrderRecord | undefined): BenchRouteQuery | null {
   };
 }
 
+/** A packing-step tick was turned down (#4371). */
+export class BenchStepRefusedError extends Error {
+  constructor(
+    public readonly reason: 'not-claimable-by-viewer' | 'not-packable' | 'parcel-closed' | 'no-such-step'
+  ) {
+    super(`Bench step tick refused: ${reason}`);
+    this.name = 'BenchStepRefusedError';
+  }
+}
+
 /** Raised when the work is not a parcel this bench may see at all. */
 export class BenchParcelNotAtThisBenchError extends Error {
   constructor(public readonly workId: string) {
@@ -226,7 +241,12 @@ export class BenchParcelService implements IBenchParcelService {
     // #3958 - who ships this box, for the label card.
     private readonly routes: BenchRouteResolver,
     // #4367 - the channel chip on the order header.
-    private readonly channels: BenchChannelResolver
+    private readonly channels: BenchChannelResolver,
+    // #4371 - packing steps from the product card and their ticks at this parcel.
+    @Inject(PACKING_STEPS_SERVICE_TOKEN)
+    private readonly packingSteps: IPackingStepsService,
+    @Inject(FULFILLMENT_STEP_TICK_SERVICE_TOKEN)
+    private readonly stepTicks: IFulfillmentStepTickService
   ) {}
 
   async getParcel(workId: string): Promise<BenchParcelView> {
@@ -375,6 +395,18 @@ export class BenchParcelService implements IBenchParcelService {
       };
     }
 
+    // #4371: a line with unticked packing steps cannot be scanned in. Checked after the
+    // lock and before the write, so a refused scan records nothing.
+    const stepsBlock = await this.hasOpenSteps(work, input.workLineId);
+    if (stepsBlock) {
+      const state = await this.verification.getState(input.workId);
+      return {
+        outcome: 'refused',
+        reason: 'steps-pending',
+        parcel: await this.project(work, state),
+      };
+    }
+
     const result = await this.verification.verifyUnit({
       workId: input.workId,
       workLineId: input.workLineId,
@@ -459,6 +491,9 @@ export class BenchParcelService implements IBenchParcelService {
       hasShipped: await this.hasShipped(input.workId),
     });
 
+    // Ticks reset with the scans: the packer starts the parcel over (#4371).
+    if (result.outcome === 'reopened') await this.stepTicks.clearForWork(input.workId);
+
     return {
       outcome: result.outcome,
       reason: result.outcome === 'refused' ? result.reason : null,
@@ -516,6 +551,26 @@ export class BenchParcelService implements IBenchParcelService {
       }
     }
 
+    // #4371: packing-step ticks join the same timeline, each carrying its step's text.
+    const ticks = await this.stepTicks.listForWork(workId);
+    if (ticks.length > 0) {
+      const stepsByVariant = await this.packingSteps.resolveForVariants([
+        ...new Set(work.lines.map((line) => line.productVariantId)),
+      ]);
+      for (const tick of ticks) {
+        const line = lineById.get(tick.workLineId);
+        const text = line === undefined ? undefined : stepsByVariant.get(line.productVariantId)?.[tick.stepIndex]?.text;
+        entries.push({
+          workLineId: tick.workLineId,
+          name: nameForLine(tick.workLineId),
+          kind: 'step-ticked',
+          at: tick.tickedAt.toISOString(),
+          byUserId: tick.tickedByUserId,
+          detail: text ?? null,
+        });
+      }
+    }
+
     // `listVerifications` is already newest-first by `verifiedAt`, which the
     // split above can invalidate (a row's own `undone` entry sorts after its
     // `verified` one, but an OLDER row's undo can still be more recent than
@@ -523,6 +578,56 @@ export class BenchParcelService implements IBenchParcelService {
     // `at`.
     entries.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
     return entries;
+  }
+
+  /** True when the line has packing steps and at least one is not ticked at this parcel. */
+  private async hasOpenSteps(work: FulfillmentWorkView, workLineId: string): Promise<boolean> {
+    const line = work.lines.find((candidate) => candidate.id === workLineId);
+    if (line === undefined) return false;
+    const steps = (await this.packingSteps.resolveForVariants([line.productVariantId])).get(
+      line.productVariantId
+    );
+    if (steps === undefined || steps.length === 0) return false;
+    const ticked = new Set(
+      (await this.stepTicks.listForWork(work.id))
+        .filter((tick) => tick.workLineId === workLineId)
+        .map((tick) => tick.stepIndex)
+    );
+    return steps.some((_, index) => !ticked.has(index));
+  }
+
+  async tickPackingStep(input: {
+    readonly workId: string;
+    readonly workLineId: string;
+    readonly stepIndex: number;
+    readonly viewerId: string;
+  }): Promise<BenchParcelView> {
+    await this.noteActivity(input.viewerId);
+    const work = await this.loadBenchWork(input.workId);
+    const state = await this.verification.getState(input.workId);
+    if (!isClaimableByViewer(work, input.viewerId)) {
+      throw new BenchStepRefusedError('not-claimable-by-viewer');
+    }
+    if (this.refusalFor(work) !== null) throw new BenchStepRefusedError('not-packable');
+    if (state.closedAt !== null) throw new BenchStepRefusedError('parcel-closed');
+    const line = work.lines.find((candidate) => candidate.id === input.workLineId);
+    const steps =
+      line === undefined
+        ? undefined
+        : (await this.packingSteps.resolveForVariants([line.productVariantId])).get(
+            line.productVariantId
+          );
+    if (steps === undefined || input.stepIndex < 0 || input.stepIndex >= steps.length) {
+      throw new BenchStepRefusedError('no-such-step');
+    }
+    await this.stepTicks.tick({
+      workId: input.workId,
+      workLineId: input.workLineId,
+      stepIndex: input.stepIndex,
+      userId: input.viewerId,
+      at: new Date(),
+    });
+    return await this.project(work, state);
   }
 
   async claimParcel(workId: string, viewerId: string): Promise<BenchClaimResultView> {
@@ -1040,12 +1145,22 @@ export class BenchParcelService implements IBenchParcelService {
     const productById = new Map(products.map((product) => [product.id, product]));
     const stateByLine = new Map(state.lines.map((line) => [line.workLineId, line]));
 
+    const [stepsByVariant, ticks] = await Promise.all([
+      this.packingSteps.resolveForVariants(variantIds),
+      this.stepTicks.listForWork(work.id),
+    ]);
+    const tickedAt = new Map(ticks.map((tick) => [`${tick.workLineId}:${String(tick.stepIndex)}`, tick.tickedAt]));
     return work.lines.map((line) => {
       const variant = variantById.get(line.productVariantId);
       const product = variant === undefined ? undefined : productById.get(variant.productId);
       const counts = stateByLine.get(line.id);
       return {
         workLineId: line.id,
+        packingSteps: (stepsByVariant.get(line.productVariantId) ?? []).map((step, index) => ({
+          index,
+          text: step.text,
+          tickedAt: tickedAt.get(`${line.id}:${String(index)}`)?.toISOString() ?? null,
+        })),
         bundle: bundleByComponentLine.get(line.orderLineId) ?? null,
         gift: giftLineIds.has(line.orderLineId),
         productVariantId: line.productVariantId,

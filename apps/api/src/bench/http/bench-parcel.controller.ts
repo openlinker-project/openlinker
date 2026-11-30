@@ -41,7 +41,7 @@
  *
  * @module apps/api/src/bench/http
  */
-import { Body, Controller, Get, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Param, ParseIntPipe, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { FulfillmentWorkNotFoundError } from '@openlinker/core/fulfillment';
 
@@ -56,7 +56,7 @@ import {
   BENCH_PRESENCE_SERVICE_TOKEN,
   type IBenchPresenceService,
 } from '../application/interfaces/bench-presence.service.interface';
-import { BenchParcelNotAtThisBenchError } from '../application/services/bench-parcel.service';
+import { BenchParcelNotAtThisBenchError, BenchStepRefusedError } from '../application/services/bench-parcel.service';
 import type {
   BenchActivityEntryView,
   BenchBuyerNoteAcknowledgementResultView,
@@ -86,7 +86,7 @@ import {
   BenchUndoResultResponseDto,
   BenchVerificationResultResponseDto,
 } from './dto/bench-parcel-response.dto';
-import { benchPackerUnidentified, benchParcelNotFound, benchShortfallRefused } from './bench-errors';
+import { benchPackerUnidentified, benchParcelNotFound, benchShortfallRefused, benchStepRefused } from './bench-errors';
 import {
   BenchShortfallRefusedError,
   BenchShortfallService,
@@ -253,6 +253,31 @@ export class BenchParcelController {
     }
     const result = await this.run(() => this.parcels.acknowledgeBuyerNote(workId, user.id));
     return this.toBuyerNoteAcknowledgementDto(result);
+  }
+
+  @Post(':workId/lines/:workLineId/steps/:index/tick')
+  @Roles('admin', 'operator', 'packer')
+  @ApiOperation({
+    summary: 'Tick one packing step of a line',
+    description:
+      'Records that the packer did this packing step from the product card (#4371). Idempotent. A scan of the ' +
+      'line is refused `steps-pending` until every step is ticked; ticks reset when the parcel is reopened. ' +
+      'Answers the parcel. 409 `BENCH_STEP_REFUSED` with a reason when it cannot be ticked.',
+  })
+  @ApiResponse({ status: 201, type: BenchParcelResponseDto })
+  @ApiResponse({ status: 404, description: 'No such parcel at this bench' })
+  @ApiResponse({ status: 409, description: 'BENCH_STEP_REFUSED' })
+  async tickPackingStep(
+    @Param('workId') workId: string,
+    @Param('workLineId') workLineId: string,
+    @Param('index', ParseIntPipe) index: number,
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<BenchParcelResponseDto> {
+    if (!user?.id) throw benchPackerUnidentified('A tick must name the packer');
+    const view = await this.run(() =>
+      this.parcels.tickPackingStep({ workId, workLineId, stepIndex: index, viewerId: user.id })
+    );
+    return this.toParcelDto(view);
   }
 
   @Post(':workId/hold')
@@ -519,6 +544,9 @@ export class BenchParcelController {
       ) {
         throw benchParcelNotFound();
       }
+      if (error instanceof BenchStepRefusedError) {
+        throw benchStepRefused(error.reason);
+      }
       if (error instanceof BenchShortfallRefusedError) {
         throw benchShortfallRefused(error.reason);
       }
@@ -574,6 +602,7 @@ export class BenchParcelController {
       kind: entry.kind,
       at: entry.at,
       byUserId: entry.byUserId,
+      detail: entry.detail ?? null,
     };
   }
 

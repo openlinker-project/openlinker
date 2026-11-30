@@ -13,6 +13,8 @@
  *
  * @module apps/api/src/bench/application/__tests__
  */
+import type { IFulfillmentStepTickService } from '@openlinker/core/fulfillment';
+import type { IPackingStepsService } from '@openlinker/core/products';
 import type {
   FulfillmentWorkView,
   IFulfillmentVerificationService,
@@ -276,7 +278,13 @@ function harness(options: {
       workQuery,
       sourceAmendment as never,
       routes,
-      channels
+      channels,
+      { resolveForVariants: jest.fn().mockResolvedValue(new Map()) } as unknown as IPackingStepsService,
+      {
+        listForWork: jest.fn().mockResolvedValue([]),
+        clearForWork: jest.fn().mockResolvedValue(0),
+        tick: jest.fn(),
+      } as unknown as IFulfillmentStepTickService
     ),
     sourceAmendment,
     verification,

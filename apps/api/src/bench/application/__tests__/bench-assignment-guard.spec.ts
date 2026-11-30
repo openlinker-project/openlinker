@@ -44,6 +44,8 @@
  *
  * @module apps/api/src/bench/application/__tests__
  */
+import type { IFulfillmentStepTickService } from '@openlinker/core/fulfillment';
+import type { IPackingStepsService } from '@openlinker/core/products';
 import type {
   FulfillmentWorkView,
   IFulfillmentVerificationService,
@@ -210,7 +212,13 @@ function harness() {
       { reconcile: jest.fn().mockResolvedValue({ outcome: 'nothing-to-do', lines: [], cause: null }), accept: jest.fn() } as never,
       // #3958 - the route is a presentation fact this guard never reads.
       { resolve: jest.fn().mockResolvedValue(null) } as unknown as BenchRouteResolver,
-      { resolveOne: jest.fn().mockResolvedValue(null) } as unknown as BenchChannelResolver
+      { resolveOne: jest.fn().mockResolvedValue(null) } as unknown as BenchChannelResolver,
+      { resolveForVariants: jest.fn().mockResolvedValue(new Map()) } as unknown as IPackingStepsService,
+      {
+        listForWork: jest.fn().mockResolvedValue([]),
+        clearForWork: jest.fn().mockResolvedValue(0),
+        tick: jest.fn(),
+      } as unknown as IFulfillmentStepTickService
     ),
     verification,
     // `claimParcel`'s write target lives here rather than on the verification

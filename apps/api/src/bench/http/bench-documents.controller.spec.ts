@@ -120,6 +120,7 @@ describe('BenchDocumentsController — GET work/:workId/documents/label (#3340)'
       listActivity: jest.fn(),
       claimParcel: jest.fn(),
       acknowledgeBuyerNote: jest.fn(),
+      tickPackingStep: jest.fn(),
       completeParcel: jest.fn(),
       undoCompletion: jest.fn(),
     };

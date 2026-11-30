@@ -44,6 +44,7 @@
     "BENCH_RECEIPT_NOT_FOUND": "To zamówienie nie ma paragonu do otwarcia.",
     "BENCH_SHORTFALL_REFUSED": "Tej paczki nie można teraz wstrzymać ani zgłosić. Nic się nie zmieniło.",
     "BENCH_SLIP_NOT_AVAILABLE": "To zamówienie nie jest prezentem, więc nie ma listu przewozowego.",
+    "BENCH_STEP_REFUSED": "Tego kroku nie można teraz odhaczyć. Nic się nie zmieniło.",
     "BULK_CURRENCY_MISMATCH": "Cena w walucie {overrideCurrency} nie zgadza się z walutą partii {batchCurrency}.",
     "BULK_EAN_DUPLICATE": "Kod kreskowy {ean} jest używany przez więcej niż jeden wybrany wariant.",
     "BULK_EAN_INVALID": "Kod kreskowy {ean} ma nieprawidłową cyfrę kontrolną.",

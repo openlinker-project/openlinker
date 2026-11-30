@@ -63,6 +63,11 @@ export function toParcelResponseDto(view: BenchParcelView): BenchParcelResponseD
       imageUrl: line.imageUrl,
       attributes: line.attributes,
       binCode: line.binCode,
+      packingSteps: line.packingSteps.map((step) => ({
+        index: step.index,
+        text: step.text,
+        tickedAt: step.tickedAt,
+      })),
       weightGrams: line.weightGrams,
       lengthMm: line.lengthMm,
       widthMm: line.widthMm,

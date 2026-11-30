@@ -25,6 +25,16 @@ export function benchParcelNotFound(): HttpException {
   );
 }
 
+/** A packing-step tick was turned down; `reason` says why (#4371). */
+export function benchStepRefused(reason: string): HttpException {
+  return codedHttpError(
+    HttpStatus.CONFLICT,
+    'BENCH_STEP_REFUSED',
+    'This packing step cannot be ticked right now',
+    { reason }
+  );
+}
+
 /** A packer's hold or office note was turned down; `reason` says why (#4364, #4365). */
 export function benchShortfallRefused(reason: string): HttpException {
   return codedHttpError(

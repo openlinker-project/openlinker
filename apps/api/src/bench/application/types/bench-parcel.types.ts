@@ -85,6 +85,11 @@ export type BenchParcelRefusal = (typeof BenchParcelRefusalValues)[number];
 export interface BenchParcelLineView {
   readonly workLineId: string;
   /**
+   * The packing steps from the product card (#4371), variant overriding product, each
+   * with whether somebody ticked it at THIS parcel. Empty when the product has none.
+   */
+  readonly packingSteps: readonly { readonly index: number; readonly text: string; readonly tickedAt: string | null }[];
+  /**
    * The bundle this line is a component of (#3624): the commercial line id and
    * the name the buyer saw. `null` for an ordinary line. Components of one
    * bundle share `lineId`, which is how the surface groups them under a
@@ -359,6 +364,8 @@ export interface BenchPackerNoteView {
 export const BenchVerificationRefusalValues = [
   ...ParcelVerificationRefusalValues,
   'not-claimable-by-viewer',
+  // #4371: a line still has packing steps nobody ticked.
+  'steps-pending',
 ] as const;
 
 export type BenchVerificationRefusal = (typeof BenchVerificationRefusalValues)[number];
@@ -669,10 +676,12 @@ export interface BenchActivityEntryView {
   /** `null` when the line's variant is not in the catalogue — matches `BenchParcelLineView.name`. */
   readonly name: string | null;
   /** `'verified'` while active, `'undone'` once voided — see `ParcelVerificationEvent.voidedAt`. */
-  readonly kind: 'verified' | 'undone';
+  readonly kind: 'verified' | 'undone' | 'step-ticked';
   /** The instant of the event THIS ENTRY reports — `voidedAt` for `'undone'`, `verifiedAt` otherwise. */
   readonly at: string;
   readonly byUserId: string | null;
+  /** `step-ticked` only (#4371): the text of the step that was ticked. */
+  readonly detail?: string | null;
 }
 
 /**

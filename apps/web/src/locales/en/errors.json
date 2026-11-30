@@ -44,6 +44,7 @@
     "BENCH_RECEIPT_NOT_FOUND": "This order has no receipt to open.",
     "BENCH_SHORTFALL_REFUSED": "This parcel cannot be stopped or reported right now. Nothing changed.",
     "BENCH_SLIP_NOT_AVAILABLE": "This order is not a gift, so it has no packing slip.",
+    "BENCH_STEP_REFUSED": "This step cannot be ticked right now. Nothing changed.",
     "BULK_CURRENCY_MISMATCH": "A price in {overrideCurrency} does not match the batch currency {batchCurrency}.",
     "BULK_EAN_DUPLICATE": "The barcode {ean} is used by more than one selected variant.",
     "BULK_EAN_INVALID": "The barcode {ean} has an invalid check digit.",

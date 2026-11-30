@@ -66,6 +66,13 @@ export class BenchSourceChangeResponseDto {
   takeOut!: BenchSourceChangeTakeOutResponseDto[];
 }
 
+export class BenchPackingStepResponseDto {
+  @ApiProperty() index!: number;
+  @ApiProperty() text!: string;
+  @ApiProperty({ nullable: true, description: 'When a packer ticked this step at THIS parcel; null until then' })
+  tickedAt!: string | null;
+}
+
 export class BenchParcelLineResponseDto {
   @ApiProperty({ description: 'Id of this line within the work object' })
   workLineId!: string;
@@ -129,6 +136,14 @@ export class BenchParcelLineResponseDto {
 
   @ApiProperty({ nullable: true, description: 'Operator-authored bin/shelf code' })
   binCode!: string | null;
+
+  @ApiProperty({
+    type: [BenchPackingStepResponseDto],
+    description:
+      'Packing steps from the product card (#4371), variant overriding product. A scan of this line is ' +
+      'refused `steps-pending` until every one is ticked. Empty when the product has none.',
+  })
+  packingSteps!: BenchPackingStepResponseDto[];
 
   @ApiProperty({ nullable: true, description: 'Display-only physical master data, in grams' })
   weightGrams!: number | null;
@@ -494,7 +509,7 @@ export class BenchActivityEntryResponseDto {
   })
   name!: string | null;
 
-  @ApiProperty({ enum: ['verified', 'undone'] })
+  @ApiProperty({ enum: ['verified', 'undone', 'step-ticked'] })
   kind!: string;
 
   @ApiProperty({ description: "The instant THIS entry reports" })
@@ -502,6 +517,9 @@ export class BenchActivityEntryResponseDto {
 
   @ApiProperty({ nullable: true })
   byUserId!: string | null;
+
+  @ApiProperty({ nullable: true, description: 'step-ticked only (#4371): the ticked step text' })
+  detail!: string | null;
 }
 
 export class BenchPresenceViewerResponseDto {

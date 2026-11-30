@@ -263,6 +263,9 @@ const PACKER_GRANTED_ROUTES: readonly string[] = [
   // #4364. "I cannot find the product" as a hold. Scoped exactly as a scan is (the
   // ADR-074 lock, an open box) and fixed to reason `stock-shortfall` server-side:
   // a packer cannot choose another reason, release a hold or reach an order.
+  // #4371. Tick one packing step of a line. Scoped like a scan (the ADR-074 lock,
+  // an open parcel); it records only that a step was done, and reaches no order data.
+  'BenchParcelController.tickPackingStep',
   'BenchParcelController.placeHold',
   // #4365. The same sentence as a packer-visible order note. No free text is
   // reachable: the server composes it from the product name.
