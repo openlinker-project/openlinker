@@ -1783,15 +1783,12 @@
     },
     "tabs": {
       "ariaLabel": "Sekcje zamówienia",
-      "documents": "Dokumenty sprzedaży",
       "history": "Historia",
       "needsAttention": "Wymaga uwagi",
-      "notes": "Notatki",
       "overview": "Przegląd",
-      "packing": "Pakowanie",
       "returns": "Zwroty",
       "seeMore": "Więcej",
-      "shipping": "Wysyłka",
+      "shippingAndDocuments": "Wysyłka i dokumenty",
       "technical": "Dane techniczne"
     },
     "title": "Szczegóły zamówienia",

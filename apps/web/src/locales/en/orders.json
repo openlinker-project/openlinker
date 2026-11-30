@@ -1689,16 +1689,13 @@
     },
     "tabs": {
       "ariaLabel": "Order sections",
-      "documents": "Sales documents",
       "history": "History",
       "needsAttention": "Needs attention",
-      "notes": "Notes",
       "overview": "Overview",
-      "packing": "Packing",
       "returns": "Returns",
       "seeMore": "See more",
-      "shipping": "Shipping",
-      "technical": "Technical"
+      "shippingAndDocuments": "Shipping and documents",
+      "technical": "Technical data"
     },
     "title": "Order detail",
     "viewFailedOrders": "View failed orders",
