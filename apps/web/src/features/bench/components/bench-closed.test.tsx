@@ -1,0 +1,145 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  createAuthenticatedSessionAdapter,
+  createMockApiClient,
+  renderWithProviders,
+} from '../../../test/test-utils';
+import type { BenchDocuments, BenchParcel } from '../api/bench-parcel.types';
+import { BenchClosed } from './bench-closed';
+
+function parcel(over: Partial<BenchParcel> = {}): BenchParcel {
+  return {
+    workId: 'w-1',
+    version: 4,
+    orderReference: 'OL-1',
+    buyerName: 'Jan',
+    totalAmount: null,
+    currency: null,
+    carrierName: null,
+    route: null,
+    dispatchByAt: null,
+    parcelIndex: 1,
+    parcelTotal: 1,
+    refusal: null,
+    holdReason: null,
+    sourceChange: null,
+    closedAt: '2026-11-30T14:32:00Z',
+    packedByUserId: null,
+    assignedToUserId: null,
+    invoicePrintedAt: null,
+    labelPrintedAt: null,
+    completedAt: null,
+    lines: [],
+    packerNotes: [],
+    buyerNote: null,
+    buyerNoteAcknowledgedAt: null,
+    buyerNoteAcknowledgedByUserId: null,
+    hasBuyerNote: false,
+    otherParcelBuyerNoteAcknowledgements: [],
+    ...over,
+  };
+}
+
+function documents(over: Partial<BenchDocuments> = {}): BenchDocuments {
+  return {
+    workId: 'w-1',
+    invoice: null,
+    document: {
+      kind: 'fiscal-receipt',
+      recordId: 'r1',
+      connectionId: 'c1',
+      platformType: 'eparagony',
+      status: 'registered',
+      failureMode: null,
+      documentNumber: 'PAR/16243',
+      completedAt: null,
+      printable: false,
+      verificationUrl: null,
+      artefacts: [{ medium: 'link', disposition: 'display', label: null, contentType: null }],
+    },
+    documentKind: 'fiscal-receipt',
+    blockReason: null,
+    unresolvedReason: null,
+    slip: { state: 'none' },
+    label: {
+      state: 'ready',
+      shipmentId: 's1',
+      carrier: 'InPost ShipX',
+      trackingNumber: '602222096600153029618129',
+      providerCode: null,
+      carrierMessage: null,
+      carrierMessageRedacted: false,
+      failedAt: null,
+      parcelTemplates: ['A', 'B'],
+    },
+    ...over,
+  };
+}
+
+function mount(data: BenchParcel, docs: BenchDocuments) {
+  const downloadLabel = vi.fn().mockResolvedValue(new Blob(['x'], { type: 'application/pdf' }));
+  const apiClient = createMockApiClient({
+    bench: { getDocuments: vi.fn().mockResolvedValue(docs), downloadLabel },
+  });
+  renderWithProviders(
+    <BenchClosed
+      parcel={data}
+      workId="w-1"
+      canWrite
+      units={6}
+      onReopen={vi.fn()}
+      reopening={false}
+      reopenNotice={null}
+    />,
+    { apiClient, sessionAdapter: createAuthenticatedSessionAdapter() }
+  );
+  return { downloadLabel };
+}
+
+describe('BenchClosed task rows (#4357)', () => {
+  it('should list the label with its carrier chip and a print action', async () => {
+    mount(parcel(), documents());
+
+    expect(await screen.findByText('InPost ShipX')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Print/i })).toBeInTheDocument();
+  });
+
+  it('should offer Change size under the label row', async () => {
+    mount(parcel(), documents());
+
+    expect(await screen.findByText(/Wrong size\? Change size/i)).toBeInTheDocument();
+  });
+
+  it('should say a link receipt needs nothing in the box, with its number', async () => {
+    mount(parcel(), documents());
+
+    expect(await screen.findByText('PAR/16243')).toBeInTheDocument();
+    expect(screen.getByText(/nothing goes in the box/i)).toBeInTheDocument();
+  });
+
+  it('should show the printed state and a reprint once the label was printed', async () => {
+    mount(parcel({ labelPrintedAt: '2026-11-30T14:35:00Z' }), documents());
+
+    expect(await screen.findByText(/sent to print/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /again/i })).toBeInTheDocument();
+  });
+
+  it('should replace the document row with the priceless slip row for a gift order', async () => {
+    mount(parcel({ isGiftOrder: true }), documents({ slip: { state: 'ready' } }));
+
+    expect(await screen.findByText(/Packing slip without prices/i)).toBeInTheDocument();
+    expect(screen.getByText(/it is a gift/i)).toBeInTheDocument();
+    expect(screen.queryByText('PAR/16243')).toBeNull();
+  });
+
+  it('should print the label through the work-scoped route', async () => {
+    const { downloadLabel } = mount(parcel(), documents());
+
+    await userEvent.click(await screen.findByRole('button', { name: /Print/i }));
+
+    expect(downloadLabel).toHaveBeenCalledWith('w-1');
+  });
+});
