@@ -25,6 +25,16 @@ export function benchParcelNotFound(): HttpException {
   );
 }
 
+/** A packer's hold or office note was turned down; `reason` says why (#4364, #4365). */
+export function benchShortfallRefused(reason: string): HttpException {
+  return codedHttpError(
+    HttpStatus.CONFLICT,
+    'BENCH_SHORTFALL_REFUSED',
+    'This parcel cannot be stopped or reported from the bench right now',
+    { reason }
+  );
+}
+
 /** The order is not a present, so there is no packing slip to print (#4369). */
 export function benchSlipNotAvailable(workId: string): HttpException {
   return codedHttpError(

@@ -260,6 +260,13 @@ const PACKER_GRANTED_ROUTES: readonly string[] = [
   // only that line's scans beyond what the order now asks for, then re-runs
   // the source-change reconcile; it reaches no order, customer or document.
   'BenchParcelController.confirmSourceChangeTakenOut',
+  // #4364. "I cannot find the product" as a hold. Scoped exactly as a scan is (the
+  // ADR-074 lock, an open box) and fixed to reason `stock-shortfall` server-side:
+  // a packer cannot choose another reason, release a hold or reach an order.
+  'BenchParcelController.placeHold',
+  // #4365. The same sentence as a packer-visible order note. No free text is
+  // reachable: the server composes it from the product name.
+  'BenchParcelController.createOfficeNote',
   // #3413. Two reads, scoped exactly as listBenchWork scopes them.
   'BenchWorkController.listPackedToday',
   'BenchWorkController.getMetrics',

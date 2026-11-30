@@ -86,7 +86,12 @@ import {
   BenchUndoResultResponseDto,
   BenchVerificationResultResponseDto,
 } from './dto/bench-parcel-response.dto';
-import { benchPackerUnidentified, benchParcelNotFound } from './bench-errors';
+import { benchPackerUnidentified, benchParcelNotFound, benchShortfallRefused } from './bench-errors';
+import {
+  BenchShortfallRefusedError,
+  BenchShortfallService,
+} from '../application/services/bench-shortfall.service';
+import { BenchOfficeNoteDto, PlaceBenchHoldDto } from './dto/bench-shortfall.dto';
 
 @ApiBearerAuth()
 @ApiTags('bench')
@@ -96,7 +101,8 @@ export class BenchParcelController {
     @Inject(BENCH_PARCEL_SERVICE_TOKEN)
     private readonly parcels: IBenchParcelService,
     @Inject(BENCH_PRESENCE_SERVICE_TOKEN)
-    private readonly presence: IBenchPresenceService
+    private readonly presence: IBenchPresenceService,
+    private readonly shortfalls: BenchShortfallService
   ) {}
 
   @Get(':workId/parcel')
@@ -247,6 +253,64 @@ export class BenchParcelController {
     }
     const result = await this.run(() => this.parcels.acknowledgeBuyerNote(workId, user.id));
     return this.toBuyerNoteAcknowledgementDto(result);
+  }
+
+  @Post(':workId/hold')
+  @Roles('admin', 'operator', 'packer')
+  @ApiOperation({
+    summary: "Stop this parcel because a product cannot be found",
+    description:
+      "A packer's \"not on the shelf\" as an order hold (#4364). The reason is fixed server-side to " +
+      '`stock-shortfall` and the note names the product; a packer cannot choose another reason or ' +
+      'release a hold. Answers the parcel as it now stands (held). 409 `BENCH_SHORTFALL_REFUSED` with a ' +
+      'reason when the parcel is locked to another packer, closed, already held or the version is stale.',
+  })
+  @ApiResponse({ status: 201, type: BenchParcelResponseDto })
+  @ApiResponse({ status: 404, description: 'No such parcel at this bench' })
+  @ApiResponse({ status: 409, description: 'BENCH_SHORTFALL_REFUSED' })
+  async placeHold(
+    @Param('workId') workId: string,
+    @Body() dto: PlaceBenchHoldDto,
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<BenchParcelResponseDto> {
+    if (!user?.id) throw benchPackerUnidentified('A hold must name the packer');
+    const view = await this.run(() =>
+      this.shortfalls.placeHold({
+        workId,
+        workLineId: dto.workLineId,
+        version: dto.version,
+        viewerId: user.id,
+      })
+    );
+    return this.toParcelDto(view);
+  }
+
+  @Post(':workId/office-notes')
+  @Roles('admin', 'operator', 'packer')
+  @ApiOperation({
+    summary: 'Tell the office a product cannot be found, and keep packing',
+    description:
+      'Writes a packer-visible order note (#4365) whose sentence the server composes from the product ' +
+      'name; there is no free text. Same refusals as placing a hold. Answers the parcel.',
+  })
+  @ApiResponse({ status: 201, type: BenchParcelResponseDto })
+  @ApiResponse({ status: 404, description: 'No such parcel at this bench' })
+  @ApiResponse({ status: 409, description: 'BENCH_SHORTFALL_REFUSED' })
+  async createOfficeNote(
+    @Param('workId') workId: string,
+    @Body() dto: BenchOfficeNoteDto,
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<BenchParcelResponseDto> {
+    if (!user?.id) throw benchPackerUnidentified('A note must name the packer');
+    const view = await this.run(() =>
+      this.shortfalls.reportNotFound({
+        workId,
+        workLineId: dto.workLineId,
+        viewerId: user.id,
+        viewerUsername: user.username,
+      })
+    );
+    return this.toParcelDto(view);
   }
 
   @Post(':workId/complete')
@@ -454,6 +518,9 @@ export class BenchParcelController {
         error instanceof BenchParcelNotAtThisBenchError
       ) {
         throw benchParcelNotFound();
+      }
+      if (error instanceof BenchShortfallRefusedError) {
+        throw benchShortfallRefused(error.reason);
       }
       throw error;
     }

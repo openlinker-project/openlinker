@@ -262,6 +262,8 @@ export const ApiErrorCodeValues = [
   'BENCH_RECEIPT_NOT_FOUND',
   /** The order is not a gift, so it has no packing slip. params: `workId`. */
   'BENCH_SLIP_NOT_AVAILABLE',
+  /** A packer's hold or office note was refused. params: `reason`. */
+  'BENCH_SHORTFALL_REFUSED',
   /** The parcel has no label yet. params: `workId`. */
   'BENCH_LABEL_NOT_READY',
   /** The label could not be retrieved; check with dispatch. params: `workId`. */

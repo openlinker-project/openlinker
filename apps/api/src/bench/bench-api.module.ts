@@ -46,6 +46,7 @@ import { BenchExecutorResolver } from './application/services/bench-executor.res
 import { BenchLabelService } from './application/services/bench-label.service';
 import { BenchParcelService } from './application/services/bench-parcel.service';
 import { BenchPresenceService } from './application/services/bench-presence.service';
+import { BenchShortfallService } from './application/services/bench-shortfall.service';
 import { BenchPackingSlipService } from './application/services/bench-packing-slip.service';
 import { BenchChannelResolver } from './application/services/bench-channel.resolver';
 import { BenchRouteResolver } from './application/services/bench-route.resolver';
@@ -82,6 +83,7 @@ import { BenchWorkController } from './http/bench-work.controller';
     BenchRouteResolver,
     BenchChannelResolver,
     BenchPackingSlipService,
+    BenchShortfallService,
     BenchWorkService,
     { provide: BENCH_WORK_SERVICE_TOKEN, useExisting: BenchWorkService },
     BenchParcelService,
