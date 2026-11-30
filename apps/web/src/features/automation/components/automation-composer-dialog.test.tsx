@@ -29,6 +29,7 @@ const VOCABULARY: AutomationVocabulary = {
       configKey: null,
       legalActions: ['relay-status-to-source', 'dispatch-shipment'],
       legalConditionFields: ['sourceConnection', 'orderCountry', 'orderTotalGross'],
+      emitted: true,
     },
     {
       value: 'return.received',
@@ -36,6 +37,7 @@ const VOCABULARY: AutomationVocabulary = {
       configKey: null,
       legalActions: ['send-email'],
       legalConditionFields: ['sourceConnection'],
+      emitted: true,
     },
     {
       value: 'order.on_hold_for',
@@ -43,6 +45,7 @@ const VOCABULARY: AutomationVocabulary = {
       configKey: 'withinHours',
       legalActions: ['send-email'],
       legalConditionFields: ['holdReason'],
+      emitted: true,
     },
   ],
   actions: [
@@ -73,6 +76,7 @@ const VOCABULARY: AutomationVocabulary = {
   stepStatuses: [],
   nonFiringReasons: [],
   conditionOutcomes: [],
+  stepReasonCodes: [],
 };
 
 function renderComposer(

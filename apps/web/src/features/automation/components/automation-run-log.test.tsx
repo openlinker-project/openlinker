@@ -53,6 +53,8 @@ const LOG: RunLog = {
       dismissedByUserId: null,
       retryOfRunId: null,
       supersededByRetry: false,
+      blockedBy: null,
+      subjectReference: null,
     },
   ],
 };

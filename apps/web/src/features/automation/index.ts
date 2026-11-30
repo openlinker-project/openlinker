@@ -76,10 +76,31 @@ export { useSubjectAutomationRunsQuery } from './hooks/use-subject-automation-ru
 export { useAutomationRunFeedQuery } from './hooks/use-automation-run-feed-query';
 
 export { AutomationActionAvailabilityPanel } from './components/automation-action-availability-panel';
-export { AutomationRuleAvailabilityNotice } from './components/automation-rule-availability-notice';
-export { AutomationRulesList } from './components/automation-rules-list';
 export { AutomationSuggestionCard } from './components/automation-suggestion-card';
-export { AutomationTriggerIndex, buildTriggerRows } from './components/automation-trigger-index';
+export { AutomationRuleCard } from './components/automation-rule-card';
+export type { AutomationRuleCardProps } from './components/automation-rule-card';
+export { AutomationStepChain } from './components/automation-step-chain';
+export type { AutomationStepChainProps } from './components/automation-step-chain';
+export { AutomationEventGroup, isClockTrigger } from './components/automation-event-group';
+export { AutomationOtherEvents } from './components/automation-other-events';
+export { AutomationPageHead } from './components/automation-page-head';
+export { AutomationNote } from './components/automation-note';
+export { AutoIcon, actionIcon } from './components/automation-icons';
+export { groupRulesByTrigger } from './lib/group-rules-by-trigger';
+export type { AutomationRuleGroup, GroupedAutomationRules } from './lib/group-rules-by-trigger';
+export { isTriggerEmitted } from './lib/automation-trigger-emission';
+export {
+  isSeededBuyerEmailRule,
+  readRuleConditions,
+  readRuleHours,
+  readRuleSteps,
+} from './lib/automation-rule-view';
+export type { RuleConditionView, RuleStepView } from './lib/automation-rule-view';
+export { useAllAutomationRulesQuery } from './hooks/use-all-automation-rules-query';
+export { useAutomationAttentionCountQuery } from './hooks/use-automation-attention-count-query';
+export { useAutomationConnectionLookup } from './hooks/use-automation-connection-lookup';
+export { useAutomationRuleActions } from './hooks/use-automation-rule-actions';
+export type { AutomationRuleActions } from './hooks/use-automation-rule-actions';
 export {
   AutomationComposerDialog,
   selectCarrierConnections,
@@ -92,9 +113,14 @@ export { AutomationMergeFields } from './components/automation-merge-fields';
 export { AutomationDryRunPanel } from './components/automation-dry-run-panel';
 export { AutomationRunLogPanel } from './components/automation-run-log';
 export { AutomationActivityTable } from './components/automation-activity-table';
-export type { AutomationTriggerRow } from './components/automation-trigger-index';
 
-export { describeAvailability, readRuleAvailability } from './lib/action-availability';
+export {
+  describeActionReason,
+  describeAvailability,
+  findFirstStoppingStep,
+  isActionWorking,
+  readRuleAvailability,
+} from './lib/action-availability';
 export type { AvailabilityDescription, RuleAvailabilityVerdict } from './lib/action-availability';
 export { describeTrigger } from './lib/automation-trigger-labels';
 export { describeAutomationWriteError } from './lib/automation-write-error';

@@ -41,6 +41,8 @@ function run(overrides: Partial<AutomationRun> = {}): AutomationRun {
     dismissedByUserId: null,
     retryOfRunId: null,
     supersededByRetry: false,
+    blockedBy: null,
+    subjectReference: null,
     ...overrides,
   };
 }

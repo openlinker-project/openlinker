@@ -55,6 +55,13 @@ export interface AutomationsApi {
   getVocabulary: () => Promise<AutomationVocabulary>;
   /** `GET /automations/summary` — rule counts for all eight triggers, zeros included. */
   getSummary: () => Promise<ParsedAutomationSummary>;
+  /**
+   * `GET /automations` — every rule in one call, each with its newest run (#4419).
+   *
+   * The index groups these by event client-side; asking per trigger would be
+   * eleven requests for one page.
+   */
+  listAll: () => Promise<ParsedAutomationRules>;
   /** `GET /automations?trigger=` — the rules on one trigger, active and inactive. */
   listByTrigger: (trigger: AutomationTrigger) => Promise<ParsedAutomationRules>;
   /** `GET /automations/:id`. */
@@ -147,6 +154,10 @@ export function createAutomationsApi(request: ApiRequest): AutomationsApi {
 
     async getSummary(): Promise<ParsedAutomationSummary> {
       return parseAutomationSummary(await request<unknown>('/automations/summary'));
+    },
+
+    async listAll(): Promise<ParsedAutomationRules> {
+      return parseAutomationRules(await request<unknown>('/automations'));
     },
 
     async listByTrigger(trigger): Promise<ParsedAutomationRules> {

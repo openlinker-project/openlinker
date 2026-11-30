@@ -1,4 +1,9 @@
 {
+  "access": {
+    "deniedBody": "Automatyzacje widzą administrator i operator.",
+    "deniedTitle": "Brak dostępu",
+    "readOnly": "Twoje konto może przeglądać automatyzacje, ale nie może ich zmieniać."
+  },
   "actionRow": {
     "removeAriaLabel": "Usuń krok {n}",
     "selectCarrier": "Wybierz przewoźnika…",
@@ -58,6 +63,21 @@
   "activityTable": {
     "skippedStep": "{step} - nie uruchomiono"
   },
+  "aside": {
+    "footer": "Reguła ma najwyżej 3 kroki i zatrzymuje się na pierwszym błędzie. Dwie reguły z tym samym krokiem, który wydaje pieniądze (obie kupują etykietę albo obie wystawiają dokument), blokują się nawzajem dla tego zamówienia.",
+    "spendsMoney": "wydaje pieniądze",
+    "title": "Co system potrafi teraz",
+    "works": "Działa."
+  },
+  "attention": {
+    "hint": "Ponów albo oznacz jako obsłużone w dzienniku.",
+    "title": {
+      "few": "{n} uruchomienia zatrzymały się i czekają na decyzję",
+      "many": "{n} uruchomień zatrzymało się i czeka na decyzję",
+      "one": "{n} uruchomienie zatrzymało się i czeka na decyzję",
+      "other": "{n} uruchomienia zatrzymały się i czekają na decyzję"
+    }
+  },
   "availability": {
     "available": "Gotowe",
     "irreversible": "Nie można cofnąć",
@@ -70,6 +90,12 @@
     "ruleBlockedTitle": "Ta reguła nie może jeszcze działać",
     "rulePartialTitle": "Ta reguła działa tylko czasami",
     "unavailable": "Jeszcze niedostępne"
+  },
+  "availabilityReasons": {
+    "dispatch-shipment": "Ten krok jeszcze nie działa. Etykietę kupuje dziś ustawienie „Kupuj od razu po przyjęciu zamówienia” albo biuro.",
+    "issue-sales-document": "Ten krok jeszcze nie działa. Dokument wystawia się dziś sam, według ustawień dokumentów sprzedaży.",
+    "place-hold": "Ten krok jeszcze nie działa. Wstrzymać zamówienie może dziś administrator, ręcznie w szczegółach zamówienia.",
+    "release-hold": "Ten krok jeszcze nie działa. Wstrzymanie zdejmuje się dziś ręcznie w zamówieniu."
   },
   "composer": {
     "a1Note": "O tym, jaki dokument zostanie wystawiony i przez którego dostawcę, decydują reguły w sekcji Kierowanie dokumentów sprzedaży. Ta automatyzacja decyduje tylko o tym, kiedy.",
@@ -257,8 +283,19 @@
     "deadline-sweep": "Według zegara",
     "edge": "Gdy to nastąpi"
   },
+  "holdReasons": {
+    "address-invalid": "Błędny adres",
+    "awaiting-amendment": "Czeka na zmianę",
+    "awaiting-customer-confirmation": "Czeka na kupującego",
+    "external": "Wstrzymane przez kanał",
+    "fraud-review": "Weryfikacja nadużyć",
+    "operator": "Wstrzymane przez operatora",
+    "payment-review": "Weryfikacja płatności",
+    "stock-shortfall": "Brak towaru"
+  },
   "index": {
     "actionsHeader": "Działania",
+    "addRuleFor": "Dodaj regułę: {label}",
     "canDoHeader": "Co potrafi teraz",
     "configure": "Ustaw",
     "droppedRows": {
@@ -267,10 +304,20 @@
       "one": "Nie udało się odczytać {n} zdarzenia i nie jest ono pokazane poniżej.",
       "other": "Nie udało się odczytać {n} zdarzenia i nie jest ono pokazane poniżej."
     },
+    "eventsTitle": "Zdarzenia",
     "firingModeSuffix": "· {mode}",
+    "groupAdd": "Dodaj",
     "lastFiredHeader": "Ostatni raz",
     "lastFiredUnknown": "Jeszcze nie zapisano",
     "lastFiredUnknownHint": "OpenLinker nie zapisuje jeszcze działań automatyzacji, więc nie wiadomo, kiedy któraś działała ostatnio. Nie oznacza to, że żadna nie działała.",
+    "loadError": "Nie udało się wczytać automatyzacji. Odśwież stronę. Jeśli to się powtarza, sprawdź stan systemu w „Zadania”.",
+    "othersTitle": "Pozostałe zdarzenia",
+    "partialRules": {
+      "few": "{n} reguł nie da się odczytać w tej wersji strony, więc ich nie pokazujemy. Działają dalej. Odśwież stronę po aktualizacji.",
+      "many": "{n} reguł nie da się odczytać w tej wersji strony, więc ich nie pokazujemy. Działają dalej. Odśwież stronę po aktualizacji.",
+      "one": "{n} reguły nie da się odczytać w tej wersji strony, więc jej nie pokazujemy. Działa dalej. Odśwież stronę po aktualizacji.",
+      "other": "{n} reguły nie da się odczytać w tej wersji strony, więc ich nie pokazujemy. Działają dalej. Odśwież stronę po aktualizacji."
+    },
     "ruleCountMany": {
       "few": "{n} reguły",
       "many": "{n} reguł",
@@ -281,7 +328,11 @@
     "ruleCountOne": "1 reguła",
     "rulesHeader": "Twoje reguły",
     "runnableSteps": "Działające kroki: {runnable} z {legal}",
-    "triggerHeader": "Gdy to się stanie"
+    "soonChip": "jeszcze nie zachodzi",
+    "soonNote": "To zdarzenie jeszcze nie zachodzi. Regułę można zapisać, ale się nie uruchomi.",
+    "soonShort": "Jeszcze nie zachodzi",
+    "triggerHeader": "Gdy to się stanie",
+    "workingSteps": "Działające kroki: {ready} z {total}"
   },
   "mergeFields": {
     "tokens": {
@@ -311,8 +362,9 @@
     "unknown-trigger": "Ta reguła obserwuje zdarzenie, którego ta wersja nie rozpoznaje."
   },
   "page": {
-    "description": "Reguły same obsługują zamówienia i zwroty. Każda reaguje na jedno zdarzenie, sprawdza ustawione warunki i wykonuje ustalone kroki.",
+    "description": "Gdy coś się stanie z zamówieniem albo zwrotem, system sam robi to, co tu ustawisz.",
     "eyebrow": "Operacje",
+    "newAutomation": "Nowa automatyzacja",
     "runLogAction": "Dziennik",
     "tableCaption": "Wszystkie zdarzenia, które może obserwować automatyzacja",
     "title": "Automatyzacje"
@@ -323,6 +375,59 @@
     "rule-deleted": "Ta automatyzacja została usunięta, więc nie ma już czego uruchamiać. Zapis jej działań pozostaje tutaj.",
     "subject-unsupported": "Ponowne uruchomienie nie jest możliwe dla zwrotu.",
     "superseded": "To uruchomienie zostało już ponowione. Otwórz nowszą próbę, aby zobaczyć, co się stało."
+  },
+  "ruleActions": {
+    "armBody": "„{name}” ma krok, który kupuje etykietę albo wystawia dokument. Dziś ten krok jeszcze nie działa, więc nic nie zostanie kupione. Gdy zacznie działać, będzie to robić przy każdym uruchomieniu. Włączasz ją od teraz, bez wstecz.",
+    "armConfirm": "Rozumiem - włącz",
+    "armTitle": "Ta reguła wydaje pieniądze",
+    "cancel": "Anuluj",
+    "delete": "Usuń",
+    "deleteBody": "„{name}” przestanie działać. Jej dotychczasowe uruchomienia zostaną w dzienniku.",
+    "deleteConfirm": "Usuń",
+    "deleteTitle": "Usunąć automatyzację?",
+    "duplicate": "Duplikuj",
+    "edit": "Edytuj",
+    "editInBuyerEmails": "Edytuj w e-mailach do kupującego",
+    "failed": "Zmiana nie została zapisana",
+    "hideHistory": "Ukryj historię",
+    "more": "Więcej akcji",
+    "showHistory": "Pokaż historię",
+    "switchOff": "Wyłącz: {name}",
+    "switchOn": "Włącz: {name}"
+  },
+  "ruleCard": {
+    "afterHours": "Po {n} h, ",
+    "cond": {
+      "connection": "z {name}",
+      "country": "dostawa do {country}",
+      "gte": "co najmniej {amount}",
+      "hold": "powód: {reason}",
+      "lt": "mniej niż {amount}",
+      "unknownConnection": "z nieznanego połączenia"
+    },
+    "everyOrder": "każde zamówienie",
+    "hint": "Wyłączenie zatrzymuje regułę od teraz. Historia zostaje.",
+    "historyAll": "Wszystkie uruchomienia tej reguły",
+    "historyEmpty": "Ta reguła jeszcze się nie uruchomiła.",
+    "joinAnd": " i ",
+    "labelClash": "Ustawienie pakowania „Kupuj od razu po przyjęciu zamówienia” już kupuje etykietę. Gdy ten krok zacznie działać, kupi drugą etykietę dla tego samego zamówienia. Zostaw jedno z nich.",
+    "labelClashLink": "Ustawienia pakowania",
+    "lastRun": "{outcome} · {time}",
+    "neverRan": "Jeszcze się nie uruchomiła",
+    "neverReached": "Nie dojdzie do tego kroku, bo wcześniejszy jeszcze nie działa.",
+    "onlyIf": "Tylko jeśli",
+    "onlyIfAfter": "tylko jeśli",
+    "recipientBuyer": "do kupującego",
+    "seeded": "E-mail do kupującego",
+    "seededLink": "E-maile do kupujących",
+    "seededNote": "To reguła e-maili do kupujących, dodana przez system. Treść, nadawcę i zgodę połączenia zmieniasz na stronie „E-maile do kupujących”.",
+    "sentenceWhen": "{when}{hours} ",
+    "spendsMoney": "Wydaje pieniądze",
+    "stepsLabel": "Kroki",
+    "stopFirst": "Ta reguła nie może jeszcze nic zrobić: pierwszy krok nie działa, a reguła zatrzymuje się na pierwszym błędzie. ",
+    "stopMany": "Ta reguła wykona kroki 1-{done}, potem zatrzyma się na kroku {next}. ",
+    "stopOne": "Ta reguła wykona krok 1, potem zatrzyma się na kroku {next}. ",
+    "when": "Gdy"
   },
   "rules": {
     "actionsHeader": "Działania",
@@ -383,33 +488,44 @@
     "skipped": "Pominięte"
   },
   "suggestions": {
-    "caveat": "Otwarcie tej strony niczego nie tworzy. Regułę przejrzysz i włączysz samodzielnie - a OpenLinker uprzedzi, jeśli któryś krok nie może jeszcze działać.",
-    "intro": "Większość sprzedawców zaczyna od tej:",
+    "fine": "Jeden skan na stanowisku zamiast ręcznego oznaczania wysyłki w kanale. Jeśli etykiety jeszcze nie ma, status pójdzie bez numeru przesyłki.",
     "primary": "Skonfiguruj",
-    "rationale": "Jedno kliknięcie na stanowisku pakowania zamiast trzech, a marketplace od razu otrzymuje informację.",
+    "ruleName": "Spakowane: powiadom marketplace",
     "secondary": "Zacznij od zera",
-    "suggestion": "Gdy zamówienie zostanie oznaczone jako spakowane → kup etykietę nadawczą → powiadom marketplace.",
-    "title": "Nie ma jeszcze automatyzacji."
+    "then": "powiadom marketplace",
+    "title": "Zacznij od jednej reguły",
+    "when": "Gdy zamówienie zostanie oznaczone jako spakowane"
+  },
+  "triggerPage": {
+    "back": "Wszystkie automatyzacje",
+    "canDo": "Może zrobić: ",
+    "emptyBody": "Dodaj regułę, żeby system sam coś zrobił, gdy to się stanie.",
+    "emptyTitle": "Brak reguł dla tego zdarzenia",
+    "newRule": "Nowa reguła",
+    "noRuns": "To zdarzenie jeszcze niczego nie uruchomiło.",
+    "recentRuns": "Ostatnie uruchomienia",
+    "runsFailed": "Nie udało się wczytać uruchomień.",
+    "unknown": "Nie ma takiego zdarzenia."
   },
   "triggers": {
     "inventory.reservation_shortfall": {
-      "description": "Zamówieniom obiecano więcej towaru, niż da się wydać.",
+      "description": "Gdy rezerwacje przekroczą stan magazynowy.",
       "label": "Sprzedano więcej, niż jest na stanie"
     },
     "order.dispatch_deadline_near": {
-      "description": "Sprawdzane okresowo, aby ostrzec przed spóźnieniem.",
+      "description": "Sprawdzane co 15 minut. Raz na zamówienie.",
       "label": "Zbliża się termin nadania"
     },
     "order.document_issued": {
-      "description": "Uruchamia się raz, gdy zostanie wystawiony dokument sprzedaży zamówienia.",
+      "description": "Gdy dokument sprzedaży jest gotowy.",
       "label": "Wystawiono fakturę lub paragon"
     },
     "order.hold.placed": {
-      "description": "Coś zatrzymało wysłanie zamówienia.",
+      "description": "Gdy ktoś wstrzymuje zamówienie.",
       "label": "Zamówienie zostaje wstrzymane"
     },
     "order.hold.released": {
-      "description": "To, co blokowało zamówienie, zostało usunięte.",
+      "description": "Gdy zamówienie może iść dalej.",
       "label": "Wstrzymanie zamówienia zostaje zdjęte"
     },
     "order.ingested": {
@@ -417,27 +533,27 @@
       "label": "Zamówienie wpływa (promocje z prezentem)"
     },
     "order.on_hold_for": {
-      "description": "Sprawdzane okresowo, nie w chwili zatrzymania zamówienia.",
+      "description": "Sprawdzane co 15 minut. Raz na zamówienie.",
       "label": "Zamówienie utknęło zbyt długo"
     },
     "order.packed": {
-      "description": "Uruchamia się, gdy tylko ktoś na stanowisku pakowania oznaczy je jako gotowe.",
+      "description": "Ostatni skan na stanowisku albo przełącznik „spakowane” w zamówieniu. Raz na zamówienie.",
       "label": "Zamówienie zostaje oznaczone jako spakowane"
     },
     "order.received": {
-      "description": "Uruchamia się raz, gdy OpenLinker po raz pierwszy przyjmie zamówienie.",
+      "description": "Raz, gdy zamówienie pierwszy raz trafia do systemu.",
       "label": "Wpływa nowe zamówienie"
     },
     "order.shipped": {
-      "description": "Uruchamia się, gdy paczki zamówienia są u przewoźnika i znany jest numer przesyłki. Jeśli numer nie dotrze, uruchamia się 30 minut po przejęciu paczki przez przewoźnika.",
+      "description": "Gdy przesyłka jest nadana. Jeśli numer przesyłki nie przyjdzie, zdarzenie zachodzi po 30 minutach bez niego.",
       "label": "Zamówienie zostaje wysłane"
     },
     "return.disposed": {
-      "description": "Przyjęte na stan, zutylizowane lub przekazane dalej - zgodnie z Twoją decyzją.",
+      "description": "Gdy zwrot trafi na stan albo do utylizacji.",
       "label": "Zwrócony towar zostaje obsłużony"
     },
     "return.received": {
-      "description": "Uruchamia się raz dla każdej paczki zwrotu, gdy dotrze do magazynu.",
+      "description": "Gdy magazyn przyjmie paczkę zwrotną.",
       "label": "Dociera zwrot"
     }
   }

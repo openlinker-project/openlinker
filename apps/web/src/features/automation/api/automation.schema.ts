@@ -51,6 +51,7 @@ const triggerVocabularySchema = z.object({
   configKey: z.string().nullish(),
   legalActions: z.array(z.string()),
   legalConditionFields: z.array(z.string()),
+  emitted: z.boolean().nullish(),
 });
 
 const vocabularySchema = z.object({
@@ -64,6 +65,7 @@ const vocabularySchema = z.object({
   stepStatuses: z.array(z.string()),
   nonFiringReasons: z.array(z.string()),
   conditionOutcomes: z.array(z.string()),
+  stepReasonCodes: z.array(z.string()).nullish(),
 });
 
 /**
@@ -108,7 +110,11 @@ export function parseAutomationVocabulary(raw: unknown): AutomationVocabulary {
     triggers: parsed.triggers.map((trigger) => ({
       ...trigger,
       configKey: trigger.configKey ?? null,
+      // An older API that does not report it is read as "emitted": claiming an
+      // event never happens on no evidence would be the worse false statement.
+      emitted: trigger.emitted ?? true,
     })),
+    stepReasonCodes: parsed.stepReasonCodes ?? [],
     actions: parsed.actions.map((action) => ({ ...action, reason: action.reason ?? null })),
   };
 }
@@ -167,6 +173,7 @@ const ruleSchema = z.object({
   moneyAckAt: z.string().nullish(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  lastRun: z.object({ outcome: z.string(), firedAt: z.string() }).nullish(),
 });
 
 function toRule(parsed: z.infer<typeof ruleSchema>): AutomationRule {
@@ -182,6 +189,7 @@ function toRule(parsed: z.infer<typeof ruleSchema>): AutomationRule {
     })),
     moneyAckByUserId: parsed.moneyAckByUserId ?? null,
     moneyAckAt: parsed.moneyAckAt ?? null,
+    lastRun: parsed.lastRun ?? null,
   };
 }
 
@@ -290,7 +298,33 @@ const runSchema = z.object({
   dismissedByUserId: z.string().nullish(),
   retryOfRunId: z.string().nullish(),
   supersededByRetry: z.boolean().nullish(),
+  blockedBy: z
+    .array(z.object({ ruleId: z.string(), ruleName: z.string().nullish() }))
+    .nullish(),
+  subjectReference: z.string().nullish(),
 });
+
+function toRun(
+  parsed: z.infer<typeof runSchema>,
+  steps: AutomationStepResult[],
+  unreadable: number,
+): AutomationRun {
+  return {
+    ...parsed,
+    steps,
+    unreadableStepCount: unreadable,
+    blockedByRuleIds: parsed.blockedByRuleIds ?? null,
+    retryRefusalReason: parsed.retryRefusalReason ?? null,
+    dismissedAt: parsed.dismissedAt ?? null,
+    dismissedByUserId: parsed.dismissedByUserId ?? null,
+    retryOfRunId: parsed.retryOfRunId ?? null,
+    supersededByRetry: parsed.supersededByRetry ?? false,
+    blockedBy: parsed.blockedBy
+      ? parsed.blockedBy.map((entry) => ({ ruleId: entry.ruleId, ruleName: entry.ruleName ?? null }))
+      : null,
+    subjectReference: parsed.subjectReference ?? null,
+  };
+}
 
 const runLogSchema = z.object({
   runs: z.array(z.unknown()).nullish(),
@@ -319,17 +353,7 @@ export function parseAutomationRun(raw: unknown): AutomationRun | null {
   const parsed = runSchema.safeParse(raw);
   if (!parsed.success) return null;
   const { steps, unreadable } = parseSteps(parsed.data.steps);
-  return {
-    ...parsed.data,
-    steps,
-    unreadableStepCount: unreadable,
-    blockedByRuleIds: parsed.data.blockedByRuleIds ?? null,
-    retryRefusalReason: parsed.data.retryRefusalReason ?? null,
-    dismissedAt: parsed.data.dismissedAt ?? null,
-    dismissedByUserId: parsed.data.dismissedByUserId ?? null,
-    retryOfRunId: parsed.data.retryOfRunId ?? null,
-    supersededByRetry: parsed.data.supersededByRetry ?? false,
-  };
+  return toRun(parsed.data, steps, unreadable);
 }
 
 export function parseAutomationRunLog(raw: unknown): AutomationRunLog | null {
@@ -341,17 +365,7 @@ export function parseAutomationRunLog(raw: unknown): AutomationRunLog | null {
     const parsed = runSchema.safeParse(entry);
     if (parsed.success) {
       const { steps, unreadable } = parseSteps(parsed.data.steps);
-      runs.push({
-        ...parsed.data,
-        steps,
-        unreadableStepCount: unreadable,
-        blockedByRuleIds: parsed.data.blockedByRuleIds ?? null,
-        retryRefusalReason: parsed.data.retryRefusalReason ?? null,
-        dismissedAt: parsed.data.dismissedAt ?? null,
-        dismissedByUserId: parsed.data.dismissedByUserId ?? null,
-        retryOfRunId: parsed.data.retryOfRunId ?? null,
-        supersededByRetry: parsed.data.supersededByRetry ?? false,
-      });
+      runs.push(toRun(parsed.data, steps, unreadable));
     }
   }
   return {

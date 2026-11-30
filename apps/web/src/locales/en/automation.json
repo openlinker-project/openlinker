@@ -1,4 +1,9 @@
 {
+  "access": {
+    "deniedBody": "Admins and operators see automations.",
+    "deniedTitle": "No access",
+    "readOnly": "Your account can view automations but cannot change them."
+  },
   "actionRow": {
     "removeAriaLabel": "Remove step {n}",
     "selectCarrier": "Select a carrier…",
@@ -6,11 +11,11 @@
   },
   "actions": {
     "add-gift": "Add a gift",
-    "dispatch-shipment": "Buy the shipping label",
-    "issue-sales-document": "Issue the invoice or receipt",
-    "place-hold": "Put the order on hold",
+    "dispatch-shipment": "Buy a shipping label",
+    "issue-sales-document": "Issue an invoice or receipt",
+    "place-hold": "Hold the order",
     "relay-status-to-source": "Tell the marketplace",
-    "release-hold": "Lift the hold",
+    "release-hold": "Release the hold",
     "send-email": "Send an email"
   },
   "activity": {
@@ -58,6 +63,19 @@
   "activityTable": {
     "skippedStep": "{step} - did not run"
   },
+  "aside": {
+    "footer": "A rule has at most 3 steps and stops at the first failure. Two rules with the same money-spending step (both buy a label, or both issue a document) block each other for that order.",
+    "spendsMoney": "spends money",
+    "title": "What the system can do now",
+    "works": "Works."
+  },
+  "attention": {
+    "hint": "Retry or mark as handled in the log.",
+    "title": {
+      "one": "{n} run stopped and waits for a decision",
+      "other": "{n} runs stopped and wait for a decision"
+    }
+  },
   "availability": {
     "available": "Ready",
     "irreversible": "Cannot be undone",
@@ -70,6 +88,12 @@
     "ruleBlockedTitle": "This rule cannot act yet",
     "rulePartialTitle": "This rule only acts sometimes",
     "unavailable": "Not built yet"
+  },
+  "availabilityReasons": {
+    "dispatch-shipment": "This step does not work yet. Labels are bought today by “Buy as soon as the order is accepted” or by the office.",
+    "issue-sales-document": "This step does not work yet. Documents are issued today by the sales document settings.",
+    "place-hold": "This step does not work yet. Hold an order by hand on its detail page.",
+    "release-hold": "This step does not work yet. Release a hold by hand on the order."
   },
   "composer": {
     "a1Note": "Which document gets issued, and by which provider, is decided by your Sales documents routing rules. This automation only decides when.",
@@ -252,21 +276,40 @@
     "send-email": "Couldn't send the email for order {ref}"
   },
   "firingModes": {
-    "deadline-sweep": "On a timer",
+    "deadline-sweep": "On a clock",
     "edge": "When it happens"
+  },
+  "holdReasons": {
+    "address-invalid": "Invalid address",
+    "awaiting-amendment": "Awaiting a change",
+    "awaiting-customer-confirmation": "Awaiting the buyer",
+    "external": "Held by the channel",
+    "fraud-review": "Fraud review",
+    "operator": "Held by an operator",
+    "payment-review": "Payment review",
+    "stock-shortfall": "Stock shortfall"
   },
   "index": {
     "actionsHeader": "Actions",
+    "addRuleFor": "Add a rule: {label}",
     "canDoHeader": "What it can do now",
     "configure": "Set up",
     "droppedRows": {
       "one": "{n} event could not be read and is not shown below.",
       "other": "{n} events could not be read and are not shown below."
     },
+    "eventsTitle": "Events",
     "firingModeSuffix": "· {mode}",
+    "groupAdd": "Add",
     "lastFiredHeader": "Last acted",
     "lastFiredUnknown": "Not recorded yet",
     "lastFiredUnknownHint": "OpenLinker does not record what automations did yet, so this cannot say when one last acted. It is not a claim that nothing has.",
+    "loadError": "Could not load the automations. Refresh the page. If it keeps happening, check the system state in “Jobs”.",
+    "othersTitle": "Other events",
+    "partialRules": {
+      "one": "{n} rule cannot be read by this version of the page, so it is not shown. It keeps working. Refresh after the update.",
+      "other": "{n} rules cannot be read by this version of the page, so they are not shown. They keep working. Refresh after the update."
+    },
     "ruleCountMany": {
       "one": "{n} rule",
       "other": "{n} rules"
@@ -275,7 +318,11 @@
     "ruleCountOne": "1 rule",
     "rulesHeader": "Your rules",
     "runnableSteps": "{runnable} of {legal} steps work",
-    "triggerHeader": "When this happens"
+    "soonChip": "does not happen yet",
+    "soonNote": "This event does not happen yet. A rule can be saved, but it will not run.",
+    "soonShort": "Does not happen yet",
+    "triggerHeader": "When this happens",
+    "workingSteps": "Working steps: {ready} of {total}"
   },
   "mergeFields": {
     "tokens": {
@@ -305,9 +352,10 @@
     "unknown-trigger": "This rule watches for an event this version does not recognise."
   },
   "page": {
-    "description": "Rules that act on your orders and returns without you clicking. Each one watches for a single event, checks the conditions you set, and then does what you told it to.",
+    "description": "When something happens to an order or return, the system does what you set here by itself.",
     "eyebrow": "Operations",
-    "runLogAction": "Run log",
+    "newAutomation": "New automation",
+    "runLogAction": "Log",
     "tableCaption": "Every event an automation can watch for",
     "title": "Automations"
   },
@@ -317,6 +365,59 @@
     "rule-deleted": "This automation has been deleted, so there is no longer anything to run. The record of what it did stays here.",
     "subject-unsupported": "Running again is not possible for a return.",
     "superseded": "This run has already been tried again. Open the newer attempt to see what happened."
+  },
+  "ruleActions": {
+    "armBody": "“{name}” has a step that buys a label or issues a document. That step does not work yet, so nothing is bought today. Once it works, it does this on every run. You switch it on from now, not backwards.",
+    "armConfirm": "Understood - switch on",
+    "armTitle": "This rule spends money",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "deleteBody": "“{name}” stops working. Its past runs stay in the log.",
+    "deleteConfirm": "Delete",
+    "deleteTitle": "Delete the automation?",
+    "duplicate": "Duplicate",
+    "edit": "Edit",
+    "editInBuyerEmails": "Edit in buyer emails",
+    "failed": "The change was not saved",
+    "hideHistory": "Hide history",
+    "more": "More actions",
+    "showHistory": "Show history",
+    "switchOff": "Switch off: {name}",
+    "switchOn": "Switch on: {name}"
+  },
+  "ruleCard": {
+    "afterHours": "After {n} h, ",
+    "cond": {
+      "connection": "from {name}",
+      "country": "delivered to {country}",
+      "gte": "at least {amount}",
+      "hold": "reason: {reason}",
+      "lt": "under {amount}",
+      "unknownConnection": "from an unknown connection"
+    },
+    "everyOrder": "every order",
+    "hint": "Switching off stops the rule from now. The history stays.",
+    "historyAll": "Every run of this rule",
+    "historyEmpty": "This rule has not run yet.",
+    "joinAnd": " and ",
+    "labelClash": "The packing setting “Buy as soon as the order is accepted” already buys the label. Once this step works, it would buy a second label for the same order. Keep only one of them.",
+    "labelClashLink": "Packing settings",
+    "lastRun": "{outcome} · {time}",
+    "neverRan": "Has not run yet",
+    "neverReached": "This step is never reached, an earlier one does not work yet.",
+    "onlyIf": "Only if",
+    "onlyIfAfter": "only if",
+    "recipientBuyer": "to the buyer",
+    "seeded": "Buyer email",
+    "seededLink": "Buyer emails",
+    "seededNote": "A buyer-email rule the system added. Change the text, sender and connection opt-in on the “Buyer emails” page.",
+    "sentenceWhen": "{when}{hours} ",
+    "spendsMoney": "Spends money",
+    "stepsLabel": "Steps",
+    "stopFirst": "This rule cannot do anything yet: the first step does not work and a rule stops at the first failure. ",
+    "stopMany": "This rule runs steps 1-{done}, then stops at step {next}. ",
+    "stopOne": "This rule runs step 1, then stops at step {next}. ",
+    "when": "When"
   },
   "rules": {
     "actionsHeader": "Actions",
@@ -375,61 +476,72 @@
     "skipped": "Skipped"
   },
   "suggestions": {
-    "caveat": "Nothing is created by opening this page. You will review the rule and turn it on yourself - and OpenLinker will tell you first if a step cannot run yet.",
-    "intro": "Most sellers start with this one:",
-    "primary": "Set this up",
-    "rationale": "One click at the packing bench instead of three, and the marketplace hears about it straight away.",
+    "fine": "One scan at the bench instead of marking the shipment in the channel by hand. If there is no label yet, the status goes without a tracking number.",
+    "primary": "Set it up",
+    "ruleName": "Packed: tell the marketplace",
     "secondary": "Start from scratch",
-    "suggestion": "When an order is marked packed → buy the shipping label → tell the marketplace.",
-    "title": "You have no automations yet."
+    "then": "tell the marketplace",
+    "title": "Start with one rule",
+    "when": "When an order is marked as packed"
+  },
+  "triggerPage": {
+    "back": "All automations",
+    "canDo": "Can do: ",
+    "emptyBody": "Add a rule so the system does something by itself when this happens.",
+    "emptyTitle": "No rules for this event",
+    "newRule": "New rule",
+    "noRuns": "This event has not run anything yet.",
+    "recentRuns": "Recent runs",
+    "runsFailed": "Could not load the runs.",
+    "unknown": "There is no such event."
   },
   "triggers": {
     "inventory.reservation_shortfall": {
-      "description": "Stock was promised to orders that cannot all be filled.",
-      "label": "You have sold more than you have"
+      "description": "When reservations exceed the stock.",
+      "label": "More was sold than is in stock"
     },
     "order.dispatch_deadline_near": {
-      "description": "Checked on a timer, so it can warn you before you are late.",
-      "label": "A dispatch deadline is close"
+      "description": "Checked every 15 minutes. Once per order.",
+      "label": "The dispatch deadline is near"
     },
     "order.document_issued": {
-      "description": "Fires once, when the order's sales document is issued.",
+      "description": "When the sales document is ready.",
       "label": "An invoice or receipt is issued"
     },
     "order.hold.placed": {
-      "description": "Something stopped an order from being sent.",
+      "description": "When someone puts an order on hold.",
       "label": "An order is put on hold"
     },
     "order.hold.released": {
-      "description": "Whatever was blocking the order has been cleared.",
-      "label": "An order comes off hold"
+      "description": "When the order can go on.",
+      "label": "A hold is released"
     },
     "order.ingested": {
       "description": "Gift promotions are checked when OpenLinker takes an order in.",
       "label": "An order arrives (gift promotions)"
     },
     "order.on_hold_for": {
-      "description": "Checked on a timer, not the moment the order stops.",
-      "label": "An order has been stuck for too long"
+      "description": "Checked every 15 minutes. Once per order.",
+      "label": "An order is stuck too long"
     },
     "order.packed": {
-      "description": "Fires the moment someone at the packing bench marks it done.",
-      "label": "An order is marked packed"
+      "description": "The last scan at the bench or the “packed” switch on the order. Once per order.",
+      "label": "An order is marked as packed"
     },
     "order.received": {
-      "description": "Fires once, the first time OpenLinker takes the order in.",
-      "label": "A new order comes in"
+      "description": "Once, when an order first reaches the system.",
+      "label": "A new order arrives"
     },
     "order.shipped": {
-      "description": "Fires once the order's parcels are with the carrier and the tracking number is known, or 30 minutes after the carrier takes the parcel if none arrives.",
+      "description": "When the shipment is handed over. If the tracking number never arrives, it fires after 30 minutes without it.",
       "label": "An order is shipped"
     },
     "return.disposed": {
-      "description": "Restocked, scrapped or sent on - whatever you decided.",
-      "label": "A returned item is dealt with"
+      "description": "When a return goes back to stock or is scrapped.",
+      "label": "A returned item is handled"
     },
     "return.received": {
-      "description": "Returned goods are received at your warehouse, once per parcel.",
+      "description": "When the warehouse receives a return parcel.",
       "label": "A return arrives"
     }
   }
