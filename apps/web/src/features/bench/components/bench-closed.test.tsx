@@ -135,6 +135,20 @@ describe('BenchClosed task rows (#4357)', () => {
     expect(screen.queryByText('PAR/16243')).toBeNull();
   });
 
+  it('should summarise the shipping notice outcomes', async () => {
+    mount(
+      parcel({
+        channels: [
+          { connectionId: 'c1', role: 'source', state: 'ok', at: '2026-11-30T14:40:00Z' },
+          { connectionId: 'c2', role: 'mirror', state: 'rejected', at: '2026-11-30T14:40:00Z' },
+        ],
+      }),
+      documents()
+    );
+
+    expect(await screen.findByText(/1 of 2 accepted/i)).toBeInTheDocument();
+  });
+
   it('should print the label through the work-scoped route', async () => {
     const { downloadLabel } = mount(parcel(), documents());
 

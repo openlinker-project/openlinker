@@ -19,6 +19,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { usePlatform } from '../../../shared/plugins';
 import { PlatformChip } from '../../../shared/ui';
+import { ShippingNoticeList, type ShippingNoticeRow } from '../../orders';
 import { Alert } from '../../../shared/ui/alert';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { interpolate, useMessages } from '../../../shared/i18n';
@@ -257,6 +258,23 @@ export function BenchClosed({
     }
   })();
 
+  const KNOWN_STATES = ['pending', 'ok', 'rejected', 'retry', 'unsupported'] as const;
+  const noticeRows: ShippingNoticeRow[] =
+    (parcel.channels ?? []).length > 0
+      ? (parcel.channels ?? []).map((entry) => ({
+          connectionId: entry.connectionId,
+          role: entry.role,
+          state: (KNOWN_STATES as readonly string[]).includes(entry.state)
+            ? (entry.state as (typeof KNOWN_STATES)[number])
+            : null,
+          at: entry.at,
+        }))
+      : parcel.channel == null
+        ? []
+        : [{ connectionId: parcel.channel.connectionId, role: 'source', state: null }];
+  const noticeOk = noticeRows.filter((row) => row.state === 'ok').length;
+  const noticeAllWaiting = noticeRows.every((row) => row.state === null || row.state === 'pending');
+
   return (
     <section className={`bench-stage bench-closed${completed ? ' is-done' : ''}`} aria-labelledby="bench-closed-title" data-testid="bench-parcel-closed">
       <div className="bench-closed__hero">
@@ -361,6 +379,17 @@ export function BenchClosed({
             )}
           </ul>
         </div>
+        {noticeRows.length === 0 ? null : (
+          <details className="bench-conns bench-connsum" data-testid="bench-shipping-notice">
+            <summary>
+              {copy.noticeTitle}:{' '}
+              {noticeAllWaiting
+                ? copy.noticeInProgress
+                : interpolate(copy.noticeAccepted, { ok: noticeOk, total: noticeRows.length })}
+            </summary>
+            <ShippingNoticeList entries={noticeRows} showErrorDetail={false} />
+          </details>
+        )}
       </div>
 
       {canWrite ? (

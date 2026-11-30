@@ -48272,3 +48272,4 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .order-ship-docs .sales-document-panel .doc-slot,
 .order-ship-docs .sales-document-panel .doc-slot--filled { background: none; border: 0; padding: 0; }
 .order-ship-docs .order-shipment-panel { padding: 0; }
+.bench-connsum > summary { cursor: pointer; font-size: 13px; color: var(--text-secondary); }

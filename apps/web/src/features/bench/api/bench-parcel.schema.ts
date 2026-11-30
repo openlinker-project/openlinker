@@ -130,6 +130,17 @@ export const benchParcelSchema = z.object({
   carrierName: nullableString,
   route: benchParcelRouteSchema,
   channel: benchChannelSchema,
+  channels: z
+    .array(
+      z.object({
+        connectionId: z.string(),
+        role: z.enum(['source', 'mirror']),
+        state: z.string(),
+        at: z.string(),
+      })
+    )
+    .nullish()
+    .transform((value) => value ?? []),
   dispatchByAt: nullableString,
   parcelIndex: z.number(),
   parcelTotal: z.number(),

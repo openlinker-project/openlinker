@@ -117,6 +117,14 @@ export interface BenchChannel {
   readonly platformType: string;
 }
 
+/** One connection's answer to a shipping notice (#4383). */
+export interface BenchShippingNoticeEntry {
+  readonly connectionId: string;
+  readonly role: 'source' | 'mirror';
+  readonly state: string;
+  readonly at: string;
+}
+
 /** One box, as the bench sees it. */
 export interface BenchParcel {
   readonly workId: string;
@@ -136,6 +144,8 @@ export interface BenchParcel {
    */
   readonly route: BenchParcelRoute | null;
   readonly channel?: BenchChannel | null;
+  /** What each connection answered to "this order shipped" (#4383), source first. Absent on older APIs. */
+  readonly channels?: readonly BenchShippingNoticeEntry[];
   readonly dispatchByAt: string | null;
   readonly parcelIndex: number;
   readonly parcelTotal: number;
