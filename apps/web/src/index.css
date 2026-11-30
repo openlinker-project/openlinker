@@ -46701,6 +46701,7 @@ button.followers-count:focus-visible {
   margin: 0;
   min-width: 0;
   font-size: 13.5px;
+  line-height: 1.5;
   color: var(--text-primary);
   overflow-wrap: anywhere;
 }
@@ -46910,4 +46911,92 @@ button.followers-count:focus-visible {
   .provider-details summary svg {
     transition: none;
   }
+}
+
+/* Status card extras (#4323/#4324): the lines a compact card and a panel card
+   share beyond the primitives above. */
+.status-card__nochip {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-surface-muted);
+}
+.status-card__meta {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.status-card__state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  font-size: 13.5px;
+}
+.status-card__state code {
+  font-size: 13px;
+}
+.status-card__state--bad {
+  font-weight: 600;
+  color: var(--status-error-fg);
+}
+.status-card__right {
+  margin-left: auto;
+  text-align: right;
+}
+.status-card__fine {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.status-card__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--text-muted);
+}
+.status-card__dot--ok {
+  background: var(--status-success);
+}
+.status-card__dot--warn {
+  background: var(--status-warning-fg);
+}
+.status-card__dot--err {
+  background: var(--status-error-fg);
+}
+.status-card__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.status-card__link {
+  text-decoration: none;
+}
+.status-card__link:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+.status-card__link:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.status-card__chip {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
 }

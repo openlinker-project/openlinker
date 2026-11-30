@@ -311,6 +311,14 @@ export interface BenchLabel {
    */
   readonly carrierMessageRedacted: boolean;
   readonly failedAt: string | null;
+  /** `ready` only (#4336): what the label was bought with; `null` for one that predates it. */
+  readonly parcel?: {
+    readonly template: string | null;
+    readonly lengthMm: number | null;
+    readonly widthMm: number | null;
+    readonly heightMm: number | null;
+    readonly weightGrams: number | null;
+  } | null;
   /** `pending` only (#4333): `awaiting-purchase` | `purchasing`. */
   readonly phase?: string | null;
   /** `voided` only (#4334): `confirmed` | `in-doubt`. */

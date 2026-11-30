@@ -54,34 +54,27 @@ import { useApiClient } from '../../../app/api/api-client-provider';
 import { ApiError } from '../../../shared/api/api-error';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { useSession } from '../../../shared/auth/use-session';
-import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { usePlatform } from '../../../shared/plugins';
 import { Alert } from '../../../shared/ui/alert';
 import { Button } from '../../../shared/ui/button';
-import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
-import { getMessages, interpolate, useMessages, usePlural, type Messages, type ResolvedCopy } from '../../../shared/i18n';
+import { getMessages, interpolate, useMessages } from '../../../shared/i18n';
+import { toCardRole } from '../../../shared/types/card-role.types';
+import { StatusBadge } from '../../../shared/ui/status-badge';
+import { LabelCard } from '../../shipments';
 import { useDemoMode } from '../../system';
 import type {
-  BenchLabel,
   BenchLabelReplaceResult,
   BenchParcelRoute,
 } from '../api/bench-parcel.types';
 import {
   useBenchDocumentsQuery,
   useBenchReceiptLinkQuery,
-  useBenchUnlabelledQuery,
 } from '../hooks/use-bench-documents-query';
 import {
   describeInvoiceAbsenceAudience,
   describeInvoiceBlock,
 } from '../lib/bench-parcel-presentation';
-import {
-  describeBenchLabelRoute,
-  isCarrierAccountable,
-  labelCarrierName,
-  type BenchLabelRouteCase,
-} from '../lib/bench-label-route';
+import { toBenchLabelCardInput } from '../lib/to-label-card-input';
 import { printBlob } from '../lib/bench-print';
 import { describeBenchDocumentCard, type BenchDocumentCard } from '../lib/bench-sales-document';
 import { BenchChangeParcelDialog } from './bench-change-parcel-dialog';
@@ -127,39 +120,15 @@ export interface BenchDocumentsPanelProps {
   readonly route?: BenchParcelRoute | null;
 }
 
-/**
- * What the carrier said, from what a PACKER is allowed to see.
- *
- * `carrierMessage` is `null` for a caller without `shipments:write` — the raw
- * rejection text may embed address fragments — which is every packer, so the
- * short code stands in. Where there is neither, the panel distinguishes two
- * facts a single sentence would have blurred: a reason exists but this role may
- * not read it (`carrierMessageRedacted`), and the carrier genuinely gave none.
- * Printing the second when the first is true is the surface stating something
- * false, which is worse than saying less.
- */
-function describeCarrierRefusal(label: BenchLabel): string {
-  const copy = getMessages('bench').parcel.unlabelled;
-  if (label.carrierMessage !== null && label.carrierMessage.trim().length > 0) {
-    return interpolate(copy.carrierQuote, { message: label.carrierMessage });
-  }
-  if (label.providerCode !== null && label.providerCode.trim().length > 0) {
-    return interpolate(copy.carrierCode, { code: label.providerCode });
-  }
-  return label.carrierMessageRedacted
-    ? copy.carrierHidden
-    : copy.carrierUnknown;
-}
-
 export function BenchDocumentsPanel({
   workId,
-  unitsPacked,
   closed,
   route = null,
 }: BenchDocumentsPanelProps): ReactElement | null {
   const benchMessages = useMessages('bench');
+  const shipmentMessages = useMessages('shipments');
   const copy = benchMessages.parcel;
-  const plural = usePlural();
+  const [labelPrinted, setLabelPrinted] = useState(false);
   const apiClient = useApiClient();
   const documents = useBenchDocumentsQuery(workId);
   const [printError, setPrintError] = useState<string | null>(null);
@@ -173,7 +142,7 @@ export function BenchDocumentsPanel({
   const demoMode = useDemoMode();
   const write = useWriteAccess('bench:write', demoMode);
   const voidNotice =
-    replaceOutcome?.outcome === 'cancelled-not-replaced'
+    documents.data?.label.state !== 'voided' && replaceOutcome?.outcome === 'cancelled-not-replaced'
       ? replaceOutcome.voidState === 'confirmed'
         ? { title: copy.changeSize.voidTitle, body: copy.changeSize.voidBody }
         : {
@@ -188,19 +157,6 @@ export function BenchDocumentsPanel({
   const stationLabel = session.user?.packStationLabel ?? null;
 
   const data = documents.data;
-  const labelUnavailable = data?.label.state === 'unavailable';
-  // #3958 - a failed shipment is the carrier's to explain only on a route that
-  // buys a label. On a box the shop ships, or whose method nobody routed, no
-  // carrier was asked, so the route card below says what is true instead.
-  const routeCase = describeBenchLabelRoute(route);
-  const carrierAccountable = isCarrierAccountable(routeCase);
-  // F3/F4 is a fact about a FINISHED box. An open box with no label yet gets
-  // the neutral pending card below, never "this box cannot go out".
-  const unlabelled = labelUnavailable && closed && carrierAccountable;
-  const labelPending = labelUnavailable && !closed && carrierAccountable;
-  // Only asked for while this bench is actually looking at an unlabelled box.
-  const others = useBenchUnlabelledQuery({ enabled: unlabelled });
-
   const card: BenchDocumentCard | null = data === undefined ? null : describeBenchDocumentCard(data);
   const receiptMade = card?.kind === 'receipt-made' ? card : null;
   // Fetched as soon as the card offers the link, so "Open receipt" is a plain
@@ -214,14 +170,13 @@ export function BenchDocumentsPanel({
   if (data === undefined || card === null) return null;
 
   const label = data.label;
-  // No label to print, and the route has something true to say about why. The
-  // one route case it leaves to the blocks above is a label route whose label
-  // FAILED: that is the carrier's refusal, and F3/F4 already says so.
-  const showRouteCard =
-    label.state !== 'ready' &&
-    voidNotice === null &&
-    routeCase.kind !== 'unknown' &&
-    !(routeCase.kind === 'buys-label' && labelUnavailable);
+  // The same neutral input the order page's label card is fed from (#4320).
+  const labelInput = toBenchLabelCardInput({
+    label,
+    route,
+    closed,
+    role: toCardRole(session.user?.role),
+  });
 
   const print = (
     download: (id: string) => Promise<Blob>,
@@ -269,6 +224,7 @@ export function BenchDocumentsPanel({
       .downloadLabel(workId)
       .then((blob) => {
         if (!printBlob(blob)) setPrintError(copy.documents.printFailed);
+        else setLabelPrinted(true);
       })
       .catch(() => {
         if (onFailure) onFailure();
@@ -309,54 +265,6 @@ export function BenchDocumentsPanel({
         <div className="bench-documents__intro">
           <h3>{copy.documents.readyTitle}</h3>
           <p>{copy.documents.readyBody}</p>
-        </div>
-      ) : null}
-
-      {/* ── F3/F4 — packed, and it cannot go out. ─────────────────────────── */}
-      {unlabelled ? (
-        <div className="bench-documents__unlabelled" data-testid="bench-documents-unlabelled">
-          <p className="eyebrow">{copy.unlabelled.eyebrow}</p>
-          <h3 className="bench-documents__title">{copy.unlabelled.title}</h3>
-          <StatusBadge tone="error" withDot>
-            {copy.unlabelled.badge}
-          </StatusBadge>
-          {/* "Do not open it and do not check it again" — the box is correct;
-              only the label is outstanding. */}
-          <p>{plural(unitsPacked, copy.unlabelled.body)}</p>
-
-          <div className="bench-documents__carrier">
-            <h4>{copy.unlabelled.carrierHeading}</h4>
-            <p className="bench-documents__carrier-said">{describeCarrierRefusal(label)}</p>
-            <p>{copy.unlabelled.carrierReassurance}</p>
-          </div>
-
-          {/* No "try again" control here, and its absence is the decision.
-              A label that EXISTS is reported `ready`, where the Print control
-              re-fetches every time it is pressed — so a transient fetch failure
-              is already retried by pressing it again. This arm is reached only
-              when no label was ever produced, and buying one needs the address
-              and the box measurements, which are deliberately not on this
-              screen. A control wired to something that cannot succeed is worse
-              than none, so the panel names the owner instead. */}
-          <p className="bench-documents__not-retryable">
-            {copy.unlabelled.notRetryable}
-          </p>
-
-          <div className="bench-documents__dispatch">
-            <h4>{copy.unlabelled.dispatchTitle}</h4>
-            <p>{copy.unlabelled.dispatchBody}</p>
-            {/* One read, two audiences — which is what stops the bench and
-                dispatch disagreeing about a box on a floor. `here` is this box;
-                the rest of the list is what dispatch is looking at. */}
-            {others.data === undefined ? null : (
-              <StatusBadge tone="neutral">
-                {interpolate(copy.unlabelled.counts, {
-                  here: 1,
-                  inDispatch: Math.max(0, others.data.total - 1),
-                })}
-              </StatusBadge>
-            )}
-          </div>
         </div>
       ) : null}
 
@@ -402,69 +310,37 @@ export function BenchDocumentsPanel({
         })}
       </div>
 
-      {/* ── The label: on the box. Suppressed on a closed unlabelled box,
-             which has its own treatment above, and while the void notice is
-             up: an in-doubt void leaves the shipment row looking live, and a
-             Print control beside "do not use the old label" would contradict
-             it. On an OPEN box with no label yet, a neutral card keeps the
-             slot and the packer packing. ─────────────────────────────────── */}
-      {label.state === 'ready' && voidNotice === null ? (
-        <div
-          className="bench-documents__card bench-documents__label"
-          data-testid="bench-documents-label"
-        >
-          <StatusBadge tone="success" withDot>
-            {copy.documents.readyBadge}
-          </StatusBadge>
-          <span className="bench-documents__slot">{copy.documents.onLabel}</span>
-          <h3>{labelCardTitle(labelCarrierName(routeCase), benchMessages.documents.labelReady, copy.documents.labelTitle)}</h3>
-          {label.trackingNumber === null ? null : (
-            <p className="bench-documents__tracking">
-              {copy.documents.trackingLabel}: {label.trackingNumber}
-            </p>
-          )}
-          <p>{copy.documents.labelHint}</p>
-          <div className="bench-documents__actions">
-            <Button
-              tone="primary"
-              className="bench-documents__touch"
-              onClick={() => {
-                printLabel();
-              }}
-            >
-              {copy.documents.printLabelAction}
-            </Button>
-            {label.shipmentId !== null && write.visible ? (
-              <ReadOnlyLock active={write.demoReadOnly} message={demoReadOnlyActionMessage()}>
-                <Button
-                  tone="secondary"
-                  className="bench-documents__touch"
-                  disabled={write.demoReadOnly}
-                  onClick={() => {
-                    setChangeSizeOpen(true);
-                  }}
-                >
-                  {copy.documents.changeSizeAction}
-                </Button>
-              </ReadOnlyLock>
-            ) : null}
-          </div>
-        </div>
-      ) : labelPending ? (
-        <div
-          className="bench-documents__card bench-documents__label"
-          data-testid="bench-documents-label-pending"
-        >
-          <StatusBadge tone="neutral" withDot>
-            {copy.documents.labelPendingBadge}
-          </StatusBadge>
-          <span className="bench-documents__slot">{copy.documents.onLabel}</span>
-          <h3>{copy.documents.labelPendingTitle}</h3>
-          <p>{copy.documents.labelPendingBody}</p>
-        </div>
-      ) : showRouteCard ? (
-        renderRouteCard(routeCase, closed, benchMessages.labelRoute, copy.documents.onLabel)
-      ) : null}
+      {/* ── The label: on the box. One shared card (#4323) decides every state
+             from the same resolver the order page reads. ─────────────────── */}
+      <LabelCard
+        variant="bench"
+        input={labelInput}
+        failure={{
+          carrierMessage: label.carrierMessage,
+          providerCode: label.providerCode,
+          redacted: label.carrierMessageRedacted,
+        }}
+        connection={
+          labelInput.carrierName === null ? (
+            <span className="status-card__nochip">{shipmentMessages.labelCard.bench.noCarrierChip}</span>
+          ) : (
+            <span className="status-card__chip">{labelInput.carrierName}</span>
+          )
+        }
+        printed={labelPrinted}
+        onPrint={() => {
+          printLabel();
+        }}
+        changeSizeLabel={(label.parcelTemplates ?? []).length > 0 ? 'size' : 'dimensions'}
+        changeSizeDisabled={write.demoReadOnly}
+        onChangeSize={
+          label.shipmentId !== null && write.visible
+            ? () => {
+                setChangeSizeOpen(true);
+              }
+            : undefined
+        }
+      />
       </div>
 
       {/* The mockup's printer-binding line, made from the signed-in packer's
@@ -489,127 +365,8 @@ export function BenchDocumentsPanel({
         }}
       />
 
-      {unlabelled && card.kind === 'invoice-ready' ? (
-        <p className="bench-documents__invoice-still-fine">
-          {copy.unlabelled.invoiceStillFine}
-        </p>
-      ) : null}
     </section>
   );
-}
-
-/**
- * The label card when there is no label to print, in the words of its route
- * (#3958). No action on any arm: a packer cannot change routing, so the card
- * says what to do with the box and names the fix as an admin's.
- */
-function renderRouteCard(
-  routeCase: BenchLabelRouteCase,
-  closed: boolean,
-  copy: LabelRouteMessages,
-  onLabel: string
-): ReactNode {
-  const view = describeRouteCard(routeCase, closed, copy);
-  if (view === null) return null;
-  return (
-    <div
-      className="bench-documents__card bench-documents__label"
-      data-testid="bench-documents-label-route"
-      data-route={routeCase.kind}
-    >
-      <StatusBadge tone={view.tone} withDot>
-        {view.badge}
-      </StatusBadge>
-      <span className="bench-documents__slot">{onLabel}</span>
-      <h3>{view.title}</h3>
-      <p>{view.body}</p>
-    </div>
-  );
-}
-
-type LabelRouteMessages = ResolvedCopy<Messages['bench']>['labelRoute'];
-
-interface RouteCardView {
-  readonly tone: StatusBadgeTone;
-  readonly badge: string;
-  readonly title: string;
-  readonly body: string;
-}
-
-/**
- * An exhaustive switch rather than a lookup, so a fifth route case added to
- * `BenchLabelRouteCase` is a compile error here instead of a silent blank card.
- */
-function describeRouteCard(
-  routeCase: BenchLabelRouteCase,
-  closed: boolean,
-  copy: LabelRouteMessages
-): RouteCardView | null {
-  const method = (label: string | null): string => label ?? copy.methodFallback;
-
-  switch (routeCase.kind) {
-    case 'buys-label': {
-      const name = method(routeCase.methodLabel);
-      const carrier = routeCase.carrierName;
-      // A route whose carrier name could not be read still buys a label; the
-      // sentence then names OpenLinker as the buyer instead of a blank carrier.
-      const body = closed
-        ? carrier === null
-          ? interpolate(copy.buysLabelClosedBodyNoCarrier, { method: name })
-          : interpolate(copy.buysLabelClosedBody, { method: name, carrier })
-        : carrier === null
-          ? interpolate(copy.buysLabelBodyNoCarrier, { method: name })
-          : interpolate(copy.buysLabelBody, { method: name, carrier });
-      return {
-        tone: 'info',
-        badge: copy.buysLabelBadge,
-        title: closed ? copy.buysLabelClosedTitle : copy.buysLabelTitle,
-        body,
-      };
-    }
-    case 'carrier-off':
-      return {
-        tone: 'warning',
-        badge: copy.carrierOffBadge,
-        title:
-          routeCase.carrierName === null
-            ? copy.carrierOffTitleNoCarrier
-            : interpolate(copy.carrierOffTitle, { carrier: routeCase.carrierName }),
-        body: copy.carrierOffBody,
-      };
-    case 'shop-ships': {
-      const name = method(routeCase.methodLabel);
-      return {
-        tone: 'neutral',
-        badge: copy.shopShipsBadge,
-        title:
-          routeCase.shopName === null
-            ? interpolate(copy.shopShipsTitleNoShop, { method: name })
-            : interpolate(copy.shopShipsTitle, { shop: routeCase.shopName, method: name }),
-        body: copy.shopShipsBody,
-      };
-    }
-    case 'no-carrier':
-      return {
-        tone: 'warning',
-        badge: copy.noCarrierBadge,
-        title: interpolate(copy.noCarrierTitle, { method: method(routeCase.methodLabel) }),
-        body: copy.noCarrierBody,
-      };
-    case 'unknown':
-      return null;
-  }
-}
-
-/**
- * The ready label's heading. The routed connection's name is operator-typed
- * ("InPost"), so it can name whose label it is; without one the neutral
- * title stays, never the adapter key `Shipment.carrier` holds.
- */
-function labelCardTitle(carrierName: string | null, labelReady: string, fallback: string): string {
-  return carrierName === null
-    ? fallback
-    : interpolate(labelReady, { carrier: carrierName });
 }
 
 /** A document's title: its number when it has one, the generic name when not. */

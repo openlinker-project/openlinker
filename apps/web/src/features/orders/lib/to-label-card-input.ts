@@ -95,7 +95,7 @@ export function toOrderLabelCardInput(args: OrderLabelCardInputArgs): LabelCardI
     fromRule: order.deliveryResolution?.source === 'rule',
     dispatchedOutsideOl,
     closed: true,
-    parcel: null,
+    parcel: real?.parcel ?? null,
     voidOutcome: voidInDoubt ? 'in-doubt' : 'none',
     role: args.role,
   };

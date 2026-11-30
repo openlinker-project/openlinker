@@ -67,7 +67,7 @@ export interface LabelCardParcel {
   readonly lengthMm: number | null;
   readonly widthMm: number | null;
   readonly heightMm: number | null;
-  readonly weightG: number | null;
+  readonly weightGrams: number | null;
 }
 
 export interface LabelCardInput {
@@ -87,6 +87,8 @@ export interface LabelCardInput {
   readonly closed: boolean;
   readonly parcel: LabelCardParcel | null;
   readonly voidOutcome: LabelCardVoidOutcome;
+  /** Bench only: how far a pending label is. Decides the wording, never the stage. */
+  readonly pendingPhase?: 'awaiting-purchase' | 'purchasing' | null;
   readonly role: CardRole;
 }
 

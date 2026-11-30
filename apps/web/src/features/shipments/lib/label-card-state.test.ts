@@ -209,7 +209,7 @@ describe('resolveLabelCardState', () => {
       const state = resolveLabelCardState(
         input({
           pickupPoint: 'KRA01M',
-          parcel: { template: 'A', lengthMm: null, widthMm: null, heightMm: null, weightG: null },
+          parcel: { template: 'A', lengthMm: null, widthMm: null, heightMm: null, weightGrams: null },
         }),
       );
       expect(state.facts.destination).toBe('pickup');

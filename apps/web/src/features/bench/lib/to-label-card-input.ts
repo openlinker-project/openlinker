@@ -78,7 +78,9 @@ export function toBenchLabelCardInput(args: BenchLabelCardInputArgs): LabelCardI
     fromRule: route?.fromRule ?? false,
     dispatchedOutsideOl: false,
     closed: args.closed,
-    parcel: args.parcel ?? null,
+    parcel: args.parcel ?? label.parcel ?? null,
+    pendingPhase:
+      label.phase === 'awaiting-purchase' || label.phase === 'purchasing' ? label.phase : null,
     voidOutcome:
       label.state === 'voided' ? (label.voidState === 'in-doubt' ? 'in-doubt' : 'confirmed') : 'none',
     role: args.role,

@@ -270,6 +270,16 @@ export const benchDocumentsSchema = z.object({
       .nullish()
       .transform((value) => value ?? false),
     failedAt: nullableString,
+    parcel: z
+      .object({
+        template: nullableString,
+        lengthMm: z.number().nullish().transform((v) => v ?? null),
+        widthMm: z.number().nullish().transform((v) => v ?? null),
+        heightMm: z.number().nullish().transform((v) => v ?? null),
+        weightGrams: z.number().nullish().transform((v) => v ?? null),
+      })
+      .nullish()
+      .transform((v) => v ?? null),
     // `pending` only: whether auto-dispatch has started buying (#4333).
     phase: nullableString.optional(),
     // `voided` only: `in-doubt` when the carrier never confirmed it (#4334).
