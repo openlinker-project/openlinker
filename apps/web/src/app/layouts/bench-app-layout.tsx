@@ -63,6 +63,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { useSession } from '../../shared/auth/use-session';
 import { useMessages } from '../../shared/i18n';
 import { useDensity } from '../../shared/ui/density-toggle';
+import { GiftsGuide, GiftsGuideMenuItem } from '../../features/gifts';
 import { DropdownMenuItem } from '../../shared/ui/dropdown-menu';
 import { useToast } from '../../shared/ui/toast-provider';
 import { DashboardGlow } from '../dashboard-glow';
@@ -150,15 +151,20 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
             setQueueDrawerOpen(true);
           }
         : undefined,
-    menuExtra: staff
-      ? (): ReactElement => (
+    // The gifts guide used to sit in the page header; the header is gone, so it
+    // lives in the account menu (#4344).
+    menuExtra: (): ReactElement => (
+      <>
+        <GiftsGuideMenuItem variant="bench" />
+        {staff ? (
           <DropdownMenuItem onSelect={leave.requestLeave}>{benchCopy.leave.back}</DropdownMenuItem>
-        )
-      : undefined,
+        ) : null}
+      </>
+    ),
   };
 
   return (
-    <>
+    <GiftsGuide variant="bench">
       {/* The brand light behind the bench; it settles on a closed parcel. */}
       <DashboardGlow closed={parcelClosed} />
       <div className="shell shell--no-sidebar shell--bench">
@@ -174,6 +180,6 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
         </div>
       </div>
       {leave.dialog}
-    </>
+    </GiftsGuide>
   );
 }
