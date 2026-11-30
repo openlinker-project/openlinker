@@ -463,7 +463,7 @@ describe('OrderHoldService', () => {
       });
 
       expect(emission.emit).toHaveBeenCalledTimes(1);
-      const call = emission.emit.mock.calls[0][0];
+      const call = (emission.emit.mock.calls[0] as [{ trigger: string; facts: { holdReason: string; subjectId: string } }])[0];
       expect(call.trigger).toBe('order.hold.placed');
       expect(call.facts.holdReason).toBe('stock-shortfall');
       expect(call.facts.subjectId).toBe('ol_order_1');
@@ -481,7 +481,9 @@ describe('OrderHoldService', () => {
       });
 
       expect(emission.emit).toHaveBeenCalledTimes(1);
-      expect(emission.emit.mock.calls[0][0].trigger).toBe('order.hold.released');
+      expect((emission.emit.mock.calls[0] as [{ trigger: string }])[0].trigger).toBe(
+        'order.hold.released'
+      );
     });
 
     it('should not fail the hold when the emission throws', async () => {

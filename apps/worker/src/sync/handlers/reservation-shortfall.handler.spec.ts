@@ -97,7 +97,11 @@ describe('ReservationShortfallHandler', () => {
       await handler.execute(job());
 
       expect(emission.emit).toHaveBeenCalledTimes(1);
-      const call = emission.emit.mock.calls[0][0];
+      const call = (
+        emission.emit.mock.calls[0] as [
+          { trigger: string; facts: { subjectId: string; occurredAt: Date } },
+        ]
+      )[0];
       expect(call.trigger).toBe('inventory.reservation_shortfall');
       expect(call.facts.subjectId).toBe('ol_order_1');
       expect(call.facts.occurredAt).toBe(OPENED_AT);

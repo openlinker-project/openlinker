@@ -290,7 +290,7 @@ describe('AutomationTriggerDeadlineSweepHandler', () => {
 
       await handler.execute(makeJob());
 
-      expect(holds.listOpenHoldsPlacedBefore.mock.calls[0][2]).toEqual({
+      expect((holds.listOpenHoldsPlacedBefore.mock.calls[0] as unknown[])[2]).toEqual({
         offset: 200,
         sourceConnectionId: 'conn-1',
       });

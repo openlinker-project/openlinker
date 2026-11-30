@@ -39,7 +39,7 @@ import {
 } from '@openlinker/core/automation';
 import { Logger } from '@openlinker/shared/logging';
 import { buildOrderAutomationFacts } from '../../domain/order-automation-facts-projection';
-import type { OrderRecordRepositoryPort } from '../../domain/ports/order-record-repository.port';
+import { OrderRecordRepositoryPort } from '../../domain/ports/order-record-repository.port';
 import { ORDER_CANCELLED_HOLD_RELEASE_NOTE } from '../../domain/types/order-cancel.types';
 import type { OrderHold } from '../../domain/entities/order-hold.entity';
 import { HoldReleaseNotPermittedError } from '../../domain/exceptions/hold-release-not-permitted.error';
