@@ -286,7 +286,7 @@ export class SendEmailExecutorService implements AutomationActionExecutorPort {
       orderDispatchBy: formatMergeDate(record?.dispatchByAt),
       buyerName: record?.buyerName,
       shipmentTracking,
-      holdReason: input.facts.holdReason,
+      holdReason: input.facts.holdReason ?? undefined,
       ruleName: input.rule.name,
     };
   }

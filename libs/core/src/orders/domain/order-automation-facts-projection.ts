@@ -37,6 +37,7 @@
  * @see docs/specs/product-spec-oms-wave2-operator-experience.md §5.5
  */
 import type { AutomationSubjectFacts } from '@openlinker/core/automation';
+import type { HoldReason } from '@openlinker/core/order-lifecycle';
 
 import type { OrderRecord } from './entities/order-record.entity';
 
@@ -51,6 +52,8 @@ export function readSnapshotCountry(snapshot: Record<string, unknown>): string |
 /**
  * Project one order record onto the automation facts vocabulary.
  *
+ * @param holdReason the open hold's reason as the CALLER read it from the hold
+ * service, `null` when it looked and none is open, omitted when it did not look.
  * @param occurredAt when the triggering fact occurred. Required and explicit:
  * it is the retroactivity floor's input (spec §5.2), and it is a property of the
  * EVENT rather than of the order — the packed emission passes the pack instant,
@@ -60,7 +63,8 @@ export function readSnapshotCountry(snapshot: Record<string, unknown>): string |
  */
 export function buildOrderAutomationFacts(
   record: OrderRecord,
-  occurredAt: Date | undefined
+  occurredAt: Date | undefined,
+  holdReason?: HoldReason | null
 ): AutomationSubjectFacts {
   return {
     subjectKind: 'order',
@@ -73,5 +77,9 @@ export function buildOrderAutomationFacts(
     // unknown-handling contract is written against `undefined`.
     totalGross: record.totalAmount ?? undefined,
     currency: record.currency ?? undefined,
+    // Passed through as given: `undefined` = the caller did not look, `null` = it
+    // looked and there is no open hold (#4411). Never read from
+    // `order_records.activeHoldReason`, a display cache no gate may read (#2341).
+    ...(holdReason === undefined ? {} : { holdReason }),
   };
 }

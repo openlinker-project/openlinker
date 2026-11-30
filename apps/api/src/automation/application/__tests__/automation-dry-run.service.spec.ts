@@ -9,7 +9,7 @@
  */
 import { NotFoundException } from '@nestjs/common';
 import { AutomationRule, type IAutomationRulesService } from '@openlinker/core/automation';
-import type { IOrderRecordService } from '@openlinker/core/orders';
+import type { IOrderHoldService, IOrderRecordService } from '@openlinker/core/orders';
 import { OrderRecord } from '@openlinker/core/orders';
 
 import { AutomationDryRunService } from '../automation-dry-run.service';
@@ -80,6 +80,7 @@ describe('AutomationDryRunService', () => {
   let rules: jest.Mocked<IAutomationRulesService>;
   let orders: jest.Mocked<IOrderRecordService>;
   let service: AutomationDryRunService;
+  let holds: jest.Mocked<IOrderHoldService>;
 
   beforeEach(() => {
     rules = {
@@ -95,7 +96,8 @@ describe('AutomationDryRunService', () => {
     orders = {
       getOrderRecord: jest.fn().mockResolvedValue(order()),
     } as unknown as jest.Mocked<IOrderRecordService>;
-    service = new AutomationDryRunService(rules, orders);
+    holds = { getOpenHold: jest.fn().mockResolvedValue(null) } as unknown as jest.Mocked<IOrderHoldService>;
+    service = new AutomationDryRunService(rules, orders, holds);
   });
 
   it('should write nothing when previewing a saved rule', async () => {
@@ -186,6 +188,50 @@ describe('AutomationDryRunService', () => {
       await expect(
         service.evaluate({ orderId: 'ol_order_1', ruleId: 'missing', draft }),
       ).rejects.toBeDefined();
+    });
+  });
+
+  describe('the hold reason fact (#4411)', () => {
+    const holdRule = (): AutomationRule =>
+      new AutomationRule(
+        'rule-h',
+        'Held for review',
+        'order.hold.placed',
+        {},
+        [{ field: 'holdReason', op: 'eq', value: 'payment-review' }] as never,
+        [EMAIL_STEP] as never,
+        'hash-h',
+        true,
+        new Date('2026-01-01'),
+        null,
+        null,
+        null,
+        new Date('2026-01-01'),
+        new Date('2026-01-01')
+      );
+
+    it('should read the open hold through the hold service and match its reason', async () => {
+      const subject = holdRule();
+      rules.getRule.mockResolvedValue(subject);
+      rules.listRulesByTrigger.mockResolvedValue([subject]);
+      holds.getOpenHold.mockResolvedValue({ reason: 'payment-review' } as never);
+
+      const result = await service.evaluate({ orderId: 'ol_order_1', ruleId: 'rule-h' });
+
+      expect(holds.getOpenHold).toHaveBeenCalledWith('ol_order_1');
+      expect(result.verdicts[0].matches).toBe(true);
+    });
+
+    it('should read an unheld order as NOT met, not unknown', async () => {
+      const subject = holdRule();
+      rules.getRule.mockResolvedValue(subject);
+      rules.listRulesByTrigger.mockResolvedValue([subject]);
+      holds.getOpenHold.mockResolvedValue(null);
+
+      const result = await service.evaluate({ orderId: 'ol_order_1', ruleId: 'rule-h' });
+
+      expect(result.verdicts[0].matches).toBe(false);
+      expect(result.verdicts[0].nonFiringReason).not.toBe('condition-fact-unknown');
     });
   });
 

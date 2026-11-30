@@ -63,8 +63,10 @@ import {
   type IAutomationRulesService,
 } from '@openlinker/core/automation';
 import {
+  ORDER_HOLD_SERVICE_TOKEN,
   ORDER_RECORD_SERVICE_TOKEN,
   buildOrderAutomationFacts,
+  type IOrderHoldService,
   type IOrderRecordService,
 } from '@openlinker/core/orders';
 
@@ -84,7 +86,9 @@ export class AutomationDryRunService implements IAutomationDryRunService {
     @Inject(AUTOMATION_RULES_SERVICE_TOKEN)
     private readonly rules: IAutomationRulesService,
     @Inject(ORDER_RECORD_SERVICE_TOKEN)
-    private readonly orders: IOrderRecordService
+    private readonly orders: IOrderRecordService,
+    @Inject(ORDER_HOLD_SERVICE_TOKEN)
+    private readonly holds: IOrderHoldService
   ) {}
 
   async evaluate(input: AutomationDryRunInput): Promise<AutomationDryRunResult> {
@@ -102,7 +106,14 @@ export class AutomationDryRunService implements IAutomationDryRunService {
     // (WooCommerce, #2097) — absent it entirely, the floor could not be cleared
     // and every verdict would read `fact-time-unknown`, which tells the operator
     // about OUR ingestion rather than about their rule.
-    const facts = buildOrderAutomationFacts(record, record.placedAt ?? record.createdAt);
+    // The open hold is read through the hold service, never from the display
+    // cache `order_records.activeHoldReason` (#2341): `null` = looked, none open.
+    const openHold = await this.holds.getOpenHold(input.orderId);
+    const facts = buildOrderAutomationFacts(
+      record,
+      record.placedAt ?? record.createdAt,
+      openHold?.reason ?? null
+    );
 
     // Every rule scoped to the trigger, plus the subject when it is not one of
     // them (a draft, or a saved rule that is somehow absent from the read).
