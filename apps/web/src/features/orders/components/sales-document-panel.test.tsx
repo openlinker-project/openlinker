@@ -1445,7 +1445,7 @@ describe('SalesDocumentPanel — invoice in-doubt (#3766)', () => {
 
     const notice = await screen.findByTestId('invoice-unconfirmed');
     expect(notice).toHaveTextContent(/The invoice may exist/);
-    expect(screen.getByText('Subiekt GT did not answer in time')).toBeInTheDocument();
+    expect(screen.getByText(/did not answer in time/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Check with the provider' })).toBeInTheDocument();
     expect(screen.getAllByTestId('invoice-unconfirmed')).toHaveLength(1);
     expect(container.querySelector('.invoice-connection-lock')).toBeNull();

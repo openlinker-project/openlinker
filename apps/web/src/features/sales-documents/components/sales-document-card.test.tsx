@@ -1,7 +1,8 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { renderWithProviders } from '../../../test/test-utils';
 import type { SalesDocumentCardInput } from '../lib/sales-document-card-state.types';
 import { SalesDocumentCard } from './sales-document-card';
 
@@ -31,8 +32,8 @@ function input(over: Partial<SalesDocumentCardInput> = {}): SalesDocumentCardInp
   };
 }
 
-const bench = (over: Partial<SalesDocumentCardInput>, props = {}): ReturnType<typeof render> =>
-  render(<SalesDocumentCard variant="bench" input={input(over)} {...props} />);
+const bench = (over: Partial<SalesDocumentCardInput>, props = {}): ReturnType<typeof renderWithProviders> =>
+  renderWithProviders(<SalesDocumentCard variant="bench" input={input(over)} {...props} />);
 
 const card = (): HTMLElement => screen.getByTestId('sales-document-card-bench');
 
@@ -202,8 +203,8 @@ describe('SalesDocumentCard, panel variant', () => {
   const panel = (
     over: Partial<SalesDocumentCardInput>,
     props: Record<string, unknown> = {},
-  ): ReturnType<typeof render> =>
-    render(
+  ): ReturnType<typeof renderWithProviders> =>
+    renderWithProviders(
       <SalesDocumentCard
         variant="panel"
         input={input({ surface: 'order', role: 'operator', ...over })}

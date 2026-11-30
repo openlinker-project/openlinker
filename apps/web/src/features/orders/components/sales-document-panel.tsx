@@ -478,6 +478,20 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
     }
   }, [contendedAt, fiscalWorkOutstanding, progressUpdatedAt]);
 
+  // ── Invoicing connection resolution (verbatim from the pre-#2160 panel) ──
+  // Resolved BEFORE the early returns below: `usePlatform` is a hook, and a hook
+  // that only runs once the connections have loaded changes the hook order
+  // between the loading render and the loaded one.
+  const lock = invoice ? resolveIssuingConnection(invoice, allConnections) : null;
+  const issuableConnection = invoice
+    ? null
+    : resolveIssuableConnection(invoicingConnections, pickedConnectionId);
+  const invoicingConnection = lock ? lock.connection : issuableConnection;
+  const platform = usePlatform(invoicingConnection?.platformType);
+  const InvoiceDetailSection = platform?.invoiceDetailSection ?? null;
+  const InvoiceCorrectionFlow = platform?.invoiceCorrectionFlow ?? null;
+  const InvoiceIssueOptions = platform?.invoiceIssueOptions ?? null;
+
   // Loading skeleton while connections settle, sized to match the loaded
   // panel's header + one body row so the section never changes height when
   // the real content arrives (#2562).
@@ -528,17 +542,6 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
       contended ||
       fiscalProgress === 'stalled');
   const showEmptyState = !showInvoiceSlot && !showFiscalSlot;
-
-  // ── Invoicing connection resolution (verbatim from the pre-#2160 panel) ──
-  const lock = invoice ? resolveIssuingConnection(invoice, allConnections) : null;
-  const issuableConnection = invoice
-    ? null
-    : resolveIssuableConnection(invoicingConnections, pickedConnectionId);
-  const invoicingConnection = lock ? lock.connection : issuableConnection;
-  const platform = usePlatform(invoicingConnection?.platformType);
-  const InvoiceDetailSection = platform?.invoiceDetailSection ?? null;
-  const InvoiceCorrectionFlow = platform?.invoiceCorrectionFlow ?? null;
-  const InvoiceIssueOptions = platform?.invoiceIssueOptions ?? null;
 
   const showConnectionPicker = !invoice && invoicingConnections.length > 1;
   const requiresConnectionPick = showConnectionPicker && issuableConnection === null;

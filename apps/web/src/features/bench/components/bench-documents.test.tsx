@@ -125,12 +125,20 @@ function mount(
   };
 }
 
+/** The invoice's own card: the label card has a Print control of its own. */
+const findInvoicePrint = async (): Promise<HTMLElement> =>
+  within(await screen.findByTestId('sales-document-card-bench')).findByRole('button', {
+    name: 'Print',
+  });
+const queryInvoicePrint = (): HTMLElement | null =>
+  within(screen.getByTestId('sales-document-card-bench')).queryByRole('button', { name: 'Print' });
+
 describe('BenchDocumentsPanel (#2418)', () => {
   // ── F1 ──────────────────────────────────────────────────────────────────
   it('should offer only to print the two papers, and never to make one', async () => {
     mount();
 
-    expect(await screen.findByRole('button', { name: /print invoice/i })).toBeInTheDocument();
+    expect(await findInvoicePrint()).toBeInTheDocument();
     expect(
       within(screen.getByTestId('label-card-bench')).getByRole('button', { name: 'Print' }),
     ).toBeInTheDocument();
@@ -258,7 +266,7 @@ describe('BenchDocumentsPanel (#2418)', () => {
   it('should still offer the invoice for inside the box while the label is outstanding', async () => {
     mount({ label: failedLabel() }, CLOSED);
 
-    expect(await screen.findByRole('button', { name: /print invoice/i })).toBeInTheDocument();
+    expect(await findInvoicePrint()).toBeInTheDocument();
   });
 
   it('should show a label still being bought as pending, never as a refusal', async () => {
@@ -295,7 +303,7 @@ describe('BenchDocumentsPanel (#2418)', () => {
   it('renders no camera control at all', async () => {
     mount();
 
-    await screen.findByRole('button', { name: 'Print invoice' });
+    await findInvoicePrint();
     expect(screen.queryByRole('button', { name: /camera/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/camera/i)).not.toBeInTheDocument();
   });
@@ -320,7 +328,7 @@ describe('BenchDocumentsPanel (#2418)', () => {
     it('should render nothing when the packer has no station label set', async () => {
       mount({}, { packStationLabel: null });
 
-      await screen.findByRole('button', { name: 'Print invoice' });
+      await findInvoicePrint();
       expect(screen.queryByTestId('bench-documents-printer')).not.toBeInTheDocument();
       expect(screen.queryByText(/printing to/i)).not.toBeInTheDocument();
     });
@@ -521,7 +529,7 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
 
     expect(await screen.findByText(title)).toBeInTheDocument();
     expect(screen.queryByText(/Keep packing/i)).toBeNull();
-    expect(screen.queryByRole('button', { name: /print invoice/i })).toBeNull();
+    expect(queryInvoicePrint()).toBeNull();
   });
 
   it('should render an issued printable invoice with its number and a Print control', async () => {
@@ -530,7 +538,7 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
     const c = await card();
     expect(within(c).getByText('FV/2026/09/0412')).toBeInTheDocument();
     expect(within(c).getByText(/Goes INSIDE the box/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /print invoice/i })).toBeInTheDocument();
+    expect(queryInvoicePrint()).toBeInTheDocument();
   });
 
   it('should show the KSeF number under an issued invoice, and hold printing until KSeF accepts it', async () => {
@@ -542,7 +550,7 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
 
     mount(withDocument(invoiceDoc({ printable: false, regulatoryStatus: 'submitted' })));
     expect(await screen.findByText(/waiting for KSeF/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /print invoice/i })).toBeNull();
+    expect(queryInvoicePrint()).toBeNull();
   });
 
   describe('an invoice the authority links to instead of rendering (#3649)', () => {
@@ -574,7 +582,7 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
     it('should keep offering Print for a provider that renders (inFakt, Subiekt)', async () => {
       mount(withDocument(invoiceDoc({ printable: true, verificationUrl: null })));
 
-      expect(await screen.findByRole('button', { name: /print invoice/i })).toBeInTheDocument();
+      expect(await findInvoicePrint()).toBeInTheDocument();
       expect(screen.queryByRole('link', { name: 'Open the invoice online' })).toBeNull();
     });
 
@@ -584,7 +592,7 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
         .fn()
         .mockRejectedValue(new ApiError('conflict', 409, null));
 
-      const button = await screen.findByRole('button', { name: /print invoice/i });
+      const button = await findInvoicePrint();
       act(() => {
         button.click();
       });
@@ -599,7 +607,7 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
       const { apiClient } = mount(withDocument(invoiceDoc()));
       apiClient.bench.downloadInvoice = vi.fn().mockRejectedValue(new ApiError('boom', 500, null));
 
-      const button = await screen.findByRole('button', { name: /print invoice/i });
+      const button = await findInvoicePrint();
       act(() => {
         button.click();
       });
