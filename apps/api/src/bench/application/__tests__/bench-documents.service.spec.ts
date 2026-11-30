@@ -310,7 +310,7 @@ describe('BenchDocumentsService - the label (#4333, #4334)', () => {
     return new BenchDocumentsService(
       {} as BenchExecutorResolver,
       {} as IFulfillmentWorklistService,
-      {} as IInvoiceService,
+      { getLatestIssuedInvoiceForOrder: jest.fn().mockResolvedValue(null) } as unknown as IInvoiceService,
       {
         getAdapter: jest.fn().mockResolvedValue({
           connection: { config: { autoDispatch: { enabled: opts.autoDispatch ?? false } } },

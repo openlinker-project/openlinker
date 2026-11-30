@@ -434,6 +434,7 @@ describe('BenchDocumentsController — receipt (#3646)', () => {
       status: 'registered',
       failureMode: null,
       clearanceReference: null,
+      regulatoryStatus: null,
       documentNumber: '16240',
       completedAt: '2026-09-30T09:00:00.000Z',
       printable: false,

@@ -296,7 +296,7 @@ describe('Change size (#3655)', () => {
     const user = userEvent.setup();
     mount(() => Promise.resolve({ ...REPLACED, keptTemplate: 'small' }));
     await user.click(await screen.findByRole('button', { name: /change (size|dimensions)/i }));
-    await user.click(screen.getByRole('button', { name: /weight only/i }));
+    await user.click(screen.getByRole('radio', { name: /weight only/i }));
     await user.type(screen.getByLabelText(/weight \(kg\)/i), '2');
     await submit(user);
 
