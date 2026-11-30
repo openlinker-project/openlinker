@@ -98,6 +98,15 @@ export const SHIPPING_METHOD_LABEL: Record<ShippingMethod, string> = labelGetter
  */
 export const REDACTED_ERROR_MESSAGE = 'Details hidden for this role.';
 
+/** Mirror of the BE `ShipmentParcelResponseDto` (mm / g, carrier size code). */
+export interface ShipmentParcel {
+  template: string | null;
+  lengthMm: number | null;
+  widthMm: number | null;
+  heightMm: number | null;
+  weightGrams: number | null;
+}
+
 export interface Shipment {
   id: string;
   orderId: string;
@@ -138,6 +147,23 @@ export interface Shipment {
   deliveredAt: string | null;
   cancelledAt: string | null;
   failedAt: string | null;
+  /**
+   * When a void the carrier did not confirm was recorded (#4334). Optional
+   * until the backend sends it: absent reads as "no in-doubt void".
+   */
+  voidInDoubtAt?: string | null;
+  /**
+   * The carrier service the label was bought with (#4337), e.g. an InPost ShipX
+   * service code. `null`/absent when not stored.
+   */
+  serviceCode?: string | null;
+  /** Cash on delivery the label was bought with (#4337); `null` when none. */
+  cashOnDelivery?: { amount: number; currency: string } | null;
+  /**
+   * The parcel the label was bought with (#4336). `null` for a shipment created
+   * before it was stored; absent on an older API.
+   */
+  parcel?: ShipmentParcel | null;
   errorMessage: string | null;
   createdAt: string;
   updatedAt: string;

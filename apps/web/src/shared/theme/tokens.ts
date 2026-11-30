@@ -61,6 +61,8 @@ export const tokens = {
 
   // ── Shadows ─────────────────────────────────────────────────────
   'shadow-xs': 'var(--shadow-xs)',
+  'ring-hairline': 'var(--ring-hairline)',
+  'elev-1': 'var(--elev-1)',
   'shadow-sm': 'var(--shadow-sm)',
   'shadow-md': 'var(--shadow-md)',
   'shadow-lg': 'var(--shadow-lg)',
@@ -97,8 +99,6 @@ export const tokens = {
   'bg-selected': 'var(--bg-selected)',
   'ink': 'var(--ink)',
   'on-ink': 'var(--on-ink)',
-  'ring-hairline': 'var(--ring-hairline)',
-  'elev-1': 'var(--elev-1)',
   'elev-2': 'var(--elev-2)',
   'elev-3': 'var(--elev-3)',
   'overlay-scrim': 'var(--overlay-scrim)',

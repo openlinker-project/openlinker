@@ -489,13 +489,16 @@ export class BenchDocumentsController {
               kind: document.kind,
               recordId: document.recordId,
               connectionId: document.connectionId,
-              platformType: document.kind === 'fiscal-receipt' ? document.platformType : null,
+              platformType: document.platformType,
               status: document.status,
               failureMode: document.failureMode,
               documentNumber:
                 document.kind === 'fiscal-receipt'
                   ? document.documentReference
                   : document.documentNumber,
+              clearanceReference:
+                document.kind === 'invoice' ? document.clearanceReference : null,
+              regulatoryStatus: document.kind === 'invoice' ? document.regulatoryStatus : null,
               completedAt: document.completedAt,
               printable: document.kind === 'invoice' ? document.printable : false,
               verificationUrl: document.kind === 'invoice' ? document.verificationUrl : null,
@@ -516,9 +519,14 @@ export class BenchDocumentsController {
       unresolvedReason: view.noDocument?.unresolvedReason ?? null,
       label: {
         state: label.state,
-        shipmentId: label.state === 'none' ? null : label.shipmentId,
-        carrier: label.state === 'none' ? null : label.carrier,
-        trackingNumber: label.state === 'ready' ? label.trackingNumber : null,
+        shipmentId: label.state === 'none' || label.state === 'pending' ? null : label.shipmentId,
+        carrier: label.state === 'none' || label.state === 'voided' ? null : label.carrier,
+        trackingNumber:
+          label.state === 'ready' || label.state === 'voided' ? label.trackingNumber : null,
+        phase: label.state === 'pending' ? label.phase : null,
+        voidState: label.state === 'voided' ? label.voidState : null,
+        parcel: label.state === 'ready' ? label.parcel : null,
+        parcelTemplates: label.state === 'ready' ? [...label.parcelTemplates] : [],
         providerCode: label.state === 'unavailable' ? label.providerCode : null,
         carrierMessage: label.state === 'unavailable' ? label.carrierMessage : null,
         carrierMessageRedacted:

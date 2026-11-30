@@ -323,6 +323,19 @@ describe('ShipmentDispatchService', () => {
     repository.update.mockResolvedValue(makeShipment({ status: 'generated', providerShipmentId: 'shipx-1' }));
   }
 
+  describe('the parcel is stored on the shipment (#4336)', () => {
+    it.each([
+      [{ template: 'medium' }],
+      [{ dimensions: { length: 380, width: 190, height: 640 }, weightGrams: 2500 }],
+    ])('should pass the parcel (%#) to create so it is persisted', async (parcel) => {
+      arrangeOlManagedCarrierHappyPath();
+
+      await service.dispatch(makeInput({ parcel }));
+
+      expect(repository.create).toHaveBeenCalledWith(expect.objectContaining({ parcel }));
+    });
+  });
+
   describe('hold dispatch gate (#2339)', () => {
     const openHold = { id: 'hold-1', reason: 'fraud-review' } as unknown as OrderHold;
 
@@ -1201,7 +1214,8 @@ describe('ShipmentDispatchService', () => {
       repository.findActiveByOrderId.mockResolvedValue(null); // `failed` is terminal
       repository.findBranchOneByOrderAndConnection.mockResolvedValue(priorRow);
       repository.update.mockImplementation((id, patch) =>
-        Promise.resolve(makeShipment({ id, ...patch })),
+        // `patch.parcel` is the dispatch shape, `Shipment.parcel` the stored record.
+        Promise.resolve(makeShipment({ id, ...patch, parcel: undefined })),
       );
       return priorRow;
     }

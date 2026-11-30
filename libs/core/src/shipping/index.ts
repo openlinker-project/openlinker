@@ -104,6 +104,7 @@ export type {
   ShipmentParcel,
   ShipmentDimensions,
 } from './domain/types/shipment-parcel.types';
+export type { ShipmentParcelRecord } from './domain/types/shipment-parcel-record.types';
 export type { ShipmentCod } from './domain/types/shipment-cod.types';
 export type { ShipmentInsuredValue } from './domain/types/shipment-insured-value.types';
 

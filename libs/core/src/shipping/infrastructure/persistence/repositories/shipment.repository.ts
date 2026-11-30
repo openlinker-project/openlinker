@@ -29,6 +29,11 @@ import {
 import { formatInternalId } from '@openlinker/core/identifier-mapping';
 
 import { Shipment } from '../../../domain/entities/shipment.entity';
+import {
+  toShipmentParcelRecord,
+  type ShipmentParcelRecord,
+} from '../../../domain/types/shipment-parcel-record.types';
+import type { ShipmentParcel } from '../../../domain/types/shipment-parcel.types';
 import { ShipmentNotFoundException } from '../../../domain/exceptions/shipment-not-found.exception';
 import type { ShipmentRepositoryPort } from '../../../domain/ports/shipment-repository.port';
 import {
@@ -383,6 +388,7 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     entity.providerShipmentId = null;
     entity.paczkomatId = input.paczkomatId ?? null;
     entity.sourceDeliveryMethodId = input.sourceDeliveryMethodId ?? null;
+    Object.assign(entity, this.parcelColumns(input.parcel));
     entity.trackingNumber = input.trackingNumber ?? null;
     entity.labelPdfRef = null;
     entity.dispatchedAt = input.dispatchedAt ?? null;
@@ -484,6 +490,8 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     if (patch.deliveredAt !== undefined) payload.deliveredAt = patch.deliveredAt;
     if (patch.cancelledAt !== undefined) payload.cancelledAt = patch.cancelledAt;
     if (patch.failedAt !== undefined) payload.failedAt = patch.failedAt;
+    if (patch.parcel !== undefined) Object.assign(payload, this.parcelColumns(patch.parcel));
+    if (patch.voidInDoubtAt !== undefined) payload.voidInDoubtAt = patch.voidInDoubtAt;
     if (patch.errorMessage !== undefined) payload.errorMessage = patch.errorMessage;
     if (patch.carrier !== undefined) payload.carrier = patch.carrier;
     if (patch.providerCode !== undefined) payload.providerCode = patch.providerCode;
@@ -518,7 +526,36 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
       entity.fulfillmentWorkId,
       this.toWaybillRelayFailure(entity),
       this.toDeliveredRelayState(entity),
+      entity.voidInDoubtAt,
+      this.toParcelRecord(entity),
     );
+  }
+
+  private parcelColumns(
+    parcel: ShipmentParcel | null | undefined,
+  ): Pick<
+    ShipmentOrmEntity,
+    'parcelTemplate' | 'parcelLengthMm' | 'parcelWidthMm' | 'parcelHeightMm' | 'parcelWeightGrams'
+  > {
+    const record = toShipmentParcelRecord(parcel);
+    return {
+      parcelTemplate: record?.template ?? null,
+      parcelLengthMm: record?.lengthMm ?? null,
+      parcelWidthMm: record?.widthMm ?? null,
+      parcelHeightMm: record?.heightMm ?? null,
+      parcelWeightGrams: record?.weightGrams ?? null,
+    };
+  }
+
+  private toParcelRecord(entity: ShipmentOrmEntity): ShipmentParcelRecord | null {
+    const record: ShipmentParcelRecord = {
+      template: entity.parcelTemplate ?? null,
+      lengthMm: entity.parcelLengthMm ?? null,
+      widthMm: entity.parcelWidthMm ?? null,
+      heightMm: entity.parcelHeightMm ?? null,
+      weightGrams: entity.parcelWeightGrams ?? null,
+    };
+    return Object.values(record).every((value) => value === null) ? null : record;
   }
 
   private toDeliveredRelayState(entity: ShipmentOrmEntity): DeliveredRelayState {

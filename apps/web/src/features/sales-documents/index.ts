@@ -65,3 +65,31 @@ export type {
 // #3584 — batch issuing screen (mockup M15) and the one spelling of its URL.
 export { SalesDocumentBatchScreen } from './components/sales-document-batch-screen';
 export { BATCH_SCREEN_ROUTE_PATH, batchScreenPath } from './lib/batch-screen-path';
+
+// #4321 - the one resolver every sales document card reads (bench and order detail).
+export { resolveSalesDocumentCardState } from './lib/sales-document-card-state';
+export {
+  KsefRailStepValues,
+  SalesDocumentCardActionIdValues,
+  SalesDocumentCardStageValues,
+} from './lib/sales-document-card-state.types';
+export type {
+  DocumentCardTone,
+  KsefRailStep,
+  ReceiptHandoverState,
+  ReceiptLinkReading,
+  SalesDocumentCardAction,
+  SalesDocumentCardActionId,
+  SalesDocumentCardCallout,
+  SalesDocumentCardFacts,
+  SalesDocumentCardInput,
+  SalesDocumentCardKind,
+  SalesDocumentCardRail,
+  SalesDocumentCardStage,
+  SalesDocumentCardState,
+  SalesDocumentCardStatus,
+  SalesDocumentRegulatoryStatus,
+} from './lib/sales-document-card-state.types';
+export { isKsefPlatform, toRegulatoryStatus } from './lib/regulatory-status';
+export { SalesDocumentCard } from './components/sales-document-card';
+export type { SalesDocumentCardProps } from './components/sales-document-card';

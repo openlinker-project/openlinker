@@ -33,6 +33,7 @@ import type { RefinementCtx, ZodType } from 'zod';
 import type { ApiRequest, PluginApiNamespaces } from '../../app/api/api-client';
 import type { GroupRoleGate } from '../../app/nav-registry.types';
 import type { Connection } from '../../features/connections/api/connections.types';
+import type { Shipment } from '../../features/shipments';
 import type { EditConnectionFormValues } from '../../features/connections/components/edit-connection.schema';
 import type {
   CorrectionSuggestedLine,
@@ -679,6 +680,20 @@ export interface OfferAccountRefusalCopy {
  * `usePlatform(connection.platformType)`. Absent ⇒ no provider region renders.
  * Reused by the order panel, the list-row affordances, and the detail page.
  */
+/**
+ * Props the per-carrier shipment details section receives (#4326).
+ *
+ * Content-only, the `invoiceDetailSection` pattern: the host keeps the card, its
+ * badge and the "Details from {carrier}" disclosure, and a plugin supplies only
+ * the carrier's own facts (service code, carrier shipment id, pickup point, cash
+ * on delivery). Resolved via `usePlatform(connection.platformType)`; absent means
+ * the host renders no details section for that carrier.
+ */
+export interface ShipmentDetailsSectionProps {
+  shipment: Shipment;
+  connection: Connection;
+}
+
 export interface InvoiceDetailSectionProps {
   invoice: InvoiceRecord;
   connection: Connection;
@@ -952,6 +967,11 @@ export interface PlatformContribution {
    * `bulkOfferRowSection` content-only precedent.
    */
   invoiceDetailSection?: ComponentType<InvoiceDetailSectionProps>;
+  /**
+   * Shipping: the carrier-specific facts on the order's label card (#4326).
+   * Resolved via `usePlatform(connection.platformType)`.
+   */
+  shipmentDetailsSection?: ComponentType<ShipmentDetailsSectionProps>;
   /**
    * Invoicing: render the platform-specific correction flow (#1240, Wave C).
    * Launched from "Issue correction" on an issued invoice; per-provider steps

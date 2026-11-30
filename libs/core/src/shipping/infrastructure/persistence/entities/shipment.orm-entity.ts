@@ -181,6 +181,26 @@ export class ShipmentOrmEntity {
   @Column({ type: 'timestamp', nullable: true })
   failedAt!: Date | null;
 
+  // The parcel the label was bought with (#4336) - see the domain entity.
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  parcelTemplate!: string | null;
+
+  @Column({ type: 'int', nullable: true })
+  parcelLengthMm!: number | null;
+
+  @Column({ type: 'int', nullable: true })
+  parcelWidthMm!: number | null;
+
+  @Column({ type: 'int', nullable: true })
+  parcelHeightMm!: number | null;
+
+  @Column({ type: 'int', nullable: true })
+  parcelWeightGrams!: number | null;
+
+  // A void the carrier did not confirm (#4334) - see the domain entity.
+  @Column({ type: 'timestamp', nullable: true })
+  voidInDoubtAt!: Date | null;
+
   @Column({ type: 'text', nullable: true })
   errorMessage!: string | null;
 

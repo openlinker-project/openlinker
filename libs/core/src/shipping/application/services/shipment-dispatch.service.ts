@@ -481,6 +481,7 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
           deliveryIntent: intent,
           paczkomatId: input.paczkomatId ?? null,
           sourceDeliveryMethodId: input.sourceDeliveryMethodId ?? null,
+          parcel: input.parcel,
           failedAt: null,
           errorMessage: null,
         })
@@ -491,6 +492,7 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
           deliveryIntent: intent,
           paczkomatId: input.paczkomatId,
           sourceDeliveryMethodId: input.sourceDeliveryMethodId ?? undefined,
+          parcel: input.parcel,
           // Work linkage (#2402). Stamped at birth on the create branch.
           fulfillmentWorkId: linkedWorkId,
         });
