@@ -92,7 +92,7 @@ describe('toBenchSalesDocumentCardInput', () => {
 
   it('should hold a KSeF invoice at waiting until the clearance is accepted', () => {
     expect(stage(docs(inv({ printable: false, regulatoryStatus: 'submitted' })))).toBe('waiting');
-    expect(stage(docs(inv({ regulatoryStatus: 'accepted', ksefNumber: 'K-1' })))).toBe('issued');
+    expect(stage(docs(inv({ regulatoryStatus: 'accepted', clearanceReference: 'K-1' })))).toBe('issued');
     expect(stage(docs(inv({ regulatoryStatus: 'rejected', printable: false })))).toBe('ksefRejected');
   });
 

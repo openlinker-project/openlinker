@@ -103,7 +103,7 @@ export function toBenchSalesDocumentCardInput(
     surface: 'bench',
     regulatoryStatus,
     ksefTracked,
-    ksefNumber: base.kind === 'invoice' && doc?.kind === 'invoice' ? (doc.ksefNumber ?? null) : null,
+    ksefNumber: base.kind === 'invoice' && doc?.kind === 'invoice' ? (doc.clearanceReference ?? null) : null,
     receiptLink: base.kind === 'fiscal-receipt' ? (args.receiptLink ?? 'idle') : 'idle',
     gift: args.gift ?? false,
     role: args.role,

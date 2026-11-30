@@ -98,6 +98,15 @@ export const SHIPPING_METHOD_LABEL: Record<ShippingMethod, string> = labelGetter
  */
 export const REDACTED_ERROR_MESSAGE = 'Details hidden for this role.';
 
+/** Mirror of the BE `ShipmentParcelResponseDto` (mm / g, carrier size code). */
+export interface ShipmentParcel {
+  template: string | null;
+  lengthMm: number | null;
+  widthMm: number | null;
+  heightMm: number | null;
+  weightGrams: number | null;
+}
+
 export interface Shipment {
   id: string;
   orderId: string;
@@ -143,6 +152,11 @@ export interface Shipment {
    * until the backend sends it: absent reads as "no in-doubt void".
    */
   voidInDoubtAt?: string | null;
+  /**
+   * The parcel the label was bought with (#4336). `null` for a shipment created
+   * before it was stored; absent on an older API.
+   */
+  parcel?: ShipmentParcel | null;
   errorMessage: string | null;
   createdAt: string;
   updatedAt: string;

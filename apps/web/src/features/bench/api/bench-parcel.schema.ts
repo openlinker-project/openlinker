@@ -225,6 +225,9 @@ const benchSalesDocumentSchema = z.object({
   // Invoices only (#3648): the authority's public link, when the provider cannot
   // render. Absent from an older API, which reads as "no link".
   verificationUrl: benchVerificationUrlSchema,
+  // Invoices only (#4338). Absent from an older API, which reads as "not reported".
+  clearanceReference: nullableString.optional(),
+  regulatoryStatus: nullableString.optional(),
   artefacts: z
     .array(benchFiscalArtefactSchema)
     .nullish()
@@ -267,6 +270,10 @@ export const benchDocumentsSchema = z.object({
       .nullish()
       .transform((value) => value ?? false),
     failedAt: nullableString,
+    // `pending` only: whether auto-dispatch has started buying (#4333).
+    phase: nullableString.optional(),
+    // `voided` only: `in-doubt` when the carrier never confirmed it (#4334).
+    voidState: nullableString.optional(),
     parcelTemplates: z
       .array(z.string())
       .nullish()

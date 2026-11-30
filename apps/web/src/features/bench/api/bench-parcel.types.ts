@@ -289,7 +289,7 @@ export interface BenchInvoice {
 
 /** The paper that goes ON the box. */
 export interface BenchLabel {
-  /** `ready` | `unavailable` | `none`. */
+  /** `ready` | `unavailable` | `none` | `pending` | `voided`, or something newer. */
   readonly state: string;
   readonly shipmentId: string | null;
   readonly carrier: string | null;
@@ -311,6 +311,10 @@ export interface BenchLabel {
    */
   readonly carrierMessageRedacted: boolean;
   readonly failedAt: string | null;
+  /** `pending` only (#4333): `awaiting-purchase` | `purchasing`. */
+  readonly phase?: string | null;
+  /** `voided` only (#4334): `confirmed` | `in-doubt`. */
+  readonly voidState?: string | null;
   /**
    * Size codes the routed carrier accepts (#3655). Optional on the wire: the
    * backend contract (#3654) does not promise a list, so `[]` means "offer a
@@ -355,7 +359,7 @@ export interface BenchSalesDocument {
    * Invoices only (#4338): the authority-assigned KSeF number. Optional until the
    * backend sends it; absent reads as "not reported", never as "none".
    */
-  readonly ksefNumber?: string | null;
+  readonly clearanceReference?: string | null;
   /**
    * Invoices only (#4338): where the authority's clearance stands, as
    * `RegulatoryStatus` spells it. Absent on an API older than #4338.

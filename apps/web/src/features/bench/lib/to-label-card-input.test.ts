@@ -28,13 +28,26 @@ const stage = (state: string, r: BenchParcelRoute | null, closed = false): strin
   resolveLabelCardState(toBenchLabelCardInput({ label: label(state), route: r, closed, role: 'packer' })).stage;
 
 describe('toBenchLabelCardInput', () => {
+  it('should read a voided label by its void outcome', () => {
+    const run = (voidState: string): string =>
+      resolveLabelCardState(
+        toBenchLabelCardInput({
+          label: label('voided', { voidState }),
+          route: route(),
+          closed: false,
+          role: 'packer',
+        }),
+      ).stage;
+    expect(run('confirmed')).toBe('cancelled');
+    expect(run('in-doubt')).toBe('doubt');
+  });
+
   it.each([
     ['ready', 'generated'],
     ['pending', 'pending'],
     ['unavailable', 'failed'],
     ['none', 'none'],
     ['voided', 'cancelled'],
-    ['void-in-doubt', 'doubt'],
   ])('should map the bench label state %s to the %s stage', (state, expected) => {
     expect(stage(state, route())).toBe(expected);
   });

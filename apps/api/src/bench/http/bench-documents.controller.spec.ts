@@ -53,7 +53,14 @@ function documentsView(overrides: Partial<BenchDocumentsView> = {}): BenchDocume
     invoice: { state: 'missing', blockReason: null, unresolvedReason: null },
     document: null,
     noDocument: { documentKind: null, blockReason: null, unresolvedReason: null },
-    label: { state: 'ready', shipmentId: 'ol_shipment_1', carrier: 'dpd', trackingNumber: '123' },
+    label: {
+      state: 'ready',
+      shipmentId: 'ol_shipment_1',
+      carrier: 'dpd',
+      trackingNumber: '123',
+      parcel: null,
+      parcelTemplates: [],
+    },
     ...overrides,
   } as BenchDocumentsView;
 }
@@ -185,6 +192,18 @@ describe('BenchDocumentsController — GET work/:workId/documents/label (#3340)'
     const bytes = await readStream(streamable.getStream());
     expect(bytes).toEqual(Buffer.from(labelDoc.body));
   });
+
+  it.each([
+    [{ state: 'voided', voidState: 'confirmed', shipmentId: 's', trackingNumber: 'T' }],
+    [{ state: 'pending', phase: 'purchasing', carrier: null }],
+  ] as const)(
+    'should 404 and never print or stamp a label that is not ready (%#)',
+    async (label) => {
+      documents.getDocuments.mockResolvedValue(documentsView({ label }));
+      await expect(controller.downloadLabel('work-1', {} as never)).rejects.toBeDefined();
+      expect(labelDocuments.fetchLabel).not.toHaveBeenCalled();
+    },
+  );
 
   it('should 404 when the parcel has no ready label — matching the documents read', async () => {
     documents.getDocuments.mockResolvedValue(documentsView({ label: { state: 'none' } }));

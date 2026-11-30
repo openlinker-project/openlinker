@@ -28,9 +28,8 @@ function toStatus(state: string): LabelCardStatus {
     case 'none':
       return 'absent';
     case 'voided':
+      // The in-doubt flavour travels in `voidState`, see `toBenchLabelCardInput`.
       return 'cancelled';
-    case 'void-in-doubt':
-      return 'void-in-doubt';
     default:
       // A state a newer API invented is not "no label": the card says it does
       // not know, which keeps a printable-looking label out of the packer's hands.
@@ -80,7 +79,8 @@ export function toBenchLabelCardInput(args: BenchLabelCardInputArgs): LabelCardI
     dispatchedOutsideOl: false,
     closed: args.closed,
     parcel: args.parcel ?? null,
-    voidOutcome: 'none',
+    voidOutcome:
+      label.state === 'voided' ? (label.voidState === 'in-doubt' ? 'in-doubt' : 'confirmed') : 'none',
     role: args.role,
   };
 }

@@ -181,6 +181,8 @@ export function benchDocumentsRefetchInterval(
   documents: BenchDocuments | undefined
 ): number | false {
   if (documents === undefined) return false;
+  // A label still being bought arrives on its own; ask again until it does (#4333).
+  if (documents.label.state === 'pending') return BENCH_DOCUMENTS_IN_PROGRESS_REFETCH_MS;
   switch (describeBenchDocumentCard(documents).kind) {
     case 'invoice-in-progress':
     case 'receipt-in-progress':

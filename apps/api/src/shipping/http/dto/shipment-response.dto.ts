@@ -37,6 +37,23 @@ import { WaybillRelayResponseDto } from './waybill-relay-response.dto';
  *  layer ends up doing the redacting for a given caller. */
 export const REDACTED_ERROR_MESSAGE = 'Details hidden for this role.';
 
+export class ShipmentParcelResponseDto {
+  @ApiProperty({ nullable: true, type: String, description: 'Carrier size code (locker shipments).' })
+  template!: string | null;
+
+  @ApiProperty({ nullable: true, type: Number, description: 'Millimetres.' })
+  lengthMm!: number | null;
+
+  @ApiProperty({ nullable: true, type: Number, description: 'Millimetres.' })
+  widthMm!: number | null;
+
+  @ApiProperty({ nullable: true, type: Number, description: 'Millimetres.' })
+  heightMm!: number | null;
+
+  @ApiProperty({ nullable: true, type: Number })
+  weightGrams!: number | null;
+}
+
 export class ShipmentResponseDto {
   @ApiProperty({ description: 'Internal shipment id (ol_shipment_*)' })
   id!: string;
@@ -107,6 +124,22 @@ export class ShipmentResponseDto {
 
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   cancelledAt!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description: 'When a void the carrier did not confirm was recorded. The label must not be trusted while this is set.',
+  })
+  voidInDoubtAt!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: () => ShipmentParcelResponseDto,
+    description:
+      'The parcel the label was bought with. Null for a shipment created before it was stored; nothing is backfilled.',
+  })
+  parcel!: ShipmentParcelResponseDto | null;
 
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   failedAt!: string | null;
@@ -185,6 +218,8 @@ export class ShipmentResponseDto {
     dto.dispatchedAt = shipment.dispatchedAt?.toISOString() ?? null;
     dto.deliveredAt = shipment.deliveredAt?.toISOString() ?? null;
     dto.cancelledAt = shipment.cancelledAt?.toISOString() ?? null;
+    dto.voidInDoubtAt = shipment.voidInDoubtAt?.toISOString() ?? null;
+    dto.parcel = shipment.parcel === null ? null : { ...shipment.parcel };
     dto.failedAt = shipment.failedAt?.toISOString() ?? null;
     dto.errorMessage =
       canWrite || shipment.errorMessage === null ? shipment.errorMessage : REDACTED_ERROR_MESSAGE;
