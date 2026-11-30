@@ -80,6 +80,8 @@ function mount(
   data: BenchWorkListData,
   options: {
     canWrite?: boolean;
+    /** A packer-shaped session that DOES hold the bench write permission. */
+    packerWithBenchWrite?: boolean;
     onOpenParcel?: (workId: string) => void;
     bench?: Record<string, unknown>;
   } = {}
@@ -103,7 +105,10 @@ function mount(
         sessionAdapter:
           options.canWrite === true
             ? createAuthenticatedSessionAdapter()
-            : createAuthenticatedSessionAdapter({ ...PACKER, permissions: [] }),
+            : createAuthenticatedSessionAdapter({
+                ...PACKER,
+                permissions: options.packerWithBenchWrite === true ? ['bench:write'] : [],
+              }),
       }
     ),
   };
@@ -277,6 +282,13 @@ describe('BenchWorkList (#2416)', () => {
 
   it('should hide the expedite control from a session without write access (story B5)', async () => {
     mount(payload());
+    await screen.findByTestId('bench-work-list');
+
+    expect(screen.queryByRole('button', { name: /move to the front/i })).not.toBeInTheDocument();
+  });
+
+  it('should not offer expedite to a packer holding bench:write, whose request would 403 (#4347)', async () => {
+    mount(payload(), { packerWithBenchWrite: true });
     await screen.findByTestId('bench-work-list');
 
     expect(screen.queryByRole('button', { name: /move to the front/i })).not.toBeInTheDocument();

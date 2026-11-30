@@ -280,7 +280,9 @@ export function BenchWorkList({
   takeNextRef.current = takeNextTask;
 
   const routingReady = query.data?.routing.ready ?? true;
-  const canExpedite = write.canWrite;
+  // The expedite route is `@Roles('admin','operator')`; a packer holds
+  // `bench:write` and would only ever meet a 403 (#4347).
+  const canExpedite = useWriteAccess('orders:write', demoMode).canWrite;
   const canClaim = write.canWrite;
 
   const renderWorkRows = (rows: readonly BenchWork[], testId: string): ReactElement | null =>
