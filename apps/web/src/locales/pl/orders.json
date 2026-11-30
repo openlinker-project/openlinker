@@ -3293,6 +3293,23 @@
     "track": "Śledź przesyłkę (otwiera nową kartę)",
     "trackOn": "Śledź przesyłkę w {carrier} (otwiera nową kartę)"
   },
+  "shippingNotice": {
+    "fineMirrorRejected": "Sklep nie przyjął informacji o wysyłce. Paczka jest spakowana, biuro poprawi status w sklepie.",
+    "fineSourceRejected": "Kanał sprzedaży nie przyjął informacji o wysyłce. Paczka jest spakowana i wyjedzie, biuro poprawi status w kanale.",
+    "leadAfter": "System mówi o wysyłce. Niczego tu nie musisz robić.",
+    "leadBefore": "Gdy zamkniesz karton, system sam powie o wysyłce:",
+    "leadUnsupported": "To połączenie nie przyjmuje informacji o wysyłce z systemu. Biuro oznaczy wysyłkę w kanale samo.",
+    "roleMirror": "status „Wysłane” w kopii zamówienia w sklepie",
+    "roleSource": "status „Wysłane”, z numerem przesyłki, jeśli jest etykieta",
+    "states": {
+      "ok": "przyjęte ✓ {time}",
+      "pending": "wysyłamy…",
+      "rejected": "odrzucone",
+      "retry": "połączenie wymaga ponownego logowania · ponowimy",
+      "unsupported": "nie przyjmuje informacji o wysyłce"
+    },
+    "title": "Powiadomienie o wysyłce"
+  },
   "shippingRouteOrigin": {
     "aCarrier": "przewoźnika",
     "changeAction": "Zmień, kto wysyła",

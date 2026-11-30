@@ -46490,3 +46490,21 @@ button.followers-count:focus-visible {
 .order-technical { margin-top: var(--space-4); border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); }
 .order-technical__summary { cursor: pointer; font-size: 0.875rem; font-weight: 600; color: var(--text-secondary); }
 .order-technical__body { display: grid; gap: var(--space-4); margin-top: var(--space-3); }
+
+/* Order detail / bench: "Shipping notice" list - who is told the order shipped and what they answered (#4381, #4382). */
+.shipping-notice { display: grid; gap: 8px; }
+.shipping-notice__title { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.shipping-notice__fine { margin: 0; font-size: 12.5px; color: var(--text-muted); line-height: 1.45; }
+.shipping-notice__list { list-style: none; margin: 0; padding: 0 16px; display: grid; background: var(--bg-surface); border-radius: 12px; box-shadow: 0 0 0 1px var(--border-subtle), var(--shadow-xs); }
+.shipping-notice__row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; font-size: 14px; box-shadow: inset 0 -1px 0 var(--border-subtle); }
+.shipping-notice__row:last-child { box-shadow: none; }
+.shipping-notice__name { display: grid; gap: 5px; justify-items: start; min-width: 0; }
+.shipping-notice__name small { font-size: 11.5px; line-height: 1.4; color: var(--text-muted); }
+.shipping-notice__result { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; padding-top: 4px; font-size: 12.5px; color: var(--text-secondary); text-align: right; }
+.shipping-notice__dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--text-muted); }
+.shipping-notice__dot--ok { background: var(--status-success); }
+.shipping-notice__dot--wait { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-muted); }
+.shipping-notice__dot--warn { background: var(--status-warning); }
+.shipping-notice__dot--err { background: var(--status-error); }
+.shipping-notice__dot--off { background: var(--border-strong); }
+.shipping-notice code { font-size: 12.5px; color: var(--text-secondary); }

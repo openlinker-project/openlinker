@@ -3129,6 +3129,23 @@
     "track": "Track shipment (opens in new tab)",
     "trackOn": "Track shipment on {carrier} (opens in new tab)"
   },
+  "shippingNotice": {
+    "fineMirrorRejected": "The shop did not accept the shipping update. The parcel is packed; the office fixes the status in the shop.",
+    "fineSourceRejected": "The sales channel did not accept the shipping update. The parcel is packed and goes out; the office fixes the status in the channel.",
+    "leadAfter": "The system is reporting the shipment. Nothing to do here.",
+    "leadBefore": "When you close the box, the system tells these about the shipment by itself:",
+    "leadUnsupported": "This connection does not take shipping updates from the system. The office marks the shipment in the channel itself.",
+    "roleMirror": "status \"Shipped\" on the order copy in the shop",
+    "roleSource": "status \"Shipped\", with the tracking number if there is a label",
+    "states": {
+      "ok": "accepted ✓ {time}",
+      "pending": "sending…",
+      "rejected": "rejected",
+      "retry": "connection needs signing in again · will retry",
+      "unsupported": "does not take shipping updates"
+    },
+    "title": "Shipping notice"
+  },
   "shippingRouteOrigin": {
     "aCarrier": "a carrier",
     "changeAction": "Change who ships it",

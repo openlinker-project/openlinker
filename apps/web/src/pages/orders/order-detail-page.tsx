@@ -38,6 +38,11 @@ import {
   type OrderDetailTabId,
 } from '../../features/orders/lib/order-detail-tabs';
 import { KeyValueList, type KeyValueItem } from '../../shared/ui/key-value-list';
+import { ShippingNoticeList } from '../../features/orders/components/shipping-notice-list';
+import {
+  buildShippingNoticeRows,
+  shouldShowShippingNotice,
+} from '../../features/orders/lib/shipping-notice-rows';
 import { OrderTechnicalSection } from '../../features/orders/components/order-technical-section';
 import { RawPayloadPanel } from '../../shared/ui/raw-payload-panel';
 import { StatusBadge, type StatusBadgeTone } from '../../shared/ui/status-badge';
@@ -751,6 +756,11 @@ export function OrderDetailPage(): ReactElement {
     </>
   );
 
+  const shippingNoticeRows = buildShippingNoticeRows({
+    sourceConnectionId: order.sourceConnectionId,
+    syncStatus: order.syncStatus,
+    shippingNotice: order.shippingNotice,
+  });
   // Attention dot only, no counts (#4378): one number cannot count two different things.
   const tabEntries: OrderDetailTabEntry[] = [
     { id: 'overview', label: copy.tabs.overview, flag: issueTabs.has('overview') },
@@ -1168,6 +1178,17 @@ export function OrderDetailPage(): ReactElement {
             <UnlinkedCatalogueLinesBadge invoice={snapshot.invoice} />
             <WarehouseReleaseBadge invoice={snapshot.invoice} />
           </div>
+
+          {shippingNoticeRows.length > 0 &&
+          shouldShowShippingNotice({
+            hasStoredOutcome: (order.shippingNotice?.length ?? 0) > 0,
+            fulfilmentOwnedByDestination: isFulfilmentOwnedByDestination(
+              order.syncStatus,
+              fulfilmentOwnedIds,
+            ),
+          }) ? (
+            <ShippingNoticeList entries={shippingNoticeRows} showErrorDetail />
+          ) : null}
 
           <OrderBuyerEmailsPanel internalOrderId={order.internalOrderId} />
 
