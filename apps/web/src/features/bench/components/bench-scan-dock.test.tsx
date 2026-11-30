@@ -57,16 +57,18 @@ function mount(over: Partial<React.ComponentProps<typeof BenchScanDock>> = {}) {
 }
 
 describe('BenchScanDock (#3401)', () => {
-  it('reports a camera this browser cannot run, rather than hiding the control', async () => {
+  it('reports a camera this browser cannot run in the error chip, with a Close', async () => {
     // happy-dom has no `BarcodeDetector`, which is exactly the Safari case the
-    // hook resolves as `no-detector`. The dock must SAY so: a button that is
-    // simply missing reads as a feature that is broken, and the packer's next
-    // move is to hunt for it instead of typing.
+    // hook resolves as `no-detector`. The button stays, and tapping it SAYS why
+    // instead of doing nothing, so the packer types the code rather than hunting.
+    const user = userEvent.setup();
     mount();
 
+    await user.click(screen.getByRole('button', { name: /scan with camera/i }));
     const note = await screen.findByTestId('bench-dock-camera-problem');
-    expect(note.textContent).toContain('Type the code instead');
-    expect(screen.queryByRole('button', { name: /scan with camera/i })).not.toBeInTheDocument();
+    expect(note.textContent).toContain('Type the code');
+    await user.click(screen.getByRole('button', { name: /^close$/i }));
+    expect(screen.queryByTestId('bench-dock-camera-problem')).not.toBeInTheDocument();
   });
 
   it('counts into the item the packer picks off the switcher', async () => {
