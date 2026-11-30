@@ -298,6 +298,54 @@ describe('Automation API Integration', () => {
     });
   });
 
+  describe('listing every rule with its last run (#4419)', () => {
+    it('should return all rules without a trigger, each with its newest run or null', async () => {
+      const http = harness.getHttp();
+      const dataSource = harness.getDataSource();
+      const token = await loginAsAdmin(http, dataSource);
+
+      const withRuns = await http
+        .post('/v1/automations')
+        .set('Authorization', `Bearer ${token}`)
+        .send(ruleBody({ name: 'Has runs', conditions: [] }))
+        .expect(201);
+      await http
+        .post('/v1/automations')
+        .set('Authorization', `Bearer ${token}`)
+        .send(
+          ruleBody({ name: 'No runs', trigger: 'order.shipped', conditions: [] }),
+        )
+        .expect(201);
+      for (const [outcome, firedAt] of [
+        ['done', '2026-10-01T10:00:00Z'],
+        ['failed', '2026-10-02T10:00:00Z'],
+      ]) {
+        await dataSource.query(
+          `INSERT INTO automation_runs
+             ("ruleId", "ruleName", "trigger", "subjectKind", "subjectId", "outcome", "steps", "firedAt")
+           VALUES ($1, 'Has runs', 'order.packed', 'order', 'ol_order_x', $2, '[]'::jsonb, $3)`,
+          [withRuns.body.id, outcome, firedAt],
+        );
+      }
+
+      const all = await http
+        .get('/v1/automations')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      expect(all.body).toHaveLength(2);
+      const byName = Object.fromEntries(
+        all.body.map((r: { name: string }) => [r.name, r]),
+      ) as Record<string, { lastRun: { outcome: string; firedAt: string } | null }>;
+      expect(byName['Has runs'].lastRun?.outcome).toBe('failed');
+      expect(byName['No runs'].lastRun).toBeNull();
+
+      await http
+        .get('/v1/automations?trigger=order.teleported')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(400);
+    });
+  });
+
   describe('return trigger conditions (#4410)', () => {
     it('should refuse a country condition on a return trigger', async () => {
       const http = harness.getHttp();

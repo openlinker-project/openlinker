@@ -40,7 +40,10 @@ import {
 } from '../../domain/types/automation-run.types';
 import type { AutomationRunFilters } from '../../domain/ports/automation-run-repository.port';
 import type { AutomationRun } from '../../domain/entities/automation-run.entity';
-import type { AutomationRunSubjectKind } from '../../domain/types/automation-run.types';
+import type {
+  AutomationRunOutcome,
+  AutomationRunSubjectKind,
+} from '../../domain/types/automation-run.types';
 import { IAutomationRunRecorderService } from '../interfaces/automation-run-recorder.service.interface';
 import type {
   AutomationRunLogPage,
@@ -114,6 +117,15 @@ export class AutomationRunsReadService implements IAutomationRunsReadService {
 
   countAttention(): Promise<number> {
     return this.runRepository.countAttention();
+  }
+
+  async getLatestRunsByRule(
+    ruleIds: readonly string[],
+  ): Promise<ReadonlyMap<string, { readonly outcome: AutomationRunOutcome; readonly firedAt: Date }>> {
+    const latest = await this.runRepository.findLatestByRuleIds(ruleIds);
+    return new Map(
+      [...latest].map(([ruleId, run]) => [ruleId, { outcome: run.outcome, firedAt: run.firedAt }]),
+    );
   }
 
   async dismiss(id: string, userId: string, now: Date): Promise<AutomationRunView | null> {

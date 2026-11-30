@@ -192,6 +192,20 @@ export class AutomationRunRepository implements AutomationRunRepositoryPort {
     return new Set(rows.map((row) => row.retryOfRunId));
   }
 
+  async findLatestByRuleIds(ruleIds: readonly string[]): Promise<Map<string, AutomationRun>> {
+    if (ruleIds.length === 0) return new Map();
+    // DISTINCT ON keeps the newest row per rule; `IDX_automation_runs_rule`
+    // (ruleId, firedAt) serves the sort.
+    const entities = await this.ormRepository
+      .createQueryBuilder('run')
+      .distinctOn(['run."ruleId"'])
+      .where('run."ruleId" IN (:...ruleIds)', { ruleIds: [...ruleIds] })
+      .orderBy('run."ruleId"')
+      .addOrderBy('run."firedAt"', 'DESC')
+      .getMany();
+    return new Map(entities.map((entity) => [entity.ruleId, this.toDomain(entity)]));
+  }
+
   async dismiss(id: string, userId: string, now: Date): Promise<AutomationRun | null> {
     // Conditional UPDATE, the `claimWaybillRelay` shape: the first dismisser is
     // the one recorded, and a concurrent second one changes nothing rather than

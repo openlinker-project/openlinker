@@ -87,6 +87,13 @@ export class AutomationRuleRepository implements AutomationRuleRepositoryPort {
     return entities.map((entity) => this.toDomain(entity));
   }
 
+  async findAll(): Promise<AutomationRule[]> {
+    const entities = await this.ormRepository.find({
+      order: { trigger: 'ASC', createdAt: 'ASC' },
+    });
+    return entities.map((entity) => this.toDomain(entity));
+  }
+
   async findActiveByTrigger(trigger: AutomationTrigger, on: Date): Promise<AutomationRule[]> {
     const onDate = toDateOnly(on);
     const entities = await this.ormRepository.find({

@@ -82,6 +82,7 @@ describe('AutomationsController', () => {
       updateRule: jest.fn().mockResolvedValue(rule()),
       getRule: jest.fn().mockResolvedValue(rule()),
       listRulesByTrigger: jest.fn().mockResolvedValue([rule()]),
+      listRules: jest.fn().mockResolvedValue([rule()]),
       countRulesByTrigger: jest.fn().mockResolvedValue(new Map([['order.packed', 3]])),
       deleteRule: jest.fn(),
       validateRule: jest.fn(),
@@ -99,6 +100,7 @@ describe('AutomationsController', () => {
         .fn()
         .mockResolvedValue({ runs: [], limit: 50, hasMore: false, recordingAvailable: true }),
       getRunById: jest.fn().mockResolvedValue(null),
+      getLatestRunsByRule: jest.fn().mockResolvedValue(new Map()),
       countAttention: jest.fn().mockResolvedValue(0),
       dismiss: jest.fn().mockResolvedValue(null),
     };
@@ -116,6 +118,24 @@ describe('AutomationsController', () => {
       const listed = await controller.listRules('order.packed');
       expect(rules.listRulesByTrigger).toHaveBeenCalledWith('order.packed');
       expect(listed).toHaveLength(1);
+    });
+
+    it('should list every rule when no trigger is given', async () => {
+      const listed = await controller.listRules();
+      expect(rules.listRules).toHaveBeenCalledTimes(1);
+      expect(rules.listRulesByTrigger).not.toHaveBeenCalled();
+      expect(listed).toHaveLength(1);
+    });
+
+    it('should attach the last run from one grouped read, or null when the rule has none', async () => {
+      const a = rule();
+      runs.getLatestRunsByRule.mockResolvedValue(
+        new Map([[a.id, { outcome: 'failed', firedAt: new Date('2026-09-02T10:00:00Z') }]]),
+      );
+      rules.listRules.mockResolvedValue([a, rule()]);
+      const listed = await controller.listRules();
+      expect(runs.getLatestRunsByRule).toHaveBeenCalledTimes(1);
+      expect(listed[0].lastRun).toEqual({ outcome: 'failed', firedAt: '2026-09-02T10:00:00.000Z' });
     });
   });
 
@@ -266,6 +286,7 @@ describe('AutomationsController — run reads (#2385)', () => {
         .fn()
         .mockResolvedValue({ runs: [], limit: 50, hasMore: false, recordingAvailable: true }),
       getRunById: jest.fn().mockResolvedValue(null),
+      getLatestRunsByRule: jest.fn().mockResolvedValue(new Map()),
       countAttention: jest.fn().mockResolvedValue(0),
       dismiss: jest.fn().mockResolvedValue(null),
     };

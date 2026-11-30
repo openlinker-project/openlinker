@@ -67,6 +67,11 @@ export class AutomationActionAvailabilityDto {
   }
 }
 
+export class AutomationRuleLastRunDto {
+  @ApiProperty({ enum: AutomationRunOutcomeValues }) outcome!: AutomationRunOutcome;
+  @ApiProperty() firedAt!: string;
+}
+
 export class AutomationRuleResponseDto {
   @ApiProperty() id!: string;
   @ApiProperty() name!: string;
@@ -103,7 +108,19 @@ export class AutomationRuleResponseDto {
   createdAt!: string;
   @ApiProperty() updatedAt!: string;
 
-  static fromDomain(rule: AutomationRule): AutomationRuleResponseDto {
+  @ApiProperty({
+    type: AutomationRuleLastRunDto,
+    nullable: true,
+    description:
+      "The rule's newest recorded run, or null when it has none. Filled only by the rules list (#4419); " +
+      'single-rule reads report null.',
+  })
+  lastRun!: AutomationRuleLastRunDto | null;
+
+  static fromDomain(
+    rule: AutomationRule,
+    lastRun: { readonly outcome: AutomationRunOutcome; readonly firedAt: Date } | null = null,
+  ): AutomationRuleResponseDto {
     const dto = new AutomationRuleResponseDto();
     dto.id = rule.id;
     dto.name = rule.name;
@@ -123,6 +140,14 @@ export class AutomationRuleResponseDto {
     dto.moneyAckAt = rule.moneyAckAt ? rule.moneyAckAt.toISOString() : null;
     dto.createdAt = rule.createdAt.toISOString();
     dto.updatedAt = rule.updatedAt.toISOString();
+    if (lastRun === null) {
+      dto.lastRun = null;
+    } else {
+      const last = new AutomationRuleLastRunDto();
+      last.outcome = lastRun.outcome;
+      last.firedAt = lastRun.firedAt.toISOString();
+      dto.lastRun = last;
+    }
     return dto;
   }
 }

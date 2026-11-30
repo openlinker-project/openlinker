@@ -217,13 +217,23 @@ export class AutomationsController {
 
   @Get()
   @Roles('admin', 'operator')
-  @ApiOperation({ summary: 'List the rules on one trigger, active and inactive' })
-  @ApiQuery({ name: 'trigger', required: true, enum: AutomationTriggerValues })
+  @ApiOperation({
+    summary: 'List the rules, active and inactive, each with its last run',
+    description:
+      'Without `trigger` every rule is returned (ordered by trigger, then creation) - the automations ' +
+      'index loads in one request. With it, only that trigger\'s rules. `lastRun` comes from one ' +
+      'grouped read, never one call per rule (#4419).',
+  })
+  @ApiQuery({ name: 'trigger', required: false, enum: AutomationTriggerValues })
   @ApiResponse({ status: 200, type: [AutomationRuleResponseDto] })
-  @ApiResponse({ status: 400, description: 'Missing or unrecognised trigger' })
-  async listRules(@Query('trigger') trigger: string): Promise<AutomationRuleResponseDto[]> {
-    const rules = await this.rules.listRulesByTrigger(this.assertTrigger(trigger));
-    return rules.map((rule) => AutomationRuleResponseDto.fromDomain(rule));
+  @ApiResponse({ status: 400, description: 'Unrecognised trigger' })
+  async listRules(@Query('trigger') trigger?: string): Promise<AutomationRuleResponseDto[]> {
+    const rules =
+      trigger === undefined || trigger.length === 0
+        ? await this.rules.listRules()
+        : await this.rules.listRulesByTrigger(this.assertTrigger(trigger));
+    const latest = await this.runs.getLatestRunsByRule(rules.map((rule) => rule.id));
+    return rules.map((rule) => AutomationRuleResponseDto.fromDomain(rule, latest.get(rule.id) ?? null));
   }
 
   // DECLARED BEFORE `@Get(':id')` — Nest matches in declaration order, so a

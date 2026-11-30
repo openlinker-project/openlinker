@@ -47,6 +47,12 @@ export interface AutomationRuleRepositoryPort {
   findByTrigger(trigger: AutomationTrigger): Promise<AutomationRule[]>;
 
   /**
+   * Every rule, ordered by trigger then creation (#4419). Rule counts are small
+   * (tens), so the read is unpaged - the index page needs all of them at once.
+   */
+  findAll(): Promise<AutomationRule[]>;
+
+  /**
    * Which of these rule ids still exist (#2387).
    *
    * ONE batched read for a whole page of runs — never `findById` per row. A run

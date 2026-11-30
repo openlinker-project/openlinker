@@ -175,4 +175,12 @@ export interface AutomationRunRepositoryPort {
    * with the table for exactly this read.
    */
   findRecentByRuleId(ruleId: string, limit: number): Promise<AutomationRun[]>;
+
+  /**
+   * The newest run of each of these rules, keyed by rule id (#4419).
+   *
+   * ONE grouped read for the whole rules list - never `findRecentByRuleId` per
+   * rule. A rule with no runs is simply absent from the map.
+   */
+  findLatestByRuleIds(ruleIds: readonly string[]): Promise<Map<string, AutomationRun>>;
 }
