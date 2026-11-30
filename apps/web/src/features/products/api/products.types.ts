@@ -271,6 +271,11 @@ export interface ProductVariantSummary {
  * cost read is not. `netUnitCost` is a decimal string (never a number) and
  * `null` means "not recorded", which is a different statement from `"0.0000"`.
  */
+/** The packing steps the office stored (#4363). */
+export interface PackingStepsResult {
+  steps: { text: string }[];
+}
+
 export interface VariantCost {
   variantId: string;
   sku?: string | null;

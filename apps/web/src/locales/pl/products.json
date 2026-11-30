@@ -201,6 +201,23 @@
     "railLabel": "Kanał docelowy publikacji",
     "title": "Gdzie opublikować?"
   },
+  "packingSteps": {
+    "add": "Dodaj krok",
+    "down": "Przenieś niżej",
+    "empty": "Ten produkt nie ma kroków pakowania.",
+    "hint": "Co pakowacz ma zrobić przed zamknięciem kartonu. Stanowisko pokazuje je pod produktem i nie pozwala zeskanować sztuki, dopóki wszystkie nie są odhaczone. Do dziewięciu kroków.",
+    "loadFailed": "Nie udało się wczytać kroków pakowania.",
+    "remove": "Usuń krok",
+    "save": "Zapisz kroki",
+    "saveFailed": "Nie udało się zapisać kroków. Nic się nie zmieniło.",
+    "saved": "Zapisano.",
+    "saving": "Zapisuję…",
+    "step": "Krok",
+    "title": "Kroki pakowania",
+    "up": "Przenieś wyżej",
+    "variantPick": "Wariant",
+    "variantTitle": "Kroki pakowania tego wariantu"
+  },
   "productDetailPage": {
     "attributes": "Atrybuty",
     "backToProducts": "Produkty",

@@ -48295,3 +48295,14 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
   .bench-vt-parcel::view-transition-old(root), .bench-vt-parcel::view-transition-new(root) { animation: none; }
 }
+/* ── Packing steps editor (#4363) ── */
+.packing-steps { display: grid; gap: 12px; }
+.packing-steps__hint, .packing-steps__empty { margin: 0; font-size: 13.5px; color: var(--text-secondary); }
+.packing-steps__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.packing-steps__row { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 10px; }
+.packing-steps__n { font: 500 13px var(--font-mono); color: var(--text-muted); text-align: right; }
+.packing-steps__acts { display: inline-flex; gap: 2px; }
+.packing-steps__err { grid-column: 2 / -1; color: var(--status-error-fg); font-size: 12.5px; }
+.packing-steps__foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.packing-steps__override { display: grid; gap: 10px; }
+.packing-steps__pick { display: grid; gap: 4px; font-size: 13px; color: var(--text-secondary); max-width: 320px; }

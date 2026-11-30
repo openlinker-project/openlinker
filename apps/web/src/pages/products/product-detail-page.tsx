@@ -31,6 +31,10 @@ import { BundleGuide, BundleGuideButton } from '../../features/bundles/component
 import { useBundleUsedInManyQuery } from '../../features/bundles/hooks/use-bundle-queries';
 import { BundleProductView } from '../../features/bundles/components/bundle-product-view';
 import { SalesChannelsSection } from '../../features/listings';
+import {
+  PackingStepsSection,
+  PackingStepsVariantOverride,
+} from '../../features/products/components/packing-steps-section';
 import { ProductOverview, ConnectionChips } from './product-overview';
 import { VariantStockTable, VariantDetailPanel } from './variant-stock-table';
 import { MarketplacePickerModal } from './marketplace-picker-modal';
@@ -114,6 +118,7 @@ export function ProductDetailPage(): ReactElement {
   const canAdjustStock = usePermission('inventory:write');
   const bundleCopy = useMessages('bundles');
   const bundleWrite = useWriteAccess('bundles:write', demoMode);
+  const packingWrite = useWriteAccess('products:write', demoMode);
   // A lookup that answers an empty list for a plain product, so an ordinary
   // product page never prints a 404. Only the first variant is asked, so a
   // multi-variant product whose later variant is the bundle still offers the action.
@@ -512,6 +517,14 @@ export function ProductDetailPage(): ReactElement {
               sourceName={sourceName ?? copy.kpis.theMaster}
               canWrite={write.canWrite}
             />
+            <PackingStepsSection productId={product.id} canWrite={packingWrite.canWrite} />
+            {variants.length > 1 ? (
+              <PackingStepsVariantOverride
+                productId={product.id}
+                variants={variants.map((v) => ({ id: v.id, label: v.sku ?? v.id }))}
+                canWrite={packingWrite.canWrite}
+              />
+            ) : null}
             <ProductOverview
               product={product}
               variants={variants}
