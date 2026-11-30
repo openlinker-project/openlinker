@@ -97,6 +97,13 @@ export interface BenchParcelRoute {
   readonly methodLabel: string | null;
 }
 
+/** The sales channel an order came from (#4367); `null` when its connection is gone. */
+export interface BenchChannel {
+  readonly connectionId: string;
+  readonly name: string;
+  readonly platformType: string;
+}
+
 /** One box, as the bench sees it. */
 export interface BenchParcel {
   readonly workId: string;
@@ -115,6 +122,7 @@ export interface BenchParcel {
    * shipment says.
    */
   readonly route: BenchParcelRoute | null;
+  readonly channel?: BenchChannel | null;
   readonly dispatchByAt: string | null;
   readonly parcelIndex: number;
   readonly parcelTotal: number;

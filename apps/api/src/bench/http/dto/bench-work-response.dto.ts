@@ -9,6 +9,7 @@
  * @module apps/api/src/bench/http/dto
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { BenchChannelResponseDto } from './bench-parcel-response.dto';
 import {
   BenchWorkAssignmentStateValues,
   BenchWorkStateValues,
@@ -55,6 +56,14 @@ export class BenchWorkResponseDto {
   })
   parcelTotal!: number;
   @ApiProperty() lineCount!: number;
+
+  @ApiProperty({
+    type: BenchChannelResponseDto,
+    nullable: true,
+    description:
+      'The sales channel this order came from (#4367). Null when the source connection is gone.',
+  })
+  channel!: BenchChannelResponseDto | null;
 
   @ApiProperty({
     type: [BenchWorkItemResponseDto],

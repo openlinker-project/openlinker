@@ -12,6 +12,7 @@
 import type { ReactElement } from 'react';
 
 import { formatAmount } from '../../../shared/format/format-amount';
+import { PlatformChip } from '../../../shared/ui';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import type { BenchParcel } from '../api/bench-parcel.types';
 import { describeQueueDeadline } from '../lib/bench-queue-deadline';
@@ -46,6 +47,9 @@ export function BenchOrderHeader({
         {phone ? null : stage.back}
       </button>
       <BenchCopyCode text={parcel.orderReference} />
+      {parcel.channel == null ? null : (
+        <PlatformChip platform={parcel.channel.platformType} name={parcel.channel.name} />
+      )}
       {parcel.buyerName === null ? null : (
         <span className="bench-order__buyer">{parcel.buyerName}</span>
       )}

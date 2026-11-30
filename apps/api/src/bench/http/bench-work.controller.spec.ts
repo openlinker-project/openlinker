@@ -21,6 +21,7 @@ function view(over: Partial<BenchWorkListView> = {}): BenchWorkListView {
         parcelIndex: 1,
         parcelTotal: 2,
         lineCount: 2,
+        channel: { connectionId: 'c-1', name: 'Main shop', platformType: 'prestashop' },
         giftUnits: 1,
         // #3415 - the rail leads with what is in the box. Two named lines and
         // one un-resolvable variant, because `null` is a real answer here and

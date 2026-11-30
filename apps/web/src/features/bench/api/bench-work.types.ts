@@ -17,6 +17,8 @@
 
 /** One parcel on the bench's list. */
 /** One product line as the rail shows it (#3415). */
+import type { BenchChannel } from './bench-parcel.types';
+
 export interface BenchWorkItem {
   /**
    * `null` when the variant is not in the catalogue - a real answer a packer
@@ -39,6 +41,8 @@ export interface BenchWork {
   parcelIndex: number;
   parcelTotal: number;
   lineCount: number;
+  /** The sales channel the order came from (#4367); `null` when its connection is gone. */
+  channel?: BenchChannel | null;
   /**
    * What is in the box (#3415) - what the rail leads with.
    *

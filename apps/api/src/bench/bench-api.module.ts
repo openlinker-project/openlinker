@@ -46,6 +46,7 @@ import { BenchExecutorResolver } from './application/services/bench-executor.res
 import { BenchLabelService } from './application/services/bench-label.service';
 import { BenchParcelService } from './application/services/bench-parcel.service';
 import { BenchPresenceService } from './application/services/bench-presence.service';
+import { BenchChannelResolver } from './application/services/bench-channel.resolver';
 import { BenchRouteResolver } from './application/services/bench-route.resolver';
 import { BenchWorkService } from './application/services/bench-work.service';
 import { BenchDocumentsController } from './http/bench-documents.controller';
@@ -78,6 +79,7 @@ import { BenchWorkController } from './http/bench-work.controller';
     // packing executor" half, resolved once rather than restated per service.
     BenchExecutorResolver,
     BenchRouteResolver,
+    BenchChannelResolver,
     BenchWorkService,
     { provide: BENCH_WORK_SERVICE_TOKEN, useExisting: BenchWorkService },
     BenchParcelService,

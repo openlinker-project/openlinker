@@ -68,7 +68,11 @@ export interface BenchWorkItemView {
   readonly imageUrl: string | null;
 }
 
+import type { BenchChannelView } from './bench-channel.types';
+
 export interface BenchWorkView {
+  /** The sales channel the order came from (#4367); `null` when its connection is gone. */
+  readonly channel: BenchChannelView | null;
   readonly workId: string;
   /** The optimistic token. Required on any action; a stale one answers 409. */
   readonly version: number;

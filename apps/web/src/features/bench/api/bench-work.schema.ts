@@ -14,6 +14,8 @@
  */
 import { z } from 'zod';
 
+import { benchChannelSchema } from './bench-parcel.schema';
+
 import type { BenchWorkList } from './bench-work.types';
 
 const nullableString = z
@@ -31,6 +33,7 @@ export const benchWorkSchema = z.object({
   parcelIndex: z.number(),
   parcelTotal: z.number(),
   lineCount: z.number(),
+  channel: benchChannelSchema,
   // Defaulted, like every other additive field on this read: a response from
   // an API that predates the item list renders a row with no products rather
   // than failing the whole rail.

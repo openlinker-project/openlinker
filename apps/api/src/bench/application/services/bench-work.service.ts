@@ -64,6 +64,8 @@
  * @module apps/api/src/bench/application/services
  * @implements {IBenchWorkService}
  */
+import { BenchChannelResolver } from './bench-channel.resolver';
+import type { BenchChannelView } from '../types/bench-channel.types';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   FULFILLMENT_WORKLIST_MAX_LIMIT,
@@ -165,7 +167,9 @@ export class BenchWorkService implements IBenchWorkService {
     // #3415 — the rail leads with what is IN the box, so it needs the
     // catalogue. Read in ONE batch per page (see `project`), never per row.
     @Inject(PRODUCTS_SERVICE_TOKEN)
-    private readonly products: IProductsService
+    private readonly products: IProductsService,
+    // #4367 - the channel chip, read once per page.
+    private readonly channels: BenchChannelResolver
   ) {}
 
   async listBenchWork(viewerId: string, supervises: boolean): Promise<BenchWorkListView> {
@@ -423,6 +427,8 @@ export class BenchWorkService implements IBenchWorkService {
     const variantById = new Map(variants.map((variant) => [variant.id, variant]));
     const productById = new Map(products.map((product) => [product.id, product]));
     const orderById = new Map(orders.map((order) => [order.internalOrderId, order]));
+    // ONE read for the whole page (#4367), never per row.
+    const channelById = await this.channels.resolveMany(orders.map((order) => order.sourceConnectionId));
 
     return works
       .map((work) =>
@@ -432,7 +438,8 @@ export class BenchWorkService implements IBenchWorkService {
           siblingIds.get(work.orderId),
           viewerId,
           variantById,
-          productById
+          productById,
+          channelById
         )
       )
       .sort((a, b) =>
@@ -470,7 +477,8 @@ export class BenchWorkService implements IBenchWorkService {
     productById: ReadonlyMap<
       string,
       { readonly id: string; readonly name: string; readonly images: readonly string[] | null }
-    >
+    >,
+    channelById: ReadonlyMap<string, BenchChannelView>
   ): BenchWorkView {
     const hold = work.activeHolds[0];
     // Story D2's shared rule — the SAME function `BenchParcelService` refuses
@@ -497,6 +505,8 @@ export class BenchWorkService implements IBenchWorkService {
     return {
       workId: work.id,
       version: work.version,
+      channel:
+        order === undefined ? null : (channelById.get(order.sourceConnectionId) ?? null),
       orderId: work.orderId,
       orderReference: readOrderReference(order) ?? work.orderId,
       buyerName: readBuyerName(order),

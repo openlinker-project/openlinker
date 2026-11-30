@@ -16,6 +16,8 @@ import type { IOrderRecordService, OrderRecord } from '@openlinker/core/orders';
 import { OMS_ADAPTER_KEY } from '@openlinker/oms';
 
 import type { IConnectionService } from '../../../integrations/application/interfaces/connection.service.interface';
+import { BenchChannelResolver } from '../services/bench-channel.resolver';
+import type { BenchChannelView } from '../types/bench-channel.types';
 import { BenchExecutorResolver } from '../services/bench-executor.resolver';
 import { BenchWorkService } from '../services/bench-work.service';
 import { BENCH_ELIGIBILITY_FIXTURES } from './bench-eligibility.fixture';
@@ -104,6 +106,7 @@ interface Harness {
 }
 
 function harness(options: {
+  channels?: ReadonlyMap<string, BenchChannelView>;
   connections?: Connection[];
   page?: Partial<FulfillmentWorkPageView>;
   orders?: OrderRecord[];
@@ -144,6 +147,8 @@ function harness(options: {
   // stubbed: the rules it carries (active, capability enabled, registry-resolved
   // adapter key) are what these cases exercise, and a stub would assert nothing
   // about them.
+  const resolveMany = jest.fn().mockResolvedValue(options.channels ?? new Map());
+  const channelResolver = { resolveMany } as unknown as BenchChannelResolver;
   const service = new BenchWorkService(
     new BenchExecutorResolver(connections, integrations),
     { list, get: jest.fn(), applyAction: jest.fn(), listSiblingWorkIds: siblings } as never,
@@ -155,7 +160,8 @@ function harness(options: {
     {
       getVariantsByIds: jest.fn().mockResolvedValue(options.catalogue?.variants ?? []),
       getProductsByIds: jest.fn().mockResolvedValue(options.catalogue?.products ?? []),
-    } as never
+    } as never,
+    channelResolver
   );
 
   return {
@@ -541,7 +547,8 @@ describe('BenchWorkService (#2416)', () => {
         {
       getVariantsByIds: jest.fn().mockResolvedValue([]),
       getProductsByIds: jest.fn().mockResolvedValue([]),
-    } as never
+    } as never,
+        { resolveMany: jest.fn().mockResolvedValue(new Map()) } as unknown as BenchChannelResolver
       );
 
       const view = await service.listBenchWork('viewer-1', true);
@@ -845,7 +852,8 @@ describe('BenchWorkService (#2416)', () => {
         {
           getVariantsByIds: jest.fn().mockResolvedValue([]),
           getProductsByIds: jest.fn().mockResolvedValue([]),
-        } as never
+        } as never,
+        { resolveMany: jest.fn().mockResolvedValue(new Map()) } as unknown as BenchChannelResolver
       );
 
       // Built from LOCAL date components rather than a fixed UTC string — the

@@ -150,6 +150,15 @@ export class BenchPackerNoteResponseDto {
   @ApiProperty() createdAt!: string;
 }
 
+/** The sales channel the order came from (#4367): its source connection. */
+export class BenchChannelResponseDto {
+  @ApiProperty() connectionId!: string;
+  @ApiProperty({ description: "The connection's operator-given name, e.g. the shop's name" })
+  name!: string;
+  @ApiProperty({ description: "The connection's platform, for the chip's logo" })
+  platformType!: string;
+}
+
 /**
  * Who ships this box (#3958). Names, never ids: a packer has no edit action and
  * cannot read `GET /connections`, so an id would be a handle to nothing.
@@ -238,6 +247,14 @@ export class BenchParcelResponseDto {
       'resolves it (#3958). Null when it could not be resolved, which is not "the shop ships it".',
   })
   route!: BenchParcelRouteResponseDto | null;
+
+  @ApiProperty({
+    type: BenchChannelResponseDto,
+    nullable: true,
+    description:
+      'The sales channel this order came from (#4367). Null when the source connection is gone.',
+  })
+  channel!: BenchChannelResponseDto | null;
 
   @ApiProperty({ nullable: true, description: 'The dispatch deadline' })
   dispatchByAt!: string | null;

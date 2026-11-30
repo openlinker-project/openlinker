@@ -91,6 +91,16 @@ export const benchPackerNoteSchema = z.object({
  * #3958. `.nullish()` as a whole, so an API that predates the field reads as
  * "route not known" instead of failing the parse and hiding the box.
  */
+/** #4367. `.nullish()` as a whole: an API that predates the field reads as "no channel". */
+export const benchChannelSchema = z
+  .object({
+    connectionId: z.string(),
+    name: z.string(),
+    platformType: z.string(),
+  })
+  .nullish()
+  .transform((value) => value ?? null);
+
 const benchParcelRouteSchema = z
   .object({
     processorKind: z.string(),
@@ -114,6 +124,7 @@ export const benchParcelSchema = z.object({
   currency: nullableString,
   carrierName: nullableString,
   route: benchParcelRouteSchema,
+  channel: benchChannelSchema,
   dispatchByAt: nullableString,
   parcelIndex: z.number(),
   parcelTotal: z.number(),

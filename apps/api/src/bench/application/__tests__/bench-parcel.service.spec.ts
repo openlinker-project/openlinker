@@ -28,6 +28,7 @@ import type { IShipmentQueryService } from '@openlinker/core/shipping';
 import type { IUserManagementService } from '../../../users/user-management.service.interface';
 import type { IFulfillmentParcelClosureNotifier } from '../../../fulfillment/application/interfaces/fulfillment-parcel-closure-notifier.service.interface';
 import { BenchExecutorResolver } from '../services/bench-executor.resolver';
+import type { BenchChannelResolver } from '../services/bench-channel.resolver';
 import type { BenchRouteResolver } from '../services/bench-route.resolver';
 import {
   BenchParcelNotAtThisBenchError,
@@ -243,6 +244,10 @@ function harness(options: {
     resolve: jest.fn().mockResolvedValue(null),
   } as unknown as BenchRouteResolver;
 
+  const channels = {
+    resolveOne: jest.fn().mockResolvedValue(null),
+  } as unknown as BenchChannelResolver;
+
   const parcelClosureNotifier = {
     notifyParcelClosed: options.notifyParcelClosed ?? jest.fn().mockResolvedValue(undefined),
     relayRecordedClose: jest.fn().mockResolvedValue(undefined),
@@ -269,7 +274,8 @@ function harness(options: {
       parcelClosureNotifier,
       workQuery,
       sourceAmendment as never,
-      routes
+      routes,
+      channels
     ),
     sourceAmendment,
     verification,
@@ -278,6 +284,7 @@ function harness(options: {
     parcelClosureNotifier,
     workQuery,
     routes,
+    channels,
   };
 }
 

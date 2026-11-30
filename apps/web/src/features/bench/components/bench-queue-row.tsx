@@ -245,6 +245,11 @@ export function BenchQueueRow({
                 {due.tone === 'late' ? <BenchIcon.Alert size={11} /> : null}
                 {formatQueueRelative(due.relative, copy.deadline)}
               </span>
+              {work.channel == null ? null : (
+                <span className="bench-qch" data-channel={work.channel.platformType}>
+                  {work.channel.name}
+                </span>
+              )}
               {locked ? (
                 <span className="bench-qflag" title={copy.row.locked}>
                   <BenchIcon.Lock size={12} />

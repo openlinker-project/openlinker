@@ -14,7 +14,12 @@ import type {
   BenchParcelRouteView,
   BenchParcelView,
 } from '../../application/types/bench-parcel.types';
-import type { BenchParcelResponseDto, BenchParcelRouteResponseDto } from './bench-parcel-response.dto';
+import type {
+  BenchChannelResponseDto,
+  BenchParcelResponseDto,
+  BenchParcelRouteResponseDto,
+} from './bench-parcel-response.dto';
+import type { BenchChannelView } from '../../application/types/bench-channel.types';
 
 export function toParcelResponseDto(view: BenchParcelView): BenchParcelResponseDto {
   return {
@@ -26,6 +31,7 @@ export function toParcelResponseDto(view: BenchParcelView): BenchParcelResponseD
     currency: view.currency,
     carrierName: view.carrierName,
     route: toRouteResponseDto(view.route),
+    channel: toChannelResponseDto(view.channel),
     assignedToUserId: view.assignedToUserId,
     dispatchByAt: view.dispatchByAt,
     parcelIndex: view.parcelIndex,
@@ -95,5 +101,21 @@ function toRouteResponseDto(
     fromRule: route.fromRule,
     processorAvailable: route.processorAvailable,
     methodLabel: route.methodLabel,
+  };
+}
+
+/**
+ * Optional on the input for the same reason `route` is: a cached shape from
+ * before #4367 carries no `channel` key at all, and that must serialise as an
+ * explicit `null`.
+ */
+export function toChannelResponseDto(
+  channel: BenchChannelView | null | undefined
+): BenchChannelResponseDto | null {
+  if (!channel) return null;
+  return {
+    connectionId: channel.connectionId,
+    name: channel.name,
+    platformType: channel.platformType,
   };
 }

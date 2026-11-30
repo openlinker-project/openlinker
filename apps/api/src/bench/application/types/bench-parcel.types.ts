@@ -48,6 +48,7 @@ import {
   type ParcelUndoRefusal,
   ParcelVerificationRefusalValues,
 } from '@openlinker/core/fulfillment';
+import type { BenchChannelView } from './bench-channel.types';
 import type { FulfillmentProcessorKind } from '@openlinker/core/mappings';
 import type { HoldReason } from '@openlinker/core/order-lifecycle';
 import type {
@@ -232,6 +233,8 @@ export interface BenchParcelView {
    * alone says, rather than stating a route nobody read.
    */
   readonly route: BenchParcelRouteView | null;
+  /** The sales channel the order came from (#4367); `null` when its connection is gone. */
+  readonly channel: BenchChannelView | null;
   /** The order's dispatch deadline, mirroring the same field on `BenchWorkView`. */
   readonly dispatchByAt: string | null;
   /** `null` when the parcel may be packed. See `BenchParcelRefusal`. */

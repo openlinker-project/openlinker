@@ -51,7 +51,7 @@ import type {
   BenchPackedTodayListView,
   BenchWorkListView,
 } from '../application/types/bench-work.types';
-import { toParcelResponseDto } from './dto/bench-parcel.mapper';
+import { toChannelResponseDto, toParcelResponseDto } from './dto/bench-parcel.mapper';
 import { BenchClaimNextResultResponseDto } from './dto/bench-parcel-response.dto';
 import {
   BenchMetricsResponseDto,
@@ -202,6 +202,7 @@ export class BenchWorkController {
         parcelIndex: work.parcelIndex,
         parcelTotal: work.parcelTotal,
         lineCount: work.lineCount,
+        channel: toChannelResponseDto(work.channel),
         // Field by field, never a spread — the DTO module's own rule.
         items: work.items.map((item) => ({
           name: item.name,
