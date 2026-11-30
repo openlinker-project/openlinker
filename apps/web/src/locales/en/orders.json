@@ -2471,6 +2471,10 @@
     },
     "title": "Shipment"
   },
+  "orderShippingDocuments": {
+    "document": "Sales document",
+    "shipment": "Shipping"
+  },
   "orderTags": {
     "addTag": "+ Add tag",
     "bulk": {

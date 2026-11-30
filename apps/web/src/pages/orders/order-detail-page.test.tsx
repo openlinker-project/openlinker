@@ -226,7 +226,7 @@ describe('OrderDetailPage', () => {
     it('renders the buyer-selected pickup point and delivery method', async () => {
       const api = createMockApiClient({ orders: { getById: vi.fn().mockResolvedValue(richOrder) } });
       renderDetail(api);
-      // The pickup point shows in the Delivery panel and in the Shipping tab's ship-to tile.
+      // The pickup point shows in the Delivery panel on Overview (the ship-to tile left the shipping tab, #4380).
       expect((await screen.findAllByText('POP-WAW-04412')).length).toBeGreaterThanOrEqual(1);
       // Appears twice: the "Method" field, and the "Carrier" field falling back
       // to the same method name (#1617, no shipment exists for this order).

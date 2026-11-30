@@ -2603,6 +2603,10 @@
     },
     "title": "Przesyłka"
   },
+  "orderShippingDocuments": {
+    "document": "Dokument sprzedaży",
+    "shipment": "Wysyłka"
+  },
   "orderTags": {
     "addTag": "+ Dodaj tag",
     "bulk": {

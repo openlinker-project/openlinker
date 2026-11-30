@@ -47133,3 +47133,10 @@ button.followers-count:focus-visible {
     animation: none;
   }
 }
+
+/* Order detail: "Shipping and documents" tab - label and sales document side by side (#4380). */
+.order-detail__tab.order-detail__tab--bare > *:not(:empty):not(.order-detail__parse-warning-row) { background: none; border: 0; border-radius: 0; padding: 0; }
+.order-ship-docs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; align-items: start; margin-bottom: 20px; }
+.order-ship-docs__col { display: grid; gap: 8px; min-width: 0; }
+.order-ship-docs__h { margin: 0 0 8px; font-size: 20px; font-weight: 600; line-height: 1.25; color: var(--text-primary); }
+.order-detail__tab--bare > .shipping-notice { margin-bottom: 20px; }

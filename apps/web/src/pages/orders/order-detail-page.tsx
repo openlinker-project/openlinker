@@ -25,7 +25,6 @@ import { Tabs, TabsContent } from '../../shared/ui/tabs';
 import { OrderNextStepCard } from '../../features/orders/components/order-next-step-card';
 import { deriveOrderIssues } from '../../features/orders/lib/order-next-step';
 import { hasLiveOlCarrierRoute } from '../../features/orders/lib/delivery-outcome';
-import { OrderShipToBox } from '../../features/orders/components/order-ship-to-box';
 import { ProductPeekById } from '../products/product-peek-by-id';
 import { OrderProgressLine } from '../../features/orders/components/order-progress-line';
 import { OrderHeaderMenu } from '../../features/orders/components/order-header-menu';
@@ -43,6 +42,7 @@ import {
   buildShippingNoticeRows,
   shouldShowShippingNotice,
 } from '../../features/orders/lib/shipping-notice-rows';
+import { OrderShippingDocumentsTab } from '../../features/orders/components/order-shipping-documents-tab';
 import { OrderTechnicalSection } from '../../features/orders/components/order-technical-section';
 import { RawPayloadPanel } from '../../shared/ui/raw-payload-panel';
 import { StatusBadge, type StatusBadgeTone } from '../../shared/ui/status-badge';
@@ -1141,57 +1141,42 @@ export function OrderDetailPage(): ReactElement {
         </div>
       </TabsContent>
 
-      <TabsContent value="shipping" forceMount className="order-detail__tab">
-          {/* Anchor wrappers (#1713) for the orders-list deep-link CTAs
-              (`/orders/{id}#shipment`, `/orders/{id}#invoicing`). Page-level
-              divs so the target exists even while a panel is capability-gated
-              (renders null) or still loading. */}
-          <div id="shipment" tabIndex={-1}>
-            <div className="order-shipping-grid">
-              <OrderShipToBox
-                methodName={snapshot.shipping?.methodName ?? methodFallback ?? null}
-                address={snapshot.shippingAddress}
-                pickupPoint={snapshot.pickupPoint}
-              />
-              <OrderShipmentPanel
-                order={order}
-                autoOpenForShipmentId={retryShipmentId}
-                // A held order's Generate button is disabled, so its form must not open by itself either.
-                defaultFormOpen={!isCancelledOrder && !order.activeHold}
-              />
-            </div>
-          </div>
-
-          {/* #2160: one unified "Sales document" slot replaces the two
-              independent OrderInvoicePanel / OrderReceiptPanel siblings.
-              `id="invoicing"` is kept (not renamed to e.g. "sales-document")
-              because it is the actual deep-link target the orders-list page's
-              "Issue invoice" CTA already points at
-              (`/orders/{id}#invoicing`, orders-list-page.tsx). */}
-          <div id="invoicing" tabIndex={-1}>
-            <SalesDocumentPanel order={order} />
-            {/* Beside the panel, not inside it: the panel renders from the
-                LIVE invoice query while this reads the snapshot projection the
-                orders row also reads, so the two surfaces state the fact from
-                one source and cannot drift. It renders nothing unless a
-                document really went out with unmatched lines. */}
-            <UnlinkedCatalogueLinesBadge invoice={snapshot.invoice} />
-            <WarehouseReleaseBadge invoice={snapshot.invoice} />
-          </div>
-
-          {shippingNoticeRows.length > 0 &&
-          shouldShowShippingNotice({
-            hasStoredOutcome: (order.shippingNotice?.length ?? 0) > 0,
-            fulfilmentOwnedByDestination: isFulfilmentOwnedByDestination(
-              order.syncStatus,
-              fulfilmentOwnedIds,
-            ),
-          }) ? (
-            <ShippingNoticeList entries={shippingNoticeRows} showErrorDetail />
-          ) : null}
-
-          <OrderBuyerEmailsPanel internalOrderId={order.internalOrderId} />
-
+      <TabsContent value="shipping" forceMount className="order-detail__tab order-detail__tab--bare">
+        <OrderShippingDocumentsTab
+          shipment={
+            <OrderShipmentPanel
+              order={order}
+              autoOpenForShipmentId={retryShipmentId}
+              // A held order's Generate button is disabled, so its form must not open by itself either.
+              defaultFormOpen={!isCancelledOrder && !order.activeHold}
+            />
+          }
+          document={
+            <>
+              <SalesDocumentPanel order={order} />
+              {/* Beside the panel, not inside it: the panel renders from the
+                  LIVE invoice query while this reads the snapshot projection the
+                  orders row also reads, so the two surfaces state the fact from
+                  one source and cannot drift. It renders nothing unless a
+                  document really went out with unmatched lines. */}
+              <UnlinkedCatalogueLinesBadge invoice={snapshot.invoice} />
+              <WarehouseReleaseBadge invoice={snapshot.invoice} />
+            </>
+          }
+          notice={
+            shippingNoticeRows.length > 0 &&
+            shouldShowShippingNotice({
+              hasStoredOutcome: (order.shippingNotice?.length ?? 0) > 0,
+              fulfilmentOwnedByDestination: isFulfilmentOwnedByDestination(
+                order.syncStatus,
+                fulfilmentOwnedIds,
+              ),
+            }) ? (
+              <ShippingNoticeList entries={shippingNoticeRows} showErrorDetail />
+            ) : null
+          }
+          buyerEmails={<OrderBuyerEmailsPanel internalOrderId={order.internalOrderId} />}
+        />
       </TabsContent>
 
       <TabsContent value="returns" forceMount className="order-detail__tab">
