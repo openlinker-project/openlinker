@@ -158,6 +158,18 @@ export interface IOrderHoldService {
   getOpenHold(internalOrderId: string): Promise<OrderHold | null>;
 
   /**
+   * Open holds placed before `before`, oldest first, one page (#4413) - the T3
+   * "on hold for N hours" sweep's read. Pass a rolling `offset`: a sweep that only
+   * notifies never removes a row from this set, so without paging it would read
+   * the head page for ever. `sourceConnectionId` scopes to one connection's orders.
+   */
+  listOpenHoldsPlacedBefore(
+    before: Date,
+    limit: number,
+    options?: { readonly offset?: number; readonly sourceConnectionId?: string }
+  ): Promise<OrderHold[]>;
+
+  /**
    * Every hold on one order, newest first — the operator-facing audit trail.
    */
   listHolds(internalOrderId: string): Promise<OrderHold[]>;

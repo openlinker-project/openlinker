@@ -20,7 +20,8 @@ function makeJob() {
 }
 
 describe('AutomationTriggerDeadlineSweepHandler', () => {
-  let orderRecords: { findDispatchDeadlineCandidates: jest.Mock };
+  let orderRecords: { findDispatchDeadlineCandidates: jest.Mock; findByIds: jest.Mock };
+  let holds: { listOpenHoldsPlacedBefore: jest.Mock };
   let rules: { listRulesByTrigger: jest.Mock };
   let emission: { emit: jest.Mock };
   let cursors: { getCursor: jest.Mock; advanceCursor: jest.Mock };
@@ -29,13 +30,17 @@ describe('AutomationTriggerDeadlineSweepHandler', () => {
 
   beforeEach(() => {
     jest.useFakeTimers().setSystemTime(NOW_MS);
-    orderRecords = { findDispatchDeadlineCandidates: jest.fn().mockResolvedValue([]) };
+    orderRecords = {
+      findDispatchDeadlineCandidates: jest.fn().mockResolvedValue([]),
+      findByIds: jest.fn().mockResolvedValue([]),
+    };
+    holds = { listOpenHoldsPlacedBefore: jest.fn().mockResolvedValue([]) };
     rules = { listRulesByTrigger: jest.fn().mockResolvedValue([{ triggerConfig: { hoursBefore: 24 } }]) };
     emission = { emit: jest.fn().mockResolvedValue({ firedRuleIds: [], alreadyFiredRuleIds: [], evaluatedRuleCount: 1 }) };
     cursors = { getCursor: jest.fn().mockResolvedValue(null), advanceCursor: jest.fn().mockResolvedValue(undefined) };
     locks = { acquire: jest.fn().mockResolvedValue('token'), release: jest.fn().mockResolvedValue(true) };
     handler = new AutomationTriggerDeadlineSweepHandler(
-      orderRecords as never, rules as never, emission as never, cursors as never, locks as never,
+      orderRecords as never, rules as never, emission as never, cursors as never, locks as never, holds as never,
     );
   });
 
@@ -209,5 +214,97 @@ describe('AutomationTriggerDeadlineSweepHandler', () => {
     expect(orderRecords.findDispatchDeadlineCandidates).toHaveBeenCalledWith(
       'conn-1', expect.objectContaining({ offset: 0 }),
     );
+  });
+
+  describe('T3 order.on_hold_for (#4413)', () => {
+    const HOUR = 3600_000;
+
+    function onHoldRule(id: string, withinHours: number): AutomationRule {
+      return rule({ id, trigger: 'order.on_hold_for', triggerConfig: { withinHours } } as never);
+    }
+
+    function hold(placedHoursAgo: number, orderId = 'ol_order_1') {
+      return {
+        internalOrderId: orderId,
+        reason: 'payment-review',
+        placedAt: new Date(NOW_MS - placedHoursAgo * HOUR),
+      };
+    }
+
+    beforeEach(() => {
+      // Only the T3 rules exist for these tests.
+      rules.listRulesByTrigger.mockImplementation((trigger: string) =>
+        Promise.resolve(trigger === 'order.on_hold_for' ? [onHoldRule('t3-48', 48)] : []),
+      );
+    });
+
+    it('should emit at the CROSSING (placedAt + withinHours), with the hold reason in the facts', async () => {
+      holds.listOpenHoldsPlacedBefore.mockResolvedValue([hold(60)]);
+      orderRecords.findByIds.mockResolvedValue([candidate(new Date(NOW_MS))]);
+
+      await handler.execute(makeJob());
+
+      expect(emission.emit).toHaveBeenCalledTimes(1);
+      const input = (emission.emit.mock.calls[0] as [AutomationEvaluationInput])[0];
+      expect(input.trigger).toBe('order.on_hold_for');
+      expect(input.facts.occurredAt?.getTime()).toBe(NOW_MS - 60 * HOUR + 48 * HOUR);
+      expect(input.facts.holdReason).toBe('payment-review');
+    });
+
+    it('should read holds scoped to the job connection, older than the shortest threshold', async () => {
+      await handler.execute(makeJob());
+
+      const [before, limit, options] = holds.listOpenHoldsPlacedBefore.mock.calls[0] as [
+        Date,
+        number,
+        { offset: number; sourceConnectionId: string },
+      ];
+      expect(before.getTime()).toBe(NOW_MS - 48 * HOUR);
+      expect(limit).toBe(200);
+      expect(options).toEqual({ offset: 0, sourceConnectionId: 'conn-1' });
+    });
+
+    it('should not emit for a hold that has not crossed a longer threshold yet', async () => {
+      rules.listRulesByTrigger.mockImplementation((trigger: string) =>
+        Promise.resolve(
+          trigger === 'order.on_hold_for' ? [onHoldRule('a', 24), onHoldRule('b', 72)] : [],
+        ),
+      );
+      holds.listOpenHoldsPlacedBefore.mockResolvedValue([hold(30)]);
+      orderRecords.findByIds.mockResolvedValue([candidate(new Date(NOW_MS))]);
+
+      await handler.execute(makeJob());
+
+      expect(emission.emit).toHaveBeenCalledTimes(1);
+      const input = (emission.emit.mock.calls[0] as [AutomationEvaluationInput])[0];
+      expect(input.rules.map((r) => r.id)).toEqual(['a']);
+    });
+
+    it('should page past the first page with its own cursor key', async () => {
+      holds.listOpenHoldsPlacedBefore.mockResolvedValue(
+        Array.from({ length: 200 }, (_, i) => hold(60, `ol_order_${i}`)),
+      );
+      cursors.getCursor.mockImplementation((_c: string, key: string) =>
+        Promise.resolve(key === 'automation.onHoldForSweep.scanOffset' ? '200' : null),
+      );
+
+      await handler.execute(makeJob());
+
+      expect(holds.listOpenHoldsPlacedBefore.mock.calls[0][2]).toEqual({
+        offset: 200,
+        sourceConnectionId: 'conn-1',
+      });
+      expect(cursors.advanceCursor).toHaveBeenCalledWith(
+        'conn-1',
+        'automation.onHoldForSweep.scanOffset',
+        '400',
+      );
+    });
+
+    it('should sweep nothing when no armed T3 rule has a usable threshold', async () => {
+      rules.listRulesByTrigger.mockResolvedValue([]);
+      await handler.execute(makeJob());
+      expect(holds.listOpenHoldsPlacedBefore).not.toHaveBeenCalled();
+    });
   });
 });

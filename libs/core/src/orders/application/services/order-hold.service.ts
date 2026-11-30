@@ -188,6 +188,14 @@ export class OrderHoldService implements IOrderHoldService {
     return this.holds.findOpenByOrder(internalOrderId);
   }
 
+  async listOpenHoldsPlacedBefore(
+    before: Date,
+    limit: number,
+    options?: { readonly offset?: number; readonly sourceConnectionId?: string }
+  ): Promise<OrderHold[]> {
+    return this.holds.listOpenPlacedBefore(before, limit, options);
+  }
+
   async listHolds(internalOrderId: string): Promise<OrderHold[]> {
     return this.holds.listByOrder(internalOrderId);
   }

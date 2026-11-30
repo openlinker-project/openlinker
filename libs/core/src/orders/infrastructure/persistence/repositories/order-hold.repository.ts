@@ -33,7 +33,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { isHoldReason, type HoldReason } from '@openlinker/core/order-lifecycle';
-import { In, IsNull, LessThan, QueryFailedError, Repository } from 'typeorm';
+import { In, IsNull, QueryFailedError, Repository } from 'typeorm';
 import { OrderHold } from '../../../domain/entities/order-hold.entity';
 import { HoldAlreadyReleasedError } from '../../../domain/exceptions/hold-already-released.error';
 import { OrderAlreadyOnHoldError } from '../../../domain/exceptions/order-already-on-hold.error';
@@ -171,13 +171,28 @@ export class OrderHoldRepository implements OrderHoldRepositoryPort {
 
   async listOpenPlacedBefore(
     before: Date,
-    limit: number
+    limit: number,
+    options: { readonly offset?: number; readonly sourceConnectionId?: string } = {}
   ): Promise<OrderHold[]> {
-    const entities = await this.repository.find({
-      where: { releasedAt: IsNull(), placedAt: LessThan(before) },
-      order: { placedAt: 'ASC', id: 'ASC' },
-      take: limit,
-    });
+    const qb = this.repository
+      .createQueryBuilder('h')
+      .where('h."releasedAt" IS NULL')
+      .andWhere('h."placedAt" < :before', { before });
+    if (options.sourceConnectionId !== undefined) {
+      // No FK between the tables (by design), so a plain join on the shared key.
+      qb.innerJoin(
+        'order_records',
+        'o',
+        'o."internalOrderId" = h."internalOrderId" AND o."sourceConnectionId" = :connectionId',
+        { connectionId: options.sourceConnectionId }
+      );
+    }
+    const entities = await qb
+      .orderBy('h."placedAt"', 'ASC')
+      .addOrderBy('h."id"', 'ASC')
+      .take(limit)
+      .skip(options.offset ?? 0)
+      .getMany();
     return entities.map((entity) => this.toDomain(entity));
   }
 
