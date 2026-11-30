@@ -45,7 +45,7 @@ function setup(rules: unknown[], autoDispatchOn: boolean, permissions?: string[]
     updatedAt: '2026-01-01T00:00:00Z',
   } as unknown as Connection;
   const apiClient = createMockApiClient();
-  const list = vi.fn().mockResolvedValue(rules);
+  const list = vi.fn().mockResolvedValue({ items: rules, droppedCount: 0 });
   (apiClient as unknown as { automations: { listByTrigger: unknown } }).automations = { listByTrigger: list };
   const context: PackingRulesContext = { connection, disabled: false, disabledTitle: undefined, onSaved: vi.fn() };
   renderWithProviders(<PackedAutomations context={context} />, {
@@ -84,7 +84,7 @@ describe('PackedAutomations', () => {
   it('should warn about a second label for an active dispatch rule while labels are bought at acceptance', async () => {
     setup([rule()], true);
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Rule “Packed: label and marketplace” also buys a label.');
+    expect(await screen.findByText(/Rule “Packed: label and marketplace” also buys a label\./)).toBeInTheDocument();
   });
 
   it('should not warn while labels are not bought at acceptance', async () => {

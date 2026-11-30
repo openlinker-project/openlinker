@@ -742,6 +742,10 @@ describe('BenchParcelService (#2418)', () => {
           // D12 (#3531) — notes flagged "Show to packer" only, read only.
           // Never a tag, and never an unflagged note's body.
           'packerNotes',
+          // #4394 - the company's packing rules: three enum values and one
+          // boolean, no PII and no connection id. D4 is about buyer data, and
+          // an interruption fires on `refusal`, so this joins the allowlist.
+          'packingPolicy',
           'parcelIndex',
           'parcelTotal',
           'refusal',
