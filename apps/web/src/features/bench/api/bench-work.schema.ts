@@ -60,6 +60,8 @@ export const benchWorkSchema = z.object({
   // the copy layer rather than failing the whole row's parse.
   assignmentState: z.string(),
   claimable: z.boolean(),
+  // Staff-only, and absent until the API carries it (#4373).
+  assignedToUserId: z.string().nullable().optional(),
   completedAt: nullableString,
   // #3539. Defaulted: an API that predates the buyer note reads "no note" and
   // the row still renders.

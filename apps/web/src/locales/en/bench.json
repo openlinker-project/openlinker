@@ -532,6 +532,21 @@
     "loadFailed": "Could not load work for this bench.",
     "loading": "Loading work for this bench. One moment.",
     "noMatches": "Nothing here matches. Clear the field to see everything again.",
+    "person": {
+      "everyone": "Everyone",
+      "everyoneHint": "every assigned parcel",
+      "list": "People",
+      "none": "Nobody matches.",
+      "railCount": "to pack",
+      "railLate": "{n} overdue",
+      "railOpen": "Open {reference}, {buyer}, {rel}",
+      "railRest": "+{n}",
+      "railShow": "Show the queue (L)",
+      "railTitle": "Your and free parcels",
+      "role": "Packer",
+      "search": "Search people",
+      "showEveryone": "Show everyone"
+    },
     "retry": "Try again",
     "row": {
       "assignedTo": "Assigned to {name}",

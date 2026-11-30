@@ -542,6 +542,21 @@
     "loadFailed": "Nie udało się wczytać pracy dla tego stanowiska.",
     "loading": "Wczytywanie pracy dla tego stanowiska. Chwilę.",
     "noMatches": "Nic tu nie pasuje do wpisanego tekstu. Wyczyść pole, aby znowu zobaczyć wszystko.",
+    "person": {
+      "everyone": "Wszyscy pracownicy",
+      "everyoneHint": "każda przypisana paczka",
+      "list": "Pracownicy",
+      "none": "Nikt nie pasuje.",
+      "railCount": "do spak.",
+      "railLate": "{n} po terminie",
+      "railOpen": "Otwórz {reference}, {buyer}, {rel}",
+      "railRest": "+{n}",
+      "railShow": "Pokaż kolejkę (L)",
+      "railTitle": "Twoje i wolne paczki",
+      "role": "Pakowacz",
+      "search": "Szukaj pracownika",
+      "showEveryone": "Pokaż wszystkich"
+    },
     "retry": "Ponów próbę",
     "row": {
       "assignedTo": "Przypisana: {name}",

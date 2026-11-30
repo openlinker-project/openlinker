@@ -170,7 +170,13 @@ export function BenchPage(): ReactElement {
             <aside className={`bench-float bench-float--left${rail ? ' is-rail' : ''}`} aria-label={benchCopy.station.queue}>
               {rail ? (
                 <div key="rail" className="bench-swap bench-swap--rail">
-                  <BenchQueueRail onExpand={toggleRail} />
+                  <BenchQueueRail
+                    onExpand={toggleRail}
+                    activeWorkId={openWorkId}
+                    onOpenParcel={(workId) => {
+                      setOpenWorkId(workId);
+                    }}
+                  />
                 </div>
               ) : (
                 <div key="full" className="bench-swap bench-swap--full">

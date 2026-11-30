@@ -115,6 +115,8 @@ export interface BenchQueueRowProps {
   readonly expediting?: boolean;
   /** A held or cancelled row: muted, with its reason in place of the deadline. */
   readonly muted?: boolean;
+  /** Staff only: who this parcel is assigned to (#4346). */
+  readonly assignee?: { readonly name: string; readonly initials: string } | null;
   readonly onOpen?: (workId: string) => void;
   readonly onClaim?: (work: BenchWork) => void;
   readonly onExpedite?: (work: BenchWork, action: 'expedite' | 'release_expedite') => void;
@@ -130,6 +132,7 @@ export function BenchQueueRow({
   claiming = false,
   expediting = false,
   muted = false,
+  assignee = null,
   onOpen,
   onClaim,
   onExpedite,
@@ -203,6 +206,15 @@ export function BenchQueueRow({
       )}
       <span className="bench-qr__thumb">
         <BenchThumb className="bench-qr__plinth" imageUrl={first?.imageUrl ?? null} name={first?.name ?? null} />
+        {assignee === null ? null : (
+          <i
+            className="bench-qr__who"
+            title={interpolate(copy.row.assignedTo, { name: assignee.name })}
+            aria-label={interpolate(copy.row.assignedTo, { name: assignee.name })}
+          >
+            {assignee.initials}
+          </i>
+        )}
       </span>
       <span className="bench-qr__body">
         <span className="bench-qr__1">

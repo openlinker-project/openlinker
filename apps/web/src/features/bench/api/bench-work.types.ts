@@ -66,6 +66,11 @@ export interface BenchWork {
   /** May THIS packer claim (open, verify) this parcel? See `assignmentState`. */
   claimable: boolean;
   /**
+   * Who the parcel is assigned to, for staff only (#4373). Absent until the API
+   * carries it; a packer is never sent another packer's row at all.
+   */
+  assignedToUserId?: string | null;
+  /**
    * When an operator declared this parcel finished and off the bench
    * (pack-bench completion), or `null` until that act.
    *

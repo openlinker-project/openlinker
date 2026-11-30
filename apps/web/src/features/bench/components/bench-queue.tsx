@@ -51,7 +51,9 @@ import {
 } from '../lib/bench-work-presentation';
 import { isEditableTarget } from '../lib/scanner-gesture';
 import { BenchIcon } from './bench-icons';
+import { BenchPersonFilter, initialsOf } from './bench-person-filter';
 import { BenchQueueRow } from './bench-queue-row';
+import { usePackersQuery } from '../../users';
 import { BenchWorkEmpty } from './bench-work-empty';
 
 export interface BenchQueueProps {
@@ -131,6 +133,9 @@ export function BenchQueue({
 
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState<QueueTab>('mine');
+  const [person, setPerson] = useState<string | null>(null);
+  // Names for the assignee badges; staff only, so a packer never reads the roster.
+  const roster = usePackersQuery({ enabled: staff }).data?.packers ?? [];
   const [showLog, setShowLog] = useState(false);
   const [rejectedScan, setRejectedScan] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; warn: boolean } | null>(null);
@@ -168,14 +173,15 @@ export function BenchQueue({
   const mineRows = useMemo(
     () =>
       matches(
-        toPack.filter((work) =>
-          staff
-            ? work.assignmentState === 'mine' || work.assignmentState === 'assigned-other'
-            : work.assignmentState === 'mine'
+        toPack.filter(
+          (work) =>
+            (staff
+              ? work.assignmentState === 'mine' || work.assignmentState === 'assigned-other'
+              : work.assignmentState === 'mine') &&
+            (person === null || work.assignedToUserId === person)
         )
       ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `matches` closes over `search`, listed.
-    [toPack, search, staff]
+    [toPack, search, staff, person]
   );
   const freeAll = useMemo(
     () => toPack.filter((work) => work.assignmentState === 'unassigned'),
@@ -183,19 +189,30 @@ export function BenchQueue({
   );
   const freeRows = useMemo(
     () => matches(freeAll),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above.
     [freeAll, search]
   );
   const holdRows = useMemo(
     () => matches(doNotPack),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above.
     [doNotPack, search]
   );
-  const mineCount = toPack.filter((work) =>
+  const assignedRows = toPack.filter((work) =>
     staff
       ? work.assignmentState === 'mine' || work.assignmentState === 'assigned-other'
       : work.assignmentState === 'mine'
+  );
+  const mineCount = assignedRows.filter(
+    (work) => person === null || work.assignedToUserId === person
   ).length;
+  const assignedCounts: Record<string, number> = {};
+  for (const work of assignedRows) {
+    const id = work.assignedToUserId;
+    if (id !== null && id !== undefined) assignedCounts[id] = (assignedCounts[id] ?? 0) + 1;
+  }
+  const assigneeOf = (work: BenchWork): { name: string; initials: string } | null => {
+    if (!staff || work.assignedToUserId === null || work.assignedToUserId === undefined) return null;
+    const found = roster.find((p) => p.id === work.assignedToUserId);
+    return found === undefined ? null : { name: found.username, initials: initialsOf(found.username) };
+  };
 
   const unlabelled = unlabelledQuery.data?.parcels ?? [];
   const packedToday = packedTodayQuery.data?.works ?? [];
@@ -255,6 +272,7 @@ export function BenchQueue({
       active={work.workId === activeWorkId && !muted}
       openLabel={openLabelFor(work)}
       muted={muted}
+      assignee={assigneeOf(work)}
       canClaim={write.canWrite}
       canExpedite={canExpedite}
       claiming={claim.isPending}
@@ -348,6 +366,10 @@ export function BenchQueue({
         <p className="bench-qstats" title={queueCopy.everyBenchTitle}>
           <b>{metrics.data.toPackAllBenches}</b> {queueCopy.everyBench}
         </p>
+      ) : null}
+
+      {staff && works.length > 0 ? (
+        <BenchPersonFilter value={person} onChange={setPerson} counts={assignedCounts} />
       ) : null}
 
       <label className="bench-qsearch">
