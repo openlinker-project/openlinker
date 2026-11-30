@@ -78,6 +78,11 @@ export const benchParcelLineSchema = z.object({
   lengthMm: nullableNumber,
   widthMm: nullableNumber,
   heightMm: nullableNumber,
+  // #4352. Absent from an API older than packing steps.
+  packingSteps: z
+    .array(z.object({ index: z.number(), text: z.string(), tickedAt: nullableString }))
+    .nullish()
+    .transform((value) => value ?? []),
 });
 
 export const benchPackerNoteSchema = z.object({
@@ -457,6 +462,8 @@ export const benchActivityEntrySchema = z.object({
   kind: z.string(),
   at: z.string(),
   byUserId: nullableString,
+  // #4352: the ticked step's text for a `step-ticked` entry. Absent on older APIs.
+  detail: nullableString,
 });
 
 export function parseBenchActivityEntries(payload: unknown): readonly BenchActivityEntry[] {

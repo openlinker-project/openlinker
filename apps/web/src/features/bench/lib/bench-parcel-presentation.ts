@@ -177,6 +177,8 @@ export function describeVerificationRefusal(
       return copy.parcelClosed;
     case 'no-such-line':
       return copy.noSuchLine;
+    case 'steps-pending':
+      return getMessages('bench').stage.steps.firstTitle;
     default:
       return copy.unknownRefusal;
   }

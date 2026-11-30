@@ -1164,6 +1164,9 @@ export function createMockApiClient(
       downloadReceipt: vi
         .fn<BenchApi['downloadReceipt']>()
         .mockRejectedValue(new Error('bench.downloadReceipt not stubbed')),
+      tickPackingStep: vi
+        .fn<BenchApi['tickPackingStep']>()
+        .mockRejectedValue(new Error('bench.tickPackingStep not stubbed')),
       downloadPackingSlip: vi
         .fn<BenchApi['downloadPackingSlip']>()
         .mockRejectedValue(new Error('bench.downloadPackingSlip not stubbed')),

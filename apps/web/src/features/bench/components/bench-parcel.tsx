@@ -121,7 +121,7 @@ import {
   type ScanSoundKind,
 } from '../lib/bench-scan-sound';
 import { matchScanToParcelLine, outstandingScanCodes } from '../lib/parcel-scan-match';
-import { beginGesture } from '../lib/scanner-gesture-log';
+import { beginGesture, settleGesture } from '../lib/scanner-gesture-log';
 import { BenchActivityPanel } from './bench-activity-panel';
 import { BenchCompletionPanel } from './bench-completion-panel';
 import { BenchIcon } from './bench-icons';
@@ -135,7 +135,9 @@ import { BenchBoxSide } from './bench-box-side';
 import { BenchClosed } from './bench-closed';
 import { BenchOrderHeader, type BenchOrderState } from './bench-order-header';
 import { BenchScanLine } from './bench-scan-line';
+import { BenchPackingSteps } from './bench-packing-steps';
 import { BenchStage } from './bench-stage';
+import { useBenchTickStepMutation } from '../hooks/use-bench-tick-step-mutation';
 import { makeAnswer, type BenchAnswer } from '../lib/bench-answer';
 import { useBenchSourceChangeTakenOutMutation } from '../hooks/use-bench-source-change-taken-out-mutation';
 import { BenchParcelLineRow } from './bench-parcel-line';
@@ -180,6 +182,9 @@ export function BenchParcelView({
   const verify = useBenchVerifyMutation();
   const reopen = useBenchReopenMutation();
   const undo = useBenchUndoMutation();
+  const tickStep = useBenchTickStepMutation();
+  // The line the stage is showing (#4352), read by the `1`-`9` keys.
+  const heroRef = useRef<BenchParcelLine | undefined>(undefined);
   // Prefer the SHARED instance (#3407): `BenchSurface` holds the one the
   // topbar indicator reads, so this pane's reports and that readout cannot
   // disagree. Outside a provider - a test mounting this pane alone - the own
@@ -408,6 +413,27 @@ export function BenchParcelView({
    * `mutateAsync` returns settles for THIS call whatever else the observer does.
    */
   const submit = (line: BenchParcelLine, gestureId: string, seq: number): void => {
+    // Open packing steps refuse the scan before any request (#4352); the server
+    // refuses too, with `steps-pending`. The gesture is settled so the packer's
+    // next scan, after ticking, mints its own id.
+    const openSteps = (line.packingSteps ?? []).filter((step) => step.tickedAt === null);
+    if (openSteps.length > 0) {
+      settleGesture(gestureId);
+      raise(
+        { seq, kind: 'refused', message: stageCopy.steps.firstTitle, overPacked: false },
+        'failed',
+        makeAnswer(
+          'warn',
+          'Info',
+          stageCopy.steps.firstTitle,
+          interpolate(stageCopy.steps.firstSub, {
+            name: lineName(line),
+            steps: openSteps.map((step) => step.text).join(' · '),
+          })
+        )
+      );
+      return;
+    }
     // Before the request, so the surface never has a silent window between the
     // packer's act and the screen acknowledging it.
     adjustInFlight(line.workLineId, 1);
@@ -674,6 +700,17 @@ export function BenchParcelView({
       u: () => {
         undoRef.current();
       },
+      ...Object.fromEntries(
+        Array.from({ length: 9 }, (_, position) => [
+          String(position + 1),
+          () => {
+            const line = heroRef.current;
+            const step = line?.packingSteps?.[position];
+            if (line === undefined || step === undefined || step.tickedAt !== null) return;
+            tickStep.mutate({ workId, workLineId: line.workLineId, index: step.index });
+          },
+        ])
+      ),
       '/': () => {
         fieldRef.current?.focus();
       },
@@ -785,6 +822,7 @@ export function BenchParcelView({
   // A picked line that is now satisfied hands back to the derived one.
   const heroLine =
     picked !== undefined && benchLineState(picked) !== 'verified' ? picked : nextLine;
+  heroRef.current = heroLine;
   /**
    * A COPY, sorted — never a mutation of `parcel.lines`, which is the query
    * cache's own array. A line with no bin sorts last rather than first, so
@@ -984,6 +1022,13 @@ export function BenchParcelView({
           pending={inFlight[heroLine.workLineId] ?? 0}
           offline={reachability.unreachable}
         >
+          <BenchPackingSteps
+            steps={heroLine.packingSteps ?? []}
+            disabled={reachability.unreachable || refused}
+            onTick={(index) => {
+              tickStep.mutate({ workId, workLineId: heroLine.workLineId, index });
+            }}
+          />
           <BenchAnswerRow answer={answer} pending={totalInFlight} />
           <BenchScanLine
             inputRef={fieldRef}

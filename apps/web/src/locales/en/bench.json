@@ -772,6 +772,15 @@
       "held": "stopped",
       "open": "open"
     },
+    "steps": {
+      "title": "Packing steps from the product card",
+      "allDone": "Steps ticked. You can scan.",
+      "firstTitle": "Tick the packing steps first",
+      "firstSub": "{name}: {steps}. Nothing was recorded.",
+      "metaN": "{n} steps",
+      "metaDone": "steps ✓",
+      "stepLogged": "Step: {text}"
+    },
     "unitsAria": "{v} of {q} units"
   },
   "station": {

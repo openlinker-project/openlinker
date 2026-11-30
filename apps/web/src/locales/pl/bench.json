@@ -786,6 +786,15 @@
       "held": "wstrzymana",
       "open": "otwarta"
     },
+    "steps": {
+      "title": "Kroki pakowania z karty produktu",
+      "allDone": "Kroki odhaczone. Możesz skanować.",
+      "firstTitle": "Najpierw odhacz kroki pakowania",
+      "firstSub": "{name}: {steps}. Nic nie zostało zapisane.",
+      "metaN": "{n} kroki",
+      "metaDone": "kroki ✓",
+      "stepLogged": "Krok: {text}"
+    },
     "unitsAria": "{v} z {q} sztuk"
   },
   "station": {

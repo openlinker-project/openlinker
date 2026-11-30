@@ -46879,7 +46879,7 @@ button.followers-count:focus-visible {
 /* Bench primitives (#4345): the mockup's button, keycap, link and fine-print
    classes, renamed. The reset sits at (0,0,2) so every rule below wins, while
    the app's bare-button primary styling loses. */
-html button:where([class*="bench-btn"], [class*="bench-q"], [class*="bench-link"], [class*="bench-rail-col"], [class*="bench-copy"], [class*="bench-pf"]) {
+html button:where([class*="bench-btn"], [class*="bench-q"], [class*="bench-link"], [class*="bench-rail-col"], [class*="bench-copy"], [class*="bench-pf"], [class*="bench-step"]) {
   display: inline-flex;
   height: auto;
   padding: 0;
@@ -48130,3 +48130,15 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-closeask .bench-carton__tape { animation: none; stroke-dashoffset: 60; }
 @keyframes bench-flap { from { transform: rotate(-58deg); opacity: 0.4; } to { transform: none; opacity: 1; } }
 @keyframes bench-labin { from { opacity: 0; filter: blur(3px); } }.bench-nolabel code { overflow-wrap: anywhere; word-break: break-all; font-size: 12px; }
+
+.bench-steps { display: grid; gap: 8px; padding: 14px; border-radius: 14px; background: var(--bg-surface-muted); }
+.bench-steps .bench-h { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 600; }
+.bench-steps__count { margin-left: auto; font: 500 13px var(--font-mono); color: var(--text-muted); }
+.bench-steps ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bench-step { width: 100%; gap: 12px; min-height: 48px; padding: 10px 12px !important; border-radius: 10px !important; background: var(--bg-surface) !important; box-shadow: var(--elev-1) !important; font-size: 15px; text-align: left; }
+.bench-step__text { flex: 1; min-width: 0; }
+.bench-step__box { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--border-strong); flex: none; }
+.bench-step.is-done { color: var(--text-secondary); }
+.bench-step.is-done .bench-step__box { background: var(--ink); color: var(--on-ink); box-shadow: none; }
+.bench-step:disabled { opacity: 0.55; cursor: not-allowed; }
+@media (max-width: 1024px) { .bench-step { min-height: 44px; } }

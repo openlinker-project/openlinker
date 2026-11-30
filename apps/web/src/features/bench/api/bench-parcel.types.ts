@@ -64,6 +64,19 @@ export interface BenchParcelLine {
   readonly lengthMm: number | null;
   readonly widthMm: number | null;
   readonly heightMm: number | null;
+  /**
+   * Packing steps from the product card (#4352), resolved server-side from the
+   * variant then the product. Absent from an API that predates them: reads as "no
+   * steps", never "steps done".
+   */
+  readonly packingSteps?: readonly BenchPackingStep[];
+}
+
+/** One packing step on a line; `tickedAt` is `null` until somebody ticks it. */
+export interface BenchPackingStep {
+  readonly index: number;
+  readonly text: string;
+  readonly tickedAt: string | null;
 }
 
 /**
@@ -519,6 +532,8 @@ export interface BenchActivityEntry {
   readonly kind: string;
   readonly at: string;
   readonly byUserId: string | null;
+  /** `step-ticked` only (#4352): the text of the step that was ticked. */
+  readonly detail?: string | null;
 }
 
 /** One row of the "Packed today" tab (#3413). */

@@ -45,6 +45,7 @@ export function BenchBoxSide({
   children,
 }: BenchBoxSideProps): ReactElement {
   const copy = useMessages('bench').stage.box;
+  const stepsCopy = useMessages('bench').stage.steps;
   const [history, setHistory] = useState(false);
   const [filter, setFilter] = useState<LineFilter>('left');
   const [query, setQuery] = useState('');
@@ -85,6 +86,16 @@ export function BenchBoxSide({
           <small>
             {attrText}
             {line.gift === true ? ` · ${copy.free}` : ''}
+            {(line.packingSteps ?? []).length > 0 ? (
+              <>
+                {' · '}
+                <span className="bench-stepsmeta">
+                  {(line.packingSteps ?? []).some((step) => step.tickedAt === null)
+                    ? interpolate(stepsCopy.metaN, { n: (line.packingSteps ?? []).length })
+                    : stepsCopy.metaDone}
+                </span>
+              </>
+            ) : null}
           </small>
         </span>
         <span className="bench-line__q">
@@ -240,7 +251,9 @@ export function BenchBoxSide({
                 {new Date(entry.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}
               </time>
               <span>
-                {entry.name ?? ''} · {entry.kind === 'undone' ? copy.historyUndone : copy.historyVerified}
+                {entry.kind === 'step-ticked'
+                  ? interpolate(stepsCopy.stepLogged, { text: entry.detail ?? '' })
+                  : `${entry.name ?? ''} · ${entry.kind === 'undone' ? copy.historyUndone : copy.historyVerified}`}
               </span>
             </li>
           ))}

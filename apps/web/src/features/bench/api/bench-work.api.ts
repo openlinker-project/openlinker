@@ -156,6 +156,8 @@ export interface BenchApi {
 
   /** Undo the single most recent scan on an OPEN parcel (#3405). */
   undoLastScan: (workId: string) => Promise<BenchUndoResult>;
+  /** Tick one packing step of a line (#4352). Idempotent; answers the parcel as it now stands. */
+  tickPackingStep: (workId: string, workLineId: string, index: number) => Promise<BenchParcel>;
   /**
    * "Done, I took it out" (#3961): the packer took the extra units of an item
    * the shop lowered back out of the box. Answers the parcel as it now stands.
@@ -287,6 +289,14 @@ export function createBenchApi(request: ApiRequest, requestBlob: ApiBlobRequest)
           method: 'POST',
           body: JSON.stringify({ workLineId }),
         })
+      );
+    },
+    async tickPackingStep(workId, workLineId, index): Promise<BenchParcel> {
+      return parseBenchParcel(
+        await request<unknown>(
+          `${work(workId)}/lines/${encodeURIComponent(workLineId)}/steps/${String(index)}/tick`,
+          { method: 'POST' }
+        )
       );
     },
     async undoLastScan(workId): Promise<BenchUndoResult> {
