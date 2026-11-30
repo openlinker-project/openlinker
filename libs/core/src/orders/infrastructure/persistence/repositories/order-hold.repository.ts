@@ -190,8 +190,11 @@ export class OrderHoldRepository implements OrderHoldRepositoryPort {
     const entities = await qb
       .orderBy('h."placedAt"', 'ASC')
       .addOrderBy('h."id"', 'ASC')
-      .take(limit)
-      .skip(options.offset ?? 0)
+      // `limit`/`offset`, not `take`/`skip`: the optional join is to a table with
+      // no entity metadata, which TypeORM's paginated subquery cannot resolve.
+      // The join is on a unique key, so it cannot multiply rows.
+      .limit(limit)
+      .offset(options.offset ?? 0)
       .getMany();
     return entities.map((entity) => this.toDomain(entity));
   }

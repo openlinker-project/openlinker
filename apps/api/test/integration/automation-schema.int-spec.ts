@@ -260,6 +260,8 @@ describe('Automation Schema Integration', () => {
       );
       expect(rows.map((row) => row.column_name)).toEqual([
         'blockedByRuleIds',
+        // #4418: the colliding rules' names, frozen when the run was written.
+        'blockedByRuleNames',
         'createdAt',
         // #2387's AF-X columns. `dismissedAt`/`dismissedByUserId` record that a
         // HUMAN handled a failure; `retryOfRunId` links a retry to the firing

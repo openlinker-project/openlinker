@@ -334,6 +334,8 @@ describe('AutomationDryRunService', () => {
     expect(Object.keys(result.facts).sort()).toEqual([
       'country',
       'currency',
+      // A closed code naming the open hold (#4411), not buyer data.
+      'holdReason',
       'occurredAt',
       'sourceConnectionId',
       'subjectId',

@@ -173,10 +173,10 @@
     "sourceConnection": "Order comes from"
   },
   "conditionOutcomes": {
-    "currency-mismatch": "Different currency",
-    "false": "Not matched",
-    "true": "Matched",
-    "unknown": "Not known for this order"
+    "currency-mismatch": "Another currency",
+    "false": "Not met",
+    "true": "Met",
+    "unknown": "Unknown for this order"
   },
   "conditionRow": {
     "amountOps": {
@@ -220,9 +220,9 @@
     "stepReady": "ready",
     "stepsTitle": "Steps",
     "title": "Check on a real order",
-    "wouldFire": "This rule would have run",
-    "wouldMatchNotFire": "This rule matches, but would not have run",
-    "wouldNotFire": "This rule would not have run"
+    "wouldFire": "This rule would run",
+    "wouldMatchNotFire": "This rule matches but would not run",
+    "wouldNotFire": "This rule would not run"
   },
   "errors": {
     "unreadableEnvelopeMessage": "OpenLinker could not read the response, so it cannot say how many automations you have. This is not a statement that you have none."
@@ -385,6 +385,7 @@
   "runList": {
     "blocked": "Several rules with the same paid step matched this order: {names}. None ran, and none will for this order. Keep one so the next orders go through.",
     "blockedJoin": " and ",
+    "blockedName": "“{name}”",
     "cancel": "Cancel",
     "deletedRule": "a deleted rule",
     "dismiss": "Handled it myself",

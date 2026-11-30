@@ -102,7 +102,7 @@ export function AutomationRuleCard({
     LABEL_CLASH_TRIGGERS.includes(rule.trigger) &&
     steps.some((step) => step.action === 'dispatch-shipment');
 
-  const conditionText = useConditionText();
+  const conditionText = useConditionText(connectionName);
 
   const sentence = conditions.length
     ? conditions.map(conditionText).join(copy.joinAnd)

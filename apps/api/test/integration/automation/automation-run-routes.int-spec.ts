@@ -97,10 +97,10 @@ describe('Automation run reads (routing)', () => {
          ("ruleId", "ruleName", "trigger", "subjectKind", "subjectId", "outcome", "steps",
           "blockedByRuleIds", "blockedByRuleNames", "firedAt")
        VALUES ($1, 'A', 'order.packed', 'order', 'ol_order_b1', 'blocked', '[]'::jsonb,
-               $3::jsonb, $4::jsonb, now()),
+               $2::jsonb, $3::jsonb, now()),
               ($1, 'A', 'order.packed', 'order', 'ol_order_b2', 'blocked', '[]'::jsonb,
-               $3::jsonb, NULL, now())`,
-      [R1, R2, JSON.stringify([R1, R2]), JSON.stringify({ [R1]: 'Rule A', [R2]: 'Rule B (deleted)' })],
+               $2::jsonb, NULL, now())`,
+      [R1, JSON.stringify([R1, R2]), JSON.stringify({ [R1]: 'Rule A', [R2]: 'Rule B (deleted)' })],
     );
     const res = await harness
       .getHttp()

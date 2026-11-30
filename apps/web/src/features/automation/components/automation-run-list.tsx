@@ -133,7 +133,9 @@ export function AutomationRunList({
                 {run.outcome === 'blocked' && blockedNames.length > 0 ? (
                   <AutomationNote tone="warn" icon={<AutoIcon.Alert size={14} />}>
                     {interpolate(copy.blocked, {
-                      names: blockedNames.map((name) => `„${name}”`).join(copy.blockedJoin),
+                      names: blockedNames
+                        .map((name) => interpolate(copy.blockedName, { name }))
+                        .join(copy.blockedJoin),
                     })}
                   </AutomationNote>
                 ) : null}

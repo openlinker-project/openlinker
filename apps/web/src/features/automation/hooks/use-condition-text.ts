@@ -9,11 +9,14 @@ import { useAutomationConnectionLookup } from './use-automation-connection-looku
  * The card's sentence and the dry run's condition list read the same function,
  * so a condition cannot be worded two ways on one screen.
  */
-export function useConditionText(): (condition: RuleConditionView) => string {
+export function useConditionText(
+  resolveName?: (connectionId: string) => string | null,
+): (condition: RuleConditionView) => string {
   const messages = useMessages('automation');
   const copy = messages.ruleCard.cond;
   const fmt = useFormat();
-  const { connectionName } = useAutomationConnectionLookup();
+  const lookup = useAutomationConnectionLookup();
+  const connectionName = resolveName ?? lookup.connectionName;
 
   return useCallback(
     (condition: RuleConditionView): string => {

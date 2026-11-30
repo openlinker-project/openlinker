@@ -154,13 +154,14 @@ describe('Automation API Integration', () => {
       ]);
     });
 
-    it('should require the trigger query param on the list route', async () => {
+    it('should list every rule when the trigger query param is omitted (#4419)', async () => {
       const http = harness.getHttp();
       const token = await loginAsAdmin(http, harness.getDataSource());
-      await http
+      const res = await http
         .get('/v1/automations')
         .set('Authorization', `Bearer ${token}`)
-        .expect(400);
+        .expect(200);
+      expect(Array.isArray(res.body)).toBe(true);
     });
 
     it('should report rule counts for every trigger on the index', async () => {

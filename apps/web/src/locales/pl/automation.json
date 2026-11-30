@@ -395,6 +395,7 @@
   "runList": {
     "blocked": "Kilka reguł z tym samym płatnym krokiem pasowało do tego zamówienia: {names}. Żadna nie zadziałała i dla tego zamówienia już nie zadziała. Zostaw jedną, żeby następne zamówienia przeszły.",
     "blockedJoin": " i ",
+    "blockedName": "„{name}”",
     "cancel": "Anuluj",
     "deletedRule": "usunięta reguła",
     "dismiss": "Obsłużono samodzielnie",
