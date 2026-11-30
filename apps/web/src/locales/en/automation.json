@@ -438,9 +438,9 @@
   },
   "retryRefusal": {
     "not-failed": "This run did not fail, so there is nothing to run again.",
-    "retry-exhausted": "This has been run again the maximum number of times without succeeding. Fix what is failing at the source, or dismiss it.",
+    "retry-exhausted": "All 3 retries are used. Handle it by hand.",
     "rule-deleted": "This automation has been deleted, so there is no longer anything to run. The record of what it did stays here.",
-    "subject-unsupported": "Running again is not possible for a return.",
+    "subject-unsupported": "Retrying runs for returns does not work yet.",
     "superseded": "This run has already been tried again. Open the newer attempt to see what happened."
   },
   "ruleActions": {
@@ -519,6 +519,30 @@
     "turnOn": "Turn on",
     "writeFailed": "The change was not saved"
   },
+  "runList": {
+    "blocked": "Several rules with the same paid step matched this order: {names}. None ran, and none will for this order. Keep one so the next orders go through.",
+    "blockedJoin": " and ",
+    "cancel": "Cancel",
+    "deletedRule": "a deleted rule",
+    "dismiss": "Handled it myself",
+    "dismissConfirm": "Mark as handled",
+    "dismissFailed": "Could not mark as handled.",
+    "dismissPoint1": "The run leaves the “Needs attention” list.",
+    "dismissPoint2": "The failed step must be handled by hand. The system retries nothing by itself.",
+    "dismissTitle": "Mark as handled?",
+    "dismissing": "Saving…",
+    "handledMark": "Handled by an operator",
+    "jobLink": "Job",
+    "order": "order {ref}",
+    "retriedMark": "Run again; the result is a new entry",
+    "retry": "Retry",
+    "retryFailed": "Could not retry.",
+    "retryMark": "This is a retry of an earlier run",
+    "retryWontWork": "A retry fails until this step works.",
+    "retrying": "Retrying…",
+    "return": "return {ref}",
+    "unreadableSteps": "Some steps could not be read."
+  },
   "runLog": {
     "blockedByPrefix": "Held back by",
     "empty": "This rule has not run yet.",
@@ -545,6 +569,25 @@
     "done": "Done",
     "failed": "Failed",
     "nothing-to-do": "Nothing to do"
+  },
+  "stepReasons": {
+    "action-unavailable": "This step does not work yet.",
+    "email-bounced": "The message bounced.",
+    "email-buyer-emails-unavailable": "Buyer emails are not available right now.",
+    "email-failed": "Sending the message failed.",
+    "email-no-buyer-address": "The buyer has no email address on this order.",
+    "email-no-sender": "No email sender is configured.",
+    "email-order-unreadable": "The order could not be read, so there is nobody to send to.",
+    "email-suppressed": "Not sent because this address is excluded from sending.",
+    "email-wrong-step": "This step is not an email step.",
+    "relay-failed": "Passing the status to the channel failed.",
+    "relay-no-participant": "This order has no channel to pass the status to.",
+    "relay-none-accepted": "No channel accepted the status.",
+    "relay-not-for-return": "Nothing to do for a return.",
+    "relay-unavailable": "Passing the status to the channel is not available right now.",
+    "skipped-after-failure": "Not run because the previous step failed.",
+    "unexpected-error": "The step stopped on an unexpected error.",
+    "unknown-action": "This version does not know this step."
   },
   "stepStatuses": {
     "done": "Done",

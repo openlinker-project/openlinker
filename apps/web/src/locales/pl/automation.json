@@ -452,9 +452,9 @@
   },
   "retryRefusal": {
     "not-failed": "To uruchomienie się nie zakończyło niepowodzeniem, więc nie ma czego uruchamiać ponownie.",
-    "retry-exhausted": "To uruchomienie ponawiano już maksymalną liczbę razy bez powodzenia. Napraw przyczynę u źródła albo odrzuć je.",
+    "retry-exhausted": "Wykorzystano już 3 ponowienia. Obsłuż to ręcznie.",
     "rule-deleted": "Ta automatyzacja została usunięta, więc nie ma już czego uruchamiać. Zapis jej działań pozostaje tutaj.",
-    "subject-unsupported": "Ponowne uruchomienie nie jest możliwe dla zwrotu.",
+    "subject-unsupported": "Ponawianie uruchomień dla zwrotów jeszcze nie działa.",
     "superseded": "To uruchomienie zostało już ponowione. Otwórz nowszą próbę, aby zobaczyć, co się stało."
   },
   "ruleActions": {
@@ -533,6 +533,30 @@
     "turnOn": "Włącz",
     "writeFailed": "Zmiana nie została zapisana"
   },
+  "runList": {
+    "blocked": "Kilka reguł z tym samym płatnym krokiem pasowało do tego zamówienia: {names}. Żadna nie zadziałała i dla tego zamówienia już nie zadziała. Zostaw jedną, żeby następne zamówienia przeszły.",
+    "blockedJoin": " i ",
+    "cancel": "Anuluj",
+    "deletedRule": "usunięta reguła",
+    "dismiss": "Obsłużono samodzielnie",
+    "dismissConfirm": "Oznacz jako obsłużone",
+    "dismissFailed": "Nie udało się oznaczyć jako obsłużone.",
+    "dismissPoint1": "Uruchomienie zniknie z listy „Wymaga uwagi”.",
+    "dismissPoint2": "Nieudany krok trzeba załatwić ręcznie. System niczego nie ponawia sam.",
+    "dismissTitle": "Oznaczyć jako obsłużone?",
+    "dismissing": "Zapisywanie…",
+    "handledMark": "Obsłużone przez operatora",
+    "jobLink": "Zadanie",
+    "order": "zamówienie {ref}",
+    "retriedMark": "Uruchomiono ponownie, wynik w nowym wpisie",
+    "retry": "Ponów",
+    "retryFailed": "Nie udało się ponowić.",
+    "retryMark": "To jest ponowienie wcześniejszego uruchomienia",
+    "retryWontWork": "Ponowienie się nie uda, dopóki ten krok nie działa.",
+    "retrying": "Ponawianie…",
+    "return": "zwrot {ref}",
+    "unreadableSteps": "Nie udało się odczytać części kroków."
+  },
   "runLog": {
     "blockedByPrefix": "Zablokowane przez",
     "empty": "Ta reguła jeszcze się nie uruchomiła.",
@@ -562,11 +586,30 @@
     "failed": "Nieudane",
     "nothing-to-do": "Nic do zrobienia"
   },
+  "stepReasons": {
+    "action-unavailable": "Ten krok jeszcze nie działa.",
+    "email-bounced": "Wiadomość wróciła jako niedostarczona.",
+    "email-buyer-emails-unavailable": "E-maile do kupujących nie są teraz dostępne.",
+    "email-failed": "Nie udało się wysłać wiadomości.",
+    "email-no-buyer-address": "Kupujący nie ma adresu e-mail w tym zamówieniu.",
+    "email-no-sender": "Nie skonfigurowano nadawcy e-maili.",
+    "email-order-unreadable": "Nie udało się odczytać zamówienia, więc nie ma do kogo wysłać.",
+    "email-suppressed": "Wiadomości nie wysłano, bo ten adres jest wykluczony z wysyłki.",
+    "email-wrong-step": "Ten krok nie jest krokiem e-mail.",
+    "relay-failed": "Nie udało się przekazać statusu do kanału.",
+    "relay-no-participant": "To zamówienie nie ma kanału, do którego można przekazać status.",
+    "relay-none-accepted": "Żaden kanał nie przyjął statusu.",
+    "relay-not-for-return": "Nic do zrobienia przy zwrocie.",
+    "relay-unavailable": "Przekazywanie statusu do kanału nie jest teraz dostępne.",
+    "skipped-after-failure": "Nie uruchomiono, bo poprzedni krok się nie udał.",
+    "unexpected-error": "Krok zatrzymał nieoczekiwany błąd.",
+    "unknown-action": "Ta wersja nie zna tego kroku."
+  },
   "stepStatuses": {
     "done": "Gotowe",
     "failed": "Nieudane",
     "nothing-to-do": "Nic do zrobienia",
-    "skipped": "Pominięte"
+    "skipped": "Pominięty"
   },
   "suggestions": {
     "fine": "Jeden skan na stanowisku zamiast ręcznego oznaczania wysyłki w kanale. Jeśli etykiety jeszcze nie ma, status pójdzie bez numeru przesyłki.",

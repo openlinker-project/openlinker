@@ -46638,3 +46638,6 @@ button.auto-more:focus-visible { outline: none; box-shadow: var(--shadow-focus);
 .auto-composer__form { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; margin: 0; }
 .auto-merge button { padding: 2px 6px; margin: 0; border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--bg-surface); box-shadow: none; cursor: pointer; }
 @media (max-width: 720px) { .dialog__content.auto-composer { top: 0; right: 0; bottom: 0; left: 0; width: auto; border-radius: 0; } }
+
+/* ── Automation run list (#4406) ── */
+.auto-confirm-points { display: grid; gap: 6px; margin: 0; padding-left: 18px; color: var(--text-secondary); font-size: 13.5px; line-height: 1.45; }

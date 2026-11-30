@@ -32,7 +32,7 @@ import { isTriggerEmitted } from '../lib/automation-trigger-emission';
 import { describeTrigger } from '../lib/automation-trigger-labels';
 import { useConditionText } from '../hooks/use-condition-text';
 import { useAutomationRunsQuery } from '../hooks/use-automation-runs-query';
-import { AutomationRunLogPanel } from './automation-run-log';
+import { AutomationRunList } from './automation-run-list';
 import { AutoIcon as AutomationIcon } from './automation-icons';
 import { AutomationNote } from './automation-note';
 import { AutomationStepChain } from './automation-step-chain';
@@ -252,21 +252,43 @@ export function AutomationRuleCard({
         </AutomationNote>
       ) : null}
 
-      {historyOpen ? <AutomationRuleHistory ruleId={rule.id} /> : null}
+      {historyOpen ? <AutomationRuleHistory
+          ruleId={rule.id}
+          canWrite={canWrite}
+          readOnlyLocked={readOnlyLocked}
+          readOnlyMessage={readOnlyMessage}
+        /> : null}
     </article>
   );
 }
 
-function AutomationRuleHistory({ ruleId }: { ruleId: string }): ReactElement {
+function AutomationRuleHistory({
+  ruleId,
+  canWrite,
+  readOnlyLocked,
+  readOnlyMessage,
+}: {
+  ruleId: string;
+  canWrite: boolean;
+  readOnlyLocked: boolean;
+  readOnlyMessage: string;
+}): ReactElement {
   const copy = useMessages('automation').ruleCard;
   const runsQuery = useAutomationRunsQuery(ruleId);
+  const runs = runsQuery.data?.runs ?? [];
   return (
     <div className="auto-hist">
-      <AutomationRunLogPanel
-        log={runsQuery.data ?? null}
-        isLoading={runsQuery.isLoading}
-        error={runsQuery.error}
-      />
+      {runs.length > 0 ? (
+        <AutomationRunList
+          runs={runs}
+          compact
+          canWrite={canWrite}
+          readOnlyLocked={readOnlyLocked}
+          readOnlyMessage={readOnlyMessage}
+        />
+      ) : runsQuery.isLoading ? null : (
+        <p className="auto-fine">{copy.historyEmpty}</p>
+      )}
       <Link className="auto-inline-link" to={`/automations/activity?ruleId=${encodeURIComponent(ruleId)}`}>
         {copy.historyAll}
       </Link>

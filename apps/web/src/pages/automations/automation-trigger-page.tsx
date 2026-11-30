@@ -18,7 +18,7 @@ import { navDemoRestrictedMessage } from '../../shared/config/demo-mode';
 import { useMessages, usePlural } from '../../shared/i18n';
 import {
   AutoIcon,
-  AutomationActivityTable,
+  AutomationRunList,
   AutomationComposerDialog,
   AutomationNote,
   AutomationPageHead,
@@ -235,9 +235,8 @@ function AutomationTriggerBody(): ReactElement {
         ) : runsQuery.error ? (
           <p className="auto-fine">{copy.runsFailed}</p>
         ) : (runsQuery.data?.runs.length ?? 0) > 0 ? (
-          <AutomationActivityTable
+          <AutomationRunList
             runs={runsQuery.data?.runs ?? []}
-            emptyState={<></>}
             canWrite={write.canWrite}
             readOnlyLocked={write.demoReadOnly}
             readOnlyMessage={navDemoRestrictedMessage()}

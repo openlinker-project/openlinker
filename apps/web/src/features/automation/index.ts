@@ -111,6 +111,9 @@ export { AutomationConditionRow } from './components/automation-condition-row';
 export { AutomationActionRow } from './components/automation-action-row';
 export { AutomationMergeFields } from './components/automation-merge-fields';
 export { AutomationDryRunPanel } from './components/automation-dry-run-panel';
+export { AutomationRunList } from './components/automation-run-list';
+export type { AutomationRunListProps } from './components/automation-run-list';
+export { describeStepReason } from './lib/step-reason';
 export { AutomationRunLogPanel } from './components/automation-run-log';
 export { AutomationActivityTable } from './components/automation-activity-table';
 
