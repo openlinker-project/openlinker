@@ -30,6 +30,7 @@ const job = (payload: Record<string, unknown> | null = { schemaVersion: 1 }): Sy
 const emptyResult = {
   positionsExamined: 0,
   episodesOpened: 0,
+  openedEpisodes: [],
   episodesStillOpen: 0,
   episodesExamined: 0,
   episodesClosed: 0,
@@ -44,6 +45,8 @@ describe('ReservationShortfallHandler', () => {
   let syncLock: { acquire: jest.Mock; release: jest.Mock };
   let cursors: { getCursor: jest.Mock; advanceCursor: jest.Mock };
   let handler: ReservationShortfallHandler;
+  let emission: { emit: jest.Mock };
+  let orderRecords: { getOrderRecord: jest.Mock };
 
   beforeEach(() => {
     shortfalls = {
@@ -59,12 +62,63 @@ describe('ReservationShortfallHandler', () => {
       advanceCursor: jest.fn().mockResolvedValue(undefined),
     };
 
+    emission = { emit: jest.fn().mockResolvedValue(undefined) };
+    orderRecords = {
+      getOrderRecord: jest.fn().mockResolvedValue({
+        internalOrderId: 'ol_order_1',
+        sourceConnectionId: 'conn-1',
+        orderSnapshot: {},
+        totalAmount: null,
+        currency: null,
+      }),
+    };
+
     handler = new ReservationShortfallHandler(
       shortfalls,
       syncLock as never,
       cursors as never,
-      new ConfigService()
+      new ConfigService(),
+      emission as never,
+      orderRecords as never
     );
+  });
+
+  describe('automation emission (#4415)', () => {
+    const OPENED_AT = new Date('2026-10-01T10:00:00.000Z');
+
+    it('should emit inventory.reservation_shortfall once per NEWLY opened episode', async () => {
+      shortfalls.detectShortfalls.mockResolvedValue({
+        ...emptyResult,
+        episodesOpened: 1,
+        episodesStillOpen: 3,
+        openedEpisodes: [{ orderRecordId: 'ol_order_1', openedAt: OPENED_AT }],
+      });
+
+      await handler.execute(job());
+
+      expect(emission.emit).toHaveBeenCalledTimes(1);
+      const call = emission.emit.mock.calls[0][0];
+      expect(call.trigger).toBe('inventory.reservation_shortfall');
+      expect(call.facts.subjectId).toBe('ol_order_1');
+      expect(call.facts.occurredAt).toBe(OPENED_AT);
+    });
+
+    it('should emit nothing for a tick that only re-observed open episodes', async () => {
+      shortfalls.detectShortfalls.mockResolvedValue({ ...emptyResult, episodesStillOpen: 5 });
+      await handler.execute(job());
+      expect(emission.emit).not.toHaveBeenCalled();
+    });
+
+    it('should not fail the pass, or hold back the cursors, when an emission throws', async () => {
+      shortfalls.detectShortfalls.mockResolvedValue({
+        ...emptyResult,
+        openedEpisodes: [{ orderRecordId: 'ol_order_1', openedAt: OPENED_AT }],
+      });
+      emission.emit.mockRejectedValue(new Error('down'));
+
+      await expect(handler.execute(job())).resolves.toEqual({ outcome: 'ok' });
+      expect(cursors.advanceCursor).toHaveBeenCalled();
+    });
   });
 
   it('should skip without running when the lock is already held', async () => {

@@ -380,9 +380,8 @@ describe('Automation API Integration', () => {
       expect(
         res.body.triggers.find((t: { value: string }) => t.value === 'order.packed').emitted,
       ).toBe(true);
-      expect(
-        res.body.triggers.find((t: { value: string }) => t.value === 'return.disposed').emitted,
-      ).toBe(false);
+      // After #4412-#4415 every trigger has an emitter.
+      expect(res.body.triggers.every((t: { emitted: boolean }) => t.emitted)).toBe(true);
       expect(res.body.actions).toHaveLength(6);
       expect(res.body.stepBounds).toEqual({ min: 1, max: 3 });
       expect(res.body.legalActions['order.packed']['dispatch-shipment']).toBe(true);

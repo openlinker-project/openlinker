@@ -15,14 +15,17 @@ describe('AUTOMATION_TRIGGER_EMITTED', () => {
     const emitted = AutomationTriggerValues.filter((t) => AUTOMATION_TRIGGER_EMITTED[t]).sort();
     expect(emitted).toEqual(
       [
+        'inventory.reservation_shortfall',
         'order.dispatch_deadline_near',
         'order.hold.placed',
         'order.hold.released',
+        'order.on_hold_for',
         'order.document_issued',
         'order.packed',
         'order.received',
         'order.shipped',
         'return.received',
+        'return.disposed',
       ].sort(),
     );
   });
