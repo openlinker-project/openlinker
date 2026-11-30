@@ -46838,7 +46838,7 @@ button.followers-count:focus-visible {
   --bench-qw: 248px;
 }
 
-.bench-body {
+.bench-columns {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
@@ -46851,15 +46851,15 @@ button.followers-count:focus-visible {
   transition: grid-template-columns 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.bench-body.is-rail-off {
+.bench-columns.is-rail-off {
   grid-template-columns: var(--bench-rw) minmax(0, 1fr);
 }
 
-.bench-body.is-onecol {
+.bench-columns.is-onecol {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.bench-station--phone .bench-body {
+.bench-station--phone .bench-columns {
   padding: 8px 12px;
 }
 
@@ -47000,7 +47000,7 @@ button.followers-count:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bench-body {
+  .bench-columns {
     transition: none;
   }
   .bench-swap,

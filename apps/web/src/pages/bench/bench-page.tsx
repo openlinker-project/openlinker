@@ -163,7 +163,7 @@ export function BenchPage(): ReactElement {
     <BenchSurface>
       <div className={`bench-station bench-station--${layout}`} data-testid="bench-station">
         <div
-          className={`bench-body${floating && rail ? ' is-rail-off' : ''}${floating ? '' : ' is-onecol'}`}
+          className={`bench-columns${floating && rail ? ' is-rail-off' : ''}${floating ? '' : ' is-onecol'}`}
           data-testid="bench-grid"
         >
           {floating ? (
