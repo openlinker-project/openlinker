@@ -52,16 +52,16 @@ describe('PackingRules', () => {
   });
 
   it('should show the lock note and hand disabled=true to the groups without connections:write', async () => {
-    const renderList = vi.fn(() => null);
     renderWithProviders(
-      <PackingRules connections={[MAIN]} connection={MAIN} onSelectConnection={vi.fn()} renderList={renderList} />,
+      <PackingRules connections={[MAIN]} connection={MAIN} onSelectConnection={vi.fn()} />,
       { apiClient: createMockApiClient(), sessionAdapter: viewer() }
     );
 
     expect(
       await screen.findByText('You can see the rules, but only an admin can change them.')
     ).toBeInTheDocument();
-    expect(renderList).toHaveBeenLastCalledWith(expect.objectContaining({ disabled: true }));
+    // The groups are disabled: every radio sits in a disabled fieldset.
+    expect(screen.getAllByRole('radio')[0]).toBeDisabled();
   });
 
   it('should list the OMS connections and report the chosen one', async () => {

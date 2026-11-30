@@ -1,4 +1,10 @@
 {
+  "device": {
+    "body": "Print mode, printing when the box closes and sound are set at the bench, in the user menu. Two benches of one company can differ here.",
+    "restore": "Restore the defaults",
+    "restoreFailed": "The defaults could not be restored.",
+    "title": "On each bench separately"
+  },
   "labelWhen": {
     "accept": {
       "hint": "The label is usually ready before anyone opens the parcel. Delivery rules pick the carrier; set size and weight below.",
@@ -45,6 +51,52 @@
     "retry": "Try again",
     "saved": "Saved {time}",
     "title": "Packing"
+  },
+  "policy": {
+    "afterDone": {
+      "description": "What the packer sees next. They can always take the last parcel back.",
+      "nextFree": {
+        "hint": "The system assigns the next free parcel and opens it. “Take back” stays on screen as above.",
+        "title": "Take the next free one"
+      },
+      "nextMine": {
+        "hint": "The next parcel assigned to the packer opens. “Take back” for the previous one stays on screen until the next “Done”.",
+        "title": "Open my next one"
+      },
+      "stay": {
+        "hint": "The packer picks the next one from the list. “Take back” is at hand.",
+        "title": "Stay on the packed parcel"
+      },
+      "title": "After “Mark as done”"
+    },
+    "asToday": "as today",
+    "default": "default",
+    "doneCheck": {
+      "description": "A check that everything printed.",
+      "none": {
+        "hint": "Only on benches in kiosk mode. Benches printing through the browser dialog still ask.",
+        "title": "No question"
+      },
+      "printed": {
+        "hint": "If the label or document was not printed, the packer sees them with a print button.",
+        "title": "Remind about printouts"
+      },
+      "title": "Before “Mark as done”"
+    },
+    "saveFailed": "The rule could not be saved. The previous value stays.",
+    "shelf": {
+      "description": "What “Can’t find the product?” does at the bench.",
+      "hold": {
+        "hint": "The parcel goes to held with the “Stock shortfall” reason.",
+        "title": "Hold the parcel"
+      },
+      "report": {
+        "hint": "The office gets a note; the packer finishes the other products.",
+        "title": "Tell the office, keep packing"
+      },
+      "title": "When a product can’t be found"
+    },
+    "when": "Applies from the next parcel opened."
   },
   "tile": {
     "description": "How the pack benches work: the label, printouts before closing, what comes next and a missing product.",

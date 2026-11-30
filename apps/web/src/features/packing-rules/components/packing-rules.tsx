@@ -14,7 +14,7 @@
  *
  * @module features/packing-rules/components
  */
-import { useCallback, useState, type ReactElement, type ReactNode } from 'react';
+import { useCallback, useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useWriteAccess } from '../../../shared/auth/use-permission';
@@ -22,6 +22,9 @@ import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import type { Connection } from '../../connections';
 import { useDemoMode } from '../../system';
+import { LabelRule } from './label-rule';
+import { PackingDeviceNote } from './packing-device-note';
+import { PackPolicyRules } from './pack-policy-rules';
 import { PackingGlyph } from './packing-rules-icons';
 import '../packing-rules.css';
 
@@ -39,18 +42,12 @@ export interface PackingRulesProps {
   readonly connections: readonly Connection[];
   readonly connection: Connection;
   readonly onSelectConnection: (connectionId: string) => void;
-  /** Renders the rule groups into the list column. */
-  readonly renderList?: (context: PackingRulesContext) => ReactNode;
-  /** Renders the "how a packer works" aside. */
-  readonly renderAside?: (context: PackingRulesContext) => ReactNode;
 }
 
 export function PackingRules({
   connections,
   connection,
   onSelectConnection,
-  renderList,
-  renderAside,
 }: PackingRulesProps): ReactElement {
   const copy = useMessages('packing-rules').page;
   const format = useFormat();
@@ -113,9 +110,10 @@ export function PackingRules({
       ) : null}
       <div className="packing-rules__grid">
         <div className="packing-rules__list" aria-label={copy.listLabel}>
-          {renderList?.(context)}
+          <LabelRule context={context} />
+          <PackPolicyRules context={context} />
+          <PackingDeviceNote context={context} />
         </div>
-        {renderAside ? <aside className="packing-rules__aside">{renderAside(context)}</aside> : null}
       </div>
     </main>
   );

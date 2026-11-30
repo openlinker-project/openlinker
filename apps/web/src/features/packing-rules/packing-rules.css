@@ -64,3 +64,9 @@ fieldset.packing-rule:disabled .packing-opt:not(.is-on) { opacity: 0.55; }
 @media (max-width: 1080px) { .packing-rules__grid { grid-template-columns: minmax(0, 1fr); } .packing-rules__aside { position: static; order: -1; } }
 @media (max-width: 720px) { .packing-rule { grid-template-columns: minmax(0, 1fr); gap: 12px; } .packing-rules__head { flex-direction: column; align-items: flex-start; } .packing-rule__more, .packing-rule__when { grid-column: 1; } }
 @media (prefers-reduced-motion: reduce) { .packing-flow__t, .packing-rules__saved-in { animation: none; } }
+.packing-rules__list > .packing-rule > .packing-rule__note { grid-column: 2; }
+@media (max-width: 720px) { .packing-rule > .packing-rule__note { grid-column: 1; } }
+.packing-rules__quiet-button { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border-default); background: transparent; color: var(--text-secondary); font: 500 13px var(--font-sans); cursor: pointer; }
+.packing-rules__quiet-button:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+.packing-rules__quiet-button:disabled { cursor: not-allowed; opacity: 0.6; }
+.packing-rule--device .packing-rule__note { grid-column: 1 / -1; }

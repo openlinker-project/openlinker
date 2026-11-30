@@ -47,3 +47,17 @@ export function readPackPolicy(config: Record<string, unknown> | null | undefine
     shelf: pick(PackShelfValues, raw.shelf, DEFAULT_PACK_POLICY.shelf),
   };
 }
+
+/** True when any of the four rules differs from the defaults (office / printed / stay / hold). */
+export function differsFromDefaults(
+  config: Record<string, unknown> | null | undefined,
+  labelAtAcceptance: boolean
+): boolean {
+  const policy = readPackPolicy(config);
+  return (
+    labelAtAcceptance ||
+    policy.doneCheck !== DEFAULT_PACK_POLICY.doneCheck ||
+    policy.afterDone !== DEFAULT_PACK_POLICY.afterDone ||
+    policy.shelf !== DEFAULT_PACK_POLICY.shelf
+  );
+}
