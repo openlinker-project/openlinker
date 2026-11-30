@@ -50,7 +50,7 @@
  *
  * @module apps/web/src/features/bench/components
  */
-import { useRef, useState, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { useApiClient } from '../../../app/api/api-client-provider';
@@ -83,11 +83,19 @@ export interface BenchCompletionPanelProps {
    * a moment too late. Never called on `not-closed`, `version-conflict` or
    * `not-claimable-by-viewer` — those are reasons to stay and read the notice.
    */
+  /**
+   * `closed` is the closed box's own row (#4357): the large primary with its `G`
+   * keycap, `trailing` (reopen) right after it and the hint on the same row.
+   */
+  readonly variant?: 'stacked' | 'closed';
+  readonly trailing?: ReactNode;
 }
 
 export function BenchCompletionPanel({
   workId,
   parcel,
+  variant = 'stacked',
+  trailing = null,
 }: BenchCompletionPanelProps): ReactElement {
   const apiClient = useApiClient();
   const copy = useMessages('bench').parcel.completion;
@@ -281,18 +289,39 @@ export function BenchCompletionPanel({
           ? copy.confirmBodyLabel
           : copy.confirmBodyNoneLeft;
 
+  const closedRow = variant === 'closed';
+
   return (
-    <div className="bench-parcel__completion">
+    <div className={`bench-parcel__completion${closedRow ? ' bench-parcel__completion--acts' : ''}`}>
       {notice === null ? null : <Alert tone="warning">{notice}</Alert>}
-      <Button
-        tone="primary"
-        disabled={complete.isPending}
-        onClick={handlePrimaryClick}
-        data-testid="bench-parcel-complete-action"
-      >
-        {copy.action}
-      </Button>
-      <p className="bench-parcel__completion-hint">{stageCopy.nextStay}</p>
+      {closedRow ? (
+        <>
+          <button
+            type="button"
+            className="bench-btn bench-btn--primary bench-btn--lg"
+            disabled={complete.isPending}
+            onClick={handlePrimaryClick}
+            data-testid="bench-parcel-complete-action"
+          >
+            {copy.action}
+            <kbd className="bench-kbd">G</kbd>
+          </button>
+          {trailing}
+          <span className="bench-fine">{stageCopy.nextStay}</span>
+        </>
+      ) : (
+        <>
+          <Button
+            tone="primary"
+            disabled={complete.isPending}
+            onClick={handlePrimaryClick}
+            data-testid="bench-parcel-complete-action"
+          >
+            {copy.action}
+          </Button>
+          <p className="bench-parcel__completion-hint">{stageCopy.nextStay}</p>
+        </>
+      )}
 
       <ConfirmDialog
         open={confirmOpen}

@@ -13,13 +13,20 @@
  *
  * @module apps/web/src/features/bench/components
  */
-import { useState, type ReactElement } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 
+import { useApiClient } from '../../../app/api/api-client-provider';
+import { usePlatform } from '../../../shared/plugins';
+import { PlatformChip } from '../../../shared/ui';
 import { Alert } from '../../../shared/ui/alert';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import type { BenchParcel } from '../api/bench-parcel.types';
+import { benchQueryKeys } from '../api/bench-work.query-keys';
+import { useBenchChangeSize } from '../hooks/bench-open-box-context';
 import { useBenchDocumentsQuery } from '../hooks/use-bench-documents-query';
+import { printBlob } from '../lib/bench-print';
 import { describeBenchDocumentCard } from '../lib/bench-sales-document';
 import { BenchCompletionPanel } from './bench-completion-panel';
 import { BenchIcon } from './bench-icons';
@@ -32,6 +39,10 @@ export interface BenchClosedProps {
   readonly onReopen: () => void;
   readonly reopening: boolean;
   readonly reopenNotice: string | null;
+}
+
+function Dot({ tone }: { readonly tone: 'ok' | 'wait' | 'warn' | 'off' }): ReactElement {
+  return <i className={`bench-dot bench-dot--${tone}`} />;
 }
 
 function Carton(): ReactElement {
@@ -59,10 +70,21 @@ export function BenchClosed({
   const documents = useBenchDocumentsQuery(workId).data;
   const [voidAcknowledged, setVoidAcknowledged] = useState(false);
   const [confirmReopen, setConfirmReopen] = useState(false);
-
+  const [sent, setSent] = useState<{ readonly label: boolean; readonly doc: boolean }>({
+    label: false,
+    doc: false,
+  });
+  const apiClient = useApiClient();
+  const queryClient = useQueryClient();
+  const changeSize = useBenchChangeSize();
   const label = documents?.label;
   const card = documents === undefined ? null : describeBenchDocumentCard(documents);
   const completed = parcel.completedAt !== null;
+  const salesDoc = documents?.document ?? null;
+  const documentPlatform = usePlatform(
+    card?.kind === 'receipt-made' ? (card.platformType ?? undefined) : (salesDoc?.platformType ?? undefined)
+  );
+
   const voided = label?.state === 'voided';
   const closedAt =
     parcel.closedAt === null
@@ -100,14 +122,131 @@ export function BenchClosed({
             : label.state === 'unavailable'
               ? copy.labelFailed
               : copy.labelNone;
-  const docWord =
-    card === null
-      ? ''
-      : card.kind === 'missing' || card.kind === 'unknown'
-        ? copy.docNone
-        : card.kind === 'invoice-in-progress' || card.kind === 'receipt-in-progress'
-          ? copy.docInProgress
-          : copy.docReady;
+  const printFlow = (
+    key: 'label' | 'doc',
+    download: (id: string) => Promise<Blob>
+  ): void => {
+    void download(workId)
+      .then((blob) => {
+        if (!printBlob(blob)) return;
+        setSent((s) => ({ ...s, [key]: true }));
+        void queryClient.invalidateQueries({ queryKey: benchQueryKeys.parcel(workId) });
+      })
+      .catch(() => undefined);
+  };
+  const printAction = (key: 'label' | 'doc', download: (id: string) => Promise<Blob>): ReactNode => {
+    const printed = sent[key] || (key === 'label' ? parcel.labelPrintedAt : parcel.invoicePrintedAt) !== null;
+    if (!canWrite) return printed ? copy.sentToPrint : null;
+    return printed ? (
+      <span className="bench-printsent">
+        {copy.sentToPrint}{' '}
+        <button type="button" className="bench-link" onClick={() => { printFlow(key, download); }}>
+          {copy.printAgain}
+        </button>
+      </span>
+    ) : (
+      <button type="button" className="bench-link" onClick={() => { printFlow(key, download); }}>
+        <BenchIcon.Printer size={14} />
+        {copy.printAction}
+      </button>
+    );
+  };
+  const labelPrinted = sent.label || parcel.labelPrintedAt !== null;
+  const labelChipName = label?.carrier ?? parcel.route?.processorName ?? null;
+  const showSizeLink =
+    canWrite && !completed && (label?.state === 'ready' || label?.state === 'pending') && label.shipmentId !== null;
+  const docChip = (
+    platformType: string | null
+  ): ReactNode =>
+    platformType === null ? null : (
+      <PlatformChip platform={platformType} name={documentPlatform?.displayName ?? platformType} />
+    );
+
+  const documentRow = ((): ReactElement => {
+    if (card === null) {
+      return (
+        <li>
+          <Dot tone="off" />
+          {copy.docRow}
+        </li>
+      );
+    }
+    switch (card.kind) {
+      case 'receipt-made':
+        return (
+          <li>
+            <Dot tone="ok" />
+            {copy.docReceiptMade}
+            {docChip(card.platformType)}
+            {card.documentReference === null ? null : <code>{card.documentReference}</code>}
+            <span className="bench-list__r">
+              {card.handover === 'document' ? printAction('doc', (id) => apiClient.bench.downloadReceipt(id)) : copy.receiptNothing}
+            </span>
+          </li>
+        );
+      case 'invoice-ready':
+        return (
+          <li>
+            <Dot tone={sent.doc || parcel.invoicePrintedAt !== null ? 'ok' : 'wait'} />
+            {copy.docInvoice}
+            {docChip(salesDoc?.platformType ?? null)}
+            {card.documentNumber === null ? null : <code>{card.documentNumber}</code>}
+            <span className="bench-list__r">{printAction('doc', (id) => apiClient.bench.downloadInvoice(id))}</span>
+          </li>
+        );
+      case 'invoice-link':
+        return (
+          <li>
+            <Dot tone="wait" />
+            {copy.docInvoice}
+            {docChip(salesDoc?.platformType ?? null)}
+            <span className="bench-list__r">
+              <a className="bench-link" href={card.verificationUrl} target="_blank" rel="noreferrer">
+                {copy.printOnline}
+              </a>
+            </span>
+          </li>
+        );
+      case 'invoice-not-printable':
+        return (
+          <li>
+            <Dot tone="off" />
+            {copy.docInvoice}
+            {docChip(salesDoc?.platformType ?? null)}
+            <span className="bench-list__r">{copy.docNotPrintable}</span>
+          </li>
+        );
+      case 'invoice-in-progress':
+      case 'receipt-in-progress':
+        return (
+          <li>
+            <Dot tone="warn" />
+            {card.kind === 'invoice-in-progress' ? copy.docInvoice : copy.docReceipt}
+            <span className="bench-list__r">{copy.docInProgress}</span>
+          </li>
+        );
+      case 'invoice-rejected':
+      case 'invoice-not-confirmed':
+      case 'receipt-rejected':
+      case 'receipt-not-confirmed':
+        return (
+          <li>
+            <Dot tone="warn" />
+            {card.kind.startsWith('invoice') ? copy.docInvoice : copy.docReceipt}
+            <span className="bench-list__r">{copy.docOffice}</span>
+          </li>
+        );
+      case 'missing':
+      case 'unknown':
+        return (
+          <li>
+            <Dot tone="off" />
+            {copy.docRow}
+            <span className="bench-list__r">{copy.docNoneOffice}</span>
+          </li>
+        );
+    }
+  })();
 
   return (
     <section className={`bench-stage bench-closed${completed ? ' is-done' : ''}`} aria-labelledby="bench-closed-title" data-testid="bench-parcel-closed">
@@ -166,42 +305,64 @@ export function BenchClosed({
           <h3 className="bench-h">{copy.tasks}</h3>
           <ul className="bench-list">
             <li>
-              <i className="bench-dot bench-dot--ok" />
+              <Dot tone="ok" />
               {copy.goods}
               <span className="bench-list__r">
                 {units} / {units}
               </span>
             </li>
             <li>
-              <i className={`bench-dot bench-dot--${label?.state === 'ready' ? 'ok' : 'warn'}`} />
+              <Dot tone={label?.state !== 'ready' ? 'warn' : labelPrinted ? 'ok' : 'wait'} />
               {copy.labelRow}
-              <span className="bench-list__r">{labelWord}</span>
+              {label?.state === 'ready' && labelChipName !== null ? (
+                <PlatformChip platform={null} name={labelChipName} />
+              ) : null}
+              <span className="bench-list__r">
+                {label?.state === 'ready'
+                  ? printAction('label', (id) => apiClient.bench.downloadLabel(id))
+                  : labelWord}
+              </span>
             </li>
-            <li>
-              <i className={`bench-dot bench-dot--${docWord === copy.docReady ? 'ok' : 'off'}`} />
-              {copy.docRow}
-              <span className="bench-list__r">{docWord}</span>
-            </li>
+            {showSizeLink ? (
+              <li className="bench-list__note">
+                <button
+                  type="button"
+                  className="bench-link"
+                  disabled={label?.state === 'pending'}
+                  onClick={changeSize.open}
+                >
+                  <BenchIcon.Edit size={14} />
+                  {(label?.parcelTemplates ?? []).length > 0 ? copy.sizeLink : copy.dimsLink}
+                </button>
+              </li>
+            ) : null}
+            {documentRow}
           </ul>
         </div>
       </div>
 
       {canWrite ? (
         <div className="bench-closed__acts">
-          <BenchCompletionPanel workId={workId} parcel={parcel} />
-          {completed ? null : (
-            <button
-              type="button"
-              className="bench-btn bench-btn--ghost"
-              disabled={reopening}
-              onClick={() => {
-                setConfirmReopen(true);
-              }}
-            >
-              <BenchIcon.Undo size={15} />
-              {copy.reopenConfirm}
-            </button>
-          )}
+          <BenchCompletionPanel
+            workId={workId}
+            parcel={parcel}
+            variant="closed"
+            trailing={
+              completed ? null : (
+                <button
+                  type="button"
+                  className="bench-btn bench-btn--ghost"
+                  disabled={reopening}
+                  onClick={() => {
+                    setConfirmReopen(true);
+                  }}
+                >
+                  <BenchIcon.Undo size={15} />
+                  {copy.reopenConfirm}
+                </button>
+              )
+            }
+          />
         </div>
       ) : null}
       {reopenNotice === null ? null : <Alert tone="warning">{reopenNotice}</Alert>}

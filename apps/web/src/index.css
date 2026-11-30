@@ -48086,6 +48086,7 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-slip code { font-size: 12.5px; letter-spacing: 0.04em; }
 .bench-slip__act { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: oklch(45% 0.01 260); }
 .bench-slip.is-printed { box-shadow: var(--elev-1) !important; }
+.bench-parcel__completion--acts { display: contents; }
 .bench-closed__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .bench-nextrow { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary); }
 .bench-nextrow .bench-plinth { border-radius: 8px; }
@@ -48128,4 +48129,4 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-closed { container: closed / inline-size; }
 .bench-closeask .bench-carton__tape { animation: none; stroke-dashoffset: 60; }
 @keyframes bench-flap { from { transform: rotate(-58deg); opacity: 0.4; } to { transform: none; opacity: 1; } }
-@keyframes bench-labin { from { opacity: 0; filter: blur(3px); } }
+@keyframes bench-labin { from { opacity: 0; filter: blur(3px); } }.bench-nolabel code { overflow-wrap: anywhere; word-break: break-all; font-size: 12px; }

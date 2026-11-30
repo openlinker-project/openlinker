@@ -34,6 +34,9 @@ interface BenchOpenBoxStore {
   /** The queue drawer / sheet (tablet and phone), opened from the topbar. */
   readonly queueDrawerOpen: boolean;
   readonly setQueueDrawerOpen: (open: boolean) => void;
+  /** Bumped by the closed box's "Change size" link; the documents panel owns the dialog. */
+  readonly changeSizeRequest: number;
+  readonly requestChangeSize: () => void;
 }
 
 const BenchOpenBoxContext = createContext<BenchOpenBoxStore | null>(null);
@@ -42,9 +45,21 @@ export function BenchOpenBoxProvider({ children }: PropsWithChildren): ReactElem
   const [box, setBox] = useState<BenchOpenBox | null>(null);
   const [closed, setClosed] = useState(false);
   const [queueDrawerOpen, setQueueDrawerOpen] = useState(false);
+  const [changeSizeRequest, setChangeSizeRequest] = useState(0);
   const value = useMemo(
-    () => ({ box, setBox, closed, setClosed, queueDrawerOpen, setQueueDrawerOpen }),
-    [box, closed, queueDrawerOpen]
+    () => ({
+      box,
+      setBox,
+      closed,
+      setClosed,
+      queueDrawerOpen,
+      setQueueDrawerOpen,
+      changeSizeRequest,
+      requestChangeSize: () => {
+        setChangeSizeRequest((n) => n + 1);
+      },
+    }),
+    [box, closed, queueDrawerOpen, changeSizeRequest]
   );
   return <BenchOpenBoxContext.Provider value={value}>{children}</BenchOpenBoxContext.Provider>;
 }
@@ -83,4 +98,13 @@ export function useBenchQueueDrawer(): readonly [boolean, (open: boolean) => voi
 
 function noopSet(_open: boolean): void {
   // Without a layout above there is no topbar button to answer to.
+}
+
+/** Asks the documents panel to open its Change size dialog (a no-op without a provider). */
+export function useBenchChangeSize(): {
+  readonly request: number;
+  readonly open: () => void;
+} {
+  const store = useContext(BenchOpenBoxContext);
+  return { request: store?.changeSizeRequest ?? 0, open: store?.requestChangeSize ?? noop };
 }

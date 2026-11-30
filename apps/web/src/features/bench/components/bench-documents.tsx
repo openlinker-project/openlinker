@@ -48,7 +48,7 @@
  *
  * @module apps/web/src/features/bench/components
  */
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { ApiError } from '../../../shared/api/api-error';
@@ -75,6 +75,7 @@ import { toBenchSalesDocumentCardInput } from '../lib/to-sales-document-card-inp
 import { toBenchLabelCardInput } from '../lib/to-label-card-input';
 import { printBlob } from '../lib/bench-print';
 import { describeBenchDocumentCard, type BenchDocumentCard } from '../lib/bench-sales-document';
+import { useBenchChangeSize } from '../hooks/bench-open-box-context';
 import { BenchChangeParcelDialog } from './bench-change-parcel-dialog';
 
 export interface BenchDocumentsPanelProps {
@@ -110,6 +111,13 @@ export function BenchDocumentsPanel({
   // #3655 - Change size. `voidNotice` outlives the dialog and the label card:
   // after `cancelled-not-replaced` there is no card to hang it on.
   const [changeSizeOpen, setChangeSizeOpen] = useState(false);
+  const changeSize = useBenchChangeSize();
+  const seenChangeSizeRequest = useRef(changeSize.request);
+  useEffect(() => {
+    if (changeSize.request === seenChangeSizeRequest.current) return;
+    seenChangeSizeRequest.current = changeSize.request;
+    setChangeSizeOpen(true);
+  }, [changeSize.request]);
   const [replaceOutcome, setReplaceOutcome] = useState<BenchLabelReplaceResult | null>(null);
   // `bench:write` with the real demo flag, as `bench-work-list.tsx` does: a demo
   // viewer sees Change size disabled under `ReadOnlyLock` rather than not at
