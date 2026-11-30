@@ -28,6 +28,7 @@ import type { IShipmentQueryService } from '@openlinker/core/shipping';
 import type { IUserManagementService } from '../../../users/user-management.service.interface';
 import type { IFulfillmentParcelClosureNotifier } from '../../../fulfillment/application/interfaces/fulfillment-parcel-closure-notifier.service.interface';
 import { BenchExecutorResolver } from '../services/bench-executor.resolver';
+import type { BenchPackingPolicyResolver } from '../services/bench-packing-policy.resolver';
 import type { BenchRouteResolver } from '../services/bench-route.resolver';
 import {
   BenchParcelNotAtThisBenchError,
@@ -243,6 +244,13 @@ function harness(options: {
     resolve: jest.fn().mockResolvedValue(null),
   } as unknown as BenchRouteResolver;
 
+  // #4394 - the company's packing rules.
+  const policies = {
+    resolve: jest
+      .fn()
+      .mockResolvedValue({ doneCheck: 'printed', afterDone: 'stay', shelf: 'hold', labelAtAcceptance: false }),
+  } as unknown as BenchPackingPolicyResolver;
+
   const parcelClosureNotifier = {
     notifyParcelClosed: options.notifyParcelClosed ?? jest.fn().mockResolvedValue(undefined),
     relayRecordedClose: jest.fn().mockResolvedValue(undefined),
@@ -269,7 +277,8 @@ function harness(options: {
       parcelClosureNotifier,
       workQuery,
       sourceAmendment as never,
-      routes
+      routes,
+      policies
     ),
     sourceAmendment,
     verification,
@@ -278,6 +287,7 @@ function harness(options: {
     parcelClosureNotifier,
     workQuery,
     routes,
+    policies,
   };
 }
 
@@ -1521,5 +1531,25 @@ describe('BenchParcelService route (#3958)', () => {
     const parcel = await service.getParcel('work-1');
 
     expect(parcel.route).toBeNull();
+  });
+});
+
+describe('BenchParcelService packing policy (#4394)', () => {
+  it('should carry the resolver answer when the parcel is opened', async () => {
+    const { service, policies } = harness({});
+    const policy = { doneCheck: 'none', afterDone: 'nextFree', shelf: 'report', labelAtAcceptance: true };
+    (policies.resolve as jest.Mock).mockResolvedValueOnce(policy);
+
+    const parcel = await service.getParcel('work-1');
+
+    expect(parcel.packingPolicy).toEqual(policy);
+  });
+
+  it('should ask for the policy by work id and holder connection', async () => {
+    const { service, policies } = harness({});
+
+    await service.getParcel('work-1');
+
+    expect(policies.resolve).toHaveBeenCalledWith('work-1', expect.anything());
   });
 });
