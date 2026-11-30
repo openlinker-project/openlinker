@@ -26,10 +26,11 @@ import {
   readRuleConditions,
   readRuleHours,
   readRuleSteps,
-  type RuleConditionView,
 } from '../lib/automation-rule-view';
+import { isRuleEditable } from '../lib/automation-draft';
 import { isTriggerEmitted } from '../lib/automation-trigger-emission';
 import { describeTrigger } from '../lib/automation-trigger-labels';
+import { useConditionText } from '../hooks/use-condition-text';
 import { useAutomationRunsQuery } from '../hooks/use-automation-runs-query';
 import { AutomationRunLogPanel } from './automation-run-log';
 import { AutoIcon as AutomationIcon } from './automation-icons';
@@ -101,26 +102,7 @@ export function AutomationRuleCard({
     LABEL_CLASH_TRIGGERS.includes(rule.trigger) &&
     steps.some((step) => step.action === 'dispatch-shipment');
 
-  function conditionText(condition: RuleConditionView): string {
-    switch (condition.field) {
-      case 'sourceConnection': {
-        const name = connectionName(condition.connectionId);
-        return name === null
-          ? copy.cond.unknownConnection
-          : interpolate(copy.cond.connection, { name });
-      }
-      case 'orderCountry':
-        return interpolate(copy.cond.country, { country: condition.country });
-      case 'holdReason':
-        return interpolate(copy.cond.hold, {
-          reason: (messages.holdReasons as Record<string, string>)[condition.reason] ?? condition.reason,
-        });
-      case 'orderTotalGross': {
-        const amount = `${fmt.number(Number(condition.amount), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${condition.currency}`;
-        return interpolate(condition.op === 'lt' ? copy.cond.lt : copy.cond.gte, { amount });
-      }
-    }
-  }
+  const conditionText = useConditionText();
 
   const sentence = conditions.length
     ? conditions.map(conditionText).join(copy.joinAnd)
@@ -143,7 +125,7 @@ export function AutomationRuleCard({
           : 'off'
     : null;
 
-  const canEditHere = canWrite && !seeded;
+  const canEditHere = canWrite && isRuleEditable(rule);
   const switchLabel = interpolate(rule.isActive ? actionCopy.switchOff : actionCopy.switchOn, {
     name: rule.name,
   });

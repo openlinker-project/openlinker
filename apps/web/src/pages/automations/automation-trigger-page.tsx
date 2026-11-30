@@ -34,6 +34,7 @@ import {
   useAutomationRulesQuery,
   useAutomationRunFeedQuery,
   useAutomationVocabularyQuery,
+  type AutomationRule,
   type AutomationTrigger,
 } from '../../features/automation';
 
@@ -75,6 +76,10 @@ function AutomationTriggerBody(): ReactElement {
   const [searchParams, setSearchParams] = useSearchParams();
   const composeParam = searchParams.get('compose');
   const [composerOpen, setComposerOpen] = useState(composeParam !== null);
+  const [composerSource, setComposerSource] = useState<{
+    rule?: AutomationRule;
+    duplicateOf?: AutomationRule;
+  }>({});
 
   const back = (
     <Link className="auto-back" to="/automations">
@@ -104,6 +109,7 @@ function AutomationTriggerBody(): ReactElement {
 
   function closeComposer(): void {
     setComposerOpen(false);
+    setComposerSource({});
     if (composeParam === null) return;
     const next = new URLSearchParams(searchParams);
     next.delete('compose');
@@ -116,7 +122,10 @@ function AutomationTriggerBody(): ReactElement {
         <Button
           className="auto-btn auto-btn--primary"
           disabled={write.demoReadOnly}
-          onClick={() => setComposerOpen(true)}
+          onClick={() => {
+            setComposerSource({});
+            setComposerOpen(true);
+          }}
         >
           <AutoIcon.Plus size={16} />
           {copy.newRule}
@@ -197,6 +206,14 @@ function AutomationTriggerBody(): ReactElement {
                   autoDispatchOn={lookup.autoDispatchOn}
                   pending={actions.pendingRuleId === rule.id}
                   onToggle={actions.toggle}
+                  onEdit={(target) => {
+                    setComposerSource({ rule: target });
+                    setComposerOpen(true);
+                  }}
+                  onDuplicate={(target) => {
+                    setComposerSource({ duplicateOf: target });
+                    setComposerOpen(true);
+                  }}
                   onDelete={actions.requestDelete}
                 />
               ))
@@ -237,6 +254,8 @@ function AutomationTriggerBody(): ReactElement {
           trigger={trigger as AutomationTrigger}
           vocabulary={vocabulary}
           prefillSuggested={composeParam === 'suggested'}
+          rule={composerSource.rule}
+          duplicateOf={composerSource.duplicateOf}
         />
       ) : null}
     </section>

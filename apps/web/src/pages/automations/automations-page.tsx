@@ -44,6 +44,7 @@ import {
   useAutomationConnectionLookup,
   useAutomationRuleActions,
   useAutomationVocabularyQuery,
+  type AutomationRule,
   type AutomationTrigger,
 } from '../../features/automation';
 
@@ -84,6 +85,8 @@ function AutomationsIndex(): ReactElement {
   const [composer, setComposer] = useState<{
     trigger: AutomationTrigger;
     suggested: boolean;
+    rule?: AutomationRule;
+    duplicateOf?: AutomationRule;
   } | null>(null);
 
   const attention = attentionQuery.data ?? 0;
@@ -220,6 +223,10 @@ function AutomationsIndex(): ReactElement {
                   autoDispatchOn={lookup.autoDispatchOn}
                   pending={actions.pendingRuleId === rule.id}
                   onToggle={actions.toggle}
+                  onEdit={(target) => setComposer({ trigger: target.trigger, suggested: false, rule: target })}
+                  onDuplicate={(target) =>
+                    setComposer({ trigger: target.trigger, suggested: false, duplicateOf: target })
+                  }
                   onDelete={actions.requestDelete}
                 />
               ))}
@@ -245,6 +252,8 @@ function AutomationsIndex(): ReactElement {
           trigger={composer.trigger}
           vocabulary={vocabulary}
           prefillSuggested={composer.suggested}
+          rule={composer.rule}
+          duplicateOf={composer.duplicateOf}
         />
       ) : null}
     </>,
