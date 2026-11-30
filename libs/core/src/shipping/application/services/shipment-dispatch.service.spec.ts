@@ -681,6 +681,10 @@ describe('ShipmentDispatchService', () => {
       expect(repository.create).toHaveBeenCalledWith({
         orderId: 'ol_order_1',
         connectionId: INPOST,
+        // The parcel the label is bought with is stored with it (#4336); no work
+        // link resolved here, so the column is left unset.
+        parcel: input.parcel,
+        fulfillmentWorkId: undefined,
         // pickup_point intent resolves to InPost's point method via getSupportedMethods (#979).
         shippingMethod: 'paczkomat',
         deliveryIntent: 'pickup_point',

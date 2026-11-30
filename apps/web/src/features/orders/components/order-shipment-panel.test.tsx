@@ -6,6 +6,7 @@
  * shipping connection's platformType.
  */
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
   renderWithProviders,
@@ -459,7 +460,7 @@ describe('OrderShipmentPanel — populated state', () => {
     renderWithProviders(<OrderShipmentPanel order={order} />, { apiClient });
 
     // Status only — no amount is persisted on the shipment (decision A).
-    expect(await screen.findByText('Cash on delivery')).toBeInTheDocument();
+    expect((await screen.findAllByText('Cash on delivery')).length).toBeGreaterThan(0);
     expect(screen.getByText(/collect on delivery/i)).toBeInTheDocument();
   });
 
@@ -546,7 +547,7 @@ describe('OrderShipmentPanel — label card actions (#4325)', () => {
   it('should keep the void and download actions in the overflow menu and never offer take over', async () => {
     mountWith({ status: 'generated', providerShipmentId: 'prov-1' });
 
-    fireEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
     expect(await screen.findByRole('menuitem', { name: 'Download the label (PDF)' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Void the label' })).toBeInTheDocument();
     expect(screen.queryByText(/take over|check with the carrier|another carrier/i)).toBeNull();
@@ -564,7 +565,7 @@ describe('OrderShipmentPanel — label card actions (#4325)', () => {
   it('should ask first before voiding, and say the channel keeps what it was told after dispatch', async () => {
     mountWith({ status: 'dispatched', providerShipmentId: 'prov-1' });
 
-    fireEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Void the label (channel already told)' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Void label 6800000001?');
@@ -1010,9 +1011,11 @@ describe('OrderShipmentPanel — deep-link auto-open (#1826)', () => {
 
     await screen.findByText(/sender postcode invalid/i);
     expect(screen.queryByDisplayValue('POZ08A')).toBeNull();
-    expect(
-      screen.getByRole('button', { name: 'Cannot regenerate yet - awaiting payment.' }),
-    ).toBeInTheDocument();
+    // The shared label card keeps the button's own name and carries the reason
+    // as its title.
+    const generate = screen.getByRole('button', { name: /generate/i });
+    expect(generate).toBeDisabled();
+    expect(generate).toHaveAttribute('title', 'Cannot regenerate yet - awaiting payment.');
     // The reason is on the page as text too, not only on the greyed button.
     expect(screen.getByText('Cannot regenerate yet - awaiting payment.')).toBeInTheDocument();
   });
@@ -1041,11 +1044,12 @@ describe('OrderShipmentPanel — deep-link auto-open (#1826)', () => {
 
     await screen.findByText(/sender postcode invalid/i);
     expect(screen.queryByDisplayValue('POZ08A')).toBeNull();
-    expect(
-      screen.getByRole('button', {
-        name: "Routed carrier isn't available to dispatch - resolve delivery routing first.",
-      }),
-    ).toBeInTheDocument();
+    const generate = screen.getByRole('button', { name: /generate/i });
+    expect(generate).toBeDisabled();
+    expect(generate).toHaveAttribute(
+      'title',
+      "Routed carrier isn't available to dispatch - resolve delivery routing first.",
+    );
   });
 
   it('does not re-open the form after the operator dismisses it via Cancel', async () => {

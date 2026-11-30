@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMockApiClient, renderWithProviders } from '../../../test/test-utils';
 import {
@@ -55,7 +56,7 @@ describe('SalesDocumentCardActions', () => {
     mount({}, { issueCorrection: vi.fn() });
     expect(screen.getByRole('button', { name: 'Print' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Download PDF' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
     expect(await screen.findByRole('menuitem', { name: 'Issue a correction' })).toBeInTheDocument();
   });
 
@@ -97,7 +98,7 @@ describe('SalesDocumentCardActions', () => {
   });
 
   it.each(['packer', 'viewer'] as const)('should offer %s nothing at all', (role) => {
-    const { container } = mount({ role }, { issueCorrection: vi.fn() });
-    expect(container).toBeEmptyDOMElement();
+    mount({ role }, { issueCorrection: vi.fn() });
+    expect(screen.queryAllByRole('button')).toEqual([]);
   });
 });

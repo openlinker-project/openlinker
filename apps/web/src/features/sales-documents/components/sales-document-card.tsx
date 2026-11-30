@@ -15,7 +15,7 @@
  * @module apps/web/src/features/sales-documents/components
  */
 import type { ReactElement, ReactNode } from 'react';
-import { useMessages } from '../../../shared/i18n';
+import type { useMessages } from '../../../shared/i18n';
 import { interpolate } from '../../../shared/i18n/interpolate';
 import {
   Callout,

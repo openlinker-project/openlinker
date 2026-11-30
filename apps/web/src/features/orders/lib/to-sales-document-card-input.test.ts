@@ -51,7 +51,7 @@ describe('toOrderSalesDocumentCardInput', () => {
     ['issuing', 'issuing'],
     ['issued', 'issued'],
   ] as const)('should map the invoice status %s to the %s stage', (status, stage) => {
-    expect(run(invoice({ status }), []).stage).toBe(stage);
+    expect(run(invoice({ status, regulatoryStatus: 'accepted' }), []).stage).toBe(stage);
   });
 
   it('should split a failed invoice by its failure mode, with a missing mode meaning in doubt', () => {
