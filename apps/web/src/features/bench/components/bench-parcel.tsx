@@ -135,6 +135,7 @@ import { BenchBoxSide } from './bench-box-side';
 import { BenchClosed } from './bench-closed';
 import { BenchOrderHeader, type BenchOrderState } from './bench-order-header';
 import { BenchScanLine } from './bench-scan-line';
+import type { BenchShelfRule } from '../lib/bench-shelf-rule';
 import { BenchBlocker } from './bench-blocker';
 import { useBenchActivityQuery } from '../hooks/use-bench-activity-query';
 import { BenchEventCard } from './bench-event-card';
@@ -143,7 +144,8 @@ import { BenchNotFound } from './bench-not-found';
 import { BenchStageBanners } from './bench-stage-banners';
 import { BenchPackingSteps } from './bench-packing-steps';
 import { useBenchNotFoundMutation } from '../hooks/use-bench-not-found-mutation';
-import { useBenchShelfRule } from '../lib/bench-shelf-rule';
+import { useBenchClaimNextMutation } from '../hooks/use-bench-claim-mutation';
+import { useApiClient } from '../../../app/api/api-client-provider';
 import { BenchStage } from './bench-stage';
 import { useBenchTickStepMutation } from '../hooks/use-bench-tick-step-mutation';
 import { makeAnswer, type BenchAnswer } from '../lib/bench-answer';
@@ -161,6 +163,8 @@ export interface BenchParcelProps {
    * way to summon it. Absent on desktop, where the rail is always on screen.
    */
   readonly onSwitchParcel?: () => void;
+  /** Opens another parcel (after "done" under the `nextMine` / `nextFree` rule, #4394). */
+  readonly onOpenParcel?: (workId: string) => void;
 }
 
 /**
@@ -181,6 +185,7 @@ export function BenchParcelView({
   workId,
   onClose,
   onSwitchParcel,
+  onOpenParcel,
 }: BenchParcelProps): ReactElement {
   const copy = useMessages('bench').parcel;
   const plural = usePlural();
@@ -192,7 +197,8 @@ export function BenchParcelView({
   const tickStep = useBenchTickStepMutation();
   const activityQuery = useBenchActivityQuery(workId);
   const notFound = useBenchNotFoundMutation();
-  const shelfRule = useBenchShelfRule();
+  const claimNext = useBenchClaimNextMutation();
+  const apiClient = useApiClient();
   // The line the stage is showing (#4352), read by the `1`-`9` keys.
   const heroRef = useRef<BenchParcelLine | undefined>(undefined);
   // Prefer the SHARED instance (#3407): `BenchSurface` holds the one the
@@ -824,6 +830,37 @@ export function BenchParcelView({
   const heroLine =
     picked !== undefined && benchLineState(picked) !== 'verified' ? picked : nextLine;
   heroRef.current = heroLine;
+  // The company's packing rules for this parcel (#4394). Absent policy reads the safe defaults.
+  const shelfRule: BenchShelfRule = parcel.packingPolicy?.shelf === 'report' ? 'report' : 'hold';
+  /**
+   * What happens after "mark as done" (#4394): `stay` leaves the packer on the finished box,
+   * `nextMine` opens the packer's next assigned parcel, `nextFree` claims the next free one. If
+   * there is nothing to open the packer simply stays (the toast already said it is done).
+   */
+  const afterDone = (): void => {
+    const rule = parcel.packingPolicy?.afterDone ?? 'stay';
+    if (rule === 'nextFree') {
+      claimNext.mutate(undefined, {
+        onSuccess: (result) => {
+          if (result.outcome === 'claimed' && result.parcel !== null) onOpenParcel?.(result.parcel.workId);
+        },
+      });
+    } else if (rule === 'nextMine') {
+      void apiClient.bench
+        .listWork()
+        .then((list) => {
+          const mine = list.works.find(
+            (work) =>
+              work.workId !== workId &&
+              work.assignmentState === 'mine' &&
+              work.state === 'packable' &&
+              work.completedAt === null
+          );
+          if (mine !== undefined) onOpenParcel?.(mine.workId);
+        })
+        .catch(() => undefined);
+    }
+  };
   /**
    * A COPY, sorted — never a mutation of `parcel.lines`, which is the query
    * cache's own array. A line with no bin sorts last rather than first, so
@@ -1268,6 +1305,9 @@ export function BenchParcelView({
           onReopen={runReopen}
           reopening={reopen.isPending}
           reopenNotice={reopenNotice}
+          doneCheck={parcel.packingPolicy?.doneCheck}
+          afterDone={parcel.packingPolicy?.afterDone}
+          onCompleted={afterDone}
         />
       ) : closed ? (
         <div className="bench-parcel__closed" data-testid="bench-parcel-closed">

@@ -40,6 +40,10 @@ export interface BenchClosedProps {
   readonly onReopen: () => void;
   readonly reopening: boolean;
   readonly reopenNotice: string | null;
+  /** The company's packing rules for this parcel (#4394). */
+  readonly doneCheck?: string;
+  readonly afterDone?: string;
+  readonly onCompleted?: () => void;
 }
 
 function Dot({ tone }: { readonly tone: 'ok' | 'wait' | 'warn' | 'off' }): ReactElement {
@@ -66,6 +70,9 @@ export function BenchClosed({
   onReopen,
   reopening,
   reopenNotice,
+  doneCheck,
+  afterDone,
+  onCompleted,
 }: BenchClosedProps): ReactElement {
   const copy = useMessages('bench').stage.closed;
   const documents = useBenchDocumentsQuery(workId).data;
@@ -398,6 +405,9 @@ export function BenchClosed({
             workId={workId}
             parcel={parcel}
             variant="closed"
+            doneCheck={doneCheck}
+            afterDone={afterDone}
+            onCompleted={onCompleted}
             trailing={
               completed ? null : (
                 <button

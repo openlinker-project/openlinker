@@ -89,6 +89,12 @@ export interface BenchCompletionPanelProps {
    */
   readonly variant?: 'stacked' | 'closed';
   readonly trailing?: ReactNode;
+  /** The company's "done check" (#4394): `none` never asks about unprinted papers. */
+  readonly doneCheck?: string;
+  /** `stay` | `nextMine` | `nextFree`: what the hint says happens after "done". */
+  readonly afterDone?: string;
+  /** Called once the parcel was marked done by THIS press (not on a stale refusal). */
+  readonly onCompleted?: () => void;
 }
 
 export function BenchCompletionPanel({
@@ -96,6 +102,9 @@ export function BenchCompletionPanel({
   parcel,
   variant = 'stacked',
   trailing = null,
+  doneCheck = 'printed',
+  afterDone = 'stay',
+  onCompleted,
 }: BenchCompletionPanelProps): ReactElement {
   const apiClient = useApiClient();
   const copy = useMessages('bench').parcel.completion;
@@ -167,7 +176,8 @@ export function BenchCompletionPanel({
   }
 
   const gaps = completionPrintGaps(parcel, documents.data);
-  const hasGap = gaps.invoiceUnprinted || gaps.labelUnprinted || gaps.slipUnprinted;
+  const hasGap =
+    doneCheck !== 'none' && (gaps.invoiceUnprinted || gaps.labelUnprinted || gaps.slipUnprinted);
 
   const runCompletion = (): void => {
     setNotice(null);
@@ -176,6 +186,7 @@ export function BenchCompletionPanel({
       {
         onSuccess: (result) => {
           if (result.outcome === 'completed') {
+            onCompleted?.();
             // "Done" is reversible from the toast as well as from the closed box
             // (the version is the one the completion answered with).
             showToast({
@@ -326,7 +337,13 @@ export function BenchCompletionPanel({
             <kbd className="bench-kbd">G</kbd>
           </button>
           {trailing}
-          <span className="bench-fine">{stageCopy.nextStay}</span>
+          <span className="bench-fine">
+            {afterDone === 'nextMine'
+              ? stageCopy.nextMine
+              : afterDone === 'nextFree'
+                ? stageCopy.nextFree
+                : stageCopy.nextStay}
+          </span>
         </>
       ) : (
         <>

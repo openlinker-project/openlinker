@@ -705,6 +705,8 @@
       "labelReadyWord": "ready",
       "labelRow": "Label",
       "labelVoid": "void · do not stick",
+      "nextFree": "After “Done” you get the next free parcel.",
+      "nextMine": "After “Done” your next parcel opens.",
       "nextStay": "The next one will not open by itself - pick it from the list.",
       "noStick": "Do not stick the old label on",
       "noStickBody": "Tell the office - a new label must be bought for this parcel.",

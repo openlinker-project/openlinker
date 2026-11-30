@@ -143,6 +143,9 @@ export function BenchPage(): ReactElement {
           setOpenWorkId(null);
         }}
         onSwitchParcel={floating ? undefined : () => setDrawerOpen(true)}
+        onOpenParcel={(workId) => {
+          setOpenWorkId(workId);
+        }}
       />
     );
 
