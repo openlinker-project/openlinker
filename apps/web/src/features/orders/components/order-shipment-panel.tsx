@@ -521,15 +521,6 @@ export function OrderShipmentPanel({
         </Alert>
       ) : null}
 
-      {/* When a shipment already exists but routing has no live OL carrier route
-          (#1799), surface the reason inline so it's visible without hovering the
-          disabled Generate-label button. The EmptyState already carries this copy
-          on the no-shipment path, so this only fires alongside an active shipment. */}
-      {activeShipment && noRouteMessage ? (
-        <Alert tone="info" className="order-shipment-panel__route-note">
-          {noRouteMessage}
-        </Alert>
-      ) : null}
 
       {/* Inline expansion (NOT a modal) — see plan §3.3 "Modal vs inline". */}
       {formOpen ? (

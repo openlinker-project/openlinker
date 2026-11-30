@@ -25,7 +25,6 @@ import { Tabs, TabsContent } from '../../shared/ui/tabs';
 import { OrderNextStepCard } from '../../features/orders/components/order-next-step-card';
 import { deriveOrderIssues } from '../../features/orders/lib/order-next-step';
 import { hasLiveOlCarrierRoute } from '../../features/orders/lib/delivery-outcome';
-import { OrderShipToBox } from '../../features/orders/components/order-ship-to-box';
 import { ProductPeekById } from '../products/product-peek-by-id';
 import { OrderProgressLine } from '../../features/orders/components/order-progress-line';
 import { OrderHeaderMenu } from '../../features/orders/components/order-header-menu';
@@ -38,6 +37,13 @@ import {
   type OrderDetailTabId,
 } from '../../features/orders/lib/order-detail-tabs';
 import { KeyValueList, type KeyValueItem } from '../../shared/ui/key-value-list';
+import { ShippingNoticeList } from '../../features/orders/components/shipping-notice-list';
+import {
+  buildShippingNoticeRows,
+  shouldShowShippingNotice,
+} from '../../features/orders/lib/shipping-notice-rows';
+import { OrderShippingDocumentsTab } from '../../features/orders/components/order-shipping-documents-tab';
+import { OrderTechnicalSection } from '../../features/orders/components/order-technical-section';
 import { RawPayloadPanel } from '../../shared/ui/raw-payload-panel';
 import { StatusBadge, type StatusBadgeTone } from '../../shared/ui/status-badge';
 import { TimeDisplay } from '../../shared/ui/time-display';
@@ -192,13 +198,6 @@ export function OrderDetailPage(): ReactElement {
   // server answers `ORDER_WORK_ACCEPTED_NEEDS_ACK` instead. The buyer-note block
   // (B-15) reads the same query to decide whether the bench line applies.
   const fulfilmentTasksQuery = useOrderFulfillmentTasksQuery(internalOrderId);
-  // The Packing tab is for orders OpenLinker packs or holds: routing on, fulfilment tasks, a hold (now or before) or an order already packed.
-  const showPackingTab =
-    omsRouting === 'on' ||
-    (fulfilmentTasksQuery.data?.total ?? 0) > 0 ||
-    Boolean(query.data?.activeHold) ||
-    (query.data?.holdHistory?.length ?? 0) > 0 ||
-    Boolean(query.data?.packedAt);
   // #3541 - the cancel request and its credit proposal come from the server, so
   // the notice, "Review correction" and the timeline survive a reload and show
   // for a second admin. Refunds the operator confirmed decide what is still owed.
@@ -276,13 +275,11 @@ export function OrderDetailPage(): ReactElement {
     hash: location.hash,
     hasRetryShipmentId: retryShipmentId !== undefined && !retryTabConsumed,
   });
-  const activeTab: OrderDetailTabId =
-    resolvedTab === 'packing' && !showPackingTab ? DEFAULT_ORDER_DETAIL_TAB : resolvedTab;
-  // An anchor in a tab that is not shown lives on Overview instead.
-  const tabForTarget = (anchorId: string): OrderDetailTabId | null => {
-    const tab = tabForAnchor(anchorId);
-    return tab === 'packing' && !showPackingTab ? DEFAULT_ORDER_DETAIL_TAB : tab;
-  };
+  const activeTab: OrderDetailTabId = resolvedTab;
+  // "Technical data" is closed unless the URL points at something inside it: the failed-destinations "view raw" link or the legacy `?tab=technical` (#4379).
+  const technicalTargeted =
+    searchParams.get('tab') === 'technical' || location.hash === `#${RAW_SNAPSHOT_ANCHOR_ID}`;
+  const tabForTarget = (anchorId: string): OrderDetailTabId | null => tabForAnchor(anchorId);
   const handleTabChange = useCallback(
     (value: string): void => {
       setRetryTabConsumed(true);
@@ -301,7 +298,7 @@ export function OrderDetailPage(): ReactElement {
       if (tab && tab !== activeTab) handleTabChange(tab);
       setPendingAnchor(targetId);
     },
-    [activeTab, handleTabChange, showPackingTab],
+    [activeTab, handleTabChange],
   );
   // Scroll after the target tab has rendered, not on a fixed frame delay.
   useEffect(() => {
@@ -335,7 +332,7 @@ export function OrderDetailPage(): ReactElement {
       target.scrollIntoView({ behavior, block: 'start' });
     });
     return () => { cancelAnimationFrame(raf); };
-  }, [hasOrder, location.hash, activeTab, handleTabChange, showPackingTab]);
+  }, [hasOrder, location.hash, activeTab, handleTabChange]);
 
   const pendingDestinationId =
     retry.isPending && retry.variables ? retry.variables.destinationConnectionId : null;
@@ -680,20 +677,16 @@ export function OrderDetailPage(): ReactElement {
   const issueTabs = new Set(
     issues
       .filter((i) => i.tone !== 'info')
-      .map((i) => (i.tab === 'packing' && !showPackingTab ? DEFAULT_ORDER_DETAIL_TAB : i.tab)),
+      .map((i) => i.tab),
   );
   const tabLabels: Record<OrderDetailTabId, string> = {
     overview: copy.tabs.overview,
-    shipping: copy.tabs.shipping,
-    packing: copy.tabs.packing,
-    documents: copy.tabs.documents,
+    shipping: copy.tabs.shippingAndDocuments,
     returns: copy.tabs.returns,
-    notes: copy.tabs.notes,
     history: copy.tabs.history,
-    technical: copy.tabs.technical,
   };
 
-  // Packing and hold are a tab only where OpenLinker takes part in packing; elsewhere they stay on Overview (#4286).
+  // Packing and hold always live on Overview (#4378).
   const packingPanels = (
     <>
           {/* Packing is a fact about EVERY order, so this sits in the always
@@ -763,22 +756,18 @@ export function OrderDetailPage(): ReactElement {
     </>
   );
 
-  const allTabEntries: OrderDetailTabEntry[] = [
+  const shippingNoticeRows = buildShippingNoticeRows({
+    sourceConnectionId: order.sourceConnectionId,
+    syncStatus: order.syncStatus,
+    shippingNotice: order.shippingNotice,
+  });
+  // Attention dot only, no counts (#4378): one number cannot count two different things.
+  const tabEntries: OrderDetailTabEntry[] = [
     { id: 'overview', label: copy.tabs.overview, flag: issueTabs.has('overview') },
-    { id: 'shipping', label: copy.tabs.shipping, count: shipmentsQuery.data?.items.length, flag: issueTabs.has('shipping') },
-    {
-      id: 'packing',
-      label: copy.tabs.packing,
-      count: (fulfilmentTasksQuery.data?.total ?? 0) + (order.activeHold ? 1 : 0),
-      flag: issueTabs.has('packing'),
-    },
-    { id: 'documents', label: copy.tabs.documents, count: order.salesDocument?.document ? 1 : 0, flag: issueTabs.has('documents') },
+    { id: 'shipping', label: copy.tabs.shippingAndDocuments, flag: issueTabs.has('shipping') },
     { id: 'returns', label: copy.tabs.returns },
-    { id: 'notes', label: copy.tabs.notes },
-    { id: 'history', label: copy.tabs.history },
-    { id: 'technical', label: copy.tabs.technical, count: failedDestinations.length + snapshot.parseWarnings.length, flag: issueTabs.has('technical') },
+    { id: 'history', label: copy.tabs.history, flag: issueTabs.has('history') },
   ];
-  const tabEntries = allTabEntries.filter((tab) => tab.id !== 'packing' || showPackingTab);
 
   const canGenerateLabel =
     fulfillment === 'not-shipped' &&
@@ -1126,7 +1115,7 @@ export function OrderDetailPage(): ReactElement {
             sourceName={cancelSourceName}
             amountLabel={cancelTotalLabel}
           />
-          {showPackingTab ? null : packingPanels}
+          {packingPanels}
           </div>
           <div className="order-detail__overview-side">
           <OrderDeliveryPanel
@@ -1152,55 +1141,42 @@ export function OrderDetailPage(): ReactElement {
         </div>
       </TabsContent>
 
-      <TabsContent value="shipping" forceMount className="order-detail__tab">
-          {/* Anchor wrappers (#1713) for the orders-list deep-link CTAs
-              (`/orders/{id}#shipment`, `/orders/{id}#invoicing`). Page-level
-              divs so the target exists even while a panel is capability-gated
-              (renders null) or still loading. */}
-          <div id="shipment" tabIndex={-1}>
-            <div className="order-shipping-grid">
-              <OrderShipToBox
-                methodName={snapshot.shipping?.methodName ?? methodFallback ?? null}
-                address={snapshot.shippingAddress}
-                pickupPoint={snapshot.pickupPoint}
-              />
-              <OrderShipmentPanel
-                order={order}
-                autoOpenForShipmentId={retryShipmentId}
-                // A held order's Generate button is disabled, so its form must not open by itself either.
-                defaultFormOpen={!isCancelledOrder && !order.activeHold}
-              />
-            </div>
-          </div>
-
-      </TabsContent>
-
-      {showPackingTab ? (
-        <TabsContent value="packing" forceMount className="order-detail__tab order-detail__split">
-          {packingPanels}
-        </TabsContent>
-      ) : null}
-
-      <TabsContent value="documents" forceMount className="order-detail__tab order-detail__split">
-          {/* #2160: one unified "Sales document" slot replaces the two
-              independent OrderInvoicePanel / OrderReceiptPanel siblings.
-              `id="invoicing"` is kept (not renamed to e.g. "sales-document")
-              because it is the actual deep-link target the orders-list page's
-              "Issue invoice" CTA already points at
-              (`/orders/{id}#invoicing`, orders-list-page.tsx). */}
-          <div id="invoicing" tabIndex={-1}>
-            <SalesDocumentPanel order={order} />
-            {/* Beside the panel, not inside it: the panel renders from the
-                LIVE invoice query while this reads the snapshot projection the
-                orders row also reads, so the two surfaces state the fact from
-                one source and cannot drift. It renders nothing unless a
-                document really went out with unmatched lines. */}
-            <UnlinkedCatalogueLinesBadge invoice={snapshot.invoice} />
-            <WarehouseReleaseBadge invoice={snapshot.invoice} />
-          </div>
-
-          <OrderBuyerEmailsPanel internalOrderId={order.internalOrderId} />
-
+      <TabsContent value="shipping" forceMount className="order-detail__tab order-detail__tab--bare">
+        <OrderShippingDocumentsTab
+          shipment={
+            <OrderShipmentPanel
+              order={order}
+              autoOpenForShipmentId={retryShipmentId}
+              // A held order's Generate button is disabled, so its form must not open by itself either.
+              defaultFormOpen={!isCancelledOrder && !order.activeHold}
+            />
+          }
+          document={
+            <>
+              <SalesDocumentPanel order={order} />
+              {/* Beside the panel, not inside it: the panel renders from the
+                  LIVE invoice query while this reads the snapshot projection the
+                  orders row also reads, so the two surfaces state the fact from
+                  one source and cannot drift. It renders nothing unless a
+                  document really went out with unmatched lines. */}
+              <UnlinkedCatalogueLinesBadge invoice={snapshot.invoice} />
+              <WarehouseReleaseBadge invoice={snapshot.invoice} />
+            </>
+          }
+          notice={
+            shippingNoticeRows.length > 0 &&
+            shouldShowShippingNotice({
+              hasStoredOutcome: (order.shippingNotice?.length ?? 0) > 0,
+              fulfilmentOwnedByDestination: isFulfilmentOwnedByDestination(
+                order.syncStatus,
+                fulfilmentOwnedIds,
+              ),
+            }) ? (
+              <ShippingNoticeList entries={shippingNoticeRows} showErrorDetail />
+            ) : null
+          }
+          buyerEmails={<OrderBuyerEmailsPanel internalOrderId={order.internalOrderId} />}
+        />
       </TabsContent>
 
       <TabsContent value="returns" forceMount className="order-detail__tab">
@@ -1215,18 +1191,17 @@ export function OrderDetailPage(): ReactElement {
 
       </TabsContent>
 
-      <TabsContent value="notes" forceMount className="order-detail__tab">
+      <TabsContent value="history" forceMount className="order-detail__tab">
           {/* #3531/#3533 — beside Hold and Packing: notes are a fact about
               every order, independent of which integration it came through. */}
-          <OrderNotesPanel
-            key={order.internalOrderId}
-            internalOrderId={internalOrderId}
-            channelNames={orderChannelNames}
-          />
+          <div id="order-notes" tabIndex={-1}>
+            <OrderNotesPanel
+              key={order.internalOrderId}
+              internalOrderId={internalOrderId}
+              channelNames={orderChannelNames}
+            />
+          </div>
 
-      </TabsContent>
-
-      <TabsContent value="history" forceMount className="order-detail__tab">
       <section className="detail-section">
         <h3 className="detail-section__title">{copy.activityTitle}</h3>
         <OrderActivityTimeline
@@ -1265,9 +1240,12 @@ export function OrderDetailPage(): ReactElement {
         />
       </section>
 
-      </TabsContent>
-
-      <TabsContent value="technical" forceMount className="order-detail__tab order-detail__split">
+      <OrderTechnicalSection
+        title={copy.tabs.technical}
+        forceOpen={technicalTargeted}
+      >
+        {/* The sales document's key/value list is portalled here by SalesDocumentPanel (#4380). */}
+        <div id="order-technical-document" />
           <section className="detail-section">
             <h3 className="detail-section__title">
               {order.syncStatus.length > 0
@@ -1318,6 +1296,7 @@ export function OrderDetailPage(): ReactElement {
       <section className="detail-section" id={RAW_SNAPSHOT_ANCHOR_ID}>
         <RawPayloadPanel title={copy.rawSnapshotTitle} payload={order.orderSnapshot} />
       </section>
+      </OrderTechnicalSection>
 
       </TabsContent>
 

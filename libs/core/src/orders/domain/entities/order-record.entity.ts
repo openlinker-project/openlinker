@@ -52,6 +52,7 @@ import type {
 } from '@openlinker/core/sales-documents';
 import { OrderStatusValues } from '../types/order.types';
 import type { PaymentWriteback } from '../types/payment-writeback.types';
+import type { ShippingNotice } from '../types/shipping-notice.types';
 import type { OrderStatus } from '../types/order.types';
 
 export type { OrderSyncStatus, SyncAttempt } from '../types/order-sync.types';
@@ -586,6 +587,13 @@ export class OrderRecord {
      * `null` = not redacted. Sole writer `redactBuyerData`. Appended LAST.
      */
     public readonly buyerDataRedactedAt: Date | null = null,
+    /**
+     * What each connection answered to "this order shipped" (#4383), keyed by
+     * connection id. Display state, not a retry gate. Sole writer
+     * `recordShippingNotice`; never round-tripped through `toOrm`. Already
+     * coerced through `readShippingNotice`.
+     */
+    public readonly shippingNotice: ShippingNotice = {},
     /**
      * This order is a present (#4368). Sole writer `setGiftOrder`; `false`
      * for every order that predates the column. Appended LAST.

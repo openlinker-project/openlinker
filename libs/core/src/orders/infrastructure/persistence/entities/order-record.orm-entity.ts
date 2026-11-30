@@ -722,6 +722,15 @@ export class OrderRecordOrmEntity {
   paymentWriteback!: Record<string, unknown> | null;
 
   /**
+   * What each connection answered to "this order shipped" (#4383), keyed by
+   * connection id. Display state only. Sole writer `recordShippingNotice` (a
+   * single-key `jsonb_set`); deliberately NOT round-tripped through `toOrm`, so
+   * a re-ingestion can never overwrite it.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  shippingNotice!: Record<string, unknown> | null;
+
+  /**
    * Denormalised "a shop still shows this order unpaid and OpenLinker gave up"
    * flag (#3963), recomputed in the same statement as every write to
    * `paymentWriteback`. It exists so the orders-list filter and its count use a

@@ -59,15 +59,15 @@ export function deriveOrderIssues(input: OrderNextStepInput): OrderNextStep[] {
     issues.push({
       kind: 'failed-destinations',
       tone: 'error',
-      tab: 'technical',
+      tab: 'history',
       value: input.failedDestinationCount,
     });
   }
   if (input.activeHoldLabel !== null) {
-    issues.push({ kind: 'on-hold', tone: 'warning', tab: 'packing', value: input.activeHoldLabel });
+    issues.push({ kind: 'on-hold', tone: 'warning', tab: 'overview', value: input.activeHoldLabel });
   }
   if (input.documentBlocked) {
-    issues.push({ kind: 'document-blocked', tone: 'warning', tab: 'documents' });
+    issues.push({ kind: 'document-blocked', tone: 'warning', tab: 'shipping' });
   }
   if (input.cancelled) return issues;
   if (input.shipByOverdue && input.fulfillment === 'not-shipped') {

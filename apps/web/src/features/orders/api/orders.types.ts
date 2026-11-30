@@ -840,6 +840,12 @@ export interface OrderRecord {
    */
   paymentWriteback?: OrderPaymentWritebackEntry[] | null;
   /**
+   * What each connection answered when OpenLinker told it the order shipped
+   * (#4385). Detail read only; the source channel comes first. Absent on the
+   * list read; `[]` means nothing was relayed yet.
+   */
+  shippingNotice?: OrderShippingNoticeEntry[];
+  /**
    * The reason of this order's OPEN hold, or null when it is not held (#2340).
    * Present on EVERY row — list and detail — because the column is already
    * loaded, which is what lets the list badge it for free.
@@ -1715,6 +1721,18 @@ export const PaymentWritebackStateValues = [
   'handled',
 ] as const;
 export type PaymentWritebackState = (typeof PaymentWritebackStateValues)[number];
+
+export const ShippingNoticeStateValues = ['pending', 'ok', 'rejected', 'retry', 'unsupported'] as const;
+export type ShippingNoticeState = (typeof ShippingNoticeStateValues)[number];
+
+export interface OrderShippingNoticeEntry {
+  connectionId: string;
+  role: 'source' | 'mirror';
+  state: ShippingNoticeState;
+  at: string;
+  /** Platform error text; the server sends it to admins only. */
+  errorDetail?: string;
+}
 
 export interface OrderPaymentWritebackEntry {
   destinationConnectionId: string;

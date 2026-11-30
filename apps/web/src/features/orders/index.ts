@@ -31,6 +31,9 @@ export { useOrdersQuery } from './hooks/use-orders-query';
 // task's own order (`task.orderId`) through this SAME hook rather than a
 // second one, so there is exactly one read of "one order by id" in the app.
 export { useOrderQuery } from './hooks/use-order-query';
+export { ShippingNoticeList } from './components/shipping-notice-list';
+export { buildShippingNoticeRows } from './lib/shipping-notice-rows';
+export type { ShippingNoticeRow } from './lib/shipping-notice-rows';
 // #2254 — the invoice panel needs the parsed lines to decide WHICH remedy a
 // missing rate calls for; the reason alone cannot say.
 export { parseOrderSnapshot } from './api/order-snapshot.schema';
