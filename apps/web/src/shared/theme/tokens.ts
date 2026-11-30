@@ -94,6 +94,13 @@ export const tokens = {
   'bg-surface-hover': 'var(--bg-surface-hover)',
   'bg-muted': 'var(--bg-muted)',
   'bg-strong': 'var(--bg-strong)',
+  'bg-selected': 'var(--bg-selected)',
+  'ink': 'var(--ink)',
+  'on-ink': 'var(--on-ink)',
+  'ring-hairline': 'var(--ring-hairline)',
+  'elev-1': 'var(--elev-1)',
+  'elev-2': 'var(--elev-2)',
+  'elev-3': 'var(--elev-3)',
   'overlay-scrim': 'var(--overlay-scrim)',
 
   // ── Borders ─────────────────────────────────────────────────────

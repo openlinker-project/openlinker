@@ -190,35 +190,36 @@
     'Liberation Mono', monospace;
 
   /* ── Surfaces ──────────────────────────────────────────────────────
-   * Warm-neutral OKLCH ramp (#775). Canvas is the page background;
+   * Cool-grey OKLCH ramp (hue 260; was warm hue 80 from #775, reversed by
+   * #4341 for the pack bench v7). Canvas is the page background;
    * surface is the elevated card; shell sits between for sidebars and
    * sticky bars. `bg-strong` is a deeper neutral for inset hovers and
    * pressed states. `bg-surface-muted` / `bg-surface-hover` are kept
    * as aliases for the FE-002 vocabulary that the rest of the CSS
    * already uses.
    */
-  --bg-canvas: oklch(99% 0.003 80);
-  --bg-shell: oklch(97.5% 0.004 80);
+  --bg-canvas: oklch(97.4% 0.003 260);
+  --bg-shell: oklch(96.6% 0.003 260);
   --bg-surface: #ffffff;
-  --bg-surface-elevated: oklch(99% 0.003 80);
-  --bg-muted: oklch(96% 0.005 80);
-  --bg-surface-muted: oklch(96% 0.005 80);
-  --bg-surface-hover: oklch(93% 0.006 80);
-  --bg-strong: oklch(93% 0.006 80);
+  --bg-surface-elevated: #ffffff;
+  --bg-muted: oklch(96.4% 0.003 260);
+  --bg-surface-muted: oklch(96.4% 0.003 260);
+  --bg-surface-hover: oklch(95.2% 0.004 260);
+  --bg-strong: oklch(93% 0.005 260);
 
   /* ── Borders ──────────────────────────────────────────────────────── */
-  --border-subtle: oklch(93.5% 0.006 80);
-  --border-default: oklch(88% 0.008 80);
-  --border-strong: oklch(78% 0.010 80);
+  --border-subtle: oklch(93.5% 0.004 260);
+  --border-default: oklch(89.5% 0.005 260);
+  --border-strong: oklch(78% 0.007 260);
   --border-focus: oklch(68% 0.18 50);
 
   /* ── Text ─────────────────────────────────────────────────────────── */
-  --text-primary: oklch(20% 0.012 80);
-  --text-secondary: oklch(38% 0.010 80);
-  --text-muted: oklch(52% 0.008 80);
-  --text-disabled: oklch(70% 0.005 80);
+  --text-primary: oklch(21% 0.01 260);
+  --text-secondary: oklch(40% 0.012 260);
+  --text-muted: oklch(52.5% 0.01 260);
+  --text-disabled: oklch(70% 0.005 260);
   --text-on-primary: oklch(18% 0.012 50); /* text on accent button */
-  --text-inverse: oklch(96% 0.005 80);
+  --text-inverse: oklch(97% 0.004 260);
   --text-link: oklch(50% 0.14 250);
 
   /* ── Accent ───────────────────────────────────────────────────────
@@ -234,7 +235,7 @@
   --accent-primary: oklch(68% 0.18 50);
   --accent-primary-hover: oklch(62% 0.19 50);
   --accent-primary-active: oklch(56% 0.20 50);
-  --accent-primary-soft: oklch(96% 0.04 60);
+  --accent-primary-soft: oklch(97% 0.025 55);
   --accent-primary-soft-strong: oklch(40% 0.16 50);
   --accent-primary-border: oklch(85% 0.10 55);
   --accent-focus: oklch(68% 0.18 50);
@@ -242,31 +243,43 @@
 
   /* ── Status: success ──────────────────────────────────────────────── */
   --status-success: oklch(54% 0.14 150);
-  --status-success-soft: oklch(96% 0.04 150);
-  --status-success-border: oklch(85% 0.08 150);
-  --status-success-fg: oklch(36% 0.12 150);
-  --status-success-strong: oklch(36% 0.12 150);
+  --status-success-soft: oklch(96.8% 0.03 150);
+  --status-success-border: oklch(88% 0.04 150);
+  --status-success-fg: oklch(40% 0.11 150);
+  --status-success-strong: oklch(40% 0.11 150);
 
   /* ── Status: warning ──────────────────────────────────────────────── */
-  --status-warning: oklch(72% 0.16 85);
-  --status-warning-soft: oklch(96% 0.05 85);
-  --status-warning-border: oklch(85% 0.10 85);
-  --status-warning-fg: oklch(42% 0.12 80);
-  --status-warning-strong: oklch(42% 0.12 80);
+  --status-warning: oklch(64% 0.15 70);
+  --status-warning-soft: oklch(97.4% 0.025 75);
+  --status-warning-border: oklch(88% 0.05 75);
+  --status-warning-fg: oklch(46% 0.1 70);
+  --status-warning-strong: oklch(46% 0.1 70);
 
   /* ── Status: error ────────────────────────────────────────────────── */
   --status-error: oklch(58% 0.20 25);
-  --status-error-soft: oklch(96% 0.04 25);
-  --status-error-border: oklch(85% 0.10 25);
-  --status-error-fg: oklch(42% 0.16 25);
-  --status-error-strong: oklch(42% 0.16 25);
+  --status-error-soft: oklch(97% 0.022 25);
+  --status-error-border: oklch(88% 0.05 25);
+  --status-error-fg: oklch(45% 0.17 25);
+  --status-error-strong: oklch(45% 0.17 25);
 
   /* ── Status: info ─────────────────────────────────────────────────── */
   --status-info: oklch(56% 0.14 245);
-  --status-info-soft: oklch(96% 0.03 245);
-  --status-info-border: oklch(85% 0.08 245);
-  --status-info-fg: oklch(40% 0.12 245);
-  --status-info-strong: oklch(40% 0.12 245);
+  --status-info-soft: oklch(97.2% 0.018 250);
+  --status-info-border: oklch(88% 0.035 250);
+  --status-info-fg: oklch(42% 0.12 250);
+  --status-info-strong: oklch(42% 0.12 250);
+
+  /* ── v7 additions (#4341) ─────────────────────────────────────────
+   * Selection is a neutral fill, separation is a ring + shadow instead
+   * of a border (pack bench v7). `--ink` / `--on-ink` are the inverted
+   * pair used by solid dark controls. */
+  --bg-selected: oklch(94.6% 0.006 260);
+  --ink: oklch(21% 0.01 260);
+  --on-ink: #ffffff;
+  --ring-hairline: 0 0 0 1px rgb(15 18 26 / 0.07);
+  --elev-1: var(--ring-hairline), 0 1px 2px rgb(15 18 26 / 0.05);
+  --elev-2: var(--ring-hairline), 0 2px 6px rgb(15 18 26 / 0.05), 0 12px 32px -12px rgb(15 18 26 / 0.16);
+  --elev-3: var(--ring-hairline), 0 8px 16px rgb(15 18 26 / 0.08), 0 24px 48px rgb(15 18 26 / 0.14);
 
   /* ── Viz: categorical series (#1739) ──────────────────────────────────
    * Small categorical palette for proportion visuals (routing-split bar).
@@ -436,67 +449,76 @@ html[data-theme='dark'] {
      cool cast that keeps the dark palette from looking dead-neutral.
      Elevation step sizes match the previous graphite ramp so existing
      components carry over. */
-  --bg-canvas: oklch(14% 0.005 270);
-  --bg-shell: oklch(16% 0.006 270);
-  --bg-surface: oklch(19% 0.007 270);
-  --bg-surface-elevated: oklch(22% 0.008 270);
-  --bg-muted: oklch(24% 0.009 270);
-  --bg-surface-muted: oklch(24% 0.009 270);
-  --bg-surface-hover: oklch(28% 0.010 270);
-  --bg-strong: oklch(28% 0.010 270);
+  --bg-canvas: oklch(17% 0.008 270);
+  --bg-shell: oklch(15.5% 0.008 270);
+  --bg-surface: oklch(21% 0.009 270);
+  --bg-surface-elevated: oklch(23.5% 0.01 270);
+  --bg-muted: oklch(24% 0.01 270);
+  --bg-surface-muted: oklch(24% 0.01 270);
+  --bg-surface-hover: oklch(26% 0.011 270);
+  --bg-strong: oklch(28% 0.011 270);
 
   /* Borders */
-  --border-subtle: oklch(24% 0.010 270);
-  --border-default: oklch(30% 0.012 270);
-  --border-strong: oklch(42% 0.014 270);
+  --border-subtle: oklch(28% 0.01 270);
+  --border-default: oklch(33% 0.012 270);
+  --border-strong: oklch(45% 0.014 270);
   --border-focus: oklch(72% 0.18 50);
 
   /* Text */
-  --text-primary: oklch(96% 0.006 270);
-  --text-secondary: oklch(78% 0.010 270);
-  --text-muted: oklch(60% 0.012 270);
+  --text-primary: oklch(95% 0.005 270);
+  --text-secondary: oklch(78% 0.01 270);
+  --text-muted: oklch(66% 0.012 270);
   --text-disabled: oklch(42% 0.012 270);
   --text-on-primary: oklch(16% 0.012 50); /* text on accent button — same black bias as light */
-  --text-inverse: oklch(20% 0.012 80);
+  --text-inverse: oklch(17% 0.008 270);
   --text-link: oklch(76% 0.14 245);
 
   /* Accent — see :root for the rationale (#775). */
   --accent-primary: oklch(72% 0.18 50);
   --accent-primary-hover: oklch(78% 0.18 50);
   --accent-primary-active: oklch(84% 0.16 50);
-  --accent-primary-soft: oklch(28% 0.08 50);
+  --accent-primary-soft: oklch(26% 0.05 50);
   --accent-primary-soft-strong: oklch(86% 0.14 60);
   --accent-primary-border: oklch(40% 0.14 55);
   --accent-focus: oklch(72% 0.18 50);
   --accent-ring: oklch(72% 0.18 50 / 0.40);
 
   /* Status — success */
-  --status-success: oklch(68% 0.16 150);
-  --status-success-soft: oklch(26% 0.06 150);
-  --status-success-border: oklch(36% 0.10 150);
-  --status-success-fg: oklch(86% 0.14 150);
-  --status-success-strong: oklch(86% 0.14 150);
+  --status-success: oklch(70% 0.15 150);
+  --status-success-soft: oklch(25% 0.04 150);
+  --status-success-border: oklch(36% 0.05 150);
+  --status-success-fg: oklch(86% 0.12 150);
+  --status-success-strong: oklch(86% 0.12 150);
 
   /* Status — warning */
-  --status-warning: oklch(78% 0.16 85);
-  --status-warning-soft: oklch(28% 0.07 85);
-  --status-warning-border: oklch(38% 0.10 85);
-  --status-warning-fg: oklch(88% 0.14 85);
-  --status-warning-strong: oklch(88% 0.14 85);
+  --status-warning: oklch(76% 0.15 75);
+  --status-warning-soft: oklch(25% 0.035 75);
+  --status-warning-border: oklch(36% 0.05 75);
+  --status-warning-fg: oklch(86% 0.1 75);
+  --status-warning-strong: oklch(86% 0.1 75);
 
   /* Status — error */
   --status-error: oklch(70% 0.18 25);
-  --status-error-soft: oklch(28% 0.10 25);
-  --status-error-border: oklch(40% 0.14 25);
-  --status-error-fg: oklch(86% 0.14 25);
-  --status-error-strong: oklch(86% 0.14 25);
+  --status-error-soft: oklch(26% 0.05 25);
+  --status-error-border: oklch(38% 0.06 25);
+  --status-error-fg: oklch(86% 0.12 25);
+  --status-error-strong: oklch(86% 0.12 25);
 
   /* Status — info */
   --status-info: oklch(72% 0.14 245);
-  --status-info-soft: oklch(26% 0.06 245);
-  --status-info-border: oklch(36% 0.10 245);
-  --status-info-fg: oklch(86% 0.12 245);
-  --status-info-strong: oklch(86% 0.12 245);
+  --status-info-soft: oklch(25% 0.04 245);
+  --status-info-border: oklch(36% 0.05 245);
+  --status-info-fg: oklch(86% 0.1 245);
+  --status-info-strong: oklch(86% 0.1 245);
+
+  /* v7 additions (#4341) - see :root. */
+  --bg-selected: oklch(27% 0.012 270);
+  --ink: oklch(95% 0.005 270);
+  --on-ink: oklch(17% 0.008 270);
+  --ring-hairline: 0 0 0 1px rgb(255 255 255 / 0.07);
+  --elev-1: var(--ring-hairline);
+  --elev-2: var(--ring-hairline), 0 8px 24px rgb(0 0 0 / 0.4);
+  --elev-3: var(--ring-hairline), 0 24px 48px rgb(0 0 0 / 0.55);
 
   /* Viz — categorical series (#1739) */
   --viz-cat-1: oklch(70% 0.12 85);
