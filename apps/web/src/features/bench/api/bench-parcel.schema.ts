@@ -144,6 +144,11 @@ export const benchParcelSchema = z.object({
   assignedToUserId: nullableString,
   invoicePrintedAt: nullableString,
   labelPrintedAt: nullableString,
+  slipPrintedAt: nullableString,
+  isGiftOrder: z
+    .boolean()
+    .nullish()
+    .transform((value) => value ?? false),
   completedAt: nullableString,
   lines: z.array(benchParcelLineSchema),
   // Defaulted, unlike `lines`: an API that predates the field, or null, means
@@ -266,6 +271,11 @@ export const benchDocumentsSchema = z.object({
   documentKind: nullableString,
   blockReason: nullableString,
   unresolvedReason: nullableString,
+  // #4369. Absent on an API older than the slip: reads as "no slip".
+  slip: z
+    .object({ state: z.string() })
+    .nullish()
+    .transform((value) => value ?? { state: 'none' }),
   label: z.object({
     state: z.string(),
     shipmentId: nullableString,

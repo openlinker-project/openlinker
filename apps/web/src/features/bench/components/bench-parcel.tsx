@@ -124,6 +124,7 @@ import { matchScanToParcelLine, outstandingScanCodes } from '../lib/parcel-scan-
 import { beginGesture } from '../lib/scanner-gesture-log';
 import { BenchActivityPanel } from './bench-activity-panel';
 import { BenchCompletionPanel } from './bench-completion-panel';
+import { BenchIcon } from './bench-icons';
 import { BenchCopyButton } from './bench-copy-button';
 import { BenchDocumentsPanel } from './bench-documents';
 import { BenchBuyerNote } from './bench-buyer-note';
@@ -1367,6 +1368,15 @@ export function BenchParcelView({
                 submit(target, gesture.gestureId, sequence.current);
               }}
             >
+              {parcel.isGiftOrder === true ? (
+                <div className="bench-giftflag" data-testid="bench-gift-flag">
+                  <BenchIcon.Gift size={16} />
+                  <span>
+                    <b>{stageCopy.closed.giftFlagTitle}</b>
+                    <small>{stageCopy.closed.giftFlagBody}</small>
+                  </span>
+                </div>
+              ) : null}
               {blockingBundle === null ? null : (
                 <Alert tone="warning" title={bundleCopy.bench.missingTitle}>
                   {interpolate(bundleCopy.bench.missingDetail, {

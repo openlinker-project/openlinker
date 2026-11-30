@@ -126,6 +126,8 @@ export interface BenchApi {
   getReceiptLink: (workId: string) => Promise<BenchReceiptLink>;
   /** A registered receipt's file for this parcel's own order (#3646). Creates nothing. */
   downloadReceipt: (workId: string) => Promise<Blob>;
+  /** The priceless packing slip of a gift order's parcel (#4369). 404 when the order is not a gift. */
+  downloadPackingSlip: (workId: string) => Promise<Blob>;
   /**
    * The rendered label for this parcel's own shipment (#3340).
    *
@@ -248,6 +250,9 @@ export function createBenchApi(request: ApiRequest, requestBlob: ApiBlobRequest)
     },
     async downloadReceipt(workId): Promise<Blob> {
       return requestBlob(`${work(workId)}/documents/receipt`);
+    },
+    async downloadPackingSlip(workId): Promise<Blob> {
+      return requestBlob(`${work(workId)}/documents/packing-slip`);
     },
     async downloadLabel(workId): Promise<Blob> {
       return requestBlob(`${work(workId)}/documents/label`);

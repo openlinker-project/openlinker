@@ -167,7 +167,7 @@ export function BenchCompletionPanel({
   }
 
   const gaps = completionPrintGaps(parcel, documents.data);
-  const hasGap = gaps.invoiceUnprinted || gaps.labelUnprinted;
+  const hasGap = gaps.invoiceUnprinted || gaps.labelUnprinted || gaps.slipUnprinted;
 
   const runCompletion = (): void => {
     setNotice(null);
@@ -251,6 +251,19 @@ export function BenchCompletionPanel({
       });
   };
 
+  const printSlip = (): void => {
+    setPrintError(null);
+    void apiClient.bench
+      .downloadPackingSlip(workId)
+      .then((blob) => {
+        if (printBlob(blob)) refreshAfterPrint();
+        else setPrintError(copy.printFailed);
+      })
+      .catch(() => {
+        setPrintError(copy.printFailed);
+      });
+  };
+
   const printLabel = (): void => {
     setPrintError(null);
     const shipmentId = documents.data?.label.shipmentId ?? null;
@@ -281,18 +294,24 @@ export function BenchCompletionPanel({
   // reading "The label for this box has not been printed yet" with the print
   // button already gone).
   const confirmDescription =
-    gaps.invoiceUnprinted && gaps.labelUnprinted
-      ? copy.confirmBodyBoth
-      : gaps.invoiceUnprinted
-        ? copy.confirmBodyInvoice
-        : gaps.labelUnprinted
-          ? copy.confirmBodyLabel
-          : copy.confirmBodyNoneLeft;
+    gaps.slipUnprinted && gaps.labelUnprinted
+      ? copy.confirmBodyLabelSlip
+      : gaps.slipUnprinted
+        ? copy.confirmBodySlip
+        : gaps.invoiceUnprinted && gaps.labelUnprinted
+          ? copy.confirmBodyBoth
+          : gaps.invoiceUnprinted
+            ? copy.confirmBodyInvoice
+            : gaps.labelUnprinted
+              ? copy.confirmBodyLabel
+              : copy.confirmBodyNoneLeft;
 
   const closedRow = variant === 'closed';
 
   return (
-    <div className={`bench-parcel__completion${closedRow ? ' bench-parcel__completion--acts' : ''}`}>
+    <div
+      className={`bench-parcel__completion${closedRow ? ' bench-parcel__completion--acts' : ''}`}
+    >
       {notice === null ? null : <Alert tone="warning">{notice}</Alert>}
       {closedRow ? (
         <>
@@ -336,6 +355,11 @@ export function BenchCompletionPanel({
               {gaps.invoiceUnprinted ? (
                 <Button tone="secondary" onClick={printInvoice}>
                   {copy.printInvoiceAction}
+                </Button>
+              ) : null}
+              {gaps.slipUnprinted ? (
+                <Button tone="secondary" onClick={printSlip}>
+                  {copy.printSlipAction}
                 </Button>
               ) : null}
               {gaps.labelUnprinted ? (

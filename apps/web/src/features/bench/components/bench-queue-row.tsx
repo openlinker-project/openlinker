@@ -158,7 +158,7 @@ export function BenchQueueRow({
   }
 
   const flags: ReactElement[] = [];
-  if ((work.giftUnits ?? 0) > 0) {
+  if ((work.giftUnits ?? 0) > 0 || work.isGiftOrder === true) {
     flags.push(<BenchIcon.Gift key="g" size={13} aria-label={copy.row.gift} />);
   }
   if (work.hasBuyerNote) {

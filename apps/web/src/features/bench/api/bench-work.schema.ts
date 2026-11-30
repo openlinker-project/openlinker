@@ -34,6 +34,10 @@ export const benchWorkSchema = z.object({
   parcelTotal: z.number(),
   lineCount: z.number(),
   channel: benchChannelSchema,
+  isGiftOrder: z
+    .boolean()
+    .nullish()
+    .transform((value) => value ?? false),
   // Defaulted, like every other additive field on this read: a response from
   // an API that predates the item list renders a row with no products rather
   // than failing the whole rail.

@@ -157,6 +157,10 @@ export interface BenchParcel {
   readonly invoicePrintedAt: string | null;
   /** The label sibling of `invoicePrintedAt`. Same reading. */
   readonly labelPrintedAt: string | null;
+  /** When the packing slip was first fetched for printing (#4369). Optional for hand-built fixtures. */
+  readonly slipPrintedAt?: string | null;
+  /** The order is a present (#4369): a gift chip and a priceless slip. Optional for fixtures. */
+  readonly isGiftOrder?: boolean;
   /**
    * When an operator declared this parcel finished and off the bench, or
    * `null` until that act. A distinct, later instant from `closedAt` — the
@@ -408,6 +412,8 @@ export interface BenchDocuments {
   /** Why there is no document. Only ever set when {@link document} is `null`. */
   readonly blockReason: string | null;
   readonly unresolvedReason: string | null;
+  /** The priceless packing slip (#4369): `ready` for a gift order. Optional on older fixtures. */
+  readonly slip?: { readonly state: string };
   readonly label: BenchLabel;
 }
 

@@ -271,17 +271,24 @@ export function describeUndoCompletionRefusal(reason: string | null): string {
 export interface BenchCompletionPrintGaps {
   readonly invoiceUnprinted: boolean;
   readonly labelUnprinted: boolean;
+  /** A gift order's priceless slip is ready and was never printed (#4369). */
+  readonly slipUnprinted: boolean;
 }
 
 export function completionPrintGaps(
   parcel: BenchParcel,
   documents: BenchDocuments | undefined
 ): BenchCompletionPrintGaps {
+  const slipReady = documents?.slip?.state === 'ready';
   return {
+    slipUnprinted: slipReady && (parcel.slipPrintedAt ?? null) === null,
     // The card's own decision (#3647), so the confirm names an unprinted
     // invoice exactly when the panel offers "Print invoice". A receipt has no
     // print stamp, so it is never reported here as unprinted.
+    // A gift box carries the priceless slip INSTEAD of the invoice, so an unprinted
+    // invoice is never a gap there.
     invoiceUnprinted:
+      !slipReady &&
       documents !== undefined &&
       describeBenchDocumentCard(documents).kind === 'invoice-ready' &&
       parcel.invoicePrintedAt === null,

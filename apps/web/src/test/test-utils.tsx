@@ -1164,6 +1164,9 @@ export function createMockApiClient(
       downloadReceipt: vi
         .fn<BenchApi['downloadReceipt']>()
         .mockRejectedValue(new Error('bench.downloadReceipt not stubbed')),
+      downloadPackingSlip: vi
+        .fn<BenchApi['downloadPackingSlip']>()
+        .mockRejectedValue(new Error('bench.downloadPackingSlip not stubbed')),
       // #3340 — the ONLY print call that stamps `labelPrintedAt`. Reachable
       // through the work, never the shipment id.
       downloadLabel: vi

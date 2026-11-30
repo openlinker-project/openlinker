@@ -43,6 +43,8 @@ export interface BenchWork {
   lineCount: number;
   /** The sales channel the order came from (#4367); `null` when its connection is gone. */
   channel?: BenchChannel | null;
+  /** The order is a present (#4368). Not the free-item `giftUnits`. */
+  isGiftOrder?: boolean;
   /**
    * What is in the box (#3415) - what the rail leads with.
    *

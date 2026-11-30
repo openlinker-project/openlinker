@@ -70,9 +70,10 @@ export function BenchClosed({
   const documents = useBenchDocumentsQuery(workId).data;
   const [voidAcknowledged, setVoidAcknowledged] = useState(false);
   const [confirmReopen, setConfirmReopen] = useState(false);
-  const [sent, setSent] = useState<{ readonly label: boolean; readonly doc: boolean }>({
+  const [sent, setSent] = useState<{ readonly label: boolean; readonly doc: boolean; readonly slip: boolean }>({
     label: false,
     doc: false,
+    slip: false,
   });
   const apiClient = useApiClient();
   const queryClient = useQueryClient();
@@ -92,6 +93,7 @@ export function BenchClosed({
       : new Date(parcel.closedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
   const shopLabel = parcel.route?.processorKind === 'omp_fulfilled';
+  const gift = parcel.isGiftOrder === true;
   const title = completed
     ? copy.done
     : voided
@@ -106,9 +108,11 @@ export function BenchClosed({
             : copy.dispatch
           : label?.state === 'pending'
             ? copy.pending
-            : card?.kind === 'invoice-ready'
-              ? copy.invoice
-              : copy.label;
+            : gift
+              ? copy.titleGift
+              : card?.kind === 'invoice-ready'
+                ? copy.invoice
+                : copy.label;
 
   const labelWord =
     label === undefined
@@ -123,7 +127,7 @@ export function BenchClosed({
               ? copy.labelFailed
               : copy.labelNone;
   const printFlow = (
-    key: 'label' | 'doc',
+    key: 'label' | 'doc' | 'slip',
     download: (id: string) => Promise<Blob>
   ): void => {
     void download(workId)
@@ -134,8 +138,13 @@ export function BenchClosed({
       })
       .catch(() => undefined);
   };
-  const printAction = (key: 'label' | 'doc', download: (id: string) => Promise<Blob>): ReactNode => {
-    const printed = sent[key] || (key === 'label' ? parcel.labelPrintedAt : parcel.invoicePrintedAt) !== null;
+  const printAction = (
+    key: 'label' | 'doc' | 'slip',
+    download: (id: string) => Promise<Blob>
+  ): ReactNode => {
+    const stamp =
+      key === 'label' ? parcel.labelPrintedAt : key === 'slip' ? (parcel.slipPrintedAt ?? null) : parcel.invoicePrintedAt;
+    const printed = sent[key] || stamp !== null;
     if (!canWrite) return printed ? copy.sentToPrint : null;
     return printed ? (
       <span className="bench-printsent">
@@ -336,7 +345,20 @@ export function BenchClosed({
                 </button>
               </li>
             ) : null}
-            {documentRow}
+            {gift ? (
+              <>
+                <li>
+                  <Dot tone={sent.slip || parcel.slipPrintedAt != null ? 'ok' : 'wait'} />
+                  {copy.slipRow}
+                  <span className="bench-list__r">
+                    {printAction('slip', (id) => apiClient.bench.downloadPackingSlip(id))}
+                  </span>
+                </li>
+                <li className="bench-list__note">{copy.giftNoDoc}</li>
+              </>
+            ) : (
+              documentRow
+            )}
           </ul>
         </div>
       </div>

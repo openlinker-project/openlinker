@@ -50,6 +50,12 @@ export function BenchOrderHeader({
       {parcel.channel == null ? null : (
         <PlatformChip platform={parcel.channel.platformType} name={parcel.channel.name} />
       )}
+      {parcel.isGiftOrder === true ? (
+        <span className="bench-chip">
+          <BenchIcon.Gift size={13} />
+          {stage.closed.giftChip}
+        </span>
+      ) : null}
       {parcel.buyerName === null ? null : (
         <span className="bench-order__buyer">{parcel.buyerName}</span>
       )}
