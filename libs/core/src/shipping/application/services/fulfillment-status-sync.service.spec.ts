@@ -130,6 +130,7 @@ describe('FulfillmentStatusSyncService', () => {
       getOrderRecord: jest.fn(),
       findMany: jest.fn(),
       findByIds: jest.fn(),
+      findInternalIdsByOrderNumber: jest.fn(),
       updateFulfillmentState: jest.fn(),
       markItemResolutionFailure: jest.fn(),
       getFailedSyncValueSummary: jest.fn(),

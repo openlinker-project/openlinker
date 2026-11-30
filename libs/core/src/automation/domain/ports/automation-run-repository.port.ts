@@ -83,6 +83,15 @@ export interface AutomationRunFilters {
   readonly outcome?: AutomationRunOutcome;
   readonly subjectKind?: AutomationRunSubjectKind;
   readonly subjectId?: string;
+  /**
+   * Narrow to runs against any of these subject ids (#4416) - the resolved
+   * answer to an exact-number search over orders and returns.
+   *
+   * **The one filter where an empty value means "match nothing"**, not "do not
+   * narrow": a number that resolved to no subject must give an empty page, never
+   * the unfiltered log. The caller only sets it after a search actually asked.
+   */
+  readonly subjectIds?: readonly string[];
   /** Inclusive lower bound on `firedAt`. */
   readonly from?: Date;
   /** Inclusive upper bound on `firedAt`. */

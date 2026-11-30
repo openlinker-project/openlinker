@@ -49,6 +49,45 @@ describe('Automation run reads (routing)', () => {
     expect(response.body.recordingAvailable).toBe(true);
   });
 
+  it('should show the order number on a run and find it by exact number, empty when unknown', async () => {
+    const ds = harness.getDataSource();
+    await ds.query(
+      `INSERT INTO order_records
+         ("internalOrderId", "sourceConnectionId", "orderSnapshot", "syncStatus", "recordStatus",
+          "searchText")
+       VALUES ('ol_order_ref', '11111111-1111-1111-1111-111111111111',
+               '{"orderNumber":"123456789"}'::jsonb, '[]'::jsonb, 'ready', '123456789')`,
+    );
+    await ds.query(
+      `INSERT INTO automation_runs
+         ("ruleId", "ruleName", "trigger", "subjectKind", "subjectId", "outcome", "steps", "firedAt")
+       VALUES ('22222222-2222-2222-2222-222222222222', 'R', 'order.packed', 'order', 'ol_order_ref',
+               'done', '[]'::jsonb, now()),
+              ('22222222-2222-2222-2222-222222222222', 'R', 'order.packed', 'order', 'ol_order_gone',
+               'done', '[]'::jsonb, now())`,
+    );
+    const http = harness.getHttp();
+
+    const all = await http.get('/v1/automations/runs').set('Authorization', `Bearer ${token}`).expect(200);
+    const refs = Object.fromEntries(
+      all.body.runs.map((r: { subjectId: string; subjectReference: string | null }) => [r.subjectId, r.subjectReference]),
+    );
+    expect(refs['ol_order_ref']).toBe('123456789');
+    expect(refs['ol_order_gone']).toBeNull();
+
+    const hit = await http
+      .get('/v1/automations/runs?reference=123456789')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(hit.body.runs).toHaveLength(1);
+
+    const none = await http
+      .get('/v1/automations/runs?reference=999')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(none.body.runs).toEqual([]);
+  });
+
   it('should refuse a subject filter that names no recognised kind', async () => {
     await harness
       .getHttp()

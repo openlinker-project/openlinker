@@ -830,6 +830,12 @@ export class OrderRecordService implements IOrderRecordService {
     return this.repository.findByIds(internalOrderIds);
   }
 
+  async findInternalIdsByOrderNumber(orderNumber: string, limit = 50): Promise<string[]> {
+    const trimmed = orderNumber.trim();
+    if (trimmed.length === 0) return [];
+    return this.repository.findInternalIdsByOrderNumber(trimmed, limit);
+  }
+
   async updateFulfillmentState(
     internalOrderId: string,
     fulfillmentState: FulfillmentRollupState,

@@ -149,6 +149,14 @@ export class AutomationRunRepository implements AutomationRunRepositoryPort {
       qb.andWhere('run."subjectId" = :subjectId', { subjectId: filters.subjectId });
     }
 
+    if (filters.subjectIds !== undefined) {
+      if (filters.subjectIds.length === 0) {
+        qb.andWhere('1 = 0');
+      } else {
+        qb.andWhere('run."subjectId" IN (:...subjectIds)', { subjectIds: [...filters.subjectIds] });
+      }
+    }
+
     // Both bounds are inclusive, and one alone is still a valid window — the
     // absent side is simply not constrained rather than given a bound the
     // operator never asked for.

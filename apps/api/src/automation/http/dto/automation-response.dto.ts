@@ -18,6 +18,8 @@
  * @module apps/api/src/automation/http/dto
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+import { runSubjectKey } from '../../application/automation-run-reference.service';
 import {
   AutomationActionAvailabilityValues,
   AutomationRunOutcomeValues,
@@ -235,7 +237,20 @@ export class AutomationRunResponseDto {
   })
   supersededByRetry!: boolean;
 
-  static fromDomain(run: AutomationRunView): AutomationRunResponseDto {
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'The number an operator reads for the subject - the order number, or the return number the ' +
+      'source assigned. Resolved at read time, so it is current. Null when the subject is gone or ' +
+      'carries no number (#4416).',
+  })
+  subjectReference!: string | null;
+
+  static fromDomain(
+    run: AutomationRunView,
+    subjectReference: string | null = null,
+  ): AutomationRunResponseDto {
     const dto = new AutomationRunResponseDto();
     dto.id = run.id;
     dto.ruleId = run.ruleId;
@@ -254,6 +269,7 @@ export class AutomationRunResponseDto {
     dto.dismissedByUserId = run.dismissedByUserId;
     dto.retryOfRunId = run.retryOfRunId;
     dto.supersededByRetry = run.supersededByRetry;
+    dto.subjectReference = subjectReference;
     return dto;
   }
 }
@@ -272,9 +288,17 @@ export class AutomationRunLogResponseDto {
   })
   note?: string;
 
-  static fromDomain(page: AutomationRunLogPage): AutomationRunLogResponseDto {
+  static fromDomain(
+    page: AutomationRunLogPage,
+    references: ReadonlyMap<string, string> = new Map(),
+  ): AutomationRunLogResponseDto {
     const dto = new AutomationRunLogResponseDto();
-    dto.runs = page.runs.map((run) => AutomationRunResponseDto.fromDomain(run));
+    dto.runs = page.runs.map((run) =>
+      AutomationRunResponseDto.fromDomain(
+        run,
+        references.get(runSubjectKey(run.subjectKind, run.subjectId)) ?? null,
+      ),
+    );
     dto.limit = page.limit;
     dto.hasMore = page.hasMore;
     dto.recordingAvailable = page.recordingAvailable;

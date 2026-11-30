@@ -145,6 +145,16 @@ export class ReturnsService implements IReturnsService {
     return this.repository.findById(id);
   }
 
+  getExternalReturnIds(ids: readonly string[]): Promise<Map<string, string | null>> {
+    return this.repository.findExternalReturnIds(ids);
+  }
+
+  async findReturnIdsByExternalReturnId(externalReturnId: string, limit = 50): Promise<string[]> {
+    const trimmed = externalReturnId.trim();
+    if (trimmed.length === 0) return [];
+    return this.repository.findIdsByExternalReturnId(trimmed, limit);
+  }
+
   /** See {@link IReturnsService.resolveOrderLinesForReturn}. */
   async resolveOrderLinesForReturn(
     returnId: string,

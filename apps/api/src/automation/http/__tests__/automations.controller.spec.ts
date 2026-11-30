@@ -18,6 +18,7 @@ import {
 import type { AuthenticatedUser } from '../../../auth/auth.types';
 import type { IAutomationDryRunService } from '../../application/automation-dry-run.tokens';
 import type { IAutomationRetryService } from '../../application/automation-retry.service.interface';
+import type { AutomationRunReferenceService } from '../../application/automation-run-reference.service';
 import { AutomationsController } from '../automations.controller';
 import type { WriteAutomationRuleDto } from '../dto/automation-rule.dto';
 
@@ -75,6 +76,7 @@ describe('AutomationsController', () => {
   let dryRun: jest.Mocked<IAutomationDryRunService>;
   let controller: AutomationsController;
   let retryService: jest.Mocked<IAutomationRetryService>;
+  let references: jest.Mocked<AutomationRunReferenceService>;
 
   beforeEach(() => {
     rules = {
@@ -106,7 +108,11 @@ describe('AutomationsController', () => {
     };
     dryRun = { evaluate: jest.fn() } as unknown as jest.Mocked<IAutomationDryRunService>;
     retryService = { retry: jest.fn() } as unknown as jest.Mocked<IAutomationRetryService>;
-    controller = new AutomationsController(rules, runs, dryRun, retryService);
+    references = {
+      resolveReferences: jest.fn().mockResolvedValue(new Map()),
+      findSubjectIdsByReference: jest.fn().mockResolvedValue([]),
+    } as unknown as jest.Mocked<AutomationRunReferenceService>;
+    controller = new AutomationsController(rules, runs, dryRun, retryService, references);
   });
 
   describe('listRules', () => {
@@ -273,6 +279,7 @@ describe('AutomationsController — run reads (#2385)', () => {
   let dryRun: jest.Mocked<IAutomationDryRunService>;
   let controller: AutomationsController;
   let retryService: jest.Mocked<IAutomationRetryService>;
+  let references: jest.Mocked<AutomationRunReferenceService>;
 
   beforeEach(() => {
     rules = {} as unknown as jest.Mocked<IAutomationRulesService>;
@@ -292,7 +299,11 @@ describe('AutomationsController — run reads (#2385)', () => {
     };
     dryRun = { evaluate: jest.fn() } as unknown as jest.Mocked<IAutomationDryRunService>;
     retryService = { retry: jest.fn() } as unknown as jest.Mocked<IAutomationRetryService>;
-    controller = new AutomationsController(rules, runs, dryRun, retryService);
+    references = {
+      resolveReferences: jest.fn().mockResolvedValue(new Map()),
+      findSubjectIdsByReference: jest.fn().mockResolvedValue([]),
+    } as unknown as jest.Mocked<AutomationRunReferenceService>;
+    controller = new AutomationsController(rules, runs, dryRun, retryService, references);
   });
 
   /** Positional call with every filter defaulted, so a test names only what it varies. */
@@ -340,6 +351,35 @@ describe('AutomationsController — run reads (#2385)', () => {
       offset,
     );
   }
+
+  describe('the exact-number reference (#4416)', () => {
+    function feedByReference(reference: string): Promise<unknown> {
+      return controller.listRunFeed(
+        undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined,
+        undefined, undefined, undefined,
+        reference,
+      );
+    }
+
+    it('should narrow to the resolved subject ids', async () => {
+      references.findSubjectIdsByReference.mockResolvedValue(['ol_order_1', 'ol_return_2']);
+      await feedByReference(' 1234 ');
+      expect(references.findSubjectIdsByReference).toHaveBeenCalledWith('1234');
+      expect(lastFilters().subjectIds).toEqual(['ol_order_1', 'ol_return_2']);
+    });
+
+    it('should pass an EMPTY id list when nothing matched, never drop the filter', async () => {
+      references.findSubjectIdsByReference.mockResolvedValue([]);
+      await feedByReference('999');
+      expect(lastFilters().subjectIds).toEqual([]);
+    });
+
+    it('should not search at all for a blank reference', async () => {
+      await feedByReference('   ');
+      expect(references.findSubjectIdsByReference).not.toHaveBeenCalled();
+      expect(lastFilters().subjectIds).toBeUndefined();
+    });
+  });
 
   it('should ignore a non-numeric limit rather than passing NaN down', async () => {
     await feedPaging('abc');
