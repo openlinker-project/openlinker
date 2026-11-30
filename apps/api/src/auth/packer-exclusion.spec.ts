@@ -476,4 +476,30 @@ describe('Packer exclusion (#2413)', () => {
     );
     expect(Object.keys(dto.route ?? {}).filter((key) => /id$/i.test(key))).toEqual([]);
   });
+
+  it('discloses only the packing policy a packer may see on a parcel (#4394)', () => {
+    // The company's packing rules: three values and one boolean. Deliberately
+    // no connection id and none of the autoDispatch size, weight or box, which
+    // a packer cannot read via `GET /connections`. Widening it is a decision
+    // made here.
+    const view = {
+      lines: [],
+      otherParcelBuyerNoteAcknowledgements: [],
+      packerNotes: [],
+      sourceChange: null,
+      packingPolicy: {
+        doneCheck: 'printed',
+        afterDone: 'nextMine',
+        shelf: 'hold',
+        labelAtAcceptance: true,
+        connectionId: 'must-not-leak',
+        parcelTemplate: 'must-not-leak',
+      },
+    } as unknown as BenchParcelView;
+    const dto = toParcelResponseDto(view);
+
+    expect(Object.keys(dto.packingPolicy).sort()).toEqual(
+      ['afterDone', 'doneCheck', 'labelAtAcceptance', 'shelf'].sort()
+    );
+  });
 });

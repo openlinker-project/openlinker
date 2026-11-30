@@ -46,6 +46,7 @@ function parcel(lines: readonly BenchParcelLine[]): BenchParcel {
     currency: null,
     carrierName: null,
     route: null,
+    packingPolicy: { doneCheck: 'printed', afterDone: 'stay', shelf: 'hold', labelAtAcceptance: false },
     dispatchByAt: null,
     parcelIndex: 1,
     parcelTotal: 2,

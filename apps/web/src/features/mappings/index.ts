@@ -46,6 +46,7 @@ export {
 export { useShippingRouteCopy } from './hooks/use-shipping-route-copy';
 export {
   EMPTY_PARCEL_DRAFT,
+  PARCEL_PROFILE_LIMITS,
   draftFromFields,
   draftToFields,
   isListedParcelTemplate,

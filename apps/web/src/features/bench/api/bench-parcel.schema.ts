@@ -105,6 +105,21 @@ const benchParcelRouteSchema = z
   .nullish()
   .transform((value) => value ?? null);
 
+/**
+ * #4394. Server-owned vocabularies stay plain strings (an unknown value reads
+ * as the default at the consumer), and the whole block defaults so an API that
+ * predates it still parses. Consumption is the bench's (epic 2).
+ */
+const benchPackingPolicySchema = z
+  .object({
+    doneCheck: z.string().catch('printed'),
+    afterDone: z.string().catch('stay'),
+    shelf: z.string().catch('hold'),
+    labelAtAcceptance: z.boolean().catch(false),
+  })
+  .nullish()
+  .transform((value) => value ?? { doneCheck: 'printed', afterDone: 'stay', shelf: 'hold', labelAtAcceptance: false });
+
 export const benchParcelSchema = z.object({
   workId: z.string(),
   version: z.number(),
@@ -114,6 +129,7 @@ export const benchParcelSchema = z.object({
   currency: nullableString,
   carrierName: nullableString,
   route: benchParcelRouteSchema,
+  packingPolicy: benchPackingPolicySchema,
   dispatchByAt: nullableString,
   parcelIndex: z.number(),
   parcelTotal: z.number(),

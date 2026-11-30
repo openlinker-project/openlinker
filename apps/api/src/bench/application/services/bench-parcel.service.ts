@@ -118,6 +118,7 @@ import {
   variantImageProxyPath,
 } from '../../../products/http/product-image-path';
 import { BenchExecutorResolver } from './bench-executor.resolver';
+import { BenchPackingPolicyResolver } from './bench-packing-policy.resolver';
 import { BenchRouteResolver, type BenchRouteQuery } from './bench-route.resolver';
 
 /**
@@ -223,7 +224,9 @@ export class BenchParcelService implements IBenchParcelService {
     @Inject(ORDER_SOURCE_AMENDMENT_EFFECTS_SERVICE_TOKEN)
     private readonly sourceAmendment: IOrderSourceAmendmentEffectsService,
     // #3958 - who ships this box, for the label card.
-    private readonly routes: BenchRouteResolver
+    private readonly routes: BenchRouteResolver,
+    // #4394 - the company's packing rules, read from the holder connection.
+    private readonly policies: BenchPackingPolicyResolver
   ) {}
 
   async getParcel(workId: string): Promise<BenchParcelView> {
@@ -934,7 +937,10 @@ export class BenchParcelService implements IBenchParcelService {
 
     // After the order read rather than inside the `Promise.all` above: the
     // route is resolved FROM the order's source connection and delivery method.
-    const route = await this.routes.resolve(toRouteQuery(order));
+    const [route, packingPolicy] = await Promise.all([
+      this.routes.resolve(toRouteQuery(order)),
+      this.policies.resolve(work.id, work.assignedConnectionId),
+    ]);
 
     // Field-by-field, never a spread — see the view type's module note.
     return {
@@ -952,6 +958,7 @@ export class BenchParcelService implements IBenchParcelService {
       currency: order?.currency ?? null,
       carrierName: order?.sourceDeliveryMethodName ?? null,
       route,
+      packingPolicy,
       dispatchByAt: order?.dispatchByAt?.toISOString() ?? null,
       parcelIndex: index >= 0 ? index + 1 : 1,
       parcelTotal: parcels.length > 0 ? parcels.length : 1,

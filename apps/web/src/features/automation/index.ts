@@ -186,3 +186,7 @@ export type { AutomationFailureView } from './lib/automation-failure';
 export { useRetryAutomationRunMutation } from './hooks/use-retry-automation-run-mutation';
 export { useDismissAutomationRunMutation } from './hooks/use-dismiss-automation-run-mutation';
 export type { RetryRefusalReason, AutomationStepReport } from './api/automation.types';
+
+// #4387: the packing page warns when a rule and the label setting would both buy a label.
+export { hasLabelClash, LABEL_CLASH_TRIGGERS } from './lib/label-clash';
+export type { LabelClashRule } from './lib/label-clash';
