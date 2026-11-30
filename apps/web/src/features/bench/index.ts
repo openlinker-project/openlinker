@@ -27,6 +27,7 @@ export type { BenchWorkListProps } from './components/bench-work-list';
 
 // #2416 — Surface C. The primitive #2418/#2420 consume, and the durable
 // per-gesture id that makes a legitimate second scan a second unit (G3).
+export { useBenchLabelPreviewQuery, type BenchLabelPreview } from './hooks/use-bench-label-preview-query';
 export { useScannerInput } from './hooks/use-scanner-input';
 export type {
   ScannerGesture,

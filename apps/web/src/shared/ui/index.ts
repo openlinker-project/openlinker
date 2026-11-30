@@ -182,7 +182,7 @@ export { WarningPopoverTooltip } from './warning-popover-tooltip';
 export type { WarningPopoverTooltipProps } from './warning-popover-tooltip';
 export { PopoverCard } from './popover-card';
 export type { PopoverCardProps, PopoverCardTone } from './popover-card';
-export { WarningIcon, InfoIcon } from './icons';
+export { WarningIcon, InfoIcon, ChevronRightIcon, MoreIcon, LabelTagIcon, NoteIcon } from './icons';
 export type { IconProps } from './icons';
 export { OptionList } from './option-list';
 export type { OptionListItem, OptionListProps } from './option-list';
@@ -206,3 +206,20 @@ export type { SettingsGlyphName } from './settings-glyph';
 export type { SettingsIndexRowProps, SettingsRowAction } from './settings-index-row';
 export { SettingsPageFrame } from './settings-page-frame';
 export type { SettingsPageFrameProps } from './settings-page-frame';
+
+// Status cards (#4322): the shell, rail, facts, callout, actions and provider
+// details the label card and the sales document card are built from.
+export { StatusCard, StatusCardBadge } from './status-card';
+export type { StatusCardBadgeProps, StatusCardProps, StatusCardTone } from './status-card';
+export { StageRail } from './stage-rail';
+export type { StageRailProps, StageRailStep } from './stage-rail';
+export { FactList } from './fact-list';
+export type { FactListProps, FactRow } from './fact-list';
+export { Callout } from './callout';
+export type { CalloutProps } from './callout';
+export { CardActions } from './card-actions';
+export type { CardAction, CardActionsProps, CardOverflowAction } from './card-actions';
+export { ProviderDetails } from './provider-details';
+export type { ProviderDetailsProps } from './provider-details';
+export { PlatformChip } from './platform-chip';
+export type { PlatformChipProps } from './platform-chip';

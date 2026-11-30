@@ -84,3 +84,37 @@ export { CancelShipmentErrorAlert } from './components/cancel-shipment-error-ale
 export { deriveSeverityLabel } from './lib/shipment-severity';
 export type { ShipmentSeverity } from './lib/shipment-severity';
 export { ShipmentSeverityLabel } from './components/shipment-severity-label';
+export {
+  LOCKER_TEMPLATE_DIMENSIONS_CM,
+  LOCKER_TEMPLATE_GABARYT,
+  LOCKER_TEMPLATE_VALUES as SHIPMENT_LOCKER_TEMPLATE_VALUES,
+  isLockerTemplate,
+} from './lib/parcel-templates';
+export type { LockerTemplate as ShipmentLockerTemplate } from './lib/parcel-templates';
+export { LabelCard } from './components/label-card';
+export type { LabelCardFailure, LabelCardProps } from './components/label-card';
+export { resolveLabelCardState } from './lib/label-card-state';
+export {
+  LabelCardStageValues,
+  LabelCardStatusValues,
+  LabelCardRouteCaseValues,
+  LabelCardActionIdValues,
+  LabelRailStepValues,
+} from './lib/label-card-state.types';
+export type {
+  CardTone,
+  LabelCardAction,
+  LabelCardActionId,
+  LabelCardCallout,
+  LabelCardFacts,
+  LabelCardInput,
+  LabelCardParcel,
+  LabelCardRail,
+  LabelCardRouteCase,
+  LabelCardStage,
+  LabelCardState,
+  LabelCardStatus,
+  LabelCardVoidOutcome,
+  LabelRailStep,
+} from './lib/label-card-state.types';
+export { LabelPreview, type LabelPreviewProps } from './components/label-preview';

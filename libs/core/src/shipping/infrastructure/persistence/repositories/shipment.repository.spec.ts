@@ -42,6 +42,15 @@ describe('ShipmentRepository', () => {
     deliveredAt: null,
     cancelledAt: null,
     failedAt: null,
+    voidInDoubtAt: null,
+    parcelTemplate: null,
+    parcelLengthMm: null,
+    parcelWidthMm: null,
+    parcelHeightMm: null,
+    parcelWeightGrams: null,
+    serviceCode: null,
+    codAmount: null,
+    codCurrency: null,
     errorMessage: null,
     providerCode: null,
     waybillRelayedAt: null,
@@ -438,6 +447,41 @@ describe('ShipmentRepository', () => {
           labelPdfRef: 'https://example/label.pdf',
         },
       );
+    });
+
+    it('should write the carrier service and the COD columns, and read the COD back as a decimal string (#4337)', async () => {
+      ormRepository.update.mockResolvedValue(buildUpdateResult(1));
+      ormRepository.findOne.mockResolvedValue(
+        buildOrm({ serviceCode: 'inpost_locker_standard', codAmount: '39.99', codCurrency: 'PLN' }),
+      );
+
+      const result = await repository.update('ol_shipment_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', {
+        serviceCode: 'inpost_locker_standard',
+        cod: { amount: '39.99', currency: 'PLN' },
+      });
+
+      expect(ormRepository.update).toHaveBeenCalledWith(
+        { id: 'ol_shipment_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+        { serviceCode: 'inpost_locker_standard', codAmount: '39.99', codCurrency: 'PLN' },
+      );
+      expect(result.serviceCode).toBe('inpost_locker_standard');
+      expect(result.cod).toEqual({ amount: '39.99', currency: 'PLN' });
+    });
+
+    it('should clear the COD columns on an explicit null and read a row without them as no COD', async () => {
+      ormRepository.update.mockResolvedValue(buildUpdateResult(1));
+      ormRepository.findOne.mockResolvedValue(buildOrm({}));
+
+      const result = await repository.update('ol_shipment_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', {
+        cod: null,
+      });
+
+      expect(ormRepository.update).toHaveBeenCalledWith(
+        { id: 'ol_shipment_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+        { codAmount: null, codCurrency: null },
+      );
+      expect(result.cod).toBeNull();
+      expect(result.serviceCode).toBeNull();
     });
 
     it('should allow clearing errorMessage via explicit null', async () => {

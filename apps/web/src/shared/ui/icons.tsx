@@ -61,3 +61,63 @@ export function InfoIcon(props: IconProps): ReactElement {
     </Glyph>
   );
 }
+
+/** A right-pointing chevron: a disclosure that opens downward when rotated. */
+export function ChevronRightIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph {...props}>
+      <path d="m6 3.5 4.5 4.5L6 12.5" />
+    </Glyph>
+  );
+}
+
+/** Three dots: more actions. */
+export function MoreIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph {...props}>
+      <circle cx="3.5" cy="8" r="0.6" />
+      <circle cx="8" cy="8" r="0.6" />
+      <circle cx="12.5" cy="8" r="0.6" />
+    </Glyph>
+  );
+}
+
+function Glyph24({ size = 16, className, children }: IconProps & { children: ReactElement | ReactElement[] }): ReactElement {
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {children}
+    </svg>
+  );
+}
+
+/** A price tag: a shipping label. */
+export function LabelTagIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph24 {...props}>
+      <path d="M3.5 11.5V5A1.5 1.5 0 0 1 5 3.5h6.5l9 9-8 8z" />
+      <circle cx="8.3" cy="8.3" r="1.2" />
+    </Glyph24>
+  );
+}
+
+/** A note with a folded corner: a sales document. */
+export function NoteIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph24 {...props}>
+      <path d="M5 4h14v12l-4 4H5z" />
+      <path d="M15 20v-4h4M8.5 9h7M8.5 12.5h4" />
+    </Glyph24>
+  );
+}

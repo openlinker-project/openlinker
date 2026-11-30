@@ -13,6 +13,8 @@
  */
 import { ApiProperty } from '@nestjs/swagger';
 
+import { ShipmentParcelResponseDto } from '../../../shipping/http/dto/shipment-response.dto';
+
 import {
   BenchLabelVoidStateValues,
   type BenchLabelVoidState,
@@ -54,11 +56,26 @@ export class BenchInvoiceResponseDto {
 
 export class BenchLabelResponseDto {
   @ApiProperty({
-    enum: ['ready', 'unavailable', 'none'],
+    enum: ['ready', 'unavailable', 'none', 'pending', 'voided'],
     description:
-      'ready: a label exists and can be printed. unavailable: the box is packed and cannot go out. none: no shipment for this parcel yet.',
+      'ready: a label exists and can be printed. unavailable: the box is packed and cannot go out. none: no shipment for this parcel yet. pending: the label has not arrived yet, auto-dispatch is buying it. voided: the newest label was cancelled and nothing replaced it.',
   })
   state!: string;
+
+  @ApiProperty({
+    nullable: true,
+    enum: ['awaiting-purchase', 'purchasing'],
+    description: 'Only for state pending: whether the purchase has started.',
+  })
+  phase!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    enum: ['confirmed', 'in-doubt'],
+    description:
+      'Only for state voided: in-doubt when the carrier did not confirm the void, so the old label may still be live.',
+  })
+  voidState!: string | null;
 
   @ApiProperty({ nullable: true })
   shipmentId!: string | null;
@@ -91,6 +108,19 @@ export class BenchLabelResponseDto {
 
   @ApiProperty({ nullable: true })
   failedAt!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: () => ShipmentParcelResponseDto,
+    description: 'Only for state ready: what the label was bought with. Null when it predates the stored parcel.',
+  })
+  parcel!: ShipmentParcelResponseDto | null;
+
+  @ApiProperty({
+    type: [String],
+    description: 'Only for state ready: sizes the routed carrier accepts. Empty for a courier.',
+  })
+  parcelTemplates!: string[];
 }
 
 export class BenchFiscalArtefactSummaryResponseDto {
@@ -168,6 +198,23 @@ export class BenchSalesDocumentResponseDto {
       "Invoices only: the authority's public verification link, present when the provider cannot render a document but can link to one a person prints from (#3648). Null otherwise.",
   })
   verificationUrl!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'Invoices only: the authority-assigned number (the KSeF number). Null until the authority assigns one, and for a receipt. A document identifier, not personal data.',
+  })
+  clearanceReference!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    enum: ['not-applicable', 'pending-submission', 'submitted', 'cleared', 'accepted', 'rejected'],
+    description:
+      'Invoices only: where the authority clearance stands. not-applicable when no authority is involved. Null for a receipt.',
+  })
+  regulatoryStatus!: string | null;
 
   @ApiProperty({
     type: [BenchFiscalArtefactSummaryResponseDto],

@@ -361,5 +361,11 @@
       }
     },
     "infotipLabel": "Co robi zapasowa stawka VAT i dlaczego jest ryzykowna"
+  },
+  "eparagonyReceiptDetails": {
+    "registeredBy": "Zarejestrował",
+    "eReceipt": "E-paragon",
+    "openEReceipt": "Otwórz e-paragon",
+    "none": "nie podano"
   }
 }
