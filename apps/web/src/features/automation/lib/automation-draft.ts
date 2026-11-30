@@ -113,7 +113,9 @@ export function ruleToValues(
     conditions: rule.conditions.map((c) => readCondition(c) as AutomationConditionDraft),
     actions: rule.actions.map((a) => readAction(a) as AutomationActionDraft),
     isActive: rule.isActive,
-    moneyAcknowledged: false,
+    // Pre-ticked when the rule was already acknowledged; the tick is still
+    // shown and still sent on every arming save.
+    moneyAcknowledged: rule.moneyAckAt !== null,
     effectiveFrom: dateOnly(rule.effectiveFrom),
     effectiveTo: dateOnly(rule.effectiveTo),
   };

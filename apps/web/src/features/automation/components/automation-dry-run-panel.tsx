@@ -255,7 +255,7 @@ export function AutomationDryRunPanel({
               <dd>
                 {result?.facts.totalGross == null
                   ? copy.factUnknown
-                  : fmt.money(result.facts.totalGross, result.facts.currency ?? undefined)}
+                  : `${fmt.number(result.facts.totalGross, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${result.facts.currency ?? ''}`.trim()}
               </dd>
             </div>
             <div>

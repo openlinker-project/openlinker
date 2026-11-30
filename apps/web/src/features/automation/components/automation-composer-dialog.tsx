@@ -217,6 +217,7 @@ export function AutomationComposerDialog({
               ...fromRule,
               name: interpolate(copy.copySuffix, { name: source.name }),
               isActive: false,
+              moneyAcknowledged: false,
               effectiveFrom: today(),
               effectiveTo: '',
             }
