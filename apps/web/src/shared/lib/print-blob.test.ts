@@ -4,7 +4,9 @@ import { printBlob } from './print-blob';
 
 afterEach(() => {
   vi.restoreAllMocks();
-  document.body.innerHTML = '';
+  document.querySelectorAll('iframe').forEach((frame) => {
+    frame.remove();
+  });
 });
 
 describe('printBlob', () => {
