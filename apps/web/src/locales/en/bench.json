@@ -497,6 +497,10 @@
     "takenOutFailed": "That did not go through, so check the box and confirm again.",
     "unnamedItem": "This item"
   },
+  "station": {
+    "queue": "Queue",
+    "showQueue": "Show the queue (L)"
+  },
   "work": {
     "emptyIdle": {
       "body": "Every parcel routed to this bench has been packed. New work turns up here on its own - you do not need to refresh, and you can stay signed in.",

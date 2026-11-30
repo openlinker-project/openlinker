@@ -47289,3 +47289,225 @@ button.followers-count:focus-visible {
     padding: 0 8px;
   }
 }
+
+/* The station: three floating columns on the brand light (#4344). The page
+   header and metric row are gone; the queue floats left, the stage keeps a
+   reading measure in the middle (the box column joins on the right with
+   #4355). The shell lets the glow through. */
+.shell.shell--bench {
+  background: transparent;
+}
+
+.bench-station {
+  --bench-qw: 280px;
+  --bench-rw: 76px;
+  --bench-measure: 1120px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: calc(100 * var(--ui-dvh, 1dvh) - var(--shell-topbar-height));
+  min-width: 0;
+}
+
+.bench-station--wide {
+  --bench-qw: 300px;
+  --bench-measure: 1200px;
+}
+
+.bench-station--narrow {
+  --bench-qw: 248px;
+}
+
+.bench-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--bench-qw) minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  width: 100%;
+  max-width: 2560px;
+  margin-inline: auto;
+  transition: grid-template-columns 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bench-body.is-rail-off {
+  grid-template-columns: var(--bench-rw) minmax(0, 1fr);
+}
+
+.bench-body.is-onecol {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.bench-station--phone .bench-body {
+  padding: 8px 12px;
+}
+
+.bench-float {
+  background: var(--bg-shell);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+  min-height: 0;
+  overflow: auto;
+}
+
+.bench-float--left {
+  overflow: hidden;
+  position: relative;
+}
+
+.bench-swap {
+  height: 100%;
+  overflow: auto;
+  animation: bench-swap-in 220ms 90ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bench-swap--full {
+  width: var(--bench-qw);
+}
+
+.bench-swap--rail {
+  width: var(--bench-rw);
+  animation-delay: 60ms;
+}
+
+@keyframes bench-swap-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.bench-rail-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 12px 0 14px;
+  color: var(--text-secondary);
+}
+
+.bench-rail-col__open {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.bench-rail-col__open:hover {
+  box-shadow: var(--elev-1);
+}
+
+/* The middle sits on the light: no card, no box. */
+.bench-center {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 4px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bench-measure {
+  width: 100%;
+  max-width: var(--bench-measure);
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* Tablet / phone: the queue is a drawer (tablet) or a bottom sheet (phone). */
+.bench-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(10 12 18 / 0.4);
+}
+
+.bench-drawer {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  bottom: 8px;
+  width: min(320px, 85vw);
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  background: var(--bg-shell);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  box-shadow: var(--elev-3);
+  animation: bench-drawer-in 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bench-drawer--sheet {
+  top: auto;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 82%;
+  border-radius: 20px 20px 0 0;
+  animation: bench-sheet-in 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bench-drawer__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.bench-drawer__body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+@keyframes bench-drawer-in {
+  from {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes bench-sheet-in {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bench-body {
+    transition: none;
+  }
+  .bench-swap,
+  .bench-drawer {
+    animation: none;
+  }
+}

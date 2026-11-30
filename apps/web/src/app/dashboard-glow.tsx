@@ -43,7 +43,12 @@ import {
 } from 'motion/react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useLocation } from 'react-router-dom';
-import { GLOW_START_SPOTS, pickGlowSpots, type GlowSpots } from './dashboard-glow-spots';
+import {
+  GLOW_CLOSED_SPOTS,
+  GLOW_START_SPOTS,
+  pickGlowSpots,
+  type GlowSpots,
+} from './dashboard-glow-spots';
 import { useBackgroundGlow } from './hooks/use-background-glow';
 
 // Duration-based springs with no bounce: they settle in a known time, so the
@@ -157,7 +162,7 @@ function GlowOrb({
   );
 }
 
-export function DashboardGlow(): ReactElement {
+export function DashboardGlow({ closed = false }: { closed?: boolean } = {}): ReactElement {
   const still = useReducedMotionConfig() ?? false;
   const [enabled] = useBackgroundGlow();
   const { pathname } = useLocation();
@@ -183,6 +188,7 @@ export function DashboardGlow(): ReactElement {
         'dashboard-glow',
         still ? 'dashboard-glow--still' : '',
         enabled ? '' : 'dashboard-glow--off',
+        closed ? 'is-closed' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -193,7 +199,7 @@ export function DashboardGlow(): ReactElement {
         <GlowOrb
           key={orb.key}
           orb={orb}
-          spot={spots[index]}
+          spot={(closed ? GLOW_CLOSED_SPOTS : spots)[index]}
           still={still}
           breath={breath}
           pointer={pointer}

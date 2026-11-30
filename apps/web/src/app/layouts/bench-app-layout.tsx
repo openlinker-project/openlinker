@@ -65,6 +65,7 @@ import { useMessages } from '../../shared/i18n';
 import { useDensity } from '../../shared/ui/density-toggle';
 import { DropdownMenuItem } from '../../shared/ui/dropdown-menu';
 import { useToast } from '../../shared/ui/toast-provider';
+import { DashboardGlow } from '../dashboard-glow';
 import { ShellTopbar } from '../app-shell';
 import { CommandPaletteProvider } from '../command-palette-provider';
 import { navRoleOf } from '../nav-registry';
@@ -74,6 +75,9 @@ import {
   BenchReachabilityProvider,
   BenchTopbarStatus,
   useBenchLeave,
+  useBenchParcelClosed,
+  useBenchQueueDrawer,
+  useBenchStationLayout,
 } from '../../features/bench';
 
 export function BenchAppLayout({ children }: PropsWithChildren): ReactElement {
@@ -98,6 +102,9 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
   const benchCopy = useMessages('bench');
   useDensity();
   const leave = useBenchLeave();
+  const stationLayout = useBenchStationLayout();
+  const parcelClosed = useBenchParcelClosed();
+  const [, setQueueDrawerOpen] = useBenchQueueDrawer();
 
   const handleLogout = useCallback((): void => {
     void (async (): Promise<void> => {
@@ -134,6 +141,15 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
     beforeProfile: status,
     afterBrand: staff ? <BenchBackButton onLeave={leave.requestLeave} /> : null,
     onGroup: staff ? leave.requestLeave : undefined,
+    // Tablet and phone keep the queue in a drawer / sheet; the bar's menu
+    // button is what opens it (#4344). Wider stations show the queue as a
+    // floating column, so there is nothing to open.
+    onOpenMenu:
+      stationLayout === 'tablet' || stationLayout === 'phone'
+        ? (): void => {
+            setQueueDrawerOpen(true);
+          }
+        : undefined,
     menuExtra: staff
       ? (): ReactElement => (
           <DropdownMenuItem onSelect={leave.requestLeave}>{benchCopy.leave.back}</DropdownMenuItem>
@@ -143,6 +159,8 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
 
   return (
     <>
+      {/* The brand light behind the bench; it settles on a closed parcel. */}
+      <DashboardGlow closed={parcelClosed} />
       <div className="shell shell--no-sidebar shell--bench">
         <div className="shell-main">
           {showSearch ? (

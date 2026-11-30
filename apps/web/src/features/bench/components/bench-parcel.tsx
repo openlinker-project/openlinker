@@ -87,7 +87,10 @@ import type { BenchParcel, BenchParcelLine } from '../api/bench-parcel.types';
 import { usePermission } from '../../../shared/auth/use-permission';
 import { useBenchInteractive } from '../hooks/use-bench-interactive';
 import { useBenchParcelQuery } from '../hooks/use-bench-parcel-query';
-import { useBenchOpenBoxPublisher } from '../hooks/bench-open-box-context';
+import {
+  useBenchOpenBoxPublisher,
+  useBenchParcelClosedPublisher,
+} from '../hooks/bench-open-box-context';
 import { useBenchLayout } from '../hooks/use-bench-layout';
 import { useBenchPresenceQuery } from '../hooks/use-bench-presence';
 import { isUnreachableFailure, useBenchReachability } from '../hooks/use-bench-reachability';
@@ -273,6 +276,13 @@ export function BenchParcelView({
   const openVerified =
     parcel?.lines.reduce((sum, line) => sum + line.verifiedQuantity, 0) ?? 0;
   const openTotal = parcel?.lines.reduce((sum, line) => sum + line.requiredQuantity, 0) ?? 0;
+  const publishClosed = useBenchParcelClosedPublisher();
+  useEffect(() => {
+    publishClosed(closed);
+    return () => {
+      publishClosed(false);
+    };
+  }, [publishClosed, closed]);
   useEffect(() => {
     publishOpenBox(
       openReference === null

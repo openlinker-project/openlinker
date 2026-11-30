@@ -1,0 +1,113 @@
+/**
+ * Bench page layout (#4344)
+ *
+ * The page body is the floating-column station: queue left, stage in the
+ * middle. Covers the column set per layout, the `L` rail toggle and its
+ * persistence, and that the queue drawer opens over the stage on a tablet.
+ *
+ * @module apps/web/src/pages/bench
+ */
+import { act, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  createAuthenticatedSessionAdapter,
+  createMockApiClient,
+  renderWithProviders,
+} from '../../test/test-utils';
+import { BenchPage } from './bench-page';
+
+function stubWidth(width: number): void {
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query) =>
+      ({
+        matches: (() => {
+          const max = /max-width:\s*([\d.]+)px/.exec(query);
+          const min = /min-width:\s*([\d.]+)px/.exec(query);
+          if (max) return width <= Number(max[1]);
+          if (min) return width >= Number(min[1]);
+          return false;
+        })(),
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      }) as MediaQueryList
+  );
+}
+
+function mount() {
+  const apiClient = createMockApiClient({
+    bench: {
+      listWork: vi.fn().mockResolvedValue({
+        works: [],
+        executorName: 'Warehouse packing',
+        routing: { ready: true, reason: null },
+        total: 0,
+      }),
+    },
+  });
+  return renderWithProviders(<BenchPage />, {
+    apiClient,
+    sessionAdapter: createAuthenticatedSessionAdapter(),
+  });
+}
+
+describe('BenchPage (#4344)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('should render the queue column beside the stage on a desk layout', () => {
+    stubWidth(1440);
+    mount();
+
+    expect(screen.getByTestId('bench-station')).toHaveClass('bench-station--desk');
+    expect(screen.getByTestId('bench-grid')).not.toHaveClass('is-onecol');
+    expect(screen.getByRole('complementary', { name: 'Queue' })).toBeInTheDocument();
+  });
+
+  it('should render one column and no queue column on a tablet', () => {
+    stubWidth(800);
+    mount();
+
+    expect(screen.getByTestId('bench-grid')).toHaveClass('is-onecol');
+    expect(screen.queryByRole('complementary', { name: 'Queue' })).not.toBeInTheDocument();
+  });
+
+  it('should fold the queue to a rail on L and remember it', async () => {
+    stubWidth(1440);
+    mount();
+    const user = userEvent.setup();
+
+    await user.keyboard('l');
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+
+    expect(screen.getByTestId('bench-queue-rail')).toBeInTheDocument();
+    expect(screen.getByTestId('bench-grid')).toHaveClass('is-rail-off');
+    expect(window.localStorage.getItem('ol.bench.queueRail')).toBe('1');
+  });
+
+  it('should ignore an L that is part of a scanner burst', async () => {
+    stubWidth(1440);
+    mount();
+    const user = userEvent.setup({ delay: null });
+
+    await user.keyboard('l5');
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+
+    expect(screen.queryByTestId('bench-queue-rail')).not.toBeInTheDocument();
+  });
+});

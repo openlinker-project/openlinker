@@ -511,6 +511,10 @@
     "takenOutFailed": "Nie udało się tego zapisać, więc sprawdź karton i potwierdź ponownie.",
     "unnamedItem": "Ten produkt"
   },
+  "station": {
+    "queue": "Kolejka",
+    "showQueue": "Pokaż kolejkę (L)"
+  },
   "work": {
     "emptyIdle": {
       "body": "Każda paczka skierowana na to stanowisko została spakowana. Nowa praca pojawi się tu sama - nie trzeba odświeżać, a sesja może pozostać aktywna.",

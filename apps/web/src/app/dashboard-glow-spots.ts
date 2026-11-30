@@ -32,6 +32,16 @@ export const GLOW_START_SPOTS: GlowSpots = [
   { x: 78, y: 26 },
 ];
 
+/**
+ * Where the light settles when the pack bench's box closes (#4344): the main
+ * orb drifts in behind the finished parcel. Inside the same band as every other
+ * spot.
+ */
+export const GLOW_CLOSED_SPOTS: GlowSpots = [
+  { x: 46, y: 30 },
+  { x: 80, y: 86 },
+];
+
 const clamp = (value: number): number => Math.min(GLOW_SPOT_MAX, Math.max(GLOW_SPOT_MIN, value));
 
 function nudge(from: GlowSpot, random: () => number): GlowSpot {

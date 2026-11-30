@@ -49,123 +49,177 @@
  *
  * @module apps/web/src/pages/bench
  */
-import { useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 
 import {
-  BenchMetricRow,
   BenchParcelPlaceholder,
   BenchParcelView,
+  BenchQueueRail,
   BenchSurface,
   BenchWorkList,
-  useBenchLayout,
+  useBenchQueueDrawer,
+  useBenchStationLayout,
 } from '../../features/bench';
-import { GiftsGuide } from '../../features/gifts';
 import { useMessages } from '../../shared/i18n';
 
+const RAIL_STORAGE_KEY = 'ol.bench.queueRail';
+
+function readRail(): boolean {
+  try {
+    return window.localStorage.getItem(RAIL_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The queue column's rail state, per browser. `L` toggles it. The key waits a
+ * beat and is dropped if any other key follows, because a keyboard-wedge
+ * scanner types its code in a burst and a letter inside one is data, not a
+ * shortcut.
+ */
+function useQueueRail(): readonly [boolean, () => void] {
+  const [rail, setRail] = useState(readRail);
+  const toggle = (): void => {
+    setRail((previous) => {
+      const next = !previous;
+      try {
+        window.localStorage.setItem(RAIL_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // Private mode: the toggle still works for this visit.
+      }
+      return next;
+    });
+  };
+  const toggleRef = useRef(toggle);
+  toggleRef.current = toggle;
+
+  useEffect(() => {
+    let pending: number | null = null;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+      if (pending !== null) {
+        window.clearTimeout(pending);
+        pending = null;
+      }
+      if (event.key.toLowerCase() !== 'l') return;
+      pending = window.setTimeout(() => {
+        pending = null;
+        toggleRef.current();
+      }, 60);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (pending !== null) window.clearTimeout(pending);
+    };
+  }, []);
+
+  return [rail, toggle] as const;
+}
+
 export function BenchPage(): ReactElement {
-  // See the module docblock — page state, never a route.
+  // See the module docblock - page state, never a route.
   const benchCopy = useMessages('bench');
   const copy = benchCopy.parcel.mobile;
-  const pageCopy = benchCopy.page;
   const [openWorkId, setOpenWorkId] = useState<string | null>(null);
-  // Compact only: the rail is a sheet over the parcel rather than a pane
-  // beside it. Ignored on desktop, where the rail is always on screen.
-  const [listOpen, setListOpen] = useState(false);
-  const layout = useBenchLayout();
-
-  const header = (
-    <header className="page-header page-header--split bench-page-header" data-testid="bench-page-header">
-      <div className="page-header__content">
-        <p className="eyebrow">{benchCopy.work.header.eyebrow}</p>
-        <h1 className="page-title">{pageCopy.title}</h1>
-        <p className="page-description">{pageCopy.lede}</p>
-      </div>
-      <div className="page-header__actions">
-        <GiftsGuide variant="bench" />
-      </div>
-    </header>
-  );
+  // Tablet and phone only: the queue is a drawer / sheet over the stage, opened
+  // from the shared topbar's menu button. The stage subtree is never replaced.
+  const [drawerOpen, setDrawerOpen] = useBenchQueueDrawer();
+  const layout = useBenchStationLayout();
+  const [rail, toggleRail] = useQueueRail();
+  const floating = layout === 'narrow' || layout === 'desk' || layout === 'wide';
 
   const list = (
     <BenchWorkList
       activeWorkId={openWorkId}
       onOpenParcel={(workId) => {
         setOpenWorkId(workId);
-        setListOpen(false);
+        setDrawerOpen(false);
       }}
     />
   );
 
-  if (layout !== 'desktop') {
-    return (
-      <BenchSurface>
-        <div className="bench-shell bench-shell--compact">
-          {header}
-          <BenchMetricRow />
-          {openWorkId === null ? (
-            <div className="bench-panel">{list}</div>
-          ) : (
-            <>
-              <div className="bench-panel bench-main">
-                <BenchParcelView
-                  workId={openWorkId}
-                  onClose={() => {
-                    setOpenWorkId(null);
-                  }}
-                  onSwitchParcel={() => {
-                    setListOpen(true);
-                  }}
-                />
-              </div>
-              {/* OVER the parcel, never instead of it: the parcel subtree
-                  stays mounted, so every scan and the idle lock survive a
-                  packer glancing at what else is waiting. */}
-              {listOpen ? (
-                <div className="bench-sheet" data-testid="bench-list-sheet">
-                  <div className="bench-sheet__bar">
-                    <button
-                      type="button"
-                      className="bench-sheet__close"
-                      onClick={() => {
-                        setListOpen(false);
-                      }}
-                    >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
-                      {copy.closeList}
-                    </button>
-                  </div>
-                  <div className="bench-sheet__body">{list}</div>
-                </div>
-              ) : null}
-            </>
-          )}
-        </div>
-      </BenchSurface>
+  const stage =
+    openWorkId === null ? (
+      <BenchParcelPlaceholder />
+    ) : (
+      <BenchParcelView
+        workId={openWorkId}
+        onClose={() => {
+          setOpenWorkId(null);
+        }}
+        onSwitchParcel={floating ? undefined : () => setDrawerOpen(true)}
+      />
     );
-  }
 
   return (
     <BenchSurface>
-      <div className="bench-shell">
-        {/* #3413 (epic #3401). Above the grid, not inside the rail: it is a
-            fact about the whole bench, and the mockup puts it there. */}
-        {header}
-        <BenchMetricRow />
-        <section className="bench-grid" data-testid="bench-grid">
-          <aside className="bench-panel bench-rail">{list}</aside>
-          <main className="bench-panel bench-main">
-            {openWorkId === null ? (
-              <BenchParcelPlaceholder />
-            ) : (
-              <BenchParcelView
-                workId={openWorkId}
-                onClose={() => {
-                  setOpenWorkId(null);
-                }}
-              />
-            )}
+      <div className={`bench-station bench-station--${layout}`} data-testid="bench-station">
+        <div
+          className={`bench-body${floating && rail ? ' is-rail-off' : ''}${floating ? '' : ' is-onecol'}`}
+          data-testid="bench-grid"
+        >
+          {floating ? (
+            <aside className={`bench-float bench-float--left${rail ? ' is-rail' : ''}`} aria-label={benchCopy.station.queue}>
+              {rail ? (
+                <div key="rail" className="bench-swap bench-swap--rail">
+                  <BenchQueueRail onExpand={toggleRail} />
+                </div>
+              ) : (
+                <div key="full" className="bench-swap bench-swap--full">
+                  {list}
+                </div>
+              )}
+            </aside>
+          ) : null}
+          <main className="bench-center">
+            <div className="bench-measure">
+              {/* With nothing open on a tablet or phone the queue is the page. */}
+              {!floating && openWorkId === null ? <div className="bench-inline-queue">{list}</div> : stage}
+            </div>
           </main>
-        </section>
+        </div>
+        {/* OVER the stage, never instead of it: the parcel subtree stays
+            mounted, so every scan and the idle lock survive a packer glancing
+            at what else is waiting. */}
+        {!floating && drawerOpen ? (
+          <div
+            className="bench-scrim"
+            data-testid="bench-list-sheet"
+            onClick={() => {
+              setDrawerOpen(false);
+            }}
+          >
+            <aside
+              className={`bench-drawer${layout === 'phone' ? ' bench-drawer--sheet' : ''}`}
+              role="dialog"
+              aria-modal="true"
+              aria-label={benchCopy.station.queue}
+              onClick={(event) => {
+                event.stopPropagation();
+              }}
+            >
+              <div className="bench-drawer__head">
+                <button
+                  type="button"
+                  className="bench-sheet__close"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                  }}
+                >
+                  {copy.closeList}
+                </button>
+              </div>
+              <div className="bench-drawer__body">{list}</div>
+            </aside>
+          </div>
+        ) : null}
       </div>
     </BenchSurface>
   );

@@ -55,8 +55,13 @@ export { BenchParcelPlaceholder } from './components/bench-parcel-placeholder';
 // bench is a different tree rather than the same one narrowed — see
 // `use-bench-layout.ts`. `BenchScanDock` is deliberately NOT exported: it is
 // only correct inside `BenchParcelView`, which owns the submit path it calls.
-export { useBenchLayout, BENCH_PHONE_MAX_WIDTH, BENCH_TWO_PANE_MIN_WIDTH } from './hooks/use-bench-layout';
-export type { BenchLayout } from './hooks/use-bench-layout';
+export {
+  useBenchLayout,
+  useBenchStationLayout,
+  BENCH_PHONE_MAX_WIDTH,
+  BENCH_TWO_PANE_MIN_WIDTH,
+} from './hooks/use-bench-layout';
+export type { BenchLayout, BenchStationLayout } from './hooks/use-bench-layout';
 
 // #2421 — Surface H and C4 are BEHAVIOUR of the parcel view, not a component a
 // caller composes, so nothing new leaves this barrel. The reachability hook,
@@ -84,4 +89,10 @@ export { BenchReachabilityProvider } from './components/bench-reachability-provi
 
 // #4343 - the staff way back, and the open-box fact it quotes.
 export { BenchBackButton, useBenchLeave } from './components/bench-leave-button';
-export { BenchOpenBoxProvider } from './hooks/bench-open-box-context';
+export {
+  BenchOpenBoxProvider,
+  useBenchParcelClosed,
+  useBenchQueueDrawer,
+} from './hooks/bench-open-box-context';
+
+export { BenchQueueRail } from './components/bench-queue-rail';

@@ -28,13 +28,24 @@ export interface BenchOpenBox {
 interface BenchOpenBoxStore {
   readonly box: BenchOpenBox | null;
   readonly setBox: (box: BenchOpenBox | null) => void;
+  /** The parcel on screen has just been closed (the glow settles on it). */
+  readonly closed: boolean;
+  readonly setClosed: (closed: boolean) => void;
+  /** The queue drawer / sheet (tablet and phone), opened from the topbar. */
+  readonly queueDrawerOpen: boolean;
+  readonly setQueueDrawerOpen: (open: boolean) => void;
 }
 
 const BenchOpenBoxContext = createContext<BenchOpenBoxStore | null>(null);
 
 export function BenchOpenBoxProvider({ children }: PropsWithChildren): ReactElement {
   const [box, setBox] = useState<BenchOpenBox | null>(null);
-  const value = useMemo(() => ({ box, setBox }), [box]);
+  const [closed, setClosed] = useState(false);
+  const [queueDrawerOpen, setQueueDrawerOpen] = useState(false);
+  const value = useMemo(
+    () => ({ box, setBox, closed, setClosed, queueDrawerOpen, setQueueDrawerOpen }),
+    [box, closed, queueDrawerOpen]
+  );
   return <BenchOpenBoxContext.Provider value={value}>{children}</BenchOpenBoxContext.Provider>;
 }
 
@@ -50,4 +61,26 @@ export function useBenchOpenBoxPublisher(): (box: BenchOpenBox | null) => void {
 
 function noop(): void {
   // Without a layout above there is nobody to tell.
+}
+
+/** True while the parcel on screen is closed; drives the bench's glow. */
+export function useBenchParcelClosed(): boolean {
+  return useContext(BenchOpenBoxContext)?.closed ?? false;
+}
+
+export function useBenchParcelClosedPublisher(): (closed: boolean) => void {
+  return useContext(BenchOpenBoxContext)?.setClosed ?? noop;
+}
+
+/**
+ * The queue drawer's open state. It lives above the page because the button
+ * that opens it is the shared topbar's menu button, which the layout renders.
+ */
+export function useBenchQueueDrawer(): readonly [boolean, (open: boolean) => void] {
+  const store = useContext(BenchOpenBoxContext);
+  return [store?.queueDrawerOpen ?? false, store?.setQueueDrawerOpen ?? noopSet] as const;
+}
+
+function noopSet(_open: boolean): void {
+  // Without a layout above there is no topbar button to answer to.
 }
