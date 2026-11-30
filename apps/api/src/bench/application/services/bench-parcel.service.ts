@@ -125,6 +125,7 @@ import {
 } from '../../../products/http/product-image-path';
 import { BenchExecutorResolver } from './bench-executor.resolver';
 import { BenchChannelResolver } from './bench-channel.resolver';
+import { BenchPackingPolicyResolver } from './bench-packing-policy.resolver';
 import { BenchRouteResolver, type BenchRouteQuery } from './bench-route.resolver';
 
 /**
@@ -264,7 +265,9 @@ export class BenchParcelService implements IBenchParcelService {
     @Inject(PACKING_STEPS_SERVICE_TOKEN)
     private readonly packingSteps: IPackingStepsService,
     @Inject(FULFILLMENT_STEP_TICK_SERVICE_TOKEN)
-    private readonly stepTicks: IFulfillmentStepTickService
+    private readonly stepTicks: IFulfillmentStepTickService,
+    // #4394 - the company's packing rules, read from the holder connection.
+    private readonly policies: BenchPackingPolicyResolver
   ) {}
 
   async getParcel(workId: string): Promise<BenchParcelView> {
@@ -1060,8 +1063,11 @@ export class BenchParcelService implements IBenchParcelService {
 
     // After the order read rather than inside the `Promise.all` above: the
     // route is resolved FROM the order's source connection and delivery method.
-    const route = await this.routes.resolve(toRouteQuery(order));
-    const channel = await this.channels.resolveOne(order?.sourceConnectionId ?? null);
+    const [route, packingPolicy, channel] = await Promise.all([
+      this.routes.resolve(toRouteQuery(order)),
+      this.policies.resolve(work.id, work.assignedConnectionId),
+      this.channels.resolveOne(order?.sourceConnectionId ?? null),
+    ]);
 
     // Field-by-field, never a spread — see the view type's module note.
     return {
@@ -1082,6 +1088,7 @@ export class BenchParcelService implements IBenchParcelService {
       channel,
       channels: toShippingNoticeEntries(order),
       isGiftOrder: order?.isGiftOrder ?? false,
+      packingPolicy,
       dispatchByAt: order?.dispatchByAt?.toISOString() ?? null,
       parcelIndex: index >= 0 ? index + 1 : 1,
       parcelTotal: parcels.length > 0 ? parcels.length : 1,

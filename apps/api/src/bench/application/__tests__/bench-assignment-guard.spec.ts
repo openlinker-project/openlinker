@@ -62,6 +62,7 @@ import type { IUserManagementService } from '../../../users/user-management.serv
 import type { IFulfillmentParcelClosureNotifier } from '../../../fulfillment/application/interfaces/fulfillment-parcel-closure-notifier.service.interface';
 import { BenchExecutorResolver } from '../services/bench-executor.resolver';
 import type { BenchChannelResolver } from '../services/bench-channel.resolver';
+import type { BenchPackingPolicyResolver } from '../services/bench-packing-policy.resolver';
 import type { BenchRouteResolver } from '../services/bench-route.resolver';
 import { BenchParcelService } from '../services/bench-parcel.service';
 
@@ -218,7 +219,13 @@ function harness() {
         listForWork: jest.fn().mockResolvedValue([]),
         clearForWork: jest.fn().mockResolvedValue(0),
         tick: jest.fn(),
-      } as unknown as IFulfillmentStepTickService
+      } as unknown as IFulfillmentStepTickService,
+      // #4394 - likewise a presentation fact.
+      {
+        resolve: jest
+          .fn()
+          .mockResolvedValue({ doneCheck: 'printed', afterDone: 'stay', shelf: 'hold', labelAtAcceptance: false }),
+      } as unknown as BenchPackingPolicyResolver
     ),
     verification,
     // `claimParcel`'s write target lives here rather than on the verification

@@ -22,6 +22,14 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { FulfillmentProcessorKindValues, type FulfillmentProcessorKind } from '@openlinker/core/mappings';
 import {
+  PackAfterDoneValues,
+  PackDoneCheckValues,
+  PackShelfValues,
+  type PackAfterDone,
+  type PackDoneCheck,
+  type PackShelf,
+} from '@openlinker/oms';
+import {
   ParcelReopenRefusalValues,
   ParcelUndoRefusalValues,
   ParcelVerificationRefusalValues,
@@ -223,6 +231,29 @@ export class BenchParcelRouteResponseDto {
   methodLabel!: string | null;
 }
 
+/**
+ * The company's packing rules (#4394, ADR-045 amendment). The three values plus
+ * one boolean; deliberately no connection id and none of the autoDispatch size,
+ * weight or box, which a packer has no business reading.
+ */
+export class BenchPackingPolicyResponseDto {
+  @ApiProperty({ enum: PackDoneCheckValues, description: 'What is checked before "Mark as done".' })
+  doneCheck!: PackDoneCheck;
+
+  @ApiProperty({ enum: PackAfterDoneValues, description: 'What the bench opens after "Mark as done".' })
+  afterDone!: PackAfterDone;
+
+  @ApiProperty({ enum: PackShelfValues, description: 'What a packer does when a product cannot be found.' })
+  shelf!: PackShelf;
+
+  @ApiProperty({
+    description:
+      'True when the label is bought as soon as the order is accepted (autoDispatch.enabled on the ' +
+      'OMS connection), so the packer finds it already bought rather than buying it.',
+  })
+  labelAtAcceptance!: boolean;
+}
+
 export class BenchParcelResponseDto {
   @ApiProperty() workId!: string;
 
@@ -292,6 +323,14 @@ export class BenchParcelResponseDto {
       'Not the free-item gift line.',
   })
   isGiftOrder!: boolean;
+
+  @ApiProperty({
+    type: BenchPackingPolicyResponseDto,
+    description:
+      "The company's packing rules for this box's OMS connection (#4394). The defaults when the " +
+      'connection could not be read. The bench keeps what it read when the parcel opened.',
+  })
+  packingPolicy!: BenchPackingPolicyResponseDto;
 
   @ApiProperty({ nullable: true, description: 'The dispatch deadline' })
   dispatchByAt!: string | null;

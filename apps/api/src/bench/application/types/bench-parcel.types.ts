@@ -51,6 +51,7 @@ import {
 import type { BenchChannelView } from './bench-channel.types';
 import type { FulfillmentProcessorKind } from '@openlinker/core/mappings';
 import type { HoldReason } from '@openlinker/core/order-lifecycle';
+import type { PackAfterDone, PackDoneCheck, PackShelf } from '@openlinker/oms';
 import type {
   FiscalArtefactSummary,
   FiscalRegistrationFailureMode,
@@ -158,6 +159,15 @@ export interface BenchParcelLineView {
   readonly heightMm: number | null;
 }
 
+/** The pack policy as a packer's bench reads it (#4394). */
+export interface BenchPackingPolicyView {
+  readonly doneCheck: PackDoneCheck;
+  readonly afterDone: PackAfterDone;
+  readonly shelf: PackShelf;
+  /** `autoDispatch.enabled` of the holder connection: labels are bought at acceptance. */
+  readonly labelAtAcceptance: boolean;
+}
+
 /**
  * Who ships this box, as the order's delivery method is routed (#3958).
  *
@@ -247,6 +257,14 @@ export interface BenchParcelView {
   readonly channels: readonly BenchShippingNoticeEntryView[];
   /** The order is a present (#4368): a gift chip and a priceless slip. */
   readonly isGiftOrder: boolean;
+  /**
+   * The company's packing rules for this box's OMS connection (#4394, ADR-045
+   * amendment). The values only, plus whether a label is bought when the order
+   * is accepted; never a connection id or any autoDispatch size, weight or box.
+   * The defaults (with `labelAtAcceptance: false`) when the connection could not
+   * be read, so a packer's parcel never goes blank over a policy.
+   */
+  readonly packingPolicy: BenchPackingPolicyView;
   /** The order's dispatch deadline, mirroring the same field on `BenchWorkView`. */
   readonly dispatchByAt: string | null;
   /** `null` when the parcel may be packed. See `BenchParcelRefusal`. */

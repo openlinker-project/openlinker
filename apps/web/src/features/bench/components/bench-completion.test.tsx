@@ -39,6 +39,7 @@ function parcel(over: Partial<BenchParcel> = {}): BenchParcel {
     buyerNoteAcknowledgedByUserId: null,
     hasBuyerNote: false,
     otherParcelBuyerNoteAcknowledgements: [],
+    packingPolicy: { doneCheck: 'printed', afterDone: 'stay', shelf: 'hold', labelAtAcceptance: false },
     ...over,
   };
 }
