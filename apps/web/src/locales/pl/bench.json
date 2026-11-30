@@ -754,6 +754,7 @@
     "sound": {
       "all": "wszystko",
       "aria": "Dźwięk: {mode}",
+      "errors": "błędy",
       "off": "wył."
     },
     "state": {

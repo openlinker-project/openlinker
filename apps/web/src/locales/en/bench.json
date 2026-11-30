@@ -740,6 +740,7 @@
     "sound": {
       "all": "all",
       "aria": "Sound: {mode}",
+      "errors": "errors",
       "off": "off"
     },
     "state": {

@@ -262,6 +262,35 @@ export function BenchDocumentsPanel({
           The grid takes 1 or 2 children — the label card is suppressed while
           the parcel is unlabelled, which has its own treatment above. */}
       <div className="bench-documents__cards">
+      {/* ── The label: on the box. One shared card (#4323) decides every state
+             from the same resolver the order page reads. ─────────────────── */}
+      <LabelCard
+        variant="bench"
+        input={labelInput}
+        failure={{
+          carrierMessage: label.carrierMessage,
+          providerCode: label.providerCode,
+          redacted: label.carrierMessageRedacted,
+        }}
+        connection={
+          labelInput.carrierName === null
+            ? null
+            : <PlatformChip platform={null} name={labelInput.carrierName} />
+        }
+        printed={labelPrinted}
+        onPrint={() => {
+          printLabel();
+        }}
+        changeSizeLabel={(label.parcelTemplates ?? []).length > 0 ? 'size' : 'dimensions'}
+        changeSizeDisabled={write.demoReadOnly}
+        onChangeSize={
+          label.shipmentId !== null && write.visible
+            ? () => {
+                setChangeSizeOpen(true);
+              }
+            : undefined
+        }
+      />
       {/* ── The sales document: an invoice or a fiscal receipt. One shared
              card (#4327), decided by the same resolver the order page reads. ── */}
       <SalesDocumentCard
@@ -305,35 +334,6 @@ export function BenchDocumentsPanel({
         }
       />
 
-      {/* ── The label: on the box. One shared card (#4323) decides every state
-             from the same resolver the order page reads. ─────────────────── */}
-      <LabelCard
-        variant="bench"
-        input={labelInput}
-        failure={{
-          carrierMessage: label.carrierMessage,
-          providerCode: label.providerCode,
-          redacted: label.carrierMessageRedacted,
-        }}
-        connection={
-          labelInput.carrierName === null
-            ? null
-            : <PlatformChip platform={null} name={labelInput.carrierName} />
-        }
-        printed={labelPrinted}
-        onPrint={() => {
-          printLabel();
-        }}
-        changeSizeLabel={(label.parcelTemplates ?? []).length > 0 ? 'size' : 'dimensions'}
-        changeSizeDisabled={write.demoReadOnly}
-        onChangeSize={
-          label.shipmentId !== null && write.visible
-            ? () => {
-                setChangeSizeOpen(true);
-              }
-            : undefined
-        }
-      />
       </div>
 
       {/* The mockup's printer-binding line, made from the signed-in packer's

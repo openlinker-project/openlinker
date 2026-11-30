@@ -180,32 +180,43 @@ function acquireContext(): AudioContext | null {
   }
 }
 
-/** Is the bench audio switched off? Defaults to ON — a refusal should be heard. */
-export function isBenchAudioMuted(): boolean {
+export type BenchSoundMode = 'all' | 'errors' | 'off';
+
+const MODE_STORAGE_KEY = 'ol.bench.soundMode';
+
+/**
+ * Which sounds the bench makes (#4359 groundwork): everything, refusals only
+ * (the default - a refusal should be heard, a success is on screen), or nothing.
+ * A bench muted before modes existed (`ol.bench.audioMuted`) stays off.
+ */
+export function getBenchSoundMode(): BenchSoundMode {
   try {
-    return window.localStorage.getItem(MUTE_STORAGE_KEY) === 'true';
+    const stored = window.localStorage.getItem(MODE_STORAGE_KEY);
+    if (stored === 'all' || stored === 'errors' || stored === 'off') return stored;
+    return window.localStorage.getItem(MUTE_STORAGE_KEY) === 'true' ? 'off' : 'errors';
   } catch {
-    // Storage refused (private mode, a policy). Unmuted is the safe direction:
-    // an operator who wanted silence can press the control again, whereas a
-    // silent bench nobody asked for hides refusals.
-    return false;
+    // Storage refused: refusals audible is the safe direction.
+    return 'errors';
   }
 }
 
-/**
- * Switch the bench audio on or off.
- *
- * `localStorage`, not `sessionStorage`: this is a property of the ROOM, not of
- * one packer's tab — a bench next to a compressor should stay muted across a
- * reload and across a handover. It holds no credential, so the
- * no-token-in-storage rule is not in tension with it.
- */
-export function setBenchAudioMuted(muted: boolean): void {
+export function setBenchSoundMode(mode: BenchSoundMode): void {
   try {
-    window.localStorage.setItem(MUTE_STORAGE_KEY, muted ? 'true' : 'false');
+    window.localStorage.setItem(MODE_STORAGE_KEY, mode);
+    window.localStorage.setItem(MUTE_STORAGE_KEY, mode === 'off' ? 'true' : 'false');
   } catch {
     // The preference is lost on reload and nothing else changes.
   }
+}
+
+/** Is the bench audio switched off? */
+export function isBenchAudioMuted(): boolean {
+  return getBenchSoundMode() === 'off';
+}
+
+/** Legacy two-state switch, kept for callers that only mute and unmute. */
+export function setBenchAudioMuted(muted: boolean): void {
+  setBenchSoundMode(muted ? 'off' : 'all');
 }
 
 /**
@@ -215,7 +226,10 @@ export function setBenchAudioMuted(muted: boolean): void {
  * decide not to render the visible signal, which is the one thing C4 forbids.
  */
 export function playScanSound(kind: ScanSoundKind): void {
-  if (isBenchAudioMuted()) return;
+  const mode = getBenchSoundMode();
+  if (mode === 'off') return;
+  // Refusals only: the success chirp is silent.
+  if (mode === 'errors' && kind === 'confirm') return;
 
   const context = acquireContext();
   if (context === null) return;
