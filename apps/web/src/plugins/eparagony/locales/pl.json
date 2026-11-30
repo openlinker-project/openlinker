@@ -45,6 +45,12 @@
     "visualisationAria": "Otwórz wizualizację faktury (otwiera się w nowej karcie)",
     "visualisationNote": "Widok HTML opublikowany przez dostawcę, nie PDF."
   },
+  "eparagonyReceiptDetails": {
+    "eReceipt": "E-paragon",
+    "none": "nie podano",
+    "openEReceipt": "Otwórz e-paragon",
+    "registeredBy": "Zarejestrował"
+  },
   "eparagonySellerSection": {
     "address": {
       "apartment": {
@@ -333,6 +339,8 @@
     }
   },
   "plugin": {
+    "documentRouteNote": "Faktura przez eparagony.pl, z KSeF",
+    "documentWaitingNote": "Czekamy na eparagony.pl. System nie może tego przyspieszyć.",
     "setupCard": {
       "badge": "Fiskalizacja",
       "description": "Wystawiaj polskie fiskalne e-paragony na własnej drukarce, faktury albo oba dokumenty."
@@ -361,11 +369,5 @@
       }
     },
     "infotipLabel": "Co robi zapasowa stawka VAT i dlaczego jest ryzykowna"
-  },
-  "eparagonyReceiptDetails": {
-    "registeredBy": "Zarejestrował",
-    "eReceipt": "E-paragon",
-    "openEReceipt": "Otwórz e-paragon",
-    "none": "nie podano"
   }
 }

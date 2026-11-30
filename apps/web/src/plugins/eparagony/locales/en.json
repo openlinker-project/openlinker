@@ -45,6 +45,12 @@
     "visualisationAria": "Open the invoice visualisation (opens in a new tab)",
     "visualisationNote": "An HTML view published by the provider, not a PDF."
   },
+  "eparagonyReceiptDetails": {
+    "eReceipt": "E-receipt",
+    "none": "not reported",
+    "openEReceipt": "Open the e-receipt",
+    "registeredBy": "Registered by"
+  },
   "eparagonySellerSection": {
     "address": {
       "apartment": {
@@ -329,6 +335,8 @@
     }
   },
   "plugin": {
+    "documentRouteNote": "Invoice through eparagony.pl, with KSeF",
+    "documentWaitingNote": "Waiting for eparagony.pl. The system cannot speed this up.",
     "setupCard": {
       "badge": "Fiscalization",
       "description": "Issue Polish fiscal e-receipts on your own printer, invoices, or both."
@@ -357,11 +365,5 @@
       }
     },
     "infotipLabel": "What the fallback tax rate does, and why it is risky"
-  },
-  "eparagonyReceiptDetails": {
-    "registeredBy": "Registered by",
-    "eReceipt": "E-receipt",
-    "openEReceipt": "Open the e-receipt",
-    "none": "not reported"
   }
 }

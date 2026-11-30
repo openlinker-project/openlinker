@@ -55,6 +55,12 @@ export const eparagonyPlugin: OpenLinkerPlugin = definePlugin({
     routes: [eparagonySetupRoute],
   },
   platform: {
+    get documentWaitingNote(): string {
+      return getEparagonyMessages().plugin.documentWaitingNote;
+    },
+    get documentRouteNote(): string {
+      return getEparagonyMessages().plugin.documentRouteNote;
+    },
     displayName: 'eparagony.pl',
     // Getters, not values: the card is read at render, so the copy follows
     // the active language instead of freezing at module load.

@@ -786,6 +786,7 @@
     }
   },
   "plugin": {
+    "documentRouteNote": "Faktura wysłana prosto do KSeF",
     "setupCard": {
       "badge": "e-Faktury",
       "description": "Połącz Krajowy System e-Faktur (KSeF), aby rozliczać faktury. Potrzebny jest token autoryzacyjny KSeF albo kwalifikowana pieczęć elektroniczna."

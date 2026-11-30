@@ -987,6 +987,25 @@ export interface PlatformContribution {
    */
   invoiceDetailSection?: ComponentType<InvoiceDetailSectionProps>;
   /**
+   * The name of the tax authority a document goes through, for the shared
+   * document card's neutral copy ("Sent to {authority}"). Declared by the plugin
+   * that owns the authority (KSeF), so shared copy never names it. Absent on
+   * every other plugin.
+   */
+  regulatoryAuthorityName?: string;
+  /**
+   * One sentence on how THIS provider's invoices reach the authority ("Invoice in
+   * inFakt, inFakt sends it to KSeF"), shown in the document card's bench variant.
+   * Provider wording is the plugin's own. Absent => the card shows no note.
+   */
+  documentRouteNote?: string;
+  /**
+   * What to say while a document waits on this provider when the provider, not an
+   * authority, is the one being waited for (eparagony.pl). Absent => the card
+   * says it is waiting for the authority.
+   */
+  documentWaitingNote?: string;
+  /**
    * Shipping: the carrier's own facts on the order page's label card (#4326).
    * Resolved via `usePlatform(connection.platformType)`.
    *

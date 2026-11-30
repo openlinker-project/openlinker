@@ -1,5 +1,6 @@
 {
   "plugin": {
+    "documentRouteNote": "Invoice in Subiekt nexo, Subiekt sends it to KSeF",
     "setupCard": {
       "badge": "Sfera bridge",
       "description": "Issue invoices in Subiekt nexo through the OpenLinker Sfera bridge running on your Windows machine."

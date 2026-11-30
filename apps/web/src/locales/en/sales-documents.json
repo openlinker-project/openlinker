@@ -344,7 +344,7 @@
       "openProduct": "Open the product",
       "openReceipt": "Open the receipt",
       "print": "Print",
-      "resendKsef": "Resend to KSeF",
+      "resendKsef": "Resend to {registry}",
       "retry": "Try again",
       "setUpChoice": "Set up document choice",
       "view": "Download PDF"
@@ -365,8 +365,8 @@
       "issuingInvoiceNoName": "Invoice on its way · being issued",
       "issuingReceipt": "Receipt on its way · registering",
       "keepPacking": "Keep packing - one document will not arrive",
-      "ksefNumber": "KSeF number",
-      "ksefRejected": "KSeF rejected the invoice",
+      "ksefNumber": "{registry} number",
+      "ksefRejected": "{registry} rejected the invoice",
       "linkFail": "Could not load the link.",
       "linkFine": "This invoice cannot be printed from here. Open it and print it from that page.",
       "linkState": "Print from the online page",
@@ -396,8 +396,8 @@
       "tryAgain": "Try again",
       "unknownFine": "A document for this order exists, but the bench does not know its kind. Ship the parcel without it and mention it to the office.",
       "unknownState": "This screen cannot show this document",
-      "waitingKsef": "waiting for KSeF",
-      "waitingKsefFine": "It can be printed once KSeF accepts it.",
+      "waitingKsef": "waiting for {registry}",
+      "waitingKsefFine": "It can be printed once {registry} accepts it.",
       "whyLabel": "Why: "
     },
     "noConnection": "no connection",
@@ -407,11 +407,11 @@
         "blocked": "On hold",
         "doubt": "Not confirmed",
         "issued": "Issued",
-        "issuedKsef": "Accepted in KSeF",
+        "issuedKsef": "Accepted in {registry}",
         "issuedReceipt": "Registered",
         "issuing": "Issuing",
         "issuingReceipt": "Registering",
-        "ksefRejected": "Rejected by KSeF",
+        "ksefRejected": "Rejected by {registry}",
         "link": "Issued",
         "none": "Not issued",
         "notPrintable": "Issued",
@@ -432,7 +432,7 @@
         "issuingInvoiceNoName": "The invoice is being made. The page refreshes by itself.",
         "issuingReceipt": "The receipt is going to the online till. The page refreshes by itself.",
         "ksefRejectedFix": "Fix the tax ID on the order and resend.",
-        "ksefRejectedTitle": "KSeF rejected the invoice",
+        "ksefRejectedTitle": "{registry} rejected the invoice",
         "none": "No connection issues documents for orders from this channel.",
         "noneAdmin": "An admin can set this up.",
         "noneTitle": "No document will be made for this order",
@@ -442,24 +442,23 @@
         "rejectedTitleReceipt": "{provider} did not issue the receipt",
         "request": "The invoice is made only when the buyer asks. Nobody is told automatically.",
         "unknown": "A document exists, but this screen does not know its kind.",
-        "waitingEparagony": "Waiting for eparagony.pl. The system cannot speed this up.",
-        "waitingKsef": "{provider} is waiting for KSeF, usually a few minutes. Email to the buyer unlocks once accepted."
+        "waitingKsef": "{provider} is waiting for {registry}, usually a few minutes. Email to the buyer unlocks once accepted."
       },
       "facts": {
-        "afterKsef": "sent once KSeF accepts it",
-        "directKsef": "straight to KSeF",
+        "afterKsef": "sent once {registry} accepts it",
+        "directKsef": "straight to {registry}",
         "emailed": "emailed",
-        "heldKsef": "held until KSeF accepts the invoice",
+        "heldKsef": "held until {registry} accepts the invoice",
         "issuedBy": "Issued by",
         "issuedInvoice": "Issued",
-        "ksefAwaiting": "KSeF assigns it on acceptance",
-        "ksefNumber": "KSeF number",
+        "ksefAwaiting": "{registry} assigns it on acceptance",
+        "ksefNumber": "{registry} number",
         "noRule": "no rule matches this order",
         "notSent": "not sent",
         "number": "Number",
         "registered": "Registered",
         "toBuyer": "To the buyer",
-        "viaKsef": "{provider} sends to KSeF",
+        "viaKsef": "{provider} sends to {registry}",
         "warehouse": "Warehouse release",
         "warehouseNot": "Not released",
         "why": "Why this document"
@@ -469,20 +468,13 @@
         "issued": "Issued",
         "label": "Stages",
         "rejected": "Rejected",
-        "sentToKsef": "Sent to KSeF"
+        "sentToKsef": "Sent to {registry}"
       },
       "title": {
         "invoice": "Invoice",
         "none": "Sales document",
         "receipt": "Receipt"
       }
-    },
-    "provider": {
-      "eparagony": "Invoice through eparagony.pl, with KSeF",
-      "infakt": "Invoice in inFakt, inFakt sends it to KSeF",
-      "ksef": "Invoice sent straight to KSeF",
-      "subiekt-gt": "Invoice in Subiekt GT, Subiekt sends it to KSeF",
-      "subiekt-nexo": "Invoice in Subiekt nexo, Subiekt sends it to KSeF"
     },
     "title": {
       "invoice": "Invoice for this order",
