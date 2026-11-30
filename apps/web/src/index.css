@@ -48284,3 +48284,14 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-noaccess { display: grid; place-content: center; gap: 8px; min-height: 60vh; text-align: center; padding: 24px; }
 .bench-noaccess h1 { margin: 0; font-size: 28px; }
 .bench-noaccess p { margin: 0; color: var(--text-secondary); font-size: 16px; }
+/* ── Bench motion (#4361) ── */
+.bench-blocker--quiet { min-height: 96px; background: transparent; box-shadow: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.2s; }
+.bench-vt-parcel::view-transition-old(root) { animation: bench-vt-out 0.16s ease-in both; }
+.bench-vt-parcel::view-transition-new(root) { animation: bench-vt-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes bench-vt-out { to { opacity: 0; transform: translateX(-24px); } }
+@keyframes bench-vt-in { from { opacity: 0; transform: translateX(24px); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  .bench-vt-parcel::view-transition-old(root), .bench-vt-parcel::view-transition-new(root) { animation: none; }
+}

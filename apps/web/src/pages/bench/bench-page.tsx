@@ -64,6 +64,7 @@ import {
   useBenchStationLayout,
 } from '../../features/bench';
 import { useMessages } from '../../shared/i18n';
+import { vt } from '../../features/bench/lib/bench-view-transition';
 import { AccessGate } from '../../shared/ui/access-gate';
 
 const RAIL_STORAGE_KEY = 'ol.bench.queueRail';
@@ -142,7 +143,7 @@ function BenchStation(): ReactElement {
       onCollapse={floating ? toggleRail : undefined}
       searchSeed={searchSeed}
       onOpenParcel={(workId) => {
-        setOpenWorkId(workId);
+        vt('parcel', () => { setOpenWorkId(workId); });
         setDrawerOpen(false);
       }}
     />
@@ -152,7 +153,7 @@ function BenchStation(): ReactElement {
     openWorkId === null ? (
       <BenchNoBox
         onOpenParcel={(workId) => {
-          setOpenWorkId(workId);
+          vt('parcel', () => { setOpenWorkId(workId); });
         }}
         onNarrow={(value) => {
           setSearchSeed((previous) => ({ value, nonce: (previous?.nonce ?? 0) + 1 }));
@@ -166,7 +167,7 @@ function BenchStation(): ReactElement {
         }}
         onSwitchParcel={floating ? undefined : () => setDrawerOpen(true)}
         onOpenParcel={(workId) => {
-          setOpenWorkId(workId);
+          vt('parcel', () => { setOpenWorkId(workId); });
         }}
       />
     );
@@ -187,7 +188,7 @@ function BenchStation(): ReactElement {
                     onExpand={toggleRail}
                     activeWorkId={openWorkId}
                     onOpenParcel={(workId) => {
-                      setOpenWorkId(workId);
+                      vt('parcel', () => { setOpenWorkId(workId); });
                     }}
                   />
                 </div>

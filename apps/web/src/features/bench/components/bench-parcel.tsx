@@ -136,6 +136,7 @@ import { BenchClosed } from './bench-closed';
 import { BenchOrderHeader, type BenchOrderState } from './bench-order-header';
 import { BenchScanLine } from './bench-scan-line';
 import type { BenchShelfRule } from '../lib/bench-shelf-rule';
+import { useDelayedSkeleton } from '../hooks/use-delayed-skeleton';
 import { BenchBlocker } from './bench-blocker';
 import { useBenchActivityQuery } from '../hooks/use-bench-activity-query';
 import { BenchEventCard } from './bench-event-card';
@@ -303,6 +304,9 @@ export function BenchParcelView({
   const announcedSeq = useRef(0);
 
   const parcel = query.data;
+  // A skeleton only for a slow open (#4361): after 150 ms, then at least 300 ms.
+  const loadingNow = parcel === undefined && query.isPending;
+  const skeletonOn = useDelayedSkeleton(loadingNow);
   const closed = parcel !== undefined && isParcelClosed(parcel);
   const refused = parcel !== undefined && parcel.refusal !== null;
 
@@ -734,8 +738,8 @@ export function BenchParcelView({
     interactive && canWrite && parcel !== undefined && !closed && !refused
   );
 
-  if (parcel === undefined && query.isPending) {
-    return <BenchLoadState kind="loading" />;
+  if (loadingNow || skeletonOn) {
+    return <BenchLoadState kind="loading" skeleton={skeletonOn} />;
   }
 
   if (parcel === undefined) {
