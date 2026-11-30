@@ -847,6 +847,10 @@ Naming conventions:
 - route modules: `*.route.tsx`
 - tests: `*.test.tsx`
 
+### Order detail tabs (#4378)
+
+The order page has four tabs: `overview`, `shipping` (shown as "Wysyłka i dokumenty", the label and the sales document side by side), `returns` and `history` (notes above the timeline, a closed "Dane techniczne" section at the bottom). The selected tab is the `?tab=` search param. The id `shipping` is kept from the old Shipping tab so `retryShipmentId` links keep working. Ids that existed before the four-tab layout resolve through `LEGACY_TAB_ALIAS` in `features/orders/lib/order-detail-tabs.ts` (`documents` to `shipping`, `packing` to `overview`, `notes` and `technical` to `history`), and the old anchors map through the same file (`#shipment` and `#invoicing` to `shipping`, `#packing` and `#hold` to `overview`, `#order-notes` and `#order-raw-snapshot` to `history`). Add a new alias there rather than breaking a bookmark. Tabs carry an attention dot and no counts.
+
 ### Unified publish flow (#1828)
 
 Publishing a product to a channel is a **single operator intent** with one entry
