@@ -584,6 +584,33 @@ describe('BenchWorkService (#2416)', () => {
     });
   });
 
+  describe('assignee on rows (#4373)', () => {
+    const page = {
+      works: [
+        workView({ id: 'w-mine', assignedToUserId: 'viewer-1' }),
+        workView({ id: 'w-other', assignedToUserId: 'someone-else' }),
+      ],
+      total: 2,
+    };
+
+    it('should give staff the assignee id of every row', async () => {
+      const { service } = harness({ page });
+
+      const view = await service.listBenchWork('staff-1', true);
+
+      expect(view.works.map((w) => w.assignedToUserId).sort()).toEqual(['someone-else', 'viewer-1']);
+    });
+
+    it('should give a packer null on every row, never another packer\'s id', async () => {
+      const { service } = harness({ page });
+
+      const view = await service.listBenchWork('viewer-1', false);
+
+      expect(view.works.length).toBeGreaterThan(0);
+      expect(view.works.every((w) => w.assignedToUserId === null)).toBe(true);
+    });
+  });
+
   describe('supervises (#3340, ADR-071)', () => {
     it('a packer omits assigned-other rows and `total` matches what they were given', async () => {
       const { service } = harness({
@@ -847,6 +874,33 @@ describe('BenchWorkService (#2416)', () => {
     });
   });
 
+  describe('getMetrics per viewer (#4372)', () => {
+    it('should count the calling packer with one more scoped read, past any page cap', async () => {
+      const filters: Array<Record<string, unknown>> = [];
+      const list = jest.fn((filter: Record<string, unknown>) => {
+        filters.push(filter);
+        return Promise.resolve({ works: [], total: filter.packedByUserId === 'u1' ? 9 : 123, limit: 1, offset: 0 });
+      });
+      const service = new BenchWorkService(
+        new BenchExecutorResolver(
+          { list: jest.fn().mockResolvedValue([connection()]) } as unknown as IConnectionService,
+          { resolveAdapterMetadata: jest.fn().mockResolvedValue({ adapterKey: OMS_ADAPTER_KEY }) } as unknown as IIntegrationsService
+        ),
+        { list, get: jest.fn(), applyAction: jest.fn(), listSiblingWorkIds: jest.fn() } as never,
+        { findByIds: jest.fn() } as unknown as IOrderRecordService,
+        { claimParcel: jest.fn() } as never,
+        { getVariantsByIds: jest.fn().mockResolvedValue([]), getProductsByIds: jest.fn().mockResolvedValue([]) } as never,
+        { resolveMany: jest.fn().mockResolvedValue(new Map()) } as unknown as BenchChannelResolver
+      );
+
+      const result = await service.getMetrics(new Date(), 'u1');
+
+      expect(result.packedTodayByViewer).toBe(9);
+      expect(result.packedToday).toBe(123);
+      expect(filters.filter((f) => f.packedByUserId === 'u1')).toHaveLength(1);
+    });
+  });
+
   describe('getMetrics (#3413)', () => {
     it('reads packedToday, packedYesterday (SAME elapsed window) and toPackAllBenches from three scoped counts', async () => {
       const calls: unknown[] = [];
@@ -889,7 +943,12 @@ describe('BenchWorkService (#2416)', () => {
 
       const result = await service.getMetrics(now);
 
-      expect(result).toEqual({ packedToday: 10, packedYesterday: 20, toPackAllBenches: 30 });
+      expect(result).toEqual({
+        packedToday: 10,
+        packedYesterday: 20,
+        toPackAllBenches: 30,
+        packedTodayByViewer: 0,
+      });
 
       const [todayFilter, yesterdayFilter, backlogFilter] = calls as Array<
         Record<string, unknown>

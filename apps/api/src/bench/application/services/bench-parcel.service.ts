@@ -1063,6 +1063,10 @@ export class BenchParcelService implements IBenchParcelService {
 
     // After the order read rather than inside the `Promise.all` above: the
     // route is resolved FROM the order's source connection and delivery method.
+    const packedByNames =
+      state.packedByUserId === null
+        ? new Map<string, string>()
+        : await this.users.getDisplayNames([state.packedByUserId]);
     const [route, packingPolicy, channel] = await Promise.all([
       this.routes.resolve(toRouteQuery(order)),
       this.policies.resolve(work.id, work.assignedConnectionId),
@@ -1097,6 +1101,8 @@ export class BenchParcelService implements IBenchParcelService {
       sourceChange: describeSourceChange(work, lines, order),
       closedAt: state.closedAt?.toISOString() ?? null,
       packedByUserId: state.packedByUserId,
+      packedByName:
+        state.packedByUserId === null ? null : (packedByNames.get(state.packedByUserId) ?? null),
       // From `work`, unlike `closedAt`/`packedByUserId`/`version` above: none
       // of `verifyUnit` / `reopenParcel` / `undoLastScan` / `claimParcel`
       // writes these three fields, so the work loaded before THIS call's own

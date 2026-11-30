@@ -56,6 +56,7 @@ export function toParcelResponseDto(view: BenchParcelView): BenchParcelResponseD
         : { takeOut: view.sourceChange.takeOut.map((entry) => ({ ...entry })) },
     closedAt: view.closedAt,
     packedByUserId: view.packedByUserId,
+    packedByName: view.packedByName ?? null,
     invoicePrintedAt: view.invoicePrintedAt,
     labelPrintedAt: view.labelPrintedAt,
     slipPrintedAt: view.slipPrintedAt ?? null,

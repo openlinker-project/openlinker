@@ -283,6 +283,8 @@ export interface BenchParcelView {
   readonly closedAt: string | null;
   /** The last verifier (D13). `null` while the box is open. */
   readonly packedByUserId: string | null;
+  /** The packer's display name (#4372), same source as the user chip; `null` when unknown. */
+  readonly packedByName: string | null;
   /**
    * When this parcel's invoice was FIRST printed (pack-bench completion), or `null` if never.
    * A reprint never moves it — see `FulfillmentWorkView.invoicePrintedAt`.

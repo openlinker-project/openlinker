@@ -188,7 +188,7 @@ export class BenchWorkService implements IBenchWorkService {
     }
 
     const { works, total } = await this.collectWorks(executors.map((c) => c.id));
-    const projected = await this.project(works, viewerId);
+    const projected = await this.project(works, viewerId, supervises);
 
     // A packer sees their own work and the unassigned pool — never a row
     // locked to somebody else (pack-bench completion, ADR-071). They cannot act on it anyway
@@ -253,7 +253,11 @@ export class BenchWorkService implements IBenchWorkService {
     return { outcome: 'claimed', parcel: result.parcel };
   }
 
-  async listPackedToday(dayStart: Date, dayEnd: Date): Promise<BenchPackedTodayListView> {
+  async listPackedToday(
+    dayStart: Date,
+    dayEnd: Date,
+    viewerId?: string
+  ): Promise<BenchPackedTodayListView> {
     const executors = await this.executors.listPackingExecutors();
     if (executors.length === 0) return { works: [], total: 0 };
 
@@ -296,16 +300,17 @@ export class BenchWorkService implements IBenchWorkService {
           parcelTotal: parcels.length > 0 ? parcels.length : 1,
           closedAt: w.parcelClosedAt.toISOString(),
           packedByUserId: w.packedByUserId,
+          mine: viewerId !== undefined && w.packedByUserId === viewerId,
         };
       });
 
     return { works: rows, total: page.total };
   }
 
-  async getMetrics(now: Date): Promise<BenchMetricsView> {
+  async getMetrics(now: Date, viewerId?: string): Promise<BenchMetricsView> {
     const executors = await this.executors.listPackingExecutors();
     if (executors.length === 0) {
-      return { packedToday: 0, packedYesterday: 0, toPackAllBenches: 0 };
+      return { packedToday: 0, packedYesterday: 0, toPackAllBenches: 0, packedTodayByViewer: 0 };
     }
     const connectionIds = executors.map((c) => c.id);
 
@@ -318,7 +323,7 @@ export class BenchWorkService implements IBenchWorkService {
     // `BenchMetricsView.packedYesterday`'s docblock for why.
     const yesterdayCutoff = new Date(yesterdayStart.getTime() + elapsedMs);
 
-    const [packedToday, packedYesterday, toPackAllBenches] = await Promise.all([
+    const [packedToday, packedYesterday, toPackAllBenches, packedByViewer] = await Promise.all([
       this.worklist.list({
         assignedConnectionId: connectionIds,
         parcelClosedAfter: todayStart,
@@ -342,12 +347,23 @@ export class BenchWorkService implements IBenchWorkService {
         parcelClosed: false,
         limit: 1,
       }),
+      // One count for the caller (#4372), by the same window: correct past any page cap.
+      viewerId === undefined
+        ? Promise.resolve({ total: 0 })
+        : this.worklist.list({
+            assignedConnectionId: connectionIds,
+            parcelClosedAfter: todayStart,
+            parcelClosedBefore: now,
+            packedByUserId: viewerId,
+            limit: 1,
+          }),
     ]);
 
     return {
       packedToday: packedToday.total,
       packedYesterday: packedYesterday.total,
       toPackAllBenches: toPackAllBenches.total,
+      packedTodayByViewer: packedByViewer.total,
     };
   }
 
@@ -407,7 +423,8 @@ export class BenchWorkService implements IBenchWorkService {
   /** Join the orders, count the siblings, sort by urgency. */
   private async project(
     works: readonly FulfillmentWorkView[],
-    viewerId: string
+    viewerId: string,
+    supervises = false
   ): Promise<BenchWorkView[]> {
     if (works.length === 0) return [];
 
@@ -440,6 +457,7 @@ export class BenchWorkService implements IBenchWorkService {
           orderById.get(work.orderId),
           siblingIds.get(work.orderId),
           viewerId,
+          supervises,
           variantById,
           productById,
           channelById
@@ -466,6 +484,7 @@ export class BenchWorkService implements IBenchWorkService {
     order: OrderRecord | undefined,
     siblings: readonly string[] | undefined,
     viewerId: string,
+    supervises: boolean,
     variantById: ReadonlyMap<
       string,
       {
@@ -508,6 +527,8 @@ export class BenchWorkService implements IBenchWorkService {
     return {
       workId: work.id,
       version: work.version,
+      // Another packer's id reaches staff only (#4373); a packer's row always carries null.
+      assignedToUserId: supervises ? work.assignedToUserId : null,
       channel:
         order === undefined ? null : (channelById.get(order.sourceConnectionId) ?? null),
       isGiftOrder: order?.isGiftOrder ?? false,

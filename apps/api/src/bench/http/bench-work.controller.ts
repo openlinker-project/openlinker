@@ -119,9 +119,11 @@ export class BenchWorkController {
       'no per-bench timezone concept, exactly as it has no per-bench location).',
   })
   @ApiResponse({ status: 200, type: BenchPackedTodayListResponseDto })
-  async listPackedToday(): Promise<BenchPackedTodayListResponseDto> {
+  async listPackedToday(
+    @CurrentUser() user?: AuthenticatedUser
+  ): Promise<BenchPackedTodayListResponseDto> {
     const { dayStart, dayEnd } = todayBounds(new Date());
-    return this.toPackedTodayDto(await this.bench.listPackedToday(dayStart, dayEnd));
+    return this.toPackedTodayDto(await this.bench.listPackedToday(dayStart, dayEnd, user?.id));
   }
 
   @Get('metrics')
@@ -133,8 +135,8 @@ export class BenchWorkController {
       "outstanding backlog across every connection routed to this bench's packing executor.",
   })
   @ApiResponse({ status: 200, type: BenchMetricsResponseDto })
-  async getMetrics(): Promise<BenchMetricsResponseDto> {
-    return this.toMetricsDto(await this.bench.getMetrics(new Date()));
+  async getMetrics(@CurrentUser() user?: AuthenticatedUser): Promise<BenchMetricsResponseDto> {
+    return this.toMetricsDto(await this.bench.getMetrics(new Date(), user?.id));
   }
 
   /**
@@ -166,6 +168,7 @@ export class BenchWorkController {
         parcelTotal: row.parcelTotal,
         closedAt: row.closedAt,
         packedByUserId: row.packedByUserId,
+        mine: row.mine,
       })),
       total: view.total,
     };
@@ -176,6 +179,7 @@ export class BenchWorkController {
       packedToday: view.packedToday,
       packedYesterday: view.packedYesterday,
       toPackAllBenches: view.toPackAllBenches,
+      packedTodayByViewer: view.packedTodayByViewer,
     };
   }
 
@@ -203,6 +207,7 @@ export class BenchWorkController {
         parcelTotal: work.parcelTotal,
         lineCount: work.lineCount,
         channel: toChannelResponseDto(work.channel),
+        assignedToUserId: work.assignedToUserId,
         isGiftOrder: work.isGiftOrder,
         // Field by field, never a spread — the DTO module's own rule.
         items: work.items.map((item) => ({

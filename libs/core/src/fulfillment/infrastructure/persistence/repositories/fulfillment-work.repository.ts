@@ -1413,6 +1413,11 @@ export class FulfillmentWorkRepository implements FulfillmentWorkRepositoryPort 
           parcelClosedAfter: filter.parcelClosedAfter,
         });
       }
+      if (filter.packedByUserId !== undefined) {
+        qb.andWhere('work.packedByUserId = :packedByUserId', {
+          packedByUserId: filter.packedByUserId,
+        });
+      }
       if (filter.parcelClosedBefore !== undefined) {
         qb.andWhere('work.parcelClosedAt < :parcelClosedBefore', {
           parcelClosedBefore: filter.parcelClosedBefore,

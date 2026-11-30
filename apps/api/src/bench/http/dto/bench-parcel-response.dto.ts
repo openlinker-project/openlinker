@@ -368,6 +368,9 @@ export class BenchParcelResponseDto {
   })
   packedByUserId!: string | null;
 
+  @ApiProperty({ nullable: true, description: "The packer's display name (#4372), or null when unknown" })
+  packedByName!: string | null;
+
   @ApiProperty({
     nullable: true,
     description:

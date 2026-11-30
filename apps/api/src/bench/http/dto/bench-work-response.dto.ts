@@ -66,6 +66,13 @@ export class BenchWorkResponseDto {
   channel!: BenchChannelResponseDto | null;
 
   @ApiProperty({
+    nullable: true,
+    description:
+      'Who the parcel is assigned to (#4373). Staff only: always null for a packer, who must never learn another packer\'s id.',
+  })
+  assignedToUserId!: string | null;
+
+  @ApiProperty({
     description: 'The order is a present (#4368). Not the free-item `giftUnits`.',
   })
   isGiftOrder!: boolean;
@@ -183,6 +190,7 @@ export class BenchPackedTodayRowResponseDto {
   @ApiProperty() parcelTotal!: number;
   @ApiProperty() closedAt!: string;
   @ApiPropertyOptional({ nullable: true }) packedByUserId!: string | null;
+  @ApiProperty({ description: 'The calling user packed this parcel (#4372)' }) mine!: boolean;
 }
 
 export class BenchPackedTodayListResponseDto {
@@ -205,4 +213,6 @@ export class BenchMetricsResponseDto {
       'no concept of).',
   })
   toPackAllBenches!: number;
+  @ApiProperty({ description: 'Parcels the CALLING user packed today (#4372): "Twoje dziś". Counted in SQL, so correct past any list cap.' })
+  packedTodayByViewer!: number;
 }
