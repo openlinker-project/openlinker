@@ -23577,8 +23577,8 @@ textarea.bulk-editor__input { resize: vertical; min-height: 66px; font-family: i
   --c: var(--text-secondary);
   flex: none; width: 34px; height: 34px; border-radius: 9px;
   display: grid; place-items: center; font-weight: 700; font-size: 15px;
-  color: color-mix(in oklch, var(--c) 70%, var(--text-primary));
-  background: color-mix(in oklch, var(--c) 16%, var(--bg-surface));
+  color: color-mix(in srgb, var(--c) 70%, var(--text-primary));
+  background: color-mix(in srgb, var(--c) 16%, var(--bg-surface));
   box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--c) 30%, transparent);
 }
 .sales-channels__mark[data-channel='allegro'] { --c: var(--channel-allegro); }
