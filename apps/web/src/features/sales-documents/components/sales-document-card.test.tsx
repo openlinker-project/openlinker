@@ -197,3 +197,100 @@ describe('SalesDocumentCard, bench variant', () => {
     });
   });
 });
+
+describe('SalesDocumentCard, panel variant', () => {
+  const panel = (
+    over: Partial<SalesDocumentCardInput>,
+    props: Record<string, unknown> = {},
+  ): ReturnType<typeof render> =>
+    render(
+      <SalesDocumentCard
+        variant="panel"
+        input={input({ surface: 'order', role: 'operator', ...over })}
+        issuedAtText="27 Nov 2026, 14:41"
+        whyText="rule “Buyer with tax ID → invoice”"
+        {...props}
+      />,
+    );
+  const root = (): HTMLElement => screen.getByTestId('sales-document-card-panel');
+  const badge = (): string => root().querySelector('.status-card__badge')?.textContent ?? '';
+
+  it.each([
+    [{ status: 'issuing' }, 'Issuing'],
+    [{ ksefTracked: true, regulatoryStatus: 'submitted', printable: false }, 'Awaiting acceptance'],
+    [{ ksefTracked: true, regulatoryStatus: 'accepted' }, 'Accepted in KSeF'],
+    [{ ksefTracked: true, regulatoryStatus: 'rejected', printable: false }, 'Rejected by KSeF'],
+    [{ status: 'rejected' }, 'Rejected'],
+    [{ status: 'in-doubt' }, 'Not confirmed'],
+    [{ kind: 'none', status: 'absent', blockReason: 'missing-tax-rate' }, 'On hold'],
+    [{ kind: 'none', status: 'absent' }, 'Not issued'],
+    [{ kind: 'none', status: 'absent', blockReason: 'trigger-model-batched' }, 'Waiting for the batch'],
+    [{ kind: 'none', status: 'absent', blockReason: 'trigger-model-manual' }, 'On request'],
+    [{ kind: 'unknown', status: 'unrecognised' }, 'Unknown document'],
+    [{ kind: 'fiscal-receipt', providerPlatformType: 'eparagony' }, 'Registered'],
+    [{ kind: 'fiscal-receipt', status: 'issuing', providerPlatformType: 'eparagony' }, 'Registering'],
+  ] as [Partial<SalesDocumentCardInput>, string][])('should badge %# as %s', (over, text) => {
+    panel(over);
+    expect(badge()).toBe(text);
+  });
+
+  it('should draw the KSeF rail only for a KSeF-tracked invoice, stopping on a rejection', () => {
+    const { unmount } = panel({ ksefTracked: true, regulatoryStatus: 'accepted' });
+    expect(screen.getByRole('list', { name: 'Stages' })).toBeInTheDocument();
+    unmount();
+    const rejected = panel({ ksefTracked: true, regulatoryStatus: 'rejected', printable: false });
+    expect(within(root()).getByText('Rejected', { selector: 'li' })).toHaveClass('is-stop');
+    rejected.unmount();
+    panel({ ksefTracked: false });
+    expect(screen.queryByRole('list', { name: 'Stages' })).toBeNull();
+  });
+
+  it('should show the facts a settled invoice has: number, KSeF number, issued, why', () => {
+    panel(
+      { ksefTracked: true, regulatoryStatus: 'accepted', ksefNumber: '5252556107-AB' },
+      { providerName: 'KSeF' },
+    );
+    const c = root();
+    expect(within(c).getByText('FV/2026/11/0042')).toBeInTheDocument();
+    expect(within(c).getByText('5252556107-AB')).toBeInTheDocument();
+    expect(within(c).getByText('27 Nov 2026, 14:41')).toBeInTheDocument();
+    expect(within(c).getByText(/Buyer with tax ID/)).toBeInTheDocument();
+    expect(within(c).getByText('straight to KSeF')).toBeInTheDocument();
+  });
+
+  it('should say KSeF will assign the number while waiting, and hold the buyer email', () => {
+    panel({ ksefTracked: true, regulatoryStatus: 'submitted', printable: false });
+    expect(within(root()).getByText('KSeF assigns it on acceptance')).toBeInTheDocument();
+    expect(within(root()).getByText('sent once KSeF accepts it')).toBeInTheDocument();
+  });
+
+  it('should say nothing about the buyer email when the send history was not read', () => {
+    panel({ mailed: null });
+    expect(within(root()).queryByText('To the buyer')).toBeNull();
+  });
+
+  it('should explain that a registered receipt is final', () => {
+    panel({ kind: 'fiscal-receipt', providerPlatformType: 'eparagony' });
+    expect(within(root()).getByText(/registration is final/)).toBeInTheDocument();
+  });
+
+  it('should show the provider text to the office and a pointer to a viewer', () => {
+    const { unmount } = panel({ status: 'rejected' }, { calloutBody: 'Numbering series FV/eP does not exist' });
+    expect(within(root()).getByText('Numbering series FV/eP does not exist')).toBeInTheDocument();
+    unmount();
+    panel({ status: 'rejected', role: 'viewer' }, { calloutBody: 'Numbering series FV/eP does not exist' });
+    expect(within(root()).queryByText('Numbering series FV/eP does not exist')).toBeNull();
+    expect(within(root()).getByText('Operators can see the details.')).toBeInTheDocument();
+  });
+
+  it('should render the host actions and details slots', () => {
+    panel({}, { actions: <button type="button">Do it</button>, details: <p>provider facts</p> });
+    expect(within(root()).getByRole('button', { name: 'Do it' })).toBeInTheDocument();
+    expect(within(root()).getByText('provider facts')).toBeInTheDocument();
+  });
+
+  it('should send a viewer to no callout detail and never claim a missing document', () => {
+    panel({ kind: 'none', status: 'absent', role: 'viewer' });
+    expect(within(root()).getByText('No document will be made for this order')).toBeInTheDocument();
+  });
+});

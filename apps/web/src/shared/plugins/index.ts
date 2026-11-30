@@ -46,6 +46,7 @@ export type {
   BenchReceiptArtefactLike,
   BenchReceiptSectionProps,
   InvoiceDetailSectionProps,
+  ReceiptDetailsSectionProps,
   ShipmentDetailsSectionProps,
   InvoiceCorrectionFlowProps,
   InvoiceIssueOptionsProps,

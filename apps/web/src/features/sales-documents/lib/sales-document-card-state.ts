@@ -159,9 +159,13 @@ function resolveFacts(
       ? stage === 'waiting'
         ? 'after-ksef'
         : 'held'
-      : input.mailed === true
+      : // `null` is "this surface did not read the send history": claiming "not sent"
+        // there would be a statement about a history nobody loaded.
+        input.mailed === true
         ? 'emailed'
-        : 'not-sent';
+        : input.mailed === false
+          ? 'not-sent'
+          : null;
   return {
     issuedBy: known,
     why: known ? 'rule' : 'no-rule',

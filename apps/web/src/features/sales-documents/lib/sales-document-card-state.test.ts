@@ -121,6 +121,12 @@ describe('resolveSalesDocumentCardState', () => {
       expect(resolveSalesDocumentCardState(input()).facts.ksefNumber).toBeNull();
     });
 
+    it('should say nothing about the buyer email when the send history was not read', () => {
+      expect(resolveSalesDocumentCardState(input({ mailed: null })).facts.toBuyer).toBeNull();
+      expect(resolveSalesDocumentCardState(input({ mailed: false })).facts.toBuyer).toBe('not-sent');
+      expect(resolveSalesDocumentCardState(input({ mailed: true })).facts.toBuyer).toBe('emailed');
+    });
+
     it('should hold the buyer email until KSeF accepts', () => {
       expect(resolveSalesDocumentCardState(input({ ...KSEF, regulatoryStatus: 'submitted' })).facts.toBuyer).toBe('after-ksef');
       expect(resolveSalesDocumentCardState(input({ ...KSEF, regulatoryStatus: 'rejected' })).facts.toBuyer).toBe('held');

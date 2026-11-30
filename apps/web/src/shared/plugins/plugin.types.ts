@@ -694,6 +694,25 @@ export interface ShipmentDetailsSectionProps {
   connection: Connection;
 }
 
+/**
+ * Props the per-integration receipt details section receives on the order page
+ * (#4330). Structural on purpose: only the fields a plugin may show, so the
+ * contract does not import the fiscalization feature's record type. Content only;
+ * the host owns the "Details from {provider}" disclosure.
+ */
+export interface ReceiptDetailsSectionProps {
+  record: {
+    readonly documentReference: string | null;
+    readonly signingIdentity: string | null;
+    readonly artefacts: ReadonlyArray<{
+      readonly medium: string;
+      readonly content: string;
+      readonly label: string | null;
+    }> | null;
+  };
+  connection: Connection;
+}
+
 export interface InvoiceDetailSectionProps {
   invoice: InvoiceRecord;
   connection: Connection;
@@ -972,6 +991,11 @@ export interface PlatformContribution {
    * Resolved via `usePlatform(connection.platformType)`.
    */
   shipmentDetailsSection?: ComponentType<ShipmentDetailsSectionProps>;
+  /**
+   * Fiscalization: the integration's own facts on a registered receipt on the
+   * order page (#4330). Resolved via `usePlatform(connection.platformType)`.
+   */
+  receiptDetailsSection?: ComponentType<ReceiptDetailsSectionProps>;
   /**
    * Invoicing: render the platform-specific correction flow (#1240, Wave C).
    * Launched from "Issue correction" on an issued invoice; per-provider steps

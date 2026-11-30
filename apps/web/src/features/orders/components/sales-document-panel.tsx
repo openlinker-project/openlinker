@@ -93,14 +93,18 @@ import { ApiError } from '../../../shared/api/api-error';
 import { usePlatform } from '../../../shared/plugins';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { SendDocumentEmail } from './send-document-email';
+import { SalesDocumentCardActions } from './sales-document-card-actions';
+import { toOrderSalesDocumentCardInput } from '../lib/to-sales-document-card-input';
 import { useWriteAccess, useIsAdmin } from '../../../shared/auth/use-permission';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { formatTaxRate } from '../../../shared/format/format-tax-rate';
 import { useDemoMode } from '../../system';
 import { TimeDisplay } from '../../../shared/ui/time-display';
 import { DocumentHeadline } from '../../../shared/ui/document-headline';
-import { DocumentLifecycle } from '../../../shared/ui/document-lifecycle';
-import { resolveSalesDocumentReasonCopy } from '../../sales-documents';
+import { resolveSalesDocumentCardState, resolveSalesDocumentReasonCopy, SalesDocumentCard } from '../../sales-documents';
+import { useSession } from '../../../shared/auth/use-session';
+import { toCardRole } from '../../../shared/types/card-role.types';
+import { PlatformChip, ProviderDetails } from '../../../shared/ui';
 import { resolveInvoiceHeadline, resolveFiscalHeadline } from '../lib/sales-document-headline';
 import { describeMatchedSalesDocumentRule } from '../lib/describe-matched-sales-document-rule';
 import { resolveAfterIssueAttentionCopy } from '../lib/after-issue-attention';
@@ -132,7 +136,6 @@ import {
   resolveMissingTaxRateScope,
   splitShippingAcrossRates,
   minorUnitExponentFor,
-  resolveInvoiceLifecycleSteps,
   useResendToAuthorityMutation,
   type InvoiceRecord,
   type SalesDocumentBlockCopyKind,
@@ -273,28 +276,23 @@ function buildFiscalFieldItems(
   return { summary, details };
 }
 
-function DocumentFieldList({
+/** The collapsed technical details of a document, below the card. */
+function DocumentDetails({
   items,
   copy,
 }: {
-  items: DocumentFieldItems;
+  items: KeyValueItem[];
   copy: PanelCopy;
-}): ReactElement {
+}): ReactElement | null {
+  if (items.length === 0) return null;
   return (
-    <>
-      <KeyValueList items={items.summary} />
-      {items.details.length > 0 ? (
-        <details
-          className="sales-document-panel__routing-disclosure sales-document-panel__technical-details"
-          data-testid="sales-document-technical-details"
-        >
-          <summary>
-            {interpolate(copy.panel.technicalDetails, { count: items.details.length })}
-          </summary>
-          <KeyValueList items={items.details} />
-        </details>
-      ) : null}
-    </>
+    <details
+      className="sales-document-panel__routing-disclosure sales-document-panel__technical-details"
+      data-testid="sales-document-technical-details"
+    >
+      <summary>{interpolate(copy.panel.technicalDetails, { count: items.length })}</summary>
+      <KeyValueList items={items} />
+    </details>
   );
 }
 
@@ -386,6 +384,15 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
         </p>
       </details>
     ) : null;
+  const whyText =
+    matchedRule !== null
+      ? describeMatchedSalesDocumentRule(
+          matchedRule,
+          matchedRuleConnectionName,
+          ordersCopy.matchedSalesDocumentRule,
+        )
+      : null;
+  const cardRole = toCardRole(useSession().session.user?.role);
   const invoicingConnections = selectInvoicingCandidates(allConnections);
   const reauthConnections = selectReauthInvoicingConnections(allConnections);
   const fiscalCandidates = selectFiscalizationCandidates(allConnections);
@@ -396,6 +403,10 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
   // Newest record only — mirrors the pre-#2160 `OrderReceiptPanel` (a record on
   // a second connection is unusual but not this surface's concern to reconcile).
   const fiscalRecord = fiscalRecords[0] ?? null;
+  const fiscalConnection = allConnections.find((c) => c.id === fiscalRecord?.connectionId) ?? null;
+  const fiscalPlatform = usePlatform(fiscalConnection?.platformType);
+  const ReceiptDetailsSection = fiscalPlatform?.receiptDetailsSection ?? null;
+  const shipmentUiMessages = useMessages('shipments');
 
   // ── Where the registration has got to (#2526) ──
   // Scoped to the connection the record is on, or - before any record exists -
@@ -948,9 +959,56 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
 
           {invoiceSettled && invoiceDisplayStatus === 'issued' && invoice ? (
             <div className="sales-document-panel__body">
-              <DocumentLifecycle kind="invoice" steps={resolveInvoiceLifecycleSteps(invoice)} />
-              <DocumentFieldList
-                items={buildInvoiceFieldItems(invoice, showRegulatoryBadge, copy)}
+              {(() => {
+                const cardInput = toOrderSalesDocumentCardInput({
+                  order,
+                  invoice,
+                  fiscalRegistrations: [],
+                  role: cardRole,
+                });
+                const cardState = resolveSalesDocumentCardState(cardInput);
+                return (
+                  <SalesDocumentCard
+                    variant="panel"
+                    input={cardInput}
+                    connection={
+                      invoicingConnection ? (
+                        <PlatformChip
+                          platform={invoicingConnection.platformType}
+                          name={invoicingConnection.name}
+                        />
+                      ) : null
+                    }
+                    providerName={platform?.displayName ?? null}
+                    whyText={whyText}
+                    numberNode={
+                      invoice.providerInvoiceNumber ? (
+                        <InvoicePdfLink
+                          invoiceNumber={invoice.providerInvoiceNumber}
+                          pdfUrl={invoice.pdfUrl}
+                        />
+                      ) : undefined
+                    }
+                    issuedAtText={invoice.issuedAt ? format.dateTime(invoice.issuedAt) : null}
+                    actions={
+                      invoiceWrite.visible ? (
+                        <SalesDocumentCardActions
+                          state={cardState}
+                          invoiceId={invoice.id}
+                          platformType={invoice.providerType}
+                          handlers={
+                            InvoiceCorrectionFlow && invoicingConnection && !(lock?.isStale ?? false)
+                              ? { issueCorrection: () => setCorrectionOpen(true) }
+                              : {}
+                          }
+                        />
+                      ) : null
+                    }
+                  />
+                );
+              })()}
+              <DocumentDetails
+                items={buildInvoiceFieldItems(invoice, showRegulatoryBadge, copy).details}
                 copy={copy}
               />
               {/* #3549 - did the document reach the marketplace order? */}
@@ -971,7 +1029,14 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
                 }
               />
               {InvoiceDetailSection && invoicingConnection ? (
-                <InvoiceDetailSection invoice={invoice} connection={invoicingConnection} />
+                <ProviderDetails
+                  summary={interpolate(shipmentUiMessages.labelCard.details.summary, {
+                    provider: platform?.displayName ?? invoicingConnection.name,
+                  })}
+                  sourceTag={shipmentUiMessages.labelCard.details.from}
+                >
+                  <InvoiceDetailSection invoice={invoice} connection={invoicingConnection} />
+                </ProviderDetails>
               ) : null}
               {/* #2558 — a KSeF rejection is safe to re-send: the document
                   itself was already issued, only its transmission failed, so
@@ -1348,7 +1413,37 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
 
           {fiscalSettled && fiscalDisplayStatus === 'registered' && fiscalRecord ? (
             <div className="sales-document-panel__body">
-              <DocumentFieldList items={buildFiscalFieldItems(fiscalRecord, copy)} copy={copy} />
+              <SalesDocumentCard
+                variant="panel"
+                input={toOrderSalesDocumentCardInput({
+                  order,
+                  invoice: null,
+                  fiscalRegistrations: [fiscalRecord],
+                  role: cardRole,
+                })}
+                connection={
+                  fiscalConnection ? (
+                    <PlatformChip platform={fiscalConnection.platformType} name={fiscalConnection.name} />
+                  ) : null
+                }
+                providerName={fiscalConnection?.platformType ?? null}
+                whyText={whyText}
+                numberNode={
+                  fiscalRecord.documentReference ? <code>{fiscalRecord.documentReference}</code> : undefined
+                }
+                issuedAtText={fiscalRecord.registeredAt ? format.dateTime(fiscalRecord.registeredAt) : null}
+              />
+              <DocumentDetails items={buildFiscalFieldItems(fiscalRecord, copy).details} copy={copy} />
+              {ReceiptDetailsSection && fiscalConnection ? (
+                <ProviderDetails
+                  summary={interpolate(shipmentUiMessages.labelCard.details.summary, {
+                    provider: fiscalPlatform?.displayName ?? fiscalConnection.name,
+                  })}
+                  sourceTag={shipmentUiMessages.labelCard.details.from}
+                >
+                  <ReceiptDetailsSection record={fiscalRecord} connection={fiscalConnection} />
+                </ProviderDetails>
+              ) : null}
               {fiscalRecord.artefacts && fiscalRecord.artefacts.length > 0 ? (
                 <FiscalArtefactList artefacts={fiscalRecord.artefacts} />
               ) : (

@@ -16012,6 +16012,13 @@ a.kpi-card:focus-visible {
 .connection-chip[data-channel='woocommerce'] { --chip-hue: var(--channel-woocommerce); }
 .connection-chip[data-channel='amazon']      { --chip-hue: var(--channel-amazon); }
 .connection-chip[data-channel='shopify']     { --chip-hue: var(--channel-shopify); }
+.connection-chip[data-channel='inpost']        { --chip-hue: oklch(78% 0.15 85); }
+.connection-chip[data-channel='dpd']           { --chip-hue: oklch(55% 0.2 25); }
+.connection-chip[data-channel='eparagony']     { --chip-hue: oklch(62% 0.12 200); }
+.connection-chip[data-channel='infakt']        { --chip-hue: oklch(60% 0.15 280); }
+.connection-chip[data-channel='ksef']          { --chip-hue: oklch(55% 0.13 250); }
+.connection-chip[data-channel='subiekt-gt'],
+.connection-chip[data-channel='subiekt-nexo']  { --chip-hue: oklch(58% 0.14 30); }
 
 .connection-chip__face {
   position: relative;

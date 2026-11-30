@@ -357,5 +357,11 @@
       }
     },
     "infotipLabel": "What the fallback tax rate does, and why it is risky"
+  },
+  "eparagonyReceiptDetails": {
+    "registeredBy": "Registered by",
+    "eReceipt": "E-receipt",
+    "openEReceipt": "Open the e-receipt",
+    "none": "not reported"
   }
 }
