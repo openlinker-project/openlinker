@@ -117,3 +117,4 @@ export type {
   LabelCardVoidOutcome,
   LabelRailStep,
 } from './lib/label-card-state.types';
+export { LabelPreview, type LabelPreviewProps } from './components/label-preview';

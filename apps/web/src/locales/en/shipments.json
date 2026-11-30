@@ -163,6 +163,11 @@
       "trackingAfterLabel": "appears with the label",
       "trackingShop": "the shop provides it"
     },
+    "preview": {
+      "alt": "Label {carrier} {tracking}",
+      "loading": "Waiting for the label",
+      "pdfSheet": "The carrier's PDF label"
+    },
     "rail": {
       "cancelled": "Cancelled",
       "created": "Created",
