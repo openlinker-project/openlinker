@@ -219,9 +219,9 @@ describe('resolveSalesDocumentCardState', () => {
       expect(ids({ status: 'rejected', role: 'admin' })).toEqual(['retry', 'issueElsewhere', 'openConnection']);
     });
 
-    it('should offer a provider check for a receipt in doubt but not for an invoice', () => {
+    it('should offer a provider check for a document in doubt, receipt or invoice', () => {
       expect(ids({ kind: 'fiscal-receipt', status: 'in-doubt' })).toEqual(['checkProvider']);
-      expect(ids({ status: 'in-doubt' })).toEqual([]);
+      expect(ids({ status: 'in-doubt' })).toEqual(['checkProvider']);
     });
 
     it('should offer the held-document, batch and request actions', () => {

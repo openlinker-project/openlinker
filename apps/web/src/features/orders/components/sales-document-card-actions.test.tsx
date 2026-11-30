@@ -72,8 +72,15 @@ describe('SalesDocumentCardActions', () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
-  it('should leave the email to the existing control below the card', () => {
-    mount({}, { email: vi.fn(), emailAgain: vi.fn() });
+  it('should draw the email action only when the host supplies a handler', () => {
+    const email = vi.fn();
+    mount({}, { email });
+    fireEvent.click(screen.getByRole('button', { name: 'Send by email' }));
+    expect(email).toHaveBeenCalledTimes(1);
+  });
+
+  it('should draw no email action when the host has none', () => {
+    mount({}, {});
     expect(screen.queryByRole('button', { name: /Send by email|Send again/ })).toBeNull();
   });
 

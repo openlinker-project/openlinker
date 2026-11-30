@@ -149,7 +149,7 @@ describe('SalesDocumentPanel — capability gate', () => {
       }),
       ...adminSession,
     });
-    expect(await screen.findByText('Sales document')).toBeInTheDocument();
+    expect((await screen.findAllByText('Sales document')).length).toBeGreaterThan(0);
     expect(document.querySelectorAll('.sales-document-panel')).toHaveLength(1);
   });
 });
@@ -345,8 +345,10 @@ describe('SalesDocumentPanel — state 2: empty + gate-block reason', () => {
         ...adminSession,
       },
     );
-    expect(await screen.findByText(/registers receipts by hand/i)).toBeInTheDocument();
-    expect(screen.queryByText(/invoice/i)).toBeNull();
+    // The card's own chrome names the "on request" stage; the reason's sentence is
+    // what must stay receipt-flavoured.
+    const reason = await screen.findByText(/registers receipts by hand/i);
+    expect(reason.textContent).not.toMatch(/invoice/i);
   });
 
   it('renders neutral copy when the candidate pool spans both kinds (#2156)', async () => {
@@ -420,7 +422,7 @@ describe('SalesDocumentPanel — state 3: register-receipt blocked by an existin
       }),
       ...adminSession,
     });
-    expect(await screen.findByRole('button', { name: 'Retry' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeEnabled();
     expect(screen.queryByText(/would create a second document/i)).toBeNull();
   });
 });
@@ -607,7 +609,7 @@ describe('SalesDocumentPanel - provider refused a connection setting', () => {
     // setup-only hint claiming nothing was sent must not appear.
     expect(document.querySelector('.document-headline__word')?.textContent).toContain('Rejected');
     expect(screen.queryByText(/Nothing was sent to the provider/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(document.querySelector('.toast__title')).toBeNull();
     // The screen-reader announcement follows the code like the Alert title
     // does: the provider REFUSED this setting, it is not missing.
@@ -713,7 +715,7 @@ describe('SalesDocumentPanel — resend to KSeF (#2763 review)', () => {
       .mockRejectedValue(new ApiError('Not Implemented', 501, { message: 'Not Implemented' }));
     renderRejected(resendToAuthority);
 
-    await user.click(await screen.findByRole('button', { name: 'Resend' }));
+    await user.click(await screen.findByRole('button', { name: 'Resend to KSeF' }));
     // The structural-refusal distinction must reach a visible surface, not
     // only the sr-only live region — a toast, matching this file's other
     // seven mutations.
@@ -729,7 +731,7 @@ describe('SalesDocumentPanel — resend to KSeF (#2763 review)', () => {
       .mockRejectedValue(new ApiError('Service Unavailable', 503, { message: 'Service Unavailable' }));
     renderRejected(resendToAuthority);
 
-    await user.click(await screen.findByRole('button', { name: 'Resend' }));
+    await user.click(await screen.findByRole('button', { name: 'Resend to KSeF' }));
     expect(await findToastTitle('Resend failed')).toBeInTheDocument();
     await findToastDescription(/The resend could not be sent\./i);
     expect(screen.queryByText(/cannot re-send a document/i)).toBeNull();
@@ -763,11 +765,11 @@ describe('SalesDocumentPanel - reconcile outcomes (#2522/#2583)', () => {
   it('never renders a retry control beside an in-doubt registration (#3187 acceptance)', async () => {
     // A fiscal registration is a legal event; retrying one OpenLinker cannot
     // account for is how a sale gets registered twice. "Look it up" is the
-    // only action offered here — "Register receipt" (the rejected-state
+    // only action offered here ("Check with the provider") — "Register receipt" (the rejected-state
     // retry) must not coexist with it.
     renderInDoubt(vi.fn());
 
-    await screen.findByRole('button', { name: 'Look it up' });
+    await screen.findByRole('button', { name: 'Check with the provider' });
     expect(screen.queryByRole('button', { name: 'Register receipt' })).toBeNull();
   });
 
@@ -783,7 +785,7 @@ describe('SalesDocumentPanel - reconcile outcomes (#2522/#2583)', () => {
     const user = userEvent.setup();
     renderInDoubt(reconcile);
 
-    await user.click(await screen.findByRole('button', { name: 'Look it up' }));
+    await user.click(await screen.findByRole('button', { name: 'Check with the provider' }));
 
     expect(await findToastTitle('Still not confirmed')).toBeInTheDocument();
     await findToastDescription(/did not confirm a registration/i);
@@ -799,7 +801,7 @@ describe('SalesDocumentPanel - reconcile outcomes (#2522/#2583)', () => {
     const user = userEvent.setup();
     renderInDoubt(reconcile);
 
-    await user.click(await screen.findByRole('button', { name: 'Look it up' }));
+    await user.click(await screen.findByRole('button', { name: 'Check with the provider' }));
 
     expect(await findToastTitle('No registration found')).toBeInTheDocument();
     // The literal string this epic names as its motivating defect.
@@ -811,7 +813,7 @@ describe('SalesDocumentPanel - reconcile outcomes (#2522/#2583)', () => {
     const user = userEvent.setup();
     renderInDoubt(reconcile);
 
-    await user.click(await screen.findByRole('button', { name: 'Look it up' }));
+    await user.click(await screen.findByRole('button', { name: 'Check with the provider' }));
 
     expect(await findToastTitle('Cannot be looked up automatically')).toBeInTheDocument();
   });
@@ -1362,7 +1364,7 @@ describe('SalesDocumentPanel — the gates that decide whether a write control r
       sessionAdapter: operator,
     });
 
-    expect(await screen.findByText('Sales document')).toBeInTheDocument();
+    expect((await screen.findAllByText('Sales document')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: /issue invoice/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /register receipt/i })).toBeNull();
   });
@@ -1442,7 +1444,9 @@ describe('SalesDocumentPanel — invoice in-doubt (#3766)', () => {
     });
 
     const notice = await screen.findByTestId('invoice-unconfirmed');
-    expect(notice).toHaveTextContent(/Subiekt GT did not answer in time\./);
+    expect(notice).toHaveTextContent(/The invoice may exist/);
+    expect(screen.getByText('Subiekt GT did not answer in time')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Check with the provider' })).toBeInTheDocument();
     expect(screen.getAllByTestId('invoice-unconfirmed')).toHaveLength(1);
     expect(container.querySelector('.invoice-connection-lock')).toBeNull();
     expect(screen.queryByText('Still assigned to')).toBeNull();
@@ -1479,7 +1483,7 @@ describe('SalesDocumentPanel - provider failure details (#3843)', () => {
     expect(screen.getByText('83')).toBeInTheDocument();
     expect(screen.getByText('16')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Copy details' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Register again' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     // #3960 - says what the button does before it is pressed.
     expect(screen.getByTestId('fiscal-register-again-hint')).toHaveTextContent(/as attempt 2\./);
   });
@@ -1504,7 +1508,7 @@ describe('SalesDocumentPanel - provider failure details (#3843)', () => {
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
-    await user.click(await screen.findByRole('button', { name: 'Register again' }));
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
 
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Attempt 2 requested.'));
     expect(screen.getByRole('status')).not.toHaveTextContent('Registered.');
@@ -1543,9 +1547,9 @@ describe('SalesDocumentPanel - provider failure details (#3843)', () => {
       }),
     );
 
-    expect(await screen.findByText(/A user with order write access can see the details/)).toBeInTheDocument();
+    expect(await screen.findByText(/Operators can see the details/)).toBeInTheDocument();
     expect(screen.queryByTestId('fiscal-failure-details')).toBeNull();
     expect(screen.queryByText('83')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Register again' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 });

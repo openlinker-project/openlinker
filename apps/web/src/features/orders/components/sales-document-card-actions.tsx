@@ -4,9 +4,9 @@
  * The action row of the shared sales document card. WHICH actions exist is the
  * resolver's decision (the same one the bench reads); this component runs the
  * ones whose flow lives in a hook or a host handler and offers nothing it cannot
- * run. Email stays the existing `SendDocumentEmail` control below the card (it
- * owns its own recipient, history and permission), so the `email` actions are not
- * drawn here.
+ * run. Email is drawn only when the host passes a handler; the panel's moves focus
+ * to the existing `SendDocumentEmail` control (it owns its own recipient,
+ * history and permission).
  *
  * @module apps/web/src/features/orders/components
  */
@@ -84,9 +84,11 @@ export function SalesDocumentCardActions(props: SalesDocumentCardActionsProps): 
   const overflow: CardOverflowAction[] = [];
   for (const action of state.actions) {
     const handler = run[action.id];
-    // Email is the existing control below the card; an action with no flow behind
-    // it is never drawn, so nothing here can promise what it cannot do.
-    if (handler === undefined || action.id === 'email' || action.id === 'emailAgain') continue;
+    // An action with no flow behind it is never drawn, so nothing here can
+    // promise what it cannot do. Email has none of its own: the host's handler
+    // moves focus to the existing `SendDocumentEmail` control, which owns the
+    // recipient, the history and the permission.
+    if (handler === undefined) continue;
     // The KSeF FA(3) preview is the plugin's own section, not a download.
     if (action.id === 'view' && props.platformType === 'ksef') continue;
     const label = copy[action.id];

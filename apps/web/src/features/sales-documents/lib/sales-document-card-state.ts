@@ -284,9 +284,9 @@ function panelActions(
       if (admin) out.push(act('openConnection', 'default', true));
       break;
     case 'doubt':
-      // Only a fiscal receipt has a provider check on main; an invoice in doubt
-      // keeps its two-step notice, so the action is offered for receipts alone.
-      if (input.kind === 'fiscal-receipt') out.push(act('checkProvider', 'primary'));
+      // A receipt has a provider lookup; for an invoice the action walks the
+      // operator through the check. Either way it is the way out of the doubt.
+      out.push(act('checkProvider', 'primary'));
       break;
     case 'blocked':
       out.push(act('openProduct', 'primary'), act('issueAgain'));
