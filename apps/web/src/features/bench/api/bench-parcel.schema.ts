@@ -173,6 +173,7 @@ export const benchParcelSchema = z.object({
     .transform((value) => value ?? null),
   closedAt: nullableString,
   packedByUserId: nullableString,
+  packedByName: nullableString,
   assignedToUserId: nullableString,
   invoicePrintedAt: nullableString,
   labelPrintedAt: nullableString,
@@ -508,6 +509,7 @@ export const benchPackedTodayListSchema = z.object({
         parcelTotal: z.number(),
         closedAt: z.string(),
         packedByUserId: nullableString,
+        mine: z.boolean().nullish().transform((value) => value ?? false),
       })
     )
     .nullish()
@@ -523,6 +525,7 @@ export const benchMetricsSchema = z.object({
   packedToday: z.number(),
   packedYesterday: z.number(),
   toPackAllBenches: z.number(),
+  packedTodayByViewer: z.number().nullish().transform((value) => value ?? 0),
 });
 
 export function parseBenchMetrics(payload: unknown): BenchMetrics {

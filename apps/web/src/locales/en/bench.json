@@ -18,7 +18,9 @@
       }
     },
     "packedTodayEveryone": "Packed today, everyone",
-    "packedTodayEveryoneDetail": "Parcels packed today at every bench"
+    "packedTodayEveryoneDetail": "Parcels packed today at every bench",
+    "packedTodayMine": "Yours today",
+    "packedTodayMineDetail": "Parcels you packed today"
   },
   "documents": {
     "labelReady": "Label from {carrier} is ready"
@@ -729,6 +731,7 @@
       "slipNote": "with the buyer message at the bottom",
       "slipRow": "Packing slip without prices",
       "sub": "{units} units · {time}",
+      "subBy": "{units} units · packed by {name} · {time}",
       "tasks": "Your part",
       "titleGift": "Label on, priceless slip in",
       "toast": "Parcel {ref} is ready.",
@@ -919,6 +922,7 @@
   "work": {
     "emptyIdle": {
       "body": "Every parcel routed to this bench has been packed. New work turns up here on its own - you do not need to refresh, and you can stay signed in.",
+      "packedToday": "Packed today on all benches: {n}",
       "reassurance": "Work is reaching this bench normally.",
       "title": "Nothing to pack right now"
     },

@@ -19,8 +19,9 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 
 import { Alert } from '../../../shared/ui/alert';
-import { useIsAdmin } from '../../../shared/auth/use-permission';
-import { useMessages } from '../../../shared/i18n';
+import { useIsAdmin, usePermission } from '../../../shared/auth/use-permission';
+import { useBenchMetricsQuery } from '../hooks/use-bench-activity-query';
+import { interpolate, useMessages } from '../../../shared/i18n';
 
 export interface BenchWorkEmptyProps {
   /**
@@ -38,6 +39,8 @@ export interface BenchWorkEmptyProps {
 export function BenchWorkEmpty({ routingReady, reason = null }: BenchWorkEmptyProps): ReactElement {
   const isAdmin = useIsAdmin();
   const copy = useMessages('bench').work;
+  const staff = usePermission('orders:write');
+  const metrics = useBenchMetricsQuery({ enabled: staff });
 
   if (routingReady) {
     return (
@@ -47,6 +50,11 @@ export function BenchWorkEmpty({ routingReady, reason = null }: BenchWorkEmptyPr
         {/* Says the pipe is healthy, which is the fact that distinguishes this
             screen from the other one. Without it the two read alike. */}
         <p className="bench-work-empty__note">{copy.emptyIdle.reassurance}</p>
+        {staff && metrics.data !== undefined ? (
+          <p className="bench-work-empty__note" data-testid="bench-empty-packed-today">
+            {interpolate(copy.emptyIdle.packedToday, { n: metrics.data.packedToday })}
+          </p>
+        ) : null}
       </div>
     );
   }

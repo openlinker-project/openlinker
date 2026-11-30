@@ -150,6 +150,12 @@ describe('BenchClosed task rows (#4357)', () => {
     expect(await screen.findByText(/1 of 2 accepted/i)).toBeInTheDocument();
   });
 
+  it('should name who packed the box in the sub line (#4372)', async () => {
+    mount(parcel({ packedByName: 'Tomasz N.' }), documents());
+
+    expect(await screen.findByText(/packed by Tomasz N\./i)).toBeInTheDocument();
+  });
+
   it('should print the label through the work-scoped route', async () => {
     const { downloadLabel } = mount(parcel(), documents());
 

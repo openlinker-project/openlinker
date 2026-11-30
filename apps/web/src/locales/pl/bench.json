@@ -18,7 +18,9 @@
       }
     },
     "packedTodayEveryone": "Spakowane dziś, wszyscy",
-    "packedTodayEveryoneDetail": "Paczki spakowane dziś na wszystkich stanowiskach"
+    "packedTodayEveryoneDetail": "Paczki spakowane dziś na wszystkich stanowiskach",
+    "packedTodayMine": "Twoje dziś",
+    "packedTodayMineDetail": "Paczki, które dziś spakowałeś Ty"
   },
   "documents": {
     "labelReady": "Etykieta od {carrier} jest gotowa"
@@ -743,6 +745,7 @@
       "slipNote": "z wiadomością od kupującego na dole",
       "slipRow": "List przewozowy bez cen",
       "sub": "{units} szt. · {time}",
+      "subBy": "{units} szt. · spakował {name} · {time}",
       "tasks": "Twoje zadania",
       "titleGift": "Naklej etykietę, włóż list bez cen",
       "toast": "Paczka {ref} jest gotowa.",
@@ -933,6 +936,7 @@
   "work": {
     "emptyIdle": {
       "body": "Każda paczka skierowana na to stanowisko została spakowana. Nowa praca pojawi się tu sama - nie trzeba odświeżać, a sesja może pozostać aktywna.",
+      "packedToday": "Spakowane dziś na wszystkich stanowiskach: {n}",
       "reassurance": "Praca dociera na to stanowisko normalnie.",
       "title": "Teraz nie ma nic do spakowania"
     },

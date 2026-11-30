@@ -27,7 +27,12 @@ const USER = {
 function mount(staff: boolean, connectivity: BenchConnectivity = 'ok') {
   const getMetrics = vi
     .fn()
-    .mockResolvedValue({ packedToday: 23, packedYesterday: 20, toPackAllBenches: 4 });
+    .mockResolvedValue({
+      packedToday: 23,
+      packedYesterday: 20,
+      toPackAllBenches: 4,
+      packedTodayByViewer: 9,
+    });
   const result = renderWithProviders(
     <BenchReachabilityContext.Provider
       value={{
@@ -55,11 +60,11 @@ describe('BenchTopbarStatus (#4342)', () => {
     );
   });
 
-  it('never reads or shows the install-wide count for a packer', async () => {
-    const { getMetrics } = mount(false);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+  it('shows a packer only their own count, never the install-wide one (#4372)', async () => {
+    mount(false);
+
+    expect(await screen.findByTestId('bench-topbar-count-mine')).toHaveTextContent('Yours today 9');
     expect(screen.queryByTestId('bench-topbar-count')).not.toBeInTheDocument();
-    expect(getMetrics).not.toHaveBeenCalled();
   });
 
   it.each([

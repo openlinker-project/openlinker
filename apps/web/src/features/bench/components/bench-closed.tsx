@@ -333,7 +333,11 @@ export function BenchClosed({
             {completed ? copy.eyebrowDone : copy.eyebrow}
           </p>
           <h2 id="bench-closed-title">{title}</h2>
-          <p className="bench-closed__sub">{interpolate(copy.sub, { units, time: closedAt })}</p>
+          <p className="bench-closed__sub">
+            {parcel.packedByName == null
+              ? interpolate(copy.sub, { units, time: closedAt })
+              : interpolate(copy.subBy, { units, name: parcel.packedByName, time: closedAt })}
+          </p>
         </div>
         <div className="bench-labslot">
           {label?.state === 'pending' ? (

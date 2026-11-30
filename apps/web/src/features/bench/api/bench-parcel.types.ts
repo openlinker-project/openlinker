@@ -182,6 +182,8 @@ export interface BenchParcel {
   /** When the last verification shut the box, or `null` while it is open. */
   readonly closedAt: string | null;
   readonly packedByUserId: string | null;
+  /** The packer's display name (#4372). Optional for fixtures; `null` when unknown. */
+  readonly packedByName?: string | null;
   /**
    * Who this parcel is assigned to, or `null` for the unassigned pool.
    *
@@ -573,6 +575,8 @@ export interface BenchPackedTodayRow {
   readonly parcelTotal: number;
   readonly closedAt: string;
   readonly packedByUserId: string | null;
+  /** The calling user packed it (#4372). */
+  readonly mine?: boolean;
 }
 
 export interface BenchPackedTodayList {
@@ -585,6 +589,8 @@ export interface BenchMetrics {
   readonly packedToday: number;
   readonly packedYesterday: number;
   readonly toPackAllBenches: number;
+  /** Parcels the calling user packed today (#4372). */
+  readonly packedTodayByViewer?: number;
 }
 
 // ── Change size (#3655, backend #3654) ──────────────────────────────────────

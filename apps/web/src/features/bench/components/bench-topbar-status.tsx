@@ -60,11 +60,16 @@ function BenchSoundButton(): ReactElement {
 
 export function BenchTopbarStatus({ staff }: BenchTopbarStatusProps): ReactElement {
   const copy = useMessages('bench').connectivity;
-  const metrics = useBenchMetricsQuery({ enabled: staff });
+  const metrics = useBenchMetricsQuery({ enabled: true });
 
   return (
     <>
       <BenchConnectivityIndicator />
+      {!staff && metrics.data !== undefined ? (
+        <span className="bench-topbar-count" data-testid="bench-topbar-count-mine" title={copy.packedTodayMineDetail}>
+          {copy.packedTodayMine} <b>{metrics.data.packedTodayByViewer ?? 0}</b>
+        </span>
+      ) : null}
       {staff && metrics.data !== undefined ? (
         <span
           className="bench-topbar-count"
