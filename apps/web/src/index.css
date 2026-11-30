@@ -33989,25 +33989,17 @@ legend.analytics-settings-dialog__label {
   overflow-y: auto;
 }
 
-/* ── Bench connectivity readout (#3422, moved by #3653) ──────────────────
- * The bench carries the application's own topbar since #3653; this readout is
- * the one part of the old bench-only topbar no other page has. Colour is never
- * the only signal: the dot is always paired with its own word, per the rule
- * that also governs `StatusBadge`. The middle tone is NOT "hardware" - see
- * `bench-connectivity-indicator.tsx`. */
-.bench-status {
-  display: flex;
-  justify-content: flex-end;
-  padding: var(--space-3) var(--space-5) 0;
-  background: var(--bg-canvas);
-}
-
+/* ── Bench connectivity readout (#3422, moved by #3653, restyled by #4342) ──
+ * Lives in the shared topbar's `beforeProfile` slot. Colour is never the only
+ * signal: the dot is always paired with its own word. The middle tone is NOT
+ * "hardware" - see `bench-connectivity-indicator.tsx`. The healthy state is
+ * quiet and only on wide bars; a refusal is always shown. */
 .bench-conn {
   align-items: center;
   display: inline-flex;
-  gap: var(--space-2);
-  font-size: 0.8125rem;
-  color: var(--text-secondary);
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--text-muted);
   white-space: nowrap;
 }
 
@@ -34017,6 +34009,10 @@ legend.analytics-settings-dialog__label {
   height: 8px;
   width: 8px;
   background: var(--status-success);
+}
+
+.bench-conn__short {
+  display: none;
 }
 
 .bench-conn--server-unreachable .bench-conn__dot {
@@ -34029,12 +34025,84 @@ legend.analytics-settings-dialog__label {
 
 /* The label carries the tone too, so the state survives a monochrome screen
    and a colour-blind reader. */
-.bench-conn--server-unreachable .bench-conn__label {
-  color: var(--status-warning);
+.bench-conn--server-unreachable {
+  color: var(--status-warning-text, var(--text-primary));
 }
 
-.bench-conn--link-down .bench-conn__label {
-  color: var(--status-error);
+.bench-conn--link-down {
+  color: var(--status-error-fg);
+  font-weight: 600;
+}
+
+.bench-conn--link-down .bench-conn__dot {
+  animation: bench-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes bench-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bench-conn--link-down .bench-conn__dot {
+    animation: none;
+  }
+}
+
+.bench-topbar-count {
+  font-size: 13px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.bench-topbar-count b {
+  font: 600 14px var(--font-mono);
+  color: var(--text-primary);
+}
+
+/* Desk and wide only: the quiet "all working" and the count. */
+@media (max-width: 1023.98px) {
+  .bench-conn--ok,
+  .bench-topbar-count {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .bench-conn__label {
+    display: none;
+  }
+  .bench-conn__short {
+    display: inline;
+  }
+}
+
+/* The crumb group as a button (the bench's way back, #4343). */
+.shell-crumbs__link {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  height: auto;
+  font: inherit;
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  box-shadow: none;
+  border-radius: 0;
+  letter-spacing: normal;
+  display: inline;
+}
+
+.shell-crumbs__link:hover {
+  color: var(--text-primary);
+  background: transparent;
 }
 
 /* `.order-head__ref` — the one value on the strip the mockup lifts, and only
@@ -46507,3 +46575,36 @@ button.followers-count:focus-visible {
 .release-card__fold[data-open='false'] .release-card__fold-inner { visibility: hidden; transition: visibility 0s linear 280ms; }
 :is(.release-panel, .whats-new__setup) .release-card .release-card__toggle:not(.release-card__toggle--static) { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .release-card__fold, .release-card__chevron { transition: none; } }
+
+/* ── Pack bench v7 (#4340) ── */
+/* The way back, in the shared topbar's `afterBrand` slot (#4343). */
+.bench-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px 0 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--border-default);
+  border: 0;
+  flex: none;
+  letter-spacing: normal;
+  cursor: pointer;
+}
+
+.bench-back:hover {
+  background: var(--bg-surface-hover);
+}
+
+@media (max-width: 640px) {
+  .bench-back__label {
+    display: none;
+  }
+  .bench-back {
+    padding: 0 8px;
+  }
+}

@@ -87,6 +87,7 @@ import type { BenchParcel, BenchParcelLine } from '../api/bench-parcel.types';
 import { usePermission } from '../../../shared/auth/use-permission';
 import { useBenchInteractive } from '../hooks/use-bench-interactive';
 import { useBenchParcelQuery } from '../hooks/use-bench-parcel-query';
+import { useBenchOpenBoxPublisher } from '../hooks/bench-open-box-context';
 import { useBenchLayout } from '../hooks/use-bench-layout';
 import { useBenchPresenceQuery } from '../hooks/use-bench-presence';
 import { isUnreachableFailure, useBenchReachability } from '../hooks/use-bench-reachability';
@@ -263,6 +264,25 @@ export function BenchParcelView({
   const parcel = query.data;
   const closed = parcel !== undefined && isParcelClosed(parcel);
   const refused = parcel !== undefined && parcel.refusal !== null;
+
+  // #4343: tell the layout's leave confirm which box is open. Withdrawn when the
+  // box closes or is refused (held / cancelled) and on unmount; leaving then
+  // needs no question.
+  const publishOpenBox = useBenchOpenBoxPublisher();
+  const openReference = parcel !== undefined && !closed && !refused ? parcel.orderReference : null;
+  const openVerified =
+    parcel?.lines.reduce((sum, line) => sum + line.verifiedQuantity, 0) ?? 0;
+  const openTotal = parcel?.lines.reduce((sum, line) => sum + line.requiredQuantity, 0) ?? 0;
+  useEffect(() => {
+    publishOpenBox(
+      openReference === null
+        ? null
+        : { reference: openReference, verified: openVerified, total: openTotal }
+    );
+    return () => {
+      publishOpenBox(null);
+    };
+  }, [publishOpenBox, openReference, openVerified, openTotal]);
 
   // D4/D21. Compared against the PREVIOUS read rather than against a flag, so a
   // box that was already refused when it opened shows D2's screen and never an

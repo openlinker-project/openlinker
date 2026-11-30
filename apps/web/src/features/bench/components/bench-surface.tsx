@@ -16,8 +16,10 @@ import { resolveBenchIdleTimeoutMs, useBenchIdentity } from '../hooks/use-bench-
 import { BenchInteractiveContext } from '../hooks/use-bench-interactive';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { BenchIdentityOverlay } from './bench-identity-overlay';
-import { BenchConnectivityIndicator } from './bench-connectivity-indicator';
-import { BenchReachabilityContext } from '../hooks/bench-reachability-context';
+import {
+  BenchReachabilityContext,
+  useBenchReachabilityContext,
+} from '../hooks/bench-reachability-context';
 import { useBenchReachability } from '../hooks/use-bench-reachability';
 
 export interface BenchSurfaceProps {
@@ -45,16 +47,14 @@ export function BenchSurface({ children, idleTimeoutMs }: BenchSurfaceProps): Re
   // #3407/#3422 - held HERE, above both the connectivity readout that reads it
   // and the parcel pane that reports into it. See `bench-reachability-context.ts` for
   // why a second call of the hook would be inert rather than merely redundant.
-  const reachability = useBenchReachability();
+  // The layout holds it when there is one (the topbar reads it too); a surface
+  // mounted on its own keeps the pre-#4342 behaviour of holding its own.
+  const ownReachability = useBenchReachability();
+  const reachability = useBenchReachabilityContext() ?? ownReachability;
 
   return (
     <BenchReachabilityContext.Provider value={reachability}>
     <div className="bench">
-      {/* The app's own topbar sits above this (`BenchAppLayout`); what stays
-          bench-owned is only the connectivity readout, which no other page has. */}
-      <div className="bench-status">
-        <BenchConnectivityIndicator />
-      </div>
       {/* #3408 (epic #3401). Advisory only — see `use-bench-identity.ts`'s
           "does not add a fourth state" docblock. Any activity dismisses it
           via `useIdleTimeout`'s own onActivity handler, which is what makes

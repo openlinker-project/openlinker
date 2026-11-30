@@ -63,18 +63,41 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { useSession } from '../../shared/auth/use-session';
 import { useMessages } from '../../shared/i18n';
 import { useDensity } from '../../shared/ui/density-toggle';
+import { DropdownMenuItem } from '../../shared/ui/dropdown-menu';
 import { useToast } from '../../shared/ui/toast-provider';
 import { ShellTopbar } from '../app-shell';
 import { CommandPaletteProvider } from '../command-palette-provider';
 import { navRoleOf } from '../nav-registry';
+import {
+  BenchBackButton,
+  BenchOpenBoxProvider,
+  BenchReachabilityProvider,
+  BenchTopbarStatus,
+  useBenchLeave,
+} from '../../features/bench';
 
 export function BenchAppLayout({ children }: PropsWithChildren): ReactElement {
+  // Both providers sit ABOVE the layout's own hooks: the leave confirm reads the
+  // open box and the topbar status reads reachability, and the parcel pane
+  // beneath publishes into both without being lifted or remounted.
+  return (
+    <BenchOpenBoxProvider>
+      <BenchReachabilityProvider>
+        <BenchAppLayoutInner>{children}</BenchAppLayoutInner>
+      </BenchReachabilityProvider>
+    </BenchOpenBoxProvider>
+  );
+}
+
+function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
   const { session, clearSession } = useSession();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { showToast } = useToast();
   const copy = useMessages('app');
+  const benchCopy = useMessages('bench');
   useDensity();
+  const leave = useBenchLeave();
 
   const handleLogout = useCallback((): void => {
     void (async (): Promise<void> => {
@@ -102,18 +125,37 @@ export function BenchAppLayout({ children }: PropsWithChildren): ReactElement {
   const role = navRoleOf(session);
   const showSearch = role !== undefined && role !== 'packer';
 
+  // Never for a packer, and never under the idle lock (anonymous, so `role` is
+  // undefined): the session is cleared there and a link out would bounce a
+  // half-verified parcel to /login (ADR-089).
+  const staff = role !== undefined && role !== 'packer';
+  const status = <BenchTopbarStatus staff={staff} />;
+  const slots = {
+    beforeProfile: status,
+    afterBrand: staff ? <BenchBackButton onLeave={leave.requestLeave} /> : null,
+    onGroup: staff ? leave.requestLeave : undefined,
+    menuExtra: staff
+      ? (): ReactElement => (
+          <DropdownMenuItem onSelect={leave.requestLeave}>{benchCopy.leave.back}</DropdownMenuItem>
+        )
+      : undefined,
+  };
+
   return (
-    <div className="shell shell--no-sidebar shell--bench">
-      <div className="shell-main">
-        {showSearch ? (
-          <CommandPaletteProvider>
-            <ShellTopbar showBrand onLogout={handleLogout} />
-          </CommandPaletteProvider>
-        ) : (
-          <ShellTopbar showBrand showSearch={false} onLogout={handleLogout} />
-        )}
-        <main className="shell-content shell-content--flush">{children}</main>
+    <>
+      <div className="shell shell--no-sidebar shell--bench">
+        <div className="shell-main">
+          {showSearch ? (
+            <CommandPaletteProvider>
+              <ShellTopbar showBrand {...slots} onLogout={handleLogout} />
+            </CommandPaletteProvider>
+          ) : (
+            <ShellTopbar showBrand showSearch={false} {...slots} onLogout={handleLogout} />
+          )}
+          <main className="shell-content shell-content--flush">{children}</main>
+        </div>
       </div>
-    </div>
+      {leave.dialog}
+    </>
   );
 }

@@ -77,6 +77,7 @@ export function SidebarNav({
   // being pinned to en-US. `'en'` maps to BCP 47 `'en-GB'` and `'pl'` to
   // `'pl-PL'`, so each language gets its own grouping separators.
   const numberFormatter = useNumberFormat();
+  const location = useLocation();
   const formatCount = (value: number | null): string | null =>
     value === null ? null : numberFormatter.format(value);
   // Shared render for a greyed-out, non-clickable nav item (planned items and
@@ -122,6 +123,9 @@ export function SidebarNav({
                     <li key={item.label}>
                       <NavLink
                         to={item.to}
+                        // The bench's way back needs to know where the user
+                        // came from (#4343); no other entry carries state.
+                        state={item.to === '/bench' ? { from: `${location.pathname}${location.search}` } : undefined}
                         end={item.end}
                         onClick={onNavigate}
                         className={({ isActive }) =>
@@ -228,9 +232,11 @@ interface UserChipProps {
   email?: string | null;
   onLogout: () => void;
   username: string;
+  /** Items a page adds above "Sign out"; `close` shuts the menu (#4342). */
+  menuExtra?: (close: () => void) => ReactNode;
 }
 
-function UserChip({ email, onLogout, username }: UserChipProps): ReactElement {
+function UserChip({ email, onLogout, username, menuExtra }: UserChipProps): ReactElement {
   const copy = useMessages('app').userMenu;
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -281,6 +287,14 @@ function UserChip({ email, onLogout, username }: UserChipProps): ReactElement {
           <div className="shell-user-chip__menu-section-label">{copy.fontSize}</div>
           <FontSizeToggle />
         </div>
+        {menuExtra ? (
+          <>
+            <DropdownMenuSeparator />
+            {menuExtra(() => {
+              setOpen(false);
+            })}
+          </>
+        ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onLogout}>{copy.signOut}</DropdownMenuItem>
       </DropdownMenuAnimatedContent>
@@ -311,6 +325,21 @@ export interface ShellTopbarProps {
    * this bar and must not reach the release center (a packer has no access).
    */
   readonly alerts?: ReactNode;
+  /**
+   * Content right after the brand, before the crumbs: a way back or a context
+   * switch (#4342). Pages pass what is theirs into named slots; they never
+   * fork the bar.
+   */
+  readonly afterBrand?: ReactNode;
+  /**
+   * Live status for the current page, right before the profile chip. The
+   * generalised form of `alerts`, which stays as an alias.
+   */
+  readonly beforeProfile?: ReactNode;
+  /** Items the page adds to the account menu, above "Sign out". */
+  readonly menuExtra?: (close: () => void) => ReactNode;
+  /** Makes the crumb group a button (the bench's way back, #4343). */
+  readonly onGroup?: () => void;
   readonly onLogout: () => void;
 }
 
@@ -325,6 +354,10 @@ export function ShellTopbar({
   showBrand = false,
   showSearch = true,
   alerts = null,
+  afterBrand = null,
+  beforeProfile = null,
+  menuExtra,
+  onGroup,
   onLogout,
 }: ShellTopbarProps): ReactElement {
   const { session } = useSession();
@@ -350,8 +383,16 @@ export function ShellTopbar({
           the bar, above the sidebar; CSS shows this copy only there. */}
       {showBrand ? <SidebarBrand /> : <SidebarBrand className="shell-brand--wide" />}
 
+      {afterBrand}
+
       <nav aria-label={copy.shell.breadcrumb} className="shell-crumbs">
-        <span className="shell-crumbs__group">{crumbs.group}</span>
+        {onGroup ? (
+          <button type="button" className="shell-crumbs__group shell-crumbs__link" onClick={onGroup}>
+            {crumbs.group}
+          </button>
+        ) : (
+          <span className="shell-crumbs__group">{crumbs.group}</span>
+        )}
         {crumbs.title ? (
           <>
             <span className="shell-crumbs__sep" aria-hidden="true">
@@ -367,8 +408,11 @@ export function ShellTopbar({
       <div className="shell-topbar__spacer" />
 
       {alerts}
+      {beforeProfile}
 
-      {username ? <UserChip username={username} email={email} onLogout={onLogout} /> : null}
+      {username ? (
+        <UserChip username={username} email={email} onLogout={onLogout} menuExtra={menuExtra} />
+      ) : null}
     </header>
   );
 }

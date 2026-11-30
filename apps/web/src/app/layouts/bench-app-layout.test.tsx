@@ -8,6 +8,7 @@
  *
  * @module app/layouts
  */
+import { useEffect, type ReactElement } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -18,6 +19,7 @@ import { BenchAppLayout } from './bench-app-layout';
 import { SessionProvider } from '../../shared/auth/session-provider';
 import type { SessionAdapter } from '../../shared/auth/session-adapter';
 import { ANONYMOUS_SESSION, type Session, type SessionUser } from '../../shared/auth/session.types';
+import { useBenchOpenBoxPublisher } from '../../features/bench/hooks/bench-open-box-context';
 import { ToastProvider } from '../../shared/ui/toast-provider';
 import { ApiClientProvider } from '../api/api-client-provider';
 import { ThemeProvider } from '../../shared/theme/theme-provider';
@@ -36,7 +38,11 @@ const PACKER: SessionUser = {
   analyticsConsent: true,
 };
 
-function renderBench(adapter: SessionAdapter): ReturnType<typeof render> {
+function renderBench(
+  adapter: SessionAdapter,
+  body: ReactElement = <div data-testid="bench-body-stub">bench</div>,
+  entry: { pathname: string; state?: unknown } = { pathname: '/bench' }
+): ReturnType<typeof render> {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter(
     [
@@ -45,15 +51,17 @@ function renderBench(adapter: SessionAdapter): ReturnType<typeof render> {
         handle: benchCrumb,
         element: (
           <BenchAppLayout>
-            <div data-testid="bench-body-stub">bench</div>
+            {body}
             <Outlet />
           </BenchAppLayout>
         ),
       },
       { path: '/login', element: <p>Login page</p> },
+      { path: '/orders', element: <p>Orders page</p> },
+      { path: '/customers', element: <p>Customers page</p> },
       { path: '/change-password', element: <p>Change password page</p> },
     ],
-    { initialEntries: ['/bench'] }
+    { initialEntries: [entry] }
   );
 
   return render(
@@ -168,5 +176,73 @@ describe('BenchAppLayout (#3653)', () => {
 
     expect(await screen.findByText('Login page')).toBeInTheDocument();
     expect(screen.queryByTestId('bench-body-stub')).not.toBeInTheDocument();
+  });
+
+  describe('the way back for staff (#4343, ADR-089)', () => {
+    const OPERATOR: SessionUser = { ...PACKER, id: 'u2', username: 'op', role: 'operator' };
+
+    function OpenBox(): ReactElement {
+      const publish = useBenchOpenBoxPublisher();
+      useEffect(() => {
+        publish({ reference: 'OL-4471', verified: 1, total: 3 });
+      }, [publish]);
+      return <div data-testid="bench-body-stub">box</div>;
+    }
+
+    it('offers a packer no way back', async () => {
+      renderWithUser(PACKER);
+
+      await screen.findByRole('button', { name: /Account menu for/i });
+      expect(screen.queryByTestId('bench-back')).not.toBeInTheDocument();
+    });
+
+    it('offers staff a back button that goes to /orders with no entry page and no box open', async () => {
+      const user = userEvent.setup();
+      renderWithUser(OPERATOR);
+
+      await user.click(await screen.findByTestId('bench-back'));
+
+      expect(await screen.findByText('Orders page')).toBeInTheDocument();
+    });
+
+    it('goes back to the page the user came from', async () => {
+      const user = userEvent.setup();
+      renderBench(createAuthenticatedSessionAdapter(OPERATOR), undefined, {
+        pathname: '/bench',
+        state: { from: '/customers' },
+      });
+
+      await user.click(await screen.findByTestId('bench-back'));
+
+      expect(await screen.findByText('Customers page')).toBeInTheDocument();
+    });
+
+    it('asks first when a box is open, names the parcel and keeps the box on Stay', async () => {
+      const user = userEvent.setup();
+      renderBench(createAuthenticatedSessionAdapter(OPERATOR), <OpenBox />);
+
+      await user.click(await screen.findByTestId('bench-back'));
+
+      expect(await screen.findByText('Leave the bench?')).toBeInTheDocument();
+      expect(screen.getByText(/Parcel OL-4471 stays open\. The 1 of 3 units/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Stay' }));
+      expect(screen.queryByText('Orders page')).not.toBeInTheDocument();
+    });
+
+    it('is not offered under the idle lock', async () => {
+      renderBench({
+        async getSession(): Promise<Session> {
+          return ANONYMOUS_SESSION;
+        },
+        async getAccessToken(): Promise<string | null> {
+          return null;
+        },
+        async persistSession(): Promise<void> {},
+        async clearSession(): Promise<void> {},
+      });
+
+      await screen.findByTestId('bench-body-stub');
+      expect(screen.queryByTestId('bench-back')).not.toBeInTheDocument();
+    });
   });
 });

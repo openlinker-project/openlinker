@@ -77,3 +77,11 @@ export type { BenchParcel, BenchParcelLine } from './api/bench-parcel.types';
 // its hooks, and the mutation already invalidates the whole feature), and the
 // scanner's pure rules (the hook is the seam; a second consumer of the raw
 // thresholds would be a second scan-versus-typing rule).
+
+// #4342 - the topbar's slot content and the instance it shares with the surface.
+export { BenchTopbarStatus } from './components/bench-topbar-status';
+export { BenchReachabilityProvider } from './components/bench-reachability-provider';
+
+// #4343 - the staff way back, and the open-box fact it quotes.
+export { BenchBackButton, useBenchLeave } from './components/bench-leave-button';
+export { BenchOpenBoxProvider } from './hooks/bench-open-box-context';

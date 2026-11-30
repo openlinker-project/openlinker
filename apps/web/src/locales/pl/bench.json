@@ -3,17 +3,22 @@
     "connectivity": {
       "linkDown": {
         "detail": "Ten terminal nie ma sieci. Nic, co zostało już policzone, nie przepada, a nowe skany są odrzucane, dopóki sieć nie wróci.",
-        "label": "Brak połączenia"
+        "label": "Brak sieci · skany wstrzymane",
+        "short": "Brak sieci"
       },
       "ok": {
         "detail": "Stanowisko łączy się z OpenLinker.",
-        "label": "Wszystko działa"
+        "label": "Wszystko działa",
+        "short": "Wszystko działa"
       },
       "serverUnreachable": {
         "detail": "Sieć na tym stanowisku działa - to OpenLinker nie odpowiada. Nic, co zostało już policzone, nie przepada. Problem zniknie sam; jeśli nie, powiedz osobie, która opiekuje się OpenLinker.",
-        "label": "OpenLinker nie odpowiada"
+        "label": "System nie odpowiada · skany wstrzymane",
+        "short": "Serwer milczy"
       }
-    }
+    },
+    "packedTodayEveryone": "Spakowane dziś, wszyscy",
+    "packedTodayEveryoneDetail": "Paczki spakowane dziś na wszystkich stanowiskach"
   },
   "documents": {
     "labelReady": "Etykieta od {carrier} jest gotowa"
@@ -51,6 +56,14 @@
     "shopShipsBody": "Zamknij karton i odłóż go do paczek sklepu.",
     "shopShipsTitle": "{method} - zamówienia wysyła {shop}",
     "shopShipsTitleNoShop": "{method} - zamówienia wysyła sklep"
+  },
+  "leave": {
+    "back": "Wróć do panelu",
+    "backAria": "Wróć do panelu OpenLinkera",
+    "body": "Paczka {reference} zostaje otwarta. Spakowane {verified} z {total} szt. są zapisane i nic nie przepada. Wrócisz do niej z kolejki stanowiska.",
+    "confirm": "Wyjdź do panelu",
+    "stay": "Zostań",
+    "title": "Wyjść ze stanowiska?"
   },
   "page": {
     "lede": "Paczki skierowane na to stanowisko, od najpilniejszej. Zestawy rozpisane są na sztuki, które naprawdę kładziesz do pudełka.",

@@ -3,17 +3,22 @@
     "connectivity": {
       "linkDown": {
         "detail": "This terminal has no network. Nothing already counted is lost, and new scans are turned down until it is back.",
-        "label": "No connection"
+        "label": "No network · scans paused",
+        "short": "No network"
       },
       "ok": {
         "detail": "The bench is talking to OpenLinker.",
-        "label": "All systems"
+        "label": "All working",
+        "short": "All working"
       },
       "serverUnreachable": {
         "detail": "The network at this bench is fine - OpenLinker is not answering. Nothing already counted is lost. This clears by itself; if it does not, tell whoever looks after OpenLinker.",
-        "label": "OpenLinker not answering"
+        "label": "System not answering · scans paused",
+        "short": "Server silent"
       }
-    }
+    },
+    "packedTodayEveryone": "Packed today, everyone",
+    "packedTodayEveryoneDetail": "Parcels packed today at every bench"
   },
   "documents": {
     "labelReady": "Label from {carrier} is ready"
@@ -51,6 +56,14 @@
     "shopShipsBody": "Close the box and put it with the shop’s parcels.",
     "shopShipsTitle": "{shop} ships {method} orders",
     "shopShipsTitleNoShop": "The shop ships {method} orders"
+  },
+  "leave": {
+    "back": "Back to the app",
+    "backAria": "Back to the OpenLinker app",
+    "body": "Parcel {reference} stays open. The {verified} of {total} units packed are saved and nothing is lost. Come back to it from the bench queue.",
+    "confirm": "Go to the app",
+    "stay": "Stay",
+    "title": "Leave the bench?"
   },
   "page": {
     "lede": "Parcels directed to this bench, most urgent first. Bundles are split into the units you really put in the box.",
