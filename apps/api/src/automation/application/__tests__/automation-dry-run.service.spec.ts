@@ -137,6 +137,58 @@ describe('AutomationDryRunService', () => {
     expect(result.verdicts.find((v) => v.isSubject)?.ruleId).toBe(AUTOMATION_DRAFT_RULE_ID);
   });
 
+  describe('previewing an edit (ruleId + draft, #4420)', () => {
+    const draft = {
+      name: 'Edited',
+      trigger: 'order.packed' as const,
+      triggerConfig: {},
+      conditions: [],
+      actions: [LABEL_STEP],
+      effectiveFrom: new Date('2026-01-01'),
+      effectiveTo: null,
+      isActive: true,
+    };
+
+    beforeEach(() => {
+      rules.validateRule.mockReturnValue({ ...draft, definitionHash: 'edited-hash' } as never);
+    });
+
+    it('should take the saved rule id and createdAt, and not collide with its own saved copy', async () => {
+      const saved = rule('rule-1', { actions: [LABEL_STEP], createdAt: new Date('2026-09-01') });
+      rules.getRule.mockResolvedValue(saved);
+      rules.listRulesByTrigger.mockResolvedValue([saved]);
+
+      const result = await service.evaluate({ orderId: 'ol_order_1', ruleId: 'rule-1', draft });
+
+      expect(result.verdicts).toHaveLength(1);
+      const verdict = result.verdicts[0];
+      expect(verdict.ruleId).toBe('rule-1');
+      expect(verdict.isSubject).toBe(true);
+      expect(verdict.ruleName).toBe('Edited');
+      // A paid step alone: replaced, not compared with itself.
+      expect(verdict.blockedBy).toBeNull();
+      expect(verdict.wouldFire).toBe(true);
+    });
+
+    it('should still collide with a genuine sibling', async () => {
+      const saved = rule('rule-1', { actions: [LABEL_STEP] });
+      const sibling = rule('rule-2', { actions: [LABEL_STEP] });
+      rules.getRule.mockResolvedValue(saved);
+      rules.listRulesByTrigger.mockResolvedValue([saved, sibling]);
+
+      const result = await service.evaluate({ orderId: 'ol_order_1', ruleId: 'rule-1', draft });
+
+      expect(result.verdicts.find((v) => v.isSubject)?.blockedBy).not.toBeNull();
+    });
+
+    it('should 404 for an unknown saved rule even when a draft is given', async () => {
+      rules.getRule.mockResolvedValue(null);
+      await expect(
+        service.evaluate({ orderId: 'ol_order_1', ruleId: 'missing', draft }),
+      ).rejects.toBeDefined();
+    });
+  });
+
   it('should waive the retroactivity floor and report the waiver', async () => {
     // The rule was saved AFTER the order was placed. Enforced, the floor would
     // report `fact-precedes-rule` and the operator would learn nothing about

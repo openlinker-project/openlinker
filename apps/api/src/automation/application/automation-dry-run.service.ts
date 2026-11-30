@@ -107,8 +107,11 @@ export class AutomationDryRunService implements IAutomationDryRunService {
     // Every rule scoped to the trigger, plus the subject when it is not one of
     // them (a draft, or a saved rule that is somehow absent from the read).
     const siblings = await this.rules.listRulesByTrigger(subject.trigger);
+    // An EDIT preview (`ruleId` + `draft`, #4420) takes the saved rule's id, so the
+    // draft must REPLACE its saved copy in the sibling list - left in, the rule
+    // would be evaluated twice and a money rule would "collide with itself".
     const rules = siblings.some((rule) => rule.id === subject.id)
-      ? siblings
+      ? siblings.map((rule) => (rule.id === subject.id ? subject : rule))
       : [...siblings, subject];
 
     const evaluation = evaluateAutomationRules({
@@ -191,12 +194,13 @@ export class AutomationDryRunService implements IAutomationDryRunService {
    * why the draft arm needs no validation of its own.
    */
   private async resolveSubject(input: AutomationDryRunInput, now: Date): Promise<AutomationRule> {
+    let saved: AutomationRule | null = null;
     if (input.ruleId !== undefined) {
-      const rule = await this.rules.getRule(input.ruleId);
-      if (rule === null) {
+      saved = await this.rules.getRule(input.ruleId);
+      if (saved === null) {
         throw automationRuleNotFound(input.ruleId);
       }
-      return rule;
+      if (input.draft === undefined) return saved;
     }
     if (input.draft === undefined) {
       // Unreachable through the DTO, whose validator requires exactly one.
@@ -210,7 +214,9 @@ export class AutomationDryRunService implements IAutomationDryRunService {
 
     const validated = this.rules.validateRule(input.draft);
     return new AutomationRule(
-      AUTOMATION_DRAFT_RULE_ID,
+      // An edit keeps the saved rule's identity and creation date, so it is
+      // judged exactly as the saved rule would be (#4420).
+      saved?.id ?? AUTOMATION_DRAFT_RULE_ID,
       validated.name,
       validated.trigger,
       validated.triggerConfig,
@@ -222,11 +228,11 @@ export class AutomationDryRunService implements IAutomationDryRunService {
       validated.effectiveTo,
       null,
       null,
-      // A draft's `createdAt` is now, which is precisely why the floor must be
+      // A NEW draft's `createdAt` is now, which is precisely why the floor must be
       // waived on this path: enforced, it would block a draft against every
       // order that already exists — i.e. against every order an operator could
-      // test with.
-      now,
+      // test with. An edit preview carries the saved rule's real date instead.
+      saved?.createdAt ?? now,
       now
     );
   }

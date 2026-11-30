@@ -548,6 +548,44 @@ describe('Automation API Integration', () => {
     });
   });
 
+  describe('the dry run of an edit (#4420)', () => {
+    it('should accept ruleId and rule together, and 404 an unknown ruleId', async () => {
+      const http = harness.getHttp();
+      const dataSource = harness.getDataSource();
+      const token = await loginAsAdmin(http, dataSource);
+      await seedOrder(dataSource);
+
+      const created = await http
+        .post('/v1/automations')
+        .set('Authorization', `Bearer ${token}`)
+        .send(ruleBody({ isActive: true }))
+        .expect(201);
+
+      const res = await http
+        .post('/v1/automations/evaluate')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          orderId: 'ol_order_dryrun',
+          ruleId: created.body.id,
+          rule: ruleBody({ name: 'Edited name' }),
+        })
+        .expect(200);
+      expect(res.body.verdicts).toHaveLength(1);
+      expect(res.body.verdicts[0].ruleId).toBe(created.body.id);
+      expect(res.body.verdicts[0].ruleName).toBe('Edited name');
+
+      await http
+        .post('/v1/automations/evaluate')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          orderId: 'ol_order_dryrun',
+          ruleId: '8f1c0d2e-0000-4000-8000-000000000000',
+          rule: ruleBody(),
+        })
+        .expect(404);
+    });
+  });
+
   describe('the AC chain: create -> evaluate -> runs', () => {
     it('should walk the whole loop, and say the run log is not recorded yet', async () => {
       const http = harness.getHttp();
