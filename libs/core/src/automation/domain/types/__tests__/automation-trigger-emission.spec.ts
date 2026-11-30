@@ -1,0 +1,31 @@
+/**
+ * Automation Trigger Emission Table Tests (#4410)
+ */
+import { AUTOMATION_TRIGGER_EMITTED, isAutomationTriggerEmitted } from '../automation-trigger-emission.types';
+import { AutomationTriggerValues } from '../automation-trigger.types';
+
+describe('AUTOMATION_TRIGGER_EMITTED', () => {
+  it('should answer for every trigger', () => {
+    expect(Object.keys(AUTOMATION_TRIGGER_EMITTED).sort()).toEqual(
+      [...AutomationTriggerValues].sort(),
+    );
+  });
+
+  it('should mark the six emitted triggers true and the five unbuilt ones false', () => {
+    const emitted = AutomationTriggerValues.filter((t) => AUTOMATION_TRIGGER_EMITTED[t]).sort();
+    expect(emitted).toEqual(
+      [
+        'order.dispatch_deadline_near',
+        'order.document_issued',
+        'order.packed',
+        'order.received',
+        'order.shipped',
+        'return.received',
+      ].sort(),
+    );
+  });
+
+  it('should treat an unrecognised trigger as not emitted', () => {
+    expect(isAutomationTriggerEmitted('order.teleported')).toBe(false);
+  });
+});

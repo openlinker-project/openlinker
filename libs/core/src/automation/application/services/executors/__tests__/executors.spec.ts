@@ -52,9 +52,10 @@ describe('UnavailableActionExecutorService', () => {
     expect(result.unavailableReason).toBe(result.detail);
   });
 
-  it('should name #2339 for both hold actions so an operator can find the work', () => {
-    expect(AUTOMATION_UNAVAILABLE_ACTION_REASONS['place-hold']).toContain('#2339');
-    expect(AUTOMATION_UNAVAILABLE_ACTION_REASONS['release-hold']).toContain('#2339');
+  it('should say the automation step is missing, not the holds, for both hold actions', () => {
+    expect(AUTOMATION_UNAVAILABLE_ACTION_REASONS['place-hold']).toContain('automation step');
+    expect(AUTOMATION_UNAVAILABLE_ACTION_REASONS['release-hold']).toContain('automation step');
+    expect(AUTOMATION_UNAVAILABLE_ACTION_REASONS['place-hold']).not.toContain('#2339');
   });
 });
 

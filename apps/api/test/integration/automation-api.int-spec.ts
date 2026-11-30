@@ -298,6 +298,22 @@ describe('Automation API Integration', () => {
     });
   });
 
+  describe('return trigger conditions (#4410)', () => {
+    it('should refuse a country condition on a return trigger', async () => {
+      const http = harness.getHttp();
+      const token = await loginAsAdmin(http, harness.getDataSource());
+
+      const res = await http
+        .post('/v1/automations')
+        .set('Authorization', `Bearer ${token}`)
+        .send(ruleBody({ trigger: 'return.received', actions: [EMAIL_STEP] }))
+        .expect(400);
+
+      expect(res.body.error).toBe('AutomationIllegalConditionFieldError');
+      expect(res.body.field).toBe('orderCountry');
+    });
+  });
+
   describe('the vocabulary endpoint', () => {
     it('should be the single source of triggers, actions, and the legality matrix', async () => {
       const http = harness.getHttp();
@@ -309,6 +325,16 @@ describe('Automation API Integration', () => {
         .expect(200);
 
       expect(res.body.triggers).toHaveLength(11);
+      // #4410: every trigger says whether anything emits it.
+      expect(
+        res.body.triggers.every((t: { emitted: unknown }) => typeof t.emitted === 'boolean'),
+      ).toBe(true);
+      expect(
+        res.body.triggers.find((t: { value: string }) => t.value === 'order.packed').emitted,
+      ).toBe(true);
+      expect(
+        res.body.triggers.find((t: { value: string }) => t.value === 'return.disposed').emitted,
+      ).toBe(false);
       expect(res.body.actions).toHaveLength(6);
       expect(res.body.stepBounds).toEqual({ min: 1, max: 3 });
       expect(res.body.legalActions['order.packed']['dispatch-shipment']).toBe(true);

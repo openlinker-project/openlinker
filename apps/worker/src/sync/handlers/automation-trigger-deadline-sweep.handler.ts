@@ -2,7 +2,7 @@
  * Automation Deadline Sweep Handler (#2360, Wave-2 spec §5.2)
  *
  * The `deadline-sweep` half of automation v1. T4 `order.dispatch_deadline_near`
- * is its only consumer today; T3 joins it unchanged once `order_holds` lands.
+ * is its only consumer today; T3 joins it (#4413); `order_holds` is built.
  *
  * ## Why the composition lives HERE and not in `libs/core/src/automation`
  *

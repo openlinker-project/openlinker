@@ -28,8 +28,9 @@
  * the trace renders, so an order that cannot answer produces an explanation
  * rather than a silent non-match.
  *
- * `holdReason` is deliberately NOT projected: `order_holds` does not exist yet
- * (#2339), and asserting a reason from a table that does not exist would be a
+ * `holdReason` is NOT projected by this pure function: it lives in
+ * `order_holds`, a row this function cannot read. The caller that knows the
+ * hold supplies it (#4411); asserting a reason it does not hold would be a
  * guess on a fact the T1/T2/T3 rules key on.
  *
  * @module libs/core/src/orders/domain

@@ -28,9 +28,9 @@
  *   and `parcel`, which its own file header documents as not derivable from a
  *   persisted order, and carries no `carrierId` / `serviceId` /
  *   `packagePresetId`. Package presets do not exist anywhere in the tree.
- * - **A5 `place-hold` / A6 `release-hold`** — `order-lifecycle` is a
- *   vocabulary-only leaf. No `order_holds` table, service or token exists.
- *   #2338/#2339 have not landed.
+ * - **A5 `place-hold` / A6 `release-hold`** — `order_holds` and `IOrderHoldService`
+ *   exist and operators place and release holds by hand, but no automation
+ *   step calls them. The missing piece is the step, not the holds.
  *
  * @module libs/core/src/automation/application/services/executors
  * @implements {AutomationActionExecutorPort}

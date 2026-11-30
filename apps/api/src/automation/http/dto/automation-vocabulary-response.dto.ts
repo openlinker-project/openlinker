@@ -23,6 +23,7 @@ import {
   AUTOMATION_ACTION_MIN_STEPS,
   AUTOMATION_LEGAL_ACTIONS,
   AUTOMATION_LEGAL_CONDITION_FIELDS,
+  AUTOMATION_TRIGGER_EMITTED,
   AUTOMATION_TRIGGER_FIRING_MODE,
   AutomationActionValues,
   AutomationAmountComparisonOpValues,
@@ -57,6 +58,10 @@ export class AutomationTriggerVocabularyDto {
     description: 'The single `triggerConfig` key this trigger takes, or null for the parameterless six.',
   })
   configKey!: string | null;
+  @ApiProperty({
+    description: 'Whether anything in this build emits the trigger. A rule on a trigger that is not emitted saves and never runs.',
+  })
+  emitted!: boolean;
   @ApiProperty({ type: [String], description: 'Actions legal for this trigger (§5.4).' })
   legalActions!: string[];
   @ApiProperty({ type: [String], description: 'Condition fields this trigger may be scoped by (§5.5).' })
@@ -101,6 +106,7 @@ export class AutomationVocabularyResponseDto {
       entry.value = trigger;
       entry.firingMode = AUTOMATION_TRIGGER_FIRING_MODE[trigger];
       entry.configKey = TRIGGER_CONFIG_KEY[trigger] ?? null;
+      entry.emitted = AUTOMATION_TRIGGER_EMITTED[trigger];
       entry.legalActions = AutomationActionValues.filter(
         (action) => AUTOMATION_LEGAL_ACTIONS[trigger][action],
       );
