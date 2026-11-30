@@ -425,7 +425,7 @@ export function BenchQueue({
             </button>
           </div>
         ) : nothingAtAll ? (
-          <BenchWorkEmpty routingReady={routingReady} />
+          <BenchWorkEmpty routingReady={routingReady} reason={query.data?.routing.reason ?? null} />
         ) : showLog ? (
           <>
             {groupHead(

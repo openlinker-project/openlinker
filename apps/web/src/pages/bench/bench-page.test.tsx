@@ -111,3 +111,24 @@ describe('BenchPage (#4344)', () => {
     expect(screen.queryByTestId('bench-queue-rail')).not.toBeInTheDocument();
   });
 });
+
+describe('BenchPage access (#4360)', () => {
+  it('should tell a viewer plainly the bench is not for them and read nothing', async () => {
+    const listWork = vi.fn().mockResolvedValue({ works: [], executorName: null, routing: { ready: true, reason: null }, total: 0 });
+    renderWithProviders(<BenchPage />, {
+      apiClient: createMockApiClient({ bench: { listWork } }),
+      sessionAdapter: createAuthenticatedSessionAdapter({
+        id: 'v',
+        username: 'Viewer',
+        email: null,
+        role: 'viewer',
+        permissions: ['bench:read'] as never,
+        analyticsConsent: true,
+      }),
+    });
+
+    expect(await screen.findByTestId('bench-no-access')).toBeInTheDocument();
+    expect(screen.getByText(/packers, operators and administrators/i)).toBeInTheDocument();
+    expect(listWork).not.toHaveBeenCalled();
+  });
+});

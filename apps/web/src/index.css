@@ -48281,3 +48281,6 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-settings__auto small { color: var(--text-muted); font-size: 12.5px; padding-left: 44px; }
 .bench-settings__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
 .bench-settings__foot small { color: var(--text-muted); font-size: 12.5px; }
+.bench-noaccess { display: grid; place-content: center; gap: 8px; min-height: 60vh; text-align: center; padding: 24px; }
+.bench-noaccess h1 { margin: 0; font-size: 28px; }
+.bench-noaccess p { margin: 0; color: var(--text-secondary); font-size: 16px; }

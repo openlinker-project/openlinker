@@ -762,6 +762,10 @@
     "next": "Next:",
     "nextLeft": "{n} lines left",
     "nextPos": "Line {i} of {n}",
+    "noAccess": {
+      "body": "The pack bench is for packers, operators and administrators.",
+      "title": "No access"
+    },
     "nobox": {
       "body": "Pick a parcel from the list or scan an order number.",
       "cancel": "Cancel",
@@ -927,6 +931,7 @@
     "emptyNotSetUpAdmin": {
       "action": "Set up OpenLinker OMS",
       "body": "OpenLinker OMS is not set up or is switched off, so orders are not packed in OpenLinker and nothing will appear at this bench. Set up OMS to start packing here.",
+      "showSupervisor": "Show this screen to a supervisor.",
       "title": "Packing is out of scope"
     },
     "errors": {

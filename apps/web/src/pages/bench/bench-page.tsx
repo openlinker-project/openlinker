@@ -64,6 +64,7 @@ import {
   useBenchStationLayout,
 } from '../../features/bench';
 import { useMessages } from '../../shared/i18n';
+import { AccessGate } from '../../shared/ui/access-gate';
 
 const RAIL_STORAGE_KEY = 'ol.bench.queueRail';
 
@@ -99,7 +100,28 @@ function useQueueRail(): readonly [boolean, () => void] {
   return [rail, toggle] as const;
 }
 
+/**
+ * The route (#4360). A viewer is told plainly the bench is not for them: no bench read is made,
+ * so no queue, parcel or presence request leaves this page for them.
+ */
 export function BenchPage(): ReactElement {
+  const copy = useMessages('bench').stage.noAccess;
+  return (
+    <AccessGate
+      require="bench:write"
+      fallback={
+        <main className="bench-noaccess" data-testid="bench-no-access">
+          <h1>{copy.title}</h1>
+          <p>{copy.body}</p>
+        </main>
+      }
+    >
+      <BenchStation />
+    </AccessGate>
+  );
+}
+
+function BenchStation(): ReactElement {
   // See the module docblock - page state, never a route.
   const benchCopy = useMessages('bench');
   const copy = benchCopy.parcel.mobile;

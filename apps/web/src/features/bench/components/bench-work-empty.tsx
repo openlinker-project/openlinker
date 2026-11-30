@@ -31,9 +31,11 @@ export interface BenchWorkEmptyProps {
    * is the confusion this component exists to remove.
    */
   readonly routingReady: boolean;
+  /** Why not, when it cannot (#4374): `no-oms-connection` or `no-packing-connection`. */
+  readonly reason?: string | null;
 }
 
-export function BenchWorkEmpty({ routingReady }: BenchWorkEmptyProps): ReactElement {
+export function BenchWorkEmpty({ routingReady, reason = null }: BenchWorkEmptyProps): ReactElement {
   const isAdmin = useIsAdmin();
   const copy = useMessages('bench').work;
 
@@ -49,7 +51,25 @@ export function BenchWorkEmpty({ routingReady }: BenchWorkEmptyProps): ReactElem
     );
   }
 
-  if (isAdmin) {
+  // The OMS itself is off (#4374): "packing is switched off", with the setup action for an
+  // admin and a pointer to the supervisor for everyone else.
+  if (reason === 'no-oms-connection') {
+    return (
+      <div className="bench-work-empty" data-testid="bench-work-empty-not-set-up">
+        <h2 className="bench-work-empty__title">{copy.emptyNotSetUpAdmin.title}</h2>
+        <p className="bench-work-empty__body">{copy.emptyNotSetUpAdmin.body}</p>
+        {isAdmin ? (
+          <Link className="button button--primary" to="/settings/packing" data-testid="link-setup-oms">
+            {copy.emptyNotSetUpAdmin.action}
+          </Link>
+        ) : (
+          <p className="bench-work-empty__note">{copy.emptyNotSetUpAdmin.showSupervisor}</p>
+        )}
+      </div>
+    );
+  }
+
+  if (isAdmin && reason !== 'no-packing-connection') {
     return (
       <div className="bench-work-empty" data-testid="bench-work-empty-not-set-up">
         <h2 className="bench-work-empty__title">{copy.emptyNotSetUpAdmin.title}</h2>
@@ -69,9 +89,11 @@ export function BenchWorkEmpty({ routingReady }: BenchWorkEmptyProps): ReactElem
         tone="warning"
         title={copy.emptyNotRouted.remedyTitle}
         action={
-          <Link className="button button--secondary button--sm" to="/settings/packing" data-testid="link-packing-setup">
-            {copy.emptyNotRouted.remedyLink}
-          </Link>
+          isAdmin ? (
+            <Link className="button button--secondary button--sm" to="/settings/packing" data-testid="link-packing-setup">
+              {copy.emptyNotRouted.remedyLink}
+            </Link>
+          ) : undefined
         }
       >
         {copy.emptyNotRouted.remedyBody}

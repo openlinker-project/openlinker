@@ -776,6 +776,10 @@
     "next": "Dalej:",
     "nextLeft": "zostało {n} pozycji",
     "nextPos": "Pozycja {i} z {n}",
+    "noAccess": {
+      "body": "Stanowisko pakowania widzą pakowacz, operator i administrator.",
+      "title": "Brak dostępu"
+    },
     "nobox": {
       "body": "Wybierz paczkę z listy albo zeskanuj numer zamówienia.",
       "cancel": "Anuluj",
@@ -941,6 +945,7 @@
     "emptyNotSetUpAdmin": {
       "action": "Skonfiguruj OpenLinker OMS",
       "body": "OpenLinker OMS nie jest skonfigurowany albo jest wyłączony, więc zamówienia nie są pakowane w OpenLinker i nic nie pojawi się na tym stanowisku. Skonfiguruj OMS, aby zacząć tu pakować.",
+      "showSupervisor": "Pokaż ten ekran kierownikowi.",
       "title": "Pakowanie jest wyłączone"
     },
     "errors": {
