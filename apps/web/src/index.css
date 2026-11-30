@@ -48144,3 +48144,12 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 @media (max-width: 1024px) { .bench-step { min-height: 44px; } }
 .bench-notfound { align-self: flex-start; gap: 6px; font-size: 13px; color: var(--text-secondary); }
 .bench-points { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
+
+.bench-blocker { display: flex; align-items: center; gap: 16px; padding: 20px 22px; border-radius: 16px; background: var(--bg-surface); box-shadow: var(--elev-1); }
+.bench-blocker > svg { flex: none; color: var(--status-warning); }
+.bench-blocker > div { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.bench-blocker h2 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+.bench-blocker p { margin: 0; font-size: 15px; color: var(--text-secondary); }
+.bench-blocker--event > svg { color: var(--text-muted); }
+.bench-blocker--load { justify-content: space-between; }
+.bench-stage.is-blocked { opacity: 0.45; pointer-events: none; }

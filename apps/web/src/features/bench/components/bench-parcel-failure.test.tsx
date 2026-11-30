@@ -583,7 +583,7 @@ describe('bench under failure (#2421)', () => {
         await Promise.resolve();
       });
 
-      const banner = await screen.findByText(/This bench cannot reach OpenLinker/i);
+      const banner = await screen.findByText(/The system is not answering|No connection/i);
       expect(banner).toBeInTheDocument();
       expect(screen.getByText(/nothing you scanned has been lost/i)).toBeInTheDocument();
       // Never "you are offline": one failed request establishes nothing about
@@ -600,7 +600,7 @@ describe('bench under failure (#2421)', () => {
         window.dispatchEvent(new Event('offline'));
         await Promise.resolve();
       });
-      await screen.findByText(/This bench cannot reach OpenLinker/i);
+      await screen.findByText(/The system is not answering|No connection/i);
 
       scan('5901234123457');
 
@@ -620,7 +620,7 @@ describe('bench under failure (#2421)', () => {
         window.dispatchEvent(new Event('offline'));
         await Promise.resolve();
       });
-      await screen.findByText(/This bench cannot reach OpenLinker/i);
+      await screen.findByText(/The system is not answering|No connection/i);
 
       // Shown-and-refused, not hidden: a control that vanishes reads as a
       // missing feature and the packer hunts for it.
@@ -651,7 +651,7 @@ describe('bench under failure (#2421)', () => {
         document.dispatchEvent(new Event('visibilitychange'));
         await Promise.resolve();
       });
-      await screen.findByText(/This bench cannot reach OpenLinker/i);
+      await screen.findByText(/The system is not answering|No connection/i);
 
       fail = false;
       await act(async () => {
@@ -661,7 +661,7 @@ describe('bench under failure (#2421)', () => {
       });
 
       await waitFor(() => {
-        expect(screen.queryByText(/This bench cannot reach OpenLinker/i)).toBeNull();
+        expect(screen.queryByText(/The system is not answering|No connection/i)).toBeNull();
       });
     });
 
@@ -674,7 +674,7 @@ describe('bench under failure (#2421)', () => {
         window.dispatchEvent(new Event('offline'));
         await Promise.resolve();
       });
-      await screen.findByText(/This bench cannot reach OpenLinker/i);
+      await screen.findByText(/The system is not answering|No connection/i);
       scan('5901234123457');
       await screen.findByText(/Not counted - the bench cannot reach/i);
 
@@ -686,7 +686,7 @@ describe('bench under failure (#2421)', () => {
         await Promise.resolve();
       });
       await waitFor(() => {
-        expect(screen.queryByText(/This bench cannot reach OpenLinker/i)).toBeNull();
+        expect(screen.queryByText(/The system is not answering|No connection/i)).toBeNull();
       });
 
       expect(verifyUnit).not.toHaveBeenCalled();

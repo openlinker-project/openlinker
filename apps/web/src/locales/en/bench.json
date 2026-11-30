@@ -629,6 +629,23 @@
       "wrongTitle": "This product is not part of this parcel"
     },
     "back": "Back to the list",
+    "banners": {
+      "linkDownTitle": "No connection",
+      "serverTitle": "The system is not answering",
+      "since": "No connection since {time}.",
+      "lastSaved": "Last saved unit: {name} · {time}"
+    },
+    "blocker": {
+      "heldTitle": "This parcel has just been put on hold",
+      "cancelledTitle": "This order has just been cancelled",
+      "unknownTitle": "This parcel can no longer be packed",
+      "heldInstruction": "Put the box with the held parcels.",
+      "cancelledInstruction": "Cancelled - nothing to pack. Put the products back where you took them from.",
+      "unknownInstruction": "Stop packing and go back to the list.",
+      "body": "Units already packed stay in the parcel history.",
+      "setAside": "Set aside, back to the list",
+      "back": "Back to the list"
+    },
     "box": {
       "confirm": "Confirm",
       "confirmFor": "Confirm by hand: {name}",
@@ -715,11 +732,24 @@
     "confirmHand": "Confirm by hand",
     "copyAria": "Copy {text}",
     "countLeft": "{n} more of the same product, scan each one",
+    "event": {
+      "reassigned": "This parcel now belongs to another packer",
+      "doneElsewhere": "Someone else already marked this parcel as done",
+      "gone": "This parcel is no longer at this bench",
+      "back": "Back to the list"
+    },
     "gift": "Free item · confirm by hand if it has no barcode",
     "inFlight": "in flight {n}",
     "keys": {
       "enter": "Enter",
       "esc": "Esc"
+    },
+    "load": {
+      "loadingTitle": "Opening the parcel",
+      "loadingBody": "One moment.",
+      "errorTitle": "Could not open the parcel",
+      "errorBody": "Nothing changed. Try again.",
+      "retry": "Try again"
     },
     "next": "Next:",
     "nextLeft": "{n} lines left",

@@ -35,6 +35,8 @@ export interface BenchStageProps {
   readonly layout: BenchStationLayout;
   readonly pending: number;
   readonly offline: boolean;
+  /** A blocker or an event is on screen (#4354): the stage dims and takes no input. */
+  readonly blocked?: boolean;
   /** Phone only: the hand-confirm button under the tiles. */
   readonly onConfirm?: () => void;
   readonly children?: ReactNode;
@@ -47,6 +49,7 @@ export function BenchStage({
   layout,
   pending,
   offline,
+  blocked = false,
   onConfirm,
   children,
 }: BenchStageProps): ReactElement {
@@ -58,7 +61,7 @@ export function BenchStage({
   const kit = line.bundle?.name ?? null;
   return (
     <section
-      className={`bench-stage${offline ? ' is-offline' : ''}`}
+      className={`bench-stage${offline ? ' is-offline' : ''}${blocked ? ' is-blocked' : ''}`}
       aria-label={stage.now}
       data-testid="bench-stage"
     >

@@ -80,7 +80,7 @@ import { bundleBlockingClose, bundleGroups, clusterBundleLines } from '../lib/be
 
 import { Alert } from '../../../shared/ui/alert';
 import { Button } from '../../../shared/ui/button';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
+import { ApiError } from '../../../shared/api/api-error';
 import { StatusBadge } from '../../../shared/ui/status-badge';
 import { formatAbsoluteTime } from '../../../shared/format/format-date';
 import { formatAmount } from '../../../shared/format/format-amount';
@@ -135,7 +135,12 @@ import { BenchBoxSide } from './bench-box-side';
 import { BenchClosed } from './bench-closed';
 import { BenchOrderHeader, type BenchOrderState } from './bench-order-header';
 import { BenchScanLine } from './bench-scan-line';
+import { BenchBlocker } from './bench-blocker';
+import { useBenchActivityQuery } from '../hooks/use-bench-activity-query';
+import { BenchEventCard } from './bench-event-card';
+import { BenchLoadState } from './bench-load-state';
 import { BenchNotFound } from './bench-not-found';
+import { BenchStageBanners } from './bench-stage-banners';
 import { BenchPackingSteps } from './bench-packing-steps';
 import { useBenchNotFoundMutation } from '../hooks/use-bench-not-found-mutation';
 import { useBenchShelfRule } from '../lib/bench-shelf-rule';
@@ -145,7 +150,6 @@ import { makeAnswer, type BenchAnswer } from '../lib/bench-answer';
 import { useBenchSourceChangeTakenOutMutation } from '../hooks/use-bench-source-change-taken-out-mutation';
 import { BenchParcelLineRow } from './bench-parcel-line';
 import { BenchScanDock } from './bench-scan-dock';
-import { describeApiError } from '../../../shared/api/describe-api-error';
 
 export interface BenchParcelProps {
   readonly workId: string;
@@ -186,6 +190,7 @@ export function BenchParcelView({
   const reopen = useBenchReopenMutation();
   const undo = useBenchUndoMutation();
   const tickStep = useBenchTickStepMutation();
+  const activityQuery = useBenchActivityQuery(workId);
   const notFound = useBenchNotFoundMutation();
   const shelfRule = useBenchShelfRule();
   // The line the stage is showing (#4352), read by the `1`-`9` keys.
@@ -386,10 +391,6 @@ export function BenchParcelView({
   };
 
   const lineName = (line: BenchParcelLine): string => line.name ?? copy.lines.unnamed;
-  /** Who else has this box open: one name is singular, several are joined for the language. */
-  const collisionBody = (names: readonly string[]): string =>
-    plural(names.length, copy.collision.body, { who: format.list(names) });
-
   const adjustInFlight = (workLineId: string, by: number): void => {
     setInFlight((current) => {
       const next = Math.max(0, (current[workLineId] ?? 0) + by);
@@ -727,26 +728,21 @@ export function BenchParcelView({
   );
 
   if (parcel === undefined && query.isPending) {
-    return (
-      <LoadingState title={copy.loading.title} message={copy.loading.body} />
-    );
+    return <BenchLoadState kind="loading" />;
   }
 
   if (parcel === undefined) {
+    // A parcel that is no longer at this bench answers 404; that is an event
+    // with its own words, not a failure to retry (#4354).
+    if (query.error instanceof ApiError && query.error.isNotFound()) {
+      return <BenchEventCard kind="gone" onBack={onClose} />;
+    }
     return (
-      <ErrorState
-        title={copy.errors.loadTitle}
-        message={query.error ? describeApiError(query.error, 'bench') : ''}
-        action={
-          <Button
-            tone="secondary"
-            onClick={() => {
-              void query.refetch();
-            }}
-          >
-            {copy.errors.retryAction}
-          </Button>
-        }
+      <BenchLoadState
+        kind="error"
+        onRetry={() => {
+          void query.refetch();
+        }}
       />
     );
   }
@@ -997,11 +993,6 @@ export function BenchParcelView({
           packers on one box is a normal, supported situation, and a tone that
           reads as a problem would make them stop, which is the wrong move.
           Absent while the read has not answered or failed — see the hook. */}
-      {(presence.data?.others.length ?? 0) === 0 ? null : (
-        <Alert tone="info" title={copy.collision.title} data-testid="bench-collision">
-          {collisionBody((presence.data?.others ?? []).map((viewer) => viewer.displayName))}
-        </Alert>
-      )}
 
       <BenchOfficeNotes notes={parcel.packerNotes} />
 
@@ -1026,6 +1017,7 @@ export function BenchParcelView({
           layout={stationLayout}
           pending={inFlight[heroLine.workLineId] ?? 0}
           offline={reachability.unreachable}
+          blocked={interrupted !== null || refused}
         >
           <BenchPackingSteps
             steps={heroLine.packingSteps ?? []}
@@ -1146,35 +1138,23 @@ export function BenchParcelView({
 
       {/* H1. Above the lines and never dismissible: the packer must not be able
           to clear it and go on scanning into a bench that cannot record. */}
-      {reachability.unreachable ? (
-        <Alert tone="warning" title={copy.unreachable.title}>
-          {copy.unreachable.body}{' '}
-          <span className="bench-parcel__unreachable-next">
-            {copy.unreachable.whatToDo}
-          </span>
-        </Alert>
-      ) : null}
+      <BenchStageBanners
+        connectivity={reachability.connectivity}
+        activity={activityQuery.data ?? []}
+        others={(presence.data?.others ?? []).map((viewer) => viewer.displayName)}
+      />
 
       {/* D4/D21 — the interrupt. Blocking, because the point is that the packer
           stops scanning rather than reads a note beside a box they are filling. */}
       {interrupted === null ? null : (
-        <Alert
-          tone="error"
-          title={describeParcelRefusal(interrupted).interruptTitle}
-          action={
-            <Button
-              tone="primary"
-              onClick={() => {
-                setInterrupted(null);
-                onClose();
-              }}
-            >
-              {copy.interrupt.acknowledgeAction}
-            </Button>
-          }
-        >
-          {copy.interrupt.body}
-        </Alert>
+        <BenchBlocker
+          kind={interrupted === 'held' ? 'held' : interrupted === 'cancelled' ? 'cancelled' : 'unknown'}
+          reason={parcel.holdReason}
+          onBack={() => {
+            setInterrupted(null);
+            onClose();
+          }}
+        />
       )}
 
       {/* D2 — the same eligibility rule the list uses, so the two never disagree. */}

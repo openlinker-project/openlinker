@@ -643,6 +643,23 @@
       "wrongTitle": "Ten produkt nie należy do tej paczki"
     },
     "back": "Wróć do listy",
+    "banners": {
+      "linkDownTitle": "Brak połączenia",
+      "serverTitle": "System nie odpowiada",
+      "since": "Bez połączenia od {time}.",
+      "lastSaved": "Ostatnia zapisana sztuka: {name} · {time}"
+    },
+    "blocker": {
+      "heldTitle": "Ta paczka właśnie została wstrzymana",
+      "cancelledTitle": "To zamówienie właśnie zostało anulowane",
+      "unknownTitle": "Tej paczki nie można już spakować",
+      "heldInstruction": "Odstaw karton do wstrzymanych paczek.",
+      "cancelledInstruction": "Anulowana - nic do spakowania. Odnieś produkty tam, skąd je wziąłeś.",
+      "unknownInstruction": "Przestań pakować i wróć do listy.",
+      "body": "Spakowane już sztuki zostają w historii paczki.",
+      "setAside": "Odłożone, wracam do listy",
+      "back": "Wróć do listy"
+    },
     "box": {
       "confirm": "Potwierdź",
       "confirmFor": "Potwierdź ręcznie: {name}",
@@ -729,11 +746,24 @@
     "confirmHand": "Potwierdź ręcznie",
     "copyAria": "Kopiuj {text}",
     "countLeft": "zostało {n} szt. tego samego produktu, skanuj każdą",
+    "event": {
+      "reassigned": "Ta paczka należy teraz do innego pakowacza",
+      "doneElsewhere": "Ktoś inny oznaczył już tę paczkę jako gotową",
+      "gone": "Tej paczki nie ma już na tym stanowisku",
+      "back": "Wróć do listy"
+    },
     "gift": "Gratis · jeśli nie ma kodu, potwierdź ręcznie",
     "inFlight": "w drodze {n}",
     "keys": {
       "enter": "Enter",
       "esc": "Esc"
+    },
+    "load": {
+      "loadingTitle": "Otwieranie paczki",
+      "loadingBody": "Chwilę.",
+      "errorTitle": "Nie udało się otworzyć paczki",
+      "errorBody": "Nic się nie zmieniło. Spróbuj ponownie.",
+      "retry": "Spróbuj ponownie"
     },
     "next": "Dalej:",
     "nextLeft": "zostało {n} pozycji",
