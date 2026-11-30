@@ -173,7 +173,7 @@ export class ReturnCustodyService implements IReturnCustodyService {
       };
     });
 
-    await this.emitReturnReceived(event.returnId, at);
+    await this.emitReturnTrigger('return.received', event.returnId, at);
     return { line: await this.requireLine(lineId), event };
   }
 
@@ -186,12 +186,16 @@ export class ReturnCustodyService implements IReturnCustodyService {
    * what `returns` knows: no order country or total, so those conditions read
    * as unknown on a T6 rule.
    */
-  private async emitReturnReceived(returnId: string, at: Date): Promise<void> {
+  private async emitReturnTrigger(
+    trigger: 'return.received' | 'return.disposed',
+    returnId: string,
+    at: Date
+  ): Promise<void> {
     if (!this.automation) return;
     try {
       const record = await this.returns.getReturn(returnId);
       await this.automation.emit({
-        trigger: 'return.received',
+        trigger,
         facts: {
           subjectKind: 'return',
           subjectId: returnId,
@@ -202,7 +206,7 @@ export class ReturnCustodyService implements IReturnCustodyService {
       });
     } catch (error) {
       this.logger.warn(
-        `Automation emission failed for return.received on ${returnId}: ` +
+        `Automation emission failed for ${trigger} on ${returnId}: ` +
           `${error instanceof Error ? error.message : String(error)}`
       );
     }
@@ -253,6 +257,19 @@ export class ReturnCustodyService implements IReturnCustodyService {
 
   async disposeLine(lineId: string, input: DisposeLineInput): Promise<DisposeLineResult> {
     const at = new Date();
+    const result = await this.performDisposal(lineId, input, at);
+    // Per disposition ACT (#4414, decision 7): a blocked restock is still an act
+    // that happened, exactly as `return.received` fires per arrival. Emitted only
+    // after the write returned, and never able to fail it.
+    await this.emitReturnTrigger('return.disposed', result.line.returnId, at);
+    return result;
+  }
+
+  private async performDisposal(
+    lineId: string,
+    input: DisposeLineInput,
+    at: Date
+  ): Promise<DisposeLineResult> {
     const { line, record } = await this.requireLineWithRecord(lineId);
 
     if (input.disposition === 'scrap') {
