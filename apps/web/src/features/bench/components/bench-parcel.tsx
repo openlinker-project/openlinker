@@ -135,7 +135,10 @@ import { BenchBoxSide } from './bench-box-side';
 import { BenchClosed } from './bench-closed';
 import { BenchOrderHeader, type BenchOrderState } from './bench-order-header';
 import { BenchScanLine } from './bench-scan-line';
+import { BenchNotFound } from './bench-not-found';
 import { BenchPackingSteps } from './bench-packing-steps';
+import { useBenchNotFoundMutation } from '../hooks/use-bench-not-found-mutation';
+import { useBenchShelfRule } from '../lib/bench-shelf-rule';
 import { BenchStage } from './bench-stage';
 import { useBenchTickStepMutation } from '../hooks/use-bench-tick-step-mutation';
 import { makeAnswer, type BenchAnswer } from '../lib/bench-answer';
@@ -183,6 +186,8 @@ export function BenchParcelView({
   const reopen = useBenchReopenMutation();
   const undo = useBenchUndoMutation();
   const tickStep = useBenchTickStepMutation();
+  const notFound = useBenchNotFoundMutation();
+  const shelfRule = useBenchShelfRule();
   // The line the stage is showing (#4352), read by the `1`-`9` keys.
   const heroRef = useRef<BenchParcelLine | undefined>(undefined);
   // Prefer the SHARED instance (#3407): `BenchSurface` holds the one the
@@ -1027,6 +1032,49 @@ export function BenchParcelView({
             disabled={reachability.unreachable || refused}
             onTick={(index) => {
               tickStep.mutate({ workId, workLineId: heroLine.workLineId, index });
+            }}
+          />
+          <BenchNotFound
+            rule={shelfRule}
+            orderReference={parcel.orderReference}
+            productName={lineName(heroLine)}
+            verified={totals.verified}
+            total={totals.required}
+            disabled={reachability.unreachable || refused || notFound.isPending}
+            busy={notFound.isPending}
+            onConfirm={() => {
+              notFound.mutate(
+                {
+                  rule: shelfRule,
+                  workId,
+                  workLineId: heroLine.workLineId,
+                  version: parcel.version,
+                },
+                {
+                  onSuccess: () => {
+                    if (shelfRule === 'hold') {
+                      playScanSound('failed');
+                      return;
+                    }
+                    setAnswer(
+                      makeAnswer(
+                        'info',
+                        'Info',
+                        stageCopy.notFound.answerReportedTitle,
+                        interpolate(stageCopy.notFound.answerReportedSub, {
+                          product: lineName(heroLine),
+                        })
+                      )
+                    );
+                  },
+                  onError: () => {
+                    playScanSound('failed');
+                    setAnswer(
+                      makeAnswer('warn', 'Clock', stageCopy.notFound.failed)
+                    );
+                  },
+                }
+              );
             }}
           />
           <BenchAnswerRow answer={answer} pending={totalInFlight} />

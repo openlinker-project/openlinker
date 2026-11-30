@@ -1164,6 +1164,12 @@ export function createMockApiClient(
       downloadReceipt: vi
         .fn<BenchApi['downloadReceipt']>()
         .mockRejectedValue(new Error('bench.downloadReceipt not stubbed')),
+      placeBenchHold: vi
+        .fn<BenchApi['placeBenchHold']>()
+        .mockRejectedValue(new Error('bench.placeBenchHold not stubbed')),
+      reportProductNotFound: vi
+        .fn<BenchApi['reportProductNotFound']>()
+        .mockRejectedValue(new Error('bench.reportProductNotFound not stubbed')),
       tickPackingStep: vi
         .fn<BenchApi['tickPackingStep']>()
         .mockRejectedValue(new Error('bench.tickPackingStep not stubbed')),

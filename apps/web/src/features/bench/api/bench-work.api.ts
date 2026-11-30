@@ -156,6 +156,13 @@ export interface BenchApi {
 
   /** Undo the single most recent scan on an OPEN parcel (#3405). */
   undoLastScan: (workId: string) => Promise<BenchUndoResult>;
+  /**
+   * A packer's "I cannot find this product" as a hold (#4353): the server fixes the reason to
+   * `stock-shortfall` and answers the parcel as it now stands (held).
+   */
+  placeBenchHold: (workId: string, input: { workLineId: string; version: number }) => Promise<BenchParcel>;
+  /** The same sentence as a note to the office, without stopping the box (#4353). */
+  reportProductNotFound: (workId: string, input: { workLineId: string }) => Promise<BenchParcel>;
   /** Tick one packing step of a line (#4352). Idempotent; answers the parcel as it now stands. */
   tickPackingStep: (workId: string, workLineId: string, index: number) => Promise<BenchParcel>;
   /**
@@ -288,6 +295,22 @@ export function createBenchApi(request: ApiRequest, requestBlob: ApiBlobRequest)
         await request<unknown>(`${work(workId)}/source-change/taken-out`, {
           method: 'POST',
           body: JSON.stringify({ workLineId }),
+        })
+      );
+    },
+    async placeBenchHold(workId, input): Promise<BenchParcel> {
+      return parseBenchParcel(
+        await request<unknown>(`${work(workId)}/hold`, {
+          method: 'POST',
+          body: JSON.stringify(input),
+        })
+      );
+    },
+    async reportProductNotFound(workId, input): Promise<BenchParcel> {
+      return parseBenchParcel(
+        await request<unknown>(`${work(workId)}/office-notes`, {
+          method: 'POST',
+          body: JSON.stringify({ kind: 'product-not-found', workLineId: input.workLineId }),
         })
       );
     },

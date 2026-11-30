@@ -46879,7 +46879,7 @@ button.followers-count:focus-visible {
 /* Bench primitives (#4345): the mockup's button, keycap, link and fine-print
    classes, renamed. The reset sits at (0,0,2) so every rule below wins, while
    the app's bare-button primary styling loses. */
-html button:where([class*="bench-btn"], [class*="bench-q"], [class*="bench-link"], [class*="bench-rail-col"], [class*="bench-copy"], [class*="bench-pf"], [class*="bench-step"]) {
+html button:where([class*="bench-btn"], [class*="bench-q"], [class*="bench-link"], [class*="bench-rail-col"], [class*="bench-copy"], [class*="bench-pf"], [class*="bench-step"], [class*="bench-notfound"]) {
   display: inline-flex;
   height: auto;
   padding: 0;
@@ -48142,3 +48142,5 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-step.is-done .bench-step__box { background: var(--ink); color: var(--on-ink); box-shadow: none; }
 .bench-step:disabled { opacity: 0.55; cursor: not-allowed; }
 @media (max-width: 1024px) { .bench-step { min-height: 44px; } }
+.bench-notfound { align-self: flex-start; gap: 6px; font-size: 13px; color: var(--text-secondary); }
+.bench-points { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }

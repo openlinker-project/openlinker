@@ -754,6 +754,32 @@
       "title": "Nie masz otwartej paczki",
       "units": "{n} szt."
     },
+    "notFound": {
+      "link": {
+        "hold": "Nie możesz znaleźć produktu? Wstrzymaj paczkę",
+        "report": "Nie możesz znaleźć produktu? Zgłoś biuru"
+      },
+      "hold": {
+        "title": "Wstrzymać paczkę {ref}?",
+        "missing": "Brakuje: {product}.",
+        "p1": "Paczka trafia do wstrzymanych z powodem „Brak towaru”.",
+        "p2": "{n} z {total} szt. zostają zapisane.",
+        "p3": "Odstaw karton do wstrzymanych paczek.",
+        "confirm": "Wstrzymaj paczkę",
+        "cancel": "Anuluj"
+      },
+      "report": {
+        "title": "Zgłosić brak do biura?",
+        "missing": "Brakuje: {product}.",
+        "p1": "Biuro dostaje notatkę.",
+        "p2": "Pakuj resztę - karton zamknie się dopiero, gdy biuro zdecyduje.",
+        "confirm": "Zgłoś biuru",
+        "cancel": "Anuluj"
+      },
+      "answerReportedTitle": "Zgłoszone do biura",
+      "answerReportedSub": "Pakuj resztę. {product}: biuro dostało notatkę.",
+      "failed": "Nie udało się. Nic się nie zmieniło - spróbuj ponownie."
+    },
     "now": "Teraz",
     "of": "z",
     "scan": {

@@ -740,6 +740,32 @@
       "title": "You have no open parcel",
       "units": "{n} units"
     },
+    "notFound": {
+      "link": {
+        "hold": "Cannot find the product? Hold the parcel",
+        "report": "Cannot find the product? Tell the office"
+      },
+      "hold": {
+        "title": "Hold parcel {ref}?",
+        "missing": "Missing: {product}.",
+        "p1": "The parcel goes to held with the reason \"Out of stock\".",
+        "p2": "{n} of {total} units stay recorded.",
+        "p3": "Put the box with the held parcels.",
+        "confirm": "Hold the parcel",
+        "cancel": "Cancel"
+      },
+      "report": {
+        "title": "Tell the office it is missing?",
+        "missing": "Missing: {product}.",
+        "p1": "The office gets a note.",
+        "p2": "Keep packing the rest - the box closes only once the office decides.",
+        "confirm": "Tell the office",
+        "cancel": "Cancel"
+      },
+      "answerReportedTitle": "Reported to the office",
+      "answerReportedSub": "Keep packing the rest. {product}: the office got a note.",
+      "failed": "That did not work. Nothing changed - try again."
+    },
     "now": "Now",
     "of": "of",
     "scan": {
