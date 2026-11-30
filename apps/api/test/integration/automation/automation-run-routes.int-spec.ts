@@ -88,6 +88,39 @@ describe('Automation run reads (routing)', () => {
     expect(none.body.runs).toEqual([]);
   });
 
+  it('should name the colliding rules on a blocked run, frozen names first, live names for old rows (#4418)', async () => {
+    const ds = harness.getDataSource();
+    const R1 = '33333333-3333-3333-3333-333333333331';
+    const R2 = '33333333-3333-3333-3333-333333333332';
+    await ds.query(
+      `INSERT INTO automation_runs
+         ("ruleId", "ruleName", "trigger", "subjectKind", "subjectId", "outcome", "steps",
+          "blockedByRuleIds", "blockedByRuleNames", "firedAt")
+       VALUES ($1, 'A', 'order.packed', 'order', 'ol_order_b1', 'blocked', '[]'::jsonb,
+               $3::jsonb, $4::jsonb, now()),
+              ($1, 'A', 'order.packed', 'order', 'ol_order_b2', 'blocked', '[]'::jsonb,
+               $3::jsonb, NULL, now())`,
+      [R1, R2, JSON.stringify([R1, R2]), JSON.stringify({ [R1]: 'Rule A', [R2]: 'Rule B (deleted)' })],
+    );
+    const res = await harness
+      .getHttp()
+      .get('/v1/automations/runs')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const bySubject = Object.fromEntries(
+      res.body.runs.map((r: { subjectId: string; blockedBy: unknown }) => [r.subjectId, r.blockedBy]),
+    );
+    expect(bySubject['ol_order_b1']).toEqual([
+      { ruleId: R1, ruleName: 'Rule A' },
+      { ruleId: R2, ruleName: 'Rule B (deleted)' },
+    ]);
+    // An old row: neither rule exists any more, so both names are null.
+    expect(bySubject['ol_order_b2']).toEqual([
+      { ruleId: R1, ruleName: null },
+      { ruleId: R2, ruleName: null },
+    ]);
+  });
+
   it('should refuse a subject filter that names no recognised kind', async () => {
     await harness
       .getHttp()

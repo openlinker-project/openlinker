@@ -239,6 +239,16 @@ export class AutomationRunResponseDto {
 
   @ApiProperty({
     nullable: true,
+    type: [Object],
+    description:
+      'Only on `blocked`: the colliding rules as `{ ruleId, ruleName }`. The name is frozen when the ' +
+      'run was written; for older runs it is the live rule name, or null when that rule was deleted ' +
+      '(#4418). `blockedByRuleIds` stays for existing readers.',
+  })
+  blockedBy!: { ruleId: string; ruleName: string | null }[] | null;
+
+  @ApiProperty({
+    nullable: true,
     type: String,
     description:
       'The number an operator reads for the subject - the order number, or the return number the ' +
@@ -269,6 +279,7 @@ export class AutomationRunResponseDto {
     dto.dismissedByUserId = run.dismissedByUserId;
     dto.retryOfRunId = run.retryOfRunId;
     dto.supersededByRetry = run.supersededByRetry;
+    dto.blockedBy = run.blockedBy === null ? null : run.blockedBy.map((entry) => ({ ...entry }));
     dto.subjectReference = subjectReference;
     return dto;
   }

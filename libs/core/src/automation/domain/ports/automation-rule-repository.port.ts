@@ -62,6 +62,9 @@ export interface AutomationRuleRepositoryPort {
    */
   findExistingIds(ids: readonly string[]): Promise<Set<string>>;
 
+  /** Current names of these rules keyed by id (#4418); a deleted rule is absent. One batched read. */
+  findNamesByIds(ids: readonly string[]): Promise<Map<string, string>>;
+
   /**
    * Active rules on this trigger whose effective window contains `on`.
    * The evaluator's read (#2359/#2360).

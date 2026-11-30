@@ -55,6 +55,12 @@ export interface AutomationRunView extends AutomationRun {
    * about why it carries no badge.
    */
   readonly supersededByRetry: boolean;
+  /**
+   * The rules in a `blocked` collision with their names (#4418), or `null` on any
+   * other run. A name is frozen at write time; for older rows it comes from the live
+   * rule, and is `null` when that rule was deleted (the UI says "usunieta regula").
+   */
+  readonly blockedBy: readonly { readonly ruleId: string; readonly ruleName: string | null }[] | null;
 }
 
 export interface AutomationRunLogPage {

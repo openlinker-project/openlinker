@@ -45,6 +45,8 @@ export interface NewAutomationRun {
   /** Persisted verbatim into the existing `steps` jsonb — widened, never forked. */
   readonly steps: readonly unknown[];
   readonly blockedByRuleIds: readonly string[] | null;
+  /** `{ ruleId: ruleName }`, frozen with the ids (#4418). Optional so existing callers compile. */
+  readonly blockedByRuleNames?: Readonly<Record<string, string>> | null;
   readonly firedAt: Date;
   /**
    * The failed run this one retries (#2387), or `null` for an ordinary firing.

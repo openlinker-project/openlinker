@@ -79,6 +79,17 @@ export class AutomationRuleRepository implements AutomationRuleRepositoryPort {
     return new Set(rows.map((row) => row.id));
   }
 
+  async findNamesByIds(ids: readonly string[]): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.ormRepository
+      .createQueryBuilder('rule')
+      .select('rule."id"', 'id')
+      .addSelect('rule."name"', 'name')
+      .where('rule."id" IN (:...ids)', { ids: [...ids] })
+      .getRawMany<{ id: string; name: string }>();
+    return new Map(rows.map((row) => [row.id, row.name]));
+  }
+
   async findByTrigger(trigger: AutomationTrigger): Promise<AutomationRule[]> {
     const entities = await this.ormRepository.find({
       where: { trigger },

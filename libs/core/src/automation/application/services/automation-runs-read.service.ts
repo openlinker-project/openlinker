@@ -152,9 +152,23 @@ export class AutomationRunsReadService implements IAutomationRunsReadService {
     if (runs.length === 0) return [];
     const runIds = runs.map((run) => run.id);
     const ruleIds = [...new Set(runs.map((run) => run.ruleId))];
-    const [superseded, existingRuleIds] = await Promise.all([
+    // Blocked runs written before #4418 carry ids but no frozen names; one extra
+    // batched read fills them from the rules that still exist.
+    const unnamedBlockedIds = [
+      ...new Set(
+        runs
+          .filter((run) => run.blockedByRuleIds !== null)
+          .flatMap((run) =>
+            (run.blockedByRuleIds ?? []).filter((id) => run.blockedByRuleNames?.[id] === undefined),
+          ),
+      ),
+    ];
+    const [superseded, existingRuleIds, liveNames] = await Promise.all([
       this.runRepository.findSupersededRunIds(runIds),
       this.ruleRepository.findExistingIds(ruleIds),
+      unnamedBlockedIds.length === 0
+        ? Promise.resolve(new Map<string, string>())
+        : this.ruleRepository.findNamesByIds(unnamedBlockedIds),
     ]);
 
     // A plain spread: `AutomationRun` is anemic with only public readonly
@@ -168,6 +182,13 @@ export class AutomationRunsReadService implements IAutomationRunsReadService {
         supersededByRetry: superseded.has(run.id),
       }),
       supersededByRetry: superseded.has(run.id),
+      blockedBy:
+        run.blockedByRuleIds === null
+          ? null
+          : run.blockedByRuleIds.map((ruleId) => ({
+              ruleId,
+              ruleName: run.blockedByRuleNames?.[ruleId] ?? liveNames.get(ruleId) ?? null,
+            })),
       retry: resolveRetryEligibility({
         outcome: run.outcome,
         subjectKind: run.subjectKind,

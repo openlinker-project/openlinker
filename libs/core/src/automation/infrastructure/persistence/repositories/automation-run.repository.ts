@@ -106,6 +106,7 @@ export class AutomationRunRepository implements AutomationRunRepositoryPort {
       outcome: run.outcome,
       steps: [...run.steps],
       blockedByRuleIds: run.blockedByRuleIds === null ? null : [...run.blockedByRuleIds],
+      blockedByRuleNames: run.blockedByRuleNames ? { ...run.blockedByRuleNames } : null,
       firedAt: run.firedAt,
       retryOfRunId: run.retryOfRunId ?? null,
       retryAttempt: run.retryAttempt,
@@ -297,6 +298,17 @@ export class AutomationRunRepository implements AutomationRunRepositoryPort {
       Number.isFinite(entity.retryAttempt) && entity.retryAttempt > 0
         ? Math.floor(entity.retryAttempt)
         : 0,
+      isStringRecord(entity.blockedByRuleNames) ? entity.blockedByRuleNames : null,
     );
   }
+}
+
+/** A plain object whose values are all strings - anything else reads as absent. */
+function isStringRecord(value: unknown): value is Record<string, string> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every((v) => typeof v === 'string')
+  );
 }
