@@ -153,6 +153,13 @@ export interface Shipment {
    */
   voidInDoubtAt?: string | null;
   /**
+   * The carrier service the label was bought with (#4337), e.g. an InPost ShipX
+   * service code. `null`/absent when not stored.
+   */
+  serviceCode?: string | null;
+  /** Cash on delivery the label was bought with (#4337); `null` when none. */
+  cashOnDelivery?: { amount: number; currency: string } | null;
+  /**
    * The parcel the label was bought with (#4336). `null` for a shipment created
    * before it was stored; absent on an older API.
    */

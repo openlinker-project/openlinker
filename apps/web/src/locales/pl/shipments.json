@@ -22,6 +22,45 @@
     "effect": "Etykieta zostanie unieważniona u przewoźnika {carrier}. Tej operacji nie można cofnąć - aby ponownie wysłać to zamówienie, trzeba wygenerować nową etykietę."
   },
   "labelCard": {
+    "actions": {
+      "assignCarrier": "Przypisz przewoźnika",
+      "changePickup": "Zmień punkt odbioru",
+      "download": "Pobierz etykietę (PDF)",
+      "downloadShort": "Pobierz etykietę",
+      "downloading": "Pobieranie…",
+      "generate": "Wygeneruj etykietę",
+      "generateNew": "Wygeneruj nową",
+      "handedConfirm": {
+        "buyerMail": "Kupujący może dostać e-mail o wysyłce.",
+        "cancel": "Zostaw",
+        "channelTold": "Kanał sprzedaży dostanie informację, że paczka wyszła, z numerem {tracking}.",
+        "channelToldNamed": "{channel} dostanie informację, że paczka wyszła, z numerem {tracking}.",
+        "confirm": "Oznacz jako nadaną",
+        "confirming": "Powiadamianie…",
+        "onlyIfTaken": "Zrób to tylko, jeśli kurier faktycznie zabrał paczkę.",
+        "title": "Oznaczyć paczkę jako nadaną?"
+      },
+      "markHandedOver": "Oznacz jako nadaną",
+      "more": "Więcej akcji",
+      "print": "Drukuj",
+      "printFailed": "Nie udało się wysłać etykiety do drukarki.",
+      "regenerate": "Wygeneruj ponownie",
+      "switchOn": "Włącz połączenie",
+      "void": "Anuluj etykietę",
+      "voidConfirm": {
+        "carrierVoids": "{carrier} unieważni tę etykietę. Nie da się jej już użyć.",
+        "carrierVoidsNoName": "Przewoźnik unieważni tę etykietę. Nie da się jej już użyć.",
+        "channelKnows": "{channel} już wie, że paczka wyszła. Anulowanie tego nie cofa.",
+        "channelKnowsNoName": "Kanał sprzedaży już wie, że paczka wyszła. Anulowanie tego nie cofa.",
+        "confirm": "Anuluj etykietę",
+        "confirming": "Anulowanie…",
+        "keep": "Zostaw etykietę",
+        "refund": "Zwrot opłaty zależy od przewoźnika.",
+        "title": "Anulować etykietę {tracking}?",
+        "titleNoNumber": "Anulować tę etykietę?"
+      },
+      "voidSent": "Anuluj etykietę (kanał już powiadomiony)"
+    },
     "badge": {
       "buying": "Generowanie",
       "cancelled": "Anulowana",

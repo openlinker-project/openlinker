@@ -18,6 +18,13 @@
   "dpdSetupRoute": {
     "crumb": "Połącz DPD Polska"
   },
+  "dpdShipmentDetails": {
+    "cod": "Pobranie",
+    "none": "brak",
+    "notStored": "nie zapisano",
+    "reference": "Numer referencyjny",
+    "service": "Usługa"
+  },
   "plugin": {
     "setupCard": {
       "badge": "DPDServices REST",

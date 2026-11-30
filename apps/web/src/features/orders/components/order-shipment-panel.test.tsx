@@ -175,7 +175,7 @@ describe('OrderShipmentPanel — empty state', () => {
 
     expect(await screen.findByTestId('label-card-panel')).toBeInTheDocument();
     expect(screen.getByText('No shipment', { selector: '.status-card__badge' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Generate label/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Generate a label/i })).toBeInTheDocument();
   });
 
   it('should hide the empty-state Generate label CTA when the session lacks shipments:write (#1905)', async () => {
@@ -200,7 +200,7 @@ describe('OrderShipmentPanel — empty state', () => {
 
     expect(await screen.findByTestId('label-card-panel')).toBeInTheDocument();
     expect(screen.getByText('No shipment', { selector: '.status-card__badge' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Generate label/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Generate a label/i })).not.toBeInTheDocument();
   });
 
   it('should suppress the Generate-label CTA and explain shop fulfilment for an omp_fulfilled order (#1799)', async () => {
@@ -225,7 +225,7 @@ describe('OrderShipmentPanel — empty state', () => {
     });
 
     expect(await screen.findByText(/ships this order with its own carrier/i)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Generate label/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Generate a label/i })).not.toBeInTheDocument();
   });
 
   it('should offer Choose a carrier in the shop-ships-it state and open the routing dialog for the source (#3958)', async () => {
@@ -292,7 +292,7 @@ describe('OrderShipmentPanel — empty state', () => {
     });
 
     expect(await screen.findByText(/that connection is disabled/i)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Generate label/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Generate a label/i })).not.toBeInTheDocument();
   });
 
   it('should render a passive "Dispatched outside OpenLinker" note when there is no shipment but the rollup is dispatched (#1799)', async () => {
@@ -312,7 +312,7 @@ describe('OrderShipmentPanel — empty state', () => {
     expect(
       await screen.findByText('Sent outside the system', { selector: '.status-card__badge' }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Generate label/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Generate a label/i })).not.toBeInTheDocument();
   });
 
   it('should surface the no-live-route reason inline when an active shipment exists on a disabled-carrier route (#1799)', async () => {
@@ -356,7 +356,7 @@ describe('OrderShipmentPanel — empty state', () => {
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
-    const button = await screen.findByRole('button', { name: /Generate label/i });
+    const button = await screen.findByRole('button', { name: /Generate a label/i });
     fireEvent.click(button);
 
     expect(captureDemoEvent).toHaveBeenCalledWith('demo_label_form_opened', {
@@ -480,97 +480,98 @@ describe('OrderShipmentPanel — populated state', () => {
   });
 });
 
-describe('OrderShipmentPanel — action button matrix (§3.4)', () => {
-  it.each([
-    // Plan §3.4 status-matrix coverage.
-    // `draft` → generate-as-retry per the spec ("enabled (retry)").
-    // `download` column assumes a non-null labelPdfRef (set below) so it
-    // isolates the lifecycle-state gate; the ref-absent case is covered separately.
-    // `providerShipmentId` is pinned per row because Generate now also depends
-    // on it (#1905 — see `canRegenerateLabel`), not on status alone.
-    ['draft', null, { generate: true, cancel: false, notify: false, download: false }],
-    ['generated', 'prov-1', { generate: false, cancel: true, notify: true, download: true }],
-    // Cancel is enabled since #3365: the automatic dispatch notification
-    // advances a shipment within seconds of the label being bought, so gating
-    // Cancel on `generated` alone meant an operator who bought the wrong label
-    // could not void it at all. The dialog warns what that leaves outstanding.
-    ['dispatched', 'prov-1', { generate: false, cancel: true, notify: false, download: true }],
-    ['in-transit', 'prov-1', { generate: false, cancel: false, notify: false, download: true }],
-    // `delivered` no longer offers Generate: the parcel arrived, so there is
-    // nothing left to dispatch (#1905).
-    ['delivered', 'prov-1', { generate: false, cancel: false, notify: false, download: true }],
-    // A pre-waybill create failure is the retry case Generate exists for.
-    ['failed', null, { generate: true, cancel: false, notify: false, download: false }],
-    // A POST-waybill `failed` row (returned_to_sender & friends) must NOT:
-    // regenerating buys a second carrier label for an uncancelled shipment.
-    ['failed', 'prov-1', { generate: false, cancel: false, notify: false, download: false }],
-    // Cancelled voided its waybill with the carrier, so regenerate is the
-    // supported recovery path even post-waybill.
-    ['cancelled', 'prov-1', { generate: true, cancel: false, notify: false, download: false }],
-  ] as const)(
-    'should compute enablement for status %s with providerShipmentId %s',
-    async (status, providerShipmentId, expected) => {
+describe('OrderShipmentPanel — label card actions (#4325)', () => {
+  function mountWith(
+    shipment: Partial<Shipment>,
+    opts: { session?: SessionUser; downloadLabel?: ReturnType<typeof vi.fn> } = {},
+  ): ReturnType<typeof createMockApiClient> {
     const apiClient = createMockApiClient({
       connections: { list: vi.fn().mockResolvedValue([makeConnection()]) },
       shipments: {
         list: vi.fn().mockResolvedValue({
-          items: [makeShipment({ status, providerShipmentId, labelPdfRef: 'shipx:label:1' })],
+          items: [makeShipment({ labelPdfRef: 'shipx:label:1', ...shipment })],
           total: 1,
           limit: 20,
           offset: 0,
         }),
+        ...(opts.downloadLabel === undefined
+          ? {}
+          : { downloadLabel: opts.downloadLabel as unknown as never }),
       },
     });
-
     renderWithProviders(<OrderShipmentPanel order={makeOrder()} />, {
       apiClient,
-      sessionAdapter: createAuthenticatedSessionAdapter(),
+      sessionAdapter: createAuthenticatedSessionAdapter(opts.session),
     });
+    return apiClient;
+  }
 
-    // Wait for the populated state — the Cancel button only appears once
-    // both connections + shipments queries have settled (heading is shared
-    // with the skeleton state, so it's not a reliable settle-signal).
-    await screen.findByRole('button', { name: /^Cancel$/i });
+  const buttons = (): string[] =>
+    screen.queryAllByRole('button').map((b) => (b.textContent ?? '').trim());
 
-    // Looked up by visible label, not accessible name: a disabled Generate
-    // button's `aria-label` is now the block reason (#1905), which varies.
-    const generate = screen.getByText('Generate label', { selector: 'button' });
-    const cancel = screen.getByRole('button', { name: /^Cancel$/i });
-    const notify = screen.getByRole('button', { name: /Mark dispatched/i });
-    const download = screen.getByRole('button', { name: /Download label|Download shipping label/i });
-
-    expect((generate as HTMLButtonElement).disabled).toBe(!expected.generate);
-    expect((cancel as HTMLButtonElement).disabled).toBe(!expected.cancel);
-    expect((notify as HTMLButtonElement).disabled).toBe(!expected.notify);
-    expect((download as HTMLButtonElement).disabled).toBe(!expected.download);
+  it.each([
+    // Which actions the card offers per state is the resolver's (#4320); this
+    // pins what the order page renders for each.
+    ['generated', 'prov-1', ['Print', 'Mark handed over']],
+    ['dispatched', 'prov-1', ['Download label']],
+    ['in-transit', 'prov-1', ['Download label']],
+    ['delivered', 'prov-1', ['Download label']],
+    ['cancelled', 'prov-1', ['Generate a label']],
+    ['failed', null, ['Generate again']],
+  ] as const)(
+    'should offer the right actions for status %s with providerShipmentId %s',
+    async (status, providerShipmentId, expected) => {
+      mountWith({ status, providerShipmentId });
+      await screen.findByTestId('label-card-panel');
+      const visible = buttons().filter((name) => expected.includes(name as never));
+      expect(visible).toEqual([...expected]);
     },
   );
 
-  it('should explain a post-waybill refusal on the disabled Generate button, in title as well as aria-label (#1905)', async () => {
-    const apiClient = createMockApiClient({
-      connections: { list: vi.fn().mockResolvedValue([makeConnection()]) },
-      shipments: {
-        list: vi.fn().mockResolvedValue({
-          items: [makeShipment({ status: 'failed', providerShipmentId: 'prov-1' })],
-          total: 1,
-          limit: 20,
-          offset: 0,
-        }),
-      },
-    });
+  it('should offer a draft being bought no action at all', async () => {
+    mountWith({ status: 'draft', providerShipmentId: null });
+    await screen.findByTestId('label-card-panel');
+    expect(buttons().filter((n) => /Generate|Print|handed|Download/i.test(n))).toEqual([]);
+  });
 
-    renderWithProviders(<OrderShipmentPanel order={makeOrder()} />, {
-      apiClient,
-      sessionAdapter: createAuthenticatedSessionAdapter(),
-    });
+  it('should explain a post-waybill refusal on the disabled Generate again button (#1905)', async () => {
+    mountWith({ status: 'failed', providerShipmentId: 'prov-1' });
 
-    const generate = await screen.findByRole('button', { name: /already holds a carrier waybill/i });
+    const generate = await screen.findByRole('button', { name: 'Generate again' });
     expect(generate).toBeDisabled();
-    // A sighted mouse user gets the reason from `title`, not only from AT.
+    // A sighted mouse user gets the reason from `title`.
     expect(generate).toHaveAttribute('title', expect.stringMatching(/already holds a carrier waybill/i));
   });
 
-  it('should disable every write action for a session without shipments:write (#1905)', async () => {
+  it('should keep the void and download actions in the overflow menu and never offer take over', async () => {
+    mountWith({ status: 'generated', providerShipmentId: 'prov-1' });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Download the label (PDF)' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Void the label' })).toBeInTheDocument();
+    expect(screen.queryByText(/take over|check with the carrier|another carrier/i)).toBeNull();
+  });
+
+  it('should ask first, naming what the channel is told, before marking handed over', async () => {
+    mountWith({ status: 'generated', providerShipmentId: 'prov-1' });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark handed over' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Mark the parcel as handed over?');
+    expect(dialog).toHaveTextContent(/with number 6800000001/);
+  });
+
+  it('should ask first before voiding, and say the channel keeps what it was told after dispatch', async () => {
+    mountWith({ status: 'dispatched', providerShipmentId: 'prov-1' });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Void the label (channel already told)' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Void label 6800000001?');
+    expect(dialog).toHaveTextContent(/Voiding does not undo that/);
+  });
+
+  it('should offer a viewer no action at all', async () => {
     const viewer: SessionUser = {
       id: 'user_viewer',
       username: 'viewer',
@@ -578,135 +579,42 @@ describe('OrderShipmentPanel — action button matrix (§3.4)', () => {
       role: 'viewer',
       permissions: ['shipments:read'],
     };
-    const apiClient = createMockApiClient({
-      connections: { list: vi.fn().mockResolvedValue([makeConnection()]) },
-      shipments: {
-        list: vi.fn().mockResolvedValue({
-          items: [makeShipment({ status: 'generated', labelPdfRef: 'shipx:label:1' })],
-          total: 1,
-          limit: 20,
-          offset: 0,
-        }),
-      },
-    });
+    mountWith({ status: 'generated', providerShipmentId: 'prov-1' }, { session: viewer });
 
-    renderWithProviders(<OrderShipmentPanel order={makeOrder()} />, {
-      apiClient,
-      sessionAdapter: createAuthenticatedSessionAdapter(viewer),
-    });
-
-    await screen.findByRole('button', { name: /^Cancel$/i });
-    expect(screen.getByRole('button', { name: /^Cancel$/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Mark dispatched/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /permission to manage shipments/i })).toBeDisabled();
-    // Read-only actions stay available — `generated` + a labelPdfRef.
-    expect(screen.getByRole('button', { name: /Download shipping label/i })).toBeEnabled();
+    await screen.findByTestId('label-card-panel');
+    expect(buttons().filter((n) => /Print|handed|Generate|More actions/i.test(n))).toEqual([]);
   });
 
-  it('captures demo_label_form_opened with entry=active_shipment_row when the row Generate button is clicked (#1788)', async () => {
-    const apiClient = createMockApiClient({
-      connections: { list: vi.fn().mockResolvedValue([makeConnection()]) },
-      shipments: {
-        list: vi.fn().mockResolvedValue({
-          items: [makeShipment({ status: 'draft', labelPdfRef: 'shipx:label:1' })],
-          total: 1,
-          limit: 20,
-          offset: 0,
-        }),
-      },
-    });
+  it('captures demo_label_form_opened with entry=active_shipment_row when the card Generate is clicked (#1788)', async () => {
+    mountWith({ status: 'cancelled', providerShipmentId: 'prov-1' });
 
-    renderWithProviders(<OrderShipmentPanel order={makeOrder()} />, {
-      apiClient,
-      sessionAdapter: createAuthenticatedSessionAdapter(),
-    });
-
-    const generate = await screen.findByRole('button', {
-      name: /Generate label|Generate shipping label/i,
-    });
-    fireEvent.click(generate);
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate a label' }));
 
     expect(captureDemoEvent).toHaveBeenCalledWith('demo_label_form_opened', {
       entry: 'active_shipment_row',
     });
   });
 
-  it('should disable Download label when the shipment has no labelPdfRef even if dispatched', async () => {
-    const apiClient = createMockApiClient({
-      connections: { list: vi.fn().mockResolvedValue([makeConnection()]) },
-      shipments: {
-        list: vi.fn().mockResolvedValue({
-          items: [makeShipment({ status: 'dispatched', labelPdfRef: null })],
-          total: 1,
-          limit: 20,
-          offset: 0,
-        }),
-      },
+  it('should hide every action and keep the projection note for branch-1 (omp) shipments', async () => {
+    mountWith({
+      shippingMethod: 'omp',
+      status: 'dispatched',
+      providerShipmentId: null,
+      paczkomatId: null,
+      trackingNumber: null,
+      carrier: null,
+      labelPdfRef: null,
     });
 
-    renderWithProviders(<OrderShipmentPanel order={makeOrder()} />, { apiClient });
-
-    const download = await screen.findByRole('button', {
-      name: /Download label|Download shipping label/i,
-    });
-    expect((download as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  // ── #839 — branch-1 (shippingMethod='omp') awareness ─────────────────
-
-  it('should hide the action row and render "Fulfilled by destination" for branch-1 (omp) shipments', async () => {
-    const apiClient = createMockApiClient({
-      connections: { list: vi.fn().mockResolvedValue([makeConnection()]) },
-      shipments: {
-        list: vi.fn().mockResolvedValue({
-          items: [
-            makeShipment({
-              shippingMethod: 'omp',
-              status: 'dispatched',
-              providerShipmentId: null,
-              paczkomatId: null,
-              trackingNumber: null,
-              carrier: null,
-              labelPdfRef: null,
-            }),
-          ],
-          total: 1,
-          limit: 20,
-          offset: 0,
-        }),
-      },
-    });
-
-    renderWithProviders(<OrderShipmentPanel order={makeOrder()} />, { apiClient });
-
-    // The read-only affordance replaces the action buttons.
-    await screen.findByText('Fulfilled by destination');
-    expect(
-      screen.queryByRole('button', { name: /Generate label|Generate shipping label/i }),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Cancel$/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Mark dispatched/i })).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: /Download label|Download shipping label/i }),
-    ).not.toBeInTheDocument();
+    await screen.findByTestId('label-card-panel');
+    expect(screen.getByText('Sent outside the system', { selector: '.status-card__badge' })).toBeInTheDocument();
+    expect(buttons().filter((n) => /Generate|Print|handed|Download|More actions/i.test(n))).toEqual([]);
   });
 
   it('should call the download API + name the file by the blob content type when clicked', async () => {
     const downloadLabel = vi
       .fn()
       .mockResolvedValue(new Blob([new Uint8Array([0x25, 0x50])], { type: 'application/pdf' }));
-    const apiClient = createMockApiClient({
-      connections: { list: vi.fn().mockResolvedValue([makeConnection()]) },
-      shipments: {
-        list: vi.fn().mockResolvedValue({
-          items: [makeShipment({ status: 'dispatched', labelPdfRef: 'shipx:label:1' })],
-          total: 1,
-          limit: 20,
-          offset: 0,
-        }),
-        downloadLabel,
-      },
-    });
     // jsdom lacks createObjectURL/revokeObjectURL — stub so the hook runs.
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
@@ -714,18 +622,63 @@ describe('OrderShipmentPanel — action button matrix (§3.4)', () => {
     const clickSpy = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
       .mockImplementation(() => undefined);
+    mountWith({ status: 'dispatched', providerShipmentId: 'prov-1' }, { downloadLabel });
 
-    renderWithProviders(<OrderShipmentPanel order={makeOrder()} />, { apiClient });
-
-    const button = await screen.findByRole('button', {
-      name: /Download label|Download shipping label/i,
-    });
-    fireEvent.click(button);
+    fireEvent.click(await screen.findByRole('button', { name: 'Download label' }));
 
     await waitFor(() => expect(downloadLabel).toHaveBeenCalledWith('ol_shipment_1'));
     const anchor = clickSpy.mock.instances[0] as HTMLAnchorElement;
     expect(anchor.download).toBe('ol-shipment-ol_shipment_1.pdf');
     vi.restoreAllMocks();
+  });
+});
+
+describe('OrderShipmentPanel — carrier details slot (#4326)', () => {
+  it('should render no details section for a carrier whose plugin contributes none', async () => {
+    const apiClient = createMockApiClient({
+      connections: {
+        list: vi.fn().mockResolvedValue([makeConnection({ platformType: 'unknown-carrier' })]),
+      },
+      shipments: {
+        list: vi.fn().mockResolvedValue({ items: [makeShipment()], total: 1, limit: 20, offset: 0 }),
+      },
+    });
+    const { container } = renderWithProviders(<OrderShipmentPanel order={makeOrder()} />, {
+      apiClient,
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+
+    await screen.findByTestId('label-card-panel');
+    expect(container.querySelector('.provider-details')).toBeNull();
+  });
+
+  it('should render the carrier plugin section inside a closed disclosure, open on a failed label', async () => {
+    const make = (status: Shipment['status']): ReturnType<typeof createMockApiClient> =>
+      createMockApiClient({
+        connections: { list: vi.fn().mockResolvedValue([makeConnection()]) },
+        shipments: {
+          list: vi.fn().mockResolvedValue({
+            items: [makeShipment({ status, providerShipmentId: status === 'failed' ? null : 'prov-1' })],
+            total: 1,
+            limit: 20,
+            offset: 0,
+          }),
+        },
+      });
+    const generated = renderWithProviders(<OrderShipmentPanel order={makeOrder()} />, {
+      apiClient: make('generated'),
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+    await screen.findByText(/Details from/);
+    expect(generated.container.querySelector('details')).not.toHaveAttribute('open');
+    cleanup();
+
+    const failed = renderWithProviders(<OrderShipmentPanel order={makeOrder()} />, {
+      apiClient: make('failed'),
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+    await screen.findByText(/Details from/);
+    expect(failed.container.querySelector('details')).toHaveAttribute('open');
   });
 });
 

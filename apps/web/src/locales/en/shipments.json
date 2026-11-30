@@ -22,6 +22,45 @@
     "effect": "The label will be voided with {carrier}. This cannot be undone - to ship this order again you'll need to generate a new label."
   },
   "labelCard": {
+    "actions": {
+      "assignCarrier": "Assign a carrier",
+      "changePickup": "Change the pickup point",
+      "download": "Download the label (PDF)",
+      "downloadShort": "Download label",
+      "downloading": "Downloading…",
+      "generate": "Generate a label",
+      "generateNew": "Generate a new one",
+      "handedConfirm": {
+        "buyerMail": "The buyer may get a shipping email.",
+        "cancel": "Keep as is",
+        "channelTold": "The sales channel is told the parcel left, with number {tracking}.",
+        "channelToldNamed": "{channel} is told the parcel left, with number {tracking}.",
+        "confirm": "Mark handed over",
+        "confirming": "Notifying…",
+        "onlyIfTaken": "Do this only if the courier really took the parcel.",
+        "title": "Mark the parcel as handed over?"
+      },
+      "markHandedOver": "Mark handed over",
+      "more": "More actions",
+      "print": "Print",
+      "printFailed": "The label could not be sent to the printer.",
+      "regenerate": "Generate again",
+      "switchOn": "Switch the connection on",
+      "void": "Void the label",
+      "voidConfirm": {
+        "carrierVoids": "{carrier} voids this label. It cannot be used again.",
+        "carrierVoidsNoName": "The carrier voids this label. It cannot be used again.",
+        "channelKnows": "{channel} already knows the parcel left. Voiding does not undo that.",
+        "channelKnowsNoName": "The sales channel already knows the parcel left. Voiding does not undo that.",
+        "confirm": "Void the label",
+        "confirming": "Voiding…",
+        "keep": "Keep the label",
+        "refund": "Whether you get the fee back depends on the carrier.",
+        "title": "Void label {tracking}?",
+        "titleNoNumber": "Void this label?"
+      },
+      "voidSent": "Void the label (channel already told)"
+    },
     "badge": {
       "buying": "Generating",
       "cancelled": "Cancelled",

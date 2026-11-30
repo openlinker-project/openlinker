@@ -27,6 +27,7 @@ import {
   getCarrierDisplayName,
   LabelCard,
   pickActiveShipment,
+  resolveLabelCardState,
   useOrderShipmentsQuery,
 } from '../../shipments';
 import { usePermission } from '../../../shared/auth/use-permission';
@@ -40,6 +41,7 @@ import {
 } from '../../../shared/i18n';
 import { PlatformChip } from '../../../shared/ui';
 import { usePlatform } from '../../../shared/plugins';
+import { ProviderDetails } from '../../../shared/ui';
 import { toCardRole } from '../../../shared/types/card-role.types';
 import { Alert } from '../../../shared/ui/alert';
 import { LoadingState, ErrorState } from '../../../shared/ui/feedback-state';
@@ -49,11 +51,11 @@ import { StatusBadge } from '../../../shared/ui/status-badge';
 import type { OrderDeliveryRider, OrderRecord } from '../api/orders.types';
 import { parseOrderSnapshot } from '../api/order-snapshot.schema';
 import { hasLiveOlCarrierRoute } from '../lib/delivery-outcome';
+import { LabelCardActions } from './label-card-actions';
 import { toOrderLabelCardInput } from '../lib/to-label-card-input';
 import { DeliveryRiderAction } from './delivery-rider-action';
 import { GenerateLabelForm } from './generate-label-form';
 import {
-  ShipmentActionButtons,
   PAYMENT_BLOCKS_DISPATCH,
   generateLabelBlockReason,
   resolveGenerateLabelBlock,
@@ -137,6 +139,7 @@ export function OrderShipmentPanel({
   const copy = ordersCopy.orderShipmentPanel;
   const connectionsQuery = useConnectionsQuery();
   const format = useFormat();
+  const shipmentMessages = useMessages('shipments');
   const shipmentsQuery = useOrderShipmentsQuery(order.internalOrderId);
   const [manualOpen, setManualOpen] = useState(false);
   const [autoDismissed, setAutoDismissed] = useState(false);
@@ -350,48 +353,36 @@ export function OrderShipmentPanel({
     role: toCardRole(session.user?.role),
   });
 
-  // The fix-it and generate actions the old empty states carried (#1776, #3958).
-  // The new action row for every state is #4325; until then these keep the
-  // order page able to act.
-  const emptyStateActions: ReactNode = activeShipment
-    ? null
-    : formOpen || dispatchedOutsideOl
+  // The two fix-it deep links the old empty states carried (#1776, #3958). The
+  // label card decides WHICH action exists; these are what an admin's "Switch the
+  // connection on" and "Assign a carrier" open.
+  const fixItNode: ReactNode =
+    activeShipment !== null || formOpen || dispatchedOutsideOl || olCarrierRoute
       ? null
-      : !olCarrierRoute
-        ? takeover
-          ? rider && order.sourceConnectionId
-            ? (
-                <DeliveryRiderAction
-                  rider={rider}
-                  sourceConnectionId={order.sourceConnectionId}
-                  sourceDeliveryMethodId={order.sourceDeliveryMethodId}
-                  sourceDeliveryMethodName={order.sourceDeliveryMethodName}
-                />
-              )
-            : null
-          : order.sourceConnectionId
-            ? (
-                <ShippingRouteAction
-                  sourceConnectionId={order.sourceConnectionId}
-                  methodLabel={order.sourceDeliveryMethodName ?? order.sourceDeliveryMethodId}
-                  methodId={order.sourceDeliveryMethodId}
-                  label={routeOrigin.chooseAction}
-                />
-              )
-            : null
-        : canWrite
+      : takeover
+        ? rider && order.sourceConnectionId
           ? (
-              <Button
-                tone="primary"
-                onClick={() => {
-                  captureDemoEvent('demo_label_form_opened', { entry: 'empty_state' });
-                  setFormOpen(true);
-                }}
-              >
-                {copy.noShipment.action}
-              </Button>
+              <DeliveryRiderAction
+                rider={rider}
+                sourceConnectionId={order.sourceConnectionId}
+                sourceDeliveryMethodId={order.sourceDeliveryMethodId}
+                sourceDeliveryMethodName={order.sourceDeliveryMethodName}
+              />
+            )
+          : null
+        : order.sourceConnectionId
+          ? (
+              <ShippingRouteAction
+                sourceConnectionId={order.sourceConnectionId}
+                methodLabel={order.sourceDeliveryMethodName ?? order.sourceDeliveryMethodId}
+                methodId={order.sourceDeliveryMethodId}
+                label={routeOrigin.chooseAction}
+              />
             )
           : null;
+  const labelState = resolveLabelCardState(labelInput);
+  const channelName =
+    (connectionsQuery.data ?? []).find((c) => c.id === order.sourceConnectionId)?.name ?? null;
 
   return (
     <section className="detail-section order-shipment-panel">
@@ -466,6 +457,29 @@ export function OrderShipmentPanel({
                 ]
               : undefined
           }
+          details={
+            shippingPlatform?.shipmentDetailsSection !== undefined &&
+            shippingConnection !== undefined &&
+            activeShipment !== null &&
+            activeShipment.shippingMethod !== 'omp' &&
+            labelState.stage !== 'shop' &&
+            labelState.stage !== 'unmapped' ? (
+              <ProviderDetails
+                summary={interpolate(shipmentMessages.labelCard.details.summary, {
+                  provider: shippingPlatform.displayName,
+                })}
+                sourceTag={shipmentMessages.labelCard.details.from}
+                // A failed label is the one state where the carrier's own fields
+                // are what the operator needs first; a viewer sees none of them.
+                open={labelState.stage === 'failed' && labelInput.role !== 'viewer'}
+              >
+                <shippingPlatform.shipmentDetailsSection
+                  shipment={activeShipment}
+                  connection={shippingConnection}
+                />
+              </ProviderDetails>
+            ) : null
+          }
           failedAtText={activeShipment?.failedAt ? format.dateTime(activeShipment.failedAt) : null}
           calloutBody={activeShipment === null && !formOpen ? noRouteMessage : null}
           trackAriaLabel={
@@ -480,7 +494,23 @@ export function OrderShipmentPanel({
           handedOverAt={activeShipment?.dispatchedAt ? format.dateTime(activeShipment.dispatchedAt) : null}
           deliveredAt={activeShipment?.deliveredAt ? format.dateTime(activeShipment.deliveredAt) : null}
           trackUrl={activeShipment === null ? null : buildCarrierTrackingUrl(activeShipment)}
-          actions={emptyStateActions}
+          actions={
+            <LabelCardActions
+              state={labelState}
+              shipment={activeShipment !== null && activeShipment.shippingMethod !== 'omp' ? activeShipment : null}
+              canWrite={canWrite}
+              paymentStatus={paymentStatus}
+              routeUnavailable={!olCarrierRoute}
+              onGenerateLabelClick={() => {
+                captureDemoEvent('demo_label_form_opened', {
+                  entry: activeShipment === null ? 'empty_state' : 'active_shipment_row',
+                });
+                setFormOpen(true);
+              }}
+              channelName={channelName}
+              fixItNodes={{ switchOn: fixItNode, assignCarrier: fixItNode }}
+            />
+          }
         />
       )}
 
@@ -499,22 +529,6 @@ export function OrderShipmentPanel({
         <Alert tone="info" className="order-shipment-panel__route-note">
           {noRouteMessage}
         </Alert>
-      ) : null}
-
-      {/* Active-state action row (omitted in the empty state — the EmptyState
-          owns its own CTA). Generate/re-generate is blocked when there's no live
-          OL carrier route (#1799); Cancel / Download / Mark-dispatched stay. */}
-      {activeShipment ? (
-        <ShipmentActionButtons
-          shipment={activeShipment}
-          canWrite={canWrite}
-          paymentStatus={paymentStatus}
-          onGenerateLabelClick={() => {
-            captureDemoEvent('demo_label_form_opened', { entry: 'active_shipment_row' });
-            setFormOpen(true);
-          }}
-          routeUnavailable={!olCarrierRoute}
-        />
       ) : null}
 
       {/* Inline expansion (NOT a modal) — see plan §3.3 "Modal vs inline". */}
