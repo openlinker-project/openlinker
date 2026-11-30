@@ -16,7 +16,7 @@ import type { IOrderRecordService, OrderRecord } from '@openlinker/core/orders';
 import { OMS_ADAPTER_KEY } from '@openlinker/oms';
 
 import type { IConnectionService } from '../../../integrations/application/interfaces/connection.service.interface';
-import { BenchChannelResolver } from '../services/bench-channel.resolver';
+import type { BenchChannelResolver } from '../services/bench-channel.resolver';
 import type { BenchChannelView } from '../types/bench-channel.types';
 import { BenchExecutorResolver } from '../services/bench-executor.resolver';
 import { BenchWorkService } from '../services/bench-work.service';
