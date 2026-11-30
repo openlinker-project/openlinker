@@ -42689,21 +42689,9 @@ button.followers-count:focus-visible {
   .order-header__top .status-badge { padding: 6px 14px; }
 }
 /* Shipping tab: method row, ship-to box and pickup tile per the mockup (#4286) */
-.order-ship-to { display: flex; flex-direction: column; gap: 16px; margin-bottom: 16px; }
-.order-ship-to__method { display: flex; align-items: center; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border-subtle); font-size: 1rem; }
-.order-ship-to__icon { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--border-default); border-radius: 10px; background: var(--bg-surface); color: var(--text-secondary); }
-.order-ship-to__box { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; padding: 18px 16px; background: var(--bg-canvas); border: 1px solid var(--border-subtle); border-radius: 12px; }
-.order-ship-to__address { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.order-ship-to__label { font-size: 0.8125rem; font-weight: 600; color: var(--text-muted); margin-bottom: 4px; }
-.order-ship-to__name { font-weight: 600; }
-.order-ship-to__point { display: flex; flex-direction: column; gap: 2px; padding: 10px 16px; border: 1px solid var(--border-default); border-left: 3px solid var(--accent-primary); border-radius: 10px; background: var(--bg-surface-muted); }
-.order-ship-to__point strong { font-size: 1.0625rem; font-weight: 600; }
-.order-ship-to__point small { color: var(--text-muted); font-size: 0.75rem; }
 /* Shipping tab on a wide screen: the shipment or label form on the left, ship-to on the right (#4286) */
 @media (min-width: 1600px) {
   /* the shipment or label form is the main column; ship-to is the side column, like the Overview */
-  .order-shipping-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 28px; align-items: start; }
-  .order-shipping-grid > .order-ship-to { order: 2; margin-bottom: 0; position: sticky; top: 16px; }
 }
 /* From 1600 px: tabs made of several independent cards flow into two balanced columns (#4286) */
 @media (min-width: 1600px) {
@@ -47138,5 +47126,10 @@ button.followers-count:focus-visible {
 .order-detail__tab.order-detail__tab--bare > *:not(:empty):not(.order-detail__parse-warning-row) { background: none; border: 0; border-radius: 0; padding: 0; }
 .order-ship-docs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; align-items: start; margin-bottom: 20px; }
 .order-ship-docs__col { display: grid; gap: 8px; min-width: 0; }
-.order-ship-docs__h { margin: 0 0 8px; font-size: 20px; font-weight: 600; line-height: 1.25; color: var(--text-primary); }
+.order-ship-docs__h { margin: 0 0 24px; font-size: 20px; font-weight: 600; line-height: 1.25; color: var(--text-primary); }
 .order-detail__tab--bare > .shipping-notice { margin-bottom: 20px; }
+/* The document column holds only its heading and the card: the panel's own surface and slot box go (#4380). */
+.order-ship-docs .sales-document-panel { background: none; border: 0; box-shadow: none; padding: 0; }
+.order-ship-docs .sales-document-panel .doc-slot,
+.order-ship-docs .sales-document-panel .doc-slot--filled { background: none; border: 0; padding: 0; }
+.order-ship-docs .order-shipment-panel { padding: 0; }

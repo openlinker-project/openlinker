@@ -2846,6 +2846,7 @@
   },
   "salesDocumentPanel": {
     "email": {
+      "dialogTitle": "Send by email",
       "notCleared": "Available once the invoice is cleared."
     },
     "fiscalReceipt": {

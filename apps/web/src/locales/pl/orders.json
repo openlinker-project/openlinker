@@ -3006,6 +3006,7 @@
   },
   "salesDocumentPanel": {
     "email": {
+      "dialogTitle": "Wyślij e-mailem",
       "notCleared": "Dostępne po przyjęciu faktury."
     },
     "fiscalReceipt": {

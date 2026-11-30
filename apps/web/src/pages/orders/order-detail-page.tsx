@@ -1244,6 +1244,8 @@ export function OrderDetailPage(): ReactElement {
         title={copy.tabs.technical}
         forceOpen={technicalTargeted}
       >
+        {/* The sales document's key/value list is portalled here by SalesDocumentPanel (#4380). */}
+        <div id="order-technical-document" />
           <section className="detail-section">
             <h3 className="detail-section__title">
               {order.syncStatus.length > 0

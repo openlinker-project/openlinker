@@ -64,6 +64,7 @@
  * @module apps/web/src/features/orders/components
  */
 import { useCallback, useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { Dialog, DialogContent, DialogTitle } from '../../../shared/ui/dialog';
 
@@ -93,6 +94,7 @@ import { ApiError } from '../../../shared/api/api-error';
 import { usePlatform } from '../../../shared/plugins';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { SendDocumentEmail } from './send-document-email';
+import { useOrderDocumentEmailsQuery } from '../hooks/use-order-document-emails-query';
 import { SalesDocumentCardActions } from './sales-document-card-actions';
 import { toOrderSalesDocumentCardInput } from '../lib/to-sales-document-card-input';
 import { useWriteAccess, useIsAdmin } from '../../../shared/auth/use-permission';
@@ -100,7 +102,6 @@ import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { formatTaxRate } from '../../../shared/format/format-tax-rate';
 import { useDemoMode } from '../../system';
 import { TimeDisplay } from '../../../shared/ui/time-display';
-import { DocumentHeadline } from '../../../shared/ui/document-headline';
 import {
   resolveSalesDocumentCardState,
   resolveSalesDocumentReasonCopy,
@@ -111,7 +112,6 @@ import {
 import { useSession } from '../../../shared/auth/use-session';
 import { toCardRole } from '../../../shared/types/card-role.types';
 import { PlatformChip, ProviderDetails } from '../../../shared/ui';
-import { resolveInvoiceHeadline, resolveFiscalHeadline } from '../lib/sales-document-headline';
 import { describeMatchedSalesDocumentRule } from '../lib/describe-matched-sales-document-rule';
 import { resolveAfterIssueAttentionCopy } from '../lib/after-issue-attention';
 
@@ -318,6 +318,8 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
   // non-admin session never sees a control that would 403. `useIsAdmin()` is
   // the one place `role` is compared against `'admin'` in `apps/web`.
   const isAdmin = useIsAdmin();
+  // Reads the same history the Activity timeline and the composer read, so the card's "To the buyer" fact says sent or not sent.
+  const emailsQuery = useOrderDocumentEmailsQuery(isAdmin ? order.internalOrderId : '');
   // #2562 — one live region carries every wait/outcome announcement below.
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
   // A live region that does not CHANGE is not re-announced, so an identical
@@ -337,6 +339,13 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
   const [pickedConnectionId, setPickedConnectionId] = useState<string | null>(null);
   const [switchTargetId, setSwitchTargetId] = useState<string | null>(null);
   const [correctionOpen, setCorrectionOpen] = useState(false);
+  // The "send by email" composer lives in a dialog the card's action opens (#4380).
+  const [emailOpen, setEmailOpen] = useState(false);
+  // Where the technical key/value list goes: the History tab's "Technical data" section.
+  const [technicalHost, setTechnicalHost] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setTechnicalHost(document.getElementById('order-technical-document'));
+  });
   const [missingNumbering, setMissingNumbering] = useState(false);
   // DEF-20: what the operator states about this sale when issuing by hand.
   const [issueOptions, setIssueOptions] = useState<IssueInvoiceOptions>({});
@@ -478,9 +487,6 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
         className="detail-section sales-document-panel sales-document-panel--loading"
         aria-busy="true"
       >
-        <header className="sales-document-panel__header">
-          <h3 className="detail-section__title">{copy.panel.title}</h3>
-        </header>
         <div className="sales-document-panel__skeleton sales-document-panel__skeleton--headline" aria-hidden="true" />
         <div className="sales-document-panel__skeleton" aria-hidden="true" />
       </section>
@@ -641,12 +647,6 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
 
   // ── Fiscalization connection resolution + actions ──
   const defaultFiscalConnectionId = pickedFiscalConnectionId ?? fiscalCandidates[0]?.id ?? '';
-  const fiscalRegisteringConnection =
-    fiscalRecord !== null
-      ? (allConnections.find((c) => c.id === fiscalRecord.connectionId) ?? null)
-      : null;
-  const fiscalRegisteringConnectionName =
-    fiscalRegisteringConnection?.name ?? fiscalRecord?.connectionId ?? '';
 
   const fiscalSettled = !fiscalQuery.isError && !fiscalQuery.isLoading;
   const fiscalDisplayStatus = deriveFiscalReceiptDisplayStatus(fiscalRecord);
@@ -843,38 +843,13 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
         ? plural(rateLessLines.length, copy.invoice.panel.issueRefusedLines)
         : null;
 
-  // #2557 — one headline, matching the words the `/orders` row already uses
-  // for this order (M5). `kind` is `null` only in the empty state, which
-  // renders "No document" rather than guessing one from the candidate pool.
-  const headlineConnectionName =
-    (showInvoiceSlot ? lock?.connection?.name : fiscalRegisteringConnectionName) ??
-    invoicingConnection?.name ??
-    '';
-  const headlineModel = showInvoiceSlot
-    ? resolveInvoiceHeadline(invoice, headlineConnectionName, ordersCopy.salesDocumentHeadline)
-    : showFiscalSlot
-      ? resolveFiscalHeadline(
-          fiscalRecord,
-          fiscalProgress,
-          headlineConnectionName,
-          contended,
-          ordersCopy.salesDocumentHeadline,
-        )
-      : { state: copy.headlineNone, tone: 'idle' as const, identity: null };
-
   // ── The one document card, and what each of its actions runs ──
   // WHICH actions the card offers is the resolver's decision; this block only
   // supplies the flows that live in this panel and leaves out any it cannot run
   // right now (a read-only session, a refused gate), so nothing is drawn that
   // would fail.
   const invoiceCanWrite = invoiceWrite.visible && !invoiceWrite.demoReadOnly;
-  const focusEmailControl = (): void => {
-    const control = document
-      .getElementById('sales-document-email')
-      ?.querySelector<HTMLElement>('button');
-    control?.scrollIntoView?.({ block: 'center' });
-    control?.focus();
-  };
+  const openEmailDialog = (): void => setEmailOpen(true);
 
   const handleResendKsef = (): void => {
     if (!invoice || resendMutation.isPending) return;
@@ -939,8 +914,8 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
           description: copy.invoice.inDoubt.checkBody,
         });
     }
-    invoiceHandlers.email = focusEmailControl;
-    invoiceHandlers.emailAgain = focusEmailControl;
+    invoiceHandlers.email = openEmailDialog;
+    invoiceHandlers.emailAgain = openEmailDialog;
     if (isAdmin) {
       invoiceHandlers.openConnection = (): void => void navigate(`/connections/${invoice.connectionId}/edit`);
     }
@@ -958,6 +933,10 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
       fiscalHandlers.checkProvider = (): void => {
         if (!reconcileMutation.isPending) handleReconcile();
       };
+    }
+    if (isAdmin && fiscalRecord.status === 'registered') {
+      fiscalHandlers.email = openEmailDialog;
+      fiscalHandlers.emailAgain = openEmailDialog;
     }
     if (isAdmin) {
       fiscalHandlers.openConnection = (): void => void navigate(`/connections/${fiscalRecord.connectionId}/edit`);
@@ -1005,16 +984,28 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
     providerName: string | null;
     handlers: Partial<Record<SalesDocumentCardActionId, () => void>>;
     invoiceId: string | null;
+    /** The invoice or fiscal registration id the email history is keyed on. */
+    documentId?: string | null;
     platformType: string | null;
     showActions: boolean;
     numberNode?: ReactNode;
     issuedAtText?: string | null;
     calloutBody?: ReactNode;
     details?: ReactNode;
-  }): ReactElement => (
+  }): ReactElement => {
+    // `null` = unknown (not an admin, still loading, or the read failed): never "not sent".
+    const emails = emailsQuery.data;
+    const sentEmails =
+      emails !== undefined && args.documentId
+        ? emails.filter((e) => e.documentId === args.documentId && e.outcome === 'sent')
+        : null;
+    const lastSent = sentEmails && sentEmails.length > 0 ? sentEmails[0] : null;
+    const input: SalesDocumentCardInput =
+      sentEmails === null ? args.input : { ...args.input, mailed: sentEmails.length > 0 };
+    return (
     <SalesDocumentCard
       variant="panel"
-      input={args.input}
+      input={input}
       connection={
         args.connection ? (
           <PlatformChip platform={args.connection.platformType} name={args.connection.name} />
@@ -1024,11 +1015,12 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
       whyText={whyText}
       numberNode={args.numberNode}
       issuedAtText={args.issuedAtText ?? null}
+      mailedAtText={lastSent ? format.dateTime(lastSent.createdAt) : null}
       calloutBody={args.calloutBody}
       actions={
         args.showActions ? (
           <SalesDocumentCardActions
-            state={resolveSalesDocumentCardState(args.input)}
+            state={resolveSalesDocumentCardState(input)}
             invoiceId={args.invoiceId}
             platformType={args.platformType}
             handlers={args.handlers}
@@ -1037,7 +1029,12 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
       }
       details={args.details}
     />
-  );
+    );
+  };
+
+  // The technical key/value list is not part of the card: it goes to the History tab's "Technical data" section.
+  const technicalDetails = (items: KeyValueItem[]): ReactNode =>
+    technicalHost ? createPortal(<DocumentDetails items={items} copy={copy} />, technicalHost) : null;
 
   // The provider's own words, for the failed / in-doubt callouts.
   const invoiceCalloutBody: ReactNode = ((): ReactNode => {
@@ -1107,16 +1104,6 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
       for this panel and its headline pill (#3196).
     */
     <section className="detail-section sales-document-panel" data-testid="sales-document-panel">
-      <header className="sales-document-panel__header">
-        <h3 className="detail-section__title">{copy.panel.title}</h3>
-        <DocumentHeadline
-          data-testid="sales-document-status"
-          kind={showInvoiceSlot ? 'invoice' : showFiscalSlot ? 'fiscal-receipt' : null}
-          state={headlineModel.state}
-          tone={headlineModel.tone}
-          identity={headlineModel.identity}
-        />
-      </header>
       {/* #2562 — the one live region for every wait/outcome announcement below.
           Visually hidden: the headline and the alerts already carry the same
           words for a sighted operator. */}
@@ -1199,6 +1186,7 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
                 providerName: platform?.displayName ?? invoicingConnection?.name ?? null,
                 handlers: invoiceHandlers,
                 invoiceId: invoice.id,
+                documentId: invoice.id,
                 platformType: invoice.providerType,
                 showActions: invoiceWrite.visible,
                 numberNode: invoice.providerInvoiceNumber ? (
@@ -1209,48 +1197,30 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
                 ) : undefined,
                 issuedAtText: invoice.issuedAt ? format.dateTime(invoice.issuedAt) : null,
                 calloutBody: invoiceCalloutBody,
+                details:
+                  invoiceDisplayStatus === 'issued' ? (
+                    <>
+                      {/* #3549 - did the document reach the marketplace order? */}
+                      <InvoiceMarketplaceUploadStatus invoiceId={invoice.id} />
+                      {InvoiceDetailSection && invoicingConnection ? (
+                        <ProviderDetails
+                          summary={interpolate(shipmentUiMessages.labelCard.details.summary, {
+                            provider: platform?.displayName ?? invoicingConnection.name,
+                          })}
+                          sourceTag={shipmentUiMessages.labelCard.details.from}
+                        >
+                          <InvoiceDetailSection invoice={invoice} connection={invoicingConnection} />
+                        </ProviderDetails>
+                      ) : null}
+                      {/* #3186 - "Why this kind?", kept beside "Why this document?". */}
+                      {whyKindDisclosure}
+                    </>
+                  ) : undefined,
               })}
 
-              {invoiceDisplayStatus === 'issued' ? (
-                <>
-                  <DocumentDetails
-                    items={buildInvoiceFieldItems(invoice, showRegulatoryBadge, copy).details}
-                    copy={copy}
-                  />
-                  {/* #3549 - did the document reach the marketplace order? */}
-                  <InvoiceMarketplaceUploadStatus invoiceId={invoice.id} />
-                  {/* #3551 - one neutral email control for every provider. The card's
-                      "Send by email" moves focus here. */}
-                  <div id="sales-document-email">
-                    <SendDocumentEmail
-                      kind="invoice"
-                      documentId={invoice.id}
-                      internalOrderId={order.internalOrderId}
-                      buyerEmail={parsedSnapshot.customerEmail ?? null}
-                      notReadyReason={
-                        // The mailer refuses a document the authority has not settled, so
-                        // the card says why instead of offering a send that is refused.
-                        invoice.regulatoryStatus === 'submitted' ||
-                        invoice.regulatoryStatus === 'pending-submission'
-                          ? copy.email.notCleared
-                          : null
-                      }
-                    />
-                  </div>
-                  {InvoiceDetailSection && invoicingConnection ? (
-                    <ProviderDetails
-                      summary={interpolate(shipmentUiMessages.labelCard.details.summary, {
-                        provider: platform?.displayName ?? invoicingConnection.name,
-                      })}
-                      sourceTag={shipmentUiMessages.labelCard.details.from}
-                    >
-                      <InvoiceDetailSection invoice={invoice} connection={invoicingConnection} />
-                    </ProviderDetails>
-                  ) : null}
-                  {/* #3186 - "Why this kind?", kept beside "Why this document?". */}
-                  {whyKindDisclosure}
-                </>
-              ) : null}
+              {invoiceDisplayStatus === 'issued'
+                ? technicalDetails(buildInvoiceFieldItems(invoice, showRegulatoryBadge, copy).details)
+                : null}
 
               {/* #2558 - a correction is a NEW linked document, never a replacement:
                   the card's "Issue a correction" opens this flow. */}
@@ -1423,12 +1393,35 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
                 providerName: fiscalPlatform?.displayName ?? fiscalConnection?.name ?? null,
                 handlers: fiscalHandlers,
                 invoiceId: null,
+                documentId: fiscalRecord?.id ?? null,
                 platformType: fiscalRecord?.providerType ?? null,
                 showActions: true,
                 numberNode: fiscalRecord?.documentReference ? (
                   <code>{fiscalRecord.documentReference}</code>
                 ) : undefined,
                 issuedAtText: fiscalRecord?.registeredAt ? format.dateTime(fiscalRecord.registeredAt) : null,
+                details:
+                  fiscalRecord !== null && fiscalDisplayStatus === 'registered' && !receiptInFlight ? (
+                    <>
+                      {ReceiptDetailsSection && fiscalConnection ? (
+                        <ProviderDetails
+                          summary={interpolate(shipmentUiMessages.labelCard.details.summary, {
+                            provider: fiscalPlatform?.displayName ?? fiscalConnection.name,
+                          })}
+                          sourceTag={shipmentUiMessages.labelCard.details.from}
+                        >
+                          <ReceiptDetailsSection record={fiscalRecord} connection={fiscalConnection} />
+                          {/* The e-receipt link is a fact and an action of the provider's own details. */}
+                          {fiscalRecord.artefacts && fiscalRecord.artefacts.length > 0 ? (
+                            <FiscalArtefactList artefacts={fiscalRecord.artefacts} />
+                          ) : null}
+                        </ProviderDetails>
+                      ) : fiscalRecord.artefacts && fiscalRecord.artefacts.length > 0 ? (
+                        <FiscalArtefactList artefacts={fiscalRecord.artefacts} />
+                      ) : null}
+                      {whyKindDisclosure}
+                    </>
+                  ) : undefined,
                 calloutBody: ((): ReactNode => {
                   if (receiptInFlight) {
                     // The work runs in the background since #2525, so this says what is
@@ -1465,41 +1458,9 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
                 })(),
               })}
 
-              {fiscalRecord !== null && fiscalDisplayStatus === 'registered' && !receiptInFlight ? (
-                <>
-                  <DocumentDetails items={buildFiscalFieldItems(fiscalRecord, copy).details} copy={copy} />
-                  {ReceiptDetailsSection && fiscalConnection ? (
-                    <ProviderDetails
-                      summary={interpolate(shipmentUiMessages.labelCard.details.summary, {
-                        provider: fiscalPlatform?.displayName ?? fiscalConnection.name,
-                      })}
-                      sourceTag={shipmentUiMessages.labelCard.details.from}
-                    >
-                      <ReceiptDetailsSection record={fiscalRecord} connection={fiscalConnection} />
-                    </ProviderDetails>
-                  ) : null}
-                  {fiscalRecord.artefacts && fiscalRecord.artefacts.length > 0 ? (
-                    <FiscalArtefactList artefacts={fiscalRecord.artefacts} />
-                  ) : (
-                    <Alert tone="success">
-                      {copy.fiscalReceipt.registered.noArtefact}
-                    </Alert>
-                  )}
-                  {/* #3551 - the mail carries OpenLinker's own summary, not the legal receipt. */}
-                  <p className="sales-document-panel__notice" data-testid="receipt-email-summary-note">
-                    {copy.fiscalReceipt.email.summaryNote}
-                  </p>
-                  <SendDocumentEmail
-                    kind="fiscal-receipt"
-                    documentId={fiscalRecord.id}
-                    internalOrderId={order.internalOrderId}
-                    buyerEmail={parsedSnapshot.customerEmail ?? null}
-                  />
-                  {/* #3186 - "Why this kind?". A fiscal receipt has no connection lock, so
-                      this is the receipt's only routing-rationale disclosure. */}
-                  {whyKindDisclosure}
-                </>
-              ) : null}
+              {fiscalRecord !== null && fiscalDisplayStatus === 'registered' && !receiptInFlight
+                ? technicalDetails(buildFiscalFieldItems(fiscalRecord, copy).details)
+                : null}
 
               {fiscalRecord !== null &&
               fiscalDisplayStatus === 'rejected' &&
@@ -1801,6 +1762,40 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
         </div>
       ) : null}
       {issueAcknowledgement.dialog}
+      <Dialog open={emailOpen} onOpenChange={setEmailOpen}>
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle>{copy.email.dialogTitle}</DialogTitle>
+          {showInvoiceSlot && invoice && invoiceDisplayStatus === 'issued' ? (
+            <SendDocumentEmail
+              kind="invoice"
+              documentId={invoice.id}
+              internalOrderId={order.internalOrderId}
+              buyerEmail={parsedSnapshot.customerEmail ?? null}
+              notReadyReason={
+                // The mailer refuses a document the authority has not settled, so
+                // the dialog says why instead of offering a send that is refused.
+                invoice.regulatoryStatus === 'submitted' ||
+                invoice.regulatoryStatus === 'pending-submission'
+                  ? copy.email.notCleared
+                  : null
+              }
+            />
+          ) : fiscalRecord !== null && fiscalDisplayStatus === 'registered' ? (
+            <>
+              {/* #3551 - the mail carries OpenLinker's own summary, not the legal receipt. */}
+              <p className="sales-document-panel__notice" data-testid="receipt-email-summary-note">
+                {copy.fiscalReceipt.email.summaryNote}
+              </p>
+              <SendDocumentEmail
+                kind="fiscal-receipt"
+                documentId={fiscalRecord.id}
+                internalOrderId={order.internalOrderId}
+                buyerEmail={parsedSnapshot.customerEmail ?? null}
+              />
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

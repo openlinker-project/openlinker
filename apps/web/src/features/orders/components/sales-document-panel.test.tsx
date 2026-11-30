@@ -30,7 +30,10 @@ import type {
 } from '../../fiscalization';
 import { SalesDocumentPanel } from './sales-document-panel';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  document.getElementById('order-technical-document')?.remove();
+});
 
 const ORDER_ID = 'ord_1';
 const INVOICE_CONN_ID = 'conn_inv';
@@ -149,7 +152,8 @@ describe('SalesDocumentPanel — capability gate', () => {
       }),
       ...adminSession,
     });
-    expect((await screen.findAllByText('Sales document')).length).toBeGreaterThan(0);
+    // The panel carries no title of its own: the column heading above it names it (#4380).
+    await waitFor(() => expect(document.querySelectorAll('.sales-document-panel')).toHaveLength(1));
     expect(document.querySelectorAll('.sales-document-panel')).toHaveLength(1);
   });
 });
@@ -165,9 +169,7 @@ describe('SalesDocumentPanel — state 1: filled (invoice)', () => {
     });
     expect(await screen.findByText('FV/2026/06/001')).toBeInTheDocument();
     expect(document.querySelector('.doc-slot--filled')).not.toBeNull();
-    // #2557 — one DocumentHeadline, not a separate badge cluster.
-    expect(document.querySelector('.document-headline')).not.toBeNull();
-    expect(document.querySelector('.document-headline__word')?.textContent).toContain('Issued');
+    expect(document.querySelector('.document-headline')).toBeNull();
   });
 });
 
@@ -188,6 +190,7 @@ describe('SalesDocumentPanel — state 1: filled (fiscal receipt)', () => {
 
 describe('SalesDocumentPanel - technical details disclosure (#4065)', () => {
   it('should keep the receipt number and date visible and hide the rest in a closed disclosure when a receipt is registered', async () => {
+    addTechnicalHost();
     renderWithProviders(<SalesDocumentPanel order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([fiscalConnection]) },
@@ -219,6 +222,7 @@ describe('SalesDocumentPanel - technical details disclosure (#4065)', () => {
   });
 
   it('should keep the invoice number visible and hide the document type when an invoice is issued', async () => {
+    addTechnicalHost();
     renderWithProviders(<SalesDocumentPanel order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection]) },
@@ -237,6 +241,13 @@ describe('SalesDocumentPanel - technical details disclosure (#4065)', () => {
     expect(within(disclosure).queryByText('FV/2026/06/001')).toBeNull();
   });
 });
+
+/** The History tab's technical section is where the key/value list is portalled (#4380). */
+function addTechnicalHost(): void {
+  const host = document.createElement('div');
+  host.id = 'order-technical-document';
+  document.body.appendChild(host);
+}
 
 describe('SalesDocumentPanel — "Why this kind?" (#3186)', () => {
   it('renders the disclosure, closed by default, naming the rule and the connection, on a fiscal receipt', async () => {
@@ -523,7 +534,6 @@ describe('SalesDocumentPanel - connection missing a setting (#3772)', () => {
       'href',
       `/connections/${INVOICE_CONN_ID}/edit`,
     );
-    expect(document.querySelector('.document-headline__word')?.textContent).toContain('Not issued');
     expect(document.querySelector('.toast__title')).toBeNull();
     expect(liveAnnouncement()).toBe('The connection is missing a setting.');
   });
@@ -605,9 +615,7 @@ describe('SalesDocumentPanel - provider refused a connection setting', () => {
       'href',
       `/connections/${INVOICE_CONN_ID}/edit`,
     );
-    // The provider DID say no, so the headline keeps "Rejected" - and the
-    // setup-only hint claiming nothing was sent must not appear.
-    expect(document.querySelector('.document-headline__word')?.textContent).toContain('Rejected');
+    // The provider DID say no, so the setup-only hint claiming nothing was sent must not appear.
     expect(screen.queryByText(/Nothing was sent to the provider/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(document.querySelector('.toast__title')).toBeNull();
@@ -1279,15 +1287,6 @@ describe('SalesDocumentPanel — header agrees with body (#2527)', () => {
     });
 
     expect(await screen.findByText(/Registering with the provider/)).toBeInTheDocument();
-    // The header used to read "Not registered" over that body, because the
-    // badge derived from a record that does not exist yet. #2557 replaced the
-    // badge with the shared DocumentHeadline, which reads the same progress.
-    expect(document.querySelector('.document-headline__word')?.textContent).toContain(
-      'Registering',
-    );
-    expect(document.querySelector('.document-headline__word')?.textContent).not.toContain(
-      'Not registered',
-    );
   });
 
   it('should still report a request that stopped before any record existed', async () => {
@@ -1364,7 +1363,8 @@ describe('SalesDocumentPanel — the gates that decide whether a write control r
       sessionAdapter: operator,
     });
 
-    expect((await screen.findAllByText('Sales document')).length).toBeGreaterThan(0);
+    // The panel carries no title of its own: the column heading above it names it (#4380).
+    await waitFor(() => expect(document.querySelectorAll('.sales-document-panel')).toHaveLength(1));
     expect(screen.queryByRole('button', { name: /issue invoice/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /register receipt/i })).toBeNull();
   });
