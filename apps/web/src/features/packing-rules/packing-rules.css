@@ -57,7 +57,7 @@ fieldset.packing-rule:disabled .packing-opt:not(.is-on) { opacity: 0.55; }
 .packing-flow { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 .packing-flow__step { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; padding-bottom: 14px; }
 .packing-flow__step:not(:last-child)::before { content: ''; position: absolute; left: 14px; top: 30px; bottom: 2px; width: 2px; border-radius: 2px; background: var(--border-subtle); }
-.packing-flow__ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--bg-surface-muted); color: var(--text-secondary); }
+.packing-flow__ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--bg-shell); color: var(--text-secondary); }
 .packing-flow__step b { display: block; font-size: 13px; font-weight: 600; margin-top: 5px; }
 .packing-flow__t { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.45; color: var(--text-secondary); border-radius: 4px; animation: packing-flow-flash 900ms ease both; }
 @keyframes packing-flow-flash { 0% { background: color-mix(in oklab, var(--accent-primary) 22%, transparent); opacity: 0.4; } 30% { opacity: 1; } 100% { background: transparent; } }
