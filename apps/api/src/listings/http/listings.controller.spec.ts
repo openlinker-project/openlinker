@@ -201,6 +201,9 @@ describe('ListingsController', () => {
     } as unknown as jest.Mocked<IIntegrationsService>;
     productVariantRepository = {
       findById: jest.fn().mockResolvedValue(null),
+      setPackingSteps: jest.fn(),
+      getPackingSteps: jest.fn(),
+      findPackingStepsForVariants: jest.fn(),
       findByProductId: jest.fn(),
       findByProductIds: jest.fn(),
       countByProductIds: jest.fn().mockResolvedValue(new Map<string, number>()),

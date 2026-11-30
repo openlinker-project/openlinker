@@ -257,6 +257,7 @@
     "ORDER_TAG_NOT_FOUND": "Ten tag już nie istnieje.",
     "ORDER_WORK_ACCEPTED_NEEDS_ACK": "Magazyn przyjął już to zamówienie do realizacji. Potwierdź, aby kontynuować.",
     "ORDER_WOULD_BE_EMPTY": "Po tej zmianie zamówienie nie miałoby żadnych pozycji. Zamiast tego anuluj zamówienie.",
+    "PACKING_STEPS_INVALID": "Kroki pakowania: najwyżej 9 kroków, każdy od 1 do 120 znaków, żaden pusty.",
     "PASSWORD_CHANGE_REQUIRED": "Przed kontynuowaniem zmień hasło jednorazowe.",
     "PASSWORD_RESET_TOKEN_INVALID": "Ten link do resetowania hasła jest nieprawidłowy lub wygasł.",
     "PASSWORD_TOO_WEAK": "Hasło jest zbyt słabe. Wybierz silniejsze.",

@@ -257,6 +257,7 @@
     "ORDER_TAG_NOT_FOUND": "This tag no longer exists.",
     "ORDER_WORK_ACCEPTED_NEEDS_ACK": "The warehouse has already accepted this order. Confirm to continue.",
     "ORDER_WOULD_BE_EMPTY": "This would leave the order with no lines. Cancel the order instead.",
+    "PACKING_STEPS_INVALID": "Packing steps: at most 9 steps, each 1 to 120 characters, none empty.",
     "PASSWORD_CHANGE_REQUIRED": "Change your one-time password before continuing.",
     "PASSWORD_RESET_TOKEN_INVALID": "This password reset link is invalid or expired.",
     "PASSWORD_TOO_WEAK": "The password is too weak. Choose a stronger one.",

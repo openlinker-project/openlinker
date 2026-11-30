@@ -13,6 +13,7 @@
  * @see {@link ProductOrmEntity} for the database entity
  * @see {@link ProductRepositoryPort} for the port interface
  */
+import type { PackingStep } from '../../../domain/types/packing-step.types';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { SelectQueryBuilder } from 'typeorm';
@@ -92,6 +93,19 @@ export class ProductRepository implements ProductRepositoryPort {
     @InjectRepository(ProductOrmEntity)
     private readonly repository: Repository<ProductOrmEntity>
   ) {}
+
+  async setPackingSteps(productId: string, steps: readonly PackingStep[]): Promise<boolean> {
+    const result = await this.repository.update(
+      { id: productId },
+      { packingSteps: steps.map((step) => ({ text: step.text })) }
+    );
+    return (result.affected ?? 0) > 0;
+  }
+
+  async getPackingSteps(productId: string): Promise<PackingStep[] | null> {
+    const row = await this.repository.findOne({ where: { id: productId }, select: ['id', 'packingSteps'] });
+    return row === null ? null : (row.packingSteps ?? []).map((step) => ({ text: step.text }));
+  }
 
   async findById(id: string): Promise<Product | null> {
     const entity = await this.repository.findOne({

@@ -9,6 +9,7 @@
  * @module libs/core/src/products/domain/ports
  * @see {@link ProductRepository} for the TypeORM implementation
  */
+import type { PackingStep } from '../types/packing-step.types';
 import type { Product } from '../entities/product.entity';
 import type { StoredTaxRate } from '../types/tax-rate.types';
 import type {
@@ -37,6 +38,12 @@ export interface ProductRepositoryPort {
    * @returns Product domain entity or null if not found
    */
   findById(id: string): Promise<Product | null>;
+
+  /** Narrow absolute-set on `packingSteps` only (#4370); `false` = no such product. Sole writer. */
+  setPackingSteps(productId: string, steps: readonly PackingStep[]): Promise<boolean>;
+
+  /** The stored steps, or `null` when the product does not exist. */
+  getPackingSteps(productId: string): Promise<PackingStep[] | null>;
 
   /**
    * Batch product lookup by internal-id list. Missing ids are silently

@@ -94,6 +94,15 @@ export { resolveVariantDefaultImages } from './domain/utils/variant-images';
 
 // Application Services
 export { IProductsService } from './application/services/products.service.interface';
+export type { IPackingStepsService } from './application/services/packing-steps.service.interface';
+export {
+  InvalidPackingStepsError,
+  PACKING_STEPS_MAX,
+  PACKING_STEP_TEXT_MAX,
+  normalizePackingSteps,
+  resolvePackingSteps,
+  type PackingStep,
+} from './domain/types/packing-step.types';
 export { ProductsService } from './application/services/products.service';
 export {
   IMasterProductSyncService,
