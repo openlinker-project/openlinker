@@ -405,11 +405,12 @@
       "cameraNoDevice": "To urządzenie nie ma aparatu. Wpisz kod.",
       "cameraUnsupported": "Ta przeglądarka nie potrafi odczytać kodu kreskowego z aparatu. Wpisz kod - liczy się dokładnie tak samo.",
       "closeList": "Wróć do paczki",
+      "inBox": "{packed}/{total} w kartonie",
       "itemOf": "Produkt {index} z {total}",
       "itemsHeading": "Produkty w tej paczce",
       "keepScanning": "Skanuj dalej - aparat pozostanie włączony, dopóki ten produkt nie zostanie zeskanowany.",
       "lastRead": "Odczytano",
-      "scanAction": "Skanuj aparatem",
+      "scanAction": "Skanuj kamerą",
       "scanClose": "Zamknij aparat",
       "stillToScanShort": {
         "few": "Zostały {n}",

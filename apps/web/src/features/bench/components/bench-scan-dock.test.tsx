@@ -77,7 +77,7 @@ describe('BenchScanDock (#3401)', () => {
     // The handle names the active item before it is opened, so opening it is a
     // choice rather than the only way to know where you are.
     const handle = screen.getByRole('button', { expanded: false });
-    expect(handle.textContent).toContain('Item 1 of 2');
+    expect(handle.textContent).toMatch(/\d+\/\d+ in the box/);
 
     await user.click(handle);
     const list = await screen.findByTestId('bench-dock-items');

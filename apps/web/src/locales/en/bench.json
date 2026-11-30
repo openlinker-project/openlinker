@@ -399,6 +399,7 @@
       "cameraNoDevice": "No camera on this device. Type the code instead.",
       "cameraUnsupported": "This browser cannot read a barcode from the camera. Type the code instead - it counts exactly the same.",
       "closeList": "Back to the box",
+      "inBox": "{packed}/{total} in the box",
       "itemOf": "Item {index} of {total}",
       "itemsHeading": "Items in this box",
       "keepScanning": "Keep scanning - the camera stays open until this item is done.",

@@ -43,7 +43,7 @@ import { Button } from '../../../shared/ui/button';
 import type { BenchParcelLine } from '../api/bench-parcel.types';
 import { useBarcodeCamera } from '../hooks/use-barcode-camera';
 import { benchLineState } from '../lib/bench-parcel-presentation';
-import { interpolate, useMessages, usePlural, type Messages, type ResolvedCopy } from '../../../shared/i18n';
+import { interpolate, useMessages, type Messages, type ResolvedCopy } from '../../../shared/i18n';
 import {
   formatBenchBinCode,
   formatBenchLineCodes,
@@ -101,7 +101,6 @@ export function BenchScanDock({
   layout,
 }: BenchScanDockProps): ReactElement {
   const copy = useMessages('bench').parcel;
-  const plural = usePlural();
   const [expanded, setExpanded] = useState(false);
   const [typed, setTyped] = useState('');
   const field = useRef<HTMLInputElement | null>(null);
@@ -115,11 +114,6 @@ export function BenchScanDock({
   }, [open, camera]);
 
   const problem = cameraProblem(copy.mobile, camera.support, camera.error);
-  const activeIndex = activeLine === undefined ? -1 : lines.indexOf(activeLine);
-  const remaining =
-    activeLine === undefined
-      ? 0
-      : Math.max(0, activeLine.requiredQuantity - activeLine.verifiedQuantity);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -185,17 +179,13 @@ export function BenchScanDock({
             <path d={expanded ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'} />
           </svg>
           <span className="bench-dock__handle-title">
-            {activeIndex >= 0
-              ? interpolate(copy.mobile.itemOf, { index: activeIndex + 1, total: lines.length })
-              : copy.mobile.itemsHeading}
+            {interpolate(copy.mobile.inBox, {
+              packed: lines.reduce((sum, line) => sum + line.verifiedQuantity, 0),
+              total: lines.reduce((sum, line) => sum + line.requiredQuantity, 0),
+            })}
           </span>
           <span className="bench-dock__handle-name">
             {activeLine?.name ?? copy.lines.unnamed}
-          </span>
-          <span className="bench-dock__handle-left">
-            {remaining === 0
-              ? copy.lines.allIn
-              : plural(remaining, copy.mobile.stillToScanShort)}
           </span>
         </button>
 
