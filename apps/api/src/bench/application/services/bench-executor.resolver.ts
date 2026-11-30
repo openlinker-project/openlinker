@@ -80,6 +80,21 @@ export class BenchExecutorResolver {
   }
 
   /**
+   * Why no executor exists (#4374), told apart by the remedy: with NO active OpenLinker OMS
+   * connection at all the OMS is off (`no-oms-connection`: set it up), while with one that has not
+   * been assigned packing the fix is an assignment (`no-packing-connection`). An old client that
+   * knows only the latter still renders a not-ready state.
+   */
+  async diagnoseNoExecutor(): Promise<'no-oms-connection' | 'no-packing-connection'> {
+    const connections = await this.connections.list();
+    for (const connection of connections) {
+      if (connection.status !== 'active') continue;
+      if (await this.isOpenLinkerExecutor(connection)) return 'no-packing-connection';
+    }
+    return 'no-oms-connection';
+  }
+
+  /**
    * Is this connection OpenLinker's own packing executor?
    *
    * Through the REGISTRY, comparing the RESOLVED adapter key.

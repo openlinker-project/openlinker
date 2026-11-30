@@ -145,7 +145,7 @@ export class BenchRoutingReadinessResponseDto {
   ready!: boolean;
   @ApiPropertyOptional({
     nullable: true,
-    enum: ['no-packing-connection'],
+    enum: ['no-packing-connection', 'no-oms-connection'],
     description:
       'Why no work can arrive. `null` when it can. Distinguishing this from an empty list is the ' +
       'whole point: "nothing to pack right now" and "nothing will ever arrive here" are different ' +

@@ -258,7 +258,7 @@ describe('BenchWorkService (#2416)', () => {
 
       const view = await service.listBenchWork('viewer-1', true);
 
-      expect(view.routing).toEqual({ ready: false, reason: 'no-packing-connection' });
+      expect(view.routing).toEqual({ ready: false, reason: 'no-oms-connection' });
       expect(view.works).toEqual([]);
     });
 
@@ -283,8 +283,26 @@ describe('BenchWorkService (#2416)', () => {
 
       const view = await service.listBenchWork('viewer-1', true);
 
-      expect(view.routing).toEqual({ ready: false, reason: 'no-packing-connection' });
+      expect(view.routing).toEqual({ ready: false, reason: 'no-oms-connection' });
       expect(view.executorName).toBeNull();
+    });
+
+    it('should say packing is not assigned when an OMS connection exists but has not enabled it (#4374)', async () => {
+      const { service } = harness({
+        connections: [connection({ enabledCapabilities: ['OrderSource'] } as never)],
+      });
+
+      const view = await service.listBenchWork('viewer-1', true);
+
+      expect(view.routing).toEqual({ ready: false, reason: 'no-packing-connection' });
+    });
+
+    it('should say the OMS is off when its only connection is disabled (#4374)', async () => {
+      const { service } = harness({ connections: [connection({ status: 'disabled' } as never)] });
+
+      const view = await service.listBenchWork('viewer-1', true);
+
+      expect(view.routing).toEqual({ ready: false, reason: 'no-oms-connection' });
     });
 
     it('should report READY with an empty list when there is simply nothing to pack', async () => {

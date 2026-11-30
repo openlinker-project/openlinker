@@ -180,7 +180,10 @@ export class BenchWorkService implements IBenchWorkService {
     // ever arrive" are different states with different remedies (story B3), and
     // an empty array cannot tell them apart.
     if (executors.length === 0) {
-      const notReady: BenchRoutingReadiness = { ready: false, reason: 'no-packing-connection' };
+      const notReady: BenchRoutingReadiness = {
+        ready: false,
+        reason: await this.executors.diagnoseNoExecutor(),
+      };
       return { works: [], executorName: null, routing: notReady, total: 0 };
     }
 

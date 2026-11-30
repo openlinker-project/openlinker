@@ -203,7 +203,7 @@ export type BenchRoutingReadiness =
        * not an inventory location — see `BenchWorkService`.
        */
       readonly ready: false;
-      readonly reason: 'no-packing-connection';
+      readonly reason: 'no-packing-connection' | 'no-oms-connection';
     };
 
 /** The whole answer to "what is at this bench". */
