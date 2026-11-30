@@ -425,6 +425,7 @@ describe('BenchDocumentsController — receipt (#3646)', () => {
       platformType: 'eparagony',
       status: 'registered',
       failureMode: null,
+      clearanceReference: null,
       documentNumber: '16240',
       completedAt: '2026-09-30T09:00:00.000Z',
       printable: false,

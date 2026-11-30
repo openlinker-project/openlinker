@@ -732,6 +732,11 @@ describe('ShipmentRepository', () => {
         direction: fullyPopulated.direction,
         reservationConsumedAt: fullyPopulated.reservationConsumedAt,
         fulfillmentWorkId: fullyPopulated.fulfillmentWorkId,
+        // Nothing recorded for these on a plain row: all four read as absent.
+        voidInDoubtAt: null,
+        parcel: null,
+        serviceCode: null,
+        cod: null,
         // The five columns collapse into ONE value object; `null` is the single
         // representation of healthy, so a caller tests one thing.
         waybillRelayFailure: {

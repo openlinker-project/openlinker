@@ -211,7 +211,7 @@ describe('BenchParcelView (#2418)', () => {
     // the inventory below is the box as the packer sees it, not whatever had
     // rendered by the time the parcel did — reading too early hid its two
     // print controls and made this pass or fail on timing.
-    await screen.findByRole('button', { name: 'Print' });
+    await screen.findAllByRole('button', { name: 'Print' });
 
     // Asserts the PERMITTED set, not a denied word list (#2905 review). A grep
     // for `done|finish|commit` can only refuse the spellings somebody thought
@@ -229,7 +229,7 @@ describe('BenchParcelView (#2418)', () => {
         // The bench's only exit (C2).
         'Back to the list',
         // Documents panel's label-size control, rendered for a session that may write (#3734).
-        'Change size',
+        'Change dimensions',
         // Two copy controls (mockup-parity epic #3401): the order reference on
         // the head, and the hero's barcode. They render a glyph, so their
         // `textContent` is that glyph rather than their accessible name — the
@@ -252,10 +252,10 @@ describe('BenchParcelView (#2418)', () => {
         // recent scan on an OPEN parcel, and cannot reach a closed box. A
         // deliberate addition to this allowlist, not an oversight.
         'Undo last scan',
-        // The documents panel's two print controls. Printing makes paper; it
+        // The two document cards' print controls (the label's and the invoice's). Printing makes paper; it
         // neither commits the contents nor closes the box.
         'Print',
-        'Print invoice',
+        'Print',
       ].sort()
     );
   });
@@ -966,7 +966,7 @@ describe('BenchParcelView (#2418)', () => {
       );
 
       // The unlabelled panel's own claim: this box cannot go out.
-      expect(await screen.findByTestId('bench-documents-unlabelled')).toBeInTheDocument();
+      expect(await screen.findByTestId('label-card-bench')).toHaveTextContent(/packed, but no label|did not issue a label/i);
 
       // The completion control is still offered — the packer's part is done —
       // and its hint never claims the box is labelled or sent.
