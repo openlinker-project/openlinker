@@ -26,8 +26,9 @@ export const order = (role, over = {}) => ({
     items: [{ id: 'l1', sku: 'SLUCH-XYZ-BLK', name: 'Słuchawki XYZ', quantity: 2, unitPrice: 100 }], totals: { total: 349, currency: 'PLN' },
   },
   syncStatus: [{ destinationConnectionId: 'c-shop', status: 'synced', externalOrderId: '123' }], syncAttempts: [], recordStatus: 'ready',
+  salesDocument: { orderId: OID, documentKind: 'fiscal-receipt', document: null, blockReason: null, unresolvedReason: null, blockDetail: null, otherRecords: [], matchedRule: { id: 'rule1', country: 'PL', conditions: [{ field: 'buyerHasTaxId', op: 'eq', boolValue: false }], documentKind: 'fiscal-receipt', connectionId: 'c-epa' } },
   sourceDeliveryMethodName: 'Paczkomat', sourceDeliveryMethodId: 'alg-paczkomat',
-  deliveryResolution: { source: 'rule', processorKind: 'ol_managed_carrier', processorConnectionId: 'c-inpost', processorAvailable: true, parcelProfile: null },
+  deliveryResolution: { source: 'rule', processorKind: 'ol_managed_carrier', processorConnectionId: 'c-inpost', processorAvailable: true, parcelProfile: { parcelTemplate: 'B', lengthMm: 190, widthMm: 380, heightMm: 640, defaultWeightGrams: 1000 } },
   createdAt: AT, updatedAt: AT, paymentWriteback: [], omsAttention: [], holdHistory: [], activeHold: null, fulfillmentState: 'not-shipped',
   shippingNotice: [],
   ...over,
@@ -61,23 +62,26 @@ export function simFixtures({ stage = 'auto', carrier = 'buy' } = {}) {
     dispatched: { status: 'dispatched', dispatchedAt: sent },
     inTransit: { status: 'in-transit', dispatchedAt: sent },
     delivered: { status: 'delivered', dispatchedAt: sent, deliveredAt: '2026-11-29T10:20:00.000Z' },
-    cancelled: { status: 'cancelled', cancelledAt: at('13', '0') },
+    cancelled: { status: 'cancelled', cancelledAt: '2026-11-27T13:50:00.000Z' },
   };
   if (stageMap[stage]) shipments = [shipment(stageMap[stage])];
-  if (stage === 'outside') { shipments = []; orderOver = { fulfillmentState: 'dispatched' }; }
+  // A destination-fulfilled shipment is the channel's own number, which the card reads as sent outside OL.
+  if (stage === 'outside') { shipments = [shipment({ shippingMethod: 'omp', status: 'dispatched', dispatchedAt: sent, labelPdfRef: null })]; orderOver = { fulfillmentState: 'dispatched' }; }
   if (stage === 'dispatched' || stage === 'inTransit') orderOver = { fulfillmentState: 'dispatched' };
   if (stage === 'delivered') orderOver = { fulfillmentState: 'delivered' };
-  const res = (o) => ({ deliveryResolution: { source: 'rule', processorKind: 'ol_managed_carrier', processorConnectionId: 'c-inpost', processorAvailable: true, parcelProfile: null, ...o } });
-  if (carrier === 'reject') shipments = [shipment({ status: 'failed', failedAt: at('13', '30'), errorMessage: 'Odmowa przewoźnika', trackingNumber: null, labelPdfRef: null })];
+  const res = (o) => ({ deliveryResolution: { source: 'rule', processorKind: 'ol_managed_carrier', processorConnectionId: 'c-inpost', processorAvailable: true, parcelProfile: { parcelTemplate: 'B', lengthMm: 190, widthMm: 380, heightMm: 640, defaultWeightGrams: 1000 }, ...o } });
+  if (carrier === 'reject') shipments = [shipment({ status: 'failed', failedAt: '2026-11-27T13:42:00.000Z', errorMessage: 'receiver.phone Numer telefonu odbiorcy jest nieprawidłowy', providerShipmentId: null, trackingNumber: null, labelPdfRef: null })];
   if (carrier === 'off') { shipments = []; orderOver = res({ processorAvailable: false }); }
   if (carrier === 'shop') { shipments = []; orderOver = res({ processorKind: 'omp_fulfilled', processorConnectionId: 'c-allegro' }); }
   if (carrier === 'none') { shipments = []; orderOver = { deliveryRider: { rider: 'unmapped' }, deliveryResolution: { source: 'default', processorKind: 'omp_fulfilled', processorConnectionId: null } }; }
   // The mock re-simulates the box on a carrier change, so its receipt is still being registered there.
-  const receiptOver = carrier === 'buy' ? {} : { status: 'pending', registeredAt: null, documentReference: null, artefacts: [] };
+  const receiptOver = carrier === 'buy' && stage === 'auto' ? {} : { status: 'pending', attempt: 0, registeredAt: null, documentReference: null, artefacts: [] };
   return { shipments, orderOver, receipts: [receipt(receiptOver)] };
 }
 
-export function orderFixtures({ role, shipments = [shipment()], receipts = [receipt()], orderOver = {} }) {
+export const mailed = [{ id: 'em1', documentKind: 'fiscal-receipt', documentId: 'ol_fiscal_1', sentVia: 'openlinker', outcome: 'sent', failureReason: null, failureMessage: null, createdAt: '2026-11-27T13:42:00.000Z' }];
+
+export function orderFixtures({ role, shipments = [shipment()], receipts = [receipt()], orderOver = {}, emails = mailed }) {
   const connections = Object.values(C);
   const f = {
     [`/orders/${OID}`]: order(role, orderOver),
@@ -85,6 +89,7 @@ export function orderFixtures({ role, shipments = [shipment()], receipts = [rece
     '/shipments': { items: shipments, total: shipments.length, limit: 50, offset: 0 },
     '/fiscal-registrations': receipts,
     '/sales-documents/settings': {},
+    [`/orders/${OID}/document-emails`]: emails,
     '/system/config': { demoMode: false, storesPersonalData: true },
   };
   for (const c of connections) f[`/connections/${c.id}`] = c;
