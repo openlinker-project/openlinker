@@ -47203,6 +47203,10 @@ html .bench-codebox input::placeholder { font: 400 14px var(--font-sans); letter
 .bench-nobox__p { margin: 0; font-size: 16px; line-height: 1.55; color: var(--text-secondary); max-width: 60ch; }
 .bench-block { justify-items: start; padding: 34px 36px 24px; }
 .bench-block h2 { margin: 0; font-size: 30px; line-height: 1.15; letter-spacing: -0.015em; max-width: 24ch; }
+.bench-block--take { justify-items: stretch; }
+.bench-take { position: relative; }
+.bench-take .bench-plinth { opacity: 0.9; }
+.bench-take__minus { position: absolute; right: -10px; bottom: -10px; display: inline-grid; place-items: center; width: 60px; height: 60px; border-radius: 14px; background: var(--ink); color: var(--on-ink); font: 600 24px var(--font-mono); box-shadow: 0 0 0 4px var(--bg-surface); }
 .bench-more { font-size: 13px; color: var(--text-secondary); }
 .bench-more summary { cursor: pointer; color: var(--text-muted); }
 .bench-more p { margin: 6px 0 0; max-width: 60ch; line-height: 1.5; }
@@ -47257,6 +47261,7 @@ html .bench-hseg button[aria-pressed='true'] { background: var(--bg-surface); co
 .bench-line.is-done .bench-line__n b { color: var(--text-secondary); }
 .bench-group__h { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; font-size: 13px; font-weight: 600; }
 .bench-group__h span { font-weight: 400; color: var(--text-muted); font-size: 12px; }
+.bench-group__h span[data-testid='bench-bundle-header'] { font-weight: 600; color: var(--text-primary); font-size: 13px; }
 .bench-slips { display: grid; gap: 8px; }
 .bench-sys { display: grid; gap: 6px; padding-top: 12px; box-shadow: inset 0 1px 0 var(--border-subtle); }
 .bench-sys .bench-list li { min-height: 36px; font-size: 13.5px; }
@@ -47720,3 +47725,13 @@ button.auto-more:focus-visible { outline: none; box-shadow: var(--shadow-focus);
 
 /* ── Automation run list (#4406) ── */
 .auto-confirm-points { display: grid; gap: 6px; margin: 0; padding-left: 18px; color: var(--text-secondary); font-size: 13.5px; line-height: 1.45; }
+
+/* The buyer and office notes are the mockup's two "papers": white cards, buyer first. */
+.bench-notes { display: grid; gap: 8px; margin-bottom: 12px; }
+.bench-notes:empty { display: none; }
+.bench-notes .bench-buyer-note, .bench-notes .bench-office-note { margin: 0; gap: 8px; padding: 12px 14px; border: 0; border-radius: 4px 12px 12px 12px; background: oklch(99.3% 0.006 95); color: oklch(22% 0.01 260); box-shadow: var(--elev-1); justify-items: start; }
+.bench-notes .bench-office-note { background: var(--bg-surface); color: var(--text-primary); }
+.bench-notes .bench-office-note .alert__title, .bench-notes .bench-office-note > :first-child { font-size: 12px; font-weight: 400; color: var(--text-muted); }
+.bench-notes .bench-buyer-note .bench-parcel__field-label { color: oklch(48% 0.01 260); font-size: 12px; font-weight: 400; }
+.bench-notes .bench-buyer-note__text { font-size: 15px; line-height: 1.45; color: oklch(22% 0.01 260); }
+.bench-notes .bench-office-note__body { font-size: 13.5px; line-height: 1.45; }

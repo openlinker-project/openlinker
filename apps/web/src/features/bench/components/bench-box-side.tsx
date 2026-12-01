@@ -136,6 +136,7 @@ export function BenchBoxSide({
   };
 
   // Group consecutive lines of one kit under a head; the rest are loose rows.
+  const groupNodes: ReactElement[] = [];
   const nodes: ReactElement[] = [];
   let index = 0;
   while (index < visible.length) {
@@ -151,9 +152,8 @@ export function BenchBoxSide({
       group.push(visible[index]);
       index += 1;
     }
-    nodes.push(
-      <li key={`kit-${kitId}`} className="bench-group-item">
-        <div className="bench-group">
+    groupNodes.push(
+      <div key={`kit-${kitId}`} className="bench-group">
           <p className="bench-group__h">
             <BenchIcon.Bundle size={14} />
             <span data-testid="bench-bundle-header">{line.bundle?.name ?? ''}</span>
@@ -162,8 +162,7 @@ export function BenchBoxSide({
             </span>
           </p>
           <ul>{group.map(row)}</ul>
-        </div>
-      </li>
+      </div>
     );
   }
 
@@ -225,6 +224,7 @@ export function BenchBoxSide({
           </label>
         </div>
       ) : null}
+      {groupNodes}
       {showGuide ? (
         <details className="bench-guide">
           <summary>{copy.guideTitle}</summary>

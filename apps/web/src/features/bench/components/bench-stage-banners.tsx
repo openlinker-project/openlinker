@@ -12,9 +12,9 @@
 import { useEffect, useRef, type ReactElement } from 'react';
 
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
 import type { BenchActivityEntry } from '../api/bench-parcel.types';
 import type { BenchConnectivity } from '../hooks/use-bench-reachability';
+import { BenchIcon } from './bench-icons';
 
 export interface BenchStageBannersProps {
   readonly connectivity: BenchConnectivity;
@@ -46,33 +46,39 @@ export function BenchStageBanners({
   }, [offline, now]);
 
   const lastSaved = activity.find((entry) => entry.kind === 'verified');
+  const connection = useMessages('bench').connectivity.connectivity;
   return (
     <>
       {offline ? (
-        <Alert
-          tone="warning"
-          title={connectivity === 'link-down' ? copy.linkDownTitle : copy.serverTitle}
-          data-testid="bench-offline-banner"
-        >
-          <p>
-            {interpolate(copy.since, { time: clock(since.current ?? now()) })}{' '}
-            {parcelCopy.unreachable.body}
-          </p>
-          <p>{parcelCopy.unreachable.whatToDo}</p>
-          {lastSaved === undefined ? null : (
-            <p>
-              {interpolate(copy.lastSaved, {
-                name: lastSaved.name ?? '',
-                time: clock(new Date(lastSaved.at)),
-              })}
-            </p>
-          )}
-        </Alert>
+        <div className="bench-banner" role="alert" data-testid="bench-offline-banner">
+          <BenchIcon.Wifi size={18} />
+          <span>
+            <b>{connectivity === 'link-down' ? copy.linkDownTitle : copy.serverTitle}</b>
+            <small>
+              {connectivity === 'link-down'
+                ? connection.linkDown.detail
+                : connection.serverUnreachable.detail}
+            </small>
+            <small>
+              {interpolate(copy.since, { time: clock(since.current ?? now()) })} {copy.putAside}
+              {lastSaved === undefined
+                ? ''
+                : ` ${interpolate(copy.lastSaved, {
+                    name: lastSaved.name ?? '',
+                    time: clock(new Date(lastSaved.at)),
+                  })}`}
+            </small>
+          </span>
+        </div>
       ) : null}
       {others.length === 0 ? null : (
-        <Alert tone="info" title={parcelCopy.collision.title} data-testid="bench-collision">
-          {plural(others.length, parcelCopy.collision.body, { who: format.list(others) })}
-        </Alert>
+        <div className="bench-banner bench-banner--info" role="status" data-testid="bench-collision">
+          <BenchIcon.User size={18} />
+          <span>
+            <b>{parcelCopy.collision.title}</b>
+            <small>{plural(others.length, parcelCopy.collision.body, { who: format.list(others) })}</small>
+          </span>
+        </div>
       )}
     </>
   );

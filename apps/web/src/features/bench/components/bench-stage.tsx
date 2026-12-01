@@ -41,6 +41,8 @@ export interface BenchStageProps {
   readonly onConfirm?: () => void;
   /** Under the quantity row, inside the info column (steps, the "cannot find it" link). */
   readonly info?: ReactNode;
+  /** The offline and collision banners, at the top of the card as in the mockup. */
+  readonly banners?: ReactNode;
   readonly children?: ReactNode;
 }
 
@@ -54,6 +56,7 @@ export function BenchStage({
   blocked = false,
   onConfirm,
   info,
+  banners,
   children,
 }: BenchStageProps): ReactElement {
   const copy = useMessages('bench');
@@ -68,6 +71,7 @@ export function BenchStage({
       aria-label={stage.now}
       data-testid="bench-stage"
     >
+      {banners}
       <div className="bench-now">
         <BenchPhoto
           imageUrl={line.imageUrl}

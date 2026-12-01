@@ -29,8 +29,8 @@ describe('BenchSourceChange (#3961)', () => {
     render(<BenchSourceChange sourceChange={{ takeOut: [{ workLineId: 'wl-1', units: 1 }] }} lines={[line()]} />);
 
     const card = screen.getByTestId('bench-source-change');
-    expect(card).toHaveTextContent('Take out');
-    expect(card).toHaveTextContent('1');
+    expect(card).toHaveTextContent('Take out of the box: Ceramic mug 350 ml');
+    expect(card).toHaveTextContent('\u22121');
     expect(card).toHaveTextContent('Ceramic mug 350 ml');
     expect(card).toHaveTextContent('shelf A-03-2');
   });

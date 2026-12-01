@@ -3,7 +3,7 @@
     "connectivity": {
       "linkDown": {
         "detail": "Ten terminal nie ma sieci. Nic, co zostało już policzone, nie przepada, a nowe skany są odrzucane, dopóki sieć nie wróci.",
-        "label": "Brak sieci · pauza",
+        "label": "Brak sieci · skany wstrzymane",
         "short": "Brak sieci"
       },
       "ok": {
@@ -621,17 +621,16 @@
     }
   },
   "sourceChange": {
-    "countLabel": "Wyjmij",
-    "ean": "EAN {ean}",
+    "eyebrow": "Sklep zmienił zamówienie w trakcie pakowania",
     "heldBody": "Sklep zmienił to zamówienie, więc zostaw karton bez zmian - biuro zdecyduje, co ma się w nim znaleźć.",
-    "sku": "SKU {sku}",
     "takeOutBin": {
       "few": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztuki i odłóż je na półkę {bin}.",
       "many": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztuk i odłóż je na półkę {bin}.",
       "one": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztukę i odłóż ją na półkę {bin}.",
       "other": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztuki i odłóż je na półkę {bin}."
     },
-    "takeOutNote": "Karton sam wróci do pakowania.",
+    "takeOutHeading": "Wyjmij z kartonu: ",
+    "takeOutNote": "Karton sam wróci do pakowania. Do tego czasu skany są wstrzymane.",
     "takeOutShelf": {
       "few": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztuki i odłóż je na półkę.",
       "many": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztuk i odłóż je na półkę.",
@@ -670,6 +669,7 @@
     "banners": {
       "lastSaved": "Ostatnia zapisana sztuka: {name} · {time}",
       "linkDownTitle": "Brak połączenia",
+      "putAside": "Przestań skanować i odkładaj kolejne sztuki obok kartonu - zeskanujesz je, gdy połączenie wróci.",
       "serverTitle": "System nie odpowiada",
       "since": "Bez połączenia od {time}."
     },

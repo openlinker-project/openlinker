@@ -611,15 +611,14 @@
     }
   },
   "sourceChange": {
-    "countLabel": "Take out",
-    "ean": "EAN {ean}",
+    "eyebrow": "The shop changed the order while you were packing",
     "heldBody": "The shop changed this order, so leave the box as it is - the office decides what goes in it.",
-    "sku": "SKU {sku}",
     "takeOutBin": {
       "one": "The shop lowered this item, so take {n} out and put it back on shelf {bin}.",
       "other": "The shop lowered this item, so take {n} out and put them back on shelf {bin}."
     },
-    "takeOutNote": "The box goes back to packing on its own.",
+    "takeOutHeading": "Take out of the box: ",
+    "takeOutNote": "The box goes back to packing by itself. Until then scans are paused.",
     "takeOutShelf": {
       "one": "The shop lowered this item, so take {n} out and put it back on the shelf.",
       "other": "The shop lowered this item, so take {n} out and put them back on the shelf."
@@ -656,6 +655,7 @@
     "banners": {
       "lastSaved": "Last saved unit: {name} · {time}",
       "linkDownTitle": "No connection",
+      "putAside": "Stop scanning and put further units next to the box - scan them when the connection is back.",
       "serverTitle": "The system is not answering",
       "since": "No connection since {time}."
     },

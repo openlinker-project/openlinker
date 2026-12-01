@@ -319,7 +319,9 @@ export function BenchParcelView({
   // than lifted into a context the page would have to carry for this one class.
   const blockedNow =
     parcel !== undefined &&
-    (interrupted !== null || (parcel.refusal !== null && parcel.sourceChange === null));
+    (interrupted !== null ||
+      (parcel.refusal !== null && parcel.sourceChange === null) ||
+      (parcel.sourceChange?.takeOut.length ?? 0) > 0);
   useEffect(() => {
     if (!blockedNow) return undefined;
     const station = document.querySelector('.bench-station');
@@ -747,6 +749,15 @@ export function BenchParcelView({
   }
 
   const totals = parcelTotals(parcel);
+  // H1. Never dismissible: the packer must not clear it and go on scanning into a bench that
+  // cannot record. Inside the hero card when there is one, else on its own above the box.
+  const bannersNode = (
+    <BenchStageBanners
+            connectivity={reachability.connectivity}
+            activity={activityQuery.data ?? []}
+            others={(presence.data?.others ?? []).map((viewer) => viewer.displayName)}
+          />
+  );
   const refusalCopy = parcel.refusal === null ? null : describeParcelRefusal(parcel.refusal);
   // One stop for both ways of learning the box cannot be packed: it turned unpackable while open
   // (the interrupt) or was already refused when it opened. A shop-change hold has its own take-out card.
@@ -826,6 +837,8 @@ export function BenchParcelView({
   const heroLine =
     picked !== undefined && benchLineState(picked) !== 'verified' ? picked : nextLine;
   heroRef.current = heroLine;
+  const stageShown =
+    heroLine !== undefined && canWrite && blocker === null && (parcel.sourceChange?.takeOut.length ?? 0) === 0;
   // The company's packing rules for this parcel (#4394). Absent policy reads the safe defaults.
   const shelfRule: BenchShelfRule = parcel.packingPolicy?.shelf === 'report' ? 'report' : 'hold';
   /**
@@ -897,23 +910,31 @@ export function BenchParcelView({
           reads as a problem would make them stop, which is the wrong move.
           Absent while the read has not answered or failed — see the hook. */}
 
-      <BenchOfficeNotes notes={parcel.packerNotes} />
+      {stageShown ? null : bannersNode}
 
-      {/* #3539 (D12, mockup M2) - the buyer's own message, above the hero card.
-          Read only; "I have read the note" records the reading for THIS parcel
-          and never gates a scan or closes the box. */}
+      <div className="bench-notes">
       <BenchBuyerNote
         parcel={parcel}
         canAcknowledge={canWrite}
         hasBuyerNote={parcel.hasBuyerNote}
       />
+        <BenchOfficeNotes notes={parcel.packerNotes} />
+      </div>
+
+      {/* #3539 (D12, mockup M2) - the buyer's own message, above the hero card.
+          Read only; "I have read the note" records the reading for THIS parcel
+          and never gates a scan or closes the box. */}
 
       {/* The mockup's hero card (#3401): the ONE line this box is waiting for
           next, with the visible scan field. Derived, never stored — see
           `BenchParcelHero`'s own docblock. Absent once every line is in,
           because there is no next item to put in front of the packer. */}
-      {heroLine === undefined || !canWrite || blocker !== null ? null : (
+      {heroLine === undefined ||
+      !canWrite ||
+      blocker !== null ||
+      (parcel.sourceChange?.takeOut.length ?? 0) > 0 ? null : (
         <BenchStage
+          banners={bannersNode}
           line={heroLine}
           lines={parcel.lines}
           distinguishingAttributes={distinguishingAttributes}
@@ -1019,12 +1040,6 @@ export function BenchParcelView({
 
       {/* H1. Above the lines and never dismissible: the packer must not be able
           to clear it and go on scanning into a bench that cannot record. */}
-      <BenchStageBanners
-        connectivity={reachability.connectivity}
-        activity={activityQuery.data ?? []}
-        others={(presence.data?.others ?? []).map((viewer) => viewer.displayName)}
-      />
-
       {/* D4/D21 — the interrupt. Blocking, because the point is that the packer
           stops scanning rather than reads a note beside a box they are filling. */}
       {blocker === null ? null : (
