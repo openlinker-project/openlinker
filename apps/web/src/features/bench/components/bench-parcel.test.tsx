@@ -572,6 +572,20 @@ describe('BenchParcelView (#2418)', () => {
     expect(verifyUnit).not.toHaveBeenCalled();
   });
 
+  it('should name the scanned product instead of echoing its barcode when the catalogue knows it', async () => {
+    const classifyScan = vi.fn().mockResolvedValue({ kind: 'product', productName: 'HDMI cable 2 m' });
+    mount(parcel(), { classifyScan });
+    await screen.findByTestId('bench-parcel');
+
+    scan('5907700112233');
+
+    expect(await screen.findByText(/not part of this parcel/i)).toBeInTheDocument();
+    const refusal = screen.getByTestId('bench-answer');
+    expect(refusal.textContent).toContain('HDMI cable 2 m');
+    expect(refusal.textContent).not.toContain('5907700112233');
+    expect(classifyScan).toHaveBeenCalledWith('5907700112233');
+  });
+
   // ── RULE 6 — the interrupt fires ONLY when the box becomes unpackable ────
   it('should NOT interrupt while nothing that stops packing has changed', async () => {
     // A buyer-name edit and a fresh version: everything a poll can legitimately

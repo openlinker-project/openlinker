@@ -36,13 +36,16 @@ export class BenchScanController {
   @Get('classify')
   @Roles('admin', 'operator', 'packer')
   @ApiOperation({
-    summary: 'Is this scanned code a tracking number?',
+    summary: 'What is this scanned code?',
     description:
-      'Exact match against shipment tracking numbers. A waybill never opens a parcel; the bench ' +
-      'uses this only to say "that is a tracking number" instead of "not recognised".',
+      'Exact match against shipment tracking numbers, then against variant SKU / EAN / GTIN. A waybill never opens a ' +
+      'parcel; the bench uses this to say "that is a tracking number" or to name the product in the packer\'s hand ' +
+      'instead of "not recognised".',
   })
   @ApiResponse({ status: 200, type: BenchScanClassificationResponseDto })
   async classify(@Query() query: BenchScanQueryDto): Promise<BenchScanClassificationResponseDto> {
-    return { kind: await this.scans.classifyCode(query.code) };
+    // Projected field by field: the service result must never widen what a packer is handed.
+    const { kind, productName } = await this.scans.classifyCode(query.code);
+    return { kind, productName };
   }
 }

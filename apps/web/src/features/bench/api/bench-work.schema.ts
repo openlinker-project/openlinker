@@ -16,7 +16,7 @@ import { z } from 'zod';
 
 import { benchChannelSchema } from './bench-parcel.schema';
 
-import type { BenchScanKind, BenchWorkList } from './bench-work.types';
+import type { BenchScanClassification, BenchScanKind, BenchWorkList } from './bench-work.types';
 
 const nullableString = z
   .string()
@@ -104,9 +104,15 @@ const benchScanClassificationSchema = z.object({
   kind: z
     .string()
     .nullish()
-    .transform((value): BenchScanKind => (value === 'waybill' ? 'waybill' : 'unknown')),
+    .transform((value): BenchScanKind =>
+      value === 'waybill' ? 'waybill' : value === 'product' ? 'product' : 'unknown'
+    ),
+  productName: z
+    .string()
+    .nullish()
+    .transform((value) => value ?? null),
 });
 
-export function parseBenchScanClassification(payload: unknown): BenchScanKind {
-  return benchScanClassificationSchema.parse(payload).kind;
+export function parseBenchScanClassification(payload: unknown): BenchScanClassification {
+  return benchScanClassificationSchema.parse(payload);
 }
