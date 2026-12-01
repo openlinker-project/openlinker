@@ -6894,6 +6894,51 @@ a.delivery-rider-banner__button:focus-visible {
   animation: toast-fade-out 120ms ease-in;
 }
 
+/* The pack bench's done toast (the mockup's `b7-toast`): bottom centre, rises in. */
+.toast.toast--bench {
+  position: fixed;
+  left: 50%;
+  top: auto;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
+  z-index: 70;
+  align-items: center;
+  justify-content: normal;
+  gap: 10px;
+  padding: 8px 8px 8px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--bg-surface);
+  font-size: 13.5px;
+  line-height: 1.5;
+  box-shadow: var(--shadow-md);
+}
+.toast.toast--bench .toast__content { display: block; flex: 0 1 auto; }
+.toast.toast--bench .toast__description { color: inherit; font-size: inherit; }
+.toast.toast--bench .toast__action {
+  display: block;
+  height: auto;
+  min-height: 0;
+  padding: 1px 6px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 650;
+  line-height: normal;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.toast.toast--bench[data-state='open'] { animation: toast-in-bench 260ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.toast.toast--bench[data-state='closed'] { animation: toast-fade-out 120ms ease-in both; }
+.toast.toast--bench[data-swipe='move'],
+.toast.toast--bench[data-swipe='cancel'] { transform: translateX(-50%); }
+@keyframes toast-in-bench { from { opacity: 0; transform: translate(-50%, 10px); } }
+@media (prefers-reduced-motion: reduce) { .toast.toast--bench[data-state='open'] { animation: none; } }
+
 .toast[data-swipe='move'] {
   transform: translateX(var(--radix-toast-swipe-move-x, 0));
 }
@@ -47702,6 +47747,38 @@ html[data-vt='parcel'] ::view-transition-new(boxcol) { animation: bench-vt-fill 
 @keyframes bench-vt-fade { to { opacity: 0; } }
 @keyframes bench-vt-fill { from { clip-path: inset(0 0 100% 0 round 14px); opacity: 0.5; } to { clip-path: inset(0 0 0 0 round 14px); } }
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+/* ── Parcel switch (#4361): the mockup's `openRef` sequence ──
+ * The current parcel slides out, a skeleton slides in while the next one loads, then the real
+ * content slides in piece by piece. The order line (`.bench-order`) is chrome and never moves. The
+ * box column's own card stays put; only its rows fade out and slide in. */
+.bench-sw--center.is-out > :not(.bench-parcel):not(.bench-order),
+.bench-sw--center.is-out > .bench-parcel > :not(.bench-order) { animation: bench-sw-out 200ms cubic-bezier(0.55, 0, 1, 0.45) both; pointer-events: none; }
+.bench-sw--center.is-skel > :not(.bench-order) { animation: bench-sw-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.bench-sw--center.is-in > :not(.bench-parcel):not(.bench-order),
+.bench-sw--center.is-in > .bench-parcel > :not(.bench-order) { animation: bench-sw-in 460ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.bench-sw--center.is-in > .bench-parcel > :nth-child(3):not(.bench-order) { animation-delay: 60ms; }
+.bench-sw--center.is-in > .bench-parcel > :nth-child(4):not(.bench-order) { animation-delay: 120ms; }
+.bench-sw--center.is-in > .bench-parcel > :nth-child(5):not(.bench-order) { animation-delay: 180ms; }
+.bench-sw--box.is-out .bench-line,
+.bench-sw--box.is-out .bench-box-progress,
+.bench-sw--box.is-out .bench-sys > :not(h3),
+.bench-sw--box.is-out .bench-box__head > :not(.bench-label) { animation: bench-dim-out 180ms ease both; }
+.bench-sw--box.is-in .bench-line { animation: bench-sw-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.bench-sw--box.is-in .bench-line:nth-child(2) { animation-delay: 40ms; }
+.bench-sw--box.is-in .bench-line:nth-child(3) { animation-delay: 80ms; }
+.bench-sw--box.is-in .bench-line:nth-child(4) { animation-delay: 120ms; }
+.bench-sw--box.is-in .bench-line:nth-child(n+5) { animation-delay: 160ms; }
+.bench-sw--box.is-in .bench-sys > :not(h3) { animation: bench-sw-in 460ms 200ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes bench-sw-out { to { opacity: 0; transform: translateX(56px); filter: blur(3px); } }
+@keyframes bench-sw-in { from { opacity: 0; transform: translateX(-40px); } }
+@keyframes bench-dim-out { to { opacity: 0; } }
+/* The stage does not rise on its own inside the measure: the switch above and the item hand-off move it. */
+.bench-measure .bench-stage:not(.bench-skel) { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .bench-sw--center.is-out > *, .bench-sw--center.is-out > .bench-parcel > *, .bench-sw--center.is-skel > *, .bench-sw--center.is-in > *, .bench-sw--center.is-in > .bench-parcel > *,
+  .bench-sw--box.is-out *, .bench-sw--box.is-in .bench-line, .bench-sw--box.is-in .bench-sys > * { animation: none !important; }
+}
+
 /* ── Packing steps editor (#4363) ── */
 .packing-steps { display: grid; gap: 12px; }
 .packing-steps__hint, .packing-steps__empty { margin: 0; font-size: 13.5px; color: var(--text-secondary); }
@@ -47820,9 +47897,9 @@ html[data-vt='parcel'] ::view-transition-new(boxcol) { animation: bench-vt-fill 
 
 /* ── Automation rule controls (#4400) ── */
 .ol-switch.auto-switch { min-height: 0; margin-top: 1px; }
-.ol-switch.auto-switch .ol-switch__track { width: 36px; height: 22px; background: color-mix(in oklab, var(--text-primary) 18%, transparent); }
+.ol-switch.auto-switch .ol-switch__track { width: 36px; height: 22px; background: color-mix(in oklab, var(--text-primary) 18%, transparent); transition: background-color 180ms ease; }
 .ol-switch.auto-switch.ol-switch--on .ol-switch__track { background: var(--status-success); }
-.ol-switch.auto-switch .ol-switch__knob { top: 3px; left: 3px; width: 16px; height: 16px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
+.ol-switch.auto-switch .ol-switch__knob { top: 3px; left: 3px; width: 16px; height: 16px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1); }
 .ol-switch.auto-switch.ol-switch--on .ol-switch__knob { transform: translateX(14px); }
 button.auto-more { display: grid; box-shadow: none; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary); cursor: pointer; }
 button.auto-more:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
@@ -47928,7 +48005,7 @@ button.bench-set__auto { height: auto !important; white-space: normal; }
 }
 .bench-set__mode:disabled { opacity: .55; cursor: not-allowed; }
 .bench-hseg--fill { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@keyframes bench-saved { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes bench-saved { 0% { opacity: 0; transform: translateY(4px); } 15%, 100% { opacity: 1; transform: none; } }
 
 .bench-dialog__head { display: flex; justify-content: space-between; align-items: center; }
 .bench-dialog__head h2 { margin: 0; font-size: 22px; }

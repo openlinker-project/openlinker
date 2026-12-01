@@ -99,6 +99,7 @@ import {
 import { useBenchLayout, useBenchStationLayout } from '../hooks/use-bench-layout';
 import { useBenchKeymap } from '../hooks/use-bench-keymap';
 import { useBenchBoxSlot } from '../hooks/bench-box-slot-context';
+import { useBenchSwapPhase } from '../hooks/bench-swap-context';
 import { useBenchPresenceQuery } from '../hooks/use-bench-presence';
 import { isUnreachableFailure, useBenchReachability } from '../hooks/use-bench-reachability';
 import { useBenchReachabilityContext } from '../hooks/bench-reachability-context';
@@ -287,7 +288,8 @@ export function BenchParcelView({
   const parcel = query.data;
   // A skeleton only for a slow open (#4361): after 150 ms, then at least 300 ms.
   const loadingNow = parcel === undefined && query.isPending;
-  const skeletonOn = useDelayedSkeleton(loadingNow);
+  const swapPhase = useBenchSwapPhase();
+  const skeletonOn = useDelayedSkeleton(loadingNow, swapPhase === 'skel' ? 0 : undefined);
   const closed = parcel !== undefined && isParcelClosed(parcel);
   const refused = parcel !== undefined && parcel.refusal !== null;
 

@@ -267,6 +267,7 @@ export function BenchCompletionPanel({
             if (afterDone === 'stay' && variant === 'closed') return;
             showToast({
               tone: 'success',
+              variant: 'bench',
               description: interpolate(stageCopy.toast, {
                 parcel: describeBenchParcel(parcelRefCopy, parcel.orderReference, parcel.buyerName, {
                   capitalise: true,
