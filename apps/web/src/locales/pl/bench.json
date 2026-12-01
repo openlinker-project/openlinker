@@ -27,7 +27,7 @@
   },
   "identity": {
     "locked": {
-      "body": "Zaloguj się, aby kontynuować. Nic z otwartego zamówienia nie jest tu pokazywane - ani numer, ani kupujący, ani adres, ani zawartość paczki.",
+      "body": "Zaloguj się, aby kontynuować.",
       "progressReassurance": "Nic nie przepadło. Paczka jest dokładnie taka, jak ją zostawiono.",
       "title": "To stanowisko jest zablokowane"
     },

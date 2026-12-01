@@ -27,7 +27,7 @@
   },
   "identity": {
     "locked": {
-      "body": "Sign in to carry on. Nothing about the order that was open is shown here - no reference, no buyer, no address, nothing about what is in the box.",
+      "body": "Sign in to carry on.",
       "progressReassurance": "Nothing has been lost. The box is exactly as it was left.",
       "title": "This bench is locked"
     },
