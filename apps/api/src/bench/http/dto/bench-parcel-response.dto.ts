@@ -427,6 +427,14 @@ export class BenchParcelResponseDto {
   buyerNote!: string | null;
 
   @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      "When OpenLinker last saw the buyer's note change - the time it reached OpenLinker, not when the buyer typed it. null when never recorded.",
+  })
+  buyerNoteAt!: string | null;
+
+  @ApiProperty({
     description:
       'Whether the order has a buyer note even when its text is not stored (`OL_STORE_PII=false`). A flag only, no content.',
   })

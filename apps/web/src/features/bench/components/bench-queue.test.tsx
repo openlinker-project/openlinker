@@ -122,7 +122,8 @@ describe('BenchQueue (#4345)', () => {
     await user.click(await screen.findByRole('tab', { name: /Free/ }));
 
     const row = await screen.findByTestId('bench-work-row');
-    expect(row.textContent).toContain('Linen tea towel');
+    // Two units of the first product: the quantity is part of the row's goods, as in the mock.
+    expect(row.textContent).toContain('Linen tea towel ×2');
     expect(row.textContent).toContain('OL-4471');
     expect(row.textContent).toContain('Jan Wiśniewski');
     expect(row.textContent).toContain('parcel 1 of 2');

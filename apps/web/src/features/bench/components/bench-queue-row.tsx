@@ -144,7 +144,13 @@ export function BenchQueueRow({
   const copy = useMessages('bench').queue;
   const due: QueueDeadline = describeQueueDeadline(work.dispatchByAt, now);
   const first = work.items[0];
-  const goods = first?.name ?? interpolate(copy.row.units, { n: work.unitsToVerify });
+  // A single-product line with more than one unit reads "Kawa 250 g ×3": the quantity is part of what the packer recognises.
+  const goods =
+    first?.name === undefined || first.name === null
+      ? interpolate(copy.row.units, { n: work.unitsToVerify })
+      : first.quantity > 1
+        ? `${first.name} ×${String(first.quantity)}`
+        : first.name;
   const more = Math.max(0, work.lineCount - 1);
   const locked = !work.claimable && work.assignmentState === 'assigned-other';
   const expedited = work.expeditedAt !== null;

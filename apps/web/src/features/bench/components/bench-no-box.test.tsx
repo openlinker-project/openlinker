@@ -41,7 +41,7 @@ function mount(works: BenchWork[], asPacker = false, scanKind: 'waybill' | 'unkn
   const onNarrow = vi.fn();
   const apiClient = createMockApiClient({
     bench: {
-      classifyScan: vi.fn().mockResolvedValue(scanKind),
+      classifyScan: vi.fn().mockResolvedValue({ kind: scanKind, productName: null }),
       listWork: vi.fn().mockResolvedValue({
         works,
         executorName: null,

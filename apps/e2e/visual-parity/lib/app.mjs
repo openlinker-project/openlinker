@@ -26,11 +26,13 @@ export async function prepareApp(page, { role, theme, fixtures, mockDir, unmocke
     if (m === 'POST' && /\/presence$/.test(path)) return route.fulfill({ json: { others: [] } });
     if (path === '/auth/refresh') return route.fulfill({ json: { access_token: 'parity-token' } });
     if (path === '/auth/me') return route.fulfill({ json: me(role) });
-    if (path === '/users/packers') return route.fulfill({ json: { packers } });
+    if (path === '/users/packers') return route.fulfill({ json: { packers: fixtures['/users/packers'] ?? packers } });
+    // A fixture keyed 'POST /path' (or 'GET /path') may be a function of the parsed body, so a write can answer with new state.
     const hit = fixtures[`${m} ${path}`] ?? (m === 'GET' ? fixtures[path] : undefined);
     if (hit !== undefined) {
-      // A fixture may be a function (delayed or failing answers): it returns a body, or { __status, __body }.
-      const v = typeof hit === 'function' ? await hit() : hit;
+      let body = null; try { body = JSON.parse(req.postData() ?? 'null'); } catch { /* no body */ }
+      // A function may be async (delayed answer) and return { __status, __body } for a failure.
+      const v = typeof hit === 'function' ? await hit(body, u) : hit;
       if (v && v.__status) return route.fulfill({ status: v.__status, json: v.__body ?? { message: 'simulated failure' } });
       return route.fulfill({ json: v });
     }

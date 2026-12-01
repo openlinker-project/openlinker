@@ -229,6 +229,8 @@ export interface BenchParcel {
   readonly hasBuyerNote: boolean;
   /** When THIS parcel's note was first acknowledged at the bench, or `null`. */
   readonly buyerNoteAcknowledgedAt: string | null;
+  /** When OpenLinker last saw the buyer's note change; absent from an API that predates it. */
+  readonly buyerNoteAt?: string | null;
   /** Who acknowledged it - a raw OL user id, like `packedByUserId`. */
   readonly buyerNoteAcknowledgedByUserId: string | null;
   /**

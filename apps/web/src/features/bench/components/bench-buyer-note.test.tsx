@@ -118,6 +118,18 @@ describe('BenchBuyerNote (#3539)', () => {
     expect(screen.getByText(/Scanning works either way/)).toBeInTheDocument();
   });
 
+  it('should put the time OpenLinker saw the note in the title when the parcel carries it', () => {
+    renderNote(parcel({ buyerNoteAt: '2026-12-01T12:52:00Z' }));
+
+    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(/\d{2}:\d{2}$/);
+  });
+
+  it('should leave the time out when the parcel carries none', () => {
+    renderNote(parcel({ buyerNoteAt: null }));
+
+    expect(screen.getByRole('heading', { level: 3 })).not.toHaveTextContent(/\d{2}:\d{2}/);
+  });
+
   it('should render nothing when the parcel carries no note text', () => {
     renderNote(parcel({ buyerNote: null }));
 

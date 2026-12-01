@@ -14,12 +14,13 @@
  */
 import type { ReactElement, ReactNode } from 'react';
 import { useMessages } from '../../../shared/i18n';
-import { EditIcon, PrinterIcon } from '../../../shared/ui';
 import { interpolate } from '../../../shared/i18n/interpolate';
 import {
   Callout,
   FactList,
+  EditIcon,
   LabelTagIcon,
+  PrinterIcon,
   StageRail,
   StatusCard,
   StatusCardBadge,

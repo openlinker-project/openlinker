@@ -20,7 +20,7 @@ import { useApiClient } from '../../../app/api/api-client-provider';
 import { useIsAdmin, usePermission } from '../../../shared/auth/use-permission';
 import { usePlatform } from '../../../shared/plugins';
 import { PlatformChip } from '../../../shared/ui';
-import { ConnectionChip } from '../../connections';
+import { ConnectionChip, useConnectionsQuery } from '../../connections';
 import { ShippingNoticeList } from '../../orders';
 import { LabelPreview } from '../../shipments';
 import { useBenchLabelPreviewQuery } from '../hooks/use-bench-label-preview-query';
@@ -208,15 +208,21 @@ export function BenchClosed({
   const labelChipName = label?.carrier ?? parcel.route?.processorName ?? null;
   const showSizeLink =
     canWrite && !completed && (labelLive || label?.state === 'pending') && label.shipmentId !== null;
+  const staff = usePermission('orders:write');
+  const connectionsQuery = useConnectionsQuery();
+  // The document's own connection, named as the operator named it (the mock's "Kasa online"); the platform
+  // chip is the fallback when the record carries no connection id.
+  const docConnectionId = documents?.document?.connectionId ?? null;
   const docChip = (
     platformType: string | null
   ): ReactNode =>
-    platformType === null ? null : salesDoc?.connectionId && salesDoc.connectionName ? (
+    platformType === null ? null : docConnectionId !== null ? (
       <ConnectionChip
-        connectionId={salesDoc.connectionId}
-        name={salesDoc.connectionName}
+        connectionId={docConnectionId}
+        name={salesDoc?.connectionName ?? connectionsQuery.data?.find((c) => c.id === docConnectionId)?.name ?? null}
+        loading={connectionsQuery.isLoading}
         channel={{ platformType, label: null }}
-        static
+        static={!staff}
       />
     ) : (
       <PlatformChip platform={platformType} name={documentPlatform?.displayName ?? platformType} />
@@ -376,7 +382,6 @@ export function BenchClosed({
   })();
 
   // Staff see the notice open beside their tasks; a packer gets the one-line summary (mock).
-  const staff = usePermission('orders:write');
   const isAdmin = useIsAdmin();
   const noticeRows = toNoticeRows(parcel);
   const noticeOk = noticeRows.filter((row) => row.state === 'ok').length;
@@ -602,7 +607,7 @@ export function BenchClosed({
         open={confirmReopen}
         onOpenChange={setConfirmReopen}
         title={copy.reopenTitle}
-        description={copy.reopenBody}
+        points={[interpolate(copy.reopenP1, { n: units }), copy.reopenP2, copy.reopenP3]}
         confirmLabel={copy.reopenConfirm}
         cancelLabel={copy.reopenCancel}
         tone="danger"
