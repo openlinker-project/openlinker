@@ -1284,7 +1284,7 @@ export function BenchParcelView({
                     />
                   </div>
                 ) : null}
-                {canWrite && toNoticeRows(parcel).length > 0 ? (
+                {canWrite && !closed && toNoticeRows(parcel).length > 0 ? (
                   <div className="bench-sys bench-conns" data-testid="bench-box-notice">
                     <ShippingNoticeList entries={toNoticeRows(parcel)} showErrorDetail={false} />
                   </div>
@@ -1337,7 +1337,7 @@ export function BenchParcelView({
                     />
                   </div>
                 ) : null}
-                {canWrite && toNoticeRows(parcel).length > 0 ? (
+                {canWrite && !closed && toNoticeRows(parcel).length > 0 ? (
                   <div className="bench-sys bench-conns" data-testid="bench-box-notice">
                     <ShippingNoticeList entries={toNoticeRows(parcel)} showErrorDetail={false} />
                   </div>
