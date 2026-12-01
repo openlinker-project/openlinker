@@ -87,6 +87,8 @@ import { useBenchWelcomeNonce } from '../hooks/bench-welcome-context';
 import { toNoticeRows } from '../lib/bench-notice-rows';
 import { ShippingNoticeList } from '../../orders';
 import { useBenchWorkQuery } from '../hooks/use-bench-work-query';
+import { normaliseOrderCode } from '../lib/bench-open-by-scan';
+import type { BenchScanClassification } from '../api/bench-work.types';
 import { BenchBoxSkeleton } from './bench-parcel-skeleton';
 import { useBenchParcelQuery } from '../hooks/use-bench-parcel-query';
 import {
@@ -259,6 +261,8 @@ export function BenchParcelView({
    */
   const [inFlight, setInFlight] = useState<Readonly<Record<string, number>>>({});
   const [announcement, setAnnouncement] = useState('');
+  // The last scan this client saw accepted; the offline banner says it when the activity feed has nothing newer.
+  const [lastWrite, setLastWrite] = useState<{ name: string; at: Date } | null>(null);
 
   // Monotonic per gesture. A ref, not state: it is read and written inside the
   // scan handler and must never trigger a render of its own.
@@ -486,6 +490,8 @@ export function BenchParcelView({
           return;
         }
 
+        // Accepted: remember it on the client too, so "last saved" survives an activity feed that cannot be read.
+        setLastWrite({ name: lineName(line), at: new Date() });
         // Accepted. Announced here and nowhere else — this is the only outcome
         // no `role="alert"` already speaks.
         //
@@ -636,8 +642,32 @@ export function BenchParcelView({
       return;
     }
 
+    // An order number scanned over an open box is a parcel, not a wrong product: say which, change nothing.
+    const scannedRef = normaliseOrderCode(value);
+    const otherParcel = (workList.data?.works ?? []).find(
+      (work) => normaliseOrderCode(work.orderReference) === scannedRef
+    );
+    if (otherParcel !== undefined) {
+      const same = otherParcel.orderReference === current.orderReference;
+      setAnswer(
+        same
+          ? makeAnswer('info', 'Info', stageCopy.answer.sameParcel)
+          : makeAnswer(
+              'info',
+              'Info',
+              interpolate(stageCopy.answer.otherParcel, { ref: otherParcel.orderReference }),
+              interpolate(stageCopy.answer.otherParcelSub, { current: current.orderReference })
+            )
+      );
+      playScanSound('failed');
+      return;
+    }
+
     const waiting = current.lines.find((candidate) => benchLineState(candidate) !== 'verified');
-    const raiseWrongItem = (): void => {
+    // `named` is the catalogue's name for the scanned product when the API knows it, so the answer says what
+    // is in the packer's hand instead of echoing a barcode.
+    const raiseWrongItem = (named: string | null = null): void => {
+      const shown = named ?? value;
       raise(
         {
           seq,
@@ -651,8 +681,8 @@ export function BenchParcelView({
           'X',
           stageCopy.answer.wrongTitle,
           waiting === undefined
-            ? interpolate(stageCopy.answer.wrongNone, { scanned: value })
-            : interpolate(stageCopy.answer.wrongSub, { name: lineName(waiting), scanned: value })
+            ? interpolate(stageCopy.answer.wrongNone, { scanned: shown })
+            : interpolate(stageCopy.answer.wrongSub, { name: lineName(waiting), scanned: shown })
         )
       );
     };
@@ -661,10 +691,10 @@ export function BenchParcelView({
     // parcel; a failed lookup falls back to the wrong-item answer.
     void apiClient.bench
       .classifyScan(value.trim())
-      .catch((): 'unknown' => 'unknown')
-      .then((kind) => {
+      .catch((): BenchScanClassification => ({ kind: 'unknown', productName: null }))
+      .then(({ kind, productName }) => {
         if (kind !== 'waybill') {
-          raiseWrongItem();
+          raiseWrongItem(kind === 'product' ? productName : null);
           return;
         }
         setAnswer(makeAnswer('info', 'Label', stageCopy.nobox.waybillTitle, stageCopy.nobox.waybillSub));
@@ -783,6 +813,7 @@ export function BenchParcelView({
     <BenchStageBanners
             connectivity={reachability.connectivity}
             activity={activityQuery.data ?? []}
+            lastWrite={lastWrite}
             others={(presence.data?.others ?? []).map((viewer) => viewer.displayName)}
           />
   );
@@ -979,6 +1010,15 @@ export function BenchParcelView({
                   submit(heroLine, gesture.gestureId, sequence.current);
                 }
           }
+          steps={
+            <BenchPackingSteps
+              steps={heroLine.packingSteps ?? []}
+              disabled={reachability.unreachable || refused}
+              onTick={(index) => {
+                tickStep.mutate({ workId, workLineId: heroLine.workLineId, index });
+              }}
+            />
+          }
           info={
             <>
           <BenchNotFound
@@ -1021,13 +1061,6 @@ export function BenchParcelView({
                   },
                 }
               );
-            }}
-          />
-          <BenchPackingSteps
-            steps={heroLine.packingSteps ?? []}
-            disabled={reachability.unreachable || refused}
-            onTick={(index) => {
-              tickStep.mutate({ workId, workLineId: heroLine.workLineId, index });
             }}
           />
             </>

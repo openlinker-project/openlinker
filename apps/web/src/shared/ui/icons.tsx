@@ -142,3 +142,13 @@ export function TruckIcon(props: IconProps): ReactElement {
     </Glyph24>
   );
 }
+
+/** A pencil: change something (size, dimensions). */
+export function EditIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph24 {...props}>
+      <path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19z" />
+      <path d="M14.5 6.5l3 3" />
+    </Glyph24>
+  );
+}

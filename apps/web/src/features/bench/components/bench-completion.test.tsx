@@ -66,7 +66,13 @@ function documents(slip: 'ready' | 'none', labelState: 'ready' | 'none') {
   };
 }
 
-function mount(data: BenchParcel, docs: ReturnType<typeof documents>, variant?: 'closed', onBack?: () => void) {
+function mount(
+  data: BenchParcel,
+  docs: ReturnType<typeof documents>,
+  variant?: 'closed',
+  onBack?: () => void,
+  doneCheck?: string
+) {
   const completeParcel = vi.fn().mockResolvedValue({ outcome: 'completed', parcel: parcel({ completedAt: 'x' }) });
   const apiClient = createMockApiClient({
     bench: {
@@ -80,6 +86,7 @@ function mount(data: BenchParcel, docs: ReturnType<typeof documents>, variant?: 
       parcel={data}
       variant={variant}
       onBack={onBack}
+      doneCheck={doneCheck}
       trailing={<span data-testid="trailing">reopen</span>}
     />,
     { apiClient, sessionAdapter: createAuthenticatedSessionAdapter() }
@@ -107,6 +114,30 @@ describe('BenchCompletionPanel (#4357)', () => {
 
     expect(completeParcel).not.toHaveBeenCalled();
     expect(screen.getByText(/packing slip without prices/i)).toBeInTheDocument();
+  });
+
+  it('should still ask in a print dialog when the company switched the print check off', async () => {
+    window.localStorage.removeItem('ol.bench.settings.v2');
+    const { completeParcel } = mount(parcel(), documents('ready', 'none'), undefined, undefined, 'none');
+    await screen.findByTestId('bench-parcel-complete-action');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    await userEvent.click(screen.getByTestId('bench-parcel-complete-action'));
+
+    expect(completeParcel).not.toHaveBeenCalled();
+    expect(screen.getByText(/packing slip without prices/i)).toBeInTheDocument();
+  });
+
+  it('should complete without asking on a kiosk bench when the print check is off', async () => {
+    window.localStorage.setItem('ol.bench.settings.v2', JSON.stringify({ printMode: 'kiosk' }));
+    const { completeParcel } = mount(parcel(), documents('ready', 'none'), undefined, undefined, 'none');
+    await screen.findByTestId('bench-parcel-complete-action');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    await userEvent.click(screen.getByTestId('bench-parcel-complete-action'));
+
+    expect(completeParcel).toHaveBeenCalledTimes(1);
+    window.localStorage.removeItem('ol.bench.settings.v2');
   });
 
   it('should put the reopen control and the hint on the same row in the closed variant', async () => {
