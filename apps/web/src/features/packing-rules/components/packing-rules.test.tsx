@@ -47,7 +47,7 @@ describe('PackingRules', () => {
       { apiClient: createMockApiClient(), sessionAdapter: createAuthenticatedSessionAdapter() }
     );
 
-    expect(await screen.findByText('Saves as you go')).toBeInTheDocument();
+    expect(await screen.findByText('Changes save immediately')).toBeInTheDocument();
     expect(screen.queryByText(/only an admin can change them/)).not.toBeInTheDocument();
   });
 

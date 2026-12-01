@@ -86,23 +86,23 @@ describe('AutomationActivityPage', () => {
 
   it('should say there are no automations yet when no rule exists', async () => {
     render('/automations/activity', { rules: [] });
-    expect(await screen.findByText('There are no automations yet')).toBeInTheDocument();
+    expect(await screen.findByText('There are no rules yet')).toBeInTheDocument();
   });
 
   it('should say the rules have not run when rules exist but no runs do', async () => {
     render('/automations/activity');
-    expect(await screen.findByText('The rules have not run anything yet')).toBeInTheDocument();
+    expect(await screen.findByText('No rule has run yet')).toBeInTheDocument();
   });
 
   it('should explain a filtered-empty list, with the blocked variant', async () => {
     render('/automations/activity?outcome=blocked');
     expect(await screen.findByText('Nothing matches the filters')).toBeInTheDocument();
-    expect(screen.getByText('Blocked runs show from the version that records them.')).toBeInTheDocument();
+    expect(screen.getByText('Blocked runs are shown from the version that started recording them.')).toBeInTheDocument();
   });
 
   it('should say the log is not recording instead of claiming nothing ran', async () => {
     render('/automations/activity', { log: { ...LOG, recordingAvailable: false, note: null } });
     expect(await screen.findByText(/The log is not recording runs right now/)).toBeInTheDocument();
-    expect(screen.queryByText('The rules have not run anything yet')).toBeNull();
+    expect(screen.queryByText('No rule has run yet')).toBeNull();
   });
 });

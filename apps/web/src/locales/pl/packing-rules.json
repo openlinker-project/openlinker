@@ -1,8 +1,8 @@
 {
   "device": {
-    "body": "Tryb druku, drukowanie po zamknięciu kartonu i dźwięk ustawia się na stanowisku, w menu użytkownika. Dwa stanowiska jednej firmy mogą tu działać inaczej.",
-    "restore": "Przywróć ustawienia domyślne",
-    "restoreFailed": "Nie udało się przywrócić ustawień domyślnych.",
+    "body": "Tryb druku, druk po zamknięciu kartonu i dźwięk ustawiasz na każdym stanowisku osobno, w menu użytkownika. Te ustawienia mogą się różnić między stanowiskami.",
+    "restore": "Przywróć domyślne zasady pakowania",
+    "restoreFailed": "Nie udało się przywrócić domyślnych zasad. Obecne zasady zostają. Spróbuj ponownie.",
     "title": "Na każdym stanowisku osobno"
   },
   "flow": {
@@ -11,12 +11,12 @@
       "nextMine": "otwiera się następna jego paczka.",
       "printed": "Przypomnienie o wydrukach, potem ",
       "stay": "zostaje na spakowanej paczce.",
-      "title": "Gotowe"
+      "title": "Oznacza jako gotowe"
     },
     "label": "Jak pracuje pakowacz z tymi zasadami",
     "last": {
-      "body": "Karton zamyka się sam, kanał dostaje „wysłane”.",
-      "title": "Ostatni skan"
+      "body": "Karton zamyka się sam, a kanał sprzedaży dostaje status „wysłane”.",
+      "title": "Skanuje ostatnią sztukę"
     },
     "open": {
       "accept": "Etykieta zwykle już czeka na wydruk.",
@@ -29,91 +29,91 @@
       "title": "Skanuje produkty"
     },
     "title": "Tak pracuje pakowacz",
-    "tryAtBench": "Sprawdź na stanowisku"
+    "tryAtBench": "Otwórz stanowisko pakowania"
   },
   "labelWhen": {
     "accept": {
-      "hint": "Etykieta zwykle czeka gotowa, zanim ktoś otworzy paczkę. Przewoźnika wybierają reguły wysyłki, rozmiar i wagę ustawiasz niżej.",
-      "title": "Kupuj od razu po przyjęciu zamówienia"
+      "hint": "Etykieta zwykle jest gotowa, zanim ktoś otworzy paczkę. Przewoźnika wybierają reguły wysyłki. Gabaryt i wagę ustawiasz niżej.",
+      "title": "Generuj od razu po przyjęciu zamówienia"
     },
-    "description": "Stanowisko samo nigdy nie kupuje etykiety, żeby awaria przewoźnika nie zatrzymała pakowania.",
+    "description": "Stanowisko nigdy samo nie generuje etykiety, żeby awaria przewoźnika nie zatrzymała pakowania.",
     "more": {
       "box": "Karton (cm)",
       "boxPlaceholder": "30 × 20 × 10",
-      "note": "Działa od następnego przyjętego zamówienia. Zamówienia już przyjęte nie dostaną etykiety same. Bez wagi albo wymiarów etykieta się nie kupi i zamówienie czeka na ręczne wygenerowanie etykiety.",
+      "note": "Działa od następnego przyjętego zamówienia. Dla zamówień już przyjętych etykietę trzeba wygenerować ręcznie. Bez wagi albo wymiarów etykieta nie zostanie wygenerowana i zamówienie czeka na ręczne wygenerowanie.",
       "size": "Gabaryt paczkomatu",
-      "sizeNone": "Wybierz",
+      "sizeNone": "Wybierz gabaryt",
       "sizeOther": "Inny: {code}",
-      "weight": "Waga sztuki bez wagi w katalogu (g)"
+      "weight": "Domyślna waga sztuki (g), gdy katalog jej nie podaje"
     },
     "office": {
-      "hint": "Etykietę tworzy się przyciskiem „Wygeneruj etykietę” w zamówieniu. Pakowacz widzi ją, gdy już jest.",
-      "tag": "jak dziś",
-      "title": "Generuje się ręcznie"
+      "hint": "Etykietę generuje się przyciskiem „Wygeneruj etykietę” w zamówieniu. Pakowacz widzi ją, gdy już istnieje.",
+      "tag": "domyślnie",
+      "title": "Generuj ręcznie w zamówieniu"
     },
     "problems": {
       "box-invalid": "Karton to trzy liczby w cm, na przykład 30 × 20 × 10.",
-      "box-range": "Wymiar kartonu musi mieścić się między 0 a 500 cm.",
+      "box-range": "Każdy wymiar kartonu musi być większy od 0 i nie większy niż 500 cm.",
       "weight-invalid": "Waga to liczba gramów większa od zera.",
-      "weight-required": "Podaj wagę sztuki, żeby włączyć kupowanie etykiet. Bez niej etykieta się nie kupi."
+      "weight-required": "Podaj wagę sztuki, żeby włączyć generowanie etykiet."
     },
-    "saveFailed": "Nie udało się zapisać zasady. Poprzednia wartość zostaje.",
+    "saveFailed": "Nie udało się zapisać zasady. Poprzednia wartość zostaje. Spróbuj ponownie.",
     "title": "Etykieta przewoźnika"
   },
   "packed": {
     "active": "Włączona",
-    "body": "Co system robi sam po ostatnim skanie: to są automatyzacje zdarzenia „Zamówienie zostaje oznaczone jako spakowane”.",
-    "clash": "Reguła „{name}” też kupuje etykietę. Gdy jej krok zacznie działać, każde zamówienie dostanie dwie etykiety: z ustawienia powyżej i z reguły. Zostaw jedno z nich.",
-    "empty": "Nic. Kanał dostaje „wysłane” i tak, bo robi to samo zamknięcie kartonu.",
+    "body": "Automatyzacje uruchamiane zdarzeniem „Zamówienie zostaje oznaczone jako spakowane”.",
+    "clash": "Reguła „{name}” też generuje etykietę. Gdy jej krok zacznie działać, każde zamówienie dostanie dwie etykiety: z zasady pakowania powyżej i z automatyzacji. Zostaw jedną z nich.",
+    "empty": "Brak automatyzacji. Kanał sprzedaży i tak dostaje status „wysłane” przy zamknięciu kartonu.",
     "errorMessage": "Nie udało się wczytać automatyzacji. Reszta strony działa.",
     "inactive": "Wyłączona",
-    "loadingTitle": "Wczytujemy automatyzacje",
+    "loadingTitle": "Wczytywanie automatyzacji",
     "open": "Otwórz w automatyzacjach",
     "title": "Po spakowaniu",
-    "viewer": "Automatyzacje widzą administrator i operator."
+    "viewer": "Automatyzacje są dostępne dla administratora i operatora."
   },
   "page": {
     "back": "Ustawienia",
     "connection": "Połączenie OMS",
     "errorMessage": "Spróbuj ponownie za chwilę.",
     "errorTitle": "Nie udało się wczytać połączeń",
-    "idleSave": "Zapisuje się od razu",
-    "lead": "Zasady stanowisk pakowania jednego połączenia OMS. Każda zasada mówi, od kiedy działa.",
+    "idleSave": "Zmiany zapisują się od razu",
+    "lead": "Zasady obowiązują na wszystkich stanowiskach pakowania tego połączenia OMS. Przy każdej zasadzie widać, od kiedy działa.",
     "listLabel": "Zasady pakowania",
-    "loadingMessage": "Pobieramy połączenia OMS.",
-    "loadingTitle": "Wczytujemy zasady pakowania",
+    "loadingMessage": "Pobieranie połączeń OMS.",
+    "loadingTitle": "Wczytywanie zasad pakowania",
     "noOmsAction": "Włącz pakowanie",
-    "noOmsBody": "Zasady pakowania należą do połączenia OMS. Najpierw włącz pakowanie.",
+    "noOmsBody": "Zasady pakowania działają, gdy pakowanie w OpenLinker jest włączone. Najpierw je włącz.",
     "noOmsTitle": "Pakowanie w OpenLinker nie jest jeszcze włączone",
     "readOnly": "Widzisz zasady, ale zmienić je może tylko administrator.",
     "retry": "Spróbuj ponownie",
     "saved": "Zapisano {time}",
-    "title": "Pakowanie"
+    "title": "Zasady pakowania"
   },
   "policy": {
     "afterDone": {
-      "description": "Co pakowacz widzi dalej. Zawsze może cofnąć ostatnią paczkę.",
+      "description": "Co pakowacz widzi po oznaczeniu paczki jako gotowej. Oznaczenie zawsze można cofnąć.",
       "nextFree": {
-        "hint": "System przypisuje następną wolną paczkę i ją otwiera. „Cofnij” zostaje na ekranie jak wyżej.",
+        "hint": "Pakowacz dostaje następną wolną paczkę, która od razu się otwiera. „Cofnij oznaczenie” dla poprzedniej zostaje na ekranie.",
         "title": "Weź następną wolną"
       },
       "nextMine": {
-        "hint": "Otwiera się następna paczka przypisana do pakowacza. „Cofnij” dla poprzedniej zostaje na ekranie do następnego „Gotowe”.",
-        "title": "Otwórz następną moją"
+        "hint": "Otwiera się następna paczka przypisana do pakowacza. „Cofnij oznaczenie” dla poprzedniej zostaje na ekranie do następnego oznaczenia jako gotowe.",
+        "title": "Otwórz następną przypisaną"
       },
       "stay": {
-        "hint": "Pakowacz sam wybiera następną z listy. „Cofnij” jest pod ręką.",
+        "hint": "Pakowacz sam wybiera następną paczkę z kolejki. „Cofnij oznaczenie” zostaje na ekranie.",
         "title": "Zostań na spakowanej paczce"
       },
       "title": "Po „Oznacz jako gotowe”"
     },
-    "asToday": "jak dziś",
+    "asToday": "domyślnie",
     "default": "domyślnie",
     "doneCheck": {
       "description": "Sprawdzenie, czy wszystko się wydrukowało.",
       "none": {
-        "hint": "Tylko na stanowiskach w trybie kiosku. Stanowiska drukujące przez okno przeglądarki i tak zapytają.",
-        "title": "Bez pytania"
+        "hint": "Działa tylko na stanowiskach w trybie kiosku. Na stanowiskach drukujących przez okno przeglądarki przypomnienie pojawia się zawsze.",
+        "title": "Nie przypominaj"
       },
       "printed": {
         "hint": "Gdy etykieta albo dokument nie zostały wydrukowane, pakowacz widzi je z przyciskiem druku.",
@@ -121,7 +121,7 @@
       },
       "title": "Przed „Oznacz jako gotowe”"
     },
-    "saveFailed": "Nie udało się zapisać zasady. Poprzednia wartość zostaje.",
+    "saveFailed": "Nie udało się zapisać zasady. Poprzednia wartość zostaje. Spróbuj ponownie.",
     "shelf": {
       "description": "Co robi „Nie możesz znaleźć produktu?” na stanowisku.",
       "hold": {
@@ -129,7 +129,7 @@
         "title": "Wstrzymaj paczkę"
       },
       "report": {
-        "hint": "Brak trafia do notatki, pakowacz kończy resztę produktów.",
+        "hint": "Brak zostaje zapisany w notatce, a pakowacz pakuje pozostałe produkty.",
         "title": "Zgłoś brak, pakuj dalej"
       },
       "title": "Gdy nie można znaleźć produktu"
@@ -137,8 +137,8 @@
     "when": "Działa od następnej otwartej paczki."
   },
   "tile": {
-    "description": "Jak pracują stanowiska pakowania: etykieta, wydruki przed zamknięciem, co dalej i brak produktu.",
+    "description": "Kiedy generować etykietę, przypomnienie o wydrukach, co po oznaczeniu paczki jako gotowej i co przy braku produktu.",
     "linkLabel": "Otwórz zasady pakowania",
-    "title": "Pakowanie"
+    "title": "Zasady pakowania"
   }
 }

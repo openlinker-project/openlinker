@@ -43,15 +43,14 @@ describe('PackPolicyRules', () => {
     expect(screen.getByRole('radio', { name: /Remind about printouts/ })).toBeChecked();
     expect(screen.getByRole('radio', { name: /Stay on the packed parcel/ })).toBeChecked();
     expect(screen.getByRole('radio', { name: /Hold the parcel/ })).toBeChecked();
-    expect(screen.getAllByText('as today')).toHaveLength(2);
-    expect(screen.getByText('default')).toBeInTheDocument();
+    expect(screen.getAllByText('default')).toHaveLength(3);
     expect(screen.getAllByText('Applies from the next parcel opened.')).toHaveLength(3);
   });
 
   it('should write the full packPolicy with only the chosen field changed and no other key touched', async () => {
     const { update, onSaved } = setup({ keep: 1, autoDispatch: { enabled: false } });
 
-    fireEvent.click(screen.getByRole('radio', { name: /Open my next one/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Open the next assigned one/ }));
 
     await waitFor(() => expect(update).toHaveBeenCalled());
     expect(update).toHaveBeenCalledWith('c1', {
@@ -68,7 +67,7 @@ describe('PackPolicyRules', () => {
     setup({ packPolicy: { shelf: 'report' } }, true);
 
     expect(screen.getByRole('radio', { name: /Hold the parcel/ })).toBeDisabled();
-    expect(screen.queryByRole('button', { name: 'Restore the defaults' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Restore default packing rules' })).not.toBeInTheDocument();
   });
 });
 
@@ -76,7 +75,7 @@ describe('PackingDeviceNote restore', () => {
   it('should be hidden while every value is a default', () => {
     setup({});
 
-    expect(screen.queryByRole('button', { name: 'Restore the defaults' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Restore default packing rules' })).not.toBeInTheDocument();
   });
 
   it('should write the default policy and switch labels off in ONE request, keeping the label fields', async () => {
@@ -85,7 +84,7 @@ describe('PackingDeviceNote restore', () => {
       autoDispatch: { enabled: true, parcelTemplate: 'medium', defaultWeightGrams: 700, lengthMm: 300, widthMm: 200, heightMm: 100 },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Restore the defaults' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restore default packing rules' }));
 
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
     expect(update).toHaveBeenCalledWith('c1', {

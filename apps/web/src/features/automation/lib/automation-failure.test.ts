@@ -129,7 +129,7 @@ describe('retryRefusalCopy', () => {
   it('should tell an exhausted chain that the retries are used and it is now by hand (#2666, #4406)', () => {
     const copy = retryRefusalCopy('retry-exhausted') ?? '';
     expect(copy).not.toBe('retry-exhausted');
-    expect(copy).toBe('All 3 retries are used. Handle it by hand.');
+    expect(copy).toBe('All 3 reruns are used up. Handle it by hand.');
   });
 
   it('should render an unrecognised code as itself', () => {
