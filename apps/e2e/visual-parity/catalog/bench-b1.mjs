@@ -3,7 +3,8 @@
  * empty queue kinds, company packing rules effect, release v2. Fixtures: fixtures/bench-b1.mjs.
  */
 import { scene, std, toLine, LINES, PHONE_STEPS, receipt, parcelBase, CHN, routeFor } from '../fixtures/bench-b1.mjs';
-import { hr } from '../fixtures/mock-data.mjs';
+import { hr, tomorrow } from '../fixtures/mock-data.mjs';
+import { NAMES } from '../fixtures/roles.mjs';
 
 export const ROLES3 = ['packer', 'operator', 'admin'];
 const openRow = (text = 'Słuchawki XYZ') => async (p) => {
@@ -25,12 +26,16 @@ const SC = {
   ship: { sc: 'ship', fx: (r) => scene(r, { p: { lines: std(full()).map((l) => toLine(l)) }, d: { document: invoice(), documentKind: 'invoice' } }) },
   noint: { sc: 'noint', fx: (r) => scene(r, { p: { lines: std({ c: { v: 1 } }).map((l) => toLine(l)), route: routeFor('none'), channels: [{ connectionId: 'c-allegro', role: 'source', state: 'unsupported', at: '' }] }, d: { document: null, documentKind: null, label: { state: 'none', shipmentId: null, trackingNumber: null } } }) },
   steps: { sc: 'steps', row: 'Słuchawki TWS', fx: (r) => scene(r, { id: '4', p: { orderReference: '123456787', buyerName: 'Marcin Zieliński', dispatchByAt: hr(14, 40), lines: [toLine({ ...LINES.PH, v: 0 }, { packingSteps: PHONE_STEPS }), toLine({ ...LINES.TW, v: 0 }), toLine({ ...LINES.CS, v: 0 })] } }) },
-  kit: { sc: 'kit', fx: (r) => scene(r, { wk: { w1: { buyerName: 'Anna Wiśniewska', isGiftOrder: true } }, p: { buyerName: 'Anna Wiśniewska', isGiftOrder: true, buyerNote: 'To prezent dla mamy, proszę nie wkładać paragonu do środka. Dziękuję! Ania', hasBuyerNote: true, packerNotes: [{ id: 'n1', body: 'Stała klientka. Próbka kawy jest już dodana jako gratis.', authorUsername: 'Marta K.', createdAt: hr(13, 58) }],
+  kit: { sc: 'kit', fx: (r) => scene(r, { wk: { w1: { buyerName: 'Anna Wiśniewska', isGiftOrder: true } }, p: { buyerName: 'Anna Wiśniewska', isGiftOrder: true, buyerNote: 'To prezent dla mamy, proszę nie wkładać paragonu do środka. Dziękuję! Ania', buyerNoteAt: hr(13, 52), hasBuyerNote: true, packerNotes: [{ id: 'n1', body: 'Stała klientka. Próbka kawy jest już dodana jako gratis.', authorUsername: 'Marta K.', createdAt: hr(13, 58) }],
     lines: [toLine({ ...LINES.HP, qty: 1, v: 1 }, { bundle: { lineId: 'k1', name: 'Zestaw podróżny' } }), toLine({ ...LINES.CS, v: 0 }, { bundle: { lineId: 'k1', name: 'Zestaw podróżny' } }), toLine({ ...LINES.CH, v: 0 }, { bundle: { lineId: 'k1', name: 'Zestaw podróżny' } }), toLine({ ...LINES.TW, v: 0 }), toLine({ id: 'f', name: 'Próbka kawy 50 g', attrs: '', sku: 'KAWA-PROBKA', bin: 'D-01 · P1', qty: 1, v: 0 }, { gift: true })] } }) },
   change: { sc: 'change', fx: (r) => scene(r, { p: { lines: std(full()).map((l) => toLine(l, { binCode: null })), refusal: 'held', holdReason: 'awaiting-amendment', sourceChange: { takeOut: [{ workLineId: 'c', units: 1 }] } } }) },
   hold: { sc: 'hold', fx: (r) => scene(r, { p: { refusal: 'held', holdReason: 'payment-review' } }) },
   docs: { sc: 'docs', fx: (r) => scene(r, { p: { lines: std({ c: { v: 1 } }).map((l) => toLine(l)) }, d: { document: invoice({ status: 'failed', failureMode: 'rejected', documentNumber: null, printable: false }), documentKind: 'invoice', label: { state: 'unavailable', shipmentId: null, trackingNumber: null, failedAt: hr(14, 1), carrierMessage: r === 'packer' ? null : 'Brak miejsca w paczkomacie', carrierMessageRedacted: r === 'packer', parcel: null } } }) },
-  offline: { sc: 'offline', fx: (r) => scene(r), steps: async (p) => { await p.context().setOffline(true); await p.waitForTimeout(1500); } },
+  // The mock's offline state says "since 14:35" and "last saved: the charger, 14:34". The app derives both from real events:
+  // the offline start is the clock at the moment the link drops, the last save comes from the activity feed. So the clock
+  // is 14:35 when the link drops, and the feed holds the 14:34 scan.
+  offline: { sc: 'offline', fx: (r) => { const f = scene(r); f['/bench/work/1/activity'] = { entries: [{ workLineId: 'b', name: 'Ładowarka sieciowa USB-C 20W', kind: 'verified', at: hr(14, 34), byUserId: 'u1' }] }; return f; },
+    steps: async (p) => { await p.clock.setFixedTime(new Date('2026-12-01T14:35:00+01:00')); await p.context().setOffline(true); await p.waitForTimeout(1500); await p.clock.setFixedTime(new Date('2026-12-01T14:02:00+01:00')); await p.waitForTimeout(300); } },
   lock: { sc: 'lock', fx: (r) => scene(r), clock: true, steps: async (p) => { await p.clock.fastForward(272000); await p.clock.setSystemTime(new Date('2026-12-01T14:02:00+01:00')); await p.waitForTimeout(800); } },
 };
 
@@ -66,6 +71,36 @@ const scanBoth = (codes, gap = 0) => ({
 });
 const SCANS = { good: ['5901234567890'], twoFast: ['5901234567890', '5901234567890'], wrong: ['5907700112233'], over: ['5909876543210'], orderNo: ['123456788'], waybill: ['602200000000027'] };
 
+// ---- std flow: the closed box and what the packer does with it. The app's writes answer from small state machines.
+const nextParcel = (r) => scene(r, { id: '2', p: { orderReference: '123456788', buyerName: 'Anna Nowak', dispatchByAt: hr(14, 40), channel: CHN.erli,
+  channels: [{ connectionId: 'c-erli', role: 'source', state: '', at: '' }, { connectionId: 'c-shop', role: 'mirror', state: '', at: '' }],
+  lines: [toLine({ id: 'k', name: 'Etui silikonowe XYZ', attrs: 'Czarny', sku: 'ETUI-XYZ-BLK', ean: '5905566778899', bin: 'G-04 · P1', qty: 1, v: 0 }), toLine({ id: 'l', name: 'Ładowarka sieciowa USB-C 20W', attrs: 'Biały', sku: 'LAD-USB-C-20', ean: '5909876543210', bin: 'D-03 · P2', qty: 1, v: 0 })] }, d: { document: invoice(), documentKind: 'invoice' } });
+const flowScene = (r, { policyOver = {}, closed = true } = {}) => {
+  const f = scene(r, { p: { ...(closed ? closedP() : {}), packingPolicy: policy(policyOver) } });
+  for (const [k, v] of Object.entries(nextParcel(r))) if (k.startsWith('/bench/work/2/')) f[k] = v;
+  const base = f['/bench/work/1/parcel'];
+  let state = { ...base };
+  f['GET /bench/work/1/parcel'] = () => state;
+  // "next free": the mock claims one parcel and opens Anna Nowak's, so the claim answers with that parcel.
+  f['POST /bench/work/claim-next'] = () => ({ outcome: 'claimed', reason: null, parcel: f['/bench/work/2/parcel'] });
+  f['POST /bench/work/1/complete'] = () => { state = { ...state, completedAt: hr(14, 2), version: state.version + 1 }; return { outcome: 'completed', reason: null, parcel: state }; };
+  f['POST /bench/work/1/complete/undo'] = () => { state = { ...state, completedAt: null, version: state.version + 1 }; return { outcome: 'undone', reason: null, parcel: state }; };
+  f['POST /bench/work/1/reopen'] = () => { state = { ...state, closedAt: null, version: state.version + 1, lines: state.lines.map((l, i, a) => (i === a.length - 1 ? { ...l, verifiedQuantity: l.requiredQuantity - 1 } : l)) }; return { outcome: 'reopened', reason: null, parcel: state }; };
+  return f;
+};
+const clickBtn = (name) => async (p) => { await p.getByRole('button', { name }).first().click({ force: true }); await p.waitForTimeout(900); };
+const clickMock = (name) => async (m) => { await m.getByRole('button', { name }).first().click({ force: true }); await m.waitForTimeout(1200); };
+const mockClose = async (m) => { await m.waitForTimeout(500); await m.evaluate(() => window.__sim({ close: true })); await m.waitForTimeout(2600); };
+// railMask: the mock's box rail paints ABOVE the scrim of its "before you mark it as done" dialog (a stacking slip in the mock, the
+// dialog is meant to dim the whole screen), so the mock's scrim is lifted above it for those entries.
+const flow = (id, title, { co, policyOver, mockSteps = [], appSteps = [], closed = true, settle = 1500, railMask = false }) => entry({ id, title, ...(railMask ? { mockCss: '.b6-demo-link{display:none!important}.b7-scrim{z-index:99999!important}' } : {}),
+  mock: { sc: 'std', ...(co ? { co: CO(co) } : {}), steps: async (m) => { if (closed) await mockClose(m); for (const st of mockSteps) await st(m); await m.waitForTimeout(settle); } },
+  app: { route: '/bench', fixtures: (r) => flowScene(r, { policyOver, closed }), steps: async (p) => { await openRow()(p); for (const st of appSteps) await st(p); await p.waitForTimeout(settle); } } });
+const flowOpen = (id, title, { mock, app }) => entry({ id, title, mock: { sc: 'std', steps: async (m, r) => { await mock(m, r); } },
+  app: { route: '/bench', fixtures: (r) => scene(r), steps: async (p, r) => { await openRow()(p); await app(p, r); } } });
+const DONE = /^Oznacz jako gotowe(?! mimo)/;
+const ANYWAY = /Oznacz jako gotowe mimo to/;
+
 export default [
   ...Object.entries(SC).map(([k, v]) => entry({ id: 'b1-sc-' + k, title: `Scenario ${k}, initial`, mock: { sc: v.sc }, app: { route: '/bench', fakeClock: v.clock, fixtures: v.fx, steps: async (p) => { if (v.row) { await p.getByRole('tab', { name: /Wolne/ }).click(); await p.waitForTimeout(500); } await openRow(v.row)(p); if (v.row) { await p.getByRole('tab', { name: /Moje|Przypisane/ }).click(); await p.waitForTimeout(500); } if (v.steps) await v.steps(p); } } })),
   entry({ id: 'b1-sc-open', title: 'Scenario open, initial', mock: { sc: 'open' }, app: { route: '/bench', fixtures: (r) => scene(r) } }),
@@ -94,4 +129,20 @@ export default [
   entry({ id: 'b1-need-std', title: 'Needs-backend outlines on (mock outlines removed: they mark what main cannot serve, they are not product UI)', mock: { sc: 'std', pre: { 'ol.mock7.need': true } }, mockCss: '.b6-demo-link{display:none!important}.b7-root--need :has(> .b7-need){outline:none!important}',
     app: { route: '/bench', fixtures: (r) => scene(r), steps: openRow() } }),
   ...Object.entries(SCANS).map(([k, codes]) => { const sc = scanBoth(codes, k === 'twoFast' ? 120 : 0); return entry({ id: 'b1-scan-' + k, title: `Scan answer: ${k}`, mock: { sc: 'std', steps: sc.mock }, app: { route: '/bench', fixtures: liveScene, steps: sc.app } }); }),
+  // ---- done toast, one per afterDone mode (doneCheck none, so "done" is not interrupted by the print check)
+  flow('b1-flow-done-stay', 'Done (after the print check): stay on the finished box', { mockSteps: [clickMock(DONE), clickMock(ANYWAY)], appSteps: [clickBtn(DONE), clickBtn(ANYWAY)], settle: 3500 , railMask: true }),
+  flow('b1-flow-done-nextMine', 'Done: next of my parcels opens, with the toast', { co: { afterDone: 'nextMine' }, policyOver: { afterDone: 'nextMine' }, mockSteps: [clickMock(DONE), clickMock(ANYWAY)], appSteps: [clickBtn(DONE), clickBtn(ANYWAY)], settle: 4500 , railMask: true }),
+  flow('b1-flow-done-nextFree', 'Done: next free parcel is claimed and opens, with the toast', { co: { afterDone: 'nextFree' }, policyOver: { afterDone: 'nextFree' }, mockSteps: [clickMock(DONE), clickMock(ANYWAY)], appSteps: [clickBtn(DONE), clickBtn(ANYWAY)], settle: 4500 , railMask: true }),
+  // ---- done-confirm "mimo to": the print check interrupts "done", the label is not printed yet
+  flow('b1-flow-done-confirm', 'Done asks first: label not printed', { mockSteps: [clickMock(DONE)], appSteps: [clickBtn(DONE)] , railMask: true }),
+  // ---- reopen and shelf confirms
+  flow('b1-flow-reopen-confirm', 'Reopen asks first', { mockSteps: [clickMock(/Otwórz ponownie/)], appSteps: [clickBtn(/Otwórz ponownie/)] }),
+  flow('b1-flow-shelf-hold', 'Missing product: hold the parcel (confirm)', { closed: false, mockSteps: [clickMock(/Nie możesz znaleźć produktu/)], appSteps: [clickBtn(/Nie możesz znaleźć produktu/)] }),
+  flow('b1-flow-shelf-report', 'Missing product: report only (confirm)', { closed: false, co: { shelf: 'report' }, policyOver: { shelf: 'report' }, mockSteps: [clickMock(/Nie możesz znaleźć produktu/)], appSteps: [clickBtn(/Nie możesz znaleźć produktu/)] }),
+  // ---- size dialog and the bench settings sheet
+  flow('b1-flow-size-dialog', 'Change size dialog', { mockSteps: [clickMock(/Zmień rozmiar/)], appSteps: [clickBtn(/Zmień rozmiar/)] }),
+  // ---- settings sheet (user menu), queue rail and queue drawer. Opened on the idle open parcel, as a packer would.
+  flowOpen('b1-flow-settings', 'Bench settings sheet', { mock: async (m, r) => { await m.locator('.b7-user').click(); await m.waitForTimeout(500); await m.getByRole('menuitem', { name: /Ustawienia stanowiska/ }).click(); await m.waitForTimeout(900); }, app: async (p, r) => { await p.getByRole('button', { name: new RegExp(NAMES[r]) }).first().click(); await p.waitForTimeout(500); await p.getByRole('menuitem', { name: /Ustawienia stanowiska/ }).click(); await p.waitForTimeout(900); } }),
+  flowOpen('b1-flow-queue-rail', 'Queue collapsed to the rail (L)', { mock: async (m) => { await m.keyboard.press('l'); await m.waitForTimeout(900); }, app: async (p) => { await p.keyboard.press('l'); await p.waitForTimeout(900); } }),
+  flowOpen('b1-flow-queue-drawer', 'Queue drawer opened from the rail', { mock: async (m) => { await m.keyboard.press('l'); await m.waitForTimeout(700); await m.getByRole('button', { name: /Pokaż kolejkę/ }).first().click({ force: true }); await m.waitForTimeout(900); }, app: async (p) => { await p.keyboard.press('l'); await p.waitForTimeout(700); await p.getByRole('button', { name: /Pokaż kolejkę/ }).first().click({ force: true }); await p.waitForTimeout(900); } }),
 ];

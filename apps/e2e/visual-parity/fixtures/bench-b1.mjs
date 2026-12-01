@@ -69,7 +69,7 @@ export const parcelBase = (o = {}) => ({
 export const receipt = (o = {}) => ({ kind: 'fiscal-receipt', recordId: 'r1', connectionId: 'c1', platformType: 'eparagony', status: 'registered', failureMode: null, documentNumber: 'PAR/16243', completedAt: hr(14, 33), printable: false, verificationUrl: null, artefacts: [{ medium: 'link', disposition: 'display', label: null, contentType: null }], ...o });
 export const docsBase = (o = {}) => ({
   workId: '1', invoice: null, document: receipt(), documentKind: 'fiscal-receipt', blockReason: null, unresolvedReason: null,
-  label: { state: 'ready', shipmentId: 's1', carrier: 'InPost ShipX', carrierConnectionId: 'c-inpost', carrierPlatformType: 'inpost', trackingNumber: '602222096600153029618129', providerCode: null, carrierMessage: null, carrierMessageRedacted: false, failedAt: null, parcel: { template: 'B', lengthMm: 380, widthMm: 640, heightMm: 190, weightGrams: null }, phase: null, voidState: null, parcelTemplates: ['A', 'B', 'C'], ...(o.label ?? {}) },
+  label: { state: 'ready', shipmentId: 's1', carrier: 'InPost ShipX', carrierConnectionId: 'c-inpost', carrierPlatformType: 'inpost', trackingNumber: '602222096600153029618129', providerCode: null, carrierMessage: null, carrierMessageRedacted: false, failedAt: null, parcel: { template: 'medium', lengthMm: 380, widthMm: 640, heightMm: 190, weightGrams: null }, phase: null, voidState: null, parcelTemplates: ['small', 'medium', 'large'], ...(o.label ?? {}) },
   ...Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'label')),
 });
 

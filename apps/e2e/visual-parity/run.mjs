@@ -76,7 +76,7 @@ try {
       await m.addStyleTag({ content: '.mp{display:none!important}' + (e.mockCss ?? '') }); // mockCss: removes mock-only demo elements (display:none, so layout matches the app)
       await m.waitForTimeout(1800);
       if (e.mock.sim) await m.evaluate((s) => window.__sim(s), e.mock.sim);
-      if (e.mock.steps) await e.mock.steps(m);
+      if (e.mock.steps) await e.mock.steps(m, role);
       await m.waitForTimeout(1200);
       await mask(m, e.mask, role);
       await shoot(m, path.join(dir, 'mock.png'));
@@ -88,7 +88,7 @@ try {
       await prepareApp(p, { role, theme, fixtures: e.app.fixtures(role), mockDir, unmocked });
       await p.goto(`http://127.0.0.1:${APP_PORT}${e.app.route}`);
       await p.waitForTimeout(2500);
-      if (e.app.steps) await e.app.steps(p);
+      if (e.app.steps) await e.app.steps(p, role);
       await settle(p);
       if (arg('break-css')) await p.addStyleTag({ content: arg('break-css') }); // self-test: a deliberate regression must show up red
       await mask(p, e.mask, role);
