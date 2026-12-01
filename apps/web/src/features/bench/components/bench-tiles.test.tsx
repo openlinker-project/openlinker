@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { BenchTiles } from './bench-tiles';
@@ -18,9 +19,18 @@ describe('BenchTiles (#4348)', () => {
     const { container } = render(<BenchTiles verified={1} required={3} pending={0} />);
 
     expect(container.querySelectorAll('i.next')).toHaveLength(1);
-    expect(screen.getByTitle('Packed 1 of 3')).toBeInTheDocument();
-    expect(screen.getByTitle('Next to pack')).toBeInTheDocument();
-    expect(screen.getByTitle('To pack')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Unit 1 of 3: scanned' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Unit 2 of 3: next to scan' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Unit 3 of 3: still to scan' })).toBeInTheDocument();
+  });
+
+  it('should show what a tile is in a tooltip when the pointer rests on it', async () => {
+    const user = userEvent.setup();
+    render(<BenchTiles verified={1} required={2} pending={0} />);
+
+    await user.hover(screen.getByRole('img', { name: 'Unit 2 of 2: next to scan' }));
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Unit 2 of 2: next to scan');
   });
 
   it('should switch to a count bar above eight units, saying how many are left', () => {

@@ -39,6 +39,7 @@ import { useBackdropDismiss } from './hooks/use-backdrop-dismiss';
 import { prefersMotion } from '../shared/ui/prefers-motion';
 import { motion, useReducedMotionConfig } from 'motion/react';
 import { DashboardGlow } from './dashboard-glow';
+import { isBenchShellMounted } from './shell-handover';
 import { BackgroundGlowToggle } from './background-glow-toggle';
 import { Button } from '../shared/ui/button';
 import { MenuDrillIn, type MenuDrillDirection } from '../shared/ui/menu-drill-in';
@@ -754,6 +755,9 @@ export function AppShell({ children }: PropsWithChildren): ReactElement {
   // shell with a "Preparing workspace" placeholder. It stays invisible for a
   // short check (`.shell--pending`), and the shell fades in once it is settled.
   const settled = isReady && !systemConfigQuery.isPending;
+  // Arriving from the pack bench is a route change, not a first load: the bar
+  // was already on screen, so the shell must not fade in (see shell-handover).
+  const [fromBench] = useState(isBenchShellMounted);
   // Initialize density at boot so <html data-density="..."> is set before
   // any .data-table renders (avoids a flash of cozy-density rows for
   // users who selected compact). useDensity is a no-op hook for the
@@ -844,7 +848,11 @@ export function AppShell({ children }: PropsWithChildren): ReactElement {
   return (
     <CommandPaletteProvider>
       {settled ? <DashboardGlow /> : null}
-      <div className={settled ? 'shell shell--app' : 'shell shell--pending'}>
+      <div
+        className={
+          settled ? `shell shell--app${fromBench ? ' shell--handover' : ''}` : 'shell shell--pending'
+        }
+      >
         <div className="shell-sidebar">
           <SidebarBrand />
           <SidebarNav ariaLabel={copy.shell.navPrimary} counts={counts} groups={groups} />

@@ -978,10 +978,10 @@
       "stepLogged": "Krok: {text}",
       "title": "Kroki pakowania z karty produktu"
     },
-    "tileDone": "Spakowana {n} z {q}",
-    "tileNext": "Następna do spakowania",
-    "tileSent": "Skan wysłany, czekamy na odpowiedź",
-    "tileTodo": "Do spakowania",
+    "tileDone": "Sztuka {n} z {q}: zeskanowana",
+    "tileNext": "Sztuka {n} z {q}: następna do zeskanowania",
+    "tileSent": "Sztuka {n} z {q}: skan wysłany, czekamy na odpowiedź",
+    "tileTodo": "Sztuka {n} z {q}: do zeskanowania",
     "unitsAria": "{v} z {q} sztuk"
   },
   "station": {

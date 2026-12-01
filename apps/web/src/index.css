@@ -1301,23 +1301,36 @@ textarea,
 @media (min-width: 1024px) {
   .shell {
     --shell-side: 252px;
+    /* Where the top bar's own box starts: the main column here, the left edge
+       on the pack bench (.shell--no-sidebar), whose bar spans the full width.
+       Every bar offset below subtracts it, so the bench's bar lays out the
+       brand, the crumbs and the search at exactly the same x as every other
+       page's bar instead of keeping a copy of that geometry (#4340). */
+    --shell-bar-x: var(--shell-side);
     grid-template-columns: var(--shell-side) minmax(0, 1fr);
     grid-template-areas: 'sidebar main';
   }
 
-  /* Not the pack bench (.shell--no-sidebar): its bar starts at the left edge. */
-  .shell:not(.shell--no-sidebar) .shell-topbar {
-    padding-left: 32px;
+  .shell.shell--no-sidebar {
+    --shell-bar-x: 0px;
+  }
+
+  /* The bar's content starts where the page content does: the main column
+     plus the content's own 32px padding. */
+  .shell .shell-topbar {
+    padding-left: calc(var(--shell-side) + 32px - var(--shell-bar-x));
   }
 
   /* The brand sits in the bar above the sidebar box: the box starts 240px
-     left of the main column, and 16px is the box's own inner padding. */
-  .shell .shell-topbar > .shell-brand--wide {
+     left of the main column, and 16px is the box's own inner padding. The
+     bench has no sidebar, so its one brand copy takes the same place. */
+  .shell .shell-topbar > .shell-brand--wide,
+  .shell.shell--no-sidebar .shell-topbar > .shell-brand {
     display: flex;
     position: absolute;
     top: 0;
     bottom: 0;
-    left: -240px;
+    left: calc(var(--shell-side) - 240px - var(--shell-bar-x));
     z-index: 1;
     align-items: center;
     padding: 0 0 0 16px;
@@ -1391,22 +1404,21 @@ textarea,
     margin-inline: 0 auto;
   }
 
-  .shell:not(.shell--no-sidebar) .shell-topbar {
+  /* Measured from the viewport's right edge, which both bars share, so the
+     pack bench takes the same rule. */
+  .shell .shell-topbar {
     padding-right: max(16px, calc(calc(100 * var(--ui-vw)) - var(--shell-side) - var(--layout-max-width) + 240px));
   }
 }
 
-/* The pack bench keeps the same centred block as every other page at >= 2560px: its top bar
-   content and its station line up with the content block's edges instead of stretching edge to
-   edge. Below 2560px nothing changes. Keep the query equal to --layout-max-width. */
+/* The pack bench keeps the same centred block as every other page at >= 2560px: its floating
+   columns line up with the sidebar box and the content's edges instead of stretching edge to
+   edge. The station's own 12px gutter sits outside the block, so the queue starts where the
+   sidebar box does. Below 2560px nothing changes. Keep the query equal to --layout-max-width. */
 @media (min-width: 2560px) {
-  .shell--bench .shell-topbar {
-    padding-inline: max(16px, calc((calc(100 * var(--ui-vw)) - var(--layout-max-width)) / 2));
-  }
-
   .shell--bench .bench-station {
     width: 100%;
-    max-width: var(--layout-max-width);
+    max-width: calc(var(--layout-max-width) + 24px);
     margin-inline: auto;
   }
 }
@@ -2643,6 +2655,12 @@ body.side-panel-sheet-open .dashboard-glow {
    descendants) for good, trapping a dropdown under the next block. */
 .shell--app {
   animation: page-fade-in 320ms var(--ease-out) backwards;
+}
+
+/* Leaving the pack bench mounts the app shell fresh, but the bar was already on
+   screen: fading the whole shell in again made the bar and the logo blink. */
+.shell--app.shell--handover {
+  animation: none;
 }
 
 .shell--pending,
@@ -48082,12 +48100,6 @@ button.bench-set__auto { height: auto !important; white-space: normal; }
 /* A closed box shows its papers in the stage; the mock has no box list under it. The panel stays mounted: it owns Change size. */
 .bench-inline-box.is-closed { display: none; }
 
-/* The mock's bench search is a fixed 306px box; the shell's grows to 420px when
-   the right-hand group is short (a viewer has almost nothing there). */
-.shell--bench .shell-topbar__search {
-  flex: 0 1 306px;
-  max-width: 306px;
-}
 /* Skeleton for the documents block while a parcel opens: two cards at the height the real ones will take. */
 .bench-skcards { display: grid; gap: 10px; width: 100%; }
 .bench-skcard { display: grid; gap: 11px; padding: 14px 16px; border-radius: 12px; background: var(--bg-surface); box-shadow: var(--elev-1); justify-items: start; }

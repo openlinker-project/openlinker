@@ -12,7 +12,14 @@
  *
  * @module apps/web/src/features/bench/components
  */
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactElement,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 
@@ -89,6 +96,34 @@ export function BenchBackButton({
   );
 }
 
+/** The popover's width cap and the gap it keeps from the button and the screen edges. */
+const POPOVER_MAX_WIDTH = 380;
+const POPOVER_GAP = 8;
+const POPOVER_EDGE = 16;
+
+/**
+ * Where the popover goes: under the back button, its left edge on the
+ * button's, so on a wide screen it stays inside the bar's capped content
+ * instead of sitting at the window's left edge. It is portalled into `body`,
+ * which carries the text-size zoom, so the screen-pixel rect is divided by
+ * it. Without a visible button (the account menu's "Back to the app" on a
+ * layout that hides it) the stylesheet's own place is kept.
+ */
+function placeUnderBackButton(): CSSProperties {
+  const button = document.querySelector<HTMLElement>('[data-testid="bench-back"]');
+  const rect = button?.getBoundingClientRect();
+  if (rect === undefined || rect.width === 0) return {};
+  const zoom =
+    parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-zoom')) || 1;
+  const viewport = window.innerWidth / zoom;
+  const width = Math.min(POPOVER_MAX_WIDTH, viewport - 2 * POPOVER_EDGE);
+  const left = Math.min(
+    Math.max(rect.left / zoom, POPOVER_EDGE),
+    viewport - width - POPOVER_EDGE
+  );
+  return { top: rect.bottom / zoom + POPOVER_GAP, left };
+}
+
 /**
  * The mockup's leave prompt: a small popover under the back button, no scrim,
  * the safe choice focused, Escape closes it. It is not a modal, so the page
@@ -105,6 +140,17 @@ function LeavePopover({
 }): ReactElement {
   const copy = useMessages('bench').leave;
   const stay = useRef<HTMLButtonElement | null>(null);
+  const [place, setPlace] = useState<CSSProperties>({});
+  useLayoutEffect(() => {
+    const update = (): void => {
+      setPlace(placeUnderBackButton());
+    };
+    update();
+    window.addEventListener('resize', update);
+    return () => {
+      window.removeEventListener('resize', update);
+    };
+  }, []);
   useEffect(() => {
     stay.current?.focus();
     const onKey = (event: KeyboardEvent): void => {
@@ -119,7 +165,7 @@ function LeavePopover({
     };
   }, [onStay]);
   return createPortal(
-    <div className="bench-leave" role="alertdialog" aria-labelledby="bench-leave-title" aria-describedby="bench-leave-body">
+    <div className="bench-leave" style={place} role="alertdialog" aria-labelledby="bench-leave-title" aria-describedby="bench-leave-body">
       <h3 id="bench-leave-title">{copy.title}</h3>
       <p id="bench-leave-body">{body}</p>
       <span>

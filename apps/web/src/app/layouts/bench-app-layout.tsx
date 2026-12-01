@@ -56,7 +56,7 @@
  *
  * @module app/layouts
  */
-import { useCallback, useState, type PropsWithChildren, type ReactElement } from 'react';
+import { useCallback, useLayoutEffect, useState, type PropsWithChildren, type ReactElement } from 'react';
 import { BenchSettingsSheet } from '../../features/bench/components/bench-settings-sheet';
 import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, useNavigate } from 'react-router-dom';
@@ -68,6 +68,7 @@ import { GiftsGuide, GiftsGuideMenuItem } from '../../features/gifts';
 import { DropdownMenuItem } from '../../shared/ui/dropdown-menu';
 import { useToast } from '../../shared/ui/toast-provider';
 import { DashboardGlow } from '../dashboard-glow';
+import { registerBenchShell } from '../shell-handover';
 import { ShellTopbar } from '../app-shell';
 import { BenchIcon } from '../../features/bench/components/bench-icons';
 import { CommandPaletteProvider } from '../command-palette-provider';
@@ -110,6 +111,8 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
   const stationLayout = useBenchStationLayout();
   const parcelClosed = useBenchParcelClosed();
   const [, setQueueDrawerOpen] = useBenchQueueDrawer();
+  // Tells `AppShell` it is replacing the bench, so leaving does not replay its first-load fade.
+  useLayoutEffect(registerBenchShell, []);
 
   const handleLogout = useCallback((): void => {
     void (async (): Promise<void> => {
