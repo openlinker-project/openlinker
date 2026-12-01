@@ -23,7 +23,7 @@ main{padding:16px;display:grid;gap:16px}
 <label>theme <select id="ft"><option value="">all</option></select></label>
 <span>threshold 0.5%</span></header><main id="m"></main>
 <script>
-const TH=0.5;const rows=[{"id":"order-default","page":"order","role":"operator","vp":1440,"theme":"light","diffPct":0.053,"mockH":483,"appH":484,"status":"height-mismatch","title":"Order tab, cards (label ready, receipt issued)","dir":"order/order-default__operator__1440__light","pass":false}];
+const TH=0.5;const rows=[{"id":"order-wz-notReleased","page":"order","role":"admin","vp":1440,"theme":"light","diffPct":0.038,"mockH":540,"appH":540,"status":"ok","title":"Order tab, WZ notReleased","dir":"order/order-wz-notReleased__admin__1440__light","pass":true}];
 const uniq=k=>[...new Set(rows.map(r=>String(r[k])))].filter(x=>x!=='-'&&x!=='null');
 for(const [id,k] of [['fp','page'],['fr','role'],['fv','vp'],['ft','theme']])for(const v of uniq(k))document.getElementById(id).add(new Option(v,v));
 const st=r=>r.pass?'pass':r.status==='ok'?'fail':r.status;

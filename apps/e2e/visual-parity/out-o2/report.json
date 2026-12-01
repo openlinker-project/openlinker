@@ -12,7 +12,6 @@
     "GET /orders/ol_order_demo1/changes",
     "GET /orders/ol_order_demo1/fiscal-registration",
     "GET /orders/ol_order_demo1/gift-attention",
-    "GET /orders/ol_order_demo1/invoice",
     "GET /orders/ol_order_demo1/notes",
     "GET /orders/ol_order_demo1/notes/timeline",
     "GET /orders/ol_order_demo1/refunds",
@@ -26,17 +25,17 @@
   ],
   "rows": [
     {
-      "id": "order-default",
+      "id": "order-wz-notReleased",
       "page": "order",
-      "role": "operator",
+      "role": "admin",
       "vp": 1440,
       "theme": "light",
-      "diffPct": 0.053,
-      "mockH": 483,
-      "appH": 484,
-      "status": "height-mismatch",
-      "title": "Order tab, cards (label ready, receipt issued)",
-      "dir": "order/order-default__operator__1440__light"
+      "diffPct": 0.038,
+      "mockH": 540,
+      "appH": 540,
+      "status": "ok",
+      "title": "Order tab, WZ notReleased",
+      "dir": "order/order-wz-notReleased__admin__1440__light"
     }
   ]
 }

@@ -47629,8 +47629,10 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .order-ship-docs .fact-list dd:has(> .fact-list__row),
 .order-ship-docs .fact-list dd:has(> code:only-child),
 .order-ship-docs .fact-list dd:has(> .mono-text:only-child),
-.order-ship-docs .fact-list dd:has(> .status-card__nochip:only-child) { line-height: 1.4; }
-.order-ship-docs .fact-list__row { line-height: 1.4; }
+.order-ship-docs .fact-list dd:has(> .status-card__nochip:only-child) { line-height: normal; }
+.order-ship-docs .fact-list__row { line-height: normal; }
+/* A badge in a fact row is 24px tall in the mock. */
+.order-ship-docs .fact-list dd > .status-badge { display: inline-flex; align-items: center; min-height: 24px; }
 .order-ship-docs .fact-list__row:has(.bench-copy) { min-height: 29.5px; }
 /* The overflow button is 36px tall in the mock and sets the action row's height when it is there. */
 .order-ship-docs .card-actions:has(.card-actions__more) { min-height: 36px; align-items: center; }

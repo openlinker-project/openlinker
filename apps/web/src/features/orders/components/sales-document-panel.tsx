@@ -1588,7 +1588,7 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
             showActions: true,
             blockedItemName: rateLessLines[0]?.name ?? null,
             // A missing VAT rate is worded by the card itself (it names the product); every other reason keeps its sentence.
-            calloutBody: blockCopy && order.salesDocument?.blockReason !== 'missing-tax-rate' ? (
+            calloutBody: blockCopy && order.salesDocumentBlockReason !== 'missing-tax-rate' ? (
               <span>
                 <strong>{blockCopy.title}</strong> {blockCopy.body}
                 {setPrimaryTarget ? (
