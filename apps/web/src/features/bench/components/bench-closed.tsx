@@ -20,7 +20,7 @@ import { useApiClient } from '../../../app/api/api-client-provider';
 import { useIsAdmin, usePermission } from '../../../shared/auth/use-permission';
 import { usePlatform } from '../../../shared/plugins';
 import { PlatformChip } from '../../../shared/ui';
-import { ConnectionChip } from '../../connections';
+import { ConnectionChip, useConnectionsQuery } from '../../connections';
 import { ShippingNoticeList } from '../../orders';
 import { LabelPreview } from '../../shipments';
 import { useBenchLabelPreviewQuery } from '../hooks/use-bench-label-preview-query';
@@ -208,10 +208,22 @@ export function BenchClosed({
   const labelChipName = label?.carrier ?? parcel.route?.processorName ?? null;
   const showSizeLink =
     canWrite && !completed && (labelLive || label?.state === 'pending') && label.shipmentId !== null;
+  const connectionsQuery = useConnectionsQuery();
+  // The document's own connection, named as the operator named it (the mock's "Kasa online"); the platform
+  // chip is the fallback when the record carries no connection id.
+  const docConnectionId = documents?.document?.connectionId ?? null;
   const docChip = (
     platformType: string | null
   ): ReactNode =>
-    platformType === null ? null : (
+    platformType === null ? null : docConnectionId !== null ? (
+      <ConnectionChip
+        connectionId={docConnectionId}
+        name={connectionsQuery.data?.find((c) => c.id === docConnectionId)?.name ?? null}
+        loading={connectionsQuery.isLoading}
+        channel={{ platformType, label: null }}
+        static
+      />
+    ) : (
       <PlatformChip platform={platformType} name={documentPlatform?.displayName ?? platformType} />
     );
 

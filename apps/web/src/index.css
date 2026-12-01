@@ -46411,6 +46411,10 @@ button.bench-qmore { transition: opacity 160ms ease, background-color 160ms ease
   object-fit: contain;
   font-weight: 600;
   font-size: 14px;
+  /* The mock draws the picture at 86% on its mat, multiplied into it. */
+  padding: 2.5px;
+  box-sizing: border-box;
+  mix-blend-mode: multiply;
 }
 
 :root[data-theme='dark'] .bench-qr__plinth {
@@ -47145,6 +47149,8 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 .bench-order__buyer { flex: 0 1 auto; min-width: 4ch; }
 .bench-order .bench-qmeta { flex: none; }
 .bench-center .bench-stage { background: transparent; box-shadow: none; border-radius: 0; padding: 8px 4px 0; }
+/* The stage photo's mat is the mock's translucent surface, not the rail's grey one. */
+.bench-center .bench-plinth { background: color-mix(in oklab, var(--bg-surface) 70%, transparent); box-shadow: none; }
 .bench-center .bench-scan { border-top: 1px solid var(--border-subtle); }
 .bench-scan__type { display: grid; flex: 1 1 auto; min-width: 0; }
 .bench-code-k { color: var(--text-muted); }
