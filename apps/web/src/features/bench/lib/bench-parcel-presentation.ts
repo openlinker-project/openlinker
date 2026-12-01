@@ -106,6 +106,40 @@ export function hasBecomeUnpackable(
   return previous.refusal === null;
 }
 
+/** The two hand-offs that end a parcel at this bench from outside (#4354). */
+export type BenchParcelHandOff = 'reassigned' | 'done-elsewhere';
+
+/**
+ * Did the parcel change hands while this person had it open as theirs?
+ *
+ * Only a change between two reads of the SAME parcel counts. The pane is not
+ * remounted when another queue row is opened, so `previous` can be the parcel
+ * shown before; comparing across that switch announced "reassigned" to a
+ * supervisor who had merely opened a parcel that was always someone else's.
+ *
+ * "Theirs" means the open box was assigned to them, or they scanned into an
+ * unassigned one here. A supervisor watching another packer's box, which is a
+ * normal state, never raises either event.
+ */
+export function detectParcelHandOff(
+  previous: BenchParcel | undefined,
+  next: BenchParcel,
+  myUserId: string | null,
+  packingHere: boolean
+): BenchParcelHandOff | null {
+  if (previous === undefined || myUserId === null) return null;
+  if (previous.workId !== next.workId) return null;
+  if (previous.closedAt !== null) return null;
+  const wasMine =
+    previous.assignedToUserId === myUserId || (previous.assignedToUserId === null && packingHere);
+  if (!wasMine) return null;
+  if (next.assignedToUserId !== null && next.assignedToUserId !== myUserId) return 'reassigned';
+  if (next.closedAt !== null && next.packedByUserId !== null && next.packedByUserId !== myUserId) {
+    return 'done-elsewhere';
+  }
+  return null;
+}
+
 /** D2's screen, and the interrupt's own headline, from one refusal vocabulary. */
 export function describeParcelRefusal(refusal: string): {
   readonly title: string;

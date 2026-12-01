@@ -112,6 +112,7 @@ import {
   describeParcelRefusal,
   describeReopenRefusal,
   describeVerificationRefusal,
+  detectParcelHandOff,
   hasBecomeUnpackable,
   isParcelClosed,
   parcelTotals,
@@ -227,9 +228,15 @@ export function BenchParcelView({
   const interactive = useBenchInteractive();
 
   const [, setNotice] = useState<ScanNotice | null>(null);
-  const [interrupted, setInterrupted] = useState<string | null>(null);
+  // Both belong to ONE parcel: the pane is not remounted when another row opens, so each is
+  // stored with the parcel it was raised for and reads as nothing on any other.
+  const [interruptedFor, setInterruptedFor] = useState<{ workId: string; refusal: string } | null>(null);
+  const interrupted = interruptedFor?.workId === workId ? interruptedFor.refusal : null;
   // Reassigned or finished elsewhere while this packer had the box open (#4354).
-  const [event, setEvent] = useState<BenchEventKind | null>(null);
+  const [eventFor, setEventFor] = useState<{ workId: string; kind: BenchEventKind } | null>(null);
+  const event = eventFor?.workId === workId ? eventFor.kind : null;
+  // The parcel this person scanned into here: an unassigned box they were packing is theirs too.
+  const packingHere = useRef<string | null>(null);
   const { session } = useSession();
   const myUserId = session.user?.id ?? null;
   const [reopenNotice, setReopenNotice] = useState<string | null>(null);
@@ -331,28 +338,14 @@ export function BenchParcelView({
   const previous = useRef<BenchParcel | undefined>(undefined);
   useEffect(() => {
     if (parcel === undefined) return;
-    if (hasBecomeUnpackable(previous.current, parcel) && parcel.refusal !== null) {
-      setInterrupted(parcel.refusal);
+    // Only an earlier read of THIS parcel: the one before a switch is another parcel's, and
+    // comparing across it raised alarms about a box this person had only just opened.
+    const before = previous.current?.workId === parcel.workId ? previous.current : undefined;
+    if (hasBecomeUnpackable(before, parcel) && parcel.refusal !== null) {
+      setInterruptedFor({ workId: parcel.workId, refusal: parcel.refusal });
     }
-    const before = previous.current;
-    if (before !== undefined && myUserId !== null) {
-      // Compared against the previous read for the same reason as the interrupt above: a box that
-      // was already someone else's when it opened (a supervisor looking) is not an event.
-      if (
-        before.assignedToUserId === myUserId &&
-        parcel.assignedToUserId !== null &&
-        parcel.assignedToUserId !== myUserId
-      ) {
-        setEvent('reassigned');
-      } else if (
-        before.closedAt === null &&
-        parcel.closedAt !== null &&
-        parcel.packedByUserId !== null &&
-        parcel.packedByUserId !== myUserId
-      ) {
-        setEvent('done-elsewhere');
-      }
-    }
+    const handOff = detectParcelHandOff(before, parcel, myUserId, packingHere.current === parcel.workId);
+    if (handOff !== null) setEventFor({ workId: parcel.workId, kind: handOff });
     previous.current = parcel;
   }, [parcel, myUserId]);
 
@@ -483,6 +476,7 @@ export function BenchParcelView({
     // Before the request, so the surface never has a silent window between the
     // packer's act and the screen acknowledging it.
     adjustInFlight(line.workLineId, 1);
+    packingHere.current = workId;
     announcedSeq.current = seq;
     setAnnouncement(interpolate(copy.inFlight.sentAnnouncement, { name: lineName(line) }));
 
@@ -874,6 +868,9 @@ export function BenchParcelView({
   // One stop for both ways of learning the box cannot be packed: it turned unpackable while open
   // (the interrupt) or was already refused when it opened. A shop-change hold has its own take-out card.
   const blocker = event !== null ? 'event' : (interrupted ?? (parcel.sourceChange === null ? parcel.refusal : null));
+  // As in the mockup, a blocking card IS the station body: nothing of the parcel underneath
+  // (notes, banners, the closed station) is drawn beside it, only the order line above.
+  const bodyBlocked = blocker !== null || (parcel.sourceChange?.takeOut.length ?? 0) > 0;
   // DERIVED, never stored — see `BenchParcelHero`'s docblock. `undefined`
   // once every line is satisfied, which is also when there is nothing to put
   // in front of the packer.
@@ -1022,16 +1019,19 @@ export function BenchParcelView({
           reads as a problem would make them stop, which is the wrong move.
           Absent while the read has not answered or failed — see the hook. */}
 
-      {stageShown ? null : bannersNode}
+      {stageShown || bodyBlocked ? null : bannersNode}
 
-      <div className="bench-notes">
-      <BenchBuyerNote
-        parcel={parcel}
-        canAcknowledge={canWrite}
-        hasBuyerNote={parcel.hasBuyerNote}
-      />
-        <BenchOfficeNotes notes={parcel.packerNotes} />
-      </div>
+      {/* The notes are for packing: the mockup drops them once the box is shut or stopped. */}
+      {bodyBlocked || closed ? null : (
+        <div className="bench-notes">
+          <BenchBuyerNote
+            parcel={parcel}
+            canAcknowledge={canWrite}
+            hasBuyerNote={parcel.hasBuyerNote}
+          />
+          <BenchOfficeNotes notes={parcel.packerNotes} />
+        </div>
+      )}
 
       {/* #3539 (D12, mockup M2) - the buyer's own message, above the hero card.
           Read only; "I have read the note" records the reading for THIS parcel
@@ -1159,7 +1159,7 @@ export function BenchParcelView({
         <BenchEventCard
           kind={event}
           onBack={() => {
-            setEvent(null);
+            setEventFor(null);
             onClose();
           }}
         />
@@ -1170,7 +1170,7 @@ export function BenchParcelView({
           done={totals.verified}
           total={totals.required}
           onBack={() => {
-            setInterrupted(null);
+            setInterruptedFor(null);
             onClose();
           }}
         />
@@ -1221,7 +1221,7 @@ export function BenchParcelView({
         </Alert>
       )}
 
-      {closed ? (
+      {closed && !bodyBlocked ? (
         <BenchClosed
           parcel={parcel}
           workId={workId}

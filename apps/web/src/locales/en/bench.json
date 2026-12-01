@@ -810,7 +810,7 @@
       "doneElsewhereBody": "Nothing to do here. Go back to the list.",
       "gone": "This parcel is no longer at this bench",
       "goneBody": "It was closed, cancelled or moved. Go back to the list.",
-      "reassigned": "This parcel now belongs to another packer",
+      "reassigned": "This parcel belongs to another packer now",
       "reassignedBody": "A supervisor assigned it to another packer. Nothing you scanned is lost. Put the box where the supervisor says and take the next one."
     },
     "gift": "Free item · confirm by hand if it has no barcode",

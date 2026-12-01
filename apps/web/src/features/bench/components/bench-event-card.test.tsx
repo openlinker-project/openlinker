@@ -11,7 +11,7 @@ import { BenchEventCard, type BenchEventKind } from './bench-event-card';
 
 describe('BenchEventCard (#4354)', () => {
   it.each<[BenchEventKind, RegExp]>([
-    ['reassigned', /now belongs to another packer/i],
+    ['reassigned', /belongs to another packer now/i],
     ['done-elsewhere', /already marked this parcel as done/i],
     ['gone', /no longer at this bench/i],
   ])('should say what happened for %s and offer the way back', async (kind, text) => {
