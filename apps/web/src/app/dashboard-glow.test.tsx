@@ -1,4 +1,4 @@
-import { act, render, screen, type RenderResult } from '@testing-library/react';
+import { act, fireEvent, render, screen, type RenderResult } from '@testing-library/react';
 import { MotionConfig } from 'motion/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
@@ -50,6 +50,19 @@ describe('DashboardGlow', () => {
     act(() => navigateTo('/products'));
 
     expect(pick).toHaveBeenCalledTimes(1);
+  });
+
+  it('should mark an orb rested once its breathing ends and wake it on a route change', () => {
+    const { container } = renderGlow();
+    const firstOrb = (): Element => container.querySelectorAll('.dashboard-glow__orb')[0];
+
+    expect(firstOrb()).not.toHaveClass('dashboard-glow__orb--rested');
+    fireEvent.animationEnd(firstOrb());
+    expect(firstOrb()).toHaveClass('dashboard-glow__orb--rested');
+
+    act(() => navigateTo('/products'));
+
+    expect(firstOrb()).not.toHaveClass('dashboard-glow__orb--rested');
   });
 
   it('should keep the light still when reduced motion is on', () => {

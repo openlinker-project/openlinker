@@ -68,10 +68,15 @@ describe('EntityLabel', () => {
     );
   });
 
-  it('renders the copy control as an explicit type=button', () => {
-    renderWithRouter(<EntityLabel id="ol_connection_abc" name="Store" />);
-    const copy = screen.getByRole('button', { name: /Copy ol_connection/ });
-    expect(copy).toHaveAttribute('type', 'button');
+  it('never submits an enclosing form when the copy control is pressed', () => {
+    const onSubmit = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
+    renderWithRouter(
+      <form onSubmit={onSubmit}>
+        <EntityLabel id="ol_connection_abc" name="Store" />
+      </form>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Copy ol_connection/ }));
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it('uses copyLabel and copiedLabel for the copy button accessible name when supplied', async () => {

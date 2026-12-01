@@ -4,14 +4,14 @@
  * A code a person may need to read out or paste (a tracking number), as one
  * button: the code, and a copy glyph that appears on hover or focus. It wears the
  * `bench-copy` look so the label card reads the same on the bench and on the order.
+ * The clipboard write and the "copied" timer are the shared `useCopy` (#4318).
  *
  * @module apps/web/src/shared/ui
  */
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
+import { useCopy } from '../hooks/use-copy';
 import { interpolate } from '../i18n/interpolate';
 import { useMessages } from '../i18n/use-messages';
-
-const COPIED_MS = 1200;
 
 export function CopyCode({
   text,
@@ -22,27 +22,13 @@ export function CopyCode({
   readonly label?: string;
 }): ReactElement {
   const common = useMessages('ui').common;
-  const [done, setDone] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current !== null) clearTimeout(timer.current);
-    },
-    [],
-  );
+  const { copied: done, copy } = useCopy(text);
   return (
     <button
       type="button"
       className="bench-copy"
       aria-label={interpolate(done ? common.copiedId : common.copyId, { id: text })}
-      onClick={() => {
-        void navigator.clipboard?.writeText(text).catch(() => undefined);
-        setDone(true);
-        if (timer.current !== null) clearTimeout(timer.current);
-        timer.current = setTimeout(() => {
-          setDone(false);
-        }, COPIED_MS);
-      }}
+      onClick={copy}
     >
       <code title={text}>{label ?? text}</code>
       <svg

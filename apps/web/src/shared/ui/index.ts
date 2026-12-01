@@ -127,6 +127,7 @@ export { EntityLabel, shortenId } from './entity-label';
 export { ProductThumbnail } from './product-thumbnail';
 export { CopyableId } from './copyable-id';
 export { CopyCode } from './copy-code';
+export { CopyButton, type CopyButtonProps } from './copy-button';
 export { DensityToggle, useDensity } from './density-toggle';
 export type { Density } from './density-toggle';
 export { FontSizeToggle, useFontSize } from './font-size-toggle';
