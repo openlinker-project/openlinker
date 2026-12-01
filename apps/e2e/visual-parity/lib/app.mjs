@@ -8,6 +8,9 @@ import { packers } from '../fixtures/mock-data.mjs';
 
 export const API_ORIGIN = 'http://ol-parity.invalid';
 
+/** A fixture may be HANG (never answers: the loading state) or FAIL(status) (an error state). */
+const reply = (route, v) => (v?.__hang ? undefined : v?.__status ? route.fulfill({ status: v.__status, json: { message: 'parity: forced failure' } }) : route.fulfill({ json: v }));
+
 export async function prepareApp(page, { role, theme, fixtures, mockDir, unmocked }) {
   await page.addInitScript(([t]) => { try { localStorage.setItem('openlinker.theme', t); localStorage.setItem('openlinker.locale', 'pl'); } catch { /* storage is optional */ } }, [theme]);
   await page.route(`${API_ORIGIN}/**`, async (route) => {
@@ -27,8 +30,8 @@ export async function prepareApp(page, { role, theme, fixtures, mockDir, unmocke
     if (path === '/users/packers') return route.fulfill({ json: { packers: fixtures['/users/packers'] ?? packers } });
     // A fixture keyed 'POST /path' (or 'GET /path') may be a function of the parsed body, so a write can answer with new state.
     const wf = fixtures[`${m} ${path}`];
-    if (wf !== undefined) { let body = null; try { body = JSON.parse(req.postData() ?? 'null'); } catch { /* no body */ } return route.fulfill({ json: typeof wf === 'function' ? wf(body, u) : wf }); }
-    if (m === 'GET' && fixtures[path] !== undefined) return route.fulfill({ json: fixtures[path] });
+    if (wf !== undefined) { let body = null; try { body = JSON.parse(req.postData() ?? 'null'); } catch { /* no body */ } return reply(route, typeof wf === 'function' ? wf(body, u) : wf); }
+    if (m === 'GET' && fixtures[path] !== undefined) return reply(route, fixtures[path]);
     if (m === 'OPTIONS') return route.fulfill({ status: 204 });
     unmocked.add(`${m} ${path}`);
     return route.fulfill({ status: 404, json: { message: 'unmocked in visual-parity' } });

@@ -78,6 +78,7 @@ try {
       if (e.mock.sim) await m.evaluate((s) => window.__sim(s), e.mock.sim);
       if (e.mock.steps) await e.mock.steps(m, role);
       await m.waitForTimeout(1200);
+      if (e.css) await m.addStyleTag({ content: e.css }); // css: normalisation applied to BOTH sides (e.g. the outer page padding the shell owns)
       await mask(m, e.mask, role);
       await shoot(m, path.join(dir, 'mock.png'));
       await mc.close();
@@ -91,6 +92,7 @@ try {
       if (e.app.steps) await e.app.steps(p, role);
       await settle(p);
       if (arg('break-css')) await p.addStyleTag({ content: arg('break-css') }); // self-test: a deliberate regression must show up red
+      if (e.css) await p.addStyleTag({ content: e.css });
       await mask(p, e.mask, role);
       await shoot(p, path.join(dir, 'app.png'));
       await ac.close();
