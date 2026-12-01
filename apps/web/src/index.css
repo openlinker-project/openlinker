@@ -47468,7 +47468,6 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-stage.is-blocked { opacity: 0.45; pointer-events: none; }
 /* A parcel that cannot be packed dims the queue and the box behind its one instruction card. */
 .is-blocked .bench-float, .is-blocked .bench-inline-box { opacity: 0.38; pointer-events: none; filter: saturate(0.4); transition: opacity 240ms; }
-.bench-station--phone.is-blocked .bench-box { display: none; }
 
 /* ── LabelPreview (#4332): one fixed slot for every state of the label picture ── */
 .label-preview {

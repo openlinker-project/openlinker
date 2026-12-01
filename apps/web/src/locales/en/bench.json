@@ -620,10 +620,10 @@
     "takeOutHeading": "Take out of the box: ",
     "takeOutNote": "The box goes back to packing by itself. Until then scans are paused.",
     "takeOutShelf": {
-      "one": "The shop lowered this item, so take {n} out and put it back on the shelf.",
-      "other": "The shop lowered this item, so take {n} out and put them back on the shelf."
+      "one": "The shop lowered the quantity, so take out {n} unit and put it back where it came from.",
+      "other": "The shop lowered the quantity, so take out {n} units and put them back where they came from."
     },
-    "takenOutAction": "Done, I took it out",
+    "takenOutAction": "Done, taken out",
     "takenOutFailed": "That did not go through, so check the box and confirm again.",
     "unnamedItem": "This item"
   },

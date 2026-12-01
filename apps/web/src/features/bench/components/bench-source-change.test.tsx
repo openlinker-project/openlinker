@@ -62,7 +62,7 @@ describe('BenchSourceChange (#3961)', () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole('button', { name: 'Done, I took it out' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Done, taken out' }));
 
     expect(onTakenOut).toHaveBeenCalledWith('wl-1');
   });

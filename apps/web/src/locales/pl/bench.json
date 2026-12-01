@@ -632,10 +632,10 @@
     "takeOutHeading": "Wyjmij z kartonu: ",
     "takeOutNote": "Karton sam wróci do pakowania. Do tego czasu skany są wstrzymane.",
     "takeOutShelf": {
-      "few": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztuki i odłóż je na półkę.",
-      "many": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztuk i odłóż je na półkę.",
-      "one": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztukę i odłóż ją na półkę.",
-      "other": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztuki i odłóż je na półkę."
+      "few": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztuki i odnieś je na miejsce.",
+      "many": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztuk i odnieś je na miejsce.",
+      "one": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztukę i odnieś ją na miejsce.",
+      "other": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztuki i odnieś je na miejsce."
     },
     "takenOutAction": "Gotowe, wyjęte",
     "takenOutFailed": "Nie udało się tego zapisać, więc sprawdź karton i potwierdź ponownie.",
