@@ -208,6 +208,7 @@ export function BenchClosed({
   const labelChipName = label?.carrier ?? parcel.route?.processorName ?? null;
   const showSizeLink =
     canWrite && !completed && (labelLive || label?.state === 'pending') && label.shipmentId !== null;
+  const staff = usePermission('orders:write');
   const connectionsQuery = useConnectionsQuery();
   // The document's own connection, named as the operator named it (the mock's "Kasa online"); the platform
   // chip is the fallback when the record carries no connection id.
@@ -221,7 +222,7 @@ export function BenchClosed({
         name={connectionsQuery.data?.find((c) => c.id === docConnectionId)?.name ?? null}
         loading={connectionsQuery.isLoading}
         channel={{ platformType, label: null }}
-        static
+        static={!staff}
       />
     ) : (
       <PlatformChip platform={platformType} name={documentPlatform?.displayName ?? platformType} />
@@ -381,7 +382,6 @@ export function BenchClosed({
   })();
 
   // Staff see the notice open beside their tasks; a packer gets the one-line summary (mock).
-  const staff = usePermission('orders:write');
   const isAdmin = useIsAdmin();
   const noticeRows = toNoticeRows(parcel);
   const noticeOk = noticeRows.filter((row) => row.state === 'ok').length;
@@ -597,7 +597,7 @@ export function BenchClosed({
         open={confirmReopen}
         onOpenChange={setConfirmReopen}
         title={copy.reopenTitle}
-        description={copy.reopenBody}
+        points={[interpolate(copy.reopenP1, { n: units }), copy.reopenP2, copy.reopenP3]}
         confirmLabel={copy.reopenConfirm}
         cancelLabel={copy.reopenCancel}
         tone="danger"

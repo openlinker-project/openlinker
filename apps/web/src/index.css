@@ -47796,7 +47796,7 @@ button.auto-more:focus-visible { outline: none; box-shadow: var(--shadow-focus);
 .bench-notes .bench-buyer-note .bench-parcel__field-label { color: oklch(48% 0.01 260); font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: normal; font-family: inherit; }
 .bench-notes .bench-buyer-note__text { font-size: 15px; line-height: 1.45; color: oklch(22% 0.01 260); }
 /* The mockup's buyer note is one small line, the quote and the button: no icon, no explanation. */
-.bench-notes .bench-buyer-note__head { display: block; }
+.bench-notes .bench-buyer-note__head { display: block; line-height: 18px; } /* the caption sets the row height, as the mock's small text does */
 .bench-notes .bench-buyer-note__head svg, .bench-notes .bench-buyer-note__meta, .bench-notes .bench-buyer-note__hint { display: none; }
 .bench-notes .bench-buyer-note__text { font-weight: 400; max-width: none; }
 .bench-notes .bench-buyer-note__text::before { content: '\201E'; }
@@ -47809,8 +47809,6 @@ button.auto-more:focus-visible { outline: none; box-shadow: var(--shadow-focus);
 
 /* The bench confirmation box (the mockup's `.b7-dialog.b8-confirm`). */
 .bench-scrim--confirm { z-index: 90; }
-/* The mockup's confirm dialogs leave the top bar undimmed (its settings sheet and queue drawer dim it). */
-body:has(.bench-scrim--confirm .bench-dialog:not(.bench-set)) .shell-topbar { z-index: 100; }
 .bench-dialog { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; display: grid; gap: 12px; padding: 20px 22px; background: var(--bg-surface-elevated); border-radius: 16px; box-shadow: var(--elev-3); }
 .bench-dialog__foot { display: flex; justify-content: flex-end; }
 .bench-confirm-box { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; width: min(460px, calc(100vw - 32px)); max-width: 440px; }
