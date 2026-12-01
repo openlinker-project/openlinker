@@ -105,7 +105,7 @@ export function BenchClosed({
       ? ''
       : new Date(parcel.closedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
-  const shopLabel = parcel.route?.processorKind === 'omp_fulfilled';
+  const shopLabel = parcel.route?.processorKind === 'omp_fulfilled' && parcel.route.fromRule;
   const gift = parcel.isGiftOrder === true;
   const title = completed
     ? copy.done
@@ -373,6 +373,26 @@ export function BenchClosed({
               </small>
             </button>
           ) : null}
+          {label?.state === 'none' ? (
+            <div className="bench-nolabel bench-nolabel--calm">
+              <b>{shopLabel ? copy.slotShopTitle : copy.slotDispatchTitle}</b>
+              <small>
+                {shopLabel
+                  ? interpolate(copy.slotShopBody, { name: parcel.route?.processorName ?? '' })
+                  : parcel.route === null || parcel.route.processorKind === 'omp_fulfilled'
+                    ? copy.slotNoCarrierBody
+                    : parcel.route.processorAvailable
+                      ? copy.slotDispatchBody
+                      : copy.slotCarrierOffBody}
+              </small>
+            </div>
+          ) : null}
+          {label?.state === 'unavailable' ? (
+            <div className="bench-nolabel">
+              <b>{copy.slotFailedTitle}</b>
+              <small>{copy.slotFailedBody}</small>
+            </div>
+          ) : null}
           {voided && !voidAcknowledged ? (
             <div className="bench-nolabel" role="alert">
               <b>{copy.noStick}</b>
@@ -411,7 +431,9 @@ export function BenchClosed({
               <span className="bench-list__r">
                 {label?.state === 'ready'
                   ? printAction('label', (id) => apiClient.bench.downloadLabel(id))
-                  : labelWord}
+                  : label?.state === 'none' && shopLabel
+                    ? copy.labelNoneShop
+                    : labelWord}
               </span>
             </li>
             {showSizeLink ? (
