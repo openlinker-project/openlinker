@@ -311,7 +311,7 @@ describe('OrderShipmentPanel — empty state', () => {
     });
 
     expect(
-      await screen.findByText('Sent outside the system', { selector: '.status-card__badge' }),
+      await screen.findByText('Shipped outside OpenLinker', { selector: '.status-card__badge' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Generate a label/i })).not.toBeInTheDocument();
   });
@@ -511,7 +511,7 @@ describe('OrderShipmentPanel — label card actions (#4325)', () => {
   it.each([
     // Which actions the card offers per state is the resolver's (#4320); this
     // pins what the order page renders for each.
-    ['generated', 'prov-1', ['Print', 'Mark handed over']],
+    ['generated', 'prov-1', ['Print', 'Mark as handed over']],
     ['dispatched', 'prov-1', ['Download label']],
     ['in-transit', 'prov-1', ['Download label']],
     ['delivered', 'prov-1', ['Download label']],
@@ -547,14 +547,14 @@ describe('OrderShipmentPanel — label card actions (#4325)', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
     expect(await screen.findByRole('menuitem', { name: 'Download the label (PDF)' })).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: 'Void the label' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Cancel the label' })).toBeInTheDocument();
     expect(screen.queryByText(/take over|check with the carrier|another carrier/i)).toBeNull();
   });
 
   it('should ask first, naming what the channel is told, before marking handed over', async () => {
     mountWith({ status: 'generated', providerShipmentId: 'prov-1' });
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Mark handed over' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as handed over' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Mark the parcel as handed over?');
     expect(dialog).toHaveTextContent(/with number 6800000001/);
@@ -564,10 +564,10 @@ describe('OrderShipmentPanel — label card actions (#4325)', () => {
     mountWith({ status: 'dispatched', providerShipmentId: 'prov-1' });
 
     await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Void the label (channel already told)' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Cancel the label (sales channel already notified)' }));
     const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('Void label 6800000001?');
-    expect(dialog).toHaveTextContent(/Voiding does not undo that/);
+    expect(dialog).toHaveTextContent('Cancel label 6800000001?');
+    expect(dialog).toHaveTextContent(/Cancelling does not withdraw it/);
   });
 
   it('should offer a viewer no action at all', async () => {
@@ -606,7 +606,7 @@ describe('OrderShipmentPanel — label card actions (#4325)', () => {
     });
 
     await screen.findByTestId('label-card-panel');
-    expect(screen.getByText('Sent outside the system', { selector: '.status-card__badge' })).toBeInTheDocument();
+    expect(screen.getByText('Shipped outside OpenLinker', { selector: '.status-card__badge' })).toBeInTheDocument();
     expect(buttons().filter((n) => /Generate|Print|handed|Download|More actions/i.test(n))).toEqual([]);
   });
 
@@ -736,7 +736,7 @@ describe('OrderShipmentPanel — persisted rejection (#1800)', () => {
       sessionAdapter: createAuthenticatedSessionAdapter(viewer),
     });
 
-    expect(await screen.findByText('Operators can see the error text.')).toBeInTheDocument();
+    expect(await screen.findByText('The error text is on the order in the OpenLinker app.')).toBeInTheDocument();
     expect(
       screen.queryByText(/sender postal code is not serviceable/i),
     ).not.toBeInTheDocument();

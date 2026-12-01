@@ -83,7 +83,7 @@ function documents(over: Partial<BenchDocuments> = {}): BenchDocuments {
   };
 }
 
-function mount(data: BenchParcel, docs: BenchDocuments) {
+function mount(data: BenchParcel, docs: BenchDocuments, role?: string) {
   const downloadLabel = vi.fn().mockResolvedValue(new Blob(['x'], { type: 'application/pdf' }));
   const apiClient = createMockApiClient({
     bench: { getDocuments: vi.fn().mockResolvedValue(docs), downloadLabel },
@@ -98,7 +98,10 @@ function mount(data: BenchParcel, docs: BenchDocuments) {
       reopening={false}
       reopenNotice={null}
     />,
-    { apiClient, sessionAdapter: createAuthenticatedSessionAdapter() }
+    {
+      apiClient,
+      sessionAdapter: role === undefined ? createAuthenticatedSessionAdapter() : createAuthenticatedSessionAdapter({ id: 'user_2', username: role, email: null, role, permissions: [] }),
+    }
   );
   return { downloadLabel };
 }
@@ -178,6 +181,19 @@ describe('BenchClosed task rows (#4357)', () => {
     expect(await screen.findByText(/accepted ✓/i)).toBeInTheDocument();
   });
 
+  it.each(['packer', 'viewer'])('should hide the shipping notice from a %s', async (role) => {
+    mount(
+      parcel({
+        channels: [{ connectionId: 'c2', role: 'mirror', state: 'rejected', at: '2026-11-30T14:40:00Z' }],
+      }),
+      documents(),
+      role
+    );
+
+    expect(await screen.findByTestId('bench-parcel-closed')).toBeInTheDocument();
+    expect(screen.queryByTestId('bench-shipping-notice')).toBeNull();
+  });
+
   it('should name who packed the box in the sub line (#4372)', async () => {
     mount(parcel({ packedByName: 'Tomasz N.' }), documents());
 
@@ -198,7 +214,7 @@ describe('BenchClosed carton (#4340)', () => {
     mount(parcel(), documents());
 
     expect(
-      await screen.findByRole('heading', { name: 'Close the box and stick the label on' })
+      await screen.findByRole('heading', { name: 'Seal the box and stick the label on' })
     ).toBeInTheDocument();
   });
 

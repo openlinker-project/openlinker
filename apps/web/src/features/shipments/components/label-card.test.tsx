@@ -30,14 +30,14 @@ describe('LabelCard, panel variant', () => {
   it('should never print a dash in the chosen-by row when there is no method name', () => {
     render(<LabelCard variant="panel" input={input({ methodLabel: null, fromRule: true })} />);
     const text = screen.getByTestId('label-card-panel').textContent ?? '';
-    expect(text).toContain('a delivery rule');
-    expect(text).not.toMatch(/a delivery rule: -/);
+    expect(text).toContain('a shipping rule');
+    expect(text).not.toMatch(/a shipping rule \(-/);
   });
 
   it('should name the method after the phrase when there is one', () => {
     render(<LabelCard variant="panel" input={input({ methodLabel: 'Paczkomat InPost', fromRule: true })} />);
     expect(screen.getByTestId('label-card-panel').textContent ?? '').toContain(
-      'a delivery rule: Paczkomat InPost',
+      'a shipping rule (Paczkomat InPost)',
     );
   });
 
@@ -66,13 +66,13 @@ describe('LabelCard, panel variant', () => {
       />,
     );
     expect(screen.getByRole('alert')).not.toHaveTextContent('Phone invalid');
-    expect(screen.getByRole('alert')).toHaveTextContent('Operators can see the error text.');
+    expect(screen.getByRole('alert')).toHaveTextContent('The error text is on the order in the OpenLinker app.');
   });
 
   it('should say a void was not confirmed instead of showing a live label', () => {
     render(<LabelCard variant="panel" input={input({ voidOutcome: 'in-doubt' })} />);
-    expect(screen.getByText('In doubt', { selector: '.status-card__badge' })).toBeInTheDocument();
-    expect(screen.getByText('The carrier did not confirm the void')).toBeInTheDocument();
+    expect(screen.getByText('Cancellation not confirmed', { selector: '.status-card__badge' })).toBeInTheDocument();
+    expect(screen.getByText('The carrier did not confirm the cancellation')).toBeInTheDocument();
   });
 
   it('should draw no rail for a shipment the shop sends', () => {
@@ -137,7 +137,7 @@ describe('LabelCard, bench variant', () => {
     const { rerender } = render(
       <LabelCard variant="bench" input={bench({ status: 'failed' })} />,
     );
-    expect(screen.getByText('The carrier did not issue a label')).toBeInTheDocument();
+    expect(screen.getByText('The carrier rejected the label')).toBeInTheDocument();
     rerender(<LabelCard variant="bench" input={bench({ status: 'failed', closed: true })} />);
     expect(screen.getByText('Packed, but no label')).toBeInTheDocument();
   });
@@ -173,7 +173,7 @@ describe('LabelCard, bench variant', () => {
     );
     expect(
       screen.getByText(
-        'Parcel locker GIT01D does not exist at the carrier. Change the locker on the order and generate the label again.',
+        'Pickup point GIT01D does not exist at the carrier. Change the pickup point on the order and generate the label again.',
       ),
     ).toBeInTheDocument();
     // The carrier's own words survive, but only behind a disclosure.
@@ -189,8 +189,8 @@ describe('LabelCard, bench variant', () => {
         failure={{ ...refused, carrierMessage: null, redacted: true }}
       />,
     );
-    expect(screen.getByText('Parcel locker GIT01D does not exist at the carrier.')).toBeInTheDocument();
-    expect(screen.queryByText(/Change the locker/)).toBeNull();
+    expect(screen.getByText('Pickup point GIT01D does not exist at the carrier.')).toBeInTheDocument();
+    expect(screen.queryByText(/Change the pickup point/)).toBeNull();
     expect(screen.getByText(/The label has to be generated again/)).toBeInTheDocument();
   });
 

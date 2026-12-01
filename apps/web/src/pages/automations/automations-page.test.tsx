@@ -120,8 +120,8 @@ describe('AutomationsPage', () => {
     expect(
       await screen.findByText('Your account can view automations but cannot change them.'),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'New automation' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New rule' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add rule' })).toBeNull();
   });
 
   it('should deny a packer without a single automations request', async () => {

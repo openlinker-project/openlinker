@@ -37,6 +37,30 @@ describe('automationConditionDraftSchema', () => {
     expect(result.success).toBe(true);
   });
 
+  it('should accept a decimal comma as well as a dot', () => {
+    for (const amount of ['199,99', '199.99', '199,5']) {
+      const result = automationConditionDraftSchema.safeParse({
+        ...newConditionDraft(),
+        field: 'orderTotalGross',
+        amount,
+        currency: 'PLN',
+      });
+      expect(result.success).toBe(true);
+    }
+  });
+
+  it('should reject an amount with two separators or three decimals after a comma', () => {
+    for (const amount of ['1,234', '1.000,50']) {
+      const result = automationConditionDraftSchema.safeParse({
+        ...newConditionDraft(),
+        field: 'orderTotalGross',
+        amount,
+        currency: 'PLN',
+      });
+      expect(result.success).toBe(false);
+    }
+  });
+
   it('should reject an amount with three decimals', () => {
     const result = automationConditionDraftSchema.safeParse({
       ...newConditionDraft(),
@@ -89,6 +113,18 @@ describe('toConditionInput', () => {
       currency: 'PLN',
     });
     expect(wire).not.toHaveProperty('thresholdRef');
+  });
+
+  it('should send a decimal comma as the dot the server stores', () => {
+    const wire = toConditionInput({
+      ...newConditionDraft(),
+      field: 'orderTotalGross',
+      op: 'gte',
+      amount: ' 199,99 ',
+      currency: 'PLN',
+    });
+
+    expect(wire).toEqual({ field: 'orderTotalGross', op: 'gte', amount: '199.99', currency: 'PLN' });
   });
 
   it('should emit an eq comparison for the closed-vocabulary fields', () => {

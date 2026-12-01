@@ -39,8 +39,8 @@ describe('ShippingNoticeList', () => {
   it.each([
     ['pending', 'sending…'],
     ['rejected', 'rejected'],
-    ['retry', 'connection needs signing in again · will retry'],
-    ['unsupported', 'does not take shipping updates'],
+    ['retry', 'connection needs to be signed in again · retries automatically'],
+    ['unsupported', 'does not accept shipping notices'],
   ] as const)('should render the %s outcome', (state, text) => {
     show([mirror(state)]);
     expect(screen.getByText(text)).toBeInTheDocument();
@@ -53,10 +53,10 @@ describe('ShippingNoticeList', () => {
 
   it('should switch the lead after close and for an unsupported source', () => {
     show([source('ok'), mirror('ok')]);
-    expect(screen.getByText(/Nothing to do here/)).toBeInTheDocument();
+    expect(screen.getByText(/No action needed/)).toBeInTheDocument();
     cleanup();
     show([source('unsupported')]);
-    expect(screen.getByText(/does not take shipping updates from the system/)).toBeInTheDocument();
+    expect(screen.getByText(/does not accept shipping notices/)).toBeInTheDocument();
   });
 
   it('should explain a rejected source and a rejected shop copy, with the error text only when allowed', () => {

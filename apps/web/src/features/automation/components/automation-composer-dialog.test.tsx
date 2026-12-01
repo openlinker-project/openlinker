@@ -123,7 +123,7 @@ describe('AutomationComposerDialog', () => {
     await screen.findByLabelText(`${COPY.thenLabel} 1`);
     expect(stepOptions()).toEqual([
       'Tell the marketplace',
-      `Buy a shipping label${COPY.notWorkingSuffix}`,
+      `Generate a shipping label${COPY.notWorkingSuffix}`,
     ]);
   });
 
@@ -214,7 +214,7 @@ describe('AutomationComposerDialog', () => {
     await user.click(screen.getByRole('button', { name: COPY.save }));
 
     expect(
-      await screen.findByText('This automation already exists: “Already here”. Change a condition, a step or the dates.'),
+      await screen.findByText('This rule already exists: “Already here”. Change a condition, a step or the dates.'),
     ).toBeInTheDocument();
   });
 

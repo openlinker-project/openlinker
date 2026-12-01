@@ -18,7 +18,7 @@ describe('AutomationEventGroup', () => {
       'href',
       '/automations/order.packed',
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add rule' }));
     expect(onAdd).toHaveBeenCalledWith('order.packed');
   });
 
@@ -29,7 +29,7 @@ describe('AutomationEventGroup', () => {
       </AutomationEventGroup>,
     );
 
-    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add rule' })).toBeNull();
   });
 
   it('should mark an event nothing raises', () => {
@@ -44,7 +44,7 @@ describe('AutomationEventGroup', () => {
       </AutomationEventGroup>,
     );
 
-    expect(screen.getByText('does not happen yet')).toBeInTheDocument();
+    expect(screen.getByText('not available yet')).toBeInTheDocument();
   });
 
   it('should not mark an event that is raised', () => {
@@ -54,6 +54,6 @@ describe('AutomationEventGroup', () => {
       </AutomationEventGroup>,
     );
 
-    expect(screen.queryByText('does not happen yet')).toBeNull();
+    expect(screen.queryByText('not available yet')).toBeNull();
   });
 });

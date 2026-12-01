@@ -205,13 +205,13 @@
     "add": "Dodaj krok",
     "down": "Przenieś niżej",
     "empty": "Ten produkt nie ma kroków pakowania.",
-    "hint": "Co pakowacz ma zrobić przed zamknięciem kartonu. Stanowisko pokazuje je pod produktem i nie pozwala zeskanować sztuki, dopóki wszystkie nie są odhaczone. Do dziewięciu kroków.",
+    "hint": "Co pakowacz ma zrobić przed zamknięciem kartonu. Stanowisko pakowania pokazuje kroki pod produktem i nie przyjmie skanu, dopóki wszystkie nie będą odhaczone. Najwyżej 9 kroków.",
     "loadFailed": "Nie udało się wczytać kroków pakowania.",
     "remove": "Usuń krok",
     "save": "Zapisz kroki",
     "saveFailed": "Nie udało się zapisać kroków. Nic się nie zmieniło.",
     "saved": "Zapisano.",
-    "saving": "Zapisuję…",
+    "saving": "Zapisywanie…",
     "step": "Krok",
     "title": "Kroki pakowania",
     "up": "Przenieś wyżej",
@@ -306,8 +306,8 @@
       "vat": "Stawka VAT"
     },
     "packingTab": {
-      "offBody": "Żeby z nich korzystać, włącz stanowisko pakowacza.",
-      "offTitle": "Kroki pakowania działają na stanowisku pakowacza"
+      "offBody": "Włącz pakowanie w OpenLinker OMS (Połączenia), żeby z nich korzystać.",
+      "offTitle": "Kroki pakowania działają na stanowisku pakowania"
     },
     "retry": "Ponów",
     "source": "Źródło",

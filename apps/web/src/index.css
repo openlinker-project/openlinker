@@ -2705,6 +2705,12 @@ body.side-panel-sheet-open .dashboard-glow {
   animation: none;
 }
 
+/* The pack bench arriving cold (a reload, a sign-in straight to /bench) fades in
+   exactly like the app does; arriving from the app is a handover and does not. */
+.shell--bench:not(.shell--handover) {
+  animation: page-fade-in 320ms var(--ease-out) backwards;
+}
+
 .shell--pending,
 .guest-layout--pending {
   animation: page-fade-in 240ms var(--ease-out) 400ms backwards;
@@ -2810,6 +2816,7 @@ body.side-panel-sheet-open .dashboard-glow {
 
 @media (prefers-reduced-motion: reduce) {
   .shell--app,
+  .shell--bench,
   .shell--pending,
   .guest-layout--pending,
   .login-stage {
@@ -46436,6 +46443,10 @@ button.followers-count:focus-visible {
   width: 100%;
   max-width: var(--bench-measure);
   margin-inline: auto;
+  /* Large text sizes (L / XL) give the station body side room that grows with the text, so it
+     breathes as it does at M; zero at S and M (and on a phone, where the text zoom is off). */
+  padding-inline: calc(max(0, var(--ui-zoom) - 1.125) * 96px);
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -47405,6 +47416,12 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 .bench-order__due { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text-secondary); white-space: nowrap; }
 .bench-order__due span { color: var(--text-muted); }
 .bench-order__due .bench-order__late { color: var(--status-error); font-weight: 600; }
+/* When the ship-by group no longer fits beside the order, it wraps to a second line and keeps the
+   first line's right edge instead of jumping to the left. */
+.bench-order__due { margin-left: auto; }
+/* A phone stacks the line on purpose: everything starts at the back button's icon edge. */
+.bench-station--phone .bench-order__due { margin-left: 0; }
+.bench-station--phone .bench-back-list { margin-left: -14px; }
 .bench-qmeta { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-secondary); }
 .bench-qmeta--ink { color: var(--text-primary); font-weight: 600; }
 .bench-stage { position: relative; background: var(--bg-surface); border-radius: 20px; box-shadow: var(--elev-2); padding: 26px 28px 18px; display: grid; gap: 18px; animation: bench-rise 320ms var(--ease-out); }
@@ -47814,9 +47831,8 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-closed__hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 24px; align-items: center; }
 .bench-closed h2 { margin: 6px 0 4px; font-size: 28px; letter-spacing: -0.015em; }
 .bench-closed__sub { margin: 0; color: var(--text-secondary); font-size: 14px; }
-.bench-carton { --carton-cycle: 6s; width: 198px; height: 174px; overflow: visible; cursor: pointer; }
+.bench-carton { --carton-cycle: 20s; width: 198px; height: 174px; overflow: visible; cursor: pointer; }
 .bench-carton path { fill: var(--bg-surface); stroke: var(--text-primary); stroke-width: 1.6; stroke-linejoin: round; }
-/* One cycle: the box closes in its first 15% (900ms), then stands closed, taped and labelled. */
 .bench-carton__mouth { fill: var(--bg-surface-muted) !important; }
 .bench-carton__inner { stroke: var(--border-strong) !important; stroke-width: 1 !important; }
 .bench-carton__flap, .bench-carton__tape, .bench-carton__wrap { transform-box: view-box; transform-origin: 0 0; animation: var(--carton-cycle) linear infinite; }
@@ -47829,42 +47845,91 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-carton__wrap { animation-name: bench-carton-wrap; }
 /* The label goes on after the tape: a short drop that settles on the wall. */
 .bench-carton__label { stroke-dasharray: 3 2.5; transform-box: fill-box; transform-origin: 50% 50%; animation: bench-label-stick var(--carton-cycle) linear infinite; }
-@keyframes bench-label-stick {
-  0%, 12.3333% { opacity: 0; transform: translateY(-10px) rotate(-5deg); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
-  14.3333% { opacity: 1; transform: translateY(1px) rotate(0deg); animation-timing-function: ease-out; }
-  15%, 100% { opacity: 1; transform: translateY(0) rotate(0deg); }
-}
+/* One 20s cycle: the box closes in its first 3.254s
+   (16.27%), then stands closed, taped and labelled until it replays. The back flap folds first, the front
+   one starts before it has settled, each slaps down and settles with a small spring bounce, then the tape draws
+   along the seam and over the edge, and the label drops on and settles. */
 @keyframes bench-carton-back {
-  0% { transform: matrix(50,18,-25,9,70,32) scaleY(-1.6892) skewX(-26.1532deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
-  1.6657% { transform: matrix(50,18,-25,9,70,32) scaleY(-1.7028) skewX(-31.023deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
-  2.0986% { transform: matrix(50,18,-25,9,70,32) scaleY(-1.6004) skewX(-33.853deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
-  2.4023% { transform: matrix(50,18,-25,9,70,32) scaleY(-1.3889) skewX(-34.7778deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
-  2.6441% { transform: matrix(50,18,-25,9,70,32) scaleY(-1.0827) skewX(-33.853deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
-  2.8559% { transform: matrix(50,18,-25,9,70,32) scaleY(-0.7028) skewX(-31.023deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
-  3.0977% { transform: matrix(50,18,-25,9,70,32) scaleY(-0.275) skewX(-26.1532deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
-  3.4014% { transform: matrix(50,18,-25,9,70,32) scaleY(0.1716) skewX(-19.1481deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
-  3.8343% { transform: matrix(50,18,-25,9,70,32) scaleY(0.6065) skewX(-10.1893deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
-  5.5%, 100% { transform: matrix(50,18,-25,9,70,32) scaleY(1) skewX(0deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  0%, 1.5% { transform: matrix(50,18,-25,9,70,32) scaleY(-1.6892) skewX(-26.1532deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  1.75% { transform: matrix(50,18,-25,9,70,32) scaleY(-1.7018) skewX(-27.3534deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  2% { transform: matrix(50,18,-25,9,70,32) scaleY(-1.7103) skewX(-30.0156deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  2.25% { transform: matrix(50,18,-25,9,70,32) scaleY(-1.6645) skewX(-32.7207deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  2.5% { transform: matrix(50,18,-25,9,70,32) scaleY(-1.5287) skewX(-34.4435deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  2.75% { transform: matrix(50,18,-25,9,70,32) scaleY(-1.2965) skewX(-34.6756deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  3% { transform: matrix(50,18,-25,9,70,32) scaleY(-0.9885) skewX(-33.2945deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  3.25% { transform: matrix(50,18,-25,9,70,32) scaleY(-0.6405) skewX(-30.4216deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  3.5% { transform: matrix(50,18,-25,9,70,32) scaleY(-0.29) skewX(-26.3531deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  3.75% { transform: matrix(50,18,-25,9,70,32) scaleY(0.0342) skewX(-21.5247deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  4% { transform: matrix(50,18,-25,9,70,32) scaleY(0.3149) skewX(-16.4438deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  4.25% { transform: matrix(50,18,-25,9,70,32) scaleY(0.5456) skewX(-11.5822deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  4.5% { transform: matrix(50,18,-25,9,70,32) scaleY(0.7274) skewX(-7.2803deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  4.75% { transform: matrix(50,18,-25,9,70,32) scaleY(0.8659) skewX(-3.7123deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  5% { transform: matrix(50,18,-25,9,70,32) scaleY(0.9678) skewX(-0.9138deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  5.25% { transform: matrix(50,18,-25,9,70,32) scaleY(0.9588) skewX(-1.1672deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  5.5% { transform: matrix(50,18,-25,9,70,32) scaleY(0.9061) skewX(-2.6244deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  5.75% { transform: matrix(50,18,-25,9,70,32) scaleY(0.8714) skewX(-3.5633deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  6% { transform: matrix(50,18,-25,9,70,32) scaleY(0.8518) skewX(-4.0864deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  6.25% { transform: matrix(50,18,-25,9,70,32) scaleY(0.8443) skewX(-4.2858deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  6.5% { transform: matrix(50,18,-25,9,70,32) scaleY(0.8459) skewX(-4.2419deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  6.75% { transform: matrix(50,18,-25,9,70,32) scaleY(0.8542) skewX(-4.0231deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  7% { transform: matrix(50,18,-25,9,70,32) scaleY(0.8668) skewX(-3.6865deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  7.25% { transform: matrix(50,18,-25,9,70,32) scaleY(0.882) skewX(-3.2787deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  7.5% { transform: matrix(50,18,-25,9,70,32) scaleY(0.8983) skewX(-2.837deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  7.75% { transform: matrix(50,18,-25,9,70,32) scaleY(0.9147) skewX(-2.39deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  8% { transform: matrix(50,18,-25,9,70,32) scaleY(0.9304) skewX(-1.9589deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  8.25% { transform: matrix(50,18,-25,9,70,32) scaleY(0.9448) skewX(-1.5586deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  8.5% { transform: matrix(50,18,-25,9,70,32) scaleY(0.9577) skewX(-1.1984deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  8.75% { transform: matrix(50,18,-25,9,70,32) scaleY(0.9689) skewX(-0.8834deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  9% { transform: matrix(50,18,-25,9,70,32) scaleY(0.9784) skewX(-0.6153deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  9.25% { transform: matrix(50,18,-25,9,70,32) scaleY(0.9862) skewX(-0.3932deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  9.3%, 100% { transform: matrix(50,18,-25,9,70,32) scaleY(1) skewX(0deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
 }
 @keyframes bench-carton-front {
-  0%, 3.6667% { transform: matrix(50,18,25,-9,20,50) scaleY(0.275) skewX(-26.1532deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
-  5.3828% { transform: matrix(50,18,25,-9,20,50) scaleY(0.7028) skewX(-31.023deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
-  5.8289% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0827) skewX(-33.853deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
-  6.1418% { transform: matrix(50,18,25,-9,20,50) scaleY(1.3889) skewX(-34.7778deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
-  6.3909% { transform: matrix(50,18,25,-9,20,50) scaleY(1.6004) skewX(-33.853deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
-  6.6091% { transform: matrix(50,18,25,-9,20,50) scaleY(1.7028) skewX(-31.023deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
-  6.8582% { transform: matrix(50,18,25,-9,20,50) scaleY(1.6892) skewX(-26.1532deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
-  7.1711% { transform: matrix(50,18,25,-9,20,50) scaleY(1.5605) skewX(-19.1481deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
-  7.6172% { transform: matrix(50,18,25,-9,20,50) scaleY(1.3254) skewX(-10.1893deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
-  9.3333%, 100% { transform: matrix(50,18,25,-9,20,50) scaleY(1) skewX(0deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  0%, 4.5% { transform: matrix(50,18,25,-9,20,50) scaleY(0.275) skewX(-26.1532deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  4.75% { transform: matrix(50,18,25,-9,20,50) scaleY(0.3675) skewX(-27.3534deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  5% { transform: matrix(50,18,25,-9,20,50) scaleY(0.6005) skewX(-30.0156deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  5.25% { transform: matrix(50,18,25,-9,20,50) scaleY(0.9055) skewX(-32.7207deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  5.5% { transform: matrix(50,18,25,-9,20,50) scaleY(1.2146) skewX(-34.4435deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  5.75% { transform: matrix(50,18,25,-9,20,50) scaleY(1.4707) skewX(-34.6756deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  6% { transform: matrix(50,18,25,-9,20,50) scaleY(1.6385) skewX(-33.2945deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  6.25% { transform: matrix(50,18,25,-9,20,50) scaleY(1.7083) skewX(-30.4216deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  6.5% { transform: matrix(50,18,25,-9,20,50) scaleY(1.6916) skewX(-26.3531deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  6.75% { transform: matrix(50,18,25,-9,20,50) scaleY(1.6119) skewX(-21.5247deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  7% { transform: matrix(50,18,25,-9,20,50) scaleY(1.4955) skewX(-16.4438deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  7.25% { transform: matrix(50,18,25,-9,20,50) scaleY(1.3654) skewX(-11.5822deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  7.5% { transform: matrix(50,18,25,-9,20,50) scaleY(1.2384) skewX(-7.2803deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  7.75% { transform: matrix(50,18,25,-9,20,50) scaleY(1.1254) skewX(-3.7123deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  8% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0316) skewX(-0.9138deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  8.25% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0403) skewX(-1.1672deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  8.5% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0895) skewX(-2.6244deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  8.75% { transform: matrix(50,18,25,-9,20,50) scaleY(1.1205) skewX(-3.5633deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  9% { transform: matrix(50,18,25,-9,20,50) scaleY(1.1376) skewX(-4.0864deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  9.25% { transform: matrix(50,18,25,-9,20,50) scaleY(1.144) skewX(-4.2858deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  9.5% { transform: matrix(50,18,25,-9,20,50) scaleY(1.1426) skewX(-4.2419deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  9.75% { transform: matrix(50,18,25,-9,20,50) scaleY(1.1355) skewX(-4.0231deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  10% { transform: matrix(50,18,25,-9,20,50) scaleY(1.1245) skewX(-3.6865deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  10.25% { transform: matrix(50,18,25,-9,20,50) scaleY(1.1112) skewX(-3.2787deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  10.5% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0966) skewX(-2.837deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  10.75% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0817) skewX(-2.39deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  11% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0672) skewX(-1.9589deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  11.25% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0537) skewX(-1.5586deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  11.5% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0414) skewX(-1.1984deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  11.75% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0306) skewX(-0.8834deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  12% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0214) skewX(-0.6153deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  12.25% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0137) skewX(-0.3932deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  12.3%, 100% { transform: matrix(50,18,25,-9,20,50) scaleY(1) skewX(0deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
 }
 @keyframes bench-carton-tape {
-  0%, 9.3333% { transform: matrix(50,18,6.5,-2.34,41.75,42.17) scaleX(0) matrix(0.01,0.07692308,0.02777778,-0.21367521,-1.58888889,5.7991453); }
-  12%, 100% { transform: matrix(50,18,6.5,-2.34,41.75,42.17) scaleX(1) matrix(0.01,0.07692308,0.02777778,-0.21367521,-1.58888889,5.7991453); }
+  0%, 11.05% { transform: matrix(50,18,6.5,-2.34,41.75,42.17) scaleX(0) matrix(0.01,0.07692308,0.02777778,-0.21367521,-1.58888889,5.7991453); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+  13.3%, 100% { transform: matrix(50,18,6.5,-2.34,41.75,42.17) scaleX(1) matrix(0.01,0.07692308,0.02777778,-0.21367521,-1.58888889,5.7991453); }
 }
 @keyframes bench-carton-wrap {
-  0%, 11.6667% { transform: matrix(6.5,-2.34,0,10,91.75,60.17) scaleY(0) matrix(0.15384615,0.036,0,0.1,-14.11538462,-9.32); }
-  12.8333%, 100% { transform: matrix(6.5,-2.34,0,10,91.75,60.17) scaleY(1) matrix(0.15384615,0.036,0,0.1,-14.11538462,-9.32); }
+  0%, 13% { transform: matrix(6.5,-2.34,0,10,91.75,60.17) scaleY(0) matrix(0.15384615,0.036,0,0.1,-14.11538462,-9.32); animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1); }
+  14%, 100% { transform: matrix(6.5,-2.34,0,10,91.75,60.17) scaleY(1) matrix(0.15384615,0.036,0,0.1,-14.11538462,-9.32); }
+}
+@keyframes bench-label-stick {
+  0%, 13.8% { opacity: 0; transform: translateY(-12px) rotate(-6deg); animation-timing-function: linear(0, 0.0184, 0.0677, 0.1394, 0.2263, 0.3221, 0.4215, 0.5201, 0.6147, 0.7028, 0.7826, 0.8531, 0.9138, 0.9645, 1.0057, 1.0379, 1.0619, 1.0786, 1.089, 1.094, 1.0945, 1.0917, 1.0862, 1.0788, 1.0702, 1.0609, 1.0515, 1.0422, 1.0335, 1.0254, 1); }
+  16.27%, 100% { opacity: 1; transform: translateY(0) rotate(0deg); }
 }
 @media (prefers-reduced-motion: reduce) {
   .bench-carton__flap, .bench-carton__tape, .bench-carton__wrap, .bench-carton__label { animation: none; }
@@ -48086,8 +48151,6 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .order-ship-docs .fact-list__row:has(.bench-copy) { min-height: 29.5px; }
 /* The overflow button is 36px tall in the mock and sets the action row's height when it is there. */
 .order-ship-docs .card-actions:has(.card-actions__more) { min-height: 36px; align-items: center; }
-.bench-connsum { margin-top: 8px; font-size: 12.5px; }
-.bench-connsum > summary { cursor: pointer; color: var(--text-muted); }
 /* ── Bench settings sheet (#4359) ── */
 .bench-settings { display: grid; gap: 22px; }
 .bench-settings section { display: grid; gap: 10px; }
@@ -48543,8 +48606,9 @@ button.bench-set__auto { height: auto !important; white-space: normal; }
  * `packing-*`, `b7-pcard`/`b7-ship__card` -> `status-card--panel`/`--compact`,
  * `b7-facts` -> `fact-list`, `b7-callout` -> `callout`. */
 
-/* the elevations, re-layered: a hairline ring plus two soft offset layers, never a hard border */
-:is(.shell--bench, .order-detail__tab--bare, .packing-rules, .auto-page, .side-panel.auto-composer, .dialog__content.auto-confirm, .dialog__content.bench-change-size) {
+/* the elevations, re-layered: a hairline ring plus two soft offset layers, never a hard border.
+   On the bench this layer covers the page under the bar, never the bar: the top bar is the app's own. */
+:is(.shell--bench > .shell-main > .shell-content, .order-detail__tab--bare, .packing-rules, .auto-page, .side-panel.auto-composer, .dialog__content.auto-confirm, .dialog__content.bench-change-size) {
   --elev-1: var(--elev-soft-1);
   --elev-2: var(--elev-soft-2);
   --elev-3: var(--elev-soft-3);
@@ -48554,11 +48618,11 @@ button.bench-set__auto { height: auto !important; white-space: normal; }
 }
 
 /* browser surfaces */
-:is(.shell--bench, .order-detail__tab--bare, .packing-rules, .auto-page) ::selection { background: color-mix(in oklab, var(--accent-primary) 22%, transparent); }
-:is(.shell--bench, .order-detail__tab--bare, .packing-rules, .auto-page, .side-panel.auto-composer) :is(input, textarea) { caret-color: var(--accent-primary); }
-:is(.shell--bench, .order-detail__tab--bare, .packing-rules, .auto-page, .side-panel.auto-composer, .dialog__content.auto-confirm, .dialog__content.bench-change-size) :focus-visible { outline: 2px solid var(--accent-primary) !important; outline-offset: 2px; transition: none !important; }
-:is(.shell--bench, .order-detail__tab--bare, .packing-rules, .auto-page) :is(code, kbd, time, .bench-line__q, .bench-box__count) { font-variant-numeric: tabular-nums; }
-:is(.shell--bench, .order-detail__tab--bare, .packing-rules, .auto-page, .side-panel.auto-composer) :is(select, input, textarea):disabled { background-color: var(--bg-surface-muted) !important; color: var(--text-muted) !important; cursor: not-allowed; opacity: 1; }
+:is(.shell--bench > .shell-main > .shell-content, .order-detail__tab--bare, .packing-rules, .auto-page) ::selection { background: color-mix(in oklab, var(--accent-primary) 22%, transparent); }
+:is(.shell--bench > .shell-main > .shell-content, .order-detail__tab--bare, .packing-rules, .auto-page, .side-panel.auto-composer) :is(input, textarea) { caret-color: var(--accent-primary); }
+:is(.shell--bench > .shell-main > .shell-content, .order-detail__tab--bare, .packing-rules, .auto-page, .side-panel.auto-composer, .dialog__content.auto-confirm, .dialog__content.bench-change-size) :focus-visible { outline: 2px solid var(--accent-primary) !important; outline-offset: 2px; transition: none !important; }
+:is(.shell--bench > .shell-main > .shell-content, .order-detail__tab--bare, .packing-rules, .auto-page) :is(code, kbd, time, .bench-line__q, .bench-box__count) { font-variant-numeric: tabular-nums; }
+:is(.shell--bench > .shell-main > .shell-content, .order-detail__tab--bare, .packing-rules, .auto-page, .side-panel.auto-composer) :is(select, input, textarea):disabled { background-color: var(--bg-surface-muted) !important; color: var(--text-muted) !important; cursor: not-allowed; opacity: 1; }
 
 /* type: a calmer scale, weight steps instead of colour shouting */
 .shell--bench .bench-station:not(.bench-station--phone) .bench-now__name { font-size: 32px; line-height: 1.1; letter-spacing: -0.02em; }
@@ -48592,7 +48656,6 @@ button.bench-set__auto { height: auto !important; white-space: normal; }
 /* the bench: three objects on a quiet table, more air between them */
 .shell--bench .bench-columns { gap: 16px; padding: 16px; }
 .shell--bench .bench-float { border: 0; border-radius: var(--radius-2xl); box-shadow: var(--elev-2); }
-.shell--bench .shell-topbar { border-bottom: 0; box-shadow: 0 1px 0 var(--ring-soft); }
 .shell--bench :is(.bench-queue__head, .bench-box__head) { align-items: center; }
 
 /* queue: selection is a calm warm fill with a ring, never a bar down one side */
@@ -48613,6 +48676,26 @@ button.bench-set__auto { height: auto !important; white-space: normal; }
 /* the box: rows sit in their own rhythm, the active one is a warm fill and a ring */
 .shell--bench .bench-station:not(.bench-station--phone) .bench-box { gap: 16px; padding: 20px; }
 .shell--bench .bench-box__count b { font-size: 18px; }
+
+/* Compact density on the bench (the profile's density setting, the #775 switch the data tables read).
+   Tighter queue rows, box lines and gaps between the station's sections; comfortable is the rules above.
+   Every row keeps the bench's unconditional 44 px touch floor. */
+html[data-density='compact'] .shell--bench .bench-station .bench-columns { gap: var(--space-3); padding: var(--space-3); }
+html[data-density='compact'] .shell--bench .bench-station .bench-qr { height: 66px; padding: 5px var(--space-2); column-gap: 10px; grid-template-columns: 28px minmax(0, 1fr) auto; }
+html[data-density='compact'] .shell--bench .bench-station :is(.bench-qr__thumb, .bench-qr__plinth) { width: 28px; height: 28px; }
+html[data-density='compact'] .shell--bench .bench-station .bench-qr__body { gap: 0; }
+html[data-density='compact'] .shell--bench .bench-station .bench-qr__3 { margin-top: 0; }
+html[data-density='compact'] .shell--bench .bench-station:not(.bench-station--phone) .bench-box { gap: 10px; padding: 14px; }
+html[data-density='compact'] .shell--bench .bench-station .bench-box ul { gap: 0; }
+html[data-density='compact'] .shell--bench .bench-station:not(.bench-station--phone) .bench-line { grid-template-columns: 32px minmax(0, 1fr) 44px minmax(40px, auto); padding: 2px 6px; min-height: 44px; }
+/* BenchPhoto sizes itself inline (its size is a prop), so only !important reaches it. */
+html[data-density='compact'] .shell--bench .bench-station:not(.bench-station--phone) .bench-line .bench-plinth { width: 32px !important; height: 32px !important; }
+html[data-density='compact'] .shell--bench .bench-station:not(.bench-station--phone) .bench-sys { gap: 6px; padding-top: var(--space-3); }
+html[data-density='compact'] .shell--bench .bench-station :is(.bench-stage, .bench-closed) { gap: var(--space-3); }
+html[data-density='compact'] .shell--bench .bench-station .bench-closed__hero { gap: var(--space-4); }
+@media (hover: none), (pointer: coarse) {
+  html[data-density='compact'] .shell--bench .bench-station .bench-qr { height: 72px; }
+}
 .shell--bench .bench-box-progress { gap: 4px; }
 .shell--bench .bench-box-progress i { height: 6px; border-radius: var(--radius-pill); }
 .shell--bench .bench-box-progress:not(:has(i:not(.on))) i { background: var(--status-success); }

@@ -23,7 +23,7 @@ function mount(props: Partial<Parameters<typeof BenchScanLine>[0]> = {}) {
 describe('BenchScanLine (#4349)', () => {
   it('should say it is waiting for the first scan, then when the scanner last read', () => {
     mount();
-    expect(screen.getByText('Waiting for the first scan')).toBeInTheDocument();
+    expect(screen.getByText('Scan the first product')).toBeInTheDocument();
   });
 
   it('should show the scanner clock once it has read something', () => {
@@ -60,7 +60,7 @@ describe('BenchScanLine (#4349)', () => {
     const field = screen.getByRole('textbox');
     expect(field).toBeDisabled();
     expect(field).toHaveAttribute('placeholder', 'Typing comes back when the bench reconnects');
-    expect(screen.getByText('Waiting for the connection')).toBeInTheDocument();
+    expect(screen.getByText('Waiting for connection')).toBeInTheDocument();
   });
 
   it('should show the last three codes on the tape', () => {

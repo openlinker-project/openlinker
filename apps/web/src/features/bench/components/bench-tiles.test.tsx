@@ -52,7 +52,7 @@ describe('BenchTiles (#4348)', () => {
     render(<BenchTiles verified={3} required={12} pending={2} />);
 
     expect(screen.getByTestId('bench-count')).toHaveTextContent('3 of 12');
-    expect(screen.getByTestId('bench-count')).toHaveTextContent('in flight 2');
+    expect(screen.getByTestId('bench-count')).toHaveTextContent('saving: 2');
     expect(screen.getByText('9 more of the same product, scan each one')).toBeInTheDocument();
   });
 });

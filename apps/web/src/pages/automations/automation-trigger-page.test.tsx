@@ -89,7 +89,7 @@ describe('AutomationTriggerPage', () => {
   it('should answer an unknown event with a page and fetch nothing', async () => {
     const { listByTrigger, listRunFeed } = render('/automations/xyz');
 
-    expect(await screen.findByText('There is no such event.')).toBeInTheDocument();
+    expect(await screen.findByText('There is no such event. Go back to the automations list.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'All automations' })).toHaveAttribute('href', '/automations');
     expect(listByTrigger).not.toHaveBeenCalled();
     expect(listRunFeed).not.toHaveBeenCalled();
@@ -108,8 +108,8 @@ describe('AutomationTriggerPage', () => {
 
     await userEvent.click(await screen.findByRole('switch', { name: /^Switch on:/ }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('This rule spends money')).toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Understood - switch on' }));
+    expect(within(dialog).getByText('This rule has a step that cannot be undone')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Switch on the rule' }));
 
     expect(replace).toHaveBeenCalledTimes(1);
     expect(replace.mock.calls[0][1]).toMatchObject({ isActive: true, moneyAcknowledged: true });
@@ -133,7 +133,7 @@ describe('AutomationTriggerPage', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete rule' }));
 
     expect(remove).toHaveBeenCalledWith('rule-1');
   });

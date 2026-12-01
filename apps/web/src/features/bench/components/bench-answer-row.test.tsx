@@ -23,7 +23,7 @@ describe('BenchAnswerRow (#4348)', () => {
     render(<BenchAnswerRow answer={null} pending={2} />);
 
     expect(screen.getByTestId('bench-answer')).toHaveTextContent('Saving the scan…');
-    expect(screen.getByTestId('bench-answer')).toHaveTextContent('in flight: 2');
+    expect(screen.getByTestId('bench-answer')).toHaveTextContent('saving: 2');
   });
 
   it('should render nothing with no answer and nothing in flight', () => {

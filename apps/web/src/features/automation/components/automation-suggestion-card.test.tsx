@@ -13,7 +13,7 @@ describe('AutomationSuggestionCard', () => {
 
     expect(screen.getByText('Start with one rule')).toBeInTheDocument();
     expect(screen.getByText('When an order is marked as packed')).toBeInTheDocument();
-    expect(screen.getByText('tell the marketplace')).toBeInTheDocument();
+    expect(screen.getByText('notify the sales channel')).toBeInTheDocument();
     expect(screen.getAllByRole('button')).toHaveLength(2);
   });
 
@@ -24,7 +24,7 @@ describe('AutomationSuggestionCard', () => {
       <AutomationSuggestionCard onSetUp={onSetUp} onStartFromScratch={onStartFromScratch} />,
     );
 
-    await userEvent.click(screen.getByRole('button', { name: 'Set it up' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add this rule' }));
     await userEvent.click(screen.getByRole('button', { name: 'Start from scratch' }));
 
     expect(onSetUp).toHaveBeenCalledTimes(1);

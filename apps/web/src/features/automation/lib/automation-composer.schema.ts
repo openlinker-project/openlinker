@@ -38,8 +38,11 @@ import type { Messages, ResolvedCopy } from '../../../shared/i18n';
 /** The validation messages, read from `automation.composerSchema`. */
 export type AutomationComposerSchemaCopy = ResolvedCopy<Messages['automation']['composerSchema']>;
 
-/** Shape only — see the module docblock. */
-const AMOUNT_SHAPE = /^\d+(\.\d{1,2})?$/;
+/**
+ * Shape only — see the module docblock. A decimal comma is accepted because a
+ * Polish operator types "199,99"; `toConditionInput` sends it as "199.99".
+ */
+const AMOUNT_SHAPE = /^\d+([.,]\d{1,2})?$/;
 const COUNTRY_SHAPE = /^[A-Za-z]{2}$/;
 const EMAIL_SHAPE = /^\S+@\S+\.\S+$/;
 
@@ -215,7 +218,7 @@ export function toConditionInput(draft: AutomationConditionDraft): Record<string
     return {
       field: 'orderTotalGross',
       op: draft.op,
-      amount: draft.amount.trim(),
+      amount: draft.amount.trim().replace(',', '.'),
       currency: draft.currency.trim().toUpperCase(),
     };
   }

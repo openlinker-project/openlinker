@@ -22,7 +22,7 @@ describe('BenchEventCard (#4354)', () => {
     });
 
     expect(screen.getByText(text)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Back to the list/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Back to the queue/i }));
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 });

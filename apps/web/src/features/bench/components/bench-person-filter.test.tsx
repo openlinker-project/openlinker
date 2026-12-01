@@ -37,17 +37,17 @@ describe('BenchPersonFilter (#4346)', () => {
     mount();
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole('button', { name: /Everyone/ }));
+    await user.click(screen.getByRole('button', { name: /All packers/ }));
 
     expect(await screen.findByRole('option', { name: /Kasia M/ })).toHaveTextContent('2');
-    expect(screen.getByRole('option', { name: /Everyone/ })).toHaveTextContent('3');
+    expect(screen.getByRole('option', { name: /All packers/ })).toHaveTextContent('3');
   });
 
   it('should pick a person with the keyboard (arrows, Enter)', async () => {
     const onChange = mount();
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole('button', { name: /Everyone/ }));
+    await user.click(screen.getByRole('button', { name: /All packers/ }));
     await screen.findByRole('option', { name: /Kasia M/ });
     await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
 
@@ -58,8 +58,8 @@ describe('BenchPersonFilter (#4346)', () => {
     mount();
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole('button', { name: /Everyone/ }));
-    await user.type(await screen.findByLabelText('Search people'), 'zzz');
+    await user.click(screen.getByRole('button', { name: /All packers/ }));
+    await user.type(await screen.findByLabelText('Search packers'), 'zzz');
 
     expect(screen.getByText('Nobody matches.')).toBeInTheDocument();
   });

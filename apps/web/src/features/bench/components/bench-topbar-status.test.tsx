@@ -59,14 +59,14 @@ describe('BenchTopbarStatus (#4342)', () => {
   it('shows the install-wide count to staff', async () => {
     mount(true);
     expect(await screen.findByTestId('bench-topbar-count')).toHaveTextContent(
-      'Packed today, everyone 23'
+      'Packed today: 23'
     );
   });
 
   it('shows a packer only their own count, never the install-wide one (#4372)', async () => {
     mount(false);
 
-    expect(await screen.findByTestId('bench-topbar-count-mine')).toHaveTextContent('Yours today 9');
+    expect(await screen.findByTestId('bench-topbar-count-mine')).toHaveTextContent('Packed today by you: 9');
     expect(screen.queryByTestId('bench-topbar-count')).not.toBeInTheDocument();
   });
 
