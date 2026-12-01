@@ -144,12 +144,39 @@ function BenchRoutedStation(): ReactElement | null {
   const staff = role === 'admin' || role === 'operator';
   const routing = useOmsRoutingState({ enabled: staff });
   if (staff && routing === 'unknown') return null;
-  if (routing === 'off') {
-    return (
-      <main className="bench-station bench-station--off" data-testid="bench-routing-off">
-        <BenchWorkEmpty routingReady={false} reason="no-oms-connection" />
-      </main>
-    );
+  if (routing === 'off') return <BenchRoutingOff />;
+  // A packer cannot read the who-decides status (the API answers staff only), so the work list's
+  // own routing readiness decides for them.
+  if (role === 'packer') return <PackerRoutingGate />;
+  return <BenchStation />;
+}
+
+function BenchRoutingOff(): ReactElement {
+  return (
+    <main className="bench-station bench-station--off" data-testid="bench-routing-off">
+      <BenchWorkEmpty routingReady={false} reason="no-oms-connection" />
+    </main>
+  );
+}
+
+/**
+ * For a packer the work list is the only read made until it answers: it carries `routing` (ready
+ * or why not), and it shares its cache entry with the station, so passing the gate costs no second
+ * request. Pending renders nothing; a failed read falls through to the station, which owns the
+ * error and offline states.
+ */
+const NOT_SET_UP_REASONS: readonly string[] = [
+  'no-oms-connection',
+  'no-packing-connection',
+  'routing-off',
+];
+
+function PackerRoutingGate(): ReactElement | null {
+  const work = useBenchWorkQuery();
+  if (work.isPending) return null;
+  const routing = work.data?.routing;
+  if (routing !== undefined && !routing.ready && routing.reason !== null && NOT_SET_UP_REASONS.includes(routing.reason)) {
+    return <BenchRoutingOff />;
   }
   return <BenchStation />;
 }

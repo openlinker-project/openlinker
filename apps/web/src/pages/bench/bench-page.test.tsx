@@ -187,6 +187,52 @@ describe('BenchPage routing gate', () => {
   });
 });
 
+describe('BenchPage routing gate for a packer', () => {
+  const packer = {
+    id: 'p',
+    username: 'Packer',
+    email: null,
+    role: 'packer' as const,
+    permissions: ['bench:write'] as never,
+    analyticsConsent: true,
+  };
+
+  function mountPacker(routing: { ready: boolean; reason: string | null }) {
+    const getStatus = vi.fn();
+    const listWork = vi.fn().mockResolvedValue({
+      works: [],
+      executorName: null,
+      routing,
+      total: 0,
+    });
+    renderWithProviders(<BenchPage />, {
+      apiClient: createMockApiClient({
+        fulfillmentAuthority: { getStatus } as never,
+        bench: { listWork } as never,
+      }),
+      sessionAdapter: createAuthenticatedSessionAdapter(packer),
+    });
+    return { getStatus, listWork };
+  }
+
+  it('should show the not-set-up card from the work list when routing is off, and read no status', async () => {
+    stubWidth(1440);
+    const { getStatus, listWork } = mountPacker({ ready: false, reason: 'routing-off' });
+
+    expect(await screen.findByTestId('bench-work-empty-not-set-up')).toBeInTheDocument();
+    expect(screen.queryByTestId('bench-station')).not.toBeInTheDocument();
+    expect(getStatus).not.toHaveBeenCalled();
+    expect(listWork).toHaveBeenCalledTimes(1);
+  });
+
+  it('should render the station when the work list says routing is ready', async () => {
+    stubWidth(1440);
+    mountPacker({ ready: true, reason: null });
+
+    expect(await screen.findByTestId('bench-station')).toBeInTheDocument();
+  });
+});
+
 describe('BenchPage access (#4360)', () => {
   it('should tell a viewer plainly the bench is not for them and read nothing', async () => {
     const listWork = vi.fn().mockResolvedValue({ works: [], executorName: null, routing: { ready: true, reason: null }, total: 0 });
