@@ -4032,14 +4032,6 @@ body.side-panel-sheet-open .dashboard-glow {
   max-width: 100%;
 }
 
-/* Touch screens have no hover, so the per-value copy button is always shown. */
-@media (hover: none) {
-  .fiscal-failure-details .copyable-id__copy {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 @media (max-width: 480px) {
   .fiscal-failure-details__list {
     grid-template-columns: minmax(0, 1fr);
@@ -9955,25 +9947,273 @@ html:has(.login-stage) {
   border-radius: 4px;
 }
 
-.entity-label__copy {
-  border: none;
-  background: transparent;
-  padding: 2px 4px;
-  color: var(--text-muted);
-  cursor: pointer;
-  font-size: 11px;
-  border-radius: 4px;
+
+
+/* ── CopyButton chip (shared/ui/copy-button.tsx) ────────────────────────
+ * Same family as the mono status chips: radius-sm, hairline, quiet at rest.
+ * Hover warms the copy cell to the accent and slides the label open; copying
+ * sweeps a success fill across the text like a selection and draws a tick.
+ * Every layer sits in one box so nothing reflows except the label track.
+ * Tokens only. */
+.copy-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+  min-width: 0;
+  height: 1.625rem;
+  overflow: hidden;
+  vertical-align: middle;
+  white-space: nowrap;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+/* Beats the later generic `.entity-label { display: inline-flex; gap }`. */
+.entity-label.copy-pill {
+  align-items: stretch;
+  gap: 0;
+}
+
+.copy-pill:hover,
+.copy-pill:focus-within {
+  border-color: var(--accent-primary-border);
+}
+
+.copy-pill[data-copied='true'] {
+  border-color: var(--status-success-border);
+}
+
+.copy-pill__fill {
+  position: absolute;
+  inset: 0;
+  background: var(--status-success-soft);
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: left;
+  pointer-events: none;
+  transition:
+    opacity var(--duration-slow) var(--ease-out),
+    transform 0s linear var(--duration-slow);
+}
+
+.copy-pill[data-copied='true'] .copy-pill__fill {
+  opacity: 1;
+  transform: scaleX(1);
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    transform 700ms var(--ease-out);
+}
+
+.copy-pill__content {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0 var(--space-3) 0 var(--space-2);
+}
+
+.copy-pill__value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.75rem;
+  letter-spacing: var(--tracking-wide);
+  color: var(--text-secondary);
+}
+
+.copy-pill__action {
+  /* Opt out of the global orange `button` treatment. */
+  position: relative;
+  flex-shrink: 0;
+  /* Not `align-items` on the root: `.copyable-id` centres and would win. */
+  align-self: stretch;
+  height: auto;
+  min-height: 0;
+  padding: 0 0.4375rem;
+  gap: 0;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: var(--tracking-wide);
   line-height: 1;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--border-subtle);
+  border-radius: 0;
+  box-shadow: none;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
 }
 
-.entity-label__copy:hover {
-  color: var(--text-primary);
-  background: var(--bg-surface-muted);
+.copy-pill:hover .copy-pill__action,
+.copy-pill__action:active,
+.copy-pill:focus-within .copy-pill__action {
+  color: var(--accent-primary-soft-strong);
+  /* Half-strength: the full soft token is a heavy brown block on dark. */
+  background: color-mix(in oklab, var(--accent-primary-soft) 40%, transparent);
+  border-left-color: var(--accent-primary-border);
+  box-shadow: none;
 }
 
-.entity-label__copy:focus-visible {
-  outline: 2px solid var(--accent-focus);
-  outline-offset: 1px;
+.copy-pill__action:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent-ring);
+}
+
+.copy-pill[data-copied='true'] .copy-pill__action,
+.copy-pill[data-copied='true'] .copy-pill__action:hover {
+  color: var(--status-success-fg);
+  background: transparent;
+  border-left-color: var(--status-success-border);
+}
+
+/* Icon swap: copy glyph blurs out, tick blurs in and draws. */
+.copy-pill__glyph {
+  display: inline-grid;
+  place-items: center;
+}
+
+.copy-pill__glyph > svg {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--duration-normal) var(--ease-out),
+    filter var(--duration-normal) var(--ease-out),
+    transform var(--duration-normal) var(--ease-out);
+}
+
+.copy-pill__icon-done {
+  opacity: 0;
+  filter: blur(3px);
+  transform: scale(0.6);
+}
+
+.copy-pill__tick-path {
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+}
+
+.copy-pill[data-copied='true'] .copy-pill__icon-idle {
+  opacity: 0;
+  filter: blur(3px);
+  transform: scale(0.6);
+}
+
+.copy-pill[data-copied='true'] .copy-pill__icon-done {
+  opacity: 1;
+  filter: blur(0);
+  transform: scale(1);
+}
+
+.copy-pill[data-copied='true'] .copy-pill__tick-path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 320ms var(--ease-out) 90ms;
+}
+
+/* Label: an overlay that fades in over the end of the value, so opening it
+ * never changes the chip's width and nothing around it reflows (absolute, out
+ * of flow; the chip itself clips it). */
+.copy-pill__label {
+  position: absolute;
+  top: 0;
+  right: 100%;
+  bottom: 0;
+  /* Shrink-to-fit would collapse to the button's own width here. */
+  width: max-content;
+  display: grid;
+  align-items: center;
+  padding: 0 0.5rem 0 0.625rem;
+  pointer-events: none;
+  background-color: var(--bg-surface);
+  background-image: linear-gradient(
+    color-mix(in oklab, var(--accent-primary-soft) 40%, transparent),
+    color-mix(in oklab, var(--accent-primary-soft) 40%, transparent)
+  );
+  border-left: 1px solid var(--accent-primary-border);
+  color: var(--accent-primary-soft-strong);
+  opacity: 0;
+  transform: translateX(6px);
+  transition:
+    opacity var(--duration-normal) var(--ease-out),
+    transform var(--duration-normal) var(--ease-out);
+}
+
+.copy-pill--labelled .copy-pill__label,
+.copy-pill:hover .copy-pill__label,
+.copy-pill:focus-within .copy-pill__label {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.copy-pill[data-copied='true'] .copy-pill__label {
+  opacity: 1;
+  transform: translateX(0);
+  background-image: linear-gradient(var(--status-success-soft), var(--status-success-soft));
+  border-left-color: var(--status-success-border);
+  color: var(--status-success-fg);
+}
+
+.copy-pill__label-clip {
+  display: grid;
+  min-width: 0;
+}
+
+.copy-pill__label-idle,
+.copy-pill__label-done {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--duration-normal) var(--ease-out),
+    filter var(--duration-normal) var(--ease-out);
+}
+
+.copy-pill__label-done {
+  opacity: 0;
+  filter: blur(3px);
+}
+
+.copy-pill[data-copied='true'] .copy-pill__label-idle {
+  opacity: 0;
+  filter: blur(3px);
+}
+
+.copy-pill[data-copied='true'] .copy-pill__label-done {
+  opacity: 1;
+  filter: blur(0);
+}
+
+/* Bare icon cell (bench). */
+.copy-pill--icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-left: var(--space-2);
+}
+
+.copy-pill--icon .copy-pill__action {
+  flex: 1;
+  justify-content: center;
+  padding: 0;
+  border-left: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .copy-pill,
+  .copy-pill__fill,
+  .copy-pill__action,
+  .copy-pill__glyph > svg,
+  .copy-pill__label,
+  .copy-pill__label-idle,
+  .copy-pill__label-done,
+  .copy-pill[data-copied='true'] .copy-pill__fill,
+  .copy-pill[data-copied='true'] .copy-pill__tick-path {
+    transition: none;
+  }
 }
 
 /* MetricCard -------------------------------------------------------- */
@@ -17013,9 +17253,6 @@ a.kpi-card:focus-visible {
   font-size: 0.75rem;
   letter-spacing: var(--tracking-wide);
   color: var(--text-secondary);
-  background: var(--bg-surface-muted);
-  padding: 1px 6px;
-  border-radius: var(--radius-xs);
   /* 18ch was sized for a shortened bare UUID (13 chars) and clipped the longer
    * `ol_<entity>_…` short forms a SECOND time, appending a meaningless ellipsis
    * to an already-elided id (#2087). `shortenId()` emits `prefix + 7`, and the
@@ -17031,46 +17268,6 @@ a.kpi-card:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.copyable-id__copy {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 6px;
-  font-family: var(--font-mono);
-  font-size: 0.625rem;
-  letter-spacing: var(--tracking-wide);
-  color: var(--text-muted);
-  background: transparent;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-xs);
-  cursor: pointer;
-  opacity: 0;
-  transform: translateX(-4px);
-  transition:
-    opacity var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out);
-}
-
-.copyable-id__copy:hover {
-  color: var(--text-primary);
-  border-color: var(--border-default);
-}
-
-.copyable-id__copy:focus-visible {
-  outline: none;
-  box-shadow: var(--shadow-focus);
-  opacity: 1;
-  transform: translateX(0);
-}
-
-.data-table tbody tr:hover .copyable-id__copy,
-.copyable-id:hover .copyable-id__copy,
-.copyable-id:focus-within .copyable-id__copy {
-  opacity: 1;
-  transform: translateX(0);
 }
 
 /* ── ConnectionFold (#2094) ──────────────────────────────────────────
@@ -17260,6 +17457,12 @@ a.kpi-card:focus-visible {
    * shop order ref widens the Order column and scrolls the whole table. 250px
    * matches `.orders-items-line`, which already governs line 2 of this same
    * cell, and mirrors why `.connection-cell__body` caps at 220px (:9538). */
+  max-width: 250px;
+}
+
+.order-cell__body > .copy-pill {
+  /* The pill's own width defines the body here, so `100%` would be circular
+   * and clip the order number; the body's 250px cap still bounds it. */
   max-width: 250px;
 }
 
@@ -17783,12 +17986,6 @@ body > *:not([data-radix-popper-content-wrapper]),
  * other hover-revealed affordance has to stay visible. We also collapse
  * the dev-ui patterns at the smallest viewport.
  */
-@media (hover: none) {
-  .copyable-id__copy {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
 
 @media (max-width: 480px) {
   .ds-grid--2,
@@ -33965,38 +34162,6 @@ legend.analytics-settings-dialog__label {
   border-radius: 999px;
   flex-shrink: 0;
   background: var(--status-success);
-}
-
-/* ── Copy control (mockup-parity epic #3401) ─────────────────────────────
- * The mockup's `.copy-btn`. Always visible, never hover-revealed: at a bench
- * nobody hovers, so a control that appears on hover is a control that is not
- * there. Opts out of the global `button` treatment the same way the layout
- * surfaces above do. */
-.bench-copy-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  min-height: 0;
-  margin-left: var(--space-2);
-  padding: 0;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface);
-  color: var(--text-muted);
-  font-size: 0.75rem;
-  line-height: 1;
-  box-shadow: none;
-  vertical-align: middle;
-}
-
-.bench-copy-button:hover,
-.bench-copy-button:active {
-  background: var(--bg-surface-muted);
-  border-color: var(--border-default);
-  color: var(--text-primary);
-  box-shadow: none;
 }
 
 /* ── The item-list caption strip (mockup-parity epic #3401) ──────────────── */
