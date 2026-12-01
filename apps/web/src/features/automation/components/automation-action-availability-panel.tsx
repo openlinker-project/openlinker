@@ -32,7 +32,11 @@ export function AutomationActionAvailabilityPanel({
           const reason = describeActionReason(vocabulary, action.action);
           const works = reason === null && action.availability !== 'unavailable';
           return (
-            <li key={action.action} className={works ? '' : 'is-off'}>
+            <li
+              key={action.action}
+              className={works ? '' : 'is-off'}
+              data-tour={!action.irreversible ? undefined : 'automations-money'}
+            >
               <span className="auto-acts__ic">
                 <Icon size={14} />
               </span>

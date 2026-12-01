@@ -49,7 +49,7 @@ export function AutomationEventGroup({
   const headingId = `automation-group-${trigger}`;
 
   return (
-    <section className="auto-group" aria-labelledby={headingId}>
+    <section className="auto-group" aria-labelledby={headingId} data-tour="automations-groups">
       <header className="auto-group__head">
         <span className="auto-group__ic">
           <Icon size={15} />

@@ -48,6 +48,7 @@
     "ctaShowWhere": "Pokaż, gdzie to jest",
     "ctaTour": "Rozpocznij przewodnik",
     "ctaTourAgain": "Powtórz przewodnik",
+    "detailsToggle": "Więcej szczegółów",
     "doneAuto": "Wykryto automatycznie",
     "doneManual": "Oznaczono ręcznie",
     "doneOf": "Gotowe: {done} z {total}",
@@ -65,6 +66,7 @@
     "menuMarkRead": "Oznacz jako przeczytane",
     "menuRestore": "Przywróć z archiwum",
     "moreActions": "Więcej akcji kroku",
+    "moreHeading": "Pozostałe zmiany",
     "moreLabel": "Opcjonalne i do obejrzenia",
     "naChip": "Nie dotyczy",
     "needsAdmin": "Wymaga administratora",
@@ -144,6 +146,24 @@
     }
   },
   "showcases": {
+    "automations-index": {
+      "stops": {
+        "0": {
+          "body": "Każda reguła jest pod zdarzeniem, które ją uruchamia. Przycisk „Dodaj regułę” przy zdarzeniu tworzy regułę dla tego zdarzenia.",
+          "title": "Reguły według zdarzenia"
+        },
+        "1": {
+          "body": "Ten znak jest przy krokach, których nie da się cofnąć: wygenerowanie etykiety i wystawienie dokumentu. Gdy dwie reguły z takim krokiem pasują do jednego zamówienia, żadna się nie uruchomi.",
+          "title": "Nie do cofnięcia"
+        },
+        "2": {
+          "body": "Wybierz prawdziwe zamówienie i zobacz, czy reguła by się uruchomiła i które kroki by wykonała. Test niczego nie wykonuje.",
+          "title": "Test przed włączeniem"
+        }
+      },
+      "title": "Automatyzacje",
+      "why": "Reguły według zdarzeń, ostrzeżenie przy krokach nie do cofnięcia i test na prawdziwym zamówieniu."
+    },
     "first-steps": {
       "stops": {
         "0": {
@@ -158,6 +178,62 @@
       },
       "title": "Poznaj OpenLinker",
       "why": "Zobacz, gdzie są zamówienia i jak ustawić kolumny listy."
+    },
+    "order-shipping-tab": {
+      "details": {
+        "0": "Pod kartami widać, który kanał sprzedaży dostał informację o wysyłce i kiedy.",
+        "1": "Gdy przewoźnik odrzuci etykietę, karta pokazuje pola do poprawienia."
+      },
+      "stops": {
+        "0": {
+          "body": "Otwórz dowolne zamówienie.",
+          "followBody": "Etykieta i dokument sprzedaży są teraz w zakładce Wysyłka i dokumenty.",
+          "title": "Zamówienia"
+        }
+      },
+      "title": "Nowa zakładka Wysyłka i dokumenty",
+      "why": "Etykieta i dokument sprzedaży zamówienia w jednej zakładce, na tych samych kartach co na stanowisku pakowania."
+    },
+    "pack-bench-setup": {
+      "stops": {
+        "0": {
+          "body": "Kliknij ten wiersz, a potem „Włącz pakowanie”.",
+          "title": "Tu włączasz pakowanie"
+        }
+      },
+      "title": "Gdzie włączyć pakowanie",
+      "why": "Ustawienia › Zasady pakowania. Włączenie zajmuje około 5 minut."
+    },
+    "pack-bench-view": {
+      "stops": {
+        "0": {
+          "body": "Paczki czekają w trzech kolumnach: przypisane, wolne i wstrzymane. Najpilniejsze są na górze.",
+          "title": "Kolejka"
+        },
+        "1": {
+          "body": "Pakowacz skanuje każdą sztukę. Licznik pokazuje, ile zostało, a ostatni skan zamyka karton.",
+          "title": "Otwarta paczka"
+        },
+        "2": {
+          "body": "Zawartość kartonu, etykieta i dokument sprzedaży, każde z przyciskiem druku.",
+          "title": "Karton"
+        }
+      },
+      "title": "Nowy wygląd stanowiska pakowania",
+      "why": "Trzy części ekranu pakowacza. Podgląd, bez zmian w danych."
+    },
+    "packing-rules": {
+      "details": {
+        "0": "Tryb druku i dźwięk ustawia się na każdym stanowisku osobno."
+      },
+      "stops": {
+        "0": {
+          "body": "Ta kolumna pokazuje pracę pakowacza według ustawionych zasad. Przy każdej zasadzie widać, od kiedy obowiązuje.",
+          "title": "Podgląd pracy pakowacza"
+        }
+      },
+      "title": "Zasady pakowania",
+      "why": "Etykieta, wydruki, następna paczka i brakujący produkt: zasady wspólne dla wszystkich stanowisk."
     },
     "release-center-tour": {
       "stops": {

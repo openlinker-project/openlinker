@@ -44288,6 +44288,17 @@ button.followers-count:focus-visible {
   text-decoration-color: var(--border-strong);
 }
 .release-step__why { margin: 0; font-size: 0.75rem; color: var(--text-secondary); max-width: 52ch; }
+.release-step__details { margin: 2px 0 0; font-size: 0.75rem; color: var(--text-secondary); }
+.release-step__details summary {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 28px; cursor: pointer; list-style: none;
+  font-weight: 600; color: var(--text-primary); border-radius: var(--radius-sm);
+}
+.release-step__details summary::-webkit-details-marker { display: none; }
+.release-step__details summary svg { transition: transform 200ms var(--ease-out, ease); }
+.release-step__details[open] summary svg { transform: rotate(180deg); }
+.release-step__details summary:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.release-step__details ul { margin: 2px 0 6px; padding-left: 18px; display: grid; gap: 4px; line-height: 1.45; max-width: 52ch; }
+@media (prefers-reduced-motion: reduce) { .release-step__details summary svg { transition: none; } }
 .release-step__hint { margin: 0; font-size: 0.75rem; color: var(--text-muted); max-width: 52ch; }
 .release-step__chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .release-step__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }

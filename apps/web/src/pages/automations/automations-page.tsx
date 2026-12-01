@@ -107,6 +107,7 @@ function AutomationsIndex(): ReactElement {
         <ReadOnlyLock active={write.demoReadOnly} message={navDemoRestrictedMessage()}>
           <Button
             className="auto-btn auto-btn--primary"
+            data-tour="automations-new"
             disabled={write.demoReadOnly}
             onClick={() => setComposer({ trigger: DEFAULT_TRIGGER, suggested: false })}
           >
