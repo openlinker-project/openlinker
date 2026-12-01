@@ -116,7 +116,8 @@ function mount(
   data: BenchParcel,
   bench: Partial<Record<string, unknown>> = {},
   onClose: () => void = vi.fn(),
-  permissions: readonly string[] = ['bench:write', 'bench:read']
+  permissions: readonly string[] = ['bench:write', 'bench:read'],
+  onOpenParcel?: (workId: string) => void
 ) {
   const apiClient = createMockApiClient({
     bench: {
@@ -154,7 +155,7 @@ function mount(
   return {
     apiClient,
     onClose,
-    ...renderWithProviders(<BenchParcelView workId="w-1" onClose={onClose} />, {
+    ...renderWithProviders(<BenchParcelView workId="w-1" onClose={onClose} onOpenParcel={onOpenParcel} />, {
       apiClient,
       sessionAdapter: createAuthenticatedSessionAdapter({
         ...PACKER,
@@ -809,6 +810,37 @@ describe('BenchParcelView (#2418)', () => {
         // route in: a completed row is dropped from both rail sections and
         // "Packed today" is a read-only log. The undo was unreachable.
         expect(onClose).not.toHaveBeenCalled();
+      });
+    });
+
+    it('should claim the next free parcel AND open it when the rule is "next free"', async () => {
+      const user = userEvent.setup();
+      const done = parcel({ closedAt: '2026-09-04T14:32:00Z', completedAt: '2026-09-04T14:40:00Z' });
+      const completeParcel = vi.fn().mockResolvedValue({ outcome: 'completed', reason: null, parcel: done });
+      const claimNext = vi.fn().mockResolvedValue({
+        outcome: 'claimed',
+        parcel: parcel({ workId: 'w-next', orderReference: 'OL-4480' }),
+      });
+      const onOpenParcel = vi.fn();
+      mount(
+        parcel({
+          closedAt: '2026-09-04T14:32:00Z',
+          version: 9,
+          invoicePrintedAt: '2026-09-04T14:33:00Z',
+          labelPrintedAt: '2026-09-04T14:34:00Z',
+          packingPolicy: { doneCheck: 'printed', afterDone: 'nextFree', shelf: 'hold', labelAtAcceptance: false },
+        }),
+        { completeParcel, claimNext },
+        vi.fn(),
+        ['bench:write', 'bench:read'],
+        onOpenParcel
+      );
+
+      await user.click(await screen.findByRole('button', { name: /mark as done here/i }));
+
+      await waitFor(() => {
+        expect(claimNext).toHaveBeenCalledTimes(1);
+        expect(onOpenParcel).toHaveBeenCalledWith('w-next');
       });
     });
 
