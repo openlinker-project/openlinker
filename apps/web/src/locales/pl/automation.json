@@ -492,7 +492,7 @@
       "label": "Wystawiono fakturę lub paragon"
     },
     "order.hold.placed": {
-      "description": "Gdy ktoś wstrzymuje zamówienie.",
+      "description": "Gdy zamówienie zostaje wstrzymane.",
       "label": "Zamówienie zostaje wstrzymane"
     },
     "order.hold.released": {

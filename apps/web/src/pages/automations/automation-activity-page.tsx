@@ -189,6 +189,7 @@ function AutomationActivityBody(): ReactElement {
             ))}
           </select>
           <SegmentedControl<OutcomeChoice>
+            className="auto-hseg"
             aria-label={copy.outcomeAria}
             options={outcomeOptions}
             value={filters.outcome ?? ''}

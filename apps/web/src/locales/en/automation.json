@@ -482,7 +482,7 @@
       "label": "An invoice or receipt is issued"
     },
     "order.hold.placed": {
-      "description": "When someone puts an order on hold.",
+      "description": "When an order is put on hold.",
       "label": "An order is put on hold"
     },
     "order.hold.released": {

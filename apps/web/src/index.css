@@ -30098,7 +30098,7 @@ legend.analytics-settings-dialog__label {
 .button.auto-icon-btn { gap: 6px; height: 34px; min-width: 34px; justify-content: center; padding: 0 8px; border: 0; border-radius: 9px; background: transparent; color: var(--text-secondary); }
 .button.auto-icon-btn:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
 .auto-fine { margin: 0; font-size: 12.5px; color: var(--text-muted); line-height: 1.45; }
-.auto-back { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 13px; color: var(--text-muted); text-decoration: none; }
+.auto-back { display: flex; width: fit-content; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 13px; line-height: 19.5px; color: var(--text-muted); text-decoration: none; }
 .auto-back:hover { color: var(--text-primary); }
 .auto-order-note { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: var(--bg-surface-muted); font-size: 13px; color: var(--text-secondary); }
 .auto-deny { display: grid; justify-items: center; gap: 8px; margin: 80px auto; text-align: center; color: var(--text-secondary); }
@@ -30188,6 +30188,13 @@ button.auto-rule__name:hover { text-decoration: underline; text-underline-offset
 .auto-acts small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.4; color: var(--text-muted); }
 .auto-acts li.is-off b { color: var(--text-secondary); }
 .auto-acts .auto-dot { margin-top: 10px; }
+/* The run log's outcome filter is a raised white pill on a grey track in the pack bench v7 design, not the shared orange thumb. */
+.segmented-control.auto-hseg { align-self: auto; border: 0; border-radius: 9px; background: var(--bg-strong); }
+.segmented-control.auto-hseg .segmented-control__thumb { border-radius: 7px; background: var(--bg-surface); box-shadow: var(--elev-1); }
+.segmented-control.auto-hseg .segmented-control__option { border-radius: 7px; padding: 5px 11px; line-height: 1.5; }
+.segmented-control.auto-hseg .segmented-control__option--active,
+.segmented-control.auto-hseg .segmented-control__option--active:hover,
+.segmented-control.auto-hseg .segmented-control__option--active:active { color: var(--text-primary); }
 .auto-suggest { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; padding: 18px 20px; border-radius: 14px; background: var(--bg-shell); border: 1px solid var(--border-subtle); box-shadow: var(--shadow-sm); }
 .auto-suggest h2 { margin: 0 0 8px; font-size: 16px; }
 .auto-suggest__ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: color-mix(in oklab, var(--accent-primary) 14%, transparent); color: var(--accent-primary); }

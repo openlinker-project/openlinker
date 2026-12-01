@@ -1,7 +1,7 @@
 /* Settings -> Packing rules (#4387). Ported from the pack bench v7 mockup (`b7-rules*`, `b7-rule*`, `b7-opt*`,
    `b7-flow*`, `b8-scope`) under this feature's own prefix, so it cannot collide with the bench's classes. */
 .packing-rules { max-width: 1180px; width: 100%; display: grid; gap: 28px; }
-.packing-rules__back { margin: 0 0 10px; }
+.packing-rules__back { margin: 0 0 10px; height: 19.5px; line-height: 19.5px; }
 .packing-rules__back .back-link { padding: 0; line-height: 1.5; }
 .packing-rules__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 0 0 20px; }
 .packing-rules__head h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.01em; }
