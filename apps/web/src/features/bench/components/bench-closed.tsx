@@ -20,6 +20,7 @@ import { useApiClient } from '../../../app/api/api-client-provider';
 import { useIsAdmin, usePermission } from '../../../shared/auth/use-permission';
 import { usePlatform } from '../../../shared/plugins';
 import { PlatformChip } from '../../../shared/ui';
+import { ConnectionChip } from '../../connections';
 import { ShippingNoticeList } from '../../orders';
 import { LabelPreview } from '../../shipments';
 import { useBenchLabelPreviewQuery } from '../hooks/use-bench-label-preview-query';
@@ -481,7 +482,16 @@ export function BenchClosed({
               <Dot tone={!labelLive ? 'warn' : labelPrinted ? 'ok' : 'wait'} />
               {copy.labelRow}
               {(labelLive || voided) && labelChipName !== null ? (
-                <PlatformChip platform={null} name={labelChipName} />
+                label?.carrierConnectionId != null ? (
+                  <ConnectionChip
+                    connectionId={label.carrierConnectionId}
+                    name={labelChipName}
+                    channel={{ platformType: label.carrierPlatformType, label: null }}
+                    static
+                  />
+                ) : (
+                  <PlatformChip platform={label?.carrierPlatformType ?? null} name={labelChipName} />
+                )
               ) : null}
               <span className="bench-list__r">
                 {labelLive

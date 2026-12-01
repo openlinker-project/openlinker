@@ -1442,8 +1442,8 @@ textarea,
    the breadcrumb. The brand takes that slot here, so only the mark stays and
    the name and environment badge give the breadcrumb its room back. */
 @media (max-width: 767px) {
-  .shell-topbar .shell-brand__name,
-  .shell-topbar .shell-brand .context-chip {
+  .shell-topbar:not([data-signed-out]) .shell-brand__name,
+  .shell-topbar:not([data-signed-out]) .shell-brand .context-chip {
     display: none;
   }
 }
@@ -46011,7 +46011,7 @@ button.followers-count:focus-visible {
   position: relative;
   display: flex;
   flex-direction: column;
-  height: calc(100 * var(--ui-dvh, 1dvh) - var(--shell-topbar-height));
+  height: calc(100 * var(--ui-dvh, 1dvh) - var(--shell-topbar-height) - var(--bench-idle-h, 0px));
   min-width: 0;
 }
 

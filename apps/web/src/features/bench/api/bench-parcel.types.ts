@@ -348,6 +348,9 @@ export interface BenchLabel {
   readonly state: string;
   readonly shipmentId: string | null;
   readonly carrier: string | null;
+  /** The shipping connection and its platform, for the chip's dot; `null` when not reported. */
+  readonly carrierConnectionId?: string | null;
+  readonly carrierPlatformType?: string | null;
   readonly trackingNumber: string | null;
   /** The carrier's own short code. A discriminator, not prose. */
   readonly providerCode: string | null;

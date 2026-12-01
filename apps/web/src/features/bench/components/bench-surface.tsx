@@ -9,7 +9,7 @@
  *
  * @module apps/web/src/features/bench/components
  */
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 
 import { resolveBenchIdleTimeoutMs, useBenchIdentity } from '../hooks/use-bench-identity';
 import { BenchIcon } from './bench-icons';
@@ -59,18 +59,36 @@ export function BenchSurface({ children, idleTimeoutMs }: BenchSurfaceProps): Re
     if (!wasLocked || identity.state !== 'open') return undefined;
     setWelcomeNonce((previous) => previous + 1);
   }, [identity.state]);
+  // The station is a fixed viewport-height box, so a warning bar above it would
+  // push the dock off the screen. The bar's own height is handed to the station
+  // as a variable instead (mock: the bar sits inside the 100dvh frame).
+  const idleBar = useRef<HTMLDivElement | null>(null);
+  const [idleHeight, setIdleHeight] = useState(0);
+  const warning = identity.warningSecondsRemaining !== null;
+  useLayoutEffect(() => {
+    const bar = idleBar.current;
+    if (!warning || bar === null) {
+      setIdleHeight(0);
+      return undefined;
+    }
+    const measure = (): void => { setIdleHeight(bar.offsetHeight); };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    return () => { observer.disconnect(); };
+  }, [warning]);
   const ownReachability = useBenchReachability();
   const reachability = useBenchReachabilityContext() ?? ownReachability;
 
   return (
     <BenchReachabilityContext.Provider value={reachability}>
-    <div className="bench">
+    <div className="bench" style={{ '--bench-idle-h': `${idleHeight}px` } as CSSProperties}>
       {/* #3408 (epic #3401). Advisory only — see `use-bench-identity.ts`'s
           "does not add a fourth state" docblock. Any activity dismisses it
           via `useIdleTimeout`'s own onActivity handler, which is what makes
           "tap anywhere to stay signed in" true without a dismiss button. */}
       {identity.warningSecondsRemaining === null ? null : (
-        <div className="bench-idle" role="alert" data-testid="bench-idle-warning">
+        <div ref={idleBar} className="bench-idle" role="alert" data-testid="bench-idle-warning">
           <BenchIcon.Lock size={16} />
           <span>{interpolate(identityCopy.warning, { seconds: identity.warningSecondsRemaining })}</span>
           <button type="button" className="bench-btn bench-btn--quiet">

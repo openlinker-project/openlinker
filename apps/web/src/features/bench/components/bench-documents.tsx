@@ -60,6 +60,7 @@ import { Button } from '../../../shared/ui/button';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { PlatformChip } from '../../../shared/ui';
 import { toCardRole } from '../../../shared/types/card-role.types';
+import { ConnectionChip } from '../../connections';
 import { LabelCard } from '../../shipments';
 import { SalesDocumentCard } from '../../sales-documents';
 import { useDemoMode } from '../../system';
@@ -288,7 +289,16 @@ export function BenchDocumentsPanel({
         connection={
           labelInput.carrierName === null
             ? null
-            : <PlatformChip platform={null} name={labelInput.carrierName} />
+            : label.carrierConnectionId != null
+              ? (
+                <ConnectionChip
+                  connectionId={label.carrierConnectionId}
+                  name={labelInput.carrierName}
+                  channel={{ platformType: label.carrierPlatformType, label: null }}
+                  static
+                />
+              )
+              : <PlatformChip platform={label.carrierPlatformType ?? null} name={labelInput.carrierName} />
         }
         printed={labelPrinted}
         onPrint={() => {

@@ -602,6 +602,10 @@ export class BenchDocumentsController {
         state: label.state,
         shipmentId: label.state === 'none' || label.state === 'pending' ? null : label.shipmentId,
         carrier: label.state === 'none' || label.state === 'voided' ? null : label.carrier,
+        carrierConnectionId:
+          label.state === 'none' || label.state === 'voided' ? null : (label.carrierConnectionId ?? null),
+        carrierPlatformType:
+          label.state === 'none' || label.state === 'voided' ? null : (label.carrierPlatformType ?? null),
         trackingNumber:
           label.state === 'ready' || label.state === 'voided' ? label.trackingNumber : null,
         phase: label.state === 'pending' ? label.phase : null,

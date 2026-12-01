@@ -499,6 +499,9 @@ export type BenchLabelView =
       readonly state: 'ready';
       readonly shipmentId: string;
       readonly carrier: string | null;
+      /** The carrier connection and its platform, for the chip's dot; `null` when unreadable. */
+      readonly carrierConnectionId?: string | null;
+      readonly carrierPlatformType?: string | null;
       readonly trackingNumber: string | null;
       /** What the label was bought with (#4336); `null` for one that predates the columns. */
       readonly parcel: {
@@ -516,6 +519,9 @@ export type BenchLabelView =
       readonly state: 'unavailable';
       readonly shipmentId: string;
       readonly carrier: string | null;
+      /** The carrier connection and its platform, for the chip's dot; `null` when unreadable. */
+      readonly carrierConnectionId?: string | null;
+      readonly carrierPlatformType?: string | null;
       /**
        * The carrier's own short discriminator. NOT redacted, because it is a
        * code rather than prose — the distinction `ShipmentResponseDto` already
@@ -556,6 +562,9 @@ export type BenchLabelView =
       readonly state: 'pending';
       readonly phase: 'awaiting-purchase' | 'purchasing';
       readonly carrier: string | null;
+      /** The carrier connection and its platform, for the chip's dot; `null` when unreadable. */
+      readonly carrierConnectionId?: string | null;
+      readonly carrierPlatformType?: string | null;
     }
   | {
       /**

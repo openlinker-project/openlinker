@@ -313,6 +313,8 @@ export const benchDocumentsSchema = z.object({
     state: z.string(),
     shipmentId: nullableString,
     carrier: nullableString,
+    carrierConnectionId: nullableString,
+    carrierPlatformType: nullableString,
     trackingNumber: nullableString,
     providerCode: nullableString,
     carrierMessage: nullableString,

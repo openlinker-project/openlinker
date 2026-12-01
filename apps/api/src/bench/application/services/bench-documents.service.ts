@@ -346,12 +346,18 @@ export class BenchDocumentsService implements IBenchDocumentsService {
           state: 'ready',
           shipmentId: reading.shipment.id,
           carrier: reading.shipment.carrier,
+          ...(await this.carrierConnection(reading.shipment.connectionId)),
           trackingNumber: reading.shipment.trackingNumber,
           parcel: reading.shipment.parcel,
           parcelTemplates: parcelTemplatesFor(reading.shipment),
         };
       case 'purchasing':
-        return { state: 'pending', phase: 'purchasing', carrier: reading.shipment.carrier };
+        return {
+          state: 'pending',
+          phase: 'purchasing',
+          carrier: reading.shipment.carrier,
+          ...(await this.carrierConnection(reading.shipment.connectionId)),
+        };
       case 'voided':
         return {
           state: 'voided',
@@ -365,6 +371,7 @@ export class BenchDocumentsService implements IBenchDocumentsService {
           state: 'unavailable',
           shipmentId: latest.id,
           carrier: latest.carrier,
+          ...(await this.carrierConnection(latest.connectionId)),
           providerCode: latest.providerCode,
           // Gated exactly as `ShipmentResponseDto` gates it: the raw carrier
           // rejection text may embed address fragments, and a `packer` holds no
@@ -378,6 +385,22 @@ export class BenchDocumentsService implements IBenchDocumentsService {
           failedAt: latest.failedAt?.toISOString() ?? null,
         };
       }
+    }
+  }
+
+  /**
+   * The carrier connection behind a label, for the chip's dot (#4340). The id
+   * and platform type are not secret; a failed read yields nulls so the chip
+   * falls back to a plain name instead of failing the documents read.
+   */
+  private async carrierConnection(
+    connectionId: string
+  ): Promise<{ carrierConnectionId: string | null; carrierPlatformType: string | null }> {
+    try {
+      const { connection } = await this.integrations.getAdapter(connectionId);
+      return { carrierConnectionId: connectionId, carrierPlatformType: connection.platformType };
+    } catch {
+      return { carrierConnectionId: null, carrierPlatformType: null };
     }
   }
 

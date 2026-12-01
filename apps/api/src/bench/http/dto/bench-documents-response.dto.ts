@@ -83,6 +83,15 @@ export class BenchLabelResponseDto {
   @ApiProperty({ nullable: true })
   carrier!: string | null;
 
+  @ApiProperty({
+    nullable: true,
+    description: 'The shipping connection behind the label. Not secret; lets the chip carry its dot.',
+  })
+  carrierConnectionId!: string | null;
+
+  @ApiProperty({ nullable: true })
+  carrierPlatformType!: string | null;
+
   @ApiProperty({ nullable: true })
   trackingNumber!: string | null;
 

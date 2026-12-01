@@ -686,7 +686,10 @@ export function ShellTopbar({
   const crumbs = resolveCrumbFromMatches(useMatches(), copy);
 
   return (
-    <header className="shell-topbar">
+    <header
+      className="shell-topbar"
+      data-signed-out={session.status === 'authenticated' ? undefined : 'true'}
+    >
       {onOpenMenu ? (
         <button
           type="button"
