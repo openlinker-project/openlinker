@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -8,7 +8,10 @@ import {
   renderWithProviders,
 } from '../../../test/test-utils';
 import type { BenchDocuments, BenchParcel } from '../api/bench-parcel.types';
+import { getMessages } from '../../../shared/i18n';
 import { BenchClosed } from './bench-closed';
+
+const closedCopy = getMessages('bench').stage.closed;
 
 function parcel(over: Partial<BenchParcel> = {}): BenchParcel {
   return {
@@ -105,7 +108,8 @@ describe('BenchClosed task rows (#4357)', () => {
     mount(parcel(), documents());
 
     expect(await screen.findByText('InPost ShipX')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Print/i })).toBeInTheDocument();
+    // Twice: the label slip itself and the label's task row.
+    expect(screen.getAllByRole('button', { name: closedCopy.printAction })).toHaveLength(2);
   });
 
   it('should leave Change size to the label card, not the task list', async () => {
@@ -143,8 +147,9 @@ describe('BenchClosed task rows (#4357)', () => {
   it('should show the printed state and a reprint once the label was printed', async () => {
     mount(parcel({ labelPrintedAt: '2026-11-30T14:35:00Z' }), documents());
 
-    expect(await screen.findByText(/sent to print/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /again/i })).toBeInTheDocument();
+    // The slip and the task row both say it went to print; the row offers the reprint.
+    expect((await screen.findAllByText(new RegExp(closedCopy.sentToPrint, 'i'))).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: closedCopy.printAgain })).toBeInTheDocument();
   });
 
   it('should replace the document row with the priceless slip row for a gift order', async () => {
@@ -166,8 +171,10 @@ describe('BenchClosed task rows (#4357)', () => {
       documents()
     );
 
-    const notice = await screen.findByTestId('bench-shipping-notice');
-    expect(notice.tagName).toBe('DIV');
+    // The session resolves after the first render, and a packer gets the folded summary until then.
+    await waitFor(() => {
+      expect(screen.getByTestId('bench-shipping-notice').tagName).toBe('DIV');
+    });
     expect(await screen.findByText(/accepted ✓/i)).toBeInTheDocument();
   });
 
@@ -180,7 +187,7 @@ describe('BenchClosed task rows (#4357)', () => {
   it('should print the label through the work-scoped route', async () => {
     const { downloadLabel } = mount(parcel(), documents());
 
-    await userEvent.click(await screen.findByRole('button', { name: /Print/i }));
+    await userEvent.click(await screen.findByTestId('bench-label-slip'));
 
     expect(downloadLabel).toHaveBeenCalledWith('w-1');
   });

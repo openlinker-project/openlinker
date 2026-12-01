@@ -7,6 +7,7 @@ import {
   createMockApiClient,
   renderWithProviders,
 } from '../../../test/test-utils';
+import { getMessages } from '../../../shared/i18n';
 import { BenchLoadState } from './bench-load-state';
 
 function mount(props: Parameters<typeof BenchLoadState>[0]) {
@@ -20,7 +21,7 @@ describe('BenchLoadState (#4354)', () => {
   it('should say it is opening while it loads', () => {
     mount({ kind: 'loading' });
 
-    expect(screen.getByText('Opening the parcel')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(getMessages('bench').stage.load.loadingTitle);
   });
 
   it('should say nothing changed and retry on request when it fails', async () => {

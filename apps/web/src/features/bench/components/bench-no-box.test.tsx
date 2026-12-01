@@ -89,6 +89,10 @@ describe('BenchNoBox (#4350)', () => {
 
     expect(await screen.findByText('Open parcel 123456789?')).toBeInTheDocument();
     expect(onOpenParcel).not.toHaveBeenCalled();
+    // The prompt ignores a press in its first 400 ms, so a scanner's trailing Enter cannot open it.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 450));
+    });
     await userEvent.click(screen.getByRole('button', { name: /^Open/ }));
     expect(onOpenParcel).toHaveBeenCalledWith('w1');
   });

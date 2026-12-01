@@ -13,7 +13,10 @@ import {
 } from '../../../test/test-utils';
 import { BenchReachabilityContext } from '../hooks/bench-reachability-context';
 import type { BenchConnectivity } from '../hooks/use-bench-reachability';
+import { getMessages } from '../../../shared/i18n';
 import { BenchTopbarStatus } from './bench-topbar-status';
+
+const connectivityCopy = getMessages('bench').connectivity.connectivity;
 
 const USER = {
   id: 'u1',
@@ -68,12 +71,13 @@ describe('BenchTopbarStatus (#4342)', () => {
   });
 
   it.each([
-    ['ok', 'All working'],
-    ['link-down', 'No network · paused'],
-    ['server-unreachable', 'System not answering · scans paused'],
+    ['ok', connectivityCopy.ok.label],
+    ['link-down', connectivityCopy.linkDown.label],
+    ['server-unreachable', connectivityCopy.serverUnreachable.label],
   ] as const)('reads the shared reachability state %s', (state, label) => {
     mount(true, state);
     expect(screen.getByTestId('bench-connectivity')).toHaveAttribute('data-connectivity', state);
-    expect(screen.getByText(label)).toBeInTheDocument();
+    // The label and its phone short form are both in the DOM; CSS shows one.
+    expect(screen.getByTestId('bench-connectivity')).toHaveTextContent(label);
   });
 });

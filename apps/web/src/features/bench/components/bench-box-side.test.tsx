@@ -51,7 +51,7 @@ describe('BenchBoxSide (#4349)', () => {
   it('should show the packed total over the required total', () => {
     mount([line(), line({ workLineId: 'wl-2', name: 'Plate', requiredQuantity: 4, verifiedQuantity: 0 })]);
 
-    expect(screen.getByText(/1\s*\/\s*6/)).toBeInTheDocument();
+    expect(screen.getByTestId('bench-box-count').textContent).toMatch(/1\s*\/\s*6/);
   });
 
   it('should confirm a line by hand while the box can take units', async () => {

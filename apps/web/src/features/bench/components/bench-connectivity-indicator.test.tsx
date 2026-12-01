@@ -10,6 +10,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { getMessages } from '../../../shared/i18n';
 import { BenchConnectivityIndicator } from './bench-connectivity-indicator';
 import { BenchReachabilityContext } from '../hooks/bench-reachability-context';
 import type { BenchConnectivity } from '../hooks/use-bench-reachability';
@@ -34,7 +35,10 @@ describe('the connectivity readout (#3422, on #3407\'s decision)', () => {
     mount();
 
     expect(screen.getByTestId('bench-connectivity')).toHaveAttribute('data-connectivity', 'ok');
-    expect(screen.getByText('All working')).toBeInTheDocument();
+    // The label and its phone short form are both in the DOM; CSS shows one.
+    expect(screen.getByTestId('bench-connectivity')).toHaveTextContent(
+      getMessages('bench').connectivity.connectivity.ok.label
+    );
   });
 
   it('never says the scanner is broken, because nothing here can know that', () => {

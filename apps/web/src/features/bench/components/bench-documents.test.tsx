@@ -5,6 +5,7 @@
  * not block anything, and a label this bench cannot do anything about must not
  * offer a control that cannot succeed.
  */
+import type { ReactElement } from 'react';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -23,7 +24,19 @@ import type {
   BenchParcelRoute,
   BenchSalesDocument,
 } from '../api/bench-parcel.types';
+import { getMessages } from '../../../shared/i18n';
+import { BenchOpenBoxProvider, useBenchStageAnswer } from '../hooks/bench-open-box-context';
 import { BenchDocumentsPanel } from './bench-documents';
+
+const benchCopy = getMessages('bench');
+
+/** A failed print is said in the stage's answer row; this stands in for the row. */
+function StageAnswerProbe(): ReactElement {
+  const [answer] = useBenchStageAnswer();
+  return (
+    <p data-testid="stage-answer">{answer === null ? '' : `${answer.title} ${answer.sub ?? ''}`}</p>
+  );
+}
 
 const PACKER = {
   id: 'user_packer',
@@ -111,7 +124,10 @@ function mount(
   return {
     apiClient,
     ...renderWithProviders(
-      <BenchDocumentsPanel workId="w-1" unitsPacked={6} closed={closed} route={parcelRoute} />,
+      <BenchOpenBoxProvider>
+        <BenchDocumentsPanel workId="w-1" unitsPacked={6} closed={closed} route={parcelRoute} />
+        <StageAnswerProbe />
+      </BenchOpenBoxProvider>,
       {
         apiClient,
         ...(plugins === undefined ? {} : { plugins }),
@@ -207,8 +223,9 @@ describe('BenchDocumentsPanel (#2418)', () => {
     mount({ label: failedLabel() }, CLOSED);
 
     const card = await screen.findByTestId('label-card-bench');
-    expect(within(card).getByText('Packed, but no label')).toBeInTheDocument();
-    expect(within(card).getByText(/It cannot be retried from this bench/i)).toBeInTheDocument();
+    const cardCopy = getMessages('shipments').labelCard.bench;
+    expect(within(card).getByText(cardCopy.failedClosed)).toBeInTheDocument();
+    expect(within(card).getByText(cardCopy.failedFine)).toBeInTheDocument();
     // NO control on this arm, ever: buying a label needs the address and the
     // measurements, which are not on this screen.
     expect(within(card).queryByRole('button')).toBeNull();
@@ -596,10 +613,14 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
         button.click();
       });
 
-      expect(
-        await screen.findByText('This invoice has no printable version. Send the box without it.')
-      ).toBeInTheDocument();
-      expect(screen.queryByText(/did not print/i)).toBeNull();
+      await waitFor(() => {
+        expect(screen.getByTestId('stage-answer')).toHaveTextContent(
+          benchCopy.parcel.documents.printNotAvailable
+        );
+      });
+      expect(screen.getByTestId('stage-answer')).not.toHaveTextContent(
+        benchCopy.stage.answer.printFailedTitle
+      );
     });
 
     it('should still say it did not print for any other failure', async () => {
@@ -611,7 +632,11 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
         button.click();
       });
 
-      expect(await screen.findByText(/did not print/i)).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByTestId('stage-answer')).toHaveTextContent(
+          benchCopy.stage.answer.printFailedTitle
+        );
+      });
     });
   });
 
