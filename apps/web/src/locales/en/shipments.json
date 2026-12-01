@@ -109,14 +109,14 @@
       "shopState": "{shop} prepares the label for this parcel. Pack and close the box as usual.",
       "shopStateNoName": "The shop prepares the label for this parcel. Pack and close the box as usual.",
       "title": "Label",
-      "unknownFine": "Ship the parcel and mention it to the office.",
+      "unknownFine": "Ship the parcel.",
       "unknownState": "This screen cannot show this label",
       "unmappedFine": "No carrier is set for this shipping method yet. Pack and close the box as usual - dispatch sees this parcel.",
       "unmappedState": "Dispatch takes care of the label.",
       "voidedConfirmed": "The old label is void and no new one was bought",
-      "voidedConfirmedFine": "Do not stick the old label on the parcel. Tell the office - a new label must be bought.",
+      "voidedConfirmedFine": "Do not stick the old label on the parcel. The new label will appear here once it is bought.",
       "voidedDoubt": "The old label may already be void and no new one was bought",
-      "voidedDoubtFine": "The carrier did not confirm it voided the old label, so do not use it - do not stick it on. Tell the office."
+      "voidedDoubtFine": "The carrier did not confirm it voided the old label, so do not use it - do not stick it on. The new label will appear here once it is bought."
     },
     "callout": {
       "buying": "Generating the label in {carrier}. The page refreshes by itself.",
