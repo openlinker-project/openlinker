@@ -67,7 +67,7 @@ describe('BenchOfficeNotes', () => {
       />
     );
 
-    expect(screen.getByText(`today ${formatAbsoluteTime(TODAY)}`)).toBeInTheDocument();
+    expect(screen.getByText(formatAbsoluteTime(TODAY))).toBeInTheDocument();
     expect(screen.getByText(`yesterday ${formatAbsoluteTime(YESTERDAY)}`)).toBeInTheDocument();
   });
 
@@ -129,7 +129,7 @@ describe('BenchOfficeNotes', () => {
     render(<BenchOfficeNotes notes={[note({ id: 'n1', createdAt: TODAY })]} />);
 
     expect(
-      screen.getByText(`Office note · marta.nowak · today ${formatAbsoluteTime(TODAY)}`)
+      screen.getByText(`Office note · marta.nowak · ${formatAbsoluteTime(TODAY)}`)
     ).toBeInTheDocument();
     expect(screen.getByText('Put the paper invoice under the flap.')).toBeInTheDocument();
     expect(screen.queryByText(/Notes from the office/)).not.toBeInTheDocument();

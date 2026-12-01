@@ -437,7 +437,7 @@
     "officeNotes": {
       "singleTitle": "Notatka biura · {author} · {time}",
       "title": "Notatki z biura ({count})",
-      "today": "dziś {time}",
+      "today": "{time}",
       "yesterday": "wczoraj {time}"
     },
     "preview": {

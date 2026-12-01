@@ -33,13 +33,20 @@ export const GLOW_START_SPOTS: GlowSpots = [
 ];
 
 /**
- * Where the light settles when the pack bench's box closes (#4344): the main
- * orb drifts in behind the finished parcel. Inside the same band as every other
- * spot.
+ * The pack bench's own two resting places, copied from the mock (#4344): the
+ * light lies where the packing happens while a parcel is open, and drifts in
+ * behind the finished parcel once its box closes. Deliberately not clamped to
+ * the 14-86% band - the second orb sits at the very bottom edge in the mock
+ * and only its upper part shows, which is the look being matched.
  */
+export const GLOW_BENCH_SPOTS: GlowSpots = [
+  { x: 40, y: 20 },
+  { x: 92, y: 96 },
+];
+
 export const GLOW_CLOSED_SPOTS: GlowSpots = [
   { x: 46, y: 30 },
-  { x: 80, y: 86 },
+  { x: 80, y: 104 },
 ];
 
 const clamp = (value: number): number => Math.min(GLOW_SPOT_MAX, Math.max(GLOW_SPOT_MIN, value));

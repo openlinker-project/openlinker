@@ -19,7 +19,7 @@ describe('describeBenchNoteTime', () => {
   it('should say today with the clock time when the note is from earlier today', () => {
     const iso = local(30, 12, 40);
     expect(describeBenchNoteTime(iso, now)).toEqual({
-      label: `today ${formatAbsoluteTime(iso)}`,
+      label: formatAbsoluteTime(iso),
       full: formatDateTime(iso),
     });
   });

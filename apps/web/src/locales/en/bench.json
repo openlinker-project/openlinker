@@ -429,7 +429,7 @@
     "officeNotes": {
       "singleTitle": "Office note · {author} · {time}",
       "title": "Notes from the office ({count})",
-      "today": "today {time}",
+      "today": "{time}",
       "yesterday": "yesterday {time}"
     },
     "preview": {

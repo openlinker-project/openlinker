@@ -44,6 +44,7 @@ import {
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
+  GLOW_BENCH_SPOTS,
   GLOW_CLOSED_SPOTS,
   GLOW_START_SPOTS,
   pickGlowSpots,
@@ -162,7 +163,10 @@ function GlowOrb({
   );
 }
 
-export function DashboardGlow({ closed = false }: { closed?: boolean } = {}): ReactElement {
+export function DashboardGlow({ closed }: { closed?: boolean } = {}): ReactElement {
+  // `closed` is only passed by the pack bench, whose light rests in fixed places
+  // instead of wandering on every page change.
+  const bench = closed !== undefined;
   const still = useReducedMotionConfig() ?? false;
   const [enabled] = useBackgroundGlow();
   const { pathname } = useLocation();
@@ -188,7 +192,7 @@ export function DashboardGlow({ closed = false }: { closed?: boolean } = {}): Re
         'dashboard-glow',
         still ? 'dashboard-glow--still' : '',
         enabled ? '' : 'dashboard-glow--off',
-        closed ? 'is-closed' : '',
+        closed === true ? 'is-closed' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -199,7 +203,7 @@ export function DashboardGlow({ closed = false }: { closed?: boolean } = {}): Re
         <GlowOrb
           key={orb.key}
           orb={orb}
-          spot={(closed ? GLOW_CLOSED_SPOTS : spots)[index]}
+          spot={(bench ? (closed ? GLOW_CLOSED_SPOTS : GLOW_BENCH_SPOTS) : spots)[index]}
           still={still}
           breath={breath}
           pointer={pointer}

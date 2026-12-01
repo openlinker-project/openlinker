@@ -47145,7 +47145,6 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 .bench-order .bench-qmeta { flex: none; }
 .bench-center .bench-stage { background: transparent; box-shadow: none; border-radius: 0; padding: 8px 4px 0; }
 .bench-center .bench-scan { border-top: 1px solid var(--border-subtle); }
-.bench-center .bench-plinth { background: color-mix(in oklab, var(--bg-surface) 70%, transparent); box-shadow: none; }
 .bench-scan__type { display: grid; flex: 1 1 auto; min-width: 0; }
 .bench-code-k { color: var(--text-muted); }
 @media (hover: none), (pointer: coarse) {
@@ -47193,8 +47192,8 @@ html .bench-codebox input::placeholder { font: 400 14px var(--font-sans); letter
 }
 
 :root[data-theme='dark'] .bench-plinth {
-  background: oklch(28% 0.01 270);
-  box-shadow: none;
+  /* The mock keeps the photo on a light mat in dark too, multiplied in. */
+  background: oklch(92% 0.004 260);
 }
 
 .bench-plinth img,
@@ -47203,10 +47202,6 @@ html .bench-codebox input::placeholder { font: 400 14px var(--font-sans); letter
   height: 86%;
   object-fit: contain;
   mix-blend-mode: multiply;
-}
-
-:root[data-theme='dark'] .bench-plinth img {
-  mix-blend-mode: normal;
 }
 
 .bench-plinth__img--empty {
@@ -47864,7 +47859,7 @@ button.bench-set__auto { height: auto !important; white-space: normal; }
 
 .bench-dialog__head { display: flex; justify-content: space-between; align-items: center; }
 .bench-dialog__head h2 { margin: 0; font-size: 20px; }
-.bench-dlg-msg { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--bg-surface-muted); font-size: 13px; margin: 0; }
+.bench-dlg-msg { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--bg-surface-muted); font-size: 13px; margin: 13px 0; /* the mock leaves the paragraph's default 1em margin, which is the dialog's breathing room */ }
 .bench-dlg-msg--err { background: var(--status-error-soft); color: var(--status-error-fg); }
 .bench-confirm-list { display: grid; gap: 8px; margin: 8px 0; }
 :root[data-theme='dark'] .bench-notes .bench-buyer-note .button { background: #fff !important; color: oklch(22% 0.01 260) !important; }
@@ -47898,3 +47893,10 @@ button.bench-set__auto { height: auto !important; white-space: normal; }
 
 /* A closed box shows its papers in the stage; the mock has no box list under it. The panel stays mounted: it owns Change size. */
 .bench-inline-box.is-closed { display: none; }
+
+/* The mock's bench search is a fixed 306px box; the shell's grows to 420px when
+   the right-hand group is short (a viewer has almost nothing there). */
+.shell--bench .shell-topbar__search {
+  flex: 0 1 306px;
+  max-width: 306px;
+}

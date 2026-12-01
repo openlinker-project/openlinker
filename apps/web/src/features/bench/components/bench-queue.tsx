@@ -162,16 +162,24 @@ export function BenchQueue({
   const { toPack, doNotPack } = useMemo(() => groupBenchWork(works), [works]);
   const matches = (rows: readonly BenchWork[]): BenchWork[] =>
     rows.filter((work) => matchesBenchSearch(work, search)).sort(compareQueueOrder);
+  // Staff see everyone's assigned parcels; the mock lists their own first and
+  // only then the others', each group in due order.
+  const ownFirst = (rows: BenchWork[]): BenchWork[] => [
+    ...rows.filter((work) => work.assignmentState === 'mine'),
+    ...rows.filter((work) => work.assignmentState !== 'mine'),
+  ];
 
   const mineRows = useMemo(
     () =>
-      matches(
-        toPack.filter(
-          (work) =>
-            (staff
-              ? work.assignmentState === 'mine' || work.assignmentState === 'assigned-other'
-              : work.assignmentState === 'mine') &&
-            (person === null || work.assignedToUserId === person)
+      ownFirst(
+        matches(
+          toPack.filter(
+            (work) =>
+              (staff
+                ? work.assignmentState === 'mine' || work.assignmentState === 'assigned-other'
+                : work.assignmentState === 'mine') &&
+              (person === null || work.assignedToUserId === person)
+          )
         )
       ),
     [toPack, search, staff, person]
