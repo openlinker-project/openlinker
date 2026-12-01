@@ -15,7 +15,8 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { useIsAdmin, usePermission } from '../../../shared/auth/use-permission';
-import { usePlatform } from '../../../shared/plugins';
+import { usePlatform, usePlatforms } from '../../../shared/plugins';
+import { benchChipChannel } from '../lib/bench-chip-channel';
 import { PlatformChip } from '../../../shared/ui';
 import { ConnectionChip, useConnectionsQuery } from '../../connections';
 import { ShippingNoticeList } from '../../orders';
@@ -150,6 +151,7 @@ export function BenchClosed({
   const card = documents === undefined ? null : describeBenchDocumentCard(documents);
   const completed = parcel.completedAt !== null;
   const salesDoc = documents?.document ?? null;
+  const platforms = usePlatforms();
   const documentPlatform = usePlatform(
     card?.kind === 'receipt-made' ? (card.platformType ?? undefined) : (salesDoc?.platformType ?? undefined)
   );
@@ -254,8 +256,8 @@ export function BenchClosed({
         connectionId={docConnectionId}
         name={salesDoc?.connectionName ?? connectionsQuery.data?.find((c) => c.id === docConnectionId)?.name ?? null}
         loading={connectionsQuery.isLoading}
-        channel={{ platformType, label: null }}
-        static={!staff}
+        channel={benchChipChannel(platforms, platformType)}
+        floatReveal
       />
     ) : (
       <PlatformChip platform={platformType} name={documentPlatform?.displayName ?? platformType} />
@@ -532,8 +534,8 @@ export function BenchClosed({
                 <ConnectionChip
                   connectionId={parcel.channel.connectionId}
                   name={parcel.channel.name}
-                  channel={{ platformType: parcel.channel.platformType, label: null }}
-                  static
+                  channel={benchChipChannel(platforms, parcel.channel.platformType)}
+                  floatReveal
                 />
               ) : parcel.route !== null && parcel.route.processorKind === 'omp_fulfilled' ? null : labelChipName !== null ? (
                 <span className={parcel.route?.processorAvailable === false ? 'bench-chip-off' : undefined}>
@@ -541,8 +543,8 @@ export function BenchClosed({
                   <ConnectionChip
                     connectionId={label.carrierConnectionId}
                     name={labelChipName}
-                    channel={{ platformType: label.carrierPlatformType, label: null }}
-                    static
+                    channel={benchChipChannel(platforms, label.carrierPlatformType)}
+                    floatReveal
                   />
                 ) : (
                   <PlatformChip platform={label?.carrierPlatformType ?? null} name={labelChipName} />

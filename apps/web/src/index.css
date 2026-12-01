@@ -47156,8 +47156,12 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 }
 .status-card__link {
   text-decoration: none;
+  /* Quiet at rest whether it is an <a> or a <button>: the global button rule's
+     shadow drew a frame around the buttons only (#4340). The focus ring stays. */
+  box-shadow: none;
 }
-.status-card__link:hover:not(:disabled) {
+.status-card__link:is(:hover, :active):not(:disabled) {
+  background: var(--bg-hover-soft);
   color: var(--text-primary);
 }
 .status-card__link:disabled {
