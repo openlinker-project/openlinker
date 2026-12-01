@@ -46443,6 +46443,10 @@ button.followers-count:focus-visible {
   width: 100%;
   max-width: var(--bench-measure);
   margin-inline: auto;
+  /* Large text sizes (L / XL) give the station body side room that grows with the text, so it
+     breathes as it does at M; zero at S and M (and on a phone, where the text zoom is off). */
+  padding-inline: calc(max(0, var(--ui-zoom) - 1.125) * 96px);
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 12px;
