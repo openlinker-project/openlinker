@@ -24,6 +24,7 @@ import {
   StatusCardBadge,
   type FactRow,
 } from '../../../shared/ui';
+import { LOCKER_TEMPLATE_GABARYT, isLockerTemplate } from '../lib/parcel-templates';
 import { resolveLabelCardState } from '../lib/label-card-state';
 import type {
   LabelCardInput,
@@ -196,7 +197,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
         <>
           {parcel.template === null ? null : (
             <>
-              {copy.facts.size} <b>{parcel.template}</b>
+              {copy.facts.size} <b>{isLockerTemplate(parcel.template) ? LOCKER_TEMPLATE_GABARYT[parcel.template] : parcel.template}</b>
             </>
           )}
           {dims}
@@ -344,7 +345,11 @@ function BenchBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
     if (input.methodLabel !== null) parts.push(input.methodLabel);
     if (input.pickupPoint !== null) parts.push(input.pickupPoint);
     if (input.fromRule) parts.push(b.metaChosenByRule);
-    if (input.parcel?.template != null) parts.push(interpolate(b.metaSize, { size: input.parcel.template }));
+    if (input.parcel?.template != null) parts.push(interpolate(b.metaSize, {
+          size: isLockerTemplate(input.parcel.template)
+            ? LOCKER_TEMPLATE_GABARYT[input.parcel.template]
+            : input.parcel.template,
+        }));
     return parts.length === 0 ? null : parts.join(' · ');
   })();
 
@@ -457,16 +462,9 @@ function BenchBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
       break;
     case 'cancelled':
     case 'doubt':
-      body = (
-        <>
-          <BenchStateLine tone="err">
-            {stage === 'cancelled' ? b.voidedConfirmed : b.voidedDoubt}
-          </BenchStateLine>
-          <p className="status-card__fine">
-            {stage === 'cancelled' ? b.voidedConfirmedFine : b.voidedDoubtFine}
-          </p>
-        </>
-      );
+      // The stage's own slot says what to do about a void label (the mock keeps this card
+      // to its meta line), and a void label is never offered for printing.
+      body = null;
       break;
     case 'outside':
     case 'unknown':

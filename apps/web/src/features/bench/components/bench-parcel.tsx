@@ -1171,7 +1171,7 @@ export function BenchParcelView({
           boxSlot
         )
       ) : boxInColumn ? null : (
-        <div className="bench-inline-box" data-testid="bench-inline-box" ref={inlineBoxRef}>
+        <div className={closed ? 'bench-inline-box is-closed' : 'bench-inline-box'} data-testid="bench-inline-box" ref={inlineBoxRef}>
           <BenchBoxSide
                 workId={workId}
                 lines={parcel.lines}
@@ -1227,7 +1227,7 @@ export function BenchParcelView({
           rather than joining it: two scan fields would be two things the
           scanner listener and `Esc` could focus, and two counts a packer
           could read differently. */}
-      {layout === 'desktop' || !canWrite || blocker !== null || (parcel.sourceChange?.takeOut.length ?? 0) > 0 ? null : (
+      {layout === 'desktop' || (closed && layout === 'tablet') || !canWrite || blocker !== null || (parcel.sourceChange?.takeOut.length ?? 0) > 0 ? null : (
         <BenchScanDock
           packed={totals.verified}
           total={totals.required}

@@ -294,7 +294,7 @@ export function BenchChangeParcelDialog({
           ) : null}
 
           {mode === 'box' || mode === 'weight' ? (
-            <div className="bench-dims">
+            <div className={mode === 'box' ? 'bench-dims' : undefined}>
               {mode === 'box' ? (
                 <>
                   <FormField label={copy.lengthLabel} name="lengthCm" error={errors.lengthCm?.message}>

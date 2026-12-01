@@ -151,9 +151,8 @@ describe('LabelCard, bench variant', () => {
     expect(screen.getByText(/Allegro prepares the label/)).toBeInTheDocument();
   });
 
-  it('should tell the packer not to use a voided label', () => {
+  it('should offer no print for a voided label', () => {
     render(<LabelCard variant="bench" input={bench({ voidOutcome: 'in-doubt' })} />);
-    expect(screen.getByText(/may already be void/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Print' })).toBeNull();
   });
 });

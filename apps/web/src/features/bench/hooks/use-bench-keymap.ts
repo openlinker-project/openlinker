@@ -35,7 +35,13 @@ export function useBenchKeymap(bindings: BenchKeyBindings, enabled: boolean): vo
     const onKey = (event: KeyboardEvent): void => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
       if (isEditableTarget(event.target)) return;
-      if (document.querySelector('[role="dialog"], [role="alertdialog"]') !== null) return;
+      // A closed drawer stays mounted as an aria-hidden dialog; only an open one owns the keys.
+      if (
+        document.querySelector(
+          '[role="dialog"]:not([aria-hidden="true"]), [role="alertdialog"]:not([aria-hidden="true"])'
+        ) !== null
+      )
+        return;
 
       const now = performance.now();
       const fast = now - last < BURST_GAP_MS;

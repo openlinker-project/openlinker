@@ -447,7 +447,7 @@ export function BenchClosed({
           {voided && !voidAcknowledged ? (
             <div className="bench-nolabel" role="alert">
               <b>{copy.noStick}</b>
-              <small>{copy.noStickBody}</small>
+              <small>{voidState === 'confirmed' ? copy.noStickBody : copy.noStickDoubtBody}</small>
               <button
                 type="button"
                 className="bench-btn bench-btn--quiet"
@@ -474,9 +474,9 @@ export function BenchClosed({
               </span>
             </li>
             <li>
-              <Dot tone={label?.state !== 'ready' ? 'warn' : labelPrinted ? 'ok' : 'wait'} />
+              <Dot tone={!labelLive ? 'warn' : labelPrinted ? 'ok' : 'wait'} />
               {copy.labelRow}
-              {labelLive && labelChipName !== null ? (
+              {(labelLive || voided) && labelChipName !== null ? (
                 <PlatformChip platform={null} name={labelChipName} />
               ) : null}
               <span className="bench-list__r">
