@@ -41,6 +41,7 @@ import { useBenchSettings } from '../lib/bench-settings';
 import { describeBenchDocumentCard } from '../lib/bench-sales-document';
 import { BenchCompletionPanel } from './bench-completion-panel';
 import { BenchIcon } from './bench-icons';
+import { prefersMotion } from '../../../shared/ui/prefers-motion';
 
 export interface BenchClosedProps {
   readonly parcel: BenchParcel;
@@ -62,13 +63,48 @@ function Dot({ tone }: { readonly tone: 'ok' | 'wait' | 'warn' | 'off' }): React
   return <i className={`bench-dot bench-dot--${tone}`} />;
 }
 
+// Each flap is one polygon whose hinge is the box's top edge (its first two points). Folded, it
+// hangs flush against the wall (the other two points straight below the hinge); open, it splays
+// outward. Animating the points swings the flap about the hinge, so the box itself never rotates.
+const FLAP_OPEN = {
+  l: 'M20 50 L70 68 L52 84 L4 64 Z',
+  r: 'M120 50 L70 68 L88 84 L136 64 Z',
+} as const;
+const FLAP_FOLDED = {
+  l: 'M20 50 L70 68 L70 84 L20 66 Z',
+  r: 'M120 50 L70 68 L70 84 L120 66 Z',
+} as const;
+
+function CartonFlap({ side, begin }: { readonly side: 'l' | 'r'; readonly begin: string }): ReactElement {
+  const animate = prefersMotion();
+  return (
+    <path
+      className={`bench-carton__flap bench-carton__flap--${side}`}
+      d={animate ? FLAP_FOLDED[side] : FLAP_OPEN[side]}
+    >
+      {animate ? (
+        <animate
+          attributeName="d"
+          begin={begin}
+          dur="520ms"
+          values={`${FLAP_FOLDED[side]};${FLAP_OPEN[side]}`}
+          calcMode="spline"
+          keySplines="0.22 1 0.36 1"
+          keyTimes="0;1"
+          fill="freeze"
+        />
+      ) : null}
+    </path>
+  );
+}
+
 function Carton(): ReactElement {
   return (
     <svg className="bench-carton" viewBox="0 0 140 120" aria-hidden="true">
       <path className="bench-carton__body" d="M20 50 L70 32 L120 50 L120 98 L70 116 L20 98 Z" />
       <path className="bench-carton__body" d="M20 50 L70 68 L120 50 M70 68 L70 116" />
-      <path className="bench-carton__flap bench-carton__flap--l" d="M20 50 L70 68 L52 84 L4 64 Z" />
-      <path className="bench-carton__flap bench-carton__flap--r" d="M120 50 L70 68 L88 84 L136 64 Z" />
+      <CartonFlap side="l" begin="80ms" />
+      <CartonFlap side="r" begin="200ms" />
       <path className="bench-carton__tape" d="M45 41 L95 59" />
     </svg>
   );

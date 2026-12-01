@@ -47443,10 +47443,7 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-closed__sub { margin: 0; color: var(--text-secondary); font-size: 14px; }
 .bench-carton { width: 132px; height: 116px; overflow: visible; }
 .bench-carton path { fill: var(--bg-surface); stroke: var(--text-primary); stroke-width: 1.6; stroke-linejoin: round; }
-.bench-carton__flap { transform-box: fill-box; animation: bench-flap 420ms 80ms var(--bench-ease) both; }
-.bench-carton__flap--l { transform-origin: 100% 0; }
-.bench-carton__flap--r { transform-origin: 0 0; animation-delay: 160ms; }
-.bench-carton__tape { stroke: var(--accent-primary) !important; stroke-width: 3 !important; stroke-dasharray: 60; stroke-dashoffset: 60; animation: bench-tape 260ms 520ms ease-out forwards; }
+.bench-carton__tape { stroke: var(--accent-primary) !important; stroke-width: 3 !important; stroke-dasharray: 60; stroke-dashoffset: 60; animation: bench-tape 260ms 640ms ease-out forwards; }
 .bench-slip { display: grid !important; gap: 6px; width: 220px; padding: 12px 14px !important; border-radius: 10px !important; background: oklch(99.4% 0.004 95) !important; color: oklch(20% 0.01 260) !important; box-shadow: var(--elev-2) !important; text-align: left !important; animation: bench-slip 420ms 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .bench-slip__top { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; }
 .bench-slip__top small { color: oklch(45% 0.01 260); font-size: 11.5px; }
@@ -47514,7 +47511,6 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
   .bench-closed__hero h2 { font-size: 20px; line-height: 1.2; min-height: 3lh; }
 }
 .bench-closeask .bench-carton__tape { animation: none; stroke-dashoffset: 60; }
-@keyframes bench-flap { from { transform: rotate(-58deg); opacity: 0.4; } to { transform: none; opacity: 1; } }
 @keyframes bench-labin { from { opacity: 0; filter: blur(3px); } }.bench-nolabel code { overflow-wrap: anywhere; word-break: break-all; font-size: 12px; }
 
 .bench-steps { display: grid; gap: 8px; padding: 14px; border-radius: 14px; background: var(--bg-surface-muted); }
