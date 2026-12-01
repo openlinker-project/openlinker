@@ -222,11 +222,11 @@ describe('bench under failure (#2421)', () => {
       // reads from. Neither is a spinner: a spinner says "busy", not "your last
       // scan is the thing that is busy".
       expect(await screen.findByTestId('bench-parcel-line-pending')).toHaveTextContent(
-        /sent - waiting for the system/i
+        benchCopy.parcel.inFlight.sent
       );
       await waitFor(() => {
         expect(screen.getByTestId('bench-parcel-announcer').textContent).toMatch(
-          /sent\. Waiting for the system\./i
+          benchCopy.parcel.inFlight.sentAnnouncement.replace('{name}', 'Ceramic mug, matte white, 350 ml')
         );
       });
     });
@@ -771,7 +771,7 @@ describe('bench under failure (#2421)', () => {
       // Read from `textContent` alone: strip every stylesheet and the state is
       // still legible, which is what "signalled by more than colour" means.
       const row = await screen.findByTestId('bench-box-line');
-      expect(row.textContent).toMatch(/sent - waiting for the system/i);
+      expect(row.textContent).toContain(benchCopy.parcel.inFlight.sent);
     });
   });
 });

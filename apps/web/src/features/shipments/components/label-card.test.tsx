@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { getMessages } from '../../../shared/i18n';
 import type { LabelCardInput } from '../lib/label-card-state.types';
 import { LabelCard } from './label-card';
 
@@ -118,8 +119,9 @@ describe('LabelCard, bench variant', () => {
 
   it('should show "printed" with an again link once the label was sent', () => {
     render(<LabelCard variant="bench" input={bench({})} printed onPrint={vi.fn()} />);
-    expect(screen.getByText('printed', { exact: false })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'again' })).toBeInTheDocument();
+    const benchCopy = getMessages('shipments').labelCard.bench;
+    expect(screen.getByText(benchCopy.printed, { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: benchCopy.printAgain })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Print' })).toBeNull();
   });
 

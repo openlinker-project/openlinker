@@ -15,7 +15,10 @@ import {
   renderWithProviders,
 } from '../../../test/test-utils';
 import type { BenchWork, BenchWorkList as BenchWorkListData } from '../api/bench-work.types';
+import { getMessages } from '../../../shared/i18n';
 import { BenchQueue } from './bench-queue';
+
+const queueFooter = getMessages('bench').queue.footer;
 
 function work(over: Partial<BenchWork> = {}): BenchWork {
   return {
@@ -356,11 +359,13 @@ describe('BenchQueue (#4345)', () => {
       },
     });
 
-    await user.click(await screen.findByRole('button', { name: /packed today \(1\)/i }));
+    await user.click(
+      await screen.findByRole('button', { name: queueFooter.todayPacker.replace('{n}', '1') })
+    );
 
     expect(await screen.findByText('OL-4467')).toBeInTheDocument();
     // A packer's log is their own: another packer's parcel is not listed.
     expect(screen.queryByText('OL-4468')).not.toBeInTheDocument();
-    expect(screen.getByText(/only a log/i)).toBeInTheDocument();
+    expect(screen.getByText(queueFooter.logNote)).toBeInTheDocument();
   });
 });

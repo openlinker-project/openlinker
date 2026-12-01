@@ -16,6 +16,7 @@ import { Outlet, RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 
 import { BenchAppLayout } from './bench-app-layout';
+import { getMessages, interpolate } from '../../shared/i18n';
 import { SessionProvider } from '../../shared/auth/session-provider';
 import { useSession } from '../../shared/auth/use-session';
 import type { SessionAdapter } from '../../shared/auth/session-adapter';
@@ -224,9 +225,14 @@ describe('BenchAppLayout (#3653)', () => {
 
       await user.click(await screen.findByTestId('bench-back'));
 
-      expect(await screen.findByText('Leave the bench?')).toBeInTheDocument();
-      expect(screen.getByText(/Parcel OL-4471 stays open\. The 1 of 3 units/)).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Stay' }));
+      expect(await screen.findByText(getMessages('bench').leave.title)).toBeInTheDocument();
+      // Names the parcel and the units already counted, in the catalogue's words.
+      const leaveBody = getMessages('bench').leave.body;
+      expect(document.body).toHaveTextContent('OL-4471');
+      expect(document.body).toHaveTextContent(
+        interpolate(leaveBody.slice(leaveBody.indexOf('{parcel}') + '{parcel}'.length), { verified: 1, total: 3 }).trim()
+      );
+      await user.click(screen.getByRole('button', { name: getMessages('bench').leave.stay }));
       expect(screen.queryByText('Orders page')).not.toBeInTheDocument();
     });
 

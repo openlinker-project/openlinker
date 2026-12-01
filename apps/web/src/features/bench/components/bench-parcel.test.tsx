@@ -1209,7 +1209,7 @@ describe('BenchParcelView (#2418)', () => {
 
       await user.click(await takeBack());
 
-      expect(await screen.findByText(/this bench cannot say why/i)).toBeInTheDocument();
+      expect(await screen.findByText(completionCopy.undoRefusedUnknown)).toBeInTheDocument();
     });
   });
 

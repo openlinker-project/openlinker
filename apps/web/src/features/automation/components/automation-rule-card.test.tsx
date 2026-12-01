@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createAuthenticatedSessionAdapter, createMockApiClient, renderWithProviders } from '../../../test/test-utils';
 import { AutomationRuleCard, type AutomationRuleCardProps } from './automation-rule-card';
 import { testRule, testVocabulary } from './automation-test-fixtures';
+import { getMessages } from '../../../shared/i18n';
 
 function render(props: Partial<AutomationRuleCardProps> = {}) {
   const onToggle = vi.fn();
@@ -83,7 +84,7 @@ describe('AutomationRuleCard', () => {
       vocabulary: testVocabulary({ emitted: { 'return.disposed': false } }),
     });
 
-    expect(screen.getByText(/does not happen yet/)).toBeInTheDocument();
+    expect(screen.getByText(getMessages('automation').index.soonNote)).toBeInTheDocument();
   });
 
   it('should show the money badge and the last run', () => {

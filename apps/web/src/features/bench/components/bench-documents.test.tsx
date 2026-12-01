@@ -532,7 +532,7 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
     mount(withDocument(receiptDoc({ status: 'failed', failureMode: 'in-doubt', artefacts: null })));
 
     expect(await screen.findByText('Receipt not confirmed')).toBeInTheDocument();
-    expect(screen.getByText(/does not know whether this receipt was issued/)).toBeInTheDocument();
+    expect(screen.getByText(getMessages('sales-documents').documentCard.bench.doubtReceiptFine)).toBeInTheDocument();
     expect(screen.queryByText(/failed to register/)).toBeNull();
   });
 

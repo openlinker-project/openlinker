@@ -121,9 +121,10 @@ describe('AutomationComposerDialog', () => {
     renderComposerWith(api());
 
     await screen.findByLabelText(`${COPY.thenLabel} 1`);
+    const actions = getMessages('automation').actions;
     expect(stepOptions()).toEqual([
-      'Tell the marketplace',
-      `Generate a shipping label${COPY.notWorkingSuffix}`,
+      actions['relay-status-to-source'],
+      `${actions['dispatch-shipment']}${COPY.notWorkingSuffix}`,
     ]);
   });
 
@@ -131,7 +132,7 @@ describe('AutomationComposerDialog', () => {
     renderComposerWith(api(), { trigger: 'return.received' });
 
     await screen.findByLabelText(`${COPY.thenLabel} 1`);
-    expect(stepOptions()).toEqual(['Send an email']);
+    expect(stepOptions()).toEqual([getMessages('automation').actions['send-email']]);
   });
 
   it('should offer only the condition fields legal for the trigger', async () => {

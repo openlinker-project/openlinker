@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createMockApiClient, renderWithProviders, sampleConnection } from '../../../test/test-utils';
 import { AutomationDryRunPanel } from './automation-dry-run-panel';
 import type { AutomationDryRunResult } from '../api/automation.types';
+import { getMessages } from '../../../shared/i18n';
 
 const RESULT: AutomationDryRunResult = {
   trigger: 'order.packed',
@@ -159,7 +160,7 @@ describe('AutomationDryRunPanel', () => {
   it('should show the hold-reason note only while that condition reads unknown', () => {
     const traces = [{ field: 'holdReason', condition: { field: 'holdReason', op: 'eq', value: 'operator' }, outcome: 'unknown' as const }];
     render({ result: { ...RESULT, verdicts: [{ ...RESULT.verdicts[0], conditionTraces: traces }] } });
-    expect(screen.getByText(/does not read the hold reason from the order yet/)).toBeInTheDocument();
+    expect(screen.getByText(getMessages('automation').dryRun.holdNote)).toBeInTheDocument();
   });
 
   it('should show the source connection among the facts', async () => {
@@ -179,6 +180,6 @@ describe('AutomationDryRunPanel', () => {
 
   it('should use the paid-step intro only when a test is required', () => {
     render({ needsTest: true });
-    expect(screen.getByText(/saves only after a test/)).toBeInTheDocument();
+    expect(screen.getByText(getMessages('automation').dryRun.introMoney)).toBeInTheDocument();
   });
 });

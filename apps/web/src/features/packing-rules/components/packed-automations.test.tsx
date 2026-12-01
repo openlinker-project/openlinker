@@ -8,6 +8,7 @@ import type { Connection } from '../../connections';
 import { createAuthenticatedSessionAdapter, createMockApiClient, renderWithProviders } from '../../../test/test-utils';
 import { PackedAutomations } from './packed-automations';
 import type { PackingRulesContext } from './packing-rules';
+import { getMessages } from '../../../shared/i18n';
 
 function rule(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -111,7 +112,7 @@ describe('PackedAutomations', () => {
   it('should say nothing happens when there is no rule', async () => {
     setup([], false);
 
-    expect(await screen.findByText(/Nothing\. The channel is told/)).toBeInTheDocument();
+    expect(await screen.findByText(getMessages('packing-rules').packed.empty)).toBeInTheDocument();
   });
 
   it('should warn about a second label for an active dispatch rule while labels are bought at acceptance', async () => {

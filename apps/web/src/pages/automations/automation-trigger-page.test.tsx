@@ -13,6 +13,7 @@ import {
 import { PermissionValues } from '../../shared/auth/session.types';
 import { testRule, testVocabulary } from '../../features/automation/components/automation-test-fixtures';
 import { AutomationTriggerPage } from './automation-trigger-page';
+import { getMessages } from '../../shared/i18n';
 
 const NO_RUNS = { runs: [], limit: 20, hasMore: false, recordingAvailable: true, note: null };
 
@@ -83,7 +84,7 @@ describe('AutomationTriggerPage', () => {
   it('should say an unemitted event does not happen yet', async () => {
     render('/automations/return.disposed', { emitted: false });
 
-    expect(await screen.findAllByText(/does not happen yet/)).not.toHaveLength(0);
+    expect(await screen.findAllByText(getMessages('automation').index.soonNote)).not.toHaveLength(0);
   });
 
   it('should answer an unknown event with a page and fetch nothing', async () => {

@@ -158,8 +158,9 @@ describe('BenchClosed task rows (#4357)', () => {
   it('should replace the document row with the priceless slip row for a gift order', async () => {
     mount(parcel({ isGiftOrder: true }), documents({ slip: { state: 'ready' } }));
 
-    expect(await screen.findByText(/Packing slip without prices/i)).toBeInTheDocument();
-    expect(screen.getByText(/it is a gift/i)).toBeInTheDocument();
+    // The slip is named by the title and by its own task row.
+    expect(await screen.findByText(closedCopy.slipRow)).toBeInTheDocument();
+    expect(screen.getByText(closedCopy.giftNoDoc)).toBeInTheDocument();
     expect(screen.queryByText('PAR/16243')).toBeNull();
   });
 

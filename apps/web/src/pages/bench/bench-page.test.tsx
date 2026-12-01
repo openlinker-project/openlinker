@@ -18,6 +18,7 @@ import {
 } from '../../test/test-utils';
 import { createNoopSessionAdapter } from '../../shared/auth/noop-session-adapter';
 
+import { getMessages } from '../../shared/i18n';
 import { BenchPage } from './bench-page';
 
 function stubWidth(width: number): void {
@@ -249,7 +250,7 @@ describe('BenchPage access (#4360)', () => {
     });
 
     expect(await screen.findByTestId('bench-no-access')).toBeInTheDocument();
-    expect(screen.getByText(/packers, operators and administrators/i)).toBeInTheDocument();
+    expect(screen.getByText(getMessages('bench').stage.noAccess.body)).toBeInTheDocument();
     expect(listWork).not.toHaveBeenCalled();
   });
 

@@ -1168,7 +1168,7 @@ describe('SalesDocumentPanel — asynchronous registration (#2527)', () => {
     });
 
     expect(
-      await screen.findByText(/going to the online till/),
+      await screen.findByText(cardCallout.issuingReceipt),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Register receipt' })).toBeNull();
   });
@@ -1276,7 +1276,7 @@ describe('SalesDocumentPanel — header agrees with body (#2527)', () => {
       ...adminSession,
     });
 
-    expect(await screen.findByText(/going to the online till/)).toBeInTheDocument();
+    expect(await screen.findByText(cardCallout.issuingReceipt)).toBeInTheDocument();
   });
 
   it('should still report a request that stopped before any record existed', async () => {
@@ -1530,7 +1530,7 @@ describe('SalesDocumentPanel - provider failure details (#3843)', () => {
       }),
     );
 
-    expect(await screen.findByText(/Operators can see the details/)).toBeInTheDocument();
+    expect(await screen.findByText(cardCallout.hidden)).toBeInTheDocument();
     expect(screen.queryByTestId('fiscal-failure-details')).toBeNull();
     expect(screen.queryByText('83')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
