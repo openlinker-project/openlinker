@@ -47161,13 +47161,28 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 .bench-sku { font-size: 12.5px; color: var(--text-muted); }
 .bench-tiles { display: flex; align-items: center; gap: 16px; margin-top: 6px; }
 .bench-tiles__row { display: flex; gap: 10px; flex-wrap: wrap; }
-.bench-tiles__row i { width: 56px; height: 56px; border-radius: 12px; background: var(--bg-surface); box-shadow: inset 0 0 0 1.5px var(--border-strong), 0 3px 0 var(--border-default); transition: all 220ms var(--bench-ease); }
-.bench-tiles__row i.on { background: var(--ink); box-shadow: 0 1px 0 var(--ink); transform: translateY(2px); animation: bench-press 220ms var(--bench-ease); }
-.bench-tiles__row i.wait { box-shadow: inset 0 0 0 1.5px var(--text-secondary), 0 3px 0 var(--border-default); background: repeating-linear-gradient(135deg, var(--bg-surface) 0 6px, var(--bg-surface-muted) 6px 12px); animation: bench-breathe 900ms ease-in-out infinite; }
+/* A tile is a button (its hover card opens on focus and tap too), so this block resets the global
+   button box first; every state then sets its own background and shadow, which also outranks the
+   global button hover and focus rules. */
+.bench-tiles__row .bench-tile { display: grid; place-items: center; flex: none; width: 56px; height: 56px; min-width: 0; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 12px; color: #fff; font: inherit; cursor: pointer; background: var(--bg-surface); box-shadow: inset 0 0 0 1.5px var(--border-strong), 0 3px 0 var(--border-default); transition: background 220ms var(--bench-ease), box-shadow 120ms var(--bench-ease), transform 120ms var(--bench-ease); }
+.bench-tiles__row .bench-tile.on { background: var(--ink); box-shadow: 0 1px 0 var(--ink); transform: translateY(2px); animation: bench-press 220ms var(--bench-ease); }
+.bench-tiles__row .bench-tile.wait { box-shadow: inset 0 0 0 1.5px var(--text-secondary), 0 3px 0 var(--border-default); background: repeating-linear-gradient(135deg, var(--bg-surface) 0 6px, var(--bg-surface-muted) 6px 12px); animation: bench-breathe 900ms ease-in-out infinite; }
 /* Meaning without a legend: counted = dark with a check, next = accent ring, later = dashed. */
-.bench-tiles__row i { display: grid; place-items: center; color: #fff; }
-.bench-tiles__row i:not(.on):not(.wait):not(.next) { background: transparent; box-shadow: none; outline: 1.5px dashed var(--border-strong); outline-offset: -1.5px; }
-.bench-tiles__row i.next { background: var(--bg-surface); box-shadow: inset 0 0 0 2px var(--accent-primary), 0 0 0 4px color-mix(in oklab, var(--accent-primary) 22%, transparent); }
+.bench-tiles__row .bench-tile.todo { background: transparent; box-shadow: none; outline: 1.5px dashed var(--border-strong); outline-offset: -1.5px; }
+.bench-tiles__row .bench-tile.next { background: var(--bg-surface); box-shadow: inset 0 0 0 2px var(--accent-primary), 0 0 0 4px color-mix(in oklab, var(--accent-primary) 22%, transparent); }
+/* Hover, and a card open from focus or tap: a soft ring in the tile's own colour, plus a 1px lift where
+   motion is welcome. Box-shadow and transform only, so nothing around the row moves. */
+.bench-tiles__row .bench-tile:is(:hover, [aria-expanded='true']) { box-shadow: inset 0 0 0 1.5px var(--text-secondary), 0 3px 0 var(--border-default), 0 0 0 4px color-mix(in oklab, var(--text-primary) 8%, transparent); }
+.bench-tiles__row .bench-tile.on:is(:hover, [aria-expanded='true']) { background: var(--ink); box-shadow: 0 1px 0 var(--ink), 0 0 0 4px color-mix(in oklab, var(--ink) 16%, transparent); }
+.bench-tiles__row .bench-tile.wait:is(:hover, [aria-expanded='true']) { background: repeating-linear-gradient(135deg, var(--bg-surface) 0 6px, var(--bg-surface-muted) 6px 12px); }
+.bench-tiles__row .bench-tile.todo:is(:hover, [aria-expanded='true']) { background: transparent; box-shadow: 0 0 0 4px color-mix(in oklab, var(--text-primary) 7%, transparent); outline-color: var(--text-secondary); }
+.bench-tiles__row .bench-tile.next:is(:hover, [aria-expanded='true']) { background: var(--bg-surface); box-shadow: inset 0 0 0 2px var(--accent-primary), 0 0 0 4px color-mix(in oklab, var(--accent-primary) 36%, transparent); }
+.bench-tiles__row .bench-tile.bench-tile:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .bench-tiles__row .bench-tile:not(.on):is(:hover, [aria-expanded='true']) { transform: translateY(-1px); }
+  .bench-tiles__row .bench-tile.on:is(:hover, [aria-expanded='true']) { transform: translateY(1px); }
+}
+@media (forced-colors: active) { .bench-tiles__row .bench-tile { border: 1px solid CanvasText; } }
 .bench-tiles__n { font-size: 16px; color: var(--text-secondary); }
 .bench-tiles__n b { font: 600 30px var(--font-mono); color: var(--text-primary); }
 .bench-stage.is-offline .bench-now { opacity: 0.6; }
@@ -47213,7 +47228,7 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 .bench-station--phone .bench-now__name { font-size: 19px; }
 .bench-station--phone .bench-now__meta { gap: 4px 10px; font-size: 13px; }
 .bench-station--phone .bench-now__attr { font-size: 14px; }
-.bench-station--phone .bench-tiles__row i { width: 44px; height: 44px; border-radius: 10px; }
+.bench-station--phone .bench-tiles__row .bench-tile { width: 44px; height: 44px; border-radius: 10px; }
 .bench-station--phone .bench-tiles__n b { font-size: 22px; }
 .bench-station--phone .bench-answer { order: -1; padding: 10px; }
 .bench-station--phone .bench-answer__t b { font-size: 16px; }

@@ -965,9 +965,13 @@
       "title": "Packing steps from the product card"
     },
     "tileDone": "Unit {n} of {q}: scanned",
+    "tileDoneHint": "Nothing more to do with this one.",
     "tileNext": "Unit {n} of {q}: next to scan",
+    "tileNextHint": "Scan the product code or confirm by hand (C).",
     "tileSent": "Unit {n} of {q}: scan sent, waiting for the answer",
+    "tileSentHint": "The answer comes by itself, there is nothing to do.",
     "tileTodo": "Unit {n} of {q}: still to scan",
+    "tileTodoHint": "Its turn comes after the units before it.",
     "unitsAria": "{v} of {q} units"
   },
   "station": {

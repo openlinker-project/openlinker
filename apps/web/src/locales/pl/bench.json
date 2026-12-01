@@ -979,9 +979,13 @@
       "title": "Kroki pakowania z karty produktu"
     },
     "tileDone": "Sztuka {n} z {q}: zeskanowana",
+    "tileDoneHint": "Z tą sztuką nic więcej nie trzeba robić.",
     "tileNext": "Sztuka {n} z {q}: następna do zeskanowania",
+    "tileNextHint": "Zeskanuj kod produktu albo potwierdź ręcznie (C).",
     "tileSent": "Sztuka {n} z {q}: skan wysłany, czekamy na odpowiedź",
+    "tileSentHint": "Odpowiedź przyjdzie sama, nic nie trzeba robić.",
     "tileTodo": "Sztuka {n} z {q}: do zeskanowania",
+    "tileTodoHint": "Przyjdzie na nią kolej po wcześniejszych sztukach.",
     "unitsAria": "{v} z {q} sztuk"
   },
   "station": {

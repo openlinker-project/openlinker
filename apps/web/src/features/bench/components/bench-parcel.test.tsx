@@ -250,6 +250,10 @@ describe('BenchParcelView (#2418)', () => {
         // E4's hand-confirm — one icon-only button per unverified line in the box list, and the
         // fixture has one.
         '',
+        // The unit tiles (one per unit of the line, two in the fixture): each only opens its hover
+        // card explaining the unit, so the explanation is reachable by focus and tap too.
+        '',
+        '',
         // The "cannot find the product" link under the quantity (#4364): a hold, never a close.
         'Cannot find the product? Hold the parcel',
         // The box column's history toggle: a read.
