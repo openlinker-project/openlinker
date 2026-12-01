@@ -1396,6 +1396,21 @@ textarea,
   }
 }
 
+/* The pack bench keeps the same centred block as every other page at >= 2560px: its top bar
+   content and its station line up with the content block's edges instead of stretching edge to
+   edge. Below 2560px nothing changes. Keep the query equal to --layout-max-width. */
+@media (min-width: 2560px) {
+  .shell--bench .shell-topbar {
+    padding-inline: max(16px, calc((calc(100 * var(--ui-vw)) - var(--layout-max-width)) / 2));
+  }
+
+  .shell--bench .bench-station {
+    width: 100%;
+    max-width: var(--layout-max-width);
+    margin-inline: auto;
+  }
+}
+
 .shell-brand {
   display: flex;
   align-items: center;
