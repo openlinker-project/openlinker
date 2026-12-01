@@ -47808,3 +47808,23 @@ button.bench-set__auto { height: auto !important; white-space: normal; }
 .bench-dlg-msg--err { background: var(--status-error-soft); color: var(--status-error-fg); }
 .bench-confirm-list { display: grid; gap: 8px; margin: 8px 0; }
 :root[data-theme='dark'] .bench-notes .bench-buyer-note .button { background: #fff !important; color: oklch(22% 0.01 260) !important; }
+
+/* ── Change size dialog (the mockup's `.b7-dialog` with sizes, dims and notice) ── */
+.dialog__content.bench-change-size { width: min(520px, calc(100vw - 32px)); max-width: none; display: grid; gap: 12px; padding: 20px 22px; background: var(--bg-surface-elevated); border-radius: 16px; box-shadow: var(--elev-3); }
+.bench-change-size .bench-dialog__head { display: flex; justify-content: space-between; align-items: center; }
+.bench-change-size .dialog__title { margin: 0; font-size: 20px; }
+.bench-change-size .dialog__description { margin: 0; font-size: 12.5px; color: var(--text-muted); }
+.bench-change-size__form { gap: 12px; }
+.bench-change-size__modes legend { font-size: 12.5px; font-weight: 400; color: var(--text-muted); }
+.bench-change-size .bench-hseg button[aria-checked='true'] { background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--elev-1); }
+.bench-change-size .bench-hseg button { min-height: 0; }
+.bench-sizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bench-size { position: relative; display: grid; justify-content: start; gap: 4px; justify-items: start; align-content: start; height: auto; min-height: 0; padding: 12px; border-radius: 12px; border: 0; background: var(--bg-surface-muted); box-shadow: none; color: var(--text-primary); text-align: left; cursor: pointer; }
+.bench-size b { font: 600 22px var(--font-mono); }
+.bench-size small { font-size: 12px; color: var(--text-muted); }
+.bench-size em { position: absolute; top: 10px; right: 10px; font-style: normal; font-size: 11px; color: var(--text-muted); }
+.bench-size.is-on { background: var(--ink); color: var(--on-ink); }
+.bench-size.is-on small, .bench-size.is-on em { color: color-mix(in oklab, var(--on-ink) 75%, transparent); }
+.bench-dims { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bench-kiosk { display: flex; gap: 10px; margin: 0; padding: 12px; border-radius: 12px; background: var(--bg-surface-muted); font-size: 13px; font-weight: 400; line-height: 1.5; }
+.bench-kiosk svg { flex: none; margin-top: 2px; }

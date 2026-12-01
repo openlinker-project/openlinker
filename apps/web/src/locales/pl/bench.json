@@ -111,6 +111,7 @@
     },
     "changeSize": {
       "cancelAction": "Zostaw obecną etykietę",
+      "closeAction": "Zamknij",
       "confirmAction": "Anuluj ją i kup nową etykietę",
       "confirmNotice": "Obecna etykieta zostanie anulowana i zostanie kupiona nowa.",
       "confirmNoticeTracking": "Obecna etykieta zostanie anulowana i zostanie kupiona nowa. {tracking}",

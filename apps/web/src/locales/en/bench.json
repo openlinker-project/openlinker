@@ -111,6 +111,7 @@
     },
     "changeSize": {
       "cancelAction": "Keep the current label",
+      "closeAction": "Close",
       "confirmAction": "Cancel it and buy a new label",
       "confirmNotice": "The current label will be cancelled and a new one bought.",
       "confirmNoticeTracking": "The current label will be cancelled and a new one bought. {tracking}",
