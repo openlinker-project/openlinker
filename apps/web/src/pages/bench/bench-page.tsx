@@ -50,10 +50,8 @@
  * @module apps/web/src/pages/bench
  */
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 
-import { useApiClient } from '../../app/api/api-client-provider';
-import { benchQueryKeys } from '../../features/bench/api/bench-work.query-keys';
+import { usePrefetchBenchParcel } from '../../features/bench/hooks/use-prefetch-bench-parcel';
 import { BenchSwapContext, type BenchSwapPhase } from '../../features/bench/hooks/bench-swap-context';
 
 import { BenchBoxSlotContext } from '../../features/bench/hooks/bench-box-slot-context';
@@ -133,8 +131,7 @@ function useParcelSwap(
   openWorkId: string | null,
   commit: (workId: string) => void
 ): { readonly phase: BenchSwapPhase; readonly open: (workId: string) => void } {
-  const queryClient = useQueryClient();
-  const apiClient = useApiClient();
+  const prefetchParcel = usePrefetchBenchParcel();
   const [phase, setPhase] = useState<BenchSwapPhase>(null);
   const timers = useRef<number[]>([]);
   const run = useRef(0);
@@ -178,13 +175,7 @@ function useParcelSwap(
         });
       });
     };
-    void queryClient
-      .prefetchQuery({
-        queryKey: benchQueryKeys.parcel(workId),
-        queryFn: () => apiClient.bench.getParcel(workId),
-        staleTime: 5_000,
-      })
-      .then(settle, settle);
+    void prefetchParcel(workId).then(settle, settle);
     at(t0 + SWAP_SKELETON_AFTER_MS, () => {
       if (loaded) return;
       skeletonShown = true;
