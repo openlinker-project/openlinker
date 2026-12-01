@@ -159,6 +159,30 @@ function calloutText(
   }
 }
 
+/**
+ * A carrier's refusal usually names the field it refused ("receiver.phone <reason>"). When EVERY line of the message
+ * does, it reads as a list of field and reason; anything else is shown exactly as the carrier wrote it.
+ */
+const FIELD_LINE = /^([A-Za-z_][\w[\]]*(?:\.[\w[\]]+)+)[:\s]+(.+)$/;
+
+function CarrierMessage({ message }: { message: string }): ReactElement {
+  const parts = message
+    .split(/\r?\n|;\s+/)
+    .map((part) => part.trim())
+    .filter((part) => part !== '');
+  const parsed = parts.map((part) => FIELD_LINE.exec(part));
+  if (parts.length === 0 || parsed.some((match) => match === null)) return <>{message}</>;
+  return (
+    <ul className="callout__list">
+      {parsed.map((match, index) => (
+        <li key={index}>
+          <code>{match?.[1]}</code> {match?.[2]}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function chip(props: LabelCardProps): ReactNode {
   return props.connection ?? null;
 }
@@ -318,11 +342,13 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
               : `${copy.callout.failedTitle} · ${props.failedAtText}`
           }
         >
-          {!callout.detailVisible
-            ? copy.callout.failedHidden
-            : failure?.carrierMessage != null && failure.carrierMessage.trim() !== ''
-              ? failure.carrierMessage
-              : copy.callout.failedNoText}
+          {!callout.detailVisible ? (
+            copy.callout.failedHidden
+          ) : failure?.carrierMessage != null && failure.carrierMessage.trim() !== '' ? (
+            <CarrierMessage message={failure.carrierMessage} />
+          ) : (
+            copy.callout.failedNoText
+          )}
           {callout.detailVisible && failure?.providerCode ? (
             <span className="callout__ref">
               <code>{failure.providerCode}</code>

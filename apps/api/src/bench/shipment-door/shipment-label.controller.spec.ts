@@ -8,7 +8,7 @@ import { ROLES_KEY } from '../../auth/decorators/roles.decorator';
 import type { AuthenticatedUser } from '../../auth/auth.types';
 import type { IBenchLabelService } from '../application/interfaces/bench-label.service.interface';
 import { LabelShipmentNotFoundError } from '../application/services/bench-label.service';
-import type { ReplaceLabelDto } from './dto/replace-label.dto';
+import type { ReplaceLabelDto } from '../http/dto/replace-label.dto';
 import { ShipmentLabelController } from './shipment-label.controller';
 
 const user = { id: 'user-1' } as AuthenticatedUser;

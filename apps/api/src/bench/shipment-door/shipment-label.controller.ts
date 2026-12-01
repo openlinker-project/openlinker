@@ -6,7 +6,7 @@
  * validation, the refusal union, the outcome union and the lock are one thing. This door is for admin and
  * operator only: a packer reaches a label through the work it is packing, never by a shipment id.
  *
- * @module apps/api/src/bench/http
+ * @module apps/api/src/bench/shipment-door
  */
 import { Body, Controller, HttpStatus, Inject, Param, Post, UnauthorizedException } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
@@ -23,8 +23,8 @@ import {
   BenchLabelShipmentNotFoundError,
   LabelShipmentNotFoundError,
 } from '../application/services/bench-label.service';
-import { BenchReplaceLabelResponseDto } from './dto/bench-documents-response.dto';
-import { ReplaceLabelDto, toReplaceLabelParcel } from './dto/replace-label.dto';
+import { BenchReplaceLabelResponseDto } from '../http/dto/bench-documents-response.dto';
+import { ReplaceLabelDto, toReplaceLabelParcel } from '../http/dto/replace-label.dto';
 
 @ApiBearerAuth()
 @ApiTags('shipments')

@@ -58,7 +58,7 @@ import { BenchRouteResolver } from './application/services/bench-route.resolver'
 import { BenchWorkService } from './application/services/bench-work.service';
 import { BenchDocumentsController } from './http/bench-documents.controller';
 import { BenchLabelController } from './http/bench-label.controller';
-import { ShipmentLabelController } from './http/shipment-label.controller';
+import { ShipmentLabelController } from './shipment-door/shipment-label.controller';
 import { BenchParcelController } from './http/bench-parcel.controller';
 import { BenchWorkController } from './http/bench-work.controller';
 

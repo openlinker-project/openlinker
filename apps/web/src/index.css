@@ -46507,7 +46507,7 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 .shipping-notice__dot--warn { background: var(--status-warning); }
 .shipping-notice__dot--err { background: var(--status-error); }
 .shipping-notice__dot--off { background: var(--border-strong); }
-.shipping-notice code { font-size: 12.5px; color: var(--text-secondary); }
+.shipping-notice code { font-family: var(--font-mono); font-size: 12.5px; color: var(--text-secondary); }
 
 
 /* ==========================================================================

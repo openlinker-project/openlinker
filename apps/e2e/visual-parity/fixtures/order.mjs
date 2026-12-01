@@ -147,6 +147,9 @@ export function docFixtures({ doc = 'receipt', docProv = 'eparagony', ksef = 'ac
       return { ...base, orderOver: { salesDocumentBlockReason: 'missing-tax-rate', salesDocument: salesDocument('fiscal-receipt', { blockReason: 'missing-tax-rate' }), orderSnapshot: { ...snapshot, items: [{ id: 'l1', sku: 'ETUI-XYZ-BLK', name: 'Etui silikonowe XYZ', quantity: 1, price: 29 }] } } };
     case 'none':
       return { ...base, orderOver: { salesDocument: salesDocument(null, { unresolvedReason: 'no-configuration-for-country', blockReason: 'unresolved-routing' }) } };
+    // A record whose status this build does not recognise reads as "unknown document".
+    case 'unknown':
+      return { ...base, invoiceRecord: invoice(docProv, { status: 'unrecognised-status', regulatoryStatus: 'not-applicable', clearanceReference: null }), orderOver: { salesDocument: salesDocument('invoice') } };
     case 'batch':
       return { ...base, orderOver: { salesDocumentBlockReason: 'trigger-model-batched', salesDocument: salesDocument('fiscal-receipt', { blockReason: 'trigger-model-batched' }) } };
     case 'request':

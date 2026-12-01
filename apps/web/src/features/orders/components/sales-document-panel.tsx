@@ -327,6 +327,12 @@ function printOrOpenFiscalDocument(
   }
 }
 
+/** Block reasons the card words itself (it names the product, or says the document is on request): no extra sentence on top. */
+const CARD_WORDED_BLOCKS: ReadonlySet<string> = new Set(['missing-tax-rate', 'trigger-model-manual']);
+
+/** Reasons whose primary action already issues the document, so the manual-override disclosure would only repeat it. */
+const ISSUE_NOW_BLOCKS: ReadonlySet<string> = new Set(['trigger-model-manual', 'trigger-model-batched']);
+
 export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactElement | null {
   const ordersCopy = useMessages('orders');
   const copy = ordersCopy.salesDocumentPanel;
@@ -1589,7 +1595,7 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
             showActions: true,
             blockedItemName: rateLessLines[0]?.name ?? null,
             // A missing VAT rate is worded by the card itself (it names the product); every other reason keeps its sentence.
-            calloutBody: blockCopy && order.salesDocumentBlockReason !== 'missing-tax-rate' ? (
+            calloutBody: blockCopy && !CARD_WORDED_BLOCKS.has(order.salesDocumentBlockReason ?? '') ? (
               <span>
                 <strong>{blockCopy.title}</strong> {blockCopy.body}
                 {setPrimaryTarget ? (
@@ -1699,7 +1705,8 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
               closed by default behind a disclosure, mirroring the mockup
               (whose primary action is fixing routing, not overriding it per
               order) and the existing `routing-disclosure` pattern above. */}
-          {canIssueInvoiceManually || canRegisterReceiptManually ? (
+          {(canIssueInvoiceManually || canRegisterReceiptManually) &&
+          !ISSUE_NOW_BLOCKS.has(order.salesDocumentBlockReason ?? '') ? (
             <details
               className="sales-document-panel__routing-disclosure"
               data-testid="sales-document-why-connection"
