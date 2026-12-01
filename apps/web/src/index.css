@@ -47325,6 +47325,7 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-conns > .bench-fine { margin: 0; line-height: 1.45; }
 .bench-conns .bench-list { background: var(--bg-surface); border-radius: 12px; box-shadow: var(--elev-1); padding: 0 16px; }
 .bench-conns .bench-list__r { white-space: normal; padding-top: 4px; font-size: 12.5px; }
+.bench-box .shipping-notice__list { padding: 0 16px; gap: 0; }
 .bench-box .bench-histbtn { margin-top: 10px; }
 .bench-box .bench-slips { margin-top: 12px; }
 .bench-order__cols .bench-h { margin: 0 0 8px; }
