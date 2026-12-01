@@ -201,7 +201,9 @@ export function BenchQueueRow({
     flags.push(<BenchIcon.Gift key="g" size={13} aria-label={copy.row.gift} />);
   }
   if (work.hasBuyerNote) {
-    flags.push(<BenchIcon.Note key="n" size={13} aria-label={copy.row.note} />);
+    flags.push(
+      <BenchIcon.Note key="n" size={13} aria-label={copy.row.note} data-testid="bench-work-row-buyer-note" />
+    );
   }
   if (work.parcelTotal > 1) {
     flags.push(

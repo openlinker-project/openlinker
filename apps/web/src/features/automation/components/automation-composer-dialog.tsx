@@ -372,6 +372,8 @@ export function AutomationComposerDialog({
           </Button>
           <Button
             type="submit"
+            // The footer sits outside the form (SidePanel pins it), so the button names its form.
+            form={FORM_ID}
             className="auto-btn auto-btn--primary"
             aria-disabled={blocked || pending}
             disabled={pending}

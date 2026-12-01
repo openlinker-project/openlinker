@@ -1595,7 +1595,9 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
             showActions: true,
             blockedItemName: rateLessLines[0]?.name ?? null,
             // A missing VAT rate is worded by the card itself (it names the product); every other reason keeps its sentence.
-            calloutBody: blockCopy && !CARD_WORDED_BLOCKS.has(order.salesDocumentBlockReason ?? '') ? (
+            // ...except a delivery-charge rate block: the card's own sentence says a LINE has no rate, which is false there.
+            calloutBody: blockCopy &&
+              (!CARD_WORDED_BLOCKS.has(order.salesDocumentBlockReason ?? '') || missingRateScope === 'shipping') ? (
               <span>
                 <strong>{blockCopy.title}</strong> {blockCopy.body}
                 {setPrimaryTarget ? (
