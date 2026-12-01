@@ -21,11 +21,18 @@ const DEFAULT_VALUES: LoginFormValues = {
 interface LoginFormProps {
   demoMode?: boolean;
   showTrackingFootnote?: boolean;
+  /**
+   * The bench's lock screen: its own field labels, no placeholders and no
+   * password-reset link, because a shared terminal's sign-in is a plain
+   * username and password (the mockup's `Lock`).
+   */
+  compact?: { readonly username: string; readonly password: string };
 }
 
 export function LoginForm({
   demoMode = false,
   showTrackingFootnote = false,
+  compact,
 }: LoginFormProps): ReactElement {
   const login = useLogin();
   const auth = useMessages('auth');
@@ -49,7 +56,7 @@ export function LoginForm({
   });
 
   return (
-    <form className="form-card guest-form" onSubmit={(event) => void onSubmit(event)} noValidate>
+    <form className={compact ? "form-card guest-form guest-form--bench" : "form-card guest-form"} onSubmit={(event) => void onSubmit(event)} noValidate>
       {demoMode ? (
         <div className="guest-form__demo-bar">
           <strong>🔗 {copy.demoTitle}</strong>
@@ -72,23 +79,23 @@ export function LoginForm({
       ) : null}
 
       <FormField
-        label={copy.username}
+        label={compact?.username ?? copy.username}
         name="username"
         error={form.formState.errors.username?.message}
       >
         <Input
           {...form.register('username')}
-          placeholder={copy.username}
+          placeholder={compact ? undefined : copy.username}
           autoComplete="username"
           invalid={Boolean(form.formState.errors.username)}
         />
       </FormField>
 
-      <FormField label={copy.password} name="password" error={form.formState.errors.password?.message}>
+      <FormField label={compact?.password ?? copy.password} name="password" error={form.formState.errors.password?.message}>
         <Input
           {...form.register('password')}
           type="password"
-          placeholder={copy.passwordPlaceholder}
+          placeholder={compact ? undefined : copy.passwordPlaceholder}
           autoComplete="current-password"
           invalid={Boolean(form.formState.errors.password)}
         />
@@ -98,9 +105,11 @@ export function LoginForm({
         <Button className="guest-form__submit" type="submit" disabled={login.isPending}>
           {login.isPending ? copy.submitting : copy.submit}
         </Button>
-        <Link className="guest-form__secondary" to="/forgot-password">
-          {copy.forgotPassword}
-        </Link>
+        {compact ? null : (
+          <Link className="guest-form__secondary" to="/forgot-password">
+            {copy.forgotPassword}
+          </Link>
+        )}
       </div>
 
       {demoMode ? (

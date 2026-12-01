@@ -32,9 +32,11 @@
       "title": "This bench is locked"
     },
     "signIn": {
-      "attribution": "The next person to finish an open box is the one recorded as having packed it. Check what has already been verified before you take it on.",
+      "attribution": "Whoever finishes the open parcel next is recorded as its packer. Do not pack on someone else’s account.",
       "body": "Use your own account. It works at any bench in this warehouse.",
-      "title": "Sign in to this bench"
+      "passwordLabel": "Password",
+      "title": "Sign in to this bench",
+      "usernameLabel": "Username"
     },
     "stay": "Stay",
     "warning": "You'll be signed out in {seconds}s - tap anywhere to stay signed in.",

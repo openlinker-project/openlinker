@@ -83,6 +83,7 @@ import { ApiError } from '../../../shared/api/api-error';
 import type { BenchParcel, BenchParcelLine } from '../api/bench-parcel.types';
 import { usePermission } from '../../../shared/auth/use-permission';
 import { useBenchInteractive } from '../hooks/use-bench-interactive';
+import { useBenchWelcomeNonce } from '../hooks/bench-welcome-context';
 import { toNoticeRows } from '../lib/bench-notice-rows';
 import { ShippingNoticeList } from '../../orders';
 import { useBenchWorkQuery } from '../hooks/use-bench-work-query';
@@ -237,6 +238,14 @@ export function BenchParcelView({
   const [scannerSeen, setScannerSeen] = useState<string | null>(null);
   const [tape, setTape] = useState<readonly string[]>([]);
   const fieldRef = useRef<HTMLInputElement | null>(null);
+  // The sign-in that ends an idle lock answers in the stage, as the mockup does (#4360).
+  const welcomeNonce = useBenchWelcomeNonce();
+  const identityCopy = useMessages('bench').identity;
+  useEffect(() => {
+    if (welcomeNonce > 0) {
+      setAnswer(makeAnswer('info', 'Check', identityCopy.welcomeBack, identityCopy.welcomeBackSub));
+    }
+  }, [welcomeNonce, identityCopy]);
   const bundleCopy = useMessages('bundles');
 
   /**

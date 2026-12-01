@@ -32,9 +32,11 @@
       "title": "To stanowisko jest zablokowane"
     },
     "signIn": {
-      "attribution": "Osoba, która jako następna zakończy otwartą paczkę, zostanie zapisana jako ta, która ją spakowała. Zanim ją przejmiesz, sprawdź, co już zweryfikowano.",
+      "attribution": "Osoba, która jako następna zakończy otwartą paczkę, zostanie zapisana jako jej pakowacz. Nie pakuj na cudzym koncie.",
       "body": "Użyj własnego konta. Działa na każdym stanowisku w tym magazynie.",
-      "title": "Zaloguj się na tym stanowisku"
+      "passwordLabel": "Hasło",
+      "title": "Zaloguj się na tym stanowisku",
+      "usernameLabel": "Login"
     },
     "stay": "Zostaję",
     "warning": "Wylogowanie za {seconds} s - dotknij dowolnego miejsca, aby sesja pozostała aktywna.",

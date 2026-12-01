@@ -140,10 +140,13 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
   // Never for a packer, and never under the idle lock (anonymous, so `role` is
   // undefined): the session is cleared there and a link out would bounce a
   // half-verified parcel to /login (ADR-089).
-  const staff = role !== undefined && role !== 'packer';
+  // A viewer is turned away by the page, and the mockup's refusal bar is plain: no way-back button.
+  const staff = role === 'admin' || role === 'operator';
   // A viewer is turned away by the page, and the status reads bench data the API refuses it, so the
   // bar carries no status or sound for that role (the mockup's no-access page shows a plain bar).
-  const hasBench = role === undefined || role === 'admin' || role === 'operator' || role === 'packer';
+  // Nobody signed in is the idle lock: the mockup's locked bar is the brand alone.
+  const locked = role === undefined;
+  const hasBench = role === 'admin' || role === 'operator' || role === 'packer';
   const status = hasBench ? <BenchTopbarStatus staff={staff} /> : null;
   const slots = {
     beforeProfile: status,
@@ -154,7 +157,7 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
     // floating column, so there is nothing to open.
     menuIcon: <BenchIcon.Layers size={18} />,
     onOpenMenu:
-      stationLayout === 'tablet' || stationLayout === 'phone'
+      hasBench && (stationLayout === 'tablet' || stationLayout === 'phone')
         ? (): void => {
             setQueueDrawerOpen(true);
           }
@@ -178,15 +181,15 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
     <GiftsGuide variant="bench">
       <BenchSettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} />
       {/* The brand light behind the bench; it settles on a closed parcel. */}
-      <DashboardGlow closed={parcelClosed} />
+      {hasBench ? <DashboardGlow closed={parcelClosed} /> : null}
       <div className="shell shell--no-sidebar shell--bench">
         <div className="shell-main">
           {showSearch ? (
             <CommandPaletteProvider>
-              <ShellTopbar showBrand {...slots} onLogout={handleLogout} />
+              <ShellTopbar showBrand showCrumbs={!locked} {...slots} onLogout={handleLogout} />
             </CommandPaletteProvider>
           ) : (
-            <ShellTopbar showBrand showSearch={false} {...slots} onLogout={handleLogout} />
+            <ShellTopbar showBrand showSearch={false} showCrumbs={!locked} {...slots} onLogout={handleLogout} />
           )}
           <main className="shell-content shell-content--flush">{children}</main>
         </div>

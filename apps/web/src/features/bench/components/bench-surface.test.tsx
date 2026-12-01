@@ -286,7 +286,7 @@ describe('BenchSurface (#2413)', () => {
     expect(within(overlay).getByTestId('bench-attribution-notice')).toHaveTextContent(
       benchIdentityCopy.signIn.attribution
     );
-    expect(benchIdentityCopy.signIn.attribution).toMatch(/recorded as having packed it/);
+    expect(benchIdentityCopy.signIn.attribution).toMatch(/recorded as its packer/);
   });
 
   it('A3 — locking discards no progress', async () => {
