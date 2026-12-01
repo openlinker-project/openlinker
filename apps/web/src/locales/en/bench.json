@@ -959,6 +959,10 @@
       "stepLogged": "Step: {text}",
       "title": "Packing steps from the product card"
     },
+    "tileDone": "Packed {n} of {q}",
+    "tileNext": "Next to pack",
+    "tileSent": "Scan sent, waiting for the answer",
+    "tileTodo": "To pack",
     "unitsAria": "{v} of {q} units"
   },
   "station": {

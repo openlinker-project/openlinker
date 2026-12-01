@@ -47070,6 +47070,10 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 .bench-tiles__row i { width: 56px; height: 56px; border-radius: 12px; background: var(--bg-surface); box-shadow: inset 0 0 0 1.5px var(--border-strong), 0 3px 0 var(--border-default); transition: all 220ms var(--bench-ease); }
 .bench-tiles__row i.on { background: var(--ink); box-shadow: 0 1px 0 var(--ink); transform: translateY(2px); animation: bench-press 220ms var(--bench-ease); }
 .bench-tiles__row i.wait { box-shadow: inset 0 0 0 1.5px var(--text-secondary), 0 3px 0 var(--border-default); background: repeating-linear-gradient(135deg, var(--bg-surface) 0 6px, var(--bg-surface-muted) 6px 12px); animation: bench-breathe 900ms ease-in-out infinite; }
+/* Meaning without a legend: counted = dark with a check, next = accent ring, later = dashed. */
+.bench-tiles__row i { display: grid; place-items: center; color: #fff; }
+.bench-tiles__row i:not(.on):not(.wait):not(.next) { background: transparent; box-shadow: none; outline: 1.5px dashed var(--border-strong); outline-offset: -1.5px; }
+.bench-tiles__row i.next { background: var(--bg-surface); box-shadow: inset 0 0 0 2px var(--accent-primary), 0 0 0 4px color-mix(in oklab, var(--accent-primary) 22%, transparent); }
 .bench-tiles__n { font-size: 16px; color: var(--text-secondary); }
 .bench-tiles__n b { font: 600 30px var(--font-mono); color: var(--text-primary); }
 .bench-stage.is-offline .bench-now { opacity: 0.6; }
