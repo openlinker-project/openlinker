@@ -663,7 +663,8 @@
       "unknownCommandSub": "Nothing was changed.",
       "wrongNone": "Nothing was recorded. There is nothing left to scan in this parcel, so {scanned} cannot go in.",
       "wrongSub": "Nothing was recorded. This parcel is still waiting for {name} - scanned {scanned}.",
-      "wrongTitle": "This product is not part of this parcel"
+      "wrongTitle": "This product is not part of this parcel",
+      "sameParcel": "That is this parcel. It is already open."
     },
     "back": "Back to the list",
     "banners": {
@@ -761,10 +762,12 @@
       "printAgain": "again",
       "printOnline": "Print from the online page",
       "receiptNothing": "nothing goes in the box",
-      "reopenBody": "Every unit is reset and you scan the box again. The label and the document stay. The channel may already be told \"shipped\".",
-      "reopenCancel": "Cancel",
+      "reopenCancel": "Keep it closed",
       "reopenConfirm": "Reopen",
-      "reopenTitle": "Reopen this box?",
+      "reopenP1": "All {n} units are reset. They must be scanned again.",
+      "reopenP2": "The label and document stay as they are.",
+      "reopenP3": "The channel may already have been told \u201cshipped\u201d. Reopening does not undo that.",
+      "reopenTitle": "Reopen the box?",
       "sentToPrint": "sent to print",
       "shop": "Box closed. {name} prepares the label",
       "sizeLink": "Wrong size? Change size",
@@ -854,7 +857,7 @@
         "confirm": "Hold the parcel",
         "missing": "Missing: {product}.",
         "p1": "The parcel goes to held with the “Stock shortfall” reason.",
-        "p2": "{n} of {total} units stay recorded.",
+        "p2": "The {n} of {total} units scanned stay recorded.",
         "p3": "Set the box with the held parcels.",
         "title": "Hold {parcel}?"
       },

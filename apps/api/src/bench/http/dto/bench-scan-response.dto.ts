@@ -11,8 +11,17 @@ export class BenchScanClassificationResponseDto {
   @ApiProperty({
     enum: BenchScanKindValues,
     description:
-      '`waybill` when the code is exactly a shipment tracking number; `unknown` otherwise. ' +
-      'Never an order: opening a parcel is matched in the browser against the work list.',
+      '`waybill` when the code is exactly a shipment tracking number; `product` when it is exactly a variant ' +
+      'SKU, EAN or GTIN; `unknown` otherwise. Never an order: opening a parcel is matched in the browser ' +
+      'against the work list.',
   })
   kind!: BenchScanKind;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      "The catalogue's name for the product, set only when `kind` is `product` and the catalogue names it; null otherwise.",
+  })
+  productName!: string | null;
 }

@@ -47171,6 +47171,8 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 .bench-order__buyer { flex: 0 1 auto; min-width: 4ch; }
 .bench-order .bench-qmeta { flex: none; }
 .bench-center .bench-stage { background: transparent; box-shadow: none; border-radius: 0; padding: 8px 4px 0; }
+/* The stage photo's mat is the mock's translucent surface, not the rail's grey one. */
+.bench-center .bench-plinth { background: color-mix(in oklab, var(--bg-surface) 70%, transparent); box-shadow: none; }
 .bench-center .bench-scan { border-top: 1px solid var(--border-subtle); }
 .bench-scan__type { display: grid; flex: 1 1 auto; min-width: 0; }
 .bench-code-k { color: var(--text-muted); }
@@ -47312,6 +47314,7 @@ button.bench-line__c:focus-visible { outline: 2px solid var(--accent-primary); o
 .bench-line.is-act::before { content: ''; position: absolute; left: -4px; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--ink); }
 .bench-line.is-done .bench-plinth { filter: grayscale(0.8); opacity: 0.6; }
 .bench-line.is-done .bench-line__n b { color: var(--text-secondary); }
+.bench-group > ul { gap: 0; margin: 14px 0; } /* the mock's group list carries the browser's own list margin and no row gap */
 .bench-group__h { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; font-size: 13px; font-weight: 600; }
 .bench-group__h span { font-weight: 400; color: var(--text-muted); font-size: 12px; }
 .bench-group__h span[data-testid='bench-bundle-header'] { font-weight: 600; color: var(--text-primary); font-size: 13px; }
@@ -47835,7 +47838,7 @@ button.auto-more:focus-visible { outline: none; box-shadow: var(--shadow-focus);
 .bench-notes .bench-buyer-note .bench-parcel__field-label { color: oklch(48% 0.01 260); font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: normal; font-family: inherit; }
 .bench-notes .bench-buyer-note__text { font-size: 15px; line-height: 1.45; color: oklch(22% 0.01 260); }
 /* The mockup's buyer note is one small line, the quote and the button: no icon, no explanation. */
-.bench-notes .bench-buyer-note__head { display: block; }
+.bench-notes .bench-buyer-note__head { display: block; line-height: 18px; } /* the caption sets the row height, as the mock's small text does */
 .bench-notes .bench-buyer-note__head svg, .bench-notes .bench-buyer-note__meta, .bench-notes .bench-buyer-note__hint { display: none; }
 .bench-notes .bench-buyer-note__text { font-weight: 400; max-width: none; }
 .bench-notes .bench-buyer-note__text::before { content: '\201E'; }

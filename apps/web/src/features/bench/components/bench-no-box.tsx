@@ -113,7 +113,7 @@ export function BenchNoBox({ onOpenParcel, onNarrow }: BenchNoBoxProps): ReactEl
       // still the one this scan raised. A failed lookup keeps "not recognised".
       void apiClient.bench
         .classifyScan(result.code)
-        .then((kind) => {
+        .then(({ kind }) => {
           if (kind !== 'waybill') return;
           setAnswer((current) =>
             current?.key === notRecognised.key

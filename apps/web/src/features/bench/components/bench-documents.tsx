@@ -60,7 +60,7 @@ import { Button } from '../../../shared/ui/button';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { PlatformChip } from '../../../shared/ui';
 import { toCardRole } from '../../../shared/types/card-role.types';
-import { ConnectionChip } from '../../connections';
+import { ConnectionChip, useConnectionsQuery } from '../../connections';
 import { LabelCard } from '../../shipments';
 import { SalesDocumentCard } from '../../sales-documents';
 import { useDemoMode } from '../../system';
@@ -170,6 +170,7 @@ export function BenchDocumentsPanel({
     data?.document?.kind === 'invoice' ? data.document.platformType : null;
   const invoicePlatform = usePlatform(invoicePlatformType ?? undefined);
   const ReceiptSection = platform?.benchReceiptSection ?? null;
+  const connectionsQuery = useConnectionsQuery();
 
   if (data === undefined || card === null) return null;
 
@@ -320,7 +321,15 @@ export function BenchDocumentsPanel({
         variant="bench"
         input={documentInput}
         connection={
-          receiptMade !== null && receiptMade.platformType !== null ? (
+          data.document?.connectionId != null && documentInput.providerPlatformType !== null ? (
+            <ConnectionChip
+              connectionId={data.document.connectionId}
+              name={connectionsQuery.data?.find((c) => c.id === data.document?.connectionId)?.name ?? null}
+              loading={connectionsQuery.isLoading}
+              channel={{ platformType: documentInput.providerPlatformType, label: null }}
+              static
+            />
+          ) : receiptMade !== null && receiptMade.platformType !== null ? (
             <PlatformChip
               platform={receiptMade.platformType}
               name={platform?.displayName ?? receiptMade.platformType}
