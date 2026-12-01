@@ -37,8 +37,10 @@ export function AutomationActionAvailabilityPanel({
                 <Icon size={14} />
               </span>
               <span>
-                <b>{(messages.actions as Record<string, string>)[action.action] ?? action.action}</b>
-                {action.irreversible ? <AutomationMoneyWarning action={action.action} /> : null}
+                <span className="auto-acts__name">
+                  <b>{(messages.actions as Record<string, string>)[action.action] ?? action.action}</b>
+                  {action.irreversible ? <AutomationMoneyWarning action={action.action} /> : null}
+                </span>
                 <small>{works ? copy.works : (reason ?? action.reason ?? '')}</small>
               </span>
               <i className={`auto-dot auto-dot--${works ? 'ok' : 'off'}`} aria-hidden="true" />

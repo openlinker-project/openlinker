@@ -30162,6 +30162,8 @@ button.auto-rule__name:hover { text-decoration: underline; text-underline-offset
 .auto-acts li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--border-subtle); }
 .auto-acts li:last-child { border-bottom: 0; }
 .auto-acts__ic { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--bg-surface-muted); color: var(--text-secondary); }
+.auto-money-tip { margin: 0; padding: 12px 14px; }
+.auto-acts__name { display: flex; align-items: center; gap: 6px; }
 .auto-acts b { display: block; font-size: 13px; font-weight: 600; }
 .auto-acts em { font-style: normal; font-size: 11px; color: var(--status-warning-fg); margin-left: 6px; }
 .auto-acts small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.4; color: var(--text-muted); }
@@ -30208,7 +30210,7 @@ button.auto-rule__name:hover { text-decoration: underline; text-underline-offset
 
 /* composer: one sentence, shown in the shared SidePanel */
 .auto-composer__body { display: grid; gap: 18px; align-content: start; }
-.auto-composer__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.auto-composer__foot { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .auto-composer__foot .auto-btn--primary[aria-disabled='true'] { opacity: 0.55; }
 .auto-f { display: grid; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
 .auto-f--inline { display: inline-grid; }

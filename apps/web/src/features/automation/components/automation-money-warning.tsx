@@ -23,8 +23,8 @@ export function AutomationMoneyWarning({ action }: AutomationMoneyWarningProps):
     'issue-sales-document': copy['issue-sales-document'],
   };
   return (
-    <WarningPopoverTooltip label={copy.label} title={copy.title} width={300}>
-      {explanations[action] ?? copy.other}
+    <WarningPopoverTooltip label={copy.label} title={copy.title} width={300} align="end">
+      <p className="auto-money-tip">{explanations[action] ?? copy.other}</p>
     </WarningPopoverTooltip>
   );
 }
