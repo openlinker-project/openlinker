@@ -203,7 +203,7 @@ function BenchBody(
         <>
           <Line tone="warn">{state.noun === 'receipt' ? b.doubtReceipt : b.doubtInvoice}</Line>
           <Fine>
-            {state.noun === 'receipt' ? b.doubtReceiptFine : b.doubtInvoiceFine} {b.mentionOffice}
+            {state.noun === 'receipt' ? b.doubtReceiptFine : b.doubtInvoiceFine}
           </Fine>
         </>
       );

@@ -128,13 +128,13 @@
       "modeWeight": "Tylko waga",
       "pendingAction": "Kupowanie nowej etykiety...",
       "pickTemplate": "Najpierw wybierz rozmiar.",
-      "refusedAdapterUnresolved": "Nie możemy teraz połączyć się z przewoźnikiem, więc nie można wymienić etykiety. Obecna etykieta zostaje. Spróbuj ponownie za minutę - jeśli to się powtarza, zgłoś to w biurze.",
+      "refusedAdapterUnresolved": "Nie możemy teraz połączyć się z przewoźnikiem, więc nie można wymienić etykiety. Obecna etykieta zostaje. Spróbuj ponownie za minutę.",
       "refusedAlreadyHandedOver": "Przewoźnik ma już tę paczkę, więc nie można wymienić jej etykiety. Obecna etykieta zostaje.",
-      "refusedCannotCancel": "Ten przewoźnik nie pozwala anulować etykiety ze stanowiska. Obecna etykieta zostaje. Zgłoś to w biurze.",
-      "refusedNoLabel": "Ta paczka nie ma jeszcze etykiety, więc nie ma czego wymieniać. Poproś biuro o jej zakup.",
+      "refusedCannotCancel": "Ten przewoźnik nie pozwala anulować etykiety ze stanowiska. Obecna etykieta zostaje.",
+      "refusedNoLabel": "Ta paczka nie ma jeszcze etykiety, więc nie ma czego wymieniać. Etykieta pojawi się tutaj, gdy zostanie kupiona.",
       "refusedParcelCompleted": "Ta paczka jest już oznaczona jako gotowa, więc nie można wymienić jej etykiety. Obecna etykieta zostaje.",
       "refusedParcelSizeUnknown": "Sama waga tu nie wystarczy - wybierz też rozmiar albo wpisz wymiary paczki. Obecna etykieta zostaje.",
-      "refusedRecipientUnavailable": "Brakuje adresu dostawy dla tego zamówienia, więc nie można kupić nowej etykiety. Obecna etykieta zostaje. Zgłoś to w biurze.",
+      "refusedRecipientUnavailable": "Brakuje adresu dostawy dla tego zamówienia, więc nie można kupić nowej etykiety. Obecna etykieta zostaje.",
       "refusedReplaceInProgress": "Nowa etykieta dla tej paczki jest już kupowana. Poczekaj chwilę i sprawdź ponownie.",
       "refusedUnknown": "Nie udało się, a obecna etykieta zostaje. Pokaż ten ekran kierownikowi.",
       "replacedKeptSizeNotice": "Kupiono nową etykietę w rozmiarze {template}. Wydrukuj ją teraz.",
@@ -146,9 +146,9 @@
       "templatePlaceholder": "Wybierz rozmiar",
       "title": "Zmień rozmiar etykiety",
       "tooLarge": "To więcej, niż przyjmie przewoźnik.",
-      "voidBody": "Nie naklejaj starej etykiety na paczkę. Zgłoś to w biurze - trzeba kupić nową etykietę dla tej paczki.",
+      "voidBody": "Nie naklejaj starej etykiety na paczkę. Nowa etykieta pojawi się tutaj, gdy zostanie kupiona.",
       "voidDismiss": "Rozumiem",
-      "voidDoubtBody": "Przewoźnik nie potwierdził, czy anulował starą etykietę, więc jej nie używaj - nie naklejaj jej na paczkę. Zgłoś to w biurze - trzeba ją sprawdzić i kupić nową etykietę dla tej paczki.",
+      "voidDoubtBody": "Przewoźnik nie potwierdził, czy anulował starą etykietę, więc jej nie używaj - nie naklejaj jej na paczkę. Nowa etykieta pojawi się tutaj, gdy zostanie kupiona.",
       "voidDoubtTitle": "Stara etykieta może być już unieważniona, a nowej nie kupiono",
       "voidTitle": "Stara etykieta jest unieważniona, a nowej nie kupiono",
       "weightKgLabel": "Waga (kg)",
@@ -195,7 +195,7 @@
       "confirmTitle": "Zanim oznaczysz jako gotowe",
       "doneNotice": "Oznaczono jako gotowe o {time}.",
       "failed": "Nie udało się. Nic się nie zmieniło - spróbuj ponownie.",
-      "hint": "To informuje biuro, że praca nad tą paczką jest zakończona - schodzi z Twojego stanowiska.",
+      "hint": "To oznacza, że praca nad tą paczką jest zakończona - schodzi z Twojego stanowiska.",
       "printFailed": "Nie udało się wydrukować. Spróbuj ponownie albo kontynuuj mimo to.",
       "printInvoiceAction": "Drukuj fakturę",
       "printLabelAction": "Drukuj etykietę",
@@ -222,16 +222,16 @@
     "documents": {
       "audience": {
         "issuedOnRequest": {
-          "body": "Ten sklep wystawia fakturę tylko na żądanie. Wyślij paczkę; jeśli to zamówienie potrzebuje faktury, zgłoś to w biurze.",
+          "body": "Ten sklep wystawia fakturę tylko na żądanie. Wyślij paczkę.",
           "title": "Nikt nie jest powiadamiany automatycznie."
         },
         "nobodyTold": {
-          "body": "To zamówienie nie jest na żadnej liście prowadzonej przez OpenLinker. Wyślij paczkę i wspomnij o tym w biurze.",
+          "body": "To zamówienie nie jest na żadnej liście prowadzonej przez OpenLinker. Wyślij paczkę.",
           "title": "Nikt nie został powiadomiony."
         },
         "onOfficeList": {
           "body": "Jest na liście zamówień, które wyszły bez dokumentu - nie musisz tego zapisywać.",
-          "title": "Biuro widzi to zamówienie."
+          "title": "To zamówienie jest na liście do sprawdzenia."
         },
         "waitingForBatch": {
           "body": "Ten sklep wystawia dokumenty zbiorczo, a to zamówienie jest w kolejce. Wyślij paczkę; nikogo nie trzeba powiadamiać.",
@@ -266,7 +266,6 @@
         "body": "Tej faktury nie można wydrukować stąd. Otwórz ją i wydrukuj z tamtej strony.",
         "openAction": "Otwórz fakturę online"
       },
-      "mentionOffice": "Wspomnij o tym w biurze.",
       "missingBody": "Nie da się tego naprawić na stanowisku i nie wstrzymuje to wysyłki paczki.",
       "missingInvoiceBody": "Nie ma czego włożyć do paczki. Wyślij ją bez faktury.",
       "missingInvoiceTitle": "Dla tego zamówienia nie wystawiono faktury",
@@ -435,8 +434,8 @@
       "torch": "Latarka"
     },
     "officeNotes": {
-      "singleTitle": "Notatka biura · {author} · {time}",
-      "title": "Notatki z biura ({count})",
+      "singleTitle": "Notatka do paczki · {author} · {time}",
+      "title": "Notatki do paczki ({count})",
       "today": "{time}",
       "yesterday": "wczoraj {time}"
     },
@@ -547,8 +546,8 @@
       "free": "wolna",
       "generic": "Wstrzymane",
       "heldTag": "wstrzymana",
-      "notePacker": "Twoje i wolne paczki, które są wstrzymane. Nie pakuj ich - wrócą na listę same, gdy biuro je zwolni.",
-      "noteStaff": "Wstrzymane paczki wszystkich. Wrócą na listę same, gdy biuro je zwolni.",
+      "notePacker": "Twoje i wolne paczki, które są wstrzymane. Nie pakuj ich - wrócą na listę same po zdjęciu wstrzymania.",
+      "noteStaff": "Wstrzymane paczki wszystkich. Wrócą na listę same, po zdjęciu wstrzymania.",
       "reasonDetails": {
         "address-invalid": "Adres dostawy nie przeszedł weryfikacji, więc nie można wysłać tego zamówienia.",
         "awaiting-amendment": "Zmiana tego zamówienia czeka na rozpatrzenie i nie została jeszcze wprowadzona.",
@@ -629,7 +628,7 @@
   },
   "sourceChange": {
     "eyebrow": "Sklep zmienił zamówienie w trakcie pakowania",
-    "heldBody": "Sklep zmienił to zamówienie, więc zostaw karton bez zmian - biuro zdecyduje, co ma się w nim znaleźć.",
+    "heldBody": "Sklep zmienił to zamówienie, więc zostaw karton bez zmian - zamówienie czeka na decyzję, co ma się w nim znaleźć.",
     "takeOutBin": {
       "few": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztuki i odłóż je na półkę {bin}.",
       "many": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztuk i odłóż je na półkę {bin}.",
@@ -693,7 +692,7 @@
       "givenReason": "Podany powód: ",
       "heldEyebrow": "Ta paczka właśnie została wstrzymana · {reason}",
       "heldHeading": "Odstaw karton do wstrzymanych paczek",
-      "heldTail": "Nie pakuj dalej. Zwolnić może tylko biuro. Po zwolnieniu paczka wróci do kolejki.",
+      "heldTail": "Nie pakuj dalej. Po zdjęciu wstrzymania paczka wróci do kolejki.",
       "setAside": "Odłożone, wracam do listy",
       "unknownInstruction": "Przestań pakować i wróć do listy.",
       "unknownTitle": "Tej paczki nie można już spakować"
@@ -709,7 +708,7 @@
       "free": "gratis",
       "guide1": "Zestaw idzie tylko w całości: zeskanuj każdy jego składnik.",
       "guide2": "Gratis zwykle nie ma kodu - potwierdź go ręcznie, gdy jest w kartonie.",
-      "guide3": "Brakuje składnika? Nie zamykaj kartonu, powiedz w biurze.",
+      "guide3": "Brakuje składnika? Nie zamykaj kartonu.",
       "guideTitle": "Jak pakować zestawy i gratisy",
       "head": "Karton",
       "history": "Historia paczki",
@@ -730,9 +729,9 @@
       "docInProgress": "wystawia się…",
       "docInvoice": "Faktura",
       "docNone": "brak",
-      "docNoneOffice": "bez dokumentu · wspomnij w biurze",
+      "docNoneOffice": "bez dokumentu",
       "docNotPrintable": "wystawiona, nie do druku",
-      "docOffice": "nie wstrzymuje wysyłki · wspomnij w biurze",
+      "docOffice": "nie wstrzymuje wysyłki",
       "docReady": "gotowy",
       "docReceipt": "Paragon",
       "docReceiptMade": "Paragon wystawiony",
@@ -761,8 +760,8 @@
       "nextOnList": "Następna na liście:",
       "nextStay": "Następna nie otworzy się sama - wybierzesz ją z listy.",
       "noStick": "Nie naklejaj starej etykiety",
-      "noStickBody": "Nie naklejaj starej etykiety na paczkę. Zgłoś to w biurze - trzeba kupić nową etykietę dla tej paczki.",
-      "noStickDoubtBody": "Przewoźnik nie potwierdził, czy anulował starą etykietę, więc jej nie używaj - nie naklejaj jej na paczkę. Zgłoś to w biurze - trzeba ją sprawdzić i kupić nową etykietę dla tej paczki.",
+      "noStickBody": "Nie naklejaj starej etykiety na paczkę. Nowa etykieta pojawi się tutaj, gdy zostanie kupiona.",
+      "noStickDoubtBody": "Przewoźnik nie potwierdził, czy anulował starą etykietę, więc jej nie używaj - nie naklejaj jej na paczkę. Nowa etykieta pojawi się tutaj, gdy zostanie kupiona.",
       "noticeAccepted": "{ok} z {total} przyjęte",
       "noticeInProgress": "w toku",
       "noticeTitle": "Powiadomienie o wysyłce",
@@ -856,8 +855,8 @@
       "waybillTitle": "To numer przesyłki"
     },
     "notFound": {
-      "answerReportedSub": "Pakuj resztę. Biuro zdecyduje, co z brakującą sztuką.",
-      "answerReportedTitle": "Zgłoszone do biura",
+      "answerReportedSub": "Pakuj resztę. Brakująca sztuka czeka na decyzję.",
+      "answerReportedTitle": "Brak zgłoszony",
       "failed": "Nie udało się. Nic się nie zmieniło - spróbuj ponownie.",
       "hold": {
         "cancel": "Wróć do pakowania",
@@ -865,21 +864,21 @@
         "missing": "Brakuje: {product}.",
         "p1": "Paczka trafi do wstrzymanych z powodem „Brak towaru”.",
         "p2": "{n} z {total} szt. zostają zapisane.",
-        "p3": "Odstaw karton do wstrzymanych paczek. Dalej zdecyduje biuro.",
+        "p3": "Odstaw karton do wstrzymanych paczek.",
         "title": "Wstrzymać paczkę {ref}?"
       },
       "link": {
         "hold": "Nie możesz znaleźć produktu? Wstrzymaj paczkę",
-        "report": "Nie możesz znaleźć produktu? Zgłoś biuru"
+        "report": "Nie możesz znaleźć produktu? Zgłoś brak"
       },
       "report": {
         "cancel": "Wróć do pakowania",
         "confirm": "Zgłoś brak",
         "missing": "Brakuje: {product}.",
-        "p1": "Biuro dostanie notatkę o braku.",
+        "p1": "Do paczki zostanie dodana notatka o braku.",
         "p2": "Pakujesz dalej pozostałe produkty.",
-        "p3": "Brakującej sztuki nie skanujesz. Karton zamknie się dopiero, gdy biuro zdecyduje, co z nią.",
-        "title": "Zgłosić brak do biura?"
+        "p3": "Brakującej sztuki nie skanujesz. Karton zamknie się dopiero, gdy zapadnie decyzja, co z nią.",
+        "title": "Zgłosić brak?"
       }
     },
     "now": "Teraz",

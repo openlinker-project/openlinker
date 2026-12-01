@@ -128,13 +128,13 @@
       "modeWeight": "Weight only",
       "pendingAction": "Buying a new label...",
       "pickTemplate": "Choose a size first.",
-      "refusedAdapterUnresolved": "We cannot reach the carrier connection right now, so the label cannot be replaced. The current label stays. Try again in a minute - ask the office if it keeps happening.",
+      "refusedAdapterUnresolved": "We cannot reach the carrier connection right now, so the label cannot be replaced. The current label stays. Try again in a minute.",
       "refusedAlreadyHandedOver": "The carrier already has this parcel, so its label cannot be replaced. The current label stays.",
-      "refusedCannotCancel": "This carrier does not let us cancel a label from the bench. The current label stays. Ask the office.",
-      "refusedNoLabel": "This box has no label yet, so there is nothing to replace. Ask the office to buy one.",
+      "refusedCannotCancel": "This carrier does not let us cancel a label from the bench. The current label stays.",
+      "refusedNoLabel": "This box has no label yet, so there is nothing to replace. The label will appear here once it is bought.",
       "refusedParcelCompleted": "This box is already marked done, so its label cannot be replaced. The current label stays.",
       "refusedParcelSizeUnknown": "A weight alone is not enough here - choose a size or enter the box measurements too. The current label stays.",
-      "refusedRecipientUnavailable": "The delivery address for this order is missing, so no new label can be bought. The current label stays. Ask the office.",
+      "refusedRecipientUnavailable": "The delivery address for this order is missing, so no new label can be bought. The current label stays.",
       "refusedReplaceInProgress": "A new label for this box is already being bought. Wait a moment, then look again.",
       "refusedUnknown": "That did not go through and the current label stays. Show this screen to your supervisor.",
       "replacedKeptSizeNotice": "New label bought in size {template}. Print it now.",
@@ -146,9 +146,9 @@
       "templatePlaceholder": "Choose a size",
       "title": "Change the label size",
       "tooLarge": "That is more than a carrier will take.",
-      "voidBody": "Do not stick the old label on the box. Tell the office - they need to buy a new label for this parcel.",
+      "voidBody": "Do not stick the old label on the box. The new label will appear here once it is bought.",
       "voidDismiss": "Understood",
-      "voidDoubtBody": "The carrier did not confirm whether it cancelled the old label, so do not use it - do not stick it on the box. Tell the office - they need to check it and buy a new label for this parcel.",
+      "voidDoubtBody": "The carrier did not confirm whether it cancelled the old label, so do not use it - do not stick it on the box. The new label will appear here once it is bought.",
       "voidDoubtTitle": "The old label may already be void, and no new one was bought",
       "voidTitle": "The old label is void and no new one was bought",
       "weightKgLabel": "Weight (kg)",
@@ -191,7 +191,7 @@
       "confirmTitle": "Before you mark it done",
       "doneNotice": "Marked done at {time}.",
       "failed": "That did not go through. Nothing changed - try again.",
-      "hint": "This tells the office you're finished with this box - it's off your bench now.",
+      "hint": "This marks you as finished with this box - it's off your bench now.",
       "printFailed": "That did not print. Try again, or go ahead anyway.",
       "printInvoiceAction": "Print the invoice",
       "printLabelAction": "Print the label",
@@ -218,16 +218,16 @@
     "documents": {
       "audience": {
         "issuedOnRequest": {
-          "body": "This shop only makes an invoice when someone asks for one. Send the box; if this order needs an invoice, tell the office.",
+          "body": "This shop only makes an invoice when someone asks for one. Send the box.",
           "title": "Nobody is told automatically."
         },
         "nobodyTold": {
-          "body": "This order is not on any list OpenLinker keeps. Send the box, and mention it to the office.",
+          "body": "This order is not on any list OpenLinker keeps. Send the box.",
           "title": "Nobody has been told."
         },
         "onOfficeList": {
           "body": "It is in their list of orders that went out without a document - you do not need to write it down.",
-          "title": "The office can see this one."
+          "title": "This order is on the list to check."
         },
         "waitingForBatch": {
           "body": "This shop issues its documents in batches and this order is in the queue. Send the box; nobody needs to be told.",
@@ -262,7 +262,6 @@
         "body": "This invoice cannot be printed from here. Open it, then print it from that page.",
         "openAction": "Open invoice online"
       },
-      "mentionOffice": "Mention it to the office.",
       "missingBody": "This is not something you can fix at the bench, and it does not stop the box going out.",
       "missingInvoiceBody": "There is nothing to put in the box. Send it without one.",
       "missingInvoiceTitle": "No invoice was made for this order",
@@ -427,8 +426,8 @@
       "torch": "Torch"
     },
     "officeNotes": {
-      "singleTitle": "Office note · {author} · {time}",
-      "title": "Notes from the office ({count})",
+      "singleTitle": "Parcel note · {author} · {time}",
+      "title": "Parcel notes ({count})",
       "today": "{time}",
       "yesterday": "yesterday {time}"
     },
@@ -537,8 +536,8 @@
       "free": "free",
       "generic": "On hold",
       "heldTag": "on hold",
-      "notePacker": "Your and free parcels that are on hold. Do not pack them - they come back by themselves when the office releases them.",
-      "noteStaff": "Everyone's held parcels. They come back by themselves when the office releases them.",
+      "notePacker": "Your and free parcels that are on hold. Do not pack them - they come back by themselves once the hold is removed.",
+      "noteStaff": "Everyone's held parcels. They come back by themselves once the hold is removed.",
       "reasonDetails": {
         "address-invalid": "The delivery address failed validation, so this order cannot ship.",
         "awaiting-amendment": "A change to this order is pending and not applied yet.",
@@ -619,7 +618,7 @@
   },
   "sourceChange": {
     "eyebrow": "The shop changed the order while you were packing",
-    "heldBody": "The shop changed this order, so leave the box as it is - the office decides what goes in it.",
+    "heldBody": "The shop changed this order, so leave the box as it is - the order waits for a decision on what goes in it.",
     "takeOutBin": {
       "one": "The shop lowered this item, so take {n} out and put it back on shelf {bin}.",
       "other": "The shop lowered this item, so take {n} out and put them back on shelf {bin}."
@@ -679,7 +678,7 @@
       "givenReason": "Given reason: ",
       "heldEyebrow": "This parcel was just put on hold · {reason}",
       "heldHeading": "Set the box with the held parcels",
-      "heldTail": "Do not pack further. Only the office can release it. Once released, the parcel goes back to the queue.",
+      "heldTail": "Do not pack further. Once the hold is removed, the parcel goes back to the queue.",
       "setAside": "Set aside, back to the list",
       "unknownInstruction": "Stop packing and go back to the list.",
       "unknownTitle": "This parcel can no longer be packed"
@@ -695,7 +694,7 @@
       "free": "free item",
       "guide1": "A kit ships only complete: scan every part.",
       "guide2": "A free item usually has no barcode - confirm it by hand once it is in the box.",
-      "guide3": "A part missing? Do not close the box, tell the office.",
+      "guide3": "A part missing? Do not close the box.",
       "guideTitle": "How to pack kits and free items",
       "head": "The box",
       "history": "Parcel history",
@@ -716,9 +715,9 @@
       "docInProgress": "being issued…",
       "docInvoice": "Invoice",
       "docNone": "none",
-      "docNoneOffice": "no document · mention it to the office",
+      "docNoneOffice": "no document",
       "docNotPrintable": "issued, not printable",
-      "docOffice": "does not stop shipping · mention it to the office",
+      "docOffice": "does not stop shipping",
       "docReady": "ready",
       "docReceipt": "Receipt",
       "docReceiptMade": "Receipt issued",
@@ -747,8 +746,8 @@
       "nextOnList": "Next on the list:",
       "nextStay": "The next one will not open by itself - pick it from the list.",
       "noStick": "Do not stick the old label on",
-      "noStickBody": "Do not stick the old label on the parcel. Tell the office - a new label must be bought for this parcel.",
-      "noStickDoubtBody": "The carrier did not confirm it voided the old label, so do not use it - do not stick it on. Tell the office - it must be checked and a new label bought.",
+      "noStickBody": "Do not stick the old label on the parcel. The new label will appear here once it is bought.",
+      "noStickDoubtBody": "The carrier did not confirm it voided the old label, so do not use it - do not stick it on. The new label will appear here once it is bought.",
       "noticeAccepted": "{ok} of {total} accepted",
       "noticeInProgress": "in progress",
       "noticeTitle": "Shipping notice",
@@ -842,8 +841,8 @@
       "waybillTitle": "That is a tracking number"
     },
     "notFound": {
-      "answerReportedSub": "Pack the rest. The office decides about the missing unit.",
-      "answerReportedTitle": "Reported to the office",
+      "answerReportedSub": "Pack the rest. The missing unit waits for a decision.",
+      "answerReportedTitle": "Shortage reported",
       "failed": "That did not work. Nothing changed - try again.",
       "hold": {
         "cancel": "Back to packing",
@@ -851,21 +850,21 @@
         "missing": "Missing: {product}.",
         "p1": "The parcel goes to held with the “Stock shortfall” reason.",
         "p2": "{n} of {total} units stay recorded.",
-        "p3": "Set the box with the held parcels. The office decides what happens next.",
+        "p3": "Set the box with the held parcels.",
         "title": "Hold parcel {ref}?"
       },
       "link": {
         "hold": "Cannot find the product? Hold the parcel",
-        "report": "Cannot find the product? Tell the office"
+        "report": "Cannot find the product? Report it"
       },
       "report": {
         "cancel": "Back to packing",
         "confirm": "Report it",
         "missing": "Missing: {product}.",
-        "p1": "The office gets a note about it.",
+        "p1": "A note about the shortage is added to the parcel.",
         "p2": "You keep packing the other products.",
-        "p3": "You do not scan the missing unit. The box closes only once the office decides about it.",
-        "title": "Report the shortage to the office?"
+        "p3": "You do not scan the missing unit. The box closes only once it is decided what happens with it.",
+        "title": "Report the shortage?"
       }
     },
     "now": "Now",

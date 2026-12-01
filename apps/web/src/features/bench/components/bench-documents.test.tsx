@@ -508,7 +508,7 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
   it('should tell a rejected receipt apart from an unconfirmed one', async () => {
     mount(withDocument(receiptDoc({ status: 'failed', failureMode: 'rejected', artefacts: null })));
     expect(await screen.findByText('The receipt failed to register')).toBeInTheDocument();
-    expect(screen.getByText(/Mention it to the office/)).toBeInTheDocument();
+    expect(screen.getByText(/does not stop the parcel/)).toBeInTheDocument();
   });
 
   it('should not claim an in-doubt receipt did not go through', async () => {

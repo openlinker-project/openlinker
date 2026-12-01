@@ -71,7 +71,7 @@
     "unavailable": "Jeszcze niedostępne"
   },
   "availabilityReasons": {
-    "dispatch-shipment": "Ten krok jeszcze nie działa. Etykietę kupuje dziś ustawienie „Kupuj od razu po przyjęciu zamówienia” albo biuro.",
+    "dispatch-shipment": "Ten krok jeszcze nie działa. Etykietę kupuje dziś ustawienie „Kupuj od razu po przyjęciu zamówienia” albo ręcznie.",
     "issue-sales-document": "Ten krok jeszcze nie działa. Dokument wystawia się dziś sam, według ustawień dokumentów sprzedaży.",
     "place-hold": "Ten krok jeszcze nie działa. Wstrzymać zamówienie może dziś administrator, ręcznie w szczegółach zamówienia.",
     "release-hold": "Ten krok jeszcze nie działa. Wstrzymanie zdejmuje się dziś ręcznie w zamówieniu."
