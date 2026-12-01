@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 
 import { BenchAppLayout } from './bench-app-layout';
 import { SessionProvider } from '../../shared/auth/session-provider';
+import { useSession } from '../../shared/auth/use-session';
 import type { SessionAdapter } from '../../shared/auth/session-adapter';
 import { ANONYMOUS_SESSION, type Session, type SessionUser } from '../../shared/auth/session.types';
 import { useBenchOpenBoxPublisher } from '../../features/bench/hooks/bench-open-box-context';
@@ -227,6 +228,34 @@ describe('BenchAppLayout (#3653)', () => {
       expect(screen.getByText(/Parcel OL-4471 stays open\. The 1 of 3 units/)).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Stay' }));
       expect(screen.queryByText('Orders page')).not.toBeInTheDocument();
+    });
+
+    it('is withdrawn the moment the lock clears the session, even while the logout request hangs (#4340)', async () => {
+      const user = userEvent.setup();
+      // The idle lock calls `clearSession()`; a warehouse network can hold the
+      // logout POST for a long time, and the bench must read as signed out
+      // for all of it.
+      function LockNow(): ReactElement {
+        const { clearSession } = useSession();
+        return (
+          <button type="button" data-testid="bench-body-stub" onClick={() => void clearSession()}>
+            lock
+          </button>
+        );
+      }
+      renderBench(
+        {
+          ...createAuthenticatedSessionAdapter(OPERATOR),
+          clearSession: () => new Promise<void>(() => undefined),
+        },
+        <LockNow />
+      );
+
+      await screen.findByTestId('bench-back');
+      await user.click(screen.getByTestId('bench-body-stub'));
+
+      expect(screen.queryByTestId('bench-back')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Account menu for/i })).not.toBeInTheDocument();
     });
 
     it('is not offered under the idle lock', async () => {
