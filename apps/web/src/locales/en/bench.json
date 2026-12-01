@@ -76,12 +76,6 @@
     "lede": "Parcels directed to this bench, most urgent first. Bundles are split into the units you really put in the box.",
     "title": "Packing"
   },
-  "parcelRef": {
-    "forBuyer": "the parcel for {buyer}",
-    "forBuyerObject": "the parcel for {buyer}",
-    "numbered": "parcel {ref}",
-    "numberedObject": "parcel {ref}"
-  },
   "parcel": {
     "activity": {
       "heading": "Recent activity",
@@ -505,6 +499,12 @@
       },
       "wrongItemTitle": "That item does not belong in this box"
     }
+  },
+  "parcelRef": {
+    "forBuyer": "the parcel for {buyer}",
+    "forBuyerObject": "the parcel for {buyer}",
+    "numbered": "parcel {ref}",
+    "numberedObject": "parcel {ref}"
   },
   "queue": {
     "buckets": {

@@ -76,12 +76,6 @@
     "lede": "Paczki skierowane na to stanowisko, od najpilniejszej. Zestawy rozpisane są na sztuki, które naprawdę kładziesz do pudełka.",
     "title": "Pakowanie"
   },
-  "parcelRef": {
-    "forBuyer": "paczka dla {buyer}",
-    "forBuyerObject": "paczkę dla {buyer}",
-    "numbered": "paczka {ref}",
-    "numberedObject": "paczkę {ref}"
-  },
   "parcel": {
     "activity": {
       "heading": "Ostatnia aktywność",
@@ -515,6 +509,12 @@
       },
       "wrongItemTitle": "Ten produkt nie należy do tej paczki"
     }
+  },
+  "parcelRef": {
+    "forBuyer": "paczka dla {buyer}",
+    "forBuyerObject": "paczkę dla {buyer}",
+    "numbered": "paczka {ref}",
+    "numberedObject": "paczkę {ref}"
   },
   "queue": {
     "buckets": {
