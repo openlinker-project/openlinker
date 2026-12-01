@@ -55,7 +55,8 @@ import { useApiClient } from '../../../app/api/api-client-provider';
 import { ApiError } from '../../../shared/api/api-error';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { useSession } from '../../../shared/auth/use-session';
-import { usePlatform } from '../../../shared/plugins';
+import { usePlatform, usePlatforms } from '../../../shared/plugins';
+import { benchChipChannel } from '../lib/bench-chip-channel';
 import { Alert } from '../../../shared/ui/alert';
 import { Button } from '../../../shared/ui/button';
 import { interpolate, useMessages } from '../../../shared/i18n';
@@ -169,6 +170,7 @@ export function BenchDocumentsPanel({
   const receiptLink = useBenchReceiptLinkQuery(workId, {
     enabled: receiptMade?.handover === 'link',
   });
+  const platforms = usePlatforms();
   const platform = usePlatform(receiptMade?.platformType ?? undefined);
   const [documentPrinted, setDocumentPrinted] = useState(false);
   const invoicePlatformType =
@@ -312,8 +314,8 @@ export function BenchDocumentsPanel({
                 <ConnectionChip
                   connectionId={label.carrierConnectionId}
                   name={labelInput.carrierName}
-                  channel={{ platformType: label.carrierPlatformType, label: null }}
-                  static
+                  channel={benchChipChannel(platforms, label.carrierPlatformType)}
+                  floatReveal
                 />
               )
               : <PlatformChip platform={label.carrierPlatformType ?? null} name={labelInput.carrierName} />
@@ -351,8 +353,8 @@ export function BenchDocumentsPanel({
               connectionId={data.document.connectionId}
               name={data.document?.connectionName ?? connectionsQuery.data?.find((c) => c.id === data.document?.connectionId)?.name ?? null}
               loading={connectionsQuery.isLoading}
-              channel={{ platformType: documentInput.providerPlatformType, label: null }}
-              static
+              channel={benchChipChannel(platforms, documentInput.providerPlatformType)}
+              floatReveal
             />
           ) : receiptMade !== null && receiptMade.platformType !== null ? (
             <PlatformChip

@@ -1,9 +1,9 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConnectionChip } from './ConnectionChip';
 import { SYSTEM_CONNECTION_ID } from '../api/connections.types';
-import { renderWithProviders } from '../../../test/test-utils';
+import { createAuthenticatedSessionAdapter, renderWithProviders } from '../../../test/test-utils';
 
 const CONNECTION_ID = 'aa966882-0d21-4e2f-9d5a-71c4a5f14cfb';
 const CHANNEL = { platformType: 'erli', label: 'Erli' };
@@ -186,5 +186,39 @@ describe('ConnectionChip', () => {
     expect(link).toHaveAttribute('href', '/x?scope=1');
     await userEvent.click(link);
     expect(onNavigate).toHaveBeenCalledTimes(1);
+  });
+
+  // #4340: a packer has no dashboard to open, so the chip is a plain label for it.
+  it('should render a static face with no link when the session is bench-only', async () => {
+    renderWithProviders(
+      <ConnectionChip connectionId={CONNECTION_ID} name="InPost (sandbox)" channel={CHANNEL} />,
+      {
+        sessionAdapter: createAuthenticatedSessionAdapter({
+          id: 'user_2',
+          username: 'packer',
+          email: 'packer@example.com',
+          role: 'packer',
+          permissions: ['bench:write'],
+          analyticsConsent: false,
+        }),
+      },
+    );
+
+    // The session hydrates asynchronously; until then the chip cannot know the role.
+    await waitFor(() => {
+      expect(screen.queryByRole('link')).toBeNull();
+    });
+    expect(screen.getByText('InPost (sandbox)').closest('.connection-chip')).toHaveClass(
+      'connection-chip--static',
+    );
+  });
+
+  it('should stay a link for an admin session', async () => {
+    renderWithProviders(
+      <ConnectionChip connectionId={CONNECTION_ID} name="InPost (sandbox)" channel={CHANNEL} />,
+      { sessionAdapter: createAuthenticatedSessionAdapter() },
+    );
+
+    expect(await screen.findByRole('link')).toHaveAttribute('href', `/connections/${CONNECTION_ID}`);
   });
 });

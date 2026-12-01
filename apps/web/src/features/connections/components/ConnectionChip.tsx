@@ -19,11 +19,17 @@
  * the same resolver `ConnectionEntityLabel` renders from, so the chip and the
  * name link cannot drift apart.
  *
+ * A bench-only session (a packer) has no dashboard to open, so for it every chip
+ * renders as the static face whatever the host asked for (#4340): no link, no
+ * slide-out, nothing focusable. Decided here once so no host can forget it.
+ *
  * @module features/connections/components
  */
 import { interpolate, useMessages } from '../../../shared/i18n';
-import type { FocusEvent, PointerEvent, ReactElement } from 'react';
+import { useContext, type FocusEvent, type PointerEvent, type ReactElement } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { resolveSessionSurface } from '../../../shared/auth/session-surface';
+import { SessionContext } from '../../../shared/auth/session-provider';
 import type { ConnectionEnvironment } from '../lib/connection-environment';
 import { resolveConnectionLinkTarget } from '../lib/connection-link-target';
 
@@ -103,7 +109,7 @@ export function ConnectionChip({
   loading = false,
   channel,
   lead = 'name',
-  static: staticFace = false,
+  static: staticProp = false,
   to,
   onNavigate,
   linkLabel,
@@ -111,6 +117,12 @@ export function ConnectionChip({
   floatReveal = false,
 }: ConnectionChipProps): ReactElement {
   const copy = useMessages('connections').connectionChip;
+  // Read without `useSession` so a host rendered outside a provider (a unit test) keeps today's chip.
+  const sessionContext = useContext(SessionContext);
+  const staticFace =
+    staticProp ||
+    (sessionContext !== null &&
+      resolveSessionSurface(sessionContext.isReady, sessionContext.session) === 'bench-only');
   const location = useLocation();
   const target = resolveConnectionLinkTarget({
     connectionId,
