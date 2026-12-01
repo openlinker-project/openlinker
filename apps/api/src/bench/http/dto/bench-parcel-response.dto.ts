@@ -260,6 +260,9 @@ export class BenchParcelResponseDto {
   @ApiProperty({ description: 'Optimistic token. Required on a reopen.' })
   version!: number;
 
+  @ApiProperty({ description: 'The internal order id (`ol_order_...`)' })
+  orderId!: string;
+
   @ApiProperty({ description: "The source's own order reference, or the internal id" })
   orderReference!: string;
 

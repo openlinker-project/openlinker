@@ -42277,8 +42277,16 @@ button.followers-count:focus-visible {
 }
 .order-header__tags .button, .order-header__tags [class*='add'] { border: 1px dashed var(--border-default); border-radius: var(--radius-pill); padding: 4px 12px; font-size: 0.8125rem; background: transparent; }
 /* header chips and strip details per the mockup */
-.order-header__copy-id { display: inline-flex; align-items: center; gap: 8px; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 8px; padding: 4px 10px; font-family: var(--font-mono); font-size: 0.8125rem; color: var(--text-secondary); cursor: pointer; }
-.order-header__copy-id:hover { background: var(--bg-surface-hover); }
+/* #4340: the order number opens its ids (source number, OpenLinker id) in a popover. */
+.order-header__number { all: unset; font-family: var(--font-mono); letter-spacing: -0.01em; cursor: pointer; border-radius: 6px; padding: 0 4px; margin: 0 -4px; }
+.order-header__number:hover { background: var(--bg-surface-hover); }
+.order-header__number:focus-visible { outline: 2px solid var(--accent-focus); outline-offset: 2px; }
+.popover__content.order-ids-pop { min-width: 0; padding: 12px 14px; }
+.order-ids-pop__list { display: grid; grid-template-columns: auto auto; align-items: center; gap: 8px 14px; margin: 0; }
+.order-ids-pop__list dt { font-size: 0.75rem; color: var(--text-muted); }
+.order-ids-pop__list dd { margin: 0; font-size: 0.8125rem; }
+.order-ids-pop__list .bench-copy { margin-left: 0 !important; }
+.order-ids-pop__list .bench-copy svg { opacity: 1; }
 .order-header__top .status-badge { font-size: 0.9375rem; font-weight: 600; padding: 7px 14px; border-radius: 10px; }
 .order-header__issues { border: 0; background: var(--bg-surface-hover); min-height: 36px; padding: 0 14px; }
 .order-next-step__eyebrow { font-weight: 700; color: var(--text-primary); }
@@ -42286,7 +42294,6 @@ button.followers-count:focus-visible {
 /* spacing taken from the diff against the mockup header */
 @media (min-width: 761px) {
   .order-header__body { padding: 22px 26px 18px; row-gap: 8px; }
-  .order-header__copy-id { padding: 3px 10px; }
   .order-header__identity { margin-top: -2px; }
   .order-header__top .status-badge { padding: 6px 14px; }
 }
@@ -46442,7 +46449,7 @@ button.bench-qtab[aria-selected='true'] { color: var(--text-primary); box-shadow
 .bench-qr__1 b { font-size: 13.5px; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .bench-qr__1 small { flex: none; font-size: 12px; color: var(--text-muted); }
 .bench-qr__2 { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 12.5px; color: var(--text-secondary); }
-.bench-qr__2 code { flex: 0 1 auto; max-width: 11ch; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.bench-qr__2 code { flex: 0 0 auto; max-width: 16ch; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
 .bench-qr__2 span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .bench-qr__3 { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 10px; margin-top: 2px; font-size: 12px; color: var(--text-muted); }
 .bench-qr__3 svg { flex: none; }
@@ -47187,8 +47194,11 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 .bench-conn--off .bench-dot { animation: bench-pulse 1.4s ease-in-out infinite; }
 .bench-order { display: flex; align-items: center; gap: 14px; min-height: 28px; white-space: nowrap; min-width: 0; }
 .bench-order__buyer, .bench-order__muted { overflow: hidden; text-overflow: ellipsis; }
-.bench-order .bench-copy code { display: block; max-width: 13ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; color: var(--text-primary); }
+.bench-order .bench-copy code { display: block; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; color: var(--text-primary); }
 .bench-order__buyer { font-size: 15px; font-weight: 500; }
+/* #4340: staff open the order from its number; the middle-shortened form fits 18ch. */
+.bench-order__ref { display: inline-flex; align-items: center; text-decoration: none; }
+.bench-order__ref:hover code, .bench-order__ref:focus-visible code { text-decoration: underline; text-underline-offset: 3px; }
 .bench-order__muted { font-size: 13px; color: var(--text-muted); }
 .bench-order__due { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text-secondary); white-space: nowrap; }
 .bench-order__due span { color: var(--text-muted); }
@@ -47656,7 +47666,7 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-done-next { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font-size: 13px; color: var(--text-secondary); }
 .bench-done-next .bench-done-next__plinth { width: 32px; height: 32px; border-radius: 8px; flex: none; }
 .bench-done-next__text { min-width: 0; }
-.bench-done-next__text code { display: inline-block; max-width: 11ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.bench-done-next__text code { display: inline-block; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .bench-done-next__text .bench-link { text-align: left; white-space: normal; }
 .bench-nextrow { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary); }
 .bench-nextrow .bench-plinth { border-radius: 8px; }

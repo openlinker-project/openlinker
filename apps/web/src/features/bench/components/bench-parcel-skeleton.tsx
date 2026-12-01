@@ -29,6 +29,7 @@ export function BenchStageSkeleton({
         // The queue row's share of the real header, so nothing above the body moves when the parcel arrives.
         <BenchOrderHeader
           parcel={{
+            orderId: seed.orderId,
             orderReference: seed.orderReference,
             channel: seed.channel ?? null,
             buyerName: seed.buyerName,

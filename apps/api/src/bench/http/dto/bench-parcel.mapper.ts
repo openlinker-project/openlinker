@@ -29,6 +29,7 @@ export function toParcelResponseDto(view: BenchParcelView): BenchParcelResponseD
   return {
     workId: view.workId,
     version: view.version,
+    orderId: view.orderId,
     orderReference: view.orderReference,
     buyerName: view.buyerName,
     totalAmount: view.totalAmount,

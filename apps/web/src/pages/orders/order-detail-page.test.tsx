@@ -84,7 +84,7 @@ describe('OrderDetailPage', () => {
 
     renderDetail(api);
 
-    expect((await screen.findAllByText('ol_order_abc123')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('ER-1')).length).toBeGreaterThan(0);
     const hooksErrors = consoleError.mock.calls.filter((call) =>
       call.some((arg) => typeof arg === 'string' && /order of Hooks|Rendered (more|fewer) hooks/.test(arg)),
     );

@@ -1657,8 +1657,6 @@
   },
   "orderDetailHeader": {
     "allIssues": "Wszystkie problemy ({count})",
-    "copiedId": "Skopiowano",
-    "copyId": "Kopiuj id",
     "items": {
       "few": "{n} pozycje",
       "many": "{n} pozycji",
@@ -1666,6 +1664,7 @@
       "other": "{n} pozycji"
     },
     "moreItems": "jeszcze {count}",
+    "openLinkerId": "ID w OpenLinker",
     "paidOn": "Opłacone w {channel}",
     "payment": {
       "awaiting": "Czeka na płatność",
@@ -1675,7 +1674,8 @@
     },
     "received": "Otrzymane",
     "shipBy": "Wyślij do",
-    "title": "Zamówienie {number}",
+    "sourceNumber": "Numer w źródle",
+    "title": "Zamówienie <num>{number}</num>",
     "units": {
       "few": "{n} sztuki",
       "many": "{n} sztuk",

@@ -77,6 +77,7 @@ import { useBenchWorkQuery } from '../hooks/use-bench-work-query';
 import { BenchThumb } from './bench-thumb';
 import { useBenchKeymap } from '../hooks/use-bench-keymap';
 import { useToast } from '../../../shared/ui/toast-provider';
+import { OrderNumber } from '../../orders';
 
 export interface BenchCompletionPanelProps {
   readonly workId: string;
@@ -210,7 +211,7 @@ export function BenchCompletionPanel({
                     onOpenParcel?.(nextWork.workId);
                   }}
                 >
-                  <code title={nextWork.orderReference}>{nextWork.orderReference}</code>
+                  <OrderNumber value={nextWork.orderReference} />
                   {nextWork.buyerName === null ? null : <> {nextWork.buyerName}</>} ·{' '}
                   {nextWork.unitsToVerify} {nextWork.unitsToVerify === 1 ? stageCopy.unitShort : stageCopy.unitsShort}
                 </button>

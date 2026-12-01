@@ -11,10 +11,10 @@
 import type { ReactElement, ReactNode } from 'react';
 
 import { formatVariantValues, narrowAttributes } from '../../../shared/lib/variant-attributes';
+import { CopyCode } from '../../../shared/ui/copy-code';
 import { useMessages } from '../../../shared/i18n';
 import type { BenchStationLayout } from '../hooks/use-bench-layout';
 import type { BenchParcelLine } from '../api/bench-parcel.types';
-import { BenchCopyCode } from './bench-copy-code';
 import { BenchIcon } from './bench-icons';
 import { BenchNextUp } from './bench-next-up';
 import { BenchPhoto } from './bench-photo';
@@ -102,7 +102,7 @@ export function BenchStage({
           <h2 className="bench-now__name">{line.name ?? copy.parcel.lines.unnamed}</h2>
           <p className="bench-now__meta">
             {attributes === null ? null : <span className="bench-now__attr">{attributes}</span>}
-            {line.ean === null ? null : <BenchCopyCode text={line.ean} />}
+            {line.ean === null ? null : <CopyCode text={line.ean} />}
             {line.sku === null ? null : <code className="bench-sku">{line.sku}</code>}
           </p>
           <BenchTiles
