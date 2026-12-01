@@ -70,6 +70,7 @@ import {
   describeUndoCompletionRefusal,
 } from '../lib/bench-parcel-presentation';
 import { interpolate, useMessages } from '../../../shared/i18n';
+import { describeBenchParcel } from '../lib/bench-parcel-label';
 import { printBlob } from '../lib/bench-print';
 import { useBenchWorkQuery } from '../hooks/use-bench-work-query';
 import { BenchThumb } from './bench-thumb';
@@ -121,6 +122,7 @@ export function BenchCompletionPanel({
   const documents = useBenchDocumentsQuery(workId);
   const complete = useBenchCompleteMutation();
   const stageCopy = useMessages('bench').stage.closed;
+  const parcelRefCopy = useMessages('bench').parcelRef;
   const { showToast } = useToast();
   // `G` marks the box done through the same handler as the button (and its
   // print check); registered before the completed branch returns.
@@ -260,7 +262,11 @@ export function BenchCompletionPanel({
             if (afterDone === 'stay' && variant === 'closed') return;
             showToast({
               tone: 'success',
-              description: interpolate(stageCopy.toast, { ref: parcel.orderReference }),
+              description: interpolate(stageCopy.toast, {
+                parcel: describeBenchParcel(parcelRefCopy, parcel.orderReference, parcel.buyerName, {
+                  capitalise: true,
+                }),
+              }),
               action: {
                 label: stageCopy.toastUndo,
                 onClick: () => {

@@ -32,7 +32,7 @@ export interface BenchWorkEmptyProps {
    * is the confusion this component exists to remove.
    */
   readonly routingReady: boolean;
-  /** Why not, when it cannot (#4374): `no-oms-connection` or `no-packing-connection`. */
+  /** Why not, when it cannot (#4374): `no-oms-connection`, `no-packing-connection` or `routing-off`. */
   readonly reason?: string | null;
   /** The answer row, which sits inside the card as in the mockup. */
   readonly children?: ReactNode;
@@ -74,7 +74,7 @@ export function BenchWorkEmpty({
   // The OMS itself is off (#4374): "packing is switched off", with the setup action for an
   // admin and a pointer to the supervisor for everyone else. An unrouted install seen by an
   // admin with no stated reason reads the same way, since setup is the remedy either way.
-  if (reason === 'no-oms-connection' || (isAdmin && reason !== 'no-packing-connection')) {
+  if (reason === 'no-oms-connection' || reason === 'routing-off' || (isAdmin && reason !== 'no-packing-connection')) {
     return (
       <section
         className="bench-stage bench-block"

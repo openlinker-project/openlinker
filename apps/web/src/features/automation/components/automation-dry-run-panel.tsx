@@ -28,6 +28,7 @@ import { useConditionText } from '../hooks/use-condition-text';
 import { describeNonFiringReason, describeVerdict, siblingVerdicts, subjectVerdict } from '../lib/dry-run-verdict';
 import { readRuleConditions } from '../lib/automation-rule-view';
 import { describeAutomationWriteError } from '../lib/automation-write-error';
+import { useRuleDisplayName } from '../hooks/use-rule-display-name';
 import { AutoIcon } from './automation-icons';
 import { AutomationNote } from './automation-note';
 
@@ -72,6 +73,7 @@ export function AutomationDryRunPanel({
   gate,
 }: AutomationDryRunPanelProps): ReactElement {
   const messages = useMessages('automation');
+  const displayName = useRuleDisplayName();
   const copy = messages.dryRun;
   const fmt = useFormat();
   const conditionText = useConditionText();
@@ -230,7 +232,7 @@ export function AutomationDryRunPanel({
                   const tone = blocked ? 'warn' : verdict.wouldFire ? 'ok' : 'off';
                   return (
                     <li key={verdict.ruleId}>
-                      <span>{verdict.ruleName}</span>
+                      <span>{displayName(verdict.ruleName)}</span>
                       <span className={`auto-badge auto-badge--${tone}`}>
                         <i aria-hidden="true" />
                         {blocked ? copy.otherBlock : verdict.wouldFire ? copy.otherRuns : copy.otherNo}

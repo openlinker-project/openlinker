@@ -8,7 +8,8 @@
  *
  * @module apps/web/src/features/bench/components
  */
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
+import { createPortal } from 'react-dom';
 
 import { interpolate, useMessages, type Messages, type ResolvedCopy } from '../../../shared/i18n';
 import type { BenchWork } from '../api/bench-work.types';
@@ -54,8 +55,27 @@ interface QueueMenuProps {
 
 function QueueMenu({ items, label }: QueueMenuProps): ReactElement | null {
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const [place, setPlace] = useState<CSSProperties>({});
   useEffect(() => {
     if (!open) return undefined;
+    // Portalled and fixed: the next row paints over anything left inside this one, and
+    // a rail that scrolls would clip it. Flips above the button near the bottom edge.
+    const rect = trigger.current?.getBoundingClientRect();
+    if (rect !== undefined) {
+      // Portalled content sits under the text-size zoom like the rest of the page, so
+      // the screen-pixel rect is divided by it to land where the button is.
+      const zoom =
+        parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-zoom')) || 1;
+      const needed = items.length * 34 + 16;
+      const flip = window.innerHeight - rect.bottom < needed * zoom && rect.top > needed * zoom;
+      setPlace({
+        right: (window.innerWidth - rect.right) / zoom,
+        ...(flip
+          ? { bottom: (window.innerHeight - rect.top) / zoom + 4 }
+          : { top: rect.bottom / zoom + 4 }),
+      });
+    }
     const close = (): void => {
       setOpen(false);
     };
@@ -64,15 +84,20 @@ function QueueMenu({ items, label }: QueueMenuProps): ReactElement | null {
     };
     window.addEventListener('click', close);
     window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', close);
+    window.addEventListener('scroll', close, true);
     return () => {
       window.removeEventListener('click', close);
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', close, true);
     };
-  }, [open]);
+  }, [open, items.length]);
   if (items.length === 0) return null;
   return (
     <span className="bench-qmenu">
       <button
+        ref={trigger}
         type="button"
         className="bench-qmore"
         aria-label={label}
@@ -84,24 +109,27 @@ function QueueMenu({ items, label }: QueueMenuProps): ReactElement | null {
       >
         <BenchIcon.More size={16} />
       </button>
-      {open ? (
-        <span className="bench-qmenu__pop" role="menu">
-          {items.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              role="menuitem"
-              onClick={(event) => {
-                event.stopPropagation();
-                setOpen(false);
-                item.run();
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </span>
-      ) : null}
+      {open
+        ? createPortal(
+            <span className="bench-qmenu__pop" role="menu" style={place}>
+              {items.map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  role="menuitem"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setOpen(false);
+                    item.run();
+                  }}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </span>,
+            document.body
+          )
+        : null}
     </span>
   );
 }
@@ -209,7 +237,11 @@ export function BenchQueueRow({
         />
       )}
       <span className="bench-qr__thumb">
-        <BenchThumb className="bench-qr__plinth" imageUrl={first?.imageUrl ?? null} name={first?.name ?? null} />
+        <BenchThumb
+          className="bench-qr__plinth"
+          imageUrl={first?.imageUrl ?? null}
+          name={first?.name ?? null}
+        />
         {assignee === null ? null : (
           <i
             className="bench-qr__who"

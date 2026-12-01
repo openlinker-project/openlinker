@@ -273,12 +273,17 @@
       "variantCol": "Variant",
       "vat": "VAT rate"
     },
+    "packingTab": {
+      "offBody": "Switch the pack bench on to use them.",
+      "offTitle": "Packing steps run at the pack bench"
+    },
     "retry": "Retry",
     "source": "Source",
     "tabs": {
       "content": "Content",
       "label": "Product views",
-      "overview": "Overview"
+      "overview": "Overview",
+      "packing": "Packing"
     },
     "variants": {
       "empty": "No variants found for this product.",

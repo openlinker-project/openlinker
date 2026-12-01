@@ -52,7 +52,7 @@ describe('AutomationRuleCard', () => {
 
   it('should say every order when there are no conditions', () => {
     render();
-    expect(screen.getByText(/every order/)).toBeInTheDocument();
+    expect(screen.getByText(/Every order/)).toBeInTheDocument();
   });
 
   it('should stop at the first step with the error note when that step cannot run', () => {
@@ -94,7 +94,7 @@ describe('AutomationRuleCard', () => {
       }),
     });
 
-    expect(screen.getByText('Spends money')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Spends money - what it means' })).toBeInTheDocument();
     expect(screen.getByText(/^Failed/)).toBeInTheDocument();
   });
 

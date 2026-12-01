@@ -190,6 +190,18 @@ export class BenchWorkService implements IBenchWorkService {
       return { works: [], executorName: null, routing: notReady, total: 0 };
     }
 
+    // An executor exists but nothing claims sourcing: no parcel will ever be routed here, which is
+    // the not-set-up state too (and the only read that can tell a packer, who cannot read the
+    // who-decides status).
+    if (await this.executors.isRoutingOff()) {
+      return {
+        works: [],
+        executorName: null,
+        routing: { ready: false, reason: 'routing-off' },
+        total: 0,
+      };
+    }
+
     const collected = await this.collectWorks(executors.map((c) => c.id));
     const total = collected.total;
     const works = await this.orderHolds.overlay(collected.works);

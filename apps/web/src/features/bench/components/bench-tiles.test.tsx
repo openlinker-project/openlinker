@@ -14,6 +14,15 @@ describe('BenchTiles (#4348)', () => {
     expect(screen.getByLabelText('2 of 5 units')).toBeInTheDocument();
   });
 
+  it('should mark the next tile and name every tile for what it means', () => {
+    const { container } = render(<BenchTiles verified={1} required={3} pending={0} />);
+
+    expect(container.querySelectorAll('i.next')).toHaveLength(1);
+    expect(screen.getByTitle('Packed 1 of 3')).toBeInTheDocument();
+    expect(screen.getByTitle('Next to pack')).toBeInTheDocument();
+    expect(screen.getByTitle('To pack')).toBeInTheDocument();
+  });
+
   it('should switch to a count bar above eight units, saying how many are left', () => {
     render(<BenchTiles verified={3} required={12} pending={2} />);
 

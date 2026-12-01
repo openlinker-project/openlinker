@@ -20,12 +20,12 @@
     },
     "open": {
       "accept": "Etykieta zwykle już czeka na wydruk.",
-      "office": "Etykieta jest, jeśli biuro ją wygenerowało.",
+      "office": "Etykieta jest, jeśli została już wygenerowana.",
       "title": "Otwiera paczkę"
     },
     "scan": {
       "hold": "Nieznaleziony produkt wstrzymuje paczkę.",
-      "report": "Nieznaleziony produkt idzie do biura.",
+      "report": "Nieznaleziony produkt zostaje zgłoszony jako brak.",
       "title": "Skanuje produkty"
     },
     "title": "Tak pracuje pakowacz",
@@ -40,7 +40,7 @@
     "more": {
       "box": "Karton (cm)",
       "boxPlaceholder": "30 × 20 × 10",
-      "note": "Działa od następnego przyjętego zamówienia. Zamówienia już przyjęte nie dostaną etykiety same. Bez wagi albo wymiarów etykieta się nie kupi i zamówienie czeka na biuro.",
+      "note": "Działa od następnego przyjętego zamówienia. Zamówienia już przyjęte nie dostaną etykiety same. Bez wagi albo wymiarów etykieta się nie kupi i zamówienie czeka na ręczne wygenerowanie etykiety.",
       "size": "Gabaryt paczkomatu",
       "sizeNone": "Wybierz",
       "sizeOther": "Inny: {code}",
@@ -49,7 +49,7 @@
     "office": {
       "hint": "Etykietę tworzy się przyciskiem „Wygeneruj etykietę” w zamówieniu. Pakowacz widzi ją, gdy już jest.",
       "tag": "jak dziś",
-      "title": "Generuje ją biuro"
+      "title": "Generuje się ręcznie"
     },
     "problems": {
       "box-invalid": "Karton to trzy liczby w cm, na przykład 30 × 20 × 10.",
@@ -129,8 +129,8 @@
         "title": "Wstrzymaj paczkę"
       },
       "report": {
-        "hint": "Biuro dostaje notatkę, pakowacz kończy resztę produktów.",
-        "title": "Zgłoś biuru, pakuj dalej"
+        "hint": "Brak trafia do notatki, pakowacz kończy resztę produktów.",
+        "title": "Zgłoś brak, pakuj dalej"
       },
       "title": "Gdy nie można znaleźć produktu"
     },
