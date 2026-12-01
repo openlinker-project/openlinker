@@ -23,6 +23,8 @@ import type { BenchAnswer } from '../lib/bench-answer';
 
 export interface BenchOpenBox {
   readonly reference: string;
+  /** For sentences that cannot quote a UUID-shaped reference. */
+  readonly buyerName?: string | null;
   readonly verified: number;
   readonly total: number;
 }

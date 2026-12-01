@@ -13,11 +13,13 @@ import { useState, type ReactElement } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { BenchConfirm } from './bench-confirm';
 import { BenchIcon } from './bench-icons';
+import { describeBenchParcel } from '../lib/bench-parcel-label';
 import type { BenchShelfRule } from '../lib/bench-shelf-rule';
 
 export interface BenchNotFoundProps {
   readonly rule: BenchShelfRule;
   readonly orderReference: string;
+  readonly buyerName?: string | null;
   readonly productName: string;
   readonly verified: number;
   readonly total: number;
@@ -29,6 +31,7 @@ export interface BenchNotFoundProps {
 export function BenchNotFound({
   rule,
   orderReference,
+  buyerName = null,
   productName,
   verified,
   total,
@@ -37,6 +40,7 @@ export function BenchNotFound({
   onConfirm,
 }: BenchNotFoundProps): ReactElement {
   const copy = useMessages('bench').stage.notFound;
+  const parcelRefCopy = useMessages('bench').parcelRef;
   const [open, setOpen] = useState(false);
   const dialog = rule === 'hold' ? copy.hold : copy.report;
   return (
@@ -55,7 +59,9 @@ export function BenchNotFound({
       <BenchConfirm
         open={open}
         onOpenChange={setOpen}
-        title={interpolate(dialog.title, { ref: orderReference })}
+        title={interpolate(dialog.title, {
+          parcel: describeBenchParcel(parcelRefCopy, orderReference, buyerName, { object: true }),
+        })}
         description={interpolate(dialog.missing, { product: productName })}
         points={[
           dialog.p1,

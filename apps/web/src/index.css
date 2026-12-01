@@ -1396,6 +1396,21 @@ textarea,
   }
 }
 
+/* The pack bench keeps the same centred block as every other page at >= 2560px: its top bar
+   content and its station line up with the content block's edges instead of stretching edge to
+   edge. Below 2560px nothing changes. Keep the query equal to --layout-max-width. */
+@media (min-width: 2560px) {
+  .shell--bench .shell-topbar {
+    padding-inline: max(16px, calc((calc(100 * var(--ui-vw)) - var(--layout-max-width)) / 2));
+  }
+
+  .shell--bench .bench-station {
+    width: 100%;
+    max-width: var(--layout-max-width);
+    margin-inline: auto;
+  }
+}
+
 .shell-brand {
   display: flex;
   align-items: center;
@@ -1611,12 +1626,14 @@ body.side-panel-sheet-open .dashboard-glow {
 }
 
 /* ── Environment badge: version on hover (#3287) ─────────────────────
- * The badge rests as the single-line environment label. The release version
- * slides out to its right on hover or keyboard focus, so the sidebar brand row
- * keeps its height. The version stays in the DOM (it is also in the aria-label)
- * and is only clipped, never display:none, so the width can animate.
+ * The badge keeps its resting width in the layout. The release version is a
+ * layer anchored to the badge's right edge that continues the same pill and
+ * sits above its neighbours, so hovering never reflows the bar (the back
+ * button, crumbs and search stayed put). It stays in the DOM (it is also in
+ * the aria-label) and is only transparent, so keyboard focus reveals it too.
  */
 .context-chip.environment-badge--reveal {
+  position: relative;
   display: inline-flex;
   align-items: center;
   cursor: default;
@@ -1629,37 +1646,39 @@ body.side-panel-sheet-open .dashboard-glow {
 }
 
 .environment-badge__version-clip {
-  display: grid;
-  grid-template-columns: 0fr;
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: calc(100% - 0.6rem);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  padding-left: 0.9rem;
+  padding-right: 0.6rem;
+  border-radius: 0 999px 999px 0;
+  background: inherit;
+  color: inherit;
+  border: 1px solid;
+  border-color: inherit;
+  border-left-width: 0;
   opacity: 0;
-  transition:
-    grid-template-columns var(--duration-normal) var(--ease-out),
-    opacity var(--duration-fast) var(--ease-out);
+  pointer-events: none;
+  transition: opacity var(--duration-fast) var(--ease-out);
 }
 
 .environment-badge__version {
-  overflow: hidden;
   white-space: nowrap;
   font-size: 0.75rem;
   font-weight: 400;
-  padding-left: 0;
-  transition: padding-left var(--duration-normal) var(--ease-out);
 }
 
 .environment-badge--reveal:hover .environment-badge__version-clip,
 .environment-badge--reveal:focus-visible .environment-badge__version-clip {
-  grid-template-columns: 1fr;
   opacity: 1;
 }
 
-.environment-badge--reveal:hover .environment-badge__version,
-.environment-badge--reveal:focus-visible .environment-badge__version {
-  padding-left: 0.5rem;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .environment-badge__version-clip,
-  .environment-badge__version {
+  .environment-badge__version-clip {
     transition: none;
   }
 }
@@ -46339,7 +46358,7 @@ button.bench-qtab[aria-selected='true'] { color: var(--text-primary); box-shadow
 button.bench-qmore { display: grid; place-items: center; width: 26px; height: 22px; padding: 0; margin: 0; border: 0; border-radius: 6px; background: none; color: var(--text-muted); opacity: 0; transition: opacity 120ms; cursor: pointer; }
 .bench-qr:hover .bench-qmore, .bench-qr:focus-within .bench-qmore, .bench-qmore[aria-expanded='true'] { opacity: 1; }
 button.bench-qmore:hover { background: var(--bg-surface); color: var(--text-primary); }
-.bench-qmenu__pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; display: grid; min-width: 200px; padding: 4px; border-radius: 10px; background: var(--bg-surface); box-shadow: var(--elev-3, var(--shadow-md)); border: 1px solid var(--border-subtle); }
+.bench-qmenu__pop { position: fixed; z-index: 120; display: grid; min-width: 200px; padding: 4px; border-radius: 10px; background: var(--bg-surface); box-shadow: var(--elev-3, var(--shadow-md)); border: 1px solid var(--border-subtle); }
 .bench-qmenu__pop button { justify-content: flex-start; padding: 8px 10px; margin: 0; border: 0; border-radius: 6px; background: none; font-size: 13px; color: var(--text-primary); text-align: left; cursor: pointer; }
 .bench-qmenu__pop button:hover { background: var(--bg-surface-hover); }
 @media (hover: none), (pointer: coarse) {
@@ -47064,6 +47083,10 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 .bench-tiles__row i { width: 56px; height: 56px; border-radius: 12px; background: var(--bg-surface); box-shadow: inset 0 0 0 1.5px var(--border-strong), 0 3px 0 var(--border-default); transition: all 220ms var(--bench-ease); }
 .bench-tiles__row i.on { background: var(--ink); box-shadow: 0 1px 0 var(--ink); transform: translateY(2px); animation: bench-press 220ms var(--bench-ease); }
 .bench-tiles__row i.wait { box-shadow: inset 0 0 0 1.5px var(--text-secondary), 0 3px 0 var(--border-default); background: repeating-linear-gradient(135deg, var(--bg-surface) 0 6px, var(--bg-surface-muted) 6px 12px); animation: bench-breathe 900ms ease-in-out infinite; }
+/* Meaning without a legend: counted = dark with a check, next = accent ring, later = dashed. */
+.bench-tiles__row i { display: grid; place-items: center; color: #fff; }
+.bench-tiles__row i:not(.on):not(.wait):not(.next) { background: transparent; box-shadow: none; outline: 1.5px dashed var(--border-strong); outline-offset: -1.5px; }
+.bench-tiles__row i.next { background: var(--bg-surface); box-shadow: inset 0 0 0 2px var(--accent-primary), 0 0 0 4px color-mix(in oklab, var(--accent-primary) 22%, transparent); }
 .bench-tiles__n { font-size: 16px; color: var(--text-secondary); }
 .bench-tiles__n b { font: 600 30px var(--font-mono); color: var(--text-primary); }
 .bench-stage.is-offline .bench-now { opacity: 0.6; }
@@ -47278,6 +47301,9 @@ html .bench-hseg button[aria-pressed='true'] { background: var(--bg-surface); co
 .bench-line__q { justify-self: end; font: 500 13px var(--font-mono); color: var(--text-muted); }
 .bench-line__q b { color: var(--text-primary); font-size: 15px; }
 .bench-line__s { display: inline-grid; place-items: center; color: var(--status-success); }
+/* The app's global `button` paints the primary orange fill; the mock's root reset made this a bare glyph. */
+button.bench-line__c { display: grid; place-items: center; min-height: 0; padding: 0; margin: 0; border: 0; background: none; box-shadow: none; cursor: pointer; }
+button.bench-line__c:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
 .bench-line__c { width: 32px; height: 32px; justify-content: center !important; border-radius: 8px !important; color: var(--text-muted); opacity: 0; transition: opacity 120ms; }
 .bench-line:hover .bench-line__c, .bench-line__c:focus-visible { opacity: 1; }
 .bench-line__c:hover { background: var(--bg-surface) !important; color: var(--text-primary) !important; box-shadow: var(--elev-1) !important; }
@@ -47415,10 +47441,7 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-closed__sub { margin: 0; color: var(--text-secondary); font-size: 14px; }
 .bench-carton { width: 132px; height: 116px; overflow: visible; }
 .bench-carton path { fill: var(--bg-surface); stroke: var(--text-primary); stroke-width: 1.6; stroke-linejoin: round; }
-.bench-carton__flap { transform-box: fill-box; animation: bench-flap 420ms 80ms var(--bench-ease) both; }
-.bench-carton__flap--l { transform-origin: 100% 0; }
-.bench-carton__flap--r { transform-origin: 0 0; animation-delay: 160ms; }
-.bench-carton__tape { stroke: var(--accent-primary) !important; stroke-width: 3 !important; stroke-dasharray: 60; stroke-dashoffset: 60; animation: bench-tape 260ms 520ms ease-out forwards; }
+.bench-carton__tape { stroke: var(--accent-primary) !important; stroke-width: 3 !important; stroke-dasharray: 60; stroke-dashoffset: 60; animation: bench-tape 260ms 640ms ease-out forwards; }
 .bench-slip { display: grid !important; gap: 6px; width: 220px; padding: 12px 14px !important; border-radius: 10px !important; background: oklch(99.4% 0.004 95) !important; color: oklch(20% 0.01 260) !important; box-shadow: var(--elev-2) !important; text-align: left !important; animation: bench-slip 420ms 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .bench-slip__top { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; }
 .bench-slip__top small { color: oklch(45% 0.01 260); font-size: 11.5px; }
@@ -47486,7 +47509,6 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
   .bench-closed__hero h2 { font-size: 20px; line-height: 1.2; min-height: 3lh; }
 }
 .bench-closeask .bench-carton__tape { animation: none; stroke-dashoffset: 60; }
-@keyframes bench-flap { from { transform: rotate(-58deg); opacity: 0.4; } to { transform: none; opacity: 1; } }
 @keyframes bench-labin { from { opacity: 0; filter: blur(3px); } }.bench-nolabel code { overflow-wrap: anywhere; word-break: break-all; font-size: 12px; }
 
 .bench-steps { display: grid; gap: 8px; padding: 14px; border-radius: 14px; background: var(--bg-surface-muted); }
@@ -47824,10 +47846,14 @@ button.auto-more:focus-visible { outline: none; box-shadow: var(--shadow-focus);
 .bench-notes .bench-buyer-note--read { opacity: 0.75; }
 .bench-notes .bench-office-note__body { font-size: 13.5px; line-height: 1.45; }
 
+/* The leave prompt: a popover under the back button, no scrim (mock `.b7-leave`). */
+.bench-leave { position: fixed; top: 60px; left: 16px; z-index: 95; width: min(380px, calc(100% - 32px)); display: grid; gap: 10px; padding: 16px 18px; border-radius: 14px; background: var(--bg-surface-elevated); box-shadow: var(--elev-3); animation: bench-in 160ms cubic-bezier(0.22, 1, 0.36, 1); }
+.bench-leave h3 { margin: 0; font-size: 16px; }
+.bench-leave p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text-secondary); font-weight: 400; }
+.bench-leave span { display: flex; gap: 8px; }
+/* Every bench modal scrim covers the whole viewport, top bar included. */
 /* The bench confirmation box (the mockup's `.b7-dialog.b8-confirm`). */
 .bench-scrim--confirm { z-index: 90; }
-/* The mockup's confirm dialogs leave the top bar undimmed (its settings sheet and queue drawer dim it). */
-body:has(.bench-scrim--confirm .bench-dialog:not(.bench-set)) .shell-topbar { z-index: 100; }
 .bench-dialog { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; display: grid; gap: 12px; padding: 20px 22px; background: var(--bg-surface-elevated); border-radius: 16px; box-shadow: var(--elev-3); }
 .bench-dialog__foot { display: flex; justify-content: flex-end; }
 .bench-confirm-box { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; width: min(460px, calc(100vw - 32px)); max-width: 440px; }

@@ -69,6 +69,8 @@ import { vt } from '../../features/bench/lib/bench-view-transition';
 import { hasNothingToPack } from '../../features/bench/lib/bench-work-presentation';
 import { useBenchWorkQuery } from '../../features/bench/hooks/use-bench-work-query';
 import { usePermission } from '../../shared/auth/use-permission';
+import { useOmsRoutingState } from '../../features/fulfillment-authority';
+import { BenchWorkEmpty } from '../../features/bench/components/bench-work-empty';
 import { useSession } from '../../shared/auth/use-session';
 
 const RAIL_STORAGE_KEY = 'ol.bench.queueRail';
@@ -123,6 +125,29 @@ export function BenchPage(): ReactElement | null {
         <BenchIcon.Lock size={20} />
         <h1>{copy.title}</h1>
         <p>{copy.body}</p>
+      </main>
+    );
+  }
+  return <BenchRoutedStation />;
+}
+
+/**
+ * Without fulfilment routing no parcel can reach a bench, so the station is not offered at all:
+ * the not-set-up card stands in for it and no queue, parcel or presence read is made. `unknown`
+ * renders nothing (no flash of the station), and `unreadable` falls through to it - the rule the
+ * nav uses, so a status outage never locks packers out. A packer's session cannot read the status
+ * (the API answers staff only), so for a packer the state stays `unknown` and the gate is staff-side.
+ */
+function BenchRoutedStation(): ReactElement | null {
+  const { session } = useSession();
+  const role = session.status === 'authenticated' ? session.user?.role : undefined;
+  const staff = role === 'admin' || role === 'operator';
+  const routing = useOmsRoutingState({ enabled: staff });
+  if (staff && routing === 'unknown') return null;
+  if (routing === 'off') {
+    return (
+      <main className="bench-station bench-station--off" data-testid="bench-routing-off">
+        <BenchWorkEmpty routingReady={false} reason="no-oms-connection" />
       </main>
     );
   }

@@ -291,6 +291,7 @@ export function BenchParcelView({
   // box closes or is refused (held / cancelled) and on unmount; leaving then
   // needs no question.
   const publishOpenBox = useBenchOpenBoxPublisher();
+  const openBuyerName = parcel?.buyerName ?? null;
   const openReference = parcel !== undefined && !closed && !refused ? parcel.orderReference : null;
   const openVerified =
     parcel?.lines.reduce((sum, line) => sum + line.verifiedQuantity, 0) ?? 0;
@@ -306,12 +307,12 @@ export function BenchParcelView({
     publishOpenBox(
       openReference === null
         ? null
-        : { reference: openReference, verified: openVerified, total: openTotal }
+        : { reference: openReference, buyerName: openBuyerName, verified: openVerified, total: openTotal }
     );
     return () => {
       publishOpenBox(null);
     };
-  }, [publishOpenBox, openReference, openVerified, openTotal]);
+  }, [publishOpenBox, openReference, openBuyerName, openVerified, openTotal]);
 
   // D4/D21. Compared against the PREVIOUS read rather than against a flag, so a
   // box that was already refused when it opened shows D2's screen and never an
@@ -983,6 +984,7 @@ export function BenchParcelView({
           <BenchNotFound
             rule={shelfRule}
             orderReference={parcel.orderReference}
+            buyerName={parcel.buyerName}
             productName={lineName(heroLine)}
             verified={totals.verified}
             total={totals.required}

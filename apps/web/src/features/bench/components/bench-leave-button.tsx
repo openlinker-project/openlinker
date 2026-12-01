@@ -12,12 +12,13 @@
  *
  * @module apps/web/src/features/bench/components
  */
-import { useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { BenchConfirm } from './bench-confirm';
 import { useBenchOpenBox } from '../hooks/bench-open-box-context';
+import { describeBenchParcel } from '../lib/bench-parcel-label';
 import { resolveBenchLeaveTarget } from '../lib/bench-leave-target';
 
 export interface BenchLeaveControls {
@@ -29,6 +30,7 @@ export interface BenchLeaveControls {
 
 export function useBenchLeave(): BenchLeaveControls {
   const copy = useMessages('bench').leave;
+  const parcelRefCopy = useMessages('bench').parcelRef;
   const navigate = useNavigate();
   const location = useLocation();
   const box = useBenchOpenBox();
@@ -44,25 +46,24 @@ export function useBenchLeave(): BenchLeaveControls {
       if (box === null) go();
       else setAsking(true);
     },
-    dialog: (
-      <BenchConfirm
-        open={asking && box !== null}
-        onOpenChange={setAsking}
-        title={copy.title}
-        description={
-          box === null
-            ? ''
-            : interpolate(copy.body, {
-                reference: box.reference,
-                verified: box.verified,
-                total: box.total,
-              })
-        }
-        confirmLabel={copy.confirm}
-        cancelLabel={copy.stay}
-        onConfirm={go}
-      />
-    ),
+    dialog:
+      asking && box !== null ? (
+        <LeavePopover
+          body={interpolate(copy.body, {
+            parcel: describeBenchParcel(parcelRefCopy, box.reference, box.buyerName, {
+              capitalise: true,
+            }),
+            verified: box.verified,
+            total: box.total,
+          })}
+          onStay={() => {
+            setAsking(false);
+          }}
+          onLeave={go}
+        />
+      ) : (
+        <></>
+      ),
   };
 }
 
@@ -85,5 +86,51 @@ export function BenchBackButton({
       </svg>
       <span className="bench-back__label">{copy.back}</span>
     </button>
+  );
+}
+
+/**
+ * The mockup's leave prompt: a small popover under the back button, no scrim,
+ * the safe choice focused, Escape closes it. It is not a modal, so the page
+ * behind stays lit and reachable.
+ */
+function LeavePopover({
+  body,
+  onStay,
+  onLeave,
+}: {
+  readonly body: string;
+  readonly onStay: () => void;
+  readonly onLeave: () => void;
+}): ReactElement {
+  const copy = useMessages('bench').leave;
+  const stay = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    stay.current?.focus();
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        onStay();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+    };
+  }, [onStay]);
+  return createPortal(
+    <div className="bench-leave" role="alertdialog" aria-labelledby="bench-leave-title" aria-describedby="bench-leave-body">
+      <h3 id="bench-leave-title">{copy.title}</h3>
+      <p id="bench-leave-body">{body}</p>
+      <span>
+        <button type="button" className="bench-btn bench-btn--primary" onClick={onLeave}>
+          {copy.confirm}
+        </button>
+        <button ref={stay} type="button" className="bench-btn bench-btn--ghost" onClick={onStay}>
+          {copy.stay}
+        </button>
+      </span>
+    </div>,
+    document.body
   );
 }
