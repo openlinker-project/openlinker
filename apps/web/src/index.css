@@ -47412,6 +47412,12 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 .bench-order__due { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text-secondary); white-space: nowrap; }
 .bench-order__due span { color: var(--text-muted); }
 .bench-order__due .bench-order__late { color: var(--status-error); font-weight: 600; }
+/* When the ship-by group no longer fits beside the order, it wraps to a second line and keeps the
+   first line's right edge instead of jumping to the left. */
+.bench-order__due { margin-left: auto; }
+/* A phone stacks the line on purpose: everything starts at the back button's icon edge. */
+.bench-station--phone .bench-order__due { margin-left: 0; }
+.bench-station--phone .bench-back-list { margin-left: -14px; }
 .bench-qmeta { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-secondary); }
 .bench-qmeta--ink { color: var(--text-primary); font-weight: 600; }
 .bench-stage { position: relative; background: var(--bg-surface); border-radius: 20px; box-shadow: var(--elev-2); padding: 26px 28px 18px; display: grid; gap: 18px; animation: bench-rise 320ms var(--ease-out); }
