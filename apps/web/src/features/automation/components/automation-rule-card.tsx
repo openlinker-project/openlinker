@@ -30,6 +30,7 @@ import {
 import { isRuleEditable } from '../lib/automation-draft';
 import { isTriggerEmitted } from '../lib/automation-trigger-emission';
 import { describeTrigger } from '../lib/automation-trigger-labels';
+import { useRuleDisplayName } from '../hooks/use-rule-display-name';
 import { useConditionText } from '../hooks/use-condition-text';
 import { useAutomationRunsQuery } from '../hooks/use-automation-runs-query';
 import { AutomationRunList } from './automation-run-list';
@@ -99,12 +100,7 @@ export function AutomationRuleCard({
     ? (steps.find((step) => vocabulary.actions.find((entry) => entry.action === step.action)?.irreversible)
         ?.action ?? 'other')
     : null;
-  // A system-created buyer-email rule is stored with an English name; show it in
-  // the operator's language without touching the stored value.
-  const seededName = seeded
-    ? (messages.seededNames as Record<string, string>)[rule.trigger]
-    : undefined;
-  const displayName = seededName ?? rule.name;
+  const displayName = useRuleDisplayName()(rule.name);
   const stop = findFirstStoppingStep(steps, vocabulary);
   const emitted = isTriggerEmitted(vocabulary, rule.trigger);
   const trigger = describeTrigger(rule.trigger);
