@@ -238,6 +238,7 @@ function BenchBody(
               target="_blank"
               rel="noopener noreferrer"
             >
+              <NoteIcon size={14} />
               {b.openOnline}
             </a>
           )}

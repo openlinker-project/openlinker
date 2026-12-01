@@ -46514,6 +46514,7 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 
 /* Order detail / bench: "Shipping notice" list - who is told the order shipped and what they answered (#4381, #4382). */
 .shipping-notice { display: grid; gap: 8px; }
+.bench-closed__cols .shipping-notice__title { margin-bottom: 8px; line-height: 1.5; }
 .shipping-notice__title { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-primary); }
 .shipping-notice__fine { margin: 0; font-size: 12.5px; color: var(--text-muted); line-height: 1.45; }
 .shipping-notice__list { list-style: none; margin: 0; padding: 0 16px; display: grid; background: var(--bg-surface); border-radius: 12px; box-shadow: 0 0 0 1px var(--border-subtle), var(--shadow-xs); }
@@ -46589,7 +46590,6 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 .status-card--compact .status-card__ico {
   display: inline-flex;
   align-items: center;
-  margin-right: 8px;
 }
 .status-card--compact .status-card__head > b {
   flex: 1;
@@ -47359,6 +47359,7 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-ship .bench-list__r { white-space: normal; text-align: right; }
 .bench-box .bench-sys { gap: 10px; padding-top: 18px; margin-top: 8px; }
 .bench-box .bench-sys .bench-h { margin: 0; }
+.bench-conns { display: grid; gap: 8px; }
 .bench-conns > .bench-fine { margin: 0; line-height: 1.45; }
 .bench-conns .bench-list { background: var(--bg-surface); border-radius: 12px; box-shadow: var(--elev-1); padding: 0 16px; }
 .bench-conns .bench-list__r { white-space: normal; padding-top: 4px; font-size: 12.5px; }
@@ -47812,6 +47813,8 @@ html[data-vt='parcel'] ::view-transition-new(boxcol) { animation: bench-vt-fill 
 
 /* The mock's task rows do not wrap (the chip truncates instead); only the phone layout needs the wrap. */
 .bench-station--phone .bench-closed .bench-list > li { flex-wrap: wrap; row-gap: 2px; }
+.bench-chip-off .connection-chip { opacity: 0.55; }
+.bench-back-list { display: inline-flex; align-items: center; gap: 6px; }
 .bench-station--phone .bench-closed .bench-list__r { white-space: normal; }
 .bench-station--phone .bench-labbtn .label-preview { --lab-w: 150px; width: calc(var(--lab-w) - 16px); }
 
@@ -47940,22 +47943,25 @@ button.bench-set__auto { height: auto !important; white-space: normal; }
 /* ── Change size dialog (the mockup's `.b7-dialog` with sizes, dims and notice) ── */
 .dialog__content.bench-change-size { width: min(520px, calc(100vw - 32px)); max-width: none; display: grid; gap: 12px; padding: 20px 22px; background: var(--bg-surface-elevated); border-radius: 16px; box-shadow: var(--elev-3); }
 .bench-change-size .bench-dialog__head { display: flex; justify-content: space-between; align-items: center; }
-.bench-change-size .dialog__title { margin: 0; font-size: 20px; }
-.bench-change-size .dialog__description { margin: 0; font-size: 12.5px; color: var(--text-muted); }
+.bench-change-size { border: 0; }
+.bench-change-size .dialog__title { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: normal; }
+.bench-change-size .dialog__description { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-muted); }
 .bench-change-size__form { gap: 12px; }
 /* Line boxes as the mock's: 18px captions, 20px segment buttons, and the notice carries the browser's own paragraph margin. */
 .bench-change-size .dialog__description, .bench-change-size__modes legend { line-height: 18px; }
 .bench-change-size .bench-hseg button { line-height: 20px; }
 .bench-change-size .bench-kiosk { margin: 13px 0; }
 .bench-change-size__control { font: 500 15px var(--font-mono); }
-.bench-change-size__modes legend { font-size: 12.5px; font-weight: 400; color: var(--text-muted); }
+.bench-change-size .form-field { gap: 4px; }
+.bench-change-size .form-field input.control, .bench-change-size .bench-change-size__control { height: 38px; min-height: 0; font: 500 15px var(--font-mono); padding: 0 10px; border-radius: 8px; }
+.bench-change-size__modes legend { line-height: 1.45; font-size: 12.5px; font-weight: 400; color: var(--text-muted); }
 /* The mockup's fieldset keeps the browser's own frame around the mode switch; matched on purpose (1:1 audit). */
-.bench-change-size__modes { display: block; min-width: 0; margin: 0 2px; padding: 6px 12px 10px; border: 1px solid var(--border-default); }
+.bench-change-size__modes { display: block; min-width: 0; margin: 0 2px; padding: 5.6px 13px 10px; border: 1px solid var(--border-default); }
 .bench-change-size__modes legend { width: auto; margin: 0; padding: 0 2px; }
 .bench-change-size__modes .bench-hseg { max-width: 100%; }
 .bench-change-size__modes .bench-hseg button { min-width: 0; }
 .bench-change-size .bench-hseg button[aria-checked='true'] { background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--elev-1); }
-.bench-change-size .bench-hseg button { min-height: 0; }
+.bench-change-size .bench-hseg button { min-height: 0; height: 30px; line-height: 1.5; gap: 0; }
 .bench-sizes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .bench-size { position: relative; display: grid; justify-content: start; gap: 4px; justify-items: start; align-content: start; height: auto; min-height: 0; padding: 12px; border-radius: 12px; border: 0; background: var(--bg-surface-muted); box-shadow: none; color: var(--text-primary); text-align: left; cursor: pointer; }
 .bench-size b { font: 600 22px var(--font-mono); }

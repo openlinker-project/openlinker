@@ -571,6 +571,7 @@ export class BenchDocumentsController {
               recordId: document.recordId,
               connectionId: document.connectionId,
               platformType: document.platformType,
+              connectionName: document.connectionName,
               status: document.status,
               failureMode: document.failureMode,
               documentNumber:
