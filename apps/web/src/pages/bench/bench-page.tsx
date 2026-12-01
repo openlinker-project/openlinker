@@ -49,7 +49,10 @@
  *
  * @module apps/web/src/pages/bench
  */
-import { useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+
+import { usePrefetchBenchParcel } from '../../features/bench/hooks/use-prefetch-bench-parcel';
+import { BenchSwapContext, type BenchSwapPhase } from '../../features/bench/hooks/bench-swap-context';
 
 import { BenchBoxSlotContext } from '../../features/bench/hooks/bench-box-slot-context';
 
@@ -69,6 +72,8 @@ import { vt } from '../../features/bench/lib/bench-view-transition';
 import { hasNothingToPack } from '../../features/bench/lib/bench-work-presentation';
 import { useBenchWorkQuery } from '../../features/bench/hooks/use-bench-work-query';
 import { usePermission } from '../../shared/auth/use-permission';
+import { useOmsRoutingState } from '../../features/fulfillment-authority';
+import { BenchWorkEmpty } from '../../features/bench/components/bench-work-empty';
 import { useSession } from '../../shared/auth/use-session';
 
 const RAIL_STORAGE_KEY = 'ol.bench.queueRail';
@@ -105,6 +110,82 @@ function useQueueRail(): readonly [boolean, () => void] {
   return [rail, toggle] as const;
 }
 
+/** The mockup's parcel-switch timings: the slide-out lasts 200 ms, the skeleton shows only after 150 ms of waiting. */
+const SWAP_OUT_MS = 200;
+const SWAP_SKELETON_AFTER_MS = 150;
+const SWAP_SKELETON_MIN_MS = 300;
+const SWAP_SETTLE_MS = 700;
+
+function prefersCalm(): boolean {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+}
+
+/**
+ * Opening a parcel is a three-beat sequence (the mockup's `openRef`): the current one slides out,
+ * a skeleton slides in while the parcel loads, then the real content replaces it piece by piece.
+ * The skeleton is shown only when the parcel is genuinely slow to arrive (over 150 ms) and then for
+ * at least 300 ms, so it never flashes. The parcel is read ahead into the query cache, so the view
+ * that mounts finds its data when the read is fast.
+ */
+function useParcelSwap(
+  openWorkId: string | null,
+  commit: (workId: string) => void
+): { readonly phase: BenchSwapPhase; readonly open: (workId: string) => void } {
+  const prefetchParcel = usePrefetchBenchParcel();
+  const [phase, setPhase] = useState<BenchSwapPhase>(null);
+  const timers = useRef<number[]>([]);
+  const run = useRef(0);
+  const clear = (): void => {
+    timers.current.forEach((id) => window.clearTimeout(id));
+    timers.current = [];
+  };
+  useEffect(() => clear, []);
+  const open = (workId: string): void => {
+    clear();
+    run.current += 1;
+    const mine = run.current;
+    if (prefersCalm() || workId === openWorkId) {
+      commit(workId);
+      setPhase(null);
+      return;
+    }
+    const t0 = openWorkId === null ? 0 : SWAP_OUT_MS;
+    const startedAt = performance.now();
+    let loaded = false;
+    let skeletonShown = false;
+    const at = (ms: number, fn: () => void): void => {
+      timers.current.push(
+        window.setTimeout(() => {
+          if (run.current === mine) fn();
+        }, Math.max(0, ms))
+      );
+    };
+    setPhase('out');
+    const settle = (): void => {
+      loaded = true;
+      const elapsed = performance.now() - startedAt;
+      const readyAt = skeletonShown
+        ? Math.max(elapsed, t0 + SWAP_SKELETON_AFTER_MS + SWAP_SKELETON_MIN_MS)
+        : Math.max(elapsed, t0);
+      at(readyAt - elapsed, () => {
+        if (!skeletonShown) commit(workId);
+        setPhase('in');
+        at(SWAP_SETTLE_MS, () => {
+          setPhase(null);
+        });
+      });
+    };
+    void prefetchParcel(workId).then(settle, settle);
+    at(t0 + SWAP_SKELETON_AFTER_MS, () => {
+      if (loaded) return;
+      skeletonShown = true;
+      commit(workId);
+      setPhase('skel');
+    });
+  };
+  return { phase, open };
+}
+
 /**
  * The route (#4360). A signed-in session without `bench:write` (a viewer) is told plainly the bench
  * is not for it, and no bench read is made for it. A SIGNED-OUT session is not refused: the idle
@@ -126,6 +207,56 @@ export function BenchPage(): ReactElement | null {
       </main>
     );
   }
+  return <BenchRoutedStation />;
+}
+
+/**
+ * Without fulfilment routing no parcel can reach a bench, so the station is not offered at all:
+ * the not-set-up card stands in for it and no queue, parcel or presence read is made. `unknown`
+ * renders nothing (no flash of the station), and `unreadable` falls through to it - the rule the
+ * nav uses, so a status outage never locks packers out. A packer's session cannot read the status
+ * (the API answers staff only), so for a packer the state stays `unknown` and the gate is staff-side.
+ */
+function BenchRoutedStation(): ReactElement | null {
+  const { session } = useSession();
+  const role = session.status === 'authenticated' ? session.user?.role : undefined;
+  const staff = role === 'admin' || role === 'operator';
+  const routing = useOmsRoutingState({ enabled: staff });
+  if (staff && routing === 'unknown') return null;
+  if (routing === 'off') return <BenchRoutingOff />;
+  // A packer cannot read the who-decides status (the API answers staff only), so the work list's
+  // own routing readiness decides for them.
+  if (role === 'packer') return <PackerRoutingGate />;
+  return <BenchStation />;
+}
+
+function BenchRoutingOff(): ReactElement {
+  return (
+    <main className="bench-station bench-station--off" data-testid="bench-routing-off">
+      <BenchWorkEmpty routingReady={false} reason="no-oms-connection" />
+    </main>
+  );
+}
+
+/**
+ * For a packer the work list is the only read made until it answers: it carries `routing` (ready
+ * or why not), and it shares its cache entry with the station, so passing the gate costs no second
+ * request. Pending renders nothing; a failed read falls through to the station, which owns the
+ * error and offline states.
+ */
+const NOT_SET_UP_REASONS: readonly string[] = [
+  'no-oms-connection',
+  'no-packing-connection',
+  'routing-off',
+];
+
+function PackerRoutingGate(): ReactElement | null {
+  const work = useBenchWorkQuery();
+  if (work.isPending) return null;
+  const routing = work.data?.routing;
+  if (routing !== undefined && !routing.ready && routing.reason !== null && NOT_SET_UP_REASONS.includes(routing.reason)) {
+    return <BenchRoutingOff />;
+  }
   return <BenchStation />;
 }
 
@@ -134,6 +265,8 @@ function BenchStation(): ReactElement {
   const benchCopy = useMessages('bench');
   const copy = benchCopy.parcel.mobile;
   const [openWorkId, setOpenWorkId] = useState<string | null>(null);
+  const swap = useParcelSwap(openWorkId, setOpenWorkId);
+  const openParcel = swap.open;
   // Tablet and phone only: the queue is a drawer / sheet over the stage, opened
   // from the shared topbar's menu button. The stage subtree is never replaced.
   const [drawerOpen, setDrawerOpen] = useBenchQueueDrawer();
@@ -159,7 +292,7 @@ function BenchStation(): ReactElement {
       onCollapse={floating ? toggleRail : undefined}
       searchSeed={searchSeed}
       onOpenParcel={(workId) => {
-        vt('parcel', () => { setOpenWorkId(workId); });
+        openParcel(workId);
         setDrawerOpen(false);
       }}
     />
@@ -169,7 +302,7 @@ function BenchStation(): ReactElement {
     openWorkId === null ? (
       <BenchNoBox
         onOpenParcel={(workId) => {
-          vt('parcel', () => { setOpenWorkId(workId); });
+          openParcel(workId);
         }}
         onNarrow={(value) => {
           setSearchSeed((previous) => ({ value, nonce: (previous?.nonce ?? 0) + 1 }));
@@ -179,10 +312,13 @@ function BenchStation(): ReactElement {
       <BenchParcelView
         workId={openWorkId}
         onClose={() => {
-          setOpenWorkId(null);
+          // Back to the list is the item transition in the mockup: the stage rolls out, the queue row stays.
+          vt('item', () => {
+            setOpenWorkId(null);
+          });
         }}
         onOpenParcel={(workId) => {
-          vt('parcel', () => { setOpenWorkId(workId); });
+          openParcel(workId);
         }}
       />
     );
@@ -190,6 +326,7 @@ function BenchStation(): ReactElement {
   return (
     <BenchSurface>
       <BenchBoxSlotContext.Provider value={hasBox ? boxSlot : null}>
+      <BenchSwapContext.Provider value={swap.phase}>
       <div className={`bench-station bench-station--${layout}`} data-testid="bench-station">
         <div
           className={`bench-columns${floating && rail ? ' is-rail-off' : ''}${floating ? '' : ' is-onecol'}${floating ? ' has-box' : ''}`}
@@ -203,7 +340,7 @@ function BenchStation(): ReactElement {
                     onExpand={toggleRail}
                     activeWorkId={openWorkId}
                     onOpenParcel={(workId) => {
-                      vt('parcel', () => { setOpenWorkId(workId); });
+                      openParcel(workId);
                     }}
                   />
                 </div>
@@ -215,7 +352,7 @@ function BenchStation(): ReactElement {
             </aside>
           ) : null}
           <main className="bench-center">
-            <div className="bench-measure">
+            <div className={`bench-measure bench-sw bench-sw--center${swap.phase === null ? '' : ` is-${swap.phase}`}`}>
               {/* Tablet and phone with nothing open: the card first, the queue under it, as in the mockup. */}
               {!floating && openWorkId === null ? (
                 <>
@@ -229,11 +366,16 @@ function BenchStation(): ReactElement {
           </main>
           {hasBox ? (
             <aside
-              ref={setBoxSlot}
               className="bench-float bench-float--right"
               aria-label={benchCopy.stage.box.head}
               data-testid="bench-box-column"
-            />
+            >
+              {/* The column itself never moves, only what is inside it. */}
+              <div
+                ref={setBoxSlot}
+                className={`bench-sw bench-sw--box${swap.phase === null ? '' : ` is-${swap.phase}`}`}
+              />
+            </aside>
           ) : null}
         </div>
         {/* OVER the stage, never instead of it: the parcel subtree stays
@@ -277,6 +419,7 @@ function BenchStation(): ReactElement {
           </div>
         ) : null}
       </div>
+      </BenchSwapContext.Provider>
       </BenchBoxSlotContext.Provider>
     </BenchSurface>
   );

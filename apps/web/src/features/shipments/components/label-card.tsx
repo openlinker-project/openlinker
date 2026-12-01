@@ -19,7 +19,9 @@ import {
   Callout,
   CopyCode,
   FactList,
+  EditIcon,
   LabelTagIcon,
+  PrinterIcon,
   StageRail,
   StatusCard,
   StatusCardBadge,
@@ -481,6 +483,7 @@ function BenchBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
                 </span>
               ) : (
                 <button type="button" className="status-card__link" onClick={props.onPrint}>
+                  <PrinterIcon size={14} />
                   {b.print}
                 </button>
               )}
@@ -493,6 +496,7 @@ function BenchBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
               disabled={props.changeSizeDisabled}
               onClick={props.onChangeSize}
             >
+              <EditIcon size={14} />
               {props.changeSizeLabel === 'dimensions' ? b.changeDimensions : b.changeSize}
             </button>
           ) : null}

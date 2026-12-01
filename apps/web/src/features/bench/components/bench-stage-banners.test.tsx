@@ -18,9 +18,14 @@ const verified: BenchActivityEntry = {
   byUserId: null,
 };
 
-function mount(connectivity: BenchConnectivity, others: string[] = [], activity: BenchActivityEntry[] = []) {
+function mount(
+  connectivity: BenchConnectivity,
+  others: string[] = [],
+  activity: BenchActivityEntry[] = [],
+  lastWrite: { name: string; at: Date } | null = null
+) {
   renderWithProviders(
-    <BenchStageBanners connectivity={connectivity} activity={activity} others={others} />,
+    <BenchStageBanners connectivity={connectivity} activity={activity} others={others} lastWrite={lastWrite} />,
     { apiClient: createMockApiClient(), sessionAdapter: createAuthenticatedSessionAdapter() }
   );
 }
@@ -46,6 +51,17 @@ describe('BenchStageBanners (#4354)', () => {
   it('should name the last saved unit', () => {
     mount('server-unreachable', [], [verified]);
     expect(screen.getByText(/Last saved unit: Ceramic mug/)).toBeInTheDocument();
+  });
+
+  it('should name the unit this client saw accepted when the activity feed has nothing', () => {
+    mount('link-down', [], [], { name: 'USB-C charger', at: new Date('2026-12-01T13:34:00Z') });
+    expect(screen.getByText(/Last saved unit: USB-C charger/)).toBeInTheDocument();
+  });
+
+  it('should prefer the client write over an older activity entry', () => {
+    mount('link-down', [], [verified], { name: 'USB-C charger', at: new Date('2100-01-01T00:00:00Z') });
+    expect(screen.getByText(/Last saved unit: USB-C charger/)).toBeInTheDocument();
+    expect(screen.queryByText(/Last saved unit: Ceramic mug/)).toBeNull();
   });
 
   it('should show the collision banner with the other person', () => {

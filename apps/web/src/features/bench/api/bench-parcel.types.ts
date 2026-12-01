@@ -229,6 +229,8 @@ export interface BenchParcel {
   readonly hasBuyerNote: boolean;
   /** When THIS parcel's note was first acknowledged at the bench, or `null`. */
   readonly buyerNoteAcknowledgedAt: string | null;
+  /** When OpenLinker last saw the buyer's note change; absent from an API that predates it. */
+  readonly buyerNoteAt?: string | null;
   /** Who acknowledged it - a raw OL user id, like `packedByUserId`. */
   readonly buyerNoteAcknowledgedByUserId: string | null;
   /**
@@ -426,6 +428,12 @@ export interface BenchSalesDocument {
    * backend sends it; absent reads as "not reported", never as "none".
    */
   readonly clearanceReference?: string | null;
+  /**
+   * The operator's own name for the connection that issued it, so a bench chip leads with the name the
+   * office chose. A packer cannot read the connections list, so the name has to travel here. Absent
+   * reads as "not reported" and the chip falls back to the platform name.
+   */
+  readonly connectionName?: string | null;
   /**
    * Invoices only (#4338): where the authority's clearance stands, as
    * `RegulatoryStatus` spells it. Absent on an API older than #4338.

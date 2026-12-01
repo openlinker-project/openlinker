@@ -194,6 +194,7 @@ export const benchParcelSchema = z.object({
   // note, or sends null, means "no note", and failing the parse would hide the
   // whole box from the packer who is holding it.
   buyerNote: nullableString,
+  buyerNoteAt: nullableString,
   hasBuyerNote: z
     .boolean()
     .nullish()
@@ -276,6 +277,7 @@ const benchSalesDocumentSchema = z.object({
   verificationUrl: benchVerificationUrlSchema,
   // Invoices only (#4338). Absent from an older API, which reads as "not reported".
   clearanceReference: nullableString.optional(),
+  connectionName: nullableString.optional(),
   regulatoryStatus: nullableString.optional(),
   artefacts: z
     .array(benchFiscalArtefactSchema)

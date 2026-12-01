@@ -34,7 +34,7 @@ const want = { page: arg('page'), state: arg('state'), role: arg('role'), vp: ar
 const jobs = [];
 for (const e of catalog) {
   if (want.page && e.page !== want.page) continue;
-  if (want.state && e.id !== want.state) continue;
+  if (want.state && (want.state.endsWith('*') ? !e.id.startsWith(want.state.slice(0, -1)) : e.id !== want.state)) continue;
   if (e.stub) { jobs.push({ e, stub: true }); continue; }
   for (const role of e.roles) for (const vp of e.vps) for (const theme of e.themes) {
     if ((want.role && role !== want.role) || (want.vp && String(vp) !== want.vp) || (want.theme && theme !== want.theme)) continue;
@@ -46,10 +46,10 @@ fs.mkdirSync(out, { recursive: true });
 const report = [];
 const mockSrv = await serveStatic(mockDir, MOCK_PORT);
 const preview = await startPreview(APP_PORT);
-// LCD text only appears where a layer is opaque, so the mock gets coloured fringes and the app (glow layers) gets grey: force grey on both.
+// Grayscale text on both sides: the mock paints LCD (colour-fringed) text, the app grayscale text in its composited layers, which is rendering mode and not a UI difference.
 const browser = await chromium.launch({ args: ['--disable-lcd-text'] });
 const unmocked = new Set();
-const mask = async (page, sels) => { for (const s of sels ?? []) await page.addStyleTag({ content: `${s}{visibility:hidden!important}` }); };
+const mask = async (page, sels, role) => { for (const s of (typeof sels === 'function' ? sels(role) : sels) ?? []) await page.addStyleTag({ content: `${s}{visibility:hidden!important}` }); };
 
 try {
   for (const job of jobs) {
@@ -87,29 +87,30 @@ try {
       const m = await mc.newPage();
       await m.clock.setFixedTime(NOW);
       await m.addInitScript(([co]) => { try { localStorage.setItem('mp:pack-v7:open', 'false'); if (co) localStorage.setItem('ol.mock7.company.v2', JSON.stringify(co)); } catch { /* optional */ } }, [e.mock.co ?? null]);
-      await m.goto(`http://127.0.0.1:${MOCK_PORT}/index.html?role=${role}&theme=${theme}&lang=pl&sc=${e.mock.sc ?? 'std'}${e.mock.hash ?? '#bench'}`);
-      await m.addStyleTag({ content: '.mp{display:none!important}' });
+      if (e.mock.pre) await m.addInitScript((kv) => { for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, JSON.stringify(v)); }, e.mock.pre);
+      await m.goto(`http://127.0.0.1:${MOCK_PORT}/index.html?role=${role}&theme=${theme}&lang=pl&sc=${e.mock.sc ?? 'std'}${e.mock.q ?? ''}${e.mock.hash ?? '#bench'}`);
+      await m.addStyleTag({ content: '.mp{display:none!important}' + (e.mockCss ?? '') }); // mockCss: removes mock-only demo elements (display:none, so layout matches the app)
       await m.waitForTimeout(1800);
       if (e.mock.sim) {
         await m.waitForFunction(() => typeof window.__sim === 'function', null, { timeout: 30000 }); // the mock mounts late on a busy machine
         await m.evaluate((s) => window.__sim(s), e.mock.sim);
       }
-      if (e.mock.steps) await e.mock.steps(m);
+      if (e.mock.steps) await e.mock.steps(m, role);
       await m.waitForTimeout(1200);
-      await mask(m, e.mask);
+      await mask(m, e.mask, role);
       await shoot(m, path.join(dir, 'mock.png'), 'mock');
       await mc.close();
       // app
       const ac = await browser.newContext(ctxOpts);
       const p = await ac.newPage();
-      await p.clock.setFixedTime(NOW);
+      if (e.app.fakeClock) await p.clock.install({ time: NOW }); else await p.clock.setFixedTime(NOW); // fakeClock: the entry fast-forwards timers (idle lock)
       await prepareApp(p, { role, theme, fixtures: e.app.fixtures(role), mockDir, unmocked });
       await p.goto(`http://127.0.0.1:${APP_PORT}${e.app.route}`);
       await p.waitForTimeout(2500);
-      if (e.app.steps) await e.app.steps(p);
+      if (e.app.steps) await e.app.steps(p, role);
       await settle(p);
       if (arg('break-css')) await p.addStyleTag({ content: arg('break-css') }); // self-test: a deliberate regression must show up red
-      await mask(p, e.mask);
+      await mask(p, e.mask, role);
       await shoot(p, path.join(dir, 'app.png'), 'app');
       await ac.close();
       const d = diffPngs(fs.readFileSync(path.join(dir, 'mock.png')), fs.readFileSync(path.join(dir, 'app.png')));

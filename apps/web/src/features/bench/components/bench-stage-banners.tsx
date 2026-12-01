@@ -20,6 +20,8 @@ export interface BenchStageBannersProps {
   readonly connectivity: BenchConnectivity;
   /** The newest-first activity of this parcel, for "last saved scan". */
   readonly activity: readonly BenchActivityEntry[];
+  /** The last scan this client saw accepted, for when the activity feed is empty or older. */
+  readonly lastWrite?: { readonly name: string; readonly at: Date } | null;
   /** Display names of the other people who have this parcel open. */
   readonly others: readonly string[];
   readonly now?: () => Date;
@@ -32,6 +34,7 @@ function clock(at: Date): string {
 export function BenchStageBanners({
   connectivity,
   activity,
+  lastWrite = null,
   others,
   now = () => new Date(),
 }: BenchStageBannersProps): ReactElement | null {
@@ -45,7 +48,12 @@ export function BenchStageBanners({
     since.current = offline ? (since.current ?? now()) : null;
   }, [offline, now]);
 
-  const lastSaved = activity.find((entry) => entry.kind === 'verified');
+  const fromFeed = activity.find((entry) => entry.kind === 'verified');
+  const feedAt = fromFeed === undefined ? null : new Date(fromFeed.at);
+  const lastSaved =
+    lastWrite !== null && (feedAt === null || lastWrite.at > feedAt)
+      ? { name: lastWrite.name, at: lastWrite.at.toISOString() }
+      : fromFeed;
   const connection = useMessages('bench').connectivity.connectivity;
   return (
     <>

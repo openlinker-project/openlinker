@@ -22,6 +22,7 @@ import type {
 } from '../lib/automation-composer.schema';
 import { AutoIcon } from './automation-icons';
 import { AutomationMergeFields } from './automation-merge-fields';
+import { AutomationMoneyWarning } from './automation-money-warning';
 import { AutomationNote } from './automation-note';
 
 const LABEL_CLASH_TRIGGERS: readonly string[] = [
@@ -89,12 +90,7 @@ export function AutomationActionRow({
               </option>
             ))}
           </select>
-          {money ? (
-            <span className="auto-money">
-              <AutoIcon.Alert size={12} />
-              {copy.spendsMoney}
-            </span>
-          ) : null}
+          {money ? <AutomationMoneyWarning action={draft.action} /> : null}
           {canRemove ? (
             <Button tone="ghost" className="auto-icon-btn" onClick={onRemove} aria-label={copy.removeStep}>
               <AutoIcon.X size={15} />

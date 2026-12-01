@@ -20,7 +20,7 @@ import { useApiClient } from '../../../app/api/api-client-provider';
 import { useIsAdmin, usePermission } from '../../../shared/auth/use-permission';
 import { usePlatform } from '../../../shared/plugins';
 import { PlatformChip } from '../../../shared/ui';
-import { ConnectionChip } from '../../connections';
+import { ConnectionChip, useConnectionsQuery } from '../../connections';
 import { ShippingNoticeList } from '../../orders';
 import { LabelPreview } from '../../shipments';
 import { useBenchLabelPreviewQuery } from '../hooks/use-bench-label-preview-query';
@@ -41,6 +41,7 @@ import { useBenchSettings } from '../lib/bench-settings';
 import { describeBenchDocumentCard } from '../lib/bench-sales-document';
 import { BenchCompletionPanel } from './bench-completion-panel';
 import { BenchIcon } from './bench-icons';
+import { prefersMotion } from '../../../shared/ui/prefers-motion';
 
 export interface BenchClosedProps {
   readonly parcel: BenchParcel;
@@ -62,13 +63,48 @@ function Dot({ tone }: { readonly tone: 'ok' | 'wait' | 'warn' | 'off' }): React
   return <i className={`bench-dot bench-dot--${tone}`} />;
 }
 
+// Each flap is one polygon whose hinge is the box's top edge (its first two points). Folded, it
+// hangs flush against the wall (the other two points straight below the hinge); open, it splays
+// outward. Animating the points swings the flap about the hinge, so the box itself never rotates.
+const FLAP_OPEN = {
+  l: 'M20 50 L70 68 L52 84 L4 64 Z',
+  r: 'M120 50 L70 68 L88 84 L136 64 Z',
+} as const;
+const FLAP_FOLDED = {
+  l: 'M20 50 L70 68 L70 84 L20 66 Z',
+  r: 'M120 50 L70 68 L70 84 L120 66 Z',
+} as const;
+
+function CartonFlap({ side, begin }: { readonly side: 'l' | 'r'; readonly begin: string }): ReactElement {
+  const animate = prefersMotion();
+  return (
+    <path
+      className={`bench-carton__flap bench-carton__flap--${side}`}
+      d={animate ? FLAP_FOLDED[side] : FLAP_OPEN[side]}
+    >
+      {animate ? (
+        <animate
+          attributeName="d"
+          begin={begin}
+          dur="520ms"
+          values={`${FLAP_FOLDED[side]};${FLAP_OPEN[side]}`}
+          calcMode="spline"
+          keySplines="0.22 1 0.36 1"
+          keyTimes="0;1"
+          fill="freeze"
+        />
+      ) : null}
+    </path>
+  );
+}
+
 function Carton(): ReactElement {
   return (
     <svg className="bench-carton" viewBox="0 0 140 120" aria-hidden="true">
       <path className="bench-carton__body" d="M20 50 L70 32 L120 50 L120 98 L70 116 L20 98 Z" />
       <path className="bench-carton__body" d="M20 50 L70 68 L120 50 M70 68 L70 116" />
-      <path className="bench-carton__flap bench-carton__flap--l" d="M20 50 L70 68 L52 84 L4 64 Z" />
-      <path className="bench-carton__flap bench-carton__flap--r" d="M120 50 L70 68 L88 84 L136 64 Z" />
+      <CartonFlap side="l" begin="80ms" />
+      <CartonFlap side="r" begin="200ms" />
       <path className="bench-carton__tape" d="M45 41 L95 59" />
     </svg>
   );
@@ -208,10 +244,23 @@ export function BenchClosed({
   const labelChipName = label?.carrier ?? parcel.route?.processorName ?? null;
   const showSizeLink =
     canWrite && !completed && (labelLive || label?.state === 'pending') && label.shipmentId !== null;
+  const staff = usePermission('orders:write');
+  const connectionsQuery = useConnectionsQuery();
+  // The document's own connection, named as the operator named it (the mock's "Kasa online"); the platform
+  // chip is the fallback when the record carries no connection id.
+  const docConnectionId = documents?.document?.connectionId ?? null;
   const docChip = (
     platformType: string | null
   ): ReactNode =>
-    platformType === null ? null : (
+    platformType === null ? null : docConnectionId !== null ? (
+      <ConnectionChip
+        connectionId={docConnectionId}
+        name={salesDoc?.connectionName ?? connectionsQuery.data?.find((c) => c.id === docConnectionId)?.name ?? null}
+        loading={connectionsQuery.isLoading}
+        channel={{ platformType, label: null }}
+        static={!staff}
+      />
+    ) : (
       <PlatformChip platform={platformType} name={documentPlatform?.displayName ?? platformType} />
     );
 
@@ -369,7 +418,6 @@ export function BenchClosed({
   })();
 
   // Staff see the notice open beside their tasks; a packer gets the one-line summary (mock).
-  const staff = usePermission('orders:write');
   const isAdmin = useIsAdmin();
   const noticeRows = toNoticeRows(parcel);
   const noticeOk = noticeRows.filter((row) => row.state === 'ok').length;
@@ -482,8 +530,17 @@ export function BenchClosed({
             <li>
               <Dot tone={!labelLive ? 'warn' : labelPrinted ? 'ok' : 'wait'} />
               {copy.labelRow}
-              {(labelLive || voided) && labelChipName !== null ? (
-                label?.carrierConnectionId != null ? (
+              {shopLabel && parcel.channel != null ? (
+                // The shop ships this method, so the connection that owes the label is the sales channel.
+                <ConnectionChip
+                  connectionId={parcel.channel.connectionId}
+                  name={parcel.channel.name}
+                  channel={{ platformType: parcel.channel.platformType, label: null }}
+                  static
+                />
+              ) : parcel.route !== null && parcel.route.processorKind === 'omp_fulfilled' ? null : labelChipName !== null ? (
+                <span className={parcel.route?.processorAvailable === false ? 'bench-chip-off' : undefined}>
+                {label?.carrierConnectionId != null ? (
                   <ConnectionChip
                     connectionId={label.carrierConnectionId}
                     name={labelChipName}
@@ -492,7 +549,8 @@ export function BenchClosed({
                   />
                 ) : (
                   <PlatformChip platform={label?.carrierPlatformType ?? null} name={labelChipName} />
-                )
+                )}
+                </span>
               ) : null}
               <span className="bench-list__r">
                 {labelLive
@@ -585,7 +643,7 @@ export function BenchClosed({
         open={confirmReopen}
         onOpenChange={setConfirmReopen}
         title={copy.reopenTitle}
-        description={copy.reopenBody}
+        points={[interpolate(copy.reopenP1, { n: units }), copy.reopenP2, copy.reopenP3]}
         confirmLabel={copy.reopenConfirm}
         cancelLabel={copy.reopenCancel}
         tone="danger"

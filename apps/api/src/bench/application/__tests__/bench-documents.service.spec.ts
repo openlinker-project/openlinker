@@ -88,7 +88,7 @@ describe('BenchDocumentsService - the sales-document slot (#3646)', () => {
   beforeEach(() => {
     salesDocuments = { getForOrders: jest.fn().mockResolvedValue(new Map()) };
     integrations = {
-      getAdapter: jest.fn().mockResolvedValue({ connection: { platformType: 'eparagony' } }),
+      getAdapter: jest.fn().mockResolvedValue({ connection: { platformType: 'eparagony', name: 'Kasa online' } }),
       // Not a `RegulatoryDocumentReader`, so an issued invoice reads as not printable.
       getCapabilityAdapter: jest.fn().mockResolvedValue({}),
     };
@@ -128,6 +128,7 @@ describe('BenchDocumentsService - the sales-document slot (#3646)', () => {
       recordId: 'rec-1',
       connectionId: 'conn-1',
       platformType: 'eparagony',
+      connectionName: 'Kasa online',
       status: 'registered',
       failureMode: null,
       documentReference: '16240',

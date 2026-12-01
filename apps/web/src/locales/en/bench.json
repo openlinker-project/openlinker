@@ -67,7 +67,7 @@
   "leave": {
     "back": "Back to the app",
     "backAria": "Back to the OpenLinker app",
-    "body": "Parcel {reference} stays open. The {verified} of {total} units packed are saved and nothing is lost. Come back to it from the bench queue.",
+    "body": "{parcel} stays open. The {verified} of {total} units packed are saved and nothing is lost. Come back to it from the bench queue.",
     "confirm": "Go to the app",
     "stay": "Stay",
     "title": "Leave the bench?"
@@ -499,6 +499,12 @@
       "wrongItemTitle": "That item does not belong in this box"
     }
   },
+  "parcelRef": {
+    "forBuyer": "the parcel for {buyer}",
+    "forBuyerObject": "the parcel for {buyer}",
+    "numbered": "parcel {ref}",
+    "numberedObject": "parcel {ref}"
+  },
   "queue": {
     "buckets": {
       "late": "Overdue",
@@ -644,6 +650,7 @@
       "otherParcelSub": "The scan changed nothing in {current}. To open it, go back to the list - what is packed here stays saved.",
       "printFailedSub": "Nothing changed - try again.",
       "printFailedTitle": "Printing failed.",
+      "sameParcel": "That is this parcel. It is already open.",
       "saving": "Saving the scan…",
       "thisParcel": "That is this parcel. It is already open.",
       "tooMany": "Too many: {name}",
@@ -755,10 +762,12 @@
       "printAgain": "again",
       "printOnline": "Print from the online page",
       "receiptNothing": "nothing goes in the box",
-      "reopenBody": "Every unit is reset and you scan the box again. The label and the document stay. The channel may already be told \"shipped\".",
-      "reopenCancel": "Cancel",
+      "reopenCancel": "Keep it closed",
       "reopenConfirm": "Reopen",
-      "reopenTitle": "Reopen this box?",
+      "reopenP1": "All {n} units are reset. They must be scanned again.",
+      "reopenP2": "The label and document stay as they are.",
+      "reopenP3": "The channel may already have been told “shipped”. Reopening does not undo that.",
+      "reopenTitle": "Reopen the box?",
       "sentToPrint": "sent to print",
       "shop": "Box closed. {name} prepares the label",
       "sizeLink": "Wrong size? Change size",
@@ -782,7 +791,7 @@
       },
       "tasks": "Your part",
       "titleGift": "Label on, priceless slip in",
-      "toast": "Parcel {ref} is ready.",
+      "toast": "{parcel} is ready.",
       "toastUndo": "Undo",
       "understood": "Understood",
       "undoDone": "Undo \"done\"",
@@ -833,7 +842,7 @@
       "noneSub": "Scan an order number or pick a parcel from the list.",
       "noneTitle": "Not recognised: {code}",
       "open": "Open",
-      "openQ": "Open parcel {ref}?",
+      "openQ": "Open {parcel}?",
       "title": "You have no open parcel",
       "units": "{n} units",
       "waybillSub": "Open a parcel to pack with its order number or from the list.",
@@ -848,9 +857,9 @@
         "confirm": "Hold the parcel",
         "missing": "Missing: {product}.",
         "p1": "The parcel goes to held with the “Stock shortfall” reason.",
-        "p2": "{n} of {total} units stay recorded.",
+        "p2": "The {n} of {total} units scanned stay recorded.",
         "p3": "Set the box with the held parcels.",
-        "title": "Hold parcel {ref}?"
+        "title": "Hold {parcel}?"
       },
       "link": {
         "hold": "Cannot find the product? Hold the parcel",
@@ -952,6 +961,10 @@
       "stepLogged": "Step: {text}",
       "title": "Packing steps from the product card"
     },
+    "tileDone": "Packed {n} of {q}",
+    "tileNext": "Next to pack",
+    "tileSent": "Scan sent, waiting for the answer",
+    "tileTodo": "To pack",
     "unitsAria": "{v} of {q} units"
   },
   "station": {
@@ -1069,7 +1082,7 @@
       "bench": "At this bench",
       "claimAction": "Claim this parcel",
       "claimFailed": "That claim did not go through. The list has been refreshed - try again.",
-      "claimedRow": "Claimed: {ref}. It is now on your \"Mine\" list.",
+      "claimedRow": "Claimed: {parcel}. It is now on your \"Mine\" list.",
       "done": "Packed today",
       "doneNote": "This is a log, not a queue - nothing here can be opened.",
       "hold": "On hold",
@@ -1084,7 +1097,7 @@
       "takeNextHeld": "That one just went on hold. Try again.",
       "takeNextLocked": "That one is already assigned to someone. Try a different one.",
       "takeNextTaken": "Someone got there first. Try again - there may be more.",
-      "tookNext": "Took the next task: {ref} · {buyer}. It is now on your \"Mine\" list.",
+      "tookNext": "Took the next task: {parcel}. It is now on your \"Mine\" list.",
       "unassigned": "Unassigned - anyone can pick this up",
       "unlabelledBadge": "Packed · no label",
       "waitingOnCarrier": "Packed - waiting on carrier"

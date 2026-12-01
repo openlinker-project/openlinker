@@ -21,6 +21,7 @@ import { useBenchKeymap } from '../hooks/use-bench-keymap';
 import { useBenchReachabilityContext } from '../hooks/bench-reachability-context';
 import { useBenchWorkQuery } from '../hooks/use-bench-work-query';
 import { useScannerInput } from '../hooks/use-scanner-input';
+import { describeBenchParcel } from '../lib/bench-parcel-label';
 import { makeAnswer, type BenchAnswer } from '../lib/bench-answer';
 import { findParcelsByCode } from '../lib/bench-open-by-scan';
 import { describeQueueDeadline } from '../lib/bench-queue-deadline';
@@ -42,6 +43,7 @@ export interface BenchNoBoxProps {
 
 export function BenchNoBox({ onOpenParcel, onNarrow }: BenchNoBoxProps): ReactElement {
   const copy = useMessages('bench').stage;
+  const parcelRefCopy = useMessages('bench').parcelRef;
   const apiClient = useApiClient();
   const workQuery = useBenchWorkQuery();
   const works: readonly BenchWork[] = workQuery.data?.works ?? [];
@@ -111,7 +113,7 @@ export function BenchNoBox({ onOpenParcel, onNarrow }: BenchNoBoxProps): ReactEl
       // still the one this scan raised. A failed lookup keeps "not recognised".
       void apiClient.bench
         .classifyScan(result.code)
-        .then((kind) => {
+        .then(({ kind }) => {
           if (kind !== 'waybill') return;
           setAnswer((current) =>
             current?.key === notRecognised.key
@@ -162,7 +164,14 @@ export function BenchNoBox({ onOpenParcel, onNarrow }: BenchNoBoxProps): ReactEl
       >
         <p className="bench-eyebrow">{interpolate(copy.nobox.found, { code: pick.code })}</p>
         <h2 id="bench-pick-title">
-          {interpolate(copy.nobox.openQ, { ref: pick.work.orderReference })}
+          {interpolate(copy.nobox.openQ, {
+            parcel: describeBenchParcel(
+              parcelRefCopy,
+              pick.work.orderReference,
+              pick.work.buyerName,
+              { object: true }
+            ),
+          })}
         </h2>
         <p className="bench-pick__row">
           {pick.work.channel == null ? null : (

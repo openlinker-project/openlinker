@@ -89,7 +89,7 @@
       "failedFine": "The parcel is fine. Dispatch fixes the label. It cannot be retried from this bench.",
       "failedHidden": "The carrier gave a reason, but it is not shown at the bench.",
       "failedOpen": "The carrier did not issue a label",
-      "failedQuote": "What the carrier said: “{message}”",
+      "failedQuote": "What the carrier said: “{message}”.",
       "failedUnknown": "The carrier gave no reason.",
       "metaChosenByRule": "chosen by a shipping rule",
       "metaShop": "{method} · {shop} ships this method",

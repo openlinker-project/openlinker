@@ -23,6 +23,11 @@ import { BenchExecutorResolver } from '../services/bench-executor.resolver';
 import { BenchWorkService } from '../services/bench-work.service';
 import { BENCH_ELIGIBILITY_FIXTURES } from './bench-eligibility.fixture';
 
+function authorityStatus(sourcing: 'default' | 'resolved'): never {
+  return { getStatus: jest.fn().mockResolvedValue({ rows: [{ question: 'sourcing', state: sourcing }] }) } as never;
+}
+const ROUTING_ON = authorityStatus('resolved');
+
 const OMS_CONNECTION = {
   id: 'conn-oms',
   name: 'Warehouse packing',
@@ -122,6 +127,8 @@ function harness(options: {
   orders?: OrderRecord[];
   siblingIds?: Map<string, string[]>;
   adapterKey?: string;
+  /** Whether anything claims sourcing; default on. */
+  routing?: 'default' | 'resolved';
   /** #3586 — catalogue rows behind the rail's item images. */
   catalogue?: { variants: unknown[]; products: unknown[] };
   /** Open ORDER holds (`order_holds`), read through the overlay. */
@@ -162,7 +169,7 @@ function harness(options: {
   const resolveMany = jest.fn().mockResolvedValue(options.channels ?? new Map());
   const channelResolver = { resolveMany } as unknown as BenchChannelResolver;
   const service = new BenchWorkService(
-    new BenchExecutorResolver(connections, integrations),
+    new BenchExecutorResolver(connections, integrations, authorityStatus(options.routing ?? 'resolved')),
     { list, get: jest.fn(), applyAction: jest.fn(), listSiblingWorkIds: siblings } as never,
     { findByIds } as unknown as IOrderRecordService,
     parcels as never,
@@ -316,6 +323,16 @@ describe('BenchWorkService (#2416)', () => {
       const view = await service.listBenchWork('viewer-1', true);
 
       expect(view.routing).toEqual({ ready: false, reason: 'no-oms-connection' });
+    });
+
+    it('should say routing is off, without reading any work, when an executor exists but nothing claims sourcing', async () => {
+      const { service, list } = harness({ routing: 'default' });
+
+      const view = await service.listBenchWork('packer-1', false);
+
+      expect(view.routing).toEqual({ ready: false, reason: 'routing-off' });
+      expect(view.works).toEqual([]);
+      expect(list).not.toHaveBeenCalled();
     });
 
     it('should report READY with an empty list when there is simply nothing to pack', async () => {
@@ -611,7 +628,8 @@ describe('BenchWorkService (#2416)', () => {
           { list: jest.fn().mockResolvedValue([connection()]) } as unknown as IConnectionService,
           {
             resolveAdapterMetadata: jest.fn().mockResolvedValue({ adapterKey: OMS_ADAPTER_KEY }),
-          } as unknown as IIntegrationsService
+          } as unknown as IIntegrationsService,
+          ROUTING_ON
         ),
         {
           list,
@@ -944,7 +962,8 @@ describe('BenchWorkService (#2416)', () => {
       const service = new BenchWorkService(
         new BenchExecutorResolver(
           { list: jest.fn().mockResolvedValue([connection()]) } as unknown as IConnectionService,
-          { resolveAdapterMetadata: jest.fn().mockResolvedValue({ adapterKey: OMS_ADAPTER_KEY }) } as unknown as IIntegrationsService
+          { resolveAdapterMetadata: jest.fn().mockResolvedValue({ adapterKey: OMS_ADAPTER_KEY }) } as unknown as IIntegrationsService,
+          ROUTING_ON
         ),
         { list, get: jest.fn(), applyAction: jest.fn(), listSiblingWorkIds: jest.fn() } as never,
         { findByIds: jest.fn() } as unknown as IOrderRecordService,
@@ -978,7 +997,7 @@ describe('BenchWorkService (#2416)', () => {
       } as unknown as IIntegrationsService;
 
       const service = new BenchWorkService(
-        new BenchExecutorResolver(connections, integrations),
+        new BenchExecutorResolver(connections, integrations, ROUTING_ON),
         { list, get: jest.fn(), applyAction: jest.fn(), listSiblingWorkIds: jest.fn() } as never,
         { findByIds: jest.fn() } as unknown as IOrderRecordService,
         { claimParcel: jest.fn() } as never,

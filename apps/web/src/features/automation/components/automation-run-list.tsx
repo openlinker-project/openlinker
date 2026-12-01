@@ -25,6 +25,7 @@ import { useRetryAutomationRunMutation } from '../hooks/use-retry-automation-run
 import { retryRefusalCopy } from '../lib/automation-failure';
 import { isActionWorking } from '../lib/action-availability';
 import { describeStepReason } from '../lib/step-reason';
+import { useRuleDisplayName } from '../hooks/use-rule-display-name';
 import { AutoIcon } from './automation-icons';
 import { AutomationNote } from './automation-note';
 
@@ -56,6 +57,7 @@ export function AutomationRunList({
   readOnlyMessage = '',
 }: AutomationRunListProps): ReactElement {
   const messages = useMessages('automation');
+  const displayName = useRuleDisplayName();
   const copy = messages.runList;
   const fmt = useFormat();
   const vocabulary = useAutomationVocabularyQuery().data;
@@ -77,7 +79,7 @@ export function AutomationRunList({
           const refusal = retryRefusalCopy(run.retryRefusalReason);
           const showActions = stuck && (canWrite || readOnlyLocked);
           const blockedNames = (run.blockedBy ?? []).map(
-            (entry) => entry.ruleName ?? copy.deletedRule,
+            (entry) => displayName(entry.ruleName) ?? copy.deletedRule,
           );
           return (
             <li key={run.id} className={['auto-run', stuck ? 'is-stuck' : ''].filter(Boolean).join(' ')}>
@@ -93,7 +95,7 @@ export function AutomationRunList({
                         className="auto-run__rule"
                         to={`/automations/${encodeURIComponent(run.trigger)}`}
                       >
-                        {run.ruleName}
+                        {displayName(run.ruleName)}
                       </Link>
                       <span className="auto-run__sep" aria-hidden="true">
                         ·
@@ -204,7 +206,7 @@ export function AutomationRunList({
           if (!open) setDismissing(null);
         }}
         title={copy.dismissTitle}
-        description={dismissing?.ruleName ?? ''}
+        description={displayName(dismissing?.ruleName) ?? ''}
         body={
           <ul className="auto-confirm-points">
             <li>{copy.dismissPoint1}</li>

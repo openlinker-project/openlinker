@@ -35,7 +35,7 @@ describe('BenchNotFound (#4353)', () => {
     await userEvent.click(screen.getByRole('button', { name: /Hold the parcel/i }));
     expect(onConfirm).not.toHaveBeenCalled();
     expect(screen.getByText(/Missing: Słuchawki XYZ/)).toBeInTheDocument();
-    expect(screen.getByText(/2 of 6 units stay recorded/i)).toBeInTheDocument();
+    expect(screen.getByText(/The 2 of 6 units scanned stay recorded/i)).toBeInTheDocument();
 
     const buttons = screen.getAllByRole('button', { name: /Hold the parcel/i });
     await userEvent.click(buttons[buttons.length - 1]);

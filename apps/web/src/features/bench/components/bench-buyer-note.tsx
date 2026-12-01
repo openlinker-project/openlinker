@@ -167,6 +167,7 @@ export function BenchBuyerNote({
           <NoteIcon />
           {noteCopy.title}
           {buyerInitials(parcel.buyerName) !== null ? ` · ${buyerInitials(parcel.buyerName)}` : ''}
+          {parcel.buyerNoteAt != null ? ` · ${formatAbsoluteTime(parcel.buyerNoteAt)}` : ''}
         </h3>
         <span className="bench-buyer-note__meta">
           {wholeOrder ? noteCopy.metaWholeOrder : noteCopy.meta}

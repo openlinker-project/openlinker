@@ -36,6 +36,7 @@ import { IntegrationsModule } from '../integrations/integrations.module';
 // `FULFILLMENT_PARCEL_CLOSURE_NOTIFIER_TOKEN`; `FulfillmentApiModule` never
 // imports this module back, so no cycle.
 import { FulfillmentApiModule } from '../fulfillment/fulfillment-api.module';
+import { FulfillmentAuthorityApiModule } from '../fulfillment-authority/fulfillment-authority.module';
 import { BENCH_DOCUMENTS_SERVICE_TOKEN } from './application/interfaces/bench-documents.service.interface';
 import { BENCH_LABEL_SERVICE_TOKEN } from './application/interfaces/bench-label.service.interface';
 import { BENCH_PARCEL_SERVICE_TOKEN } from './application/interfaces/bench-parcel.service.interface';
@@ -80,6 +81,8 @@ import { BenchWorkController } from './http/bench-work.controller';
     // `recordBenchActivity` and nothing else here.
     UsersApiModule,
     FulfillmentApiModule,
+    // Routing-off is read from the same sourcing resolution as the who-decides status.
+    FulfillmentAuthorityApiModule,
   ],
   controllers: [BenchWorkController, BenchParcelController, BenchDocumentsController, BenchLabelController, ShipmentLabelController, BenchScanController],
   providers: [

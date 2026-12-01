@@ -21,6 +21,7 @@ import {
   Callout,
   FactList,
   NoteIcon,
+  PrinterIcon,
   StageRail,
   StatusCard,
   StatusCardBadge,
@@ -130,6 +131,7 @@ function BenchBody(
       </span>
     ) : (
       <button type="button" className="status-card__link" onClick={props.onPrint}>
+        <PrinterIcon size={14} />
         {print}
       </button>
     );
@@ -238,6 +240,7 @@ function BenchBody(
               target="_blank"
               rel="noopener noreferrer"
             >
+              <NoteIcon size={14} />
               {b.openOnline}
             </a>
           )}
@@ -278,6 +281,7 @@ function BenchBody(
                 target="_blank"
                 rel="noopener noreferrer"
               >
+                <NoteIcon size={14} />
                 {b.openReceipt}
               </a>
             )}

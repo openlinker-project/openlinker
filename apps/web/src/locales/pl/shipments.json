@@ -89,7 +89,7 @@
       "failedFine": "Z paczką wszystko w porządku. Etykietę poprawi dział wysyłki. Z tego stanowiska nie można spróbować ponownie.",
       "failedHidden": "Przewoźnik podał powód, ale nie jest on pokazywany na stanowisku.",
       "failedOpen": "Przewoźnik nie wydał etykiety",
-      "failedQuote": "Co podał przewoźnik: „{message}”",
+      "failedQuote": "Co podał przewoźnik: „{message}”.",
       "failedUnknown": "Przewoźnik nie podał powodu.",
       "metaChosenByRule": "wybrane regułą wysyłki",
       "metaShop": "{method} · zamówienia z tej metody wysyła {shop}",

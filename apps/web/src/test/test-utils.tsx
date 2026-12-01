@@ -1102,7 +1102,7 @@ export function createMockApiClient(
     // `vi.fn<BenchApi['x']>()` parameter is what turns a future drift into a
     // compile error rather than a payload that merely looks plausible.
     bench: {
-      classifyScan: vi.fn<BenchApi['classifyScan']>().mockResolvedValue('unknown'),
+      classifyScan: vi.fn<BenchApi['classifyScan']>().mockResolvedValue({ kind: 'unknown', productName: null }),
       listWork: vi.fn<BenchApi['listWork']>().mockResolvedValue({
         works: [],
         executorName: null,

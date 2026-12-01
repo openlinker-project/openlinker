@@ -332,6 +332,11 @@ export interface BenchParcelView {
    */
   readonly buyerNote: string | null;
   /**
+   * When OpenLinker last saw the buyer's note change (`order_records.buyerNoteChangedAt`), or `null`.
+   * The time the note reached OpenLinker, not the instant the buyer typed it, which no source reports.
+   */
+  readonly buyerNoteAt: string | null;
+  /**
    * Whether the order has a buyer note at all, independent of whether its text
    * is stored (B-12). Not PII: it lets the bench say a note exists when
    * `OL_STORE_PII=false` leaves `buyerNote` null, and still offer the reading.
@@ -614,6 +619,8 @@ export type BenchSalesDocumentView =
       readonly connectionId: string;
       /** The issuing integration (`InvoiceRecord.providerType`), for its presentation. */
       readonly platformType: string | null;
+      /** The connection's own name; `null` when it could not be read. */
+      readonly connectionName: string | null;
       readonly status: InvoiceStatus;
       /**
        * `null` unless `failed`. An ABSENT mode on a failed row means the same as
@@ -652,6 +659,8 @@ export type BenchSalesDocumentView =
        * the surface then falls back to its neutral default.
        */
       readonly platformType: string | null;
+      /** The connection's own name; `null` when it could not be read. */
+      readonly connectionName: string | null;
       readonly status: FiscalRegistrationStatus;
       readonly failureMode: FiscalRegistrationFailureMode | null;
       /** The number the receipt bears; `null` until one is assigned. */

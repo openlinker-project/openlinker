@@ -465,6 +465,8 @@ describe('Packer exclusion (#2413)', () => {
     expect(noteKeys).toEqual(
       [
         'buyerNote',
+        // When OpenLinker last saw the note change: a timestamp, no buyer data (the mock's "13:52").
+        'buyerNoteAt',
         'buyerNoteAcknowledgedAt',
         'buyerNoteAcknowledgedByUserId',
         'hasBuyerNote',
