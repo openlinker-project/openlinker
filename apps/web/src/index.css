@@ -48618,6 +48618,26 @@ button.bench-set__auto { height: auto !important; white-space: normal; }
 /* the box: rows sit in their own rhythm, the active one is a warm fill and a ring */
 .shell--bench .bench-station:not(.bench-station--phone) .bench-box { gap: 16px; padding: 20px; }
 .shell--bench .bench-box__count b { font-size: 18px; }
+
+/* Compact density on the bench (the profile's density setting, the #775 switch the data tables read).
+   Tighter queue rows, box lines and gaps between the station's sections; comfortable is the rules above.
+   Every row keeps the bench's unconditional 44 px touch floor. */
+html[data-density='compact'] .shell--bench .bench-station .bench-columns { gap: var(--space-3); padding: var(--space-3); }
+html[data-density='compact'] .shell--bench .bench-station .bench-qr { height: 66px; padding: 5px var(--space-2); column-gap: 10px; grid-template-columns: 28px minmax(0, 1fr) auto; }
+html[data-density='compact'] .shell--bench .bench-station :is(.bench-qr__thumb, .bench-qr__plinth) { width: 28px; height: 28px; }
+html[data-density='compact'] .shell--bench .bench-station .bench-qr__body { gap: 0; }
+html[data-density='compact'] .shell--bench .bench-station .bench-qr__3 { margin-top: 0; }
+html[data-density='compact'] .shell--bench .bench-station:not(.bench-station--phone) .bench-box { gap: 10px; padding: 14px; }
+html[data-density='compact'] .shell--bench .bench-station .bench-box ul { gap: 0; }
+html[data-density='compact'] .shell--bench .bench-station:not(.bench-station--phone) .bench-line { grid-template-columns: 32px minmax(0, 1fr) 44px minmax(40px, auto); padding: 2px 6px; min-height: 44px; }
+/* BenchPhoto sizes itself inline (its size is a prop), so only !important reaches it. */
+html[data-density='compact'] .shell--bench .bench-station:not(.bench-station--phone) .bench-line .bench-plinth { width: 32px !important; height: 32px !important; }
+html[data-density='compact'] .shell--bench .bench-station:not(.bench-station--phone) .bench-sys { gap: 6px; padding-top: var(--space-3); }
+html[data-density='compact'] .shell--bench .bench-station :is(.bench-stage, .bench-closed) { gap: var(--space-3); }
+html[data-density='compact'] .shell--bench .bench-station .bench-closed__hero { gap: var(--space-4); }
+@media (hover: none), (pointer: coarse) {
+  html[data-density='compact'] .shell--bench .bench-station .bench-qr { height: 72px; }
+}
 .shell--bench .bench-box-progress { gap: 4px; }
 .shell--bench .bench-box-progress i { height: 6px; border-radius: var(--radius-pill); }
 .shell--bench .bench-box-progress:not(:has(i:not(.on))) i { background: var(--status-success); }
