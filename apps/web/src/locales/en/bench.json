@@ -88,7 +88,7 @@
       "unmuteAction": "Turn the sound on"
     },
     "buyerNote": {
-      "acknowledge": "I have read the note",
+      "acknowledge": "I read it",
       "eachBoxOwn": "Each box records its own reading.",
       "failed": "That did not save. The note stays open - press it again.",
       "hint": "Scanning works either way. This records that you saw it, for this box.",

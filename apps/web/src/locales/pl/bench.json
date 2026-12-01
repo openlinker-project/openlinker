@@ -88,7 +88,7 @@
       "unmuteAction": "Włącz dźwięk"
     },
     "buyerNote": {
-      "acknowledge": "Notatka przeczytana",
+      "acknowledge": "Przeczytałem",
       "eachBoxOwn": "Każda paczka zapisuje własne przeczytanie.",
       "failed": "Nie udało się zapisać. Notatka pozostaje otwarta - naciśnij ponownie.",
       "hint": "Skanowanie działa tak czy inaczej. To zapisuje, że notatka została zobaczona przy tej paczce.",
