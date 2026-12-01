@@ -47828,3 +47828,4 @@ button.bench-set__auto { height: auto !important; white-space: normal; }
 .bench-dims { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .bench-kiosk { display: flex; gap: 10px; margin: 0; padding: 12px; border-radius: 12px; background: var(--bg-surface-muted); font-size: 13px; font-weight: 400; line-height: 1.5; }
 .bench-kiosk svg { flex: none; margin-top: 2px; }
+.dialog__overlay.bench-change-size__overlay { background: rgb(10 12 18 / 0.4); backdrop-filter: none; }

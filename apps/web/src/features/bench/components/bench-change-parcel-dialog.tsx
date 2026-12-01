@@ -33,7 +33,6 @@ import {
 } from '../../../shared/ui/dialog';
 import { FormField } from '../../../shared/ui/form-field';
 import { Input } from '../../../shared/ui/input';
-import { interpolate } from '../../../shared/i18n/interpolate';
 import {
   LOCKER_TEMPLATE_DIMENSIONS_CM,
   LOCKER_TEMPLATE_GABARYT,
@@ -98,6 +97,9 @@ function createChangeSizeSchema(copy: ChangeSizeCopy) {
       check('weightKg', positive(copy, MAX_WEIGHT_KG));
     });
 }
+
+const dimensionsOf = (code: string): string | null =>
+  isLockerTemplate(code) ? `${LOCKER_TEMPLATE_DIMENSIONS_CM[code]} cm` : null;
 
 function refusalCopy(copy: ChangeSizeCopy, reason: string): string | undefined {
   const byReason: Record<string, string> = {
@@ -165,6 +167,7 @@ export function BenchChangeParcelDialog({
   const mode = watch('mode');
   const template = watch('template');
   const submitted = errors.template !== undefined;
+  const noticeParts = copy.confirmNoticeTracking.split('{tracking}');
   const pending = mutation.isPending;
 
   const modes: ReadonlyArray<{ id: ChangeSizeMode; label: string }> = [
@@ -209,7 +212,7 @@ export function BenchChangeParcelDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="bench-change-size" data-testid="bench-change-size">
+      <DialogContent className="bench-change-size" overlayClassName="bench-change-size__overlay" data-testid="bench-change-size">
         <div className="bench-dialog__head">
           <DialogTitle>{copy.title}</DialogTitle>
           <button
@@ -268,7 +271,7 @@ export function BenchChangeParcelDialog({
                     }}
                   >
                     <b>{isLockerTemplate(code) ? LOCKER_TEMPLATE_GABARYT[code] : code}</b>
-                    {isLockerTemplate(code) ? <small>{`${LOCKER_TEMPLATE_DIMENSIONS_CM[code]} cm`}</small> : null}
+                    {dimensionsOf(code) === null ? null : <small>{dimensionsOf(code)}</small>}
                     {code === currentTemplate ? <em>{copy.currentSize}</em> : null}
                   </button>
                 ))}
@@ -309,9 +312,9 @@ export function BenchChangeParcelDialog({
                 copy.confirmNotice
               ) : (
                 <>
-                  {copy.confirmNoticeTracking.split('{tracking}')[0]}
+                  {noticeParts[0]}
                   <code>{currentTracking}</code>
-                  {copy.confirmNoticeTracking.split('{tracking}')[1] ?? ''}
+                  {noticeParts[1]}
                 </>
               )}
             </span>
