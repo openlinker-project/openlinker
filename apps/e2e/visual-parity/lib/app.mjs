@@ -21,14 +21,14 @@ export async function prepareApp(page, { role, theme, fixtures, mockDir, unmocke
     if (/\/documents\/label\/preview$/.test(path)) {
       try { return route.fulfill({ body: fs.readFileSync(`${mockDir}/etykiety/inpost-b.png`), contentType: 'image/png' }); } catch { return route.fulfill({ status: 404, body: '' }); }
     }
-    if (m === 'POST' && /\/presence$/.test(path)) return route.fulfill({ json: { others: [] } });
     if (path === '/auth/refresh') return route.fulfill({ json: { access_token: 'parity-token' } });
     if (path === '/auth/me') return route.fulfill({ json: me(role) });
     if (path === '/users/packers') return route.fulfill({ json: { packers: fixtures['/users/packers'] ?? packers } });
     // A fixture keyed 'POST /path' (or 'GET /path') may be a function of the parsed body, so a write can answer with new state.
     const wf = fixtures[`${m} ${path}`];
-    if (wf !== undefined) { let body = null; try { body = JSON.parse(req.postData() ?? 'null'); } catch { /* no body */ } return route.fulfill({ json: typeof wf === 'function' ? wf(body, u) : wf }); }
-    if (m === 'GET' && fixtures[path] !== undefined) return route.fulfill({ json: fixtures[path] });
+    if (wf !== undefined) { let body = null; try { body = JSON.parse(req.postData() ?? 'null'); } catch { /* no body */ } const out = typeof wf === 'function' ? await wf(body, u) : wf; if (out && out.__abort) return route.abort('failed'); if (out && out.__http) return route.fulfill({ status: out.__http, json: out.body ?? { message: 'parity' } }); return route.fulfill({ json: out }); }
+    if (m === 'GET' && fixtures[path] !== undefined) { const o = fixtures[path]; if (o && o.__http) return route.fulfill({ status: o.__http, json: o.body ?? { message: 'parity' } }); return route.fulfill({ json: o }); }
+    if (m === 'POST' && /\/presence$/.test(path)) return route.fulfill({ json: { others: [] } });
     if (m === 'OPTIONS') return route.fulfill({ status: 204 });
     unmocked.add(`${m} ${path}`);
     return route.fulfill({ status: 404, json: { message: 'unmocked in visual-parity' } });
