@@ -42515,7 +42515,7 @@ button.followers-count:focus-visible {
 @media (max-width: 640px) { .order-next-step .button { min-height: 44px; width: 100%; } }
 
 /* Order detail redesign (#4286): header card, cards in every tab */
-.order-header--card { background: var(--bg-shell); border: 1px solid var(--border-default); border-top: 4px solid var(--status-success); border-radius: var(--radius-xl); padding: 0; overflow: hidden; }
+.order-header--card { background: var(--bg-shell); border: 1px solid var(--border-default); border-top: 4px solid var(--status-success); border-radius: var(--radius-xl); padding: 0; }
 .order-header--card[data-accent='error'] { border-top-color: var(--status-error); }
 .order-header--card[data-accent='warning'] { border-top-color: var(--status-warning); }
 .order-header--card[data-accent='info'] { border-top-color: var(--status-info); }
@@ -42525,7 +42525,10 @@ button.followers-count:focus-visible {
 .order-header__total { font-size: 1.75rem; line-height: 1.1; }
 .order-header__paid { font-size: 0.8125rem; }
 .order-header__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }
-.order-header__footer { border-top: 1px solid var(--border-subtle); }
+/* The card must not clip: the header "See more" menu drops out below it (#4314). Only the footer
+   paints its own background, so only the footer is clipped to the card's bottom corners. The radii
+   are inherited because a later rule overrides the card radius, and a token here would drift. */
+.order-header__footer { border-top: 1px solid var(--border-subtle); overflow: hidden; border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; }
 .order-header__footer .order-next-step { border: 0; border-left: 4px solid transparent; border-radius: 0; }
 @media (max-width: 760px) {
   .order-header__body { grid-template-columns: minmax(0, 1fr); padding: 16px; }
@@ -42595,7 +42598,11 @@ button.followers-count:focus-visible {
   .order-header__actions { width: 100%; }
   .order-header__actions > .button, .order-header__actions .order-header-menu__toggle { min-height: 44px; }
   .order-header__actions > .button { flex: 1 1 auto; }
-  .order-header-menu__panel { right: auto; left: 0; max-width: calc(100vw - 32px); }
+  /* The toggle can land anywhere in the wrapped actions row, so anchor the panel to the row and
+     span it, instead of hanging it off the toggle where it runs past the screen edge (#4314). */
+  .order-header__actions { position: relative; }
+  .order-header-menu { position: static; }
+  .order-header-menu__panel { left: 0; right: 0; min-width: 0; }
   .order-header__issues, .order-header__facts .status-badge { min-height: 44px; display: inline-flex; align-items: center; }
   .order-progress { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; }
   .order-progress__step:nth-child(4)::before { display: none; }
