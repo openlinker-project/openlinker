@@ -115,6 +115,10 @@ export interface InvoiceRecord {
   status: InvoiceStatus;
   providerInvoiceId: string | null;
   providerInvoiceNumber: string | null;
+  /** Whether the goods left the warehouse in the provider's own books (#3365); null = the provider has no warehouse. */
+  warehouseReleaseOutcome?: 'released' | 'not-released' | 'not-applicable' | null;
+  /** The release document (Subiekt: the WZ); only with `released`. */
+  warehouseReleaseNumber?: string | null;
   regulatoryStatus: RegulatoryStatus;
   clearanceReference: string | null;
   /** Operator-facing clearance diagnostic (e.g. the authority rejection reason);

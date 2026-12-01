@@ -47627,7 +47627,9 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .order-ship-docs .order-shipment-panel { padding: 0; }
 /* Row heights the mock sets: a row holding an inline group (chip, point + caption) is 1.4 line, the tracking row carries the copy control (#4380 parity). */
 .order-ship-docs .fact-list dd:has(> .fact-list__row),
-.order-ship-docs .fact-list dd:has(> code:only-child) { line-height: 1.4; }
+.order-ship-docs .fact-list dd:has(> code:only-child),
+.order-ship-docs .fact-list dd:has(> .mono-text:only-child),
+.order-ship-docs .fact-list dd:has(> .status-card__nochip:only-child) { line-height: 1.4; }
 .order-ship-docs .fact-list__row { line-height: 1.4; }
 .order-ship-docs .fact-list__row:has(.bench-copy) { min-height: 29.5px; }
 /* The overflow button is 36px tall in the mock and sets the action row's height when it is there. */

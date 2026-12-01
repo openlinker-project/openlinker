@@ -1,0 +1,67 @@
+{
+  "threshold": 0.5,
+  "unmocked": [
+    "GET /automations/runs",
+    "GET /customers",
+    "GET /fulfillment-authority/status",
+    "GET /fulfillment/works",
+    "GET /listings",
+    "GET /order-tags",
+    "GET /orders",
+    "GET /orders/ol_order_demo1/buyer-emails",
+    "GET /orders/ol_order_demo1/changes",
+    "GET /orders/ol_order_demo1/fiscal-registration",
+    "GET /orders/ol_order_demo1/gift-attention",
+    "GET /orders/ol_order_demo1/notes",
+    "GET /orders/ol_order_demo1/notes/timeline",
+    "GET /orders/ol_order_demo1/refunds",
+    "GET /orders/ol_order_demo1/tags",
+    "GET /products",
+    "GET /release-state",
+    "GET /returns",
+    "GET /returns/events",
+    "GET /sync/jobs",
+    "GET /webhook-deliveries"
+  ],
+  "rows": [
+    {
+      "id": "order-doc-invoice",
+      "page": "order",
+      "role": "operator",
+      "vp": 1440,
+      "theme": "light",
+      "diffPct": 0.105,
+      "mockH": 497,
+      "appH": 498,
+      "status": "height-mismatch",
+      "title": "Order tab, document kind: invoice",
+      "dir": "order/order-doc-invoice__operator__1440__light"
+    },
+    {
+      "id": "order-doc-invoice",
+      "page": "order",
+      "role": "admin",
+      "vp": 1440,
+      "theme": "light",
+      "diffPct": 0.105,
+      "mockH": 497,
+      "appH": 498,
+      "status": "height-mismatch",
+      "title": "Order tab, document kind: invoice",
+      "dir": "order/order-doc-invoice__admin__1440__light"
+    },
+    {
+      "id": "order-doc-invoice",
+      "page": "order",
+      "role": "viewer",
+      "vp": 1440,
+      "theme": "light",
+      "diffPct": 0.07,
+      "mockH": 447,
+      "appH": 448,
+      "status": "height-mismatch",
+      "title": "Order tab, document kind: invoice",
+      "dir": "order/order-doc-invoice__viewer__1440__light"
+    }
+  ]
+}

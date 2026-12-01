@@ -15,7 +15,7 @@ export const C = {
   epa: conn('c-epa', 'eparagony', 'Kasa online', ['Fiscalization', 'Invoicing'], 'eparagony.documents.v3'),
   infakt: conn('c-infakt', 'infakt', 'Księgowość', ['Invoicing'], 'infakt.accounting.v1'),
   ksef: conn('c-ksef', 'ksef', 'KSeF firma', ['Invoicing'], 'ksef.publicapi.v2'),
-  subiektGt: conn('c-subgt', 'subiekt', 'Subiekt GT lokalny', ['Invoicing'], 'subiekt.gt.v1'),
+  subiektGt: conn('c-subgt', 'subiekt-gt', 'Subiekt GT lokalny', ['Invoicing'], 'subiekt.gt.v1'),
   subiektNexo: conn('c-subnexo', 'subiekt-nexo', 'Subiekt nexo', ['Invoicing'], 'subiekt.nexo.v1'),
 };
 export const ORDER_ID = OID;
@@ -88,7 +88,7 @@ export const mailed = [{ id: 'em1', documentKind: 'fiscal-receipt', documentId: 
 export function orderFixtures({ role, shipments = [shipment()], receipts = [receipt()], orderOver = {}, emails = mailed, invoiceRecord = null, notices = null }) {
   const connections = Object.values(C);
   const f = {
-    [`/orders/${OID}`]: order(role, notices ? { ...orderOver, shippingNotice: notices } : orderOver),
+    [`/orders/${OID}`]: order(role, notices ? { ...orderOver, shippingNotice: role === 'admin' ? notices : notices.map(({ errorDetail, ...n }) => n) } : orderOver),
     '/connections': connections,
     '/shipments': { items: shipments, total: shipments.length, limit: 50, offset: 0 },
     '/fiscal-registrations': receipts,
@@ -106,7 +106,7 @@ export const PROVIDERS = {
   eparagony: { conn: 'c-epa', type: 'eparagony', number: 'FV/eP/2026/11/118' },
   infakt: { conn: 'c-infakt', type: 'infakt', number: 'FV 42/11/2026' },
   ksef: { conn: 'c-ksef', type: 'ksef', number: 'FV/2026/11/0042' },
-  subiektGt: { conn: 'c-subgt', type: 'subiekt', number: 'FS 128/11/2026' },
+  subiektGt: { conn: 'c-subgt', type: 'subiekt-gt', number: 'FS 128/11/2026' },
   subiektNexo: { conn: 'c-subnexo', type: 'subiekt-nexo', number: 'FS 77/MAG/11/2026' },
 };
 export const KSEF_NO = '5252556107-20261127-3F1A9C2B7E-4D';
@@ -145,4 +145,16 @@ export function docFixtures({ doc = 'receipt', docProv = 'eparagony', ksef = 'ac
     default:
       return { ...base, orderOver: { salesDocument: salesDocument('invoice') } };
   }
+}
+
+/** After the box closes the mock reports each connection's shipping notice; `channel` is the mock's lever for the source's answer. */
+export function noticeFixtures({ channel = 'ok', mirror = true } = {}) {
+  const at = '2026-12-01T13:03:00.000Z';
+  const state = { ok: 'ok', reject: 'rejected', reauth: 'retry', unsupported: 'unsupported' }[channel];
+  // The mock's channel lever rejects both connections at once (Allegro 422 / PrestaShop 500); only an admin is sent the detail.
+  const rejected = state === 'rejected';
+  const notices = [{ connectionId: 'c-allegro', role: 'source', state, at, ...(rejected ? { errorDetail: 'Allegro 422: lineItems' } : {}) }];
+  if (mirror) notices.push({ connectionId: 'c-shop', role: 'mirror', state: rejected ? 'rejected' : 'ok', at, ...(rejected ? { errorDetail: 'PrestaShop 500: order state 4' } : {}) });
+  const base = simFixtures({ carrier: 'buy', stage: 'auto' });
+  return { ...base, notices, orderOver: { ...base.orderOver, fulfillmentState: 'not-shipped', packedAt: at } };
 }

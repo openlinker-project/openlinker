@@ -145,6 +145,7 @@ export function toOrderSalesDocumentCardInput(
       printable:
         status === 'issued' && (!ksefTracked || regulatoryStatus === 'accepted'),
       providerPlatformType: record.providerType,
+      warehouseRelease: record.warehouseReleaseOutcome ?? null,
       blockReason: null,
       unresolvedReason: null,
     };

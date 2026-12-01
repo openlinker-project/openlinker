@@ -1,5 +1,5 @@
 /** Order tab "Wysyłka i dokumenty" (mock `#zamowienie`, app `/orders/:id?tab=shipping`). Slice o. */
-import { orderFixtures, simFixtures, docFixtures, ORDER_ID } from '../fixtures/order.mjs';
+import { orderFixtures, simFixtures, docFixtures, noticeFixtures, ORDER_ID } from '../fixtures/order.mjs';
 
 // packer is not an app state: a packer session is redirected from the whole admin shell to /bench (authenticated-app-layout.tsx, #3096).
 const ROLES = ['operator', 'admin', 'viewer'];
@@ -53,5 +53,9 @@ function docStates() {
   for (const w of ['released', 'notReleased']) add(`order-wz-${w}`, `WZ ${w}`, { doc: 'invoice', docProv: 'subiektGt', wz: w }, { doc: 'invoice', docProv: 'subiektGt', wz: w });
   add('order-mailed-no', 'receipt not mailed', { mailed: false }, { doc: 'receipt', mailed: false });
   for (const k of ['print', 'linkWait', 'linkFail', 'noLink']) add(`order-receipt-${k}`, `receipt handover ${k} (bench-only lever, order tab unchanged)`, { receipt: k }, { doc: 'receipt' });
+  // Notice outcomes only exist after the box is closed; the mock reports them per connection (sim.channel).
+  const closeBox = async (m) => { await m.evaluate(() => window.__sim({ close: true })); await m.waitForTimeout(2500); await dropNote(m); };
+  for (const k of ['ok', 'reject', 'reauth', 'unsupported']) out.push(base({ id: `order-channel-${k}`, title: `Order tab, shipping notice after close, channel ${k}`, clip: NOTICE, mock: { sim: { channel: k }, steps: closeBox }, fx: noticeFixtures({ channel: k }) }));
+  out.push(base({ id: 'order-mirror-off', title: 'Order tab, shipping notice, no shop copy', clip: NOTICE, mock: { sim: { mirror: false }, steps: settle }, fx: { orderOver: { syncStatus: [] } } }));
   return out;
 }

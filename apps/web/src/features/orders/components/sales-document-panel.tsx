@@ -85,6 +85,7 @@ import {
   type ResolvedCopy,
 } from '../../../shared/i18n';
 import { useToast } from '../../../shared/ui/toast-provider';
+import { StatusBadge } from '../../../shared/ui/status-badge';
 import { formatDateTimeThisYear } from '../../../shared/format/format-date';
 import { useActiveLocale } from '../../../shared/i18n/use-locale';
 import { printBlob } from '../../../shared/lib/print-blob';
@@ -330,6 +331,7 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
   const ordersCopy = useMessages('orders');
   const copy = ordersCopy.salesDocumentPanel;
   const cardActionCopy = useDocumentCardCopy().actions;
+  const documentCardFacts = useDocumentCardCopy().panel.facts;
   const locale = useActiveLocale();
   const format = useFormat();
   const plural = usePlural();
@@ -1037,6 +1039,7 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
     platformType: string | null;
     showActions: boolean;
     numberNode?: ReactNode;
+    warehouseNode?: ReactNode;
     issuedAtText?: string | null;
     calloutBody?: ReactNode;
     details?: ReactNode;
@@ -1062,6 +1065,7 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
       providerName={args.providerName}
       whyText={whyText}
       numberNode={args.numberNode}
+      warehouseNode={args.warehouseNode}
       issuedAtText={args.issuedAtText ?? null}
       // The receipt says only the time ("link do e-paragonu w e-mailu, 14:42"); an invoice names the day too.
       mailedAtText={
@@ -1094,6 +1098,18 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
   // The provider's own words, for the failed / in-doubt callouts.
   const invoiceCalloutBody: ReactNode = ((): ReactNode => {
     if (invoice === null) return undefined;
+    // The authority's own reason, when the record carries one, leads the fix line; the office reads it, a read-only role gets the card's pointer.
+    if (
+      invoice.regulatoryStatus === 'rejected' &&
+      invoice.clearanceDetail &&
+      (cardRole === 'admin' || cardRole === 'operator')
+    ) {
+      return (
+        <span data-testid="invoice-clearance-detail">
+          {invoice.clearanceDetail} {documentCardCopy.ksefRejectedFix}
+        </span>
+      );
+    }
     if (invoiceDisplayStatus === 'failed') {
       if (isConnectionSettingFailureCode(invoice.failureCode)) {
         return (
@@ -1245,6 +1261,14 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
                 platformType: invoice.providerType,
                 // Printing and opening the document are reads any office role may do; the handlers still gate sending and correcting.
                 showActions: true,
+                warehouseNode:
+                  invoice.warehouseReleaseOutcome === 'released' && invoice.warehouseReleaseNumber ? (
+                    <code>{invoice.warehouseReleaseNumber}</code>
+                  ) : invoice.warehouseReleaseOutcome === 'not-released' ? (
+                    <StatusBadge tone="warning" withDot>
+                      {documentCardFacts.warehouseNot}
+                    </StatusBadge>
+                  ) : undefined,
                 numberNode: invoice.providerInvoiceNumber ? (
                   <InvoicePdfLink
                     invoiceNumber={invoice.providerInvoiceNumber}
