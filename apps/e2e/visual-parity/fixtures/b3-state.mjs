@@ -2,9 +2,13 @@
 import { benchFixtures } from './bench.mjs';
 import { b3Documents, b3Parcel } from './b3.mjs';
 import { works } from './mock-data.mjs';
+import { scene } from './bench-b1.mjs';
 
 export function b3Fixtures(role, sim, state = {}) {
   const f = benchFixtures({ role, kind: 'closed' });
+  // The queue, packers and counters come from slice b1's fixtures, which already match the mock's queue.
+  const q = scene(role);
+  for (const k of ['/bench/work', '/users/packers', '/bench/metrics', '/bench/work/packed-today', '/bench/unlabelled-parcels', '/connections']) f[k] = q[k];
   const st = { replaced: false, voided: null };
   const merged = { ...sim, ...state };
   f.__labelImage = () => (st.replaced ? 'inpost-a.png' : 'inpost-b.png');

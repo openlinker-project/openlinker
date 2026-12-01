@@ -47898,7 +47898,7 @@ button.bench-set__auto { height: auto !important; white-space: normal; }
 .dialog__content.bench-change-size { width: min(520px, calc(100vw - 32px)); max-width: none; display: grid; gap: 12px; padding: 20px 22px; background: var(--bg-surface-elevated); border-radius: 16px; box-shadow: var(--elev-3); }
 .bench-change-size .bench-dialog__head { display: flex; justify-content: space-between; align-items: center; }
 .bench-change-size { border: 0; }
-.bench-change-size .dialog__title { margin: 0; font-size: 20px; font-weight: 700; }
+.bench-change-size .dialog__title { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: normal; }
 .bench-change-size .dialog__description { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-muted); }
 .bench-change-size__form { gap: 12px; }
 /* Line boxes as the mock's: 18px captions, 20px segment buttons, and the notice carries the browser's own paragraph margin. */
@@ -47910,7 +47910,7 @@ button.bench-set__auto { height: auto !important; white-space: normal; }
 .bench-change-size .form-field input.control, .bench-change-size .bench-change-size__control { height: 38px; min-height: 0; font: 500 15px var(--font-mono); padding: 0 10px; border-radius: 8px; }
 .bench-change-size__modes legend { line-height: 1.45; font-size: 12.5px; font-weight: 400; color: var(--text-muted); }
 /* The mockup's fieldset keeps the browser's own frame around the mode switch; matched on purpose (1:1 audit). */
-.bench-change-size__modes { display: block; min-width: 0; margin: 0 2px; padding: 6px 12px 10px; border: 1px solid var(--border-default); }
+.bench-change-size__modes { display: block; min-width: 0; margin: 0 2px; padding: 5.6px 13px 10px; border: 1px solid var(--border-default); }
 .bench-change-size__modes legend { width: auto; margin: 0; padding: 0 2px; }
 .bench-change-size__modes .bench-hseg { max-width: 100%; }
 .bench-change-size__modes .bench-hseg button { min-width: 0; }
