@@ -736,11 +736,11 @@ describe('BenchDocumentsPanel - label card by route (#3958)', () => {
     expect(within(card).getByRole('button', { name: 'Print' })).toBeInTheDocument();
   });
 
-  it('should say dispatch prints the label when the route buys one and none exists yet', async () => {
+  it('should say the label comes later when the route buys one and none exists yet', async () => {
     mount({ label: NO_LABEL }, { route: route() });
 
     const card = await screen.findByTestId('label-card-bench');
-    expect(within(card).getByText(/Dispatch prints the labels/)).toBeInTheDocument();
+    expect(within(card).getByText(/The label will be generated later/)).toBeInTheDocument();
     expect(within(card).queryByRole('button')).toBeNull();
   });
 
@@ -775,7 +775,7 @@ describe('BenchDocumentsPanel - label card by route (#3958)', () => {
     );
 
     const card = await screen.findByTestId('label-card-bench');
-    expect(within(card).getByText('Dispatch takes care of the label.')).toBeInTheDocument();
+    expect(within(card).getByText('The label will be generated later.')).toBeInTheDocument();
     expect(within(card).getByText(/No carrier is set for this shipping method yet/)).toBeInTheDocument();
     expect(within(card).getByText('no carrier')).toBeInTheDocument();
     // Packers get no edit action: routing is an admin's.

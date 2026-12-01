@@ -47106,6 +47106,24 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
   color: var(--text-muted);
   line-height: 1.45;
 }
+/* #4340: a refusal the app can name reads as the reason, not as small print. */
+.status-card__reason {
+  color: var(--text-primary);
+}
+/* The carrier's own words behind a refusal the app already named: kept, but quiet. */
+.status-card__raw {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.status-card__raw summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.status-card__raw p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
 .status-card__dot {
   width: 8px;
   height: 8px;

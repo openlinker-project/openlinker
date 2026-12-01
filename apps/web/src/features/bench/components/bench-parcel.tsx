@@ -1280,6 +1280,7 @@ export function BenchParcelView({
                       unitsPacked={totals.verified}
                       closed={closed}
                       route={parcel.route}
+                      orderId={seed?.orderId ?? null}
                     />
                   </div>
                 ) : null}
@@ -1332,6 +1333,7 @@ export function BenchParcelView({
                       unitsPacked={totals.verified}
                       closed={closed}
                       route={parcel.route}
+                      orderId={seed?.orderId ?? null}
                     />
                   </div>
                 ) : null}

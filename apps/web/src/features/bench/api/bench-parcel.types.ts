@@ -370,6 +370,12 @@ export interface BenchLabel {
    * prose, it would print the first whenever the second is true.
    */
   readonly carrierMessageRedacted: boolean;
+  /**
+   * The pickup point the label was bought or asked for (#4340), `null` for a door
+   * delivery. `method` is the shipment's own (`paczkomat` | `pickup`). Optional
+   * because an API older than #4340 does not send it.
+   */
+  readonly pickupPoint?: { readonly id: string; readonly method: string } | null;
   readonly failedAt: string | null;
   /** `ready` only (#4336): what the label was bought with; `null` for one that predates it. */
   readonly parcel?: {
