@@ -36,7 +36,7 @@ function work(ref: string, id: string): BenchWork {
   };
 }
 
-function mount(works: BenchWork[]) {
+function mount(works: BenchWork[], asPacker = false) {
   const onOpenParcel = vi.fn();
   const onNarrow = vi.fn();
   const apiClient = createMockApiClient({
@@ -51,7 +51,18 @@ function mount(works: BenchWork[]) {
   });
   renderWithProviders(<BenchNoBox onOpenParcel={onOpenParcel} onNarrow={onNarrow} />, {
     apiClient,
-    sessionAdapter: createAuthenticatedSessionAdapter(),
+    sessionAdapter: createAuthenticatedSessionAdapter(
+      asPacker
+        ? {
+            id: 'user_p',
+            username: 'packer',
+            email: 'packer@example.com',
+            role: 'packer',
+            permissions: ['bench:read', 'bench:write'],
+            analyticsConsent: true,
+          }
+        : undefined
+    ),
   });
   return { onOpenParcel, onNarrow, apiClient };
 }
@@ -124,5 +135,18 @@ describe('BenchNoBox (#4350)', () => {
 
     expect(await screen.findByTestId('bench-work-empty-idle')).toBeInTheDocument();
     expect(screen.queryByText('You have no open parcel')).not.toBeInTheDocument();
+    // Nothing to open, so no field to scan into.
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('should say there is nothing to pack when the only rows belong to someone else and no tab shows them', async () => {
+    // A packer is sent other people's parcels; none of the three tabs lists them, so a bare
+    // length check read "work exists" over a queue that displayed nothing.
+    mount(
+      [{ ...work('123456789', 'w1'), assignmentState: 'assigned-other', claimable: false }],
+      true
+    );
+
+    expect(await screen.findByTestId('bench-work-empty-idle')).toBeInTheDocument();
   });
 });

@@ -69,6 +69,26 @@ export function groupBenchWork(works: readonly BenchWork[]): {
 }
 
 /**
+ * Whether the queue holds nothing a person could act on: the three tabs
+ * (assigned or yours, free, held) are all empty.
+ *
+ * This is the question the empty state needs, and it is NOT "the list is
+ * empty": a packer is sent rows assigned to somebody else, which no tab shows,
+ * so a raw length check read "work exists" over a queue that displayed nothing
+ * and the bench invited a scan instead of saying there was nothing to pack.
+ */
+export function hasNothingToPack(works: readonly BenchWork[], staff: boolean): boolean {
+  const { toPack, doNotPack } = groupBenchWork(works);
+  if (doNotPack.length > 0) return false;
+  return !toPack.some(
+    (work) =>
+      work.assignmentState === 'unassigned' ||
+      work.assignmentState === 'mine' ||
+      (staff && work.assignmentState === 'assigned-other')
+  );
+}
+
+/**
  * Split the packable rows into the rail's three assignment sections (#3416,
  * ADR-074).
  *

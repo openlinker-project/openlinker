@@ -978,7 +978,7 @@ export function BenchParcelView({
             scannerSeen={scannerSeen}
             tape={tape}
             compact={layout === 'phone'}
-            showActions={!closed && !refused && layout === 'desktop'}
+            showActions={!closed && !refused && layout !== 'phone'}
             canConfirm
             onConfirm={() => {
               sequence.current += 1;

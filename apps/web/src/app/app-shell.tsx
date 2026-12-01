@@ -622,6 +622,8 @@ export interface ShellTopbarProps {
    * control shaped like one that is not.
    */
   readonly onOpenMenu?: () => void;
+  /** The menu button's glyph; the bench opens a queue, not a navigation drawer, and says so with its own. */
+  readonly menuIcon?: ReactNode;
   /**
    * Renders the brand mark at the start of the bar. Only a layout with no
    * sidebar needs it: everywhere else the sidebar carries the logo.
@@ -664,6 +666,7 @@ export interface ShellTopbarProps {
  */
 export function ShellTopbar({
   onOpenMenu,
+  menuIcon,
   showBrand = false,
   showSearch = true,
   alerts = null,
@@ -688,7 +691,7 @@ export function ShellTopbar({
           aria-label={copy.shell.openMenu}
           className="shell-topbar__hamburger"
         >
-          <span aria-hidden="true">☰</span>
+          {menuIcon ?? <span aria-hidden="true">☰</span>}
         </button>
       ) : null}
 

@@ -199,7 +199,9 @@ describe('BenchQueue (#4345)', () => {
 
   it('should distinguish the two empty states (story B3)', async () => {
     mount(payload({ works: [], total: 0, routing: { ready: false, reason: 'no-router' } }));
-    expect(await screen.findByTestId('bench-work-empty-not-set-up')).toBeInTheDocument();
+    expect(await screen.findByTestId('bench-queue-empty')).toHaveTextContent(
+      'Nothing arrives here until packing is set up.'
+    );
   });
 
   it('should report an unrecognised scan and record nothing (story C3)', async () => {

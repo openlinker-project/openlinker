@@ -557,6 +557,8 @@
     "loadFailed": "Nie udało się wczytać pracy dla tego stanowiska.",
     "loading": "Wczytywanie pracy dla tego stanowiska. Chwilę.",
     "noMatches": "Nic tu nie pasuje do wpisanego tekstu. Wyczyść pole, aby znowu zobaczyć wszystko.",
+    "noneEmpty": "Pusto. Nowe zamówienia pojawią się tu same.",
+    "noneNotRouted": "Nic tu nie przyjdzie, dopóki pakowanie nie jest skonfigurowane.",
     "person": {
       "everyone": "Wszyscy pracownicy",
       "everyoneHint": "każda przypisana paczka",
@@ -949,15 +951,15 @@
       "title": "Teraz nie ma nic do spakowania"
     },
     "emptyNotRouted": {
-      "body": "OpenLinker nie kieruje tu pracy pakowania, więc nic się nie pojawi, niezależnie od tego, jak długo ten ekran będzie otwarty. Na stanowisku wszystko działa, a to nie to samo co brak paczek do spakowania.",
-      "remedyBody": "Pokaż ten ekran kierownikowi. Osoba z kontem administratora włącza pakowanie w OpenLinker w sekcji Połączenia › Dodaj połączenie › OpenLinker OMS. Do tego czasu zamówienia trafiają tam, gdzie trafiały wcześniej.",
+      "body": "System nie kieruje tu pracy pakowania, więc nic się nie pojawi, niezależnie od tego, jak długo ten ekran będzie otwarty. Na stanowisku wszystko działa.",
+      "remedyBody": "Pokaż ten ekran kierownikowi. Pakowanie włącza się w OpenLinker w sekcji Połączenia › Dodaj połączenie › OpenLinker OMS.",
       "remedyLink": "Otwórz konfigurację pakowania",
       "remedyTitle": "Co z tym zrobić",
       "title": "Żadna praca nie może dotrzeć na to stanowisko"
     },
     "emptyNotSetUpAdmin": {
       "action": "Skonfiguruj OpenLinker OMS",
-      "body": "OpenLinker OMS nie jest skonfigurowany albo jest wyłączony, więc zamówienia nie są pakowane w OpenLinker i nic nie pojawi się na tym stanowisku. Skonfiguruj OMS, aby zacząć tu pakować.",
+      "body": "OpenLinker OMS nie jest skonfigurowany albo jest wyłączony, więc zamówienia nie są pakowane w OpenLinker i nic nie pojawi się na tym stanowisku.",
       "showSupervisor": "Pokaż ten ekran kierownikowi.",
       "title": "Pakowanie jest wyłączone"
     },

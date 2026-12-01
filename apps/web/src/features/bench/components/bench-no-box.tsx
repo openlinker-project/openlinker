@@ -11,6 +11,7 @@
  */
 import { useRef, useState, type ReactElement } from 'react';
 
+import { usePermission } from '../../../shared/auth/use-permission';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import type { BenchWork } from '../api/bench-work.types';
 import { useBenchInteractive } from '../hooks/use-bench-interactive';
@@ -22,6 +23,7 @@ import { makeAnswer, type BenchAnswer } from '../lib/bench-answer';
 import { findParcelsByCode } from '../lib/bench-open-by-scan';
 import { describeQueueDeadline } from '../lib/bench-queue-deadline';
 import { playScanSound } from '../lib/bench-scan-sound';
+import { hasNothingToPack } from '../lib/bench-work-presentation';
 import { useBenchStationLayout } from '../hooks/use-bench-layout';
 import { useBarcodeCamera } from '../hooks/use-barcode-camera';
 import { BenchCameraButton, BenchCameraSheet } from './bench-camera-sheet';
@@ -34,16 +36,15 @@ export interface BenchNoBoxProps {
   readonly onOpenParcel: (workId: string) => void;
   /** Narrow the queue's search to this text (several parcels matched). */
   readonly onNarrow: (search: string) => void;
-  /** Phone and tablet: the queue is the page, so only the scan dock and the open prompt render. */
-  readonly dockOnly?: boolean;
 }
 
-export function BenchNoBox({ onOpenParcel, onNarrow, dockOnly = false }: BenchNoBoxProps): ReactElement {
+export function BenchNoBox({ onOpenParcel, onNarrow }: BenchNoBoxProps): ReactElement {
   const copy = useMessages('bench').stage;
   const workQuery = useBenchWorkQuery();
   const works: readonly BenchWork[] = workQuery.data?.works ?? [];
   // Nothing to pack at all: the centre says so, instead of inviting a scan (#4372, mock `empty`).
-  const queueEmpty = workQuery.data !== undefined && workQuery.data.works.length === 0;
+  const staff = usePermission('orders:write');
+  const queueEmpty = workQuery.data !== undefined && hasNothingToPack(workQuery.data.works, staff);
   const interactive = useBenchInteractive();
   const offline = useBenchReachabilityContext()?.unreachable ?? false;
   const [answer, setAnswer] = useState<BenchAnswer | null>(null);
@@ -74,15 +75,30 @@ export function BenchNoBox({ onOpenParcel, onNarrow, dockOnly = false }: BenchNo
     if (result.kind === 'many') {
       onNarrow(result.code);
       setAnswer(
-        makeAnswer('info', 'Search', interpolate(copy.nobox.manyTitle, { code: result.code }), copy.nobox.manySub)
+        makeAnswer(
+          'info',
+          'Search',
+          interpolate(copy.nobox.manyTitle, { code: result.code }),
+          copy.nobox.manySub
+        )
       );
     } else if (result.kind === 'empty') {
       setAnswer(
-        makeAnswer('warn', 'Search', interpolate(copy.nobox.emptyTitle, { code: result.code }), copy.nobox.emptySub)
+        makeAnswer(
+          'warn',
+          'Search',
+          interpolate(copy.nobox.emptyTitle, { code: result.code }),
+          copy.nobox.emptySub
+        )
       );
     } else {
       setAnswer(
-        makeAnswer('warn', 'Search', interpolate(copy.nobox.noneTitle, { code: result.code }), copy.nobox.noneSub)
+        makeAnswer(
+          'warn',
+          'Search',
+          interpolate(copy.nobox.noneTitle, { code: result.code }),
+          copy.nobox.noneSub
+        )
       );
     }
   };
@@ -110,101 +126,99 @@ export function BenchNoBox({ onOpenParcel, onNarrow, dockOnly = false }: BenchNo
   };
   const due = pick === null ? null : describeQueueDeadline(pick.work.dispatchByAt, new Date());
 
-  const pickNode = pick === null ? null : (
-        <div
-      className="bench-pick"
-      role="alertdialog"
-      aria-labelledby="bench-pick-title"
-      data-testid="bench-open-prompt"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.stopPropagation();
-          setPick(null);
-        }
-      }}
-    >
-      <p className="bench-eyebrow">{interpolate(copy.nobox.found, { code: pick.code })}</p>
-      <h2 id="bench-pick-title">
-        {interpolate(copy.nobox.openQ, { ref: pick.work.orderReference })}
-      </h2>
-      <p className="bench-pick__row">
-        {pick.work.buyerName === null ? null : <>{pick.work.buyerName} · </>}
-        {interpolate(copy.nobox.units, { n: pick.work.unitsToVerify })}
-        {due === null || due.time === '' ? null : (
-          <> · {interpolate(copy.shipBy, { time: due.time })}</>
-        )}
-      </p>
-      <span className="bench-pick__acts">
-        <button
-          type="button"
-          className="bench-btn bench-btn--primary bench-btn--lg"
-          autoFocus
-          onClick={open}
-        >
-          {copy.nobox.open}
-          <kbd className="bench-kbd">{copy.keys.enter}</kbd>
-        </button>
-        <button
-          type="button"
-          className="bench-btn bench-btn--ghost"
-          onClick={() => {
+  const pickNode =
+    pick === null ? null : (
+      <div
+        className="bench-pick"
+        role="alertdialog"
+        aria-labelledby="bench-pick-title"
+        data-testid="bench-open-prompt"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.stopPropagation();
             setPick(null);
-          }}
-        >
-          {copy.nobox.cancel}
-          <kbd className="bench-kbd">{copy.keys.esc}</kbd>
-        </button>
-      </span>
-    </div>
-  );
+          }
+        }}
+      >
+        <p className="bench-eyebrow">{interpolate(copy.nobox.found, { code: pick.code })}</p>
+        <h2 id="bench-pick-title">
+          {interpolate(copy.nobox.openQ, { ref: pick.work.orderReference })}
+        </h2>
+        <p className="bench-pick__row">
+          {pick.work.buyerName === null ? null : <>{pick.work.buyerName} · </>}
+          {interpolate(copy.nobox.units, { n: pick.work.unitsToVerify })}
+          {due === null || due.time === '' ? null : (
+            <> · {interpolate(copy.shipBy, { time: due.time })}</>
+          )}
+        </p>
+        <span className="bench-pick__acts">
+          <button
+            type="button"
+            className="bench-btn bench-btn--primary bench-btn--lg"
+            autoFocus
+            onClick={open}
+          >
+            {copy.nobox.open}
+            <kbd className="bench-kbd">{copy.keys.enter}</kbd>
+          </button>
+          <button
+            type="button"
+            className="bench-btn bench-btn--ghost"
+            onClick={() => {
+              setPick(null);
+            }}
+          >
+            {copy.nobox.cancel}
+            <kbd className="bench-kbd">{copy.keys.esc}</kbd>
+          </button>
+        </span>
+      </div>
+    );
 
-  if (dockOnly) {
+  // Nothing to pack: the card says so and offers no scan field, since there is nothing to open.
+  if (pick === null && queueEmpty && workQuery.data !== undefined) {
     return (
-      <>
-        {pickNode}
+      <BenchWorkEmpty
+        routingReady={workQuery.data.routing.ready}
+        reason={workQuery.data.routing.reason ?? null}
+      >
         <BenchAnswerRow answer={answer} pending={0} />
-        <IdleDock
-          offline={offline}
-          onRead={(value) => {
-            read(value, false);
-          }}
-          problemOpen={camProblem}
-          setProblemOpen={setCamProblem}
-        />
-      </>
+      </BenchWorkEmpty>
     );
   }
 
   return (
-    <section className="bench-stage bench-nobox" aria-labelledby="bench-nobox-title" data-testid="bench-no-box">
-      {pick === null && queueEmpty && workQuery.data !== undefined ? (
-        <BenchWorkEmpty
-          routingReady={workQuery.data.routing.ready}
-          reason={workQuery.data.routing.reason ?? null}
+    <>
+      <section
+        className="bench-stage bench-nobox"
+        aria-labelledby="bench-nobox-title"
+        data-testid="bench-no-box"
+      >
+        {pick === null ? (
+          <>
+            <span className="bench-block__ic">
+              <BenchIcon.Scan size={26} />
+            </span>
+            <h2 id="bench-nobox-title">{copy.nobox.title}</h2>
+            <p className="bench-nobox__p">{copy.nobox.body}</p>
+          </>
+        ) : (
+          pickNode
+        )}
+        <BenchAnswerRow answer={answer} pending={0} />
+        <BenchScanLine
+          inputRef={fieldRef}
+          onSubmit={(value, typed) => {
+            read(value, !typed);
+          }}
+          offline={offline}
+          scannerSeen={seen}
+          tape={tape}
+          idleText={copy.nobox.idle}
         />
-      ) : pick === null ? (
-        <>
-          <span className="bench-block__ic">
-            <BenchIcon.Scan size={26} />
-          </span>
-          <h2 id="bench-nobox-title">{copy.nobox.title}</h2>
-          <p className="bench-nobox__p">{copy.nobox.body}</p>
-        </>
-      ) : (
-        pickNode
-      )}
-      <BenchAnswerRow answer={answer} pending={0} />
-      <BenchScanLine
-        inputRef={fieldRef}
-        onSubmit={(value, typed) => {
-          read(value, !typed);
-        }}
-        offline={offline}
-        scannerSeen={seen}
-        tape={tape}
-        idleText={copy.nobox.idle}
-      />
-      {phone && !dockOnly ? (
+      </section>
+      {/* Outside the card, so the dock spans the bar like the mockup's rather than shrinking to its content. */}
+      {phone ? (
         <IdleDock
           offline={offline}
           onRead={(value) => {
@@ -214,7 +228,7 @@ export function BenchNoBox({ onOpenParcel, onNarrow, dockOnly = false }: BenchNo
           setProblemOpen={setCamProblem}
         />
       ) : null}
-    </section>
+    </>
   );
 }
 

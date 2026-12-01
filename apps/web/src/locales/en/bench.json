@@ -547,6 +547,8 @@
     "loadFailed": "Could not load work for this bench.",
     "loading": "Loading work for this bench. One moment.",
     "noMatches": "Nothing here matches. Clear the field to see everything again.",
+    "noneEmpty": "Empty. New orders appear here by themselves.",
+    "noneNotRouted": "Nothing arrives here until packing is set up.",
     "person": {
       "everyone": "Everyone",
       "everyoneHint": "every assigned parcel",
@@ -935,17 +937,17 @@
       "title": "Nothing to pack right now"
     },
     "emptyNotRouted": {
-      "body": "OpenLinker is not sending packing work here, so nothing will appear however long you keep this screen open. Nothing is broken at the bench, and this is not the same as having nothing to pack.",
-      "remedyBody": "Show this screen to your supervisor. Someone with an administrator account turns on packing in OpenLinker under Connections › Add a connection › OpenLinker OMS. Until then, orders keep going wherever they went before.",
+      "body": "The system routes no packing work here, so nothing will appear however long this screen stays open. The bench itself works.",
+      "remedyBody": "Show this screen to a supervisor. Packing is turned on in OpenLinker under Connections › Add connection › OpenLinker OMS.",
       "remedyLink": "Open packing setup",
       "remedyTitle": "What to do about it",
       "title": "No work can reach this bench"
     },
     "emptyNotSetUpAdmin": {
       "action": "Set up OpenLinker OMS",
-      "body": "OpenLinker OMS is not set up or is switched off, so orders are not packed in OpenLinker and nothing will appear at this bench. Set up OMS to start packing here.",
+      "body": "OpenLinker OMS is not set up or is off, so orders are not packed in OpenLinker and nothing will appear at this bench.",
       "showSupervisor": "Show this screen to a supervisor.",
-      "title": "Packing is out of scope"
+      "title": "Packing is switched off"
     },
     "errors": {
       "loadTitle": "Could not load the work for this bench",

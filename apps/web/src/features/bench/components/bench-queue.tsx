@@ -46,6 +46,7 @@ import { useBenchKeymap } from '../hooks/use-bench-keymap';
 import { compareQueueOrder, describeQueueDeadline } from '../lib/bench-queue-deadline';
 import {
   groupBenchWork,
+  hasNothingToPack,
   matchesBenchSearch,
   matchesBenchTextSearch,
 } from '../lib/bench-work-presentation';
@@ -53,7 +54,6 @@ import { BenchIcon } from './bench-icons';
 import { BenchPersonFilter, initialsOf } from './bench-person-filter';
 import { BenchQueueRow } from './bench-queue-row';
 import { usePackersQuery } from '../../users';
-import { BenchWorkEmpty } from './bench-work-empty';
 
 export interface BenchQueueProps {
   /** Injected in tests so deadline phrasing is deterministic. */
@@ -246,7 +246,9 @@ export function BenchQueue({
   };
 
   const routingReady = query.data?.routing.ready ?? true;
-  const nothingAtAll = works.length === 0 && unlabelled.length === 0;
+  // The same question the stage asks, so the two halves of the screen never disagree.
+  const nothingToPack = hasNothingToPack(works, staff);
+  const nothingAtAll = nothingToPack && unlabelled.length === 0;
   const nothingOpen = activeWorkId === null || parcelClosed;
   nothingOpenRef.current = nothingOpen;
 
@@ -356,13 +358,13 @@ export function BenchQueue({
         )}
       </div>
 
-      {staff && metrics.data !== undefined ? (
+      {staff && metrics.data !== undefined && !nothingToPack ? (
         <p className="bench-qstats" title={queueCopy.everyBenchTitle}>
           <b>{metrics.data.toPackAllBenches}</b> {queueCopy.everyBench}
         </p>
       ) : null}
 
-      {staff && works.length > 0 ? (
+      {staff && !nothingToPack ? (
         <BenchPersonFilter value={person} onChange={setPerson} counts={assignedCounts} />
       ) : null}
 
@@ -425,7 +427,9 @@ export function BenchQueue({
             </button>
           </div>
         ) : nothingAtAll ? (
-          <BenchWorkEmpty routingReady={routingReady} reason={query.data?.routing.reason ?? null} />
+          <p className="bench-queue__none" data-testid="bench-queue-empty">
+            {routingReady ? queueCopy.noneEmpty : queueCopy.noneNotRouted}
+          </p>
         ) : showLog ? (
           <>
             {groupHead(
@@ -489,7 +493,7 @@ export function BenchQueue({
           </p>
         )}
         {claimNext.error ? <Alert tone="warning">{workCopy.tabs.takeNextFailed}</Alert> : null}
-        {works.length > 0 && write.canWrite ? (
+        {!nothingToPack && write.canWrite ? (
           <button
             type="button"
             className="bench-btn bench-btn--quiet bench-btn--wide"

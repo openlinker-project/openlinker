@@ -15,13 +15,13 @@
  *
  * @module apps/web/src/features/bench/components
  */
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
-import { Alert } from '../../../shared/ui/alert';
 import { useIsAdmin, usePermission } from '../../../shared/auth/use-permission';
 import { useBenchMetricsQuery } from '../hooks/use-bench-activity-query';
 import { interpolate, useMessages } from '../../../shared/i18n';
+import { BenchIcon } from './bench-icons';
 
 export interface BenchWorkEmptyProps {
   /**
@@ -34,9 +34,15 @@ export interface BenchWorkEmptyProps {
   readonly routingReady: boolean;
   /** Why not, when it cannot (#4374): `no-oms-connection` or `no-packing-connection`. */
   readonly reason?: string | null;
+  /** The answer row, which sits inside the card as in the mockup. */
+  readonly children?: ReactNode;
 }
 
-export function BenchWorkEmpty({ routingReady, reason = null }: BenchWorkEmptyProps): ReactElement {
+export function BenchWorkEmpty({
+  routingReady,
+  reason = null,
+  children = null,
+}: BenchWorkEmptyProps): ReactElement {
   const isAdmin = useIsAdmin();
   const copy = useMessages('bench').work;
   const staff = usePermission('orders:write');
@@ -44,68 +50,83 @@ export function BenchWorkEmpty({ routingReady, reason = null }: BenchWorkEmptyPr
 
   if (routingReady) {
     return (
-      <div className="bench-work-empty" data-testid="bench-work-empty-idle">
-        <h2 className="bench-work-empty__title">{copy.emptyIdle.title}</h2>
-        <p className="bench-work-empty__body">{copy.emptyIdle.body}</p>
+      <section
+        className="bench-stage bench-empty"
+        aria-labelledby="bench-nobox-title"
+        data-testid="bench-work-empty-idle"
+      >
         {/* Says the pipe is healthy, which is the fact that distinguishes this
-            screen from the other one. Without it the two read alike. */}
-        <p className="bench-work-empty__note">{copy.emptyIdle.reassurance}</p>
+            screen from the other one. It leads, as in the mockup, so it is the
+            first thing read. */}
+        <p className="bench-eyebrow">{copy.emptyIdle.reassurance}</p>
+        <h2 id="bench-nobox-title">{copy.emptyIdle.title}</h2>
+        <p className="bench-empty__p">{copy.emptyIdle.body}</p>
         {staff && metrics.data !== undefined ? (
-          <p className="bench-work-empty__note" data-testid="bench-empty-packed-today">
+          <p className="bench-fine" data-testid="bench-empty-packed-today">
             {interpolate(copy.emptyIdle.packedToday, { n: metrics.data.packedToday })}
           </p>
         ) : null}
-      </div>
+        {children}
+      </section>
     );
   }
 
   // The OMS itself is off (#4374): "packing is switched off", with the setup action for an
-  // admin and a pointer to the supervisor for everyone else.
-  if (reason === 'no-oms-connection') {
+  // admin and a pointer to the supervisor for everyone else. An unrouted install seen by an
+  // admin with no stated reason reads the same way, since setup is the remedy either way.
+  if (reason === 'no-oms-connection' || (isAdmin && reason !== 'no-packing-connection')) {
     return (
-      <div className="bench-work-empty" data-testid="bench-work-empty-not-set-up">
-        <h2 className="bench-work-empty__title">{copy.emptyNotSetUpAdmin.title}</h2>
-        <p className="bench-work-empty__body">{copy.emptyNotSetUpAdmin.body}</p>
+      <section
+        className="bench-stage bench-block"
+        aria-labelledby="bench-nobox-title"
+        data-testid="bench-work-empty-not-set-up"
+      >
+        <span className="bench-block__ic">
+          <BenchIcon.Pause size={26} />
+        </span>
+        <h2 id="bench-nobox-title">{copy.emptyNotSetUpAdmin.title}</h2>
+        <p>{copy.emptyNotSetUpAdmin.body}</p>
         {isAdmin ? (
-          <Link className="button button--primary" to="/settings/packing" data-testid="link-setup-oms">
+          <Link
+            className="bench-btn bench-btn--primary bench-btn--lg"
+            to="/settings/packing"
+            data-testid="link-setup-oms"
+          >
             {copy.emptyNotSetUpAdmin.action}
           </Link>
         ) : (
-          <p className="bench-work-empty__note">{copy.emptyNotSetUpAdmin.showSupervisor}</p>
+          <p className="bench-fine">{copy.emptyNotSetUpAdmin.showSupervisor}</p>
         )}
-      </div>
-    );
-  }
-
-  if (isAdmin && reason !== 'no-packing-connection') {
-    return (
-      <div className="bench-work-empty" data-testid="bench-work-empty-not-set-up">
-        <h2 className="bench-work-empty__title">{copy.emptyNotSetUpAdmin.title}</h2>
-        <p className="bench-work-empty__body">{copy.emptyNotSetUpAdmin.body}</p>
-        <Link className="button button--primary" to="/settings/packing" data-testid="link-setup-oms">
-          {copy.emptyNotSetUpAdmin.action}
-        </Link>
-      </div>
+        {children}
+      </section>
     );
   }
 
   return (
-    <div className="bench-work-empty" data-testid="bench-work-empty-not-routed">
-      <h2 className="bench-work-empty__title">{copy.emptyNotRouted.title}</h2>
-      <p className="bench-work-empty__body">{copy.emptyNotRouted.body}</p>
-      <Alert
-        tone="warning"
-        title={copy.emptyNotRouted.remedyTitle}
-        action={
-          isAdmin ? (
-            <Link className="button button--secondary button--sm" to="/settings/packing" data-testid="link-packing-setup">
-              {copy.emptyNotRouted.remedyLink}
-            </Link>
-          ) : undefined
-        }
-      >
+    <section
+      className="bench-stage bench-block"
+      aria-labelledby="bench-nobox-title"
+      data-testid="bench-work-empty-not-routed"
+    >
+      <span className="bench-block__ic">
+        <BenchIcon.Info size={26} />
+      </span>
+      <h2 id="bench-nobox-title">{copy.emptyNotRouted.title}</h2>
+      <p>{copy.emptyNotRouted.body}</p>
+      <p className="bench-fine">
+        <b>{copy.emptyNotRouted.remedyTitle}: </b>
         {copy.emptyNotRouted.remedyBody}
-      </Alert>
-    </div>
+      </p>
+      {isAdmin ? (
+        <Link
+          className="bench-btn bench-btn--quiet"
+          to="/settings/packing"
+          data-testid="link-packing-setup"
+        >
+          {copy.emptyNotRouted.remedyLink}
+        </Link>
+      ) : null}
+      {children}
+    </section>
   );
 }

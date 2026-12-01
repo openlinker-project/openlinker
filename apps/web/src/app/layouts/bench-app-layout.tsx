@@ -69,6 +69,7 @@ import { DropdownMenuItem } from '../../shared/ui/dropdown-menu';
 import { useToast } from '../../shared/ui/toast-provider';
 import { DashboardGlow } from '../dashboard-glow';
 import { ShellTopbar } from '../app-shell';
+import { BenchIcon } from '../../features/bench/components/bench-icons';
 import { CommandPaletteProvider } from '../command-palette-provider';
 import { navRoleOf } from '../nav-registry';
 import {
@@ -148,6 +149,7 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
     // Tablet and phone keep the queue in a drawer / sheet; the bar's menu
     // button is what opens it (#4344). Wider stations show the queue as a
     // floating column, so there is nothing to open.
+    menuIcon: <BenchIcon.Layers size={18} />,
     onOpenMenu:
       stationLayout === 'tablet' || stationLayout === 'phone'
         ? (): void => {

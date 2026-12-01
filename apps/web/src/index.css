@@ -2193,6 +2193,7 @@ body.side-panel-sheet-open .dashboard-glow {
 .shell-topbar__hamburger {
   width: 36px;
   height: 36px;
+  padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -33107,58 +33108,9 @@ textarea.auto-in { resize: vertical; font-family: var(--font-sans); }
  * The mockup's `.progress-block`. The bar is an ADDITION to the count
  * beside it — deleting this block leaves "3 of 6 units scanned" on screen
  * and the surface correct. */
-.bench-parcel__progress-block {
-  display: grid;
-  gap: 6px;
-}
 
-.bench-parcel__progress-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-  font-size: 0.8125rem;
-}
 
-.bench-parcel__progress-top .mono {
-  color: var(--text-muted);
-}
 
-.bench-parcel__progress-track {
-  height: 8px;
-  border-radius: var(--radius-pill);
-  background: var(--bg-surface-muted);
-  border: 1px solid var(--border-subtle);
-  overflow: hidden;
-}
-
-.bench-parcel__progress-fill {
-  height: 100%;
-  border-radius: var(--radius-pill);
-  background: var(--status-success);
-  transition: width 0.3s var(--ease-out);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bench-parcel__progress-fill {
-    transition: none;
-  }
-}
-
-.bench-parcel__header {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-5);
-  margin: calc(var(--space-5) * -1) calc(var(--space-5) * -1) 0;
-  padding: var(--space-4) var(--space-5);
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.bench-parcel__identity {
-  display: grid;
-  gap: 2px;
-}
 
 /* The mockup's `.order-head__field dt`: a mono-caps term over its value.
    Deliberately NOT `.eyebrow`, which is 12 px bold accent — six accent
@@ -33174,23 +33126,11 @@ textarea.auto-in { resize: vertical; font-family: var(--font-sans); }
 }
 
 /* `.order-head__field dd`. One size for every value on the strip. */
-.bench-parcel__identity > span:not(.bench-parcel__field-label) {
-  font-size: 0.875rem;
-}
+
 
 /* #3418 (epic #3401) — pushes the status pill and the back control to the
    row's trailing edge, matching the mockup's `.order-head__spacer`. */
-.bench-parcel__header-spacer {
-  flex: 1;
-}
 
-.bench-parcel__header-trailing {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-shrink: 0;
-  margin-left: auto;
-}
 
 /* ── Notes from the office (D12, G03-6) ──────────────────────────────────
  * The mockup's `.alert--info.bench-office-note`: the box itself is the Alert
@@ -33366,23 +33306,7 @@ textarea.auto-in { resize: vertical; font-family: var(--font-sans); }
 }
 
 /* ── The item-list caption strip (mockup-parity epic #3401) ──────────────── */
-.bench-parcel__group-by {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
 
-.bench-parcel__lines-note {
-  margin: 0;
-  padding: 6px var(--space-4);
-  border-bottom: 1px solid var(--border-subtle);
-  font-size: 0.6875rem;
-  color: var(--text-disabled);
-  text-wrap: pretty;
-}
 
 /* Reserves the row so the transient badge never reflows the card under a
    packer's hands (the mockup's own `min-height:18px`). */
@@ -33409,7 +33333,7 @@ textarea.auto-in { resize: vertical; font-family: var(--font-sans); }
 
 
 /* ── The bottom bar: count, camera, undo (#4362, as the mockup) ────────── */
-.bench-dock { position: sticky; bottom: 0; z-index: 15; flex: none; min-width: 0; display: flex; align-items: center; gap: 8px; margin: auto -4px -12px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--bg-surface); box-shadow: 0 -1px 0 var(--border-subtle), 0 -8px 24px rgb(15 18 26 / 0.06); }
+.bench-dock { position: sticky; bottom: 0; z-index: 15; flex: none; min-width: 0; display: flex; align-items: center; gap: 8px; margin: auto 0 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--bg-surface); box-shadow: 0 -1px 0 var(--border-subtle), 0 -8px 24px rgb(15 18 26 / 0.06); }
 .bench-dock__box { display: grid; justify-items: center; align-content: center; min-width: 56px; height: 52px; padding: 0 8px; border: 0; border-radius: 12px; background: var(--bg-surface-muted); box-shadow: none; color: var(--text-primary); }
 .bench-dock__box b { font: 600 16px var(--font-mono); }
 .bench-dock__box small { font-size: 11px; color: var(--text-muted); }
@@ -33700,65 +33624,14 @@ textarea.auto-in { resize: vertical; font-family: var(--font-sans); }
 
 /* `.order-head__ref` — the one value on the strip the mockup lifts, and only
    by a point. */
-.bench-parcel__reference {
-  font-family: var(--font-mono);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
 
-.bench-parcel__buyer {
-  font-size: 0.875rem;
-  font-weight: 500;
-}
 
 /* #3409 (epic #3401) — the order-head fields reversing the PII exclusion. */
-.bench-parcel__total {
-  font-family: var(--font-mono);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-}
 
-.bench-parcel__scope,
-.bench-parcel__unreachable-next {
-  margin: 0;
-  font-size: 0.9375rem;
-  line-height: 1.55;
-  color: var(--text-secondary);
-  text-wrap: pretty;
-}
 
 /* Read from arm's length across a bench, so it carries the largest type on the
    surface after the order reference. */
-.bench-parcel__progress {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 1.375rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
-}
 
-.bench-parcel__progress-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.bench-parcel__undo-notice {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--text-secondary);
-}
-
-.bench-parcel__lines {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
 
 /* ── The item list, on the mockup's column rhythm (epic #3401) ───────────
  * `.lines-wrap` in the mockup is a real `<table>` with ITEM / IDENTIFIERS /
@@ -33767,24 +33640,7 @@ textarea.auto-in { resize: vertical; font-family: var(--font-sans); }
  * column — but the rows stay generous `<li>`s rather than table cells,
  * because the 44 px touch floor at a bench is not negotiable and a dense
  * table row cannot hold it. */
-.bench-parcel__lines-wrap {
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
 
-.bench-parcel__lines-caption {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-surface-muted);
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
 
 .bench-parcel__lines-head,
 .bench-parcel-line {
@@ -33805,7 +33661,6 @@ textarea.auto-in { resize: vertical; font-family: var(--font-sans); }
    eye has to cross and promises information that is not coming. `binCode` is
    real and operator-authored (#3402) — this collapses the column only where
    the data is genuinely absent, and it comes back the moment a bin is set. */
-.bench-parcel__lines-head--no-bins,
 .bench-parcel-line--no-bins {
   grid-template-columns:
     44px minmax(0, 1.7fr) minmax(0, 1fr) 0 7rem 8.5rem 9.5rem;
@@ -33813,25 +33668,8 @@ textarea.auto-in { resize: vertical; font-family: var(--font-sans); }
   gap: var(--space-3);
 }
 
-.bench-parcel__lines-head {
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-surface-muted);
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.bench-parcel__lines-head-right {
-  text-align: right;
-}
-
 /* Reserves the thumbnail column so the labels sit over their own cells. */
-.bench-parcel__lines-head > span:first-child {
-  width: 44px;
-}
+
 
 .bench-parcel-line {
   padding: var(--space-3) var(--space-4);
@@ -34007,8 +33845,7 @@ textarea.auto-in { resize: vertical; font-family: var(--font-sans); }
   justify-items: end;
 }
 
-.bench-parcel-line__confirm-hint,
-.bench-parcel__audio-state {
+.bench-parcel-line__confirm-hint{
   font-size: 0.8125rem;
   color: var(--text-secondary);
   text-wrap: pretty;
@@ -34016,8 +33853,7 @@ textarea.auto-in { resize: vertical; font-family: var(--font-sans); }
 
 /* Rule 1 — the width-keyed touch floor, declared outside every media query. */
 .bench-parcel .button,
-.bench-parcel-line .button,
-.bench-parcel__footer .button {
+.bench-parcel-line .button{
   min-height: 44px;
   min-width: 44px;
 }
@@ -34027,40 +33863,6 @@ textarea.auto-in { resize: vertical; font-family: var(--font-sans); }
   min-width: 44px;
   font-size: 1rem;
   padding-inline: var(--space-4);
-}
-
-.bench-parcel__closed {
-  display: grid;
-  gap: var(--space-3);
-  justify-items: start;
-  padding: var(--space-5);
-  border: 2px solid var(--status-success-border);
-  border-radius: var(--radius-lg);
-  background: var(--status-success-soft);
-}
-
-.bench-parcel__closed-title {
-  margin: 0;
-  font-size: 1.75rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.bench-parcel__closed-summary {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 0.9375rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-secondary);
-}
-
-.bench-parcel__closed-next,
-.bench-parcel__reopen-hint {
-  margin: 0;
-  font-size: 0.9375rem;
-  line-height: 1.55;
-  color: var(--text-secondary);
-  text-wrap: pretty;
 }
 
 /* ── Pack-bench completion (mockup-parity bench, #3340) ──────────────────── */
@@ -34154,47 +33956,7 @@ textarea.auto-in { resize: vertical; font-family: var(--font-sans); }
    bench is a touch kiosk with no hover and the second half used to live in a
    `title`. Toned by urgency, and written in words as well — colour is never
    the only signal on this surface. */
-.bench-parcel__ship-by {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  white-space: nowrap;
-}
 
-.bench-parcel__ship-by-remaining {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-
-.bench-parcel__ship-by-remaining--soon {
-  color: var(--status-warning-fg);
-}
-
-.bench-parcel__ship-by-remaining--overdue {
-  color: var(--status-error-fg);
-  font-weight: 600;
-}
-
-.bench-parcel__footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  margin-top: auto;
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--border-default);
-  font-size: 0.875rem;
-  color: var(--text-secondary);
-  text-wrap: pretty;
-}
-
-.bench-parcel__footer-right {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
 
 /* Rule 3 — the pulse is the only motion here, and its words survive without it. */
 @media (prefers-reduced-motion: reduce) {
@@ -34214,9 +33976,6 @@ textarea.auto-in { resize: vertical; font-family: var(--font-sans); }
  * over columns that no longer exist are worse than none, and on a phone they
  * rendered as an unreadable `ITEMIDENTIFIERS SC` band. */
 @media (max-width: 1199px) {
-  .bench-parcel__lines-head {
-    display: none;
-  }
 
   .bench-parcel-line {
     grid-template-columns: 44px minmax(0, 1fr);
@@ -46255,10 +46014,6 @@ button.followers-count:focus-visible {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.bench-station--phone .bench-columns {
-  padding: 8px 12px;
-}
-
 .bench-float {
   background: var(--bg-shell);
   border: 1px solid var(--border-subtle);
@@ -46310,7 +46065,7 @@ button.followers-count:focus-visible {
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  padding: 4px 4px 12px;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -46495,7 +46250,7 @@ html button:where([class*="bench-btn"], [class*="bench-q"], [class*="bench-link"
 .bench-qlock { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); position: relative; z-index: 1; }
 .bench-qmsg { margin: 0; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; line-height: 1.4; background: var(--status-success-soft); color: var(--status-success-fg); }
 .bench-qmsg.is-warn { background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--elev-1); }
-.bench-inline-queue { margin-top: 16px; background: var(--bg-shell); border: 1px solid var(--border-subtle); border-radius: 14px; box-shadow: var(--shadow-sm); padding: 4px; }
+.bench-inline-queue { margin-top: 8px; background: var(--bg-shell); border: 1px solid var(--border-subtle); border-radius: 14px; box-shadow: var(--shadow-sm); padding: 4px; }
 .bench-inline-queue .bench-queue { max-height: none; }
 .bench-qstats { display: flex; gap: 12px; margin: 2px 0 8px; font-size: 12px; color: var(--text-muted); }
 .bench-qstats b { color: var(--text-primary); font-variant-numeric: tabular-nums; font-size: 13px; }
@@ -47373,7 +47128,7 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 .bench-scanst { display: inline-flex; align-items: center; gap: 8px; flex: none; min-width: 0; font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
 .bench-scan--off .bench-scanst { color: var(--status-error-fg); }
 .bench-scan--ready .bench-scanst .bench-dot { animation: bench-pulse 2.4s ease-in-out infinite; }
-.bench-codebox { flex: 1 1 220px; min-width: 0; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 12px; border-radius: 10px; background: var(--bg-surface-muted); box-shadow: inset 0 0 0 1px var(--border-subtle); color: var(--text-muted); cursor: text; transition: box-shadow 140ms ease, background-color 140ms ease; }
+.bench-codebox { flex: 1 1 220px; min-width: 0; display: flex; align-items: center; gap: 8px; height: 40px; margin-bottom: 16px; padding: 0 6px 0 12px; border-radius: 10px; background: var(--bg-surface-muted); box-shadow: inset 0 0 0 1px var(--border-subtle); color: var(--text-muted); cursor: text; transition: box-shadow 140ms ease, background-color 140ms ease; }
 .bench-codebox:hover { box-shadow: inset 0 0 0 1px var(--border-strong); }
 .bench-codebox.is-focus { background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--accent-primary), 0 0 0 3px color-mix(in oklab, var(--accent-primary) 20%, transparent); color: var(--text-secondary); }
 .bench-codebox.is-off { opacity: 0.6; cursor: not-allowed; }
@@ -47446,6 +47201,13 @@ html .bench-codebox input::placeholder { font: 400 14px var(--font-sans); letter
 .bench-nobox { justify-items: start; padding: 34px 36px 20px; }
 .bench-nobox h2 { margin: 0; font-size: 28px; letter-spacing: -0.015em; }
 .bench-nobox__p { margin: 0; font-size: 16px; line-height: 1.55; color: var(--text-secondary); max-width: 60ch; }
+.bench-block { justify-items: start; padding: 34px 36px 24px; }
+.bench-block h2 { margin: 0; font-size: 30px; line-height: 1.15; letter-spacing: -0.015em; max-width: 24ch; }
+.bench-empty { padding: 44px 44px 32px; gap: 20px; }
+.bench-empty h2 { margin: 0.83em 0; font-size: 24px; }
+.bench-empty__p { margin: 0; font-size: 16px; color: var(--text-secondary); }
+.bench-station--phone .bench-block { padding: 20px 18px; }
+.bench-station--phone .bench-empty { padding: 28px 20px; }
 .bench-pick { display: grid; gap: 10px; width: 100%; }
 .bench-pick h2 { margin: 0; }
 .bench-pick__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 15px; color: var(--text-secondary); }
@@ -47563,7 +47325,8 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 
 .bench-box > ul {
   list-style: none;
-  margin: 0;
+  display: block;
+  margin: 16px 0;
   padding: 0;
 }
 
@@ -47889,17 +47652,17 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-camera__err { max-width: 280px; margin: 0; line-height: 1.5; color: var(--text-primary); }
 .bench-dock__undo { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 48px; height: 52px; min-height: 52px; padding: 0; border-radius: 14px; border: none; background: var(--bg-surface-muted); color: var(--text-primary); box-shadow: none; }
 .bench-dock__undo[disabled] { opacity: 0.5; }
-.bench-dock--idle { display: flex; padding: var(--space-3) var(--space-4); }
+.bench-dock--idle { display: flex; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); order: 99; margin-top: auto; }
 .bench-dock--idle .bench-dock__camera { flex: 1 1 auto; }
 .bench-brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .bench-brand__name { font-size: 15px; }
 .bench-drawer__head { display: flex; align-items: center; justify-content: space-between; }
 
 /* ── The box below the stage on tablet and phone (#4362, as the mockup) ── */
-.bench-inline-box { background: var(--bg-shell); border: 1px solid var(--border-subtle); border-radius: 14px; margin-top: 16px; }
+.bench-inline-box { background: var(--bg-shell); border: 1px solid var(--border-subtle); border-radius: 14px; margin-top: 8px; }
 .bench-station--phone .bench-inline-box { background: transparent; border: 0; }
 .bench-inline-box .bench-box { box-shadow: none; background: transparent; }
-.bench-station--phone .bench-parcel { padding: 8px 4px 0; gap: 12px; }
+.bench-station--phone .bench-parcel, .bench-station--tablet .bench-parcel { padding: 0; gap: 12px; }
 .bench-station--phone .bench-inline-box { min-width: 0; }
 
 /* The label on the closed screen: EPIC 1's preview card, clickable to print (#4361). */
@@ -47910,7 +47673,16 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-labslot:has(.bench-labbtn) { height: auto; width: auto; }
 .bench-station--phone .bench-labbtn .label-preview { --lab-w: 150px; }
 
-.bench-station--phone .bench-center, .bench-station--tablet .bench-center { padding-bottom: 12px; }
+/* Below the floating layouts the page owns the gutter (the mockup's body padding), so the dock can run to the screen edge. */
+/* The phone bar names only the page, as the mockup's does. */
+@media (max-width: 640px) {
+  .shell--bench .shell-crumbs__group,
+  .shell--bench .shell-crumbs__sep { display: none; }
+}
+.bench-station--phone .bench-columns, .bench-station--tablet .bench-columns { padding: 0; }
+.bench-station--tablet .bench-center { padding: 12px 12px 0; }
+.bench-station--phone .bench-center { padding: 8px 12px 0; }
+.bench-station--phone .bench-dock, .bench-station--tablet .bench-dock { margin: auto -12px 0; }
 .bench-station--phone .bench-measure, .bench-station--tablet .bench-measure { flex: 1 1 auto; }
 .bench-station--phone .bench-order__due { flex: 0 0 auto; }
 .bench-closed, .bench-closed__hero > * { min-width: 0; }

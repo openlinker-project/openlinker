@@ -65,6 +65,8 @@ import {
 } from '../../features/bench';
 import { useMessages } from '../../shared/i18n';
 import { vt } from '../../features/bench/lib/bench-view-transition';
+import { hasNothingToPack } from '../../features/bench/lib/bench-work-presentation';
+import { useBenchWorkQuery } from '../../features/bench/hooks/use-bench-work-query';
 import { usePermission } from '../../shared/auth/use-permission';
 import { useSession } from '../../shared/auth/use-session';
 
@@ -138,6 +140,15 @@ function BenchStation(): ReactElement {
   const [searchSeed, setSearchSeed] = useState<{ value: string; nonce: number } | undefined>(undefined);
   const [boxSlot, setBoxSlot] = useState<HTMLElement | null>(null);
   const floating = layout === 'narrow' || layout === 'desk' || layout === 'wide';
+  const staff = usePermission('orders:write');
+  const workQuery = useBenchWorkQuery();
+  // With routing off nothing will ever arrive, so the phone and tablet page leaves the queue out.
+  const inlineQueue =
+    workQuery.data === undefined ||
+    workQuery.data.routing.ready ||
+    !hasNothingToPack(workQuery.data.works, staff);
+  // The column is reserved whenever the layout floats, so the centre keeps the same width with
+  // nothing open (as in the mockup) and the stage does not jump when the box arrives.
   const hasBox = floating && openWorkId !== null;
 
   const list = (
@@ -179,7 +190,7 @@ function BenchStation(): ReactElement {
       <BenchBoxSlotContext.Provider value={hasBox ? boxSlot : null}>
       <div className={`bench-station bench-station--${layout}`} data-testid="bench-station">
         <div
-          className={`bench-columns${floating && rail ? ' is-rail-off' : ''}${floating ? '' : ' is-onecol'}${hasBox ? ' has-box' : ''}`}
+          className={`bench-columns${floating && rail ? ' is-rail-off' : ''}${floating ? '' : ' is-onecol'}${floating ? ' has-box' : ''}`}
           data-testid="bench-grid"
         >
           {floating ? (
@@ -203,19 +214,11 @@ function BenchStation(): ReactElement {
           ) : null}
           <main className="bench-center">
             <div className="bench-measure">
-              {/* With nothing open on a tablet or phone the queue is the page. */}
+              {/* Tablet and phone with nothing open: the card first, the queue under it, as in the mockup. */}
               {!floating && openWorkId === null ? (
                 <>
-                  <div className="bench-inline-queue">{list}</div>
-                  <BenchNoBox
-                    dockOnly
-                    onOpenParcel={(workId) => {
-                      vt('parcel', () => { setOpenWorkId(workId); });
-                    }}
-                    onNarrow={(value) => {
-                      setSearchSeed((previous) => ({ value, nonce: (previous?.nonce ?? 0) + 1 }));
-                    }}
-                  />
+                  {stage}
+                  {inlineQueue ? <div className="bench-inline-queue">{list}</div> : null}
                 </>
               ) : (
                 stage
