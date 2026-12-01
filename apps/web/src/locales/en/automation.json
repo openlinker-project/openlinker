@@ -69,7 +69,7 @@
     "unavailable": "Not built yet"
   },
   "availabilityReasons": {
-    "dispatch-shipment": "This step does not work yet. Labels are bought today by “Buy as soon as the order is accepted” or by the office.",
+    "dispatch-shipment": "This step does not work yet. Labels are bought today by “Buy as soon as the order is accepted” or by hand.",
     "issue-sales-document": "This step does not work yet. Documents are issued today by the sales document settings.",
     "place-hold": "This step does not work yet. Hold an order by hand on its detail page.",
     "release-hold": "This step does not work yet. Release a hold by hand on the order."

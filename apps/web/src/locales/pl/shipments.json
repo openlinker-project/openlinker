@@ -109,14 +109,14 @@
       "shopState": "Etykietę do tej paczki przygotowuje {shop}. Pakuj i zamknij karton jak zwykle.",
       "shopStateNoName": "Etykietę do tej paczki przygotowuje sklep. Pakuj i zamknij karton jak zwykle.",
       "title": "Etykieta",
-      "unknownFine": "Wyślij paczkę i wspomnij o tym w biurze.",
+      "unknownFine": "Wyślij paczkę.",
       "unknownState": "Ten ekran nie może pokazać tej etykiety",
       "unmappedFine": "Dla tej metody wysyłki nie ma jeszcze ustawionego przewoźnika. Pakuj i zamknij karton jak zwykle - dział wysyłki widzi tę paczkę.",
       "unmappedState": "Etykietą zajmie się dział wysyłki.",
       "voidedConfirmed": "Stara etykieta jest unieważniona, a nowej nie kupiono",
-      "voidedConfirmedFine": "Nie naklejaj starej etykiety na paczkę. Zgłoś to w biurze - trzeba kupić nową etykietę dla tej paczki.",
+      "voidedConfirmedFine": "Nie naklejaj starej etykiety na paczkę. Nowa etykieta pojawi się tutaj, gdy zostanie kupiona.",
       "voidedDoubt": "Stara etykieta może być już unieważniona, a nowej nie kupiono",
-      "voidedDoubtFine": "Przewoźnik nie potwierdził, czy anulował starą etykietę, więc jej nie używaj - nie naklejaj jej na paczkę. Zgłoś to w biurze."
+      "voidedDoubtFine": "Przewoźnik nie potwierdził, czy anulował starą etykietę, więc jej nie używaj - nie naklejaj jej na paczkę. Nowa etykieta pojawi się tutaj, gdy zostanie kupiona."
     },
     "callout": {
       "buying": "Generowanie etykiety w {carrier}. Strona odświeży się sama.",

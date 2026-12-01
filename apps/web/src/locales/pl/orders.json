@@ -3310,11 +3310,11 @@
     "trackOn": "Śledź przesyłkę w {carrier} (otwiera nową kartę)"
   },
   "shippingNotice": {
-    "fineMirrorRejected": "Sklep nie przyjął informacji o wysyłce. Paczka jest spakowana, biuro poprawi status w sklepie.",
-    "fineSourceRejected": "Kanał sprzedaży nie przyjął informacji o wysyłce. Paczka jest spakowana i wyjedzie, biuro poprawi status w kanale.",
+    "fineMirrorRejected": "Sklep nie przyjął informacji o wysyłce. Paczka jest spakowana, status w sklepie trzeba poprawić ręcznie.",
+    "fineSourceRejected": "Kanał sprzedaży nie przyjął informacji o wysyłce. Paczka jest spakowana i wyjedzie, status w kanale trzeba poprawić ręcznie.",
     "leadAfter": "System mówi o wysyłce. Niczego tu nie musisz robić.",
     "leadBefore": "Gdy zamkniesz karton, system sam powie o wysyłce:",
-    "leadUnsupported": "To połączenie nie przyjmuje informacji o wysyłce z systemu. Biuro oznaczy wysyłkę w kanale samo.",
+    "leadUnsupported": "To połączenie nie przyjmuje informacji o wysyłce z systemu. Wysyłkę trzeba oznaczyć w kanale ręcznie.",
     "roleMirror": "status „Wysłane” w kopii zamówienia w sklepie",
     "roleSource": "status „Wysłane”, z numerem przesyłki, jeśli jest etykieta",
     "states": {
