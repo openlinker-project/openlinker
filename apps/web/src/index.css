@@ -46411,10 +46411,6 @@ button.bench-qmore { transition: opacity 160ms ease, background-color 160ms ease
   object-fit: contain;
   font-weight: 600;
   font-size: 14px;
-  /* The mock draws the picture at 86% on its mat, multiplied into it. */
-  padding: 2.5px;
-  box-sizing: border-box;
-  mix-blend-mode: multiply;
 }
 
 :root[data-theme='dark'] .bench-qr__plinth {
@@ -47289,6 +47285,7 @@ html .bench-hseg button[aria-pressed='true'] { background: var(--bg-surface); co
 .bench-line.is-act::before { content: ''; position: absolute; left: -4px; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--ink); }
 .bench-line.is-done .bench-plinth { filter: grayscale(0.8); opacity: 0.6; }
 .bench-line.is-done .bench-line__n b { color: var(--text-secondary); }
+.bench-group > ul { gap: 0; margin: 14px 0; } /* the mock's group list carries the browser's own list margin and no row gap */
 .bench-group__h { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; font-size: 13px; font-weight: 600; }
 .bench-group__h span { font-weight: 400; color: var(--text-muted); font-size: 12px; }
 .bench-group__h span[data-testid='bench-bundle-header'] { font-weight: 600; color: var(--text-primary); font-size: 13px; }

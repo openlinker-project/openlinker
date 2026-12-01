@@ -87,6 +87,7 @@ import { useBenchWelcomeNonce } from '../hooks/bench-welcome-context';
 import { toNoticeRows } from '../lib/bench-notice-rows';
 import { ShippingNoticeList } from '../../orders';
 import { useBenchWorkQuery } from '../hooks/use-bench-work-query';
+import { normaliseOrderCode } from '../lib/bench-open-by-scan';
 import { BenchBoxSkeleton } from './bench-parcel-skeleton';
 import { useBenchParcelQuery } from '../hooks/use-bench-parcel-query';
 import {
@@ -632,6 +633,27 @@ export function BenchParcelView({
           interpolate(stageCopy.answer.tooManySub, { q: match.line.requiredQuantity })
         )
       );
+      return;
+    }
+
+    // An order number scanned over an open box is a parcel, not a wrong product: say which, change nothing.
+    const scannedRef = normaliseOrderCode(value);
+    const otherParcel = (workList.data?.works ?? []).find(
+      (work) => normaliseOrderCode(work.orderReference) === scannedRef
+    );
+    if (otherParcel !== undefined) {
+      const same = otherParcel.orderReference === current.orderReference;
+      setAnswer(
+        same
+          ? makeAnswer('info', 'Info', stageCopy.answer.sameParcel)
+          : makeAnswer(
+              'info',
+              'Info',
+              interpolate(stageCopy.answer.otherParcel, { ref: otherParcel.orderReference }),
+              interpolate(stageCopy.answer.otherParcelSub, { current: current.orderReference })
+            )
+      );
+      playScanSound('failed');
       return;
     }
 

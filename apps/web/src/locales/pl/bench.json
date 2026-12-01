@@ -672,7 +672,8 @@
       "unknownCommandSub": "Nic nie zostało zmienione.",
       "wrongNone": "Nic nie zostało zapisane. W tej paczce nie ma już nic do zeskanowania, więc {scanned} nie może do niej trafić.",
       "wrongSub": "Nic nie zostało zapisane. Ta paczka wciąż czeka na {name} - zeskanowano {scanned}.",
-      "wrongTitle": "Ten produkt nie należy do tej paczki"
+      "wrongTitle": "Ten produkt nie należy do tej paczki",
+      "sameParcel": "To ta paczka. Jest już otwarta."
     },
     "back": "Wróć do listy",
     "banners": {

@@ -658,7 +658,8 @@
       "unknownCommandSub": "Nothing was changed.",
       "wrongNone": "Nothing was recorded. There is nothing left to scan in this parcel, so {scanned} cannot go in.",
       "wrongSub": "Nothing was recorded. This parcel is still waiting for {name} - scanned {scanned}.",
-      "wrongTitle": "This product is not part of this parcel"
+      "wrongTitle": "This product is not part of this parcel",
+      "sameParcel": "That is this parcel. It is already open."
     },
     "back": "Back to the list",
     "banners": {
