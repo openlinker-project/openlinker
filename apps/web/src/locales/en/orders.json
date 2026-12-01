@@ -1339,7 +1339,7 @@
     },
     "name": {
       "anyOrder": "Any order",
-      "hasTaxId": "With tax ID",
+      "hasTaxId": "Buyer with tax ID",
       "invoice": "invoice",
       "noTaxId": "No tax ID",
       "receipt": "receipt",

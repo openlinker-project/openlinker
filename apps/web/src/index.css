@@ -47629,6 +47629,8 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .order-ship-docs .fact-list dd:has(> .fact-list__row) { line-height: 1.4; }
 .order-ship-docs .fact-list__row { line-height: 1.4; }
 .order-ship-docs .fact-list__row:has(.bench-copy) { min-height: 29.5px; }
+/* The overflow button is 36px tall in the mock and sets the action row's height when it is there. */
+.order-ship-docs .card-actions:has(.card-actions__more) { min-height: 36px; align-items: center; }
 .bench-connsum { margin-top: 8px; font-size: 12.5px; }
 .bench-connsum > summary { cursor: pointer; color: var(--text-muted); }
 /* ── Bench settings sheet (#4359) ── */

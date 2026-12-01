@@ -13,6 +13,10 @@ export const C = {
   shop: conn('c-shop', 'prestashop', 'sklep.pl', ['OrderProcessorManager'], 'prestashop.webservice.v1'),
   inpost: conn('c-inpost', 'inpost', 'InPost ShipX', ['ShippingProviderManager'], 'inpost.shipx.v1'),
   epa: conn('c-epa', 'eparagony', 'Kasa online', ['Fiscalization', 'Invoicing'], 'eparagony.documents.v3'),
+  infakt: conn('c-infakt', 'infakt', 'Księgowość', ['Invoicing'], 'infakt.accounting.v1'),
+  ksef: conn('c-ksef', 'ksef', 'KSeF firma', ['Invoicing'], 'ksef.publicapi.v2'),
+  subiektGt: conn('c-subgt', 'subiekt', 'Subiekt GT lokalny', ['Invoicing'], 'subiekt.gt.v1'),
+  subiektNexo: conn('c-subnexo', 'subiekt-nexo', 'Subiekt nexo', ['Invoicing'], 'subiekt.nexo.v1'),
 };
 export const ORDER_ID = OID;
 
@@ -81,17 +85,64 @@ export function simFixtures({ stage = 'auto', carrier = 'buy' } = {}) {
 
 export const mailed = [{ id: 'em1', documentKind: 'fiscal-receipt', documentId: 'ol_fiscal_1', sentVia: 'openlinker', outcome: 'sent', failureReason: null, failureMessage: null, createdAt: '2026-11-27T13:42:00.000Z' }];
 
-export function orderFixtures({ role, shipments = [shipment()], receipts = [receipt()], orderOver = {}, emails = mailed }) {
+export function orderFixtures({ role, shipments = [shipment()], receipts = [receipt()], orderOver = {}, emails = mailed, invoiceRecord = null, notices = null }) {
   const connections = Object.values(C);
   const f = {
-    [`/orders/${OID}`]: order(role, orderOver),
+    [`/orders/${OID}`]: order(role, notices ? { ...orderOver, shippingNotice: notices } : orderOver),
     '/connections': connections,
     '/shipments': { items: shipments, total: shipments.length, limit: 50, offset: 0 },
     '/fiscal-registrations': receipts,
     '/sales-documents/settings': {},
     [`/orders/${OID}/document-emails`]: emails,
+    ...(invoiceRecord ? { [`/orders/${OID}/invoice`]: invoiceRecord } : {}),
     '/system/config': { demoMode: false, storesPersonalData: true },
   };
   for (const c of connections) f[`/connections/${c.id}`] = c;
   return f;
+}
+
+/** Provider rows of the mock's DOCP table: connection, invoice number, whether KSeF tracks it. */
+export const PROVIDERS = {
+  eparagony: { conn: 'c-epa', type: 'eparagony', number: 'FV/eP/2026/11/118' },
+  infakt: { conn: 'c-infakt', type: 'infakt', number: 'FV 42/11/2026' },
+  ksef: { conn: 'c-ksef', type: 'ksef', number: 'FV/2026/11/0042' },
+  subiektGt: { conn: 'c-subgt', type: 'subiekt', number: 'FS 128/11/2026' },
+  subiektNexo: { conn: 'c-subnexo', type: 'subiekt-nexo', number: 'FS 77/MAG/11/2026' },
+};
+export const KSEF_NO = '5252556107-20261127-3F1A9C2B7E-4D';
+
+export const invoice = (prov = 'eparagony', over = {}) => ({
+  id: 'ol_inv_1', connectionId: PROVIDERS[prov].conn, orderId: OID, providerType: PROVIDERS[prov].type, documentType: 'vat', status: 'issued',
+  providerInvoiceId: 'F1', providerInvoiceNumber: PROVIDERS[prov].number, regulatoryStatus: 'accepted', clearanceReference: KSEF_NO, clearanceDetail: null,
+  pdfUrl: null, failureMode: null, failureCode: null, failureReason: null, issuedAt: '2026-11-27T13:41:00.000Z', createdAt: AT, updatedAt: AT, orderSummary: null, ...over,
+});
+
+const ruleFor = (kind) => ({ id: 'rule1', country: 'PL', conditions: [{ field: 'buyerHasTaxId', op: 'eq', boolValue: kind === 'invoice' }], documentKind: kind, connectionId: 'c-epa' });
+const salesDocument = (kind, over = {}) => ({ orderId: OID, documentKind: kind, document: null, blockReason: null, unresolvedReason: null, blockDetail: null, otherRecords: [], matchedRule: kind ? ruleFor(kind) : null, ...over });
+
+/**
+ * Mock `Sim.doc` / `docProv` / `ksef` / `wz` / `mailed` -> app reads. The mock re-simulates the box on any of these but
+ * `ksef`/`wz`/`mailed`, then settles; these are the SETTLED states (the catalog waits for them).
+ */
+export function docFixtures({ doc = 'receipt', docProv = 'eparagony', ksef = 'accepted', wz = 'released', mailed: sentMail = true } = {}) {
+  const email = (kind, id) => (sentMail ? [{ id: 'em1', documentKind: kind, documentId: id, sentVia: 'openlinker', outcome: 'sent', failureReason: null, failureMessage: null, createdAt: '2026-11-27T13:43:00.000Z' }] : []);
+  const ksefReg = ksef === 'accepted' ? { regulatoryStatus: 'accepted', clearanceReference: KSEF_NO } : ksef === 'waiting' ? { regulatoryStatus: 'submitted', clearanceReference: null } : { regulatoryStatus: 'rejected', clearanceReference: null, clearanceDetail: 'Nieprawidłowy NIP nabywcy (440)' };
+  const wzFields = docProv === 'subiektGt' ? (wz === 'released' ? { warehouseReleaseOutcome: 'released', warehouseReleaseNumber: 'WZ 211/11/2026' } : { warehouseReleaseOutcome: 'not-released', warehouseReleaseNumber: null }) : {};
+  const base = { receipts: [], invoiceRecord: null, orderOver: {}, emails: [] };
+  switch (doc) {
+    case 'receipt':
+      return { ...base, receipts: [receipt()], emails: email('fiscal-receipt', 'ol_fiscal_1'), orderOver: { salesDocument: salesDocument('fiscal-receipt') } };
+    case 'invoice': {
+      const rec = invoice(docProv, { ...ksefReg, ...wzFields, });
+      return { ...base, invoiceRecord: rec, emails: email('invoice', rec.id), orderOver: { salesDocument: salesDocument('invoice') } };
+    }
+    case 'reject':
+      return { ...base, invoiceRecord: invoice(docProv, { status: 'failed', failureMode: 'rejected', failureCode: 'provider-error', failureReason: 'Seria numeracji FV/eP nie istnieje', issuedAt: null, providerInvoiceNumber: null, regulatoryStatus: 'not-applicable', clearanceReference: null }), orderOver: { salesDocument: salesDocument('invoice') } };
+    case 'unconfirmed':
+      return { ...base, invoiceRecord: invoice(docProv, { status: 'failed', failureMode: 'in-doubt', failureReason: 'Brak odpowiedzi na czas', issuedAt: null, providerInvoiceNumber: null, regulatoryStatus: 'not-applicable', clearanceReference: null }), orderOver: { salesDocument: salesDocument('invoice') } };
+    case 'none':
+      return { ...base, orderOver: { salesDocument: salesDocument(null, { unresolvedReason: 'no-configuration-for-country', blockReason: 'unresolved-routing' }) } };
+    default:
+      return { ...base, orderOver: { salesDocument: salesDocument('invoice') } };
+  }
 }

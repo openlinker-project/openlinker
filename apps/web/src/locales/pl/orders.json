@@ -1419,7 +1419,7 @@
     },
     "name": {
       "anyOrder": "Każde zamówienie",
-      "hasTaxId": "Z NIP",
+      "hasTaxId": "Kupujący z NIP",
       "invoice": "faktura",
       "noTaxId": "Bez NIP",
       "receipt": "paragon",

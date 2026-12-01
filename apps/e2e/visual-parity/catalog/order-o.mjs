@@ -1,5 +1,5 @@
 /** Order tab "Wysyłka i dokumenty" (mock `#zamowienie`, app `/orders/:id?tab=shipping`). Slice o. */
-import { orderFixtures, simFixtures, ORDER_ID } from '../fixtures/order.mjs';
+import { orderFixtures, simFixtures, docFixtures, ORDER_ID } from '../fixtures/order.mjs';
 
 // packer is not an app state: a packer session is redirected from the whole admin shell to /bench (authenticated-app-layout.tsx, #3096).
 const ROLES = ['operator', 'admin', 'viewer'];
@@ -31,6 +31,8 @@ const fx = (sim) => ({ ...simFixtures(sim) });
 const stages = [['dispatched', 'Label sent'], ['inTransit', 'In transit'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled'], ['outside', 'Sent outside OL']];
 const carriers = [['reject', 'Carrier rejected'], ['off', 'Carrier off'], ['shop', 'Shop ships'], ['none', 'No carrier']];
 
+const settle = async (m) => { await m.waitForTimeout(8000); await dropNote(m); };
+
 export default [
   // The mock's order page is a sketch (no sidebar, a trimmed header), so the comparison is the tab's own content:
   // the two cards and the shipping-notice section.
@@ -38,4 +40,18 @@ export default [
   base({ id: 'order-notice', title: 'Order tab, shipping notice section (before close)', clip: NOTICE, vps: [1440, 768, 390], themes: ['light', 'dark'] }),
   ...stages.map(([k, t]) => base({ id: `order-stage-${k}`, title: `Order tab, label stage: ${t}`, clip: CARDS, mock: { sim: { stage: k }, ...(k === 'outside' ? { steps: hideDetails } : {}) }, fx: fx({ stage: k }) })),
   ...carriers.map(([k, t]) => base({ id: `order-carrier-${k}`, title: `Order tab, carrier outcome: ${t}`, clip: CARDS, mock: { sim: { carrier: k }, ...(k === 'off' ? { steps: hideDetails } : {}) }, fx: fx({ carrier: k }) })),
+  ...docStates(),
 ];
+
+// A document state settles a few seconds after the mock re-simulates it; shoot the settled one.
+function docStates() {
+  const out = [];
+  const add = (id, title, sim, fxArgs, extra = {}) => out.push(base({ id, title: `Order tab, ${title}`, clip: CARDS, mock: { sim, steps: settle, ...(extra.mock ?? {}) }, fx: docFixtures(fxArgs), ...(extra.rest ?? {}) }));
+  for (const k of ['invoice', 'link', 'notPrintable', 'reject', 'blocked', 'unconfirmed', 'none', 'batch', 'request', 'unknown']) add(`order-doc-${k}`, `document kind: ${k}`, { doc: k }, { doc: k });
+  for (const p of ['eparagony', 'infakt', 'ksef', 'subiektGt', 'subiektNexo']) add(`order-prov-${p}`, `document provider: ${p}`, { doc: 'invoice', docProv: p }, { doc: 'invoice', docProv: p });
+  for (const k of ['waiting', 'rejected']) add(`order-ksef-${k}`, `KSeF ${k}`, { doc: 'invoice', ksef: k }, { doc: 'invoice', ksef: k });
+  for (const w of ['released', 'notReleased']) add(`order-wz-${w}`, `WZ ${w}`, { doc: 'invoice', docProv: 'subiektGt', wz: w }, { doc: 'invoice', docProv: 'subiektGt', wz: w });
+  add('order-mailed-no', 'receipt not mailed', { mailed: false }, { doc: 'receipt', mailed: false });
+  for (const k of ['print', 'linkWait', 'linkFail', 'noLink']) add(`order-receipt-${k}`, `receipt handover ${k} (bench-only lever, order tab unchanged)`, { receipt: k }, { doc: 'receipt' });
+  return out;
+}
