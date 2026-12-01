@@ -55,6 +55,7 @@ import { BenchIcon } from './bench-icons';
 import { BenchPersonFilter, initialsOf } from './bench-person-filter';
 import { BenchQueueRow } from './bench-queue-row';
 import { usePackersQuery } from '../../users';
+import { OrderNumber } from '../../orders';
 
 export interface BenchQueueProps {
   /** Injected in tests so deadline phrasing is deterministic. */
@@ -479,7 +480,7 @@ export function BenchQueue({
             )}
             {visibleLog.map((entry) => (
               <div key={entry.workId} className="bench-qlog" data-testid="bench-packed-today-row">
-                <code>{entry.orderReference}</code>
+                <OrderNumber value={entry.orderReference} />
                 <span>{entry.buyerName}</span>
                 <time>{new Date(entry.closedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}</time>
               </div>

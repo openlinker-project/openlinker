@@ -215,6 +215,8 @@ export interface BenchParcelView {
   readonly workId: string;
   /** The optimistic token. Required on a reopen; a stale one is refused. */
   readonly version: number;
+  /** The internal order id, so staff can open the order from the bench (#4340). */
+  readonly orderId: string;
   readonly orderReference: string;
   readonly buyerName: string | null;
   /**

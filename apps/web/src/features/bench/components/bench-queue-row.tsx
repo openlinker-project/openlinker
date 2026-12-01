@@ -21,6 +21,7 @@ import {
 import { expediteActionFor } from '../lib/bench-work-presentation';
 import { BenchIcon } from './bench-icons';
 import { BenchThumb } from './bench-thumb';
+import { OrderNumber } from '../../orders';
 
 type QueueCopy = ResolvedCopy<Messages['bench']>['queue'];
 
@@ -268,7 +269,7 @@ export function BenchQueueRow({
           ) : null}
         </span>
         <span className="bench-qr__2">
-          <code title={work.orderReference}>{work.orderReference}</code>
+          <OrderNumber value={work.orderReference} />
           {work.buyerName === null ? null : <span>{work.buyerName}</span>}
         </span>
         <span className="bench-qr__3">

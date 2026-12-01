@@ -800,7 +800,6 @@
       "waitLabel": "Waiting for the {carrier} label"
     },
     "confirmHand": "Confirm by hand",
-    "copyAria": "Copy {text}",
     "countLeft": "{n} more of the same product, scan each one",
     "event": {
       "back": "Back to the list",

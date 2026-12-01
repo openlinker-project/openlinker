@@ -1573,13 +1573,12 @@
   },
   "orderDetailHeader": {
     "allIssues": "All issues ({count})",
-    "copiedId": "Copied",
-    "copyId": "Copy id",
     "items": {
       "one": "{n} item",
       "other": "{n} items"
     },
     "moreItems": "+{count} more",
+    "openLinkerId": "OpenLinker ID",
     "paidOn": "Paid on {channel}",
     "payment": {
       "awaiting": "Awaiting payment",
@@ -1589,7 +1588,8 @@
     },
     "received": "Received",
     "shipBy": "Ship by",
-    "title": "Order {number}",
+    "sourceNumber": "Source order number",
+    "title": "Order <num>{number}</num>",
     "units": {
       "one": "{n} unit",
       "other": "{n} units"

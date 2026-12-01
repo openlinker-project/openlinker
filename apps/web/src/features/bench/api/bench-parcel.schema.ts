@@ -138,6 +138,7 @@ const benchPackingPolicySchema = z
 export const benchParcelSchema = z.object({
   workId: z.string(),
   version: z.number(),
+  orderId: z.string().optional(),
   orderReference: z.string(),
   buyerName: nullableString,
   totalAmount: nullableNumber,

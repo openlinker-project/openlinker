@@ -146,6 +146,8 @@ export interface BenchParcel {
   readonly workId: string;
   /** Optimistic token. Sent back on a reopen. */
   readonly version: number;
+  /** The internal order id (#4340); absent on an API that predates it. */
+  readonly orderId?: string;
   readonly orderReference: string;
   readonly buyerName: string | null;
   /** The order's total, in the source's own currency. */

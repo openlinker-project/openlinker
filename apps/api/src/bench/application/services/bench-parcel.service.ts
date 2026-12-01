@@ -1084,6 +1084,7 @@ export class BenchParcelService implements IBenchParcelService {
       // pre-write value would hand back a token that is stale on arrival — and
       // the client's very next act, E6's reopen, is the one that needs it.
       version: state.version,
+      orderId: work.orderId,
       orderReference: readOrderReference(order) ?? work.orderId,
       buyerName: readBuyerName(order),
       // #3409 (epic #3401) — see the type docblock for why this is now a

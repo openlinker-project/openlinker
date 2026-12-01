@@ -821,6 +821,7 @@ export function BenchParcelView({
       seed === undefined ? null : (
         <BenchOrderHeader
           parcel={{
+            orderId: seed.orderId,
             orderReference: seed.orderReference,
             channel: seed.channel ?? null,
             buyerName: seed.buyerName,

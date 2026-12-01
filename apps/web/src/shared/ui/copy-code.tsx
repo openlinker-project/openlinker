@@ -13,7 +13,14 @@ import { useMessages } from '../i18n/use-messages';
 
 const COPIED_MS = 1200;
 
-export function CopyCode({ text }: { readonly text: string }): ReactElement {
+export function CopyCode({
+  text,
+  label,
+}: {
+  readonly text: string;
+  /** What is shown, when shorter than what is copied (e.g. a middle-shortened order number). */
+  readonly label?: string;
+}): ReactElement {
   const common = useMessages('ui').common;
   const [done, setDone] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -37,7 +44,7 @@ export function CopyCode({ text }: { readonly text: string }): ReactElement {
         }, COPIED_MS);
       }}
     >
-      <code title={text}>{text}</code>
+      <code title={text}>{label ?? text}</code>
       <svg
         viewBox="0 0 24 24"
         width={13}

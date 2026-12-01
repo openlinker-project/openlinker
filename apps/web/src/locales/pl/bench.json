@@ -814,7 +814,6 @@
       "waitLabel": "Czeka na etykietę od {carrier}"
     },
     "confirmHand": "Potwierdź ręcznie",
-    "copyAria": "Kopiuj {text}",
     "countLeft": "zostało {n} szt. tego samego produktu, skanuj każdą",
     "event": {
       "back": "Wróć do listy",
