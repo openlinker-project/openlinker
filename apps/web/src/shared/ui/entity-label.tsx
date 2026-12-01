@@ -1,14 +1,7 @@
-import {
-  forwardRef,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ComponentPropsWithoutRef,
-} from 'react';
+import { forwardRef, type ComponentPropsWithoutRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useMessages } from '../i18n/use-messages';
-import { interpolate } from '../i18n/interpolate';
+import { CopyButton } from './copy-button';
 
 interface EntityLabelProps extends Omit<ComponentPropsWithoutRef<'span'>, 'id'> {
   id: string;
@@ -67,38 +60,7 @@ export const EntityLabel = forwardRef<HTMLSpanElement, EntityLabelProps>(functio
   ref,
 ) {
   const common = useMessages('ui').common;
-  const [copied, setCopied] = useState(false);
-  // Track the "Copied" badge timer so we can cancel it on unmount — otherwise
-  // the 1.5 s setState fires after the JSDOM env is torn down in unit tests
-  // and crashes the run with `ReferenceError: window is not defined`.
-  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (resetTimerRef.current !== null) {
-        clearTimeout(resetTimerRef.current);
-        resetTimerRef.current = null;
-      }
-    },
-    [],
-  );
-
-  const handleCopy = useCallback(() => {
-    void navigator.clipboard?.writeText(id).then(() => {
-      setCopied(true);
-      if (resetTimerRef.current !== null) {
-        clearTimeout(resetTimerRef.current);
-      }
-      resetTimerRef.current = setTimeout(() => {
-        setCopied(false);
-        resetTimerRef.current = null;
-      }, 1500);
-    });
-  }, [id]);
-
   const classes = ['entity-label', className].filter(Boolean).join(' ');
-  const copyButtonLabel = copied
-    ? (copiedLabel ?? interpolate(common.copiedId, { id }))
-    : (copyLabel ?? interpolate(common.copyId, { id }));
   const resolvedName = name ?? null;
   // `?? undefined` rather than `?? id`: both consumers sit inside the
   // `resolvedName ?` branch below, so the third rung is unreachable — it exists
@@ -131,33 +93,40 @@ export const EntityLabel = forwardRef<HTMLSpanElement, EntityLabelProps>(functio
     </span>
   );
 
+  const idChip = showId ? (
+    <code className="entity-label__id mono-text" title={id}>
+      {shortenId(id)}
+    </code>
+  ) : null;
+
+  // With a copy control the whole label (name + id chip + button) sits in ONE
+  // pill, so the button reads as part of the identity rather than a stray
+  // control beside it.
+  if (showCopy) {
+    return (
+      <CopyButton
+        ref={ref}
+        value={id}
+        compact={!showId}
+        className={classes}
+        ariaLabel={copyLabel}
+        copiedAriaLabel={copiedLabel}
+        // `title={id}`, NOT a mirror of `aria-label` (#2091): a sighted operator
+        // needs to know what Copy writes on a row whose visible identity is the
+        // order NUMBER while the clipboard gets the internal id.
+        title={id}
+        {...props}
+      >
+        {nameNode}
+        {idChip}
+      </CopyButton>
+    );
+  }
+
   return (
     <span ref={ref} className={classes} {...props}>
       {nameNode}
-      {showId ? (
-        <code className="entity-label__id mono-text" title={id}>
-          {shortenId(id)}
-        </code>
-      ) : null}
-      {showCopy ? (
-        <button
-          type="button"
-          className="entity-label__copy"
-          onClick={handleCopy}
-          aria-label={copyButtonLabel}
-          // `title={id}`, NOT a mirror of `aria-label` (#2091). A sighted operator
-          // needs to know what "Copy" writes on a row whose visible identity is
-          // not the id being copied — `OrderIdentityCell` renders the order NUMBER
-          // and copies the internal id, and with `showId={false}` there is no
-          // `entity-label__id` chip beside it to make the target visible. Mirroring
-          // the accessible name would make `title` the accessible *description* of
-          // a control that already has that exact string as its name, so a screen
-          // reader announces it twice; the id adds information instead.
-          title={id}
-        >
-          {copied ? common.copied : common.copy}
-        </button>
-      ) : null}
+      {idChip}
     </span>
   );
 });
