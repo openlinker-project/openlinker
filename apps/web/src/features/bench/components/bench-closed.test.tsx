@@ -185,3 +185,24 @@ describe('BenchClosed task rows (#4357)', () => {
     expect(downloadLabel).toHaveBeenCalledWith('w-1');
   });
 });
+
+describe('BenchClosed carton (#4340)', () => {
+  it('should ask to close the box and stick the label on when the label is ready', async () => {
+    mount(parcel(), documents());
+
+    expect(
+      await screen.findByRole('heading', { name: 'Close the box and stick the label on' })
+    ).toBeInTheDocument();
+  });
+
+  it('should replay the closing from the start when the carton is clicked', async () => {
+    mount(parcel(), documents());
+    const before = document.querySelector('.bench-carton');
+    expect(before).not.toBeNull();
+
+    await userEvent.click(before as Element);
+
+    const after = document.querySelector('.bench-carton');
+    expect(after).not.toBe(before);
+  });
+});

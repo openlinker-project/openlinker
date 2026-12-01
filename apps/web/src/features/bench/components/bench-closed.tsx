@@ -38,7 +38,6 @@ import { useBenchSettings } from '../lib/bench-settings';
 import { describeBenchDocumentCard } from '../lib/bench-sales-document';
 import { BenchCompletionPanel } from './bench-completion-panel';
 import { BenchIcon } from './bench-icons';
-import { prefersMotion } from '../../../shared/ui/prefers-motion';
 
 export interface BenchClosedProps {
   readonly parcel: BenchParcel;
@@ -60,49 +59,29 @@ function Dot({ tone }: { readonly tone: 'ok' | 'wait' | 'warn' | 'off' }): React
   return <i className={`bench-dot bench-dot--${tone}`} />;
 }
 
-// Each flap is one polygon whose hinge is the box's top edge (its first two points). Folded, it
-// hangs flush against the wall (the other two points straight below the hinge); open, it splays
-// outward. Animating the points swings the flap about the hinge, so the box itself never rotates.
-const FLAP_OPEN = {
-  l: 'M20 50 L70 68 L52 84 L4 64 Z',
-  r: 'M120 50 L70 68 L88 84 L136 64 Z',
-} as const;
-const FLAP_FOLDED = {
-  l: 'M20 50 L70 68 L70 84 L20 66 Z',
-  r: 'M120 50 L70 68 L70 84 L120 66 Z',
-} as const;
-
-function CartonFlap({ side, begin }: { readonly side: 'l' | 'r'; readonly begin: string }): ReactElement {
-  const animate = prefersMotion();
+// The carton is drawn back to front so every filled face hides what is behind it: the open
+// mouth, the back flap, the walls, the front flap, then the tape and the label on top. The two
+// flaps hinge on opposite top edges and meet on the seam the tape runs along. The closing
+// motion lives in CSS keyframes (transform and opacity only); the resting state of every part
+// is the closed, taped and labelled box, which is all reduced motion shows.
+function Carton({ onReplay }: { readonly onReplay: () => void }): ReactElement {
   return (
-    <path
-      className={`bench-carton__flap bench-carton__flap--${side}`}
-      d={animate ? FLAP_FOLDED[side] : FLAP_OPEN[side]}
+    <svg
+      className="bench-carton"
+      viewBox="0 0 140 120"
+      aria-hidden="true"
+      // Decorative replay: keep focus where it is (the scan field), so a click never steals it.
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onReplay}
     >
-      {animate ? (
-        <animate
-          attributeName="d"
-          begin={begin}
-          dur="520ms"
-          values={`${FLAP_FOLDED[side]};${FLAP_OPEN[side]}`}
-          calcMode="spline"
-          keySplines="0.22 1 0.36 1"
-          keyTimes="0;1"
-          fill="freeze"
-        />
-      ) : null}
-    </path>
-  );
-}
-
-function Carton(): ReactElement {
-  return (
-    <svg className="bench-carton" viewBox="0 0 140 120" aria-hidden="true">
-      <path className="bench-carton__body" d="M20 50 L70 32 L120 50 L120 98 L70 116 L20 98 Z" />
-      <path className="bench-carton__body" d="M20 50 L70 68 L120 50 M70 68 L70 116" />
-      <CartonFlap side="l" begin="80ms" />
-      <CartonFlap side="r" begin="200ms" />
-      <path className="bench-carton__tape" d="M45 41 L95 59" />
+      <path className="bench-carton__mouth" d="M20 50 L70 32 L120 50 L70 68 Z" />
+      <path className="bench-carton__inner" d="M70 32 L70 68" />
+      <path className="bench-carton__flap bench-carton__flap--back" d="M70 32 L120 50 L95 59 L45 41 Z" />
+      <path className="bench-carton__wall" d="M20 50 L70 68 L70 116 L20 98 Z" />
+      <path className="bench-carton__wall" d="M70 68 L120 50 L120 98 L70 116 Z" />
+      <path className="bench-carton__flap bench-carton__flap--front" d="M20 50 L70 68 L95 59 L45 41 Z" />
+      <path className="bench-carton__tape" d="M41.75 42.17 L48.25 39.83 L98.25 57.83 L91.75 60.17 Z" />
+      <path className="bench-carton__wrap" d="M91.75 60.17 L98.25 57.83 L98.25 67.83 L91.75 70.17 Z" />
       {/* The label, stuck on the front wall once the tape is on: drawn on the wall's own slant. */}
       <path className="bench-carton__label" d="M81 78.4 L109 68.4 L109 87.6 L81 97.6 Z" />
     </svg>
@@ -129,6 +108,8 @@ export function BenchClosed({
   const documents = useBenchDocumentsQuery(workId).data;
   const [voidAcknowledged, setVoidAcknowledged] = useState(false);
   const [confirmReopen, setConfirmReopen] = useState(false);
+  // Bumping the key remounts the carton, which restarts its closing loop from the first frame.
+  const [cartonRun, setCartonRun] = useState(0);
   const [sent, setSent] = useState<{ readonly label: boolean; readonly doc: boolean; readonly slip: boolean }>({
     label: false,
     doc: false,
@@ -423,7 +404,7 @@ export function BenchClosed({
   return (
     <section className={`bench-stage bench-closed${completed ? ' is-done' : ''}`} aria-labelledby="bench-closed-title" data-testid="bench-parcel-closed">
       <div className="bench-closed__hero">
-        <Carton />
+        <Carton key={cartonRun} onReplay={() => setCartonRun((run) => run + 1)} />
         <div>
           <p className="bench-eyebrow bench-eyebrow--ok">
             <BenchIcon.Check size={14} />

@@ -47290,7 +47290,6 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 @media (max-width: 1180px) {
   .bench-now { grid-template-columns: 1fr; }
 }
-@keyframes bench-tape { to { stroke-dashoffset: 0; } }
 @keyframes bench-scanline { 50% { transform: translateY(-40px); } }
 .bench-station--phone .bench-order__due { font-size: 13px; }
 .bench-now__info > .bench-btn { justify-self: start; }
@@ -47590,13 +47589,61 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-closed__hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 24px; align-items: center; }
 .bench-closed h2 { margin: 6px 0 4px; font-size: 28px; letter-spacing: -0.015em; }
 .bench-closed__sub { margin: 0; color: var(--text-secondary); font-size: 14px; }
-.bench-carton { width: 198px; height: 174px; overflow: visible; }
+.bench-carton { --carton-cycle: 6s; width: 198px; height: 174px; overflow: visible; cursor: pointer; }
 .bench-carton path { fill: var(--bg-surface); stroke: var(--text-primary); stroke-width: 1.6; stroke-linejoin: round; }
-.bench-carton__tape { stroke: var(--accent-primary) !important; stroke-width: 3 !important; stroke-dasharray: 60; stroke-dashoffset: 60; animation: bench-tape 260ms 640ms ease-out forwards; }
+/* One cycle: the box closes in its first 15% (900ms), then stands closed, taped and labelled. */
+.bench-carton__mouth { fill: var(--bg-surface-muted) !important; }
+.bench-carton__inner { stroke: var(--border-strong) !important; stroke-width: 1 !important; }
+.bench-carton__flap, .bench-carton__tape, .bench-carton__wrap { transform-box: view-box; transform-origin: 0 0; animation: var(--carton-cycle) linear infinite; }
+/* A folding flap is squashed by its transform; keep its outline the width of the other edges. */
+.bench-carton .bench-carton__flap { vector-effect: non-scaling-stroke; stroke-width: 2.26px; }
+.bench-carton__flap--back { animation-name: bench-carton-back; }
+.bench-carton__flap--front { animation-name: bench-carton-front; }
+.bench-carton__tape, .bench-carton__wrap { fill: var(--accent-primary) !important; stroke: none !important; }
+.bench-carton__tape { animation-name: bench-carton-tape; }
+.bench-carton__wrap { animation-name: bench-carton-wrap; }
 /* The label goes on after the tape: a short drop that settles on the wall. */
-.bench-carton__label { stroke-dasharray: 3 2.5; transform-box: fill-box; transform-origin: 50% 50%; animation: bench-label-stick 320ms 940ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-@keyframes bench-label-stick { from { opacity: 0; transform: translateY(-10px) rotate(-5deg); } 70% { opacity: 1; transform: translateY(1px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .bench-carton__label { animation: none; } }
+.bench-carton__label { stroke-dasharray: 3 2.5; transform-box: fill-box; transform-origin: 50% 50%; animation: bench-label-stick var(--carton-cycle) linear infinite; }
+@keyframes bench-label-stick {
+  0%, 12.3333% { opacity: 0; transform: translateY(-10px) rotate(-5deg); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  14.3333% { opacity: 1; transform: translateY(1px) rotate(0deg); animation-timing-function: ease-out; }
+  15%, 100% { opacity: 1; transform: translateY(0) rotate(0deg); }
+}
+@keyframes bench-carton-back {
+  0% { transform: matrix(50,18,-25,9,70,32) scaleY(-1.6892) skewX(-26.1532deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  1.6657% { transform: matrix(50,18,-25,9,70,32) scaleY(-1.7028) skewX(-31.023deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  2.0986% { transform: matrix(50,18,-25,9,70,32) scaleY(-1.6004) skewX(-33.853deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  2.4023% { transform: matrix(50,18,-25,9,70,32) scaleY(-1.3889) skewX(-34.7778deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  2.6441% { transform: matrix(50,18,-25,9,70,32) scaleY(-1.0827) skewX(-33.853deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  2.8559% { transform: matrix(50,18,-25,9,70,32) scaleY(-0.7028) skewX(-31.023deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  3.0977% { transform: matrix(50,18,-25,9,70,32) scaleY(-0.275) skewX(-26.1532deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  3.4014% { transform: matrix(50,18,-25,9,70,32) scaleY(0.1716) skewX(-19.1481deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  3.8343% { transform: matrix(50,18,-25,9,70,32) scaleY(0.6065) skewX(-10.1893deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  5.5%, 100% { transform: matrix(50,18,-25,9,70,32) scaleY(1) skewX(0deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+}
+@keyframes bench-carton-front {
+  0%, 3.6667% { transform: matrix(50,18,25,-9,20,50) scaleY(0.275) skewX(-26.1532deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  5.3828% { transform: matrix(50,18,25,-9,20,50) scaleY(0.7028) skewX(-31.023deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  5.8289% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0827) skewX(-33.853deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  6.1418% { transform: matrix(50,18,25,-9,20,50) scaleY(1.3889) skewX(-34.7778deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  6.3909% { transform: matrix(50,18,25,-9,20,50) scaleY(1.6004) skewX(-33.853deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  6.6091% { transform: matrix(50,18,25,-9,20,50) scaleY(1.7028) skewX(-31.023deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  6.8582% { transform: matrix(50,18,25,-9,20,50) scaleY(1.6892) skewX(-26.1532deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  7.1711% { transform: matrix(50,18,25,-9,20,50) scaleY(1.5605) skewX(-19.1481deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  7.6172% { transform: matrix(50,18,25,-9,20,50) scaleY(1.3254) skewX(-10.1893deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  9.3333%, 100% { transform: matrix(50,18,25,-9,20,50) scaleY(1) skewX(0deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+}
+@keyframes bench-carton-tape {
+  0%, 9.3333% { transform: matrix(50,18,6.5,-2.34,41.75,42.17) scaleX(0) matrix(0.01,0.07692308,0.02777778,-0.21367521,-1.58888889,5.7991453); }
+  12%, 100% { transform: matrix(50,18,6.5,-2.34,41.75,42.17) scaleX(1) matrix(0.01,0.07692308,0.02777778,-0.21367521,-1.58888889,5.7991453); }
+}
+@keyframes bench-carton-wrap {
+  0%, 11.6667% { transform: matrix(6.5,-2.34,0,10,91.75,60.17) scaleY(0) matrix(0.15384615,0.036,0,0.1,-14.11538462,-9.32); }
+  12.8333%, 100% { transform: matrix(6.5,-2.34,0,10,91.75,60.17) scaleY(1) matrix(0.15384615,0.036,0,0.1,-14.11538462,-9.32); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bench-carton__flap, .bench-carton__tape, .bench-carton__wrap, .bench-carton__label { animation: none; }
+}
 .bench-slip { display: grid !important; gap: 6px; width: 220px; padding: 12px 14px !important; border-radius: 10px !important; background: oklch(99.4% 0.004 95) !important; color: oklch(20% 0.01 260) !important; box-shadow: var(--elev-2) !important; text-align: left !important; animation: bench-slip 420ms 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .bench-slip__top { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; }
 .bench-slip__top small { color: oklch(45% 0.01 260); font-size: 11.5px; }
@@ -47617,6 +47664,7 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-station--phone .bench-closed__hero { grid-template-columns: auto 1fr; }
 .bench-station--phone .bench-slip { grid-column: 1 / -1; width: 100%; }
 .bench-station--phone .bench-carton { width: 84px; height: 74px; }
+.bench-station--phone .bench-carton .bench-carton__flap { stroke-width: 0.96px; }
 @media (max-width: 900px) {
   .bench-closed__cols { grid-template-columns: minmax(0, 1fr); }
 }
@@ -47663,7 +47711,6 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
   .bench-labslot { --lab-w: 132px; justify-self: start; }
   .bench-closed__hero h2 { font-size: 20px; line-height: 1.2; min-height: 3lh; }
 }
-.bench-closeask .bench-carton__tape { animation: none; stroke-dashoffset: 60; }
 @keyframes bench-labin { from { opacity: 0; filter: blur(3px); } }.bench-nolabel code { overflow-wrap: anywhere; word-break: break-all; font-size: 12px; }
 
 .bench-steps { display: grid; gap: 8px; padding: 14px; border-radius: 14px; background: var(--bg-surface-muted); }

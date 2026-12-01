@@ -737,7 +737,7 @@
       "giftNoDoc": "The document does not go in the box - it is a gift.",
       "goods": "Goods in the box",
       "invoice": "Stick the label on, put the invoice in",
-      "label": "Stick the label on",
+      "label": "Close the box and stick the label on",
       "labelFailed": "carrier issued none · to be generated again",
       "labelNone": "generated later",
       "labelNoneShop": "the shop prepares it",
