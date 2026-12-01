@@ -70,8 +70,8 @@ export function BenchOrderHeader({
         <span className="bench-order__due">
           <BenchIcon.Clock size={15} />
           {interpolate(stage.shipBy, { time: due.time })}
-          {phone || due.tone === 'late' ? null : (
-            <span>
+          {phone ? null : (
+            <span className={due.tone === 'late' ? 'bench-order__late' : undefined}>
               {interpolate(stage.shipIn, {
                 rel: formatQueueRelative(due.relative, copy.queue.deadline),
               })}
