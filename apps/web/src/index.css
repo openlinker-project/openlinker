@@ -1611,12 +1611,14 @@ body.side-panel-sheet-open .dashboard-glow {
 }
 
 /* ── Environment badge: version on hover (#3287) ─────────────────────
- * The badge rests as the single-line environment label. The release version
- * slides out to its right on hover or keyboard focus, so the sidebar brand row
- * keeps its height. The version stays in the DOM (it is also in the aria-label)
- * and is only clipped, never display:none, so the width can animate.
+ * The badge keeps its resting width in the layout. The release version is a
+ * layer anchored to the badge's right edge that continues the same pill and
+ * sits above its neighbours, so hovering never reflows the bar (the back
+ * button, crumbs and search stayed put). It stays in the DOM (it is also in
+ * the aria-label) and is only transparent, so keyboard focus reveals it too.
  */
 .context-chip.environment-badge--reveal {
+  position: relative;
   display: inline-flex;
   align-items: center;
   cursor: default;
@@ -1629,37 +1631,39 @@ body.side-panel-sheet-open .dashboard-glow {
 }
 
 .environment-badge__version-clip {
-  display: grid;
-  grid-template-columns: 0fr;
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: calc(100% - 0.6rem);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  padding-left: 0.9rem;
+  padding-right: 0.6rem;
+  border-radius: 0 999px 999px 0;
+  background: inherit;
+  color: inherit;
+  border: 1px solid;
+  border-color: inherit;
+  border-left-width: 0;
   opacity: 0;
-  transition:
-    grid-template-columns var(--duration-normal) var(--ease-out),
-    opacity var(--duration-fast) var(--ease-out);
+  pointer-events: none;
+  transition: opacity var(--duration-fast) var(--ease-out);
 }
 
 .environment-badge__version {
-  overflow: hidden;
   white-space: nowrap;
   font-size: 0.75rem;
   font-weight: 400;
-  padding-left: 0;
-  transition: padding-left var(--duration-normal) var(--ease-out);
 }
 
 .environment-badge--reveal:hover .environment-badge__version-clip,
 .environment-badge--reveal:focus-visible .environment-badge__version-clip {
-  grid-template-columns: 1fr;
   opacity: 1;
 }
 
-.environment-badge--reveal:hover .environment-badge__version,
-.environment-badge--reveal:focus-visible .environment-badge__version {
-  padding-left: 0.5rem;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .environment-badge__version-clip,
-  .environment-badge__version {
+  .environment-badge__version-clip {
     transition: none;
   }
 }
