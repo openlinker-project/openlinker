@@ -110,8 +110,9 @@ export function AutomationRunList({
                     {fmt.relativeTime(run.firedAt)}
                   </time>
                 </p>
-                {run.steps.length > 0 ? (
-                  <ul className="auto-run__steps">
+                {run.steps.length > 0 || run.outcome === 'blocked' ? (
+                  // A blocked run has no steps; the empty list keeps the design's spacing above its note.
+                  <ul className="auto-run__steps" aria-hidden={run.steps.length === 0 ? true : undefined}>
                     {run.steps.map((step) => {
                       const reason = describeStepReason(step);
                       return (

@@ -116,22 +116,25 @@ function AutomationTriggerBody(): ReactElement {
     setSearchParams(next, { replace: true });
   }
 
-  const newRule =
+  // The empty state offers the same action as a quiet button, as in the design.
+  const newRuleButton = (quiet: boolean): ReactElement | null =>
     write.canWrite || write.demoReadOnly ? (
       <ReadOnlyLock active={write.demoReadOnly} message={navDemoRestrictedMessage()}>
         <Button
-          className="auto-btn auto-btn--primary"
+          className={quiet ? 'auto-btn auto-btn--quiet' : 'auto-btn auto-btn--primary'}
+          tone={quiet ? 'secondary' : 'primary'}
           disabled={write.demoReadOnly}
           onClick={() => {
             setComposerSource({});
             setComposerOpen(true);
           }}
         >
-          <AutoIcon.Plus size={16} />
+          <AutoIcon.Plus size={quiet ? 14 : 16} />
           {copy.newRule}
         </Button>
       </ReadOnlyLock>
     ) : null;
+  const newRule = newRuleButton(false);
 
   return (
     <section className="page-section page-layout">
@@ -222,7 +225,7 @@ function AutomationTriggerBody(): ReactElement {
                 <AutoIcon.Bolt size={20} />
                 <b>{copy.emptyTitle}</b>
                 <p>{copy.emptyBody}</p>
-                {newRule}
+                {newRuleButton(true)}
               </div>
             )}
           </div>
