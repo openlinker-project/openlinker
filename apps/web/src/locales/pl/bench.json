@@ -730,7 +730,6 @@
     "closed": {
       "backList": "Wróć do listy",
       "clickToPrint": "kliknij, aby wydrukować",
-      "dimsLink": "Inne wymiary albo waga? Zmień je",
       "dispatch": "Karton zamknięty. Etykietą zajmie się dział wysyłki",
       "docInProgress": "wystawia się…",
       "docInvoice": "Faktura",
@@ -784,7 +783,6 @@
       "reopenTitle": "Otworzyć karton ponownie?",
       "sentToPrint": "wysłano do druku",
       "shop": "Karton zamknięty. Etykietę przygotowuje {name}",
-      "sizeLink": "Nie pasuje rozmiar? Zmień rozmiar",
       "slipNote": "z wiadomością od kupującego na dole",
       "slipRow": "List przewozowy bez cen",
       "slotCarrierOffBody": "Przewoźnik jest teraz wyłączony. Dział wysyłki widzi tę paczkę.",

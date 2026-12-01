@@ -716,7 +716,6 @@
     "closed": {
       "backList": "Back to the list",
       "clickToPrint": "click to print",
-      "dimsLink": "Different size or weight? Change it",
       "dispatch": "Box closed. Dispatch takes care of the label",
       "docInProgress": "being issued…",
       "docInvoice": "Invoice",
@@ -770,7 +769,6 @@
       "reopenTitle": "Reopen the box?",
       "sentToPrint": "sent to print",
       "shop": "Box closed. {name} prepares the label",
-      "sizeLink": "Wrong size? Change size",
       "slipNote": "with the buyer message at the bottom",
       "slipRow": "Packing slip without prices",
       "slotCarrierOffBody": "The carrier is off right now. Dispatch sees this parcel.",

@@ -5,11 +5,8 @@
  * the label's and document's state, one fixed label slot (so nothing moves when
  * the label arrives), the packer's three tasks, and then the two acts - mark
  * done (`G`) and reopen (with a danger confirm). The label and document cards
- * themselves live in the box column.
- *
- * The label image preview needs a route that renders the carrier PDF without
- * stamping `labelPrintedAt`; until that exists the slot says the label is ready
- * and the card beside it prints it.
+ * themselves live in the box column, which is also the one place that offers
+ * Change size.
  *
  * @module apps/web/src/features/bench/components
  */
@@ -30,7 +27,7 @@ import { BenchConfirm } from './bench-confirm';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
 import type { BenchParcel } from '../api/bench-parcel.types';
 import { benchQueryKeys } from '../api/bench-work.query-keys';
-import { useBenchChangeSize, useBenchReplaceVoid, useBenchStageAnswer } from '../hooks/bench-open-box-context';
+import { useBenchReplaceVoid, useBenchStageAnswer } from '../hooks/bench-open-box-context';
 import { useBenchKeymap } from '../hooks/use-bench-keymap';
 import { makeAnswer } from '../lib/bench-answer';
 import { playScanSound } from '../lib/bench-scan-sound';
@@ -106,6 +103,8 @@ function Carton(): ReactElement {
       <CartonFlap side="l" begin="80ms" />
       <CartonFlap side="r" begin="200ms" />
       <path className="bench-carton__tape" d="M45 41 L95 59" />
+      {/* The label, stuck on the front wall once the tape is on: drawn on the wall's own slant. */}
+      <path className="bench-carton__label" d="M81 78.4 L109 68.4 L109 87.6 L81 97.6 Z" />
     </svg>
   );
 }
@@ -137,7 +136,6 @@ export function BenchClosed({
   });
   const apiClient = useApiClient();
   const queryClient = useQueryClient();
-  const changeSize = useBenchChangeSize();
   const [stageAnswer, setStageAnswer] = useBenchStageAnswer();
   // The answer belongs to this box: it must not outlive it.
   const [replaceVoid, setReplaceVoid] = useBenchReplaceVoid();
@@ -241,9 +239,8 @@ export function BenchClosed({
   };
   const labelPrinted = sent.label || parcel.labelPrintedAt !== null;
   const labelPreview = useBenchLabelPreviewQuery(workId, labelLive);
-  const labelChipName = label?.carrier ?? parcel.route?.processorName ?? null;
-  const showSizeLink =
-    canWrite && !completed && (labelLive || label?.state === 'pending') && label.shipmentId !== null;
+  // The connection's own name first, as the label card beside it says it; the carrier code is the fallback.
+  const labelChipName = parcel.route?.processorName ?? label?.carrier ?? null;
   const staff = usePermission('orders:write');
   const connectionsQuery = useConnectionsQuery();
   // The document's own connection, named as the operator named it (the mock's "Kasa online"); the platform
@@ -560,19 +557,6 @@ export function BenchClosed({
                     : labelWord}
               </span>
             </li>
-            {showSizeLink ? (
-              <li className="bench-list__note">
-                <button
-                  type="button"
-                  className="bench-link"
-                  disabled={label?.state === 'pending'}
-                  onClick={changeSize.open}
-                >
-                  <BenchIcon.Edit size={14} />
-                  {(label?.parcelTemplates ?? []).length > 0 ? copy.sizeLink : copy.dimsLink}
-                </button>
-              </li>
-            ) : null}
             {gift ? (
               <>
                 <li>

@@ -108,10 +108,29 @@ describe('BenchClosed task rows (#4357)', () => {
     expect(screen.getByRole('button', { name: /Print/i })).toBeInTheDocument();
   });
 
-  it('should offer Change size under the label row', async () => {
+  it('should leave Change size to the label card, not the task list', async () => {
     mount(parcel(), documents());
 
-    expect(await screen.findByText(/Wrong size\? Change size/i)).toBeInTheDocument();
+    expect(await screen.findByText('InPost ShipX')).toBeInTheDocument();
+    expect(screen.queryByText(/Change size/i)).not.toBeInTheDocument();
+  });
+
+  it('should name the label chip after the routed connection, not the carrier code', async () => {
+    mount(
+      parcel({
+        route: {
+          processorKind: 'ol_managed_carrier',
+          processorName: 'InPost (sandbox)',
+          fromRule: true,
+          processorAvailable: true,
+          methodLabel: null,
+        },
+      }),
+      documents({ label: { ...documents().label, carrier: 'inpost' } })
+    );
+
+    expect(await screen.findByText('InPost (sandbox)')).toBeInTheDocument();
+    expect(screen.queryByText('inpost')).not.toBeInTheDocument();
   });
 
   it('should say a link receipt needs nothing in the box, with its number', async () => {
