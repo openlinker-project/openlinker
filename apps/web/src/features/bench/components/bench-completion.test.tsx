@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -9,6 +9,9 @@ import {
 } from '../../../test/test-utils';
 import type { BenchParcel } from '../api/bench-parcel.types';
 import { BenchCompletionPanel } from './bench-completion-panel';
+import { getMessages } from '../../../shared/i18n';
+
+const benchCopy = getMessages('bench');
 
 function parcel(over: Partial<BenchParcel> = {}): BenchParcel {
   return {
@@ -113,7 +116,7 @@ describe('BenchCompletionPanel (#4357)', () => {
     await userEvent.click(screen.getByTestId('bench-parcel-complete-action'));
 
     expect(completeParcel).not.toHaveBeenCalled();
-    expect(screen.getByText(/packing slip without prices/i)).toBeInTheDocument();
+    expect(within(screen.getByRole('alertdialog')).getAllByText(benchCopy.parcel.completion.confirmBodySlip).length).toBeGreaterThan(0);
   });
 
   it('should still ask in a print dialog when the company switched the print check off', async () => {
@@ -125,7 +128,7 @@ describe('BenchCompletionPanel (#4357)', () => {
     await userEvent.click(screen.getByTestId('bench-parcel-complete-action'));
 
     expect(completeParcel).not.toHaveBeenCalled();
-    expect(screen.getByText(/packing slip without prices/i)).toBeInTheDocument();
+    expect(within(screen.getByRole('alertdialog')).getAllByText(benchCopy.parcel.completion.confirmBodySlip).length).toBeGreaterThan(0);
   });
 
   it('should complete without asking on a kiosk bench when the print check is off', async () => {
@@ -144,7 +147,7 @@ describe('BenchCompletionPanel (#4357)', () => {
     mount(parcel(), documents('none', 'none'), 'closed');
 
     expect(await screen.findByTestId('trailing')).toBeInTheDocument();
-    expect(screen.getByText(/pick it from the list/i)).toBeInTheDocument();
+    expect(screen.getByText(benchCopy.stage.closed.nextStay)).toBeInTheDocument();
   });
 
   it('should show the done notice and the undo once the parcel is completed', async () => {
@@ -163,6 +166,6 @@ describe('BenchCompletionPanel (#4357)', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('bench-parcel-undo-completion-action')).toBeInTheDocument();
     // The "what happens next" hint belongs to the not-yet-done row only.
-    expect(screen.queryByText(/pick it from the list/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(benchCopy.stage.closed.nextStay)).not.toBeInTheDocument();
   });
 });

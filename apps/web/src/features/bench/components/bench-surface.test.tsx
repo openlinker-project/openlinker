@@ -375,7 +375,7 @@ describe('BenchSurface (#2413)', () => {
     // The incoming packer inherits the parcel, untouched.
     expect(screen.getByTestId('verified-count')).toHaveTextContent('0');
     // And is told so (#4360).
-    expect(screen.getByTestId('bench-welcome-back')).toHaveTextContent(/Welcome back/i);
+    expect(screen.getByTestId('bench-welcome-back')).toHaveTextContent(benchIdentityCopy.welcomeBack);
 
     // Second lock. Without `reset()` the hook stays fired and this never
     // happens: a bench that locks exactly once and then never again, which

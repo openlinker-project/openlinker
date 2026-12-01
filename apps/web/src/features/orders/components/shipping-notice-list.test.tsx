@@ -1,7 +1,10 @@
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { renderWithProviders } from '../../../test/test-utils';
+import { getMessages } from '../../../shared/i18n';
 import { ShippingNoticeList } from './shipping-notice-list';
+
+const noticeCopy = getMessages('orders').shippingNotice;
 import type { ShippingNoticeRow } from './shipping-notice-list.types';
 
 const AT = '2026-11-30T10:05:00.000Z';
@@ -30,7 +33,7 @@ describe('ShippingNoticeList', () => {
   it('should show the before-close lead and role lines, and no outcome, before anything is stored', () => {
     show([source(null), mirror(null)]);
     expect(screen.getByText('Shipping notice')).toBeInTheDocument();
-    expect(screen.getByText(/When you close the box/)).toBeInTheDocument();
+    expect(screen.getByText(noticeCopy.leadBefore)).toBeInTheDocument();
     expect(screen.getByText(/with the tracking number if there is a label/)).toBeInTheDocument();
     expect(screen.getByText(/on the order copy in the shop/)).toBeInTheDocument();
     expect(screen.queryByText('sending…')).toBeNull();
@@ -53,10 +56,10 @@ describe('ShippingNoticeList', () => {
 
   it('should switch the lead after close and for an unsupported source', () => {
     show([source('ok'), mirror('ok')]);
-    expect(screen.getByText(/No action needed/)).toBeInTheDocument();
+    expect(screen.getByText(noticeCopy.leadAfter)).toBeInTheDocument();
     cleanup();
     show([source('unsupported')]);
-    expect(screen.getByText(/does not accept shipping notices/)).toBeInTheDocument();
+    expect(screen.getByText(noticeCopy.leadUnsupported)).toBeInTheDocument();
   });
 
   it('should explain a rejected source and a rejected shop copy, with the error text only when allowed', () => {

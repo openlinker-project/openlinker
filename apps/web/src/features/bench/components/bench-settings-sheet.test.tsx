@@ -9,6 +9,7 @@ import {
 } from '../../../test/test-utils';
 import { readBenchSettings } from '../lib/bench-settings';
 import { BenchSettingsSheet } from './bench-settings-sheet';
+import { getMessages, interpolate } from '../../../shared/i18n';
 
 function mount(permissions: readonly string[] = ['bench:write']) {
   renderWithProviders(<BenchSettingsSheet open onOpenChange={() => undefined} />, {
@@ -43,7 +44,10 @@ describe('BenchSettingsSheet (#4359)', () => {
     await userEvent.click(await screen.findByRole('switch', { name: /Label/i }));
 
     expect(readBenchSettings().autoPrint.label).toBe(true);
-    expect(screen.getByText(/print dialog opens by itself: label/i)).toBeInTheDocument();
+    const settingsCopy = getMessages('bench').stage.settings;
+    expect(
+      screen.getByText(interpolate(settingsCopy.effectDialog, { names: settingsCopy.auto.label.toLowerCase() }))
+    ).toBeInTheDocument();
   });
 
   it('should show PrintNode disabled', async () => {

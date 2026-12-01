@@ -8,6 +8,7 @@ import {
   renderWithProviders,
 } from '../../../test/test-utils';
 import { BenchBlocker, type BenchBlockerKind } from './bench-blocker';
+import { getMessages } from '../../../shared/i18n';
 
 function mount(kind: BenchBlockerKind, reason: string | null = null) {
   const onBack = vi.fn();
@@ -41,7 +42,7 @@ describe('BenchBlocker (#4354)', () => {
   it('should offer exactly one way out: back to the list', async () => {
     const { onBack } = mount('held', 'operator');
 
-    await userEvent.click(screen.getByRole('button', { name: /Set aside/i }));
+    await userEvent.click(screen.getByRole('button', { name: getMessages('bench').stage.blocker.setAside }));
 
     expect(onBack).toHaveBeenCalledTimes(1);
   });

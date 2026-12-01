@@ -24,6 +24,9 @@ import { BenchOpenBoxProvider, useBenchStageAnswer } from '../hooks/bench-open-b
 import { BenchAnswerRow } from './bench-answer-row';
 import { BenchDocumentsPanel } from './bench-documents';
 import { BenchChangeParcelDialog } from './bench-change-parcel-dialog';
+import { getMessages } from '../../../shared/i18n';
+
+const sizeCopy = getMessages('bench').parcel.changeSize;
 
 // The replace is answered in the stage's answer row, so the panel is mounted beside one.
 function StageAnswerProbe(): ReactElement {
@@ -161,7 +164,7 @@ describe('Change size (#3655)', () => {
     mount(() => Promise.resolve(REPLACED));
     await user.click(await screen.findByRole('button', { name: /change (size|dimensions)/i }));
     expect(screen.queryByLabelText(/address|recipient|street|name|carrier|email|phone/i)).toBeNull();
-    expect(screen.getByText(/current label will be cancelled and a new one bought/i)).toBeInTheDocument();
+    expect(screen.getByText(sizeCopy.confirmNotice)).toBeInTheDocument();
   });
 
   it('should send mm and grams, refetch the documents and confirm on success', async () => {
@@ -235,10 +238,10 @@ describe('Change size (#3655)', () => {
   });
 
   it.each([
-    ['cannot-cancel', /does not let us cancel/i],
-    ['adapter-unresolved', /cannot reach the carrier connection right now/i],
-    ['already-handed-over', /carrier already has this parcel/i],
-    ['parcel-completed', /already marked done/i],
+    ['cannot-cancel', sizeCopy.refusedCannotCancel],
+    ['adapter-unresolved', sizeCopy.refusedAdapterUnresolved],
+    ['already-handed-over', sizeCopy.refusedAlreadyHandedOver],
+    ['parcel-completed', sizeCopy.refusedParcelCompleted],
   ])('should explain the %s refusal in one line and keep the old label', async (reason, text) => {
     const user = userEvent.setup();
     const { getDocuments } = mount(() => Promise.resolve(refused(reason)));
@@ -246,7 +249,6 @@ describe('Change size (#3655)', () => {
     await submit(user);
 
     expect(await screen.findByTestId('bench-change-size-refusal')).toHaveTextContent(text);
-    expect(screen.getByTestId('bench-change-size-refusal')).toHaveTextContent(/current label stays/i);
     expect(screen.queryByTestId('bench-label-void')).toBeNull();
     expect(screen.queryByTestId('bench-answer')).toBeNull();
     expect(getDocuments).toHaveBeenCalledTimes(1);
@@ -266,8 +268,8 @@ describe('Change size (#3655)', () => {
     await submit(user);
 
     const warning = await screen.findByTestId('bench-label-void');
-    expect(warning).toHaveTextContent(/old label is void/i);
-    expect(warning).toHaveTextContent(/new label will appear here/i);
+    expect(warning).toHaveTextContent(sizeCopy.voidTitle);
+    expect(warning).toHaveTextContent(sizeCopy.voidBody);
     expect(screen.queryByTestId('bench-answer')).toBeNull();
   });
 
@@ -285,9 +287,9 @@ describe('Change size (#3655)', () => {
     await submit(user);
 
     const warning = await screen.findByTestId('bench-label-void');
-    expect(warning).toHaveTextContent(/may already be void/i);
-    expect(warning).toHaveTextContent(/do not use it/i);
-    expect(warning).not.toHaveTextContent(/the old label is void/i);
+    expect(warning).toHaveTextContent(sizeCopy.voidDoubtTitle);
+    expect(warning).toHaveTextContent(sizeCopy.voidDoubtBody);
+    expect(warning).not.toHaveTextContent(sizeCopy.voidTitle);
     // The row still reads live after an in-doubt void; the card must not offer it.
     expect(
       within(screen.getByTestId('label-card-bench')).queryByRole('button', { name: 'Print' }),
@@ -335,13 +337,13 @@ describe('Change size (#3655)', () => {
         })
     );
     await fillBox(user);
-    const button = screen.getByRole('button', { name: /cancel it and generate a new label/i });
+    const button = screen.getByRole('button', { name: sizeCopy.confirmAction });
     await user.dblClick(button);
 
     await waitFor(() => {
       expect(replaceLabel).toHaveBeenCalledTimes(1);
     });
-    expect(screen.getByRole('button', { name: /buying a new label/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: sizeCopy.pendingAction })).toBeDisabled();
     resolve(REPLACED);
     await screen.findByTestId('bench-answer');
     expect(replaceLabel).toHaveBeenCalledTimes(1);

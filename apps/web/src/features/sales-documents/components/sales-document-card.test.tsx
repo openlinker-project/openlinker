@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '../../../test/test-utils';
 import type { SalesDocumentCardInput } from '../lib/sales-document-card-state.types';
+import { getMessages } from '../../../shared/i18n';
 import { SalesDocumentCard } from './sales-document-card';
+
+const cardCopy = getMessages('sales-documents').documentCard;
 
 afterEach(cleanup);
 
@@ -110,8 +113,8 @@ describe('SalesDocumentCard, bench variant', () => {
 
     it('should show printed with an again control once printed', () => {
       bench({}, { printed: true, onPrint: vi.fn() });
-      expect(within(card()).getByText('printed', { exact: false })).toBeInTheDocument();
-      expect(within(card()).getByRole('button', { name: 'again' })).toBeInTheDocument();
+      expect(within(card()).getByText(cardCopy.bench.printed, { exact: false })).toBeInTheDocument();
+      expect(within(card()).getByRole('button', { name: cardCopy.bench.printAgain })).toBeInTheDocument();
     });
 
     it('should not print for a gift, and say it is not in the box', () => {
@@ -178,7 +181,7 @@ describe('SalesDocumentCard, bench variant', () => {
       bench(none(null));
       const c = card();
       expect(within(c).getByText('Keep packing - one document will not arrive')).toBeInTheDocument();
-      expect(within(c).getByText('no connection')).toBeInTheDocument();
+      expect(within(c).getByText(cardCopy.bench.noneWhy, { exact: false })).toBeInTheDocument();
       expect(within(c).queryByRole('button')).toBeNull();
     });
 
@@ -272,7 +275,7 @@ describe('SalesDocumentCard, panel variant', () => {
 
   it('should explain that a registered receipt is final', () => {
     panel({ kind: 'fiscal-receipt', providerPlatformType: 'eparagony' });
-    expect(within(root()).getByText(/registration is final/)).toBeInTheDocument();
+    expect(within(root()).getByText(cardCopy.panel.callout.receiptFinal)).toBeInTheDocument();
   });
 
   it('should show the provider text to the office and a pointer to a viewer', () => {

@@ -20,6 +20,7 @@ import type {
   BenchParcel,
 } from '../api/bench-parcel.types';
 import { BenchBuyerNote } from './bench-buyer-note';
+import { getMessages, interpolate } from '../../../shared/i18n';
 
 const NOTE = 'Proszę o kubki w kolorze czerwonym. Nie wkładać paragonu do paczki.';
 const LONG = `${'Dzień dobry, mam kilka próśb dotyczących tej paczki.\n'.repeat(6)}Anna`;
@@ -260,9 +261,16 @@ describe('BenchBuyerNote (#3539)', () => {
     );
 
     expect(screen.getByText(/It is about the whole order/)).toBeInTheDocument();
-    expect(screen.getByTestId('bench-buyer-note-others')).toHaveTextContent(
-      /Another packer read it on parcel 1 of 2 at .*Each box records its own reading\./,
+    const noteCopy = getMessages('bench').parcel.buyerNote;
+    const others = screen.getByTestId('bench-buyer-note-others');
+    expect(others).toHaveTextContent(
+      interpolate(noteCopy.otherRead.slice(0, noteCopy.otherRead.indexOf('{time}')), {
+        who: noteCopy.otherReadSomeone,
+        parcel: 1,
+        total: 2,
+      }).trim(),
     );
+    expect(others).toHaveTextContent(noteCopy.eachBoxOwn);
     // The other packer's reading does NOT satisfy this box.
     expect(screen.getByTestId('bench-buyer-note')).toHaveAttribute('data-state', 'unread');
     expect(screen.getByRole('button', { name: 'Mark as read' })).toBeEnabled();
