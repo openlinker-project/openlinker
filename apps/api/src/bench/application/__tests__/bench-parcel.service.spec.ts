@@ -31,6 +31,7 @@ import type { IUserManagementService } from '../../../users/user-management.serv
 import type { IFulfillmentParcelClosureNotifier } from '../../../fulfillment/application/interfaces/fulfillment-parcel-closure-notifier.service.interface';
 import { BenchExecutorResolver } from '../services/bench-executor.resolver';
 import type { BenchChannelResolver } from '../services/bench-channel.resolver';
+import { BenchOrderHoldOverlay } from '../services/bench-order-hold.overlay';
 import type { BenchPackingPolicyResolver } from '../services/bench-packing-policy.resolver';
 import type { BenchRouteResolver } from '../services/bench-route.resolver';
 import {
@@ -119,6 +120,8 @@ function harness(options: {
   acknowledgeBuyerNote?: jest.Mock;
   /** #3961 - the shop-change reconcile the bench re-runs after a take-out. */
   reconcile?: jest.Mock;
+  /** Open ORDER holds (`order_holds`) read through the overlay. */
+  orderHolds?: Array<{ id: string; internalOrderId: string; reason: string; note: string | null; placedAt: Date }>;
   /** #3586 — pictures of the variant / its product. */
   variantImages?: string[] | null;
   productImages?: string[] | null;
@@ -303,7 +306,10 @@ function harness(options: {
         resolveForVariants: jest.fn().mockResolvedValue(options.steps ?? new Map()),
       } as unknown as IPackingStepsService,
       stepTicks,
-      policies
+      policies,
+      new BenchOrderHoldOverlay({
+        getOpenHoldsForOrders: jest.fn().mockResolvedValue(options.orderHolds ?? []),
+      } as never)
     ),
     sourceAmendment,
     verification,
@@ -402,6 +408,33 @@ describe('BenchParcelService (#2418)', () => {
       // tree writes `status = 'on_hold'`.
       expect(parcel.refusal).toBe('held');
       expect(parcel.holdReason).toBe('awaiting_stock');
+    });
+
+    it('reports a parcel of an order with an open ORDER hold as held, and refuses a scan', async () => {
+      const { service, verification } = harness({
+        orderHolds: [
+          {
+            id: 'oh-1',
+            internalOrderId: 'ol_order_1',
+            reason: 'stock-shortfall',
+            note: null,
+            placedAt: new Date('2026-09-04T09:20:00Z'),
+          },
+        ],
+      });
+
+      const parcel = await service.getParcel('work-1');
+      const scan = await service.verifyUnit({
+        workId: 'work-1',
+        workLineId: 'line-1',
+        gestureId: 'g1',
+        verifiedByUserId: 'user-1',
+      });
+
+      expect(parcel.refusal).toBe('held');
+      expect(parcel.holdReason).toBe('stock-shortfall');
+      expect(scan).toMatchObject({ outcome: 'refused', reason: 'not-packable' });
+      expect(verification.verifyUnit).not.toHaveBeenCalled();
     });
 
     it('reports a cancelled parcel as refused', async () => {

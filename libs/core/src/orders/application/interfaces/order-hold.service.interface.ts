@@ -158,6 +158,14 @@ export interface IOrderHoldService {
   getOpenHold(internalOrderId: string): Promise<OrderHold | null>;
 
   /**
+   * The open hold of each of several orders, in ONE read - the batched twin of
+   * {@link getOpenHold} for a list that must not issue a query per row (the pack
+   * bench rail). Orders with no open hold are simply absent from the result.
+   * Reads `order_holds`, the authority, never the denormalised projection.
+   */
+  getOpenHoldsForOrders(internalOrderIds: readonly string[]): Promise<OrderHold[]>;
+
+  /**
    * Open holds placed before `before`, oldest first, one page (#4413) - the T3
    * "on hold for N hours" sweep's read. Pass a rolling `offset`: a sweep that only
    * notifies never removes a row from this set, so without paging it would read

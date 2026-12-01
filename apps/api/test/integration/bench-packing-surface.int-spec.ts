@@ -262,6 +262,49 @@ describe('Bench packing surface (#4364, #4365, #4368, #4369, #4371)', () => {
       .expect(404);
   });
 
+  it('holds the whole parcel through the ORDER hold, and releasing it makes the parcel packable again', async () => {
+    const { work, orderId } = await seed();
+    const http = harness.getHttp();
+    const admin = await loginAsAdmin(http, harness.getDataSource());
+    const packer = await loginAsPacker(http, harness.getDataSource());
+    const opened = await parcel(work.id, packer);
+
+    await http
+      .post(`/v1/bench/work/${work.id}/hold`)
+      .set('Authorization', `Bearer ${packer}`)
+      .send({ workLineId: opened.lines[0].workLineId, version: opened.version })
+      .expect(201);
+
+    // The list, the parcel and the scan all read the order hold as a hold.
+    const listed = await http.get('/v1/bench/work').set('Authorization', `Bearer ${packer}`).expect(200);
+    const row = (listed.body as { works: Array<{ workId: string; state: string; holdReason: string | null }> }).works.find(
+      (w) => w.workId === work.id
+    );
+    expect(row).toMatchObject({ state: 'held', holdReason: 'stock-shortfall' });
+    const claimNext = await http.post('/v1/bench/work/claim-next').set('Authorization', `Bearer ${packer}`);
+    expect((claimNext.body as { outcome?: string }).outcome).toBe('nothing-to-claim');
+    const scan = await http
+      .post(`/v1/bench/work/${work.id}/verifications`)
+      .set('Authorization', `Bearer ${packer}`)
+      .send({ workLineId: opened.lines[0].workLineId, gestureId: 'g-held-1' })
+      .expect(201);
+    expect(scan.body).toMatchObject({ outcome: 'refused', reason: 'not-packable' });
+
+    const detail = await http.get(`/v1/orders/${orderId}`).set('Authorization', `Bearer ${admin}`).expect(200);
+    const holdId = (detail.body as { activeHold: { id: string } }).activeHold.id;
+    await http
+      .post(`/v1/orders/${orderId}/holds/${holdId}/release`)
+      .set('Authorization', `Bearer ${admin}`)
+      .send({})
+      .expect(200);
+
+    expect((await parcel(work.id, packer)).holdReason).toBeNull();
+    const after = await http.get('/v1/bench/work').set('Authorization', `Bearer ${packer}`).expect(200);
+    expect(
+      (after.body as { works: Array<{ workId: string; state: string }> }).works.find((w) => w.workId === work.id)?.state
+    ).toBe('packable');
+  });
+
   it('records an office note for a missing product without holding the parcel (#4365)', async () => {
     const { work } = await seed();
     const http = harness.getHttp();

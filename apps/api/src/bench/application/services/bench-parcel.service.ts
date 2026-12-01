@@ -125,6 +125,7 @@ import {
 } from '../../../products/http/product-image-path';
 import { BenchExecutorResolver } from './bench-executor.resolver';
 import { BenchChannelResolver } from './bench-channel.resolver';
+import { BenchOrderHoldOverlay } from './bench-order-hold.overlay';
 import { BenchPackingPolicyResolver } from './bench-packing-policy.resolver';
 import { BenchRouteResolver, type BenchRouteQuery } from './bench-route.resolver';
 
@@ -267,7 +268,9 @@ export class BenchParcelService implements IBenchParcelService {
     @Inject(FULFILLMENT_STEP_TICK_SERVICE_TOKEN)
     private readonly stepTicks: IFulfillmentStepTickService,
     // #4394 - the company's packing rules, read from the holder connection.
-    private readonly policies: BenchPackingPolicyResolver
+    private readonly policies: BenchPackingPolicyResolver,
+    // A packer's hold is an ORDER hold; see the overlay's note.
+    private readonly orderHolds: BenchOrderHoldOverlay
   ) {}
 
   async getParcel(workId: string): Promise<BenchParcelView> {
@@ -333,7 +336,7 @@ export class BenchParcelService implements IBenchParcelService {
       await this.parcelClosureNotifier.relayRecordedClose(closed.workId);
     }
 
-    const after = await this.worklist.get(input.workId);
+    const after = await this.orderHolds.overlayOne(await this.worklist.get(input.workId));
     return {
       outcome: 'taken-out',
       reason: null,
@@ -759,7 +762,7 @@ export class BenchParcelService implements IBenchParcelService {
 
     // `project` reads the acknowledgements fresh, but the work row it is handed
     // carries `version`-bearing state, so re-fetch like `completeParcel` does.
-    const fresh = await this.worklist.get(workId);
+    const fresh = await this.orderHolds.overlayOne(await this.worklist.get(workId));
     const state = await this.verification.getState(workId);
     return {
       outcome: applied ? 'acknowledged' : 'already-acknowledged',
@@ -796,7 +799,7 @@ export class BenchParcelService implements IBenchParcelService {
     // was loaded from before this write — re-fetch, the `claimParcel`
     // precedent, or the projection would report a stale token and a `null`
     // `completedAt` for a completion this very call just recorded.
-    const fresh = await this.worklist.get(input.workId);
+    const fresh = await this.orderHolds.overlayOne(await this.worklist.get(input.workId));
     const state = await this.verification.getState(input.workId);
     return { outcome: 'completed', reason: null, parcel: await this.project(fresh, state) };
   }
@@ -832,7 +835,7 @@ export class BenchParcelService implements IBenchParcelService {
     // `completedAt` and bumped `version` on the row `work` was loaded from, so
     // projecting the stale copy would hand back a token that is already dead
     // and a `completedAt` for a completion this call just took back.
-    const fresh = await this.worklist.get(input.workId);
+    const fresh = await this.orderHolds.overlayOne(await this.worklist.get(input.workId));
     const state = await this.verification.getState(input.workId);
     return { outcome: 'undone', reason: null, parcel: await this.project(fresh, state) };
   }
@@ -1005,7 +1008,7 @@ export class BenchParcelService implements IBenchParcelService {
    */
   private async loadBenchWork(workId: string): Promise<FulfillmentWorkView> {
     // Raises `FulfillmentWorkNotFoundError`, which the controller answers 404.
-    const work = await this.worklist.get(workId);
+    const work = await this.orderHolds.overlayOne(await this.worklist.get(workId));
 
     // Story D2's selection half, through the SHARED predicate rather than
     // restated here — the whole reason `isBenchWorkSelectable` was extracted.

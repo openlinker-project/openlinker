@@ -65,6 +65,7 @@
  * @implements {IBenchWorkService}
  */
 import { BenchChannelResolver } from './bench-channel.resolver';
+import { BenchOrderHoldOverlay } from './bench-order-hold.overlay';
 import type { BenchChannelView } from '../types/bench-channel.types';
 import { Inject, Injectable } from '@nestjs/common';
 import {
@@ -169,7 +170,9 @@ export class BenchWorkService implements IBenchWorkService {
     @Inject(PRODUCTS_SERVICE_TOKEN)
     private readonly products: IProductsService,
     // #4367 - the channel chip, read once per page.
-    private readonly channels: BenchChannelResolver
+    private readonly channels: BenchChannelResolver,
+    // A packer's hold is an ORDER hold; see the overlay's note.
+    private readonly orderHolds: BenchOrderHoldOverlay
   ) {}
 
   async listBenchWork(viewerId: string, supervises: boolean): Promise<BenchWorkListView> {
@@ -187,7 +190,9 @@ export class BenchWorkService implements IBenchWorkService {
       return { works: [], executorName: null, routing: notReady, total: 0 };
     }
 
-    const { works, total } = await this.collectWorks(executors.map((c) => c.id));
+    const collected = await this.collectWorks(executors.map((c) => c.id));
+    const total = collected.total;
+    const works = await this.orderHolds.overlay(collected.works);
     const projected = await this.project(works, viewerId, supervises);
 
     // A packer sees their own work and the unassigned pool — never a row
