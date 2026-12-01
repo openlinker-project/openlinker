@@ -6,6 +6,17 @@ Run: `node apps/e2e/visual-parity/run.mjs --page order --vp 1440 --theme light -
 `.order-ship-docs`) and the shipping-notice section. The mock's page chrome (no sidebar, trimmed header, demo note) is not an app state;
 the app block is pinned to the mock's 1056 px width, and the clip is snapped to whole pixels. Both sides render grey (not LCD) text.
 
+## Final result (round 5): 120 entries, 110 pass, 10 fail
+Remaining: carrier-reject operator + admin (1px, entirely inside the open provider-details body under the card: the mock's detail rows are 0.1-1px
+shorter per row; the carrier error list itself now matches); doc-blocked x3 (accepted: the app keeps its actionable remedy under the card);
+doc-reject and doc-unconfirmed operator, ksef-waiting and ksef-rejected operator (accepted: controls the API forbids an operator);
+doc-request operator (1.06%: the mock's "eparagony.pl sends to KSeF" sub-label on an invoice that is only on request has no source in the app).
+Round 5 fixes: carrier errors that name fields render as a field/reason list; on-request wording and button come from the card; unknown
+document fixture is a record with an unrecognised status; notice error code uses the mono font. Gates: `pnpm --filter @openlinker/api type-check` is clean
+after building the libs; jest on the touched api specs passes (bench label service, bench documents service, bench label and shipment-door controllers,
+printability, no-parcel-commit-route, bench-never-issues, packer-exclusion, route-authorization-coverage). The shipment door controller moved to
+`bench/shipment-door/` so the bench route scan (which enumerates `bench/http`) keeps meaning "the bench's own writes".
+
 ## Round 4 result (120 entries): 107 pass, 13 fail
 Fail: carrier-reject operator+admin (1px: the mock lists the carrier error as `field message` in a code list); doc-blocked x3 (the app keeps its
 remedy text and "rate is read on sync" alert under the card, the mock stops at the card; the mock also has "Wystaw ponownie"); doc-reject and
