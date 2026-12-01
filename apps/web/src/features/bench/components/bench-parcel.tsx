@@ -978,6 +978,15 @@ export function BenchParcelView({
                   submit(heroLine, gesture.gestureId, sequence.current);
                 }
           }
+          steps={
+            <BenchPackingSteps
+              steps={heroLine.packingSteps ?? []}
+              disabled={reachability.unreachable || refused}
+              onTick={(index) => {
+                tickStep.mutate({ workId, workLineId: heroLine.workLineId, index });
+              }}
+            />
+          }
           info={
             <>
           <BenchNotFound
@@ -1019,13 +1028,6 @@ export function BenchParcelView({
                   },
                 }
               );
-            }}
-          />
-          <BenchPackingSteps
-            steps={heroLine.packingSteps ?? []}
-            disabled={reachability.unreachable || refused}
-            onTick={(index) => {
-              tickStep.mutate({ workId, workLineId: heroLine.workLineId, index });
             }}
           />
             </>
