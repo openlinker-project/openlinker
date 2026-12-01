@@ -47635,15 +47635,41 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-noaccess p { margin: 16px 0; font-size: 16px; }
 /* ── Bench motion (#4361) ── */
 .bench-blocker--quiet { min-height: 96px; background: transparent; box-shadow: none; }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.2s; }
-.bench-vt-parcel::view-transition-old(root) { animation: bench-vt-out 0.16s ease-in both; }
-.bench-vt-parcel::view-transition-new(root) { animation: bench-vt-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
-@keyframes bench-vt-out { to { opacity: 0; transform: translateX(-24px); } }
-@keyframes bench-vt-in { from { opacity: 0; transform: translateX(24px); } }
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
-  .bench-vt-parcel::view-transition-old(root), .bench-vt-parcel::view-transition-new(root) { animation: none; }
-}
+/* View transitions: the page root never moves; only the named parts animate.
+ * item:   the finished product flies from the stage into its row in the box (the flight names
+ *         are set by `vt`), the product text rolls like a departure board.
+ * parcel: the middle is wiped in from the queue side, the box column fills top-down a beat
+ *         later, and the open marker in the queue glides to the new row. */
+.bench-center .bench-now__info { view-transition-name: stage-info; }
+.bench-measure { view-transition-name: center; }
+.bench-float--right { view-transition-name: boxcol; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+::view-transition-group(*) { animation-duration: 460ms; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+html[data-vt='item'] ::view-transition-old(center), html[data-vt='item'] ::view-transition-new(center),
+html[data-vt='item'] ::view-transition-old(boxcol), html[data-vt='item'] ::view-transition-new(boxcol) { animation: none; }
+html[data-vt='item'] ::view-transition-group(center), html[data-vt='item'] ::view-transition-group(boxcol) { animation: none; }
+html[data-vt='item'] ::view-transition-image-pair(*) { isolation: auto; }
+html[data-vt='item'] ::view-transition-old(*):only-child { animation: bench-vt-sink 300ms cubic-bezier(0.55, 0, 1, 0.45) both; }
+html[data-vt='item'] ::view-transition-new(*):only-child { animation: bench-vt-pop 360ms 120ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+html[data-vt='item'] ::view-transition-old(stage-info) { animation: bench-vt-roll-out 200ms cubic-bezier(0.55, 0, 1, 0.45) both; }
+html[data-vt='item'] ::view-transition-new(stage-info) { animation: bench-vt-roll-in 380ms 140ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+html[data-vt='item'] ::view-transition-group(stage-info) { animation: none; }
+@keyframes bench-vt-roll-out { to { opacity: 0; transform: translateY(-14px); filter: blur(3px); } }
+@keyframes bench-vt-roll-in { from { opacity: 0; transform: translateY(18px); filter: blur(4px); } }
+@keyframes bench-vt-sink { to { opacity: 0; transform: scale(0.6); } }
+@keyframes bench-vt-pop { from { opacity: 0; transform: scale(0.85); } }
+html[data-vt='parcel'] .bench-center .bench-now__info { view-transition-name: none; }
+html[data-vt='parcel'] ::view-transition-group(center) { animation: none; }
+html[data-vt='parcel'] ::view-transition-old(center) { animation: bench-vt-leave 220ms cubic-bezier(0.55, 0, 1, 0.45) both; }
+html[data-vt='parcel'] ::view-transition-new(center) { animation: bench-vt-wipe 520ms 80ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+html[data-vt='parcel'] ::view-transition-group(boxcol) { animation: none; }
+html[data-vt='parcel'] ::view-transition-old(boxcol) { animation: bench-vt-fade 160ms ease-in both; }
+html[data-vt='parcel'] ::view-transition-new(boxcol) { animation: bench-vt-fill 560ms 200ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes bench-vt-leave { to { opacity: 0; transform: translateX(28px) scale(0.985); filter: blur(4px); } }
+@keyframes bench-vt-wipe { from { clip-path: inset(0 100% 0 0 round 16px); transform: translateX(-24px); opacity: 0.4; } to { clip-path: inset(0 0 0 0 round 0); } }
+@keyframes bench-vt-fade { to { opacity: 0; } }
+@keyframes bench-vt-fill { from { clip-path: inset(0 0 100% 0 round 14px); opacity: 0.5; } to { clip-path: inset(0 0 0 0 round 14px); } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
 /* ── Packing steps editor (#4363) ── */
 .packing-steps { display: grid; gap: 12px; }
 .packing-steps__hint, .packing-steps__empty { margin: 0; font-size: 13.5px; color: var(--text-secondary); }
