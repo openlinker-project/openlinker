@@ -8,7 +8,7 @@
  *
  * @module apps/api/src/bench/shipment-door
  */
-import { Body, Controller, HttpStatus, Inject, Param, Post, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, HttpStatus, Inject, Param, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 
 import { AuthenticatedUser } from '../../auth/auth.types';
@@ -23,6 +23,7 @@ import {
   BenchLabelShipmentNotFoundError,
   LabelShipmentNotFoundError,
 } from '../application/services/bench-label.service';
+import { benchPackerUnidentified } from '../http/bench-errors';
 import { BenchReplaceLabelResponseDto } from '../http/dto/bench-documents-response.dto';
 import { ReplaceLabelDto, toReplaceLabelParcel } from '../http/dto/replace-label.dto';
 
@@ -54,7 +55,7 @@ export class ShipmentLabelController {
   ): Promise<BenchReplaceLabelResponseDto> {
     // The replacement records who spent the money; unreachable without a principal.
     if (!user?.id) {
-      throw new UnauthorizedException('A label replacement must name the person who asked for it');
+      throw benchPackerUnidentified('A label replacement must name the person who asked for it');
     }
     const parcel = toReplaceLabelParcel(dto);
 

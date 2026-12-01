@@ -64,7 +64,7 @@ export function PackingStepsSection({
   const errors = form.formState.errors;
   return (
     <DetailSection title={variantId === undefined ? copy.title : copy.variantTitle} data-testid="packing-steps-section">
-      <form noValidate onSubmit={submit} className="packing-steps">
+      <form noValidate onSubmit={(event) => void submit(event)} className="packing-steps">
         <p className="packing-steps__hint">{copy.hint}</p>
         {query.isError ? <Alert tone="error">{copy.loadFailed}</Alert> : null}
         {fields.length === 0 && !query.isPending ? (
