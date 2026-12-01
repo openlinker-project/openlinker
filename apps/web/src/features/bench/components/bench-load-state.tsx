@@ -10,6 +10,7 @@ import type { ReactElement } from 'react';
 
 import { useMessages } from '../../../shared/i18n';
 import type { BenchWork } from '../api/bench-work.types';
+import { BenchIcon } from './bench-icons';
 import { BenchStageSkeleton } from './bench-parcel-skeleton';
 
 export interface BenchLoadStateProps {
@@ -19,9 +20,10 @@ export interface BenchLoadStateProps {
   readonly skeleton?: boolean;
   /** The queue row this parcel was opened from: its facts render at once. */
   readonly seed?: BenchWork;
+  readonly onBack?: () => void;
 }
 
-export function BenchLoadState({ kind, onRetry, skeleton = true, seed }: BenchLoadStateProps): ReactElement {
+export function BenchLoadState({ kind, onRetry, skeleton = true, seed, onBack }: BenchLoadStateProps): ReactElement {
   const copy = useMessages('bench').stage.load;
   if (kind === 'loading' && !skeleton) {
     // The box has not taken shape yet: keep the stage's space, say nothing (a quick open never flashes).
@@ -30,20 +32,17 @@ export function BenchLoadState({ kind, onRetry, skeleton = true, seed }: BenchLo
   if (kind === 'loading') {
     return (
       <div role="status" data-testid="bench-load-state">
-        <BenchStageSkeleton seed={seed} />
+        <BenchStageSkeleton seed={seed} onBack={onBack} />
       </div>
     );
   }
   return (
-    <section
-      className="bench-blocker bench-blocker--load"
-      role="alert"
-            data-testid="bench-load-error"
-    >
-      <div>
-        <h2>{copy.errorTitle}</h2>
-        <p>{copy.errorBody}</p>
-      </div>
+    <section className="bench-stage bench-block" role="alert" data-testid="bench-load-error">
+      <span className="bench-block__ic">
+        <BenchIcon.Alert size={26} />
+      </span>
+      <h2>{copy.errorTitle}</h2>
+      <p>{copy.errorBody}</p>
       {onRetry !== undefined ? (
         <button type="button" className="bench-btn bench-btn--primary bench-btn--lg" onClick={onRetry}>
           {copy.retry}

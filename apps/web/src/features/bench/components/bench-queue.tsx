@@ -239,6 +239,10 @@ export function BenchQueue({
   const takeNextTask = (): void => {
     setMessage(null);
     claimNext.mutate(undefined, {
+      // The mockup says a failed take-next the way it says a lost race: in the same box above the button.
+      onError: () => {
+        setMessage({ text: workCopy.tabs.claimFailed, warn: true });
+      },
       onSuccess: (result) => {
         if (result.outcome === 'nothing-to-claim') {
           setMessage({ text: workCopy.tabs.takeNextEmpty, warn: true });
@@ -264,6 +268,9 @@ export function BenchQueue({
   const claimRow = (target: BenchWork): void => {
     setMessage(null);
     claim.mutate(target.workId, {
+      onError: () => {
+        setMessage({ text: workCopy.tabs.claimFailed, warn: true });
+      },
       onSuccess: (result) => {
         // A refusal arrives as a 200, so `claim.error` stays null: say it here.
         if (result.outcome === 'refused') {
@@ -440,7 +447,6 @@ export function BenchQueue({
 
       <div className="bench-queue__list" data-testid={`bench-tab-panel-${tab}`}>
         {expedite.error ? <Alert tone="warning">{workCopy.row.expediteFailed}</Alert> : null}
-        {claim.error ? <Alert tone="warning">{workCopy.tabs.claimFailed}</Alert> : null}
         {write.demoReadOnly ? <Alert tone="info">{demoReadOnlyActionMessage()}</Alert> : null}
 
         {loading ? (
@@ -527,7 +533,6 @@ export function BenchQueue({
             {message.text}
           </p>
         )}
-        {claimNext.error ? <Alert tone="warning">{workCopy.tabs.takeNextFailed}</Alert> : null}
         {!nothingToPack && write.canWrite ? (
           <button
             type="button"

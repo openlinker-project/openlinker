@@ -20,14 +20,24 @@ export interface BenchEventCardProps {
 
 export function BenchEventCard({ kind, onBack }: BenchEventCardProps): ReactElement {
   const copy = useMessages('bench').stage.event;
-  const title =
-    kind === 'reassigned' ? copy.reassigned : kind === 'done-elsewhere' ? copy.doneElsewhere : copy.gone;
+  const [title, body] =
+    kind === 'reassigned'
+      ? [copy.reassigned, copy.reassignedBody]
+      : kind === 'done-elsewhere'
+        ? [copy.doneElsewhere, copy.doneElsewhereBody]
+        : [copy.gone, copy.goneBody];
   return (
-    <section className="bench-blocker bench-blocker--event" role="status" data-testid="bench-event-card">
-      <BenchIcon.Info size={22} />
-      <div>
-        <h2>{title}</h2>
-      </div>
+    <section
+      className="bench-stage bench-block"
+      role="alertdialog"
+      aria-labelledby="bench-event-title"
+      data-testid="bench-event-card"
+    >
+      <span className="bench-block__ic">
+        <BenchIcon.Lock size={26} />
+      </span>
+      <h2 id="bench-event-title">{title}</h2>
+      <p>{body}</p>
       <button type="button" className="bench-btn bench-btn--primary bench-btn--lg" onClick={onBack}>
         {copy.back}
       </button>

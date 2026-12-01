@@ -807,8 +807,11 @@
     "event": {
       "back": "Back to the list",
       "doneElsewhere": "Someone else already marked this parcel as done",
+      "doneElsewhereBody": "Nothing to do here. Go back to the list.",
       "gone": "This parcel is no longer at this bench",
-      "reassigned": "This parcel now belongs to another packer"
+      "goneBody": "It was closed, cancelled or moved. Go back to the list.",
+      "reassigned": "This parcel now belongs to another packer",
+      "reassignedBody": "A supervisor assigned it to another packer. Nothing you scanned is lost. Put the box where the supervisor says and take the next one."
     },
     "gift": "Free item · confirm by hand if it has no barcode",
     "inFlight": "in flight {n}",
@@ -1093,7 +1096,6 @@
       "takeNextAction": "Take next task",
       "takeNextCancelled": "That order was just cancelled. Try again.",
       "takeNextEmpty": "Nothing unassigned right now.",
-      "takeNextFailed": "That did not go through. The list has been refreshed - try again.",
       "takeNextHeld": "That one just went on hold. Try again.",
       "takeNextLocked": "That one is already assigned to someone. Try a different one.",
       "takeNextTaken": "Someone got there first. Try again - there may be more.",

@@ -12,28 +12,35 @@
 import type { CSSProperties, ReactElement } from 'react';
 
 import { useMessages } from '../../../shared/i18n';
-import { PlatformChip } from '../../../shared/ui';
 import type { BenchWork } from '../api/bench-work.types';
-import { describeQueueDeadline } from '../lib/bench-queue-deadline';
-import { BenchCopyCode } from './bench-copy-code';
+import { BenchOrderHeader } from './bench-order-header';
 
-export function BenchStageSkeleton({ seed }: { readonly seed?: BenchWork }): ReactElement {
+export function BenchStageSkeleton({
+  seed,
+  onBack,
+}: {
+  readonly seed?: BenchWork;
+  readonly onBack?: () => void;
+}): ReactElement {
   const stage = useMessages('bench').stage;
-  const due = seed === undefined ? null : describeQueueDeadline(seed.dispatchByAt, new Date());
   return (
     <>
       {seed === undefined ? null : (
-        <div className="bench-order" data-testid="bench-skeleton-header">
-          <BenchCopyCode text={seed.orderReference} />
-          {seed.channel == null ? null : (
-            <PlatformChip platform={seed.channel.platformType} name={seed.channel.name} />
-          )}
-          {seed.buyerName === null ? null : <span className="bench-order__buyer">{seed.buyerName}</span>}
-          <span className="bench-sp" />
-          {due === null || due.time === '' ? null : (
-            <span className="bench-order__due">{stage.shipBy.replace('{time}', due.time)}</span>
-          )}
-        </div>
+        // The queue row's share of the real header, so nothing above the body moves when the parcel arrives.
+        <BenchOrderHeader
+          parcel={{
+            orderReference: seed.orderReference,
+            channel: seed.channel ?? null,
+            buyerName: seed.buyerName,
+            isGiftOrder: seed.isGiftOrder ?? false,
+            totalAmount: null,
+            currency: null,
+            dispatchByAt: seed.dispatchByAt,
+          }}
+          state="open"
+          phone={false}
+          onBack={onBack ?? ((): void => undefined)}
+        />
       )}
       <section className="bench-stage bench-skel" aria-busy="true" aria-label={stage.load.loadingTitle}>
         <div className="bench-now">
@@ -58,23 +65,53 @@ export function BenchStageSkeleton({ seed }: { readonly seed?: BenchWork }): Rea
 export function BenchBoxSkeleton({ rows }: { readonly rows: number }): ReactElement {
   const stage = useMessages('bench').stage;
   return (
-    <div className="bench-box bench-skel" aria-busy="true" data-testid="bench-box-skeleton">
-      <div className="bench-box__head">
-        <p className="bench-label">{stage.box.head}</p>
-        <span className="bench-sk bench-sk--cnt" />
+    <>
+      <div className="bench-box bench-skel" aria-busy="true" data-testid="bench-box-skeleton">
+        <div className="bench-box__head">
+          <p className="bench-qlabel">{stage.box.head}</p>
+          <span className="bench-sk bench-sk--cnt" />
+        </div>
+        <div className="bench-box-progress" aria-hidden="true">
+          {Array.from({ length: rows }, (_, index) => (
+            <i key={index} />
+          ))}
+        </div>
+        <ul>
+          {Array.from({ length: rows }, (_, index) => (
+            <li key={index} className="bench-line bench-skel__li" style={{ '--i': index } as CSSProperties}>
+              <span className="bench-sk bench-sk--thumb" />
+              <span className="bench-line__n">
+                <span className="bench-sk bench-sk--l1" />
+                <span className="bench-sk bench-sk--l2" />
+              </span>
+              <span className="bench-sk bench-sk--q" />
+            </li>
+          ))}
+        </ul>
+        <div className="bench-sys">
+          <h3 className="bench-h">{stage.box.labelDoc}</h3>
+          <div className="bench-skcards">
+            <BenchCardSkeleton lines={3} />
+            <BenchCardSkeleton lines={4} />
+          </div>
+        </div>
       </div>
-      <ul>
-        {Array.from({ length: rows }, (_, index) => (
-          <li key={index} className="bench-line bench-skel__li" style={{ '--i': index } as CSSProperties}>
-            <span className="bench-sk bench-sk--thumb" />
-            <span className="bench-line__n">
-              <span className="bench-sk bench-sk--l1" />
-              <span className="bench-sk bench-sk--l2" />
-            </span>
-            <span className="bench-sk bench-sk--q" />
-          </li>
-        ))}
-      </ul>
+    </>
+  );
+}
+
+function BenchCardSkeleton({ lines }: { readonly lines: number }): ReactElement {
+  return (
+    <div className="bench-skcard" aria-hidden="true">
+      <div className="bench-skcard__head">
+        <span className="bench-sk bench-sk--t" />
+        <span className="bench-sk bench-sk--chip2" />
+      </div>
+      <span className="bench-sk bench-sk--m1" />
+      <span className="bench-sk bench-sk--s1" />
+      {Array.from({ length: lines }, (_, index) => (
+        <span key={index} className={`bench-sk ${index === lines - 1 ? 'bench-sk--m3' : 'bench-sk--m2'}`} />
+      ))}
     </div>
   );
 }

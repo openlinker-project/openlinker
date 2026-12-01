@@ -137,7 +137,8 @@ import type { BenchShelfRule } from '../lib/bench-shelf-rule';
 import { useDelayedSkeleton } from '../hooks/use-delayed-skeleton';
 import { BenchBlocker } from './bench-blocker';
 import { useBenchActivityQuery } from '../hooks/use-bench-activity-query';
-import { BenchEventCard } from './bench-event-card';
+import { BenchEventCard, type BenchEventKind } from './bench-event-card';
+import { useSession } from '../../../shared/auth/use-session';
 import { BenchLoadState } from './bench-load-state';
 import { BenchNotFound } from './bench-not-found';
 import { BenchStageBanners } from './bench-stage-banners';
@@ -226,6 +227,10 @@ export function BenchParcelView({
 
   const [, setNotice] = useState<ScanNotice | null>(null);
   const [interrupted, setInterrupted] = useState<string | null>(null);
+  // Reassigned or finished elsewhere while this packer had the box open (#4354).
+  const [event, setEvent] = useState<BenchEventKind | null>(null);
+  const { session } = useSession();
+  const myUserId = session.user?.id ?? null;
   const [reopenNotice, setReopenNotice] = useState<string | null>(null);
   const [, setUndoNotice] = useState<string | null>(null);
   const [pickedLineId] = useState<string | null>(null);
@@ -327,17 +332,39 @@ export function BenchParcelView({
     if (hasBecomeUnpackable(previous.current, parcel) && parcel.refusal !== null) {
       setInterrupted(parcel.refusal);
     }
+    const before = previous.current;
+    if (before !== undefined && myUserId !== null) {
+      // Compared against the previous read for the same reason as the interrupt above: a box that
+      // was already someone else's when it opened (a supervisor looking) is not an event.
+      if (
+        before.assignedToUserId === myUserId &&
+        parcel.assignedToUserId !== null &&
+        parcel.assignedToUserId !== myUserId
+      ) {
+        setEvent('reassigned');
+      } else if (
+        before.closedAt === null &&
+        parcel.closedAt !== null &&
+        parcel.packedByUserId !== null &&
+        parcel.packedByUserId !== myUserId
+      ) {
+        setEvent('done-elsewhere');
+      }
+    }
     previous.current = parcel;
-  }, [parcel]);
+  }, [parcel, myUserId]);
 
   // The station dims its queue and box behind a blocking card. That state belongs to this
   // parcel, but the columns are the page's, so it is mirrored onto the station element rather
   // than lifted into a context the page would have to carry for this one class.
+  const goneNow = parcel === undefined && query.error instanceof ApiError && query.error.isNotFound();
   const blockedNow =
-    parcel !== undefined &&
+    goneNow ||
+    (parcel !== undefined &&
     (interrupted !== null ||
+      event !== null ||
       (parcel.refusal !== null && parcel.sourceChange === null) ||
-      (parcel.sourceChange?.takeOut.length ?? 0) > 0);
+      (parcel.sourceChange?.takeOut.length ?? 0) > 0));
   useEffect(() => {
     if (!blockedNow) return undefined;
     const station = document.querySelector('.bench-station');
@@ -376,19 +403,21 @@ export function BenchParcelView({
    * went down. Every answer counts, an error one included: a 500 is the server
    * talking.
    */
+  // Depends on the two stable reporters and NOT on the `reachability` object: that object changes
+  // identity whenever the answer does, so listing it re-ran this effect straight after a failed write
+  // set "unreachable", saw the parcel poll's earlier success, and cleared the banner it had just raised.
+  const { reportReached, reportUnreachable } = reachability;
   useEffect(() => {
     if (query.isFetching) return;
     if (query.isSuccess) {
-      reachability.reportReached();
+      reportReached();
       return;
     }
     if (query.isError) {
-      if (isUnreachableFailure(query.error)) reachability.reportUnreachable();
-      else reachability.reportReached();
+      if (isUnreachableFailure(query.error)) reportUnreachable();
+      else reportReached();
     }
-    // `reachability`'s two reporters are `useCallback`-stable, so this runs on a
-    // change of query state rather than on every render.
-  }, [query.isFetching, query.isSuccess, query.isError, query.error, reachability]);
+  }, [query.isFetching, query.isSuccess, query.isError, query.error, reportReached, reportUnreachable]);
 
   /** The one place a refusal is both shown and sounded, so the two cannot drift. */
   const raise = (next: ScanNotice, sound: ScanSoundKind, spoken?: BenchAnswer): void => {
@@ -782,7 +811,7 @@ export function BenchParcelView({
   if (loadingNow || skeletonOn) {
     return (
       <>
-        <BenchLoadState kind="loading" skeleton={skeletonOn} seed={seed} />
+        <BenchLoadState kind="loading" skeleton={skeletonOn} seed={seed} onBack={onClose} />
         {skeletonOn && seed !== undefined && layout === 'desktop' && boxSlot !== null
           ? createPortal(<BenchBoxSkeleton rows={Math.max(1, seed.lineCount)} />, boxSlot)
           : null}
@@ -791,18 +820,40 @@ export function BenchParcelView({
   }
 
   if (parcel === undefined) {
+    // The queue row's share of the header survives a parcel that cannot be read; the amount does not.
+    const seedHeader =
+      seed === undefined ? null : (
+        <BenchOrderHeader
+          parcel={{
+            orderReference: seed.orderReference,
+            channel: seed.channel ?? null,
+            buyerName: seed.buyerName,
+            isGiftOrder: seed.isGiftOrder ?? false,
+            totalAmount: null,
+            currency: null,
+            dispatchByAt: seed.dispatchByAt,
+          }}
+          state={goneNow ? 'held' : 'open'}
+          phone={layout === 'phone'}
+          onBack={onClose}
+        />
+      );
     // A parcel that is no longer at this bench answers 404; that is an event
     // with its own words, not a failure to retry (#4354).
-    if (query.error instanceof ApiError && query.error.isNotFound()) {
-      return <BenchEventCard kind="gone" onBack={onClose} />;
-    }
     return (
-      <BenchLoadState
-        kind="error"
-        onRetry={() => {
-          void query.refetch();
-        }}
-      />
+      <section className={`bench-parcel bench-parcel--${layout}`} data-testid="bench-parcel">
+        {seedHeader}
+        {goneNow ? (
+          <BenchEventCard kind="gone" onBack={onClose} />
+        ) : (
+          <BenchLoadState
+            kind="error"
+            onRetry={() => {
+              void query.refetch();
+            }}
+          />
+        )}
+      </section>
     );
   }
 
@@ -820,7 +871,7 @@ export function BenchParcelView({
   const refusalCopy = parcel.refusal === null ? null : describeParcelRefusal(parcel.refusal);
   // One stop for both ways of learning the box cannot be packed: it turned unpackable while open
   // (the interrupt) or was already refused when it opened. A shop-change hold has its own take-out card.
-  const blocker = interrupted ?? (parcel.sourceChange === null ? parcel.refusal : null);
+  const blocker = event !== null ? 'event' : (interrupted ?? (parcel.sourceChange === null ? parcel.refusal : null));
   // DERIVED, never stored — see `BenchParcelHero`'s docblock. `undefined`
   // once every line is satisfied, which is also when there is nothing to put
   // in front of the packer.
@@ -943,7 +994,7 @@ export function BenchParcelView({
   // inline below the stage.
   const boxInColumn = isDesktop && boxSlot !== null;
   const orderState: BenchOrderState =
-    parcel.refusal !== null ? 'held' : parcel.completedAt !== null ? 'done' : closed ? 'closed' : 'open';
+    parcel.refusal !== null || event !== null ? 'held' : parcel.completedAt !== null ? 'done' : closed ? 'closed' : 'open';
   const totalInFlight = Object.values(inFlight).reduce((sum, n) => sum + n, 0);
 
   return (
@@ -1102,7 +1153,15 @@ export function BenchParcelView({
           to clear it and go on scanning into a bench that cannot record. */}
       {/* D4/D21 — the interrupt. Blocking, because the point is that the packer
           stops scanning rather than reads a note beside a box they are filling. */}
-      {blocker === null ? null : (
+      {blocker === 'event' && event !== null ? (
+        <BenchEventCard
+          kind={event}
+          onBack={() => {
+            setEvent(null);
+            onClose();
+          }}
+        />
+      ) : blocker === null ? null : (
         <BenchBlocker
           kind={blocker === 'held' ? 'held' : blocker === 'cancelled' ? 'cancelled' : 'unknown'}
           reason={parcel.holdReason}

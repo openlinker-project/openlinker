@@ -22,8 +22,14 @@ import { BenchIcon } from './bench-icons';
 
 export type BenchOrderState = 'open' | 'closed' | 'held' | 'done';
 
+/** What the header reads. A parcel that cannot be read has only the queue row's share of it. */
+export type BenchOrderHeaderParcel = Pick<
+  BenchParcel,
+  'orderReference' | 'channel' | 'buyerName' | 'isGiftOrder' | 'totalAmount' | 'currency' | 'dispatchByAt'
+>;
+
 export interface BenchOrderHeaderProps {
-  readonly parcel: BenchParcel;
+  readonly parcel: BenchOrderHeaderParcel;
   readonly state: BenchOrderState;
   readonly phone: boolean;
   readonly onBack: () => void;

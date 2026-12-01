@@ -821,8 +821,11 @@
     "event": {
       "back": "Wróć do listy",
       "doneElsewhere": "Ktoś inny oznaczył już tę paczkę jako gotową",
+      "doneElsewhereBody": "Nic tu nie musisz robić. Wróć do listy.",
       "gone": "Tej paczki nie ma już na tym stanowisku",
-      "reassigned": "Ta paczka należy teraz do innego pakowacza"
+      "goneBody": "Została zamknięta, anulowana albo przeniesiona. Wróć do listy.",
+      "reassigned": "Ta paczka należy teraz do innego pakowacza",
+      "reassignedBody": "Kierownik przypisał ją innemu pakowaczowi. Nic, co zeskanowałeś, nie przepadło. Odłóż karton tam, gdzie kierownik każe, i weź następną."
     },
     "gift": "Gratis · jeśli nie ma kodu, potwierdź ręcznie",
     "inFlight": "w drodze {n}",
@@ -1113,7 +1116,6 @@
       "takeNextAction": "Weź następne zadanie",
       "takeNextCancelled": "To zamówienie właśnie zostało anulowane. Spróbuj ponownie.",
       "takeNextEmpty": "Teraz nie ma nic nieprzypisanego.",
-      "takeNextFailed": "Nie udało się. Lista została odświeżona - spróbuj ponownie.",
       "takeNextHeld": "To zadanie właśnie zostało wstrzymane. Spróbuj ponownie.",
       "takeNextLocked": "To zadanie jest już do kogoś przypisane. Wybierz inne.",
       "takeNextTaken": "Ktoś był szybszy. Spróbuj ponownie - może być więcej.",
