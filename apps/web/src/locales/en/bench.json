@@ -955,7 +955,7 @@
   "work": {
     "emptyIdle": {
       "body": "Every parcel routed to this bench has been packed. New work turns up here on its own - you do not need to refresh, and you can stay signed in.",
-      "packedToday": "Packed today on all benches: {n}",
+      "packedToday": "Packed today at every bench: {n}.",
       "reassurance": "Work is reaching this bench normally.",
       "title": "Nothing to pack right now"
     },

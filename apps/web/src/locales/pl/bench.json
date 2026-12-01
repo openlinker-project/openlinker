@@ -969,7 +969,7 @@
   "work": {
     "emptyIdle": {
       "body": "Każda paczka skierowana na to stanowisko została spakowana. Nowa praca pojawi się tu sama - nie trzeba odświeżać, a sesja może pozostać aktywna.",
-      "packedToday": "Spakowane dziś na wszystkich stanowiskach: {n}",
+      "packedToday": "Spakowane dziś na wszystkich stanowiskach: {n}.",
       "reassurance": "Praca dociera na to stanowisko normalnie.",
       "title": "Teraz nie ma nic do spakowania"
     },
