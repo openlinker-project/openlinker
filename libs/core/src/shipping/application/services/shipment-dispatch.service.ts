@@ -384,7 +384,18 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
     // holds a per-order lock around the whole path (#1917), so the concurrent
     // window it used to leave open is closed by construction.
     const active = await this.shipments.findActiveByOrderId(input.orderId, 'outbound');
-    if (active) {
+    // A waybill-less `draft` on THIS carrier connection is not a shipment in
+    // flight: we hold the per-order lock, so no peer is mid-`generateLabel`.
+    // It is an attempt that reset the row and died before settling it (e.g.
+    // the `failed` write below lost its database connection). Handing it back
+    // would report a label that was never bought, so fall through to the retry
+    // path, which reuses this exact row (it is `priorBranchOne`) and first asks
+    // the carrier whether that attempt committed after all.
+    const abandonedAttempt =
+      active?.status === SHIPMENT_STATUS.Draft &&
+      active.providerShipmentId === null &&
+      active.connectionId === processorConnectionId;
+    if (active && !abandonedAttempt) {
       // #3340 follow-up: on a split order this "already active" row may
       // belong to a SIBLING work, not this one — see
       // `assertNotClaimedBySiblingWork`.
