@@ -19,6 +19,8 @@ import {
 } from '../../invoicing';
 import {
   CardActions,
+  NoteIcon,
+  PrinterIcon,
   type CardAction,
   type CardOverflowAction,
 } from '../../../shared/ui';
@@ -98,6 +100,12 @@ export function SalesDocumentCardActions(props: SalesDocumentCardActionsProps): 
       actions.push({
         key: action.id,
         label,
+        icon:
+          action.id === 'print' ? (
+            <PrinterIcon size={14} />
+          ) : action.id === 'view' ? (
+            <NoteIcon size={14} />
+          ) : undefined,
         tone: action.emphasis === 'primary' ? 'primary' : 'quiet',
         onClick: handler,
       });

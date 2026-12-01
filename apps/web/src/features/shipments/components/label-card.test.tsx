@@ -27,6 +27,20 @@ function input(over: Partial<LabelCardInput> = {}): LabelCardInput {
 }
 
 describe('LabelCard, panel variant', () => {
+  it('should never print a dash in the chosen-by row when there is no method name', () => {
+    render(<LabelCard variant="panel" input={input({ methodLabel: null, fromRule: true })} />);
+    const text = screen.getByTestId('label-card-panel').textContent ?? '';
+    expect(text).toContain('a delivery rule');
+    expect(text).not.toMatch(/a delivery rule: -/);
+  });
+
+  it('should name the method after the phrase when there is one', () => {
+    render(<LabelCard variant="panel" input={input({ methodLabel: 'Paczkomat InPost', fromRule: true })} />);
+    expect(screen.getByTestId('label-card-panel').textContent ?? '').toContain(
+      'a delivery rule: Paczkomat InPost',
+    );
+  });
+
   it('should show the badge, the rail, the facts and the tracking number for a ready label', () => {
     render(<LabelCard variant="panel" input={input()} addressText="ul. Długa 5/2" />);
     const card = screen.getByTestId('label-card-panel');

@@ -40,6 +40,7 @@ import { KeyValueList, type KeyValueItem } from '../../shared/ui/key-value-list'
 import { ShippingNoticeList } from '../../features/orders/components/shipping-notice-list';
 import {
   buildShippingNoticeRows,
+  isPastShippingNoticeClose,
   shouldShowShippingNotice,
 } from '../../features/orders/lib/shipping-notice-rows';
 import { OrderShippingDocumentsTab } from '../../features/orders/components/order-shipping-documents-tab';
@@ -1167,6 +1168,7 @@ export function OrderDetailPage(): ReactElement {
             shippingNoticeRows.length > 0 &&
             shouldShowShippingNotice({
               hasStoredOutcome: (order.shippingNotice?.length ?? 0) > 0,
+              pastClose: isPastShippingNoticeClose(order) || isCancelledOrder,
               fulfilmentOwnedByDestination: isFulfilmentOwnedByDestination(
                 order.syncStatus,
                 fulfilmentOwnedIds,

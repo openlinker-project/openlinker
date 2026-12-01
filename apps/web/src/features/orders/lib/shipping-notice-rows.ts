@@ -58,12 +58,29 @@ export function hasPendingShippingNotice(
 
 /**
  * Whether the section shows at all (decision 9): always once something was
- * stored, otherwise hidden when a destination owns fulfilment, because the
- * before-close copy is phrased for OpenLinker's own pack bench.
+ * stored. With nothing stored it is the BEFORE-close promise ("when you close
+ * the box, the system tells these..."), so it shows only while the box is still
+ * open, and never for an order a destination fulfils or one already past
+ * close or dispatch (it predates the record, and promising a future notice for
+ * a parcel that has gone is false).
  */
 export function shouldShowShippingNotice(input: {
   hasStoredOutcome: boolean;
   fulfilmentOwnedByDestination: boolean;
+  /** The box is already closed or the order shipped, delivered or cancelled. */
+  pastClose: boolean;
 }): boolean {
-  return input.hasStoredOutcome || !input.fulfilmentOwnedByDestination;
+  return input.hasStoredOutcome || (!input.fulfilmentOwnedByDestination && !input.pastClose);
+}
+
+/** True once the box was closed (packed) or the order left, whatever the rollup says next. */
+export function isPastShippingNoticeClose(order: {
+  packedAt?: string | null;
+  fulfillmentState?: string | null;
+}): boolean {
+  return (
+    Boolean(order.packedAt) ||
+    order.fulfillmentState === 'dispatched' ||
+    order.fulfillmentState === 'delivered'
+  );
 }

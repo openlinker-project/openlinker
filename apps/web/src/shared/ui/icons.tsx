@@ -121,3 +121,24 @@ export function NoteIcon(props: IconProps): ReactElement {
     </Glyph24>
   );
 }
+
+/** A printer: print a document or a label. */
+export function PrinterIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph24 {...props}>
+      <path d="M7 9V4h10v5M7 17H5.5A1.5 1.5 0 0 1 4 15.5v-5A1.5 1.5 0 0 1 5.5 9h13a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H17" />
+      <path d="M7 14h10v6H7z" />
+    </Glyph24>
+  );
+}
+
+/** A delivery truck: handed to the courier. */
+export function TruckIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph24 {...props}>
+      <path d="M3 6.5h11v9H3zM14 9.5h3.5l3 3v3H14z" />
+      <circle cx="7.5" cy="17.5" r="1.8" />
+      <circle cx="17" cy="17.5" r="1.8" />
+    </Glyph24>
+  );
+}

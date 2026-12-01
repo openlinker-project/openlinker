@@ -244,10 +244,16 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
     rows.push({
       key: 'chosenBy',
       label: copy.facts.chosenBy,
-      value: interpolate(
-        facts.chosenBy === 'rule' ? copy.facts.chosenByRule : copy.facts.chosenByDefault,
-        { method: input.methodLabel ?? '-' },
-      ),
+      // No method name means the bare phrase: never a placeholder dash.
+      value:
+        input.methodLabel === null
+          ? facts.chosenBy === 'rule'
+            ? copy.facts.chosenByRuleBare
+            : copy.facts.chosenByDefaultBare
+          : interpolate(
+              facts.chosenBy === 'rule' ? copy.facts.chosenByRule : copy.facts.chosenByDefault,
+              { method: input.methodLabel },
+            ),
       muted: true,
     });
   }

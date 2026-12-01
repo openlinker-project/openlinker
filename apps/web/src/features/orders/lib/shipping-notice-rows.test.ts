@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildShippingNoticeRows,
   hasPendingShippingNotice,
+  isPastShippingNoticeClose,
   shouldShowShippingNotice,
 } from './shipping-notice-rows';
 
@@ -54,9 +55,37 @@ describe('hasPendingShippingNotice', () => {
 });
 
 describe('shouldShowShippingNotice', () => {
-  it('should hide the section only when nothing is stored and a destination owns fulfilment', () => {
-    expect(shouldShowShippingNotice({ hasStoredOutcome: false, fulfilmentOwnedByDestination: true })).toBe(false);
-    expect(shouldShowShippingNotice({ hasStoredOutcome: true, fulfilmentOwnedByDestination: true })).toBe(true);
-    expect(shouldShowShippingNotice({ hasStoredOutcome: false, fulfilmentOwnedByDestination: false })).toBe(true);
+  const base = { hasStoredOutcome: false, fulfilmentOwnedByDestination: false, pastClose: false };
+
+  it('should show the before-close list while the box is still open', () => {
+    expect(shouldShowShippingNotice(base)).toBe(true);
+  });
+
+  it('should hide it when a destination owns fulfilment and nothing is stored', () => {
+    expect(shouldShowShippingNotice({ ...base, fulfilmentOwnedByDestination: true })).toBe(false);
+  });
+
+  it('should hide it for an order already past close or dispatch with nothing stored', () => {
+    expect(shouldShowShippingNotice({ ...base, pastClose: true })).toBe(false);
+  });
+
+  it('should always show a stored outcome', () => {
+    expect(
+      shouldShowShippingNotice({ hasStoredOutcome: true, fulfilmentOwnedByDestination: true, pastClose: true }),
+    ).toBe(true);
+  });
+});
+
+describe('isPastShippingNoticeClose', () => {
+  it('should be true for a packed, dispatched or delivered order', () => {
+    expect(isPastShippingNoticeClose({ packedAt: '2026-11-30T10:00:00.000Z' })).toBe(true);
+    expect(isPastShippingNoticeClose({ fulfillmentState: 'dispatched' })).toBe(true);
+    expect(isPastShippingNoticeClose({ fulfillmentState: 'delivered' })).toBe(true);
+  });
+
+  it('should be false for an order whose box is still open', () => {
+    expect(isPastShippingNoticeClose({ packedAt: null, fulfillmentState: 'not-shipped' })).toBe(false);
+    expect(isPastShippingNoticeClose({ fulfillmentState: 'failed' })).toBe(false);
+    expect(isPastShippingNoticeClose({})).toBe(false);
   });
 });
