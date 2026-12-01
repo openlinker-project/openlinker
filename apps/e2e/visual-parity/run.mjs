@@ -34,7 +34,7 @@ const want = { page: arg('page'), state: arg('state'), role: arg('role'), vp: ar
 const jobs = [];
 for (const e of catalog) {
   if (want.page && e.page !== want.page) continue;
-  if (want.state && e.id !== want.state) continue;
+  if (want.state && (want.state.endsWith('*') ? !e.id.startsWith(want.state.slice(0, -1)) : e.id !== want.state)) continue;
   if (e.stub) { jobs.push({ e, stub: true }); continue; }
   for (const role of e.roles) for (const vp of e.vps) for (const theme of e.themes) {
     if ((want.role && role !== want.role) || (want.vp && String(vp) !== want.vp) || (want.theme && theme !== want.theme)) continue;
@@ -46,7 +46,8 @@ fs.mkdirSync(out, { recursive: true });
 const report = [];
 const mockSrv = await serveStatic(mockDir, MOCK_PORT);
 const preview = await startPreview(APP_PORT);
-const browser = await chromium.launch();
+// Grayscale text on both sides: the mock paints LCD (colour-fringed) text, the app grayscale text in its composited layers, which is rendering mode and not a UI difference.
+const browser = await chromium.launch({ args: ['--disable-lcd-text'] });
 const unmocked = new Set();
 const mask = async (page, sels) => { for (const s of sels ?? []) await page.addStyleTag({ content: `${s}{visibility:hidden!important}` }); };
 
