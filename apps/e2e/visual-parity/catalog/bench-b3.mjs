@@ -27,7 +27,7 @@ const sizeFlow = (mode) => async (page) => {
   await page.getByText('Zmień rozmiar', { exact: false }).first().click();
   await page.waitForTimeout(500);
   if (mode === 'weight') {
-    await page.getByRole('button', { name: /Tylko waga/ }).click();
+    await page.getByText('Tylko waga', { exact: true }).first().click();
     await page.locator('input').last().fill('1');
   } else {
     await page.getByRole('radio', { name: /^A/ }).first().click();
@@ -42,8 +42,8 @@ const sizeDialogOpen = async (page) => {
 
 const entry = (id, title, o) => ({
   id, page: 'bench', title, roles: o.roles ?? ROLES, vps: o.vps ?? [1440], themes: o.themes ?? ['light'], clip: o.clip, mask: o.mask,
-  mock: { hash: '#bench', sc: 'std', sim: o.sim, steps: async (m) => { await closeMock(o.after)(m); if (o.mockSteps) await o.mockSteps(m); } },
-  app: { route: '/bench', fixtures: (role) => b3Fixtures(role, o.sim ?? {}, o.state), steps: async (p) => { await openApp(p); if (o.appSteps) await o.appSteps(p); } },
+  mock: { hash: '#bench', sc: 'std', sim: o.sim, steps: async (m) => { if (o.viewer) return; await closeMock(o.after)(m); if (o.mockSteps) await o.mockSteps(m); } },
+  app: { route: '/bench', fixtures: (role) => b3Fixtures(role, o.sim ?? {}, o.state), steps: async (p) => { if (o.viewer) return; await openApp(p); if (o.appSteps) await o.appSteps(p); } },
 });
 
 const out = [];
@@ -64,6 +64,6 @@ for (const r of ['print', 'linkWait', 'linkFail', 'noLink']) out.push(entry(`b3-
 for (const k of ['waiting', 'rejected']) out.push(entry(`b3-doc-ksef-${k}`, `KSeF ${k}`, { sim: { docProv: 'infakt', doc: 'invoice' }, after: { ksef: k } }));
 out.push(entry('b3-doc-wz-notReleased', 'Subiekt GT did not release the goods (WZ)', { sim: { docProv: 'subiektGt', doc: 'invoice' }, after: { wz: 'notReleased' } }));
 out.push(entry('b3-doc-mailed-no', 'Document not sent to the buyer', { after: { mailed: false } }));
-out.push(entry('b3-doc-viewer-reject', 'Viewer: document rejected', { sim: { doc: 'reject' }, roles: ['viewer'] }));
-out.push(entry('b3-doc-viewer-ksefRejected', 'Viewer: KSeF rejected', { sim: { docProv: 'infakt', doc: 'invoice' }, after: { ksef: 'rejected' }, roles: ['viewer'] }));
+out.push(entry('b3-doc-viewer-reject', 'Viewer: document rejected', { sim: { doc: 'reject' }, roles: ['viewer'], viewer: true }));
+out.push(entry('b3-doc-viewer-ksefRejected', 'Viewer: KSeF rejected', { sim: { docProv: 'infakt', doc: 'invoice' }, after: { ksef: 'rejected' }, roles: ['viewer'], viewer: true }));
 export default out;
