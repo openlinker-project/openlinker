@@ -93,7 +93,7 @@ export function SalesDocumentCardActions(props: SalesDocumentCardActionsProps): 
     if (handler === undefined) continue;
     // The KSeF FA(3) preview is the plugin's own section, not a download.
     if (action.id === 'view' && props.platformType === 'ksef') continue;
-    const label = copy[action.id];
+    const label = action.id === 'view' && state.noun === 'receipt' ? copy.viewReceipt : copy[action.id];
     if (action.overflow) {
       overflow.push({ key: action.id, label, onClick: handler });
     } else {

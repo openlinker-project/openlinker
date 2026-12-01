@@ -85,6 +85,9 @@ import {
   type ResolvedCopy,
 } from '../../../shared/i18n';
 import { useToast } from '../../../shared/ui/toast-provider';
+import { formatDateTimeThisYear } from '../../../shared/format/format-date';
+import { useActiveLocale } from '../../../shared/i18n/use-locale';
+import { printBlob } from '../../../shared/lib/print-blob';
 import { Alert } from '../../../shared/ui/alert';
 import { AccessGate } from '../../../shared/ui/access-gate';
 import { Button } from '../../../shared/ui/button';
@@ -105,6 +108,7 @@ import { TimeDisplay } from '../../../shared/ui/time-display';
 import {
   resolveSalesDocumentCardState,
   resolveSalesDocumentReasonCopy,
+  useDocumentCardCopy,
   SalesDocumentCard,
   type SalesDocumentCardActionId,
   type SalesDocumentCardInput,
@@ -112,7 +116,10 @@ import {
 import { useSession } from '../../../shared/auth/use-session';
 import { toCardRole } from '../../../shared/types/card-role.types';
 import { PlatformChip, ProviderDetails } from '../../../shared/ui';
-import { describeMatchedSalesDocumentRule } from '../lib/describe-matched-sales-document-rule';
+import {
+  describeMatchedSalesDocumentRule,
+  describeMatchedSalesDocumentRuleName,
+} from '../lib/describe-matched-sales-document-rule';
 import { resolveAfterIssueAttentionCopy } from '../lib/after-issue-attention';
 
 import {
@@ -301,9 +308,29 @@ function DocumentDetails({
   );
 }
 
+function printOrOpenFiscalDocument(
+  artefact: { content: string; contentType: string | null },
+  print: boolean,
+  onFail: () => void,
+): void {
+  try {
+    const bytes = Uint8Array.from(atob(artefact.content), (c) => c.charCodeAt(0));
+    const blob = new Blob([bytes], { type: artefact.contentType ?? 'application/pdf' });
+    if (print) {
+      if (!printBlob(blob)) onFail();
+    } else {
+      window.open(URL.createObjectURL(blob), '_blank', 'noopener,noreferrer');
+    }
+  } catch {
+    onFail();
+  }
+}
+
 export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactElement | null {
   const ordersCopy = useMessages('orders');
   const copy = ordersCopy.salesDocumentPanel;
+  const cardActionCopy = useDocumentCardCopy().actions;
+  const locale = useActiveLocale();
   const format = useFormat();
   const plural = usePlural();
   const { showToast } = useToast();
@@ -319,7 +346,12 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
   // the one place `role` is compared against `'admin'` in `apps/web`.
   const isAdmin = useIsAdmin();
   // Reads the same history the Activity timeline and the composer read, so the card's "To the buyer" fact says sent or not sent.
-  const emailsQuery = useOrderDocumentEmailsQuery(isAdmin ? order.internalOrderId : '');
+  // The send history is readable by every office role (the API lists it for admin, operator and viewer);
+  // sending stays admin-only, so reading it here is what lets an operator see "sent" without a way to resend.
+  const emailHistoryRole = useSession().session.user?.role;
+  const emailsQuery = useOrderDocumentEmailsQuery(
+    emailHistoryRole === undefined || emailHistoryRole === 'packer' ? '' : order.internalOrderId,
+  );
   // #2562 — one live region carries every wait/outcome announcement below.
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
   // A live region that does not CHANGE is not re-announced, so an identical
@@ -386,28 +418,21 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
     matchedRule !== null
       ? (allConnections.find((c) => c.id === matchedRule.connectionId)?.name ?? matchedRule.connectionId)
       : '';
-  const whyKindDisclosure =
-    matchedRule !== null ? (
-      <details
-        className="sales-document-panel__routing-disclosure sales-document-panel__why-kind"
-        data-testid="sales-document-why-kind"
-      >
-        <summary>{copy.panel.whyThisKind}</summary>
-        <p className="panel-copy" data-testid="sales-document-matched-rule">
-          {describeMatchedSalesDocumentRule(
-            matchedRule,
-            matchedRuleConnectionName,
-            ordersCopy.matchedSalesDocumentRule,
-          )}
-        </p>
-      </details>
-    ) : null;
+  // The card's "why" row names the rule by what it tests and issues.
   const whyText =
     matchedRule !== null
-      ? describeMatchedSalesDocumentRule(
-          matchedRule,
-          matchedRuleConnectionName,
-          ordersCopy.matchedSalesDocumentRule,
+      ? (
+          <span
+            data-testid="sales-document-matched-rule"
+            // The full sentence stays one hover away: the row names the rule, the title explains it.
+            title={describeMatchedSalesDocumentRule(
+              matchedRule,
+              matchedRuleConnectionName,
+              ordersCopy.matchedSalesDocumentRule,
+            )}
+          >
+            {describeMatchedSalesDocumentRuleName(matchedRule, ordersCopy.matchedSalesDocumentRule)}
+          </span>
         )
       : null;
   const cardRole = toCardRole(useSession().session.user?.role);
@@ -941,6 +966,23 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
       fiscalHandlers.email = openEmailDialog;
       fiscalHandlers.emailAgain = openEmailDialog;
     }
+    // The receipt's own artefacts are the preview and the print: a link opens the e-receipt page, a document is printed.
+    const receiptLink = fiscalRecord.artefacts?.find((a) => a.medium === 'link');
+    const receiptDocument = fiscalRecord.artefacts?.find((a) => a.medium === 'document');
+    if (fiscalRecord.status === 'registered' && (receiptLink !== undefined || receiptDocument !== undefined)) {
+      const openArtefact = (): void => {
+        if (receiptLink !== undefined) {
+          window.open(receiptLink.content, '_blank', 'noopener,noreferrer');
+        } else if (receiptDocument !== undefined) {
+          printOrOpenFiscalDocument(receiptDocument, false, () => showToast({ tone: 'warning', description: cardActionCopy.failed }));
+        }
+      };
+      fiscalHandlers.view = openArtefact;
+      fiscalHandlers.print =
+        receiptDocument !== undefined
+          ? (): void => printOrOpenFiscalDocument(receiptDocument, true, () => showToast({ tone: 'warning', description: cardActionCopy.failed }))
+          : openArtefact;
+    }
     if (isAdmin) {
       fiscalHandlers.openConnection = (): void => void navigate(`/connections/${fiscalRecord.connectionId}/edit`);
     }
@@ -1018,7 +1060,14 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
       whyText={whyText}
       numberNode={args.numberNode}
       issuedAtText={args.issuedAtText ?? null}
-      mailedAtText={lastSent ? format.dateTime(lastSent.createdAt) : null}
+      // The receipt says only the time ("link do e-paragonu w e-mailu, 14:42"); an invoice names the day too.
+      mailedAtText={
+        lastSent
+          ? args.input.kind === 'fiscal-receipt'
+            ? format.time(lastSent.createdAt)
+            : formatDateTimeThisYear(lastSent.createdAt, locale)
+          : null
+      }
       calloutBody={args.calloutBody}
       actions={
         args.showActions ? (
@@ -1216,7 +1265,6 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
                         </ProviderDetails>
                       ) : null}
                       {/* #3186 - "Why this kind?", kept beside "Why this document?". */}
-                      {whyKindDisclosure}
                     </>
                   ) : undefined,
               })}
@@ -1422,7 +1470,6 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
                       ) : fiscalRecord.artefacts && fiscalRecord.artefacts.length > 0 ? (
                         <FiscalArtefactList artefacts={fiscalRecord.artefacts} />
                       ) : null}
-                      {whyKindDisclosure}
                     </>
                   ) : undefined,
                 calloutBody: ((): ReactNode => {

@@ -61,7 +61,7 @@ export interface SalesDocumentCardProps {
   /** Panel: the KSeF number as the host renders it (a copyable id). */
   ksefNumberNode?: ReactNode;
   /** Panel: the routing rule that chose this document, in words; `null` = none. */
-  whyText?: string | null;
+  whyText?: ReactNode;
   /** Panel: pre-formatted issue / registration instant. */
   issuedAtText?: string | null;
   /** Panel: pre-formatted instant of the last send to the buyer; `null` = never. */
@@ -390,7 +390,9 @@ function PanelCard(
           : f.toBuyer === 'held'
             ? p.facts.heldKsef
             : props.mailedAtText != null
-              ? `${p.facts.emailed} ${props.mailedAtText}`
+              ? receipt
+                ? interpolate(p.facts.emailedReceiptLink, { time: props.mailedAtText })
+                : `${p.facts.emailed} ${props.mailedAtText}`
               : p.facts.notSent,
       muted: f.toBuyer !== 'emailed' || props.mailedAtText == null,
     });

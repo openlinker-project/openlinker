@@ -1417,6 +1417,17 @@
       "invoice": "fakturę",
       "receipt": "paragon fiskalny"
     },
+    "name": {
+      "anyOrder": "Każde zamówienie",
+      "hasTaxId": "Z NIP",
+      "invoice": "faktura",
+      "noTaxId": "Bez NIP",
+      "receipt": "paragon",
+      "rule": "reguła „{name}”",
+      "shipsTo": "Dostawa: {country}",
+      "totalAtLeast": "Od {amount}",
+      "totalUnder": "Poniżej {amount}"
+    },
     "noTaxId": "nie ma NIP",
     "restOfWorld": "Reszta świata",
     "sentence": "Pasuje do reguły {market} {conditions}, która rejestruje {kind} przez {connection}.",
@@ -3317,11 +3328,13 @@
   },
   "shippingRouteOrigin": {
     "aCarrier": "przewoźnika",
+    "assignAction": "Przypisz przewoźnika",
     "changeAction": "Zmień, kto wysyła",
     "chooseAction": "Wybierz przewoźnika",
     "default": "Dla tej metody dostawy nie ustawiono przewoźnika, więc wysyła twój sklep.",
     "rule": "Ustawione dla wszystkich zamówień z {source} z tą metodą dostawy.",
     "ruleNoSource": "Ustawione dla wszystkich zamówień z tą metodą dostawy.",
+    "switchOnAction": "Włącz połączenie",
     "yourShop": "twój sklep"
   },
   "sourceChange": {

@@ -381,7 +381,8 @@
       "resendKsef": "Wyślij ponownie do {registry}",
       "retry": "Spróbuj ponownie",
       "setUpChoice": "Ustaw wybór dokumentu",
-      "view": "Pobierz PDF"
+      "view": "Pobierz PDF",
+      "viewReceipt": "Otwórz podgląd"
     },
     "bench": {
       "batchState": "Dokument przyjdzie z następną partią.",
@@ -482,6 +483,7 @@
         "afterKsef": "wyślemy po przyjęciu w {registry}",
         "directKsef": "prosto do {registry}",
         "emailed": "wysłano e-mailem",
+        "emailedReceiptLink": "link do e-paragonu w e-mailu, {time}",
         "heldKsef": "wstrzymane, dopóki {registry} nie przyjmie faktury",
         "issuedBy": "Wystawia",
         "issuedInvoice": "Wystawiona",

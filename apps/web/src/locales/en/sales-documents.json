@@ -347,7 +347,8 @@
       "resendKsef": "Resend to {registry}",
       "retry": "Try again",
       "setUpChoice": "Set up document choice",
-      "view": "Download PDF"
+      "view": "Download PDF",
+      "viewReceipt": "Open preview"
     },
     "bench": {
       "batchState": "The document comes with the next batch.",
@@ -448,6 +449,7 @@
         "afterKsef": "sent once {registry} accepts it",
         "directKsef": "straight to {registry}",
         "emailed": "emailed",
+        "emailedReceiptLink": "e-receipt link emailed, {time}",
         "heldKsef": "held until {registry} accepts the invoice",
         "issuedBy": "Issued by",
         "issuedInvoice": "Issued",
