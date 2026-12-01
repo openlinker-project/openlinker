@@ -57,8 +57,9 @@ export function useBenchKeymap(bindings: BenchKeyBindings, enabled: boolean): vo
       if (action === undefined) return;
 
       if (key === 'Enter') {
-        const target = event.target as HTMLElement | null;
-        if (target?.closest('button, a, summary, select') != null) return;
+        // The target is not always an element (an event dispatched on `document`).
+        const target = event.target;
+        if (target instanceof Element && target.closest('button, a, summary, select') !== null) return;
       }
       if (key === '/' || key === 'Enter' || key === 'Escape') {
         event.preventDefault();

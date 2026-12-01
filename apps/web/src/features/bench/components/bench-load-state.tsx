@@ -32,6 +32,8 @@ export function BenchLoadState({ kind, onRetry, skeleton = true, seed, onBack }:
   if (kind === 'loading') {
     return (
       <div role="status" data-testid="bench-load-state">
+        {/* The skeleton is shapes only; this is what the status region says. */}
+        <span className="bench-sr">{copy.loadingTitle}</span>
         <BenchStageSkeleton seed={seed} onBack={onBack} />
       </div>
     );

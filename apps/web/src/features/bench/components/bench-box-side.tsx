@@ -173,7 +173,7 @@ export function BenchBoxSide({
     <div className="bench-box" data-testid="bench-box-side">
       <div className="bench-box__head">
         <p className="bench-qlabel">{copy.head}</p>
-        <span className="bench-box__count">
+        <span className="bench-box__count" data-testid="bench-box-count">
           <b>{packed}</b> / {total} {copy.units}
         </span>
       </div>
