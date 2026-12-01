@@ -76,13 +76,8 @@ export function BenchIdentityOverlay({
             {/* The ordinary account form. ADR-071 rejects a PIN pad and a badge
                 reader, so there is deliberately nothing else here. */}
             <LoginForm
-              compact={{ username: copy.signIn.usernameLabel, password: copy.signIn.passwordLabel }}
+              labels={{ username: copy.signIn.usernameLabel, password: copy.signIn.passwordLabel }}
             />
-            {/* Spec D13: the warning the retired handover screen carried. The
-                next packer signs in here, so this is where they must read it. */}
-            <p className="bench-fine" data-testid="bench-attribution-notice">
-              {copy.signIn.attribution}
-            </p>
           </div>
         </div>
       )}
