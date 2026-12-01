@@ -404,11 +404,12 @@
       "title": "Otwieranie paczki"
     },
     "mobile": {
-      "aim": "Trzymaj kod kreskowy w ramce",
+      "aim": "Skieruj kamerę na kod kreskowy",
       "allItemsDone": "Wszystkie produkty zeskanowane",
       "cameraDenied": "Aparat jest zablokowany dla tej strony. Zezwól na niego w ustawieniach przeglądarki albo wpisz kod.",
       "cameraFailed": "Aparat się nie uruchomił. Spróbuj ponownie albo wpisz kod.",
       "cameraNoDevice": "To urządzenie nie ma aparatu. Wpisz kod.",
+      "cameraTitle": "Kamera",
       "cameraUnsupported": "Ta przeglądarka nie potrafi odczytać kodu kreskowego z aparatu. Wpisz kod - liczy się dokładnie tak samo.",
       "closeList": "Wróć do paczki",
       "closeSheet": "Zamknij",

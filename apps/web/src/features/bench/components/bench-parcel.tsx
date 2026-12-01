@@ -1240,8 +1240,9 @@ export function BenchParcelView({
       {/* The compact bench's own scan surface (#3401). It replaces the hero
           rather than joining it: two scan fields would be two things the
           scanner listener and `Esc` could focus, and two counts a packer
-          could read differently. */}
-      {layout === 'desktop' || !canWrite || blocker !== null || (parcel.sourceChange?.takeOut.length ?? 0) > 0 ? null : (
+          could read differently. The closed-box camera (the NEXT parcel's number) is a
+          phone-only dock: a tablet reads the scan field on the stage. */}
+      {layout === 'desktop' || (closed && layout !== 'phone') || !canWrite || blocker !== null || (parcel.sourceChange?.takeOut.length ?? 0) > 0 ? null : (
         <BenchScanDock
           packed={totals.verified}
           total={totals.required}
