@@ -286,13 +286,12 @@ describe('BenchDocumentsPanel (#2418)', () => {
     expect(within(card).queryByRole('button')).toBeNull();
   });
 
-  it('should tell the packer not to stick on a voided label', async () => {
+  it('should offer no print for a voided label (the stage says not to stick it)', async () => {
     mount({
       label: label({ state: 'voided', voidState: 'in-doubt', trackingNumber: '6201' }),
     });
 
     const card = await screen.findByTestId('label-card-bench');
-    expect(within(card).getByText(/may already be void/)).toBeInTheDocument();
     expect(within(card).queryByRole('button', { name: 'Print' })).toBeNull();
   });
 

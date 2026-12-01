@@ -47439,7 +47439,7 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-nextrow { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary); }
 .bench-nextrow .bench-plinth { border-radius: 8px; }
 .bench-station--phone .bench-block h2, .bench-station--phone .bench-closed h2 { font-size: 22px; }
-.bench-station--phone .bench-closed__hero { grid-template-columns: auto minmax(0, 1fr); }
+.bench-station--phone .bench-closed__hero { grid-template-columns: auto 1fr; }
 .bench-station--phone .bench-slip { grid-column: 1 / -1; width: 100%; }
 .bench-station--phone .bench-carton { width: 84px; height: 74px; }
 @media (max-width: 900px) {
@@ -47475,6 +47475,19 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
   .bench-labslot .bench-labimg, .bench-labsk i { animation: none; }
 }
 .bench-closed { container: closed / inline-size; }
+/* The closed box adapts to its own width, not the window (the mockup's container rules). */
+@container closed (max-width: 679px) {
+  .bench-closed__hero { grid-template-columns: minmax(0, 1fr) auto; gap: 16px; }
+  .bench-closed__hero .bench-carton { display: none; }
+  .bench-closed__hero h2 { font-size: 22px; }
+  .bench-labslot { --lab-w: 148px; }
+  .bench-closed__cols { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
+@container closed (max-width: 419px) {
+  .bench-closed__hero { grid-template-columns: minmax(0, 1fr); }
+  .bench-labslot { --lab-w: 132px; justify-self: start; }
+  .bench-closed__hero h2 { font-size: 20px; line-height: 1.2; min-height: 3lh; }
+}
 .bench-closeask .bench-carton__tape { animation: none; stroke-dashoffset: 60; }
 @keyframes bench-flap { from { transform: rotate(-58deg); opacity: 0.4; } to { transform: none; opacity: 1; } }
 @keyframes bench-labin { from { opacity: 0; filter: blur(3px); } }.bench-nolabel code { overflow-wrap: anywhere; word-break: break-all; font-size: 12px; }
@@ -47719,6 +47732,13 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-labbtn:disabled { cursor: default; }
 .bench-labbtn__act { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; }
 .bench-labslot:has(.bench-labbtn) { height: auto; width: auto; }
+/* The mockup's label card: the paper and its "click to print" line sit in one raised card. */
+.bench-labbtn { padding: 8px; gap: 8px; border-radius: 10px; background: oklch(99.4% 0.004 95); box-shadow: var(--elev-2); color: oklch(45% 0.01 260); }
+.bench-labbtn:hover, .bench-labbtn:active { background: oklch(99.4% 0.004 95); color: oklch(20% 0.01 260); }
+.bench-labbtn .label-preview { width: calc(var(--lab-w) - 16px); height: auto; }
+.bench-labbtn .label-preview__sheet { padding: 0; background: transparent; box-shadow: none; height: auto; }
+.bench-labbtn .label-preview__img { height: auto; aspect-ratio: 560 / 795; }
+.bench-labbtn__act { justify-content: center; }
 .bench-station--phone .bench-labbtn .label-preview { --lab-w: 150px; }
 
 /* Below the floating layouts the page owns the gutter (the mockup's body padding), so the dock can run to the screen edge. */
@@ -47733,12 +47753,11 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-station--phone .bench-dock, .bench-station--tablet .bench-dock { margin: auto -12px 0; }
 .bench-station--phone .bench-measure, .bench-station--tablet .bench-measure { flex: 1 1 auto; }
 .bench-station--phone .bench-order__due { flex: 0 0 auto; }
-.bench-closed, .bench-closed__hero > * { min-width: 0; }
+.bench-closed, .bench-closed__hero > :not(.bench-labslot) { min-width: 0; }
 
 .bench-station--phone .bench-closed .bench-list li { flex-wrap: wrap; row-gap: 2px; padding-block: 6px; }
 .bench-station--phone .bench-closed .bench-list__r { white-space: normal; }
-.bench-station--phone .bench-labbtn .label-preview { --lab-w: 150px; width: var(--lab-w); }
-.bench-station--phone .bench-closed__hero .bench-labslot { grid-column: 1 / -1; justify-self: start; }
+.bench-station--phone .bench-labbtn .label-preview { --lab-w: 150px; width: calc(var(--lab-w) - 16px); }
 
 .bench-labbtn .label-preview__pdf-sheet { flex-wrap: wrap; justify-content: center; text-align: center; }
 .bench-labbtn .label-preview__pdf code { max-width: 100%; word-break: break-all; font-size: 11px; }
@@ -47856,17 +47875,26 @@ button.bench-set__auto { height: auto !important; white-space: normal; }
 .bench-change-size .dialog__title { margin: 0; font-size: 20px; }
 .bench-change-size .dialog__description { margin: 0; font-size: 12.5px; color: var(--text-muted); }
 .bench-change-size__form { gap: 12px; }
+.bench-change-size__control { font: 500 15px var(--font-mono); }
 .bench-change-size__modes legend { font-size: 12.5px; font-weight: 400; color: var(--text-muted); }
+/* The mockup's fieldset keeps the browser's own frame around the mode switch; matched on purpose (1:1 audit). */
+.bench-change-size__modes { display: block; min-width: 0; margin: 0 2px; padding: 6px 12px 10px; border: 1px solid var(--border-default); }
+.bench-change-size__modes legend { width: auto; margin: 0; padding: 0 2px; }
+.bench-change-size__modes .bench-hseg { max-width: 100%; }
+.bench-change-size__modes .bench-hseg button { min-width: 0; }
 .bench-change-size .bench-hseg button[aria-checked='true'] { background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--elev-1); }
 .bench-change-size .bench-hseg button { min-height: 0; }
-.bench-sizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bench-sizes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .bench-size { position: relative; display: grid; justify-content: start; gap: 4px; justify-items: start; align-content: start; height: auto; min-height: 0; padding: 12px; border-radius: 12px; border: 0; background: var(--bg-surface-muted); box-shadow: none; color: var(--text-primary); text-align: left; cursor: pointer; }
 .bench-size b { font: 600 22px var(--font-mono); }
 .bench-size small { font-size: 12px; color: var(--text-muted); }
 .bench-size em { position: absolute; top: 10px; right: 10px; font-style: normal; font-size: 11px; color: var(--text-muted); }
 .bench-size.is-on { background: var(--ink); color: var(--on-ink); }
 .bench-size.is-on small, .bench-size.is-on em { color: color-mix(in oklab, var(--on-ink) 75%, transparent); }
-.bench-dims { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bench-dims { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .bench-kiosk { display: flex; gap: 10px; margin: 0; padding: 12px; border-radius: 12px; background: var(--bg-surface-muted); font-size: 13px; font-weight: 400; line-height: 1.5; }
 .bench-kiosk svg { flex: none; margin-top: 2px; }
 .dialog__overlay.bench-change-size__overlay { background: rgb(10 12 18 / 0.4); backdrop-filter: none; }
+
+/* A closed box shows its papers in the stage; the mock has no box list under it. The panel stays mounted: it owns Change size. */
+.bench-inline-box.is-closed { display: none; }

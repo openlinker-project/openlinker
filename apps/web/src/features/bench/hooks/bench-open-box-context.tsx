@@ -19,6 +19,8 @@ import {
   type ReactElement,
 } from 'react';
 
+import type { BenchAnswer } from '../lib/bench-answer';
+
 export interface BenchOpenBox {
   readonly reference: string;
   readonly verified: number;
@@ -37,6 +39,12 @@ interface BenchOpenBoxStore {
   /** Bumped by the closed box's "Change size" link; the documents panel owns the dialog. */
   readonly changeSizeRequest: number;
   readonly requestChangeSize: () => void;
+  /** An answer raised away from the scan (a print or a label replace) for the stage's answer row. */
+  readonly stageAnswer: BenchAnswer | null;
+  readonly setStageAnswer: (answer: BenchAnswer | null) => void;
+  /** A Change size that voided the label and bought none: the documents read can still say `ready`. */
+  readonly replaceVoid: 'confirmed' | 'in-doubt' | null;
+  readonly setReplaceVoid: (state: 'confirmed' | 'in-doubt' | null) => void;
 }
 
 const BenchOpenBoxContext = createContext<BenchOpenBoxStore | null>(null);
@@ -46,6 +54,8 @@ export function BenchOpenBoxProvider({ children }: PropsWithChildren): ReactElem
   const [closed, setClosed] = useState(false);
   const [queueDrawerOpen, setQueueDrawerOpen] = useState(false);
   const [changeSizeRequest, setChangeSizeRequest] = useState(0);
+  const [stageAnswer, setStageAnswer] = useState<BenchAnswer | null>(null);
+  const [replaceVoid, setReplaceVoid] = useState<'confirmed' | 'in-doubt' | null>(null);
   const value = useMemo(
     () => ({
       box,
@@ -58,8 +68,12 @@ export function BenchOpenBoxProvider({ children }: PropsWithChildren): ReactElem
       requestChangeSize: () => {
         setChangeSizeRequest((n) => n + 1);
       },
+      stageAnswer,
+      setStageAnswer,
+      replaceVoid,
+      setReplaceVoid,
     }),
-    [box, closed, queueDrawerOpen, changeSizeRequest]
+    [box, closed, queueDrawerOpen, changeSizeRequest, stageAnswer, replaceVoid]
   );
   return <BenchOpenBoxContext.Provider value={value}>{children}</BenchOpenBoxContext.Provider>;
 }
@@ -107,4 +121,34 @@ export function useBenchChangeSize(): {
 } {
   const store = useContext(BenchOpenBoxContext);
   return { request: store?.changeSizeRequest ?? 0, open: store?.requestChangeSize ?? noop };
+}
+
+/**
+ * The answer raised by something other than a scan (a failed print, a label
+ * replace), shown in the stage's answer row like every other answer. A no-op
+ * without a provider.
+ */
+export function useBenchStageAnswer(): readonly [
+  BenchAnswer | null,
+  (answer: BenchAnswer | null) => void,
+] {
+  const store = useContext(BenchOpenBoxContext);
+  return [store?.stageAnswer ?? null, store?.setStageAnswer ?? noopAnswer] as const;
+}
+
+function noopAnswer(_answer: BenchAnswer | null): void {
+  // Without a layout above there is no answer row to show it in.
+}
+
+/** What a Change size left the old label as, until the box goes away (a no-op without a provider). */
+export function useBenchReplaceVoid(): readonly [
+  'confirmed' | 'in-doubt' | null,
+  (state: 'confirmed' | 'in-doubt' | null) => void,
+] {
+  const store = useContext(BenchOpenBoxContext);
+  return [store?.replaceVoid ?? null, store?.setReplaceVoid ?? noopVoid] as const;
+}
+
+function noopVoid(_state: 'confirmed' | 'in-doubt' | null): void {
+  // Without a layout above nothing else needs to know.
 }

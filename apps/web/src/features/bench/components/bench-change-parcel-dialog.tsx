@@ -23,7 +23,6 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { useMessages, type Messages, type ResolvedCopy } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
 import { BenchIcon } from './bench-icons';
 import {
   Dialog,
@@ -192,7 +191,17 @@ export function BenchChangeParcelDialog({
             return;
           }
           reset();
-          onResolved(result);
+          // A size picked in the dialog is named in the answer, as the size bought.
+          onResolved(
+            result.outcome === 'replaced' && result.keptTemplate === null && values.mode === 'template'
+              ? {
+                  ...result,
+                  keptTemplate: isLockerTemplate(values.template)
+                    ? LOCKER_TEMPLATE_GABARYT[values.template]
+                    : values.template,
+                }
+              : result
+          );
         },
         onError: () => {
           setFailed(true);
@@ -285,7 +294,7 @@ export function BenchChangeParcelDialog({
           ) : null}
 
           {mode === 'box' || mode === 'weight' ? (
-            <div className="bench-dims">
+            <div className={mode === 'box' ? 'bench-dims' : undefined}>
               {mode === 'box' ? (
                 <>
                   <FormField label={copy.lengthLabel} name="lengthCm" error={errors.lengthCm?.message}>
@@ -305,6 +314,7 @@ export function BenchChangeParcelDialog({
             </div>
           ) : null}
 
+          {refusal === null && !failed ? (
           <p className="bench-kiosk">
             <BenchIcon.Alert size={16} />
             <span>
@@ -319,13 +329,14 @@ export function BenchChangeParcelDialog({
               )}
             </span>
           </p>
+          ) : null}
 
-          {refusal === null ? null : (
-            <Alert tone="warning" data-testid="bench-change-size-refusal">
-              {refusal}
-            </Alert>
+          {refusal === null && !failed ? null : (
+            <p className="bench-dlg-msg bench-dlg-msg--err" role="alert" data-testid="bench-change-size-refusal">
+              <BenchIcon.Alert size={16} />
+              <span>{refusal ?? copy.failed}</span>
+            </p>
           )}
-          {failed ? <Alert tone="error">{copy.failed}</Alert> : null}
 
           <div className="bench-dialog__foot">
             <button
@@ -339,7 +350,7 @@ export function BenchChangeParcelDialog({
               {copy.cancelAction}
             </button>
             <button type="submit" className="bench-btn bench-btn--primary" disabled={pending}>
-              {pending ? copy.pendingAction : refusal === null ? copy.confirmAction : copy.retryAction}
+              {pending ? copy.pendingAction : refusal === null && !failed ? copy.confirmAction : copy.retryAction}
             </button>
           </div>
         </form>
