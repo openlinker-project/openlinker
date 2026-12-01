@@ -984,12 +984,10 @@ export function BenchParcelView({
                     }
                     setAnswer(
                       makeAnswer(
-                        'info',
-                        'Info',
+                        'warn',
+                        'Alert',
                         stageCopy.notFound.answerReportedTitle,
-                        interpolate(stageCopy.notFound.answerReportedSub, {
-                          product: lineName(heroLine),
-                        })
+                        stageCopy.notFound.answerReportedSub
                       )
                     );
                   },
@@ -1112,6 +1110,8 @@ export function BenchParcelView({
           doneCheck={parcel.packingPolicy?.doneCheck}
           afterDone={parcel.packingPolicy?.afterDone}
           onCompleted={afterDone}
+          onBack={onClose}
+          onOpenParcel={onOpenParcel}
         />
       ) : null}
 

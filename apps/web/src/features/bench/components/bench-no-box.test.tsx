@@ -36,11 +36,12 @@ function work(ref: string, id: string): BenchWork {
   };
 }
 
-function mount(works: BenchWork[], asPacker = false) {
+function mount(works: BenchWork[], asPacker = false, scanKind: 'waybill' | 'unknown' = 'unknown') {
   const onOpenParcel = vi.fn();
   const onNarrow = vi.fn();
   const apiClient = createMockApiClient({
     bench: {
+      classifyScan: vi.fn().mockResolvedValue(scanKind),
       listWork: vi.fn().mockResolvedValue({
         works,
         executorName: null,
@@ -118,15 +119,27 @@ describe('BenchNoBox (#4350)', () => {
     expect(onNarrow).toHaveBeenCalledWith('123456');
   });
 
-  it('should say a tracking number is not recognised and never open anything', async () => {
+  it('should say a code no shipment carries is not recognised', async () => {
     const { onOpenParcel } = mount([work('123456789', 'w1')]);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    await typeCode('5901234567890');
+
+    expect(await screen.findByText('Not recognised: 5901234567890')).toBeInTheDocument();
+    expect(onOpenParcel).not.toHaveBeenCalled();
+  });
+
+  it('should say a tracking number is a tracking number and never open anything', async () => {
+    const { onOpenParcel } = mount([work('123456789', 'w1')], false, 'waybill');
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
 
     await typeCode('602200000000027');
 
-    expect(await screen.findByText('Not recognised: 602200000000027')).toBeInTheDocument();
+    expect(await screen.findByText('That is a tracking number')).toBeInTheDocument();
     expect(onOpenParcel).not.toHaveBeenCalled();
   });
 

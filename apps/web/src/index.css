@@ -47401,6 +47401,10 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-slip.is-printed { box-shadow: var(--elev-1) !important; }
 .bench-parcel__completion--acts { display: contents; }
 .bench-closed__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.bench-next { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary); }
+.bench-next .bench-next__plinth { width: 32px; height: 32px; border-radius: 8px; flex: none; }
+.bench-next__text { min-width: 0; }
+.bench-next__text .bench-link { text-align: left; white-space: normal; }
 .bench-nextrow { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary); }
 .bench-nextrow .bench-plinth { border-radius: 8px; }
 .bench-station--phone .bench-block h2, .bench-station--phone .bench-closed h2 { font-size: 22px; }

@@ -749,6 +749,7 @@
       "labelVoid": "unieważniona · nie naklejaj",
       "nextFree": "Po „Gotowe” dostaniesz następną wolną paczkę.",
       "nextMine": "Po „Gotowe” otworzy się Twoja następna paczka.",
+      "nextOnList": "Następna na liście:",
       "nextStay": "Następna nie otworzy się sama - wybierzesz ją z listy.",
       "noStick": "Nie naklejaj starej etykiety",
       "noStickBody": "Zgłoś to w biurze - trzeba kupić nową etykietę dla tej paczki.",
@@ -784,6 +785,8 @@
       "toast": "Paczka {ref} jest gotowa.",
       "toastUndo": "Cofnij",
       "understood": "Rozumiem",
+      "undoDone": "Cofnij „gotowe”",
+      "unitsShort": "szt.",
       "voidConfirmed": "Stara etykieta jest unieważniona, a nowej nie kupiono",
       "voidDoubt": "Stara etykieta może być już unieważniona, a nowej nie kupiono",
       "waitLabel": "Czeka na etykietę od {carrier}"
@@ -831,10 +834,12 @@
       "open": "Otwórz",
       "openQ": "Otworzyć paczkę {ref}?",
       "title": "Nie masz otwartej paczki",
-      "units": "{n} szt."
+      "units": "{n} szt.",
+      "waybillSub": "Paczkę do spakowania otwierasz numerem zamówienia albo z listy.",
+      "waybillTitle": "To numer przesyłki"
     },
     "notFound": {
-      "answerReportedSub": "Pakuj resztę. {product}: biuro dostało notatkę.",
+      "answerReportedSub": "Pakuj resztę. Biuro zdecyduje, co z brakującą sztuką.",
       "answerReportedTitle": "Zgłoszone do biura",
       "failed": "Nie udało się. Nic się nie zmieniło - spróbuj ponownie.",
       "hold": {

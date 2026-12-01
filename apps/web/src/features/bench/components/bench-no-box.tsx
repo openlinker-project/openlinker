@@ -11,6 +11,7 @@
  */
 import { useRef, useState, type ReactElement } from 'react';
 import { PlatformChip } from '../../../shared/ui';
+import { useApiClient } from '../../../app/api/api-client-provider';
 
 import { usePermission } from '../../../shared/auth/use-permission';
 import { interpolate, useMessages } from '../../../shared/i18n';
@@ -41,6 +42,7 @@ export interface BenchNoBoxProps {
 
 export function BenchNoBox({ onOpenParcel, onNarrow }: BenchNoBoxProps): ReactElement {
   const copy = useMessages('bench').stage;
+  const apiClient = useApiClient();
   const workQuery = useBenchWorkQuery();
   const works: readonly BenchWork[] = workQuery.data?.works ?? [];
   // Nothing to pack at all: the centre says so, instead of inviting a scan (#4372, mock `empty`).
@@ -97,14 +99,27 @@ export function BenchNoBox({ onOpenParcel, onNarrow }: BenchNoBoxProps): ReactEl
         )
       );
     } else {
-      setAnswer(
-        makeAnswer(
-          'warn',
-          'Search',
-          interpolate(copy.nobox.noneTitle, { code: result.code }),
-          copy.nobox.noneSub
-        )
+      const notRecognised = makeAnswer(
+        'warn',
+        'Search',
+        interpolate(copy.nobox.noneTitle, { code: result.code }),
+        copy.nobox.noneSub
       );
+      setAnswer(notRecognised);
+      // A tracking number is not an order reference, but it is not "unknown"
+      // either (ADR-088 D11): ask once, and replace the answer only if it is
+      // still the one this scan raised. A failed lookup keeps "not recognised".
+      void apiClient.bench
+        .classifyScan(result.code)
+        .then((kind) => {
+          if (kind !== 'waybill') return;
+          setAnswer((current) =>
+            current?.key === notRecognised.key
+              ? makeAnswer('info', 'Label', copy.nobox.waybillTitle, copy.nobox.waybillSub)
+              : current
+          );
+        })
+        .catch(() => undefined);
     }
   };
 

@@ -735,6 +735,7 @@
       "labelVoid": "void · do not stick",
       "nextFree": "After “Done” you get the next free parcel.",
       "nextMine": "After “Done” your next parcel opens.",
+      "nextOnList": "Next on the list:",
       "nextStay": "The next one will not open by itself - pick it from the list.",
       "noStick": "Do not stick the old label on",
       "noStickBody": "Tell the office - a new label must be bought for this parcel.",
@@ -770,6 +771,8 @@
       "toast": "Parcel {ref} is ready.",
       "toastUndo": "Undo",
       "understood": "Understood",
+      "undoDone": "Undo \"done\"",
+      "unitsShort": "units",
       "voidConfirmed": "The old label is void and no new one was bought",
       "voidDoubt": "The old label may already be void and no new one was bought",
       "waitLabel": "Waiting for the {carrier} label"
@@ -817,10 +820,12 @@
       "open": "Open",
       "openQ": "Open parcel {ref}?",
       "title": "You have no open parcel",
-      "units": "{n} units"
+      "units": "{n} units",
+      "waybillSub": "Open a parcel to pack with its order number or from the list.",
+      "waybillTitle": "That is a tracking number"
     },
     "notFound": {
-      "answerReportedSub": "Keep packing the rest. {product}: the office got a note.",
+      "answerReportedSub": "Pack the rest. The office decides about the missing unit.",
       "answerReportedTitle": "Reported to the office",
       "failed": "That did not work. Nothing changed - try again.",
       "hold": {

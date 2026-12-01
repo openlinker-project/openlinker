@@ -71,6 +71,8 @@ import {
 } from '../lib/bench-parcel-presentation';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { printBlob } from '../lib/bench-print';
+import { useBenchWorkQuery } from '../hooks/use-bench-work-query';
+import { BenchThumb } from './bench-thumb';
 import { useBenchKeymap } from '../hooks/use-bench-keymap';
 import { useToast } from '../../../shared/ui/toast-provider';
 
@@ -96,6 +98,10 @@ export interface BenchCompletionPanelProps {
   readonly afterDone?: string;
   /** Called once the parcel was marked done by THIS press (not on a stale refusal). */
   readonly onCompleted?: () => void;
+  /** Leaves the finished parcel for the list (the closed row's primary once it is done). */
+  readonly onBack?: () => void;
+  /** Opens another parcel (the "next on the list" link). */
+  readonly onOpenParcel?: (workId: string) => void;
 }
 
 export function BenchCompletionPanel({
@@ -106,6 +112,8 @@ export function BenchCompletionPanel({
   doneCheck = 'printed',
   afterDone = 'stay',
   onCompleted,
+  onBack,
+  onOpenParcel,
 }: BenchCompletionPanelProps): ReactElement {
   const apiClient = useApiClient();
   const copy = useMessages('bench').parcel.completion;
@@ -126,6 +134,16 @@ export function BenchCompletionPanel({
     parcel.completedAt === null
   );
   const undoCompletion = useBenchUndoCompletionMutation();
+  const workQuery = useBenchWorkQuery();
+  // The mock's "next on the list": the first parcel still to pack that this packer may open.
+  const nextWork =
+    workQuery.data?.works.find(
+      (work) =>
+        work.workId !== workId &&
+        work.state === 'packable' &&
+        work.completedAt === null &&
+        work.claimable
+    ) ?? null;
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -156,6 +174,55 @@ export function BenchCompletionPanel({
         }
       );
     };
+
+    if (variant === 'closed' && onBack !== undefined) {
+      const first = nextWork?.items[0];
+      const second = nextWork?.items[1];
+      return (
+        <div className="bench-parcel__completion bench-parcel__completion--acts" data-testid="bench-parcel-completed">
+          <button
+            type="button"
+            className="bench-btn bench-btn--primary bench-btn--lg"
+            onClick={onBack}
+            data-testid="bench-parcel-back-action"
+          >
+            {stageCopy.backList}
+          </button>
+          {nextWork === null ? null : (
+            <span className="bench-next">
+              <BenchThumb className="bench-next__plinth" imageUrl={first?.imageUrl ?? null} name={first?.name ?? null} />
+              {second === undefined ? null : (
+                <BenchThumb className="bench-next__plinth" imageUrl={second.imageUrl} name={second.name} />
+              )}
+              <span className="bench-next__text">
+                {stageCopy.nextOnList}{' '}
+                <button
+                  type="button"
+                  className="bench-link"
+                  onClick={() => {
+                    onOpenParcel?.(nextWork.workId);
+                  }}
+                >
+                  <code>{nextWork.orderReference}</code>
+                  {nextWork.buyerName === null ? null : <> {nextWork.buyerName}</>} ·{' '}
+                  {nextWork.unitsToVerify} {stageCopy.unitsShort}
+                </button>
+              </span>
+            </span>
+          )}
+          <button
+            type="button"
+            className="bench-link"
+            disabled={undoCompletion.isPending}
+            onClick={runUndo}
+            data-testid="bench-parcel-undo-completion-action"
+          >
+            {stageCopy.undoDone}
+          </button>
+          {undoNotice === null ? null : <Alert tone="warning">{undoNotice}</Alert>}
+        </div>
+      );
+    }
 
     return (
       <div className="bench-parcel__completion">
@@ -188,8 +255,9 @@ export function BenchCompletionPanel({
         onSuccess: (result) => {
           if (result.outcome === 'completed') {
             onCompleted?.();
-            // "Done" is reversible from the toast as well as from the closed box
-            // (the version is the one the completion answered with).
+            // Staying on the finished box already offers "Undo" in place; the
+            // mock raises the toast only when the bench moves on to another parcel.
+            if (afterDone === 'stay' && variant === 'closed') return;
             showToast({
               tone: 'success',
               description: interpolate(stageCopy.toast, { ref: parcel.orderReference }),

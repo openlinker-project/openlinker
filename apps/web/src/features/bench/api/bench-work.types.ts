@@ -109,3 +109,6 @@ export interface BenchWorkList {
   /** May exceed `works.length` — the surface says so rather than truncating silently. */
   total: number;
 }
+
+/** What an unmatched scan is (#4340, ADR-088 D11). */
+export type BenchScanKind = 'waybill' | 'unknown';

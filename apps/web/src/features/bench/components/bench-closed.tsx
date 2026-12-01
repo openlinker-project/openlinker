@@ -49,6 +49,8 @@ export interface BenchClosedProps {
   readonly doneCheck?: string;
   readonly afterDone?: string;
   readonly onCompleted?: () => void;
+  readonly onBack?: () => void;
+  readonly onOpenParcel?: (workId: string) => void;
 }
 
 function Dot({ tone }: { readonly tone: 'ok' | 'wait' | 'warn' | 'off' }): ReactElement {
@@ -78,6 +80,8 @@ export function BenchClosed({
   doneCheck,
   afterDone,
   onCompleted,
+  onBack,
+  onOpenParcel,
 }: BenchClosedProps): ReactElement {
   const copy = useMessages('bench').stage.closed;
   const documents = useBenchDocumentsQuery(workId).data;
@@ -491,6 +495,8 @@ export function BenchClosed({
             doneCheck={doneCheck}
             afterDone={afterDone}
             onCompleted={onCompleted}
+            onBack={onBack}
+            onOpenParcel={onOpenParcel}
             trailing={
               completed ? null : (
                 <button

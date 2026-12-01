@@ -66,7 +66,7 @@ function documents(slip: 'ready' | 'none', labelState: 'ready' | 'none') {
   };
 }
 
-function mount(data: BenchParcel, docs: ReturnType<typeof documents>, variant?: 'closed') {
+function mount(data: BenchParcel, docs: ReturnType<typeof documents>, variant?: 'closed', onBack?: () => void) {
   const completeParcel = vi.fn().mockResolvedValue({ outcome: 'completed', parcel: parcel({ completedAt: 'x' }) });
   const apiClient = createMockApiClient({
     bench: {
@@ -79,6 +79,7 @@ function mount(data: BenchParcel, docs: ReturnType<typeof documents>, variant?: 
       workId="w-1"
       parcel={data}
       variant={variant}
+      onBack={onBack}
       trailing={<span data-testid="trailing">reopen</span>}
     />,
     { apiClient, sessionAdapter: createAuthenticatedSessionAdapter() }
@@ -120,5 +121,17 @@ describe('BenchCompletionPanel (#4357)', () => {
 
     expect(await screen.findByTestId('bench-parcel-completed')).toBeInTheDocument();
     expect(screen.getByTestId('bench-parcel-undo-completion-action')).toBeInTheDocument();
+  });
+
+  it('should lead with going back to the list once the closed box is done, like the mock', async () => {
+    const onBack = vi.fn();
+    mount(parcel({ completedAt: '2026-11-30T10:05:00Z' }), documents('none', 'none'), 'closed', onBack);
+
+    await userEvent.click(await screen.findByTestId('bench-parcel-back-action'));
+
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('bench-parcel-undo-completion-action')).toBeInTheDocument();
+    // The "what happens next" hint belongs to the not-yet-done row only.
+    expect(screen.queryByText(/pick it from the list/i)).not.toBeInTheDocument();
   });
 });

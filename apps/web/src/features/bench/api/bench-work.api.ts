@@ -58,10 +58,15 @@ import type {
   BenchVerificationResult,
 } from './bench-parcel.types';
 import { ApiError } from '../../../shared/api/api-error';
-import { parseBenchWorkList } from './bench-work.schema';
-import type { BenchWorkList } from './bench-work.types';
+import { parseBenchScanClassification, parseBenchWorkList } from './bench-work.schema';
+import type { BenchScanKind, BenchWorkList } from './bench-work.types';
 
 export interface BenchApi {
+  /**
+   * What an unmatched scanned code IS (#4340, ADR-088 D11): `waybill` when it is
+   * exactly a shipment's tracking number, `unknown` otherwise. Never an order.
+   */
+  classifyScan: (code: string) => Promise<BenchScanKind>;
   /**
    * Everything routed to this bench's packing connection and accepted there.
    *
@@ -207,6 +212,11 @@ export function createBenchApi(request: ApiRequest, requestBlob: ApiBlobRequest)
   const work = (workId: string): string => `/bench/work/${encodeURIComponent(workId)}`;
 
   return {
+    async classifyScan(code): Promise<BenchScanKind> {
+      return parseBenchScanClassification(
+        await request<unknown>(`/bench/scan/classify?code=${encodeURIComponent(code)}`)
+      );
+    },
     async listWork(): Promise<BenchWorkList> {
       return parseBenchWorkList(await request<unknown>('/bench/work'));
     },

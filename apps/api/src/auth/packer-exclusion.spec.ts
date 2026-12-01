@@ -273,6 +273,9 @@ const PACKER_GRANTED_ROUTES: readonly string[] = [
   // #3413. Two reads, scoped exactly as listBenchWork scopes them.
   'BenchWorkController.listPackedToday',
   'BenchWorkController.getMetrics',
+  // #4340, ADR-088 D11. Says whether an unmatched scan is a tracking number. One
+  // enum answer; no shipment, order or carrier field is reachable through it.
+  'BenchScanController.classify',
 
   // #2418, Surface F. The paper for THIS parcel, and the boxes that cannot go
   // out. `getDocuments` and `downloadInvoice` take a WORK id and no invoice id,

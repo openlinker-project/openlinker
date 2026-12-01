@@ -16,7 +16,7 @@ import { z } from 'zod';
 
 import { benchChannelSchema } from './bench-parcel.schema';
 
-import type { BenchWorkList } from './bench-work.types';
+import type { BenchScanKind, BenchWorkList } from './bench-work.types';
 
 const nullableString = z
   .string()
@@ -96,4 +96,17 @@ export const benchWorkListSchema = z.object({
 
 export function parseBenchWorkList(payload: unknown): BenchWorkList {
   return benchWorkListSchema.parse(payload);
+}
+
+const benchScanClassificationSchema = z.object({
+  // An unrecognised value reads as `unknown`: the safe answer is the one that
+  // claims nothing about the code.
+  kind: z
+    .string()
+    .nullish()
+    .transform((value): BenchScanKind => (value === 'waybill' ? 'waybill' : 'unknown')),
+});
+
+export function parseBenchScanClassification(payload: unknown): BenchScanKind {
+  return benchScanClassificationSchema.parse(payload).kind;
 }

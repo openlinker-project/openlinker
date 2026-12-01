@@ -41,6 +41,9 @@ import { BENCH_LABEL_SERVICE_TOKEN } from './application/interfaces/bench-label.
 import { BENCH_PARCEL_SERVICE_TOKEN } from './application/interfaces/bench-parcel.service.interface';
 import { BENCH_PRESENCE_SERVICE_TOKEN } from './application/interfaces/bench-presence.service.interface';
 import { BENCH_WORK_SERVICE_TOKEN } from './application/interfaces/bench-work.service.interface';
+import { BENCH_SCAN_SERVICE_TOKEN } from './application/interfaces/bench-scan.service.interface';
+import { BenchScanService } from './application/services/bench-scan.service';
+import { BenchScanController } from './http/bench-scan.controller';
 import { BenchDocumentsService } from './application/services/bench-documents.service';
 import { BenchExecutorResolver } from './application/services/bench-executor.resolver';
 import { BenchLabelService } from './application/services/bench-label.service';
@@ -76,7 +79,7 @@ import { BenchWorkController } from './http/bench-work.controller';
     UsersApiModule,
     FulfillmentApiModule,
   ],
-  controllers: [BenchWorkController, BenchParcelController, BenchDocumentsController, BenchLabelController],
+  controllers: [BenchWorkController, BenchParcelController, BenchDocumentsController, BenchLabelController, BenchScanController],
   providers: [
     // Shared by all three surfaces — story D2's "assigned to OpenLinker's own
     // packing executor" half, resolved once rather than restated per service.
@@ -94,6 +97,8 @@ import { BenchWorkController } from './http/bench-work.controller';
     { provide: BENCH_DOCUMENTS_SERVICE_TOKEN, useExisting: BenchDocumentsService },
     BenchLabelService,
     { provide: BENCH_LABEL_SERVICE_TOKEN, useExisting: BenchLabelService },
+    BenchScanService,
+    { provide: BENCH_SCAN_SERVICE_TOKEN, useExisting: BenchScanService },
     BenchPresenceService,
     { provide: BENCH_PRESENCE_SERVICE_TOKEN, useExisting: BenchPresenceService },
   ],
