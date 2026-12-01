@@ -238,7 +238,6 @@ export function BenchClosed({
         name={salesDoc?.connectionName ?? connectionsQuery.data?.find((c) => c.id === docConnectionId)?.name ?? null}
         loading={connectionsQuery.isLoading}
         channel={benchChipChannel(platforms, platformType)}
-        floatReveal
       />
     ) : (
       <PlatformChip platform={platformType} name={documentPlatform?.displayName ?? platformType} />
@@ -516,7 +515,6 @@ export function BenchClosed({
                   connectionId={parcel.channel.connectionId}
                   name={parcel.channel.name}
                   channel={benchChipChannel(platforms, parcel.channel.platformType)}
-                  floatReveal
                 />
               ) : parcel.route !== null && parcel.route.processorKind === 'omp_fulfilled' ? null : labelChipName !== null ? (
                 <span className={parcel.route?.processorAvailable === false ? 'bench-chip-off' : undefined}>
@@ -525,7 +523,6 @@ export function BenchClosed({
                     connectionId={label.carrierConnectionId}
                     name={labelChipName}
                     channel={benchChipChannel(platforms, label.carrierPlatformType)}
-                    floatReveal
                   />
                 ) : (
                   <PlatformChip platform={label?.carrierPlatformType ?? null} name={labelChipName} />

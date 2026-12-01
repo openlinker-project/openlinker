@@ -9,7 +9,7 @@
  *
  * @module apps/web/src/features/bench/components
  */
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useId, useState, type ReactElement, type ReactNode } from 'react';
 
 import { formatVariantAttributes, formatVariantValues, narrowAttributes } from '../../../shared/lib/variant-attributes';
 import { interpolate, useMessages } from '../../../shared/i18n';
@@ -51,6 +51,7 @@ export function BenchBoxSide({
   const stepsCopy = useMessages('bench').stage.steps;
   const inFlightCopy = useMessages('bench').parcel.inFlight;
   const [history, setHistory] = useState(false);
+  const historyId = useId();
   const [filter, setFilter] = useState<LineFilter>('left');
   const [query, setQuery] = useState('');
   const activity = useBenchActivityQuery(workId, { enabled: history });
@@ -246,6 +247,7 @@ export function BenchBoxSide({
         type="button"
         className="bench-link bench-histbtn"
         aria-expanded={history}
+        aria-controls={historyId}
         onClick={() => {
           setHistory((value) => !value);
         }}
@@ -253,25 +255,28 @@ export function BenchBoxSide({
         <BenchIcon.Clock size={14} />
         {copy.history}
       </button>
-      {history ? (
-        <ul className="bench-hist">
-          {(activity.data ?? []).slice(0, 8).map((entry) => (
-            <li
-              key={`${entry.workLineId}-${entry.kind}-${entry.at}`}
-              className={entry.kind === 'undone' ? 'is-undone' : ''}
-            >
-              <time dateTime={entry.at}>
-                {new Date(entry.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}
-              </time>
-              <span>
-                {entry.kind === 'step-ticked'
-                  ? interpolate(stepsCopy.stepLogged, { text: entry.detail ?? '' })
-                  : `${entry.name ?? ''} · ${entry.kind === 'undone' ? copy.historyUndone : copy.historyVerified}`}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {/* Always mounted so it can fold shut; `inert` keeps the folded list out of the tab order. */}
+      <div id={historyId} className="bench-histfold" data-open={history} inert={!history}>
+        <div className="bench-histfold__in">
+          <ul className="bench-hist">
+            {(activity.data ?? []).slice(0, 8).map((entry) => (
+              <li
+                key={`${entry.workLineId}-${entry.kind}-${entry.at}`}
+                className={entry.kind === 'undone' ? 'is-undone' : ''}
+              >
+                <time dateTime={entry.at}>
+                  {new Date(entry.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}
+                </time>
+                <span>
+                  {entry.kind === 'step-ticked'
+                    ? interpolate(stepsCopy.stepLogged, { text: entry.detail ?? '' })
+                    : `${entry.name ?? ''} · ${entry.kind === 'undone' ? copy.historyUndone : copy.historyVerified}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
     </div>
   );
 }

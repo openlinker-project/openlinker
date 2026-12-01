@@ -93,17 +93,25 @@ function placeFloatingReveal(chip: HTMLElement): void {
   const reveal = chip.querySelector<HTMLElement>('.connection-chip__reveal');
   if (!face || !reveal) return;
   const rect = face.getBoundingClientRect();
-  const width = reveal.offsetWidth;
   const overlap = 12;
   const margin = 8;
-  const fitsRight = rect.right - overlap + width <= window.innerWidth - margin;
+  // Measured in its right-hand shape, then again once the side (and with it the padding) is set.
+  chip.dataset.side = 'right';
+  const fitsRight = rect.right - overlap + reveal.getBoundingClientRect().width <= window.innerWidth - margin;
   // Opening leftward slid over whatever sits before the chip (a card title), so a chip
-  // with no room on the right drops its name below itself instead.
+  // with no room on the right drops its name below itself, right-aligned to the face.
   chip.dataset.side = fitsRight ? 'right' : 'below';
-  const x = fitsRight ? rect.right - overlap : Math.max(margin, rect.right - width);
+  const x = fitsRight ? rect.right - overlap : Math.max(margin, rect.right - reveal.getBoundingClientRect().width);
   const y = fitsRight ? rect.top : rect.bottom + 4;
-  chip.style.setProperty('--reveal-x', `${x}px`);
-  chip.style.setProperty('--reveal-y', `${y}px`);
+  // `x`/`y` are screen pixels, but `left`/`top` land in the reveal's containing block and in
+  // its zoomed CSS pixels (the app's text-size zoom), so place at the origin first and offset
+  // from where that actually lands.
+  chip.style.setProperty('--reveal-x', '0px');
+  chip.style.setProperty('--reveal-y', '0px');
+  const origin = reveal.getBoundingClientRect();
+  const zoom = reveal.currentCSSZoom || 1;
+  chip.style.setProperty('--reveal-x', `${(x - origin.left) / zoom}px`);
+  chip.style.setProperty('--reveal-y', `${(y - origin.top) / zoom}px`);
 }
 
 export function ConnectionChip({
@@ -162,6 +170,12 @@ export function ConnectionChip({
   // Without a platform label there is nothing to slide out: the name is the
   // face whichever way the chip leads.
   const nameFirst = lead === 'name' && faceLabel !== null;
+
+  // A linked chip that slides its platform out already says on hover what the title would,
+  // so the native tooltip would only stack a second hover UI on top of it. The resolver's
+  // own title (System, an unresolved id) is kept: no slide-out carries that.
+  const hasReveal = linked && faceLabel !== null;
+  const nativeTitle = hasReveal && target.title === undefined ? undefined : title;
 
   const classes = [
     'connection-chip',
@@ -254,7 +268,7 @@ export function ConnectionChip({
       onClick={onNavigate}
       className={classes}
       data-channel={channel.platformType ?? undefined}
-      title={title}
+      title={nativeTitle}
       onPointerEnter={floatReveal ? onFloatEnter : undefined}
       onFocus={floatReveal ? onFloatEnter : undefined}
       // Face and slide-out are adjacent inline boxes, so the computed name would

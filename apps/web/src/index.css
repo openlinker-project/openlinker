@@ -16944,6 +16944,9 @@ a.kpi-card:focus-visible {
 
 /* Floating slide-out (`floatReveal`): fixed to the viewport so a clipping
  * ancestor cannot cut it, with the side chosen in script from the free room. */
+/* A transform on the chip would make it the fixed slide-out's containing block, so the
+ * press dip would throw the open slide-out across the screen. */
+.connection-chip--float:active { transform: none; }
 .connection-chip--float .connection-chip__reveal {
   position: fixed;
   top: var(--reveal-y, 0);
@@ -17007,7 +17010,8 @@ a.kpi-card:focus-visible {
 
 /* ── Name first (#4232) ── the face leads with the connection name the operator
  * chose and the integration slides out. The label is capped so a long name
- * cannot widen a column; the full text stays in the native title. */
+ * cannot widen a column; the full text stays in the accessible name (and the
+ * native title where no slide-out repeats it). */
 .connection-chip--name-first .connection-chip__label,
 .connection-chip--static .connection-chip__label {
   min-width: 0;
@@ -47353,7 +47357,8 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 .bench-station--wide .bench-measure .bench-stage > .bench-now { min-height: 304px; }
 .bench-measure .bench-scan { min-height: 55px; box-sizing: border-box; }
 .bench-facts .bench-copy { margin: -3px 0; }
-.bench-scanst { display: inline-flex; align-items: center; gap: 8px; flex: none; min-width: 0; font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
+/* The same bottom margin as the code box and the actions: flex centres margin boxes, so a status without it sat half a margin lower. */
+.bench-scanst { display: inline-flex; align-items: center; gap: 8px; flex: none; min-width: 0; margin-bottom: 16px; font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
 .bench-scan--off .bench-scanst { color: var(--status-error-fg); }
 .bench-scan--ready .bench-scanst .bench-dot { animation: bench-pulse 2.4s ease-in-out infinite; }
 .bench-codebox { flex: 1 1 120px; min-width: 120px; display: flex; align-items: center; gap: 8px; height: 40px; margin-bottom: 16px; padding: 0 6px 0 12px; border-radius: 10px; background: var(--bg-surface-muted); box-shadow: inset 0 0 0 1px var(--border-subtle); color: var(--text-muted); cursor: text; transition: box-shadow 140ms ease, background-color 140ms ease; }
@@ -47496,6 +47501,18 @@ button.bench-line__c:focus-visible { outline: 2px solid var(--accent-primary); o
 .bench-hist li { display: grid; grid-template-columns: 44px 1fr; gap: 8px; font-size: 12.5px; color: var(--text-secondary); padding: 4px 0; }
 .bench-hist time { font-family: var(--font-mono); color: var(--text-muted); }
 .bench-hist li.is-undone span { text-decoration: line-through; }
+/* History folds open: the row track grows 0fr -> 1fr while the list fades and settles, so nothing measures
+   heights in script. The negative margin cancels the box's grid gap, so a shut fold adds no space. */
+.bench-histfold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 240ms var(--ease-out); }
+.bench-histfold[data-open='true'] { grid-template-rows: 1fr; }
+.bench-histfold__in { min-height: 0; overflow: hidden; }
+/* Start-aligned: stretched to a 0px row, the negative margin would itself become 12px of height. */
+.bench-box > .bench-histfold { align-self: start; margin-top: -12px; }
+.bench-box .bench-histfold .bench-hist { padding-top: 8px; opacity: 0; transform: translateY(-4px); transition: opacity var(--duration-normal) var(--ease-out), transform 240ms var(--ease-out); }
+.bench-box .bench-histfold[data-open='true'] .bench-hist { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .bench-histfold, .bench-box .bench-histfold .bench-hist { transition: none; }
+}
 .bench-plan .bench-h { margin: 10px 0 8px; font-size: 14px; }
 .bench-shell--phone .bench-box { padding: 4px 2px; box-shadow: none; overflow: visible; }
 .bench-shell--phone .bench-line { grid-template-columns: 40px minmax(0, 1fr) 40px 44px; min-height: 52px; }
@@ -47676,7 +47693,8 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-slip__act { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: oklch(45% 0.01 260); }
 .bench-slip.is-printed { box-shadow: var(--elev-1) !important; }
 .bench-parcel__completion--acts { display: contents; }
-.bench-closed__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+/* 18px stage gap + 10px = the 28px the two task columns keep between them, so the footer does not crowd the last task row. */
+.bench-closed__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 10px; }
 .bench-done-next { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font-size: 13px; color: var(--text-secondary); }
 .bench-done-next .bench-done-next__plinth { width: 32px; height: 32px; border-radius: 8px; flex: none; }
 .bench-done-next__text { min-width: 0; }
