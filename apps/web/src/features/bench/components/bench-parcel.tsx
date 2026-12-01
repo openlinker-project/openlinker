@@ -141,6 +141,7 @@ import { BenchBlocker } from './bench-blocker';
 import { useBenchActivityQuery } from '../hooks/use-bench-activity-query';
 import { BenchEventCard, type BenchEventKind } from './bench-event-card';
 import { useSession } from '../../../shared/auth/use-session';
+import { isOfficeRole, toCardRole } from '../../../shared/types/card-role.types';
 import { BenchLoadState } from './bench-load-state';
 import { BenchNotFound } from './bench-not-found';
 import { BenchStageBanners } from './bench-stage-banners';
@@ -239,6 +240,8 @@ export function BenchParcelView({
   const packingHere = useRef<string | null>(null);
   const { session } = useSession();
   const myUserId = session.user?.id ?? null;
+  // The shipping notice is office information; a packer and a viewer never see it.
+  const office = isOfficeRole(toCardRole(session.user?.role));
   const [reopenNotice, setReopenNotice] = useState<string | null>(null);
   const [, setUndoNotice] = useState<string | null>(null);
   const [pickedLineId] = useState<string | null>(null);
@@ -1285,7 +1288,7 @@ export function BenchParcelView({
                     />
                   </div>
                 ) : null}
-                {canWrite && !closed && toNoticeRows(parcel).length > 0 ? (
+                {office && !closed && toNoticeRows(parcel).length > 0 ? (
                   <div className="bench-sys bench-conns" data-testid="bench-box-notice">
                     <ShippingNoticeList entries={toNoticeRows(parcel)} showErrorDetail={false} />
                   </div>
@@ -1338,7 +1341,7 @@ export function BenchParcelView({
                     />
                   </div>
                 ) : null}
-                {canWrite && !closed && toNoticeRows(parcel).length > 0 ? (
+                {office && !closed && toNoticeRows(parcel).length > 0 ? (
                   <div className="bench-sys bench-conns" data-testid="bench-box-notice">
                     <ShippingNoticeList entries={toNoticeRows(parcel)} showErrorDetail={false} />
                   </div>

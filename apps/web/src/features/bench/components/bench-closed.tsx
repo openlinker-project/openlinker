@@ -14,7 +14,9 @@ import { useEffect, useRef, useState, type ReactElement, type ReactNode } from '
 import { useQueryClient } from '@tanstack/react-query';
 
 import { useApiClient } from '../../../app/api/api-client-provider';
-import { useIsAdmin, usePermission } from '../../../shared/auth/use-permission';
+import { useIsAdmin } from '../../../shared/auth/use-permission';
+import { useSession } from '../../../shared/auth/use-session';
+import { isOfficeRole, toCardRole } from '../../../shared/types/card-role.types';
 import { usePlatform, usePlatforms } from '../../../shared/plugins';
 import { benchChipChannel } from '../lib/bench-chip-channel';
 import { PlatformChip } from '../../../shared/ui';
@@ -224,7 +226,6 @@ export function BenchClosed({
   const labelPreview = useBenchLabelPreviewQuery(workId, labelLive);
   // The connection's own name first, as the label card beside it says it; the carrier code is the fallback.
   const labelChipName = parcel.route?.processorName ?? label?.carrier ?? null;
-  const staff = usePermission('orders:write');
   const connectionsQuery = useConnectionsQuery();
   // The document's own connection, named as the operator named it (the mock's "Kasa online"); the platform
   // chip is the fallback when the record carries no connection id.
@@ -396,11 +397,11 @@ export function BenchClosed({
     }
   })();
 
-  // Staff see the notice open beside their tasks; a packer gets the one-line summary (mock).
+  // The shipping notice is office information: operators and admins only, never a packer or a viewer.
   const isAdmin = useIsAdmin();
+  const { session } = useSession();
+  const office = isOfficeRole(toCardRole(session.user?.role));
   const noticeRows = toNoticeRows(parcel);
-  const noticeOk = noticeRows.filter((row) => row.state === 'ok').length;
-  const noticeAllWaiting = noticeRows.every((row) => row.state === null || row.state === 'pending');
 
   return (
     <section className={`bench-stage bench-closed${completed ? ' is-done' : ''}`} aria-labelledby="bench-closed-title" data-testid="bench-parcel-closed">
@@ -553,20 +554,11 @@ export function BenchClosed({
             )}
           </ul>
         </div>
-        {noticeRows.length === 0 ? null : staff ? (
+        {/* Office information: a packer cannot act on a channel that refused the notice. */}
+        {noticeRows.length === 0 || !office ? null : (
           <div className="bench-conns" data-testid="bench-shipping-notice">
             <ShippingNoticeList entries={noticeRows} showErrorDetail={isAdmin} />
           </div>
-        ) : (
-          <details className="bench-conns bench-connsum" data-testid="bench-shipping-notice">
-            <summary>
-              {copy.noticeTitle}:{' '}
-              {noticeAllWaiting
-                ? copy.noticeInProgress
-                : interpolate(copy.noticeAccepted, { ok: noticeOk, total: noticeRows.length })}
-            </summary>
-            <ShippingNoticeList entries={noticeRows} showErrorDetail={false} />
-          </details>
         )}
       </div>
 
