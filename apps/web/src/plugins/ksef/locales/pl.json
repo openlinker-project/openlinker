@@ -605,7 +605,7 @@
   },
   "ksefRegulatoryStatusLabels": {
     "accepted": "KSeF: przyjęta",
-    "cleared": "KSeF: przyjmowanie",
+    "cleared": "KSeF: czeka na przyjęcie",
     "pending-submission": "KSeF: czeka na przesłanie",
     "rejected": "KSeF: odrzucona",
     "submitted": "KSeF: przesłana"
