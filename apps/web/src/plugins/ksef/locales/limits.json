@@ -71,7 +71,7 @@
   "ksefNumberingSeriesTab.columns.reset": 10,
   "ksefNumberingSeriesTab.edit": 10,
   "ksefRegulatoryStatusLabels.accepted": 22,
-  "ksefRegulatoryStatusLabels.cleared": 22,
+  "ksefRegulatoryStatusLabels.cleared": 24,
   "ksefRegulatoryStatusLabels.pending-submission": 40,
   "ksefRegulatoryStatusLabels.rejected": 22,
   "ksefRegulatoryStatusLabels.submitted": 24,
