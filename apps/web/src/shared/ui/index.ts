@@ -126,6 +126,7 @@ export type {
 export { EntityLabel, shortenId } from './entity-label';
 export { ProductThumbnail } from './product-thumbnail';
 export { CopyableId } from './copyable-id';
+export { CopyButton, type CopyButtonProps } from './copy-button';
 export { DensityToggle, useDensity } from './density-toggle';
 export type { Density } from './density-toggle';
 export { FontSizeToggle, useFontSize } from './font-size-toggle';
@@ -188,11 +189,12 @@ export { OptionList } from './option-list';
 export type { OptionListItem, OptionListProps } from './option-list';
 export { DescribedSelect } from './described-select';
 export type { DescribedSelectOption, DescribedSelectProps } from './described-select';
-export { SegmentedSwitch } from './segmented-switch';
+export { SegmentedSwitch, SegmentedSwitchSizeValues } from './segmented-switch';
 export type {
   SegmentedSwitchLabels,
   SegmentedSwitchOption,
   SegmentedSwitchProps,
+  SegmentedSwitchSize,
 } from './segmented-switch';
 export { SNAPPY_SPRING, THUMB_SPRING, ENTRANCE_GROUP, ENTRANCE_ITEM } from './motion-presets';
 

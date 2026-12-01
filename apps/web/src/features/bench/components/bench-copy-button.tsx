@@ -26,9 +26,10 @@
  *
  * @module apps/web/src/features/bench/components
  */
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 
 import { interpolate, useMessages } from '../../../shared/i18n';
+import { CopyButton } from '../../../shared/ui/copy-button';
 
 export interface BenchCopyButtonProps {
   /** The value copied. Never rendered — the caller already shows it. */
@@ -39,40 +40,13 @@ export interface BenchCopyButtonProps {
 
 export function BenchCopyButton({ value, what }: BenchCopyButtonProps): ReactElement {
   const copyText = useMessages('bench').parcel.copy;
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(
-    () => () => {
-      if (timer.current !== null) clearTimeout(timer.current);
-    },
-    []
-  );
-
-  const copy = useCallback(() => {
-    // Optional-chained: in an insecure context `clipboard` is undefined, and
-    // reading `.writeText` off it would throw where nothing can be done.
-    void navigator.clipboard?.writeText(value).then(() => {
-      setCopied(true);
-      if (timer.current !== null) clearTimeout(timer.current);
-      timer.current = setTimeout(() => {
-        setCopied(false);
-        timer.current = null;
-      }, 1500);
-    });
-  }, [value]);
-
   return (
-    <button
-      type="button"
+    <CopyButton
+      value={value}
+      variant="icon"
       className="bench-copy-button"
-      aria-label={
-        interpolate(copied ? copyText.copied : copyText.action, { what })
-      }
-      onClick={copy}
-    >
-      {/* Decorative: the accessible name above says what the control does. */}
-      <span aria-hidden="true">{copied ? '✓' : '⧉'}</span>
-    </button>
+      ariaLabel={interpolate(copyText.action, { what })}
+      copiedAriaLabel={interpolate(copyText.copied, { what })}
+    />
   );
 }
