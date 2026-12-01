@@ -157,7 +157,7 @@ export function AutomationActionRow({
                 <input
                   className="auto-in"
                   type="email"
-                  placeholder="biuro@sklep.pl"
+                  placeholder="kontakt@sklep.pl"
                   aria-label={copy.emailAria}
                   {...register(`actions.${index}.address`)}
                 />
