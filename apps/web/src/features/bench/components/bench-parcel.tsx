@@ -423,7 +423,7 @@ export function BenchParcelView({
         'failed',
         makeAnswer(
           'warn',
-          'Info',
+          'Note',
           stageCopy.steps.firstTitle,
           interpolate(stageCopy.steps.firstSub, {
             name: lineName(line),

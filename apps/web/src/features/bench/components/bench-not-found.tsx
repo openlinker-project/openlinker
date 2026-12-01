@@ -60,7 +60,7 @@ export function BenchNotFound({
         points={[
           dialog.p1,
           rule === 'hold' ? interpolate(copy.hold.p2, { n: verified, total }) : copy.report.p2,
-          ...(rule === 'hold' ? [copy.hold.p3] : []),
+          rule === 'hold' ? copy.hold.p3 : copy.report.p3,
         ]}
         confirmLabel={dialog.confirm}
         cancelLabel={dialog.cancel}

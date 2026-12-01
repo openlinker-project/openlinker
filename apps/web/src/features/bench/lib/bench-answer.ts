@@ -10,7 +10,7 @@
  */
 export type BenchAnswerTone = 'ok' | 'info' | 'warn' | 'err';
 
-export type BenchAnswerIcon = 'Check' | 'Info' | 'X' | 'Plus' | 'Clock' | 'Search' | 'Undo' | 'Label';
+export type BenchAnswerIcon = 'Check' | 'Info' | 'Note' | 'X' | 'Plus' | 'Clock' | 'Search' | 'Undo' | 'Label';
 
 export interface BenchAnswer {
   readonly key: number;

@@ -46,8 +46,7 @@ describe('BenchNotFound (#4353)', () => {
     const { onConfirm } = mount('report');
 
     await userEvent.click(screen.getByRole('button', { name: /Tell the office/i }));
-    const buttons = screen.getAllByRole('button', { name: /Tell the office/i });
-    await userEvent.click(buttons[buttons.length - 1]);
+    await userEvent.click(screen.getByRole('button', { name: 'Report it' }));
 
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });

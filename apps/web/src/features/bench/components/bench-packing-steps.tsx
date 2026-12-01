@@ -35,7 +35,7 @@ export function BenchPackingSteps({
   return (
     <div className="bench-steps" data-testid="bench-packing-steps">
       <h3 className="bench-h">
-        {copy.title}
+        <BenchIcon.Note size={15} />{copy.title}
         <span className="bench-steps__count">
           {done}/{steps.length}
         </span>

@@ -841,11 +841,12 @@
         "report": "Nie możesz znaleźć produktu? Zgłoś biuru"
       },
       "report": {
-        "cancel": "Anuluj",
-        "confirm": "Zgłoś biuru",
+        "cancel": "Wróć do pakowania",
+        "confirm": "Zgłoś brak",
         "missing": "Brakuje: {product}.",
-        "p1": "Biuro dostaje notatkę.",
-        "p2": "Pakuj resztę - karton zamknie się dopiero, gdy biuro zdecyduje.",
+        "p1": "Biuro dostanie notatkę o braku.",
+        "p2": "Pakujesz dalej pozostałe produkty.",
+        "p3": "Brakującej sztuki nie skanujesz. Karton zamknie się dopiero, gdy biuro zdecyduje, co z nią.",
         "title": "Zgłosić brak do biura?"
       }
     },

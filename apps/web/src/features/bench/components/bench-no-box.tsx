@@ -10,6 +10,7 @@
  * @module apps/web/src/features/bench/components
  */
 import { useRef, useState, type ReactElement } from 'react';
+import { PlatformChip } from '../../../shared/ui';
 
 import { usePermission } from '../../../shared/auth/use-permission';
 import { interpolate, useMessages } from '../../../shared/i18n';
@@ -49,6 +50,9 @@ export function BenchNoBox({ onOpenParcel, onNarrow }: BenchNoBoxProps): ReactEl
   const offline = useBenchReachabilityContext()?.unreachable ?? false;
   const [answer, setAnswer] = useState<BenchAnswer | null>(null);
   const [pick, setPick] = useState<{ work: BenchWork; code: string } | null>(null);
+  // The scanner's closing Enter lands on the Open button this very scan just focused,
+  // and would open the parcel before the packer saw the question.
+  const pickedAt = useRef(0);
   const [tape, setTape] = useState<readonly string[]>([]);
   const [seen, setSeen] = useState<string | null>(null);
   const fieldRef = useRef<HTMLInputElement | null>(null);
@@ -65,6 +69,7 @@ export function BenchNoBox({ onOpenParcel, onNarrow }: BenchNoBoxProps): ReactEl
     setTape((current) => [value.trim(), ...current].slice(0, 3));
     const result = findParcelsByCode(works, value);
     if (result.kind === 'one') {
+      pickedAt.current = Date.now();
       setPick({ work: result.work, code: result.code });
       setAnswer(null);
       playScanSound('confirm');
@@ -122,7 +127,7 @@ export function BenchNoBox({ onOpenParcel, onNarrow }: BenchNoBoxProps): ReactEl
   );
 
   const open = (): void => {
-    if (pick !== null) onOpenParcel(pick.work.workId);
+    if (pick !== null && Date.now() - pickedAt.current > 400) onOpenParcel(pick.work.workId);
   };
   const due = pick === null ? null : describeQueueDeadline(pick.work.dispatchByAt, new Date());
 
@@ -145,6 +150,9 @@ export function BenchNoBox({ onOpenParcel, onNarrow }: BenchNoBoxProps): ReactEl
           {interpolate(copy.nobox.openQ, { ref: pick.work.orderReference })}
         </h2>
         <p className="bench-pick__row">
+          {pick.work.channel == null ? null : (
+            <PlatformChip platform={pick.work.channel.platformType} name={pick.work.channel.name} />
+          )}
           {pick.work.buyerName === null ? null : <>{pick.work.buyerName} · </>}
           {interpolate(copy.nobox.units, { n: pick.work.unitsToVerify })}
           {due === null || due.time === '' ? null : (
