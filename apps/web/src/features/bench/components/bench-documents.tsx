@@ -320,7 +320,14 @@ export function BenchDocumentsPanel({
         variant="bench"
         input={documentInput}
         connection={
-          receiptMade !== null && receiptMade.platformType !== null ? (
+          data.document?.connectionId && data.document.connectionName && documentInput.providerPlatformType !== null ? (
+            <ConnectionChip
+              connectionId={data.document.connectionId}
+              name={data.document.connectionName}
+              channel={{ platformType: documentInput.providerPlatformType, label: null }}
+              static
+            />
+          ) : receiptMade !== null && receiptMade.platformType !== null ? (
             <PlatformChip
               platform={receiptMade.platformType}
               name={platform?.displayName ?? receiptMade.platformType}

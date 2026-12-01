@@ -46488,6 +46488,7 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 
 /* Order detail / bench: "Shipping notice" list - who is told the order shipped and what they answered (#4381, #4382). */
 .shipping-notice { display: grid; gap: 8px; }
+.bench-closed__cols .shipping-notice__title { margin-bottom: 8px; line-height: 1.5; }
 .shipping-notice__title { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-primary); }
 .shipping-notice__fine { margin: 0; font-size: 12.5px; color: var(--text-muted); line-height: 1.45; }
 .shipping-notice__list { list-style: none; margin: 0; padding: 0 16px; display: grid; background: var(--bg-surface); border-radius: 12px; box-shadow: 0 0 0 1px var(--border-subtle), var(--shadow-xs); }
@@ -46563,7 +46564,6 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 .status-card--compact .status-card__ico {
   display: inline-flex;
   align-items: center;
-  margin-right: 8px;
 }
 .status-card--compact .status-card__head > b {
   flex: 1;
@@ -47323,6 +47323,7 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-ship .bench-list__r { white-space: normal; text-align: right; }
 .bench-box .bench-sys { gap: 10px; padding-top: 18px; margin-top: 8px; }
 .bench-box .bench-sys .bench-h { margin: 0; }
+.bench-conns { display: grid; gap: 8px; }
 .bench-conns > .bench-fine { margin: 0; line-height: 1.45; }
 .bench-conns .bench-list { background: var(--bg-surface); border-radius: 12px; box-shadow: var(--elev-1); padding: 0 16px; }
 .bench-conns .bench-list__r { white-space: normal; padding-top: 4px; font-size: 12.5px; }
@@ -47752,7 +47753,9 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-station--phone .bench-order__due { flex: 0 0 auto; }
 .bench-closed, .bench-closed__hero > :not(.bench-labslot) { min-width: 0; }
 
-.bench-closed .bench-list > li { flex-wrap: wrap; row-gap: 2px; }
+@container closed (max-width: 419px) { .bench-closed .bench-list > li { flex-wrap: wrap; row-gap: 2px; } .bench-closed .bench-list__r { margin-left: auto; } }
+.bench-chip-off .connection-chip { opacity: 0.55; }
+.bench-back-list { display: inline-flex; align-items: center; gap: 6px; }
 .bench-station--phone .bench-closed .bench-list__r { white-space: normal; }
 .bench-station--phone .bench-labbtn .label-preview { --lab-w: 150px; width: calc(var(--lab-w) - 16px); }
 

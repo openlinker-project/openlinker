@@ -132,6 +132,15 @@ export function PrinterIcon(props: IconProps): ReactElement {
   );
 }
 
+/** A pencil: change a value. */
+export function EditIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph24 {...props}>
+      <path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19z M14.5 6.5l3 3" />
+    </Glyph24>
+  );
+}
+
 /** A delivery truck: handed to the courier. */
 export function TruckIcon(props: IconProps): ReactElement {
   return (

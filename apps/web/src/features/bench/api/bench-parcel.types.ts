@@ -427,6 +427,12 @@ export interface BenchSalesDocument {
    */
   readonly clearanceReference?: string | null;
   /**
+   * The operator's own name for the connection that issued it, so a bench chip leads with the name the
+   * office chose. A packer cannot read the connections list, so the name has to travel here. Absent
+   * reads as "not reported" and the chip falls back to the platform name.
+   */
+  readonly connectionName?: string | null;
+  /**
    * Invoices only (#4338): where the authority's clearance stands, as
    * `RegulatoryStatus` spells it. Absent on an API older than #4338.
    */

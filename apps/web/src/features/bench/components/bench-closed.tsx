@@ -211,7 +211,14 @@ export function BenchClosed({
   const docChip = (
     platformType: string | null
   ): ReactNode =>
-    platformType === null ? null : (
+    platformType === null ? null : salesDoc?.connectionId && salesDoc.connectionName ? (
+      <ConnectionChip
+        connectionId={salesDoc.connectionId}
+        name={salesDoc.connectionName}
+        channel={{ platformType, label: null }}
+        static
+      />
+    ) : (
       <PlatformChip platform={platformType} name={documentPlatform?.displayName ?? platformType} />
     );
 
@@ -482,8 +489,17 @@ export function BenchClosed({
             <li>
               <Dot tone={!labelLive ? 'warn' : labelPrinted ? 'ok' : 'wait'} />
               {copy.labelRow}
-              {(labelLive || voided) && labelChipName !== null ? (
-                label?.carrierConnectionId != null ? (
+              {shopLabel && parcel.channel != null ? (
+                // The shop ships this method, so the connection that owes the label is the sales channel.
+                <ConnectionChip
+                  connectionId={parcel.channel.connectionId}
+                  name={parcel.channel.name}
+                  channel={{ platformType: parcel.channel.platformType, label: null }}
+                  static
+                />
+              ) : parcel.route !== null && parcel.route.processorKind === 'omp_fulfilled' ? null : labelChipName !== null ? (
+                <span className={parcel.route?.processorAvailable === false ? 'bench-chip-off' : undefined}>
+                {label?.carrierConnectionId != null ? (
                   <ConnectionChip
                     connectionId={label.carrierConnectionId}
                     name={labelChipName}
@@ -492,7 +508,8 @@ export function BenchClosed({
                   />
                 ) : (
                   <PlatformChip platform={label?.carrierPlatformType ?? null} name={labelChipName} />
-                )
+                )}
+                </span>
               ) : null}
               <span className="bench-list__r">
                 {labelLive

@@ -202,8 +202,9 @@ function act(
 function benchActions(input: LabelCardInput, stage: LabelCardStage): LabelCardAction[] {
   if (stage !== 'generated' && stage !== 'dispatched' && stage !== 'inTransit') return [];
   const out: LabelCardAction[] = [act('print', 'primary')];
-  // Change size voids and re-buys: only before the box is closed, and not for a viewer.
-  if (!input.closed && input.role !== 'viewer') out.push(act('changeSize'));
+  // Change size voids and re-buys. The mock keeps it on a closed box too: the box is not done until
+  // "Mark as done", and a finished parcel leaves the bench, so there is no closed-and-final state here.
+  if (input.role !== 'viewer') out.push(act('changeSize'));
   return out;
 }
 
