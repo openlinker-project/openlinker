@@ -46623,6 +46623,8 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 /* Order detail / bench: "Shipping notice" list - who is told the order shipped and what they answered (#4381, #4382). */
 .shipping-notice { display: grid; gap: 8px; }
 .bench-closed__cols .shipping-notice__title { margin-bottom: 8px; line-height: 1.5; }
+/* The notice column is shorter than the task list beside it; its rows must not spread to fill it. */
+.bench-closed__cols .bench-conns, .bench-closed__cols .shipping-notice { align-content: start; }
 .shipping-notice__title { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-primary); }
 .shipping-notice__fine { margin: 0; font-size: 12.5px; color: var(--text-muted); line-height: 1.45; }
 .shipping-notice__list { list-style: none; margin: 0; padding: 0 16px; display: grid; background: var(--bg-surface); border-radius: 12px; box-shadow: 0 0 0 1px var(--border-subtle), var(--shadow-xs); }
@@ -47470,7 +47472,7 @@ button.bench-line__c:focus-visible { outline: 2px solid var(--accent-primary); o
 .bench-linetools { display: grid; gap: 8px; }
 .bench-linetools .bench-hseg { justify-self: start; }
 .bench-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); cursor: pointer; }
-.bench-list li .connection-chip { margin-left: 6px; }
+.bench-list li .connection-chip { margin-left: 6px; align-self: center; }
 .bench-sim .bench-hseg { flex-wrap: wrap; }
 html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 @media (hover: none), (pointer: coarse) {
@@ -47570,9 +47572,13 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-closed__hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 24px; align-items: center; }
 .bench-closed h2 { margin: 6px 0 4px; font-size: 28px; letter-spacing: -0.015em; }
 .bench-closed__sub { margin: 0; color: var(--text-secondary); font-size: 14px; }
-.bench-carton { width: 132px; height: 116px; overflow: visible; }
+.bench-carton { width: 198px; height: 174px; overflow: visible; }
 .bench-carton path { fill: var(--bg-surface); stroke: var(--text-primary); stroke-width: 1.6; stroke-linejoin: round; }
 .bench-carton__tape { stroke: var(--accent-primary) !important; stroke-width: 3 !important; stroke-dasharray: 60; stroke-dashoffset: 60; animation: bench-tape 260ms 640ms ease-out forwards; }
+/* The label goes on after the tape: a short drop that settles on the wall. */
+.bench-carton__label { stroke-dasharray: 3 2.5; transform-box: fill-box; transform-origin: 50% 50%; animation: bench-label-stick 320ms 940ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes bench-label-stick { from { opacity: 0; transform: translateY(-10px) rotate(-5deg); } 70% { opacity: 1; transform: translateY(1px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .bench-carton__label { animation: none; } }
 .bench-slip { display: grid !important; gap: 6px; width: 220px; padding: 12px 14px !important; border-radius: 10px !important; background: oklch(99.4% 0.004 95) !important; color: oklch(20% 0.01 260) !important; box-shadow: var(--elev-2) !important; text-align: left !important; animation: bench-slip 420ms 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .bench-slip__top { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; }
 .bench-slip__top small { color: oklch(45% 0.01 260); font-size: 11.5px; }
@@ -47688,6 +47694,8 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
   box-shadow: var(--elev-2);
   color: var(--text-primary);
 }
+/* `display: grid` above would otherwise beat `hidden` and stack the sheet under a rendered page. */
+.label-preview__sheet[hidden] { display: none; }
 .label-preview__img {
   width: 100%;
   height: 100%;
