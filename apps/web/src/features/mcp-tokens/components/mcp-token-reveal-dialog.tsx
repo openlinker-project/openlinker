@@ -14,10 +14,11 @@
  *
  * @module apps/web/src/features/mcp-tokens/components
  */
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import { useCallback, useState, type ReactElement } from 'react';
 import { interpolate, renderRich, useMessages } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
 import { Button } from '../../../shared/ui/button';
+import { CopyButton } from '../../../shared/ui/copy-button';
 import {
   Dialog,
   DialogContent,
@@ -43,27 +44,10 @@ export function McpTokenRevealDialog({
   onDismiss,
 }: McpTokenRevealDialogProps): ReactElement {
   const copy = useMessages('mcp-tokens').mcpTokenRevealDialog;
-  const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
-
-  useEffect(() => {
-    if (!copied) return undefined;
-    const timer = window.setTimeout(() => setCopied(false), 1500);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
-
-  const handleCopy = useCallback(() => {
-    // `navigator.clipboard` is unavailable in insecure contexts and can reject
-    // on permission denial. Silence here would be worst on THIS screen — the
-    // value is unrecoverable once the dialog closes.
-    void navigator.clipboard
-      .writeText(rawToken)
-      .then(() => {
-        setCopyFailed(false);
-        setCopied(true);
-      })
-      .catch(() => setCopyFailed(true));
-  }, [rawToken]);
+  // Silence would be worst on THIS screen - the value is unrecoverable once
+  // the dialog closes - so a refused clipboard write is reported below.
+  const handleCopyFailure = useCallback(() => setCopyFailed(true), []);
 
   return (
     <Dialog
@@ -90,9 +74,15 @@ export function McpTokenRevealDialog({
             >
               {rawToken}
             </code>
-            <Button type="button" tone="primary" onClick={handleCopy}>
-              {copied ? copy.copied : copy.copy}
-            </Button>
+            <CopyButton
+              value={rawToken}
+              labelAlways
+              label={copy.copy}
+              copiedLabel={copy.copied}
+              ariaLabel={copy.copy}
+              copiedAriaLabel={copy.copied}
+              onFailure={handleCopyFailure}
+            />
           </div>
           {copyFailed ? (
             <p className="mcp-token-reveal__hint" role="alert">
