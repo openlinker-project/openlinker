@@ -655,6 +655,8 @@ export interface ShellTopbarProps {
   readonly menuExtra?: (close: () => void) => ReactNode;
   /** Makes the crumb group a button (the bench's way back, #4343). */
   readonly onGroup?: () => void;
+  /** The locked bench shows the brand and nothing else, as in the mockup. */
+  readonly showCrumbs?: boolean;
   readonly onLogout: () => void;
 }
 
@@ -674,6 +676,7 @@ export function ShellTopbar({
   beforeProfile = null,
   menuExtra,
   onGroup,
+  showCrumbs = true,
   onLogout,
 }: ShellTopbarProps): ReactElement {
   const { session } = useSession();
@@ -701,6 +704,7 @@ export function ShellTopbar({
 
       {afterBrand}
 
+      {showCrumbs ? (
       <nav aria-label={copy.shell.breadcrumb} className="shell-crumbs">
         {onGroup ? (
           <button type="button" className="shell-crumbs__group shell-crumbs__link" onClick={onGroup}>
@@ -718,6 +722,7 @@ export function ShellTopbar({
           </>
         ) : null}
       </nav>
+      ) : null}
 
       {showSearch ? <TopbarSearchTrigger /> : null}
 

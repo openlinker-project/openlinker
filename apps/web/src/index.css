@@ -47649,15 +47649,23 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .packing-steps__pick { display: grid; gap: 4px; font-size: 13px; color: var(--text-secondary); max-width: 320px; }
 
 /* ── Bench lock, idle bar and welcome back (#4360) ── */
-.bench-overlay { display: grid; place-items: center; background: var(--bg-canvas); }
+/* The mockup's lock region is as tall as its card plus 24 px, pinned under the bar, not centred in the page. */
+.bench-overlay { display: grid; place-items: start center; align-content: start; padding: 24px; background: var(--bg-canvas); }
 .bench-lock__card { width: min(420px, 100%); display: grid; gap: 12px; justify-items: start; padding: 32px; border-radius: 20px; background: var(--bg-surface); box-shadow: var(--elev-2); }
 .bench-lock__ic { display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--ink); color: var(--on-ink); }
 .bench-lock__card h2 { margin: 0; font-size: 24px; }
 .bench-lock__card p { margin: 0; color: var(--text-secondary); line-height: 1.5; font-size: 14px; }
 .bench-lock__card form { width: 100%; }
+.bench-lock__card .guest-form--bench { display: grid; gap: 6px; margin-top: 4px; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.bench-lock__card .guest-form--bench .form-field { gap: 6px; margin-bottom: 6px; }
+.bench-lock__card .guest-form--bench .guest-form__submit { width: 100%; height: 48px; font-size: 15px; }
+.bench-lock__card .guest-form--bench .form-field__label { font-size: 13px; font-weight: 500; }
+.bench-lock__card .guest-form--bench .control { box-sizing: border-box; height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--bg-surface-muted); box-shadow: none; font-size: 15px; }
+.bench-lock__card .guest-form--bench .control:focus { outline: none; box-shadow: 0 0 0 2px var(--ink); }
+.bench-lock__card .guest-form--bench .form-actions { margin-top: 0; }
+.bench-lock__card .guest-form--bench { margin-bottom: 12px; }
 .bench-idle { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--bg-surface); box-shadow: inset 0 -1px 0 var(--border-subtle); font-size: 14px; }
 .bench-idle > span { flex: 1; }
-.bench-welcome { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 10px 16px; background: var(--status-success-soft); color: var(--status-success-fg); font-size: 14px; }
 
 /* ── Bench skeletons (#4361) ── */
 .bench-sk { display: block; position: relative; overflow: hidden; border-radius: 8px; background: color-mix(in oklab, var(--text-primary) 7%, transparent); }

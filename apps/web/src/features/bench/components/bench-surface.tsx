@@ -12,6 +12,8 @@
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 
 import { resolveBenchIdleTimeoutMs, useBenchIdentity } from '../hooks/use-bench-identity';
+import { BenchIcon } from './bench-icons';
+import { BenchWelcomeContext } from '../hooks/bench-welcome-context';
 import { BenchInteractiveContext } from '../hooks/use-bench-interactive';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { BenchIdentityOverlay } from './bench-identity-overlay';
@@ -49,19 +51,13 @@ export function BenchSurface({ children, idleTimeoutMs }: BenchSurfaceProps): Re
   // The layout holds it when there is one (the topbar reads it too); a surface
   // mounted on its own keeps the pre-#4342 behaviour of holding its own.
   // "Welcome back" (#4360): the sign-in that ends a lock says the parcel is exactly where it was.
-  const [welcome, setWelcome] = useState(false);
+  const [welcomeNonce, setWelcomeNonce] = useState(0);
   const previousState = useRef(identity.state);
   useEffect(() => {
     const wasLocked = previousState.current === 'locked';
     previousState.current = identity.state;
     if (!wasLocked || identity.state !== 'open') return undefined;
-    setWelcome(true);
-    const timer = window.setTimeout(() => {
-      setWelcome(false);
-    }, 6000);
-    return () => {
-      window.clearTimeout(timer);
-    };
+    setWelcomeNonce((previous) => previous + 1);
   }, [identity.state]);
   const ownReachability = useBenchReachability();
   const reachability = useBenchReachabilityContext() ?? ownReachability;
@@ -75,18 +71,20 @@ export function BenchSurface({ children, idleTimeoutMs }: BenchSurfaceProps): Re
           "tap anywhere to stay signed in" true without a dismiss button. */}
       {identity.warningSecondsRemaining === null ? null : (
         <div className="bench-idle" role="alert" data-testid="bench-idle-warning">
+          <BenchIcon.Lock size={16} />
           <span>{interpolate(identityCopy.warning, { seconds: identity.warningSecondsRemaining })}</span>
-          <button type="button" className="bench-btn bench-btn--ghost">
+          <button type="button" className="bench-btn bench-btn--quiet">
             {identityCopy.stay}
           </button>
         </div>
       )}
-      {welcome ? (
-        <div className="bench-welcome" role="status" data-testid="bench-welcome-back">
-          <b>{identityCopy.welcomeBack}</b>
-          <span>{identityCopy.welcomeBackSub}</span>
+      {/* The visible line is the parcel pane's answer; this one is for a bench with no parcel open. */}
+      {welcomeNonce > 0 && identity.state === 'open' ? (
+        <div className="bench-sr" role="status" data-testid="bench-welcome-back">
+          {identityCopy.welcomeBack} {identityCopy.welcomeBackSub}
         </div>
       ) : null}
+      <BenchWelcomeContext.Provider value={welcomeNonce}>
       <BenchIdentityOverlay state={identity.state}>
         {/* A3's client half. The overlay hides the body visually; this is what
             takes the scanner off it — `aria-hidden` and `inert` say nothing to
@@ -95,6 +93,7 @@ export function BenchSurface({ children, idleTimeoutMs }: BenchSurfaceProps): Re
           {children}
         </BenchInteractiveContext.Provider>
       </BenchIdentityOverlay>
+      </BenchWelcomeContext.Provider>
     </div>
     </BenchReachabilityContext.Provider>
   );
