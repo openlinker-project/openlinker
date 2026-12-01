@@ -983,6 +983,14 @@
     "queue": "Queue",
     "showQueue": "Show the queue (L)"
   },
+  "tourPreview": {
+    "body": "A preview that changes nothing.",
+    "buyerName": "Anna Nowak",
+    "product1": "Coffee beans 1 kg",
+    "product2": "Hand grinder",
+    "product3": "Paper filters, 100 pcs",
+    "title": "Bench preview"
+  },
   "work": {
     "emptyIdle": {
       "body": "Every parcel routed to this bench is packed. New parcels appear here automatically, without a refresh.",

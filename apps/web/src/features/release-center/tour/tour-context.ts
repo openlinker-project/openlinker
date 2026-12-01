@@ -22,12 +22,14 @@ export interface TourStepInput {
 
 export interface TourController {
   isActive: boolean;
+  /** Every page the running walk visits; empty when no tour runs. A page can show a preview while it is in here. */
+  stopPaths: readonly string[];
   /** `trigger` receives focus again when the tour closes. */
   start: (steps: readonly TourStepInput[], trigger?: HTMLElement | null, startIndex?: number) => void;
   close: () => void;
 }
 
-const INACTIVE: TourController = { isActive: false, start: () => undefined, close: () => undefined };
+const INACTIVE: TourController = { isActive: false, stopPaths: [], start: () => undefined, close: () => undefined };
 
 export const TourContext = createContext<TourController>(INACTIVE);
 

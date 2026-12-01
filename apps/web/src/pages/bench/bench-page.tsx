@@ -75,6 +75,9 @@ import { usePermission } from '../../shared/auth/use-permission';
 import { useOmsRoutingState } from '../../features/fulfillment-authority';
 import { BenchWorkEmpty } from '../../features/bench/components/bench-work-empty';
 import { useSession } from '../../shared/auth/use-session';
+import { BENCH_PATH } from '../../shared/auth/session-surface';
+import { useTour } from '../../features/release-center';
+import { BenchTourPreview } from '../../features/bench/components/bench-tour-preview';
 
 const RAIL_STORAGE_KEY = 'ol.bench.queueRail';
 
@@ -197,7 +200,10 @@ export function BenchPage(): ReactElement | null {
   const copy = useMessages('bench').stage.noAccess;
   const { session, isReady } = useSession();
   const allowed = usePermission('bench:write');
+  // A guide walking the bench shows a fixed preview to every role, a viewer included, and never the live station.
+  const touring = useTour().stopPaths.includes(BENCH_PATH);
   if (!isReady) return null;
+  if (touring && session.status === 'authenticated') return <BenchTourPreview />;
   if (session.status === 'authenticated' && !allowed) {
     return (
       <main className="bench-noaccess" data-testid="bench-no-access">

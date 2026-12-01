@@ -21,6 +21,12 @@ import { createNoopSessionAdapter } from '../../shared/auth/noop-session-adapter
 import { getMessages } from '../../shared/i18n';
 import { BenchPage } from './bench-page';
 
+const tour = vi.hoisted(() => ({ stopPaths: [] as string[] }));
+vi.mock('../../features/release-center', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useTour: (): unknown => ({ isActive: tour.stopPaths.length > 0, stopPaths: tour.stopPaths, start: vi.fn(), close: vi.fn() }),
+}));
+
 function stubWidth(width: number): void {
   vi.spyOn(window, 'matchMedia').mockImplementation(
     (query) =>
@@ -261,6 +267,32 @@ describe('BenchPage access (#4360)', () => {
     });
 
     expect(await screen.findByTestId('bench-locked')).toBeInTheDocument();
+    expect(screen.queryByTestId('bench-no-access')).not.toBeInTheDocument();
+  });
+
+  it('should show a viewer the read-only preview while a guide walks the bench (#4340)', async () => {
+    // A phone: the note sits above the bench here (on a desk the layout puts it in the bar).
+    stubWidth(390);
+    tour.stopPaths = ['/bench'];
+    const apiClient = createMockApiClient({});
+    renderWithProviders(<BenchPage />, {
+      apiClient,
+      sessionAdapter: createAuthenticatedSessionAdapter({
+        id: 'user_2',
+        username: 'viewer',
+        email: 'viewer@example.com',
+        role: 'viewer',
+        permissions: ['bench:read'],
+        analyticsConsent: true,
+      }),
+    });
+    const preview = await screen.findByTestId('bench-tour-preview');
+    tour.stopPaths = [];
+    expect(screen.getByText('Bench preview')).toBeInTheDocument();
+    expect(preview.querySelector('.bench-station')).toHaveAttribute('inert');
+    for (const target of ['bench-queue', 'bench-parcel', 'bench-box']) {
+      expect(preview.querySelector(`[data-tour="${target}"]`)).not.toBeNull();
+    }
     expect(screen.queryByTestId('bench-no-access')).not.toBeInTheDocument();
   });
 });

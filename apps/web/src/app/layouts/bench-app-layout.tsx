@@ -72,6 +72,9 @@ import { isAppShellMounted, registerBenchShell } from '../shell-handover';
 import { isBenchPathname, useShellHandoverMarker } from '../shell-motion';
 import { ShellTopbar } from '../app-shell';
 import { BenchIcon } from '../../features/bench/components/bench-icons';
+import { TourProvider, useTour } from '../../features/release-center';
+import { BenchTourPreviewNote } from '../../features/bench/components/bench-tour-preview';
+import { BENCH_PATH } from '../../shared/auth/session-surface';
 import { CommandPaletteProvider } from '../command-palette-provider';
 import { navRoleOf } from '../nav-registry';
 import {
@@ -89,12 +92,16 @@ export function BenchAppLayout({ children }: PropsWithChildren): ReactElement {
   // Both providers sit ABOVE the layout's own hooks: the leave confirm reads the
   // open box and the topbar status reads reachability, and the parcel pane
   // beneath publishes into both without being lifted or remounted.
+  // The guide that walks the bench crosses into this layout, so it needs a tour provider here too
+  // (the provider carries the running walk over from the app's).
   return (
-    <BenchOpenBoxProvider>
-      <BenchReachabilityProvider>
-        <BenchAppLayoutInner>{children}</BenchAppLayoutInner>
-      </BenchReachabilityProvider>
-    </BenchOpenBoxProvider>
+    <TourProvider>
+      <BenchOpenBoxProvider>
+        <BenchReachabilityProvider>
+          <BenchAppLayoutInner>{children}</BenchAppLayoutInner>
+        </BenchReachabilityProvider>
+      </BenchOpenBoxProvider>
+    </TourProvider>
   );
 }
 
@@ -112,6 +119,7 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
   const stationLayout = useBenchStationLayout();
   const parcelClosed = useBenchParcelClosed();
   const [, setQueueDrawerOpen] = useBenchQueueDrawer();
+  const touring = useTour().stopPaths.includes(BENCH_PATH);
   // Tells `AppShell` it is replacing the bench, so leaving does not replay its first-load fade.
   useLayoutEffect(registerBenchShell, []);
   // And the other way: arriving from the app is a handover, not a first load, so no fade.
@@ -143,7 +151,10 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
   }
 
   const role = navRoleOf(session);
-  const showSearch = role !== undefined && role !== 'packer';
+  // A guide walking the bench shows its preview note in the bar on a desk, where the search would be.
+  const floatingLayout = stationLayout === 'narrow' || stationLayout === 'desk' || stationLayout === 'wide';
+  const previewNote = touring && floatingLayout && role !== undefined ? <BenchTourPreviewNote /> : null;
+  const showSearch = role !== undefined && role !== 'packer' && previewNote === null;
 
   // Never for a packer, and never under the idle lock (anonymous, so `role` is
   // undefined): the session is cleared there and a link out would bounce a
@@ -157,6 +168,7 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
   const hasBench = role === 'admin' || role === 'operator' || role === 'packer';
   const status = hasBench ? <BenchTopbarStatus staff={staff} /> : null;
   const slots = {
+    alerts: previewNote,
     beforeProfile: status,
     afterBrand: staff ? <BenchBackButton onLeave={leave.requestLeave} /> : null,
     onGroup: staff ? leave.requestLeave : undefined,

@@ -1003,6 +1003,14 @@
     "queue": "Kolejka",
     "showQueue": "Pokaż kolejkę (L)"
   },
+  "tourPreview": {
+    "body": "Podgląd, bez zmian w danych.",
+    "buyerName": "Anna Nowak",
+    "product1": "Kawa ziarnista 1 kg",
+    "product2": "Młynek ręczny",
+    "product3": "Filtry papierowe 100 szt.",
+    "title": "Podgląd stanowiska"
+  },
   "work": {
     "emptyIdle": {
       "body": "Każda paczka skierowana na to stanowisko została spakowana. Nowe paczki pojawią się tu automatycznie, bez odświeżania.",
