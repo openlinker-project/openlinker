@@ -151,7 +151,7 @@ describe('Bench packer authorization (A5, #2413)', () => {
       .query({ code: 'NO-SUCH-TRACKING-NUMBER' })
       .set('Authorization', `Bearer ${packer}`)
       .expect(200);
-    expect(res.body).toEqual({ kind: 'unknown' });
+    expect(res.body).toEqual({ kind: 'unknown', productName: null });
 
     await http
       .get('/v1/bench/scan/classify')

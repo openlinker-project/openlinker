@@ -62,7 +62,8 @@ describe('Bench packing surface (#4364, #4365, #4368, #4369, #4371)', () => {
       adapterKey: null as unknown as undefined,
       credentialsRef: '',
       enabledCapabilities: ['FulfillmentExecutor'],
-      config: {},
+      // Something must claim sourcing, or the work list reports routing-off instead of work.
+      config: { sourcingAuthority: { enabled: true, isPrimary: true } },
     });
     const order = await createTestOrderRecord(dataSource, {
       internalOrderId: 'ol_order_packing_surface',

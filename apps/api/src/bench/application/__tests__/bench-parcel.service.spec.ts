@@ -774,6 +774,8 @@ describe('BenchParcelService (#2418)', () => {
           'hasBuyerNote',
           'buyerNoteAcknowledgedAt',
           'buyerNoteAcknowledgedByUserId',
+          // #4340 - when OpenLinker saw the note: an instant, no PII.
+          'buyerNoteAt',
           'otherParcelBuyerNoteAcknowledgements',
           'carrierName',
           // #4367, #4368, #4372, #4366: channel chips, the gift flag, who packed, the slip stamp.
@@ -790,6 +792,9 @@ describe('BenchParcelService (#2418)', () => {
           'invoicePrintedAt',
           'labelPrintedAt',
           'lines',
+          // #4340 - OpenLinker's own order id, so staff can open the order from the
+          // header. An internal id, not buyer data.
+          'orderId',
           'orderReference',
           'packedByUserId',
           // D12 (#3531) — notes flagged "Show to packer" only, read only.

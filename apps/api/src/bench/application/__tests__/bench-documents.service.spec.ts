@@ -293,6 +293,8 @@ describe('BenchDocumentsService - the label (#4333, #4334)', () => {
       providerShipmentId: 'p1',
       trackingNumber: 'T1',
       carrier: 'inpost',
+      connectionId: 'carrier-1',
+      paczkomatId: null,
       providerCode: null,
       errorMessage: null,
       failedAt: null,
@@ -314,7 +316,7 @@ describe('BenchDocumentsService - the label (#4333, #4334)', () => {
       { getLatestIssuedInvoiceForOrder: jest.fn().mockResolvedValue(null) } as unknown as IInvoiceService,
       {
         getAdapter: jest.fn().mockResolvedValue({
-          connection: { config: { autoDispatch: { enabled: opts.autoDispatch ?? false } } },
+          connection: { platformType: 'inpost', config: { autoDispatch: { enabled: opts.autoDispatch ?? false } } },
         }),
       } as unknown as IIntegrationsService,
       {
@@ -338,7 +340,14 @@ describe('BenchDocumentsService - the label (#4333, #4334)', () => {
   describe('pending', () => {
     it('should report a draft being bought as pending, never unavailable', async () => {
       const svc = build([shipment({ status: 'draft', providerShipmentId: null })]);
-      expect(await label(svc)).toEqual({ state: 'pending', phase: 'purchasing', carrier: 'inpost' });
+      expect(await label(svc)).toEqual({
+        state: 'pending',
+        phase: 'purchasing',
+        carrier: 'inpost',
+        carrierConnectionId: 'carrier-1',
+        carrierPlatformType: 'inpost',
+        pickupPoint: null,
+      });
     });
 
     it('should report a failed draft as unavailable', async () => {
