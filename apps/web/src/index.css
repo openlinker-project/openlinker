@@ -47804,10 +47804,14 @@ button.auto-more:focus-visible { outline: none; box-shadow: var(--shadow-focus);
 .bench-notes .bench-buyer-note--read { opacity: 0.75; }
 .bench-notes .bench-office-note__body { font-size: 13.5px; line-height: 1.45; }
 
+/* The leave prompt: a popover under the back button, no scrim (mock `.b7-leave`). */
+.bench-leave { position: fixed; top: 60px; left: 16px; z-index: 95; width: min(380px, calc(100% - 32px)); display: grid; gap: 10px; padding: 16px 18px; border-radius: 14px; background: var(--bg-surface-elevated); box-shadow: var(--elev-3); animation: bench-in 160ms cubic-bezier(0.22, 1, 0.36, 1); }
+.bench-leave h3 { margin: 0; font-size: 16px; }
+.bench-leave p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text-secondary); font-weight: 400; }
+.bench-leave span { display: flex; gap: 8px; }
+/* Every bench modal scrim covers the whole viewport, top bar included. */
 /* The bench confirmation box (the mockup's `.b7-dialog.b8-confirm`). */
 .bench-scrim--confirm { z-index: 90; }
-/* The mockup's confirm dialogs leave the top bar undimmed (its settings sheet and queue drawer dim it). */
-body:has(.bench-scrim--confirm .bench-dialog:not(.bench-set)) .shell-topbar { z-index: 100; }
 .bench-dialog { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; display: grid; gap: 12px; padding: 20px 22px; background: var(--bg-surface-elevated); border-radius: 16px; box-shadow: var(--elev-3); }
 .bench-dialog__foot { display: flex; justify-content: flex-end; }
 .bench-confirm-box { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; width: min(460px, calc(100vw - 32px)); max-width: 440px; }

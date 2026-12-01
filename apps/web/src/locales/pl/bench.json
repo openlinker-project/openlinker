@@ -67,7 +67,7 @@
   "leave": {
     "back": "Wróć do panelu",
     "backAria": "Wróć do panelu OpenLinkera",
-    "body": "Paczka {reference} zostaje otwarta. Spakowane {verified} z {total} szt. są zapisane i nic nie przepada. Wrócisz do niej z kolejki stanowiska.",
+    "body": "{parcel} zostaje otwarta. Spakowane {verified} z {total} szt. są zapisane i nic nie przepada. Wrócisz do niej z kolejki stanowiska.",
     "confirm": "Wyjdź do panelu",
     "stay": "Zostań",
     "title": "Wyjść ze stanowiska?"
@@ -75,6 +75,12 @@
   "page": {
     "lede": "Paczki skierowane na to stanowisko, od najpilniejszej. Zestawy rozpisane są na sztuki, które naprawdę kładziesz do pudełka.",
     "title": "Pakowanie"
+  },
+  "parcelRef": {
+    "forBuyer": "paczka dla {buyer}",
+    "forBuyerObject": "paczkę dla {buyer}",
+    "numbered": "paczka {ref}",
+    "numberedObject": "paczkę {ref}"
   },
   "parcel": {
     "activity": {
@@ -797,7 +803,7 @@
       },
       "tasks": "Twoje zadania",
       "titleGift": "Naklej etykietę, włóż list bez cen",
-      "toast": "Paczka {ref} jest gotowa.",
+      "toast": "{parcel} jest gotowa.",
       "toastUndo": "Cofnij",
       "understood": "Rozumiem",
       "undoDone": "Cofnij „gotowe”",
@@ -848,7 +854,7 @@
       "noneSub": "Zeskanuj numer zamówienia albo wybierz paczkę z listy.",
       "noneTitle": "Nie rozpoznano: {code}",
       "open": "Otwórz",
-      "openQ": "Otworzyć paczkę {ref}?",
+      "openQ": "Otworzyć {parcel}?",
       "title": "Nie masz otwartej paczki",
       "units": "{n} szt.",
       "waybillSub": "Paczkę do spakowania otwierasz numerem zamówienia albo z listy.",
@@ -865,7 +871,7 @@
         "p1": "Paczka trafi do wstrzymanych z powodem „Brak towaru”.",
         "p2": "{n} z {total} szt. zostają zapisane.",
         "p3": "Odstaw karton do wstrzymanych paczek. Dalej zdecyduje biuro.",
-        "title": "Wstrzymać paczkę {ref}?"
+        "title": "Wstrzymać {parcel}?"
       },
       "link": {
         "hold": "Nie możesz znaleźć produktu? Wstrzymaj paczkę",
@@ -1090,7 +1096,7 @@
       "bench": "Na tym stanowisku",
       "claimAction": "Przejmij tę paczkę",
       "claimFailed": "Nie udało się przejąć. Lista została odświeżona - spróbuj ponownie.",
-      "claimedRow": "Przejęta: {ref}. Jest teraz na liście \"Moje\".",
+      "claimedRow": "Przejęta: {parcel}. Jest teraz na liście \"Moje\".",
       "done": "Spakowane dziś",
       "doneNote": "To dziennik, a nie kolejka - niczego tu nie można otworzyć.",
       "hold": "Wstrzymane",
@@ -1105,7 +1111,7 @@
       "takeNextHeld": "To zadanie właśnie zostało wstrzymane. Spróbuj ponownie.",
       "takeNextLocked": "To zadanie jest już do kogoś przypisane. Wybierz inne.",
       "takeNextTaken": "Ktoś był szybszy. Spróbuj ponownie - może być więcej.",
-      "tookNext": "Wzięte następne zadanie: {ref} · {buyer}. Jest teraz na liście \"Moje\".",
+      "tookNext": "Wzięte następne zadanie: {parcel}. Jest teraz na liście \"Moje\".",
       "unassigned": "Nieprzypisane - każdy może to wziąć",
       "unlabelledBadge": "Spakowane · bez etykiety",
       "waitingOnCarrier": "Spakowane - czeka na przewoźnika"
