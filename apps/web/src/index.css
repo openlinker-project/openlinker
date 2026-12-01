@@ -1569,6 +1569,17 @@ html[data-theme='dark'] .dashboard-glow__orb--b {
   animation: none;
 }
 
+/* The layers are viewport-sized (the orb up to 58 x the larger viewport side),
+   so a permanent will-change keeps large compositor layers alive for a static
+   image on a 4K screen. Drop it once nothing moves: reduced motion, glow off,
+   or an orb whose two breaths have ended. Motion re-promotes a layer while it
+   animates. */
+:is(.dashboard-glow--still, .dashboard-glow--off)
+  :is(.dashboard-glow__lean, .dashboard-glow__drift, .dashboard-glow__orb),
+.dashboard-glow__orb--rested {
+  will-change: auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dashboard-glow__orb {
     animation: none;

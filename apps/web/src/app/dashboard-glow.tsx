@@ -127,6 +127,9 @@ function GlowOrb({
   breath: number;
   pointer: { x: MotionValue<number>; y: MotionValue<number> };
 }): ReactElement {
+  // The breath this orb finished; a page change bumps `breath`, remounts the
+  // orb and so starts it (and its will-change) again.
+  const [restedBreath, setRestedBreath] = useState<number | null>(null);
   const range = [-orb.lean, orb.lean];
   const x = useTransform(
     pointer.x,
@@ -150,7 +153,17 @@ function GlowOrb({
     >
       <motion.div className="dashboard-glow__drift" style={{ x, y }}>
         <div className="dashboard-glow__pos">
-          <div key={breath} className={`dashboard-glow__orb dashboard-glow__orb--${orb.key}`} />
+          <div
+            key={breath}
+            className={[
+              'dashboard-glow__orb',
+              `dashboard-glow__orb--${orb.key}`,
+              restedBreath === breath ? 'dashboard-glow__orb--rested' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            onAnimationEnd={() => setRestedBreath(breath)}
+          />
         </div>
       </motion.div>
     </motion.div>
