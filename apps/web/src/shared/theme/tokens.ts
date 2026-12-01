@@ -52,12 +52,16 @@ export const tokens = {
   'demo-banner-height': 'var(--demo-banner-height)',
 
   // ── Radii ───────────────────────────────────────────────────────
-  'radius-xs': 'var(--radius-xs)',
-  'radius-sm': 'var(--radius-sm)',
-  'radius-md': 'var(--radius-md)',
-  'radius-lg': 'var(--radius-lg)',
-  'radius-xl': 'var(--radius-xl)',
+  'radius-inner': 'var(--radius-inner)',
+  'radius-control': 'var(--radius-control)',
+  'radius-surface': 'var(--radius-surface)',
   'radius-pill': 'var(--radius-pill)',
+
+  // ── Control heights ─────────────────────────────────────────────
+  'control-h-xs': 'var(--control-h-xs)',
+  'control-h-sm': 'var(--control-h-sm)',
+  'control-h': 'var(--control-h)',
+  'control-h-lg': 'var(--control-h-lg)',
 
   // ── Shadows ─────────────────────────────────────────────────────
   'shadow-xs': 'var(--shadow-xs)',

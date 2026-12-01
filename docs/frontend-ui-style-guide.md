@@ -427,13 +427,18 @@ Use monospace for:
 
 Use the strict 4 px spacing scale via `var(--space-{n})` tokens (1=4 / 2=8 / 3=12 / 4=16 / 5=24 / 6=32 / 7=48 / 8=64). Avoid raw rem values where a token exists — keeps the grid honest at refactor time.
 
-Use restrained radii and avoid overly soft shapes. Canonical scale (#775):
+Radii come from one four-step scale, named by role. Pick the token by **what the element is**, never by how round it should look:
 
-- form controls + buttons: `var(--radius-md)` — 8 px
-- cards (KPI/metric, feedback-state, table container): `var(--radius-lg)` — 10 px
-- dialogs, toasts, dev-ui section surface: `var(--radius-xl)` — 14 px
-- pills, chips, channel-pill: `var(--radius-pill)` — 9999 px
-- status badges (mono+caps treatment): `var(--radius-sm)` — 6 px
+| Token | Value | Use for |
+|---|---|---|
+| `var(--radius-inner)` | 4 px | small parts inside a control: checkbox, kbd, swatch, chart mark, a focus ring hugging inline text |
+| `var(--radius-control)` | 6 px | anything clicked or typed into (button, input, select, chip, status badge, tab, menu item) and any box nested inside a card (callout, inline note, list row) |
+| `var(--radius-surface)` | 10 px | a standalone container: card, panel, table container, popover, dialog, drawer, toast, sheet |
+| `var(--radius-pill)` | 9999 px | only shapes round by nature: toggle track, progress bar, count bubble |
+
+`0`, `50%` (circles) and `inherit` stay legal. A part that paints its own background inside a rounded container (a table header band, a card footer) takes the container's radius on its outer corners or is clipped by the container; it never shows a square corner inside a round one. `scripts/check-css-radius.mjs` (in `pnpm check:invariants`) fails the build on any other `border-radius` value, so the scale cannot drift back.
+
+Control heights use one ladder on the 4 px grid: `var(--control-h-xs)` 24 / `var(--control-h-sm)` 28 / `var(--control-h)` 32 / `var(--control-h-lg)` 40. A button and the field beside it take the same step. Chips and status badges keep at least `2px var(--space-2)` of padding.
 
 Recommended defaults:
 
@@ -537,7 +542,7 @@ FE-002 expanded the primitive layer in `apps/web/src/shared/ui`. Every primitive
 ### Controls (unstyled wrappers over native HTML)
 
 - `Button` — tones: `primary` (signal orange + `--text-on-primary`), `secondary` (surface + border), `ghost`, `danger`. Sizes via `className="button--{xs|sm|md|lg}"` (24 / 28 / 32 / 38 px). Icon-only via `button--icon`. Trailing keyboard shortcut affordance via `<span className="button__shortcut">⌘K</span>`.
-- `Input` / `Textarea` / native `Select` — 32 px height, `var(--radius-md)`. Invalid state via `aria-invalid` or the `invalid` prop (mirrors danger-tone focus ring).
+- `Input` / `Textarea` / native `Select` — 32 px height (`var(--control-h)`), `var(--radius-control)`. Invalid state via `aria-invalid` or the `invalid` prop (mirrors danger-tone focus ring).
 - Native `<input type="checkbox|radio">` — styled via `accent-color: var(--accent-primary)`. The form-controls rule excludes non-text input types so checkboxes keep their native 14 px size.
 - `FormField` — label + control + description + error wiring (`aria-invalid`, `aria-describedby`). **Two contracts** (#2435): a single control element (`Input`, `Select`, `Textarea`, or a wrapper that forwards `id` / `aria-*` to the native element) is cloned with the wiring, as always. Anything else — a fragment, an array, several controls on one row, a conditional that can render `null` — is rendered as-is and nothing is cloned; the one control the label and error belong to takes its props from `useFormFieldControl()`, called in a child component and spread onto it. A control wrapped in a `div` alongside a sibling is NOT a single control (the `div` would receive the props), so use a fragment instead. `/dev/ui` → Primitives → Form controls shows both.
 - `RangeNumberInput` — a bounded whole number as a restyled range slider (4 px `--border-default` track, accent fill, 16 px thumb, `--shadow-focus` ring on the thumb) beside a 6.5 rem number box, kept in step both ways. Drag and keyboard snap to a zero-anchored `step` grid (native `step` stays 1); typed out-of-range / empty text shows an inline error and leaves the slider alone until blur / Enter clamps it. An optional `marker` draws a "suggested" tick on the track and tints the fill past it in the warning tone. 44 px tall below 768 px. Never put `.control` on the range itself.
@@ -555,7 +560,7 @@ FE-002 expanded the primitive layer in `apps/web/src/shared/ui`. Every primitive
 - `StatusBadge` — tones: `success` / `warning` / `error` / `info` / `review` / `neutral`. Dot + text; never color alone.
 - `MetricCard` — label + value + hint + optional sparkline. Severity-tinted via `--kpi--error` / `--kpi--warning` modifiers when the metric carries operational alarm.
 - `KeyValueList` — definition list with `120px auto` grid, monospace values where appropriate, inline copy-to-clipboard buttons on hover.
-- `DetailSection` (#3096) — one card on a detail page: `--border-default`, `--radius-lg`, `--shadow-xs`, `--bg-surface`, 20 × 24 px inset, and a 12 px / 700 uppercase `--text-muted` title. `tone="hero"` (22 × 24 px) and `tone="actions"` (18 × 24 px) are the mockups' other two insets. Carries no outer margin — the parent stack's `gap` spaces the cards. Distinct from the order page's older unboxed `.detail-section` wrapper.
+- `DetailSection` (#3096) — one card on a detail page: `--border-default`, `--radius-surface`, `--shadow-xs`, `--bg-surface`, 20 × 24 px inset, and a 12 px / 700 uppercase `--text-muted` title. `tone="hero"` (22 × 24 px) and `tone="actions"` (18 × 24 px) are the mockups' other two insets. Carries no outer margin — the parent stack's `gap` spaces the cards. Distinct from the order page's older unboxed `.detail-section` wrapper.
 - `KpiGrid` + `KpiCard density="compact"` (#3096) — a wrapping row of KPI cards on grid tracks (`repeat(auto-fit, minmax(160px, 1fr))`) at the mockups' metric-card scale (16 px inset, 28 px value), for operational boards; the default density stays the Insights headline scale.
 - `AccessDeniedState` / `QueryErrorState` (#3096) — a 403 renders as a fact about the session's role, `role="status"`, with no Retry; `QueryErrorState` picks it, a not-found or the ordinary error-with-Retry from one failed read.
 - `Alert density="compact"` (#3096) — the mockups' in-card banner (`.hold-banner`): 8 px radius, 13 × 15 px inset, no inset rule, a 14 px title in the tone's own ink. For a notice that sits inside a card.
@@ -870,7 +875,7 @@ Registered selection-row surfaces:
 | `.offer-product-picker__prow-main` / `__vrow` (#1754/#1779) | auto, ≥ 44 px | thumbnail + two text lines; checkbox tap target |
 | `.category-search-results__item` (#2075) | `min-height: 44px` | category name + its root→leaf breadcrumb + a Select action, in the category pickers' search results |
 
-The category-search row takes the same `≥ 44 px` tap-target floor and, below 767 px, **stacks** (`flex-direction: column`) rather than truncating: the breadcrumb is the only thing that makes a hit from an unvisited branch intelligible, so squeezing it to keep one line would defeat the row's purpose. It shares `var(--radius-sm)` with `.bulk-editor__catpick-item`, the drill-down row it swaps places with in the same modal slot.
+The category-search row takes the same `≥ 44 px` tap-target floor and, below 767 px, **stacks** (`flex-direction: column`) rather than truncating: the breadcrumb is the only thing that makes a hit from an unvisited branch intelligible, so squeezing it to keep one line would defeat the row's purpose. It shares `var(--radius-control)` with `.bulk-editor__catpick-item`, the drill-down row it swaps places with in the same modal slot.
 
 ### Saved views styling (#4241)
 

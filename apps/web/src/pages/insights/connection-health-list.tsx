@@ -160,7 +160,7 @@ export function ConnectionHealthList({
       header: copy.columns.connection,
       sortable: true,
       accessor: (row) => row.connection.name,
-      width: '44%',
+      width: '38%',
       cell: (row) => (
         <span className="conn-health__name">
           <ConnectionChip
@@ -182,7 +182,7 @@ export function ConnectionHealthList({
       header: copy.columns.platform,
       sortable: true,
       accessor: labelOf,
-      width: '18%',
+      width: '16%',
       hideBelow: 768,
       cell: (row) => <span className="conn-health__platform">{labelOf(row)}</span>,
     },
@@ -191,7 +191,7 @@ export function ConnectionHealthList({
       header: copy.columns.status,
       sortable: true,
       accessor: statusOf,
-      width: '18%',
+      width: '22%',
       cell: (row) => (
         <StatusBadge tone={STATUS_TONE[row.connection.status]} withDot compact>
           {statusOf(row)}
@@ -204,7 +204,7 @@ export function ConnectionHealthList({
       sortable: true,
       align: 'right',
       accessor: (row) => row.deadJobCount,
-      width: '20%',
+      width: '24%',
       cell: (row) =>
         row.deadJobCount > 0 ? (
           <Link
@@ -304,7 +304,7 @@ export function ConnectionHealthList({
         rowKey={(row) => row.connection.id}
         key={`${tab ?? 'all'}:${pageOffset}:${sort[0]?.id ?? ''}${sort[0]?.desc ? '-' : '+'}`}
         rowClassName={(row) =>
-          `conn-health__row conn-health__row--${bucketOf(row)} bounded-table__row bounded-table__row--${ROW_TONE[bucketOf(row)]}`
+          `bounded-table__row bounded-table__row--${ROW_TONE[bucketOf(row)]}`
         }
         manualSorting
         sort={sort}
