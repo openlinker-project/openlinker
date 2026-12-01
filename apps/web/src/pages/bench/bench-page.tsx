@@ -65,7 +65,8 @@ import {
 } from '../../features/bench';
 import { useMessages } from '../../shared/i18n';
 import { vt } from '../../features/bench/lib/bench-view-transition';
-import { AccessGate } from '../../shared/ui/access-gate';
+import { usePermission } from '../../shared/auth/use-permission';
+import { useSession } from '../../shared/auth/use-session';
 
 const RAIL_STORAGE_KEY = 'ol.bench.queueRail';
 
@@ -102,24 +103,26 @@ function useQueueRail(): readonly [boolean, () => void] {
 }
 
 /**
- * The route (#4360). A viewer is told plainly the bench is not for them: no bench read is made,
- * so no queue, parcel or presence request leaves this page for them.
+ * The route (#4360). A signed-in session without `bench:write` (a viewer) is told plainly the bench
+ * is not for it, and no bench read is made for it. A SIGNED-OUT session is not refused: the idle
+ * lock clears the session on purpose and `BenchSurface` (inside the station) renders the bench's
+ * own sign-in over a concealed body, so turning it away here would replace the lock screen with a
+ * dead end and unmount a half-verified parcel.
  */
-export function BenchPage(): ReactElement {
+export function BenchPage(): ReactElement | null {
   const copy = useMessages('bench').stage.noAccess;
-  return (
-    <AccessGate
-      require="bench:write"
-      fallback={
-        <main className="bench-noaccess" data-testid="bench-no-access">
-          <h1>{copy.title}</h1>
-          <p>{copy.body}</p>
-        </main>
-      }
-    >
-      <BenchStation />
-    </AccessGate>
-  );
+  const { session, isReady } = useSession();
+  const allowed = usePermission('bench:write');
+  if (!isReady) return null;
+  if (session.status === 'authenticated' && !allowed) {
+    return (
+      <main className="bench-noaccess" data-testid="bench-no-access">
+        <h1>{copy.title}</h1>
+        <p>{copy.body}</p>
+      </main>
+    );
+  }
+  return <BenchStation />;
 }
 
 function BenchStation(): ReactElement {

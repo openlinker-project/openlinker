@@ -16,6 +16,8 @@ import {
   createMockApiClient,
   renderWithProviders,
 } from '../../test/test-utils';
+import { createNoopSessionAdapter } from '../../shared/auth/noop-session-adapter';
+
 import { BenchPage } from './bench-page';
 
 function stubWidth(width: number): void {
@@ -130,5 +132,15 @@ describe('BenchPage access (#4360)', () => {
     expect(await screen.findByTestId('bench-no-access')).toBeInTheDocument();
     expect(screen.getByText(/packers, operators and administrators/i)).toBeInTheDocument();
     expect(listWork).not.toHaveBeenCalled();
+  });
+
+  it('should show the bench sign-in, not a refusal, when the session is signed out', async () => {
+    renderWithProviders(<BenchPage />, {
+      apiClient: createMockApiClient(),
+      sessionAdapter: createNoopSessionAdapter(),
+    });
+
+    expect(await screen.findByTestId('bench-locked')).toBeInTheDocument();
+    expect(screen.queryByTestId('bench-no-access')).not.toBeInTheDocument();
   });
 });
