@@ -75,7 +75,9 @@ import { toBenchSalesDocumentCardInput } from '../lib/to-sales-document-card-inp
 import { toBenchLabelCardInput } from '../lib/to-label-card-input';
 import { printBlob } from '../lib/bench-print';
 import { describeBenchDocumentCard, type BenchDocumentCard } from '../lib/bench-sales-document';
-import { useBenchChangeSize } from '../hooks/bench-open-box-context';
+import { useBenchChangeSize, useBenchReplaceVoid, useBenchStageAnswer } from '../hooks/bench-open-box-context';
+import { makeAnswer } from '../lib/bench-answer';
+import { playScanSound } from '../lib/bench-scan-sound';
 import { BenchChangeParcelDialog } from './bench-change-parcel-dialog';
 
 export interface BenchDocumentsPanelProps {
@@ -107,7 +109,19 @@ export function BenchDocumentsPanel({
   const [labelPrinted, setLabelPrinted] = useState(false);
   const apiClient = useApiClient();
   const documents = useBenchDocumentsQuery(workId);
-  const [printError, setPrintError] = useState<string | null>(null);
+  const answerCopy = benchMessages.stage.answer;
+  const [, setStageAnswer] = useBenchStageAnswer();
+  const [, setReplaceVoid] = useBenchReplaceVoid();
+  // A print that did not happen is said in the stage's answer row, like every other answer.
+  const setPrintError = (message: string | null): void => {
+    if (message === null) return;
+    playScanSound('failed');
+    setStageAnswer(
+      message === copy.documents.printFailed
+        ? makeAnswer('warn', 'Printer', answerCopy.printFailedTitle, answerCopy.printFailedSub)
+        : makeAnswer('warn', 'Printer', message)
+    );
+  };
   // #3655 - Change size. `voidNotice` outlives the dialog and the label card:
   // after `cancelled-not-replaced` there is no card to hang it on.
   const [changeSizeOpen, setChangeSizeOpen] = useState(false);
@@ -124,7 +138,9 @@ export function BenchDocumentsPanel({
   // all, so the capability is advertised (#1615).
   const demoMode = useDemoMode();
   const write = useWriteAccess('bench:write', demoMode);
+  // On a closed box the stage's own label slot says it (the mock keeps the card quiet).
   const voidNotice =
+    !closed &&
     documents.data?.label.state !== 'voided' && replaceOutcome?.outcome === 'cancelled-not-replaced'
       ? replaceOutcome.voidState === 'confirmed'
         ? { title: copy.changeSize.voidTitle, body: copy.changeSize.voidBody }
@@ -192,7 +208,6 @@ export function BenchDocumentsPanel({
     download: (id: string) => Promise<Blob>,
     onConflict: string = copy.documents.printFailed
   ): void => {
-    setPrintError(null);
     void download(workId)
       .then((blob) => {
         if (!printBlob(blob)) setPrintError(copy.documents.printFailed);
@@ -217,7 +232,6 @@ export function BenchDocumentsPanel({
     print((id) => apiClient.bench.downloadReceipt(id));
   };
   const printLabel = (onFailure?: () => void): void => {
-    setPrintError(null);
     if (label.shipmentId === null) {
       setPrintError(copy.documents.printFailed);
       return;
@@ -239,8 +253,6 @@ export function BenchDocumentsPanel({
 
   return (
     <section className="bench-documents" data-testid="bench-documents">
-      {printError === null ? null : <Alert tone="warning">{printError}</Alert>}
-
       {/* Never a success state: the old label is void (or, in doubt, may be)
           and nothing replaced it. */}
       {voidNotice === null ? null : (
@@ -257,13 +269,6 @@ export function BenchDocumentsPanel({
           </Button>
         </Alert>
       )}
-      {replaceOutcome?.outcome === 'replaced' ? (
-        <Alert tone="success" data-testid="bench-label-replaced">
-          {replaceOutcome.keptTemplate === null
-            ? copy.changeSize.replacedNotice
-            : interpolate(copy.changeSize.replacedKeptSizeNotice, { template: replaceOutcome.keptTemplate })}
-        </Alert>
-      ) : null}
 
       {/* The mockup's `.docs`: the two papers side by side as cards, so a
           packer sees at a glance that one goes IN the box and one goes ON it.
@@ -365,6 +370,27 @@ export function BenchDocumentsPanel({
         onResolved={(result) => {
           setChangeSizeOpen(false);
           setReplaceOutcome(result);
+          setReplaceVoid(
+            result.outcome === 'cancelled-not-replaced'
+              ? result.voidState === 'confirmed'
+                ? 'confirmed'
+                : 'in-doubt'
+              : null
+          );
+          if (result.outcome === 'replaced') {
+            setStageAnswer(
+              makeAnswer(
+                'info',
+                'Label',
+                result.keptTemplate === null
+                  ? copy.changeSize.replacedNotice
+                  : interpolate(copy.changeSize.replacedKeptSizeNotice, { template: result.keptTemplate }),
+                copy.changeSize.replacedSub
+              )
+            );
+          } else {
+            playScanSound('failed');
+          }
         }}
       />
 

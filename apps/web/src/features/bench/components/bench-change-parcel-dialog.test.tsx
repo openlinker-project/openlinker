@@ -10,6 +10,7 @@
  */
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -19,7 +20,15 @@ import {
 } from '../../../test/test-utils';
 import type { BenchLabelReplaceResult } from '../api/bench-parcel.types';
 import { cmToMm, kgToGrams, toReplaceInput } from '../lib/bench-label-replace';
+import { BenchOpenBoxProvider, useBenchStageAnswer } from '../hooks/bench-open-box-context';
+import { BenchAnswerRow } from './bench-answer-row';
 import { BenchDocumentsPanel } from './bench-documents';
+
+// The replace is answered in the stage's answer row, so the panel is mounted beside one.
+function StageAnswerProbe(): ReactElement {
+  const [answer] = useBenchStageAnswer();
+  return <BenchAnswerRow answer={answer} pending={0} />;
+}
 
 const REPLACED: BenchLabelReplaceResult = {
   outcome: 'replaced',
@@ -89,13 +98,19 @@ function mount(
     },
     system: { getConfig: vi.fn().mockResolvedValue({ demoMode: options.demoMode ?? false }) },
   });
-  renderWithProviders(<BenchDocumentsPanel workId="w-1" unitsPacked={2} closed={false} />, {
-    apiClient,
-    sessionAdapter: createAuthenticatedSessionAdapter({
-      ...PACKER,
-      permissions: (options.permissions ?? ['bench:write']) as never,
-    }),
-  });
+  renderWithProviders(
+    <BenchOpenBoxProvider>
+      <BenchDocumentsPanel workId="w-1" unitsPacked={2} closed={false} />
+      <StageAnswerProbe />
+    </BenchOpenBoxProvider>,
+    {
+      apiClient,
+      sessionAdapter: createAuthenticatedSessionAdapter({
+        ...PACKER,
+        permissions: (options.permissions ?? ['bench:write']) as never,
+      }),
+    }
+  );
   return { replaceLabel, getDocuments };
 }
 
@@ -162,7 +177,7 @@ describe('Change size (#3655)', () => {
         weightGrams: 1250,
       });
     });
-    expect(await screen.findByTestId('bench-label-replaced')).toBeInTheDocument();
+    expect(await screen.findByTestId('bench-answer')).toBeInTheDocument();
     await waitFor(() => {
       expect(getDocuments.mock.calls.length).toBeGreaterThan(1);
     });
@@ -232,7 +247,7 @@ describe('Change size (#3655)', () => {
     expect(await screen.findByTestId('bench-change-size-refusal')).toHaveTextContent(text);
     expect(screen.getByTestId('bench-change-size-refusal')).toHaveTextContent(/current label stays/i);
     expect(screen.queryByTestId('bench-label-void')).toBeNull();
-    expect(screen.queryByTestId('bench-label-replaced')).toBeNull();
+    expect(screen.queryByTestId('bench-answer')).toBeNull();
     expect(getDocuments).toHaveBeenCalledTimes(1);
   });
 
@@ -252,7 +267,7 @@ describe('Change size (#3655)', () => {
     const warning = await screen.findByTestId('bench-label-void');
     expect(warning).toHaveTextContent(/old label is void/i);
     expect(warning).toHaveTextContent(/office/i);
-    expect(screen.queryByTestId('bench-label-replaced')).toBeNull();
+    expect(screen.queryByTestId('bench-answer')).toBeNull();
   });
 
   it('should say the old label may be void and not to use it when the void is in doubt', async () => {
@@ -276,7 +291,7 @@ describe('Change size (#3655)', () => {
     expect(
       within(screen.getByTestId('label-card-bench')).queryByRole('button', { name: 'Print' }),
     ).toBeNull();
-    expect(screen.queryByTestId('bench-label-replaced')).toBeNull();
+    expect(screen.queryByTestId('bench-answer')).toBeNull();
   });
 
   it('should never claim nothing was cancelled when the request fails, and refetch the card', async () => {
@@ -300,7 +315,7 @@ describe('Change size (#3655)', () => {
     await user.type(screen.getByLabelText(/weight \(kg\)/i), '2');
     await submit(user);
 
-    expect(await screen.findByTestId('bench-label-replaced')).toHaveTextContent(/size small/i);
+    expect(await screen.findByTestId('bench-answer')).toHaveTextContent(/size small/i);
   });
 
   it('should show the control locked, not hidden, to a demo viewer without bench:write', async () => {
@@ -327,7 +342,7 @@ describe('Change size (#3655)', () => {
     });
     expect(screen.getByRole('button', { name: /buying a new label/i })).toBeDisabled();
     resolve(REPLACED);
-    await screen.findByTestId('bench-label-replaced');
+    await screen.findByTestId('bench-answer');
     expect(replaceLabel).toHaveBeenCalledTimes(1);
   });
 

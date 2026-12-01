@@ -29,7 +29,11 @@ import { BenchConfirm } from './bench-confirm';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import type { BenchParcel } from '../api/bench-parcel.types';
 import { benchQueryKeys } from '../api/bench-work.query-keys';
-import { useBenchChangeSize } from '../hooks/bench-open-box-context';
+import { useBenchChangeSize, useBenchReplaceVoid, useBenchStageAnswer } from '../hooks/bench-open-box-context';
+import { useBenchKeymap } from '../hooks/use-bench-keymap';
+import { makeAnswer } from '../lib/bench-answer';
+import { playScanSound } from '../lib/bench-scan-sound';
+import { BenchAnswerRow } from './bench-answer-row';
 import { useBenchDocumentsQuery } from '../hooks/use-bench-documents-query';
 import { printBlob } from '../lib/bench-print';
 import { useBenchSettings } from '../lib/bench-settings';
@@ -80,6 +84,7 @@ export function BenchClosed({
   onCompleted,
 }: BenchClosedProps): ReactElement {
   const copy = useMessages('bench').stage.closed;
+  const answerCopy = useMessages('bench').stage.answer;
   const documents = useBenchDocumentsQuery(workId).data;
   const [voidAcknowledged, setVoidAcknowledged] = useState(false);
   const [confirmReopen, setConfirmReopen] = useState(false);
@@ -91,6 +96,16 @@ export function BenchClosed({
   const apiClient = useApiClient();
   const queryClient = useQueryClient();
   const changeSize = useBenchChangeSize();
+  const [stageAnswer, setStageAnswer] = useBenchStageAnswer();
+  // The answer belongs to this box: it must not outlive it.
+  const [replaceVoid, setReplaceVoid] = useBenchReplaceVoid();
+  useEffect(
+    () => () => {
+      setStageAnswer(null);
+      setReplaceVoid(null);
+    },
+    [setStageAnswer, setReplaceVoid]
+  );
   const label = documents?.label;
   const card = documents === undefined ? null : describeBenchDocumentCard(documents);
   const completed = parcel.completedAt !== null;
@@ -99,7 +114,9 @@ export function BenchClosed({
     card?.kind === 'receipt-made' ? (card.platformType ?? undefined) : (salesDoc?.platformType ?? undefined)
   );
 
-  const voided = label?.state === 'voided';
+  const voided = label?.state === 'voided' || replaceVoid !== null;
+  const voidState = replaceVoid ?? label?.voidState;
+  const labelLive = label?.state === 'ready' && replaceVoid === null;
   const closedAt =
     parcel.closedAt === null
       ? ''
@@ -110,7 +127,7 @@ export function BenchClosed({
   const title = completed
     ? copy.done
     : voided
-      ? label.voidState === 'confirmed'
+      ? voidState === 'confirmed'
         ? copy.voidConfirmed
         : copy.voidDoubt
       : label?.state === 'unavailable'
@@ -130,7 +147,7 @@ export function BenchClosed({
   const labelWord =
     label === undefined
       ? ''
-      : label.state === 'ready'
+      : labelLive
         ? copy.labelReadyWord
         : label.state === 'pending'
           ? copy.labelPending
@@ -139,17 +156,24 @@ export function BenchClosed({
             : label.state === 'unavailable'
               ? copy.labelFailed
               : copy.labelNone;
+  const printFailed = (): void => {
+    playScanSound('failed');
+    setStageAnswer(makeAnswer('warn', 'Printer', answerCopy.printFailedTitle, answerCopy.printFailedSub));
+  };
   const printFlow = (
     key: 'label' | 'doc' | 'slip',
     download: (id: string) => Promise<Blob>
   ): void => {
     void download(workId)
       .then((blob) => {
-        if (!printBlob(blob)) return;
+        if (!printBlob(blob)) {
+          printFailed();
+          return;
+        }
         setSent((s) => ({ ...s, [key]: true }));
         void queryClient.invalidateQueries({ queryKey: benchQueryKeys.parcel(workId) });
       })
-      .catch(() => undefined);
+      .catch(printFailed);
   };
   const printAction = (
     key: 'label' | 'doc' | 'slip',
@@ -174,10 +198,10 @@ export function BenchClosed({
     );
   };
   const labelPrinted = sent.label || parcel.labelPrintedAt !== null;
-  const labelPreview = useBenchLabelPreviewQuery(workId, label?.state === 'ready');
+  const labelPreview = useBenchLabelPreviewQuery(workId, labelLive);
   const labelChipName = label?.carrier ?? parcel.route?.processorName ?? null;
   const showSizeLink =
-    canWrite && !completed && (label?.state === 'ready' || label?.state === 'pending') && label.shipmentId !== null;
+    canWrite && !completed && (labelLive || label?.state === 'pending') && label.shipmentId !== null;
   const docChip = (
     platformType: string | null
   ): ReactNode =>
@@ -191,7 +215,7 @@ export function BenchClosed({
   const autoDone = useRef({ label: false, doc: false, slip: false });
   useEffect(() => {
     if (completed || documents === undefined || !canWrite) return;
-    if (settings.autoPrint.label && label?.state === 'ready' && !labelPrinted && !autoDone.current.label) {
+    if (settings.autoPrint.label && labelLive && !labelPrinted && !autoDone.current.label) {
       autoDone.current.label = true;
       printFlow('label', (id) => apiClient.bench.downloadLabel(id));
     }
@@ -224,6 +248,33 @@ export function BenchClosed({
     }
     // printFlow and the derived flags change identity every render; the refs above make a repeat harmless.
   }, [settings, documents, completed, canWrite, labelPrinted]);
+
+  // P prints every paper still to print (the mock's "print all").
+  useBenchKeymap(
+    {
+      p: () => {
+        if (labelLive && !labelPrinted) {
+          printFlow('label', (id) => apiClient.bench.downloadLabel(id));
+        }
+        if (gift) {
+          if (documents?.slip?.state === 'ready' && !(sent.slip || parcel.slipPrintedAt != null)) {
+            printFlow('slip', (id) => apiClient.bench.downloadPackingSlip(id));
+          }
+        } else if (
+          (card?.kind === 'invoice-ready' || (card?.kind === 'receipt-made' && card.handover === 'document')) &&
+          !(sent.doc || parcel.invoicePrintedAt !== null)
+        ) {
+          printFlow(
+            'doc',
+            card.kind === 'invoice-ready'
+              ? (id) => apiClient.bench.downloadInvoice(id)
+              : (id) => apiClient.bench.downloadReceipt(id)
+          );
+        }
+      },
+    },
+    canWrite && !completed
+  );
 
   const documentRow = ((): ReactElement => {
     if (card === null) {
@@ -349,7 +400,7 @@ export function BenchClosed({
               </small>
             </div>
           ) : null}
-          {label?.state === 'ready' ? (
+          {labelLive ? (
             <button
               type="button"
               className={`bench-labbtn${labelPrinted ? ' is-printed' : ''}`}
@@ -425,11 +476,11 @@ export function BenchClosed({
             <li>
               <Dot tone={label?.state !== 'ready' ? 'warn' : labelPrinted ? 'ok' : 'wait'} />
               {copy.labelRow}
-              {label?.state === 'ready' && labelChipName !== null ? (
+              {labelLive && labelChipName !== null ? (
                 <PlatformChip platform={null} name={labelChipName} />
               ) : null}
               <span className="bench-list__r">
-                {label?.state === 'ready'
+                {labelLive
                   ? printAction('label', (id) => apiClient.bench.downloadLabel(id))
                   : label?.state === 'none' && shopLabel
                     ? copy.labelNoneShop
@@ -510,6 +561,8 @@ export function BenchClosed({
         </div>
       ) : null}
       {reopenNotice === null ? null : <Alert tone="warning">{reopenNotice}</Alert>}
+
+      <BenchAnswerRow answer={stageAnswer} pending={0} />
 
       <BenchConfirm
         open={confirmReopen}

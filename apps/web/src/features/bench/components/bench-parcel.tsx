@@ -91,6 +91,7 @@ import { useBenchParcelQuery } from '../hooks/use-bench-parcel-query';
 import {
   useBenchOpenBoxPublisher,
   useBenchParcelClosedPublisher,
+  useBenchStageAnswer,
 } from '../hooks/bench-open-box-context';
 import { useBenchLayout, useBenchStationLayout } from '../hooks/use-bench-layout';
 import { useBenchKeymap } from '../hooks/use-bench-keymap';
@@ -234,6 +235,7 @@ export function BenchParcelView({
   const stageCopy = useMessages('bench').stage;
   // The scan answer, the scanner's last read and the last three codes (#4348, #4349).
   const [answer, setAnswer] = useState<BenchAnswer | null>(null);
+  const [stageAnswer] = useBenchStageAnswer();
   const [scannerSeen, setScannerSeen] = useState<string | null>(null);
   const [tape, setTape] = useState<readonly string[]>([]);
   const fieldRef = useRef<HTMLInputElement | null>(null);
@@ -1006,7 +1008,7 @@ export function BenchParcelView({
             </>
           }
         >
-          <BenchAnswerRow answer={answer} pending={totalInFlight} />
+          <BenchAnswerRow answer={stageAnswer !== null && (answer === null || stageAnswer.key > answer.key) ? stageAnswer : answer} pending={totalInFlight} />
           <BenchScanLine
             inputRef={fieldRef}
             onSubmit={(value, typed) => {
