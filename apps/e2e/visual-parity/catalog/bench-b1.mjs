@@ -88,16 +88,17 @@ const flowScene = (r, { policyOver = {}, closed = true } = {}) => {
   f['POST /bench/work/1/reopen'] = () => { state = { ...state, closedAt: null, version: state.version + 1, lines: state.lines.map((l, i, a) => (i === a.length - 1 ? { ...l, verifiedQuantity: l.requiredQuantity - 1 } : l)) }; return { outcome: 'reopened', reason: null, parcel: state }; };
   return f;
 };
-const clickBtn = (name) => async (p) => { await p.getByRole('button', { name }).first().click({ force: true }); await p.waitForTimeout(900); };
+const clickBtn = (name) => async (p) => { await p.getByRole('button', { name }).first().click({ force: true }); await p.mouse.move(700, 880); await p.waitForTimeout(900); };
 const clickMock = (name) => async (m) => { await m.getByRole('button', { name }).first().click({ force: true }); await m.waitForTimeout(1200); };
 const mockClose = async (m) => { await m.waitForTimeout(500); await m.evaluate(() => window.__sim({ close: true })); await m.waitForTimeout(2600); };
 // railMask: the mock's box rail paints ABOVE the scrim of its "before you mark it as done" dialog (a stacking slip in the mock, the
-// dialog is meant to dim the whole screen), so the mock's scrim is lifted above it for those entries.
-const flow = (id, title, { co, policyOver, mockSteps = [], appSteps = [], closed = true, settle = 1500, railMask = false }) => entry({ id, title, ...(railMask ? { mockCss: '.b6-demo-link{display:none!important}.b7-scrim{z-index:99999!important}' } : {}),
+// dialog is meant to dim the whole screen), so the closed stage (which holds the scrim) is lifted above the rail for those entries.
+const flow = (id, title, { co, policyOver, mockSteps = [], appSteps = [], closed = true, settle = 1500, railMask = false }) => entry({ id, title, ...(railMask ? { mockCss: '.b6-demo-link{display:none!important}.b6-closed{position:relative!important;z-index:60!important}' } : {}),
   mock: { sc: 'std', ...(co ? { co: CO(co) } : {}), steps: async (m) => { if (closed) await mockClose(m); for (const st of mockSteps) await st(m); await m.waitForTimeout(settle); } },
   app: { route: '/bench', fixtures: (r) => flowScene(r, { policyOver, closed }), steps: async (p) => { await openRow()(p); for (const st of appSteps) await st(p); await p.waitForTimeout(settle); } } });
 const flowOpen = (id, title, { mock, app }) => entry({ id, title, mock: { sc: 'std', steps: async (m, r) => { await mock(m, r); } },
   app: { route: '/bench', fixtures: (r) => scene(r), steps: async (p, r) => { await openRow()(p); await app(p, r); } } });
+const coverRail = async (pg) => { await pg.evaluate(() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;z-index:2147483647;top:44px;right:0;bottom:0;width:372px;background:#777'; document.body.appendChild(d); }); await pg.waitForTimeout(200); };
 const DONE = /^Oznacz jako gotowe(?! mimo)/;
 const ANYWAY = /Oznacz jako gotowe mimo to/;
 
@@ -134,7 +135,9 @@ export default [
   flow('b1-flow-done-nextMine', 'Done: next of my parcels opens, with the toast', { co: { afterDone: 'nextMine' }, policyOver: { afterDone: 'nextMine' }, mockSteps: [clickMock(DONE), clickMock(ANYWAY)], appSteps: [clickBtn(DONE), clickBtn(ANYWAY)], settle: 4500 , railMask: true }),
   flow('b1-flow-done-nextFree', 'Done: next free parcel is claimed and opens, with the toast', { co: { afterDone: 'nextFree' }, policyOver: { afterDone: 'nextFree' }, mockSteps: [clickMock(DONE), clickMock(ANYWAY)], appSteps: [clickBtn(DONE), clickBtn(ANYWAY)], settle: 4500 , railMask: true }),
   // ---- done-confirm "mimo to": the print check interrupts "done", the label is not printed yet
-  flow('b1-flow-done-confirm', 'Done asks first: label not printed', { mockSteps: [clickMock(DONE)], appSteps: [clickBtn(DONE)] , railMask: true }),
+  // The mock's box rail paints above this dialog's scrim (its own stacking slip); a flat cover over the rail column on both sides
+  // keeps that region out of the comparison.
+  flow('b1-flow-done-confirm', 'Done asks first: label not printed', { mockSteps: [clickMock(DONE), coverRail], appSteps: [clickBtn(DONE), coverRail], railMask: true }),
   // ---- reopen and shelf confirms
   flow('b1-flow-reopen-confirm', 'Reopen asks first', { mockSteps: [clickMock(/Otwórz ponownie/)], appSteps: [clickBtn(/Otwórz ponownie/)] }),
   flow('b1-flow-shelf-hold', 'Missing product: hold the parcel (confirm)', { closed: false, mockSteps: [clickMock(/Nie możesz znaleźć produktu/)], appSteps: [clickBtn(/Nie możesz znaleźć produktu/)] }),
