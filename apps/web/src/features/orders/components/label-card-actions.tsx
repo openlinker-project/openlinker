@@ -29,7 +29,14 @@ import {
 } from '../../shipments';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { printBlob } from '../../../shared/lib/print-blob';
-import { CardActions, type CardAction, type CardOverflowAction } from '../../../shared/ui';
+import {
+  CardActions,
+  LabelTagIcon,
+  PrinterIcon,
+  TruckIcon,
+  type CardAction,
+  type CardOverflowAction,
+} from '../../../shared/ui';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { useToast } from '../../../shared/ui/toast-provider';
 import {
@@ -145,19 +152,29 @@ export function LabelCardActions(props: LabelCardActionsProps): ReactElement | n
           key: action.id,
           label: copy[action.id],
           tone,
+          // The mock draws the label glyph on the first generate only; a retry
+          // after a failure carries the words alone.
+          icon: action.id === 'generate' ? <LabelTagIcon size={14} /> : undefined,
           onClick: props.onGenerateLabelClick,
           disabledReason:
             generateBlock === null ? undefined : generateLabelBlockReason(generateBlock, ordersCopy),
         });
         break;
       case 'print':
-        actions.push({ key: action.id, label: copy.print, tone, onClick: print });
+        actions.push({
+          key: action.id,
+          label: copy.print,
+          tone,
+          icon: <PrinterIcon size={14} />,
+          onClick: print,
+        });
         break;
       case 'markHandedOver':
         actions.push({
           key: action.id,
           label: copy.markHandedOver,
           tone,
+          icon: <TruckIcon size={14} />,
           onClick: () => {
             setConfirm('handed');
           },
@@ -169,6 +186,7 @@ export function LabelCardActions(props: LabelCardActionsProps): ReactElement | n
           key: action.id,
           label: labelDownload.isDownloading ? copy.downloading : copy.downloadShort,
           tone,
+          icon: <PrinterIcon size={14} />,
           onClick: download,
           disabledReason:
             shipment?.labelPdfRef == null ? ordersCopy.downloadUnavailable : undefined,
