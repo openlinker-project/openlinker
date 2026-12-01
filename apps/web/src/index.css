@@ -30103,7 +30103,7 @@ legend.analytics-settings-dialog__label {
 .auto-menu { min-width: 200px; }
 @media (prefers-reduced-motion: reduce) { .auto-sk::after { animation: none; } }
 
-.auto-page { display: grid; gap: 28px; align-content: start; max-width: 1180px; }
+.auto-page { display: grid; gap: 28px; align-content: start; }
 .auto-page a { color: inherit; }
 .auto-page__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 0 0 18px; }
 .auto-page__head h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.01em; }
