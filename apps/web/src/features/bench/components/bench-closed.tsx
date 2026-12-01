@@ -27,7 +27,7 @@ import { useBenchLabelPreviewQuery } from '../hooks/use-bench-label-preview-quer
 import { toNoticeRows } from '../lib/bench-notice-rows';
 import { Alert } from '../../../shared/ui/alert';
 import { BenchConfirm } from './bench-confirm';
-import { interpolate, useMessages } from '../../../shared/i18n';
+import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
 import type { BenchParcel } from '../api/bench-parcel.types';
 import { benchQueryKeys } from '../api/bench-work.query-keys';
 import { useBenchChangeSize, useBenchReplaceVoid, useBenchStageAnswer } from '../hooks/bench-open-box-context';
@@ -88,6 +88,7 @@ export function BenchClosed({
   onBack,
   onOpenParcel,
 }: BenchClosedProps): ReactElement {
+  const plural = usePlural();
   const copy = useMessages('bench').stage.closed;
   const answerCopy = useMessages('bench').stage.answer;
   const documents = useBenchDocumentsQuery(workId).data;
@@ -386,8 +387,8 @@ export function BenchClosed({
           <h2 id="bench-closed-title">{title}</h2>
           <p className="bench-closed__sub">
             {parcel.packedByName == null
-              ? interpolate(copy.sub, { units, time: closedAt })
-              : interpolate(copy.subBy, { units, name: parcel.packedByName, time: closedAt })}
+              ? plural(units, copy.sub, { time: closedAt })
+              : plural(units, copy.subBy, { name: parcel.packedByName, time: closedAt })}
           </p>
         </div>
         <div className="bench-labslot">

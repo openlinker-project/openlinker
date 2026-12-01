@@ -524,6 +524,7 @@
       "inHours": "za {h} h",
       "inHoursMinutes": "za {h} h {m} min",
       "inMinutes": "za {m} min",
+      "lateDays": "po terminie {d} dni",
       "lateHours": "po terminie {h} h",
       "lateMinutes": "po terminie {m} min",
       "none": "bez terminu",
@@ -786,14 +787,21 @@
       "slotNoCarrierBody": "Przewoźnik nie jest jeszcze ustawiony. Dział wysyłki widzi tę paczkę.",
       "slotShopBody": "Przygotowuje ją {name}.",
       "slotShopTitle": "Etykieta od sklepu",
-      "sub": "{units} szt. · {time}",
-      "subBy": "{units} szt. · spakował {name} · {time}",
+      "sub": {
+        "one": "{n} szt. · {time}",
+        "other": "{n} szt. · {time}"
+      },
+      "subBy": {
+        "one": "{n} szt. · spakował {name} · {time}",
+        "other": "{n} szt. · spakował {name} · {time}"
+      },
       "tasks": "Twoje zadania",
       "titleGift": "Naklej etykietę, włóż list bez cen",
       "toast": "Paczka {ref} jest gotowa.",
       "toastUndo": "Cofnij",
       "understood": "Rozumiem",
       "undoDone": "Cofnij „gotowe”",
+      "unitShort": "szt.",
       "unitsShort": "szt.",
       "voidConfirmed": "Stara etykieta jest unieważniona, a nowej nie kupiono",
       "voidDoubt": "Stara etykieta może być już unieważniona, a nowej nie kupiono",
@@ -1082,6 +1090,7 @@
       "bench": "Na tym stanowisku",
       "claimAction": "Przejmij tę paczkę",
       "claimFailed": "Nie udało się przejąć. Lista została odświeżona - spróbuj ponownie.",
+      "claimedRow": "Przejęta: {ref}. Jest teraz na liście \"Moje\".",
       "done": "Spakowane dziś",
       "doneNote": "To dziennik, a nie kolejka - niczego tu nie można otworzyć.",
       "hold": "Wstrzymane",
@@ -1096,6 +1105,7 @@
       "takeNextHeld": "To zadanie właśnie zostało wstrzymane. Spróbuj ponownie.",
       "takeNextLocked": "To zadanie jest już do kogoś przypisane. Wybierz inne.",
       "takeNextTaken": "Ktoś był szybszy. Spróbuj ponownie - może być więcej.",
+      "tookNext": "Wzięte następne zadanie: {ref} · {buyer}. Jest teraz na liście \"Moje\".",
       "unassigned": "Nieprzypisane - każdy może to wziąć",
       "unlabelledBadge": "Spakowane · bez etykiety",
       "waitingOnCarrier": "Spakowane - czeka na przewoźnika"

@@ -179,6 +179,14 @@ describe('BenchQueue (#4345)', () => {
     expect((await screen.findByTestId('bench-work-row')).textContent).toMatch(/late by/);
   });
 
+  it('should state a long-overdue parcel in days rather than hundreds of hours', async () => {
+    mount(payload({ works: [work({ dispatchByAt: '2020-01-01T09:00:00Z' })] }));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: /Free/ }));
+
+    expect((await screen.findByTestId('bench-work-row')).textContent).toMatch(/late by \d+ days/);
+  });
+
   it('should put a held parcel on the On hold tab with its reason, and a cancelled one with the put-back note', async () => {
     mount(
       payload({
@@ -337,6 +345,17 @@ describe('BenchQueue (#4345)', () => {
               parcelTotal: 1,
               closedAt: '2026-09-04T09:00:00Z',
               packedByUserId: null,
+              mine: true,
+            },
+            {
+              workId: 'w-4',
+              orderReference: 'OL-4468',
+              buyerName: 'B. Nowak',
+              parcelIndex: 1,
+              parcelTotal: 1,
+              closedAt: '2026-09-04T09:10:00Z',
+              packedByUserId: null,
+              mine: false,
             },
           ],
           total: 9,
@@ -344,9 +363,11 @@ describe('BenchQueue (#4345)', () => {
       },
     });
 
-    await user.click(await screen.findByRole('button', { name: /packed today \(9\)/i }));
+    await user.click(await screen.findByRole('button', { name: /packed today \(1\)/i }));
 
     expect(await screen.findByText('OL-4467')).toBeInTheDocument();
+    // A packer's log is their own: another packer's parcel is not listed.
+    expect(screen.queryByText('OL-4468')).not.toBeInTheDocument();
     expect(screen.getByText(/only a log/i)).toBeInTheDocument();
   });
 });

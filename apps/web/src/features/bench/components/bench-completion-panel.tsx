@@ -203,9 +203,9 @@ export function BenchCompletionPanel({
                     onOpenParcel?.(nextWork.workId);
                   }}
                 >
-                  <code>{nextWork.orderReference}</code>
+                  <code title={nextWork.orderReference}>{nextWork.orderReference}</code>
                   {nextWork.buyerName === null ? null : <> {nextWork.buyerName}</>} ·{' '}
-                  {nextWork.unitsToVerify} {stageCopy.unitsShort}
+                  {nextWork.unitsToVerify} {nextWork.unitsToVerify === 1 ? stageCopy.unitShort : stageCopy.unitsShort}
                 </button>
               </span>
             </span>

@@ -37,6 +37,10 @@ export function formatQueueRelative(relative: QueueRelative, copy: QueueCopy['de
         ? interpolate(copy.inHours, { h: relative.hours })
         : interpolate(copy.inHoursMinutes, { h: relative.hours, m: relative.minutes });
     case 'late':
+      // Past two days an hour count stops being readable ("581 h").
+      if (relative.hours >= 48) {
+        return interpolate(copy.lateDays, { d: Math.floor(relative.hours / 24) });
+      }
       return relative.hours === 0
         ? interpolate(copy.lateMinutes, { m: relative.minutes })
         : interpolate(copy.lateHours, { h: relative.hours });
@@ -226,7 +230,7 @@ export function BenchQueueRow({
           ) : null}
         </span>
         <span className="bench-qr__2">
-          <code>{work.orderReference}</code>
+          <code title={work.orderReference}>{work.orderReference}</code>
           {work.buyerName === null ? null : <span>{work.buyerName}</span>}
         </span>
         <span className="bench-qr__3">

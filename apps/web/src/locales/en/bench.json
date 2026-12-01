@@ -514,6 +514,7 @@
       "inHours": "in {h} h",
       "inHoursMinutes": "in {h} h {m} min",
       "inMinutes": "in {m} min",
+      "lateDays": "late by {d} days",
       "lateHours": "late by {h} h",
       "lateMinutes": "late by {m} min",
       "none": "no deadline",
@@ -772,14 +773,21 @@
       "slotNoCarrierBody": "No carrier is set yet. Dispatch sees this parcel.",
       "slotShopBody": "{name} prepares it.",
       "slotShopTitle": "Label from the shop",
-      "sub": "{units} units · {time}",
-      "subBy": "{units} units · packed by {name} · {time}",
+      "sub": {
+        "one": "{n} unit · {time}",
+        "other": "{n} units · {time}"
+      },
+      "subBy": {
+        "one": "{n} unit · packed by {name} · {time}",
+        "other": "{n} units · packed by {name} · {time}"
+      },
       "tasks": "Your part",
       "titleGift": "Label on, priceless slip in",
       "toast": "Parcel {ref} is ready.",
       "toastUndo": "Undo",
       "understood": "Understood",
       "undoDone": "Undo \"done\"",
+      "unitShort": "unit",
       "unitsShort": "units",
       "voidConfirmed": "The old label is void and no new one was bought",
       "voidDoubt": "The old label may already be void and no new one was bought",
@@ -1062,6 +1070,7 @@
       "bench": "At this bench",
       "claimAction": "Claim this parcel",
       "claimFailed": "That claim did not go through. The list has been refreshed - try again.",
+      "claimedRow": "Claimed: {ref}. It is now on your \"Mine\" list.",
       "done": "Packed today",
       "doneNote": "This is a log, not a queue - nothing here can be opened.",
       "hold": "On hold",
@@ -1076,6 +1085,7 @@
       "takeNextHeld": "That one just went on hold. Try again.",
       "takeNextLocked": "That one is already assigned to someone. Try a different one.",
       "takeNextTaken": "Someone got there first. Try again - there may be more.",
+      "tookNext": "Took the next task: {ref} · {buyer}. It is now on your \"Mine\" list.",
       "unassigned": "Unassigned - anyone can pick this up",
       "unlabelledBadge": "Packed · no label",
       "waitingOnCarrier": "Packed - waiting on carrier"

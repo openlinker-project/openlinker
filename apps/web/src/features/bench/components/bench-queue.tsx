@@ -220,8 +220,12 @@ export function BenchQueue({
   };
 
   const unlabelled = unlabelledQuery.data?.parcels ?? [];
-  const packedToday = packedTodayQuery.data?.works ?? [];
-  const packedTotal = packedTodayQuery.data?.total ?? packedToday.length;
+  // The API answers for the whole bench; "Yours packed today" is the packer's own.
+  const packedAll = packedTodayQuery.data?.works ?? [];
+  const packedToday = staff ? packedAll : packedAll.filter((row) => row.mine);
+  const packedTotal = staff
+    ? (packedTodayQuery.data?.total ?? packedToday.length)
+    : packedToday.length;
   const visibleLog = packedToday.filter((row) =>
     matchesBenchTextSearch(row.orderReference, row.buyerName, search)
   );
@@ -239,6 +243,14 @@ export function BenchQueue({
           setMessage({ text: workCopy.tabs.takeNextEmpty, warn: true });
         } else if (result.outcome === 'refused') {
           setMessage({ text: claimRefusalNotice(result.reason), warn: true });
+        } else if (result.parcel !== null) {
+          setMessage({
+            text: interpolate(workCopy.tabs.tookNext, {
+              ref: result.parcel.orderReference,
+              buyer: result.parcel.buyerName ?? '',
+            }),
+            warn: false,
+          });
         }
       },
     });
@@ -252,6 +264,11 @@ export function BenchQueue({
         // A refusal arrives as a 200, so `claim.error` stays null: say it here.
         if (result.outcome === 'refused') {
           setMessage({ text: claimRefusalNotice(result.reason), warn: true });
+        } else {
+          setMessage({
+            text: interpolate(workCopy.tabs.claimedRow, { ref: target.orderReference }),
+            warn: false,
+          });
         }
       },
     });

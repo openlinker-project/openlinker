@@ -24,7 +24,7 @@ export function BenchCopyCode({ text }: { readonly text: string }): ReactElement
         }, 1200);
       }}
     >
-      <code>{text}</code>
+      <code title={text}>{text}</code>
       {done ? <BenchIcon.Check size={13} /> : <BenchIcon.Copy size={13} />}
     </button>
   );
