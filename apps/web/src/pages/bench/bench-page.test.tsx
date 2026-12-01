@@ -42,8 +42,26 @@ function stubWidth(width: number): void {
   );
 }
 
-function mount() {
+function routingStatus(sourcing: 'default' | 'resolved'): never {
+  const row = (question: string, state: string): unknown => ({
+    question,
+    state,
+    answer: { kind: 'nobody-to-route' },
+    why: { kind: 'default', code: 'a2-single-origin-nothing-to-choose' },
+    source: state === 'default' ? 'default' : 'operator-config',
+    inactiveClaimantConnectionIds: [],
+  });
+  return {
+    rows: [row('availability', 'default'), row('sourcing', sourcing)],
+    attention: { counted: [], routine: [], affectedOrderCount: 0 },
+    presets: [],
+    applied: null,
+  } as never;
+}
+
+function mount(sourcing: 'default' | 'resolved' = 'resolved') {
   const apiClient = createMockApiClient({
+    fulfillmentAuthority: { getStatus: vi.fn().mockResolvedValue(routingStatus(sourcing)) } as never,
     bench: {
       listWork: vi.fn().mockResolvedValue({
         works: [],
@@ -68,18 +86,20 @@ describe('BenchPage (#4344)', () => {
     vi.useRealTimers();
   });
 
-  it('should render the queue column beside the stage on a desk layout', () => {
+  it('should render the queue column beside the stage on a desk layout', async () => {
     stubWidth(1440);
     mount();
+    await screen.findByTestId('bench-station');
 
     expect(screen.getByTestId('bench-station')).toHaveClass('bench-station--desk');
     expect(screen.getByTestId('bench-grid')).not.toHaveClass('is-onecol');
     expect(screen.getByRole('complementary', { name: 'Queue' })).toBeInTheDocument();
   });
 
-  it('should render one column and no queue column on a tablet', () => {
+  it('should render one column and no queue column on a tablet', async () => {
     stubWidth(800);
     mount();
+    await screen.findByTestId('bench-station');
 
     expect(screen.getByTestId('bench-grid')).toHaveClass('is-onecol');
     expect(screen.queryByRole('complementary', { name: 'Queue' })).not.toBeInTheDocument();
@@ -88,6 +108,7 @@ describe('BenchPage (#4344)', () => {
   it('should fold the queue to a rail on L and remember it', async () => {
     stubWidth(1440);
     mount();
+    await screen.findByTestId('bench-station');
     const user = userEvent.setup();
 
     await user.keyboard('l');
@@ -103,6 +124,7 @@ describe('BenchPage (#4344)', () => {
   it('should ignore an L that is part of a scanner burst', async () => {
     stubWidth(1440);
     mount();
+    await screen.findByTestId('bench-station');
     const user = userEvent.setup({ delay: null });
 
     await user.keyboard('l5');
@@ -111,6 +133,103 @@ describe('BenchPage (#4344)', () => {
     });
 
     expect(screen.queryByTestId('bench-queue-rail')).not.toBeInTheDocument();
+  });
+});
+
+describe('BenchPage routing gate', () => {
+  beforeEach(() => {
+    stubWidth(1440);
+  });
+
+  it('should show the not-set-up card instead of the station, and read no bench data, when routing is off', async () => {
+    const listWork = vi.fn();
+    renderWithProviders(<BenchPage />, {
+      apiClient: createMockApiClient({
+        fulfillmentAuthority: { getStatus: vi.fn().mockResolvedValue(routingStatus('default')) } as never,
+        bench: { listWork } as never,
+      }),
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+
+    expect(await screen.findByTestId('bench-work-empty-not-set-up')).toBeInTheDocument();
+    expect(screen.queryByTestId('bench-station')).not.toBeInTheDocument();
+    expect(listWork).not.toHaveBeenCalled();
+  });
+
+  it('should render nothing while the routing answer is still pending', () => {
+    renderWithProviders(<BenchPage />, {
+      apiClient: createMockApiClient({
+        fulfillmentAuthority: { getStatus: vi.fn().mockReturnValue(new Promise(() => {})) } as never,
+      }),
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+
+    expect(screen.queryByTestId('bench-station')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('bench-routing-off')).not.toBeInTheDocument();
+  });
+
+  it('should fall through to the station when the status could not be read', async () => {
+    renderWithProviders(<BenchPage />, {
+      apiClient: createMockApiClient({
+        fulfillmentAuthority: { getStatus: vi.fn().mockRejectedValue(new Error('down')) } as never,
+      }),
+      sessionAdapter: createAuthenticatedSessionAdapter(),
+    });
+
+    expect(await screen.findByTestId('bench-station')).toBeInTheDocument();
+  });
+
+  it('should render the station when routing is on', async () => {
+    mount('resolved');
+
+    expect(await screen.findByTestId('bench-station')).toBeInTheDocument();
+    expect(screen.queryByTestId('bench-routing-off')).not.toBeInTheDocument();
+  });
+});
+
+describe('BenchPage routing gate for a packer', () => {
+  const packer = {
+    id: 'p',
+    username: 'Packer',
+    email: null,
+    role: 'packer' as const,
+    permissions: ['bench:write'] as never,
+    analyticsConsent: true,
+  };
+
+  function mountPacker(routing: { ready: boolean; reason: string | null }) {
+    const getStatus = vi.fn();
+    const listWork = vi.fn().mockResolvedValue({
+      works: [],
+      executorName: null,
+      routing,
+      total: 0,
+    });
+    renderWithProviders(<BenchPage />, {
+      apiClient: createMockApiClient({
+        fulfillmentAuthority: { getStatus } as never,
+        bench: { listWork } as never,
+      }),
+      sessionAdapter: createAuthenticatedSessionAdapter(packer),
+    });
+    return { getStatus, listWork };
+  }
+
+  it('should show the not-set-up card from the work list when routing is off, and read no status', async () => {
+    stubWidth(1440);
+    const { getStatus, listWork } = mountPacker({ ready: false, reason: 'routing-off' });
+
+    expect(await screen.findByTestId('bench-work-empty-not-set-up')).toBeInTheDocument();
+    expect(screen.queryByTestId('bench-station')).not.toBeInTheDocument();
+    expect(getStatus).not.toHaveBeenCalled();
+    expect(listWork).toHaveBeenCalledTimes(1);
+  });
+
+  it('should render the station when the work list says routing is ready', async () => {
+    stubWidth(1440);
+    mountPacker({ ready: true, reason: null });
+
+    expect(await screen.findByTestId('bench-station')).toBeInTheDocument();
   });
 });
 

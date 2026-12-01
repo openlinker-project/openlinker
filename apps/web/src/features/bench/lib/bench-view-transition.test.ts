@@ -42,4 +42,30 @@ describe('vt (#4361)', () => {
     expect(start).toHaveBeenCalledTimes(1);
     expect(fn).toHaveBeenCalledTimes(1);
   });
+
+  it('should set data-vt for the transition and clear it when it finishes, never touching classes', async () => {
+    let seen: string | undefined;
+    let finish: () => void = () => undefined;
+    const finished = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    (document as unknown as { startViewTransition: unknown }).startViewTransition = (
+      update: () => void
+    ): { finished: Promise<void> } => {
+      seen = document.documentElement.dataset.vt;
+      update();
+      return { finished };
+    };
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false } as MediaQueryList);
+
+    vt('parcel', vi.fn());
+
+    expect(seen).toBe('parcel');
+    expect(document.documentElement.dataset.vt).toBe('parcel');
+    finish();
+    await finished;
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(document.documentElement.dataset.vt).toBeUndefined();
+  });
 });

@@ -39,12 +39,29 @@ export function BenchTiles({ verified, required, pending }: BenchTilesProps): Re
   return (
     <div className="bench-tiles" aria-label={aria} data-testid="bench-tiles">
       <span className="bench-tiles__row">
-        {Array.from({ length: required }, (_, index) => (
-          <i
-            key={index}
-            className={index < verified ? 'on' : index < verified + pending ? 'wait' : ''}
-          />
-        ))}
+        {Array.from({ length: required }, (_, index) => {
+          const counted = index < verified;
+          const waiting = !counted && index < verified + pending;
+          // The first tile with nothing said about it yet is the one a scan will count.
+          const next = !counted && !waiting && index === verified + pending;
+          const state = counted ? 'on' : waiting ? 'wait' : next ? 'next' : 'todo';
+          const title = counted
+            ? interpolate(copy.tileDone, { n: index + 1, q: required })
+            : waiting
+              ? copy.tileSent
+              : next
+                ? copy.tileNext
+                : copy.tileTodo;
+          return (
+            <i key={index} className={state === 'todo' ? '' : state} title={title} aria-label={title} role="img">
+              {counted ? (
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M5 12.6l4.2 4.2L19 7.2" />
+                </svg>
+              ) : null}
+            </i>
+          );
+        })}
       </span>
       <span className="bench-tiles__n">
         <b>{verified}</b> {copy.of} {required}

@@ -266,7 +266,7 @@ describe('Change size (#3655)', () => {
 
     const warning = await screen.findByTestId('bench-label-void');
     expect(warning).toHaveTextContent(/old label is void/i);
-    expect(warning).toHaveTextContent(/office/i);
+    expect(warning).toHaveTextContent(/new label will appear here/i);
     expect(screen.queryByTestId('bench-answer')).toBeNull();
   });
 

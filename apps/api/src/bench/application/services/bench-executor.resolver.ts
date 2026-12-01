@@ -32,6 +32,11 @@ import { OMS_ADAPTER_KEY } from '@openlinker/oms';
 import { Logger } from '@openlinker/shared/logging';
 
 import {
+  AUTHORITY_STATUS_SERVICE_TOKEN,
+  type IAuthorityStatusService,
+} from '../../../fulfillment-authority/application/interfaces/authority-status.service.interface';
+
+import {
   CONNECTION_SERVICE_TOKEN,
   type IConnectionService,
 } from '../../../integrations/application/interfaces/connection.service.interface';
@@ -53,8 +58,31 @@ export class BenchExecutorResolver {
     @Inject(CONNECTION_SERVICE_TOKEN)
     private readonly connections: IConnectionService,
     @Inject(INTEGRATIONS_SERVICE_TOKEN)
-    private readonly integrations: IIntegrationsService
+    private readonly integrations: IIntegrationsService,
+    @Inject(AUTHORITY_STATUS_SERVICE_TOKEN)
+    private readonly authority: IAuthorityStatusService
   ) {}
+
+  /**
+   * Is fulfilment routing switched off (no connection claims sourcing)? Read through the same
+   * resolution the who-decides status endpoint serves, so a packer, whose session cannot call that
+   * endpoint, still learns it from the work list. A failed read answers `false`: an outage must not
+   * lock packers out of the bench (the same rule the nav applies).
+   */
+  async isRoutingOff(): Promise<boolean> {
+    try {
+      const status = await this.authority.getStatus();
+      const sourcing = status.rows.find((row) => row.question === 'sourcing');
+      return sourcing !== undefined && sourcing.state === 'default';
+    } catch (error) {
+      this.logger.warn(
+        `Could not read the sourcing authority; treating routing as on: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+      return false;
+    }
+  }
 
   /**
    * Every active connection an operator has switched packing on for.

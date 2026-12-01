@@ -305,12 +305,17 @@
       "variantCol": "Wariant",
       "vat": "Stawka VAT"
     },
+    "packingTab": {
+      "offBody": "Żeby z nich korzystać, włącz stanowisko pakowacza.",
+      "offTitle": "Kroki pakowania działają na stanowisku pakowacza"
+    },
     "retry": "Ponów",
     "source": "Źródło",
     "tabs": {
       "content": "Treść",
       "label": "Widoki produktu",
-      "overview": "Przegląd"
+      "overview": "Przegląd",
+      "packing": "Pakowanie"
     },
     "variants": {
       "empty": "Nie znaleziono wariantów tego produktu.",

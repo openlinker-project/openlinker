@@ -146,7 +146,8 @@ function harness(options: {
     } as never,
     {
       resolveAdapterMetadata: jest.fn().mockResolvedValue({ adapterKey: 'openlinker.oms.v1' }),
-    } as never
+    } as never,
+    { getStatus: jest.fn().mockResolvedValue({ rows: [{ question: 'sourcing', state: 'resolved' }] }) } as never
   );
 
   const worklist = {

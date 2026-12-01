@@ -43,6 +43,7 @@ import { useBenchExpediteMutation } from '../hooks/use-bench-expedite-mutation';
 import { useBenchInteractive } from '../hooks/use-bench-interactive';
 import { useBenchWorkQuery } from '../hooks/use-bench-work-query';
 import { useBenchKeymap } from '../hooks/use-bench-keymap';
+import { describeBenchParcel } from '../lib/bench-parcel-label';
 import { compareQueueOrder, describeQueueDeadline } from '../lib/bench-queue-deadline';
 import {
   groupBenchWork,
@@ -246,8 +247,11 @@ export function BenchQueue({
         } else if (result.parcel !== null) {
           setMessage({
             text: interpolate(workCopy.tabs.tookNext, {
-              ref: result.parcel.orderReference,
-              buyer: result.parcel.buyerName ?? '',
+              parcel: describeBenchParcel(
+                copy.parcelRef,
+                result.parcel.orderReference,
+                result.parcel.buyerName
+              ),
             }),
             warn: false,
           });
@@ -266,7 +270,9 @@ export function BenchQueue({
           setMessage({ text: claimRefusalNotice(result.reason), warn: true });
         } else {
           setMessage({
-            text: interpolate(workCopy.tabs.claimedRow, { ref: target.orderReference }),
+            text: interpolate(workCopy.tabs.claimedRow, {
+              parcel: describeBenchParcel(copy.parcelRef, target.orderReference, target.buyerName),
+            }),
             warn: false,
           });
         }

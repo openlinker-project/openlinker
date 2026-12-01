@@ -5,8 +5,9 @@
  * `flushSync`, so the new DOM is in place when the browser takes the "after"
  * snapshot). It does nothing special - `fn()` runs as is - under
  * `prefers-reduced-motion`, where the API is missing, or when `fn` throws before the
- * transition starts. The `kind` is set as a class on the root for the duration so CSS can
- * time a parcel switch differently from an item hand-off.
+ * transition starts. The `kind` is set on the root for the duration as `data-vt` so
+ * CSS can time a parcel switch differently from an item hand-off; the page root itself
+ * never animates (only the named parts do).
  *
  * @module apps/web/src/features/bench/lib
  */
@@ -44,7 +45,7 @@ export function vt(kind: BenchTransitionKind, fn: () => void, flight?: BenchFlig
     return;
   }
   const root = document.documentElement;
-  root.classList.add(`bench-vt-${kind}`);
+  root.dataset.vt = kind;
   const named: HTMLElement[] = [];
   const name = (el: HTMLElement | null, value: string): void => {
     if (el === null) return;
@@ -60,11 +61,11 @@ export function vt(kind: BenchTransitionKind, fn: () => void, flight?: BenchFlig
     void transition.finished
       .catch(() => undefined)
       .finally(() => {
-        root.classList.remove(`bench-vt-${kind}`);
+        if (root.dataset.vt === kind) delete root.dataset.vt;
         for (const el of named) el.style.viewTransitionName = '';
       });
   } catch {
-    root.classList.remove(`bench-vt-${kind}`);
+    if (root.dataset.vt === kind) delete root.dataset.vt;
     for (const el of named) el.style.viewTransitionName = '';
     fn();
   }
