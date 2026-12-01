@@ -95,6 +95,8 @@ export interface OrderSalesDocumentCardInputArgs {
    * is the refused attempt the next one will replace.
    */
   readonly receiptInFlight?: boolean;
+  /** The kind routing decided on, for a document that is held, queued or on request: the card is still "the receipt" / "the invoice". */
+  readonly routedKind?: string | null;
 }
 
 export function toOrderSalesDocumentCardInput(
@@ -116,10 +118,13 @@ export function toOrderSalesDocumentCardInput(
   }
 
   if (picked === null) {
+    const held = ['missing-tax-rate', 'trigger-model-batched', 'trigger-model-manual'].includes(
+      args.order.salesDocumentBlockReason ?? '',
+    );
     return {
       ...EMPTY,
       ...common,
-      kind: 'none',
+      kind: held && (args.routedKind === 'invoice' || args.routedKind === 'fiscal-receipt') ? args.routedKind : 'none',
       status: 'absent',
       blockReason: args.order.salesDocumentBlockReason ?? null,
       unresolvedReason: args.order.salesDocumentUnresolvedReason ?? null,

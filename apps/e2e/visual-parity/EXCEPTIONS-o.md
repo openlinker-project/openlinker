@@ -6,6 +6,19 @@ Run: `node apps/e2e/visual-parity/run.mjs --page order --vp 1440 --theme light -
 `.order-ship-docs`) and the shipping-notice section. The mock's page chrome (no sidebar, trimmed header, demo note) is not an app state;
 the app block is pinned to the mock's 1056 px width, and the clip is snapped to whole pixels. Both sides render grey (not LCD) text.
 
+## Round 4 result (120 entries): 107 pass, 13 fail
+Fail: carrier-reject operator+admin (1px: the mock lists the carrier error as `field message` in a code list); doc-blocked x3 (the app keeps its
+remedy text and "rate is read on sync" alert under the card, the mock stops at the card; the mock also has "Wystaw ponownie"); doc-reject and
+doc-unconfirmed operator (the mock shows an operator "Spróbuj ponownie" - fiscal register is admin-only in the API, so the app has none);
+doc-request operator+admin and doc-unknown admin (callout and button wording, about 1%); ksef-waiting and ksef-rejected operator (2px: the
+mock shows an operator the email / resend controls the app withholds); channel-reject admin (2px, the notice error-detail line).
+Done in round 4: shared `assessInvoicePrintability` (bench read + order invoice read, spec added, `printable` / `verificationUrl` on
+`GET /orders/:id/invoice`), `POST /shipments/:shipmentId/label/replace` (admin, operator) sharing the bench replacement core and lock, specs
+(service, controller, int-spec for auth/404/400), "Zmień rozmiar" in the label card's overflow menu mounting the bench dialog on the shipment
+route (+ dialog test), rejected / in-doubt / on-hold receipt wording from the card, fact rows at the mock's normal line height.
+Size dialog states are NOT compared: in the mock the order page cannot open its SizeDialog at all (`LabelPanel` ignores its `onSize` prop; the
+dialog opens only from the demo panel's state), so there is no reachable mock state to shoot. The dialog itself is mounted and tested.
+
 ## Round 3 update (120 entries = 40 states x 3 roles): 90 pass; 20 are 0.02-0.5% but 1-2 px off in height
 (carrier-reject, channel-reject admin, ksef-rejected/waiting operator, prov-subiektGt, wz-*); 10 are over 0.5% with equal height
 (doc-reject/blocked/unconfirmed/request/unknown, wording); 9 are doc-link / doc-notPrintable (see 1 below).

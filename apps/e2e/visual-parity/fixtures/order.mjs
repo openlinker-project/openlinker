@@ -144,7 +144,7 @@ export function docFixtures({ doc = 'receipt', docProv = 'eparagony', ksef = 'ac
     case 'unconfirmed':
       return { ...base, receipts: [receipt({ status: 'failed', failureMode: 'in-doubt', failureReason: 'Brak odpowiedzi na czas', registeredAt: null, documentReference: null, artefacts: [] })], orderOver: { salesDocument: salesDocument('fiscal-receipt') } };
     case 'blocked':
-      return { ...base, orderOver: { salesDocumentBlockReason: 'missing-tax-rate', salesDocument: salesDocument('fiscal-receipt', { blockReason: 'missing-tax-rate' }), orderSnapshot: { ...snapshot, items: [{ id: 'l1', sku: 'ETUI-XYZ-BLK', name: 'Etui silikonowe XYZ', quantity: 1, unitPrice: 29 }] } } };
+      return { ...base, orderOver: { salesDocumentBlockReason: 'missing-tax-rate', salesDocument: salesDocument('fiscal-receipt', { blockReason: 'missing-tax-rate' }), orderSnapshot: { ...snapshot, items: [{ id: 'l1', sku: 'ETUI-XYZ-BLK', name: 'Etui silikonowe XYZ', quantity: 1, price: 29 }] } } };
     case 'none':
       return { ...base, orderOver: { salesDocument: salesDocument(null, { unresolvedReason: 'no-configuration-for-country', blockReason: 'unresolved-routing' }) } };
     case 'batch':

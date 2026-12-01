@@ -1576,6 +1576,7 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
               invoice: null,
               fiscalRegistrations: [],
               role: cardRole,
+              routedKind: order.salesDocument?.documentKind ?? null,
             }),
             // A document that is on hold still has a decided route: the card names the connection it will be issued by.
             connection: matchedRuleConnection
