@@ -854,7 +854,7 @@
         "cancel": "Wróć do pakowania",
         "confirm": "Wstrzymaj paczkę",
         "missing": "Brakuje: {product}.",
-        "p1": "Paczka trafia do wstrzymanych z powodem „Brak towaru”.",
+        "p1": "Paczka trafi do wstrzymanych z powodem „Brak towaru”.",
         "p2": "{n} z {total} szt. zostają zapisane.",
         "p3": "Odstaw karton do wstrzymanych paczek. Dalej zdecyduje biuro.",
         "title": "Wstrzymać paczkę {ref}?"

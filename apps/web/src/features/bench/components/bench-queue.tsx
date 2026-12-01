@@ -173,6 +173,10 @@ export function BenchQueue({
               : work.assignmentState === 'mine') &&
             (person === null || work.assignedToUserId === person)
         )
+      ).sort(
+        // The mock lists the viewer's OWN rows before the ones assigned to others.
+        (a, b) =>
+          Number(a.assignmentState !== 'mine') - Number(b.assignmentState !== 'mine')
       ),
     [toPack, search, staff, person]
   );

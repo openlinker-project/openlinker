@@ -16,10 +16,10 @@ const local = (day: number, hour: number, minute = 0): string =>
 describe('describeBenchNoteTime', () => {
   const now = new Date(2026, 8, 30, 15, 0);
 
-  it('should say today with the clock time when the note is from earlier today', () => {
+  it('should show the bare clock time when the note is from earlier today', () => {
     const iso = local(30, 12, 40);
     expect(describeBenchNoteTime(iso, now)).toEqual({
-      label: `today ${formatAbsoluteTime(iso)}`,
+      label: formatAbsoluteTime(iso),
       full: formatDateTime(iso),
     });
   });
