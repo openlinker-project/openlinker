@@ -1264,13 +1264,19 @@ export function BenchParcelView({
                   </div>
                 ) : null}
                 {blockingBundle === null ? null : (
-                  <Alert tone="warning" title={bundleCopy.bench.missingTitle}>
-                    {interpolate(bundleCopy.bench.missingDetail, {
-                      name: blockingBundle.name ?? bundleCopy.bench.bundleFallbackName,
-                      total: blockingBundle.lines.length,
-                      done: blockingBundle.lines.length - blockingBundle.missingNames.length,
-                      missing: blockingBundle.missingNames.join(', '),
-                    })}
+                  <Alert
+                    tone="warning"
+                    title={bundleCopy.bench.missingTitle}
+                    data-testid="bench-component-missing-alert"
+                  >
+                    <span data-testid="bench-missing-detail">
+                      {interpolate(bundleCopy.bench.missingDetail, {
+                        name: blockingBundle.name ?? bundleCopy.bench.bundleFallbackName,
+                        total: blockingBundle.lines.length,
+                        done: blockingBundle.lines.length - blockingBundle.missingNames.length,
+                        missing: blockingBundle.missingNames.join(', '),
+                      })}
+                    </span>
                   </Alert>
                 )}
                 {canWrite ? (
@@ -1317,13 +1323,19 @@ export function BenchParcelView({
                   </div>
                 ) : null}
                 {blockingBundle === null ? null : (
-                  <Alert tone="warning" title={bundleCopy.bench.missingTitle}>
-                    {interpolate(bundleCopy.bench.missingDetail, {
-                      name: blockingBundle.name ?? bundleCopy.bench.bundleFallbackName,
-                      total: blockingBundle.lines.length,
-                      done: blockingBundle.lines.length - blockingBundle.missingNames.length,
-                      missing: blockingBundle.missingNames.join(', '),
-                    })}
+                  <Alert
+                    tone="warning"
+                    title={bundleCopy.bench.missingTitle}
+                    data-testid="bench-component-missing-alert"
+                  >
+                    <span data-testid="bench-missing-detail">
+                      {interpolate(bundleCopy.bench.missingDetail, {
+                        name: blockingBundle.name ?? bundleCopy.bench.bundleFallbackName,
+                        total: blockingBundle.lines.length,
+                        done: blockingBundle.lines.length - blockingBundle.missingNames.length,
+                        missing: blockingBundle.missingNames.join(', '),
+                      })}
+                    </span>
                   </Alert>
                 )}
                 {canWrite ? (
