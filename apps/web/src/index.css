@@ -47284,6 +47284,9 @@ html .bench-hseg button[aria-pressed='true'] { background: var(--bg-surface); co
 .bench-line__q { justify-self: end; font: 500 13px var(--font-mono); color: var(--text-muted); }
 .bench-line__q b { color: var(--text-primary); font-size: 15px; }
 .bench-line__s { display: inline-grid; place-items: center; color: var(--status-success); }
+/* The app's global `button` paints the primary orange fill; the mock's root reset made this a bare glyph. */
+button.bench-line__c { display: grid; place-items: center; min-height: 0; padding: 0; margin: 0; border: 0; background: none; box-shadow: none; cursor: pointer; }
+button.bench-line__c:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
 .bench-line__c { width: 32px; height: 32px; justify-content: center !important; border-radius: 8px !important; color: var(--text-muted); opacity: 0; transition: opacity 120ms; }
 .bench-line:hover .bench-line__c, .bench-line__c:focus-visible { opacity: 1; }
 .bench-line__c:hover { background: var(--bg-surface) !important; color: var(--text-primary) !important; box-shadow: var(--elev-1) !important; }
