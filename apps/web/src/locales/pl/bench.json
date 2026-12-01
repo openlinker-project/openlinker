@@ -542,6 +542,16 @@
       "heldTag": "wstrzymana",
       "notePacker": "Twoje i wolne paczki, które są wstrzymane. Nie pakuj ich - wrócą na listę same, gdy biuro je zwolni.",
       "noteStaff": "Wstrzymane paczki wszystkich. Wrócą na listę same, gdy biuro je zwolni.",
+      "reasonDetails": {
+        "address-invalid": "Adres dostawy nie przeszedł weryfikacji, więc nie można wysłać tego zamówienia.",
+        "awaiting-amendment": "Zmiana tego zamówienia czeka na rozpatrzenie i nie została jeszcze wprowadzona.",
+        "awaiting-customer-confirmation": "To zamówienie czeka na kupującego, a nie na sklep.",
+        "external": "Kanał sprzedaży wstrzymuje to zamówienie z powodu, którego OpenLinker nie potrafi rozpoznać.",
+        "fraud-review": "Weryfikacja ryzyka dla tego zamówienia wciąż trwa.",
+        "operator": "Ktoś celowo wstrzymał to zamówienie. Powód znajdziesz w notatce.",
+        "payment-review": "Płatność jest weryfikowana, zanim zamówienie pójdzie dalej.",
+        "stock-shortfall": "Ilość potrzebna do tego zamówienia nie jest faktycznie dostępna do skompletowania."
+      },
       "reasons": {
         "address-invalid": "Błędny adres",
         "awaiting-amendment": "Czeka na zmianę",
@@ -665,11 +675,15 @@
     },
     "blocker": {
       "back": "Wróć do listy",
-      "body": "Spakowane już sztuki zostają w historii paczki.",
-      "cancelledInstruction": "Anulowana - nic do spakowania. Odnieś produkty tam, skąd je wziąłeś.",
-      "cancelledTitle": "To zamówienie właśnie zostało anulowane",
-      "heldInstruction": "Odstaw karton do wstrzymanych paczek.",
-      "heldTitle": "Ta paczka właśnie została wstrzymana",
+      "cancelledBody": "Odnieś produkty tam, skąd je wziąłeś. Ta paczka nie zostanie wysłana.",
+      "cancelledEyebrow": "To zamówienie właśnie zostało anulowane",
+      "cancelledHeading": "Anulowana - nic do spakowania",
+      "details": "Szczegóły",
+      "detailsBody": "Skany tej paczki są teraz odrzucane. Spakowane już {done} z {total} szt. zostają w historii.",
+      "givenReason": "Podany powód: ",
+      "heldEyebrow": "Ta paczka właśnie została wstrzymana · {reason}",
+      "heldHeading": "Odstaw karton do wstrzymanych paczek",
+      "heldTail": "Nie pakuj dalej. Zwolnić może tylko biuro. Po zwolnieniu paczka wróci do kolejki.",
       "setAside": "Odłożone, wracam do listy",
       "unknownInstruction": "Przestań pakować i wróć do listy.",
       "unknownTitle": "Tej paczki nie można już spakować"

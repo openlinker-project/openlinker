@@ -605,11 +605,9 @@ describe('BenchParcelView (#2418)', () => {
     await advancePastPoll();
 
     await waitFor(() => {
-      expect(screen.getByText(/has just been put on hold/i)).toBeInTheDocument();
+      expect(screen.getByText(/This parcel was just put on hold/i)).toBeInTheDocument();
     });
-    expect(
-      screen.getByText(/Stop scanning, put the tote back on the trolley/i)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Set the box with the held parcels/i)).toBeInTheDocument();
   });
 
   // ── D2 / D3 ─────────────────────────────────────────────────────────────
@@ -642,17 +640,17 @@ describe('BenchParcelView (#2418)', () => {
   });
 
   it('should refuse a box that must not be packed, in the same words as the list', async () => {
-    mount(parcel({ refusal: 'held', holdReason: 'payment_review' }));
+    mount(parcel({ refusal: 'held', holdReason: 'payment-review' }));
 
-    expect(await screen.findByText(/On hold - do not pack this box/i)).toBeInTheDocument();
-    expect(screen.getByText(/payment_review/)).toBeInTheDocument();
+    expect(await screen.findByText(/Set the box with the held parcels/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Payment review/).length).toBeGreaterThan(0);
     // And no confirm control while the box may not be packed.
     expect(screen.queryByRole('button', { name: /confirm by hand/i })).toBeNull();
   });
 
   it('should say a refusal it does not recognise is still a refusal', async () => {
     mount(parcel({ refusal: 'quarantined-by-a-newer-build' }));
-    expect(await screen.findByText(/This box must not be packed/i)).toBeInTheDocument();
+    expect(await screen.findByTestId('bench-blocker')).toBeInTheDocument();
   });
 
   // ── E3 ──────────────────────────────────────────────────────────────────

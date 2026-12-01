@@ -141,7 +141,10 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
   // undefined): the session is cleared there and a link out would bounce a
   // half-verified parcel to /login (ADR-089).
   const staff = role !== undefined && role !== 'packer';
-  const status = <BenchTopbarStatus staff={staff} />;
+  // A viewer is turned away by the page, and the status reads bench data the API refuses it, so the
+  // bar carries no status or sound for that role (the mockup's no-access page shows a plain bar).
+  const hasBench = role === undefined || role === 'admin' || role === 'operator' || role === 'packer';
+  const status = hasBench ? <BenchTopbarStatus staff={staff} /> : null;
   const slots = {
     beforeProfile: status,
     afterBrand: staff ? <BenchBackButton onLeave={leave.requestLeave} /> : null,

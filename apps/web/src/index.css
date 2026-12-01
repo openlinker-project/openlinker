@@ -47203,6 +47203,9 @@ html .bench-codebox input::placeholder { font: 400 14px var(--font-sans); letter
 .bench-nobox__p { margin: 0; font-size: 16px; line-height: 1.55; color: var(--text-secondary); max-width: 60ch; }
 .bench-block { justify-items: start; padding: 34px 36px 24px; }
 .bench-block h2 { margin: 0; font-size: 30px; line-height: 1.15; letter-spacing: -0.015em; max-width: 24ch; }
+.bench-more { font-size: 13px; color: var(--text-secondary); }
+.bench-more summary { cursor: pointer; color: var(--text-muted); }
+.bench-more p { margin: 6px 0 0; max-width: 60ch; line-height: 1.5; }
 .bench-empty { padding: 44px 44px 32px; gap: 20px; }
 .bench-empty h2 { margin: 0.83em 0; font-size: 24px; }
 .bench-empty__p { margin: 0; font-size: 16px; color: var(--text-secondary); }
@@ -47461,6 +47464,9 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-blocker--event > svg { color: var(--text-muted); }
 .bench-blocker--load { justify-content: space-between; }
 .bench-stage.is-blocked { opacity: 0.45; pointer-events: none; }
+/* A parcel that cannot be packed dims the queue and the box behind its one instruction card. */
+.is-blocked .bench-float, .is-blocked .bench-inline-box { opacity: 0.38; pointer-events: none; filter: saturate(0.4); transition: opacity 240ms; }
+.bench-station--phone.is-blocked .bench-box { display: none; }
 
 /* ── LabelPreview (#4332): one fixed slot for every state of the label picture ── */
 .label-preview {
@@ -47580,9 +47586,9 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-settings__auto small { color: var(--text-muted); font-size: 12.5px; padding-left: 44px; }
 .bench-settings__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
 .bench-settings__foot small { color: var(--text-muted); font-size: 12.5px; }
-.bench-noaccess { display: grid; place-content: center; gap: 8px; min-height: 60vh; text-align: center; padding: 24px; }
-.bench-noaccess h1 { margin: 0; font-size: 28px; }
-.bench-noaccess p { margin: 0; color: var(--text-secondary); font-size: 16px; }
+.bench-noaccess { display: grid; justify-items: center; align-content: start; gap: 8px; width: 100%; max-width: 1180px; margin: 80px auto; padding: 28px 32px; text-align: center; color: var(--text-secondary); }
+.bench-noaccess h1 { margin: 0; font-size: 20px; }
+.bench-noaccess p { margin: 16px 0; font-size: 16px; }
 /* ── Bench motion (#4361) ── */
 .bench-blocker--quiet { min-height: 96px; background: transparent; box-shadow: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.2s; }

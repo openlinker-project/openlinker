@@ -314,6 +314,21 @@ export function BenchParcelView({
     previous.current = parcel;
   }, [parcel]);
 
+  // The station dims its queue and box behind a blocking card. That state belongs to this
+  // parcel, but the columns are the page's, so it is mirrored onto the station element rather
+  // than lifted into a context the page would have to carry for this one class.
+  const blockedNow =
+    parcel !== undefined &&
+    (interrupted !== null || (parcel.refusal !== null && parcel.sourceChange === null));
+  useEffect(() => {
+    if (!blockedNow) return undefined;
+    const station = document.querySelector('.bench-station');
+    station?.classList.add('is-blocked');
+    return () => {
+      station?.classList.remove('is-blocked');
+    };
+  }, [blockedNow]);
+
   // The parcel is read through a ref inside the scan handler for the reason the
   // scanner hook holds its callback in one: the listener is attached once, and a
   // handler closing over a stale render would match a scan against last poll's
@@ -733,6 +748,9 @@ export function BenchParcelView({
 
   const totals = parcelTotals(parcel);
   const refusalCopy = parcel.refusal === null ? null : describeParcelRefusal(parcel.refusal);
+  // One stop for both ways of learning the box cannot be packed: it turned unpackable while open
+  // (the interrupt) or was already refused when it opened. A shop-change hold has its own take-out card.
+  const blocker = interrupted ?? (parcel.sourceChange === null ? parcel.refusal : null);
   // DERIVED, never stored — see `BenchParcelHero`'s docblock. `undefined`
   // once every line is satisfied, which is also when there is nothing to put
   // in front of the packer.
@@ -894,7 +912,7 @@ export function BenchParcelView({
           next, with the visible scan field. Derived, never stored — see
           `BenchParcelHero`'s own docblock. Absent once every line is in,
           because there is no next item to put in front of the packer. */}
-      {heroLine === undefined || !canWrite ? null : (
+      {heroLine === undefined || !canWrite || blocker !== null ? null : (
         <BenchStage
           line={heroLine}
           lines={parcel.lines}
@@ -1009,10 +1027,12 @@ export function BenchParcelView({
 
       {/* D4/D21 — the interrupt. Blocking, because the point is that the packer
           stops scanning rather than reads a note beside a box they are filling. */}
-      {interrupted === null ? null : (
+      {blocker === null ? null : (
         <BenchBlocker
-          kind={interrupted === 'held' ? 'held' : interrupted === 'cancelled' ? 'cancelled' : 'unknown'}
+          kind={blocker === 'held' ? 'held' : blocker === 'cancelled' ? 'cancelled' : 'unknown'}
           reason={parcel.holdReason}
+          done={totals.verified}
+          total={totals.required}
           onBack={() => {
             setInterrupted(null);
             onClose();
@@ -1058,19 +1078,10 @@ export function BenchParcelView({
       ) : null}
 
       {refusalCopy === null ||
-      (parcel.sourceChange !== null && parcel.sourceChange.takeOut.length > 0) ? null : parcel.sourceChange !== null ? (
+      (parcel.sourceChange !== null && parcel.sourceChange.takeOut.length > 0) ||
+      parcel.sourceChange === null ? null : (
         <Alert tone="error" title={refusalCopy.title}>
           {sourceChangeCopy.heldBody}
-        </Alert>
-      ) : (
-        <Alert tone="error" title={refusalCopy.title}>
-          {refusalCopy.body}
-          {parcel.holdReason === null ? null : (
-            <span className="bench-parcel__hold-reason">
-              {' '}
-              {copy.refusal.reasonLabel}: {parcel.holdReason}
-            </span>
-          )}
         </Alert>
       )}
 

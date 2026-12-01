@@ -9,7 +9,7 @@
  */
 import type { ReactElement } from 'react';
 
-import { useMessages } from '../../../shared/i18n';
+import { interpolate, useMessages } from '../../../shared/i18n';
 import { BenchIcon } from './bench-icons';
 
 export type BenchBlockerKind = 'held' | 'cancelled' | 'unknown';
@@ -18,29 +18,68 @@ export interface BenchBlockerProps {
   readonly kind: BenchBlockerKind;
   /** A `HoldReason` code for `held`; any value not in the copy reads as the generic reason. */
   readonly reason: string | null;
+  /** Units already packed, for the "stay in the history" line. */
+  readonly done?: number;
+  readonly total?: number;
   readonly onBack: () => void;
 }
 
-export function BenchBlocker({ kind, reason, onBack }: BenchBlockerProps): ReactElement {
+export function BenchBlocker({
+  kind,
+  reason,
+  done = 0,
+  total = 0,
+  onBack,
+}: BenchBlockerProps): ReactElement {
   const copy = useMessages('bench').stage.blocker;
-  const reasons = useMessages('bench').queue.hold.reasons as Readonly<Record<string, string>>;
-  const generic = useMessages('bench').queue.hold.generic;
-  const reasonText = reason === null ? generic : (reasons[reason] ?? generic);
-  const title =
-    kind === 'held' ? copy.heldTitle : kind === 'cancelled' ? copy.cancelledTitle : copy.unknownTitle;
-  const instruction =
-    kind === 'held' ? copy.heldInstruction : kind === 'cancelled' ? copy.cancelledInstruction : copy.unknownInstruction;
+  const hold = useMessages('bench').queue.hold;
+  const reasons = hold.reasons as Readonly<Record<string, string>>;
+  const details = hold.reasonDetails as Readonly<Record<string, string>>;
+  const reasonText = reason === null ? hold.generic : (reasons[reason] ?? hold.generic);
+  const reasonDetail = reason === null ? undefined : details[reason];
+  const held = kind === 'held';
+  const unknown = kind === 'unknown';
   return (
-    <section className="bench-blocker" role="alert" data-testid="bench-blocker">
-      <BenchIcon.Alert size={22} />
-      <div>
-        <h2>{kind === 'held' ? `${title} · ${reasonText}` : title}</h2>
-        <p>{instruction}</p>
-        <p className="bench-fine">{copy.body}</p>
-      </div>
+    <section
+      className="bench-stage bench-block"
+      role="alertdialog"
+      aria-labelledby="bench-blocker-title"
+      aria-describedby="bench-blocker-desc"
+      data-testid="bench-blocker"
+    >
+      <span className="bench-block__ic">
+        {held ? <BenchIcon.Pause size={26} /> : unknown ? <BenchIcon.Alert size={26} /> : <BenchIcon.Cancel size={26} />}
+      </span>
+      {unknown ? null : (
+        <p className="bench-eyebrow">
+          {held ? interpolate(copy.heldEyebrow, { reason: reasonText }) : copy.cancelledEyebrow}
+        </p>
+      )}
+      <h2 id="bench-blocker-title">
+        {held ? copy.heldHeading : unknown ? copy.unknownTitle : copy.cancelledHeading}
+      </h2>
+      <p id="bench-blocker-desc">
+        {held ? (
+          <>
+            {copy.givenReason}
+            <b>{reasonText}</b>
+            {'. '}
+            {reasonDetail === undefined ? null : `${reasonDetail} `}
+            {copy.heldTail}
+          </>
+        ) : unknown ? (
+          copy.unknownInstruction
+        ) : (
+          copy.cancelledBody
+        )}
+      </p>
       <button type="button" className="bench-btn bench-btn--primary bench-btn--lg" onClick={onBack}>
-        {kind === 'held' ? copy.setAside : copy.back}
+        {held ? copy.setAside : copy.back}
       </button>
+      <details className="bench-more">
+        <summary>{copy.details}</summary>
+        <p>{interpolate(copy.detailsBody, { done, total })}</p>
+      </details>
     </section>
   );
 }

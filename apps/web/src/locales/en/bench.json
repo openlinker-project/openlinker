@@ -532,6 +532,16 @@
       "heldTag": "on hold",
       "notePacker": "Your and free parcels that are on hold. Do not pack them - they come back by themselves when the office releases them.",
       "noteStaff": "Everyone's held parcels. They come back by themselves when the office releases them.",
+      "reasonDetails": {
+        "address-invalid": "The delivery address failed validation, so this order cannot ship.",
+        "awaiting-amendment": "A change to this order is pending and not applied yet.",
+        "awaiting-customer-confirmation": "This order waits on the buyer, not the shop.",
+        "external": "The sales channel holds this order for a reason OpenLinker cannot recognise.",
+        "fraud-review": "The risk check for this order is still running.",
+        "operator": "Someone held this order on purpose. The reason is in the note.",
+        "payment-review": "The payment is being checked before the order goes on.",
+        "stock-shortfall": "The quantity this order needs is not actually available to pick."
+      },
       "reasons": {
         "address-invalid": "Invalid address",
         "awaiting-amendment": "Awaiting a change",
@@ -651,11 +661,15 @@
     },
     "blocker": {
       "back": "Back to the list",
-      "body": "Units already packed stay in the parcel history.",
-      "cancelledInstruction": "Cancelled - nothing to pack. Put the products back where you took them from.",
-      "cancelledTitle": "This order has just been cancelled",
-      "heldInstruction": "Put the box with the held parcels.",
-      "heldTitle": "This parcel has just been put on hold",
+      "cancelledBody": "Take the products back where you got them. This parcel will not be shipped.",
+      "cancelledEyebrow": "This order was just cancelled",
+      "cancelledHeading": "Cancelled - nothing to pack",
+      "details": "Details",
+      "detailsBody": "Scans for this parcel are refused now. The {done} of {total} units already packed stay in the history.",
+      "givenReason": "Given reason: ",
+      "heldEyebrow": "This parcel was just put on hold · {reason}",
+      "heldHeading": "Set the box with the held parcels",
+      "heldTail": "Do not pack further. Only the office can release it. Once released, the parcel goes back to the queue.",
       "setAside": "Set aside, back to the list",
       "unknownInstruction": "Stop packing and go back to the list.",
       "unknownTitle": "This parcel can no longer be packed"

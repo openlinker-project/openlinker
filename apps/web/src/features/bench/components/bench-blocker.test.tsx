@@ -22,14 +22,14 @@ describe('BenchBlocker (#4354)', () => {
   it('should name the hold reason and say where the box goes', () => {
     mount('held', 'stock-shortfall');
 
-    expect(screen.getByRole('alert').textContent).toMatch(/put on hold · Out of stock/i);
-    expect(screen.getByText(/Put the box with the held parcels/i)).toBeInTheDocument();
+    expect(screen.getByRole('alertdialog').textContent).toMatch(/put on hold · Stock shortfall/i);
+    expect(screen.getByText(/Set the box with the held parcels/i)).toBeInTheDocument();
   });
 
   it('should fall back to the generic reason for one it does not know', () => {
     mount('held', 'something-new');
 
-    expect(screen.getByRole('alert').textContent).toMatch(/Held/i);
+    expect(screen.getByRole('alertdialog').textContent).toMatch(/Held/i);
   });
 
   it('should say a cancelled order has nothing to pack', () => {
@@ -41,7 +41,7 @@ describe('BenchBlocker (#4354)', () => {
   it('should offer exactly one way out: back to the list', async () => {
     const { onBack } = mount('held', 'operator');
 
-    await userEvent.click(screen.getByRole('button'));
+    await userEvent.click(screen.getByRole('button', { name: /Set aside/i }));
 
     expect(onBack).toHaveBeenCalledTimes(1);
   });
