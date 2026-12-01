@@ -31,53 +31,62 @@ export function BenchCameraSheet({
 }: BenchCameraSheetProps): ReactElement | null {
   const copy = useMessages('bench').parcel;
   if (!camera.active && !(showProblem && problem !== null)) return null;
-  if (!camera.active && problem !== null) {
-    return (
-      <div className="bench-camera bench-camera--err" data-testid="bench-camera">
-        <p className="bench-camera__err" data-testid="bench-dock-camera-problem">
-          {problem}
-        </p>
-        <button type="button" className="bench-btn bench-btn--ghost" onClick={onDismissProblem}>
-          {copy.mobile.closeSheet}
-        </button>
-      </div>
-    );
-  }
+  const failed = !camera.active && problem !== null;
   return (
-    <div className="bench-camera" data-testid="bench-camera">
+    <div
+      className="bench-camera"
+      role="dialog"
+      aria-label={copy.mobile.cameraTitle}
+      data-testid="bench-camera"
+    >
+      <div className="bench-camera__view">
+        {failed ? (
+          <p className="bench-camera__err" data-testid="bench-dock-camera-problem">
+            {problem}
+          </p>
+        ) : (
+          <>
+            {/* Muted and inline-playable, or iOS refuses to start the stream. */}
+            <video ref={camera.videoRef} className="bench-camera__video" muted playsInline />
+            <span
+              className={camera.torchOn ? 'bench-camera__frame is-torch' : 'bench-camera__frame'}
+              aria-hidden="true"
+            />
+            <p className="bench-camera__aim">{copy.mobile.aim}</p>
+            {camera.torchAvailable ? (
+              <button
+                type="button"
+                className="bench-camera__torch"
+                aria-pressed={camera.torchOn}
+                onClick={camera.toggleTorch}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 2L5 14h6l-1 8 8-12h-6z" /></svg>
+                {copy.mobile.torch}
+              </button>
+            ) : null}
+            {/* What the packer needs to trust the scan lives at the foot of the view, out of
+                the centred block, so the frame sits where it does with or without them. */}
+            <div className="bench-camera__foot">
+              {camera.lastValue === null ? null : (
+                <p className="bench-camera__read" data-testid="bench-camera-read">
+                  {copy.mobile.lastRead} <code>{camera.lastValue}</code>
+                </p>
+              )}
+              <p className="bench-camera__note">{copy.mobile.keepScanning}</p>
+            </div>
+          </>
+        )}
+      </div>
       <div className="bench-camera__bar">
         <button
           type="button"
-          className="bench-camera__round"
-          aria-label={copy.mobile.scanClose}
-          onClick={camera.stop}
+          className="bench-btn bench-btn--ghost"
+          aria-label={failed ? undefined : copy.mobile.scanClose}
+          onClick={failed ? onDismissProblem : camera.stop}
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          {copy.mobile.closeSheet}
         </button>
-        {camera.torchAvailable ? (
-          <button
-            type="button"
-            className="bench-camera__torch"
-            aria-pressed={camera.torchOn}
-            onClick={camera.toggleTorch}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 2L5 14h6l-1 8 8-12h-6z" /></svg>
-            {copy.mobile.torch}
-          </button>
-        ) : null}
       </div>
-      <div className="bench-camera__frame">
-        {/* Muted and inline-playable, or iOS refuses to start the stream. */}
-        <video ref={camera.videoRef} className="bench-camera__video" muted playsInline />
-        <span className="bench-camera__reticle" aria-hidden="true" />
-      </div>
-      <p className="bench-camera__aim">{copy.mobile.aim}</p>
-      {camera.lastValue === null ? null : (
-        <p className="bench-camera__read" data-testid="bench-camera-read">
-          {copy.mobile.lastRead} <code>{camera.lastValue}</code>
-        </p>
-      )}
-      <p className="bench-camera__note">{copy.mobile.keepScanning}</p>
     </div>
   );
 }

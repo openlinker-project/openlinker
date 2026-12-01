@@ -398,12 +398,13 @@
       "title": "Opening this parcel"
     },
     "mobile": {
-      "aim": "Hold the barcode inside the frame",
+      "aim": "Point the camera at the barcode",
       "allItemsDone": "All items scanned",
-      "cameraDenied": "The camera is blocked for this page. Allow it in your browser settings, or type the code instead.",
-      "cameraFailed": "The camera did not start. Try again, or type the code instead.",
-      "cameraNoDevice": "No camera on this device. Type the code instead.",
-      "cameraUnsupported": "This browser cannot read a barcode from the camera. Type the code instead - it counts exactly the same.",
+      "cameraDenied": "The camera is blocked for this page. Allow it in the browser settings or type the code.",
+      "cameraFailed": "The camera did not start. Try again or type the code.",
+      "cameraNoDevice": "This device has no camera. Type the code.",
+      "cameraTitle": "Camera",
+      "cameraUnsupported": "This browser cannot read a barcode from the camera. Type the code - it counts exactly the same.",
       "closeList": "Back to the box",
       "closeSheet": "Close",
       "inBox": "{packed}/{total} in the box",

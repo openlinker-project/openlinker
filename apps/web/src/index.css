@@ -33367,112 +33367,144 @@ textarea.auto-in { resize: vertical; font-family: var(--font-sans); }
 }
 
 
-/* ── The camera sheet ──────────────────────────────────────────────────── */
+/* ── The camera sheet (#4362, as the mockup: a dark sheet under the top bar, a lit frame, a
+   light bar with the one way out) ───────────────────────────────────── */
 .bench-camera {
   position: fixed;
-  inset: 0;
-  bottom: auto;
-  height: calc(58 * var(--ui-vh));
-  z-index: 25;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg-canvas);
-  border-bottom: 1px solid var(--border-default);
+  inset: 48px 0 0;
+  z-index: 30;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  background: #0b0d12;
 }
 
-.bench-camera__bar {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-}
-
-.bench-camera__round {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  min-height: 44px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-pill);
-  background: var(--bg-surface);
-  color: var(--text-primary);
-  box-shadow: none;
-}
-
-.bench-camera__round:hover,
-.bench-camera__round:active {
-  background: var(--bg-surface-hover);
-  border-color: transparent;
-  color: var(--text-primary);
-  box-shadow: none;
-}
-
-.bench-camera__round--on {
-  color: var(--status-warning);
-}
-
-.bench-camera__frame {
-  flex-grow: 1;
-  min-height: 0;
+.bench-camera__view {
   position: relative;
-  margin: 0 var(--space-5);
-  border-radius: var(--radius-xl);
-  overflow: hidden;
-  background: var(--bg-surface);
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 16px;
+  min-height: 0;
+  color: #fff;
 }
 
+/* The live picture fills the view; the frame below only dims what is outside it. */
 .bench-camera__video {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  display: block;
 }
 
-/* A BAR, not a square: a shipping barcode is wide, and a square reticle
-   teaches the packer to hold the phone too close to read one. */
-.bench-camera__reticle {
+.bench-camera__frame {
+  position: relative;
+  width: 240px;
+  height: 140px;
+  border-radius: 14px;
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.85), 0 0 0 999px rgb(0 0 0 / 0.35);
+}
+
+.bench-camera__frame.is-torch {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 999px rgb(255 255 255 / 0.2);
+}
+
+.bench-camera__frame::after {
+  content: '';
   position: absolute;
-  left: 8%;
-  right: 8%;
+  left: 12px;
+  right: 12px;
   top: 50%;
-  height: 34%;
-  transform: translateY(-50%);
-  border: 3px solid var(--accent-primary);
-  border-radius: var(--radius-lg);
+  height: 2px;
+  background: var(--status-error);
+  animation: bench-camera-scanline 1.6s ease-in-out infinite;
+}
+
+@keyframes bench-camera-scanline {
+  50% {
+    transform: translateY(-40px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bench-camera__frame::after {
+    animation: none;
+  }
 }
 
 .bench-camera__aim,
-.bench-camera__note,
-.bench-camera__read {
+.bench-camera__err {
+  position: relative;
   margin: 0;
-  padding: 0 var(--space-5);
+  font-size: 14px;
+  opacity: 0.85;
+}
+
+.bench-camera__err {
+  max-width: 280px;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.bench-camera__torch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.bench-camera__torch[aria-pressed='true'] {
+  background: #fff;
+  color: #111;
+}
+
+.bench-camera__foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  display: grid;
+  gap: 4px;
+  padding: 0 24px;
   text-align: center;
   text-wrap: pretty;
 }
 
-.bench-camera__aim {
-  padding-top: var(--space-3);
-  font-size: 0.8125rem;
-  color: var(--text-secondary);
+.bench-camera__read,
+.bench-camera__note {
+  margin: 0;
 }
 
 .bench-camera__read {
-  padding-top: var(--space-2);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
-  color: var(--status-success-fg);
+  font-size: 12px;
+  color: #7ee2a8;
 }
 
 .bench-camera__note {
-  padding-top: var(--space-2);
-  padding-bottom: var(--space-3);
-  font-size: 0.6875rem;
-  color: var(--text-muted);
+  font-size: 11px;
+  color: rgb(255 255 255 / 0.6);
+}
+
+.bench-camera__bar {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  background: var(--bg-surface);
+}
+
+.bench-camera__bar .bench-btn {
+  flex: 1;
+  min-height: 48px;
 }
 
 /* ── The work list, as a sheet over the box ────────────────────────────── */
@@ -33517,7 +33549,6 @@ textarea.auto-in { resize: vertical; font-family: var(--font-sans); }
   gap: 7px;
   font-size: 12.5px;
   color: var(--text-muted);
-  white-space: nowrap;
 }
 
 .bench-conn__dot {
@@ -47653,10 +47684,6 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-skel ul { margin: 0; padding: 0; }
 
 /* ── Camera sheet restyle, error chip and dock variants (#4362) ── */
-.bench-camera__torch { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: none; border-radius: var(--radius-pill); background: var(--bg-surface); color: var(--text-primary); font-size: 13px; box-shadow: none; }
-.bench-camera__torch[aria-pressed='true'] { background: var(--text-primary); color: var(--bg-canvas); }
-.bench-camera--err { align-items: center; justify-content: center; gap: var(--space-4); padding: var(--space-6); text-align: center; }
-.bench-camera__err { max-width: 280px; margin: 0; line-height: 1.5; color: var(--text-primary); }
 .bench-dock__undo { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 48px; height: 52px; min-height: 52px; padding: 0; border-radius: 14px; border: none; background: var(--bg-surface-muted); color: var(--text-primary); box-shadow: none; }
 .bench-dock__undo[disabled] { opacity: 0.5; }
 .bench-dock--idle { display: flex; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); order: 99; margin-top: auto; }
@@ -47664,6 +47691,8 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .bench-brand__name { font-size: 15px; }
 .bench-drawer__head { display: flex; align-items: center; justify-content: space-between; }
+.bench-drawer__head .bench-sheet__close { min-height: 34px; height: 34px; min-width: 34px; justify-content: center; padding: 0 8px; border-radius: 9px; color: var(--text-secondary); }
+.bench-drawer__head .bench-sheet__close:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
 
 /* ── The box below the stage on tablet and phone (#4362, as the mockup) ── */
 .bench-inline-box { background: var(--bg-shell); border: 1px solid var(--border-subtle); border-radius: 14px; margin-top: 8px; }
