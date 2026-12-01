@@ -90,7 +90,7 @@ try {
       await m.clock.setFixedTime(NOW);
       await m.addInitScript(([co]) => { try { localStorage.setItem('mp:pack-v7:open', 'false'); if (co) localStorage.setItem('ol.mock7.company.v2', JSON.stringify(co)); } catch { /* optional */ } }, [e.mock.co ?? null]);
       if (e.mock.pre) await m.addInitScript((kv) => { for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, JSON.stringify(v)); }, e.mock.pre);
-      await m.goto(`http://127.0.0.1:${MOCK_PORT}/index.html?role=${role}&theme=${theme}&lang=pl&sc=${e.mock.sc ?? 'std'}${e.mock.q ?? ''}${e.mock.hash ?? '#bench'}`);
+      await m.goto(`http://127.0.0.1:${MOCK_PORT}/index.html?role=${role}&theme=${theme}&lang=pl&look=v8&sc=${e.mock.sc ?? 'std'}${e.mock.q ?? ''}${e.mock.hash ?? '#bench'}`);
       await m.addStyleTag({ content: '.mp{display:none!important}' + (e.mockCss ?? '') }); // mockCss: removes mock-only demo elements (display:none, so layout matches the app)
       await m.waitForTimeout(1800);
       if (e.mock.sim) {

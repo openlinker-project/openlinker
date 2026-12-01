@@ -279,6 +279,27 @@
   --elev-2: var(--ring-hairline), 0 2px 6px rgb(15 18 26 / 0.05), 0 12px 32px -12px rgb(15 18 26 / 0.16);
   --elev-3: var(--ring-hairline), 0 8px 16px rgb(15 18 26 / 0.08), 0 24px 48px rgb(15 18 26 / 0.14);
 
+  /* ── v8 refinement (#4340) ───────────────────────────────────────
+   * The pack bench, the order's shipping tab, packing rules and
+   * automations: a hairline ring plus two soft offset shadows instead
+   * of a hard border, a warm selection fill with a thin ring, a quieter
+   * secondary text. Read by the v8 block at the end of this file. */
+  --radius-2xl: 18px;
+  --radius-callout: 12px;
+  --radius-kbd: 5px;
+  --ring-soft: oklch(21% 0.01 260 / 0.06);
+  --shadow-tint-1: oklch(21% 0.02 260 / 0.04);
+  --shadow-tint-2: oklch(21% 0.02 260 / 0.07);
+  --shadow-tint-3: oklch(21% 0.02 260 / 0.1);
+  --bg-hover-soft: oklch(21% 0.01 260 / 0.035);
+  --bg-selected-warm: oklch(95.6% 0.012 62);
+  --border-selected-warm: oklch(86% 0.06 58);
+  --text-quiet: oklch(56% 0.009 260);
+  --highlight-top: oklch(100% 0 0 / 0.18);
+  --elev-soft-1: 0 0 0 1px var(--ring-soft), 0 1px 2px var(--shadow-tint-1);
+  --elev-soft-2: 0 0 0 1px var(--ring-soft), 0 1px 2px var(--shadow-tint-1), 0 8px 24px -8px var(--shadow-tint-2);
+  --elev-soft-3: 0 0 0 1px var(--ring-soft), 0 2px 4px var(--shadow-tint-1), 0 18px 44px -12px var(--shadow-tint-3);
+
   /* ── Viz: categorical series (#1739) ──────────────────────────────────
    * Small categorical palette for proportion visuals (routing-split bar).
    * NOT status hues — a series colour distinguishes entities (carriers,
@@ -518,6 +539,16 @@ html[data-theme='dark'] {
   --on-ink: oklch(17% 0.008 270);
   --elev-2: var(--ring-hairline), 0 8px 24px rgb(0 0 0 / 0.4);
   --elev-3: var(--ring-hairline), 0 24px 48px rgb(0 0 0 / 0.55);
+
+  /* v8 refinement (#4340) - see :root. */
+  --ring-soft: oklch(100% 0 0 / 0.07);
+  --shadow-tint-1: oklch(0% 0 0 / 0.2);
+  --shadow-tint-2: oklch(0% 0 0 / 0.28);
+  --shadow-tint-3: oklch(0% 0 0 / 0.38);
+  --bg-hover-soft: oklch(100% 0 0 / 0.04);
+  --bg-selected-warm: oklch(26% 0.022 55);
+  --border-selected-warm: oklch(45% 0.09 55);
+  --text-quiet: oklch(66% 0.012 270);
 
   /* Viz — categorical series (#1739) */
   --viz-cat-1: oklch(70% 0.12 85);
@@ -48177,3 +48208,147 @@ button.bench-set__auto { height: auto !important; white-space: normal; }
 .bench-sk--m1 { width: 88%; height: 12px; } .bench-sk--s1 { width: 70%; height: 16px; }
 .bench-sk--m2 { width: 94%; height: 12px; } .bench-sk--m3 { width: 52%; height: 12px; }
 .bench-skel .bench-box-progress i { background: color-mix(in oklab, var(--text-primary) 7%, transparent); }
+
+/* ── v8 refinement (#4340) ─────────────────────────────────────────────────
+ * The pack bench v7 mockup's `look-v8` layer (pack-v8.css), ported 1:1 and
+ * unscoped from any toggle: v8 is the only look of the four surfaces it covers.
+ * `.look-v8` became each surface's own root, so every rule keeps the mockup's
+ * specificity: the bench (`.shell--bench`), the order's shipping tab
+ * (`.order-detail__tab--bare`), packing rules (`.packing-rules`) and automations
+ * (`.auto-page`). Dialogs and the composer render in a portal, outside those
+ * roots, so they are named by their own class. Mockup class -> app class:
+ * `b6-x`/`b7-x` -> `bench-x`, `b8-x` -> `auto-x`, `b7-rule*`/`b7-opt*` ->
+ * `packing-*`, `b7-pcard`/`b7-ship__card` -> `status-card--panel`/`--compact`,
+ * `b7-facts` -> `fact-list`, `b7-callout` -> `callout`. */
+
+/* the elevations, re-layered: a hairline ring plus two soft offset layers, never a hard border */
+:is(.shell--bench, .order-detail__tab--bare, .packing-rules, .auto-page, .side-panel.auto-composer, .dialog__content.auto-confirm, .dialog__content.bench-change-size) {
+  --elev-1: var(--elev-soft-1);
+  --elev-2: var(--elev-soft-2);
+  --elev-3: var(--elev-soft-3);
+  --shadow-sm: var(--elev-soft-2);
+  --bg-selected: var(--bg-selected-warm);
+  --text-muted: var(--text-quiet);
+}
+
+/* browser surfaces */
+:is(.shell--bench, .order-detail__tab--bare, .packing-rules, .auto-page) ::selection { background: color-mix(in oklab, var(--accent-primary) 22%, transparent); }
+:is(.shell--bench, .order-detail__tab--bare, .packing-rules, .auto-page, .side-panel.auto-composer) :is(input, textarea) { caret-color: var(--accent-primary); }
+:is(.shell--bench, .order-detail__tab--bare, .packing-rules, .auto-page, .side-panel.auto-composer, .dialog__content.auto-confirm, .dialog__content.bench-change-size) :focus-visible { outline: 2px solid var(--accent-primary) !important; outline-offset: 2px; transition: none !important; }
+:is(.shell--bench, .order-detail__tab--bare, .packing-rules, .auto-page) :is(code, kbd, time, .bench-line__q, .bench-box__count) { font-variant-numeric: tabular-nums; }
+:is(.shell--bench, .order-detail__tab--bare, .packing-rules, .auto-page, .side-panel.auto-composer) :is(select, input, textarea):disabled { background-color: var(--bg-surface-muted) !important; color: var(--text-muted) !important; cursor: not-allowed; opacity: 1; }
+
+/* type: a calmer scale, weight steps instead of colour shouting */
+.shell--bench .bench-station:not(.bench-station--phone) .bench-now__name { font-size: 32px; line-height: 1.1; letter-spacing: -0.02em; }
+.shell--bench .bench-now__meta { color: var(--text-muted); }
+.shell--bench .bench-fine, .auto-page .auto-fine { color: var(--text-muted); }
+.packing-rules .packing-rules__head h1, .auto-page .auto-page__head h1 { font-size: 30px; line-height: 1.15; letter-spacing: -0.02em; font-weight: 650; text-wrap: balance; }
+.packing-rules .packing-rules__head p, .auto-page .auto-page__head p { color: var(--text-muted); }
+.shell--bench :is(.bench-block, .bench-nobox, .bench-closed) h2 { letter-spacing: -0.02em; text-wrap: balance; }
+
+/* labels and badges in the body face, sentence case, never tracked capitals */
+.shell--bench .bench-qlabel { font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text-secondary); }
+.shell--bench .bench-qgroup, .auto-page .auto-rule__k, :is(.shell--bench, .order-detail__tab--bare) .provider-details__from { text-transform: none !important; letter-spacing: 0 !important; font-family: var(--font-sans) !important; }
+.shell--bench .bench-qgroup { font-size: 12px !important; font-weight: 600 !important; color: var(--text-muted) !important; }
+.side-panel.auto-composer .auto-sent__k { text-transform: none !important; letter-spacing: 0 !important; font-family: var(--font-sans) !important; font-size: 13px !important; color: var(--text-primary) !important; }
+:is(.shell--bench, .order-detail__tab--bare) .status-card__badge, :is(.auto-page, .side-panel.auto-composer) .auto-badge { height: 22px; padding: 0 8px; gap: 4px; border-radius: var(--radius-pill); font: 600 12px/1 var(--font-sans); letter-spacing: 0; text-transform: none; }
+:is(.shell--bench, .order-detail__tab--bare) .status-card__badge::first-letter, :is(.auto-page, .side-panel.auto-composer) .auto-badge::first-letter { text-transform: uppercase; }
+:is(.shell--bench, .order-detail__tab--bare) .status-card__badge i, :is(.auto-page, .side-panel.auto-composer) .auto-badge i { width: 6px; height: 6px; }
+
+/* controls */
+.shell--bench .bench-btn, :is(.shell--bench, .order-detail__tab--bare) .card-actions__btn, :is(.auto-page, .side-panel.auto-composer) .button.auto-btn, .packing-rules .packing-rules__quiet-button, .dialog__content.auto-confirm .auto-confirm__foot .button {
+  border-radius: var(--radius-lg) !important;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), box-shadow 140ms var(--ease-out), transform 140ms var(--ease-out) !important;
+}
+.shell--bench .bench-btn--primary, :is(.shell--bench, .order-detail__tab--bare) .card-actions__btn--primary, :is(.auto-page, .side-panel.auto-composer) .button.auto-btn--primary { box-shadow: 0 1px 2px var(--shadow-tint-2), inset 0 1px 0 var(--highlight-top) !important; }
+.shell--bench .bench-btn--primary:hover:not(:disabled), :is(.shell--bench, .order-detail__tab--bare) .card-actions__btn--primary:hover:not(:disabled), :is(.auto-page, .side-panel.auto-composer) .button.auto-btn--primary:hover:not(:disabled) { box-shadow: 0 2px 8px -2px color-mix(in oklab, var(--accent-primary) 45%, transparent) !important; }
+.shell--bench .bench-btn:active:not(:disabled), :is(.shell--bench, .order-detail__tab--bare) .card-actions__btn:active:not(:disabled), :is(.auto-page, .side-panel.auto-composer) .button.auto-btn:active:not(:disabled), .packing-rules .packing-rules__quiet-button:active:not(:disabled), .dialog__content.auto-confirm .auto-confirm__foot .button:active:not(:disabled) { transform: translateY(1px); }
+.shell--bench .bench-btn--quiet, :is(.shell--bench, .order-detail__tab--bare) .card-actions__btn--quiet, :is(.auto-page, .side-panel.auto-composer) .button.auto-btn--quiet, .packing-rules .packing-rules__quiet-button { box-shadow: var(--elev-1) !important; }
+.shell--bench :is(.bench-link, .bench-icon-btn):hover, :is(.auto-page, .side-panel.auto-composer) :is(.button.auto-link, .button.auto-icon-btn):hover, .packing-rules .packing-rules__link:hover { background: var(--bg-hover-soft) !important; }
+.shell--bench .bench-kbd { border-radius: var(--radius-kbd); }
+
+/* the bench: three objects on a quiet table, more air between them */
+.shell--bench .bench-columns { gap: 16px; padding: 16px; }
+.shell--bench .bench-float { border: 0; border-radius: var(--radius-2xl); box-shadow: var(--elev-2); }
+.shell--bench .shell-topbar { border-bottom: 0; box-shadow: 0 1px 0 var(--ring-soft); }
+.shell--bench :is(.bench-queue__head, .bench-box__head) { align-items: center; }
+
+/* queue: selection is a calm warm fill with a ring, never a bar down one side */
+.shell--bench .bench-qr { border-radius: var(--radius-lg); }
+.shell--bench .bench-qr:hover { background: var(--bg-hover-soft); }
+.shell--bench .bench-qr.is-open { background: var(--bg-selected-warm); box-shadow: inset 0 0 0 1px var(--border-selected-warm); }
+.shell--bench .bench-qr__bar { display: none; }
+.shell--bench .bench-qtabs { gap: 20px; }
+.shell--bench :is(.bench-qsearch, .bench-pf__btn) { border-radius: var(--radius-lg) !important; }
+
+/* the open item */
+.shell--bench .bench-tiles__row i { border-radius: var(--radius-callout); }
+.shell--bench .bench-tiles__row i.next { box-shadow: inset 0 0 0 2px var(--accent-primary), 0 0 0 4px color-mix(in oklab, var(--accent-primary) 16%, transparent), 0 3px 0 var(--border-default); }
+.shell--bench .bench-station:not(.bench-station--phone) .bench-tiles__n b { font-size: 34px; letter-spacing: -0.02em; }
+.shell--bench .bench-codebox { border-radius: var(--radius-lg) !important; }
+.shell--bench .bench-plinth { border-radius: var(--radius-xl); }
+
+/* the box: rows sit in their own rhythm, the active one is a warm fill and a ring */
+.shell--bench .bench-station:not(.bench-station--phone) .bench-box { gap: 16px; padding: 20px; }
+.shell--bench .bench-box__count b { font-size: 18px; }
+.shell--bench .bench-box-progress { gap: 4px; }
+.shell--bench .bench-box-progress i { height: 6px; border-radius: var(--radius-pill); }
+.shell--bench .bench-box-progress:not(:has(i:not(.on))) i { background: var(--status-success); }
+.shell--bench .bench-line { border-radius: var(--radius-lg); }
+.shell--bench .bench-station:not(.bench-station--phone) .bench-line + .bench-line { margin-top: 2px; }
+.shell--bench .bench-line.is-act { background: var(--bg-selected-warm); box-shadow: inset 0 0 0 1px var(--border-selected-warm); }
+.shell--bench .bench-line.is-act::before { content: none; }
+.shell--bench .bench-station:not(.bench-station--phone) .bench-box .bench-sys { padding-top: 20px; margin-top: 4px; }
+:is(.shell--bench, .order-detail__tab--bare) .status-card--compact { border-radius: var(--radius-xl); box-shadow: var(--elev-1); }
+
+/* stage states: the state line sits under its heading as a soft plate */
+.shell--bench .bench-block > .bench-block__ic { order: 0; }
+.shell--bench .bench-block > h2 { order: 1; }
+.shell--bench .bench-block > .bench-eyebrow { order: 2; }
+.shell--bench .bench-block > :not(.bench-block__ic):not(h2):not(.bench-eyebrow) { order: 3; }
+.shell--bench :is(.bench-closed__hero > div:has(> .bench-eyebrow), .bench-pick, .bench-empty), .auto-page .auto-page__head > div:has(> .auto-mode) { display: flex; flex-direction: column; align-items: flex-start; }
+.shell--bench :is(.bench-closed__hero > div, .bench-pick, .bench-empty) > :is(h1, h2), .auto-page .auto-page__head > div > :is(h1, h2) { order: 1; }
+.shell--bench :is(.bench-closed__hero > div, .bench-pick, .bench-empty) > .bench-eyebrow, .auto-page .auto-page__head > div > .auto-mode { order: 2; }
+.shell--bench :is(.bench-closed__hero > div, .bench-pick, .bench-empty) > :not(h1):not(h2):not(.bench-eyebrow), .auto-page .auto-page__head > div > :not(h1):not(h2):not(.auto-mode) { order: 3; }
+.shell--bench .bench-eyebrow, .auto-page .auto-mode { margin: 8px 0 8px !important; padding: 4px 12px; border-radius: var(--radius-pill); background: color-mix(in oklab, var(--text-primary) 6%, transparent); color: var(--text-secondary) !important; }
+.shell--bench .bench-eyebrow--ok { background: var(--status-success-soft); color: var(--status-success-fg) !important; }
+.shell--bench :is(.bench-block, .bench-nobox) { gap: 16px; }
+.shell--bench .bench-block__ic { box-shadow: 0 0 0 6px color-mix(in oklab, var(--ink) 6%, transparent); }
+
+/* plates and callouts: soft tint, no hard inner borders */
+:is(.shell--bench, .order-detail__tab--bare) .callout, :is(.auto-page, .side-panel.auto-composer) :is(.auto-note, .auto-order-note), .packing-rules :is(.packing-rules__locknote, .packing-rule__note) { border-radius: var(--radius-callout) !important; box-shadow: none !important; }
+.shell--bench :is(.bench-banner, .bench-answer), .auto-page .auto-attn { border-radius: var(--radius-callout) !important; }
+
+/* pages: the same floating white boxes, more air, fewer borders */
+.packing-rules.packing-rules, .auto-page.auto-page { gap: 32px; }
+:is(.shell--bench, .order-detail__tab--bare) .status-card--panel, .packing-rules :is(.packing-rule, .packing-rules__aside), :is(.auto-page, .side-panel.auto-composer) :is(.auto-rule, .auto-page__aside, .auto-runs, .auto-dry) {
+  border: 0 !important; border-radius: var(--radius-xl) !important; box-shadow: var(--elev-2) !important;
+}
+:is(.shell--bench, .order-detail__tab--bare) .status-card--panel { gap: 16px; padding: 20px 24px; }
+.packing-rules .packing-rule { gap: 24px; padding: 24px; }
+.auto-page .auto-rule { padding: 16px 20px; }
+:is(.shell--bench, .order-detail__tab--bare) .fact-list > div { padding: 12px 0; }
+:is(.shell--bench, .order-detail__tab--bare) .fact-list dt { color: var(--text-muted); }
+
+/* packing rules: options are calm cards; the chosen one is a warm fill and a ring */
+.packing-rules .packing-opt { border: 0 !important; border-radius: var(--radius-callout) !important; box-shadow: var(--elev-1); transition: box-shadow 140ms var(--ease-out), background-color 140ms var(--ease-out); }
+.packing-rules .packing-opt:hover { box-shadow: var(--elev-2); }
+.packing-rules .packing-opt.is-on { background: var(--bg-selected-warm) !important; box-shadow: inset 0 0 0 1.5px var(--accent-primary); }
+
+/* automations */
+.auto-page .auto-group__head { margin-bottom: 12px; }
+.auto-page .auto-group + .auto-group { margin-top: 8px; }
+.side-panel.auto-composer:is(.side-panel--floating, .side-panel--modal), .dialog__content.auto-confirm.auto-confirm, .dialog__content.bench-change-size.bench-change-size, .shell--bench :is(.bench-dialog, .bench-set, .bench-confirm-box) { border-radius: var(--radius-2xl) !important; box-shadow: var(--elev-soft-3) !important; }
+:is(.auto-page, .side-panel.auto-composer) :is(.auto-chain__s, .auto-seed, .auto-soon) { border-radius: var(--radius-sm) !important; }
+@media (max-width: 720px) {
+  .auto-page :is(.auto-run, .auto-runs--compact .auto-run) { grid-template-columns: minmax(0, 1fr) !important; gap: 8px; }
+  .auto-page .auto-run__acts { justify-items: start; grid-auto-flow: column; justify-content: start; }
+}
+
+/* motion: one moment, a unit lands in the box */
+@keyframes bench-land { from { transform: translateY(-3px) scale(0.92); } to { transform: translateY(2px) scale(1); } }
+.shell--bench .bench-tiles__row i.on { animation: bench-land 220ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  .shell--bench .bench-tiles__row i.on { animation: none; }
+  .shell--bench .bench-btn, :is(.shell--bench, .order-detail__tab--bare) .card-actions__btn, :is(.auto-page, .side-panel.auto-composer) .button.auto-btn, .packing-rules :is(.packing-rules__quiet-button, .packing-opt), .dialog__content.auto-confirm .auto-confirm__foot .button { transition: none !important; }
+}
