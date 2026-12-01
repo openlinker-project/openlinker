@@ -209,7 +209,7 @@ export class BenchLabelService implements IBenchLabelService {
         executorConnectionId: shipment.connectionId,
         label: `via=shipment`,
         loadShipments: async () => this.shipments.getOutboundByOrderId(shipment.orderId),
-        assertOpen: async () => undefined,
+        assertOpen: () => Promise.resolve(),
       },
       shipment.fulfillmentWorkId ?? `shipment:${shipment.id}`,
       input.parcel,
