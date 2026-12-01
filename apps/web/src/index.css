@@ -46416,10 +46416,14 @@ button.bench-qmore { transition: opacity 160ms ease, background-color 160ms ease
   object-fit: contain;
   font-weight: 600;
   font-size: 14px;
+  /* The mock draws the picture at 86% on its mat, multiplied into it, so its corners are the picture's own. */
+  padding: 2.5px;
+  box-sizing: border-box;
+  mix-blend-mode: multiply;
 }
 
 :root[data-theme='dark'] .bench-qr__plinth {
-  background: oklch(28% 0.01 270);
+  background: oklch(92% 0.004 260);
 }
 
 .bench-queue__foot-msg {
