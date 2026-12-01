@@ -71,8 +71,9 @@ try {
       const m = await mc.newPage();
       await m.clock.setFixedTime(NOW);
       await m.addInitScript(([co]) => { try { localStorage.setItem('mp:pack-v7:open', 'false'); if (co) localStorage.setItem('ol.mock7.company.v2', JSON.stringify(co)); } catch { /* optional */ } }, [e.mock.co ?? null]);
-      await m.goto(`http://127.0.0.1:${MOCK_PORT}/index.html?role=${role}&theme=${theme}&lang=pl&sc=${e.mock.sc ?? 'std'}${e.mock.hash ?? '#bench'}`);
-      await m.addStyleTag({ content: '.mp{display:none!important}' });
+      if (e.mock.pre) await m.addInitScript((kv) => { for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, JSON.stringify(v)); }, e.mock.pre);
+      await m.goto(`http://127.0.0.1:${MOCK_PORT}/index.html?role=${role}&theme=${theme}&lang=pl&sc=${e.mock.sc ?? 'std'}${e.mock.q ?? ''}${e.mock.hash ?? '#bench'}`);
+      await m.addStyleTag({ content: '.mp{display:none!important}' + (e.mockCss ?? '') }); // mockCss: removes mock-only demo elements (display:none, so layout matches the app)
       await m.waitForTimeout(1800);
       if (e.mock.sim) await m.evaluate((s) => window.__sim(s), e.mock.sim);
       if (e.mock.steps) await e.mock.steps(m);
@@ -83,7 +84,7 @@ try {
       // app
       const ac = await browser.newContext(ctxOpts);
       const p = await ac.newPage();
-      await p.clock.setFixedTime(NOW);
+      if (e.app.fakeClock) await p.clock.install({ time: NOW }); else await p.clock.setFixedTime(NOW); // fakeClock: the entry fast-forwards timers (idle lock)
       await prepareApp(p, { role, theme, fixtures: e.app.fixtures(role), mockDir, unmocked });
       await p.goto(`http://127.0.0.1:${APP_PORT}${e.app.route}`);
       await p.waitForTimeout(2500);
