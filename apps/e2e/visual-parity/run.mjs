@@ -46,9 +46,9 @@ fs.mkdirSync(out, { recursive: true });
 const report = [];
 const mockSrv = await serveStatic(mockDir, MOCK_PORT);
 const preview = await startPreview(APP_PORT);
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ['--disable-lcd-text'] }); // both sides render grayscale text: the mock paints LCD-subpixel text where the app's composited layers do not, which is noise, not a difference
 const unmocked = new Set();
-const mask = async (page, sels) => { for (const s of sels ?? []) await page.addStyleTag({ content: `${s}{visibility:hidden!important}` }); };
+const mask = async (page, sels, role) => { for (const s of (typeof sels === 'function' ? sels(role) : sels) ?? []) await page.addStyleTag({ content: `${s}{visibility:hidden!important}` }); };
 
 try {
   for (const job of jobs) {
@@ -78,7 +78,7 @@ try {
       if (e.mock.sim) await m.evaluate((s) => window.__sim(s), e.mock.sim);
       if (e.mock.steps) await e.mock.steps(m);
       await m.waitForTimeout(1200);
-      await mask(m, e.mask);
+      await mask(m, e.mask, role);
       await shoot(m, path.join(dir, 'mock.png'));
       await mc.close();
       // app
@@ -91,7 +91,7 @@ try {
       if (e.app.steps) await e.app.steps(p);
       await settle(p);
       if (arg('break-css')) await p.addStyleTag({ content: arg('break-css') }); // self-test: a deliberate regression must show up red
-      await mask(p, e.mask);
+      await mask(p, e.mask, role);
       await shoot(p, path.join(dir, 'app.png'));
       await ac.close();
       const d = diffPngs(fs.readFileSync(path.join(dir, 'mock.png')), fs.readFileSync(path.join(dir, 'app.png')));

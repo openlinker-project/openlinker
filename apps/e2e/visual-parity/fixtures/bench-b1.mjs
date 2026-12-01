@@ -49,7 +49,7 @@ export const works = (role, o = {}) => {
     w('7', '123456779', 'Karolina Wiśniewska', 'unassigned', null, [item('Słuchawki TWS')], { state: 'held', holdReason: 'payment-review', supportedActions: [] }),
     w('9', '123456772', 'Tomasz Bąk', 'mine', null, [item('Kawa 250 g', 2, 'Kawa 250 g ×2')], { state: 'cancelled', supportedActions: [] }),
     ...(staff ? [
-      w('6', '123456776', 'Bartek Sowa', 'assigned-other', hr(13, 30), [item('Kawa 250 g', 3, 'Kawa 250 g ×3')], { assignedToUserId: 'u2' }),
+      w('6', '123456776', 'Bartek Sowa', 'assigned-other', hr(13, 30), [item('Kawa 250 g', 3, 'Kawa 250 g ×3')], { assignedToUserId: 'u2', claimable: true }),
       w('10', '123456775', 'Firma XYZ', 'assigned-other', hr(16, 0), [item('Etui XYZ', 8, 'Etui XYZ ×8')], { channel: CHN.ps, assignedToUserId: 'u3' }),
     ] : []),
   ];

@@ -13,7 +13,10 @@ const openRow = (text = 'Słuchawki XYZ') => async (p) => {
   await p.waitForTimeout(1500);
 };
 // .b6-demo-link: the mock's demo-only variant switch under the hold and change cards, not part of the product.
-export const entry = (e) => ({ page: 'bench', roles: ROLES3, vps: [1440, 768, 390], themes: ['light', 'dark'], mockCss: '.b6-demo-link{display:none!important}', ...e });
+export const entry = (e) => ({ page: 'bench', roles: ROLES3, vps: [1440, 768, 390], themes: ['light', 'dark'], mockCss: '.b6-demo-link{display:none!important}',
+  // Staff only: the app's environment badge is a ringed pill and the mock's is plain text, which shifts every staff topbar
+  // item by the pill's width. That is shared app chrome, not the bench, so the staff topbar is masked on both sides.
+  mask: (role) => (role === 'operator' || role === 'admin' ? ['.b7-topbar', '.shell-topbar'] : []), ...e });
 
 const full = (except = ['e']) => Object.fromEntries(['a', 'b', 'c', 'd', 'e'].filter((k) => !except.includes(k)).map((k) => [k, { v: { a: 2, b: 1, c: 1, d: 1, e: 1 }[k] }]));
 const invoice = (o = {}) => receipt({ kind: 'invoice', platformType: 'eparagony', status: 'issued', documentNumber: 'FV/eP/2026/11/118', printable: true, clearanceReference: null, regulatoryStatus: 'accepted', artefacts: null, ...o });
@@ -28,7 +31,7 @@ const SC = {
   hold: { sc: 'hold', fx: (r) => scene(r, { p: { refusal: 'held', holdReason: 'payment-review' } }) },
   docs: { sc: 'docs', fx: (r) => scene(r, { p: { lines: std({ c: { v: 1 } }).map((l) => toLine(l)) }, d: { document: invoice({ status: 'failed', failureMode: 'rejected', documentNumber: null, printable: false }), documentKind: 'invoice', label: { state: 'unavailable', shipmentId: null, trackingNumber: null, failedAt: hr(14, 1), carrierMessage: r === 'packer' ? null : 'Brak miejsca w paczkomacie', carrierMessageRedacted: r === 'packer', parcel: null } } }) },
   offline: { sc: 'offline', fx: (r) => scene(r), steps: async (p) => { await p.context().setOffline(true); await p.waitForTimeout(1500); } },
-  lock: { sc: 'lock', fx: (r) => scene(r), clock: true, steps: async (p) => { await p.clock.fastForward(272000); await p.waitForTimeout(800); } },
+  lock: { sc: 'lock', fx: (r) => scene(r), clock: true, steps: async (p) => { await p.clock.fastForward(272000); await p.clock.setSystemTime(new Date('2026-12-01T14:02:00+01:00')); await p.waitForTimeout(800); } },
 };
 
 // ---- closed box (std, the last scan came in): every line verified, closed, connections answered.
