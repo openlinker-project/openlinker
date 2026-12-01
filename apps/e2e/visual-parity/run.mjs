@@ -35,6 +35,7 @@ const jobs = [];
 for (const e of catalog) {
   if (want.page && e.page !== want.page) continue;
   if (want.state && e.id !== want.state) continue;
+  if (arg('match') && !new RegExp(arg('match')).test(e.id)) continue; // --match 'regex' selects entries by id
   if (e.stub) { jobs.push({ e, stub: true }); continue; }
   for (const role of e.roles) for (const vp of e.vps) for (const theme of e.themes) {
     if ((want.role && role !== want.role) || (want.vp && String(vp) !== want.vp) || (want.theme && theme !== want.theme)) continue;

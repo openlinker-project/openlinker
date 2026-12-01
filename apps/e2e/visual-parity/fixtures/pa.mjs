@@ -3,7 +3,8 @@
  * Data is copied from the mock (station7.tsx: TRIGS, ACTS, SAMPLE_RULES, SAMPLE_RUNS, DRY_ORDERS) and projected onto
  * the real /v1 DTOs (apps/web/src/features/automation/api/automation.schema.ts). Times derive from NOW (14:02 on 1 Dec 2026).
  */
-import { hr } from './mock-data.mjs';
+import { hr, NOW } from './mock-data.mjs';
+const ago = (min) => new Date(NOW.getTime() - min * 60000).toISOString(); // the mock prints relative times ("3 min temu"), so firedAt is derived from them
 
 export const HANG = { __hang: true };
 export const FAIL = (status = 500) => ({ __status: status });
@@ -105,13 +106,13 @@ export const toRule = (r, labelReady = false) => {
 // ---- runs (mock SAMPLE_RUNS)
 const STEP = { ok: 'done', failed: 'failed', noop: 'nothing-to-do', skipped: 'skipped' };
 export const RUNS = [
-  { id: 'u1', at: iso('2026-11-27', 14, 41), rule: 'r1', trig: 'order.packed', subject: '123456789', o: 'failed', attention: true, steps: [['dispatch-shipment', 'failed', 'Ten krok jeszcze nie działa.'], ['relay-status-to-source', 'skipped', 'Nie uruchomiono, bo poprzedni krok się nie udał.']] },
-  { id: 'u2', at: iso('2026-11-27', 13, 58), rule: 'r2', trig: 'order.shipped', subject: '123456770', o: 'failed', attention: true, steps: [['send-email', 'failed', 'Kupujący nie ma adresu e-mail w tym zamówieniu.']] },
-  { id: 'u4', at: iso('2026-11-27', 12, 14), rule: 'r1', trig: 'order.packed', subject: '123456768', o: 'blocked', blockedBy: [['r1', 'Spakowane: etykieta i marketplace'], ['rx', 'Allegro: etykieta przy spakowaniu (usunięta)']], steps: [] },
-  { id: 'u5', at: iso('2026-11-27', 11, 2), rule: 'r2', trig: 'order.shipped', subject: '123456741', o: 'ok', isRetry: true, steps: [['send-email', 'ok']] },
-  { id: 'u6', at: iso('2026-11-26', 17, 40), rule: 'r2', trig: 'order.shipped', subject: '123456722', o: 'failed', attention: true, isRetry: true, noRetry: 'retry-exhausted', steps: [['send-email', 'failed', 'Serwer poczty odrzucił wiadomość (550).']] },
-  { id: 'u9', at: iso('2026-11-26', 17, 5), rule: 'r7', trig: 'return.received', subject: 'ZW/2026/11/042', kind: 'return', o: 'failed', attention: true, noRetry: 'subject-unsupported', steps: [['send-email', 'failed', 'Zwrot nie ma adresu e-mail kupującego.']] },
-  { id: 'u7', at: iso('2026-11-26', 16, 12), rule: 'r1', trig: 'order.packed', subject: '123456719', o: 'failed', handled: true, steps: [['dispatch-shipment', 'failed', 'Ten krok jeszcze nie działa.'], ['relay-status-to-source', 'skipped', 'Nie uruchomiono, bo poprzedni krok się nie udał.']] },
+  { id: 'u1', at: ago(3), rule: 'r1', trig: 'order.packed', subject: '123456789', o: 'failed', attention: true, steps: [['dispatch-shipment', 'failed', 'Ten krok jeszcze nie działa.'], ['relay-status-to-source', 'skipped', 'Nie uruchomiono, bo poprzedni krok się nie udał.']] },
+  { id: 'u2', at: ago(46), rule: 'r2', trig: 'order.shipped', subject: '123456770', o: 'failed', attention: true, steps: [['send-email', 'failed', 'Kupujący nie ma adresu e-mail w tym zamówieniu.']] },
+  { id: 'u4', at: ago(120), rule: 'r1', trig: 'order.packed', subject: '123456768', o: 'blocked', blockedBy: [['r1', 'Spakowane: etykieta i marketplace'], ['rx', 'Allegro: etykieta przy spakowaniu (usunięta)']], steps: [] },
+  { id: 'u5', at: ago(180), rule: 'r2', trig: 'order.shipped', subject: '123456741', o: 'ok', isRetry: true, steps: [['send-email', 'ok']] },
+  { id: 'u6', at: ago(1440), rule: 'r2', trig: 'order.shipped', subject: '123456722', o: 'failed', attention: true, isRetry: true, noRetry: 'retry-exhausted', steps: [['send-email', 'failed', 'Serwer poczty odrzucił wiadomość (550).']] },
+  { id: 'u9', at: ago(1500), rule: 'r7', trig: 'return.received', subject: 'ZW/2026/11/042', kind: 'return', o: 'failed', attention: true, noRetry: 'subject-unsupported', steps: [['send-email', 'failed', 'Zwrot nie ma adresu e-mail kupującego.']] },
+  { id: 'u7', at: ago(1550), rule: 'r1', trig: 'order.packed', subject: '123456719', o: 'failed', handled: true, steps: [['dispatch-shipment', 'failed', 'Ten krok jeszcze nie działa.'], ['relay-status-to-source', 'skipped', 'Nie uruchomiono, bo poprzedni krok się nie udał.']] },
 ];
 export const toRun = (x, rules = RULES) => ({
   id: x.id, ruleId: x.rule, ruleName: x.rule && rules.find((r) => r.id === x.rule)?.name === 'Buyer email: order confirmed' ? x.rule : (rules.find((r) => r.id === x.rule)?.name ?? x.rule), trigger: x.trig,
@@ -137,13 +138,51 @@ export function autoFx({ scene = 'normal', labelReady = false, rules = RULES, ru
     '/automations/vocabulary': vocabulary(labelReady),
     '/automations/summary': gate(TRIGS.map((t) => ({ trigger: t[0], ruleCount: rs.filter((r) => r.trig === t[0]).length })).filter((s) => s.ruleCount > 0)),
     'GET /automations': (_b, u) => { const t = u.searchParams.get('trigger'); const list = toRules().filter((r) => !t || r.trigger === t); return gate(list); },
-    '/automations/attention-count': { count: scene === 'noRuns' || scene === 'empty' || scene === 'noRecord' ? 0 : stuck },
+    '/automations/attention-count': { count: scene === 'noRuns' ? 0 : RUNS.filter((x) => x.attention && !x.handled).length /* the mock derives it from its own run list in every scene but noRuns */ },
     'GET /automations/runs': (_b, u) => { const ruleId = u.searchParams.get('ruleId'); const trig = u.searchParams.get('trigger'); const out = u.searchParams.get('outcome'); const att = u.searchParams.get('attentionOnly') === 'true';
       return gate(feed((x) => (!ruleId || x.rule === ruleId) && (!trig || x.trig === trig) && (!out || OUT[x.o] === out) && (!att || (x.attention && !x.handled)))); },
     ...Object.fromEntries(rs.map((r) => [`/automations/${r.id}/runs`, feed((x) => x.rule === r.id)])),
     ...Object.fromEntries(rs.map((r) => [`/automations/${r.id}`, toRule(r, labelReady)])),
     '/connections': connections(),
     '/system/config': { demoMode: false },
+    // The shell's own nav-count reads also hit /orders; only the dry run's order picker (it filters on createdFrom) is answered.
+    'GET /orders': (_b, u) => (u.searchParams.has('createdFrom') ? ordersPage() : FAIL(404)),
+    'POST /automations/evaluate': (b) => evaluateFx(labelReady, rs)(b),
     ...extra,
   };
 }
+
+// ---- dry run (mock DRY_ORDERS, judge, VERD)
+export const DRY_ORDERS = [
+  { id: '123456789', when: '2026-11-27T13:32:00+01:00', src: 'c-allegro', country: 'PL', total: 349, cur: 'PLN', hold: null, old: false },
+  { id: '123456776', when: '2026-11-26T09:05:00+01:00', src: 'c-allegro', country: 'DE', total: 2450, cur: 'EUR', hold: 'payment-review', old: false },
+  { id: '123456775', when: '2026-11-25T18:40:00+01:00', src: 'c-ps', country: 'PL', total: 2310, cur: 'PLN', hold: null, old: false },
+  { id: '123456702', when: '2026-11-02T11:20:00+01:00', src: 'c-woo', country: null, total: 120, cur: 'PLN', hold: null, old: true },
+];
+const ordersPage = () => ({ items: DRY_ORDERS.map((o) => ({ internalOrderId: 'o-' + o.id, sourceConnectionId: o.src, createdAt: o.when, orderSnapshot: { orderNumber: o.id }, recordStatus: 'ready' })), total: DRY_ORDERS.length, limit: 50, offset: 0 });
+const judge = (c, o) => {
+  if (c.field === 'sourceConnection') return o.src === c.value ? 'true' : 'false';
+  if (c.field === 'orderCountry') return o.country === null ? 'unknown' : o.country === String(c.value).toUpperCase() ? 'true' : 'false';
+  if (c.field === 'holdReason') return o.hold === null ? 'false' : o.hold === c.value ? 'true' : 'false';
+  if (c.currency !== o.cur) return 'currency-mismatch';
+  return (c.op === 'lt' ? o.total < Number(c.amount) : o.total >= Number(c.amount)) ? 'true' : 'false';
+};
+const MONEY = ['issue-sales-document', 'dispatch-shipment'];
+export const evaluateFx = (labelReady = false, rules = RULES) => (body) => {
+  const o = DRY_ORDERS.find((x) => 'o-' + x.id === body.orderId) ?? DRY_ORDERS[0];
+  const saved = body.ruleId ? toRule(rules.find((r) => r.id === body.ruleId), labelReady) : null;
+  const rule = saved ?? { id: 'draft', name: body.rule.name, trigger: body.rule.trigger, conditions: body.rule.conditions, actions: body.rule.actions, isActive: body.rule.isActive };
+  const av = availability(labelReady);
+  const verdictOf = (r, isSubject, extra = {}) => {
+    const traces = (r.conditions ?? []).map((c) => ({ field: c.field, condition: c, outcome: judge(c, o) }));
+    const matches = traces.every((t) => t.outcome === 'true');
+    const older = !saved || o.old;
+    return { ruleId: r.id, ruleName: r.name, isSubject, isActive: r.isActive, matches, wouldFire: matches && r.isActive, nonFiringReason: !matches ? 'condition-not-met' : !r.isActive ? 'rule-inactive' : null,
+      conditionTraces: traces, retroactivityFloorWaived: isSubject && matches && r.isActive && older, blockedBy: null, stepAvailability: (r.actions ?? []).map((a) => av.find((x) => x.action === a.action)), ...extra };
+  };
+  const subject = verdictOf(rule, true);
+  const sibs = rules.filter((r) => r.trig === rule.trigger && r.on && r.id !== rule.id).map((r) => verdictOf(toRule(r, labelReady), false));
+  const clash = sibs.find((s) => s.matches && subject.matches && rule.isActive && (rule.actions ?? []).some((a) => MONEY.includes(a.action) && toRule(rules.find((r) => r.id === s.ruleId)).actions.some((b) => b.action === a.action)));
+  if (clash) { subject.wouldFire = false; subject.blockedBy = { collidingRuleIds: [clash.ruleId], actions: (rule.actions ?? []).map((a) => a.action).filter((a) => MONEY.includes(a)) }; }
+  return { trigger: rule.trigger, facts: { subjectKind: 'order', subjectId: body.orderId, occurredAt: o.when, sourceConnectionId: o.src, country: o.country, totalGross: o.total, currency: o.cur }, evaluatedAt: NOW.toISOString(), verdicts: [subject, ...sibs] };
+};
