@@ -6,7 +6,19 @@ Run: `node apps/e2e/visual-parity/run.mjs --page order --vp 1440 --theme light -
 `.order-ship-docs`) and the shipping-notice section. The mock's page chrome (no sidebar, trimmed header, demo note) is not an app state;
 the app block is pinned to the mock's 1056 px width, and the clip is snapped to whole pixels. Both sides render grey (not LCD) text.
 
-## Totals (35 states x operator/admin/viewer = 105 entries)
+## Round 3 update (120 entries = 40 states x 3 roles): 90 pass; 20 are 0.02-0.5% but 1-2 px off in height
+(carrier-reject, channel-reject admin, ksef-rejected/waiting operator, prov-subiektGt, wz-*); 10 are over 0.5% with equal height
+(doc-reject/blocked/unconfirmed/request/unknown, wording); 9 are doc-link / doc-notPrintable (see 1 below).
+Done this round: rejection reason inline (`clearanceDetail`), warehouse-release row from the invoice read, Subiekt GT fixture
+(`platformType: subiekt-gt`), notice outcomes after close (4 states) and the no-shop-copy state, the 3 timeouts rerun, row-height rules for
+code / number / no-carrier rows, unit tests updated by reading.
+NOT done: (a) provider-side printable/verificationUrl on the order's invoice read: the derivation lives in the bench documents service
+(`assessPrintability`, apps/api) and needs adapter resolution; moving it behind a shared service and onto the order read is a backend change I did not
+make. (b) "Zmień rozmiar" on the order page: the dialog posts to the bench's work-scoped replace route (`/bench/work/:id/documents/label/replace`);
+an order has no work id on that page, so mounting it needs a shipment-scoped replace endpoint first. (c) "Wyślij ponownie do KSeF" for an eparagony
+invoice: shown only where the existing `resendKsef` handler is wired (provider supports resubmission); the mock's button is a fiction for eparagony.
+
+## Totals of the first round (35 states x operator/admin/viewer = 105 entries)
 - 53 pass (diff <= 0.5% and equal height).
 - 23 are under 0.5% (0.04-0.27%) but 1 px off in height (sub-pixel row heights): carrier-none, carrier-reject, doc-invoice, ksef-waiting,
   prov-eparagony/infakt/ksef/subiektNexo.
