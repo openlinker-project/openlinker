@@ -70,6 +70,7 @@ import {
 } from '../../features/bench';
 import { useMessages } from '../../shared/i18n';
 import { BenchIcon } from '../../features/bench/components/bench-icons';
+import { vt } from '../../features/bench/lib/bench-view-transition';
 import { hasNothingToPack } from '../../features/bench/lib/bench-work-presentation';
 import { useBenchWorkQuery } from '../../features/bench/hooks/use-bench-work-query';
 import { usePermission } from '../../shared/auth/use-permission';
@@ -320,7 +321,10 @@ function BenchStation(): ReactElement {
       <BenchParcelView
         workId={openWorkId}
         onClose={() => {
-          setOpenWorkId(null);
+          // Back to the list is the item transition in the mockup: the stage rolls out, the queue row stays.
+          vt('item', () => {
+            setOpenWorkId(null);
+          });
         }}
         onOpenParcel={(workId) => {
           openParcel(workId);
