@@ -110,6 +110,8 @@ function harness(options: {
   /** #3538 - the order's note as `OrderRecord.buyerNoteState` reads it. */
   buyerNoteState?: string | null;
   hasBuyerNote?: boolean;
+  /** When OpenLinker last saw the note change (`OrderRecord.buyerNoteChangedAt`). */
+  buyerNoteChangedAt?: Date | null;
   /** #3624 - the order's bundle lines as `OrderRecord.bundleLines` derives them. */
   bundleLines?: Array<{ lineId: string; components: Array<{ lineId: string; giftSlot?: boolean }> }>;
   acknowledgements?: Array<{
@@ -189,6 +191,7 @@ function harness(options: {
         shippingNotice: {},
         buyerNoteState: options.buyerNoteState,
         hasBuyerNote: options.hasBuyerNote ?? options.buyerNoteState !== undefined,
+        buyerNoteChangedAt: options.buyerNoteChangedAt ?? null,
         bundleLines: options.bundleLines ?? [],
         orderItems: options.bundleLines === undefined ? [] : [{ id: 'L1', name: 'Zestaw poranny' }],
         orderSnapshot: {
@@ -842,6 +845,17 @@ describe('BenchParcelService (#2418)', () => {
       expect(withText.buyerNote).toBe('No receipt in the box');
       expect(assertedNone.buyerNote).toBeNull();
       expect(unknown.buyerNote).toBeNull();
+    });
+
+    it('projects when the buyer note last changed as an ISO instant, and null when never recorded', async () => {
+      const recorded = await harness({
+        buyerNoteState: 'Ring twice',
+        buyerNoteChangedAt: new Date('2026-12-01T12:52:00Z'),
+      }).service.getParcel('work-1');
+      const never = await harness({ buyerNoteState: 'Ring twice' }).service.getParcel('work-1');
+
+      expect(recorded.buyerNoteAt).toBe('2026-12-01T12:52:00.000Z');
+      expect(never.buyerNoteAt).toBeNull();
     });
 
     it('tells the parcel a note exists even when its text is not stored (B-12)', async () => {

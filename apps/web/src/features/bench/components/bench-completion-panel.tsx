@@ -72,6 +72,7 @@ import {
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { describeBenchParcel } from '../lib/bench-parcel-label';
 import { printBlob } from '../lib/bench-print';
+import { useBenchSettings } from '../lib/bench-settings';
 import { useBenchWorkQuery } from '../hooks/use-bench-work-query';
 import { BenchThumb } from './bench-thumb';
 import { useBenchKeymap } from '../hooks/use-bench-keymap';
@@ -117,6 +118,7 @@ export function BenchCompletionPanel({
   onOpenParcel,
 }: BenchCompletionPanelProps): ReactElement {
   const apiClient = useApiClient();
+  const [settings] = useBenchSettings();
   const copy = useMessages('bench').parcel.completion;
   const queryClient = useQueryClient();
   const documents = useBenchDocumentsQuery(workId);
@@ -246,8 +248,11 @@ export function BenchCompletionPanel({
   }
 
   const gaps = completionPrintGaps(parcel, documents.data);
+  // In a browser print dialog nothing can say whether paper came out, so "done" asks even when the company
+  // switched the print check off; only a kiosk bench with the check off completes without asking (mock rule).
   const hasGap =
-    doneCheck !== 'none' && (gaps.invoiceUnprinted || gaps.labelUnprinted || gaps.slipUnprinted);
+    (doneCheck !== 'none' || settings.printMode === 'dialog') &&
+    (gaps.invoiceUnprinted || gaps.labelUnprinted || gaps.slipUnprinted);
 
   const runCompletion = (): void => {
     setNotice(null);

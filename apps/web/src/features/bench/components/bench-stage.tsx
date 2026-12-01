@@ -41,6 +41,8 @@ export interface BenchStageProps {
   readonly onConfirm?: () => void;
   /** Under the quantity row, inside the info column (steps, the "cannot find it" link). */
   readonly info?: ReactNode;
+  /** Packing steps: a full-width card under the photo row, as in the mockup, not squeezed into the info column. */
+  readonly steps?: ReactNode;
   /** The offline and collision banners, at the top of the card as in the mockup. */
   readonly banners?: ReactNode;
   readonly children?: ReactNode;
@@ -56,6 +58,7 @@ export function BenchStage({
   blocked = false,
   onConfirm,
   info,
+  steps,
   banners,
   children,
 }: BenchStageProps): ReactElement {
@@ -121,6 +124,7 @@ export function BenchStage({
           {info}
         </div>
       </div>
+      {steps}
       {lines.length > 8 ? <BenchNextUp lines={lines} currentId={line.workLineId} /> : null}
       {children}
     </section>
