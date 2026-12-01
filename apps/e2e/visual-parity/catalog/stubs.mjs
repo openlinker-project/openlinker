@@ -5,7 +5,6 @@
 const stub = (page, title) => ({ id: `${page}-todo`, page, title, roles: [], vps: [], themes: [], stub: true });
 
 export default [
-  stub('order', 'Order, tab "Wysyłka i dokumenty" (#zamowienie): see STATES.md'),
   stub('packing', 'Settings -> Packing rules (#pakowanie): see STATES.md'),
   stub('automations', 'Automations index, trigger page, composer, dry run, run log (#automatyzacje*, #dziennik*): see STATES.md'),
 ];

@@ -60,8 +60,13 @@ try {
     const dir = path.join(out, e.page, key);
     fs.mkdirSync(dir, { recursive: true });
     const ctxOpts = { viewport: { width: W, height: H }, timezoneId: TZ, locale: 'pl-PL', colorScheme: theme };
-    const shoot = async (page, file) => {
-      if (e.clip) return fs.writeFileSync(file, await page.locator(e.clip).first().screenshot());
+    const shoot = async (page, file, side) => {
+      const clip = typeof e.clip === 'object' ? e.clip[side] : e.clip; // per-side selectors when the two DOMs differ
+      if (clip) {
+        // bounding-box clip rather than locator.screenshot(): the latter waits for the element to stop animating and never returns on a pulsing state
+        const box = await page.locator(clip).first().boundingBox({ timeout: 10000 });
+        return fs.writeFileSync(file, await page.screenshot({ fullPage: true, clip: box, animations: 'disabled' }));
+      }
       return fs.writeFileSync(file, await page.screenshot({ fullPage: true }));
     };
     let status = 'ok';
@@ -78,7 +83,7 @@ try {
       if (e.mock.steps) await e.mock.steps(m);
       await m.waitForTimeout(1200);
       await mask(m, e.mask);
-      await shoot(m, path.join(dir, 'mock.png'));
+      await shoot(m, path.join(dir, 'mock.png'), 'mock');
       await mc.close();
       // app
       const ac = await browser.newContext(ctxOpts);
@@ -91,7 +96,7 @@ try {
       await settle(p);
       if (arg('break-css')) await p.addStyleTag({ content: arg('break-css') }); // self-test: a deliberate regression must show up red
       await mask(p, e.mask);
-      await shoot(p, path.join(dir, 'app.png'));
+      await shoot(p, path.join(dir, 'app.png'), 'app');
       await ac.close();
       const d = diffPngs(fs.readFileSync(path.join(dir, 'mock.png')), fs.readFileSync(path.join(dir, 'app.png')));
       fs.writeFileSync(path.join(dir, 'diff.png'), d.png);
