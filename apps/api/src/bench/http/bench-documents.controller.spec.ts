@@ -213,6 +213,19 @@ describe('BenchDocumentsController — GET work/:workId/documents/label (#3340)'
       expect(verification.markLabelPrinted).not.toHaveBeenCalled();
     });
 
+    it('should serve an image/svg+xml label as attachment, never inline', async () => {
+      labelDocuments.fetchLabel.mockResolvedValue({ ...labelDoc, contentType: 'image/svg+xml' });
+      const { res, setHeader } = makeRes();
+
+      await controller.previewLabel('work-1', res);
+
+      expect(setHeader).toHaveBeenCalledWith('Content-Type', 'image/svg+xml');
+      expect(setHeader).toHaveBeenCalledWith(
+        'Content-Disposition',
+        expect.stringMatching(/^attachment;/)
+      );
+    });
+
     it('should 404 when the parcel has no ready label', async () => {
       documents.getDocuments.mockResolvedValue(documentsView({ label: { state: 'none' } }));
       await expect(controller.previewLabel('work-1', {} as never)).rejects.toBeInstanceOf(
