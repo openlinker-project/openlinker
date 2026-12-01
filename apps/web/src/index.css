@@ -16949,6 +16949,15 @@ a.kpi-card:focus-visible {
   top: var(--reveal-y, 0);
   left: var(--reveal-x, 0);
 }
+.connection-chip--float[data-side='below'] .connection-chip__reveal {
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  clip-path: inset(0 0 100% 0);
+}
+.connection-chip--float[data-side='below']:hover .connection-chip__reveal,
+.connection-chip--float[data-side='below']:focus-visible .connection-chip__reveal {
+  clip-path: inset(-12px -12px -12px -12px);
+}
 .connection-chip--float[data-side='left'] .connection-chip__reveal {
   padding: 0 calc(var(--chip-overlap) + 7px) 0 8px;
   border-radius: var(--radius-pill) 0 0 var(--radius-pill);
@@ -17065,7 +17074,8 @@ a.kpi-card:focus-visible {
   /* The floating variant is placed in script on hover, which never happens here: without this it stays
      fixed at the screen corner. A touch screen shows the name inline instead. */
   .connection-chip--float .connection-chip__reveal,
-  .connection-chip--float[data-side='left'] .connection-chip__reveal {
+  .connection-chip--float[data-side='left'] .connection-chip__reveal,
+  .connection-chip--float[data-side='below'] .connection-chip__reveal {
     position: relative;
     top: auto;
     left: auto;

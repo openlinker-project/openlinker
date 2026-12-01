@@ -97,10 +97,13 @@ function placeFloatingReveal(chip: HTMLElement): void {
   const overlap = 12;
   const margin = 8;
   const fitsRight = rect.right - overlap + width <= window.innerWidth - margin;
-  chip.dataset.side = fitsRight ? 'right' : 'left';
-  const x = fitsRight ? rect.right - overlap : Math.max(margin, rect.left + overlap - width);
+  // Opening leftward slid over whatever sits before the chip (a card title), so a chip
+  // with no room on the right drops its name below itself instead.
+  chip.dataset.side = fitsRight ? 'right' : 'below';
+  const x = fitsRight ? rect.right - overlap : Math.max(margin, rect.right - width);
+  const y = fitsRight ? rect.top : rect.bottom + 4;
   chip.style.setProperty('--reveal-x', `${x}px`);
-  chip.style.setProperty('--reveal-y', `${rect.top}px`);
+  chip.style.setProperty('--reveal-y', `${y}px`);
 }
 
 export function ConnectionChip({
