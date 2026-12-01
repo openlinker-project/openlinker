@@ -68,6 +68,8 @@ export interface SalesDocumentCardProps {
   mailedAtText?: string | null;
   /** Panel: the warehouse-release fact, rendered by the host (a WZ number or a badge). */
   warehouseNode?: ReactNode;
+  /** Panel: the product that has no VAT rate, named in the on-hold callout. */
+  blockedItemName?: string | null;
   /** Panel: replaces the callout body when the host knows more (provider text). */
   calloutBody?: ReactNode;
   /** Panel: the action row. */
@@ -445,7 +447,13 @@ function PanelCard(
           body: receipt ? p.callout.doubtReceipt : p.callout.doubtInvoice,
         };
       case 'blocked':
-        return { title: p.callout.blockedTitle, body: p.callout.blockedBody };
+        return {
+          title: p.callout.blockedTitle,
+          body:
+            props.blockedItemName != null && props.blockedItemName !== ''
+              ? interpolate(p.callout.blockedBodyNamed, { product: props.blockedItemName })
+              : p.callout.blockedBody,
+        };
       case 'none':
         return {
           title: p.callout.noneTitle,

@@ -47,7 +47,11 @@ export default [
 function docStates() {
   const out = [];
   const add = (id, title, sim, fxArgs, extra = {}) => out.push(base({ id, title: `Order tab, ${title}`, clip: CARDS, mock: { sim, steps: settle, ...(extra.mock ?? {}) }, fx: docFixtures(fxArgs), ...(extra.rest ?? {}) }));
-  for (const k of ['invoice', 'link', 'notPrintable', 'reject', 'blocked', 'unconfirmed', 'none', 'batch', 'request', 'unknown']) add(`order-doc-${k}`, `document kind: ${k}`, { doc: k }, { doc: k });
+  for (const k of ['invoice', 'link', 'notPrintable', 'reject', 'blocked', 'unconfirmed', 'none', 'batch', 'request', 'unknown']) {
+    // The mock draws link-only and not-printable as the plain issued invoice (its docStage folds them into "issued"); the app reads
+    // the provider's printability from the invoice, and an issued, printable invoice is that same card.
+    add(`order-doc-${k}`, `document kind: ${k}`, { doc: k }, { doc: k === 'link' || k === 'notPrintable' ? 'invoice' : k });
+  }
   for (const p of ['eparagony', 'infakt', 'ksef', 'subiektGt', 'subiektNexo']) add(`order-prov-${p}`, `document provider: ${p}`, { doc: 'invoice', docProv: p }, { doc: 'invoice', docProv: p });
   for (const k of ['waiting', 'rejected']) add(`order-ksef-${k}`, `KSeF ${k}`, { doc: 'invoice', ksef: k }, { doc: 'invoice', ksef: k });
   for (const w of ['released', 'notReleased']) add(`order-wz-${w}`, `WZ ${w}`, { doc: 'invoice', docProv: 'subiektGt', wz: w }, { doc: 'invoice', docProv: 'subiektGt', wz: w });

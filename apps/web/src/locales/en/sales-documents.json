@@ -423,6 +423,7 @@
       "callout": {
         "batch": "This shop issues documents in a batch, on the connection’s schedule. This order is queued.",
         "blockedBody": "A line in this order has no VAT rate in the shop catalogue. The system does not guess it, so the document waits.",
+        "blockedBodyNamed": "“{product}” has no VAT rate in the shop catalogue. The system does not guess it, so the document waits.",
         "blockedTitle": "No VAT rate",
         "doubtInvoice": "The invoice may exist. Check with the provider before issuing another, so there are not two.",
         "doubtReceipt": "The receipt may exist. Check with the provider before registering another, so there are not two.",

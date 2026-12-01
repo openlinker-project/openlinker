@@ -20,15 +20,17 @@ export const C = {
 };
 export const ORDER_ID = OID;
 
-export const order = (role, over = {}) => ({
-  internalOrderId: OID, customerId: null, sourceConnectionId: 'c-allegro', sourceEventId: 'evt1',
-  orderSnapshot: {
+const snapshot = {
     orderNumber: '123456789', placedAt: '2026-11-27T12:32:00.000Z', paymentStatus: 'paid',
     buyer: { firstName: 'Jan', lastName: 'Kowalski', email: 'jan@example.com' },
     shippingAddress: { firstName: 'Jan', lastName: 'Kowalski', address1: 'Długa 1', city: 'Gdańsk', postalCode: '80-001', country: 'PL' },
     shipping: { methodName: 'InPost Paczkomat' }, pickupPoint: { id: 'KRA01M', name: 'KRA01M' },
     items: [{ id: 'l1', sku: 'SLUCH-XYZ-BLK', name: 'Słuchawki XYZ', quantity: 2, unitPrice: 100 }], totals: { total: 349, currency: 'PLN' },
-  },
+};
+
+export const order = (role, over = {}) => ({
+  internalOrderId: OID, customerId: null, sourceConnectionId: 'c-allegro', sourceEventId: 'evt1',
+  orderSnapshot: snapshot,
   syncStatus: [{ destinationConnectionId: 'c-shop', status: 'synced', externalOrderId: '123' }], syncAttempts: [], recordStatus: 'ready',
   salesDocument: { orderId: OID, documentKind: 'fiscal-receipt', document: null, blockReason: null, unresolvedReason: null, blockDetail: null, otherRecords: [], matchedRule: { id: 'rule1', country: 'PL', conditions: [{ field: 'buyerHasTaxId', op: 'eq', boolValue: false }], documentKind: 'fiscal-receipt', connectionId: 'c-epa' } },
   sourceDeliveryMethodName: 'Paczkomat', sourceDeliveryMethodId: 'alg-paczkomat',
@@ -136,10 +138,13 @@ export function docFixtures({ doc = 'receipt', docProv = 'eparagony', ksef = 'ac
       const rec = invoice(docProv, { ...ksefReg, ...wzFields, });
       return { ...base, invoiceRecord: rec, emails: email('invoice', rec.id), orderOver: { salesDocument: salesDocument('invoice') } };
     }
+    // The mock keeps the document kind at "receipt" for these, so the failed record is the receipt's.
     case 'reject':
-      return { ...base, invoiceRecord: invoice(docProv, { status: 'failed', failureMode: 'rejected', failureCode: 'provider-error', failureReason: 'Seria numeracji FV/eP nie istnieje', issuedAt: null, providerInvoiceNumber: null, regulatoryStatus: 'not-applicable', clearanceReference: null }), orderOver: { salesDocument: salesDocument('invoice') } };
+      return { ...base, receipts: [receipt({ status: 'failed', failureMode: 'rejected', failureReason: 'Seria numeracji FV/eP nie istnieje', registeredAt: null, documentReference: null, artefacts: [] })], orderOver: { salesDocument: salesDocument('fiscal-receipt') } };
     case 'unconfirmed':
-      return { ...base, invoiceRecord: invoice(docProv, { status: 'failed', failureMode: 'in-doubt', failureReason: 'Brak odpowiedzi na czas', issuedAt: null, providerInvoiceNumber: null, regulatoryStatus: 'not-applicable', clearanceReference: null }), orderOver: { salesDocument: salesDocument('invoice') } };
+      return { ...base, receipts: [receipt({ status: 'failed', failureMode: 'in-doubt', failureReason: 'Brak odpowiedzi na czas', registeredAt: null, documentReference: null, artefacts: [] })], orderOver: { salesDocument: salesDocument('fiscal-receipt') } };
+    case 'blocked':
+      return { ...base, orderOver: { salesDocument: salesDocument('fiscal-receipt', { blockReason: 'missing-tax-rate' }), orderSnapshot: { ...snapshot, items: [{ id: 'l1', sku: 'ETUI-XYZ-BLK', name: 'Etui silikonowe XYZ', quantity: 1, unitPrice: 29 }] } } };
     case 'none':
       return { ...base, orderOver: { salesDocument: salesDocument(null, { unresolvedReason: 'no-configuration-for-country', blockReason: 'unresolved-routing' }) } };
     default:

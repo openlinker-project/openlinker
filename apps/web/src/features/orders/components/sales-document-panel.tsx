@@ -91,7 +91,6 @@ import { formatDateTimeThisYear } from '../../../shared/format/format-date';
 import { useActiveLocale } from '../../../shared/i18n/use-locale';
 import { printBlob } from '../../../shared/lib/print-blob';
 import { Alert } from '../../../shared/ui/alert';
-import { AccessGate } from '../../../shared/ui/access-gate';
 import { Button } from '../../../shared/ui/button';
 import { Select } from '../../../shared/ui/select';
 import { KeyValueList, type KeyValueItem } from '../../../shared/ui/key-value-list';
@@ -417,6 +416,8 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
     order.salesDocument?.afterIssueAttention,
     ordersCopy.afterIssueAttention,
   );
+  const matchedRuleConnection =
+    matchedRule !== null ? (allConnections.find((c) => c.id === matchedRule.connectionId) ?? null) : null;
   const matchedRuleConnectionName =
     matchedRule !== null
       ? (allConnections.find((c) => c.id === matchedRule.connectionId)?.name ?? matchedRule.connectionId)
@@ -1047,6 +1048,7 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
     platformType: string | null;
     showActions: boolean;
     numberNode?: ReactNode;
+    blockedItemName?: string | null;
     warehouseNode?: ReactNode;
     issuedAtText?: string | null;
     calloutBody?: ReactNode;
@@ -1074,6 +1076,7 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
       whyText={whyText}
       numberNode={args.numberNode}
       warehouseNode={args.warehouseNode}
+      blockedItemName={args.blockedItemName}
       issuedAtText={args.issuedAtText ?? null}
       // The receipt says only the time ("link do e-paragonu w e-mailu, 14:42"); an invoice names the day too.
       mailedAtText={
@@ -1512,24 +1515,20 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
                   if (fiscalDisplayStatus === 'rejected') {
                     // #3843: the cause and the provider's identifiers are for someone who
                     // acts on the order; the card shows a read-only role a pointer instead.
+                    // The provider's own words are quoted, then the card's own "nothing was created" line.
                     return (
                       <span>
-                        {resolveFiscalFailureCopy(fiscalRecord)} {copy.fiscalReceipt.rejected.retrySafe}
+                        {fiscalRecord.failureReason && fiscalRecord.failureReason.trim() !== ''
+                          ? `„${fiscalRecord.failureReason}”. `
+                          : `${resolveFiscalFailureCopy(fiscalRecord)} `}
+                        {documentCardCopy.rejectedFine}
                         <FiscalFailureDetails details={fiscalRecord.providerFailureDetails} />
                         <CopyFiscalFailureDetailsButton details={fiscalRecord.providerFailureDetails} />
                       </span>
                     );
                   }
-                  if (fiscalDisplayStatus === 'in-doubt') {
-                    return (
-                      <span>
-                        {resolveFiscalFailureCopy(fiscalRecord)} {copy.fiscalReceipt.inDoubt.noRetry}
-                        <AccessGate require="orders:write">
-                          <FiscalFailureDetails details={fiscalRecord.providerFailureDetails} />
-                        </AccessGate>
-                      </span>
-                    );
-                  }
+                  // In doubt: the card's own sentence says what to do ("check with the provider before
+                  // registering a second one"); the retry is withheld by the card, not by extra prose here.
                   return undefined;
                 })(),
               })}
@@ -1578,13 +1577,18 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
               fiscalRegistrations: [],
               role: cardRole,
             }),
-            connection: null,
-            providerName: null,
+            // A document that is on hold still has a decided route: the card names the connection it will be issued by.
+            connection: matchedRuleConnection
+              ? { platformType: matchedRuleConnection.platformType, name: matchedRuleConnection.name }
+              : null,
+            providerName: matchedRuleConnection ? shortPlatformName(matchedRuleConnection.platformType) : null,
             handlers: emptyHandlers,
             invoiceId: null,
             platformType: null,
             showActions: true,
-            calloutBody: blockCopy ? (
+            blockedItemName: rateLessLines[0]?.name ?? null,
+            // A missing VAT rate is worded by the card itself (it names the product); every other reason keeps its sentence.
+            calloutBody: blockCopy && order.salesDocument?.blockReason !== 'missing-tax-rate' ? (
               <span>
                 <strong>{blockCopy.title}</strong> {blockCopy.body}
                 {setPrimaryTarget ? (
