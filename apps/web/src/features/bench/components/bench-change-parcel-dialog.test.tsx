@@ -23,6 +23,7 @@ import { cmToMm, kgToGrams, toReplaceInput } from '../lib/bench-label-replace';
 import { BenchOpenBoxProvider, useBenchStageAnswer } from '../hooks/bench-open-box-context';
 import { BenchAnswerRow } from './bench-answer-row';
 import { BenchDocumentsPanel } from './bench-documents';
+import { BenchChangeParcelDialog } from './bench-change-parcel-dialog';
 
 // The replace is answered in the stage's answer row, so the panel is mounted beside one.
 function StageAnswerProbe(): ReactElement {
@@ -353,5 +354,36 @@ describe('Change size (#3655)', () => {
     await submit(user);
     expect((await screen.findAllByText(/enter a number above zero/i)).length).toBeGreaterThan(0);
     expect(replaceLabel).not.toHaveBeenCalled();
+  });
+});
+
+describe('BenchChangeParcelDialog on the order page (by shipment)', () => {
+  it('should send the replacement to the shipment-scoped route, never the work one', async () => {
+    const replaceShipmentLabel = vi.fn().mockResolvedValue(REPLACED);
+    const replaceLabel = vi.fn();
+    const onResolved = vi.fn();
+    renderWithProviders(
+      <BenchChangeParcelDialog
+        shipmentId="ol_shipment_1"
+        open
+        onOpenChange={() => undefined}
+        templates={[]}
+        onResolved={onResolved}
+      />,
+      {
+        apiClient: createMockApiClient({ bench: { replaceShipmentLabel, replaceLabel } }),
+        sessionAdapter: createAuthenticatedSessionAdapter(),
+      }
+    );
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('radio', { name: 'Weight only' }));
+    await user.type(screen.getByLabelText('Weight (kg)'), '1.2');
+    await user.click(screen.getByRole('button', { name: 'Cancel it and buy a new label' }));
+
+    await waitFor(() => expect(replaceShipmentLabel).toHaveBeenCalledTimes(1));
+    expect(replaceShipmentLabel).toHaveBeenCalledWith('ol_shipment_1', expect.objectContaining({ weightGrams: 1200 }));
+    expect(replaceLabel).not.toHaveBeenCalled();
+    await waitFor(() => expect(onResolved).toHaveBeenCalled());
   });
 });
