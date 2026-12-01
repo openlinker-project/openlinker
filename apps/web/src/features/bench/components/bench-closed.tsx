@@ -25,7 +25,7 @@ import { LabelPreview } from '../../shipments';
 import { useBenchLabelPreviewQuery } from '../hooks/use-bench-label-preview-query';
 import { toNoticeRows } from '../lib/bench-notice-rows';
 import { Alert } from '../../../shared/ui/alert';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
+import { BenchConfirm } from './bench-confirm';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import type { BenchParcel } from '../api/bench-parcel.types';
 import { benchQueryKeys } from '../api/bench-work.query-keys';
@@ -489,7 +489,7 @@ export function BenchClosed({
       ) : null}
       {reopenNotice === null ? null : <Alert tone="warning">{reopenNotice}</Alert>}
 
-      <ConfirmDialog
+      <BenchConfirm
         open={confirmReopen}
         onOpenChange={setConfirmReopen}
         title={copy.reopenTitle}

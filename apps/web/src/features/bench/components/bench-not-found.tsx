@@ -11,7 +11,7 @@
 import { useState, type ReactElement } from 'react';
 
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
+import { BenchConfirm } from './bench-confirm';
 import { BenchIcon } from './bench-icons';
 import type { BenchShelfRule } from '../lib/bench-shelf-rule';
 
@@ -52,22 +52,16 @@ export function BenchNotFound({
         <BenchIcon.Alert size={14} />
         {copy.link[rule]}
       </button>
-      <ConfirmDialog
+      <BenchConfirm
         open={open}
         onOpenChange={setOpen}
         title={interpolate(dialog.title, { ref: orderReference })}
         description={interpolate(dialog.missing, { product: productName })}
-        body={
-          <ul className="bench-points">
-            <li>{dialog.p1}</li>
-            <li>
-              {rule === 'hold'
-                ? interpolate(copy.hold.p2, { n: verified, total })
-                : copy.report.p2}
-            </li>
-            {rule === 'hold' ? <li>{copy.hold.p3}</li> : null}
-          </ul>
-        }
+        points={[
+          dialog.p1,
+          rule === 'hold' ? interpolate(copy.hold.p2, { n: verified, total }) : copy.report.p2,
+          ...(rule === 'hold' ? [copy.hold.p3] : []),
+        ]}
         confirmLabel={dialog.confirm}
         cancelLabel={dialog.cancel}
         tone={rule === 'hold' ? 'danger' : 'default'}

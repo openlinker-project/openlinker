@@ -828,12 +828,12 @@
       "answerReportedTitle": "Zgłoszone do biura",
       "failed": "Nie udało się. Nic się nie zmieniło - spróbuj ponownie.",
       "hold": {
-        "cancel": "Anuluj",
+        "cancel": "Wróć do pakowania",
         "confirm": "Wstrzymaj paczkę",
         "missing": "Brakuje: {product}.",
         "p1": "Paczka trafia do wstrzymanych z powodem „Brak towaru”.",
         "p2": "{n} z {total} szt. zostają zapisane.",
-        "p3": "Odstaw karton do wstrzymanych paczek.",
+        "p3": "Odstaw karton do wstrzymanych paczek. Dalej zdecyduje biuro.",
         "title": "Wstrzymać paczkę {ref}?"
       },
       "link": {
@@ -869,45 +869,30 @@
     },
     "settings": {
       "adminLink": "Ustawienia → Pakowanie",
+      "and": " i ",
       "auto": {
         "document": "Paragon lub faktura",
         "label": "Etykieta",
         "slip": "List bez cen"
       },
       "autoHeading": "Drukuj samo po zamknięciu kartonu",
-      "description": "Ustawienia tego stanowiska: druk i dźwięk.",
       "done": "Gotowe",
-      "effect": {
-        "document": {
-          "dialog": "Gdy dokument będzie wystawiony, otworzy się okno druku.",
-          "kiosk": "Wystawiony dokument wyjdzie z drukarki sam. Nie drukuje się przy prezencie.",
-          "off": "Dokument drukujesz sam z karty obok."
-        },
-        "label": {
-          "dialog": "Po zamknięciu kartonu otworzy się okno druku etykiety.",
-          "kiosk": "Etykieta wyjdzie z drukarki sama po zamknięciu kartonu.",
-          "off": "Drukujesz etykietę sam z karty obok."
-        },
-        "slip": {
-          "dialog": "Przy prezencie otworzy się okno druku listu.",
-          "kiosk": "List bez cen wyjdzie z drukarki sam, gdy karton zamknie prezent.",
-          "off": "List bez cen drukujesz sam."
-        }
-      },
-      "kicker": "Ustawienia",
+      "effectDialog": "Po zamknięciu kartonu samo otworzy się okno druku: {names}. Zatwierdzasz Enterem.",
+      "effectKiosk": "Po zamknięciu kartonu od razu drukuje się: {names}.",
+      "effectNone": "Nic nie drukuje się samo. Drukujesz przyciskiem przy zamkniętym kartonie.",
       "listen": "Posłuchaj",
       "menu": "Ustawienia stanowiska",
       "mode": {
         "dialog": {
-          "body": "Przeglądarka pyta o drukarkę przy każdym wydruku.",
+          "body": "Każdy wydruk zatwierdzasz Enterem.",
           "title": "Okno druku"
         },
         "kiosk": {
-          "body": "Chrome uruchomiony z --kiosk-printing drukuje bez pytania. Ta strona nie sprawdzi, czy tak jest.",
+          "body": "Kartka wychodzi od razu. Tylko gdy Chrome stoi z flagą --kiosk-printing: strona tego nie sprawdzi.",
           "title": "Tryb kiosku"
         },
         "printnode": {
-          "body": "Wkrótce (v2).",
+          "body": "Prosto na drukarkę stanowiska, z potwierdzeniem.",
           "title": "PrintNode"
         }
       },
@@ -923,7 +908,7 @@
       "testAction": "Wydrukuj stronę testową",
       "testBody": "Jeśli to czytasz na papierze, druk działa.",
       "testFailed": "Nie udało się wysłać do druku.",
-      "testSent": "Wysłano do druku. Sprawdź, czy kartka wyszła.",
+      "testSent": "Wysłano do druku",
       "testTitle": "Strona testowa stanowiska",
       "title": "To stanowisko"
     },

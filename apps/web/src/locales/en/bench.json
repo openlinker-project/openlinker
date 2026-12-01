@@ -814,12 +814,12 @@
       "answerReportedTitle": "Reported to the office",
       "failed": "That did not work. Nothing changed - try again.",
       "hold": {
-        "cancel": "Cancel",
+        "cancel": "Back to packing",
         "confirm": "Hold the parcel",
         "missing": "Missing: {product}.",
-        "p1": "The parcel goes to held with the reason \"Out of stock\".",
+        "p1": "The parcel goes to held with the “Stock shortfall” reason.",
         "p2": "{n} of {total} units stay recorded.",
-        "p3": "Put the box with the held parcels.",
+        "p3": "Set the box with the held parcels. The office decides what happens next.",
         "title": "Hold parcel {ref}?"
       },
       "link": {
@@ -855,51 +855,36 @@
     },
     "settings": {
       "adminLink": "Settings → Packing",
+      "and": " and ",
       "auto": {
         "document": "Receipt or invoice",
         "label": "Label",
         "slip": "Slip without prices"
       },
       "autoHeading": "Print by itself when the box closes",
-      "description": "This bench's settings: printing and sound.",
       "done": "Done",
-      "effect": {
-        "document": {
-          "dialog": "The print dialog opens once the document is issued.",
-          "kiosk": "The issued document comes out by itself. Never for a gift.",
-          "off": "You print the document yourself from the card beside."
-        },
-        "label": {
-          "dialog": "The label print dialog opens once the box closes.",
-          "kiosk": "The label comes out of the printer by itself once the box closes.",
-          "off": "You print the label yourself from the card beside."
-        },
-        "slip": {
-          "dialog": "For a gift the slip print dialog opens.",
-          "kiosk": "The slip without prices comes out by itself when the box closes a gift.",
-          "off": "You print the slip without prices yourself."
-        }
-      },
-      "kicker": "Settings",
+      "effectDialog": "When the box closes the print dialog opens by itself: {names}. Confirm with Enter.",
+      "effectKiosk": "When the box closes this prints at once: {names}.",
+      "effectNone": "Nothing prints by itself. You print with the button on the closed box.",
       "listen": "Listen",
       "menu": "Bench settings",
       "mode": {
         "dialog": {
-          "body": "The browser asks for a printer on every print.",
+          "body": "You confirm each print with Enter.",
           "title": "Print dialog"
         },
         "kiosk": {
-          "body": "Chrome started with --kiosk-printing prints without asking. This page cannot check that it is.",
+          "body": "Paper comes out at once. Only when Chrome runs with --kiosk-printing: the page cannot check it.",
           "title": "Kiosk mode"
         },
         "printnode": {
-          "body": "Coming soon (v2).",
+          "body": "Straight to this bench’s printer, with a confirmation.",
           "title": "PrintNode"
         }
       },
       "note": "Saved in this browser. Other benches have their own.",
       "printHeading": "How paper comes out",
-      "sharedRules": "The rules shared by the warehouse are set by an administrator.",
+      "sharedRules": "An admin sets the rules shared by the warehouse.",
       "sound": {
         "all": "Every scan",
         "errors": "Errors only",
@@ -909,7 +894,7 @@
       "testAction": "Print a test page",
       "testBody": "If you read this on paper, printing works.",
       "testFailed": "Could not send to print.",
-      "testSent": "Sent to print. Check that the paper came out.",
+      "testSent": "Sent to print",
       "testTitle": "Bench test page",
       "title": "This bench"
     },

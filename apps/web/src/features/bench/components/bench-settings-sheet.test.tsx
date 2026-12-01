@@ -43,7 +43,7 @@ describe('BenchSettingsSheet (#4359)', () => {
     await userEvent.click(await screen.findByRole('switch', { name: /Label/i }));
 
     expect(readBenchSettings().autoPrint.label).toBe(true);
-    expect(screen.getByText(/print dialog opens once the box closes/i)).toBeInTheDocument();
+    expect(screen.getByText(/print dialog opens by itself: label/i)).toBeInTheDocument();
   });
 
   it('should show PrintNode disabled', async () => {
@@ -55,6 +55,6 @@ describe('BenchSettingsSheet (#4359)', () => {
   it('should say the shared rules belong to the administrator for a packer', async () => {
     mount(['bench:write']);
 
-    expect(await screen.findByText(/set by an administrator/i)).toBeInTheDocument();
+    expect(await screen.findByText(/An admin sets the rules shared by the warehouse/i)).toBeInTheDocument();
   });
 });

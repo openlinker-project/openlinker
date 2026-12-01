@@ -16,7 +16,7 @@ import { useState, type ReactElement } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
+import { BenchConfirm } from './bench-confirm';
 import { useBenchOpenBox } from '../hooks/bench-open-box-context';
 import { resolveBenchLeaveTarget } from '../lib/bench-leave-target';
 
@@ -45,7 +45,7 @@ export function useBenchLeave(): BenchLeaveControls {
       else setAsking(true);
     },
     dialog: (
-      <ConfirmDialog
+      <BenchConfirm
         open={asking && box !== null}
         onOpenChange={setAsking}
         title={copy.title}

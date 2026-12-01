@@ -9,16 +9,12 @@
  *
  * @module apps/web/src/features/bench/components
  */
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 
-import { useMessages } from '../../../shared/i18n';
+import { interpolate, useMessages } from '../../../shared/i18n';
 import { usePermission } from '../../../shared/auth/use-permission';
-import { Button } from '../../../shared/ui/button';
-import { RadioCardGroup } from '../../../shared/ui/radio-card-group';
-import { SegmentedControl } from '../../../shared/ui/segmented-control';
-import { SidePanel } from '../../../shared/ui/side-panel';
-import { Switch } from '../../../shared/ui/switch';
 import {
   getBenchSoundMode,
   playScanSound,
@@ -27,23 +23,39 @@ import {
 } from '../lib/bench-scan-sound';
 import { printBlob } from '../lib/bench-print';
 import { useBenchSettings, type BenchPrintMode } from '../lib/bench-settings';
+import { BenchIcon } from './bench-icons';
 
 export interface BenchSettingsSheetProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
 }
 
-export function BenchSettingsSheet({ open, onOpenChange }: BenchSettingsSheetProps): ReactElement {
+type AutoKey = 'label' | 'document' | 'slip';
+const AUTO_ICON = { label: BenchIcon.Label, document: BenchIcon.Note, slip: BenchIcon.Gift } as const;
+
+export function BenchSettingsSheet({
+  open,
+  onOpenChange,
+}: BenchSettingsSheetProps): ReactElement | null {
   const copy = useMessages('bench').stage.settings;
   const [settings, update] = useBenchSettings();
   const [sound, setSound] = useState<BenchSoundMode>(getBenchSoundMode);
   const [testResult, setTestResult] = useState<'sent' | 'failed' | null>(null);
   const isAdmin = usePermission('connections:write');
 
-  const setMode = (printMode: BenchPrintMode): void => {
-    update({ ...settings, printMode });
-  };
-  const setAuto = (key: 'label' | 'document' | 'slip', value: boolean): void => {
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') onOpenChange(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open, onOpenChange]);
+  if (!open) return null;
+
+  const setAuto = (key: AutoKey, value: boolean): void => {
     update({ ...settings, autoPrint: { ...settings.autoPrint, [key]: value } });
   };
   const printTest = (): void => {
@@ -53,116 +65,216 @@ export function BenchSettingsSheet({ open, onOpenChange }: BenchSettingsSheetPro
     );
     setTestResult(printBlob(page) ? 'sent' : 'failed');
   };
-  const effect = (key: 'label' | 'document' | 'slip'): string =>
-    settings.autoPrint[key]
-      ? settings.printMode === 'kiosk'
-        ? copy.effect[key].kiosk
-        : copy.effect[key].dialog
-      : copy.effect[key].off;
+  const on = (['label', 'document', 'slip'] as const).filter((key) => settings.autoPrint[key]);
+  const names = on.map((key) => copy.auto[key].toLowerCase()).join(copy.and);
+  const effect =
+    on.length === 0
+      ? copy.effectNone
+      : interpolate(settings.printMode === 'dialog' ? copy.effectDialog : copy.effectKiosk, {
+          names,
+        });
+  const modes = [
+    { value: 'dialog', title: copy.mode.dialog.title, body: copy.mode.dialog.body, tag: null },
+    { value: 'kiosk', title: copy.mode.kiosk.title, body: copy.mode.kiosk.body, tag: null },
+    { value: 'printnode', title: copy.mode.printnode.title, body: copy.mode.printnode.body, tag: 'v2' },
+  ] as const;
 
-  return (
-    <SidePanel
-      open={open}
-      onOpenChange={onOpenChange}
-      title={copy.title}
-      kicker={copy.kicker}
-      description={copy.description}
-      closeLabel={copy.done}
-      closeIcon={false}
-      width={460}
-      footer={
-        <div className="bench-settings__foot">
-          {isAdmin ? (
-            <Link className="bench-link" to="/settings/packing">
-              {copy.adminLink}
-            </Link>
-          ) : (
-            <small>{copy.sharedRules}</small>
-          )}
-          <Button
-            tone="primary"
+  return createPortal(
+    <div
+      className="bench-scrim bench-scrim--confirm"
+      onClick={() => {
+        onOpenChange(false);
+      }}
+    >
+      <div
+        className="bench-dialog bench-set"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="bench-set-title"
+        data-testid="bench-settings-sheet"
+        onClick={(event) => {
+          event.stopPropagation();
+        }}
+      >
+        <header className="bench-set__head">
+          <span className="bench-set__ic" aria-hidden="true">
+            <BenchIcon.Box size={18} />
+          </span>
+          <div>
+            <h2 id="bench-set-title">{copy.title}</h2>
+            <p>{copy.note}</p>
+          </div>
+          <button
+            type="button"
+            className="bench-icon-btn"
+            onClick={() => {
+              onOpenChange(false);
+            }}
+            aria-label={copy.done}
+          >
+            <BenchIcon.X size={18} />
+          </button>
+        </header>
+
+        <section className="bench-set__sec" aria-labelledby="bench-set-print">
+          <h3 id="bench-set-print">{copy.printHeading}</h3>
+          <div className="bench-set__modes" role="radiogroup" aria-labelledby="bench-set-print">
+            {modes.map((mode) => (
+              <button
+                key={mode.value}
+                type="button"
+                role="radio"
+                aria-checked={settings.printMode === mode.value}
+                className={`bench-set__mode bench-set__mode--${mode.value}`}
+                disabled={mode.value === 'printnode'}
+                onClick={() => {
+                  if (mode.value !== 'printnode') {
+                    update({ ...settings, printMode: mode.value as BenchPrintMode });
+                    setTestResult(null);
+                  }
+                }}
+              >
+                <span className="bench-set__pic" aria-hidden="true">
+                  {mode.value === 'dialog' ? (
+                    <span className="bench-pic-dialog">
+                      <i />
+                      <i />
+                      <b />
+                    </span>
+                  ) : mode.value === 'kiosk' ? (
+                    <span className="bench-pic-printer">
+                      <i />
+                      <b />
+                    </span>
+                  ) : (
+                    <span className="bench-pic-net">
+                      <i />
+                      <i />
+                      <b />
+                    </span>
+                  )}
+                </span>
+                <b>
+                  {mode.title}
+                  {mode.tag === null ? null : <em>{mode.tag}</em>}
+                </b>
+                <small>{mode.body}</small>
+              </button>
+            ))}
+          </div>
+          <div className="bench-set__test">
+            <button type="button" className="bench-btn bench-btn--quiet" onClick={printTest}>
+              <BenchIcon.Printer size={15} />
+              {copy.testAction}
+            </button>
+            <span aria-live="polite">
+              {testResult === null ? null : (
+                <span className="bench-set__res">
+                  {testResult === 'sent' ? <BenchIcon.Check size={14} /> : null}
+                  {testResult === 'sent' ? copy.testSent : copy.testFailed}
+                </span>
+              )}
+            </span>
+          </div>
+        </section>
+
+        <section className="bench-set__sec" aria-labelledby="bench-set-auto">
+          <h3 id="bench-set-auto">{copy.autoHeading}</h3>
+          <div className="bench-set__autos">
+            {(['label', 'document', 'slip'] as const).map((key) => {
+              const Icon = AUTO_ICON[key];
+              const value = settings.autoPrint[key];
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="switch"
+                  aria-checked={value}
+                  className="bench-set__auto"
+                  onClick={() => {
+                    setAuto(key, !value);
+                  }}
+                >
+                  <Icon size={16} />
+                  <span>{copy.auto[key]}</span>
+                  <span className="bench-set__sw" aria-hidden="true">
+                    <i />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="bench-set__effect">{effect}</p>
+        </section>
+
+        <section className="bench-set__sec" aria-labelledby="bench-set-sound">
+          <h3 id="bench-set-sound">{copy.soundHeading}</h3>
+          <div className="bench-set__sound">
+            <span className="bench-hseg bench-hseg--fill" role="radiogroup" aria-labelledby="bench-set-sound">
+              {(
+                [
+                  ['all', copy.sound.all],
+                  ['errors', copy.sound.errors],
+                  ['off', copy.sound.off],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={sound === value}
+                  aria-pressed={sound === value}
+                  onClick={() => {
+                    setSound(value);
+                    setBenchSoundMode(value);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </span>
+            <button
+              type="button"
+              className="bench-btn bench-btn--ghost"
+              disabled={sound === 'off'}
+              onClick={() => {
+                playScanSound(sound === 'all' ? 'closed' : 'wrong-item');
+              }}
+            >
+              <BenchIcon.Volume size={15} />
+              {copy.listen}
+            </button>
+          </div>
+        </section>
+
+        <footer className="bench-set__foot">
+          <small>
+            {isAdmin ? (
+              <Link
+                className="bench-link"
+                to="/settings/packing"
+                onClick={() => {
+                  onOpenChange(false);
+                }}
+              >
+                {copy.adminLink}
+              </Link>
+            ) : (
+              copy.sharedRules
+            )}
+          </small>
+          <button
+            type="button"
+            className="bench-btn bench-btn--primary"
             onClick={() => {
               onOpenChange(false);
             }}
           >
             {copy.done}
-          </Button>
-        </div>
-      }
-    >
-      <div className="bench-settings" data-testid="bench-settings-sheet">
-        <section>
-          <h3 className="bench-h">{copy.printHeading}</h3>
-          <RadioCardGroup<BenchPrintMode | 'printnode'>
-            name="bench-print-mode"
-            aria-label={copy.printHeading}
-            value={settings.printMode}
-            onChange={(value) => {
-              if (value !== 'printnode') setMode(value);
-            }}
-            options={[
-              { value: 'dialog', title: copy.mode.dialog.title, description: copy.mode.dialog.body },
-              { value: 'kiosk', title: copy.mode.kiosk.title, description: copy.mode.kiosk.body },
-              {
-                value: 'printnode',
-                title: copy.mode.printnode.title,
-                description: copy.mode.printnode.body,
-                disabled: true,
-                disabledReason: copy.mode.printnode.body,
-              },
-            ]}
-          />
-          <div className="bench-settings__test">
-            <Button tone="secondary" onClick={printTest}>
-              {copy.testAction}
-            </Button>
-            {testResult === null ? null : (
-              <small role="status">{testResult === 'sent' ? copy.testSent : copy.testFailed}</small>
-            )}
-          </div>
-        </section>
-
-        <section>
-          <h3 className="bench-h">{copy.autoHeading}</h3>
-          {(['label', 'document', 'slip'] as const).map((key) => (
-            <div key={key} className="bench-settings__auto">
-              <Switch
-                checked={settings.autoPrint[key]}
-                onCheckedChange={(value) => {
-                  setAuto(key, value);
-                }}
-                label={copy.auto[key]}
-              />
-              <small>{effect(key)}</small>
-            </div>
-          ))}
-        </section>
-
-        <section>
-          <h3 className="bench-h">{copy.soundHeading}</h3>
-          <SegmentedControl<BenchSoundMode>
-            aria-label={copy.soundHeading}
-            value={sound}
-            onChange={(next) => {
-              setSound(next);
-              setBenchSoundMode(next);
-            }}
-            options={[
-              { value: 'all', label: copy.sound.all },
-              { value: 'errors', label: copy.sound.errors },
-              { value: 'off', label: copy.sound.off },
-            ]}
-          />
-          <Button
-            tone="secondary"
-            onClick={() => {
-              playScanSound(sound === 'off' ? 'confirm' : sound === 'all' ? 'closed' : 'wrong-item');
-            }}
-          >
-            {copy.listen}
-          </Button>
-        </section>
+          </button>
+        </footer>
       </div>
-    </SidePanel>
+    </div>,
+    document.body
   );
 }
