@@ -94,7 +94,8 @@ import { Button } from '../../../shared/ui/button';
 import { Select } from '../../../shared/ui/select';
 import { KeyValueList, type KeyValueItem } from '../../../shared/ui/key-value-list';
 import { ApiError } from '../../../shared/api/api-error';
-import { usePlatform } from '../../../shared/plugins';
+import { usePlatform, usePlatforms } from '../../../shared/plugins';
+import { resolvePlatformShortLabel } from '../../mappings';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { SendDocumentEmail } from './send-document-email';
 import { useOrderDocumentEmailsQuery } from '../hooks/use-order-document-emails-query';
@@ -138,7 +139,6 @@ import {
   resolveIssuingConnection,
   selectInvoicingCandidates,
   selectReauthInvoicingConnections,
-  InvoiceConnectionLock,
   RegulatoryStatusBadge,
   DocumentTypeSelect,
   DOCUMENT_TYPE_LABEL_FALLBACK,
@@ -513,6 +513,9 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
     : resolveIssuableConnection(invoicingConnections, pickedConnectionId);
   const invoicingConnection = lock ? lock.connection : issuableConnection;
   const platform = usePlatform(invoicingConnection?.platformType);
+  // The card names the provider by its short label ("Subiekt nexo"), the way the plugin's own chip does.
+  const platformList = usePlatforms();
+  const shortPlatformName = (platformType: string): string => resolvePlatformShortLabel(platformList, platformType);
   const InvoiceDetailSection = platform?.invoiceDetailSection ?? null;
   const InvoiceCorrectionFlow = platform?.invoiceCorrectionFlow ?? null;
   const InvoiceIssueOptions = platform?.invoiceIssueOptions ?? null;
@@ -1235,12 +1238,13 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
                   role: cardRole,
                 }),
                 connection: invoicingConnection,
-                providerName: platform?.displayName ?? invoicingConnection?.name ?? null,
+                providerName: invoicingConnection ? shortPlatformName(invoicingConnection.platformType) : null,
                 handlers: invoiceHandlers,
                 invoiceId: invoice.id,
                 documentId: invoice.id,
                 platformType: invoice.providerType,
-                showActions: invoiceWrite.visible,
+                // Printing and opening the document are reads any office role may do; the handlers still gate sending and correcting.
+                showActions: true,
                 numberNode: invoice.providerInvoiceNumber ? (
                   <InvoicePdfLink
                     invoiceNumber={invoice.providerInvoiceNumber}
@@ -1257,7 +1261,7 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
                       {InvoiceDetailSection && invoicingConnection ? (
                         <ProviderDetails
                           summary={interpolate(shipmentUiMessages.labelCard.details.summary, {
-                            provider: platform?.displayName ?? invoicingConnection.name,
+                            provider: shortPlatformName(invoicingConnection.platformType),
                           })}
                           sourceTag={shipmentUiMessages.labelCard.details.from}
                         >
@@ -1354,16 +1358,6 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
             </div>
           ) : null}
 
-          {/* #3766 - the connection lock is the LAST element of a settled slot: the
-              "Why this document?" disclosure, which also states the one-document rule. */}
-          {invoiceSettled && invoice && lock && invoiceDisplayStatus === 'issued' ? (
-            <InvoiceConnectionLock
-              status={invoiceDisplayStatus}
-              connectionName={lock.connection?.name ?? lock.connectionId}
-              tag={lock.isStale ? copy.invoice.lock.tagDisconnected : (lock.connection?.platformType ?? '')}
-              isStale={lock.isStale}
-            />
-          ) : null}
         </div>
       ) : null}
 
@@ -1441,7 +1435,7 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
                   receiptInFlight,
                 }),
                 connection: fiscalConnection,
-                providerName: fiscalPlatform?.displayName ?? fiscalConnection?.name ?? null,
+                providerName: fiscalConnection ? shortPlatformName(fiscalConnection.platformType) : null,
                 handlers: fiscalHandlers,
                 invoiceId: null,
                 documentId: fiscalRecord?.id ?? null,
@@ -1457,7 +1451,7 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
                       {ReceiptDetailsSection && fiscalConnection ? (
                         <ProviderDetails
                           summary={interpolate(shipmentUiMessages.labelCard.details.summary, {
-                            provider: fiscalPlatform?.displayName ?? fiscalConnection.name,
+                            provider: shortPlatformName(fiscalConnection.platformType),
                           })}
                           sourceTag={shipmentUiMessages.labelCard.details.from}
                         >

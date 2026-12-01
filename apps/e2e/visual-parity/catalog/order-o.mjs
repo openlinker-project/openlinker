@@ -6,8 +6,8 @@ const ROLES = ['operator', 'admin', 'viewer'];
 // The mock's explanatory demo note (.b7-order__note) exists only in the mockup; removed so layout, not just pixels, matches.
 const dropNote = async (m) => {
   await m.addStyleTag({ content: '.b7-order__note{display:none!important}' });
-  // The mock offers "send by email" to an operator; the API route is admin-only, so the app (correctly) has no such control for one.
-  if (new URL(m.url()).searchParams.get('role') === 'operator') {
+  // The mock offers "send by email" to an operator; the receipt's send route is admin-only, so the app (correctly) has no such control for one. (An invoice's send control is not admin-gated in the app, so it stays.)
+  if (new URL(m.url()).searchParams.get('role') === 'operator' && (await m.evaluate(() => document.querySelector('.b7-order__cols').textContent.includes('Paragon')))) {
     await m.evaluate(() => { for (const b of document.querySelectorAll('.b7-order__cols button')) if (/^Wyślij (ponownie|e-mailem)$/.test(b.textContent.trim())) b.style.display = 'none'; });
   }
 };

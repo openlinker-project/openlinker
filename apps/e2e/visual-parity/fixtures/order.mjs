@@ -94,7 +94,7 @@ export function orderFixtures({ role, shipments = [shipment()], receipts = [rece
     '/fiscal-registrations': receipts,
     '/sales-documents/settings': {},
     [`/orders/${OID}/document-emails`]: emails,
-    ...(invoiceRecord ? { [`/orders/${OID}/invoice`]: invoiceRecord } : {}),
+    ...(invoiceRecord ? { [`/orders/${OID}/invoice`]: invoiceRecord, [`/invoices/${invoiceRecord.id}/marketplace-upload`]: { invoiceId: invoiceRecord.id, uploads: [] } } : {}),
     '/system/config': { demoMode: false, storesPersonalData: true },
   };
   for (const c of connections) f[`/connections/${c.id}`] = c;
