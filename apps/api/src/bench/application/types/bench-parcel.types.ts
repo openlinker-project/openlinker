@@ -332,6 +332,11 @@ export interface BenchParcelView {
    */
   readonly buyerNote: string | null;
   /**
+   * When OpenLinker last saw the buyer's note change (`order_records.buyerNoteChangedAt`), or `null`.
+   * The time the note reached OpenLinker, not the instant the buyer typed it, which no source reports.
+   */
+  readonly buyerNoteAt: string | null;
+  /**
    * Whether the order has a buyer note at all, independent of whether its text
    * is stored (B-12). Not PII: it lets the bench say a note exists when
    * `OL_STORE_PII=false` leaves `buyerNote` null, and still offer the reading.

@@ -86,6 +86,7 @@ export function toParcelResponseDto(view: BenchParcelView): BenchParcelResponseD
       heightMm: line.heightMm,
     })),
     buyerNote: view.buyerNote,
+    buyerNoteAt: view.buyerNoteAt,
     hasBuyerNote: view.hasBuyerNote,
     buyerNoteAcknowledgedAt: view.buyerNoteAcknowledgedAt,
     buyerNoteAcknowledgedByUserId: view.buyerNoteAcknowledgedByUserId,
