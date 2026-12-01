@@ -47764,7 +47764,8 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-station--phone .bench-order__due { flex: 0 0 auto; }
 .bench-closed, .bench-closed__hero > :not(.bench-labslot) { min-width: 0; }
 
-.bench-closed .bench-list > li { flex-wrap: wrap; row-gap: 2px; }
+/* The mock's task rows do not wrap (the chip truncates instead); only the phone layout needs the wrap. */
+.bench-station--phone .bench-closed .bench-list > li { flex-wrap: wrap; row-gap: 2px; }
 .bench-station--phone .bench-closed .bench-list__r { white-space: normal; }
 .bench-station--phone .bench-labbtn .label-preview { --lab-w: 150px; width: calc(var(--lab-w) - 16px); }
 
@@ -47813,6 +47814,8 @@ button.auto-more:focus-visible { outline: none; box-shadow: var(--shadow-focus);
 
 /* The bench confirmation box (the mockup's `.b7-dialog.b8-confirm`). */
 .bench-scrim--confirm { z-index: 90; }
+/* The mock's "before you mark it as done" dialog leaves the top bar undimmed; its confirm boxes (hold, reopen) dim it like the settings sheet and queue drawer do. */
+body:has(.bench-scrim--confirm .bench-dialog:not(.bench-confirm-box):not(.bench-set)) .shell-topbar { z-index: 100; }
 .bench-dialog { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; display: grid; gap: 12px; padding: 20px 22px; background: var(--bg-surface-elevated); border-radius: 16px; box-shadow: var(--elev-3); }
 .bench-dialog__foot { display: flex; justify-content: flex-end; }
 .bench-confirm-box { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; width: min(460px, calc(100vw - 32px)); max-width: 440px; }
@@ -47894,6 +47897,10 @@ button.bench-set__auto { height: auto !important; white-space: normal; }
 .bench-change-size .dialog__title { margin: 0; font-size: 20px; }
 .bench-change-size .dialog__description { margin: 0; font-size: 12.5px; color: var(--text-muted); }
 .bench-change-size__form { gap: 12px; }
+/* Line boxes as the mock's: 18px captions, 20px segment buttons, and the notice carries the browser's own paragraph margin. */
+.bench-change-size .dialog__description, .bench-change-size__modes legend { line-height: 18px; }
+.bench-change-size .bench-hseg button { line-height: 20px; }
+.bench-change-size .bench-kiosk { margin: 13px 0; }
 .bench-change-size__control { font: 500 15px var(--font-mono); }
 .bench-change-size__modes legend { font-size: 12.5px; font-weight: 400; color: var(--text-muted); }
 /* The mockup's fieldset keeps the browser's own frame around the mode switch; matched on purpose (1:1 audit). */
