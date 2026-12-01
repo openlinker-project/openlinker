@@ -2909,7 +2909,7 @@
         "registerOnLabel": "Register on"
       },
       "pending": {
-        "body": "Registering with the provider. This continues if you leave the page, and the result will be here when you come back."
+        "body": "The receipt is going to the online till. The page refreshes by itself."
       },
       "query": {
         "error": "Could not load the receipt status.",

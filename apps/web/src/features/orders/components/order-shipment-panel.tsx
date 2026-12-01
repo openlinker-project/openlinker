@@ -20,7 +20,8 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 
-import { ConnectionChip, useConnectionsQuery } from '../../connections';
+import { ConnectionChip, readConnectionEnvironment, useConnectionsQuery } from '../../connections';
+import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../mappings';
 import { captureDemoEvent } from '../../demo';
 import {
   buildCarrierTrackingUrl,
@@ -40,7 +41,7 @@ import {
   useMessages,
 } from '../../../shared/i18n';
 import { PlatformChip } from '../../../shared/ui';
-import { usePlatform } from '../../../shared/plugins';
+import { usePlatform, usePlatforms } from '../../../shared/plugins';
 import { ProviderDetails } from '../../../shared/ui';
 import { toCardRole } from '../../../shared/types/card-role.types';
 import { Alert } from '../../../shared/ui/alert';
@@ -250,6 +251,7 @@ export function OrderShipmentPanel({
       ? (connectionsQuery.data ?? []).find((c) => c.id === order.deliveryResolution?.processorConnectionId)
       : undefined;
   const labelConnection = shippingConnection ?? routedConnection;
+  const platforms = usePlatforms();
   const sourceConnection = (connectionsQuery.data ?? []).find((c) => c.id === order.sourceConnectionId);
   const sourcePlatform = usePlatform(sourceConnection?.platformType ?? undefined);
   const canWriteConnections = usePermission('connections:write');
@@ -356,7 +358,12 @@ export function OrderShipmentPanel({
               <ConnectionChip
                 connectionId={labelConnection.id}
                 name={labelConnection.name}
-                channel={{ platformType: labelConnection.platformType, label: null }}
+                channel={{
+                  platformType: labelConnection.platformType,
+                  label: resolvePlatformLabel(platforms, labelConnection.platformType),
+                  shortLabel: resolvePlatformShortLabel(platforms, labelConnection.platformType),
+                  environment: readConnectionEnvironment(labelConnection.config),
+                }}
               />
             )
           }

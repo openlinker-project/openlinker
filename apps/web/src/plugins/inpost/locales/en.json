@@ -21,7 +21,9 @@
     "cod": "Cash on delivery",
     "none": "none",
     "notStored": "not stored",
+    "locker": "Parcel locker",
     "pickupPoint": "Locker or pickup point",
+    "pickupShop": "PaczkoPunkt",
     "service": "ShipX service",
     "shipmentId": "Shipment ID"
   },

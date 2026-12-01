@@ -3071,7 +3071,7 @@
         "registerOnLabel": "Zarejestruj w"
       },
       "pending": {
-        "body": "Rejestrowanie u dostawcy. Trwa nawet po opuszczeniu strony, a wynik będzie tutaj po powrocie."
+        "body": "Paragon trafia do kasy online. Strona odświeży się sama."
       },
       "query": {
         "error": "Nie udało się wczytać statusu paragonu.",
