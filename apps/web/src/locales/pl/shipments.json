@@ -122,6 +122,7 @@
       "buying": "Generowanie etykiety w {carrier}. Strona odświeży się sama.",
       "buyingNoCarrier": "Generowanie etykiety. Strona odświeży się sama.",
       "cancelled": "Etykietę anulowano. U przewoźnika ta przesyłka już nie istnieje.",
+      "cancelledAt": "Etykietę anulowano {at}. U przewoźnika ta przesyłka już nie istnieje.",
       "doubt": "Nie używaj starej etykiety. Sprawdź w panelu przewoźnika, czy ją anulował, zanim wygenerujesz nową.",
       "doubtTitle": "Przewoźnik nie potwierdził anulowania",
       "failedHidden": "Treść błędu widzą operatorzy.",
@@ -137,6 +138,7 @@
       "shopNoName": "Tę metodę wysyłki obsługuje sklep. System nie kupuje dla niej etykiety.",
       "unknown": "Ten ekran nie rozpoznaje stanu tej przesyłki.",
       "unmapped": "Metoda „{method}” nie jest przypisana do żadnego przewoźnika.",
+      "unmappedChannel": "Metoda „{method}” z {channel} nie jest przypisana do żadnego przewoźnika.",
       "unmappedNoMethod": "Ta metoda wysyłki nie jest przypisana do żadnego przewoźnika.",
       "unmappedTitle": "Ta metoda wysyłki nie ma przewoźnika"
     },
@@ -154,6 +156,7 @@
       "chosenByDefaultBare": "domyślną trasę",
       "chosenByRule": "regułę wysyłki: {method}",
       "chosenByRuleBare": "regułę wysyłki",
+      "chosenByRuleChannel": "regułę wysyłki: {channel}, {method}",
       "delivered": "Doręczona",
       "handedOver": "Nadana",
       "notAssigned": "nie przypisano",

@@ -17,6 +17,7 @@ import { useMessages } from '../../../shared/i18n';
 import { interpolate } from '../../../shared/i18n/interpolate';
 import {
   Callout,
+  CopyCode,
   FactList,
   LabelTagIcon,
   StageRail,
@@ -65,6 +66,10 @@ export interface LabelCardProps {
   failedAtText?: string | null;
   /** Panel: the accessible name of the tracking link. */
   trackAriaLabel?: string;
+  /** Panel: the sales channel's name, spelled in the "chosen by" row ("a delivery rule: Allegro, Paczkomat"). */
+  channelName?: string | null;
+  /** Panel: when the label was voided, already formatted. */
+  cancelledAtText?: string | null;
   /** Panel: pre-formatted handover and delivery instants. */
   handedOverAt?: string | null;
   deliveredAt?: string | null;
@@ -98,7 +103,13 @@ function carrierOrFallback(
 }
 
 /** The panel callout's words for a stage. */
-function calloutText(state: LabelCardState, input: LabelCardInput, copy: LabelCardCopy['callout']): { title?: string; body?: string } {
+function calloutText(
+  state: LabelCardState,
+  input: LabelCardInput,
+  copy: LabelCardCopy['callout'],
+  channelName: string | null,
+  cancelledAtText: string | null,
+): { title?: string; body?: string } {
   const carrier = input.carrierName;
   switch (state.stage) {
     case 'none':
@@ -110,7 +121,12 @@ function calloutText(state: LabelCardState, input: LabelCardInput, copy: LabelCa
         body: carrierOrFallback(carrier, copy.buying, copy.buyingNoCarrier, 'carrier'),
       };
     case 'cancelled':
-      return { body: copy.cancelled };
+      return {
+        body:
+          cancelledAtText === null
+            ? copy.cancelled
+            : interpolate(copy.cancelledAt, { at: cancelledAtText }),
+      };
     case 'doubt':
       return { title: copy.doubtTitle, body: copy.doubt };
     case 'shop':
@@ -128,7 +144,9 @@ function calloutText(state: LabelCardState, input: LabelCardInput, copy: LabelCa
         body:
           input.methodLabel === null
             ? copy.unmappedNoMethod
-            : interpolate(copy.unmapped, { method: input.methodLabel }),
+            : channelName === null
+              ? interpolate(copy.unmapped, { method: input.methodLabel })
+              : interpolate(copy.unmappedChannel, { method: input.methodLabel, channel: channelName }),
       };
     case 'unknown':
       return { body: copy.unknown };
@@ -211,7 +229,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
     value:
       facts.tracking === 'value' && input.trackingNumber !== null ? (
         <span className="fact-list__row">
-          <code>{input.trackingNumber}</code>
+          <CopyCode text={input.trackingNumber} />
           {props.trackUrl == null ? null : (
             <a
               className="status-card__link"
@@ -251,10 +269,15 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
           ? facts.chosenBy === 'rule'
             ? copy.facts.chosenByRuleBare
             : copy.facts.chosenByDefaultBare
-          : interpolate(
-              facts.chosenBy === 'rule' ? copy.facts.chosenByRule : copy.facts.chosenByDefault,
-              { method: input.methodLabel },
-            ),
+          : facts.chosenBy === 'rule' && props.channelName != null
+            ? interpolate(copy.facts.chosenByRuleChannel, {
+                channel: props.channelName,
+                method: input.methodLabel,
+              })
+            : interpolate(
+                facts.chosenBy === 'rule' ? copy.facts.chosenByRule : copy.facts.chosenByDefault,
+                { method: input.methodLabel },
+              ),
       muted: true,
     });
   }
@@ -268,7 +291,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
   };
   const rail = state.rail;
   const callout = state.callout;
-  const text = calloutText(state, input, copy.callout);
+  const text = calloutText(state, input, copy.callout, props.channelName ?? null, props.cancelledAtText ?? null);
   const failure = props.failure ?? null;
 
   return (

@@ -238,7 +238,7 @@ export function LabelCardActions(props: LabelCardActionsProps): ReactElement | n
     <>
       <div className="label-card-actions">
         <CardActions actions={actions} overflow={overflow} moreLabel={copy.more} />
-        {fixIts.length > 0 ? <div className="label-card-actions__fix">{fixIts}</div> : null}
+        {fixIts.length > 0 ? <div className="card-actions label-card-actions__fix">{fixIts}</div> : null}
       </div>
       {shipment === null ? null : (
         <>

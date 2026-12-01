@@ -122,6 +122,7 @@
       "buying": "Generating the label in {carrier}. The page refreshes by itself.",
       "buyingNoCarrier": "Generating the label. The page refreshes by itself.",
       "cancelled": "The label was voided. The carrier no longer has this shipment.",
+      "cancelledAt": "The label was voided {at}. The carrier no longer has this shipment.",
       "doubt": "Do not use the old label. Check in the carrier’s own panel whether it was voided before generating a new one.",
       "doubtTitle": "The carrier did not confirm the void",
       "failedHidden": "Operators can see the error text.",
@@ -137,6 +138,7 @@
       "shopNoName": "The shop handles this delivery method. The system does not buy a label for it.",
       "unknown": "This screen does not recognise the state of this shipment.",
       "unmapped": "Method “{method}” is not assigned to any carrier.",
+      "unmappedChannel": "Method “{method}” from {channel} is not assigned to any carrier.",
       "unmappedNoMethod": "This delivery method is not assigned to any carrier.",
       "unmappedTitle": "This delivery method has no carrier"
     },
@@ -154,6 +156,7 @@
       "chosenByDefaultBare": "the default route",
       "chosenByRule": "a delivery rule: {method}",
       "chosenByRuleBare": "a delivery rule",
+      "chosenByRuleChannel": "a delivery rule: {channel}, {method}",
       "delivered": "Delivered",
       "handedOver": "Handed over",
       "notAssigned": "not assigned",

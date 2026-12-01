@@ -47613,13 +47613,17 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .order-detail__tab.order-detail__tab--bare > *:not(:empty):not(.order-detail__parse-warning-row) { background: none; border: 0; border-radius: 0; padding: 0; }
 .order-ship-docs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; align-items: start; margin-bottom: 20px; }
 .order-ship-docs__col { display: grid; gap: 8px; min-width: 0; }
-.order-ship-docs__h { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.25; color: var(--text-primary); }
+.order-ship-docs__h { margin: 0; font-size: 20px; font-weight: 600; line-height: 30px; color: var(--text-primary); }
 .order-detail__tab--bare > .shipping-notice { margin-bottom: 20px; }
 /* The document column holds only its heading and the card: the panel's own surface and slot box go (#4380). */
 .order-ship-docs .sales-document-panel { background: none; border: 0; box-shadow: none; padding: 0; }
 .order-ship-docs .sales-document-panel .doc-slot,
 .order-ship-docs .sales-document-panel .doc-slot--filled { background: none; border: 0; padding: 0; }
 .order-ship-docs .order-shipment-panel { padding: 0; }
+/* Row heights the mock sets: a row holding an inline group (chip, point + caption) is 1.4 line, the tracking row carries the copy control (#4380 parity). */
+.order-ship-docs .fact-list dd:has(> .fact-list__row) { line-height: 1.4; }
+.order-ship-docs .fact-list__row { line-height: 1.4; }
+.order-ship-docs .fact-list__row:has(.bench-copy) { min-height: 29.5px; }
 .bench-connsum { margin-top: 8px; font-size: 12.5px; }
 .bench-connsum > summary { cursor: pointer; color: var(--text-muted); }
 /* ── Bench settings sheet (#4359) ── */
