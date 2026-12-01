@@ -190,6 +190,7 @@ export class BenchDocumentsService implements IBenchDocumentsService {
           recordId: document.identity.recordId,
           connectionId: document.identity.connectionId,
           platformType: document.identity.providerType,
+          connectionName: await this.resolveConnectionName(document.identity.connectionId),
           status: document.status,
           failureMode: document.failureMode,
           documentNumber: document.identity.documentNumber,
@@ -209,6 +210,7 @@ export class BenchDocumentsService implements IBenchDocumentsService {
         recordId: document.identity.recordId,
         connectionId: document.identity.connectionId,
         platformType: await this.resolvePlatformType(document.identity.connectionId),
+        connectionName: await this.resolveConnectionName(document.identity.connectionId),
         status: document.status,
         failureMode: document.failureMode,
         documentReference: document.identity.documentNumber,
@@ -235,6 +237,19 @@ export class BenchDocumentsService implements IBenchDocumentsService {
         `Could not resolve connection ${connectionId} for the bench receipt; using the neutral ` +
           `presentation: ${error instanceof Error ? error.message : String(error)}`
       );
+      return null;
+    }
+  }
+
+  /**
+   * The operator's own name for the connection, so a packer (who cannot read `GET /connections`)
+   * sees the same chip face the office does. `null` when it cannot be read: a hint, never a blocker.
+   */
+  private async resolveConnectionName(connectionId: string): Promise<string | null> {
+    try {
+      const { connection } = await this.integrations.getAdapter(connectionId);
+      return connection.name;
+    } catch {
       return null;
     }
   }

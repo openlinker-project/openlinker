@@ -173,6 +173,13 @@ export class BenchSalesDocumentResponseDto {
   platformType!: string | null;
 
   @ApiProperty({
+    nullable: true,
+    description:
+      "The connection's own display name, so a packer (who cannot read the connections list) sees the same chip face. Null when it could not be read.",
+  })
+  connectionName!: string | null;
+
+  @ApiProperty({
     description:
       "The status on this kind's own axis. Invoice: pending | issuing | issued | failed. Receipt: pending | registering | registered | failed.",
   })
