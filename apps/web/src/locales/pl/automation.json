@@ -50,7 +50,6 @@
   },
   "aside": {
     "footer": "Reguła ma najwyżej 3 kroki i zatrzymuje się na pierwszym błędzie. Dwie reguły z tym samym krokiem, który wydaje pieniądze (obie kupują etykietę albo obie wystawiają dokument), blokują się nawzajem dla tego zamówienia.",
-    "spendsMoney": "wydaje pieniądze",
     "title": "Co system potrafi teraz",
     "works": "Działa."
   },
@@ -142,7 +141,6 @@
     "save": "Zapisz automatyzację",
     "saveFailed": "Automatyzacja nie została zapisana",
     "saving": "Zapisywanie…",
-    "spendsMoney": "Wydaje pieniądze",
     "stepsHint": "Kroki idą po kolei. Gdy jeden się nie uda, następne się nie uruchamiają.",
     "subject": "Temat",
     "switchOn": "Włącz po zapisaniu",
@@ -312,6 +310,13 @@
       "shipmentTracking": "numer przesyłki lub „jeszcze nie” („niedostępny” w e-mailu do kupującego)"
     }
   },
+  "money": {
+    "dispatch-shipment": "Ten krok kupuje etykietę nadawczą u przewoźnika - to płatne. Dwie reguły z tym krokiem dla jednego zamówienia blokują się nawzajem, żeby nie kupić dwóch etykiet.",
+    "issue-sales-document": "Ten krok wystawia dokument sprzedaży, którego nie da się cofnąć. Dwie reguły z tym krokiem dla jednego zamówienia blokują się nawzajem, żeby nie wystawić dwóch dokumentów.",
+    "label": "Wydaje pieniądze - co to znaczy",
+    "other": "Tego kroku nie da się cofnąć. Dwie reguły z tym samym krokiem dla jednego zamówienia blokują się nawzajem.",
+    "title": "Wydaje pieniądze"
+  },
   "nonFiringReasons": {
     "condition-currency-mismatch": "Kwota jest w innej walucie niż to zamówienie, a nic nie jest przeliczane.",
     "condition-fact-unknown": "Warunek dotyczy czegoś, czego OpenLinker nie wie o tym zamówieniu.",
@@ -369,7 +374,7 @@
       "lt": "mniej niż {amount}",
       "unknownConnection": "z nieznanego połączenia"
     },
-    "everyOrder": "każde zamówienie",
+    "everyOrderLine": "Każde zamówienie",
     "hint": "Wyłączenie zatrzymuje regułę od teraz. Historia zostaje.",
     "historyAll": "Wszystkie uruchomienia tej reguły",
     "historyEmpty": "Ta reguła jeszcze się nie uruchomiła.",
@@ -385,7 +390,6 @@
     "seeded": "E-mail do kupującego",
     "seededLink": "E-maile do kupujących",
     "seededNote": "To reguła e-maili do kupujących, dodana przez system. Treść, nadawcę i zgodę połączenia zmieniasz na stronie „E-maile do kupujących”.",
-    "spendsMoney": "Wydaje pieniądze",
     "stepsLabel": "Kroki",
     "stopFirst": "Ta reguła nie może jeszcze nic zrobić: pierwszy krok nie działa, a reguła zatrzymuje się na pierwszym błędzie. ",
     "stopMany": "Ta reguła wykona kroki 1-{done}, potem zatrzyma się na kroku {next}. ",
@@ -422,6 +426,12 @@
     "done": "Gotowe",
     "failed": "Nieudane",
     "nothing-to-do": "Nic do zrobienia"
+  },
+  "seededNames": {
+    "order.document_issued": "E-mail do kupującego: wystawiono dokument",
+    "order.received": "E-mail do kupującego: zamówienie przyjęte",
+    "order.shipped": "E-mail do kupującego: zamówienie wysłane",
+    "return.received": "E-mail do kupującego: zwrot dotarł"
   },
   "stepReasons": {
     "action-unavailable": "Ten krok jeszcze nie działa.",

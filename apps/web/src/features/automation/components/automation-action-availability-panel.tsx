@@ -7,6 +7,7 @@
  *
  * @module apps/web/src/features/automation/components
  */
+import { AutomationMoneyWarning } from './automation-money-warning';
 import type { ReactElement } from 'react';
 import { useMessages } from '../../../shared/i18n';
 import type { AutomationActionVocabulary } from '../api/automation.types';
@@ -37,7 +38,7 @@ export function AutomationActionAvailabilityPanel({
               </span>
               <span>
                 <b>{(messages.actions as Record<string, string>)[action.action] ?? action.action}</b>
-                {action.irreversible ? <em>{copy.spendsMoney}</em> : null}
+                {action.irreversible ? <AutomationMoneyWarning action={action.action} /> : null}
                 <small>{works ? copy.works : (reason ?? action.reason ?? '')}</small>
               </span>
               <i className={`auto-dot auto-dot--${works ? 'ok' : 'off'}`} aria-hidden="true" />

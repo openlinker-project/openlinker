@@ -50,7 +50,6 @@
   },
   "aside": {
     "footer": "A rule has at most 3 steps and stops at the first failure. Two rules with the same money-spending step (both buy a label, or both issue a document) block each other for that order.",
-    "spendsMoney": "spends money",
     "title": "What the system can do now",
     "works": "Works."
   },
@@ -136,7 +135,6 @@
     "save": "Save the automation",
     "saveFailed": "The automation was not saved",
     "saving": "Saving…",
-    "spendsMoney": "Spends money",
     "stepsHint": "Steps run in order. When one fails, the next ones do not run.",
     "subject": "Subject",
     "switchOn": "Switch on after saving",
@@ -302,6 +300,13 @@
       "shipmentTracking": "the tracking number, or \"not yet\" (\"not available\" in a buyer email)"
     }
   },
+  "money": {
+    "dispatch-shipment": "This step buys a shipping label from the carrier - it costs money. Two rules with this step for one order block each other, so two labels are never bought.",
+    "issue-sales-document": "This step issues a sales document that cannot be undone. Two rules with this step for one order block each other, so two documents are never issued.",
+    "label": "Spends money - what it means",
+    "other": "This step cannot be undone. Two rules with the same step for one order block each other.",
+    "title": "Spends money"
+  },
   "nonFiringReasons": {
     "condition-currency-mismatch": "The amount is in a different currency from this order, and nothing is converted.",
     "condition-fact-unknown": "A condition asked about something OpenLinker does not know for this order.",
@@ -359,7 +364,7 @@
       "lt": "under {amount}",
       "unknownConnection": "from an unknown connection"
     },
-    "everyOrder": "every order",
+    "everyOrderLine": "Every order",
     "hint": "Switching off stops the rule from now. The history stays.",
     "historyAll": "Every run of this rule",
     "historyEmpty": "This rule has not run yet.",
@@ -375,7 +380,6 @@
     "seeded": "Buyer email",
     "seededLink": "Buyer emails",
     "seededNote": "A buyer-email rule the system added. Change the text, sender and connection opt-in on the “Buyer emails” page.",
-    "spendsMoney": "Spends money",
     "stepsLabel": "Steps",
     "stopFirst": "This rule cannot do anything yet: the first step does not work and a rule stops at the first failure. ",
     "stopMany": "This rule runs steps 1-{done}, then stops at step {next}. ",
@@ -412,6 +416,12 @@
     "done": "Done",
     "failed": "Failed",
     "nothing-to-do": "Nothing to do"
+  },
+  "seededNames": {
+    "order.document_issued": "Buyer email: document issued",
+    "order.received": "Buyer email: order confirmed",
+    "order.shipped": "Buyer email: shipped",
+    "return.received": "Buyer email: return received"
   },
   "stepReasons": {
     "action-unavailable": "This step does not work yet.",

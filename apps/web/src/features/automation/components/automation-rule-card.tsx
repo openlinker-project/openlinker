@@ -34,6 +34,7 @@ import { useConditionText } from '../hooks/use-condition-text';
 import { useAutomationRunsQuery } from '../hooks/use-automation-runs-query';
 import { AutomationRunList } from './automation-run-list';
 import { AutoIcon as AutomationIcon } from './automation-icons';
+import { AutomationMoneyWarning } from './automation-money-warning';
 import { AutomationNote } from './automation-note';
 import { AutomationStepChain } from './automation-step-chain';
 
@@ -94,6 +95,16 @@ export function AutomationRuleCard({
   const { conditions } = readRuleConditions(rule.conditions);
   const hours = readRuleHours(rule);
   const seeded = isSeededBuyerEmailRule(rule);
+  const moneyAction = rule.hasIrreversibleAction
+    ? (steps.find((step) => vocabulary.actions.find((entry) => entry.action === step.action)?.irreversible)
+        ?.action ?? 'other')
+    : null;
+  // A system-created buyer-email rule is stored with an English name; show it in
+  // the operator's language without touching the stored value.
+  const seededName = seeded
+    ? (messages.seededNames as Record<string, string>)[rule.trigger]
+    : undefined;
+  const displayName = seededName ?? rule.name;
   const stop = findFirstStoppingStep(steps, vocabulary);
   const emitted = isTriggerEmitted(vocabulary, rule.trigger);
   const trigger = describeTrigger(rule.trigger);
@@ -104,9 +115,7 @@ export function AutomationRuleCard({
 
   const conditionText = useConditionText(connectionName);
 
-  const sentence = conditions.length
-    ? conditions.map(conditionText).join(copy.joinAnd)
-    : copy.everyOrder;
+  const sentence = conditions.map(conditionText).join(copy.joinAnd);
 
   const last = rule.lastRun;
   const lastLabel = last
@@ -127,7 +136,7 @@ export function AutomationRuleCard({
 
   const canEditHere = canWrite && isRuleEditable(rule);
   const switchLabel = interpolate(rule.isActive ? actionCopy.switchOff : actionCopy.switchOn, {
-    name: rule.name,
+    name: displayName,
   });
 
   const menuItems: { key: string; label: string; run: () => void }[] = [];
@@ -158,18 +167,13 @@ export function AutomationRuleCard({
           <h3>
             {canEditHere && onEdit ? (
               <button type="button" className="auto-rule__name" onClick={() => onEdit(rule)}>
-                {rule.name}
+                {displayName}
               </button>
             ) : (
-              <span>{rule.name}</span>
+              <span>{displayName}</span>
             )}
             {seeded ? <span className="auto-seed">{copy.seeded}</span> : null}
-            {rule.hasIrreversibleAction ? (
-              <span className="auto-money">
-                <AutomationIcon.Alert size={12} />
-                {copy.spendsMoney}
-              </span>
-            ) : null}
+            {moneyAction !== null ? <AutomationMoneyWarning action={moneyAction} /> : null}
           </h3>
           <p className="auto-rule__when">
             {showTrigger ? (
@@ -179,10 +183,16 @@ export function AutomationRuleCard({
               </>
             ) : null}
             {!showTrigger && hours !== null ? interpolate(copy.afterHours, { n: hours }) : null}
-            <span className="auto-rule__k">
-              {hours !== null && !showTrigger ? copy.onlyIfAfter : copy.onlyIf}
-            </span>{' '}
-            {sentence}
+            {conditions.length > 0 ? (
+              <>
+                <span className="auto-rule__k">
+                  {hours !== null && !showTrigger ? copy.onlyIfAfter : copy.onlyIf}
+                </span>{' '}
+                {sentence}
+              </>
+            ) : (
+              copy.everyOrderLine
+            )}
           </p>
           <AutomationStepChain steps={steps} vocabulary={vocabulary} connectionName={connectionName} />
           {rule.isActive ? <small className="auto-rule__hint">{copy.hint}</small> : null}
