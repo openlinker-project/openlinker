@@ -69,6 +69,7 @@ import { DropdownMenuItem } from '../../shared/ui/dropdown-menu';
 import { useToast } from '../../shared/ui/toast-provider';
 import { DashboardGlow } from '../dashboard-glow';
 import { registerBenchShell } from '../shell-handover';
+import { isBenchPathname, useShellHandoverMarker } from '../shell-motion';
 import { ShellTopbar } from '../app-shell';
 import { BenchIcon } from '../../features/bench/components/bench-icons';
 import { CommandPaletteProvider } from '../command-palette-provider';
@@ -113,6 +114,8 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
   const [, setQueueDrawerOpen] = useBenchQueueDrawer();
   // Tells `AppShell` it is replacing the bench, so leaving does not replay its first-load fade.
   useLayoutEffect(registerBenchShell, []);
+  // Keeps the shell's parts named while the handover to or from the app animates.
+  useShellHandoverMarker(isBenchPathname);
 
   const handleLogout = useCallback((): void => {
     void (async (): Promise<void> => {

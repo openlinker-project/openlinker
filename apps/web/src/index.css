@@ -33693,6 +33693,13 @@ textarea.auto-in { resize: vertical; font-family: var(--font-sans); }
   font-size: 13px;
   color: var(--text-secondary);
   white-space: nowrap;
+  /* The count arrives with its query, often after the bar is already on screen (#4340): it fades in
+     rather than popping. Fills backwards only, so nothing is left applied once it ends. */
+  animation: shell-vt-fade-in 220ms cubic-bezier(0.25, 1, 0.5, 1) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bench-topbar-count { animation: none; }
 }
 
 .bench-topbar-count b {
@@ -47784,6 +47791,68 @@ html[data-vt='parcel'] ::view-transition-new(boxcol) { animation: bench-vt-fill 
 @keyframes bench-vt-fade { to { opacity: 0; } }
 @keyframes bench-vt-fill { from { clip-path: inset(0 0 100% 0 round 14px); opacity: 0.5; } to { clip-path: inset(0 0 0 0 round 14px); } }
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+/* ── Shell <-> bench handover (#4340) ──
+ * Leaving an app page for /bench (and coming back) runs as a view transition started by the
+ * router (`shell-motion.ts`), which sets `<html data-vt="shell">` for its duration. The shell's
+ * parts are named ONLY under that marker, so the bench's own item/parcel transitions never see
+ * them. The root stays unanimated (rule above): it swaps in one frame and only the named parts
+ * move. Every part ends exactly where the static layout puts it; transform and opacity only.
+ *   sidebar      slides out to the left / back in from the left
+ *   top bar      swaps in place (identical strip); its moving parts are named on their own:
+ *   back button  slides in after the brand once the crumbs and search have glided aside / back out
+ *   bell, bench status, packed today, sound  fade out / in where they stand
+ *   page         the app page drifts left as the bench columns slide in from the right, and back
+ * `::view-transition` lets pointer events through, so the live page under the animation is
+ * usable at once: the transition never blocks the packer. */
+html[data-vt='shell'] .shell-sidebar { view-transition-name: shell-sidebar; }
+html[data-vt='shell'] .shell-topbar { view-transition-name: shell-topbar; }
+html[data-vt='shell'] .shell-topbar .bench-back { view-transition-name: shell-back; }
+html[data-vt='shell'] .shell-topbar > .shell-crumbs { view-transition-name: shell-crumbs; }
+html[data-vt='shell'] .shell-topbar > .shell-topbar__search { view-transition-name: shell-search; }
+html[data-vt='shell'] .shell-topbar .release-bell { view-transition-name: shell-bell; }
+html[data-vt='shell'] .shell-topbar > .bench-conn { view-transition-name: shell-bench-conn; }
+html[data-vt='shell'] .shell-topbar > .bench-topbar-count { view-transition-name: shell-bench-count; }
+html[data-vt='shell'] .shell-topbar > .bench-icon-btn { view-transition-name: shell-bench-sound; }
+html[data-vt='shell'] .shell:not(.shell--bench) > .shell-main > .shell-content { view-transition-name: shell-page-app; }
+html[data-vt='shell'] .shell--bench > .shell-main > .shell-content { view-transition-name: shell-page-bench; }
+/* The bench's own named parts travel inside its page here, not as separate layers. */
+html[data-vt='shell'] :is(.bench-measure, .bench-float--right, .bench-qr__bar),
+html[data-vt='shell'] .bench-center .bench-now__info { view-transition-name: none; }
+
+html[data-vt='shell']::view-transition { pointer-events: none; }
+html[data-vt='shell']::view-transition-group(*) { animation-duration: 260ms; animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1); }
+html[data-vt='shell']::view-transition-group(root), html[data-vt='shell']::view-transition-group(shell-topbar) { animation: none; }
+html[data-vt='shell']::view-transition-old(shell-topbar) { display: none; }
+html[data-vt='shell']::view-transition-new(shell-topbar) { animation: none; }
+/* The crumbs and the search glide at their own size (no stretched text); the search can change width
+   (it is flex: 1), so its layer clips to the moving box. Their old and new text swap quickly. */
+html[data-vt='shell']::view-transition-old(shell-crumbs), html[data-vt='shell']::view-transition-new(shell-crumbs),
+html[data-vt='shell']::view-transition-old(shell-search), html[data-vt='shell']::view-transition-new(shell-search) { inline-size: auto; block-size: 100%; }
+html[data-vt='shell']::view-transition-group(shell-search) { overflow: clip; border-radius: var(--radius-md); }
+html[data-vt='shell']::view-transition-old(shell-crumbs), html[data-vt='shell']::view-transition-old(shell-search) { animation: shell-vt-fade-out 120ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+html[data-vt='shell']::view-transition-new(shell-crumbs), html[data-vt='shell']::view-transition-new(shell-search) { animation: shell-vt-fade-in 200ms 40ms cubic-bezier(0.25, 1, 0.5, 1) both; }
+/* Leaving parts go first and fast, so two pages never sit on top of each other for long; arriving
+   parts follow a beat later. Specific rules carry :only-child too, or the generic fade would win. */
+html[data-vt='shell']::view-transition-old(*):only-child { animation: shell-vt-fade-out 120ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+html[data-vt='shell']::view-transition-new(*):only-child { animation: shell-vt-fade-in 220ms 80ms cubic-bezier(0.25, 1, 0.5, 1) both; }
+html[data-vt='shell']::view-transition-old(shell-sidebar):only-child { animation: shell-vt-side-out 200ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+html[data-vt='shell']::view-transition-new(shell-sidebar):only-child { animation: shell-vt-side-in 280ms cubic-bezier(0.25, 1, 0.5, 1) both; }
+html[data-vt='shell']::view-transition-old(shell-back):only-child { animation: shell-vt-back-out 140ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+html[data-vt='shell']::view-transition-new(shell-back):only-child { animation: shell-vt-back-in 200ms 110ms cubic-bezier(0.25, 1, 0.5, 1) both; }
+html[data-vt='shell']::view-transition-old(shell-page-app):only-child { animation: shell-vt-page-out-left 140ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+html[data-vt='shell']::view-transition-new(shell-page-bench):only-child { animation: shell-vt-page-in-right 260ms 80ms cubic-bezier(0.25, 1, 0.5, 1) both; }
+html[data-vt='shell']::view-transition-old(shell-page-bench):only-child { animation: shell-vt-page-out-right 140ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+html[data-vt='shell']::view-transition-new(shell-page-app):only-child { animation: shell-vt-page-in-left 260ms 80ms cubic-bezier(0.25, 1, 0.5, 1) both; }
+@keyframes shell-vt-side-out { to { opacity: 0; transform: translateX(-32px); } }
+@keyframes shell-vt-side-in { from { opacity: 0; transform: translateX(-32px); } }
+@keyframes shell-vt-back-out { to { opacity: 0; transform: translateX(-8px); } }
+@keyframes shell-vt-back-in { from { opacity: 0; transform: translateX(-8px); } }
+@keyframes shell-vt-fade-out { to { opacity: 0; } }
+@keyframes shell-vt-fade-in { from { opacity: 0; } }
+@keyframes shell-vt-page-out-left { to { opacity: 0; transform: translateX(-16px); } }
+@keyframes shell-vt-page-in-right { from { opacity: 0; transform: translateX(32px); } }
+@keyframes shell-vt-page-out-right { to { opacity: 0; transform: translateX(16px); } }
+@keyframes shell-vt-page-in-left { from { opacity: 0; transform: translateX(-24px); } }
 /* ── Parcel switch (#4361): the mockup's `openRef` sequence ──
  * The current parcel slides out, a skeleton slides in while the next one loads, then the real
  * content slides in piece by piece. The order line (`.bench-order`) is chrome and never moves. The

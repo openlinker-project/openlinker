@@ -40,6 +40,7 @@ import { prefersMotion } from '../shared/ui/prefers-motion';
 import { motion, useReducedMotionConfig } from 'motion/react';
 import { DashboardGlow } from './dashboard-glow';
 import { isBenchShellMounted } from './shell-handover';
+import { isBenchPathname, useShellHandoverMarker } from './shell-motion';
 import { BackgroundGlowToggle } from './background-glow-toggle';
 import { Button } from '../shared/ui/button';
 import { MenuDrillIn, type MenuDrillDirection } from '../shared/ui/menu-drill-in';
@@ -758,6 +759,8 @@ export function AppShell({ children }: PropsWithChildren): ReactElement {
   // Arriving from the pack bench is a route change, not a first load: the bar
   // was already on screen, so the shell must not fade in (see shell-handover).
   const [fromBench] = useState(isBenchShellMounted);
+  // Keeps the shell's parts named while the handover to or from /bench animates.
+  useShellHandoverMarker(isBenchPathname);
   // Initialize density at boot so <html data-density="..."> is set before
   // any .data-table renders (avoids a flash of cozy-density rows for
   // users who selected compact). useDensity is a no-op hook for the
