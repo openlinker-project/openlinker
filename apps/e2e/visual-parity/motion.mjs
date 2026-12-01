@@ -148,7 +148,7 @@ async function runStaged(mo) {
   const mc = await browser.newContext(ctxOpts(theme)); mc.setDefaultTimeout(120000); const m = await mc.newPage();
   await m.clock.install({ time: NOW });
   await m.addInitScript(() => { try { localStorage.setItem('mp:pack-v7:open', 'false'); } catch { /* optional */ } });
-  await m.goto(`http://127.0.0.1:${MOCK_PORT}/index.html?role=${ROLE}&theme=${theme}&lang=pl&sc=std#bench`, { waitUntil: 'domcontentloaded' });
+  await m.goto(`http://127.0.0.1:${MOCK_PORT}/index.html?role=${ROLE}&theme=${theme}&lang=pl&look=v8&sc=std#bench`, { waitUntil: 'domcontentloaded' });
   await m.addStyleTag({ content: hideMocks });
   await m.clock.runFor(4000);
   await mo.mock.prepare(m); await m.clock.runFor(2000);
@@ -203,7 +203,7 @@ try {
       const mc = await browser.newContext(ctxOpts(theme)); mc.setDefaultTimeout(120000); const m = await mc.newPage();
       await m.clock.setFixedTime(NOW);
       await m.addInitScript(() => { try { localStorage.setItem('mp:pack-v7:open', 'false'); } catch { /* optional */ } });
-      await m.goto(`http://127.0.0.1:${MOCK_PORT}/index.html?role=${ROLE}&theme=${theme}&lang=pl&sc=${mo.mock.sc}${mo.mock.hash}`, { waitUntil: 'domcontentloaded' });
+      await m.goto(`http://127.0.0.1:${MOCK_PORT}/index.html?role=${ROLE}&theme=${theme}&lang=pl&look=v8&sc=${mo.mock.sc}${mo.mock.hash}`, { waitUntil: 'domcontentloaded' });
       await m.addStyleTag({ content: hideMocks });
       await m.waitForTimeout(1800);
       if (mo.mock.prepare) await mo.mock.prepare(m);
