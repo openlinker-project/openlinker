@@ -24,7 +24,7 @@ const closeMock = async (m) => { await m.waitForTimeout(500); await m.evaluate((
 const sim = (patch) => async (m) => { await m.evaluate((s) => window.__sim(s), patch); await m.waitForTimeout(500); };
 // st: per-entry state the fixtures read and the app steps flip (a parcel that changes under an open box).
 // The open box is re-read every 10 s (its data stays fresh for 30 s, so a focus event alone re-reads nothing): fast-forward the app's clock.
-const refetch = async (p) => { await p.clock.fastForward(11000); await p.waitForTimeout(1200); };
+const refetch = async (p) => { await p.clock.fastForward(11000); await p.waitForTimeout(3500); };
 const ev = (id, title, { mock, app, clock, tail = 800, fx = (r) => scene(r) }) => { const st = {}; return entry({ id: 'b2-' + id, title, mock: { sc: 'std', pre: PRE, steps: async (m) => { for (const s of [].concat(mock)) await s(m); await m.waitForTimeout(tail); } },
   app: { route: '/bench', fakeClock: clock, fixtures: (r) => { for (const k of Object.keys(st)) delete st[k]; return fx(r, st); }, steps: async (p) => { await openRow()(p); if (app) await app(p, st); } } }); };
 const closedP = (extra = {}) => ({ lines: std({ c: { v: 1 }, e: { v: 1 }, d: { v: 1 }, a: { v: 2 } }).map((l) => toLine(l)), closedAt: hr(14, 2), packedByUserId: 'u1', packedByName: 'Tomasz N.', channels: [{ connectionId: 'c-allegro', role: 'source', state: 'ok', at: hr(14, 2) }, { connectionId: 'c-shop', role: 'mirror', state: 'ok', at: hr(14, 2) }], ...extra });
@@ -33,7 +33,7 @@ export default [
   // ---- external events
   ev('ev-heldNow', 'Event: the parcel is held now', { mock: act('wstrzymana teraz'), fx: (r) => scene(r, { p: { refusal: 'held', holdReason: 'payment-review' } }) }),
   ev('ev-cancelledNow', 'Event: the parcel is cancelled now', { mock: act('anulowana teraz'), fx: (r) => scene(r, { p: { refusal: 'cancelled' } }) }),
-  ev('ev-notYours', 'Event: reassigned to someone else', { mock: act('przejęta przez innego'), fx: (r, st) => { const f = scene(r); f['GET /bench/work/1/parcel'] = () => ({ ...f['/bench/work/1/parcel'], assignedToUserId: st.flip ? 'u2' : 'u1', version: st.flip ? 2 : 1 }); return f; }, clock: true, app: async (p, st) => { st.flip = true; await refetch(p); } }),
+  ev('ev-notYours', 'Event: reassigned to someone else', { mock: act('przejęta przez innego'), fx: (r, st) => { const f = scene(r); f['GET /bench/work/1/parcel'] = () => ({ ...f['/bench/work/1/parcel'], assignedToUserId: st.flip ? 'u2' : (r === 'packer' ? 'u1' : 'u9'), version: st.flip ? 2 : 1 }); return f; }, clock: true, app: async (p, st) => { st.flip = true; await refetch(p); } }),
   ev('ev-elsewhere', 'Event: done on another station', { mock: act('gotowa na innym stanowisku'), fx: (r, st) => { const f = scene(r); const base = f['/bench/work/1/parcel']; f['GET /bench/work/1/parcel'] = () => (st.flip ? { ...base, closedAt: hr(14, 2), packedByUserId: 'u2', packedByName: 'Kasia M.', version: 2 } : base); return f; }, clock: true, app: async (p, st) => { st.flip = true; await refetch(p); } }),
   ev('ev-gone', 'Event: the parcel is gone', { mock: act('zniknęła'), fx: (r) => { const f = scene(r); f['GET /bench/work/1/parcel'] = () => ({ __http: 404 }); return f; } }),
   ev('ev-collision', 'Event: a second person opens the parcel', { mock: act('druga osoba otwiera'), fx: (r) => { const f = scene(r); f['POST /bench/work/1/presence'] = { collision: true, others: [{ displayName: 'Kasia M.' }] }; return f; } }),
