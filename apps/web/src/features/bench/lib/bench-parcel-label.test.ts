@@ -34,8 +34,8 @@ describe('describeBenchParcel', () => {
   });
 
   it('should use the object forms after a verb', () => {
-    const pl = { ...copy, numberedObject: 'paczkę {ref}', forBuyerObject: 'paczkę dla {buyer}' };
-    expect(describeBenchParcel(pl, UUID, 'Test', { object: true })).toBe('paczkę dla Test');
+    const pl = { ...copy, numberedObject: 'paczkę {ref}', forBuyerObject: 'paczkę ({buyer})' };
+    expect(describeBenchParcel(pl, UUID, 'Test', { object: true })).toBe('paczkę (Test)');
   });
 });
 

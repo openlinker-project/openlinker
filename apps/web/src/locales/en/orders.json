@@ -1588,7 +1588,7 @@
     },
     "received": "Received",
     "shipBy": "Ship by",
-    "sourceNumber": "Source order number",
+    "sourceNumber": "Sales channel order number",
     "title": "Order <num>{number}</num>",
     "units": {
       "one": "{n} unit",
@@ -2912,7 +2912,7 @@
         "registerOnLabel": "Register on"
       },
       "pending": {
-        "body": "The receipt is going to the online till. The page refreshes by itself."
+        "body": "Registering the receipt with the provider. The page refreshes by itself."
       },
       "query": {
         "error": "Could not load the receipt status.",
@@ -3149,19 +3149,19 @@
     "trackOn": "Track shipment on {carrier} (opens in new tab)"
   },
   "shippingNotice": {
-    "fineMirrorRejected": "The shop did not accept the shipping update. The parcel is packed; the status in the shop has to be fixed by hand.",
-    "fineSourceRejected": "The sales channel did not accept the shipping update. The parcel is packed and goes out; the status in the channel has to be fixed by hand.",
-    "leadAfter": "The system is reporting the shipment. Nothing to do here.",
-    "leadBefore": "When you close the box, the system tells these about the shipment by itself:",
-    "leadUnsupported": "This connection does not take shipping updates from the system. The shipment has to be marked in the channel by hand.",
+    "fineMirrorRejected": "The shop did not accept the shipping notice. The parcel is packed. Change the status in the shop by hand.",
+    "fineSourceRejected": "The sales channel did not accept the shipping notice. The parcel is packed and will ship. Change the status in the sales channel by hand.",
+    "leadAfter": "The shipping notice is being sent. No action needed.",
+    "leadBefore": "When the box closes, a shipping notice goes automatically to:",
+    "leadUnsupported": "This connection does not accept shipping notices. Mark the order as shipped in the sales channel by hand.",
     "roleMirror": "status \"Shipped\" on the order copy in the shop",
     "roleSource": "status \"Shipped\", with the tracking number if there is a label",
     "states": {
       "ok": "accepted ✓ {time}",
       "pending": "sending…",
       "rejected": "rejected",
-      "retry": "connection needs signing in again · will retry",
-      "unsupported": "does not take shipping updates"
+      "retry": "connection needs to be signed in again · retries automatically",
+      "unsupported": "does not accept shipping notices"
     },
     "title": "Shipping notice"
   },

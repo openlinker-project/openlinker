@@ -181,7 +181,7 @@
     "add": "Add step",
     "down": "Move down",
     "empty": "This product has no packing steps.",
-    "hint": "What the packer must do before the box closes. The bench shows them under the product and will not accept a scan until every one is ticked. Up to nine steps.",
+    "hint": "What the packer must do before the box closes. The pack bench shows the steps under the product and accepts no scan until all are ticked. Up to 9 steps.",
     "loadFailed": "Could not load the packing steps.",
     "remove": "Remove step",
     "save": "Save steps",
@@ -274,7 +274,7 @@
       "vat": "VAT rate"
     },
     "packingTab": {
-      "offBody": "Switch the pack bench on to use them.",
+      "offBody": "Turn on packing in OpenLinker OMS (Connections) to use them.",
       "offTitle": "Packing steps run at the pack bench"
     },
     "retry": "Retry",

@@ -514,10 +514,7 @@ export function BenchQueue({
                 <BenchIcon.Label size={15} />
                 <span>
                   <b>
-                    {plural(unlabelled.length, {
-                      one: queueCopy.unlabelled.one,
-                      other: queueCopy.unlabelled.other,
-                    })}
+                    {plural(unlabelled.length, queueCopy.unlabelled.count)}
                   </b>
                   <small>{queueCopy.unlabelled.hint}</small>
                 </span>

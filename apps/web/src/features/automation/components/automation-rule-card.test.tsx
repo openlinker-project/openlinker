@@ -94,7 +94,7 @@ describe('AutomationRuleCard', () => {
       }),
     });
 
-    expect(screen.getByRole('button', { name: 'Spends money - what it means' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'What “Cannot be undone” means' })).toBeInTheDocument();
     expect(screen.getByText(/^Failed/)).toBeInTheDocument();
   });
 

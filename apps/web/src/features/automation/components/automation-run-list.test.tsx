@@ -67,39 +67,39 @@ describe('AutomationRunList', () => {
 
   it('should mark a retry, a handled run and a run that was retried', () => {
     render([run({ retryOfRunId: 'x' }), run({ id: 'b', dismissedAt: '2026-11-01T00:00:00Z' }), run({ id: 'c', supersededByRetry: true })]);
-    expect(screen.getByText('This is a retry of an earlier run')).toBeInTheDocument();
-    expect(screen.getByText('Handled by an operator')).toBeInTheDocument();
-    expect(screen.getByText('Run again; the result is a new entry')).toBeInTheDocument();
+    expect(screen.getByText('This run repeats an earlier one')).toBeInTheDocument();
+    expect(screen.getByText('Marked as handled')).toBeInTheDocument();
+    expect(screen.getByText('Ran again. The result is in a new entry')).toBeInTheDocument();
   });
 
   it('should offer retry and dismiss only to a writer on a stuck run', () => {
     render([FAILED], { canWrite: false });
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull();
   });
 
   it('should disable retry with the refusal reason', () => {
     render([{ ...FAILED, retryable: false, retryRefusalReason: 'retry-exhausted' }]);
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeDisabled();
-    expect(screen.getByText('All 3 retries are used. Handle it by hand.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Run again' })).toBeDisabled();
+    expect(screen.getByText('All 3 reruns are used up. Handle it by hand.')).toBeInTheDocument();
   });
 
   it('should warn that a retry fails while the failed step does not work', async () => {
     render([FAILED]);
-    expect(await screen.findByText('A retry fails until this step works.')).toBeInTheDocument();
+    expect(await screen.findByText('Running it again fails until this step works.')).toBeInTheDocument();
   });
 
   it('should retry on click', async () => {
     const { retryRun } = render([FAILED]);
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Run again' }));
     expect(retryRun).toHaveBeenCalledWith('run-1');
   });
 
   it('should confirm before marking handled, focusing Cancel', async () => {
     const { dismissRun } = render([FAILED]);
-    await userEvent.click(screen.getByRole('button', { name: 'Handled it myself' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mark as handled' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
-    expect(within(dialog).getByText('The failed step must be handled by hand. The system retries nothing by itself.')).toBeInTheDocument();
+    expect(within(dialog).getByText('The failed step must be done by hand. Nothing is retried automatically.')).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Mark as handled' }));
     expect(dismissRun).toHaveBeenCalledWith('run-1');
   });

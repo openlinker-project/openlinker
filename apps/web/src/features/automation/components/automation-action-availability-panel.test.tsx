@@ -42,6 +42,6 @@ describe('AutomationActionAvailabilityPanel', () => {
   it('should flag an action that spends money', () => {
     renderWithProviders(<AutomationActionAvailabilityPanel actions={ACTIONS} />);
 
-    expect(screen.getAllByRole('button', { name: 'Spends money - what it means' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'What “Cannot be undone” means' })).toHaveLength(1);
   });
 });

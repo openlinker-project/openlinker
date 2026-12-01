@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 
-import { interpolate, useMessages, type Messages, type ResolvedCopy } from '../../../shared/i18n';
+import { interpolate, useMessages, usePlural, type Messages, type ResolvedCopy } from '../../../shared/i18n';
 import type { BenchWork } from '../api/bench-work.types';
 import {
   describeQueueDeadline,
@@ -171,6 +171,7 @@ export function BenchQueueRow({
   onExpedite,
 }: BenchQueueRowProps): ReactElement {
   const copy = useMessages('bench').queue;
+  const plural = usePlural();
   const due: QueueDeadline = describeQueueDeadline(work.dispatchByAt, now);
   const first = work.items[0];
   // A single-product line with more than one unit reads "Kawa 250 g ×3": the quantity is part of what the packer recognises.
@@ -264,7 +265,7 @@ export function BenchQueueRow({
           <b>{goods}</b>
           {more > 0 ? (
             <small>
-              {interpolate(more === 1 ? copy.row.moreOne : copy.row.moreOther, { n: more })}
+              {plural(more, copy.row.more)}
             </small>
           ) : null}
         </span>

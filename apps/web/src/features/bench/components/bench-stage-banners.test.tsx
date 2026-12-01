@@ -40,12 +40,12 @@ describe('BenchStageBanners (#4354)', () => {
 
   it('should tell a dead link from an unanswering server', () => {
     mount('link-down');
-    expect(screen.getByText('No connection')).toBeInTheDocument();
+    expect(screen.getByText('No network')).toBeInTheDocument();
   });
 
   it('should say the system is not answering when only the server is unreachable', () => {
     mount('server-unreachable');
-    expect(screen.getByText('The system is not answering')).toBeInTheDocument();
+    expect(screen.getByText('OpenLinker is not responding')).toBeInTheDocument();
   });
 
   it('should name the last saved unit', () => {

@@ -46,7 +46,7 @@ describe('BenchNotFound (#4353)', () => {
     const { onConfirm } = mount('report');
 
     await userEvent.click(screen.getByRole('button', { name: /Cannot find the product\? Report it/i }));
-    await userEvent.click(screen.getByRole('button', { name: 'Report it' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Report missing item' }));
 
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });

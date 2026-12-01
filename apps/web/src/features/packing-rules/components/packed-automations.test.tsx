@@ -117,7 +117,7 @@ describe('PackedAutomations', () => {
   it('should warn about a second label for an active dispatch rule while labels are bought at acceptance', async () => {
     setup([rule()], true);
 
-    expect(await screen.findByText(/Rule “Packed: label and marketplace” also buys a label\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Rule “Packed: label and marketplace” also generates a label\./)).toBeInTheDocument();
   });
 
   it('should not warn while labels are not bought at acceptance', async () => {
@@ -130,7 +130,7 @@ describe('PackedAutomations', () => {
   it('should show a one-line fallback and ask for nothing without automations:read', async () => {
     const { list } = setup([rule()], true, []);
 
-    expect(await screen.findByText('Only an admin and an operator can see the automations.')).toBeInTheDocument();
+    expect(await screen.findByText('Only admins and operators can open automations.')).toBeInTheDocument();
     expect(list).not.toHaveBeenCalled();
   });
 });

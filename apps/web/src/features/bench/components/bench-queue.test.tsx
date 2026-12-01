@@ -119,7 +119,7 @@ describe('BenchQueue (#4345)', () => {
     mount(payload());
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('tab', { name: /Free/ }));
+    await user.click(await screen.findByRole('tab', { name: /Unassigned/ }));
 
     const row = await screen.findByTestId('bench-work-row');
     // Two units of the first product: the quantity is part of the row's goods, as in the mock.
@@ -144,7 +144,7 @@ describe('BenchQueue (#4345)', () => {
     );
 
     expect((await screen.findByRole('tab', { name: /Mine/ })).textContent).toContain('1');
-    expect(screen.getByRole('tab', { name: /Free/ }).textContent).toContain('2');
+    expect(screen.getByRole('tab', { name: /Unassigned/ }).textContent).toContain('2');
     expect(screen.getByRole('tab', { name: /On hold/ }).textContent).toContain('1');
     expect(screen.getByRole('tab', { name: /Mine/ })).toHaveAttribute('aria-selected', 'true');
   });
@@ -166,7 +166,7 @@ describe('BenchQueue (#4345)', () => {
       })
     );
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('tab', { name: /Free/ }));
+    await user.click(await screen.findByRole('tab', { name: /Unassigned/ }));
 
     const refs = screen.getAllByTestId('bench-work-row').map((row) => row.getAttribute('data-work-id'));
     expect(refs).toEqual(['w-fast', 'w-late', 'w-none']);
@@ -175,7 +175,7 @@ describe('BenchQueue (#4345)', () => {
   it('should carry state in text, never colour alone (story B4)', async () => {
     mount(payload({ works: [work({ dispatchByAt: '2026-09-04T09:00:00Z' })] }));
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('tab', { name: /Free/ }));
+    await user.click(await screen.findByRole('tab', { name: /Unassigned/ }));
 
     expect((await screen.findByTestId('bench-work-row')).textContent).toMatch(/late by/);
   });
@@ -183,7 +183,7 @@ describe('BenchQueue (#4345)', () => {
   it('should state a long-overdue parcel in days rather than hundreds of hours', async () => {
     mount(payload({ works: [work({ dispatchByAt: '2020-01-01T09:00:00Z' })] }));
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('tab', { name: /Free/ }));
+    await user.click(await screen.findByRole('tab', { name: /Unassigned/ }));
 
     expect((await screen.findByTestId('bench-work-row')).textContent).toMatch(/late by \d+ days/);
   });
@@ -209,7 +209,7 @@ describe('BenchQueue (#4345)', () => {
   it('should distinguish the two empty states (story B3)', async () => {
     mount(payload({ works: [], total: 0, routing: { ready: false, reason: 'no-router' } }));
     expect(await screen.findByTestId('bench-queue-empty')).toHaveTextContent(
-      'Nothing arrives here until packing is set up.'
+      'Parcels appear here once packing is set up.'
     );
   });
 
@@ -232,7 +232,7 @@ describe('BenchQueue (#4345)', () => {
   it('should filter as the packer types and say when nothing matches', async () => {
     mount(payload());
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('tab', { name: /Free/ }));
+    await user.click(await screen.findByRole('tab', { name: /Unassigned/ }));
 
     await user.type(screen.getByLabelText(/find a parcel/i), 'zzzz');
 
@@ -244,7 +244,7 @@ describe('BenchQueue (#4345)', () => {
     it('should offer a packer only Claim this parcel, never Move to the top', async () => {
       mount(payload(), { packerWithBenchWrite: true });
       const user = userEvent.setup();
-      await user.click(await screen.findByRole('tab', { name: /Free/ }));
+      await user.click(await screen.findByRole('tab', { name: /Unassigned/ }));
 
       await user.click(await screen.findByRole('button', { name: 'More actions' }));
 
@@ -255,7 +255,7 @@ describe('BenchQueue (#4345)', () => {
     it('should let staff move a parcel to the top, sending the row version it rendered', async () => {
       const user = userEvent.setup();
       const { apiClient } = mount(payload(), { canWrite: true });
-      await user.click(await screen.findByRole('tab', { name: /Free/ }));
+      await user.click(await screen.findByRole('tab', { name: /Unassigned/ }));
 
       await user.click(await screen.findByRole('button', { name: 'More actions' }));
       await user.click(screen.getByRole('menuitem', { name: 'Move to the top' }));
@@ -273,18 +273,18 @@ describe('BenchQueue (#4345)', () => {
         }),
         { canWrite: true }
       );
-      await user.click(await screen.findByRole('tab', { name: /Free/ }));
+      await user.click(await screen.findByRole('tab', { name: /Unassigned/ }));
 
       await user.click(await screen.findByRole('button', { name: 'More actions' }));
 
-      expect(screen.getByRole('menuitem', { name: 'Back to deadline order' })).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: 'Restore deadline order' })).toBeInTheDocument();
     });
 
     it('should claim the parcel and report a refusal in words', async () => {
       const user = userEvent.setup();
       const claim = vi.fn().mockResolvedValue({ outcome: 'refused', reason: 'claimed-by-someone-else' });
       mount(payload(), { packerWithBenchWrite: true, bench: { claimParcel: claim } });
-      await user.click(await screen.findByRole('tab', { name: /Free/ }));
+      await user.click(await screen.findByRole('tab', { name: /Unassigned/ }));
 
       await user.click(await screen.findByRole('button', { name: 'More actions' }));
       await user.click(screen.getByRole('menuitem', { name: 'Claim this parcel' }));
@@ -327,7 +327,7 @@ describe('BenchQueue (#4345)', () => {
   it('should say when it is showing only part of the work', async () => {
     mount(payload({ total: 120 }));
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('tab', { name: /Free/ }));
+    await user.click(await screen.findByRole('tab', { name: /Unassigned/ }));
 
     expect(await screen.findByTestId('bench-queue-cap')).toBeInTheDocument();
   });
