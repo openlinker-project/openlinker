@@ -46345,7 +46345,7 @@ button.bench-qtab[aria-selected='true'] { color: var(--text-primary); box-shadow
 button.bench-qmore { display: grid; place-items: center; width: 26px; height: 22px; padding: 0; margin: 0; border: 0; border-radius: 6px; background: none; color: var(--text-muted); opacity: 0; transition: opacity 120ms; cursor: pointer; }
 .bench-qr:hover .bench-qmore, .bench-qr:focus-within .bench-qmore, .bench-qmore[aria-expanded='true'] { opacity: 1; }
 button.bench-qmore:hover { background: var(--bg-surface); color: var(--text-primary); }
-.bench-qmenu__pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; display: grid; min-width: 200px; padding: 4px; border-radius: 10px; background: var(--bg-surface); box-shadow: var(--elev-3, var(--shadow-md)); border: 1px solid var(--border-subtle); }
+.bench-qmenu__pop { position: fixed; z-index: 120; display: grid; min-width: 200px; padding: 4px; border-radius: 10px; background: var(--bg-surface); box-shadow: var(--elev-3, var(--shadow-md)); border: 1px solid var(--border-subtle); }
 .bench-qmenu__pop button { justify-content: flex-start; padding: 8px 10px; margin: 0; border: 0; border-radius: 6px; background: none; font-size: 13px; color: var(--text-primary); text-align: left; cursor: pointer; }
 .bench-qmenu__pop button:hover { background: var(--bg-surface-hover); }
 @media (hover: none), (pointer: coarse) {
