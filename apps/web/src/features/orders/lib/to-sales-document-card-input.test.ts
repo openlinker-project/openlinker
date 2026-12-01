@@ -124,7 +124,9 @@ describe('toOrderSalesDocumentCardInput', () => {
     });
 
     it('should fall back to the status-based reading when an older API sends no answer', () => {
-      expect(run(invoice({ regulatoryStatus: 'not-applicable' }), []).stage).toBe('issued');
+      // inFakt relays to KSeF, so the old guess waits for the clearance to be accepted.
+      expect(run(invoice({ regulatoryStatus: 'accepted' }), []).stage).toBe('issued');
+      expect(run(invoice({ regulatoryStatus: 'submitted' }), []).stage).not.toBe('issued');
     });
   });
 });

@@ -120,12 +120,12 @@ describe('resolveLabelCardState', () => {
       resolveLabelCardState(input({ ...FOR_STAGE[stage], role })).actions.map((a) => a.id);
 
     it.each(['operator', 'admin'] as const)('should offer %s the generated-label actions', (role) => {
-      expect(ids('generated', role)).toEqual(['print', 'markHandedOver', 'download', 'void']);
+      expect(ids('generated', role)).toEqual(['print', 'markHandedOver', 'download', 'changeSize', 'void']);
     });
 
-    it('should put download and void in the overflow menu', () => {
+    it('should put download, change size and void in the overflow menu', () => {
       const actions = resolveLabelCardState(input(FOR_STAGE.generated)).actions;
-      expect(actions.filter((a) => a.overflow).map((a) => a.id)).toEqual(['download', 'void']);
+      expect(actions.filter((a) => a.overflow).map((a) => a.id)).toEqual(['download', 'changeSize', 'void']);
     });
 
     it.each(['packer', 'viewer'] as const)('should offer %s no office action at all', (role) => {

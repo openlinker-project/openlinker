@@ -108,11 +108,12 @@ describe('LabelCard, bench variant', () => {
     expect(onChangeSize).toHaveBeenCalledTimes(1);
   });
 
-  it('should drop Change size once the box is closed', () => {
+  // The mock keeps Change size on a closed box: it is not done until "Mark as done".
+  it('should keep Change size once the box is closed', () => {
     render(
       <LabelCard variant="bench" input={bench({ closed: true })} onPrint={vi.fn()} onChangeSize={vi.fn()} />,
     );
-    expect(screen.queryByRole('button', { name: 'Change size' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Change size' })).toBeInTheDocument();
   });
 
   it('should show "printed" with an again link once the label was sent', () => {
