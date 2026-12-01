@@ -53,7 +53,7 @@ describe('BenchOfficeNotes', () => {
       />
     );
 
-    expect(screen.getByText('Notes from the office (2)')).toBeInTheDocument();
+    expect(screen.getByText('Parcel notes (2)')).toBeInTheDocument();
     expect(screen.getByText('Put the paper invoice under the flap.')).toBeInTheDocument();
     expect(screen.getByText('Check both mugs for chipped glaze.')).toBeInTheDocument();
     expect(screen.getByText(/marta\.nowak/)).toBeInTheDocument();
@@ -122,16 +122,16 @@ describe('BenchOfficeNotes', () => {
 
     expect(container).toBeEmptyDOMElement();
     expect(screen.queryByTestId('bench-office-notes')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Notes from the office/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Parcel notes/)).not.toBeInTheDocument();
   });
 
   it('should read a single note as one line with its author and time in the heading', () => {
     render(<BenchOfficeNotes notes={[note({ id: 'n1', createdAt: TODAY })]} />);
 
     expect(
-      screen.getByText(`Office note · marta.nowak · ${formatAbsoluteTime(TODAY)}`)
+      screen.getByText(`Parcel note · marta.nowak · ${formatAbsoluteTime(TODAY)}`)
     ).toBeInTheDocument();
     expect(screen.getByText('Put the paper invoice under the flap.')).toBeInTheDocument();
-    expect(screen.queryByText(/Notes from the office/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Parcel notes/)).not.toBeInTheDocument();
   });
 });
