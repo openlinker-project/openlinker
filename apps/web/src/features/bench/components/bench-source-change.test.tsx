@@ -1,7 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { getMessages } from '../../../shared/i18n';
+import { renderWithProviders } from '../../../test/test-utils';
 import type { BenchParcelLine } from '../api/bench-parcel.types';
 import { BenchSourceChange } from './bench-source-change';
 
@@ -26,7 +28,7 @@ const line = (overrides: Partial<BenchParcelLine> = {}): BenchParcelLine => ({
 
 describe('BenchSourceChange (#3961)', () => {
   it('should name how many units to take out, of what, and from which shelf', () => {
-    render(<BenchSourceChange sourceChange={{ takeOut: [{ workLineId: 'wl-1', units: 1 }] }} lines={[line()]} />);
+    renderWithProviders(<BenchSourceChange sourceChange={{ takeOut: [{ workLineId: 'wl-1', units: 1 }] }} lines={[line()]} />);
 
     const card = screen.getByTestId('bench-source-change');
     expect(card).toHaveTextContent('Take out of the box: Ceramic mug 350 ml');
@@ -36,25 +38,29 @@ describe('BenchSourceChange (#3961)', () => {
   });
 
   it('should say "the shelf" when no bin code was recorded', () => {
-    render(
+    renderWithProviders(
       <BenchSourceChange
         sourceChange={{ takeOut: [{ workLineId: 'wl-1', units: 2 }] }}
         lines={[line({ binCode: null })]}
       />,
     );
 
-    expect(screen.getByTestId('bench-source-change')).toHaveTextContent('put them back on the shelf');
+    // The no-shelf sentence, and never a shelf code.
+    expect(screen.getByTestId('bench-source-change')).toHaveTextContent(
+      getMessages('bench').sourceChange.takeOutShelf.other.replace('{n}', '2')
+    );
+    expect(screen.getByTestId('bench-source-change')).not.toHaveTextContent('A-03-2');
   });
 
   it('should render nothing when nothing has to come out', () => {
-    const { container } = render(<BenchSourceChange sourceChange={{ takeOut: [] }} lines={[line()]} />);
+    renderWithProviders(<BenchSourceChange sourceChange={{ takeOut: [] }} lines={[line()]} />);
 
-    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByTestId('bench-source-change')).toBeNull();
   });
 
   it('should confirm the line the packer took the units out of', async () => {
     const onTakenOut = vi.fn();
-    render(
+    renderWithProviders(
       <BenchSourceChange
         sourceChange={{ takeOut: [{ workLineId: 'wl-1', units: 1 }] }}
         lines={[line()]}
@@ -68,7 +74,7 @@ describe('BenchSourceChange (#3961)', () => {
   });
 
   it('should show no button to a session that may not confirm', () => {
-    render(<BenchSourceChange sourceChange={{ takeOut: [{ workLineId: 'wl-1', units: 1 }] }} lines={[line()]} />);
+    renderWithProviders(<BenchSourceChange sourceChange={{ takeOut: [{ workLineId: 'wl-1', units: 1 }] }} lines={[line()]} />);
 
     expect(screen.queryByRole('button')).toBeNull();
   });

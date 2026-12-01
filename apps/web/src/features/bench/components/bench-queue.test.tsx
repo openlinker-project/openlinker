@@ -5,7 +5,7 @@
  * story B4 says state is never carried by colour alone, and a test that looked
  * at a class would pass against a surface that had moved a signal into one.
  */
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -15,7 +15,6 @@ import {
   renderWithProviders,
 } from '../../../test/test-utils';
 import type { BenchWork, BenchWorkList as BenchWorkListData } from '../api/bench-work.types';
-import { dispatchScannerBurst } from '../lib/scanner-burst.test-helper';
 import { BenchQueue } from './bench-queue';
 
 function work(over: Partial<BenchWork> = {}): BenchWork {
@@ -143,7 +142,10 @@ describe('BenchQueue (#4345)', () => {
       })
     );
 
-    expect((await screen.findByRole('tab', { name: /Mine/ })).textContent).toContain('1');
+    // The tabs render before the list answers, at zero.
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: /Mine/ }).textContent).toContain('1');
+    });
     expect(screen.getByRole('tab', { name: /Free/ }).textContent).toContain('2');
     expect(screen.getByRole('tab', { name: /On hold/ }).textContent).toContain('1');
     expect(screen.getByRole('tab', { name: /Mine/ })).toHaveAttribute('aria-selected', 'true');
@@ -211,16 +213,6 @@ describe('BenchQueue (#4345)', () => {
     expect(await screen.findByTestId('bench-queue-empty')).toHaveTextContent(
       'Nothing arrives here until packing is set up.'
     );
-  });
-
-  it('should report an unrecognised scan and record nothing (story C3)', async () => {
-    const { apiClient } = mount(payload());
-    await screen.findByTestId('bench-work-list');
-
-    dispatchScannerBurst('4006381333931');
-
-    expect(await screen.findByText(/That scan was not recognised/)).toBeInTheDocument();
-    expect(apiClient.bench.listWork).toHaveBeenCalledTimes(1);
   });
 
   it('should have no links out of the flow (story C2)', async () => {

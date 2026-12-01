@@ -33,7 +33,8 @@ describe('BenchScanLine (#4349)', () => {
 
   it('should submit a typed code as typed', async () => {
     const onSubmit = mount();
-    const user = userEvent.setup();
+    // Human speed: keys under 40 ms apart read as a scanner burst, which is not "typed".
+    const user = userEvent.setup({ delay: 60 });
 
     await user.type(screen.getByRole('textbox'), '5901234123457{Enter}');
 
