@@ -62,6 +62,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags, ApiOperation, ApiProduces, ApiQuery, ApiResponse } from '@nestjs/swagger';
 import { Response } from 'express';
+import { assessInvoicePrintability } from '../../common/invoicing/assess-invoice-printability';
 import { codedHttpError } from '../../common/errors/coded-http.exception';
 import {
   invoiceDataInvalid,
@@ -1584,6 +1585,16 @@ export class InvoicingController {
       );
     }
     const dto = this.toDto(invoice);
+    // The card needs to know whether the document can be printed or only opened; the same function the bench asks.
+    if (invoice.status === 'issued') {
+      const { printable, verificationUrl } = await assessInvoicePrintability(
+        this.integrationsService,
+        invoice,
+        this.logger
+      );
+      dto.printable = printable;
+      dto.verificationUrl = verificationUrl;
+    }
     // #2047: only the connection-agnostic branch can answer "does this order
     // carry documents on more than one provider?", and only it needs to — a
     // caller that named a connection asked about that connection. The extra read

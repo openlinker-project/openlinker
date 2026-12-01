@@ -112,4 +112,19 @@ describe('toOrderSalesDocumentCardInput', () => {
       run(null, [receipt({ status: 'failed', failureMode: 'rejected' })], {}, true).stage,
     ).toBe('issuing');
   });
+
+  describe('what the server says about printing', () => {
+    it('should read an issued invoice the server calls printable as issued', () => {
+      expect(run(invoice({ printable: true, verificationUrl: null }), []).stage).toBe('issued');
+    });
+
+    it('should read a link-only invoice as link, and one with neither as not printable', () => {
+      expect(run(invoice({ printable: false, verificationUrl: 'https://authority.example/v/1' }), []).stage).toBe('link');
+      expect(run(invoice({ printable: false, verificationUrl: null }), []).stage).toBe('notPrintable');
+    });
+
+    it('should fall back to the status-based reading when an older API sends no answer', () => {
+      expect(run(invoice({ regulatoryStatus: 'not-applicable' }), []).stage).toBe('issued');
+    });
+  });
 });

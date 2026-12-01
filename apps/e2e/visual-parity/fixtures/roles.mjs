@@ -18,6 +18,6 @@ export const PERMISSIONS = { admin: all, operator: block('operator'), viewer: bl
 export const NAMES = { packer: 'Tomasz N.', operator: 'Marta K.', admin: 'Admin', viewer: 'Podglad' };
 
 export const me = (role) => ({
-  id: 'u1', username: NAMES[role], email: `${role}@example.test`, role, permissions: PERMISSIONS[role],
+  id: role === 'packer' ? 'u1' : 'u9', username: NAMES[role], email: `${role}@example.test`, role, permissions: PERMISSIONS[role],
   analyticsConsent: false, packStationLabel: null, mustChangePassword: false,
 });

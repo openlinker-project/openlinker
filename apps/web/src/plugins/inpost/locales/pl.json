@@ -19,9 +19,11 @@
   },
   "inpostShipmentDetails": {
     "cod": "Pobranie",
+    "locker": "Paczkomat",
     "none": "brak",
     "notStored": "nie zapisano",
     "pickupPoint": "Paczkomat lub punkt",
+    "pickupShop": "PaczkoPunkt",
     "service": "Usługa ShipX",
     "shipmentId": "ID przesyłki"
   },

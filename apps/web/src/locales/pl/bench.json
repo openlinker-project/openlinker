@@ -664,6 +664,7 @@
       "otherParcelSub": "Skan nic nie zmienił w {current}. Żeby ją otworzyć, wróć do listy - to, co spakowane tutaj, zostaje zapisane.",
       "printFailedSub": "Nic się nie zmieniło - spróbuj ponownie.",
       "printFailedTitle": "Nie udało się wydrukować.",
+      "sameParcel": "To ta paczka. Jest już otwarta.",
       "saving": "Zapisuję skan…",
       "thisParcel": "To ta paczka. Jest już otwarta.",
       "tooMany": "Za dużo: {name}",
@@ -677,8 +678,7 @@
       "unknownCommandSub": "Nic nie zostało zmienione.",
       "wrongNone": "Nic nie zostało zapisane. W tej paczce nie ma już nic do zeskanowania, więc {scanned} nie może do niej trafić.",
       "wrongSub": "Nic nie zostało zapisane. Ta paczka wciąż czeka na {name} - zeskanowano {scanned}.",
-      "wrongTitle": "Ten produkt nie należy do tej paczki",
-      "sameParcel": "To ta paczka. Jest już otwarta."
+      "wrongTitle": "Ten produkt nie należy do tej paczki"
     },
     "back": "Wróć do listy",
     "banners": {

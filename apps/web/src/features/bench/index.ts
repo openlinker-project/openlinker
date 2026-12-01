@@ -98,3 +98,7 @@ export { BenchQueueRail } from './components/bench-queue-rail';
 
 export { BenchNoBox } from './components/bench-no-box';
 export { useBenchKeymap } from './hooks/use-bench-keymap';
+
+// The order page mounts the same Change size dialog on its label card, pointed at the shipment-scoped route.
+export { BenchChangeParcelDialog } from './components/bench-change-parcel-dialog';
+export type { BenchLabelReplaceResult } from './api/bench-parcel.types';

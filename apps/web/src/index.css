@@ -6894,6 +6894,51 @@ a.delivery-rider-banner__button:focus-visible {
   animation: toast-fade-out 120ms ease-in;
 }
 
+/* The pack bench's done toast (the mockup's `b7-toast`): bottom centre, rises in. */
+.toast.toast--bench {
+  position: fixed;
+  left: 50%;
+  top: auto;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
+  z-index: 70;
+  align-items: center;
+  justify-content: normal;
+  gap: 10px;
+  padding: 8px 8px 8px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--bg-surface);
+  font-size: 13.5px;
+  line-height: 1.5;
+  box-shadow: var(--shadow-md);
+}
+.toast.toast--bench .toast__content { display: block; flex: 0 1 auto; }
+.toast.toast--bench .toast__description { color: inherit; font-size: inherit; }
+.toast.toast--bench .toast__action {
+  display: block;
+  height: auto;
+  min-height: 0;
+  padding: 1px 6px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 650;
+  line-height: normal;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.toast.toast--bench[data-state='open'] { animation: toast-in-bench 260ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.toast.toast--bench[data-state='closed'] { animation: toast-fade-out 120ms ease-in both; }
+.toast.toast--bench[data-swipe='move'],
+.toast.toast--bench[data-swipe='cancel'] { transform: translateX(-50%); }
+@keyframes toast-in-bench { from { opacity: 0; transform: translate(-50%, 10px); } }
+@media (prefers-reduced-motion: reduce) { .toast.toast--bench[data-state='open'] { animation: none; } }
+
 .toast[data-swipe='move'] {
   transform: translateX(var(--radix-toast-swipe-move-x, 0));
 }
@@ -46440,10 +46485,14 @@ button.bench-qmore { transition: opacity 160ms ease, background-color 160ms ease
   object-fit: contain;
   font-weight: 600;
   font-size: 14px;
+  /* The mock draws the picture at 86% on its mat, multiplied into it, so its corners are the picture's own. */
+  padding: 2.5px;
+  box-sizing: border-box;
+  mix-blend-mode: multiply;
 }
 
 :root[data-theme='dark'] .bench-qr__plinth {
-  background: oklch(28% 0.01 270);
+  background: oklch(92% 0.004 260);
 }
 
 .bench-queue__foot-msg {
@@ -46517,6 +46566,7 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 
 /* Order detail / bench: "Shipping notice" list - who is told the order shipped and what they answered (#4381, #4382). */
 .shipping-notice { display: grid; gap: 8px; }
+.bench-closed__cols .shipping-notice__title { margin-bottom: 8px; line-height: 1.5; }
 .shipping-notice__title { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-primary); }
 .shipping-notice__fine { margin: 0; font-size: 12.5px; color: var(--text-muted); line-height: 1.45; }
 .shipping-notice__list { list-style: none; margin: 0; padding: 0 16px; display: grid; background: var(--bg-surface); border-radius: 12px; box-shadow: 0 0 0 1px var(--border-subtle), var(--shadow-xs); }
@@ -46531,7 +46581,7 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 .shipping-notice__dot--warn { background: var(--status-warning); }
 .shipping-notice__dot--err { background: var(--status-error); }
 .shipping-notice__dot--off { background: var(--border-strong); }
-.shipping-notice code { font-size: 12.5px; color: var(--text-secondary); }
+.shipping-notice code { font-family: var(--font-mono); font-size: 12.5px; color: var(--text-secondary); }
 
 
 /* ==========================================================================
@@ -46592,7 +46642,6 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 .status-card--compact .status-card__ico {
   display: inline-flex;
   align-items: center;
-  margin-right: 8px;
 }
 .status-card--compact .status-card__head > b {
   flex: 1;
@@ -47362,6 +47411,7 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-ship .bench-list__r { white-space: normal; text-align: right; }
 .bench-box .bench-sys { gap: 10px; padding-top: 18px; margin-top: 8px; }
 .bench-box .bench-sys .bench-h { margin: 0; }
+.bench-conns { display: grid; gap: 8px; }
 .bench-conns > .bench-fine { margin: 0; line-height: 1.45; }
 .bench-conns .bench-list { background: var(--bg-surface); border-radius: 12px; box-shadow: var(--elev-1); padding: 0 16px; }
 .bench-conns .bench-list__r { white-space: normal; padding-top: 4px; font-size: 12.5px; }
@@ -47648,13 +47698,24 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .order-detail__tab.order-detail__tab--bare > *:not(:empty):not(.order-detail__parse-warning-row) { background: none; border: 0; border-radius: 0; padding: 0; }
 .order-ship-docs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; align-items: start; margin-bottom: 20px; }
 .order-ship-docs__col { display: grid; gap: 8px; min-width: 0; }
-.order-ship-docs__h { margin: 0 0 24px; font-size: 20px; font-weight: 600; line-height: 1.25; color: var(--text-primary); }
+.order-ship-docs__h { margin: 0; font-size: 20px; font-weight: 600; line-height: 30px; color: var(--text-primary); }
 .order-detail__tab--bare > .shipping-notice { margin-bottom: 20px; }
 /* The document column holds only its heading and the card: the panel's own surface and slot box go (#4380). */
 .order-ship-docs .sales-document-panel { background: none; border: 0; box-shadow: none; padding: 0; }
 .order-ship-docs .sales-document-panel .doc-slot,
 .order-ship-docs .sales-document-panel .doc-slot--filled { background: none; border: 0; padding: 0; }
 .order-ship-docs .order-shipment-panel { padding: 0; }
+/* Row heights the mock sets: a row holding an inline group (chip, point + caption) is 1.4 line, the tracking row carries the copy control (#4380 parity). */
+.order-ship-docs .fact-list dd:has(> .fact-list__row),
+.order-ship-docs .fact-list dd:has(> code:only-child),
+.order-ship-docs .fact-list dd:has(> .mono-text:only-child),
+.order-ship-docs .fact-list dd:has(> .status-card__nochip:only-child) { line-height: normal; }
+.order-ship-docs .fact-list__row { line-height: normal; }
+/* A badge in a fact row is 24px tall in the mock. */
+.order-ship-docs .fact-list dd > .status-badge { display: inline-flex; align-items: center; min-height: 24px; }
+.order-ship-docs .fact-list__row:has(.bench-copy) { min-height: 29.5px; }
+/* The overflow button is 36px tall in the mock and sets the action row's height when it is there. */
+.order-ship-docs .card-actions:has(.card-actions__more) { min-height: 36px; align-items: center; }
 .bench-connsum { margin-top: 8px; font-size: 12.5px; }
 .bench-connsum > summary { cursor: pointer; color: var(--text-muted); }
 /* ── Bench settings sheet (#4359) ── */
@@ -47705,6 +47766,38 @@ html[data-vt='parcel'] ::view-transition-new(boxcol) { animation: bench-vt-fill 
 @keyframes bench-vt-fade { to { opacity: 0; } }
 @keyframes bench-vt-fill { from { clip-path: inset(0 0 100% 0 round 14px); opacity: 0.5; } to { clip-path: inset(0 0 0 0 round 14px); } }
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+/* ── Parcel switch (#4361): the mockup's `openRef` sequence ──
+ * The current parcel slides out, a skeleton slides in while the next one loads, then the real
+ * content slides in piece by piece. The order line (`.bench-order`) is chrome and never moves. The
+ * box column's own card stays put; only its rows fade out and slide in. */
+.bench-sw--center.is-out > :not(.bench-parcel):not(.bench-order),
+.bench-sw--center.is-out > .bench-parcel > :not(.bench-order) { animation: bench-sw-out 200ms cubic-bezier(0.55, 0, 1, 0.45) both; pointer-events: none; }
+.bench-sw--center.is-skel > :not(.bench-order) { animation: bench-sw-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.bench-sw--center.is-in > :not(.bench-parcel):not(.bench-order),
+.bench-sw--center.is-in > .bench-parcel > :not(.bench-order) { animation: bench-sw-in 460ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.bench-sw--center.is-in > .bench-parcel > :nth-child(3):not(.bench-order) { animation-delay: 60ms; }
+.bench-sw--center.is-in > .bench-parcel > :nth-child(4):not(.bench-order) { animation-delay: 120ms; }
+.bench-sw--center.is-in > .bench-parcel > :nth-child(5):not(.bench-order) { animation-delay: 180ms; }
+.bench-sw--box.is-out .bench-line,
+.bench-sw--box.is-out .bench-box-progress,
+.bench-sw--box.is-out .bench-sys > :not(h3),
+.bench-sw--box.is-out .bench-box__head > :not(.bench-label) { animation: bench-dim-out 180ms ease both; }
+.bench-sw--box.is-in .bench-line { animation: bench-sw-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.bench-sw--box.is-in .bench-line:nth-child(2) { animation-delay: 40ms; }
+.bench-sw--box.is-in .bench-line:nth-child(3) { animation-delay: 80ms; }
+.bench-sw--box.is-in .bench-line:nth-child(4) { animation-delay: 120ms; }
+.bench-sw--box.is-in .bench-line:nth-child(n+5) { animation-delay: 160ms; }
+.bench-sw--box.is-in .bench-sys > :not(h3) { animation: bench-sw-in 460ms 200ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes bench-sw-out { to { opacity: 0; transform: translateX(56px); filter: blur(3px); } }
+@keyframes bench-sw-in { from { opacity: 0; transform: translateX(-40px); } }
+@keyframes bench-dim-out { to { opacity: 0; } }
+/* The stage does not rise on its own inside the measure: the switch above and the item hand-off move it. */
+.bench-measure .bench-stage:not(.bench-skel) { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .bench-sw--center.is-out > *, .bench-sw--center.is-out > .bench-parcel > *, .bench-sw--center.is-skel > *, .bench-sw--center.is-in > *, .bench-sw--center.is-in > .bench-parcel > *,
+  .bench-sw--box.is-out *, .bench-sw--box.is-in .bench-line, .bench-sw--box.is-in .bench-sys > * { animation: none !important; }
+}
+
 /* ── Packing steps editor (#4363) ── */
 .packing-steps { display: grid; gap: 12px; }
 .packing-steps__hint, .packing-steps__empty { margin: 0; font-size: 13.5px; color: var(--text-secondary); }
@@ -47813,7 +47906,10 @@ html[data-vt='parcel'] ::view-transition-new(boxcol) { animation: bench-vt-fill 
 .bench-station--phone .bench-order__due { flex: 0 0 auto; }
 .bench-closed, .bench-closed__hero > :not(.bench-labslot) { min-width: 0; }
 
-.bench-closed .bench-list > li { flex-wrap: wrap; row-gap: 2px; }
+/* The mock's task rows do not wrap (the chip truncates instead); only the phone layout needs the wrap. */
+.bench-station--phone .bench-closed .bench-list > li { flex-wrap: wrap; row-gap: 2px; }
+.bench-chip-off .connection-chip { opacity: 0.55; }
+.bench-back-list { display: inline-flex; align-items: center; gap: 6px; }
 .bench-station--phone .bench-closed .bench-list__r { white-space: normal; }
 .bench-station--phone .bench-labbtn .label-preview { --lab-w: 150px; width: calc(var(--lab-w) - 16px); }
 
@@ -47822,9 +47918,9 @@ html[data-vt='parcel'] ::view-transition-new(boxcol) { animation: bench-vt-fill 
 
 /* ── Automation rule controls (#4400) ── */
 .ol-switch.auto-switch { min-height: 0; margin-top: 1px; }
-.ol-switch.auto-switch .ol-switch__track { width: 36px; height: 22px; background: color-mix(in oklab, var(--text-primary) 18%, transparent); }
+.ol-switch.auto-switch .ol-switch__track { width: 36px; height: 22px; background: color-mix(in oklab, var(--text-primary) 18%, transparent); transition: background-color 180ms ease; }
 .ol-switch.auto-switch.ol-switch--on .ol-switch__track { background: var(--status-success); }
-.ol-switch.auto-switch .ol-switch__knob { top: 3px; left: 3px; width: 16px; height: 16px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
+.ol-switch.auto-switch .ol-switch__knob { top: 3px; left: 3px; width: 16px; height: 16px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1); }
 .ol-switch.auto-switch.ol-switch--on .ol-switch__knob { transform: translateX(14px); }
 button.auto-more { display: grid; box-shadow: none; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary); cursor: pointer; }
 button.auto-more:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
@@ -47940,7 +48036,7 @@ button.bench-set__auto { height: auto !important; white-space: normal; }
 }
 .bench-set__mode:disabled { opacity: .55; cursor: not-allowed; }
 .bench-hseg--fill { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@keyframes bench-saved { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes bench-saved { 0% { opacity: 0; transform: translateY(4px); } 15%, 100% { opacity: 1; transform: none; } }
 
 .bench-dialog__head { display: flex; justify-content: space-between; align-items: center; }
 .bench-dialog__head h2 { margin: 0; font-size: 22px; }
@@ -47952,18 +48048,25 @@ button.bench-set__auto { height: auto !important; white-space: normal; }
 /* ── Change size dialog (the mockup's `.b7-dialog` with sizes, dims and notice) ── */
 .dialog__content.bench-change-size { width: min(520px, calc(100vw - 32px)); max-width: none; display: grid; gap: 12px; padding: 20px 22px; background: var(--bg-surface-elevated); border-radius: 16px; box-shadow: var(--elev-3); }
 .bench-change-size .bench-dialog__head { display: flex; justify-content: space-between; align-items: center; }
-.bench-change-size .dialog__title { margin: 0; font-size: 20px; }
-.bench-change-size .dialog__description { margin: 0; font-size: 12.5px; color: var(--text-muted); }
+.bench-change-size { border: 0; }
+.bench-change-size .dialog__title { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: normal; }
+.bench-change-size .dialog__description { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-muted); }
 .bench-change-size__form { gap: 12px; }
+/* Line boxes as the mock's: 18px captions, 20px segment buttons, and the notice carries the browser's own paragraph margin. */
+.bench-change-size .dialog__description, .bench-change-size__modes legend { line-height: 18px; }
+.bench-change-size .bench-hseg button { line-height: 20px; }
+.bench-change-size .bench-kiosk { margin: 13px 0; }
 .bench-change-size__control { font: 500 15px var(--font-mono); }
-.bench-change-size__modes legend { font-size: 12.5px; font-weight: 400; color: var(--text-muted); }
+.bench-change-size .form-field { gap: 4px; }
+.bench-change-size .form-field input.control, .bench-change-size .bench-change-size__control { height: 38px; min-height: 0; font: 500 15px var(--font-mono); padding: 0 10px; border-radius: 8px; }
+.bench-change-size__modes legend { line-height: 1.45; font-size: 12.5px; font-weight: 400; color: var(--text-muted); }
 /* The mockup's fieldset keeps the browser's own frame around the mode switch; matched on purpose (1:1 audit). */
-.bench-change-size__modes { display: block; min-width: 0; margin: 0 2px; padding: 6px 12px 10px; border: 1px solid var(--border-default); }
+.bench-change-size__modes { display: block; min-width: 0; margin: 0 2px; padding: 5.6px 13px 10px; border: 1px solid var(--border-default); }
 .bench-change-size__modes legend { width: auto; margin: 0; padding: 0 2px; }
 .bench-change-size__modes .bench-hseg { max-width: 100%; }
 .bench-change-size__modes .bench-hseg button { min-width: 0; }
 .bench-change-size .bench-hseg button[aria-checked='true'] { background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--elev-1); }
-.bench-change-size .bench-hseg button { min-height: 0; }
+.bench-change-size .bench-hseg button { min-height: 0; height: 30px; line-height: 1.5; gap: 0; }
 .bench-sizes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .bench-size { position: relative; display: grid; justify-content: start; gap: 4px; justify-items: start; align-content: start; height: auto; min-height: 0; padding: 12px; border-radius: 12px; border: 0; background: var(--bg-surface-muted); box-shadow: none; color: var(--text-primary); text-align: left; cursor: pointer; }
 .bench-size b { font: 600 22px var(--font-mono); }

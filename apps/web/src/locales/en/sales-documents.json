@@ -338,6 +338,7 @@
       "issueCorrection": "Issue a correction",
       "issueElsewhere": "Issue in another connection",
       "issueNow": "Issue now",
+      "issueNowInvoice": "Issue the invoice now",
       "more": "More actions",
       "openConnection": "Open connection settings",
       "openOnline": "Open online",
@@ -347,7 +348,8 @@
       "resendKsef": "Resend to {registry}",
       "retry": "Try again",
       "setUpChoice": "Set up document choice",
-      "view": "Download PDF"
+      "view": "Download PDF",
+      "viewReceipt": "Open preview"
     },
     "bench": {
       "batchState": "The document comes with the next batch.",
@@ -422,6 +424,7 @@
       "callout": {
         "batch": "This shop issues documents in a batch, on the connection’s schedule. This order is queued.",
         "blockedBody": "A line in this order has no VAT rate in the shop catalogue. The system does not guess it, so the document waits.",
+        "blockedBodyNamed": "“{product}” has no VAT rate in the shop catalogue. The system does not guess it, so the document waits.",
         "blockedTitle": "No VAT rate",
         "doubtInvoice": "The invoice may exist. Check with the provider before issuing another, so there are not two.",
         "doubtReceipt": "The receipt may exist. Check with the provider before registering another, so there are not two.",
@@ -447,6 +450,7 @@
         "afterKsef": "sent once {registry} accepts it",
         "directKsef": "straight to {registry}",
         "emailed": "emailed",
+        "emailedReceiptLink": "e-receipt link emailed, {time}",
         "heldKsef": "held until {registry} accepts the invoice",
         "issuedBy": "Issued by",
         "issuedInvoice": "Issued",

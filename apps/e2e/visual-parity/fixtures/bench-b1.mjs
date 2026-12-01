@@ -9,7 +9,7 @@ export const CHN = { ...CH, woo: { connectionId: 'c-woo', name: 'woo-outlet', pl
 const IMG = (sku) => `/__img/${sku}.jpg`;
 const SK = { 'Słuchawki XYZ': 'SLUCH-XYZ-BLK', 'Ładowarka': 'LAD-USB-C-20', TWS: 'TWS-WHT', Etui: 'ETUI-XYZ-BLK', Smartfon: 'PHONE-XYZ', 'Słuchawki TWS': 'TWS-WHT', 'Etui XYZ': 'ETUI-XYZ-BLK', 'Ładowarka USB-C': 'LAD-USB-C-20', 'Smartfon XYZ 128 GB': 'PHONE-XYZ', 'Kawa 250 g': 'KAWA-PROBKA' };
 // The mock's row names carry the quantity ("Kawa 250 g ×3"): it is part of the name string, so it is part of the fixture name.
-const item = (n, q = 1, shown = n) => ({ name: shown, quantity: q, imageUrl: SK[n] ? IMG(SK[n]) : null });
+const item = (n, q = 1) => ({ name: n, quantity: q, imageUrl: SK[n] ? IMG(SK[n]) : null });
 export const PACKERS = [{ id: 'u1', username: 'Tomasz N.', online: true, stationLabel: null }, { id: 'u2', username: 'Kasia M.', online: true, stationLabel: null }, { id: 'u3', username: 'Piotr W.', online: false, stationLabel: null }];
 
 /** The mock's line catalogue (id, names, sku, ean, bin, qty, verified). */
@@ -40,17 +40,17 @@ const w = (id, ref, buyer, assign, due, items, extra = {}) => ({
 export const works = (role, o = {}) => {
   const staff = role === 'operator' || role === 'admin';
   const all = [
-    w('1', '123456789', 'Jan Kowalski', 'mine', hr(14, 40), [item('Słuchawki XYZ', 2, 'Słuchawki XYZ ×2'), item('Ładowarka'), item('TWS'), item('Etui'), item('Smartfon')], { unitsToVerify: 6, ...(o.w1 ?? {}) }),
+    w('1', '123456789', 'Jan Kowalski', 'mine', hr(14, 40), [item('Słuchawki XYZ', 2), item('Ładowarka'), item('TWS'), item('Etui'), item('Smartfon')], { unitsToVerify: 6, ...(o.w1 ?? {}) }),
     w('2', '123456788', 'Anna Nowak', 'mine', tomorrow(), [item('Etui XYZ'), item('Ładowarka USB-C')], { channel: CHN.erli }),
     w('3', '123456781', 'Firma ABC sp. z o.o.', 'unassigned', hr(11, 0), [item('Smartfon XYZ 128 GB')], { parcelIndex: 2, parcelTotal: 3, channel: CHN.ps }),
     w('4', '123456787', 'Marcin Zieliński', 'unassigned', hr(15, 30), [item('Słuchawki TWS'), item('Etui')], { hasBuyerNote: true, expeditedAt: hr(9, 0), supportedActions: ['release_expedite'], ...(o.w4 ?? {}) }),
     w('5', '123456783', 'Ola Kruk', 'unassigned', null, [item('Ładowarka USB-C')], { channel: CHN.erli }),
     w('8', '123456785', 'Piotr Malinowski', 'unassigned', hr(18, 0), [{ name: 'Produkt', quantity: 4, imageUrl: null }], { channel: CHN.woo, lineCount: 1 }),
     w('7', '123456779', 'Karolina Wiśniewska', 'unassigned', null, [item('Słuchawki TWS')], { state: 'held', holdReason: 'payment-review', supportedActions: [] }),
-    w('9', '123456772', 'Tomasz Bąk', 'mine', null, [item('Kawa 250 g', 2, 'Kawa 250 g ×2')], { state: 'cancelled', supportedActions: [] }),
+    w('9', '123456772', 'Tomasz Bąk', 'mine', null, [item('Kawa 250 g', 2)], { state: 'cancelled', supportedActions: [] }),
     ...(staff ? [
-      w('6', '123456776', 'Bartek Sowa', 'assigned-other', hr(13, 30), [item('Kawa 250 g', 3, 'Kawa 250 g ×3')], { assignedToUserId: 'u2', claimable: true }),
-      w('10', '123456775', 'Firma XYZ', 'assigned-other', hr(16, 0), [item('Etui XYZ', 8, 'Etui XYZ ×8')], { channel: CHN.ps, assignedToUserId: 'u3' }),
+      w('6', '123456776', 'Bartek Sowa', 'assigned-other', hr(13, 30), [item('Kawa 250 g', 3)], { assignedToUserId: 'u2', claimable: true }),
+      w('10', '123456775', 'Firma XYZ', 'assigned-other', hr(16, 0), [item('Etui XYZ', 8)], { channel: CHN.ps, assignedToUserId: 'u3' }),
     ] : []),
   ];
   return o.empty ? [] : all;

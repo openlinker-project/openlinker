@@ -324,7 +324,7 @@ export function BenchDocumentsPanel({
           data.document?.connectionId != null && documentInput.providerPlatformType !== null ? (
             <ConnectionChip
               connectionId={data.document.connectionId}
-              name={connectionsQuery.data?.find((c) => c.id === data.document?.connectionId)?.name ?? null}
+              name={data.document?.connectionName ?? connectionsQuery.data?.find((c) => c.id === data.document?.connectionId)?.name ?? null}
               loading={connectionsQuery.isLoading}
               channel={{ platformType: documentInput.providerPlatformType, label: null }}
               static

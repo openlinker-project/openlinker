@@ -619,6 +619,8 @@ export type BenchSalesDocumentView =
       readonly connectionId: string;
       /** The issuing integration (`InvoiceRecord.providerType`), for its presentation. */
       readonly platformType: string | null;
+      /** The connection's own name; `null` when it could not be read. */
+      readonly connectionName: string | null;
       readonly status: InvoiceStatus;
       /**
        * `null` unless `failed`. An ABSENT mode on a failed row means the same as
@@ -657,6 +659,8 @@ export type BenchSalesDocumentView =
        * the surface then falls back to its neutral default.
        */
       readonly platformType: string | null;
+      /** The connection's own name; `null` when it could not be read. */
+      readonly connectionName: string | null;
       readonly status: FiscalRegistrationStatus;
       readonly failureMode: FiscalRegistrationFailureMode | null;
       /** The number the receipt bears; `null` until one is assigned. */

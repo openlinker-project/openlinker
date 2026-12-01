@@ -95,6 +95,8 @@ export interface OrderSalesDocumentCardInputArgs {
    * is the refused attempt the next one will replace.
    */
   readonly receiptInFlight?: boolean;
+  /** The kind routing decided on, for a document that is held, queued or on request: the card is still "the receipt" / "the invoice". */
+  readonly routedKind?: string | null;
 }
 
 export function toOrderSalesDocumentCardInput(
@@ -116,10 +118,13 @@ export function toOrderSalesDocumentCardInput(
   }
 
   if (picked === null) {
+    const held = ['missing-tax-rate', 'trigger-model-batched', 'trigger-model-manual'].includes(
+      args.order.salesDocumentBlockReason ?? '',
+    );
     return {
       ...EMPTY,
       ...common,
-      kind: 'none',
+      kind: held && (args.routedKind === 'invoice' || args.routedKind === 'fiscal-receipt') ? args.routedKind : 'none',
       status: 'absent',
       blockReason: args.order.salesDocumentBlockReason ?? null,
       unresolvedReason: args.order.salesDocumentUnresolvedReason ?? null,
@@ -142,9 +147,14 @@ export function toOrderSalesDocumentCardInput(
       ksefNumber: record.clearanceReference,
       regulatoryStatus,
       ksefTracked,
+      // The server answers "can a person print this?" from the provider's own capabilities; a payload from an older
+      // API carries no answer, and then the old status-based guess stands.
       printable:
-        status === 'issued' && (!ksefTracked || regulatoryStatus === 'accepted'),
+        status === 'issued' &&
+        (record.printable ?? (!ksefTracked || regulatoryStatus === 'accepted')),
+      verificationUrl: record.verificationUrl ?? null,
       providerPlatformType: record.providerType,
+      warehouseRelease: record.warehouseReleaseOutcome ?? null,
       blockReason: null,
       unresolvedReason: null,
     };

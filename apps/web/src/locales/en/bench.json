@@ -650,6 +650,7 @@
       "otherParcelSub": "The scan changed nothing in {current}. To open it, go back to the list - what is packed here stays saved.",
       "printFailedSub": "Nothing changed - try again.",
       "printFailedTitle": "Printing failed.",
+      "sameParcel": "That is this parcel. It is already open.",
       "saving": "Saving the scan…",
       "thisParcel": "That is this parcel. It is already open.",
       "tooMany": "Too many: {name}",
@@ -663,8 +664,7 @@
       "unknownCommandSub": "Nothing was changed.",
       "wrongNone": "Nothing was recorded. There is nothing left to scan in this parcel, so {scanned} cannot go in.",
       "wrongSub": "Nothing was recorded. This parcel is still waiting for {name} - scanned {scanned}.",
-      "wrongTitle": "This product is not part of this parcel",
-      "sameParcel": "That is this parcel. It is already open."
+      "wrongTitle": "This product is not part of this parcel"
     },
     "back": "Back to the list",
     "banners": {
@@ -766,7 +766,7 @@
       "reopenConfirm": "Reopen",
       "reopenP1": "All {n} units are reset. They must be scanned again.",
       "reopenP2": "The label and document stay as they are.",
-      "reopenP3": "The channel may already have been told \u201cshipped\u201d. Reopening does not undo that.",
+      "reopenP3": "The channel may already have been told “shipped”. Reopening does not undo that.",
       "reopenTitle": "Reopen the box?",
       "sentToPrint": "sent to print",
       "shop": "Box closed. {name} prepares the label",

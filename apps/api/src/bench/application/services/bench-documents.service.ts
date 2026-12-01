@@ -42,12 +42,8 @@ import {
 } from '@openlinker/core/fulfillment';
 import {
   INVOICE_SERVICE_TOKEN,
-  isRegulatoryDocumentReader,
-  isRegulatoryVerificationLinkReader,
-  supportsRegulatoryDocumentKind,
   type IInvoiceService,
   type InvoiceRecord,
-  type InvoicingPort,
 } from '@openlinker/core/invoicing';
 import { readAutoDispatchConfig } from '@openlinker/core/identifier-mapping';
 import { INTEGRATIONS_SERVICE_TOKEN, IIntegrationsService } from '@openlinker/core/integrations';
@@ -64,6 +60,7 @@ import {
 } from '@openlinker/core/shipping';
 import { Logger } from '@openlinker/shared/logging';
 
+import { assessInvoicePrintability } from '../../../common/invoicing/assess-invoice-printability';
 import { readOrderReference } from '../bench-order-facts';
 import {
   BENCH_WORK_REQUEST_STATUSES,
@@ -190,6 +187,7 @@ export class BenchDocumentsService implements IBenchDocumentsService {
           recordId: document.identity.recordId,
           connectionId: document.identity.connectionId,
           platformType: document.identity.providerType,
+          connectionName: await this.resolveConnectionName(document.identity.connectionId),
           status: document.status,
           failureMode: document.failureMode,
           documentNumber: document.identity.documentNumber,
@@ -209,6 +207,7 @@ export class BenchDocumentsService implements IBenchDocumentsService {
         recordId: document.identity.recordId,
         connectionId: document.identity.connectionId,
         platformType: await this.resolvePlatformType(document.identity.connectionId),
+        connectionName: await this.resolveConnectionName(document.identity.connectionId),
         status: document.status,
         failureMode: document.failureMode,
         documentReference: document.identity.documentNumber,
@@ -235,6 +234,19 @@ export class BenchDocumentsService implements IBenchDocumentsService {
         `Could not resolve connection ${connectionId} for the bench receipt; using the neutral ` +
           `presentation: ${error instanceof Error ? error.message : String(error)}`
       );
+      return null;
+    }
+  }
+
+  /**
+   * The operator's own name for the connection, so a packer (who cannot read `GET /connections`)
+   * sees the same chip face the office does. `null` when it cannot be read: a hint, never a blocker.
+   */
+  private async resolveConnectionName(connectionId: string): Promise<string | null> {
+    try {
+      const { connection } = await this.integrations.getAdapter(connectionId);
+      return connection.name;
+    } catch {
       return null;
     }
   }
@@ -287,35 +299,8 @@ export class BenchDocumentsService implements IBenchDocumentsService {
    * degrades to "not printable" rather than failing the read — a disabled
    * invoicing connection must not blank the label half of this surface too.
    */
-  private async assessPrintability(record: InvoiceRecord): Promise<InvoicePrintability> {
-    const notPrintable: InvoicePrintability = { printable: false, verificationUrl: null };
-    if (record.regulatoryStatus !== 'accepted') return notPrintable;
-    try {
-      const adapter = await this.integrations.getCapabilityAdapter<InvoicingPort>(
-        record.connectionId,
-        'Invoicing'
-      );
-      // The SAME question the print route asks, including the kind it asks for
-      // (#3648): implementing the reader is not enough, since a provider that
-      // only has a confirmation document (KSeF's UPO) would be reported ready
-      // and then refused on the press.
-      if (isRegulatoryDocumentReader(adapter) && supportsRegulatoryDocumentKind(adapter, 'rendered')) {
-        return { printable: true, verificationUrl: null };
-      }
-      // Nothing to render, but the authority may give the document a public link
-      // a person can print from. Neutral URL only - its format is the adapter's.
-      if (isRegulatoryVerificationLinkReader(adapter)) {
-        const link = await adapter.getVerificationLink(record);
-        return { printable: false, verificationUrl: link?.url ?? null };
-      }
-      return notPrintable;
-    } catch (error) {
-      this.logger.warn(
-        `Could not resolve the invoicing adapter for connection ${record.connectionId}; reporting the ` +
-          `invoice as not printable at the bench: ${error instanceof Error ? error.message : String(error)}`
-      );
-      return notPrintable;
-    }
+  private assessPrintability(record: InvoiceRecord): Promise<InvoicePrintability> {
+    return assessInvoicePrintability(this.integrations, record, this.logger);
   }
 
   /**

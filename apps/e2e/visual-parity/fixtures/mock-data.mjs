@@ -20,7 +20,7 @@ export const item = (n, q = 1) => ({ name: n, quantity: q, imageUrl: IMG[n] ? `/
 export const CH = { allegro: { connectionId: 'c-allegro', name: 'Sklep główny', platformType: 'allegro' }, erli: { connectionId: 'c-erli', name: 'erli-outlet', platformType: 'erli' }, ps: { connectionId: 'c-ps', name: 'sklep.pl', platformType: 'prestashop' } };
 
 const w = (id, ref, buyer, assign, due, items, extra = {}) => ({
-  channel: CH.allegro, assignedToUserId: assign === 'mine' ? 'u1' : assign === 'assigned-other' ? 'u2' : null, workId: id, version: 1, orderId: 'o' + id,
+  channel: CH.allegro, assignedToUserId: assign === 'mine' ? 'u1' : assign === 'assigned-other' ? (extra.ownerId ?? 'u2') : null, workId: id, version: 1, orderId: 'o' + id,
   orderReference: ref, buyerName: buyer, dispatchByAt: due, parcelIndex: 1, parcelTotal: 1, lineCount: items.length, items, giftUnits: 0, unitsToVerify: items.length,
   state: 'packable', holdReason: null, holdPlacedAt: null, expeditedAt: null, supportedActions: ['expedite'], assignmentState: assign, claimable: assign !== 'assigned-other',
   completedAt: null, hasBuyerNote: false, buyerNoteAcknowledgedAt: null, ...extra,
@@ -28,11 +28,14 @@ const w = (id, ref, buyer, assign, due, items, extra = {}) => ({
 
 export const works = [
   w('1', '123456789', 'Jan Kowalski', 'mine', hr(14, 40), [item('Słuchawki XYZ', 2), item('Ładowarka'), item('TWS'), item('Etui'), item('Smartfon')]),
-  w('2', '123456788', 'Anna Nowak', 'mine', tomorrow(), [item('Etui XYZ'), item('Ładowarka USB-C')]),
-  w('3', '123456781', 'Firma ABC sp. z o.o.', 'unassigned', hr(11, 0), [item('Smartfon XYZ 128 GB')], { parcelIndex: 2, parcelTotal: 3 }),
+  w('2', '123456788', 'Anna Nowak', 'mine', tomorrow(), [item('Etui XYZ'), item('Ładowarka USB-C')], { channel: CH.erli }),
+  w('3', '123456781', 'Firma ABC sp. z o.o.', 'unassigned', hr(11, 0), [item('Smartfon XYZ 128 GB')], { parcelIndex: 2, parcelTotal: 3, channel: CH.ps }),
   w('4', '123456787', 'Marcin Zieliński', 'unassigned', hr(15, 30), [item('Słuchawki TWS'), item('Etui')], { hasBuyerNote: true, expeditedAt: hr(9, 0), supportedActions: ['release_expedite'] }),
-  w('5', '123456783', 'Ola Kruk', 'unassigned', null, [item('Ładowarka USB-C')], { giftUnits: 1 }),
+  w('5', '123456783', 'Ola Kruk', 'unassigned', null, [item('Ładowarka USB-C')], { giftUnits: 1, channel: CH.erli }),
   w('6', '123456776', 'Bartek Sowa', 'assigned-other', hr(13, 30), [item('Kawa 250 g', 3)]),
+  w('8', '123456785', 'Piotr Malinowski', 'unassigned', hr(18, 0), [item('Ładowarka USB-C', 4)], { channel: { connectionId: 'c-woo', name: 'woo-outlet', platformType: 'woocommerce' } }),
+  w('9', '123456772', 'Tomasz Bąk', 'mine', null, [item('Kawa 250 g', 2)], { state: 'cancelled', supportedActions: [] }),
+  w('10', '123456775', 'Firma XYZ', 'assigned-other', hr(16, 0), [item('Etui XYZ', 8)], { ownerId: 'u3', channel: CH.ps, claimable: false }),
   w('7', '123456779', 'Karolina Wiśniewska', 'unassigned', hr(16, 0), [item('Słuchawki TWS')], { state: 'held', holdReason: 'payment-review', supportedActions: [] }),
 ];
 
@@ -43,7 +46,7 @@ export const parcel = {
   route: { processorKind: 'ol_managed_carrier', processorName: 'InPost ShipX', fromRule: true, processorAvailable: true, methodLabel: 'InPost Paczkomat' },
   dispatchByAt: hr(14, 40), parcelIndex: 1, parcelTotal: 1, refusal: null, holdReason: null, sourceChange: null, closedAt: null, packedByUserId: null, assignedToUserId: null,
   invoicePrintedAt: null, labelPrintedAt: null, completedAt: null, packerNotes: [], packingPolicy: { doneCheck: 'printed', afterDone: 'stay', shelf: 'hold', labelAtAcceptance: false },
-  channel: CH.allegro, isGiftOrder: false, channels: [{ connectionId: 'c-allegro', role: 'source', state: '', at: '' }, { connectionId: 'c-shop', role: 'mirror', state: '', at: '' }],
+  channel: CH.allegro, isGiftOrder: false, channels: [{ connectionId: 'c-allegro', role: 'source', state: '', at: '' }, { connectionId: 'c-ps', role: 'mirror', state: '', at: '' }],
   lines: [
     L('a', 'Słuchawki bezprzewodowe XYZ', '5901234567890', 'SLUCH-XYZ-BLK', 2, 1, { Kolor: 'Czarny' }),
     L('b', 'Ładowarka sieciowa USB-C 20 W', '5901234567891', 'LAD-USB-C-20', 1, 1, { Kolor: 'Biały' }),
@@ -54,8 +57,8 @@ export const parcel = {
 };
 
 export const closedParcel = {
-  ...parcel, packedByName: 'Tomasz N.', closedAt: hr(14, 32),
-  channels: [{ connectionId: 'c-allegro', role: 'source', state: 'ok', at: hr(14, 32) }, { connectionId: 'c-shop', role: 'mirror', state: 'pending', at: hr(14, 32) }],
+  ...parcel, packedByName: 'Tomasz N.', closedAt: hr(14, 2),
+  channels: [{ connectionId: 'c-allegro', role: 'source', state: 'ok', at: hr(14, 2) }, { connectionId: 'c-ps', role: 'mirror', state: 'ok', at: hr(14, 2) }],
   lines: parcel.lines.map((l) => ({ ...l, verifiedQuantity: l.requiredQuantity })),
 };
 
@@ -64,7 +67,7 @@ export const docs = (ready) => ({
   workId: '1', invoice: null,
   document: ready ? { kind: 'fiscal-receipt', recordId: 'r1', connectionId: 'c1', platformType: 'eparagony', status: 'registered', failureMode: null, documentNumber: 'PAR/16243', completedAt: hr(14, 33), printable: false, verificationUrl: null, artefacts: [{ medium: 'link', disposition: 'display', label: null, contentType: null }] } : null,
   documentKind: 'fiscal-receipt', blockReason: null, unresolvedReason: null,
-  label: { state: ready ? 'ready' : 'none', shipmentId: ready ? 's1' : null, carrier: 'InPost ShipX', trackingNumber: ready ? '602222096600153029618129' : null, providerCode: null, carrierMessage: null, carrierMessageRedacted: false, failedAt: null, parcel: null, phase: null, voidState: null, parcelTemplates: ['A', 'B', 'C'] },
+  label: { state: ready ? 'ready' : 'none', shipmentId: ready ? 's1' : null, carrier: 'InPost ShipX', trackingNumber: ready ? '602222096600153029618129' : null, providerCode: null, carrierMessage: null, carrierMessageRedacted: false, failedAt: null, parcel: null, phase: null, voidState: null, parcelTemplates: ['small', 'medium', 'large'] },
 });
 
-export const packers = [{ id: 'u1', username: 'Kasia M.', online: true, stationLabel: null }, { id: 'u2', username: 'Piotr W.', online: false, stationLabel: null }];
+export const packers = [{ id: 'u1', username: 'Tomasz N.', online: true, stationLabel: null }, { id: 'u2', username: 'Kasia M.', online: true, stationLabel: null }, { id: 'u3', username: 'Piotr W.', online: false, stationLabel: null }];

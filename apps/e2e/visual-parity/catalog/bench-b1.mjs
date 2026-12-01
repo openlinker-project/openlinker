@@ -7,7 +7,7 @@ import { hr, tomorrow } from '../fixtures/mock-data.mjs';
 import { NAMES } from '../fixtures/roles.mjs';
 
 export const ROLES3 = ['packer', 'operator', 'admin'];
-const openRow = (text = 'Słuchawki XYZ') => async (p) => {
+export const openRow = (text = 'Słuchawki XYZ') => async (p) => {
   await p.locator(`text=${text}`).first().click({ force: true, timeout: 5000 });
   await p.evaluate(() => document.activeElement?.blur()); // the clicked row keeps a focus ring the mock never has
   await p.mouse.move(700, 800); // a leftover hover would show the row menu, which the mock never shows
@@ -40,7 +40,7 @@ const SC = {
 };
 
 // ---- closed box (std, the last scan came in): every line verified, closed, connections answered.
-const closedP = (extra = {}) => ({ lines: std(full(['none'])).map((l) => toLine(l)), closedAt: hr(14, 2), packedByUserId: 'u1', packedByName: 'Tomasz N.', channels: [{ connectionId: 'c-allegro', role: 'source', state: 'ok', at: hr(14, 2) }, { connectionId: 'c-shop', role: 'mirror', state: 'ok', at: hr(14, 2) }], ...extra });
+export const closedP = (extra = {}) => ({ lines: std(full(['none'])).map((l) => toLine(l)), closedAt: hr(14, 2), packedByUserId: 'u1', packedByName: 'Tomasz N.', channels: [{ connectionId: 'c-allegro', role: 'source', state: 'ok', at: hr(14, 2) }, { connectionId: 'c-shop', role: 'mirror', state: 'ok', at: hr(14, 2) }], ...extra });
 const closeMock = async (m) => { await m.waitForTimeout(500); await m.evaluate(() => window.__sim({ close: true })); await m.waitForTimeout(2600); };
 const policy = (o = {}) => ({ doneCheck: 'printed', afterDone: 'stay', shelf: 'hold', labelAtAcceptance: true, ...o });
 const CO = (o) => ({ labelWhen: 'accept', doneCheck: 'printed', afterDone: 'stay', shelf: 'hold', ...o });
@@ -51,7 +51,7 @@ const panel = async (m, name) => {
 };
 
 // ---- scan answers: the scan is typed fast on both sides; the app's writes answer from a small state machine.
-const liveScene = (r) => {
+export const liveScene = (r) => {
   const f = scene(r);
   const lines = f['/bench/work/1/parcel'].lines.map((l) => ({ ...l }));
   const parcel = () => ({ ...f['/bench/work/1/parcel'], lines: lines.map((l) => ({ ...l })) });
@@ -69,7 +69,7 @@ const scanBoth = (codes, gap = 0) => ({
   mock: async (m) => { for (const c of codes) { await m.keyboard.type(c, { delay: 0 }); await m.keyboard.press('Enter'); if (gap) await m.waitForTimeout(gap); } await m.waitForTimeout(900); },
   app: async (p) => { await openRow()(p); for (const c of codes) { await p.keyboard.type(c, { delay: 0 }); await p.keyboard.press('Enter'); if (gap) await p.waitForTimeout(gap); } await p.waitForTimeout(900); },
 });
-const SCANS = { good: ['5901234567890'], twoFast: ['5901234567890', '5901234567890'], wrong: ['5907700112233'], over: ['5909876543210'], orderNo: ['123456788'], waybill: ['602200000000027'] };
+export const SCANS = { good: ['5901234567890'], twoFast: ['5901234567890', '5901234567890'], wrong: ['5907700112233'], over: ['5909876543210'], orderNo: ['123456788'], waybill: ['602200000000027'] };
 
 // ---- std flow: the closed box and what the packer does with it. The app's writes answer from small state machines.
 const nextParcel = (r) => scene(r, { id: '2', p: { orderReference: '123456788', buyerName: 'Anna Nowak', dispatchByAt: hr(14, 40), channel: CHN.erli,
@@ -88,16 +88,17 @@ const flowScene = (r, { policyOver = {}, closed = true } = {}) => {
   f['POST /bench/work/1/reopen'] = () => { state = { ...state, closedAt: null, version: state.version + 1, lines: state.lines.map((l, i, a) => (i === a.length - 1 ? { ...l, verifiedQuantity: l.requiredQuantity - 1 } : l)) }; return { outcome: 'reopened', reason: null, parcel: state }; };
   return f;
 };
-const clickBtn = (name) => async (p) => { await p.getByRole('button', { name }).first().click({ force: true }); await p.waitForTimeout(900); };
+const clickBtn = (name) => async (p) => { await p.getByRole('button', { name }).first().click({ force: true }); await p.mouse.move(700, 880); await p.waitForTimeout(900); };
 const clickMock = (name) => async (m) => { await m.getByRole('button', { name }).first().click({ force: true }); await m.waitForTimeout(1200); };
 const mockClose = async (m) => { await m.waitForTimeout(500); await m.evaluate(() => window.__sim({ close: true })); await m.waitForTimeout(2600); };
 // railMask: the mock's box rail paints ABOVE the scrim of its "before you mark it as done" dialog (a stacking slip in the mock, the
-// dialog is meant to dim the whole screen), so the mock's scrim is lifted above it for those entries.
-const flow = (id, title, { co, policyOver, mockSteps = [], appSteps = [], closed = true, settle = 1500, railMask = false }) => entry({ id, title, ...(railMask ? { mockCss: '.b6-demo-link{display:none!important}.b7-scrim{z-index:99999!important}' } : {}),
+// dialog is meant to dim the whole screen), so the closed stage (which holds the scrim) is lifted above the rail for those entries.
+const flow = (id, title, { co, policyOver, mockSteps = [], appSteps = [], closed = true, settle = 1500, railMask = false }) => entry({ id, title, ...(railMask ? { mockCss: '.b6-demo-link{display:none!important}.b6-closed{position:relative!important;z-index:60!important}' } : {}),
   mock: { sc: 'std', ...(co ? { co: CO(co) } : {}), steps: async (m) => { if (closed) await mockClose(m); for (const st of mockSteps) await st(m); await m.waitForTimeout(settle); } },
   app: { route: '/bench', fixtures: (r) => flowScene(r, { policyOver, closed }), steps: async (p) => { await openRow()(p); for (const st of appSteps) await st(p); await p.waitForTimeout(settle); } } });
 const flowOpen = (id, title, { mock, app }) => entry({ id, title, mock: { sc: 'std', steps: async (m, r) => { await mock(m, r); } },
   app: { route: '/bench', fixtures: (r) => scene(r), steps: async (p, r) => { await openRow()(p); await app(p, r); } } });
+const coverRail = async (pg) => { await pg.evaluate(() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;z-index:2147483647;top:44px;right:0;bottom:0;width:372px;background:#777'; document.body.appendChild(d); }); await pg.waitForTimeout(200); };
 const DONE = /^Oznacz jako gotowe(?! mimo)/;
 const ANYWAY = /Oznacz jako gotowe mimo to/;
 
@@ -134,7 +135,9 @@ export default [
   flow('b1-flow-done-nextMine', 'Done: next of my parcels opens, with the toast', { co: { afterDone: 'nextMine' }, policyOver: { afterDone: 'nextMine' }, mockSteps: [clickMock(DONE), clickMock(ANYWAY)], appSteps: [clickBtn(DONE), clickBtn(ANYWAY)], settle: 4500 , railMask: true }),
   flow('b1-flow-done-nextFree', 'Done: next free parcel is claimed and opens, with the toast', { co: { afterDone: 'nextFree' }, policyOver: { afterDone: 'nextFree' }, mockSteps: [clickMock(DONE), clickMock(ANYWAY)], appSteps: [clickBtn(DONE), clickBtn(ANYWAY)], settle: 4500 , railMask: true }),
   // ---- done-confirm "mimo to": the print check interrupts "done", the label is not printed yet
-  flow('b1-flow-done-confirm', 'Done asks first: label not printed', { mockSteps: [clickMock(DONE)], appSteps: [clickBtn(DONE)] , railMask: true }),
+  // The mock's box rail paints above this dialog's scrim (its own stacking slip); a flat cover over the rail column on both sides
+  // keeps that region out of the comparison.
+  flow('b1-flow-done-confirm', 'Done asks first: label not printed', { mockSteps: [clickMock(DONE), coverRail], appSteps: [clickBtn(DONE), coverRail], railMask: true }),
   // ---- reopen and shelf confirms
   flow('b1-flow-reopen-confirm', 'Reopen asks first', { mockSteps: [clickMock(/Otwórz ponownie/)], appSteps: [clickBtn(/Otwórz ponownie/)] }),
   flow('b1-flow-shelf-hold', 'Missing product: hold the parcel (confirm)', { closed: false, mockSteps: [clickMock(/Nie możesz znaleźć produktu/)], appSteps: [clickBtn(/Nie możesz znaleźć produktu/)] }),

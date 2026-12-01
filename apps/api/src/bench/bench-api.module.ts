@@ -59,6 +59,7 @@ import { BenchRouteResolver } from './application/services/bench-route.resolver'
 import { BenchWorkService } from './application/services/bench-work.service';
 import { BenchDocumentsController } from './http/bench-documents.controller';
 import { BenchLabelController } from './http/bench-label.controller';
+import { ShipmentLabelController } from './shipment-door/shipment-label.controller';
 import { BenchParcelController } from './http/bench-parcel.controller';
 import { BenchWorkController } from './http/bench-work.controller';
 
@@ -83,7 +84,7 @@ import { BenchWorkController } from './http/bench-work.controller';
     // Routing-off is read from the same sourcing resolution as the who-decides status.
     FulfillmentAuthorityApiModule,
   ],
-  controllers: [BenchWorkController, BenchParcelController, BenchDocumentsController, BenchLabelController, BenchScanController],
+  controllers: [BenchWorkController, BenchParcelController, BenchDocumentsController, BenchLabelController, ShipmentLabelController, BenchScanController],
   providers: [
     // Shared by all three surfaces — story D2's "assigned to OpenLinker's own
     // packing executor" half, resolved once rather than restated per service.

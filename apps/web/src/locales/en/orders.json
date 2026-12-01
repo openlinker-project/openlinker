@@ -1337,6 +1337,17 @@
       "invoice": "invoice",
       "receipt": "fiscal receipt"
     },
+    "name": {
+      "anyOrder": "Any order",
+      "hasTaxId": "Buyer with tax ID",
+      "invoice": "invoice",
+      "noTaxId": "No tax ID",
+      "receipt": "receipt",
+      "rule": "rule “{name}”",
+      "shipsTo": "Ships to {country}",
+      "totalAtLeast": "From {amount}",
+      "totalUnder": "Under {amount}"
+    },
     "noTaxId": "has no tax ID",
     "restOfWorld": "Rest of world",
     "sentence": "Matched the {market} rule {conditions}, which registers a {kind} through {connection}.",
@@ -2898,7 +2909,7 @@
         "registerOnLabel": "Register on"
       },
       "pending": {
-        "body": "Registering with the provider. This continues if you leave the page, and the result will be here when you come back."
+        "body": "The receipt is going to the online till. The page refreshes by itself."
       },
       "query": {
         "error": "Could not load the receipt status.",
@@ -3153,11 +3164,13 @@
   },
   "shippingRouteOrigin": {
     "aCarrier": "a carrier",
+    "assignAction": "Assign a carrier",
     "changeAction": "Change who ships it",
     "chooseAction": "Choose a carrier",
     "default": "No carrier is set for this delivery method, so your shop ships it.",
     "rule": "Set for every {source} order on this delivery method.",
     "ruleNoSource": "Set for every order on this delivery method.",
+    "switchOnAction": "Switch the connection on",
     "yourShop": "Your shop"
   },
   "sourceChange": {
