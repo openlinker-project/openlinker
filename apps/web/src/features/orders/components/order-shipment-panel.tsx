@@ -388,11 +388,11 @@ export function OrderShipmentPanel({
           pickupCaption={
             (activeShipment?.paczkomatId ?? parsedSnapshot.pickupPoint?.id ?? null) === null
               ? null
-              : // The point the order itself names is the buyer's own choice; the card's default words say so.
-                (activeShipment?.paczkomatId ?? parsedSnapshot.pickupPoint?.id) === parsedSnapshot.pickupPoint?.id
-                ? null
-                : shippingPlatform?.pickupPointResolvesAsync === true
-                  ? interpolate(copy.fields.buyerSelectedVia, { provider: shippingPlatform.displayName })
+              : shippingPlatform?.pickupPointResolvesAsync === true
+                ? interpolate(copy.fields.buyerSelectedVia, { provider: shippingPlatform.displayName })
+                : // The point the order itself names is the buyer's own choice; the card's default words say so.
+                  (activeShipment?.paczkomatId ?? parsedSnapshot.pickupPoint?.id) === parsedSnapshot.pickupPoint?.id
+                  ? null
                   : copy.fields.operatorSelected
           }
           channelName={sourcePlatform?.displayName ?? sourceConnection?.name ?? null}
