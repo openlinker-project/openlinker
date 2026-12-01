@@ -296,6 +296,16 @@ export function BenchParcelView({
    * request, so it is newest by construction; it advances this mark instead.
    */
   const announcedSeq = useRef(0);
+  // The answer row's own H2 guard (refusals do not move `announcedSeq`): an older gesture's
+  // answer never replaces a newer refusal, and an older success never replaces anything newer.
+  // An older REFUSAL still shows over a newer success, so an overtaken refusal is not lost.
+  const answerSeq = useRef({ seq: 0, refusal: false });
+  const answerFor = (seq: number, refusal: boolean, next: BenchAnswer | null): void => {
+    const shown = answerSeq.current;
+    if (seq < shown.seq && (shown.refusal || !refusal)) return;
+    answerSeq.current = { seq: Math.max(seq, shown.seq), refusal };
+    setAnswer(next);
+  };
 
   const parcel = query.data;
   // A skeleton only for a slow open (#4361): after 150 ms, then at least 300 ms.
@@ -419,7 +429,7 @@ export function BenchParcelView({
     // Only a NEWER gesture may replace what is on screen. An older answer
     // arriving late leaves the packer's most recent refusal standing.
     setNotice((current) => (current !== null && current.seq > next.seq ? current : next));
-    if (spoken !== undefined) setAnswer(spoken);
+    if (spoken !== undefined) answerFor(next.seq, true, spoken);
     playScanSound(sound);
   };
 
@@ -542,7 +552,9 @@ export function BenchParcelView({
           );
           // A closing scan hands over to the closed box; nothing to say here.
           playScanSound(left === 0 ? 'closed' : 'ok');
-          setAnswer(
+          answerFor(
+            seq,
+            false,
             left === 0
               ? null
               : makeAnswer(
@@ -1307,6 +1319,7 @@ export function BenchParcelView({
                 activeId={heroLine?.workLineId ?? null}
                 distinguishingAttributes={distinguishingAttributes}
                 canConfirm={canWrite && !closed && !refused}
+                pendingByLine={inFlight}
                 onConfirmLine={(target) => {
                   sequence.current += 1;
                   const gesture = beginGesture(target.workLineId, Date.now());
