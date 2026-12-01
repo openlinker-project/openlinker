@@ -9,7 +9,7 @@
  * @module apps/web/src/features/automation/hooks
  */
 import { useState, type ReactElement } from 'react';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
+import { AutomationConfirm } from '../components/automation-confirm';
 import { Alert } from '../../../shared/ui/alert';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useMessages } from '../../../shared/i18n';
@@ -49,7 +49,7 @@ export function useAutomationRuleActions(): AutomationRuleActions {
           {describeApiError(error, 'automation')}
         </Alert>
       ) : null}
-      <ConfirmDialog
+      <AutomationConfirm
         open={arming !== null}
         onOpenChange={(open) => {
           if (!open) setArming(null);
@@ -58,15 +58,13 @@ export function useAutomationRuleActions(): AutomationRuleActions {
         description={interpolate(copy.armBody, { name: arming?.name ?? '' })}
         confirmLabel={copy.armConfirm}
         cancelLabel={copy.cancel}
-        tone="danger"
-        initialFocus="cancel"
         onConfirm={() => {
           const rule = arming;
           setArming(null);
           if (rule !== null) setActive.mutate({ rule, isActive: true, moneyAcknowledged: true });
         }}
       />
-      <ConfirmDialog
+      <AutomationConfirm
         open={deleting !== null}
         onOpenChange={(open) => {
           if (!open) setDeleting(null);
@@ -76,7 +74,6 @@ export function useAutomationRuleActions(): AutomationRuleActions {
         confirmLabel={copy.deleteConfirm}
         cancelLabel={copy.cancel}
         tone="danger"
-        initialFocus="cancel"
         onConfirm={() => {
           const rule = deleting;
           setDeleting(null);

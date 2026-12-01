@@ -2,7 +2,7 @@
  * Slice pa of the parity catalog: Settings -> Packing rules (#pakowanie) and Automations (#automatyzacje*, #dziennik*).
  * Fixtures: fixtures/pa.mjs. 1440 light only (user decision, 2026-12-01).
  */
-import { autoFx, connections, TRIGS, RULES } from '../fixtures/pa.mjs';
+import { autoFx, connections, TRIGS, RULES, mockRules } from '../fixtures/pa.mjs';
 
 const PAGE = { vps: [1440], themes: ['light'] };
 // The mock's panel is hidden by the runner; scene chips are clicked with a DOM click (needs no layout).
@@ -85,4 +85,19 @@ const mockOut = (label) => async (m) => { await m.getByRole('button', { name: la
 const appOut = (label) => async (p) => { await p.getByText(label, { exact: true }).first().click({ force: true }); await p.waitForTimeout(900); };
 const outcomes = [['Gotowe', 'done'], ['Nieudane', 'failed'], ['Nic do zrobienia', 'nothing-to-do'], ['Zablokowane', 'blocked']].map(([label, o]) => entry({ id: 'pa-log-outcome-' + o, page: 'automations', title: 'Run log filtered to ' + o, roles: STAFF, mock: { hash: '#dziennik', steps: mockOut(label) }, app: { route: '/automations/activity?outcome=' + o, fixtures: autoFxFor('normal') } }));
 
-export default [...packing, ...index, ...triggerPages, ...log, ...outcomes, ...composerNew, ...composerEdit, ...stepKinds, ...condFields, ...moneyAck, ...dryRuns, ...DRY_PICK];
+// ---- rule history, confirms, and the pages the lower roles cannot reach
+const menuItem = (label) => async (p) => { await p.getByRole('button', { name: 'Więcej akcji' }).first().click({ force: true }); await p.waitForTimeout(400); await p.getByRole('menuitem', { name: label, exact: true }).first().click({ force: true }); await p.waitForTimeout(900); };
+const CNF = { clip: '[role=alertdialog], [role=dialog]', css: '', mask: chromeMask };
+const R1 = RULES[0];
+const r1Off = RULES.map((r) => (r.id === 'r1' ? { ...r, on: false } : r));
+const switchOn = async (p) => { await p.getByRole('switch', { name: 'Włącz: ' + R1.name, exact: true }).first().click({ force: true }); await p.waitForTimeout(900); };
+const handledIt = async (p) => { await p.getByRole('button', { name: 'Obsłużono samodzielnie', exact: true }).first().click({ force: true }); await p.waitForTimeout(900); };
+const extra = [
+  entry({ id: 'pa-history-open', page: 'automations', title: 'Rule history expanded in its group', roles: STAFF, mock: { hash: '#automatyzacje-spakowane', steps: menuItem('Pokaż historię') }, app: { route: '/automations/order.packed', fixtures: autoFxFor('normal'), steps: menuItem('Pokaż historię') } }),
+  entry({ id: 'pa-confirm-delete', page: 'automations', title: 'Delete rule confirmation', roles: ['admin'], ...CNF, mock: { hash: '#automatyzacje-spakowane', steps: menuItem('Usuń') }, app: { route: '/automations/order.packed', fixtures: autoFxFor('normal'), steps: menuItem('Usuń') } }),
+  entry({ id: 'pa-confirm-money', page: 'automations', title: 'Switching on a money rule asks first', roles: ['admin'], ...CNF, mock: { hash: '#automatyzacje-spakowane', pre: { 'ol.mock7.auto.v2': mockRules(r1Off) }, steps: switchOn }, app: { route: '/automations/order.packed', fixtures: autoFxFor('normal', { rules: r1Off }), steps: switchOn } }),
+  entry({ id: 'pa-confirm-handled', page: 'automations', title: 'Mark a stuck run as handled confirmation', roles: ['admin'], ...CNF, mock: { hash: '#dziennik', steps: handledIt }, app: { route: '/automations/activity', fixtures: autoFxFor('normal'), steps: handledIt } }),
+  ...['viewer'].flatMap((role) => [['pa-auto-trigger-denied', 'spakowane', '/automations/order.packed'], ['pa-log-denied', null, '/automations/activity']].map(([id, slug, route]) => entry({ id, page: 'automations', title: `${role}: ${route} has no access`, roles: [role], clip: undefined, css: undefined, mock: { hash: slug ? '#automatyzacje-' + slug : '#dziennik' }, app: { route, fixtures: autoFxFor('normal') } }))),
+];
+
+export default [...extra, ...packing, ...index, ...triggerPages, ...log, ...outcomes, ...composerNew, ...composerEdit, ...stepKinds, ...condFields, ...moneyAck, ...dryRuns, ...DRY_PICK];

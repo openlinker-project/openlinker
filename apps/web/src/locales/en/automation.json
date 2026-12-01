@@ -397,6 +397,7 @@
     "dismissFailed": "Could not mark as handled.",
     "dismissPoint1": "The run leaves the “Needs attention” list.",
     "dismissPoint2": "The failed step must be handled by hand. The system retries nothing by itself.",
+    "dismissPoint3": "You can still retry it from the log.",
     "dismissTitle": "Mark as handled?",
     "dismissing": "Saving…",
     "handledMark": "Handled by an operator",

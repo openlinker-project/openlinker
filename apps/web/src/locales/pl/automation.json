@@ -407,6 +407,7 @@
     "dismissFailed": "Nie udało się oznaczyć jako obsłużone.",
     "dismissPoint1": "Uruchomienie zniknie z listy „Wymaga uwagi”.",
     "dismissPoint2": "Nieudany krok trzeba załatwić ręcznie. System niczego nie ponawia sam.",
+    "dismissPoint3": "Ponowić nadal możesz z dziennika.",
     "dismissTitle": "Oznaczyć jako obsłużone?",
     "dismissing": "Zapisywanie…",
     "handledMark": "Obsłużone przez operatora",

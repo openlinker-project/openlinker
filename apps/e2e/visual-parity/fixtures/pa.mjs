@@ -186,3 +186,10 @@ export const evaluateFx = (labelReady = false, rules = RULES) => (body) => {
   if (clash) { subject.wouldFire = false; subject.blockedBy = { collidingRuleIds: [clash.ruleId], actions: (rule.actions ?? []).map((a) => a.action).filter((a) => MONEY.includes(a)) }; }
   return { trigger: rule.trigger, facts: { subjectKind: 'order', subjectId: body.orderId, occurredAt: o.when, sourceConnectionId: o.src, country: o.country, totalGross: o.total, currency: o.cur }, evaluatedAt: NOW.toISOString(), verdicts: [subject, ...sibs] };
 };
+
+/** The mock's localStorage rule list (ol.mock7.auto.v2) for a fixture rule list, so both sides show the same rules. */
+export const mockRules = (rules = RULES) => rules.map((r) => ({
+  id: r.id, name: r.id === 'r6' ? 'Potwierdzenie zamówienia dla kupującego' : r.name, trig: r.trig, ...(r.hours ? { hours: r.hours } : {}), conds: r.conds, steps: r.steps, on: r.on, from: r.from,
+  ...(r.ack ? { ack: 'Tomasz N. · 3 lis, 09:12' } : {}), ...(r.last ? { last: { o: r.last[0], at: r.id === 'r7' ? 'wczoraj' : r.last[1] === hr(14, 41) ? '14:41' : '13:58' } } : {}),
+  ...(r.id === 'r1' ? { created: '3 lis 2026' } : {}), ...(r.id === 'r6' ? { seeded: true } : {}),
+}));
