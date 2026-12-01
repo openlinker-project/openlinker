@@ -68,7 +68,7 @@ import { GiftsGuide, GiftsGuideMenuItem } from '../../features/gifts';
 import { DropdownMenuItem } from '../../shared/ui/dropdown-menu';
 import { useToast } from '../../shared/ui/toast-provider';
 import { DashboardGlow } from '../dashboard-glow';
-import { registerBenchShell } from '../shell-handover';
+import { isAppShellMounted, registerBenchShell } from '../shell-handover';
 import { isBenchPathname, useShellHandoverMarker } from '../shell-motion';
 import { ShellTopbar } from '../app-shell';
 import { BenchIcon } from '../../features/bench/components/bench-icons';
@@ -114,6 +114,8 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
   const [, setQueueDrawerOpen] = useBenchQueueDrawer();
   // Tells `AppShell` it is replacing the bench, so leaving does not replay its first-load fade.
   useLayoutEffect(registerBenchShell, []);
+  // And the other way: arriving from the app is a handover, not a first load, so no fade.
+  const [fromApp] = useState(isAppShellMounted);
   // Keeps the shell's parts named while the handover to or from the app animates.
   useShellHandoverMarker(isBenchPathname);
 
@@ -188,7 +190,7 @@ function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
       <BenchSettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} />
       {/* The brand light behind the bench; it settles on a closed parcel. */}
       {hasBench ? <DashboardGlow closed={parcelClosed} /> : null}
-      <div className="shell shell--no-sidebar shell--bench">
+      <div className={`shell shell--no-sidebar shell--bench${fromApp ? ' shell--handover' : ''}`}>
         <div className="shell-main">
           {showSearch ? (
             <CommandPaletteProvider>

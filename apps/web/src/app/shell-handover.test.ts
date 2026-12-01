@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { isBenchShellMounted, registerBenchShell } from './shell-handover';
+import {
+  isAppShellMounted,
+  isBenchShellMounted,
+  registerAppShell,
+  registerBenchShell,
+} from './shell-handover';
 
 describe('shell handover from the pack bench (#4340)', () => {
   it('should report the bench as mounted only between register and its cleanup', () => {
@@ -22,5 +27,18 @@ describe('shell handover from the pack bench (#4340)', () => {
 
     second();
     expect(isBenchShellMounted()).toBe(false);
+  });
+});
+
+describe('shell handover from the app to the pack bench (#4340)', () => {
+  it('should report the app shell as mounted only between register and its cleanup', () => {
+    expect(isAppShellMounted()).toBe(false);
+
+    const unregister = registerAppShell();
+    expect(isAppShellMounted()).toBe(true);
+    expect(isBenchShellMounted()).toBe(false);
+
+    unregister();
+    expect(isAppShellMounted()).toBe(false);
   });
 });

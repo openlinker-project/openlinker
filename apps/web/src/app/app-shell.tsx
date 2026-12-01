@@ -18,6 +18,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -39,7 +40,7 @@ import { useBackdropDismiss } from './hooks/use-backdrop-dismiss';
 import { prefersMotion } from '../shared/ui/prefers-motion';
 import { motion, useReducedMotionConfig } from 'motion/react';
 import { DashboardGlow } from './dashboard-glow';
-import { isBenchShellMounted } from './shell-handover';
+import { isBenchShellMounted, registerAppShell } from './shell-handover';
 import { isBenchPathname, useShellHandoverMarker } from './shell-motion';
 import { BackgroundGlowToggle } from './background-glow-toggle';
 import { Button } from '../shared/ui/button';
@@ -759,6 +760,8 @@ export function AppShell({ children }: PropsWithChildren): ReactElement {
   // Arriving from the pack bench is a route change, not a first load: the bar
   // was already on screen, so the shell must not fade in (see shell-handover).
   const [fromBench] = useState(isBenchShellMounted);
+  // Tells the bench layout it is replacing the app, so arriving there does not replay its fade.
+  useLayoutEffect(registerAppShell, []);
   // Keeps the shell's parts named while the handover to or from /bench animates.
   useShellHandoverMarker(isBenchPathname);
   // Initialize density at boot so <html data-density="..."> is set before
