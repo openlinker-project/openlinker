@@ -255,7 +255,7 @@ export function BenchClosed({
     platformType === null ? null : docConnectionId !== null ? (
       <ConnectionChip
         connectionId={docConnectionId}
-        name={connectionsQuery.data?.find((c) => c.id === docConnectionId)?.name ?? null}
+        name={salesDoc?.connectionName ?? connectionsQuery.data?.find((c) => c.id === docConnectionId)?.name ?? null}
         loading={connectionsQuery.isLoading}
         channel={{ platformType, label: null }}
         static={!staff}
@@ -530,8 +530,17 @@ export function BenchClosed({
             <li>
               <Dot tone={!labelLive ? 'warn' : labelPrinted ? 'ok' : 'wait'} />
               {copy.labelRow}
-              {(labelLive || voided) && labelChipName !== null ? (
-                label?.carrierConnectionId != null ? (
+              {shopLabel && parcel.channel != null ? (
+                // The shop ships this method, so the connection that owes the label is the sales channel.
+                <ConnectionChip
+                  connectionId={parcel.channel.connectionId}
+                  name={parcel.channel.name}
+                  channel={{ platformType: parcel.channel.platformType, label: null }}
+                  static
+                />
+              ) : parcel.route !== null && parcel.route.processorKind === 'omp_fulfilled' ? null : labelChipName !== null ? (
+                <span className={parcel.route?.processorAvailable === false ? 'bench-chip-off' : undefined}>
+                {label?.carrierConnectionId != null ? (
                   <ConnectionChip
                     connectionId={label.carrierConnectionId}
                     name={labelChipName}
@@ -540,7 +549,8 @@ export function BenchClosed({
                   />
                 ) : (
                   <PlatformChip platform={label?.carrierPlatformType ?? null} name={labelChipName} />
-                )
+                )}
+                </span>
               ) : null}
               <span className="bench-list__r">
                 {labelLive

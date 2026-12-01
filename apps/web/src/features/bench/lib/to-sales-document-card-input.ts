@@ -104,6 +104,8 @@ export function toBenchSalesDocumentCardInput(
     regulatoryStatus,
     ksefTracked,
     ksefNumber: base.kind === 'invoice' && doc?.kind === 'invoice' ? (doc.clearanceReference ?? null) : null,
+    // An invoice names its issuing platform too, so the card shows the same provider chip and route note.
+    providerPlatformType: base.providerPlatformType ?? (base.kind === 'invoice' ? (doc?.platformType ?? null) : null),
     receiptLink: base.kind === 'fiscal-receipt' ? (args.receiptLink ?? 'idle') : 'idle',
     gift: args.gift ?? false,
     role: args.role,

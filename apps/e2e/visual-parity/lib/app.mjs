@@ -19,16 +19,25 @@ export async function prepareApp(page, { role, theme, fixtures, mockDir, unmocke
       try { return route.fulfill({ body: fs.readFileSync(`${mockDir}/products/${path.split('/').pop()}`), contentType: 'image/jpeg' }); } catch { return route.fulfill({ status: 404, body: '' }); }
     }
     if (/\/documents\/label\/preview$/.test(path)) {
-      try { return route.fulfill({ body: fs.readFileSync(`${mockDir}/etykiety/inpost-b.png`), contentType: 'image/png' }); } catch { return route.fulfill({ status: 404, body: '' }); }
+      // The mock draws the size-B sheet for the default tracking number and size A after a replace.
+      const img = typeof fixtures.__labelImage === 'function' ? fixtures.__labelImage() : 'inpost-b.png';
+      try { return route.fulfill({ body: fs.readFileSync(`${mockDir}/etykiety/${img}`), contentType: 'image/png' }); } catch { return route.fulfill({ status: 404, body: '' }); }
     }
     if (path === '/auth/refresh') return route.fulfill({ json: { access_token: 'parity-token' } });
     if (path === '/auth/me') return route.fulfill({ json: me(role) });
     if (path === '/users/packers') return route.fulfill({ json: { packers: fixtures['/users/packers'] ?? packers } });
     // A fixture keyed 'POST /path' (or 'GET /path') may be a function of the parsed body, so a write can answer with new state.
-    const wf = fixtures[`${m} ${path}`];
-    if (wf !== undefined) { let body = null; try { body = JSON.parse(req.postData() ?? 'null'); } catch { /* no body */ } const out = typeof wf === 'function' ? await wf(body, u) : wf; if (out && out.__abort) return route.abort('failed'); if (out && out.__http) return route.fulfill({ status: out.__http, json: out.body ?? { message: 'parity' } }); return route.fulfill({ json: out }); }
-    if (m === 'GET' && fixtures[path] !== undefined) { const o = fixtures[path]; if (o && o.__http) return route.fulfill({ status: o.__http, json: o.body ?? { message: 'parity' } }); return route.fulfill({ json: o }); }
-    if (m === 'POST' && /\/presence$/.test(path)) return route.fulfill({ json: { others: [] } });
+    const hit = fixtures[`${m} ${path}`] ?? (m === 'GET' ? fixtures[path] : undefined);
+    if (hit !== undefined) {
+      let body = null; try { body = JSON.parse(req.postData() ?? 'null'); } catch { /* no body */ }
+      // A function may be async (delayed answer) and return { __status, __body } for a failure.
+      const v = typeof hit === 'function' ? await hit(body, u) : hit;
+      if (v && v.__hang) return; // HANG: never answers (the loading state)
+      if (v && v.__abort) return route.abort('failed'); // a network failure, not an HTTP answer
+      if (v && v.__http) return route.fulfill({ status: v.__http, json: v.body ?? { message: 'parity' } });
+      if (v && v.__status) return route.fulfill({ status: v.__status, json: v.__body ?? { message: 'simulated failure' } });
+      return route.fulfill({ json: v });
+    }
     if (m === 'OPTIONS') return route.fulfill({ status: 204 });
     unmocked.add(`${m} ${path}`);
     return route.fulfill({ status: 404, json: { message: 'unmocked in visual-parity' } });

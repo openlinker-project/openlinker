@@ -39,6 +39,7 @@ import {
 } from '../../shipments';
 import type { BenchLabelReplaceResult } from '../api/bench-parcel.types';
 import { useBenchReplaceLabelMutation } from '../hooks/use-bench-replace-label-mutation';
+import { useShipmentReplaceLabelMutation } from '../hooks/use-shipment-replace-label-mutation';
 import {
   MAX_SIDE_CM,
   MAX_WEIGHT_KG,
@@ -115,7 +116,10 @@ function refusalCopy(copy: ChangeSizeCopy, reason: string): string | undefined {
 }
 
 export interface BenchChangeParcelDialogProps {
-  readonly workId: string;
+  /** The work the box belongs to (the bench's door). Exactly one of `workId` and `shipmentId` is given. */
+  readonly workId?: string;
+  /** The shipment whose label is replaced (the order page's door). */
+  readonly shipmentId?: string;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   /** Size codes the carrier offers; empty hides the "Pick a size" mode. */
@@ -139,6 +143,7 @@ const DEFAULTS: ChangeSizeFormValues = {
 
 export function BenchChangeParcelDialog({
   workId,
+  shipmentId,
   open,
   onOpenChange,
   templates,
@@ -148,7 +153,10 @@ export function BenchChangeParcelDialog({
 }: BenchChangeParcelDialogProps): ReactElement {
   const copy = useMessages('bench').parcel.changeSize;
   const schema = useMemo(() => createChangeSizeSchema(copy), [copy]);
-  const mutation = useBenchReplaceLabelMutation();
+  const workMutation = useBenchReplaceLabelMutation();
+  const shipmentMutation = useShipmentReplaceLabelMutation();
+  // One request either way; which door it goes through is the only difference.
+  const mutation = shipmentId !== undefined ? shipmentMutation : workMutation;
   const inFlight = useRef(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -182,9 +190,11 @@ export function BenchChangeParcelDialog({
     inFlight.current = true;
     setRefusal(null);
     setFailed(false);
-    mutation.mutate(
-      { workId, input: toReplaceInput(values) },
-      {
+    const options: {
+      onSuccess: (result: BenchLabelReplaceResult) => void;
+      onError: () => void;
+      onSettled: () => void;
+    } = {
         onSuccess: (result) => {
           if (result.outcome === 'refused') {
             setRefusal(refusalCopy(copy, result.reason ?? '') ?? copy.refusedUnknown);
@@ -209,8 +219,11 @@ export function BenchChangeParcelDialog({
         onSettled: () => {
           inFlight.current = false;
         },
-      }
-    );
+      };
+    const input = toReplaceInput(values);
+    if (shipmentId !== undefined) shipmentMutation.mutate({ shipmentId, input }, options);
+    else if (workId !== undefined) workMutation.mutate({ workId, input }, options);
+    else inFlight.current = false;
   });
 
   return (

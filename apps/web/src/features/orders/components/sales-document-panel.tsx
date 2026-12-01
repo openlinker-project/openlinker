@@ -85,13 +85,18 @@ import {
   type ResolvedCopy,
 } from '../../../shared/i18n';
 import { useToast } from '../../../shared/ui/toast-provider';
+import { isSafeHttpUrl } from '../../../shared/lib/is-safe-http-url';
+import { StatusBadge } from '../../../shared/ui/status-badge';
+import { formatDateTimeThisYear } from '../../../shared/format/format-date';
+import { useActiveLocale } from '../../../shared/i18n/use-locale';
+import { printBlob } from '../../../shared/lib/print-blob';
 import { Alert } from '../../../shared/ui/alert';
-import { AccessGate } from '../../../shared/ui/access-gate';
 import { Button } from '../../../shared/ui/button';
 import { Select } from '../../../shared/ui/select';
 import { KeyValueList, type KeyValueItem } from '../../../shared/ui/key-value-list';
 import { ApiError } from '../../../shared/api/api-error';
-import { usePlatform } from '../../../shared/plugins';
+import { usePlatform, usePlatforms } from '../../../shared/plugins';
+import { resolvePlatformShortLabel } from '../../mappings';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { SendDocumentEmail } from './send-document-email';
 import { useOrderDocumentEmailsQuery } from '../hooks/use-order-document-emails-query';
@@ -105,6 +110,7 @@ import { TimeDisplay } from '../../../shared/ui/time-display';
 import {
   resolveSalesDocumentCardState,
   resolveSalesDocumentReasonCopy,
+  useDocumentCardCopy,
   SalesDocumentCard,
   type SalesDocumentCardActionId,
   type SalesDocumentCardInput,
@@ -112,7 +118,10 @@ import {
 import { useSession } from '../../../shared/auth/use-session';
 import { toCardRole } from '../../../shared/types/card-role.types';
 import { PlatformChip, ProviderDetails } from '../../../shared/ui';
-import { describeMatchedSalesDocumentRule } from '../lib/describe-matched-sales-document-rule';
+import {
+  describeMatchedSalesDocumentRule,
+  describeMatchedSalesDocumentRuleName,
+} from '../lib/describe-matched-sales-document-rule';
 import { resolveAfterIssueAttentionCopy } from '../lib/after-issue-attention';
 
 import {
@@ -131,7 +140,6 @@ import {
   resolveIssuingConnection,
   selectInvoicingCandidates,
   selectReauthInvoicingConnections,
-  InvoiceConnectionLock,
   RegulatoryStatusBadge,
   DocumentTypeSelect,
   DOCUMENT_TYPE_LABEL_FALLBACK,
@@ -301,9 +309,36 @@ function DocumentDetails({
   );
 }
 
+function printOrOpenFiscalDocument(
+  artefact: { content: string; contentType: string | null },
+  print: boolean,
+  onFail: () => void,
+): void {
+  try {
+    const bytes = Uint8Array.from(atob(artefact.content), (c) => c.charCodeAt(0));
+    const blob = new Blob([bytes], { type: artefact.contentType ?? 'application/pdf' });
+    if (print) {
+      if (!printBlob(blob)) onFail();
+    } else {
+      window.open(URL.createObjectURL(blob), '_blank', 'noopener,noreferrer');
+    }
+  } catch {
+    onFail();
+  }
+}
+
+/** Block reasons the card words itself (it names the product, or says the document is on request): no extra sentence on top. */
+const CARD_WORDED_BLOCKS: ReadonlySet<string> = new Set(['missing-tax-rate', 'trigger-model-manual']);
+
+/** Reasons whose primary action already issues the document, so the manual-override disclosure would only repeat it. */
+const ISSUE_NOW_BLOCKS: ReadonlySet<string> = new Set(['trigger-model-manual', 'trigger-model-batched']);
+
 export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactElement | null {
   const ordersCopy = useMessages('orders');
   const copy = ordersCopy.salesDocumentPanel;
+  const cardActionCopy = useDocumentCardCopy().actions;
+  const documentCardFacts = useDocumentCardCopy().panel.facts;
+  const locale = useActiveLocale();
   const format = useFormat();
   const plural = usePlural();
   const { showToast } = useToast();
@@ -319,7 +354,12 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
   // the one place `role` is compared against `'admin'` in `apps/web`.
   const isAdmin = useIsAdmin();
   // Reads the same history the Activity timeline and the composer read, so the card's "To the buyer" fact says sent or not sent.
-  const emailsQuery = useOrderDocumentEmailsQuery(isAdmin ? order.internalOrderId : '');
+  // The send history is readable by every office role (the API lists it for admin, operator and viewer);
+  // sending stays admin-only, so reading it here is what lets an operator see "sent" without a way to resend.
+  const emailHistoryRole = useSession().session.user?.role;
+  const emailsQuery = useOrderDocumentEmailsQuery(
+    emailHistoryRole === undefined || emailHistoryRole === 'packer' ? '' : order.internalOrderId,
+  );
   // #2562 — one live region carries every wait/outcome announcement below.
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
   // A live region that does not CHANGE is not re-announced, so an identical
@@ -382,32 +422,27 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
     order.salesDocument?.afterIssueAttention,
     ordersCopy.afterIssueAttention,
   );
+  const matchedRuleConnection =
+    matchedRule !== null ? (allConnections.find((c) => c.id === matchedRule.connectionId) ?? null) : null;
   const matchedRuleConnectionName =
     matchedRule !== null
       ? (allConnections.find((c) => c.id === matchedRule.connectionId)?.name ?? matchedRule.connectionId)
       : '';
-  const whyKindDisclosure =
-    matchedRule !== null ? (
-      <details
-        className="sales-document-panel__routing-disclosure sales-document-panel__why-kind"
-        data-testid="sales-document-why-kind"
-      >
-        <summary>{copy.panel.whyThisKind}</summary>
-        <p className="panel-copy" data-testid="sales-document-matched-rule">
-          {describeMatchedSalesDocumentRule(
-            matchedRule,
-            matchedRuleConnectionName,
-            ordersCopy.matchedSalesDocumentRule,
-          )}
-        </p>
-      </details>
-    ) : null;
+  // The card's "why" row names the rule by what it tests and issues.
   const whyText =
     matchedRule !== null
-      ? describeMatchedSalesDocumentRule(
-          matchedRule,
-          matchedRuleConnectionName,
-          ordersCopy.matchedSalesDocumentRule,
+      ? (
+          <span
+            data-testid="sales-document-matched-rule"
+            // The full sentence stays one hover away: the row names the rule, the title explains it.
+            title={describeMatchedSalesDocumentRule(
+              matchedRule,
+              matchedRuleConnectionName,
+              ordersCopy.matchedSalesDocumentRule,
+            )}
+          >
+            {describeMatchedSalesDocumentRuleName(matchedRule, ordersCopy.matchedSalesDocumentRule)}
+          </span>
         )
       : null;
   const cardRole = toCardRole(useSession().session.user?.role);
@@ -488,6 +523,9 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
     : resolveIssuableConnection(invoicingConnections, pickedConnectionId);
   const invoicingConnection = lock ? lock.connection : issuableConnection;
   const platform = usePlatform(invoicingConnection?.platformType);
+  // The card names the provider by its short label ("Subiekt nexo"), the way the plugin's own chip does.
+  const platformList = usePlatforms();
+  const shortPlatformName = (platformType: string): string => resolvePlatformShortLabel(platformList, platformType);
   const InvoiceDetailSection = platform?.invoiceDetailSection ?? null;
   const InvoiceCorrectionFlow = platform?.invoiceCorrectionFlow ?? null;
   const InvoiceIssueOptions = platform?.invoiceIssueOptions ?? null;
@@ -895,6 +933,13 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
 
   const invoiceHandlers: Partial<Record<SalesDocumentCardActionId, () => void>> = {};
   if (invoice !== null) {
+    // Link-only: the authority's public page is the document a person opens and prints from.
+    const verificationUrl = invoice.verificationUrl;
+    if (verificationUrl && isSafeHttpUrl(verificationUrl)) {
+      invoiceHandlers.openOnline = (): void => {
+        window.open(verificationUrl, '_blank', 'noopener,noreferrer');
+      };
+    }
     if (invoiceCanWrite) {
       if (canRetryInvoice(invoice) && invoicingConnection) {
         invoiceHandlers.retry = (): void => {
@@ -940,6 +985,23 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
     if (isAdmin && fiscalRecord.status === 'registered') {
       fiscalHandlers.email = openEmailDialog;
       fiscalHandlers.emailAgain = openEmailDialog;
+    }
+    // The receipt's own artefacts are the preview and the print: a link opens the e-receipt page, a document is printed.
+    const receiptLink = fiscalRecord.artefacts?.find((a) => a.medium === 'link');
+    const receiptDocument = fiscalRecord.artefacts?.find((a) => a.medium === 'document');
+    if (fiscalRecord.status === 'registered' && (receiptLink !== undefined || receiptDocument !== undefined)) {
+      const openArtefact = (): void => {
+        if (receiptLink !== undefined) {
+          window.open(receiptLink.content, '_blank', 'noopener,noreferrer');
+        } else if (receiptDocument !== undefined) {
+          printOrOpenFiscalDocument(receiptDocument, false, () => showToast({ tone: 'warning', description: cardActionCopy.failed }));
+        }
+      };
+      fiscalHandlers.view = openArtefact;
+      fiscalHandlers.print =
+        receiptDocument !== undefined
+          ? (): void => printOrOpenFiscalDocument(receiptDocument, true, () => showToast({ tone: 'warning', description: cardActionCopy.failed }))
+          : openArtefact;
     }
     if (isAdmin) {
       fiscalHandlers.openConnection = (): void => void navigate(`/connections/${fiscalRecord.connectionId}/edit`);
@@ -992,6 +1054,8 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
     platformType: string | null;
     showActions: boolean;
     numberNode?: ReactNode;
+    blockedItemName?: string | null;
+    warehouseNode?: ReactNode;
     issuedAtText?: string | null;
     calloutBody?: ReactNode;
     details?: ReactNode;
@@ -1017,8 +1081,17 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
       providerName={args.providerName}
       whyText={whyText}
       numberNode={args.numberNode}
+      warehouseNode={args.warehouseNode}
+      blockedItemName={args.blockedItemName}
       issuedAtText={args.issuedAtText ?? null}
-      mailedAtText={lastSent ? format.dateTime(lastSent.createdAt) : null}
+      // The receipt says only the time ("link do e-paragonu w e-mailu, 14:42"); an invoice names the day too.
+      mailedAtText={
+        lastSent
+          ? args.input.kind === 'fiscal-receipt'
+            ? format.time(lastSent.createdAt)
+            : formatDateTimeThisYear(lastSent.createdAt, locale)
+          : null
+      }
       calloutBody={args.calloutBody}
       actions={
         args.showActions ? (
@@ -1042,6 +1115,18 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
   // The provider's own words, for the failed / in-doubt callouts.
   const invoiceCalloutBody: ReactNode = ((): ReactNode => {
     if (invoice === null) return undefined;
+    // The authority's own reason, when the record carries one, leads the fix line; the office reads it, a read-only role gets the card's pointer.
+    if (
+      invoice.regulatoryStatus === 'rejected' &&
+      invoice.clearanceDetail &&
+      (cardRole === 'admin' || cardRole === 'operator')
+    ) {
+      return (
+        <span data-testid="invoice-clearance-detail">
+          {invoice.clearanceDetail} {documentCardCopy.ksefRejectedFix}
+        </span>
+      );
+    }
     if (invoiceDisplayStatus === 'failed') {
       if (isConnectionSettingFailureCode(invoice.failureCode)) {
         return (
@@ -1186,12 +1271,21 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
                   role: cardRole,
                 }),
                 connection: invoicingConnection,
-                providerName: platform?.displayName ?? invoicingConnection?.name ?? null,
+                providerName: invoicingConnection ? shortPlatformName(invoicingConnection.platformType) : null,
                 handlers: invoiceHandlers,
                 invoiceId: invoice.id,
                 documentId: invoice.id,
                 platformType: invoice.providerType,
-                showActions: invoiceWrite.visible,
+                // Printing and opening the document are reads any office role may do; the handlers still gate sending and correcting.
+                showActions: true,
+                warehouseNode:
+                  invoice.warehouseReleaseOutcome === 'released' && invoice.warehouseReleaseNumber ? (
+                    <code>{invoice.warehouseReleaseNumber}</code>
+                  ) : invoice.warehouseReleaseOutcome === 'not-released' ? (
+                    <StatusBadge tone="warning" withDot>
+                      {documentCardFacts.warehouseNot}
+                    </StatusBadge>
+                  ) : undefined,
                 numberNode: invoice.providerInvoiceNumber ? (
                   <InvoicePdfLink
                     invoiceNumber={invoice.providerInvoiceNumber}
@@ -1208,7 +1302,7 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
                       {InvoiceDetailSection && invoicingConnection ? (
                         <ProviderDetails
                           summary={interpolate(shipmentUiMessages.labelCard.details.summary, {
-                            provider: platform?.displayName ?? invoicingConnection.name,
+                            provider: shortPlatformName(invoicingConnection.platformType),
                           })}
                           sourceTag={shipmentUiMessages.labelCard.details.from}
                         >
@@ -1216,7 +1310,6 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
                         </ProviderDetails>
                       ) : null}
                       {/* #3186 - "Why this kind?", kept beside "Why this document?". */}
-                      {whyKindDisclosure}
                     </>
                   ) : undefined,
               })}
@@ -1306,16 +1399,6 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
             </div>
           ) : null}
 
-          {/* #3766 - the connection lock is the LAST element of a settled slot: the
-              "Why this document?" disclosure, which also states the one-document rule. */}
-          {invoiceSettled && invoice && lock && invoiceDisplayStatus === 'issued' ? (
-            <InvoiceConnectionLock
-              status={invoiceDisplayStatus}
-              connectionName={lock.connection?.name ?? lock.connectionId}
-              tag={lock.isStale ? copy.invoice.lock.tagDisconnected : (lock.connection?.platformType ?? '')}
-              isStale={lock.isStale}
-            />
-          ) : null}
         </div>
       ) : null}
 
@@ -1393,7 +1476,7 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
                   receiptInFlight,
                 }),
                 connection: fiscalConnection,
-                providerName: fiscalPlatform?.displayName ?? fiscalConnection?.name ?? null,
+                providerName: fiscalConnection ? shortPlatformName(fiscalConnection.platformType) : null,
                 handlers: fiscalHandlers,
                 invoiceId: null,
                 documentId: fiscalRecord?.id ?? null,
@@ -1409,7 +1492,7 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
                       {ReceiptDetailsSection && fiscalConnection ? (
                         <ProviderDetails
                           summary={interpolate(shipmentUiMessages.labelCard.details.summary, {
-                            provider: fiscalPlatform?.displayName ?? fiscalConnection.name,
+                            provider: shortPlatformName(fiscalConnection.platformType),
                           })}
                           sourceTag={shipmentUiMessages.labelCard.details.from}
                         >
@@ -1422,7 +1505,6 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
                       ) : fiscalRecord.artefacts && fiscalRecord.artefacts.length > 0 ? (
                         <FiscalArtefactList artefacts={fiscalRecord.artefacts} />
                       ) : null}
-                      {whyKindDisclosure}
                     </>
                   ) : undefined,
                 calloutBody: ((): ReactNode => {
@@ -1439,24 +1521,20 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
                   if (fiscalDisplayStatus === 'rejected') {
                     // #3843: the cause and the provider's identifiers are for someone who
                     // acts on the order; the card shows a read-only role a pointer instead.
+                    // The provider's own words are quoted, then the card's own "nothing was created" line.
                     return (
                       <span>
-                        {resolveFiscalFailureCopy(fiscalRecord)} {copy.fiscalReceipt.rejected.retrySafe}
+                        {fiscalRecord.failureReason && fiscalRecord.failureReason.trim() !== ''
+                          ? `„${fiscalRecord.failureReason}”. `
+                          : `${resolveFiscalFailureCopy(fiscalRecord)} `}
+                        {documentCardCopy.rejectedFine}
                         <FiscalFailureDetails details={fiscalRecord.providerFailureDetails} />
                         <CopyFiscalFailureDetailsButton details={fiscalRecord.providerFailureDetails} />
                       </span>
                     );
                   }
-                  if (fiscalDisplayStatus === 'in-doubt') {
-                    return (
-                      <span>
-                        {resolveFiscalFailureCopy(fiscalRecord)} {copy.fiscalReceipt.inDoubt.noRetry}
-                        <AccessGate require="orders:write">
-                          <FiscalFailureDetails details={fiscalRecord.providerFailureDetails} />
-                        </AccessGate>
-                      </span>
-                    );
-                  }
+                  // In doubt: the card's own sentence says what to do ("check with the provider before
+                  // registering a second one"); the retry is withheld by the card, not by extra prose here.
                   return undefined;
                 })(),
               })}
@@ -1504,14 +1582,20 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
               invoice: null,
               fiscalRegistrations: [],
               role: cardRole,
+              routedKind: order.salesDocument?.documentKind ?? null,
             }),
-            connection: null,
-            providerName: null,
+            // A document that is on hold still has a decided route: the card names the connection it will be issued by.
+            connection: matchedRuleConnection
+              ? { platformType: matchedRuleConnection.platformType, name: matchedRuleConnection.name }
+              : null,
+            providerName: matchedRuleConnection ? shortPlatformName(matchedRuleConnection.platformType) : null,
             handlers: emptyHandlers,
             invoiceId: null,
             platformType: null,
             showActions: true,
-            calloutBody: blockCopy ? (
+            blockedItemName: rateLessLines[0]?.name ?? null,
+            // A missing VAT rate is worded by the card itself (it names the product); every other reason keeps its sentence.
+            calloutBody: blockCopy && !CARD_WORDED_BLOCKS.has(order.salesDocumentBlockReason ?? '') ? (
               <span>
                 <strong>{blockCopy.title}</strong> {blockCopy.body}
                 {setPrimaryTarget ? (
@@ -1621,7 +1705,8 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
               closed by default behind a disclosure, mirroring the mockup
               (whose primary action is fixing routing, not overriding it per
               order) and the existing `routing-disclosure` pattern above. */}
-          {canIssueInvoiceManually || canRegisterReceiptManually ? (
+          {(canIssueInvoiceManually || canRegisterReceiptManually) &&
+          !ISSUE_NOW_BLOCKS.has(order.salesDocumentBlockReason ?? '') ? (
             <details
               className="sales-document-panel__routing-disclosure"
               data-testid="sales-document-why-connection"

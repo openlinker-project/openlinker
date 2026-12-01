@@ -855,7 +855,7 @@ describe('BenchParcelView (#2418)', () => {
       await waitFor(() => {
         expect(claimNext).toHaveBeenCalledTimes(1);
         expect(onOpenParcel).toHaveBeenCalledWith('w-next');
-      });
+      }, { timeout: 4000 });
     });
 
     it('should ask first when the label was never printed, naming what is missing', async () => {

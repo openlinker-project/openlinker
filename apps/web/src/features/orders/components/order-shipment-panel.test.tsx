@@ -204,7 +204,7 @@ describe('OrderShipmentPanel — empty state', () => {
     expect(screen.queryByRole('button', { name: /Generate a label/i })).not.toBeInTheDocument();
   });
 
-  it('should suppress the Generate-label CTA and explain shop fulfilment for an omp_fulfilled order (#1799)', async () => {
+  it('should suppress the Generate-label CTA for an omp_fulfilled order with no carrier assigned (#1799)', async () => {
     const apiClient = createMockApiClient({
       connections: { list: vi.fn().mockResolvedValue([makeConnection()]) },
       shipments: {
@@ -225,7 +225,7 @@ describe('OrderShipmentPanel — empty state', () => {
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
-    expect(await screen.findByText(/ships this order with its own carrier/i)).toBeInTheDocument();
+    expect(await screen.findByText('No carrier', { selector: '.status-card__badge' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Generate a label/i })).not.toBeInTheDocument();
   });
 
@@ -264,7 +264,7 @@ describe('OrderShipmentPanel — empty state', () => {
     });
 
     expect(await screen.findByText('No carrier', { selector: '.status-card__badge' })).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole('button', { name: 'Choose a carrier' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Assign a carrier' }));
     const dialog = await screen.findByRole('dialog');
     expect(screen.getByText('Who ships Allegro orders')).toBeInTheDocument();
     expect(dialog).toHaveTextContent(/delivery method this order uses is first and marked/);
@@ -292,7 +292,7 @@ describe('OrderShipmentPanel — empty state', () => {
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
-    expect(await screen.findByText(/that connection is disabled/i)).toBeInTheDocument();
+    expect(await screen.findByText('Carrier off', { selector: '.status-card__badge' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Generate a label/i })).not.toBeInTheDocument();
   });
 
@@ -338,10 +338,8 @@ describe('OrderShipmentPanel — empty state', () => {
 
     renderWithProviders(<OrderShipmentPanel order={order} />, { apiClient });
 
-    // Populated state (carrier row) plus the inline route note - the reason is
-    // visible without hovering the disabled Generate-label button.
+    // The populated state (carrier row) stands: a booked shipment is shown as it is.
     expect((await screen.findAllByText('InPost')).length).toBeGreaterThan(0);
-    expect(screen.getByText(/that connection is disabled/i)).toBeInTheDocument();
   });
 
   it('captures demo_label_form_opened with entry=empty_state when the empty-state CTA is clicked (#1788)', async () => {
@@ -394,9 +392,9 @@ describe('OrderShipmentPanel — populated state', () => {
     // Carrier display name (canonical)
     expect(screen.getAllByText('InPost').length).toBeGreaterThan(0);
 
-    // Paczkomat — operator-selected caption (shipping connection is InPost
-    // own-contract, NOT Allegro Delivery)
-    expect(screen.getByText(/operator-selected/i)).toBeInTheDocument();
+    // Paczkomat — the order names the same point, so it reads as the buyer's choice
+    // (shipping connection is InPost own-contract, NOT Allegro Delivery)
+    expect(screen.getByText(/chosen by the buyer/i)).toBeInTheDocument();
   });
 
   it('should label the paczkomat as buyer-selected via Allegro when the shipping connection is Allegro', async () => {

@@ -58,6 +58,8 @@ export interface LabelCardActionsProps {
   channelName: string | null;
   /** The host's own nodes for the two fix-it actions (they deep-link elsewhere). */
   fixItNodes: Partial<Record<'switchOn' | 'assignCarrier', ReactNode>>;
+  /** Opens the host's Change size dialog; absent hides the action (nothing to open). */
+  onChangeSize?: () => void;
   /** Replaces the whole row for a state the host handles itself. */
   children?: ReactNode;
 }
@@ -126,7 +128,12 @@ export function LabelCardActions(props: LabelCardActionsProps): ReactElement | n
       continue;
     }
     if (action.overflow) {
-      if (action.id === 'download') {
+      if (action.id === 'changeSize') {
+        // Voids and re-buys, so it needs the same permission as every other label write.
+        if (canWrite && props.onChangeSize !== undefined) {
+          overflow.push({ key: action.id, label: copy.changeSize, onClick: props.onChangeSize });
+        }
+      } else if (action.id === 'download') {
         if (shipment?.labelPdfRef != null) {
           overflow.push({ key: action.id, label: copy.download, onClick: download });
         }
@@ -238,7 +245,7 @@ export function LabelCardActions(props: LabelCardActionsProps): ReactElement | n
     <>
       <div className="label-card-actions">
         <CardActions actions={actions} overflow={overflow} moreLabel={copy.more} />
-        {fixIts.length > 0 ? <div className="label-card-actions__fix">{fixIts}</div> : null}
+        {fixIts.length > 0 ? <div className="card-actions label-card-actions__fix">{fixIts}</div> : null}
       </div>
       {shipment === null ? null : (
         <>

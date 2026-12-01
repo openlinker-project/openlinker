@@ -44,7 +44,7 @@ describe('InpostShipmentDetailsSection', () => {
         connection={sampleConnection}
       />,
     );
-    expect(screen.queryByText('Locker or pickup point')).toBeNull();
+    expect(screen.queryByText('Parcel locker')).toBeNull();
     expect(screen.getByText(/129/)).toBeInTheDocument();
   });
 });

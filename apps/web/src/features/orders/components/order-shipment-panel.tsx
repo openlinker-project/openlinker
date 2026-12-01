@@ -20,7 +20,8 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 
-import { ConnectionChip, useConnectionsQuery } from '../../connections';
+import { ConnectionChip, readConnectionEnvironment, useConnectionsQuery } from '../../connections';
+import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../mappings';
 import { captureDemoEvent } from '../../demo';
 import {
   buildCarrierTrackingUrl,
@@ -29,18 +30,19 @@ import {
   pickActiveShipment,
   resolveLabelCardState,
   useOrderShipmentsQuery,
+  type Shipment,
 } from '../../shipments';
 import { usePermission } from '../../../shared/auth/use-permission';
+import { Link } from 'react-router-dom';
+import { formatDateTimeThisYear } from '../../../shared/format/format-date';
+import { useActiveLocale } from '../../../shared/i18n/use-locale';
 import { useSession } from '../../../shared/auth/use-session';
 import {
   interpolate,
-  useFormat,
   useMessages,
-  type Messages,
-  type ResolvedCopy,
 } from '../../../shared/i18n';
 import { PlatformChip } from '../../../shared/ui';
-import { usePlatform } from '../../../shared/plugins';
+import { usePlatform, usePlatforms } from '../../../shared/plugins';
 import { ProviderDetails } from '../../../shared/ui';
 import { toCardRole } from '../../../shared/types/card-role.types';
 import { Alert } from '../../../shared/ui/alert';
@@ -48,12 +50,11 @@ import { LoadingState, ErrorState } from '../../../shared/ui/feedback-state';
 import { Button } from '../../../shared/ui/button';
 import { StatusBadge } from '../../../shared/ui/status-badge';
 
-import type { OrderDeliveryRider, OrderRecord } from '../api/orders.types';
+import type { OrderRecord } from '../api/orders.types';
 import { parseOrderSnapshot } from '../api/order-snapshot.schema';
 import { hasLiveOlCarrierRoute } from '../lib/delivery-outcome';
 import { LabelCardActions } from './label-card-actions';
 import { toOrderLabelCardInput } from '../lib/to-label-card-input';
-import { DeliveryRiderAction } from './delivery-rider-action';
 import { GenerateLabelForm } from './generate-label-form';
 import {
   PAYMENT_BLOCKS_DISPATCH,
@@ -65,51 +66,22 @@ import { describeApiError } from '../../../shared/api/describe-api-error';
 
 const SHIPPING_CAPABILITY = 'ShippingProviderManager';
 
-type ShipmentPanelCopy = ResolvedCopy<Messages['orders']>['orderShipmentPanel'];
-
-/** Whether a rider is one OpenLinker could take over (#1776). */
-function isTakeoverRider(rider: OrderDeliveryRider | undefined): boolean {
-  return (
-    rider?.rider === 'unmapped' || rider?.rider === 'not-connected' || rider?.rider === 'disabled'
-  );
-}
-
-/**
- * Takeover empty-state message (#1776 E3) — drops "(see Delivery)"; the fix-it
- * action is the EmptyState's own button. `carrier` is the rider's candidate
- * carrier display name (or "a carrier"). Copy always says "this and future
- * orders", never "re-ship this order".
- */
-function takeoverMessage(
-  rider: OrderDeliveryRider | undefined,
-  carrier: string,
-  copy: ShipmentPanelCopy['takeover'],
-): string {
-  switch (rider?.rider) {
-    case 'not-connected':
-      return interpolate(copy.notConnected, { carrier });
-    case 'disabled':
-      return interpolate(copy.disabled, { carrier });
-    case 'unmapped':
-    default:
-      return interpolate(copy.unmapped, { carrier });
-  }
-}
-
-/**
- * Affirmative shop-fulfilled message (#1776 E2) — the shop owns fulfilment and
- * OpenLinker only mirrors its status. Substitutes the shop connection name for
- * "The destination shop" when it's resolvable.
- */
-function shopFulfilledMessage(
-  shopName: string | null,
-  copy: ShipmentPanelCopy['shopFulfilled'],
-): string {
-  return shopName ? interpolate(copy.named, { shop: shopName }) : copy.generic;
+/** What the host's Change size dialog needs to mount itself on the label card. */
+export interface OrderChangeSizeContext {
+  readonly shipment: Shipment;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  /** The replacement answered (replaced, or voided without a new label): close the dialog. */
+  readonly onResolved: () => void;
 }
 
 interface OrderShipmentPanelProps {
   order: OrderRecord;
+  /**
+   * Mounts the Change size dialog. The panel owns when it is open; the page owns what it is (the dialog lives in the
+   * bench feature, and `orders` does not import it). Absent, the label card offers no Change size.
+   */
+  renderChangeSize?: (context: OrderChangeSizeContext) => ReactNode;
   /**
    * Deep-link recovery target (#1826): when set, matches one of this order's
    * shipments, AND that shipment is currently retry-eligible (permission +
@@ -131,6 +103,7 @@ interface OrderShipmentPanelProps {
 
 export function OrderShipmentPanel({
   order,
+  renderChangeSize,
   autoOpenForShipmentId,
   defaultFormOpen = false,
 }: OrderShipmentPanelProps): ReactElement | null {
@@ -138,11 +111,13 @@ export function OrderShipmentPanel({
   const routeOrigin = ordersCopy.shippingRouteOrigin;
   const copy = ordersCopy.orderShipmentPanel;
   const connectionsQuery = useConnectionsQuery();
-  const format = useFormat();
+  const locale = useActiveLocale();
+  const shortDateTime = (iso: string): string => formatDateTimeThisYear(iso, locale);
   const shipmentMessages = useMessages('shipments');
   const shipmentsQuery = useOrderShipmentsQuery(order.internalOrderId);
   const [manualOpen, setManualOpen] = useState(false);
   const [autoDismissed, setAutoDismissed] = useState(false);
+  const [changeSizeOpen, setChangeSizeOpen] = useState(false);
   const canWrite = usePermission('shipments:write');
 
   // #928 — source-reported payment status drives the dispatch gate on the
@@ -278,25 +253,6 @@ export function OrderShipmentPanel({
           ? generateLabelBlockReason(retryBlock, ordersCopy.shipmentActionButtons)
           : null;
 
-  const rider = order.deliveryRider;
-  const takeover = isTakeoverRider(rider);
-  const candidateCarrier = rider?.candidateCarrier?.displayName ?? copy.takeover.carrierFallback;
-  // Shop connection name for the affirmative empty state — the explicit OMP
-  // processor when the routing named one (id → name lookup only).
-  const shopConnectionName =
-    order.deliveryResolution?.processorConnectionId != null
-      ? ((connectionsQuery.data ?? []).find(
-          (c) => c.id === order.deliveryResolution?.processorConnectionId,
-        )?.name ?? null)
-      : null;
-  // Inline note shown alongside an already-booked shipment on a dead route:
-  // the takeover reason, or the affirmative shop-fulfilled sentence.
-  const noRouteMessage = olCarrierRoute
-    ? null
-    : takeover
-      ? takeoverMessage(rider, candidateCarrier, copy.takeover)
-      : shopFulfilledMessage(shopConnectionName, copy.shopFulfilled);
-
   // Active-shipment resolution: in v1 there's at most one shipment per order.
   // Show the most recent non-terminal one when present, otherwise the most
   // recent terminal row (so operators can see the history). Resolved above the
@@ -306,6 +262,16 @@ export function OrderShipmentPanel({
     ? (connectionsQuery.data ?? []).find((c) => c.id === activeShipment.connectionId)
     : undefined;
   const shippingPlatform = usePlatform(shippingConnection?.platformType ?? undefined);
+  // Before a label exists the card still names who will ship it: the connection routing resolved to.
+  const routedConnection =
+    activeShipment === null && order.deliveryResolution?.processorConnectionId != null
+      ? (connectionsQuery.data ?? []).find((c) => c.id === order.deliveryResolution?.processorConnectionId)
+      : undefined;
+  const labelConnection = shippingConnection ?? routedConnection;
+  const platforms = usePlatforms();
+  const sourceConnection = (connectionsQuery.data ?? []).find((c) => c.id === order.sourceConnectionId);
+  const sourcePlatform = usePlatform(sourceConnection?.platformType ?? undefined);
+  const canWriteConnections = usePermission('connections:write');
 
   // AC-8 — global capability gate. If no connection declares
   // ShippingProviderManager, render nothing (the operator has no way to
@@ -349,37 +315,35 @@ export function OrderShipmentPanel({
   const labelInput = toOrderLabelCardInput({
     shipments: shipmentsQuery.data?.items ?? null,
     order,
-    carrierName: shippingConnection?.name ?? getCarrierDisplayName(activeShipment?.carrier ?? null),
+    carrierName: labelConnection?.name ?? getCarrierDisplayName(activeShipment?.carrier ?? null),
     role: toCardRole(session.user?.role),
+    pickupPointId: parsedSnapshot.pickupPoint?.id ?? null,
   });
 
   // The two fix-it deep links the old empty states carried (#1776, #3958). The
   // label card decides WHICH action exists; these are what an admin's "Switch the
   // connection on" and "Assign a carrier" open.
-  const fixItNode: ReactNode =
-    activeShipment !== null || formOpen || dispatchedOutsideOl || olCarrierRoute
-      ? null
-      : takeover
-        ? rider && order.sourceConnectionId
-          ? (
-              <DeliveryRiderAction
-                rider={rider}
-                sourceConnectionId={order.sourceConnectionId}
-                sourceDeliveryMethodId={order.sourceDeliveryMethodId}
-                sourceDeliveryMethodName={order.sourceDeliveryMethodName}
-              />
-            )
-          : null
-        : order.sourceConnectionId
-          ? (
-              <ShippingRouteAction
-                sourceConnectionId={order.sourceConnectionId}
-                methodLabel={order.sourceDeliveryMethodName ?? order.sourceDeliveryMethodId}
-                methodId={order.sourceDeliveryMethodId}
-                label={routeOrigin.chooseAction}
-              />
-            )
-          : null;
+  const fixItBase = activeShipment !== null || formOpen || dispatchedOutsideOl || olCarrierRoute;
+  // "Switch the connection on" opens the carrier's own connection page: that is where it is switched on.
+  const switchOnNode: ReactNode =
+    fixItBase || !canWriteConnections || order.deliveryResolution?.processorConnectionId == null ? null : (
+      <Link
+        className="card-actions__btn card-actions__btn--primary"
+        to={`/connections/${order.deliveryResolution.processorConnectionId}`}
+      >
+        {routeOrigin.switchOnAction}
+      </Link>
+    );
+  const assignNode: ReactNode =
+    fixItBase || !order.sourceConnectionId ? null : (
+      <ShippingRouteAction
+        sourceConnectionId={order.sourceConnectionId}
+        methodLabel={order.sourceDeliveryMethodName ?? order.sourceDeliveryMethodId}
+        methodId={order.sourceDeliveryMethodId}
+        label={routeOrigin.assignAction}
+        appearance="card-primary"
+      />
+    );
   const labelState = resolveLabelCardState(labelInput);
   const channelName =
     (connectionsQuery.data ?? []).find((c) => c.id === order.sourceConnectionId)?.name ?? null;
@@ -403,15 +367,20 @@ export function OrderShipmentPanel({
           variant="panel"
           input={labelInput}
           connection={
-            shippingConnection === undefined ? (
+            labelConnection === undefined ? (
               labelInput.carrierName === null ? null : (
                 <PlatformChip platform={null} name={labelInput.carrierName} />
               )
             ) : (
               <ConnectionChip
-                connectionId={shippingConnection.id}
-                name={shippingConnection.name}
-                channel={{ platformType: shippingConnection.platformType, label: null }}
+                connectionId={labelConnection.id}
+                name={labelConnection.name}
+                channel={{
+                  platformType: labelConnection.platformType,
+                  label: resolvePlatformLabel(platforms, labelConnection.platformType),
+                  shortLabel: resolvePlatformShortLabel(platforms, labelConnection.platformType),
+                  environment: readConnectionEnvironment(labelConnection.config),
+                }}
               />
             )
           }
@@ -426,19 +395,24 @@ export function OrderShipmentPanel({
           }
           addressText={addressText}
           pickupLabel={
-            activeShipment === null || activeShipment.paczkomatId === null
+            (activeShipment?.paczkomatId ?? parsedSnapshot.pickupPoint?.id ?? null) === null
               ? null
-              : activeShipment.shippingMethod === 'pickup'
+              : activeShipment?.shippingMethod === 'pickup' ||
+                  (activeShipment === null && parsedSnapshot.pickupPoint?.pointType === 'pop')
                 ? copy.fields.pickupPoint
                 : copy.fields.paczkomat
           }
           pickupCaption={
-            activeShipment === null || activeShipment.paczkomatId === null
+            (activeShipment?.paczkomatId ?? parsedSnapshot.pickupPoint?.id ?? null) === null
               ? null
               : shippingPlatform?.pickupPointResolvesAsync === true
                 ? interpolate(copy.fields.buyerSelectedVia, { provider: shippingPlatform.displayName })
-                : copy.fields.operatorSelected
+                : // The point the order itself names is the buyer's own choice; the card's default words say so.
+                  (activeShipment?.paczkomatId ?? parsedSnapshot.pickupPoint?.id) === parsedSnapshot.pickupPoint?.id
+                  ? null
+                  : copy.fields.operatorSelected
           }
+          channelName={sourcePlatform?.displayName ?? sourceConnection?.name ?? null}
           extraFacts={
             paymentStatus === 'cod'
               ? [
@@ -480,8 +454,7 @@ export function OrderShipmentPanel({
               </ProviderDetails>
             ) : null
           }
-          failedAtText={activeShipment?.failedAt ? format.dateTime(activeShipment.failedAt) : null}
-          calloutBody={activeShipment === null && !formOpen ? noRouteMessage : null}
+          failedAtText={activeShipment?.failedAt ? shortDateTime(activeShipment.failedAt) : null}
           trackAriaLabel={
             activeShipment === null
               ? undefined
@@ -491,8 +464,9 @@ export function OrderShipmentPanel({
                   })
                 : ordersCopy.shipmentTrackingLink.track
           }
-          handedOverAt={activeShipment?.dispatchedAt ? format.dateTime(activeShipment.dispatchedAt) : null}
-          deliveredAt={activeShipment?.deliveredAt ? format.dateTime(activeShipment.deliveredAt) : null}
+          cancelledAtText={activeShipment?.cancelledAt ? shortDateTime(activeShipment.cancelledAt) : null}
+          handedOverAt={activeShipment?.dispatchedAt ? shortDateTime(activeShipment.dispatchedAt) : null}
+          deliveredAt={activeShipment?.deliveredAt ? shortDateTime(activeShipment.deliveredAt) : null}
           trackUrl={activeShipment === null ? null : buildCarrierTrackingUrl(activeShipment)}
           actions={
             <LabelCardActions
@@ -508,11 +482,25 @@ export function OrderShipmentPanel({
                 setFormOpen(true);
               }}
               channelName={channelName}
-              fixItNodes={{ switchOn: fixItNode, assignCarrier: fixItNode }}
+              onChangeSize={
+                renderChangeSize !== undefined && activeShipment !== null && activeShipment.shippingMethod !== 'omp'
+                  ? () => setChangeSizeOpen(true)
+                  : undefined
+              }
+              fixItNodes={{ switchOn: switchOnNode, assignCarrier: assignNode }}
             />
           }
         />
       )}
+
+      {renderChangeSize !== undefined && activeShipment !== null
+        ? renderChangeSize({
+            shipment: activeShipment,
+            open: changeSizeOpen,
+            onOpenChange: setChangeSizeOpen,
+            onResolved: () => setChangeSizeOpen(false),
+          })
+        : null}
 
       {/* Deep-link that resolved to nothing actionable (#1905). */}
       {deepLinkNotice ? (

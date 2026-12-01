@@ -106,6 +106,9 @@ export interface BenchCompletionPanelProps {
   readonly onOpenParcel?: (workId: string) => void;
 }
 
+/** How long the finished box stays before the bench moves on to the next parcel and raises the toast (the mockup's 900 ms). */
+const MOVE_ON_DELAY_MS = 900;
+
 export function BenchCompletionPanel({
   workId,
   parcel,
@@ -261,24 +264,31 @@ export function BenchCompletionPanel({
       {
         onSuccess: (result) => {
           if (result.outcome === 'completed') {
-            onCompleted?.();
             // Staying on the finished box already offers "Undo" in place; the
             // mock raises the toast only when the bench moves on to another parcel.
-            if (afterDone === 'stay' && variant === 'closed') return;
-            showToast({
-              tone: 'success',
-              description: interpolate(stageCopy.toast, {
-                parcel: describeBenchParcel(parcelRefCopy, parcel.orderReference, parcel.buyerName, {
-                  capitalise: true,
+            const staysHere = afterDone === 'stay' && variant === 'closed';
+            const moveOn = (): void => {
+              onCompleted?.();
+              if (staysHere) return;
+              showToast({
+                tone: 'success',
+                variant: 'bench',
+                description: interpolate(stageCopy.toast, {
+                  parcel: describeBenchParcel(parcelRefCopy, parcel.orderReference, parcel.buyerName, {
+                    capitalise: true,
+                  }),
                 }),
-              }),
-              action: {
-                label: stageCopy.toastUndo,
-                onClick: () => {
-                  undoCompletion.mutate({ workId, expectedVersion: result.parcel.version });
+                action: {
+                  label: stageCopy.toastUndo,
+                  onClick: () => {
+                    undoCompletion.mutate({ workId, expectedVersion: result.parcel.version });
+                  },
                 },
-              },
-            });
+              });
+            };
+            // The mock leaves the finished box on screen for a beat before the bench moves on.
+            if (staysHere) moveOn();
+            else window.setTimeout(moveOn, MOVE_ON_DELAY_MS);
             return;
           }
           if (result.reason === 'already-completed') {

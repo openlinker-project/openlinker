@@ -92,6 +92,8 @@ import { OrderBuyerNote } from '../../features/orders/components/order-buyer-not
 import { resolvePlatformLabel } from '../../features/mappings';
 import { usePlatforms } from '../../shared/plugins';
 import { OrderShipmentPanel } from '../../features/orders/components/order-shipment-panel';
+import { BenchChangeParcelDialog } from '../../features/bench';
+import { SHIPMENT_LOCKER_TEMPLATE_VALUES } from '../../features/shipments';
 import { SalesDocumentPanel } from '../../features/orders/components/sales-document-panel';
 import { UnlinkedCatalogueLinesBadge } from '../../features/orders/components/unlinked-catalogue-lines-badge';
 import { WarehouseReleaseBadge } from '../../features/orders/components/warehouse-release-badge';
@@ -1147,6 +1149,21 @@ export function OrderDetailPage(): ReactElement {
           shipment={
             <OrderShipmentPanel
               order={order}
+              renderChangeSize={({ shipment, open, onOpenChange, onResolved }) => (
+                <BenchChangeParcelDialog
+                  shipmentId={shipment.id}
+                  open={open}
+                  onOpenChange={onOpenChange}
+                  templates={
+                    shipment.shippingMethod === 'paczkomat' || shipment.shippingMethod === 'pickup'
+                      ? SHIPMENT_LOCKER_TEMPLATE_VALUES
+                      : []
+                  }
+                  currentTemplate={shipment.parcel?.template ?? null}
+                  currentTracking={shipment.trackingNumber}
+                  onResolved={onResolved}
+                />
+              )}
               autoOpenForShipmentId={retryShipmentId}
               // A held order's Generate button is disabled, so its form must not open by itself either.
               defaultFormOpen={!isCancelledOrder && !order.activeHold}

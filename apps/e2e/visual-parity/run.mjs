@@ -34,7 +34,8 @@ const want = { page: arg('page'), state: arg('state'), role: arg('role'), vp: ar
 const jobs = [];
 for (const e of catalog) {
   if (want.page && e.page !== want.page) continue;
-  if (want.state && e.id !== want.state) continue;
+  if (want.state && (want.state.endsWith('*') ? !e.id.startsWith(want.state.slice(0, -1)) : e.id !== want.state)) continue;
+  if (arg('match') && !new RegExp(arg('match')).test(e.id)) continue; // --match 'regex' selects entries by id
   if (arg('prefix') && !e.id.startsWith(arg('prefix'))) continue;
   if (e.stub) { jobs.push({ e, stub: true }); continue; }
   for (const role of e.roles) for (const vp of e.vps) for (const theme of e.themes) {
@@ -47,7 +48,8 @@ fs.mkdirSync(out, { recursive: true });
 const report = [];
 const mockSrv = await serveStatic(mockDir, MOCK_PORT);
 const preview = await startPreview(APP_PORT);
-const browser = await chromium.launch({ args: ['--disable-lcd-text'] }); // both sides render grayscale text: the mock paints LCD-subpixel text where the app's composited layers do not, which is noise, not a difference
+// Grayscale text on both sides: the mock paints LCD (colour-fringed) text, the app grayscale text in its composited layers, which is rendering mode and not a UI difference.
+const browser = await chromium.launch({ args: ['--disable-lcd-text'] });
 const unmocked = new Set();
 const mask = async (page, sels, role) => { for (const s of (typeof sels === 'function' ? sels(role) : sels) ?? []) await page.addStyleTag({ content: `${s}{visibility:hidden!important}` }); };
 
@@ -61,8 +63,23 @@ try {
     const dir = path.join(out, e.page, key);
     fs.mkdirSync(dir, { recursive: true });
     const ctxOpts = { viewport: { width: W, height: H }, timezoneId: TZ, locale: 'pl-PL', colorScheme: theme };
-    const shoot = async (page, file) => {
-      if (e.clip) return fs.writeFileSync(file, await page.locator(e.clip).first().screenshot());
+    const shoot = async (page, file, side) => {
+      const clip = typeof e.clip === 'object' ? e.clip[side] : e.clip; // per-side selectors when the two DOMs differ
+      if (clip) {
+        // bounding-box clip rather than locator.screenshot(): the latter waits for the element to stop animating and never returns on a pulsing state
+        // Snap the block to whole pixels first: the app's content above it leaves a fractional offset, and
+        // text rasterised at .59px reads as a diff on every glyph although font, size and position agree.
+        await page.locator(clip).first().evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const ay = r.y + window.scrollY, ax = r.x + window.scrollX; // document coordinates, so the clip scroll does not matter
+          const fy = ay - Math.floor(ay), fx = ax - Math.floor(ax);
+          if (fy > 0.01) el.style.marginTop = `${(parseFloat(getComputedStyle(el).marginTop) || 0) + (1 - fy)}px`;
+          if (fx > 0.01) el.style.marginLeft = `${(parseFloat(getComputedStyle(el).marginLeft) || 0) + (1 - fx)}px`;
+        });
+        const box = await page.locator(clip).first().boundingBox({ timeout: 10000 });
+        if (process.env.PARITY_DEBUG) console.log('clip', side, JSON.stringify(box), await page.evaluate(() => [window.scrollX, window.scrollY, devicePixelRatio, document.documentElement.scrollHeight, JSON.stringify([...document.querySelectorAll('h3')].map((h) => { const r = h.getBoundingClientRect(); return [r.x, r.y + scrollY]; }))]));
+        return fs.writeFileSync(file, await page.screenshot({ fullPage: true, clip: box, animations: 'disabled' }));
+      }
       return fs.writeFileSync(file, await page.screenshot({ fullPage: true }));
     };
     let status = 'ok';
@@ -76,11 +93,15 @@ try {
       await m.goto(`http://127.0.0.1:${MOCK_PORT}/index.html?role=${role}&theme=${theme}&lang=pl&sc=${e.mock.sc ?? 'std'}${e.mock.q ?? ''}${e.mock.hash ?? '#bench'}`);
       await m.addStyleTag({ content: '.mp{display:none!important}' + (e.mockCss ?? '') }); // mockCss: removes mock-only demo elements (display:none, so layout matches the app)
       await m.waitForTimeout(1800);
-      if (e.mock.sim) await m.evaluate((s) => window.__sim(s), e.mock.sim);
+      if (e.mock.sim) {
+        await m.waitForFunction(() => typeof window.__sim === 'function', null, { timeout: 30000 }); // the mock mounts late on a busy machine
+        await m.evaluate((s) => window.__sim(s), e.mock.sim);
+      }
       if (e.mock.steps) await e.mock.steps(m, role);
       await m.waitForTimeout(1200);
+      if (e.css) await m.addStyleTag({ content: e.css }); // css: normalisation applied to BOTH sides (e.g. the outer page padding the shell owns)
       await mask(m, e.mask, role);
-      await shoot(m, path.join(dir, 'mock.png'));
+      await shoot(m, path.join(dir, 'mock.png'), 'mock');
       await mc.close();
       // app
       const ac = await browser.newContext(ctxOpts);
@@ -92,8 +113,9 @@ try {
       if (e.app.steps) await e.app.steps(p, role);
       await settle(p);
       if (arg('break-css')) await p.addStyleTag({ content: arg('break-css') }); // self-test: a deliberate regression must show up red
+      if (e.css) await p.addStyleTag({ content: e.css });
       await mask(p, e.mask, role);
-      await shoot(p, path.join(dir, 'app.png'));
+      await shoot(p, path.join(dir, 'app.png'), 'app');
       await ac.close();
       const d = diffPngs(fs.readFileSync(path.join(dir, 'mock.png')), fs.readFileSync(path.join(dir, 'app.png')));
       fs.writeFileSync(path.join(dir, 'diff.png'), d.png);

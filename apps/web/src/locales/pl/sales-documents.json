@@ -372,6 +372,7 @@
       "issueCorrection": "Wystaw korektę",
       "issueElsewhere": "Wystaw w innym połączeniu",
       "issueNow": "Wystaw teraz",
+      "issueNowInvoice": "Wystaw fakturę teraz",
       "more": "Więcej akcji",
       "openConnection": "Otwórz ustawienia połączenia",
       "openOnline": "Otwórz online",
@@ -381,7 +382,8 @@
       "resendKsef": "Wyślij ponownie do {registry}",
       "retry": "Spróbuj ponownie",
       "setUpChoice": "Ustaw wybór dokumentu",
-      "view": "Pobierz PDF"
+      "view": "Pobierz PDF",
+      "viewReceipt": "Otwórz podgląd"
     },
     "bench": {
       "batchState": "Dokument przyjdzie z następną partią.",
@@ -456,6 +458,7 @@
       "callout": {
         "batch": "Ten sklep wystawia dokumenty partią, według harmonogramu połączenia. To zamówienie jest w kolejce.",
         "blockedBody": "Pozycja w tym zamówieniu nie ma stawki VAT w katalogu sklepu. System jej nie zgaduje, więc dokument czeka.",
+        "blockedBodyNamed": "„{product}” nie ma stawki VAT w katalogu sklepu. System jej nie zgaduje, więc dokument czeka.",
         "blockedTitle": "Brak stawki VAT",
         "doubtInvoice": "Faktura mogła powstać. Sprawdź u dostawcy, zanim wystawisz drugą, żeby nie było dwóch dokumentów.",
         "doubtReceipt": "Paragon mógł powstać. Sprawdź u dostawcy, zanim zarejestrujesz drugi, żeby nie było dwóch dokumentów.",
@@ -481,6 +484,7 @@
         "afterKsef": "wyślemy po przyjęciu w {registry}",
         "directKsef": "prosto do {registry}",
         "emailed": "wysłano e-mailem",
+        "emailedReceiptLink": "link do e-paragonu w e-mailu, {time}",
         "heldKsef": "wstrzymane, dopóki {registry} nie przyjmie faktury",
         "issuedBy": "Wystawia",
         "issuedInvoice": "Wystawiona",

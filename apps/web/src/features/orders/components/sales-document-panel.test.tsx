@@ -287,17 +287,10 @@ describe('SalesDocumentPanel — "Why this kind?" (#3186)', () => {
 
     await screen.findByText('1/2026/08/14');
 
-    const summary = screen.getByText('Why this kind?');
-    // Native <details>: closed-by-default is the `open` attribute's absence,
-    // not the content leaving the DOM (its content stays in the tree either
-    // way — only its rendering is gated by the browser's UA stylesheet).
-    expect(summary.closest('details')).not.toHaveAttribute('open');
-
-    const user = userEvent.setup();
-    await user.click(summary);
-    expect(summary.closest('details')).toHaveAttribute('open');
-
-    const sentence = screen.getByTestId('sales-document-matched-rule');
+    // The card's "why" row names the rule; the full sentence is its hover title.
+    const row = screen.getByTestId('sales-document-matched-rule');
+    expect(row.textContent).toMatch(/^rule “.*→ receipt”$/i);
+    const sentence = { textContent: row.getAttribute('title') ?? '' };
     expect(sentence.textContent).toMatch(/Matched the PL rule/i);
     expect(sentence.textContent).toMatch(/has a tax ID/i);
     expect(sentence.textContent).toMatch(/fiscal receipt/i);
@@ -402,7 +395,7 @@ describe('SalesDocumentPanel — state 3: register-receipt blocked by an existin
     expect(screen.queryByRole('button', { name: 'Register receipt' })).toBeNull();
   });
 
-  it('keeps the issuing connection and the one-document rule in the bottom disclosure, with no box (#3766)', async () => {
+  it('shows no settled routing disclosure under an issued invoice; the card\'s why row carries it', async () => {
     const { container } = renderWithProviders(<SalesDocumentPanel order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection, fiscalConnection]) },
@@ -413,11 +406,7 @@ describe('SalesDocumentPanel — state 3: register-receipt blocked by an existin
     expect(await screen.findByText('FV/2026/06/001')).toBeInTheDocument();
 
     expect(container.querySelector('.invoice-connection-lock')).toBeNull();
-    const disclosure = screen.getByTestId('invoice-why-this-document');
-    expect(disclosure).toHaveTextContent(/Issued by Subiekt GT\./);
-    expect(disclosure).toHaveTextContent(/One sale gets one document/);
-    const slot = disclosure.closest('.doc-slot');
-    expect(slot?.lastElementChild).toBe(disclosure);
+    expect(screen.queryByTestId('invoice-why-this-document')).toBeNull();
   });
 
   it('does NOT block when the existing invoice is a retryable rejected failure', async () => {
@@ -1178,7 +1167,7 @@ describe('SalesDocumentPanel — asynchronous registration (#2527)', () => {
     });
 
     expect(
-      await screen.findByText(/Registering with the provider/),
+      await screen.findByText(/going to the online till/),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Register receipt' })).toBeNull();
   });
@@ -1286,7 +1275,7 @@ describe('SalesDocumentPanel — header agrees with body (#2527)', () => {
       ...adminSession,
     });
 
-    expect(await screen.findByText(/Registering with the provider/)).toBeInTheDocument();
+    expect(await screen.findByText(/going to the online till/)).toBeInTheDocument();
   });
 
   it('should still report a request that stopped before any record existed', async () => {

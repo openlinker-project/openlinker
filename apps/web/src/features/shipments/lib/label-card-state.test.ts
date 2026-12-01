@@ -168,8 +168,8 @@ describe('resolveLabelCardState', () => {
       expect(bench({ status: 'generated' }).actions.map((a) => a.id)).toEqual(['print', 'changeSize']);
     });
 
-    it('should drop change size once the box is closed and for a viewer', () => {
-      expect(bench({ status: 'generated', closed: true }).actions.map((a) => a.id)).toEqual(['print']);
+    it('should keep change size on a closed box and drop it for a viewer', () => {
+      expect(bench({ status: 'generated', closed: true }).actions.map((a) => a.id)).toEqual(['print', 'changeSize']);
       expect(bench({ status: 'generated', role: 'viewer' }).actions.map((a) => a.id)).toEqual(['print']);
     });
 

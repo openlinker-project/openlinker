@@ -7,7 +7,7 @@ import { hr, tomorrow } from '../fixtures/mock-data.mjs';
 import { NAMES } from '../fixtures/roles.mjs';
 
 export const ROLES3 = ['packer', 'operator', 'admin'];
-const openRow = (text = 'Słuchawki XYZ') => async (p) => {
+export const openRow = (text = 'Słuchawki XYZ') => async (p) => {
   await p.locator(`text=${text}`).first().click({ force: true, timeout: 5000 });
   await p.evaluate(() => document.activeElement?.blur()); // the clicked row keeps a focus ring the mock never has
   await p.mouse.move(700, 800); // a leftover hover would show the row menu, which the mock never shows
@@ -40,7 +40,7 @@ const SC = {
 };
 
 // ---- closed box (std, the last scan came in): every line verified, closed, connections answered.
-const closedP = (extra = {}) => ({ lines: std(full(['none'])).map((l) => toLine(l)), closedAt: hr(14, 2), packedByUserId: 'u1', packedByName: 'Tomasz N.', channels: [{ connectionId: 'c-allegro', role: 'source', state: 'ok', at: hr(14, 2) }, { connectionId: 'c-shop', role: 'mirror', state: 'ok', at: hr(14, 2) }], ...extra });
+export const closedP = (extra = {}) => ({ lines: std(full(['none'])).map((l) => toLine(l)), closedAt: hr(14, 2), packedByUserId: 'u1', packedByName: 'Tomasz N.', channels: [{ connectionId: 'c-allegro', role: 'source', state: 'ok', at: hr(14, 2) }, { connectionId: 'c-shop', role: 'mirror', state: 'ok', at: hr(14, 2) }], ...extra });
 const closeMock = async (m) => { await m.waitForTimeout(500); await m.evaluate(() => window.__sim({ close: true })); await m.waitForTimeout(2600); };
 const policy = (o = {}) => ({ doneCheck: 'printed', afterDone: 'stay', shelf: 'hold', labelAtAcceptance: true, ...o });
 const CO = (o) => ({ labelWhen: 'accept', doneCheck: 'printed', afterDone: 'stay', shelf: 'hold', ...o });
@@ -51,7 +51,7 @@ const panel = async (m, name) => {
 };
 
 // ---- scan answers: the scan is typed fast on both sides; the app's writes answer from a small state machine.
-const liveScene = (r) => {
+export const liveScene = (r) => {
   const f = scene(r);
   const lines = f['/bench/work/1/parcel'].lines.map((l) => ({ ...l }));
   const parcel = () => ({ ...f['/bench/work/1/parcel'], lines: lines.map((l) => ({ ...l })) });
@@ -69,7 +69,7 @@ const scanBoth = (codes, gap = 0) => ({
   mock: async (m) => { for (const c of codes) { await m.keyboard.type(c, { delay: 0 }); await m.keyboard.press('Enter'); if (gap) await m.waitForTimeout(gap); } await m.waitForTimeout(900); },
   app: async (p) => { await openRow()(p); for (const c of codes) { await p.keyboard.type(c, { delay: 0 }); await p.keyboard.press('Enter'); if (gap) await p.waitForTimeout(gap); } await p.waitForTimeout(900); },
 });
-const SCANS = { good: ['5901234567890'], twoFast: ['5901234567890', '5901234567890'], wrong: ['5907700112233'], over: ['5909876543210'], orderNo: ['123456788'], waybill: ['602200000000027'] };
+export const SCANS = { good: ['5901234567890'], twoFast: ['5901234567890', '5901234567890'], wrong: ['5907700112233'], over: ['5909876543210'], orderNo: ['123456788'], waybill: ['602200000000027'] };
 
 // ---- std flow: the closed box and what the packer does with it. The app's writes answer from small state machines.
 const nextParcel = (r) => scene(r, { id: '2', p: { orderReference: '123456788', buyerName: 'Anna Nowak', dispatchByAt: hr(14, 40), channel: CHN.erli,
