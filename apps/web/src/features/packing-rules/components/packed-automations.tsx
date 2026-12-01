@@ -18,7 +18,14 @@ import { Link } from 'react-router-dom';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { AccessGate } from '../../../shared/ui/access-gate';
 import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
-import { AutomationStepChain, hasLabelClash, useAutomationRulesQuery } from '../../automation';
+import {
+  AutomationStepChain,
+  hasLabelClash,
+  readRuleSteps,
+  useAutomationConnectionLookup,
+  useAutomationRulesQuery,
+  useAutomationVocabularyQuery,
+} from '../../automation';
 import { readAutoDispatch } from '../../oms-onboarding';
 import { PackingGlyph } from './packing-rules-icons';
 import type { PackingRulesContext } from './packing-rules';
@@ -39,16 +46,20 @@ function Shell({ children }: { children: ReactNode }): ReactElement {
 function PackedList({ context }: { context: PackingRulesContext }): ReactElement {
   const copy = useMessages('packing-rules').packed;
   const query = useAutomationRulesQuery('order.packed');
+  // The same chain the automations page draws: it needs the vocabulary to know
+  // which steps work, and the connections list to name a carrier.
+  const vocabularyQuery = useAutomationVocabularyQuery();
+  const { connectionName } = useAutomationConnectionLookup();
   const autoDispatchOn = readAutoDispatch(context.connection.config)?.enabled === true;
 
-  if (query.isLoading) {
+  if (query.isLoading || vocabularyQuery.isLoading) {
     return (
       <Shell>
         <LoadingState title={copy.loadingTitle} message="" />
       </Shell>
     );
   }
-  if (query.error) {
+  if (query.error || vocabularyQuery.error) {
     return (
       <Shell>
         <ErrorState title={copy.errorMessage} message="" />
@@ -59,7 +70,7 @@ function PackedList({ context }: { context: PackingRulesContext }): ReactElement
   const rules = query.data?.items ?? [];
   const clash = rules.find((rule) =>
     hasLabelClash(
-      { trigger: rule.trigger, isActive: rule.isActive, actions: rule.actionAvailability.map((entry) => entry.action) },
+      { trigger: rule.trigger, isActive: rule.isActive, actions: readRuleSteps(rule.actions).map((step) => step.action) },
       autoDispatchOn
     )
   );
@@ -77,7 +88,11 @@ function PackedList({ context }: { context: PackingRulesContext }): ReactElement
               />
               <span>
                 <b>{rule.name}</b>
-                <AutomationStepChain steps={rule.actionAvailability} />
+                <AutomationStepChain
+                  steps={readRuleSteps(rule.actions)}
+                  vocabulary={vocabularyQuery.data}
+                  connectionName={connectionName}
+                />
               </span>
             </li>
           ))}

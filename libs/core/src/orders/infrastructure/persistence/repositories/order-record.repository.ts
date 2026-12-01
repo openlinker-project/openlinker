@@ -315,6 +315,21 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
    * Batch-find by internal order ID (#1995) — single `IN (...)` query, no
    * pagination. Ids with no matching row are simply absent from the result.
    */
+  async findInternalIdsByOrderNumber(orderNumber: string, limit: number): Promise<string[]> {
+    const normalized = normalizeOrderSearchText(orderNumber);
+    if (normalized.length === 0) return [];
+    const rows = await this.repository
+      .createQueryBuilder('rec')
+      .select('rec."internalOrderId"', 'internalOrderId')
+      .where('rec."searchText" LIKE :pattern ESCAPE \'\\\'', {
+        pattern: `%${OrderRecordRepository.escapeLikePattern(normalized)}%`,
+      })
+      .andWhere(`rec."orderSnapshot"->>'orderNumber' = :orderNumber`, { orderNumber })
+      .limit(limit)
+      .getRawMany<{ internalOrderId: string }>();
+    return rows.map((row) => row.internalOrderId);
+  }
+
   async findByIds(internalOrderIds: string[]): Promise<OrderRecord[]> {
     if (internalOrderIds.length === 0) {
       return [];

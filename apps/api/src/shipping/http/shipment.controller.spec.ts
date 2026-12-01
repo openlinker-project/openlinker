@@ -139,6 +139,7 @@ describe('ShipmentController', () => {
       findMany: jest.fn(),
       // Default: batch order lookup resolves nothing → context degrades to null.
       findByIds: jest.fn().mockResolvedValue([]),
+      findInternalIdsByOrderNumber: jest.fn(),
       updateFulfillmentState: jest.fn(),
       markItemResolutionFailure: jest.fn(),
       getFailedSyncValueSummary: jest.fn(),

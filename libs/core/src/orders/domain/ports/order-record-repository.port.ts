@@ -119,6 +119,15 @@ export interface OrderRecordRepositoryPort {
   findByIds(internalOrderIds: string[]): Promise<OrderRecord[]>;
 
   /**
+   * Internal ids of the orders whose source order number is EXACTLY `orderNumber`
+   * (#4416). The same number can exist on more than one connection, so this
+   * answers a list. A trigram prefilter on `searchText` narrows the scan and the
+   * snapshot value is then compared exactly, so a longer number that merely
+   * contains the term never matches. Capped; blank input answers `[]`.
+   */
+  findInternalIdsByOrderNumber(orderNumber: string, limit: number): Promise<string[]>;
+
+  /**
    * Batch earliest-order-date lookup by source connection (#2083).
    *
    * `MIN(COALESCE(placedAt, createdAt))` per `sourceConnectionId`, in one

@@ -1,5 +1,5 @@
 /**
- * Suggestion card tests (#2364, spec §5.1)
+ * Suggestion card tests (#4398)
  */
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -8,53 +8,32 @@ import { renderWithProviders } from '../../../test/test-utils';
 import { AutomationSuggestionCard } from './automation-suggestion-card';
 
 describe('AutomationSuggestionCard', () => {
-  it('should render the §5.1 copy verbatim', () => {
-    renderWithProviders(
-      <AutomationSuggestionCard onSetUp={vi.fn()} onStartFromScratch={vi.fn()} />,
-    );
+  it('should offer exactly one rule as a sentence', () => {
+    renderWithProviders(<AutomationSuggestionCard onSetUp={vi.fn()} onStartFromScratch={vi.fn()} />);
 
-    expect(screen.getByText('You have no automations yet.')).toBeInTheDocument();
-    expect(screen.getByText('Most sellers start with this one:')).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        'When an order is marked packed → buy the shipping label → tell the marketplace.',
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        'One click at the packing bench instead of three, and the marketplace hears about it straight away.',
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it('should offer exactly one suggestion, deliberately', () => {
-    renderWithProviders(
-      <AutomationSuggestionCard onSetUp={vi.fn()} onStartFromScratch={vi.fn()} />,
-    );
-    // A menu of starting points is a second index, which is what this card
-    // exists to avoid being.
+    expect(screen.getByText('Start with one rule')).toBeInTheDocument();
+    expect(screen.getByText('When an order is marked as packed')).toBeInTheDocument();
+    expect(screen.getByText('tell the marketplace')).toBeInTheDocument();
     expect(screen.getAllByRole('button')).toHaveLength(2);
   });
 
-  it('should state that opening the page creates nothing', () => {
-    renderWithProviders(
-      <AutomationSuggestionCard onSetUp={vi.fn()} onStartFromScratch={vi.fn()} />,
-    );
-    expect(screen.getByText(/Nothing is created by opening this page/)).toBeInTheDocument();
-  });
-
-  it('should route both actions without creating a rule', async () => {
-    const user = userEvent.setup();
+  it('should route both buttons to their handlers', async () => {
     const onSetUp = vi.fn();
     const onStartFromScratch = vi.fn();
     renderWithProviders(
       <AutomationSuggestionCard onSetUp={onSetUp} onStartFromScratch={onStartFromScratch} />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Set this up' }));
-    expect(onSetUp).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Set it up' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Start from scratch' }));
 
-    await user.click(screen.getByRole('button', { name: 'Start from scratch' }));
+    expect(onSetUp).toHaveBeenCalledTimes(1);
     expect(onStartFromScratch).toHaveBeenCalledTimes(1);
+  });
+
+  it('should show no buttons to a session that cannot write', () => {
+    renderWithProviders(<AutomationSuggestionCard />);
+
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });

@@ -16,7 +16,10 @@ function rule(over: Record<string, unknown> = {}): Record<string, unknown> {
     trigger: 'order.packed',
     triggerConfig: {},
     conditions: [],
-    actions: [{ kind: 'dispatch-shipment' }, { kind: 'relay-status-to-source' }],
+    actions: [
+      { action: 'dispatch-shipment', carrierId: 'c-inpost', serviceId: null, packagePresetId: null, cashOnDelivery: false },
+      { action: 'relay-status-to-source' },
+    ],
     definitionHash: 'h',
     isActive: true,
     effectiveFrom: '2026-01-01T00:00:00Z',
@@ -46,7 +49,26 @@ function setup(rules: unknown[], autoDispatchOn: boolean, permissions?: string[]
   } as unknown as Connection;
   const apiClient = createMockApiClient();
   const list = vi.fn().mockResolvedValue({ items: rules, droppedCount: 0 });
-  (apiClient as unknown as { automations: { listByTrigger: unknown } }).automations = { listByTrigger: list };
+  const getVocabulary = vi.fn().mockResolvedValue({
+    triggers: [],
+    actions: [
+      { action: 'dispatch-shipment', availability: 'unavailable', reason: 'Not built yet.', irreversible: true },
+      { action: 'relay-status-to-source', availability: 'available', reason: null, irreversible: false },
+    ],
+    conditionFields: [],
+    amountOps: [],
+    holdReasons: [],
+    stepBounds: { min: 1, max: 3 },
+    runOutcomes: [],
+    stepStatuses: [],
+    nonFiringReasons: [],
+    conditionOutcomes: [],
+    stepReasonCodes: [],
+  });
+  (apiClient as unknown as { automations: { listByTrigger: unknown; getVocabulary: unknown } }).automations = {
+    listByTrigger: list,
+    getVocabulary,
+  };
   const context: PackingRulesContext = { connection, disabled: false, disabledTitle: undefined, onSaved: vi.fn() };
   renderWithProviders(<PackedAutomations context={context} />, {
     apiClient,
@@ -73,6 +95,17 @@ describe('PackedAutomations', () => {
     expect(await screen.findByText('Packed: label and marketplace')).toBeInTheDocument();
     expect(list).toHaveBeenCalledTimes(1);
     expect(list).toHaveBeenCalledWith('order.packed');
+  });
+
+  it('should draw the same chain as the automations page, with the dead step struck and the next one dimmed', async () => {
+    setup([rule()], false);
+
+    await screen.findByText('Packed: label and marketplace');
+    const [first, second] = await screen.findAllByRole('listitem').then((items) =>
+      items.filter((item) => item.classList.contains('auto-chain__s'))
+    );
+    expect(first).toHaveClass('is-off');
+    expect(second).toHaveClass('is-never');
   });
 
   it('should say nothing happens when there is no rule', async () => {

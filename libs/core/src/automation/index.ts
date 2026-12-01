@@ -30,6 +30,7 @@
  */
 export * from './domain/types/automation-trigger.types';
 export * from './domain/types/automation-trigger-config.types';
+export * from './domain/types/automation-trigger-emission.types';
 export * from './domain/types/automation-condition.types';
 export * from './domain/types/automation-action.types';
 export * from './domain/types/automation-definition-hash.types';

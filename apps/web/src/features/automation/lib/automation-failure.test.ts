@@ -41,6 +41,8 @@ function run(overrides: Partial<AutomationRun> = {}): AutomationRun {
     dismissedByUserId: null,
     retryOfRunId: null,
     supersededByRetry: false,
+    blockedBy: null,
+    subjectReference: null,
     ...overrides,
   };
 }
@@ -124,13 +126,10 @@ describe('retryRefusalCopy', () => {
     expect(copy).not.toBe('superseded');
   });
 
-  it('should tell an exhausted chain to fix the cause, not to try again (#2666)', () => {
+  it('should tell an exhausted chain that the retries are used and it is now by hand (#2666, #4406)', () => {
     const copy = retryRefusalCopy('retry-exhausted') ?? '';
     expect(copy).not.toBe('retry-exhausted');
-    // Not a system fault and not the operator's mistake — it names the two
-    // remaining moves instead.
-    expect(copy.toLowerCase()).toContain('fix');
-    expect(copy.toLowerCase()).toContain('dismiss');
+    expect(copy).toBe('All 3 retries are used. Handle it by hand.');
   });
 
   it('should render an unrecognised code as itself', () => {

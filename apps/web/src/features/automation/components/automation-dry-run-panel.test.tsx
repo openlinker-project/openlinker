@@ -38,7 +38,10 @@ const RESULT: AutomationDryRunResult = {
       ],
       retroactivityFloorWaived: false,
       blockedBy: null,
-      stepAvailability: [],
+      stepAvailability: [
+        { action: 'dispatch-shipment', availability: 'unavailable', reason: null },
+        { action: 'send-email', availability: 'available', reason: null },
+      ],
     },
   ],
 };
@@ -58,6 +61,9 @@ function render(overrides: Partial<Parameters<typeof AutomationDryRunPanel>[0]> 
       isRunning={false}
       result={RESULT}
       error={null}
+      needsTest={false}
+      editing={false}
+      gate="not-required"
       {...overrides}
     />,
     { apiClient },
@@ -65,41 +71,29 @@ function render(overrides: Partial<Parameters<typeof AutomationDryRunPanel>[0]> 
 }
 
 describe('AutomationDryRunPanel', () => {
-  it('should affirm a rule that would genuinely have run', () => {
+  it('should affirm a rule that would genuinely run', () => {
     render();
-    expect(screen.getAllByText('This rule would have run').length).toBeGreaterThan(0);
+    expect(screen.getByText('This rule would run')).toBeInTheDocument();
   });
 
-  it('should NOT affirm when the retroactivity floor was waived', () => {
-    // The dry run waives the floor the real path enforces. An affirmative
-    // headline with the waiver as fine print states the opposite of the truth.
+  it('should NOT affirm when the retroactivity floor was waived, and say why for a new rule', () => {
+    render({ result: { ...RESULT, verdicts: [{ ...RESULT.verdicts[0], retroactivityFloorWaived: true }] } });
+
+    expect(screen.getByText('This rule matches but would not run')).toBeInTheDocument();
+    expect(screen.queryByText('This rule would run')).toBeNull();
+    expect(screen.getByText(/the rule does not exist yet, so every order is older than it/)).toBeInTheDocument();
+  });
+
+  it('should give the older-order reason for an edited rule', () => {
     render({
-      result: {
-        ...RESULT,
-        verdicts: [{ ...RESULT.verdicts[0], retroactivityFloorWaived: true }],
-      },
+      editing: true,
+      result: { ...RESULT, verdicts: [{ ...RESULT.verdicts[0], retroactivityFloorWaived: true }] },
     });
 
-    expect(screen.getByText('This rule matches, but would not have run')).toBeInTheDocument();
-    expect(screen.queryByText('This rule would have run')).toBeNull();
-    expect(screen.getByText(/this order is older than the rule/)).toBeInTheDocument();
+    expect(screen.getByText(/the order is older than the rule/)).toBeInTheDocument();
   });
 
-  it('should render every condition trace with its outcome, labelled not paraphrased', () => {
-    render();
-    expect(screen.getByText('Matched')).toBeInTheDocument();
-    // `currency-mismatch` is not `false` — it may be a rule the operator keeps.
-    expect(screen.getByText('Different currency')).toBeInTheDocument();
-  });
-
-  it('should show the source connection, which a sourceConnection condition is about', async () => {
-    // Omitting it would show a "Not matched" trace while withholding the fact
-    // that explains it. Resolved to a name via the batched connections read.
-    render();
-    expect(await screen.findByText('Allegro PL')).toBeInTheDocument();
-  });
-
-  it('should name the other rule and the colliding actions on a collision', () => {
+  it('should read an inactive rule whose conditions all hold as matching but not running', () => {
     render({
       result: {
         ...RESULT,
@@ -107,42 +101,84 @@ describe('AutomationDryRunPanel', () => {
           {
             ...RESULT.verdicts[0],
             wouldFire: false,
-            blockedBy: { collidingRuleIds: ['draft', 'rule-2'], actions: ['dispatch-shipment'] },
+            nonFiringReason: 'rule-inactive',
+            conditionTraces: [RESULT.verdicts[0].conditionTraces[0]],
           },
         ],
       },
     });
 
-    expect(screen.getByText('rule-2')).toBeInTheDocument();
-    expect(screen.getByText('dispatch-shipment')).toBeInTheDocument();
+    expect(screen.getByText('This rule matches but would not run')).toBeInTheDocument();
+    expect(screen.getByText('Why: the rule is switched off.')).toBeInTheDocument();
   });
 
-  it('should say a result is stale rather than leave it standing as current', () => {
-    render({ isStale: true });
-    expect(
-      screen.getByText(/the result below describes the previous version/),
-    ).toBeInTheDocument();
+  it('should render each condition with its verdict, currency mismatch included', () => {
+    render();
+    expect(screen.getByText('Met')).toBeInTheDocument();
+    expect(screen.getByText('Another currency')).toBeInTheDocument();
+  });
+
+  it('should list steps as ready, not working, or never reached', () => {
+    render({
+      result: {
+        ...RESULT,
+        verdicts: [
+          {
+            ...RESULT.verdicts[0],
+            stepAvailability: [
+              { action: 'dispatch-shipment', availability: 'unavailable', reason: null },
+              { action: 'send-email', availability: 'available', reason: null },
+            ],
+          },
+        ],
+      },
+    });
+
+    expect(screen.getByText('not working yet')).toBeInTheDocument();
+    expect(screen.getByText('never reached')).toBeInTheDocument();
+  });
+
+  it('should list only active other rules and call a colliding one out', () => {
+    const sibling = { ...RESULT.verdicts[0], isSubject: false, isActive: true, conditionTraces: [], stepAvailability: [] };
+    render({
+      result: {
+        ...RESULT,
+        verdicts: [
+          RESULT.verdicts[0],
+          { ...sibling, ruleId: 'a', ruleName: 'Blocks us', blockedBy: { collidingRuleIds: ['a'], actions: ['x'] } },
+          { ...sibling, ruleId: 'b', ruleName: 'Switched off', isActive: false },
+        ],
+      },
+    });
+
+    expect(screen.getByText('Blocks us')).toBeInTheDocument();
+    expect(screen.getByText('would block each other')).toBeInTheDocument();
+    expect(screen.queryByText('Switched off')).toBeNull();
+  });
+
+  it('should show the hold-reason note only while that condition reads unknown', () => {
+    const traces = [{ field: 'holdReason', condition: { field: 'holdReason', op: 'eq', value: 'operator' }, outcome: 'unknown' as const }];
+    render({ result: { ...RESULT, verdicts: [{ ...RESULT.verdicts[0], conditionTraces: traces }] } });
+    expect(screen.getByText(/does not read the hold reason from the order yet/)).toBeInTheDocument();
+  });
+
+  it('should show the source connection among the facts', async () => {
+    render();
+    expect(await screen.findByText('Allegro PL')).toBeInTheDocument();
+  });
+
+  it('should say a result is stale and badge it', () => {
+    render({ isStale: true, gate: 'stale' });
+    expect(screen.getByText('Changed after the test')).toBeInTheDocument();
   });
 
   it('should render a refusal instead of an empty verdict list', () => {
-    // "This rule matches nothing" and "we never evaluated it" are different
-    // claims, and only one of them is true.
     render({ result: null, error: new Error('Step 1 is malformed.') });
-
-    expect(screen.getByText('The test did not run')).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        'Nothing was evaluated, so this says nothing about whether the rule would match.',
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/The test did not run/)).toBeInTheDocument();
   });
 
-  it('should say there are no orders to test against rather than look broken', async () => {
-    render({ result: null });
-    expect(
-      await screen.findByText(
-        'No orders in the last 30 days, so there is nothing to test against yet.',
-      ),
-    ).toBeInTheDocument();
+  it('should use the paid-step intro only when a test is required', () => {
+    render({ needsTest: true });
+    expect(screen.getByText(/saves only after a test/)).toBeInTheDocument();
   });
 });

@@ -1,178 +1,261 @@
 /**
- * Automations index (#2364, spec §5.1)
+ * Automations index (#4397, #4398)
  *
- * The eight triggers, the first-run suggestion, and an honest statement of what
- * automation steps can do in this build.
+ * Every rule on one page, under the event that starts it, read from ONE rules
+ * request. Events with no rule follow as a list, and an aside states what each
+ * step can do today.
  *
- * ## Four async branches, and why the order matters
+ * ## States, and why each says only what is known
  *
- * The vocabulary and the summary are two reads, and conflating their failures
- * makes false claims. A failed VOCABULARY read routes the whole page to its
- * error branch rather than rendering an empty availability panel — an empty
- * panel reads as "this build ships no automation steps", which is a claim, not
- * a gap, and it is the opposite of the truth. A failed SUMMARY read is likewise
- * an error, never an empty index: eight rows reading `No rules` would tell an
- * operator their automations had vanished.
+ * A failed vocabulary or rules read is the page's error note, never an empty
+ * index: an empty index would claim the operator's automations vanished. An
+ * unreadable envelope likewise (zero rules AND zero drops reads as "none").
+ * Rows the server sent that this build could not read are counted and warned
+ * about, since they keep running. The first-visit card appears only once the
+ * read has settled and found no rule at all. A failed attention-count read
+ * hides the banner and nothing else.
  *
- * The suggestion card waits for the summary to SETTLE. Rendering it while the
- * counts are loading would flash "You have no automations yet." at an operator
- * who has ten, then swap it away — two contradictory claims in one second, the
- * defect the returns list documents at length.
+ * Packer and viewer never reach the queries: the gate sits above them.
  *
  * @module apps/web/src/pages/automations
  */
-import { useMemo, type ReactElement } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { Button } from '../../shared/ui/button';
-import { Alert } from '../../shared/ui/alert';
-import { ErrorState, LoadingState } from '../../shared/ui/feedback-state';
+import { useState, type ReactElement } from 'react';
+import { Link } from 'react-router-dom';
+import { AccessGate } from '../../shared/ui/access-gate';
 import { useMessages, usePlural } from '../../shared/i18n';
+import { useWriteAccess } from '../../shared/auth/use-permission';
+import { Button } from '../../shared/ui/button';
+import { ReadOnlyLock } from '../../shared/ui/read-only-lock';
+import { useDemoMode } from '../../features/system/hooks/use-demo-mode';
+import { navDemoRestrictedMessage } from '../../shared/config/demo-mode';
 import {
+  AutoIcon,
   AutomationActionAvailabilityPanel,
+  AutomationComposerDialog,
+  AutomationEventGroup,
+  AutomationNote,
+  AutomationPageHead,
+  AutomationOtherEvents,
+  AutomationRuleCard,
   AutomationSuggestionCard,
-  AutomationTriggerIndex,
-  buildTriggerRows,
-  useAutomationSummaryQuery,
+  groupRulesByTrigger,
+  useAllAutomationRulesQuery,
+  useAutomationAttentionCountQuery,
+  useAutomationConnectionLookup,
+  useAutomationRuleActions,
   useAutomationVocabularyQuery,
+  type AutomationRule,
+  type AutomationTrigger,
 } from '../../features/automation';
-import { describeApiError } from '../../shared/api/describe-api-error';
 
-/**
- * The trigger the §5.1 suggestion is built on (T5 → A2 → A3).
- *
- * The composer (#2365) reads `compose=suggested` to pre-fill; nothing is
- * created by navigating, which is what makes the card a suggestion rather than
- * a rule that exists before the operator saved it.
- */
-const SUGGESTED_TRIGGER = 'order.packed';
+/** The trigger "New automation" and the first-visit suggestion start on. */
+const DEFAULT_TRIGGER: AutomationTrigger = 'order.packed';
 
 export function AutomationsPage(): ReactElement {
+  const copy = useMessages('automation').access;
+  return (
+    <AccessGate
+      require="automations:read"
+      fallback={
+        <section className="page-section page-layout">
+          <div className="auto-deny">
+            <AutoIcon.Lock size={20} />
+            <h1>{copy.deniedTitle}</h1>
+            <p>{copy.deniedBody}</p>
+          </div>
+        </section>
+      }
+    >
+      <AutomationsIndex />
+    </AccessGate>
+  );
+}
+
+function AutomationsIndex(): ReactElement {
   const messages = useMessages('automation');
   const pageCopy = messages.page;
-  const errorCopy = messages.errors;
   const plural = usePlural();
-  const navigate = useNavigate();
+  const demoMode = useDemoMode();
+  const write = useWriteAccess('automations:write', demoMode);
   const vocabularyQuery = useAutomationVocabularyQuery();
-  const summaryQuery = useAutomationSummaryQuery();
+  const rulesQuery = useAllAutomationRulesQuery();
+  const attentionQuery = useAutomationAttentionCountQuery();
+  const lookup = useAutomationConnectionLookup();
+  const actions = useAutomationRuleActions();
+  const [composer, setComposer] = useState<{
+    trigger: AutomationTrigger;
+    suggested: boolean;
+    rule?: AutomationRule;
+    duplicateOf?: AutomationRule;
+  } | null>(null);
 
-  const rows = useMemo(
-    () => buildTriggerRows(summaryQuery.data?.items ?? [], vocabularyQuery.data),
-    [summaryQuery.data, vocabularyQuery.data],
-  );
+  const attention = attentionQuery.data ?? 0;
+  const vocabulary = vocabularyQuery.data;
+  const lockProps = {
+    readOnlyLocked: write.demoReadOnly,
+    readOnlyMessage: navDemoRestrictedMessage(),
+  };
 
   const header = (
-    <>
-      <Button tone="secondary" onClick={() => void navigate('/automations/activity')}>
+    <span className="auto-page__acts">
+      <Link className="button auto-btn auto-btn--quiet" to="/automations/activity">
+        <AutoIcon.Clock size={15} />
         {pageCopy.runLogAction}
-      </Button>
-    </>
+        {attention > 0 ? <span className="auto-count">{attention}</span> : null}
+      </Link>
+      {write.canWrite || write.demoReadOnly ? (
+        <ReadOnlyLock active={write.demoReadOnly} message={navDemoRestrictedMessage()}>
+          <Button
+            className="auto-btn auto-btn--primary"
+            disabled={write.demoReadOnly}
+            onClick={() => setComposer({ trigger: DEFAULT_TRIGGER, suggested: false })}
+          >
+            <AutoIcon.Plus size={16} />
+            {pageCopy.newAutomation}
+          </Button>
+        </ReadOnlyLock>
+      ) : null}
+    </span>
   );
 
-  if (vocabularyQuery.isLoading || summaryQuery.isLoading) {
-    return (
-      <PageLayout
-        eyebrow={pageCopy.eyebrow}
-        title={pageCopy.title}
-        description={pageCopy.description}
-        actions={header}
-      >
-        <LoadingState
-          title={errorCopy.loadingTitle}
-          message={errorCopy.loadingMessage}
+  // `bare` is the loading and error head: title only, since neither the
+  // description's page nor its actions can be vouched for yet.
+  const frame = (body: ReactElement, bare = false): ReactElement => (
+    <section className="page-section page-layout">
+      <div className="auto-page">
+        <AutomationPageHead
+          title={pageCopy.title}
+          description={bare ? undefined : pageCopy.description}
+          actions={bare ? undefined : header}
         />
-      </PageLayout>
+        {body}
+      </div>
+    </section>
+  );
+
+  if (vocabularyQuery.isLoading || rulesQuery.isLoading) {
+    return frame(
+      <div className="auto-skel" aria-busy="true">
+        {[0, 1, 2].map((index) => (
+          <span key={index} className="auto-sk" style={{ height: 96 }} />
+        ))}
+      </div>,
+      true,
     );
   }
 
-  // The vocabulary is checked FIRST and on its own: without it the page cannot
-  // say which steps work, and it must not guess.
-  if (vocabularyQuery.error) {
-    return (
-      <PageLayout
-        eyebrow={pageCopy.eyebrow}
-        title={pageCopy.title}
-        actions={header}
-      >
-        <ErrorState
-          title={errorCopy.vocabularyTitle}
-          message={errorCopy.vocabularyMessage}
-        />
-      </PageLayout>
+  if (vocabularyQuery.error || rulesQuery.error || vocabulary === undefined) {
+    return frame(
+      <AutomationNote tone="err" role="alert" icon={<AutoIcon.Alert size={14} />}>
+        {messages.index.loadError}
+      </AutomationNote>,
+      true,
     );
   }
 
-  if (summaryQuery.error) {
-    return (
-      <PageLayout
-        eyebrow={pageCopy.eyebrow}
-        title={pageCopy.title}
-        actions={header}
-      >
-        <ErrorState
-          title={errorCopy.summaryTitle}
-          message={describeApiError(summaryQuery.error, 'automation')}
-        />
-      </PageLayout>
+  if (rulesQuery.data?.envelopeUnreadable === true) {
+    return frame(
+      <AutomationNote tone="err" role="alert" icon={<AutoIcon.Alert size={14} />}>
+        {messages.errors.unreadableEnvelopeMessage}
+      </AutomationNote>,
     );
   }
 
-  // The envelope itself was unreadable: zero items AND zero drops, which the
-  // `hasNoRules` test below reads as "you have no automations". Showing the
-  // first-run suggestion card there tells an operator with ten rules that they
-  // have none — the same false claim `droppedCount` exists to prevent, arriving
-  // by the one route a row counter cannot see (`returns.schema.ts` precedent).
-  if (summaryQuery.data?.envelopeUnreadable === true) {
-    return (
-      <PageLayout
-        eyebrow={pageCopy.eyebrow}
-        title={pageCopy.title}
-        actions={header}
-      >
-        <ErrorState
-          title={errorCopy.unreadableTitle}
-          message={errorCopy.unreadableEnvelopeMessage}
-        />
-      </PageLayout>
-    );
-  }
+  const rules = rulesQuery.data?.items ?? [];
+  const droppedCount = rulesQuery.data?.droppedCount ?? 0;
+  const { groups, unused } = groupRulesByTrigger(rules);
+  const noRules = rules.length === 0 && droppedCount === 0;
 
-  const droppedCount = summaryQuery.data?.droppedCount ?? 0;
-  // Settled, and genuinely zero across every trigger — never merely "the page
-  // has not loaded yet". The card disappears the moment any rule exists and
-  // does not come back after the last one is deleted, because it is derived
-  // from the live counts rather than from a dismissal flag.
-  const hasNoRules = rows.length > 0 && rows.every((row) => row.ruleCount === 0);
-
-  return (
-    <PageLayout
-      eyebrow={pageCopy.eyebrow}
-      title={pageCopy.title}
-      description={pageCopy.description}
-      actions={header}
-    >
-      {hasNoRules ? (
-        <AutomationSuggestionCard
-          onSetUp={() =>
-            void navigate(
-              `/automations/${encodeURIComponent(SUGGESTED_TRIGGER)}?compose=suggested`,
-            )
-          }
-          onStartFromScratch={() =>
-            void navigate(`/automations/${encodeURIComponent(SUGGESTED_TRIGGER)}?compose=new`)
-          }
-        />
-      ) : null}
-
+  return frame(
+    <>
+      {write.canWrite || write.demoReadOnly ? null : (
+        <p className="auto-order-note">
+          <AutoIcon.Lock size={15} />
+          {messages.access.readOnly}
+        </p>
+      )}
       {droppedCount > 0 ? (
-        <Alert tone="warning">{plural(droppedCount, messages.index.droppedRows)}</Alert>
+        <AutomationNote tone="warn" icon={<AutoIcon.Alert size={14} />}>
+          {plural(droppedCount, messages.index.partialRules)}
+        </AutomationNote>
       ) : null}
-
-      <AutomationTriggerIndex rows={rows} />
-
-      {vocabularyQuery.data ? (
-        <AutomationActionAvailabilityPanel actions={vocabularyQuery.data.actions} />
+      {attention > 0 ? (
+        <Link className="auto-attn" to="/automations/activity?attentionOnly=true">
+          <AutoIcon.Alert size={16} />
+          <span>
+            <b>{plural(attention, messages.attention.title)}</b>
+            <small>{messages.attention.hint}</small>
+          </span>
+          <AutoIcon.Chevron size={16} />
+        </Link>
       ) : null}
-    </PageLayout>
+      {actions.dialogs}
+      <div className="auto-page__grid">
+        <div className="auto-page__main">
+          {noRules ? (
+            <AutomationSuggestionCard
+              {...(write.canWrite
+                ? {
+                    onSetUp: () => setComposer({ trigger: DEFAULT_TRIGGER, suggested: true }),
+                    onStartFromScratch: () =>
+                      setComposer({ trigger: DEFAULT_TRIGGER, suggested: false }),
+                  }
+                : {})}
+            />
+          ) : null}
+          {groups.map((group) => (
+            <AutomationEventGroup
+              key={group.trigger}
+              trigger={group.trigger}
+              vocabulary={vocabulary}
+              canWrite={write.canWrite}
+              {...lockProps}
+              onAdd={(trigger) => setComposer({ trigger, suggested: false })}
+            >
+              {group.rules.map((rule) => (
+                <AutomationRuleCard
+                  key={rule.id}
+                  rule={rule}
+                  vocabulary={vocabulary}
+                  canWrite={write.canWrite}
+                  {...lockProps}
+                  connectionName={lookup.connectionName}
+                  autoDispatchOn={lookup.autoDispatchOn}
+                  pending={actions.pendingRuleId === rule.id}
+                  onToggle={actions.toggle}
+                  onEdit={(target) => setComposer({ trigger: target.trigger, suggested: false, rule: target })}
+                  onDuplicate={(target) =>
+                    setComposer({ trigger: target.trigger, suggested: false, duplicateOf: target })
+                  }
+                  onDelete={actions.requestDelete}
+                />
+              ))}
+            </AutomationEventGroup>
+          ))}
+          <AutomationOtherEvents
+            triggers={unused}
+            vocabulary={vocabulary}
+            noRulesAtAll={groups.length === 0}
+            canWrite={write.canWrite}
+            {...lockProps}
+            onAdd={(trigger) => setComposer({ trigger, suggested: false })}
+          />
+        </div>
+        <AutomationActionAvailabilityPanel actions={vocabulary.actions} />
+      </div>
+      {composer ? (
+        <AutomationComposerDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setComposer(null);
+          }}
+          trigger={composer.trigger}
+          vocabulary={vocabulary}
+          prefillSuggested={composer.suggested}
+          rule={composer.rule}
+          duplicateOf={composer.duplicateOf}
+        />
+      ) : null}
+    </>,
   );
 }

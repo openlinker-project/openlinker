@@ -18,6 +18,8 @@
  * @module apps/api/src/automation/http/dto
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+import { runSubjectKey } from '../../application/automation-run-reference.service';
 import {
   AutomationActionAvailabilityValues,
   AutomationRunOutcomeValues,
@@ -67,6 +69,11 @@ export class AutomationActionAvailabilityDto {
   }
 }
 
+export class AutomationRuleLastRunDto {
+  @ApiProperty({ enum: AutomationRunOutcomeValues }) outcome!: AutomationRunOutcome;
+  @ApiProperty() firedAt!: string;
+}
+
 export class AutomationRuleResponseDto {
   @ApiProperty() id!: string;
   @ApiProperty() name!: string;
@@ -103,7 +110,19 @@ export class AutomationRuleResponseDto {
   createdAt!: string;
   @ApiProperty() updatedAt!: string;
 
-  static fromDomain(rule: AutomationRule): AutomationRuleResponseDto {
+  @ApiProperty({
+    type: AutomationRuleLastRunDto,
+    nullable: true,
+    description:
+      "The rule's newest recorded run, or null when it has none. Filled only by the rules list (#4419); " +
+      'single-rule reads report null.',
+  })
+  lastRun!: AutomationRuleLastRunDto | null;
+
+  static fromDomain(
+    rule: AutomationRule,
+    lastRun: { readonly outcome: AutomationRunOutcome; readonly firedAt: Date } | null = null,
+  ): AutomationRuleResponseDto {
     const dto = new AutomationRuleResponseDto();
     dto.id = rule.id;
     dto.name = rule.name;
@@ -123,6 +142,14 @@ export class AutomationRuleResponseDto {
     dto.moneyAckAt = rule.moneyAckAt ? rule.moneyAckAt.toISOString() : null;
     dto.createdAt = rule.createdAt.toISOString();
     dto.updatedAt = rule.updatedAt.toISOString();
+    if (lastRun === null) {
+      dto.lastRun = null;
+    } else {
+      const last = new AutomationRuleLastRunDto();
+      last.outcome = lastRun.outcome;
+      last.firedAt = lastRun.firedAt.toISOString();
+      dto.lastRun = last;
+    }
     return dto;
   }
 }
@@ -210,7 +237,30 @@ export class AutomationRunResponseDto {
   })
   supersededByRetry!: boolean;
 
-  static fromDomain(run: AutomationRunView): AutomationRunResponseDto {
+  @ApiProperty({
+    nullable: true,
+    type: [Object],
+    description:
+      'Only on `blocked`: the colliding rules as `{ ruleId, ruleName }`. The name is frozen when the ' +
+      'run was written; for older runs it is the live rule name, or null when that rule was deleted ' +
+      '(#4418). `blockedByRuleIds` stays for existing readers.',
+  })
+  blockedBy!: { ruleId: string; ruleName: string | null }[] | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'The number an operator reads for the subject - the order number, or the return number the ' +
+      'source assigned. Resolved at read time, so it is current. Null when the subject is gone or ' +
+      'carries no number (#4416).',
+  })
+  subjectReference!: string | null;
+
+  static fromDomain(
+    run: AutomationRunView,
+    subjectReference: string | null = null,
+  ): AutomationRunResponseDto {
     const dto = new AutomationRunResponseDto();
     dto.id = run.id;
     dto.ruleId = run.ruleId;
@@ -229,6 +279,8 @@ export class AutomationRunResponseDto {
     dto.dismissedByUserId = run.dismissedByUserId;
     dto.retryOfRunId = run.retryOfRunId;
     dto.supersededByRetry = run.supersededByRetry;
+    dto.blockedBy = run.blockedBy === null ? null : run.blockedBy.map((entry) => ({ ...entry }));
+    dto.subjectReference = subjectReference;
     return dto;
   }
 }
@@ -247,9 +299,17 @@ export class AutomationRunLogResponseDto {
   })
   note?: string;
 
-  static fromDomain(page: AutomationRunLogPage): AutomationRunLogResponseDto {
+  static fromDomain(
+    page: AutomationRunLogPage,
+    references: ReadonlyMap<string, string> = new Map(),
+  ): AutomationRunLogResponseDto {
     const dto = new AutomationRunLogResponseDto();
-    dto.runs = page.runs.map((run) => AutomationRunResponseDto.fromDomain(run));
+    dto.runs = page.runs.map((run) =>
+      AutomationRunResponseDto.fromDomain(
+        run,
+        references.get(runSubjectKey(run.subjectKind, run.subjectId)) ?? null,
+      ),
+    );
     dto.limit = page.limit;
     dto.hasMore = page.hasMore;
     dto.recordingAvailable = page.recordingAvailable;

@@ -33,7 +33,13 @@ import {
   SYNC_LOCK_TOKEN,
   type SyncLockPort,
 } from '@openlinker/core/sync';
+import {
+  AUTOMATION_TRIGGER_EMISSION_SERVICE_TOKEN,
+  type IAutomationTriggerEmissionService,
+} from '@openlinker/core/automation';
 import { Logger } from '@openlinker/shared/logging';
+import { buildOrderAutomationFacts } from '../../domain/order-automation-facts-projection';
+import { OrderRecordRepositoryPort } from '../../domain/ports/order-record-repository.port';
 import { ORDER_CANCELLED_HOLD_RELEASE_NOTE } from '../../domain/types/order-cancel.types';
 import type { OrderHold } from '../../domain/entities/order-hold.entity';
 import { HoldReleaseNotPermittedError } from '../../domain/exceptions/hold-release-not-permitted.error';
@@ -45,6 +51,7 @@ import { OrderHoldRepositoryPort } from '../../domain/ports/order-hold-repositor
 import {
   ORDER_HOLD_PROJECTION_REPOSITORY_TOKEN,
   ORDER_HOLD_REPOSITORY_TOKEN,
+  ORDER_RECORD_REPOSITORY_TOKEN,
 } from '../../orders.tokens';
 import type {
   IOrderHoldService,
@@ -83,7 +90,15 @@ export class OrderHoldService implements IOrderHoldService {
     // overlap — never as a refusal.
     @Optional()
     @Inject(SYNC_LOCK_TOKEN)
-    private readonly locks?: SyncLockPort
+    private readonly locks?: SyncLockPort,
+    // Optional for the same reason: a graph (or unit spec) without automation
+    // still constructs, and absent means "no automation to tell" (#4412).
+    @Optional()
+    @Inject(AUTOMATION_TRIGGER_EMISSION_SERVICE_TOKEN)
+    private readonly automationEmission?: IAutomationTriggerEmissionService,
+    @Optional()
+    @Inject(ORDER_RECORD_REPOSITORY_TOKEN)
+    private readonly orderRecords?: OrderRecordRepositoryPort
   ) {}
 
   async place(request: PlaceHoldRequest): Promise<OrderHoldTransition> {
@@ -101,6 +116,8 @@ export class OrderHoldService implements IOrderHoldService {
       hold.internalOrderId,
       hold.id
     );
+
+    await this.emitHoldTrigger('order.hold.placed', hold, hold.placedAt);
 
     return this.emit(
       hold,
@@ -154,6 +171,8 @@ export class OrderHoldService implements IOrderHoldService {
     // what CLEARS the stale reason (#2100's rule).
     await this.projectActiveHoldReason(hold.internalOrderId, null);
 
+    await this.emitHoldTrigger('order.hold.released', hold, hold.releasedAt ?? new Date());
+
     return this.emit(
       hold,
       {
@@ -167,6 +186,14 @@ export class OrderHoldService implements IOrderHoldService {
 
   async getOpenHold(internalOrderId: string): Promise<OrderHold | null> {
     return this.holds.findOpenByOrder(internalOrderId);
+  }
+
+  async listOpenHoldsPlacedBefore(
+    before: Date,
+    limit: number,
+    options?: { readonly offset?: number; readonly sourceConnectionId?: string }
+  ): Promise<OrderHold[]> {
+    return this.holds.listOpenPlacedBefore(before, limit, options);
   }
 
   async listHolds(internalOrderId: string): Promise<OrderHold[]> {
@@ -223,6 +250,42 @@ export class OrderHoldService implements IOrderHoldService {
 
     if (placedByService !== null && note === null) {
       throw new HoldReleaseNoteRequiredError(hold.id, placedByService);
+    }
+  }
+
+  /**
+   * Fire T1 / T2 after the hold committed, best-effort (#4412).
+   *
+   * **Never able to fail the hold.** The operator stopped (or released) an order
+   * and that is already durable; an automation that cannot run is not a reason to
+   * undo it, and a throw would invite a retry of a write that succeeded. Logged
+   * and swallowed, exactly as `emitPackedTrigger` does. The facts carry the
+   * hold's OWN reason: for `released` that is the reason it was held for, which is
+   * what a "released after payment-review" rule keys on.
+   */
+  private async emitHoldTrigger(
+    trigger: 'order.hold.placed' | 'order.hold.released',
+    hold: OrderHold,
+    at: Date
+  ): Promise<void> {
+    if (!this.automationEmission || !this.orderRecords) {
+      return;
+    }
+    try {
+      const record = await this.orderRecords.findById(hold.internalOrderId);
+      if (record === null) {
+        return;
+      }
+      await this.automationEmission.emit({
+        trigger,
+        facts: buildOrderAutomationFacts(record, at, hold.reason),
+        now: at,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Automation emission failed for ${trigger} on ${hold.internalOrderId}: ` +
+          `${error instanceof Error ? error.message : String(error)}`
+      );
     }
   }
 

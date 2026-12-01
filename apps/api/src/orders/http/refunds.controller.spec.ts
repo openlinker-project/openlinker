@@ -44,6 +44,7 @@ describe('RefundsController', () => {
       getOrderRecord: jest.fn(),
       findMany: jest.fn(),
       findByIds: jest.fn(),
+      findInternalIdsByOrderNumber: jest.fn(),
       updateFulfillmentState: jest.fn(),
       markCancelled: jest.fn(),
       recordEarlyCancellationSignal: jest.fn(),
