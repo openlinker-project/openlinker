@@ -47109,7 +47109,6 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 .bench-preview span { display: grid; gap: 2px; font-size: 14px; }
 .bench-preview small { color: var(--text-secondary); font-size: 13px; }
 .bench-banner--info svg { color: var(--text-secondary) !important; }
-.bench-confirm-list { display: grid; gap: 8px; margin: 8px 0; }
 .bench-order { flex-wrap: wrap; row-gap: 6px; }
 .bench-order__buyer { flex: 0 1 auto; min-width: 4ch; }
 .bench-order .bench-qmeta { flex: none; }
@@ -47213,8 +47212,6 @@ html .bench-codebox input::placeholder { font: 400 14px var(--font-sans); letter
 .bench-empty { padding: 44px 44px 32px; gap: 20px; }
 .bench-empty h2 { margin: 0.83em 0; font-size: 24px; }
 .bench-empty__p { margin: 0; font-size: 16px; color: var(--text-secondary); }
-.bench-station--phone .bench-block { padding: 20px 18px; }
-.bench-station--phone .bench-empty { padding: 28px 20px; }
 .bench-pick { display: grid; gap: 10px; width: 100%; }
 .bench-pick h2 { margin: 0; }
 .bench-pick__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 15px; color: var(--text-secondary); }
@@ -47805,3 +47802,10 @@ button.bench-set__auto { height: auto !important; white-space: normal; }
 .bench-set__mode:disabled { opacity: .55; cursor: not-allowed; }
 .bench-hseg--fill { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @keyframes bench-saved { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+.bench-dialog__head { display: flex; justify-content: space-between; align-items: center; }
+.bench-dialog__head h2 { margin: 0; font-size: 20px; }
+.bench-dlg-msg { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--bg-surface-muted); font-size: 13px; margin: 0; }
+.bench-dlg-msg--err { background: var(--status-error-soft); color: var(--status-error-fg); }
+.bench-confirm-list { display: grid; gap: 8px; margin: 8px 0; }
+:root[data-theme='dark'] .bench-notes .bench-buyer-note .button { background: #fff !important; color: oklch(22% 0.01 260) !important; }

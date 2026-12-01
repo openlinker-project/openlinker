@@ -1225,7 +1225,7 @@ export function BenchParcelView({
           rather than joining it: two scan fields would be two things the
           scanner listener and `Esc` could focus, and two counts a packer
           could read differently. */}
-      {layout === 'desktop' || !canWrite ? null : (
+      {layout === 'desktop' || !canWrite || blocker !== null || (parcel.sourceChange?.takeOut.length ?? 0) > 0 ? null : (
         <BenchScanDock
           packed={totals.verified}
           total={totals.required}

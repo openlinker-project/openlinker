@@ -179,7 +179,7 @@
     },
     "completion": {
       "action": "Oznacz jako gotowe",
-      "cancelAction": "Jeszcze nie",
+      "cancelAction": "Anuluj",
       "confirmAction": "Oznacz jako gotowe mimo to",
       "confirmBodyBoth": "Ani etykieta, ani faktura dla tej paczki nie zostały jeszcze wydrukowane.",
       "confirmBodyInvoice": "Faktura dla tej paczki nie została jeszcze wydrukowana.",

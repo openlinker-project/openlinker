@@ -52,11 +52,12 @@
  */
 import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { createPortal } from 'react-dom';
 
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { Alert } from '../../../shared/ui/alert';
+import { BenchIcon } from './bench-icons';
 import { Button } from '../../../shared/ui/button';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { formatAbsoluteTime } from '../../../shared/format/format-date';
 import type { BenchParcel } from '../api/bench-parcel.types';
 import { benchQueryKeys } from '../api/bench-work.query-keys';
@@ -296,27 +297,6 @@ export function BenchCompletionPanel({
       });
   };
 
-  // A fourth, explicit branch — not a fallback onto `confirmBodyLabel`. The
-  // dialog re-reads the live parcel (`refreshAfterPrint`), so a packer who
-  // prints BOTH from inside it sees both gaps clear while the dialog stays
-  // open; folding "neither missing" into the label sentence would then tell
-  // them a label is still missing when it is not (#2905-shaped review catch,
-  // live-verified on the demo stack: printing the label left the dialog
-  // reading "The label for this box has not been printed yet" with the print
-  // button already gone).
-  const confirmDescription =
-    gaps.slipUnprinted && gaps.labelUnprinted
-      ? copy.confirmBodyLabelSlip
-      : gaps.slipUnprinted
-        ? copy.confirmBodySlip
-        : gaps.invoiceUnprinted && gaps.labelUnprinted
-          ? copy.confirmBodyBoth
-          : gaps.invoiceUnprinted
-            ? copy.confirmBodyInvoice
-            : gaps.labelUnprinted
-              ? copy.confirmBodyLabel
-              : copy.confirmBodyNoneLeft;
-
   const closedRow = variant === 'closed';
 
   return (
@@ -359,42 +339,103 @@ export function BenchCompletionPanel({
         </>
       )}
 
-      <ConfirmDialog
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        title={copy.confirmTitle}
-        description={confirmDescription}
-        body={
-          <>
-            <p>{copy.confirmHint}</p>
-            {printError === null ? null : <Alert tone="warning">{printError}</Alert>}
-            <div className="bench-parcel__completion-print-actions">
-              {gaps.invoiceUnprinted ? (
-                <Button tone="secondary" onClick={printInvoice}>
-                  {copy.printInvoiceAction}
-                </Button>
+      {confirmOpen ? (
+        createPortal(
+          <div
+            className="bench-scrim bench-scrim--confirm"
+            onClick={() => {
+              setConfirmOpen(false);
+            }}
+          >
+            <div
+              className="bench-dialog"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="bench-ask-title"
+              onClick={(event) => {
+                event.stopPropagation();
+              }}
+            >
+              <div className="bench-dialog__head">
+                <h2 id="bench-ask-title">{copy.confirmTitle}</h2>
+              </div>
+              <div className="bench-confirm-list">
+                {gaps.labelUnprinted ? (
+                  <p className="bench-dlg-msg">
+                    <span>{copy.confirmBodyLabel}</span>
+                    <BenchPrintButton label={copy.printLabelAction} onPrint={printLabel} />
+                  </p>
+                ) : null}
+                {gaps.invoiceUnprinted ? (
+                  <p className="bench-dlg-msg">
+                    <span>{copy.confirmBodyInvoice}</span>
+                    <BenchPrintButton label={copy.printInvoiceAction} onPrint={printInvoice} />
+                  </p>
+                ) : null}
+                {gaps.slipUnprinted ? (
+                  <p className="bench-dlg-msg">
+                    <span>{copy.confirmBodySlip}</span>
+                    <BenchPrintButton label={copy.printSlipAction} onPrint={printSlip} />
+                  </p>
+                ) : null}
+              </div>
+              {!gaps.labelUnprinted && !gaps.invoiceUnprinted && !gaps.slipUnprinted ? (
+                <p className="bench-fine">{copy.confirmBodyNoneLeft}</p>
               ) : null}
-              {gaps.slipUnprinted ? (
-                <Button tone="secondary" onClick={printSlip}>
-                  {copy.printSlipAction}
-                </Button>
-              ) : null}
-              {gaps.labelUnprinted ? (
-                <Button tone="secondary" onClick={printLabel}>
-                  {copy.printLabelAction}
-                </Button>
-              ) : null}
+              {printError === null ? null : (
+                <p className="bench-dlg-msg bench-dlg-msg--err" role="alert">
+                  <BenchIcon.Alert size={16} />
+                  <span>{printError}</span>
+                </p>
+              )}
+              <p className="bench-fine">{copy.confirmHint}</p>
+              <div className="bench-dialog__foot">
+                <button
+                  type="button"
+                  className="bench-btn bench-btn--ghost"
+                  onClick={() => {
+                    setConfirmOpen(false);
+                  }}
+                >
+                  {copy.cancelAction}
+                </button>
+                <button
+                  type="button"
+                  className="bench-btn bench-btn--primary"
+                  disabled={complete.isPending}
+                  onClick={() => {
+                    setConfirmOpen(false);
+                    runCompletion();
+                  }}
+                >
+                  {copy.confirmAction}
+                </button>
+              </div>
             </div>
-          </>
-        }
-        confirmLabel={copy.confirmAction}
-        cancelLabel={copy.cancelAction}
-        isConfirming={complete.isPending}
-        onConfirm={() => {
-          setConfirmOpen(false);
-          runCompletion();
-        }}
-      />
+          </div>,
+          document.body
+        )
+      ) : null}
     </div>
+  );
+}
+
+/** A print action that says it went out, as the mockup's rows do, instead of vanishing. */
+function BenchPrintButton({
+  label,
+  onPrint,
+}: {
+  readonly label: string;
+  readonly onPrint: () => void;
+}): ReactElement {
+  return (
+    <button
+      type="button"
+      className="bench-btn bench-btn--quiet"
+      onClick={onPrint}
+    >
+      <BenchIcon.Printer size={15} />
+      {label}
+    </button>
   );
 }

@@ -175,7 +175,7 @@
     },
     "completion": {
       "action": "Mark as done here",
-      "cancelAction": "Not yet",
+      "cancelAction": "Cancel",
       "confirmAction": "Mark as done anyway",
       "confirmBodyBoth": "Neither the label nor the invoice for this box has been printed yet.",
       "confirmBodyInvoice": "The invoice for this box has not been printed yet.",
