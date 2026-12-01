@@ -49,6 +49,7 @@
  * @module apps/web/src/features/bench/components
  */
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { ApiError } from '../../../shared/api/api-error';
@@ -59,7 +60,7 @@ import { Alert } from '../../../shared/ui/alert';
 import { Button } from '../../../shared/ui/button';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { PlatformChip } from '../../../shared/ui';
-import { toCardRole } from '../../../shared/types/card-role.types';
+import { isOfficeRole, toCardRole } from '../../../shared/types/card-role.types';
 import { ConnectionChip, useConnectionsQuery } from '../../connections';
 import { LabelCard } from '../../shipments';
 import { SalesDocumentCard } from '../../sales-documents';
@@ -98,14 +99,18 @@ export interface BenchDocumentsPanelProps {
    * mean "route not known", and the card then says only what the shipment says.
    */
   readonly route?: BenchParcelRoute | null;
+  /** The internal order id, for the office's "fix it in the order" link on a refused label (#4340). */
+  readonly orderId?: string | null;
 }
 
 export function BenchDocumentsPanel({
   workId,
   closed,
   route = null,
+  orderId = null,
 }: BenchDocumentsPanelProps): ReactElement | null {
   const benchMessages = useMessages('bench');
+  const shipmentsMessages = useMessages('shipments');
   const copy = benchMessages.parcel;
   const [labelPrinted, setLabelPrinted] = useState(false);
   const apiClient = useApiClient();
@@ -189,12 +194,24 @@ export function BenchDocumentsPanel({
     receiptLink: receiptLinkReading,
   });
   // The same neutral input the order page's label card is fed from (#4320).
+  const cardRole = toCardRole(session.user?.role);
+  const pickupPoint = label.pickupPoint ?? null;
   const baseLabelInput = toBenchLabelCardInput({
     label,
     route,
     closed,
-    role: toCardRole(session.user?.role),
+    role: cardRole,
+    pickupPoint: pickupPoint?.id ?? null,
   });
+  // The order page's own words for the point (#4340), so both cards name it alike.
+  const pickupLabel =
+    pickupPoint === null
+      ? null
+      : pickupPoint.method === 'pickup'
+        ? shipmentsMessages.shipmentsTypes.shippingMethods.pickup
+        : pickupPoint.method === 'paczkomat'
+          ? shipmentsMessages.shipmentsTypes.shippingMethods.paczkomat
+          : null;
   // Right after a Change size that voided the label and bought nothing, the
   // documents read can still say the old label is live (an in-doubt void leaves
   // the row as it was). The card must never offer to print it meanwhile.
@@ -300,6 +317,14 @@ export function BenchDocumentsPanel({
                 />
               )
               : <PlatformChip platform={label.carrierPlatformType ?? null} name={labelInput.carrierName} />
+        }
+        pickupLabel={pickupLabel}
+        adminLink={
+          orderId !== null && isOfficeRole(cardRole) ? (
+            <Link className="status-card__link" to={`/orders/${encodeURIComponent(orderId)}`}>
+              {shipmentsMessages.labelCard.bench.fixInOrder}
+            </Link>
+          ) : undefined
         }
         printed={labelPrinted}
         onPrint={() => {

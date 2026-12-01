@@ -473,7 +473,7 @@ export class BenchDocumentsController {
       throw codedHttpError(
         HttpStatus.CONFLICT,
         'BENCH_LABEL_UNAVAILABLE',
-        'This label could not be retrieved. Check with dispatch.',
+        'This label could not be retrieved from the carrier.',
         { workId }
       );
     }
@@ -617,6 +617,10 @@ export class BenchDocumentsController {
         carrierMessage: label.state === 'unavailable' ? label.carrierMessage : null,
         carrierMessageRedacted:
           label.state === 'unavailable' ? label.carrierMessageRedacted : false,
+        pickupPoint:
+          label.state === 'ready' || label.state === 'unavailable' || label.state === 'pending'
+            ? (label.pickupPoint ?? null)
+            : null,
         failedAt: label.state === 'unavailable' ? label.failedAt : null,
       },
     };

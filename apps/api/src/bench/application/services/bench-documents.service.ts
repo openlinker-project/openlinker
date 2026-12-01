@@ -70,6 +70,7 @@ import type { IBenchDocumentsService } from '../interfaces/bench-documents.servi
 import type {
   BenchDocumentsView,
   BenchInvoiceView,
+  BenchLabelPickupPoint,
   BenchLabelView,
   BenchNoSalesDocumentView,
   BenchSalesDocumentView,
@@ -105,6 +106,12 @@ function parcelTemplatesFor(shipment: Shipment): readonly string[] {
   return shipment.shippingMethod === 'paczkomat' || shipment.shippingMethod === 'pickup'
     ? POINT_PARCEL_TEMPLATES
     : [];
+}
+
+function pickupPointOf(shipment: Shipment): BenchLabelPickupPoint | null {
+  return shipment.paczkomatId === null
+    ? null
+    : { id: shipment.paczkomatId, method: shipment.shippingMethod };
 }
 
 @Injectable()
@@ -335,6 +342,7 @@ export class BenchDocumentsService implements IBenchDocumentsService {
           trackingNumber: reading.shipment.trackingNumber,
           parcel: reading.shipment.parcel,
           parcelTemplates: parcelTemplatesFor(reading.shipment),
+          pickupPoint: pickupPointOf(reading.shipment),
         };
       case 'purchasing':
         return {
@@ -342,6 +350,7 @@ export class BenchDocumentsService implements IBenchDocumentsService {
           phase: 'purchasing',
           carrier: reading.shipment.carrier,
           ...(await this.carrierConnection(reading.shipment.connectionId)),
+          pickupPoint: pickupPointOf(reading.shipment),
         };
       case 'voided':
         return {
@@ -367,6 +376,7 @@ export class BenchDocumentsService implements IBenchDocumentsService {
           // carrier gave no reason", which for a packer would otherwise be false
           // whenever a reason exists.
           carrierMessageRedacted: !canSeeCarrierText && latest.errorMessage !== null,
+          pickupPoint: pickupPointOf(latest),
           failedAt: latest.failedAt?.toISOString() ?? null,
         };
       }

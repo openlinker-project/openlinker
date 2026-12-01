@@ -29,6 +29,8 @@ import {
 } from '../../../shared/ui';
 import { LOCKER_TEMPLATE_GABARYT, isLockerTemplate } from '../lib/parcel-templates';
 import { resolveLabelCardState } from '../lib/label-card-state';
+import { describeCarrierRefusal } from '../lib/carrier-refusal-reason';
+import { isOfficeRole } from '../../../shared/types/card-role.types';
 import type {
   LabelCardInput,
   LabelCardStage,
@@ -56,7 +58,7 @@ export interface LabelCardProps {
   failure?: LabelCardFailure | null;
   /** Panel: the delivery address line. */
   addressText?: string | null;
-  /** Panel: a pickup point's own label, e.g. "Paczkomat". */
+  /** A pickup point's own label, e.g. "Paczkomat": the panel's fact row and the bench's meta line. */
   pickupLabel?: string | null;
   /** Panel: the small note after the pickup point id ("operator-selected"). */
   pickupCaption?: string | null;
@@ -85,7 +87,7 @@ export interface LabelCardProps {
   changeSizeDisabled?: boolean;
   /** Which wording Change size takes: a size when the carrier offers sizes, dimensions otherwise. */
   changeSizeLabel?: 'size' | 'dimensions';
-  /** Bench: an admin-only fix-it link, rendered under the state line. */
+  /** Bench: an office-only fix-it link, rendered under the state line (off, unmapped, failed). */
   adminLink?: ReactNode;
   /** Panel: the action row (#4325) and the provider details (#4326). */
   actions?: ReactNode;
@@ -268,6 +270,9 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
             </a>
           )}
         </span>
+      ) : facts.tracking === 'value' ? (
+        // The label exists but the carrier has not minted its number yet (InPost ShipX does it later).
+        copy.facts.trackingNotYet
       ) : facts.tracking === 'shop-provides' ? (
         copy.facts.trackingShop
       ) : facts.tracking === 'after-label' ? (
@@ -275,7 +280,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
       ) : (
         '—'
       ),
-    muted: facts.tracking !== 'value',
+    muted: facts.tracking !== 'value' || input.trackingNumber === null,
   });
   if (props.extraFacts !== undefined) rows.push(...props.extraFacts);
   if (facts.handedOver !== null) {
@@ -319,6 +324,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
   const callout = state.callout;
   const text = calloutText(state, input, copy.callout, props.channelName ?? null, props.cancelledAtText ?? null);
   const failure = props.failure ?? null;
+  const panelRefusal = describeCarrierRefusal(failure?.providerCode, input.pickupPoint, copy.refusal);
 
   return (
     <>
@@ -346,6 +352,16 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
         >
           {!callout.detailVisible ? (
             copy.callout.failedHidden
+          ) : panelRefusal !== null ? (
+            <>
+              {isOfficeRole(input.role) ? `${panelRefusal.reason} ${panelRefusal.fix}` : panelRefusal.reason}
+              {failure?.carrierMessage != null && failure.carrierMessage.trim() !== '' ? (
+                <details className="status-card__raw">
+                  <summary>{copy.refusal.carrierSaid}</summary>
+                  <CarrierMessage message={failure.carrierMessage} />
+                </details>
+              ) : null}
+            </>
           ) : failure?.carrierMessage != null && failure.carrierMessage.trim() !== '' ? (
             <CarrierMessage message={failure.carrierMessage} />
           ) : (
@@ -384,7 +400,7 @@ function BenchBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
   const carrier = input.carrierName;
   const failure = props.failure ?? null;
 
-  const meta = ((): string | null => {
+  const meta = ((): ReactNode => {
     if (stage === 'shop') {
       return interpolate(carrier === null ? b.metaShopNoName : b.metaShop, {
         method: input.methodLabel ?? '',
@@ -392,20 +408,57 @@ function BenchBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
       });
     }
     if (stage === 'unmapped') return interpolate(b.metaUnmapped, { method: input.methodLabel ?? '' });
-    const parts: string[] = [];
-    if (input.methodLabel !== null) parts.push(input.methodLabel);
-    if (input.pickupPoint !== null) parts.push(input.pickupPoint);
+    const parts: ReactNode[] = [];
+    // The mockup names the point where there is one ("Paczkomat KRA01M"), in place of the method.
+    if (input.pickupPoint !== null) {
+      const word = props.pickupLabel ?? input.methodLabel;
+      parts.push(
+        <span key="point">
+          {word === null ? null : `${word} `}
+          <code>{input.pickupPoint}</code>
+        </span>,
+      );
+    } else if (input.methodLabel !== null) parts.push(input.methodLabel);
     if (input.fromRule) parts.push(b.metaChosenByRule);
     if (input.parcel?.template != null) parts.push(interpolate(b.metaSize, {
           size: isLockerTemplate(input.parcel.template)
             ? LOCKER_TEMPLATE_GABARYT[input.parcel.template]
             : input.parcel.template,
         }));
-    return parts.length === 0 ? null : parts.join(' · ');
+    return parts.length === 0
+      ? null
+      : parts.map((part, index) => (
+          <span key={index}>
+            {index === 0 ? null : ' · '}
+            {part}
+          </span>
+        ));
   })();
+
+  const office = isOfficeRole(input.role);
+  const refusal = describeCarrierRefusal(failure?.providerCode, input.pickupPoint, copy.refusal);
+  const carrierText =
+    failure?.carrierMessage != null && failure.carrierMessage.trim() !== '' ? failure.carrierMessage : null;
 
   const failedLines = (): ReactNode => {
     const hidden = failure?.redacted === true && failure.carrierMessage === null;
+    if (refusal !== null) {
+      // A known code says it plainly; the carrier's own words stay one click away, never the headline.
+      return (
+        <>
+          <p className="status-card__fine status-card__reason">
+            {office ? `${refusal.reason} ${refusal.fix}` : refusal.reason}
+          </p>
+          {carrierText === null ? null : (
+            <details className="status-card__raw">
+              <summary>{copy.refusal.carrierSaid}</summary>
+              <p>{carrierText}</p>
+            </details>
+          )}
+          {office ? null : <p className="status-card__fine">{b.failedFine}</p>}
+        </>
+      );
+    }
     return (
       <>
         <p className="status-card__fine">
@@ -472,7 +525,13 @@ function BenchBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
       body = (
         <>
           <BenchStateLine tone="ok">
-            <code>{input.trackingNumber ?? ''}</code>
+            {input.trackingNumber === null ? (
+              // A carrier may mint the tracking number after the label (InPost ShipX does): say so
+              // rather than leave the dot alone, and never show its own shipment id in its place.
+              <span>{b.readyNoTracking}</span>
+            ) : (
+              <code>{input.trackingNumber}</code>
+            )}
             <span className="status-card__right">
               {props.printed === true ? (
                 <span>
@@ -510,6 +569,7 @@ function BenchBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
             {state.failedWhileOpen ? b.failedOpen : b.failedClosed}
           </BenchStateLine>
           {failedLines()}
+          {props.adminLink}
         </>
       );
       break;

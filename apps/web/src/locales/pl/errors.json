@@ -38,7 +38,7 @@
     "BENCH_LABEL_NOT_READY": "Etykieta nadawcza dla tej paczki nie jest jeszcze gotowa.",
     "BENCH_LABEL_PARCEL_AMBIGUOUS": "Wybierz dokładnie jedno: szablon paczki, karton albo wagę.",
     "BENCH_LABEL_REPLACE_REFUSED": "Nie można wymienić etykiety nadawczej.",
-    "BENCH_LABEL_UNAVAILABLE": "Nie udało się pobrać etykiety nadawczej. Skontaktuj się z działem wysyłek.",
+    "BENCH_LABEL_UNAVAILABLE": "Nie udało się pobrać etykiety nadawczej od przewoźnika.",
     "BENCH_PACKER_UNIDENTIFIED": "Bieżąca sesja nie wskazuje pakowacza. Zaloguj się ponownie.",
     "BENCH_PARCEL_NOT_FOUND": "Ta paczka nie jest dostępna na tym stanowisku.",
     "BENCH_RECEIPT_NOT_FOUND": "To zamówienie nie ma paragonu do otwarcia.",

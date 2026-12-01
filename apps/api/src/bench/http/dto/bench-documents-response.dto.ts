@@ -54,6 +54,13 @@ export class BenchInvoiceResponseDto {
   unresolvedReason!: string | null;
 }
 
+export class BenchLabelPickupPointDto {
+  @ApiProperty() id!: string;
+
+  @ApiProperty({ description: "The shipment's own method (`paczkomat` | `pickup`), which decides the word for the point." })
+  method!: string;
+}
+
 export class BenchLabelResponseDto {
   @ApiProperty({
     enum: ['ready', 'unavailable', 'none', 'pending', 'voided'],
@@ -114,6 +121,14 @@ export class BenchLabelResponseDto {
       'Whether a reason exists that this caller may not see. Lets the surface say "hidden from your role" instead of "the carrier gave no reason", which for a packer would otherwise be false whenever a reason exists.',
   })
   carrierMessageRedacted!: boolean;
+
+  @ApiProperty({
+    type: BenchLabelPickupPointDto,
+    nullable: true,
+    description:
+      'The pickup point the label was bought or asked for (ready, pending, unavailable); null for a door delivery. Lets the card name the point, and a `target_point` refusal say which point the carrier did not accept.',
+  })
+  pickupPoint!: BenchLabelPickupPointDto | null;
 
   @ApiProperty({ nullable: true })
   failedAt!: string | null;

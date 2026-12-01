@@ -498,6 +498,18 @@ export type BenchInvoiceView =
       readonly unresolvedReason: SalesDocumentUnresolvedReason | null;
     };
 
+/**
+ * The pickup point a label was bought (or asked) for (#4340). The card names it
+ * the way the order page does, and a refusal coded against the point
+ * (`target_point`) can say which point the carrier did not accept. `null` for a
+ * door delivery.
+ */
+export interface BenchLabelPickupPoint {
+  readonly id: string;
+  /** The shipment's own method (`paczkomat` | `pickup`), which decides the word for the point. */
+  readonly method: string;
+}
+
 /** The label (stories F3, F4). */
 export type BenchLabelView =
   | {
@@ -518,6 +530,7 @@ export type BenchLabelView =
       } | null;
       /** The sizes the routed carrier accepts; `[]` for a courier. */
       readonly parcelTemplates: readonly string[];
+      readonly pickupPoint?: BenchLabelPickupPoint | null;
     }
   | {
       /** Packed and unlabelled — the state Surface F exists for. */
@@ -552,6 +565,7 @@ export type BenchLabelView =
        * the one boolean it takes to avoid.
        */
       readonly carrierMessageRedacted: boolean;
+      readonly pickupPoint?: BenchLabelPickupPoint | null;
       readonly failedAt: string | null;
     }
   | {
@@ -570,6 +584,7 @@ export type BenchLabelView =
       /** The carrier connection and its platform, for the chip's dot; `null` when unreadable. */
       readonly carrierConnectionId?: string | null;
       readonly carrierPlatformType?: string | null;
+      readonly pickupPoint?: BenchLabelPickupPoint | null;
     }
   | {
       /**

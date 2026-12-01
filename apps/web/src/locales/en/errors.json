@@ -38,7 +38,7 @@
     "BENCH_LABEL_NOT_READY": "The shipping label for this parcel is not ready yet.",
     "BENCH_LABEL_PARCEL_AMBIGUOUS": "Choose exactly one of a parcel template, a box or a weight.",
     "BENCH_LABEL_REPLACE_REFUSED": "The shipping label cannot be replaced.",
-    "BENCH_LABEL_UNAVAILABLE": "The shipping label could not be retrieved. Check with dispatch.",
+    "BENCH_LABEL_UNAVAILABLE": "The shipping label could not be retrieved from the carrier.",
     "BENCH_PACKER_UNIDENTIFIED": "Your session does not identify a packer. Sign in again.",
     "BENCH_PARCEL_NOT_FOUND": "This parcel is not available at this bench.",
     "BENCH_RECEIPT_NOT_FOUND": "This order has no receipt to open.",

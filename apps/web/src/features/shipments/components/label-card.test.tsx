@@ -155,4 +155,52 @@ describe('LabelCard, bench variant', () => {
     render(<LabelCard variant="bench" input={bench({ voidOutcome: 'in-doubt' })} />);
     expect(screen.queryByRole('button', { name: 'Print' })).toBeNull();
   });
+  const refused = {
+    carrierMessage: 'There are some validation errors. Check details object for more info.',
+    providerCode: 'target_point',
+    redacted: false,
+  };
+
+  it('should name the refused pickup point instead of quoting the carrier when the code is target_point', () => {
+    render(
+      <LabelCard
+        variant="bench"
+        input={bench({ status: 'failed', pickupPoint: 'GIT01D', role: 'operator' })}
+        failure={refused}
+        adminLink={<a href="/orders/o1">Fix it in the order</a>}
+      />,
+    );
+    expect(
+      screen.getByText(
+        'Parcel locker GIT01D does not exist at the carrier. Change the locker on the order and generate the label again.',
+      ),
+    ).toBeInTheDocument();
+    // The carrier's own words survive, but only behind a disclosure.
+    expect(screen.getByText(refused.carrierMessage).closest('details')).not.toBeNull();
+    expect(screen.getByRole('link', { name: 'Fix it in the order' })).toBeInTheDocument();
+  });
+
+  it('should give a packer the reason without the fix it cannot make', () => {
+    render(
+      <LabelCard
+        variant="bench"
+        input={bench({ status: 'failed', pickupPoint: 'GIT01D' })}
+        failure={{ ...refused, carrierMessage: null, redacted: true }}
+      />,
+    );
+    expect(screen.getByText('Parcel locker GIT01D does not exist at the carrier.')).toBeInTheDocument();
+    expect(screen.queryByText(/Change the locker/)).toBeNull();
+    expect(screen.getByText(/The label has to be generated again/)).toBeInTheDocument();
+  });
+
+  it('should say a ready label waits for its tracking number rather than leave the dot alone', () => {
+    render(<LabelCard variant="bench" input={bench({ trackingNumber: null })} onPrint={vi.fn()} />);
+    expect(screen.getByText(/the carrier has not sent the tracking number yet/)).toBeInTheDocument();
+  });
+
+  it('should name the pickup point in the meta line', () => {
+    render(<LabelCard variant="bench" input={bench({})} pickupLabel="Parcel locker" onPrint={vi.fn()} />);
+    const meta = screen.getByText('KRA01M').closest('.status-card__meta');
+    expect(meta?.textContent).toContain('Parcel locker KRA01M · chosen by a shipping rule');
+  });
 });

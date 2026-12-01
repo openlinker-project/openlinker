@@ -327,6 +327,11 @@ export const benchDocumentsSchema = z.object({
       .boolean()
       .nullish()
       .transform((value) => value ?? false),
+    // #4340. Absent on an older API: the card then names the delivery method only.
+    pickupPoint: z
+      .object({ id: z.string(), method: z.string() })
+      .nullish()
+      .transform((value) => value ?? null),
     failedAt: nullableString,
     parcel: z
       .object({
