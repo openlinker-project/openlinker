@@ -332,7 +332,7 @@ describe('bench under failure (#2421)', () => {
       await screen.findByTestId('bench-parcel');
 
       scan('5901234123457');
-      await screen.findByText(/This scan has no answer yet/i);
+      await screen.findByText(/Scan not confirmed/i);
       scan('5901234123457');
 
       await waitFor(() => {
@@ -349,7 +349,7 @@ describe('bench under failure (#2421)', () => {
 
       scan('5901234123457');
 
-      const alert = await screen.findByText(/This scan has no answer yet/i);
+      const alert = await screen.findByText(/Scan not confirmed/i);
       expect(alert).toBeInTheDocument();
       // Names the ITEM. With several gestures in flight a bare "that did not go
       // through" leaves the packer unable to tell which — the state H2 forbids.
@@ -574,7 +574,7 @@ describe('bench under failure (#2421)', () => {
         await Promise.resolve();
       });
 
-      const banner = await screen.findByText(/The system is not answering|No connection/i);
+      const banner = await screen.findByText(/OpenLinker is not responding|No network/i);
       expect(banner).toBeInTheDocument();
       expect(screen.getByText(/nothing you scanned has been lost/i)).toBeInTheDocument();
       // Never "you are offline": one failed request establishes nothing about
@@ -591,7 +591,7 @@ describe('bench under failure (#2421)', () => {
         window.dispatchEvent(new Event('offline'));
         await Promise.resolve();
       });
-      await screen.findByText(/The system is not answering|No connection/i);
+      await screen.findByText(/OpenLinker is not responding|No network/i);
 
       scan('5901234123457');
 
@@ -611,7 +611,7 @@ describe('bench under failure (#2421)', () => {
         window.dispatchEvent(new Event('offline'));
         await Promise.resolve();
       });
-      await screen.findByText(/The system is not answering|No connection/i);
+      await screen.findByText(/OpenLinker is not responding|No network/i);
 
       // Shown-and-refused, not hidden: a control that vanishes reads as a
       // missing feature and the packer hunts for it.
@@ -642,7 +642,7 @@ describe('bench under failure (#2421)', () => {
         document.dispatchEvent(new Event('visibilitychange'));
         await Promise.resolve();
       });
-      await screen.findByText(/The system is not answering|No connection/i);
+      await screen.findByText(/OpenLinker is not responding|No network/i);
 
       fail = false;
       await act(async () => {
@@ -652,7 +652,7 @@ describe('bench under failure (#2421)', () => {
       });
 
       await waitFor(() => {
-        expect(screen.queryByText(/The system is not answering|No connection/i)).toBeNull();
+        expect(screen.queryByText(/OpenLinker is not responding|No network/i)).toBeNull();
       });
     });
 
@@ -665,7 +665,7 @@ describe('bench under failure (#2421)', () => {
         window.dispatchEvent(new Event('offline'));
         await Promise.resolve();
       });
-      await screen.findByText(/The system is not answering|No connection/i);
+      await screen.findByText(/OpenLinker is not responding|No network/i);
       scan('5901234123457');
       await screen.findByText(/Not counted - the bench cannot reach/i);
 
@@ -677,7 +677,7 @@ describe('bench under failure (#2421)', () => {
         await Promise.resolve();
       });
       await waitFor(() => {
-        expect(screen.queryByText(/The system is not answering|No connection/i)).toBeNull();
+        expect(screen.queryByText(/OpenLinker is not responding|No network/i)).toBeNull();
       });
 
       expect(verifyUnit).not.toHaveBeenCalled();

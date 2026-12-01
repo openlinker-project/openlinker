@@ -191,7 +191,7 @@ describe('BenchClosed carton (#4340)', () => {
     mount(parcel(), documents());
 
     expect(
-      await screen.findByRole('heading', { name: 'Close the box and stick the label on' })
+      await screen.findByRole('heading', { name: 'Seal the box and stick the label on' })
     ).toBeInTheDocument();
   });
 

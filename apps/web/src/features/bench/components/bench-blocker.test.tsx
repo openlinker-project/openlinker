@@ -22,8 +22,8 @@ describe('BenchBlocker (#4354)', () => {
   it('should name the hold reason and say where the box goes', () => {
     mount('held', 'stock-shortfall');
 
-    expect(screen.getByRole('alertdialog').textContent).toMatch(/put on hold · Stock shortfall/i);
-    expect(screen.getByText(/Set the box with the held parcels/i)).toBeInTheDocument();
+    expect(screen.getByRole('alertdialog').textContent).toMatch(/put on hold · Missing stock/i);
+    expect(screen.getByText(/Put the box with the held parcels/i)).toBeInTheDocument();
   });
 
   it('should fall back to the generic reason for one it does not know', () => {

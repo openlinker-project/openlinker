@@ -109,12 +109,12 @@ function mockClampOverflow(testId: string): () => void {
 afterEach(cleanup);
 
 describe('BenchBuyerNote (#3539)', () => {
-  it('should show the note with an "I read it" action when it is not yet acknowledged', () => {
+  it('should show the note with a "Mark as read" action when it is not yet acknowledged', () => {
     renderNote(parcel());
 
     expect(screen.getByTestId('bench-buyer-note')).toHaveAttribute('data-state', 'unread');
     expect(screen.getByTestId('bench-buyer-note-text')).toHaveTextContent(NOTE);
-    expect(screen.getByRole('button', { name: 'I read it' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Mark as read' })).toBeEnabled();
     expect(screen.getByText(/Scanning works either way/)).toBeInTheDocument();
   });
 
@@ -143,7 +143,7 @@ describe('BenchBuyerNote (#3539)', () => {
     renderNote(parcel(), acknowledge);
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole('button', { name: 'I read it' }));
+    await user.click(screen.getByRole('button', { name: 'Mark as read' }));
 
     await waitFor(() => {
       expect(acknowledge).toHaveBeenCalledWith('w-1');
@@ -163,7 +163,7 @@ describe('BenchBuyerNote (#3539)', () => {
     renderNote(parcel(), acknowledge);
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole('button', { name: 'I read it' }));
+    await user.click(screen.getByRole('button', { name: 'Mark as read' }));
 
     expect(await screen.findByRole('button', { name: 'Saving...' })).toBeDisabled();
     resolve({ outcome: 'acknowledged', reason: null, parcel: parcel() });
@@ -179,7 +179,7 @@ describe('BenchBuyerNote (#3539)', () => {
 
     expect(screen.getByTestId('bench-buyer-note')).toHaveAttribute('data-state', 'read');
     expect(await screen.findByText(/Read by you at/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'I read it' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mark as read' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show the whole note' }));
     expect(screen.getByRole('button', { name: 'Show less' })).toBeInTheDocument();
     restore();
@@ -192,13 +192,13 @@ describe('BenchBuyerNote (#3539)', () => {
     renderNote(parcel(), acknowledge);
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole('button', { name: 'I read it' }));
+    await user.click(screen.getByRole('button', { name: 'Mark as read' }));
 
     expect(await screen.findByTestId('bench-buyer-note-error')).toHaveTextContent(
       'That did not save. The note stays open - press it again.',
     );
     expect(screen.getByTestId('bench-buyer-note')).toHaveAttribute('data-state', 'unread');
-    expect(screen.getByRole('button', { name: 'I read it' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Mark as read' })).toBeEnabled();
   });
 
   it('should say the box is assigned elsewhere when the server refuses the reading', async () => {
@@ -208,7 +208,7 @@ describe('BenchBuyerNote (#3539)', () => {
     renderNote(parcel(), acknowledge);
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole('button', { name: 'I read it' }));
+    await user.click(screen.getByRole('button', { name: 'Mark as read' }));
 
     expect(await screen.findByTestId('bench-buyer-note-error')).toHaveTextContent(
       /assigned to another packer/,
@@ -265,7 +265,7 @@ describe('BenchBuyerNote (#3539)', () => {
     );
     // The other packer's reading does NOT satisfy this box.
     expect(screen.getByTestId('bench-buyer-note')).toHaveAttribute('data-state', 'unread');
-    expect(screen.getByRole('button', { name: 'I read it' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Mark as read' })).toBeEnabled();
   });
 
   it('should say the text is not stored and still offer the acknowledgement (B-12)', async () => {
@@ -278,7 +278,7 @@ describe('BenchBuyerNote (#3539)', () => {
     expect(screen.getByTestId('bench-buyer-note-text-not-stored')).toHaveTextContent(
       'does not store its text',
     );
-    await user.click(screen.getByRole('button', { name: 'I read it' }));
+    await user.click(screen.getByRole('button', { name: 'Mark as read' }));
     await waitFor(() => {
       expect(acknowledge).toHaveBeenCalledWith('w-1');
     });
@@ -302,7 +302,7 @@ describe('BenchBuyerNote (#3539)', () => {
     renderNote(parcel(), acknowledge);
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole('button', { name: 'I read it' }));
+    await user.click(screen.getByRole('button', { name: 'Mark as read' }));
 
     expect(await screen.findByTestId('bench-buyer-note-error')).toHaveTextContent(/cancelled/);
   });

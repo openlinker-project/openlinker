@@ -48,7 +48,7 @@ describe('the connectivity readout (#3422, on #3407\'s decision)', () => {
     const readout = screen.getByTestId('bench-connectivity');
     expect(readout).toHaveAttribute('data-connectivity', 'server-unreachable');
     expect(readout.textContent ?? '').not.toMatch(/scanner|hardware|usb|cable|printer/i);
-    expect(screen.getByText('System not answering · scans paused')).toBeInTheDocument();
+    expect(screen.getByText('OpenLinker not responding · scans paused')).toBeInTheDocument();
   });
 
   it('tells a dead link apart from a server that is not answering', () => {
@@ -60,7 +60,7 @@ describe('the connectivity readout (#3422, on #3407\'s decision)', () => {
       'data-connectivity',
       'link-down'
     );
-    expect(screen.getByText('No network · paused')).toBeInTheDocument();
+    expect(screen.getByText('No network · scans paused')).toBeInTheDocument();
   });
 
   it('never promises that scans will sync later', () => {

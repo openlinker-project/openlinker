@@ -236,7 +236,7 @@ describe('BenchParcelView (#2418)', () => {
     expect(names).toEqual(
       [
         // The bench's only exit (C2).
-        'Back to the list',
+        'Back to the queue',
         // Documents panel's label-size control, rendered for a session that may write (#3734).
         'Change dimensions',
         // The scan line's own hand-confirm (#4349). The SAME act as the row's,
@@ -626,7 +626,7 @@ describe('BenchParcelView (#2418)', () => {
     await waitFor(() => {
       expect(screen.getByText(/This parcel was just put on hold/i)).toBeInTheDocument();
     });
-    expect(screen.getByText(/Set the box with the held parcels/i)).toBeInTheDocument();
+    expect(screen.getByText(/Put the box with the held parcels/i)).toBeInTheDocument();
   });
 
   // ── D2 / D3 ─────────────────────────────────────────────────────────────
@@ -654,14 +654,14 @@ describe('BenchParcelView (#2418)', () => {
 
     it('reads "Packed" for a closed, un-refused box', async () => {
       mount(parcel({ refusal: null, closedAt: '2026-09-04T14:36:00Z' }));
-      expect(await screen.findByText('closed')).toBeInTheDocument();
+      expect(await screen.findByText('packed')).toBeInTheDocument();
     });
   });
 
   it('should refuse a box that must not be packed, in the same words as the list', async () => {
     mount(parcel({ refusal: 'held', holdReason: 'payment-review' }));
 
-    expect(await screen.findByText(/Set the box with the held parcels/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Put the box with the held parcels/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Payment review/).length).toBeGreaterThan(0);
     // And no confirm control while the box may not be packed.
     expect(screen.queryByRole('button', { name: /confirm by hand/i })).toBeNull();

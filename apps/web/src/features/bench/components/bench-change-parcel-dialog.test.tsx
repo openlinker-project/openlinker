@@ -124,7 +124,7 @@ async function fillBox(user: ReturnType<typeof userEvent.setup>): Promise<void> 
 }
 
 const submit = (user: ReturnType<typeof userEvent.setup>) =>
-  user.click(screen.getByRole('button', { name: /cancel it and buy a new label/i }));
+  user.click(screen.getByRole('button', { name: /cancel it and generate a new label/i }));
 
 describe('unit conversion (#3655)', () => {
   it('should convert cm to mm and kg to grams for a box', () => {
@@ -335,7 +335,7 @@ describe('Change size (#3655)', () => {
         })
     );
     await fillBox(user);
-    const button = screen.getByRole('button', { name: /cancel it and buy a new label/i });
+    const button = screen.getByRole('button', { name: /cancel it and generate a new label/i });
     await user.dblClick(button);
 
     await waitFor(() => {
@@ -379,7 +379,7 @@ describe('BenchChangeParcelDialog on the order page (by shipment)', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('radio', { name: 'Weight only' }));
     await user.type(screen.getByLabelText('Weight (kg)'), '1.2');
-    await user.click(screen.getByRole('button', { name: 'Cancel it and buy a new label' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel it and generate a new label' }));
 
     await waitFor(() => expect(replaceShipmentLabel).toHaveBeenCalledTimes(1));
     expect(replaceShipmentLabel).toHaveBeenCalledWith('ol_shipment_1', expect.objectContaining({ weightGrams: 1200 }));
