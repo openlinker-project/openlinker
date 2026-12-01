@@ -329,7 +329,7 @@ describe('BenchParcelView (#2418)', () => {
       });
 
       const card = await screen.findByTestId('label-card-bench');
-      expect(card).toHaveTextContent('The carrier did not issue a label');
+      expect(card).toHaveTextContent('The carrier rejected the label');
       expect(card).not.toHaveTextContent('Packed, but no label');
     });
   });

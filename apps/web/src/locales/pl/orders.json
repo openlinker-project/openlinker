@@ -1674,7 +1674,7 @@
     },
     "received": "Otrzymane",
     "shipBy": "Termin wysyłki",
-    "sourceNumber": "Numer w źródle",
+    "sourceNumber": "Numer w kanale sprzedaży",
     "title": "Zamówienie <num>{number}</num>",
     "units": {
       "few": "{n} sztuki",
@@ -3074,7 +3074,7 @@
         "registerOnLabel": "Zarejestruj w"
       },
       "pending": {
-        "body": "Paragon trafia do kasy online. Strona odświeży się sama."
+        "body": "Paragon jest rejestrowany u dostawcy. Strona odświeży się sama."
       },
       "query": {
         "error": "Nie udało się wczytać statusu paragonu.",
@@ -3313,21 +3313,21 @@
     "trackOn": "Śledź przesyłkę w {carrier} (otwiera nową kartę)"
   },
   "shippingNotice": {
-    "fineMirrorRejected": "Sklep nie przyjął informacji o wysyłce. Paczka jest spakowana, status w sklepie trzeba poprawić ręcznie.",
-    "fineSourceRejected": "Kanał sprzedaży nie przyjął informacji o wysyłce. Paczka jest spakowana i wyjedzie, status w kanale trzeba poprawić ręcznie.",
-    "leadAfter": "System mówi o wysyłce. Niczego tu nie musisz robić.",
-    "leadBefore": "Gdy zamkniesz karton, system sam powie o wysyłce:",
-    "leadUnsupported": "To połączenie nie przyjmuje informacji o wysyłce z systemu. Wysyłkę trzeba oznaczyć w kanale ręcznie.",
+    "fineMirrorRejected": "Sklep nie przyjął informacji o wysyłce. Paczka jest spakowana. Zmień status ręcznie w sklepie.",
+    "fineSourceRejected": "Kanał sprzedaży nie przyjął informacji o wysyłce. Paczka jest spakowana i zostanie wysłana. Zmień status ręcznie w kanale sprzedaży.",
+    "leadAfter": "Informacja o wysyłce jest wysyłana. Nic tu nie trzeba robić.",
+    "leadBefore": "Po zamknięciu kartonu informacja o wysyłce trafi automatycznie do:",
+    "leadUnsupported": "To połączenie nie przyjmuje informacji o wysyłce. Oznacz zamówienie jako wysłane ręcznie w kanale sprzedaży.",
     "roleMirror": "status „Wysłane” w kopii zamówienia w sklepie",
     "roleSource": "status „Wysłane”, z numerem przesyłki, jeśli jest etykieta",
     "states": {
       "ok": "przyjęte ✓ {time}",
-      "pending": "wysyłamy…",
+      "pending": "wysyłanie…",
       "rejected": "odrzucone",
-      "retry": "połączenie wymaga ponownego logowania · ponowimy",
+      "retry": "połączenie wymaga ponownego zalogowania · ponowienie automatyczne",
       "unsupported": "nie przyjmuje informacji o wysyłce"
     },
-    "title": "Powiadomienie o wysyłce"
+    "title": "Informacja o wysyłce"
   },
   "shippingRouteOrigin": {
     "aCarrier": "przewoźnika",

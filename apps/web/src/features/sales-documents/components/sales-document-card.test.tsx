@@ -41,12 +41,12 @@ describe('SalesDocumentCard, bench variant', () => {
   describe('issuing', () => {
     it('should say an invoice is being issued in the provider', () => {
       bench({ status: 'issuing' }, { providerName: 'KSeF' });
-      expect(screen.getByText('Invoice on its way · being issued in KSeF')).toBeInTheDocument();
+      expect(screen.getByText('Invoice being issued in KSeF')).toBeInTheDocument();
     });
 
     it('should say a receipt is registering', () => {
       bench({ kind: 'fiscal-receipt', status: 'issuing', providerPlatformType: 'eparagony' });
-      expect(screen.getByText('Receipt on its way · registering')).toBeInTheDocument();
+      expect(screen.getByText('Receipt being registered')).toBeInTheDocument();
     });
   });
 
@@ -67,10 +67,10 @@ describe('SalesDocumentCard, bench variant', () => {
 
     it.each([
       [{ receiptHandover: 'link', receiptLink: 'ready' }, 'Open it with the link below.'],
-      [{ receiptHandover: 'link', receiptLink: 'loading' }, 'Fetching the link. One moment.'],
+      [{ receiptHandover: 'link', receiptLink: 'loading' }, 'Fetching the link…'],
       [{ receiptHandover: 'link', receiptLink: 'failed' }, 'Could not load the link.'],
-      [{ receiptHandover: 'link', receiptLink: 'missing' }, 'The system has no link to this receipt.'],
-      [{ receiptHandover: null }, 'The system has no link to this receipt.'],
+      [{ receiptHandover: 'link', receiptLink: 'missing' }, 'There is no link to this receipt.'],
+      [{ receiptHandover: null }, 'There is no link to this receipt.'],
     ] as [Partial<SalesDocumentCardInput>, string][])('should show %# as "%s"', (over, text) => {
       bench(receipt(over), { receiptUrl: 'https://r.example/1' });
       expect(within(card()).getByText(text)).toBeInTheDocument();
@@ -104,7 +104,7 @@ describe('SalesDocumentCard, bench variant', () => {
       expect(within(c).getByText('FV/2026/11/0042')).toBeInTheDocument();
       expect(within(c).getByText('5252556107-20261127-AB')).toBeInTheDocument();
       expect(within(c).getByRole('button', { name: 'Print' })).toBeInTheDocument();
-      expect(within(c).getByText(/Goes INSIDE the box/)).toBeInTheDocument();
+      expect(within(c).getByText(/Put the document in the box/)).toBeInTheDocument();
       expect(within(c).getByText('Invoice sent straight to KSeF')).toBeInTheDocument();
     });
 
@@ -116,7 +116,7 @@ describe('SalesDocumentCard, bench variant', () => {
 
     it('should not print for a gift, and say it is not in the box', () => {
       bench({ gift: true });
-      expect(within(card()).getByText('Not in the box: a gift.')).toBeInTheDocument();
+      expect(within(card()).getByText('Do not put it in the box - this is a gift.')).toBeInTheDocument();
       expect(within(card()).getByText('not printed')).toBeInTheDocument();
       expect(within(card()).queryByRole('button')).toBeNull();
     });
@@ -183,9 +183,9 @@ describe('SalesDocumentCard, bench variant', () => {
     });
 
     it.each([
-      ['missing-tax-rate', /No VAT rate/],
+      ['missing-tax-rate', /no VAT rate/],
       ['trigger-model-batched', /comes with the next batch/],
-      ['trigger-model-manual', /Nobody is told automatically/],
+      ['trigger-model-manual', /Invoice on request only/],
     ])('should explain the %s state', (reason, text) => {
       bench(none(reason));
       expect(within(card()).getByText(text)).toBeInTheDocument();
@@ -193,7 +193,7 @@ describe('SalesDocumentCard, bench variant', () => {
 
     it('should render an unknown document neutrally, never as none', () => {
       bench({ kind: 'unknown', status: 'unrecognised' });
-      expect(within(card()).getByText('This screen cannot show this document')).toBeInTheDocument();
+      expect(within(card()).getByText('This document cannot be shown here')).toBeInTheDocument();
       expect(within(card()).queryByText(/Keep packing/)).toBeNull();
     });
   });
@@ -281,7 +281,7 @@ describe('SalesDocumentCard, panel variant', () => {
     unmount();
     panel({ status: 'rejected', role: 'viewer' }, { calloutBody: 'Numbering series FV/eP does not exist' });
     expect(within(root()).queryByText('Numbering series FV/eP does not exist')).toBeNull();
-    expect(within(root()).getByText('Operators can see the details.')).toBeInTheDocument();
+    expect(within(root()).getByText('The details are on the order in the OpenLinker app.')).toBeInTheDocument();
   });
 
   it('should render the host actions and details slots', () => {
