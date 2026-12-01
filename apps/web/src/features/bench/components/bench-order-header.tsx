@@ -50,16 +50,16 @@ export function BenchOrderHeader({
       {parcel.channel == null ? null : (
         <PlatformChip platform={parcel.channel.platformType} name={parcel.channel.name} />
       )}
+      {parcel.buyerName === null ? null : (
+        <span className="bench-order__buyer">{parcel.buyerName}</span>
+      )}
+      <span className="bench-qmeta">{stage.state[state]}</span>
       {parcel.isGiftOrder === true ? (
         <span className="bench-chip">
           <BenchIcon.Gift size={13} />
           {stage.closed.giftChip}
         </span>
       ) : null}
-      {parcel.buyerName === null ? null : (
-        <span className="bench-order__buyer">{parcel.buyerName}</span>
-      )}
-      <span className="bench-qmeta">{stage.state[state]}</span>
       {parcel.totalAmount === null || phone ? null : (
         <span className="bench-order__muted">
           {formatAmount(parcel.totalAmount, parcel.currency ?? undefined)}

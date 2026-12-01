@@ -47367,10 +47367,6 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
   gap: 12px;
 }
 
-/* One row for the order line; the ship-by time on its own row beneath it. */
-.bench-order__due {
-  flex: 0 0 100%;
-}
 
 .bench-icon-btn {
   display: inline-flex;
@@ -47621,7 +47617,8 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .order-ship-docs .sales-document-panel .doc-slot,
 .order-ship-docs .sales-document-panel .doc-slot--filled { background: none; border: 0; padding: 0; }
 .order-ship-docs .order-shipment-panel { padding: 0; }
-.bench-connsum > summary { cursor: pointer; font-size: 13px; color: var(--text-secondary); }
+.bench-connsum { margin-top: 8px; font-size: 12.5px; }
+.bench-connsum > summary { cursor: pointer; color: var(--text-muted); }
 /* ── Bench settings sheet (#4359) ── */
 .bench-settings { display: grid; gap: 22px; }
 .bench-settings section { display: grid; gap: 10px; }
@@ -47718,7 +47715,7 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-inline-box { background: var(--bg-shell); border: 1px solid var(--border-subtle); border-radius: 14px; margin-top: 8px; }
 .bench-station--phone .bench-inline-box { background: transparent; border: 0; }
 .bench-inline-box .bench-box { box-shadow: none; background: transparent; }
-.bench-station--phone .bench-parcel, .bench-station--tablet .bench-parcel { padding: 0; gap: 12px; }
+.bench-station--phone .bench-parcel, .bench-station--tablet .bench-parcel { padding: 0; gap: 12px; flex: 1 1 auto; }
 .bench-station--phone .bench-inline-box { min-width: 0; }
 
 /* The label on the closed screen: EPIC 1's preview card, clickable to print (#4361). */
@@ -47726,7 +47723,9 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-labbtn:hover, .bench-labbtn:active { background: transparent; border-color: transparent; color: var(--text-primary); }
 .bench-labbtn:disabled { cursor: default; }
 .bench-labbtn__act { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; }
-.bench-labslot:has(.bench-labbtn) { height: auto; width: auto; }
+/* The slot keeps the mock's fixed height; the card may overhang it by a few px, as in the mockup. */
+.bench-labslot:has(.bench-labbtn) { width: auto; }
+.bench-labslot > .bench-labbtn { width: 100%; height: 100%; grid-template-rows: minmax(0, 1fr) auto; }
 /* The mockup's label card: the paper and its "click to print" line sit in one raised card. */
 .bench-labbtn { padding: 8px; gap: 8px; border-radius: 10px; background: oklch(99.4% 0.004 95); box-shadow: var(--elev-2); color: oklch(45% 0.01 260); }
 .bench-labbtn:hover, .bench-labbtn:active { background: oklch(99.4% 0.004 95); color: oklch(20% 0.01 260); }
@@ -47750,7 +47749,7 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-station--phone .bench-order__due { flex: 0 0 auto; }
 .bench-closed, .bench-closed__hero > :not(.bench-labslot) { min-width: 0; }
 
-.bench-station--phone .bench-closed .bench-list li { flex-wrap: wrap; row-gap: 2px; padding-block: 6px; }
+.bench-closed .bench-list > li { flex-wrap: wrap; row-gap: 2px; }
 .bench-station--phone .bench-closed .bench-list__r { white-space: normal; }
 .bench-station--phone .bench-labbtn .label-preview { --lab-w: 150px; width: calc(var(--lab-w) - 16px); }
 
@@ -47783,12 +47782,24 @@ button.auto-more:focus-visible { outline: none; box-shadow: var(--shadow-focus);
 .bench-notes .bench-buyer-note, .bench-notes .bench-office-note { margin: 0; gap: 8px; padding: 12px 14px; border: 0; border-radius: 4px 12px 12px 12px; background: oklch(99.3% 0.006 95); color: oklch(22% 0.01 260); box-shadow: var(--elev-1); justify-items: start; }
 .bench-notes .bench-office-note { background: var(--bg-surface); color: var(--text-primary); }
 .bench-notes .bench-office-note .alert__title, .bench-notes .bench-office-note > :first-child { font-size: 12px; font-weight: 400; color: var(--text-muted); }
-.bench-notes .bench-buyer-note .bench-parcel__field-label { color: oklch(48% 0.01 260); font-size: 12px; font-weight: 400; }
+.bench-notes .bench-buyer-note .bench-parcel__field-label { color: oklch(48% 0.01 260); font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: normal; font-family: inherit; }
 .bench-notes .bench-buyer-note__text { font-size: 15px; line-height: 1.45; color: oklch(22% 0.01 260); }
+/* The mockup's buyer note is one small line, the quote and the button: no icon, no explanation. */
+.bench-notes .bench-buyer-note__head { display: block; }
+.bench-notes .bench-buyer-note__head svg, .bench-notes .bench-buyer-note__meta, .bench-notes .bench-buyer-note__hint { display: none; }
+.bench-notes .bench-buyer-note__text { font-weight: 400; max-width: none; }
+.bench-notes .bench-buyer-note__text::before { content: '\201E'; }
+.bench-notes .bench-buyer-note__text::after { content: '\201D'; }
+.bench-notes .bench-buyer-note__foot .button { min-height: 38px; gap: 8px; padding: 0 14px; font-size: 14px; font-weight: 600; border-radius: 10px; background: #fff; color: oklch(22% 0.01 260); box-shadow: var(--elev-1); }
+.bench-notes .bench-buyer-note--read .bench-buyer-note__text { font-size: 15px; }
+.bench-notes .bench-buyer-note:not(.bench-buyer-note--read) { opacity: 1; }
+.bench-notes .bench-buyer-note--read { opacity: 0.75; }
 .bench-notes .bench-office-note__body { font-size: 13.5px; line-height: 1.45; }
 
 /* The bench confirmation box (the mockup's `.b7-dialog.b8-confirm`). */
 .bench-scrim--confirm { z-index: 90; }
+/* The mockup's confirm dialogs leave the top bar undimmed (its settings sheet and queue drawer dim it). */
+body:has(.bench-scrim--confirm .bench-dialog:not(.bench-set)) .shell-topbar { z-index: 100; }
 .bench-dialog { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; display: grid; gap: 12px; padding: 20px 22px; background: var(--bg-surface-elevated); border-radius: 16px; box-shadow: var(--elev-3); }
 .bench-dialog__foot { display: flex; justify-content: flex-end; }
 .bench-confirm-box { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; width: min(460px, calc(100vw - 32px)); max-width: 440px; }
@@ -47858,8 +47869,8 @@ button.bench-set__auto { height: auto !important; white-space: normal; }
 @keyframes bench-saved { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 
 .bench-dialog__head { display: flex; justify-content: space-between; align-items: center; }
-.bench-dialog__head h2 { margin: 0; font-size: 20px; }
-.bench-dlg-msg { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--bg-surface-muted); font-size: 13px; margin: 13px 0; /* the mock leaves the paragraph's default 1em margin, which is the dialog's breathing room */ }
+.bench-dialog__head h2 { margin: 0; font-size: 22px; }
+.bench-dlg-msg { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--bg-surface-muted); font-size: 13px; margin: 1em 0; }
 .bench-dlg-msg--err { background: var(--status-error-soft); color: var(--status-error-fg); }
 .bench-confirm-list { display: grid; gap: 8px; margin: 8px 0; }
 :root[data-theme='dark'] .bench-notes .bench-buyer-note .button { background: #fff !important; color: oklch(22% 0.01 260) !important; }

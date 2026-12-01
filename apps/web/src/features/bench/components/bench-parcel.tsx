@@ -980,13 +980,6 @@ export function BenchParcelView({
           }
           info={
             <>
-          <BenchPackingSteps
-            steps={heroLine.packingSteps ?? []}
-            disabled={reachability.unreachable || refused}
-            onTick={(index) => {
-              tickStep.mutate({ workId, workLineId: heroLine.workLineId, index });
-            }}
-          />
           <BenchNotFound
             rule={shelfRule}
             orderReference={parcel.orderReference}
@@ -1026,6 +1019,13 @@ export function BenchParcelView({
                   },
                 }
               );
+            }}
+          />
+          <BenchPackingSteps
+            steps={heroLine.packingSteps ?? []}
+            disabled={reachability.unreachable || refused}
+            onTick={(index) => {
+              tickStep.mutate({ workId, workLineId: heroLine.workLineId, index });
             }}
           />
             </>
