@@ -431,6 +431,7 @@
       "torch": "Latarka"
     },
     "officeNotes": {
+      "singleTitle": "Notatka biura · {author} · {time}",
       "title": "Notatki z biura ({count})",
       "today": "dziś {time}",
       "yesterday": "wczoraj {time}"

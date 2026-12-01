@@ -625,23 +625,39 @@ export function BenchParcelView({
     }
 
     const waiting = current.lines.find((candidate) => benchLineState(candidate) !== 'verified');
-    raise(
-      {
-        seq,
-        kind: 'wrong-item',
-        scanned: value,
-        expected: outstandingScanCodes(current),
-      },
-      'wrong-item',
-      makeAnswer(
-        'err',
-        'X',
-        stageCopy.answer.wrongTitle,
-        waiting === undefined
-          ? interpolate(stageCopy.answer.wrongNone, { scanned: value })
-          : interpolate(stageCopy.answer.wrongSub, { name: lineName(waiting), scanned: value })
-      )
-    );
+    const raiseWrongItem = (): void => {
+      raise(
+        {
+          seq,
+          kind: 'wrong-item',
+          scanned: value,
+          expected: outstandingScanCodes(current),
+        },
+        'wrong-item',
+        makeAnswer(
+          'err',
+          'X',
+          stageCopy.answer.wrongTitle,
+          waiting === undefined
+            ? interpolate(stageCopy.answer.wrongNone, { scanned: value })
+            : interpolate(stageCopy.answer.wrongSub, { name: lineName(waiting), scanned: value })
+        )
+      );
+    };
+    // A code no line matched may still be a tracking number (ADR-088 D11): say
+    // what it is instead of calling it a wrong item. Never opens or changes the
+    // parcel; a failed lookup falls back to the wrong-item answer.
+    void apiClient.bench
+      .classifyScan(value.trim())
+      .catch((): 'unknown' => 'unknown')
+      .then((kind) => {
+        if (kind !== 'waybill') {
+          raiseWrongItem();
+          return;
+        }
+        setAnswer(makeAnswer('info', 'Label', stageCopy.nobox.waybillTitle, stageCopy.nobox.waybillSub));
+        playScanSound('failed');
+      });
   };
 
   /** A code read by the scanner or typed in the field: tape, scanner clock, then the one matcher. */

@@ -423,6 +423,7 @@
       "torch": "Torch"
     },
     "officeNotes": {
+      "singleTitle": "Office note · {author} · {time}",
       "title": "Notes from the office ({count})",
       "today": "today {time}",
       "yesterday": "yesterday {time}"

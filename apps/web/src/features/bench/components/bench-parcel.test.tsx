@@ -281,7 +281,7 @@ describe('BenchParcelView (#2418)', () => {
       );
 
       const block = await screen.findByTestId('bench-office-notes');
-      expect(block.textContent).toContain('Notes from the office (1)');
+      expect(block.textContent).toContain('Office note');
       expect(block.textContent).toContain('Put the printed invoice under the flap.');
       expect(block.textContent).toContain('marta.nowak');
     });

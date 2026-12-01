@@ -189,12 +189,12 @@ export function BenchCompletionPanel({
             {stageCopy.backList}
           </button>
           {nextWork === null ? null : (
-            <span className="bench-next">
-              <BenchThumb className="bench-next__plinth" imageUrl={first?.imageUrl ?? null} name={first?.name ?? null} />
+            <span className="bench-done-next">
+              <BenchThumb className="bench-done-next__plinth" imageUrl={first?.imageUrl ?? null} name={first?.name ?? null} />
               {second === undefined ? null : (
-                <BenchThumb className="bench-next__plinth" imageUrl={second.imageUrl} name={second.name} />
+                <BenchThumb className="bench-done-next__plinth" imageUrl={second.imageUrl} name={second.name} />
               )}
-              <span className="bench-next__text">
+              <span className="bench-done-next__text">
                 {stageCopy.nextOnList}{' '}
                 <button
                   type="button"
