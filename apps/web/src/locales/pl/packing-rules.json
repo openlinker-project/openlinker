@@ -7,10 +7,10 @@
   },
   "flow": {
     "done": {
-      "nextFree": "dostaje następną wolną.",
-      "nextMine": "otwiera się następna jego paczka.",
-      "printed": "Przypomnienie o wydrukach, potem ",
-      "stay": "zostaje na spakowanej paczce.",
+      "nextFree": "Dostaje następną wolną paczkę.",
+      "nextMine": "Otwiera się następna paczka przypisana do pakowacza.",
+      "printed": "Przypomnienie o wydrukach.",
+      "stay": "Zostaje na spakowanej paczce.",
       "title": "Oznacza jako gotowe"
     },
     "label": "Jak pracuje pakowacz z tymi zasadami",

@@ -510,8 +510,8 @@
     }
   },
   "parcelRef": {
-    "forBuyer": "paczka dla {buyer}",
-    "forBuyerObject": "paczkę dla {buyer}",
+    "forBuyer": "paczka ({buyer})",
+    "forBuyerObject": "paczkę ({buyer})",
     "numbered": "paczka {ref}",
     "numberedObject": "paczkę {ref}"
   },
@@ -606,8 +606,12 @@
       "gift": "Prezent",
       "locked": "Otworzyć ją może tylko przypisany pakowacz",
       "menu": "Więcej akcji",
-      "moreOne": "+{n} inny",
-      "moreOther": "+{n} inne",
+      "more": {
+        "few": "+{n} inne",
+        "many": "+{n} innych",
+        "one": "+{n} inny",
+        "other": "+{n} innych"
+      },
       "note": "Notatka kupującego",
       "open": "Otwarta · {done}/{total}",
       "openAria": "Otwórz paczkę {reference}: {goods}",
@@ -627,9 +631,13 @@
     },
     "title": "Kolejka",
     "unlabelled": {
-      "hint": "Otwórz paczkę, aby wydrukować etykietę, gdy będzie gotowa.",
-      "one": "1 spakowana paczka nie ma etykiety",
-      "other": "{n} spakowane paczki bez etykiety"
+      "count": {
+        "few": "{n} spakowane paczki nie mają etykiety",
+        "many": "{n} spakowanych paczek nie ma etykiety",
+        "one": "1 spakowana paczka nie ma etykiety",
+        "other": "{n} spakowanej paczki nie ma etykiety"
+      },
+      "hint": "Otwórz paczkę, aby wydrukować etykietę, gdy będzie gotowa."
     }
   },
   "sourceChange": {
@@ -971,7 +979,12 @@
       "firstSub": "{name}: {steps}. Nic nie zostało zapisane.",
       "firstTitle": "Najpierw odhacz kroki pakowania",
       "metaDone": "kroki ✓",
-      "metaN": "{n} kroki",
+      "metaN": {
+        "few": "{n} kroki",
+        "many": "{n} kroków",
+        "one": "{n} krok",
+        "other": "{n} kroku"
+      },
       "stepLogged": "Krok: {text}",
       "title": "Kroki pakowania z karty produktu"
     },

@@ -596,8 +596,10 @@
       "gift": "Gift",
       "locked": "Only the assigned packer can open it",
       "menu": "More actions",
-      "moreOne": "+{n} more",
-      "moreOther": "+{n} more",
+      "more": {
+        "one": "+{n} more",
+        "other": "+{n} more"
+      },
       "note": "Buyer note",
       "open": "Open · {done}/{total}",
       "openAria": "Open parcel {reference}: {goods}",
@@ -617,9 +619,11 @@
     },
     "title": "Queue",
     "unlabelled": {
-      "hint": "Open the parcel to print the label once it is ready.",
-      "one": "1 packed parcel has no label",
-      "other": "{n} packed parcels have no label"
+      "count": {
+        "one": "1 packed parcel has no label",
+        "other": "{n} packed parcels have no label"
+      },
+      "hint": "Open the parcel to print the label once it is ready."
     }
   },
   "sourceChange": {
@@ -957,7 +961,10 @@
       "firstSub": "{name}: {steps}. Nothing was recorded.",
       "firstTitle": "Tick the packing steps first",
       "metaDone": "steps ✓",
-      "metaN": "{n} steps",
+      "metaN": {
+        "one": "{n} step",
+        "other": "{n} steps"
+      },
       "stepLogged": "Step: {text}",
       "title": "Packing steps from the product card"
     },

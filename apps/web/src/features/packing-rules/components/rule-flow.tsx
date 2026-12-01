@@ -30,7 +30,10 @@ export function RuleFlow({ labelWhen, policy }: RuleFlowProps): ReactElement {
     {
       icon: 'flag',
       title: copy.done.title,
-      text: (policy.doneCheck === 'printed' ? copy.done.printed : '') + copy.done[policy.afterDone],
+      text:
+        policy.doneCheck === 'printed'
+          ? `${copy.done.printed} ${copy.done[policy.afterDone]}`
+          : copy.done[policy.afterDone],
       key: `d${policy.doneCheck}${policy.afterDone}`,
     },
   ];

@@ -12,7 +12,7 @@
 import { useId, useState, type ReactElement, type ReactNode } from 'react';
 
 import { formatVariantAttributes, formatVariantValues, narrowAttributes } from '../../../shared/lib/variant-attributes';
-import { interpolate, useMessages } from '../../../shared/i18n';
+import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
 import type { BenchParcelLine } from '../api/bench-parcel.types';
 import { useBenchActivityQuery } from '../hooks/use-bench-activity-query';
 import { clusterBundleLines } from '../lib/bench-bundle-groups';
@@ -49,6 +49,7 @@ export function BenchBoxSide({
 }: BenchBoxSideProps): ReactElement {
   const copy = useMessages('bench').stage.box;
   const stepsCopy = useMessages('bench').stage.steps;
+  const plural = usePlural();
   const inFlightCopy = useMessages('bench').parcel.inFlight;
   const [history, setHistory] = useState(false);
   const historyId = useId();
@@ -97,7 +98,7 @@ export function BenchBoxSide({
                 {' · '}
                 <span className="bench-stepsmeta">
                   {(line.packingSteps ?? []).some((step) => step.tickedAt === null)
-                    ? interpolate(stepsCopy.metaN, { n: (line.packingSteps ?? []).length })
+                    ? plural((line.packingSteps ?? []).length, stepsCopy.metaN)
                     : stepsCopy.metaDone}
                 </span>
               </>

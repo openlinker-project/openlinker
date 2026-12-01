@@ -7,10 +7,10 @@
   },
   "flow": {
     "done": {
-      "nextFree": "they get the next free one.",
-      "nextMine": "their next parcel opens.",
-      "printed": "A printout reminder, then ",
-      "stay": "they stay on the packed parcel.",
+      "nextFree": "Gets the next unassigned parcel.",
+      "nextMine": "The next parcel assigned to the packer opens.",
+      "printed": "Printout reminder.",
+      "stay": "Stays on the packed parcel.",
       "title": "Marks it as done"
     },
     "label": "How a packer works with these rules",

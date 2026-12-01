@@ -156,7 +156,7 @@
   "composerSchema": {
     "actionsRequired": "Dodaj co najmniej jeden krok - reguła bez kroków nic nie robi.",
     "addressRequired": "Podaj poprawny adres e-mail.",
-    "amountShape": "Kwota: same cyfry, do dwóch miejsc po przecinku, np. 199.99.",
+    "amountShape": "Kwota: same cyfry, do dwóch miejsc po przecinku, np. 199,99.",
     "bodyRequired": "Wpisz treść wiadomości.",
     "carrierRequired": "Wybierz przewoźnika.",
     "countryShape": "Dwuliterowy kod kraju, np. PL.",
