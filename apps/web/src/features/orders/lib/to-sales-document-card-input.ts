@@ -142,8 +142,12 @@ export function toOrderSalesDocumentCardInput(
       ksefNumber: record.clearanceReference,
       regulatoryStatus,
       ksefTracked,
+      // The server answers "can a person print this?" from the provider's own capabilities; a payload from an older
+      // API carries no answer, and then the old status-based guess stands.
       printable:
-        status === 'issued' && (!ksefTracked || regulatoryStatus === 'accepted'),
+        status === 'issued' &&
+        (record.printable ?? (!ksefTracked || regulatoryStatus === 'accepted')),
+      verificationUrl: record.verificationUrl ?? null,
       providerPlatformType: record.providerType,
       warehouseRelease: record.warehouseReleaseOutcome ?? null,
       blockReason: null,

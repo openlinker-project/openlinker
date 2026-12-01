@@ -48,7 +48,6 @@
  */
 import { Inject, Injectable } from '@nestjs/common';
 import { readAutoDispatchConfig } from '@openlinker/core/identifier-mapping';
-import type { FulfillmentWorkView } from '@openlinker/core/fulfillment';
 import {
   CapabilityNotSupportedException,
   INTEGRATIONS_SERVICE_TOKEN,
@@ -99,6 +98,33 @@ export class BenchLabelShipmentNotFoundError extends Error {
   }
 }
 
+/** The shipment named on the shipment-scoped route does not exist (controller: 404). */
+export class LabelShipmentNotFoundError extends Error {
+  constructor(public readonly shipmentId: string) {
+    super(`Shipment ${shipmentId} not found`);
+    this.name = 'LabelShipmentNotFoundError';
+  }
+}
+
+/**
+ * What a replacement needs to know about WHERE it runs, whichever door it came through. The work-scoped route builds
+ * it from the work, the shipment-scoped route from the shipment; everything after that is the same code, so the two
+ * cannot validate, refuse, lock or report differently.
+ */
+interface ReplaceContext {
+  readonly orderId: string;
+  /** The fulfilment work the new shipment is linked to; `null` for a shipment bought outside any work. */
+  readonly workId: string | null;
+  /** The connection whose configured parcel template "keep the size" resolves against. */
+  readonly executorConnectionId: string | null;
+  /** Written into every log line; the work id or the shipment id. */
+  readonly label: string;
+  /** Re-read under the lock: the shipments the replacement may void, newest-first handling is the service's. */
+  readonly loadShipments: () => Promise<readonly Shipment[]>;
+  /** Re-checked under the lock; throws a `Refusal` when the box is already closed. */
+  readonly assertOpen: () => Promise<void>;
+}
+
 /**
  * Long enough for cancel + a multi-second label purchase; released in `finally`.
  * The bound of the lock's protection, not of the operation - see the module
@@ -141,14 +167,69 @@ export class BenchLabelService implements IBenchLabelService {
   async replaceLabel(input: BenchReplaceLabelInput): Promise<BenchReplaceLabelResult> {
     // Scoping first: a work outside this bench answers 404 before anything else.
     const work = await this.parcels.getWorkForDocuments(input.workId);
+    return this.runReplace(
+      {
+        orderId: work.orderId,
+        workId: work.id,
+        executorConnectionId: work.assignedConnectionId ?? null,
+        label: `workId=${work.id}`,
+        loadShipments: async () => {
+          const byWork = await this.shipments.findByFulfillmentWorkIds([work.id], 'outbound');
+          return byWork.get(work.id) ?? [];
+        },
+        assertOpen: async () => {
+          // Re-read under the lock: the state that matters may have moved while we waited.
+          const fresh = await this.parcels.getWorkForDocuments(work.id);
+          if (fresh.completedAt !== null) throw new Refusal('parcel-completed');
+        },
+      },
+      work.id,
+      input.parcel,
+      input.actorUserId
+    );
+  }
 
-    const lockKey = benchLabelReplaceLockKey(work.id);
+  /**
+   * The same replacement, reached from the order page by SHIPMENT id (admin and operator only, never the bench).
+   * There is no bench to scope it to, so the shipment is the scope: its own order supplies the recipient, its own
+   * connection the configured size. The lock is the work's when the shipment belongs to one, so this door and the
+   * bench's exclude each other.
+   */
+  async replaceLabelForShipment(input: {
+    readonly shipmentId: string;
+    readonly parcel: BenchReplaceLabelParcel;
+    readonly actorUserId: string;
+  }): Promise<BenchReplaceLabelResult> {
+    const shipment = await this.shipments.getById(input.shipmentId);
+    if (shipment === null) throw new LabelShipmentNotFoundError(input.shipmentId);
+    return this.runReplace(
+      {
+        orderId: shipment.orderId,
+        workId: shipment.fulfillmentWorkId ?? null,
+        executorConnectionId: shipment.connectionId,
+        label: `shipmentId=${shipment.id}`,
+        loadShipments: async () => this.shipments.getOutboundByOrderId(shipment.orderId),
+        assertOpen: async () => undefined,
+      },
+      shipment.fulfillmentWorkId ?? `shipment:${shipment.id}`,
+      input.parcel,
+      input.actorUserId
+    );
+  }
+
+  private async runReplace(
+    ctx: ReplaceContext,
+    lockId: string,
+    parcel: BenchReplaceLabelParcel,
+    actorUserId: string
+  ): Promise<BenchReplaceLabelResult> {
+    const lockKey = benchLabelReplaceLockKey(lockId);
     const token = await this.lock.acquire(lockKey, BENCH_LABEL_REPLACE_LOCK_TTL_MS);
     if (!token) {
       return { outcome: 'refused', reason: 'replace-in-progress' };
     }
     try {
-      return await this.replaceLocked(work, input);
+      return await this.replaceLocked(ctx, parcel, actorUserId);
     } catch (error) {
       if (error instanceof Refusal) {
         return { outcome: 'refused', reason: error.reason };
@@ -167,26 +248,28 @@ export class BenchLabelService implements IBenchLabelService {
   }
 
   private async replaceLocked(
-    initialWork: FulfillmentWorkView,
-    input: BenchReplaceLabelInput
+    ctx: ReplaceContext,
+    parcelBody: BenchReplaceLabelParcel,
+    actorUserId: string
   ): Promise<BenchReplaceLabelResult> {
-    // Re-read under the lock: the state that matters may have moved while we waited.
-    const work = await this.parcels.getWorkForDocuments(initialWork.id);
-    if (work.completedAt !== null) throw new Refusal('parcel-completed');
+    await ctx.assertOpen();
 
-    const byWork = await this.shipments.findByFulfillmentWorkIds([work.id], 'outbound');
-    const all = byWork.get(work.id) ?? [];
-    if (all.length === 0) throw new BenchLabelShipmentNotFoundError(work.id);
+    const all = await ctx.loadShipments();
+    if (all.length === 0) {
+      throw ctx.workId !== null
+        ? new BenchLabelShipmentNotFoundError(ctx.workId)
+        : new LabelShipmentNotFoundError(ctx.label);
+    }
 
     const current = this.pickCurrent(all);
 
     // Everything below that can refuse runs BEFORE the cancel.
     await this.assertCancellable(current);
-    const dispatchInput = await this.buildDispatchInput(work, input.parcel);
+    const dispatchInput = await this.buildDispatchInput(ctx, parcelBody);
 
     // Only "keep the current size" resolves a template the packer did not name.
     const keptTemplate =
-      input.parcel.kind === 'weight' ? dispatchInput.parcel.template ?? null : null;
+      parcelBody.kind === 'weight' ? dispatchInput.parcel.template ?? null : null;
 
     let cancelled: ShipmentCancellationResult;
     try {
@@ -194,8 +277,8 @@ export class BenchLabelService implements IBenchLabelService {
     } catch (error) {
       // In doubt: the carrier may or may not have voided it. No re-buy.
       this.logger.error(
-        `bench_label_void_in_doubt workId=${work.id} shipmentId=${current.id} ` +
-          `actor=${input.actorUserId}: ${error instanceof Error ? error.message : String(error)}`
+        `bench_label_void_in_doubt ${ctx.label} shipmentId=${current.id} ` +
+          `actor=${actorUserId}: ${error instanceof Error ? error.message : String(error)}`
       );
       return {
         outcome: 'cancelled-not-replaced',
@@ -207,7 +290,7 @@ export class BenchLabelService implements IBenchLabelService {
       };
     }
     this.logger.log(
-      `bench_label_cancelled workId=${work.id} shipmentId=${current.id} actor=${input.actorUserId}`
+      `bench_label_cancelled ${ctx.label} shipmentId=${current.id} actor=${actorUserId}`
     );
 
     try {
@@ -215,14 +298,14 @@ export class BenchLabelService implements IBenchLabelService {
       if (result.kind !== 'dispatched') {
         // The re-route resolved to a processor that buys no label: the old one is void.
         this.logger.error(
-          `bench_label_cancelled_not_replaced workId=${work.id} cancelled=${current.id} ` +
-            `actor=${input.actorUserId} reason=no-label-processor`
+          `bench_label_cancelled_not_replaced ${ctx.label} cancelled=${current.id} ` +
+            `actor=${actorUserId} reason=no-label-processor`
         );
         return this.notReplaced(cancelled, keptTemplate);
       }
       this.logger.log(
-        `bench_label_replaced workId=${work.id} old=${current.id} new=${result.shipment.id} ` +
-          `actor=${input.actorUserId} parcel=${JSON.stringify(dispatchInput.parcel)}`
+        `bench_label_replaced ${ctx.label} old=${current.id} new=${result.shipment.id} ` +
+          `actor=${actorUserId} parcel=${JSON.stringify(dispatchInput.parcel)}`
       );
       return {
         outcome: 'replaced',
@@ -235,8 +318,8 @@ export class BenchLabelService implements IBenchLabelService {
       // dispatch() persists a `failed` shipment row for a label-generation
       // error; that row is the trace the office reads. Never silent.
       this.logger.error(
-        `bench_label_cancelled_not_replaced workId=${work.id} cancelled=${current.id} ` +
-          `actor=${input.actorUserId}: ${error instanceof Error ? error.message : String(error)}`
+        `bench_label_cancelled_not_replaced ${ctx.label} cancelled=${current.id} ` +
+          `actor=${actorUserId}: ${error instanceof Error ? error.message : String(error)}`
       );
       return this.notReplaced(cancelled, keptTemplate);
     }
@@ -294,12 +377,12 @@ export class BenchLabelService implements IBenchLabelService {
   }
 
   private async buildDispatchInput(
-    work: FulfillmentWorkView,
+    ctx: ReplaceContext,
     body: BenchReplaceLabelParcel
   ): Promise<ShipmentDispatchInput> {
-    const parcel = await this.resolveParcel(work, body);
+    const parcel = await this.resolveParcel(ctx, body);
 
-    const record = await this.orderRecords.getOrderRecord(work.orderId);
+    const record = await this.orderRecords.getOrderRecord(ctx.orderId);
     if (record === null) throw new Refusal('recipient-unavailable');
     let order;
     try {
@@ -316,15 +399,15 @@ export class BenchLabelService implements IBenchLabelService {
       sourceDeliveryMethodId: record.sourceDeliveryMethodId,
       deliveryIntent,
       paczkomatId,
-      orderId: work.orderId,
+      orderId: ctx.orderId,
       recipient,
       parcel,
-      fulfillmentWorkId: work.id,
+      ...(ctx.workId !== null ? { fulfillmentWorkId: ctx.workId } : {}),
     };
   }
 
   private async resolveParcel(
-    work: FulfillmentWorkView,
+    ctx: ReplaceContext,
     body: BenchReplaceLabelParcel
   ): Promise<ShipmentParcel> {
     switch (body.kind) {
@@ -339,17 +422,17 @@ export class BenchLabelService implements IBenchLabelService {
         // "Keep the current size": a shipment does not persist its parcel, so the
         // size is the executor connection's configured template. Without one there
         // is no size to keep and cancelling would only strand the order.
-        const template = await this.configuredTemplate(work);
+        const template = await this.configuredTemplate(ctx);
         if (!template) throw new Refusal('parcel-size-unknown');
         return { template, weightGrams: body.weightGrams };
       }
     }
   }
 
-  private async configuredTemplate(work: FulfillmentWorkView): Promise<string | undefined> {
-    if (!work.assignedConnectionId) return undefined;
+  private async configuredTemplate(ctx: ReplaceContext): Promise<string | undefined> {
+    if (!ctx.executorConnectionId) return undefined;
     try {
-      const { connection } = await this.integrations.getAdapter(work.assignedConnectionId);
+      const { connection } = await this.integrations.getAdapter(ctx.executorConnectionId);
       return readAutoDispatchConfig(connection.config).parcelTemplate;
     } catch {
       return undefined;

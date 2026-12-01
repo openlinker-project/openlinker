@@ -159,6 +159,14 @@ export interface BenchApi {
     workId: string,
     input: BenchLabelReplaceInput
   ) => Promise<BenchLabelReplaceResult>;
+  /**
+   * The same replacement by SHIPMENT id, for the order page (admin and operator): `POST /shipments/:id/label/replace`.
+   * Same answers as {@link replaceLabel}; a refusal resolves, every other error rejects.
+   */
+  replaceShipmentLabel: (
+    shipmentId: string,
+    input: BenchLabelReplaceInput
+  ) => Promise<BenchLabelReplaceResult>;
   /** Finished boxes with no label on them, here and in dispatch. */
   listUnlabelledParcels: () => Promise<BenchUnlabelledParcelList>;
 
@@ -288,6 +296,26 @@ export function createBenchApi(request: ApiRequest, requestBlob: ApiBlobRequest)
       try {
         return parseBenchLabelReplaceResult(
           await request<unknown>(`${work(workId)}/label/replace`, {
+            method: 'POST',
+            body: JSON.stringify(input),
+          })
+        );
+      } catch (error) {
+        if (error instanceof ApiError && error.isConflict()) {
+          return {
+            outcome: 'refused',
+            reason: readReplaceRefusalReason(error.details),
+            voidState: null,
+            keptTemplate: null,
+          };
+        }
+        throw error;
+      }
+    },
+    async replaceShipmentLabel(shipmentId, input): Promise<BenchLabelReplaceResult> {
+      try {
+        return parseBenchLabelReplaceResult(
+          await request<unknown>(`/shipments/${encodeURIComponent(shipmentId)}/label/replace`, {
             method: 'POST',
             body: JSON.stringify(input),
           })

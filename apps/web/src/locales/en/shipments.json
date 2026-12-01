@@ -25,6 +25,7 @@
     "actions": {
       "assignCarrier": "Assign a carrier",
       "changePickup": "Change the pickup point",
+      "changeSize": "Change size",
       "download": "Download the label (PDF)",
       "downloadShort": "Download label",
       "downloading": "Downloading…",

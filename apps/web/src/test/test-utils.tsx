@@ -1189,6 +1189,9 @@ export function createMockApiClient(
       replaceLabel: vi
         .fn<BenchApi['replaceLabel']>()
         .mockRejectedValue(new Error('bench.replaceLabel not stubbed')),
+      replaceShipmentLabel: vi
+        .fn<BenchApi['replaceShipmentLabel']>()
+        .mockRejectedValue(new Error('bench.replaceShipmentLabel not stubbed')),
       listUnlabelledParcels: vi
         .fn<BenchApi['listUnlabelledParcels']>()
         .mockResolvedValue({ parcels: [], total: 0, truncated: false }),

@@ -85,6 +85,7 @@ import {
   type ResolvedCopy,
 } from '../../../shared/i18n';
 import { useToast } from '../../../shared/ui/toast-provider';
+import { isSafeHttpUrl } from '../../../shared/lib/is-safe-http-url';
 import { StatusBadge } from '../../../shared/ui/status-badge';
 import { formatDateTimeThisYear } from '../../../shared/format/format-date';
 import { useActiveLocale } from '../../../shared/i18n/use-locale';
@@ -925,6 +926,13 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
 
   const invoiceHandlers: Partial<Record<SalesDocumentCardActionId, () => void>> = {};
   if (invoice !== null) {
+    // Link-only: the authority's public page is the document a person opens and prints from.
+    const verificationUrl = invoice.verificationUrl;
+    if (verificationUrl && isSafeHttpUrl(verificationUrl)) {
+      invoiceHandlers.openOnline = (): void => {
+        window.open(verificationUrl, '_blank', 'noopener,noreferrer');
+      };
+    }
     if (invoiceCanWrite) {
       if (canRetryInvoice(invoice) && invoicingConnection) {
         invoiceHandlers.retry = (): void => {

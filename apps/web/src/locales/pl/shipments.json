@@ -25,6 +25,7 @@
     "actions": {
       "assignCarrier": "Przypisz przewoźnika",
       "changePickup": "Zmień punkt odbioru",
+      "changeSize": "Zmień rozmiar",
       "download": "Pobierz etykietę (PDF)",
       "downloadShort": "Pobierz etykietę",
       "downloading": "Pobieranie…",

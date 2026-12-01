@@ -30,6 +30,7 @@ import {
   pickActiveShipment,
   resolveLabelCardState,
   useOrderShipmentsQuery,
+  type Shipment,
 } from '../../shipments';
 import { usePermission } from '../../../shared/auth/use-permission';
 import { Link } from 'react-router-dom';
@@ -65,8 +66,22 @@ import { describeApiError } from '../../../shared/api/describe-api-error';
 
 const SHIPPING_CAPABILITY = 'ShippingProviderManager';
 
+/** What the host's Change size dialog needs to mount itself on the label card. */
+export interface OrderChangeSizeContext {
+  readonly shipment: Shipment;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  /** The replacement answered (replaced, or voided without a new label): close the dialog. */
+  readonly onResolved: () => void;
+}
+
 interface OrderShipmentPanelProps {
   order: OrderRecord;
+  /**
+   * Mounts the Change size dialog. The panel owns when it is open; the page owns what it is (the dialog lives in the
+   * bench feature, and `orders` does not import it). Absent, the label card offers no Change size.
+   */
+  renderChangeSize?: (context: OrderChangeSizeContext) => ReactNode;
   /**
    * Deep-link recovery target (#1826): when set, matches one of this order's
    * shipments, AND that shipment is currently retry-eligible (permission +
@@ -88,6 +103,7 @@ interface OrderShipmentPanelProps {
 
 export function OrderShipmentPanel({
   order,
+  renderChangeSize,
   autoOpenForShipmentId,
   defaultFormOpen = false,
 }: OrderShipmentPanelProps): ReactElement | null {
@@ -101,6 +117,7 @@ export function OrderShipmentPanel({
   const shipmentsQuery = useOrderShipmentsQuery(order.internalOrderId);
   const [manualOpen, setManualOpen] = useState(false);
   const [autoDismissed, setAutoDismissed] = useState(false);
+  const [changeSizeOpen, setChangeSizeOpen] = useState(false);
   const canWrite = usePermission('shipments:write');
 
   // #928 — source-reported payment status drives the dispatch gate on the
@@ -465,11 +482,25 @@ export function OrderShipmentPanel({
                 setFormOpen(true);
               }}
               channelName={channelName}
+              onChangeSize={
+                renderChangeSize !== undefined && activeShipment !== null && activeShipment.shippingMethod !== 'omp'
+                  ? () => setChangeSizeOpen(true)
+                  : undefined
+              }
               fixItNodes={{ switchOn: switchOnNode, assignCarrier: assignNode }}
             />
           }
         />
       )}
+
+      {renderChangeSize !== undefined && activeShipment !== null
+        ? renderChangeSize({
+            shipment: activeShipment,
+            open: changeSizeOpen,
+            onOpenChange: setChangeSizeOpen,
+            onResolved: () => setChangeSizeOpen(false),
+          })
+        : null}
 
       {/* Deep-link that resolved to nothing actionable (#1905). */}
       {deepLinkNotice ? (

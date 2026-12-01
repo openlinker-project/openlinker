@@ -219,6 +219,7 @@ function panelActions(input: LabelCardInput, stage: LabelCardStage): LabelCardAc
         act('print', 'primary'),
         act('markHandedOver'),
         act('download', 'default', true),
+        act('changeSize', 'default', true),
         act('void', 'default', true),
       ];
     case 'dispatched':
