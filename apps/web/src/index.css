@@ -48052,6 +48052,14 @@ html[data-vt='shell']::view-transition-new(shell-page-app):only-child { animatio
 .bench-chip-off .connection-chip { opacity: 0.55; }
 .bench-back-list { display: inline-flex; align-items: center; gap: 6px; }
 .bench-station--phone .bench-closed .bench-list__r { white-space: normal; }
+/* A task row is a name, a chip, a number and a status. Below this width two columns cannot hold it on one
+   line, so the notice moves under the tasks; if a row is still too long, only the status wraps. */
+@container closed (max-width: 799px) {
+  .bench-closed__cols { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
+.bench-closed .bench-list li:not(.bench-list__note) { white-space: nowrap; }
+.bench-closed .bench-list li > .connection-chip, .bench-closed .bench-list li > code, .bench-closed .bench-list li > span:not(.bench-list__r) { flex-shrink: 0; }
+.bench-closed .bench-list__r { flex-shrink: 1000; min-width: 0; white-space: normal; }
 .bench-station--phone .bench-labbtn .label-preview { --lab-w: 150px; width: calc(var(--lab-w) - 16px); }
 
 .bench-labbtn .label-preview__pdf-sheet { flex-wrap: wrap; justify-content: center; text-align: center; }
