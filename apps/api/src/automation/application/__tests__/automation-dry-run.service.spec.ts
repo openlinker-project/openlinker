@@ -96,7 +96,10 @@ describe('AutomationDryRunService', () => {
     orders = {
       getOrderRecord: jest.fn().mockResolvedValue(order()),
     } as unknown as jest.Mocked<IOrderRecordService>;
-    holds = { getOpenHold: jest.fn().mockResolvedValue(null) } as unknown as jest.Mocked<IOrderHoldService>;
+    holds = {
+      getOpenHold: jest.fn().mockResolvedValue(null),
+      listHolds: jest.fn().mockResolvedValue([]),
+    } as unknown as jest.Mocked<IOrderHoldService>;
     service = new AutomationDryRunService(rules, orders, holds);
   });
 
@@ -192,11 +195,11 @@ describe('AutomationDryRunService', () => {
   });
 
   describe('the hold reason fact (#4411)', () => {
-    const holdRule = (): AutomationRule =>
+    const holdRule = (trigger: 'order.hold.placed' | 'order.hold.released' = 'order.hold.placed'): AutomationRule =>
       new AutomationRule(
         'rule-h',
         'Held for review',
-        'order.hold.placed',
+        trigger,
         {},
         [{ field: 'holdReason', op: 'eq', value: 'payment-review' }] as never,
         [EMAIL_STEP] as never,
@@ -232,6 +235,35 @@ describe('AutomationDryRunService', () => {
 
       expect(result.verdicts[0].matches).toBe(false);
       expect(result.verdicts[0].nonFiringReason).not.toBe('condition-fact-unknown');
+    });
+
+    it('should take the released hold reason for a hold-released rule, as the live emitter does', async () => {
+      const subject = holdRule('order.hold.released');
+      rules.getRule.mockResolvedValue(subject);
+      rules.listRulesByTrigger.mockResolvedValue([subject]);
+      holds.getOpenHold.mockResolvedValue(null);
+      holds.listHolds.mockResolvedValue([
+        { reason: 'payment-review', releasedAt: new Date('2026-06-02') },
+        { reason: 'address-check', releasedAt: new Date('2026-06-01') },
+      ] as never);
+
+      const result = await service.evaluate({ orderId: 'ol_order_1', ruleId: 'rule-h' });
+
+      expect(holds.listHolds).toHaveBeenCalledWith('ol_order_1');
+      expect(result.facts.holdReason).toBe('payment-review');
+      expect(result.verdicts[0].matches).toBe(true);
+    });
+
+    it('should not read released holds for a hold-placed rule', async () => {
+      const subject = holdRule('order.hold.placed');
+      rules.getRule.mockResolvedValue(subject);
+      rules.listRulesByTrigger.mockResolvedValue([subject]);
+      holds.getOpenHold.mockResolvedValue(null);
+
+      const result = await service.evaluate({ orderId: 'ol_order_1', ruleId: 'rule-h' });
+
+      expect(holds.listHolds).not.toHaveBeenCalled();
+      expect(result.verdicts[0].matches).toBe(false);
     });
   });
 

@@ -67,6 +67,7 @@ import {
   ORDER_RECORD_SERVICE_TOKEN,
   buildOrderAutomationFacts,
   type IOrderHoldService,
+  type OrderHold,
   type IOrderRecordService,
 } from '@openlinker/core/orders';
 
@@ -108,11 +109,10 @@ export class AutomationDryRunService implements IAutomationDryRunService {
     // about OUR ingestion rather than about their rule.
     // The open hold is read through the hold service, never from the display
     // cache `order_records.activeHoldReason` (#2341): `null` = looked, none open.
-    const openHold = await this.holds.getOpenHold(input.orderId);
     const facts = buildOrderAutomationFacts(
       record,
       record.placedAt ?? record.createdAt,
-      openHold?.reason ?? null
+      await this.resolveHoldReason(input.orderId, subject.trigger)
     );
 
     // Every rule scoped to the trigger, plus the subject when it is not one of
@@ -152,6 +152,22 @@ export class AutomationDryRunService implements IAutomationDryRunService {
         this.toVerdict(entry, rulesById, blockedByRuleId, subject.id)
       ),
     };
+  }
+
+  /**
+   * The hold reason the live emitter would pass for this trigger. A T2
+   * (`order.hold.released`) firing carries the reason of the hold it released
+   * (`OrderHoldService.release`), and once released `getOpenHold` answers `null` -
+   * so the preview falls back to the newest released hold, or a "released after
+   * payment-review" rule would preview as not firing on exactly its orders.
+   */
+  private async resolveHoldReason(orderId: string, trigger: string): Promise<OrderHold['reason'] | null> {
+    const openHold = await this.holds.getOpenHold(orderId);
+    if (openHold !== null || trigger !== 'order.hold.released') {
+      return openHold?.reason ?? null;
+    }
+    const holds = await this.holds.listHolds(orderId);
+    return holds.find((hold) => hold.releasedAt !== null)?.reason ?? null;
   }
 
   private toVerdict(

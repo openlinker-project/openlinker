@@ -315,6 +315,20 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
    * Batch-find by internal order ID (#1995) — single `IN (...)` query, no
    * pagination. Ids with no matching row are simply absent from the result.
    */
+  async findByIds(internalOrderIds: string[]): Promise<OrderRecord[]> {
+    if (internalOrderIds.length === 0) {
+      return [];
+    }
+    const entities = await this.repository.find({
+      where: { internalOrderId: In(internalOrderIds) },
+    });
+    return entities.map((e) => this.toDomain(e));
+  }
+
+  /**
+   * Exact match on the snapshot's order number, with `searchText` LIKE as the
+   * indexed pre-filter.
+   */
   async findInternalIdsByOrderNumber(orderNumber: string, limit: number): Promise<string[]> {
     const normalized = normalizeOrderSearchText(orderNumber);
     if (normalized.length === 0) return [];
@@ -328,16 +342,6 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       .limit(limit)
       .getRawMany<{ internalOrderId: string }>();
     return rows.map((row) => row.internalOrderId);
-  }
-
-  async findByIds(internalOrderIds: string[]): Promise<OrderRecord[]> {
-    if (internalOrderIds.length === 0) {
-      return [];
-    }
-    const entities = await this.repository.find({
-      where: { internalOrderId: In(internalOrderIds) },
-    });
-    return entities.map((e) => this.toDomain(e));
   }
 
   async findForGiftReport(
