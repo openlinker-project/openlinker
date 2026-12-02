@@ -34,6 +34,12 @@ describe('Order dispatch SLA (integration)', () => {
     repository = harness.getApp().get<OrderRecordRepositoryPort>(ORDER_RECORD_REPOSITORY_TOKEN);
   });
 
+  // Reset BEFORE each test too: the harness is shared across spec files, and a spec that
+  // only resets in its own beforeEach (bundle-expansion) leaves its last test's orders behind.
+  beforeEach(async () => {
+    await resetTestHarness();
+  });
+
   afterEach(async () => {
     await resetTestHarness();
   });
