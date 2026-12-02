@@ -3,13 +3,21 @@
  * Border-radius Scale Guard
  *
  * Fails `pnpm lint` if any tracked stylesheet under `apps/web/src` sets a
- * `border-radius` (or a per-corner `border-*-radius`) outside the four-step
- * scale declared in `apps/web/src/index.css`:
+ * `border-radius` (or a per-corner `border-*-radius`) to anything but a
+ * radius token declared in `apps/web/src/index.css`. Write a ROLE:
  *
  *   var(--radius-inner)    4px   small parts inside a control
  *   var(--radius-control)  6px   clickable / typeable things, nested boxes
  *   var(--radius-surface)  10px  standalone containers
  *   var(--radius-pill)     9999px  shapes that are round by nature
+ *
+ * plus the roles of the pack bench and automations family (#4340):
+ * kbd 5, control-lg 8, callout 12, panel 14, dialog 16, 2xl 18, stage 20.
+ *
+ * The raw size steps behind them (`--radius-2` ... `--radius-20`) are legal
+ * too, because every radius that already shipped needed an exact token, but
+ * their use is capped at RAW_STEP_BUDGET: new code must pick a role. When
+ * the count drops, lower the budget so it cannot creep back.
  *
  * plus the values that are not a size choice at all: `0`, `50%` / `100%`
  * (circles), `inherit`, and `1px` (the rounded line ends of a chevron drawn
@@ -65,10 +73,15 @@ function listStylesheets(dir) {
   return out;
 }
 
-const TOKEN = /^var\(--radius-(inner|control|surface|pill)\)$/;
+const ROLES = ['inner', 'control', 'surface', 'pill', 'kbd', 'control-lg', 'callout', 'panel', 'dialog', '2xl', 'stage'];
+const STEPS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', '12', '14', '16', '18', '20'];
+const TOKEN = new RegExp(`^var\\(--radius-(${[...ROLES, ...STEPS].join('|')})\\)$`);
+const RAW_STEP = new RegExp(`var\\(\\s*--radius-(${STEPS.join('|')})\\s*\\)`, 'g');
+/** Raw steps in use when the extended scale landed (2026-12). Lower it as they are replaced; never raise it. */
+const RAW_STEP_BUDGET = 28;
 const KEYWORDS = new Set(['0', '50%', '100%', 'inherit', '1px']);
 const ANY_VAR = /var\(\s*--([a-zA-Z0-9-]+)[^)]*\)/g;
-const ALLOWED_VARS = new Set(['radius-inner', 'radius-control', 'radius-surface', 'radius-pill']);
+const ALLOWED_VARS = new Set([...ROLES, ...STEPS].map((n) => `radius-${n}`));
 
 /** Returns null when the value is on the scale, else a reason string. */
 export function validateRadiusValue(raw) {
@@ -92,16 +105,26 @@ function stripComments(css) {
   return css.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
 }
 
+const DECL = /border(?:-(?:top|bottom|start|end)-(?:left|right|start|end))?-radius\s*:\s*([^;}]+)/g;
+
 export function findViolations(css) {
   const out = [];
   const clean = stripComments(css);
-  const re = /border(?:-(?:top|bottom|start|end)-(?:left|right|start|end))?-radius\s*:\s*([^;}]+)/g;
   let m;
-  while ((m = re.exec(clean)) !== null) {
+  for (const re = new RegExp(DECL); (m = re.exec(clean)) !== null; ) {
     const reason = validateRadiusValue(m[1]);
     if (reason) out.push({ line: clean.slice(0, m.index).split('\n').length, reason });
   }
   return out;
+}
+
+/** How many times a raw size step (not a role) appears in a border-radius value. */
+export function countRawSteps(css) {
+  const clean = stripComments(css);
+  let n = 0;
+  let m;
+  for (const re = new RegExp(DECL); (m = re.exec(clean)) !== null; ) n += (m[1].match(RAW_STEP) ?? []).length;
+  return n;
 }
 
 function selfCheck() {
@@ -109,8 +132,9 @@ function selfCheck() {
     'var(--radius-control)', '0', '50%', 'inherit', '1px',
     'var(--radius-surface) var(--radius-surface) 0 0',
     'calc(var(--radius-surface) - 4px)', 'var(--radius-pill) !important',
+    'var(--radius-panel)', 'var(--radius-9)', '0 var(--radius-3) var(--radius-3) 0', 'calc(var(--radius-stage) - 2px)',
   ];
-  const bad = ['8px', '999px', '0.5rem', 'var(--radius-md)', 'calc(8px - 2px)', 'var(--radius-surface) 4px', 'calc(var(--radius-lg) - 3px)'];
+  const bad = ['8px', '999px', '0.5rem', 'var(--radius-md)', 'calc(8px - 2px)', 'var(--radius-surface) 4px', 'calc(var(--radius-lg) - 3px)', 'var(--radius-11)', 'var(--radius-xl)'];
   const failures = [
     ...ok.filter((v) => validateRadiusValue(v) !== null).map((v) => `should pass: ${v}`),
     ...bad.filter((v) => validateRadiusValue(v) === null).map((v) => `should fail: ${v}`),
@@ -118,6 +142,8 @@ function selfCheck() {
   const sample = '/* border-radius: 8px; */\n.a { border-radius: 3px; }\n.b{border-top-left-radius:var(--radius-inner)}';
   const found = findViolations(sample);
   if (found.length !== 1 || found[0].line !== 2) failures.push(`findViolations sample: ${JSON.stringify(found)}`);
+  const steps = countRawSteps('/* border-radius: var(--radius-7); */\n.a{border-radius:0 var(--radius-3) var(--radius-3) 0}.b{border-radius:var(--radius-panel)}');
+  if (steps !== 2) failures.push(`countRawSteps sample: ${steps}`);
   for (const [name, skipped] of [['_scratch', true], ['.cache', true], ['__tests__', false], ['features', false], ['node_modules', true]]) {
     if (isSkippedDir(name) !== skipped) failures.push(`isSkippedDir(${name}) should be ${skipped}`);
   }
@@ -125,7 +151,7 @@ function selfCheck() {
     console.error(`check-css-radius self-check failed:\n  ${failures.join('\n  ')}`);
     process.exit(1);
   }
-  console.log(`check-css-radius self-check: ${ok.length + bad.length + 6} cases pass`);
+  console.log(`check-css-radius self-check: ${ok.length + bad.length + 7} cases pass`);
 }
 
 function main() {
@@ -137,16 +163,26 @@ function main() {
     process.exit(1);
   }
   const problems = [];
+  let rawSteps = 0;
   for (const file of files) {
-    for (const v of findViolations(readFileSync(resolve(ROOT, file), 'utf8'))) problems.push(`${file}:${v.line}  ${v.reason}`);
+    const css = readFileSync(resolve(ROOT, file), 'utf8');
+    for (const v of findViolations(css)) problems.push(`${file}:${v.line}  ${v.reason}`);
+    rawSteps += countRawSteps(css);
   }
   if (problems.length) {
     console.error(
-      `check-css-radius: ${problems.length} border-radius value(s) off the scale. Use var(--radius-inner|control|surface|pill), 0, 50% or inherit:\n  ${problems.join('\n  ')}`,
+      `check-css-radius: ${problems.length} border-radius value(s) off the scale. Use a radius role (var(--radius-inner|control|surface|pill|kbd|control-lg|callout|panel|dialog|2xl|stage)), 0, 50%, 1px or inherit:\n  ${problems.join('\n  ')}`,
     );
     process.exit(1);
   }
-  console.log(`check-css-radius: ${files.length} stylesheet(s), every border-radius on the scale`);
+  if (rawSteps > RAW_STEP_BUDGET) {
+    console.error(
+      `check-css-radius: ${rawSteps} raw radius steps (var(--radius-<number>)) in border-radius values, budget is ${RAW_STEP_BUDGET}. Use a role instead; the raw steps exist only for values that shipped before the scale.`,
+    );
+    process.exit(1);
+  }
+  const note = rawSteps < RAW_STEP_BUDGET ? ` - only ${rawSteps} raw steps left, lower RAW_STEP_BUDGET to ${rawSteps}` : '';
+  console.log(`check-css-radius: ${files.length} stylesheet(s), every border-radius on the scale${note}`);
 }
 
 if (process.argv.includes('--self-check')) selfCheck();

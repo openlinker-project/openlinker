@@ -56,6 +56,13 @@ export const tokens = {
   'radius-control': 'var(--radius-control)',
   'radius-surface': 'var(--radius-surface)',
   'radius-pill': 'var(--radius-pill)',
+  'radius-kbd': 'var(--radius-kbd)',
+  'radius-control-lg': 'var(--radius-control-lg)',
+  'radius-callout': 'var(--radius-callout)',
+  'radius-panel': 'var(--radius-panel)',
+  'radius-dialog': 'var(--radius-dialog)',
+  'radius-2xl': 'var(--radius-2xl)',
+  'radius-stage': 'var(--radius-stage)',
 
   // ── Control heights ─────────────────────────────────────────────
   'control-h-xs': 'var(--control-h-xs)',
