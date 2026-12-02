@@ -1,6 +1,7 @@
 import type { FulfillmentWorkView } from '@openlinker/core/fulfillment';
 import { OrderAlreadyOnHoldError, type IOrderHoldService, type IOrderNoteService } from '@openlinker/core/orders';
 import type { IProductsService } from '@openlinker/core/products';
+import type { SyncLockPort } from '@openlinker/core/sync';
 
 import type { IBenchParcelService } from '../interfaces/bench-parcel.service.interface';
 import type { BenchPackingPolicyResolver } from '../services/bench-packing-policy.resolver';
@@ -30,6 +31,15 @@ function work(over: Partial<FulfillmentWorkView> = {}): FulfillmentWorkView {
 function build(w: FulfillmentWorkView, placeImpl?: jest.Mock, shelf: 'hold' | 'report' = 'hold') {
   const place = placeImpl ?? jest.fn().mockResolvedValue({});
   const create = jest.fn().mockResolvedValue({});
+  const held = new Set<string>();
+  const lock = {
+    acquire: jest.fn((key: string) => {
+      if (held.has(key)) return Promise.resolve(null);
+      held.add(key);
+      return Promise.resolve('t');
+    }),
+    release: jest.fn((key: string) => Promise.resolve(held.delete(key))),
+  };
   const getParcel = jest.fn().mockResolvedValue({ workId: 'w1' });
   const service = new BenchShortfallService(
     { getWorkForDocuments: jest.fn().mockResolvedValue(w), getParcel } as unknown as IBenchParcelService,
@@ -41,9 +51,10 @@ function build(w: FulfillmentWorkView, placeImpl?: jest.Mock, shelf: 'hold' | 'r
     } as unknown as IProductsService,
     {
       resolve: jest.fn().mockResolvedValue({ doneCheck: 'printed', afterDone: 'stay', shelf, labelAtAcceptance: false }),
-    } as unknown as BenchPackingPolicyResolver
+    } as unknown as BenchPackingPolicyResolver,
+    lock as unknown as SyncLockPort
   );
-  return { service, place, create, getParcel };
+  return { service, place, create, getParcel, lock };
 }
 
 const base = { workId: 'w1', workLineId: 'l1', viewerId: 'u1', version: 3 };
@@ -111,5 +122,27 @@ describe('BenchShortfallService (#4364, #4365)', () => {
     await service.reportNotFound({ workId: 'w1', workLineId: 'l1', viewerId: 'u1', viewerUsername: 'Kasia' });
 
     expect(create).toHaveBeenCalledWith('o1', 'u1', 'Kasia', expect.stringContaining('Słuchawki'), true);
+  });
+
+  it('should write one note when the same line is reported twice in a row', async () => {
+    const { service, create, getParcel } = build(work());
+    const input = { workId: 'w1', workLineId: 'l1', viewerId: 'u1', viewerUsername: 'Kasia' };
+
+    await Promise.all([service.reportNotFound(input), service.reportNotFound(input)]);
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(getParcel).toHaveBeenCalledTimes(2);
+  });
+
+  it('should give the dedupe lock back when the note cannot be written, so a retry writes it', async () => {
+    const { service, create, lock } = build(work());
+    create.mockRejectedValueOnce(new Error('db down'));
+    const input = { workId: 'w1', workLineId: 'l1', viewerId: 'u1', viewerUsername: 'Kasia' };
+
+    await expect(service.reportNotFound(input)).rejects.toThrow('db down');
+    await service.reportNotFound(input);
+
+    expect(lock.release).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledTimes(2);
   });
 });

@@ -22,6 +22,15 @@
  * the connection cannot be read, so refusing reports would turn a transient read
  * failure into a refusal the policy never asked for.
  *
+ * ## A double tap writes one office note
+ *
+ * A note does not move the work's version, so the hold route's version check
+ * cannot dedupe it. Instead the first report of a line takes a short Redis lock
+ * ({@link BENCH_OFFICE_NOTE_DEDUPE_TTL_MS}) and keeps it; a repeat inside that
+ * window is answered with the parcel and writes nothing. `SET NX` decides, so two
+ * concurrent taps cannot both write (docs/lessons.md, double click). A failed
+ * write gives the lock back so a retry is not swallowed.
+ *
  * ## Refusals are named, never silent
  *
  * {@link BenchShortfallRefusedError} carries a closed reason; the controller maps
@@ -39,6 +48,7 @@ import {
   type IOrderNoteService,
 } from '@openlinker/core/orders';
 import { PRODUCTS_SERVICE_TOKEN, type IProductsService } from '@openlinker/core/products';
+import { SYNC_LOCK_TOKEN, type SyncLockPort } from '@openlinker/core/sync';
 
 import { deriveBenchWorkState, isClaimableByViewer } from '../bench-work-eligibility';
 import {
@@ -59,6 +69,9 @@ export const BenchShortfallRefusalValues = [
 ] as const;
 export type BenchShortfallRefusal = (typeof BenchShortfallRefusalValues)[number];
 
+/** How long a repeat report of the same line is treated as the same tap. */
+export const BENCH_OFFICE_NOTE_DEDUPE_TTL_MS = 10_000;
+
 export class BenchShortfallRefusedError extends Error {
   constructor(public readonly reason: BenchShortfallRefusal) {
     super(`Bench shortfall refused: ${reason}`);
@@ -77,7 +90,8 @@ export class BenchShortfallService {
     private readonly notes: IOrderNoteService,
     @Inject(PRODUCTS_SERVICE_TOKEN)
     private readonly products: IProductsService,
-    private readonly policies: BenchPackingPolicyResolver
+    private readonly policies: BenchPackingPolicyResolver,
+    @Inject(SYNC_LOCK_TOKEN) private readonly lock: SyncLockPort
   ) {}
 
   /** Stops the parcel: an order hold with reason `stock-shortfall`, placed by the packer. */
@@ -119,13 +133,22 @@ export class BenchShortfallService {
     const work = await this.loadEligible(input.workId, input.viewerId);
     const productName = await this.nameOf(work, input.workLineId);
 
-    await this.notes.create(
-      work.orderId,
-      input.viewerId,
-      input.viewerUsername,
-      `Packer cannot find: ${productName}`,
-      true
-    );
+    const key = `bench:office-note:${input.workId}:${input.workLineId}`;
+    const token = await this.lock.acquire(key, BENCH_OFFICE_NOTE_DEDUPE_TTL_MS);
+    if (token !== null) {
+      try {
+        await this.notes.create(
+          work.orderId,
+          input.viewerId,
+          input.viewerUsername,
+          `Packer cannot find: ${productName}`,
+          true
+        );
+      } catch (error) {
+        await this.lock.release(key, token).catch(() => false);
+        throw error;
+      }
+    }
     return await this.parcels.getParcel(input.workId);
   }
 
