@@ -76,6 +76,7 @@
     "CONNECTION_ARCHIVE_NOT_BY_STATUS": "Aby zarchiwizować połączenie, użyj akcji Archiwizuj.",
     "CONNECTION_CAPABILITIES_CONFLICT": "To samo połączenie nie może jednocześnie być źródłem stanów magazynowych i odbierać ich aktualizacji. Wyłącz jedną z tych opcji.",
     "CONNECTION_CAPABILITIES_UNSUPPORTED": "Ta integracja nie obsługuje niektórych wybranych funkcji.",
+    "CONNECTION_CONFIG_INPUT_AMBIGUOUS": "Wyślij całe ustawienia połączenia albo tylko zmienione, nie oba naraz.",
     "CONNECTION_CONFIG_INVALID": "Jedno z ustawień połączenia ma niedozwoloną wartość.",
     "CONNECTION_CONFIG_NOT_UNIQUE": "Połączenie {otherConnectionName} używa już tej wartości.",
     "CONNECTION_DISABLED": "To połączenie jest wyłączone lub zarchiwizowane.",

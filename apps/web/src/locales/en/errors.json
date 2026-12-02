@@ -76,6 +76,7 @@
     "CONNECTION_ARCHIVE_NOT_BY_STATUS": "Use the Archive action to archive a connection.",
     "CONNECTION_CAPABILITIES_CONFLICT": "Stock cannot be both read from and written back to the same connection. Turn one of them off.",
     "CONNECTION_CAPABILITIES_UNSUPPORTED": "This integration does not support some of the selected features.",
+    "CONNECTION_CONFIG_INPUT_AMBIGUOUS": "Send either the whole connection settings or only the changed ones, not both.",
     "CONNECTION_CONFIG_INVALID": "One of the connection settings has a value that is not allowed.",
     "CONNECTION_CONFIG_NOT_UNIQUE": "The connection {otherConnectionName} already uses this value.",
     "CONNECTION_DISABLED": "This connection is disabled or archived.",

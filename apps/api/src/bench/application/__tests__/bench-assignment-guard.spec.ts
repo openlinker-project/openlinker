@@ -59,6 +59,7 @@ import type { IShipmentQueryService } from '@openlinker/core/shipping';
 import type { IUserManagementService } from '../../../users/user-management.service.interface';
 import type { IFulfillmentParcelClosureNotifier } from '../../../fulfillment/application/interfaces/fulfillment-parcel-closure-notifier.service.interface';
 import { BenchExecutorResolver } from '../services/bench-executor.resolver';
+import type { BenchPackingPolicyResolver } from '../services/bench-packing-policy.resolver';
 import type { BenchRouteResolver } from '../services/bench-route.resolver';
 import { BenchParcelService } from '../services/bench-parcel.service';
 
@@ -207,7 +208,13 @@ function harness() {
       } as unknown as IFulfillmentWorkQueryService,
       { reconcile: jest.fn().mockResolvedValue({ outcome: 'nothing-to-do', lines: [], cause: null }), accept: jest.fn() } as never,
       // #3958 - the route is a presentation fact this guard never reads.
-      { resolve: jest.fn().mockResolvedValue(null) } as unknown as BenchRouteResolver
+      { resolve: jest.fn().mockResolvedValue(null) } as unknown as BenchRouteResolver,
+      // #4394 - likewise a presentation fact.
+      {
+        resolve: jest
+          .fn()
+          .mockResolvedValue({ doneCheck: 'printed', afterDone: 'stay', shelf: 'hold', labelAtAcceptance: false }),
+      } as unknown as BenchPackingPolicyResolver
     ),
     verification,
     // `claimParcel`'s write target lives here rather than on the verification
