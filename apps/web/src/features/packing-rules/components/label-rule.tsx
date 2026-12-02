@@ -3,15 +3,15 @@
  *
  * "Carrier label" is the holder connection's existing `autoDispatch` (#3340):
  * `office` is `enabled: false`, `accept` is `enabled: true` with the size,
- * weight and box. The write goes through the wizard's own mutation (read the
- * connection fresh, replace one key), so there is one writer and no other
- * config key can change.
+ * weight and box. The write goes through the wizard's own mutation, which
+ * sends only `autoDispatch` as a server-merged `configPatch`, so no other
+ * config key can change and a pack-policy save at the same moment survives.
  *
  * Saving "accept" needs a fallback weight, as the wizard does (epic decision):
  * choosing it with no saved weight opens the fields and waits, writing nothing
  * until the weight is valid. Switching to `office` keeps the size, weight and
- * box. The group is disabled while a write is pending so two fresh-read writes
- * never race.
+ * box. The group is disabled while a write is pending so two of its own
+ * writes to `autoDispatch` never race each other.
  *
  * @module features/packing-rules/components
  */

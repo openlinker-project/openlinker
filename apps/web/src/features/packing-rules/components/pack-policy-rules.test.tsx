@@ -48,16 +48,14 @@ describe('PackPolicyRules', () => {
     expect(screen.getAllByText('Applies from the next parcel opened.')).toHaveLength(3);
   });
 
-  it('should write the full packPolicy with only the chosen field changed and no other key touched', async () => {
+  it('should send only the full packPolicy as a configPatch, with only the chosen field changed', async () => {
     const { update, onSaved } = setup({ keep: 1, autoDispatch: { enabled: false } });
 
     fireEvent.click(screen.getByRole('radio', { name: /Open my next one/ }));
 
     await waitFor(() => expect(update).toHaveBeenCalled());
     expect(update).toHaveBeenCalledWith('c1', {
-      config: {
-        keep: 1,
-        autoDispatch: { enabled: false },
+      configPatch: {
         packPolicy: { doneCheck: 'printed', afterDone: 'nextMine', shelf: 'hold' },
       },
     });
@@ -89,7 +87,7 @@ describe('PackingDeviceNote restore', () => {
 
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
     expect(update).toHaveBeenCalledWith('c1', {
-      config: {
+      configPatch: {
         packPolicy: { doneCheck: 'printed', afterDone: 'stay', shelf: 'hold' },
         autoDispatch: { enabled: false, parcelTemplate: 'medium', defaultWeightGrams: 700, lengthMm: 300, widthMm: 200, heightMm: 100 },
       },
