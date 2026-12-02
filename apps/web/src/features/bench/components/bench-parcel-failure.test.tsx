@@ -67,6 +67,7 @@ function parcel(over: Partial<BenchParcel> = {}): BenchParcel {
     currency: null,
     carrierName: null,
     route: null,
+    packingPolicy: { doneCheck: 'printed', afterDone: 'stay', shelf: 'hold', labelAtAcceptance: false },
     dispatchByAt: null,
     parcelIndex: 1,
     parcelTotal: 2,

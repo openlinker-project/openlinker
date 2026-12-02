@@ -243,6 +243,7 @@ export class ConnectionController {
       ...(dto.name !== undefined && { name: dto.name }),
       ...(dto.status !== undefined && { status: dto.status }),
       ...(dto.config !== undefined && { config: dto.config }),
+      ...(dto.configPatch !== undefined && { configPatch: dto.configPatch }),
       ...(dto.adapterKey !== undefined && { adapterKey: dto.adapterKey }),
       ...(dto.enabledCapabilities !== undefined && {
         enabledCapabilities: dto.enabledCapabilities,

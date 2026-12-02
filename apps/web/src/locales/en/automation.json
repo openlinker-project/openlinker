@@ -368,6 +368,10 @@
     "failed": "Failed",
     "nothing-to-do": "Nothing to do"
   },
+  "stepChain": {
+    "label": "Steps",
+    "neverReached": "This step is never reached, an earlier one does not work yet."
+  },
   "stepStatuses": {
     "done": "Done",
     "failed": "Failed",

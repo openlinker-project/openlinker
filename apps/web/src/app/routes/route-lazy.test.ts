@@ -167,8 +167,9 @@ const lazyRoutes = collectLazyRoutes([
  * #4289 adds the buyer data rules page (`settings/buyer-data`), from 90 to 91.
  *
  * The Amazon plugin adds its guided setup route (`connections/new/amazon`), from 91 to 92.
+ * The packing rules page (`settings/packing/rules`, #4387) is lazy and takes it from 92 to 93.
  */
-const EXPECTED_LAZY_ROUTE_COUNT = 92;
+const EXPECTED_LAZY_ROUTE_COUNT = 93;
 
 describe('route lazy contract', () => {
   it(`the registered route tree contains exactly ${EXPECTED_LAZY_ROUTE_COUNT} lazy routes`, () => {

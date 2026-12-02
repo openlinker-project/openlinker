@@ -16,3 +16,10 @@ export { OmsOnboarding } from './components/oms-onboarding';
 export type { OmsOnboardingProps } from './components/oms-onboarding';
 export { readSourcingClaim } from './lib/config-merge';
 export { useOmsOnboardingCopy } from './hooks/use-oms-onboarding-copy';
+// #4387: Settings -> Packing writes the same `autoDispatch` key the wizard's
+// Shipping step does, so it reuses the writer and the readers rather than
+// copying them.
+export { useSetAutoDispatchMutation } from './hooks/use-set-auto-dispatch-mutation';
+export type { SetAutoDispatchInput } from './hooks/use-set-auto-dispatch-mutation';
+export { readAutoDispatch, withAutoDispatch } from './lib/config-merge';
+export type { AutoDispatchSettings } from './lib/config-merge';

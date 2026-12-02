@@ -10,11 +10,18 @@
  *
  * @module apps/api/src/bench/http/dto
  */
+import { DEFAULT_PACK_POLICY } from '@openlinker/oms';
+
 import type {
+  BenchPackingPolicyView,
   BenchParcelRouteView,
   BenchParcelView,
 } from '../../application/types/bench-parcel.types';
-import type { BenchParcelResponseDto, BenchParcelRouteResponseDto } from './bench-parcel-response.dto';
+import type {
+  BenchPackingPolicyResponseDto,
+  BenchParcelResponseDto,
+  BenchParcelRouteResponseDto,
+} from './bench-parcel-response.dto';
 
 export function toParcelResponseDto(view: BenchParcelView): BenchParcelResponseDto {
   return {
@@ -26,6 +33,7 @@ export function toParcelResponseDto(view: BenchParcelView): BenchParcelResponseD
     currency: view.currency,
     carrierName: view.carrierName,
     route: toRouteResponseDto(view.route),
+    packingPolicy: toPackingPolicyResponseDto(view.packingPolicy),
     assignedToUserId: view.assignedToUserId,
     dispatchByAt: view.dispatchByAt,
     parcelIndex: view.parcelIndex,
@@ -95,5 +103,20 @@ function toRouteResponseDto(
     fromRule: route.fromRule,
     processorAvailable: route.processorAvailable,
     methodLabel: route.methodLabel,
+  };
+}
+
+/**
+ * Field by field. A view built before #4394 carries no `packingPolicy`, which
+ * must serialise as the defaults rather than throw on a property read.
+ */
+function toPackingPolicyResponseDto(
+  policy: BenchPackingPolicyView | undefined
+): BenchPackingPolicyResponseDto {
+  return {
+    doneCheck: policy?.doneCheck ?? DEFAULT_PACK_POLICY.doneCheck,
+    afterDone: policy?.afterDone ?? DEFAULT_PACK_POLICY.afterDone,
+    shelf: policy?.shelf ?? DEFAULT_PACK_POLICY.shelf,
+    labelAtAcceptance: policy?.labelAtAcceptance ?? false,
   };
 }

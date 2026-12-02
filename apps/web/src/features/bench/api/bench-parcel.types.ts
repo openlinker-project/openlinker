@@ -97,6 +97,22 @@ export interface BenchParcelRoute {
   readonly methodLabel: string | null;
 }
 
+/**
+ * The company's packing rules for this box's OMS connection (#4394). Plain
+ * strings, like every server-owned vocabulary here; the bench reads an unknown
+ * value as the default.
+ */
+export interface BenchPackingPolicy {
+  /** `printed` | `none`. */
+  readonly doneCheck: string;
+  /** `stay` | `nextMine` | `nextFree`. */
+  readonly afterDone: string;
+  /** `hold` | `report`. */
+  readonly shelf: string;
+  /** The label is bought when the order is accepted. */
+  readonly labelAtAcceptance: boolean;
+}
+
 /** One box, as the bench sees it. */
 export interface BenchParcel {
   readonly workId: string;
@@ -115,6 +131,8 @@ export interface BenchParcel {
    * shipment says.
    */
   readonly route: BenchParcelRoute | null;
+  /** The company's packing rules (#4394); the defaults when the API predates the field. */
+  readonly packingPolicy: BenchPackingPolicy;
   readonly dispatchByAt: string | null;
   readonly parcelIndex: number;
   readonly parcelTotal: number;
