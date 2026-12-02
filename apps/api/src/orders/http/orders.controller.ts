@@ -68,6 +68,7 @@ import {
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { codedErrorBody, codedHttpError } from '../../common/errors/coded-http.exception';
 import { orderCancellationNotFound, orderNotFound } from './orders-errors';
+import { toShippingNoticeDtos } from './shipping-notice.mapper';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../auth/auth.types';
 import {
@@ -893,7 +894,8 @@ export class OrdersController {
   @ApiResponse({ status: 404, description: 'Order not found' })
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async getOrder(
-    @Param('internalOrderId') internalOrderId: string
+    @Param('internalOrderId') internalOrderId: string,
+    @CurrentUser() user?: AuthenticatedUser
   ): Promise<OrderRecordResponseDto> {
     const order = await this.orderRecordRepository.findById(internalOrderId);
     if (!order) {
@@ -919,6 +921,13 @@ export class OrdersController {
     // not stored; `null` = the source asserted none; a string = the note.
     // `hasBuyerNote` and the read marker are the only note facts the list needs.
     dto.buyerNote = order.buyerNoteState;
+    // Shipping notice (#4385) - DETAIL ONLY. The platform error text is for admins:
+    // an absent user (never the case behind the guard) reads as not-admin.
+    dto.shippingNotice = toShippingNoticeDtos(
+      order.shippingNotice,
+      order.sourceConnectionId,
+      user?.role === 'admin'
+    );
     dto.buyerNoteReadAt = order.buyerNoteReadAt ? order.buyerNoteReadAt.toISOString() : null;
     dto.buyerNoteReadByUserId = order.buyerNoteReadByUserId;
     dto.buyerNoteChangedAt = order.buyerNoteChangedAt

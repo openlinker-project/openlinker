@@ -6,6 +6,7 @@
 import { OrderLifecycleRelayService } from '../order-lifecycle-relay.service';
 import { CapabilityNotSupportedException, type IIntegrationsService } from '@openlinker/core/integrations';
 import type { IIdentifierMappingService } from '@openlinker/core/identifier-mapping';
+import type { IOrderShippingNoticeService } from '../../interfaces/order-shipping-notice.service.interface';
 import type { OrderLifecycleRelayInput } from '../../interfaces/order-lifecycle-relay.service.interface';
 
 const origin = 'allegro-conn';
@@ -21,6 +22,7 @@ describe('OrderLifecycleRelayService', () => {
   let service: OrderLifecycleRelayService;
   let integrations: jest.Mocked<IIntegrationsService>;
   let identifierMapping: jest.Mocked<IIdentifierMappingService>;
+  let notice: jest.Mocked<IOrderShippingNoticeService>;
 
   beforeEach(() => {
     integrations = {
@@ -31,7 +33,12 @@ describe('OrderLifecycleRelayService', () => {
     identifierMapping = {
       getExternalIds: jest.fn(),
     } as unknown as jest.Mocked<IIdentifierMappingService>;
-    service = new OrderLifecycleRelayService(integrations, identifierMapping);
+    notice = {
+      markPending: jest.fn().mockResolvedValue(undefined),
+      recordResults: jest.fn().mockResolvedValue(undefined),
+      markRetrying: jest.fn(),
+    } as unknown as jest.Mocked<IOrderShippingNoticeService>;
+    service = new OrderLifecycleRelayService(integrations, identifierMapping, notice);
   });
 
   it('writes the event to each non-origin participant and collects outcomes', async () => {
@@ -487,5 +494,52 @@ describe('OrderLifecycleRelayService', () => {
 
       expect(result.targets[0].scope).toBe('stock-only');
     });
+  });
+
+  describe('shipping notice recording (#4384)', () => {
+    beforeEach(() => {
+      identifierMapping.getExternalIds.mockResolvedValue([mapping('ps-conn', 'ps-7')]);
+      integrations.getCapabilityAdapter.mockResolvedValue({
+        write: jest.fn().mockResolvedValue({ outcome: 'applied' }),
+      });
+    });
+
+    it('should mark pending then record results for a dispatched event with the flag', async () => {
+      await service.relay({
+        internalOrderId: 'ol_order_1',
+        originConnectionId: origin,
+        recordShippingNotice: true,
+        event: { type: 'dispatched' },
+      });
+
+      expect(notice.markPending).toHaveBeenCalledWith('ol_order_1', ['ps-conn']);
+      expect(notice.recordResults).toHaveBeenCalledWith('ol_order_1', [
+        expect.objectContaining({ connectionId: 'ps-conn', outcome: 'applied' }),
+      ]);
+    });
+
+    it('should record nothing without the flag', async () => {
+      await service.relay({
+        internalOrderId: 'ol_order_1',
+        originConnectionId: origin,
+        event: { type: 'dispatched' },
+      });
+      expect(notice.markPending).not.toHaveBeenCalled();
+      expect(notice.recordResults).not.toHaveBeenCalled();
+    });
+
+    it.each([{ type: 'cancelled' as const }, { type: 'delivered' as const }, { type: 'in-progress' as const }])(
+      'should record nothing for a $type event even with the flag',
+      async (event) => {
+        await service.relay({
+          internalOrderId: 'ol_order_1',
+          originConnectionId: origin,
+          recordShippingNotice: true,
+          event,
+        });
+        expect(notice.markPending).not.toHaveBeenCalled();
+        expect(notice.recordResults).not.toHaveBeenCalled();
+      }
+    );
   });
 });

@@ -1783,15 +1783,12 @@
     },
     "tabs": {
       "ariaLabel": "Sekcje zamówienia",
-      "documents": "Dokumenty sprzedaży",
       "history": "Historia",
       "needsAttention": "Wymaga uwagi",
-      "notes": "Notatki",
       "overview": "Przegląd",
-      "packing": "Pakowanie",
       "returns": "Zwroty",
       "seeMore": "Więcej",
-      "shipping": "Wysyłka",
+      "shippingAndDocuments": "Wysyłka i dokumenty",
       "technical": "Dane techniczne"
     },
     "title": "Szczegóły zamówienia",
@@ -2606,6 +2603,10 @@
     },
     "title": "Przesyłka"
   },
+  "orderShippingDocuments": {
+    "document": "Dokument sprzedaży",
+    "shipment": "Wysyłka"
+  },
   "orderTags": {
     "addTag": "+ Dodaj tag",
     "bulk": {
@@ -3008,6 +3009,7 @@
   },
   "salesDocumentPanel": {
     "email": {
+      "dialogTitle": "Wyślij e-mailem",
       "notCleared": "Dostępne po przyjęciu faktury."
     },
     "fiscalReceipt": {
@@ -3298,6 +3300,24 @@
   "shipmentTrackingLink": {
     "track": "Śledź przesyłkę (otwiera nową kartę)",
     "trackOn": "Śledź przesyłkę w {carrier} (otwiera nową kartę)"
+  },
+  "shippingNotice": {
+    "fineMirrorRejected": "Sklep nie przyjął informacji o wysyłce. Paczka jest spakowana, biuro poprawi status w sklepie.",
+    "fineSourceRejected": "Kanał sprzedaży nie przyjął informacji o wysyłce. Paczka jest spakowana i wyjedzie, biuro poprawi status w kanale.",
+    "leadAfter": "System mówi o wysyłce. Niczego tu nie musisz robić.",
+    "leadBefore": "Gdy zamkniesz karton, system sam powie o wysyłce:",
+    "leadUnsupported": "To połączenie nie przyjmuje informacji o wysyłce z systemu. Biuro oznaczy wysyłkę w kanale samo.",
+    "roleMirror": "status „Wysłane” w kopii zamówienia w sklepie",
+    "roleSource": "status „Wysłane”, z numerem przesyłki, jeśli jest etykieta",
+    "states": {
+      "ok": "przyjęte ✓ {time}",
+      "pending": "wysyłamy…",
+      "rejected": "odrzucone",
+      "retry": "nie udało się połączyć · ponowimy",
+      "stale": "brak zapisanej odpowiedzi · stan nieznany",
+      "unsupported": "nie przyjmuje informacji o wysyłce"
+    },
+    "title": "Powiadomienie o wysyłce"
   },
   "shippingRouteOrigin": {
     "aCarrier": "przewoźnika",

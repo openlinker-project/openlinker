@@ -217,6 +217,7 @@ describe('ShipmentDispatchNotificationService', () => {
         trackingNumber: '6800000001',
         carrier: { platformType: 'inpost' },
       },
+      recordShippingNotice: true, // the operator-dispatch path leaves a shipping notice (#4384)
     });
   });
 
