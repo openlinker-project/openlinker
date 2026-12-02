@@ -13,8 +13,8 @@
  */
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddOrderShippingNotice1940900000000 implements MigrationInterface {
-  name = 'AddOrderShippingNotice1940900000000';
+export class AddOrderShippingNotice1965100000003 implements MigrationInterface {
+  name = 'AddOrderShippingNotice1965100000003';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(

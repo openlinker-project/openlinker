@@ -46,7 +46,7 @@ describe('LabelRule', () => {
     expect(screen.queryByText('Locker size')).not.toBeInTheDocument();
   });
 
-  it('should write enabled=true with the saved fields and keep every other config key', async () => {
+  it('should send only autoDispatch as a configPatch with enabled=true and the saved fields', async () => {
     const { update, onSaved } = setup({
       baseUrl: 'keep-me',
       autoDispatch: { enabled: false, parcelTemplate: 'medium', defaultWeightGrams: 900 },
@@ -56,8 +56,7 @@ describe('LabelRule', () => {
 
     await waitFor(() => expect(update).toHaveBeenCalled());
     expect(update).toHaveBeenCalledWith('c1', {
-      config: {
-        baseUrl: 'keep-me',
+      configPatch: {
         autoDispatch: { enabled: true, parcelTemplate: 'medium', defaultWeightGrams: 900 },
       },
     });
@@ -83,7 +82,7 @@ describe('LabelRule', () => {
 
     await waitFor(() => expect(update).toHaveBeenCalled());
     expect(update).toHaveBeenCalledWith('c1', {
-      config: {
+      configPatch: {
         autoDispatch: { enabled: false, parcelTemplate: 'large', defaultWeightGrams: 500, lengthMm: 300, widthMm: 200, heightMm: 100 },
       },
     });

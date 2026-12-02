@@ -77,6 +77,8 @@ export const ApiErrorCodeValues = [
   'CREDENTIALS_NOT_ACCEPTED',
   /** `adapterKey` cannot change after creation. params: `current` (empty when derived). */
   'CONNECTION_ADAPTER_KEY_IMMUTABLE',
+  /** Send `config` (the whole config) or `configPatch` (keys to merge), not both (#4387). */
+  'CONNECTION_CONFIG_INPUT_AMBIGUOUS',
   /** Archiving goes through its own endpoint, not a status change. */
   'CONNECTION_ARCHIVE_NOT_BY_STATUS',
   /** The connection is archived; restore it first. params: `connectionId`. */

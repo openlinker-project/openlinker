@@ -418,7 +418,7 @@ export class BenchDocumentsController {
       'work resolution and the same readiness check as the print route.',
   })
   @ApiProduces('application/pdf')
-  @ApiResponse({ status: 200, description: 'Label document bytes, inline (Content-Type per provider)' })
+  @ApiResponse({ status: 200, description: 'Label document bytes; inline for PDF, PNG and JPEG, attachment otherwise' })
   @ApiResponse({ status: 404, description: 'No such parcel at this bench, or no label for it' })
   @ApiResponse({
     status: 409,
@@ -430,8 +430,9 @@ export class BenchDocumentsController {
   ): Promise<StreamableFile> {
     const { document } = await this.readLabel(workId);
     const ext = extensionForContentType(document.contentType);
-    res.setHeader('Content-Type', document.contentType);
-    res.setHeader('Content-Disposition', `inline; filename="ol-shipment-label-${workId}.${ext}"`);
+    // A carrier-declared type outside the inline-safe list (text/html, image/svg+xml)
+    // must not render on our origin on a route a packer can reach.
+    this.setProviderDocumentHeaders(res, document.contentType, `ol-shipment-label-${workId}.${ext}`);
     return new StreamableFile(Buffer.from(document.body));
   }
 

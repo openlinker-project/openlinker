@@ -258,6 +258,26 @@ export function OrderShipmentPanel({
   // recent terminal row (so operators can see the history). Resolved above the
   // early returns because the platform lookup below is a hook.
   const activeShipment = pickActiveShipment(shipmentsQuery.data?.items ?? null);
+  // Inline note beside an already-booked shipment on a dead route (#1799): the
+  // takeover reason, or the affirmative shop-fulfilled sentence.
+  const rider = order.deliveryRider?.rider;
+  const takeoverCarrier = order.deliveryRider?.candidateCarrier?.displayName ?? copy.takeover.carrierFallback;
+  const shopConnectionName =
+    order.deliveryResolution?.processorConnectionId != null
+      ? ((connectionsQuery.data ?? []).find((c) => c.id === order.deliveryResolution?.processorConnectionId)?.name ??
+        null)
+      : null;
+  const noRouteMessage = olCarrierRoute
+    ? null
+    : rider === 'not-connected'
+      ? interpolate(copy.takeover.notConnected, { carrier: takeoverCarrier })
+      : rider === 'disabled'
+        ? interpolate(copy.takeover.disabled, { carrier: takeoverCarrier })
+        : rider === 'unmapped'
+          ? interpolate(copy.takeover.unmapped, { carrier: takeoverCarrier })
+          : shopConnectionName
+            ? interpolate(copy.shopFulfilled.named, { shop: shopConnectionName })
+            : copy.shopFulfilled.generic;
   const shippingConnection = activeShipment
     ? (connectionsQuery.data ?? []).find((c) => c.id === activeShipment.connectionId)
     : undefined;
@@ -509,6 +529,15 @@ export function OrderShipmentPanel({
         </Alert>
       ) : null}
 
+      {/* When a shipment already exists but routing has no live OL carrier route
+          (#1799), surface the reason inline so it's visible without hovering the
+          disabled Generate-label button. The card's callout already carries this copy
+          on the no-shipment path, so this only fires alongside an active shipment. */}
+      {activeShipment && noRouteMessage ? (
+        <Alert tone="info" className="order-shipment-panel__route-note">
+          {noRouteMessage}
+        </Alert>
+      ) : null}
 
       {/* Inline expansion (NOT a modal) — see plan §3.3 "Modal vs inline". */}
       {formOpen ? (

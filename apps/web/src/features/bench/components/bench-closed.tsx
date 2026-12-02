@@ -223,7 +223,7 @@ export function BenchClosed({
     );
   };
   const labelPrinted = sent.label || parcel.labelPrintedAt !== null;
-  const labelPreview = useBenchLabelPreviewQuery(workId, labelLive);
+  const labelPreview = useBenchLabelPreviewQuery(workId, label?.shipmentId ?? null, labelLive);
   // The connection's own name first, as the label card beside it says it; the carrier code is the fallback.
   const labelChipName = parcel.route?.processorName ?? label?.carrier ?? null;
   const connectionsQuery = useConnectionsQuery();

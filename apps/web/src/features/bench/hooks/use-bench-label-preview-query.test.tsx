@@ -24,7 +24,7 @@ describe('useBenchLabelPreviewQuery', () => {
     const downloadLabelPreview = vi.fn().mockResolvedValue(new Blob(['x'], { type: 'image/png' }));
     const downloadLabel = vi.fn();
     const apiClient = createMockApiClient({ bench: { downloadLabelPreview, downloadLabel } });
-    const { result } = renderHook(() => useBenchLabelPreviewQuery('w-1', true), {
+    const { result } = renderHook(() => useBenchLabelPreviewQuery('w-1', 'ol_shipment_1', true), {
       wrapper: createWrapper(apiClient),
     });
     await waitFor(() => expect(result.current.blob).not.toBeNull());
@@ -35,7 +35,16 @@ describe('useBenchLabelPreviewQuery', () => {
   it('should not fetch while disabled', () => {
     const downloadLabelPreview = vi.fn();
     const apiClient = createMockApiClient({ bench: { downloadLabelPreview } });
-    renderHook(() => useBenchLabelPreviewQuery('w-1', false), {
+    renderHook(() => useBenchLabelPreviewQuery('w-1', 'ol_shipment_1', false), {
+      wrapper: createWrapper(apiClient),
+    });
+    expect(downloadLabelPreview).not.toHaveBeenCalled();
+  });
+
+  it('should not fetch until the ready label names its shipment', () => {
+    const downloadLabelPreview = vi.fn();
+    const apiClient = createMockApiClient({ bench: { downloadLabelPreview } });
+    renderHook(() => useBenchLabelPreviewQuery('w-1', null, true), {
       wrapper: createWrapper(apiClient),
     });
     expect(downloadLabelPreview).not.toHaveBeenCalled();

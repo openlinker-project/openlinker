@@ -180,6 +180,11 @@ describe('OrderDetailPage', () => {
 
     await screen.findByText('1 destination failed');
     expect(screen.getAllByText(/foreign key constraint/).length).toBeGreaterThan(0);
+    // The destination is the shared connection chip (#4377), not the label-with-copy-button.
+    const row = document.querySelector('.order-detail__failed-row');
+    expect(row?.querySelector('.connection-chip')).not.toBeNull();
+    expect(within(row as HTMLElement).queryByRole('button', { name: /copy/i })).toBeNull();
+    expect(within(row as HTMLElement).getByText(/View raw/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View failed orders' })).toHaveAttribute(
       'href',
       `/orders/failed?connectionId=${sampleConnection.id}`,

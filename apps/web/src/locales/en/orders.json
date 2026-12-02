@@ -3160,7 +3160,8 @@
       "ok": "accepted ✓ {time}",
       "pending": "sending…",
       "rejected": "rejected",
-      "retry": "connection needs to be signed in again · retries automatically",
+      "retry": "could not reach it · retries automatically",
+      "stale": "no answer recorded · status unknown",
       "unsupported": "does not accept shipping notices"
     },
     "title": "Shipping notice"

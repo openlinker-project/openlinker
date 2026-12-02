@@ -181,6 +181,14 @@ import type { ParsedOrderItem, ParsedOrderTotals } from '../api/order-snapshot.s
 
 interface SalesDocumentPanelProps {
   order: OrderRecord;
+  /**
+   * Where the document's technical key/value list is rendered, since it is not
+   * part of the card. The page passes the element it owns for it (the order
+   * page: its "Technical data" section); `null` while that element is not
+   * mounted yet, in which case the list is not rendered. Required, so a new
+   * mount point has to decide where the list goes.
+   */
+  technicalSlot: HTMLElement | null;
 }
 
 type PanelCopy = ResolvedCopy<Messages['orders']>['salesDocumentPanel'];
@@ -333,7 +341,7 @@ const CARD_WORDED_BLOCKS: ReadonlySet<string> = new Set(['missing-tax-rate', 'tr
 /** Reasons whose primary action already issues the document, so the manual-override disclosure would only repeat it. */
 const ISSUE_NOW_BLOCKS: ReadonlySet<string> = new Set(['trigger-model-manual', 'trigger-model-batched']);
 
-export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactElement | null {
+export function SalesDocumentPanel({ order, technicalSlot }: SalesDocumentPanelProps): ReactElement | null {
   const ordersCopy = useMessages('orders');
   const copy = ordersCopy.salesDocumentPanel;
   const cardActionCopy = useDocumentCardCopy().actions;
@@ -381,11 +389,6 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
   const [correctionOpen, setCorrectionOpen] = useState(false);
   // The "send by email" composer lives in a dialog the card's action opens (#4380).
   const [emailOpen, setEmailOpen] = useState(false);
-  // Where the technical key/value list goes: the History tab's "Technical data" section.
-  const [technicalHost, setTechnicalHost] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    setTechnicalHost(document.getElementById('order-technical-document'));
-  });
   const [missingNumbering, setMissingNumbering] = useState(false);
   // DEF-20: what the operator states about this sale when issuing by hand.
   const [issueOptions, setIssueOptions] = useState<IssueInvoiceOptions>({});
@@ -1108,9 +1111,9 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
     );
   };
 
-  // The technical key/value list is not part of the card: it goes to the History tab's "Technical data" section.
+  // The technical key/value list is not part of the card: it goes where the page says.
   const technicalDetails = (items: KeyValueItem[]): ReactNode =>
-    technicalHost ? createPortal(<DocumentDetails items={items} copy={copy} />, technicalHost) : null;
+    technicalSlot ? createPortal(<DocumentDetails items={items} copy={copy} />, technicalSlot) : null;
 
   // The provider's own words, for the failed / in-doubt callouts.
   const invoiceCalloutBody: ReactNode = ((): ReactNode => {

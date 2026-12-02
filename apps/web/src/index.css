@@ -46874,6 +46874,14 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
 .shipping-notice__dot--off { background: var(--border-strong); }
 .shipping-notice code { font-family: var(--font-mono); font-size: 12.5px; color: var(--text-secondary); }
 
+/* Automation step chain (#4387): numbered step chips, ported from the pack bench v7 mockup (`b8-chain`). */
+.automation-chain { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 0; padding: 0; list-style: none; counter-reset: st; }
+.automation-chain__s { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px; border-radius: 8px; background: var(--bg-surface-muted); font-size: 12.5px; color: var(--text-primary); counter-increment: st; }
+.automation-chain__s::before { content: counter(st); display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--bg-surface); font: 650 10px/1 var(--font-mono); color: var(--text-muted); }
+.automation-chain__s + .automation-chain__s { position: relative; margin-left: 12px; }
+.automation-chain__s + .automation-chain__s::after { content: ''; position: absolute; left: -13px; top: 50%; width: 8px; height: 1.5px; background: var(--border-strong); }
+.automation-chain__s.is-off { background: transparent; outline: 1px dashed var(--border-strong); outline-offset: -1px; color: var(--text-muted); text-decoration: line-through; text-decoration-color: color-mix(in oklab, var(--text-muted) 60%, transparent); }
+.automation-chain__s.is-never { opacity: 0.5; }
 
 /* ==========================================================================
    Status cards (#4322): StatusCard, StageRail, FactList, Callout, CardActions,

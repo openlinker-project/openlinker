@@ -33,9 +33,11 @@ import { SalesDocumentPanel } from './sales-document-panel';
 
 const cardCallout = getMessages('sales-documents').documentCard.panel.callout;
 
+const technicalHosts: HTMLElement[] = [];
+
 afterEach(() => {
   cleanup();
-  document.getElementById('order-technical-document')?.remove();
+  technicalHosts.splice(0).forEach((host) => host.remove());
 });
 
 const ORDER_ID = 'ord_1';
@@ -139,7 +141,7 @@ function occurrences(sentence: string): number {
 
 describe('SalesDocumentPanel — capability gate', () => {
   it('renders nothing when no connection declares Invoicing or Fiscalization', async () => {
-    const { container } = renderWithProviders(<SalesDocumentPanel order={order} />, {
+    const { container } = renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({ connections: { list: vi.fn().mockResolvedValue([sampleConnection]) } }),
     });
     await waitFor(() => expect(container.querySelector('.sales-document-panel--loading')).toBeNull());
@@ -147,7 +149,7 @@ describe('SalesDocumentPanel — capability gate', () => {
   });
 
   it('renders exactly one panel, never two independent ones', async () => {
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection, fiscalConnection]) },
         invoicing: { getForOrder: vi.fn().mockRejectedValue(notFound()) },
@@ -163,7 +165,7 @@ describe('SalesDocumentPanel — capability gate', () => {
 
 describe('SalesDocumentPanel — state 1: filled (invoice)', () => {
   it('renders the issued invoice inside a filled doc-slot', async () => {
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection]) },
         invoicing: { getForOrder: vi.fn().mockResolvedValue(makeInvoice()) },
@@ -179,7 +181,7 @@ describe('SalesDocumentPanel — state 1: filled (invoice)', () => {
 describe('SalesDocumentPanel — state 1: filled (fiscal receipt)', () => {
   // The card lists the mock's facts (who issued it, why, number, when); the device identity is not one of them.
   it('renders the registered receipt on the document card when no invoice exists', async () => {
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={addTechnicalHost()} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([fiscalConnection]) },
         fiscalization: { listForOrder: vi.fn().mockResolvedValue([makeFiscalRecord()]) },
@@ -192,9 +194,26 @@ describe('SalesDocumentPanel — state 1: filled (fiscal receipt)', () => {
 });
 
 describe('SalesDocumentPanel - technical details disclosure (#4065)', () => {
+  it('should render the technical list into the element the page passes, and nowhere while it has none', async () => {
+    const host = addTechnicalHost();
+    const props = {
+      apiClient: createMockApiClient({
+        connections: { list: vi.fn().mockResolvedValue([invoicingConnection]) },
+        invoicing: { getForOrder: vi.fn().mockResolvedValue(makeInvoice()) },
+      }),
+      ...adminSession,
+    };
+    const { rerender } = renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, props);
+
+    await screen.findByText('FV/2026/06/001');
+    expect(screen.queryByTestId('sales-document-technical-details')).toBeNull();
+
+    rerender(<SalesDocumentPanel technicalSlot={host} order={order} />);
+    expect(host.contains(screen.getByTestId('sales-document-technical-details'))).toBe(true);
+  });
+
   it('should keep the receipt number and date visible and hide the rest in a closed disclosure when a receipt is registered', async () => {
-    addTechnicalHost();
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={addTechnicalHost()} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([fiscalConnection]) },
         fiscalization: {
@@ -225,8 +244,7 @@ describe('SalesDocumentPanel - technical details disclosure (#4065)', () => {
   });
 
   it('should keep the invoice number visible and hide the document type when an invoice is issued', async () => {
-    addTechnicalHost();
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={addTechnicalHost()} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection]) },
         invoicing: { getForOrder: vi.fn().mockResolvedValue(makeInvoice()) },
@@ -245,17 +263,18 @@ describe('SalesDocumentPanel - technical details disclosure (#4065)', () => {
   });
 });
 
-/** The History tab's technical section is where the key/value list is portalled (#4380). */
-function addTechnicalHost(): void {
+/** The element the page hands in for the key/value list (on the order page: its "Technical data" section, #4380). */
+function addTechnicalHost(): HTMLElement {
   const host = document.createElement('div');
-  host.id = 'order-technical-document';
   document.body.appendChild(host);
+  technicalHosts.push(host);
+  return host;
 }
 
 describe('SalesDocumentPanel — "Why this kind?" (#3186)', () => {
   it('renders the disclosure, closed by default, naming the rule and the connection, on a fiscal receipt', async () => {
     renderWithProviders(
-      <SalesDocumentPanel
+      <SalesDocumentPanel technicalSlot={null}
         order={{
           ...order,
           salesDocument: {
@@ -301,7 +320,7 @@ describe('SalesDocumentPanel — "Why this kind?" (#3186)', () => {
   });
 
   it('is absent when no rule decided the order\'s kind (e.g. a manually issued document)', async () => {
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([fiscalConnection]) },
         fiscalization: { listForOrder: vi.fn().mockResolvedValue([makeFiscalRecord()]) },
@@ -319,7 +338,7 @@ describe('SalesDocumentPanel — state 2: empty + gate-block reason', () => {
   it('shows the ambiguous-no-primary reason, distinct from a write-path refusal', async () => {
     const a = { ...invoicingConnection, id: 'conn_aaa', name: 'Alpha' };
     const b = { ...invoicingConnection, id: 'conn_zzz', name: 'Zeta' };
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([b, a]) },
         invoicing: { getForOrder: vi.fn().mockRejectedValue(notFound()) },
@@ -340,7 +359,7 @@ describe('SalesDocumentPanel — state 2: empty + gate-block reason', () => {
 
   it('renders fiscal-receipt-flavored copy for a persisted block when the candidate pool is fiscal-only (#2156)', async () => {
     renderWithProviders(
-      <SalesDocumentPanel
+      <SalesDocumentPanel technicalSlot={null}
         order={{ ...order, salesDocumentBlockReason: 'trigger-model-manual' }}
       />,
       {
@@ -358,7 +377,7 @@ describe('SalesDocumentPanel — state 2: empty + gate-block reason', () => {
 
   it('renders neutral copy when the candidate pool spans both kinds (#2156)', async () => {
     renderWithProviders(
-      <SalesDocumentPanel
+      <SalesDocumentPanel technicalSlot={null}
         order={{ ...order, salesDocumentBlockReason: 'trigger-model-manual' }}
       />,
       {
@@ -378,7 +397,7 @@ describe('SalesDocumentPanel — state 2: empty + gate-block reason', () => {
 
 describe('SalesDocumentPanel — state 3: register-receipt blocked by an existing invoice', () => {
   it('offers no receipt action and no separate warning box (#2561, #3766)', async () => {
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection, fiscalConnection]) },
         invoicing: { getForOrder: vi.fn().mockResolvedValue(makeInvoice()) },
@@ -397,7 +416,7 @@ describe('SalesDocumentPanel — state 3: register-receipt blocked by an existin
   });
 
   it('shows no settled routing disclosure under an issued invoice; the card\'s why row carries it', async () => {
-    const { container } = renderWithProviders(<SalesDocumentPanel order={order} />, {
+    const { container } = renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection, fiscalConnection]) },
         invoicing: { getForOrder: vi.fn().mockResolvedValue(makeInvoice()) },
@@ -411,7 +430,7 @@ describe('SalesDocumentPanel — state 3: register-receipt blocked by an existin
   });
 
   it('does NOT block when the existing invoice is a retryable rejected failure', async () => {
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection, fiscalConnection]) },
         invoicing: {
@@ -430,7 +449,7 @@ describe('SalesDocumentPanel — state 3: register-receipt blocked by an existin
 
 describe('SalesDocumentPanel — state 4: issue-invoice blocked by an existing receipt', () => {
   it('offers no invoice action and no separate warning box (#2561, #3766)', async () => {
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection, fiscalConnection]) },
         invoicing: { getForOrder: vi.fn().mockRejectedValue(notFound()) },
@@ -450,7 +469,7 @@ describe('SalesDocumentPanel — manual actions when nothing is blocked', () => 
   it('issues an invoice on the single candidate connection', async () => {
     const issue = vi.fn().mockResolvedValue(makeInvoice({ status: 'pending' }));
     const user = userEvent.setup();
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection]) },
         invoicing: { getForOrder: vi.fn().mockRejectedValue(notFound()), issue },
@@ -470,7 +489,7 @@ describe('SalesDocumentPanel — manual actions when nothing is blocked', () => 
   it('registers a fiscal receipt on the single candidate connection', async () => {
     const register = vi.fn().mockResolvedValue(makeFiscalRecord({ status: 'pending' }));
     const user = userEvent.setup();
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([fiscalConnection]) },
         fiscalization: { listForOrder: vi.fn().mockResolvedValue([]), register },
@@ -508,7 +527,7 @@ describe('SalesDocumentPanel - connection missing a setting (#3772)', () => {
     const getForOrder = vi.fn().mockRejectedValueOnce(notFound()).mockResolvedValue(failedRecord);
     const issue = vi.fn().mockRejectedValue(setupRefusal());
     const user = userEvent.setup();
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection]) },
         invoicing: { getForOrder, issue },
@@ -529,7 +548,7 @@ describe('SalesDocumentPanel - connection missing a setting (#3772)', () => {
   });
 
   it('still names the setting after a reload, from the stored record alone', async () => {
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection]) },
         invoicing: { getForOrder: vi.fn().mockResolvedValue(failedRecord) },
@@ -552,7 +571,7 @@ describe('SalesDocumentPanel - connection missing a setting (#3772)', () => {
       }),
     );
     const user = userEvent.setup();
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection]) },
         invoicing: { getForOrder, issue },
@@ -589,7 +608,7 @@ describe('SalesDocumentPanel - provider refused a connection setting', () => {
       }),
     );
     const user = userEvent.setup();
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection]) },
         invoicing: { getForOrder, issue },
@@ -615,7 +634,7 @@ describe('SalesDocumentPanel - provider refused a connection setting', () => {
   });
 
   it('shows the stored provider reason beside the fixed copy of an order-side rejection', async () => {
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection]) },
         invoicing: {
@@ -644,7 +663,7 @@ describe('SalesDocumentPanel - provider refused a connection setting', () => {
   ] as const)(
     'shows the stored reason once when it is the headline (%s)',
     async (failureCode, reason) => {
-      renderWithProviders(<SalesDocumentPanel order={order} />, {
+      renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
         apiClient: createMockApiClient({
           connections: { list: vi.fn().mockResolvedValue([invoicingConnection]) },
           invoicing: {
@@ -670,7 +689,7 @@ describe('SalesDocumentPanel - provider refused a connection setting', () => {
   it('does not repeat a stored reason that is word for word the fixed headline', async () => {
     const HEADLINE =
       'The provider rejected the document. Check the order’s data, then retry. Nothing was issued.';
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection]) },
         invoicing: {
@@ -697,7 +716,7 @@ describe('SalesDocumentPanel — resend to KSeF (#2763 review)', () => {
   const rejected = makeInvoice({ regulatoryStatus: 'rejected' });
 
   function renderRejected(resendToAuthority: (invoiceId: string) => Promise<InvoiceRecord>): void {
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection]) },
         invoicing: { getForOrder: vi.fn().mockResolvedValue(rejected), resendToAuthority },
@@ -748,7 +767,7 @@ describe('SalesDocumentPanel - reconcile outcomes (#2522/#2583)', () => {
   type ReconcileFn = (id: string) => Promise<ReconcileFiscalRegistrationResult>;
 
   function renderInDoubt(reconcile: ReconcileFn): void {
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([fiscalConnection]) },
         fiscalization: {
@@ -848,7 +867,7 @@ describe('SalesDocumentPanel — shipping split preview (#2254)', () => {
   }
 
   function renderPanel(record: OrderRecord): void {
-    renderWithProviders(<SalesDocumentPanel order={record} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={record} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection]) },
         invoicing: { getForOrder: vi.fn().mockRejectedValue(notFound()) },
@@ -940,7 +959,7 @@ describe('SalesDocumentPanel — shipping split preview (#2254)', () => {
         country: 'PL',
       },
     };
-    renderWithProviders(<SalesDocumentPanel order={record} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={record} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([sourceConnection, invoicingConnection]) },
         invoicing: { getForOrder: vi.fn().mockRejectedValue(notFound()) },
@@ -1054,7 +1073,7 @@ describe('SalesDocumentPanel - delivery-charge rate block (#2260 review)', () =>
   }
 
   it('never tells the operator a line has no rate when every line has one', async () => {
-    renderWithProviders(<SalesDocumentPanel order={deliveryBlockedOrder()} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={deliveryBlockedOrder()} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection]) },
         invoicing: { getForOrder: vi.fn().mockRejectedValue(notFound()) },
@@ -1071,7 +1090,7 @@ describe('SalesDocumentPanel - delivery-charge rate block (#2260 review)', () =>
   });
 
   it('states the refusal beside the disabled Issue button, and does not point at the catalogue', async () => {
-    renderWithProviders(<SalesDocumentPanel order={deliveryBlockedOrder()} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={deliveryBlockedOrder()} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection]) },
         invoicing: { getForOrder: vi.fn().mockRejectedValue(notFound()) },
@@ -1088,7 +1107,7 @@ describe('SalesDocumentPanel - delivery-charge rate block (#2260 review)', () =>
 
 describe('SalesDocumentPanel - receipt path, missing rate (#2255/#2252)', () => {
   function renderFiscal(record: OrderRecord): void {
-    renderWithProviders(<SalesDocumentPanel order={record} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={record} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([fiscalConnection]) },
         fiscalization: { listForOrder: vi.fn().mockResolvedValue([]) },
@@ -1154,7 +1173,7 @@ describe('SalesDocumentPanel — asynchronous registration (#2527)', () => {
     // The window between the request being accepted and the job running. It has
     // no record in it, so before #2526 this fell through to the empty state and
     // offered to register the sale a second time.
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([fiscalConnection]) },
         fiscalization: {
@@ -1174,7 +1193,7 @@ describe('SalesDocumentPanel — asynchronous registration (#2527)', () => {
   });
 
   it('states that the work continues, and never asks anyone to keep the page open', async () => {
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([fiscalConnection]) },
         fiscalization: {
@@ -1198,7 +1217,7 @@ describe('SalesDocumentPanel — asynchronous registration (#2527)', () => {
   });
 
   it('says nothing reached the provider only where that is true', async () => {
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([fiscalConnection]) },
         fiscalization: {
@@ -1224,7 +1243,7 @@ describe('SalesDocumentPanel — asynchronous registration (#2527)', () => {
     // process died, and a dead socket says nothing about whether the request
     // was processed. This is the one path into "nothing is running" where an
     // absence cannot be asserted.
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([fiscalConnection]) },
         fiscalization: {
@@ -1249,7 +1268,7 @@ describe('SalesDocumentPanel — asynchronous registration (#2527)', () => {
     const getProgress = vi
       .fn()
       .mockResolvedValue({ progress: 'queued', record: null, inFlight: null });
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([fiscalConnection]) },
         fiscalization: { listForOrder: vi.fn().mockResolvedValue([]), getProgress },
@@ -1263,7 +1282,7 @@ describe('SalesDocumentPanel — asynchronous registration (#2527)', () => {
 
 describe('SalesDocumentPanel — header agrees with body (#2527)', () => {
   it('should not badge a queued registration as not registered', async () => {
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([fiscalConnection]) },
         fiscalization: {
@@ -1283,7 +1302,7 @@ describe('SalesDocumentPanel — header agrees with body (#2527)', () => {
     // A job that gave up before `register` wrote a row. Without the slot
     // opening on this the panel falls through to the empty state and says
     // nothing about the stopped request at all.
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([fiscalConnection]) },
         fiscalization: {
@@ -1309,7 +1328,7 @@ describe('SalesDocumentPanel — the gates that decide whether a write control r
       .mockRejectedValue(
         new ApiError('Another attempt is in flight', 409, { message: 'in flight' }),
       );
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([fiscalConnection]) },
         fiscalization: { listForOrder: vi.fn().mockResolvedValue([]), register },
@@ -1337,7 +1356,7 @@ describe('SalesDocumentPanel — the gates that decide whether a write control r
       role: 'operator',
       permissions: [...PermissionValues],
     });
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection, fiscalConnection]) },
         invoicing: { getForOrder: vi.fn().mockRejectedValue(notFound()) },
@@ -1353,7 +1372,7 @@ describe('SalesDocumentPanel — the gates that decide whether a write control r
   });
 
   it('should offer the manual issue control to an admin session on the same order', async () => {
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection, fiscalConnection]) },
         invoicing: { getForOrder: vi.fn().mockRejectedValue(notFound()) },
@@ -1368,7 +1387,7 @@ describe('SalesDocumentPanel — the gates that decide whether a write control r
   // ── hardBlockedNoAction (#2560) ──────────────────────────────────────────
   it('should hide the action entirely for a hard block, rather than offering one that would refuse', async () => {
     renderWithProviders(
-      <SalesDocumentPanel
+      <SalesDocumentPanel technicalSlot={null}
         order={{ ...order, salesDocumentBlockReason: 'missing-required-tax-id' }}
       />,
       {
@@ -1391,7 +1410,7 @@ describe('SalesDocumentPanel — the gates that decide whether a write control r
     // refusal copy, which names the rate-less lines. Hiding it too would drop
     // that information.
     renderWithProviders(
-      <SalesDocumentPanel order={{ ...order, salesDocumentBlockReason: 'missing-tax-rate' }} />,
+      <SalesDocumentPanel technicalSlot={null} order={{ ...order, salesDocumentBlockReason: 'missing-tax-rate' }} />,
       {
         apiClient: createMockApiClient({
           connections: { list: vi.fn().mockResolvedValue([invoicingConnection]) },
@@ -1407,7 +1426,7 @@ describe('SalesDocumentPanel — the gates that decide whether a write control r
 
 describe('SalesDocumentPanel — invoice in-doubt (#3766)', () => {
   it('renders one notice and no connection lock box', async () => {
-    const { container } = renderWithProviders(<SalesDocumentPanel order={order} />, {
+    const { container } = renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection]) },
         invoicing: {
@@ -1450,7 +1469,7 @@ describe('SalesDocumentPanel - provider failure details (#3843)', () => {
   });
 
   function renderAs(sessionAdapter: ReturnType<typeof createAuthenticatedSessionAdapter>): void {
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([fiscalConnection]) },
         fiscalization: { listForOrder: vi.fn().mockResolvedValue([rejected]) },
@@ -1483,7 +1502,7 @@ describe('SalesDocumentPanel - provider failure details (#3843)', () => {
       redrivenFromDead: false,
     });
     const user = userEvent.setup();
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([fiscalConnection]) },
         fiscalization: { listForOrder: vi.fn().mockResolvedValue([rejected]), register },
@@ -1504,7 +1523,7 @@ describe('SalesDocumentPanel - provider failure details (#3843)', () => {
       previousAttemptId: rejected.id,
       idempotencyKey: `fiscal:${FISCAL_CONN_ID}:${ORDER_ID}:r1`,
     });
-    renderWithProviders(<SalesDocumentPanel order={order} />, {
+    renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([fiscalConnection]) },
         fiscalization: { listForOrder: vi.fn().mockResolvedValue([registered, rejected]) },

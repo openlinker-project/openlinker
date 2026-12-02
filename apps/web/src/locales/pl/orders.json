@@ -3324,7 +3324,8 @@
       "ok": "przyjęte ✓ {time}",
       "pending": "wysyłanie…",
       "rejected": "odrzucone",
-      "retry": "połączenie wymaga ponownego zalogowania · ponowienie automatyczne",
+      "retry": "nie udało się połączyć · ponowienie automatyczne",
+      "stale": "brak zapisanej odpowiedzi · stan nieznany",
       "unsupported": "nie przyjmuje informacji o wysyłce"
     },
     "title": "Informacja o wysyłce"
