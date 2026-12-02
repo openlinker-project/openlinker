@@ -162,6 +162,19 @@ function toShippingNoticeEntries(order: OrderRecord | undefined): BenchShippingN
   ];
 }
 
+/**
+ * A tick counts for the step at its index only while that step still has the
+ * text it was ticked for: steps are read live from the product, so a reorder or
+ * rewrite while the parcel is open must not let an old tick stand in for a step
+ * nobody did (#4371).
+ */
+function tickIsCurrent(
+  tick: { readonly stepIndex: number; readonly stepText: string | null },
+  steps: readonly { readonly text: string }[] | undefined
+): boolean {
+  return tick.stepText !== null && steps?.[tick.stepIndex]?.text === tick.stepText;
+}
+
 /** A packing-step tick was turned down (#4371). */
 export class BenchStepRefusedError extends Error {
   constructor(
@@ -583,7 +596,9 @@ export class BenchParcelService implements IBenchParcelService {
       ]);
       for (const tick of ticks) {
         const line = lineById.get(tick.workLineId);
-        const text = line === undefined ? undefined : stepsByVariant.get(line.productVariantId)?.[tick.stepIndex]?.text;
+        const text =
+          tick.stepText ??
+          (line === undefined ? undefined : stepsByVariant.get(line.productVariantId)?.[tick.stepIndex]?.text);
         entries.push({
           workLineId: tick.workLineId,
           name: nameForLine(tick.workLineId),
@@ -614,7 +629,7 @@ export class BenchParcelService implements IBenchParcelService {
     if (steps === undefined || steps.length === 0) return false;
     const ticked = new Set(
       (await this.stepTicks.listForWork(work.id))
-        .filter((tick) => tick.workLineId === workLineId)
+        .filter((tick) => tick.workLineId === workLineId && tickIsCurrent(tick, steps))
         .map((tick) => tick.stepIndex)
     );
     return steps.some((_, index) => !ticked.has(index));
@@ -648,6 +663,7 @@ export class BenchParcelService implements IBenchParcelService {
       workId: input.workId,
       workLineId: input.workLineId,
       stepIndex: input.stepIndex,
+      stepText: steps[input.stepIndex].text,
       userId: input.viewerId,
       at: new Date(),
     });
@@ -1186,7 +1202,15 @@ export class BenchParcelService implements IBenchParcelService {
       this.packingSteps.resolveForVariants(variantIds),
       this.stepTicks.listForWork(work.id),
     ]);
-    const tickedAt = new Map(ticks.map((tick) => [`${tick.workLineId}:${String(tick.stepIndex)}`, tick.tickedAt]));
+    const lineVariant = new Map(work.lines.map((line) => [line.id, line.productVariantId]));
+    const tickedAt = new Map(
+      ticks
+        .filter((tick) => {
+          const variantId = lineVariant.get(tick.workLineId);
+          return variantId !== undefined && tickIsCurrent(tick, stepsByVariant.get(variantId));
+        })
+        .map((tick) => [`${tick.workLineId}:${String(tick.stepIndex)}`, tick.tickedAt])
+    );
     return work.lines.map((line) => {
       const variant = variantById.get(line.productVariantId);
       const product = variant === undefined ? undefined : productById.get(variant.productId);

@@ -11,6 +11,8 @@ export interface IFulfillmentStepTickService {
     workId: string;
     workLineId: string;
     stepIndex: number;
+    /** The step's current text, stored so a later rewrite of the step un-ticks it. */
+    stepText: string;
     userId: string | null;
     at: Date;
   }): Promise<boolean>;

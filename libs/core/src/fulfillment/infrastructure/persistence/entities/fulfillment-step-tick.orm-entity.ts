@@ -29,4 +29,8 @@ export class FulfillmentStepTickOrmEntity {
 
   @Column({ type: 'uuid', nullable: true })
   tickedByUserId!: string | null;
+
+  /** The step's text when it was ticked; a tick counts only while it still matches. */
+  @Column({ type: 'text', nullable: true })
+  stepText!: string | null;
 }

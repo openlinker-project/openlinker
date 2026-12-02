@@ -129,7 +129,7 @@ function harness(options: {
   productImages?: string[] | null;
   /** #4371 - packing steps per variant id, and the ticks already recorded. */
   steps?: Map<string, Array<{ text: string }>>;
-  ticks?: Array<{ workLineId: string; stepIndex: number }>;
+  ticks?: Array<{ workLineId: string; stepIndex: number; stepText: string | null }>;
 }) {
   const work = options.work ?? workView();
 
@@ -1656,7 +1656,10 @@ describe('BenchParcelService packing steps (#4371)', () => {
   };
 
   it('should refuse a scan with steps-pending when a step is not ticked', async () => {
-    const { service, verification } = harness({ steps, ticks: [{ workLineId: 'line-1', stepIndex: 0 }] });
+    const { service, verification } = harness({
+      steps,
+      ticks: [{ workLineId: 'line-1', stepIndex: 0, stepText: 'Wrap in foil' }],
+    });
 
     const result = await service.verifyUnit(scan);
 
@@ -1678,8 +1681,8 @@ describe('BenchParcelService packing steps (#4371)', () => {
     const { service, verification } = harness({
       steps,
       ticks: [
-        { workLineId: 'line-1', stepIndex: 0 },
-        { workLineId: 'line-1', stepIndex: 1 },
+        { workLineId: 'line-1', stepIndex: 0, stepText: 'Wrap in foil' },
+        { workLineId: 'line-1', stepIndex: 1, stepText: 'Fragile sticker' },
       ],
     });
     (verification.verifyUnit as jest.Mock).mockResolvedValue({ outcome: 'verified', state: state() });
@@ -1689,13 +1692,34 @@ describe('BenchParcelService packing steps (#4371)', () => {
     expect(verification.verifyUnit).toHaveBeenCalled();
   });
 
+  it('should refuse a scan with steps-pending when the office rewrote a ticked step', async () => {
+    const { service, verification } = harness({
+      steps: new Map([['ol_variant_1', [{ text: 'Fragile sticker' }, { text: 'Gift wrap' }]]]),
+      ticks: [
+        { workLineId: 'line-1', stepIndex: 0, stepText: 'Wrap in foil' },
+        { workLineId: 'line-1', stepIndex: 1, stepText: 'Fragile sticker' },
+      ],
+    });
+
+    const result = await service.verifyUnit(scan);
+
+    expect(result.reason).toBe('steps-pending');
+    expect(verification.verifyUnit).not.toHaveBeenCalled();
+  });
+
   it('should record a tick as the viewer when the step exists', async () => {
     const { service, stepTicks } = harness({ steps });
 
     await service.tickPackingStep({ workId: 'work-1', workLineId: 'line-1', stepIndex: 1, viewerId: 'packer-1' });
 
     expect(stepTicks.tick).toHaveBeenCalledWith(
-      expect.objectContaining({ workId: 'work-1', workLineId: 'line-1', stepIndex: 1, userId: 'packer-1' })
+      expect.objectContaining({
+        workId: 'work-1',
+        workLineId: 'line-1',
+        stepIndex: 1,
+        stepText: 'Fragile sticker',
+        userId: 'packer-1',
+      })
     );
   });
 

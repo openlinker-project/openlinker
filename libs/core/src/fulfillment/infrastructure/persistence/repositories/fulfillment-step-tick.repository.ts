@@ -1,8 +1,10 @@
 /**
  * Fulfillment Step Tick Repository (#4371)
  *
- * `INSERT ... ON CONFLICT DO NOTHING` against the composite primary key, so a
- * repeated tick is a harmless no-op rather than a read-then-write race.
+ * `INSERT ... ON CONFLICT DO UPDATE ... WHERE` against the composite primary key:
+ * a repeated tick of the same step text is a harmless no-op, and a tick at an
+ * index whose step was rewritten replaces the stale row, all in one statement
+ * rather than a read-then-write race.
  *
  * @module libs/core/src/fulfillment/infrastructure/persistence/repositories
  */
@@ -24,20 +26,19 @@ export class FulfillmentStepTickRepository implements FulfillmentStepTickReposit
   ) {}
 
   async tick(tick: FulfillmentStepTick): Promise<boolean> {
-    const result = await this.repository
-      .createQueryBuilder()
-      .insert()
-      .values({
-        workId: tick.workId,
-        workLineId: tick.workLineId,
-        stepIndex: tick.stepIndex,
-        tickedAt: tick.tickedAt,
-        tickedByUserId: tick.tickedByUserId,
-      })
-      .orIgnore()
-      .returning('"workLineId"')
-      .execute();
-    return Array.isArray(result.raw) && result.raw.length > 0;
+    const rows: unknown = await this.repository.query(
+      `INSERT INTO "fulfillment_step_ticks"
+         ("workId", "workLineId", "stepIndex", "tickedAt", "tickedByUserId", "stepText")
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT ("workLineId", "stepIndex") DO UPDATE SET
+         "stepText" = EXCLUDED."stepText",
+         "tickedAt" = EXCLUDED."tickedAt",
+         "tickedByUserId" = EXCLUDED."tickedByUserId"
+       WHERE "fulfillment_step_ticks"."stepText" IS DISTINCT FROM EXCLUDED."stepText"
+       RETURNING "workLineId"`,
+      [tick.workId, tick.workLineId, tick.stepIndex, tick.tickedAt, tick.tickedByUserId, tick.stepText]
+    );
+    return Array.isArray(rows) && rows.length > 0;
   }
 
   async listForWork(workId: string): Promise<FulfillmentStepTick[]> {
@@ -48,6 +49,7 @@ export class FulfillmentStepTickRepository implements FulfillmentStepTickReposit
       stepIndex: row.stepIndex,
       tickedAt: row.tickedAt,
       tickedByUserId: row.tickedByUserId,
+      stepText: row.stepText,
     }));
   }
 

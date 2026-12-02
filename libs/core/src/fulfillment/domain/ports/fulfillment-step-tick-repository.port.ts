@@ -9,10 +9,20 @@ export interface FulfillmentStepTick {
   readonly stepIndex: number;
   readonly tickedAt: Date;
   readonly tickedByUserId: string | null;
+  /**
+   * The text of the step when it was ticked. Steps are read live from the
+   * product, so a tick counts for the step at `stepIndex` only while this still
+   * equals that step's text. `null` (a tick from before the column) never counts.
+   */
+  readonly stepText: string | null;
 }
 
 export interface FulfillmentStepTickRepositoryPort {
-  /** Idempotent: `true` when this call recorded the tick, `false` when it already existed. */
+  /**
+   * Idempotent: `true` when this call recorded the tick, `false` when the same
+   * step text was already ticked at this index. A tick at an index whose step text
+   * changed replaces the stale one.
+   */
   tick(tick: FulfillmentStepTick): Promise<boolean>;
   listForWork(workId: string): Promise<FulfillmentStepTick[]>;
   /** Forget every tick of a work (a reopen resets them); answers how many were removed. */

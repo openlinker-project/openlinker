@@ -223,6 +223,35 @@ describe('Bench packing surface (#4364, #4365, #4368, #4369, #4371)', () => {
     expect((accepted.body as { outcome: string }).outcome).not.toBe('refused');
   });
 
+  it('un-ticks a step the office rewrote while the parcel is open, and a re-tick counts (#4371)', async () => {
+    const { work, productId } = await seed();
+    const http = harness.getHttp();
+    const admin = await loginAsAdmin(http, harness.getDataSource());
+    const packer = await loginAsPacker(http, harness.getDataSource());
+    const setSteps = (texts: string[]) =>
+      http
+        .put(`/v1/products/${productId}/packing-steps`)
+        .set('Authorization', `Bearer ${admin}`)
+        .send({ steps: texts.map((text) => ({ text })) })
+        .expect(200);
+    await setSteps(['Wrap in foil', 'Fragile sticker']);
+    const lineId = (await parcel(work.id, packer)).lines[0].workLineId;
+    const tick = (index: number) =>
+      http
+        .post(`/v1/bench/work/${work.id}/lines/${lineId}/steps/${index}/tick`)
+        .set('Authorization', `Bearer ${packer}`)
+        .expect(201);
+    await tick(0);
+
+    await setSteps(['Fragile sticker', 'Wrap in foil']);
+    const reordered = await parcel(work.id, packer);
+    expect(reordered.lines[0].packingSteps?.map((step) => step.tickedAt)).toEqual([null, null]);
+
+    await tick(0);
+    const reticked = await parcel(work.id, packer);
+    expect(reticked.lines[0].packingSteps?.[0]?.tickedAt).not.toBeNull();
+  });
+
   it('answers 409 BENCH_STEP_REFUSED for a step that does not exist (#4371)', async () => {
     const { work, productId } = await seed();
     const http = harness.getHttp();
