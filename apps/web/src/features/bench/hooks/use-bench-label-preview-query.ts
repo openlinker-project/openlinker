@@ -9,6 +9,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { useApiClient } from '../../../app/api/api-client-provider';
+import { benchQueryKeys } from '../api/bench-work.query-keys';
 
 export interface BenchLabelPreview {
   blob: Blob | null;
@@ -16,14 +17,18 @@ export interface BenchLabelPreview {
   isError: boolean;
 }
 
-export function useBenchLabelPreviewQuery(workId: string, enabled: boolean): BenchLabelPreview {
+export function useBenchLabelPreviewQuery(
+  workId: string,
+  shipmentId: string | null,
+  enabled: boolean
+): BenchLabelPreview {
   const apiClient = useApiClient();
   const query = useQuery({
-    queryKey: ['bench', 'label-preview', workId],
+    queryKey: benchQueryKeys.labelPreview(workId, shipmentId ?? ''),
     queryFn: () => apiClient.bench.downloadLabelPreview(workId),
-    enabled,
-    // The label of a box does not change under the packer; a replaced label is a
-    // new shipment and the parcel read invalidates by its own keys.
+    enabled: enabled && shipmentId !== null,
+    // A replaced label is a new shipment, so it is a new key: the cached bytes of
+    // the voided label are never shown for the new one.
     staleTime: 60_000,
     retry: false,
   });
