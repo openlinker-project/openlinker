@@ -17,9 +17,6 @@
  * green suite; never shorten them for convenience.
  */
 /// <reference types="node" />
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, it, expect, vi } from 'vitest';
@@ -33,6 +30,7 @@ import type {
   PaginatedCustomers,
 } from '../../features/customers/api/customers.types';
 import { getMessages } from '../../shared/i18n';
+import { readAppStylesheet } from '../../test/read-app-stylesheet';
 
 const ALLEGRO_CONNECTION_ID = '3f9c1d2e-8a7b-4c5d-9e0f-1a2b3c4d5e6f';
 const NAMED_CUSTOMER_ID = 'ol_customer_74b1e9c03a2d48f6b85c1e70d92f4a36';
@@ -369,10 +367,7 @@ describe('CustomersListPage', () => {
       // `new URL('…', import.meta.url)`: Vite rewrites the latter into an asset
       // URL at transform time, so `fileURLToPath` then throws on a non-file
       // scheme. Same idiom as `src/test/font-preload-manifest.test.ts`.
-      const css = readFileSync(
-        resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'index.css'),
-        'utf8',
-      );
+      const css = readAppStylesheet();
       const rule = /\.copyable-id__value\s*\{[^}]*?max-width:\s*(\d+)ch/s.exec(css);
       expect(rule).not.toBeNull();
       expect(Number(rule?.[1])).toBeGreaterThanOrEqual(NAMED_CUSTOMER_SHORT_ID.length);

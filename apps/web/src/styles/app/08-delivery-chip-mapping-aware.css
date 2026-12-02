@@ -1,0 +1,943 @@
+/* ── Delivery chip (#1793) ─────────────────────────────────────────────
+ * Mapping-aware delivery: the outcome pill + (on a defaulted order) an
+ * actionable rider stacked beneath it. Outcomes reuse StatusBadge tones
+ * (success / info / neutral); the "no method" outcome adds a dashed border,
+ * the "not connected" rider overrides the amber warning tone to the semantic
+ * `conflict` tone (a distinct "needs attention, not error" orange, kept
+ * distinct from the brand accent per the #1793 AC) so amber (unmapped) and
+ * orange (not-connected) read as distinct hues. Colour is never the only
+ * signal — each chip keeps its text label + tone dot. */
+.delivery-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.status-badge.delivery-outcome-chip--dashed {
+  border-style: dashed;
+}
+
+/* No-method warning triangle (#1799 follow-up) - an attention cue distinct from
+   the shop-fulfilled neutral chip; inherits the chip's text color. */
+.delivery-outcome-chip__tri {
+  flex: none;
+  margin-right: 1px;
+  transform: translateY(0.5px);
+  opacity: 0.85;
+}
+
+/* Connection mini-badge (#1776) - coloured disc + initial; sits before the chip
+   word and on the order-detail "Shipped by" row. Colour is decoration; the
+   initial + visually-hidden full name carry the signal. */
+.conn-dot {
+  display: inline-block;
+  /* `--conn-size` is set inline by connection-dot.tsx only where the dot is the
+     primary identity anchor (the bulk wizard destination bar, #2227). */
+  width: var(--conn-size, 14px);
+  height: var(--conn-size, 14px);
+  border-radius: 50%;
+  flex: 0 0 auto;
+  vertical-align: -2px;
+  background: hsl(var(--conn-hue, 220) 55% 45%);
+}
+
+/* The initial is an SVG <text> centered geometrically (see connection-dot.tsx),
+   so it needs no line-box gymnastics - just fill the disc. */
+.conn-dot__glyph {
+  display: block;
+  width: var(--conn-size, 14px);
+  height: var(--conn-size, 14px);
+}
+
+.conn-dot__glyph text {
+  fill: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  font-family: var(--font-mono, ui-monospace);
+}
+
+/* Generic (name-less) dot ignores the hash - muted grey for the destination shop. */
+.conn-dot--generic {
+  background: var(--text-muted);
+}
+
+html[data-theme='dark'] .conn-dot {
+  background: hsl(var(--conn-hue, 220) 60% 55%);
+}
+
+html[data-theme='dark'] .conn-dot--generic {
+  background: var(--text-muted);
+}
+
+/* The 14px disc replaces the badge's own tone dot on owner chips - give it a
+   little breathing room from the word. */
+.delivery-outcome-chip .conn-dot {
+  margin-right: 4px;
+}
+
+/* Quiet takeover marker (#1776) - an accent edge + trailing caret on a
+   shop-fulfilled chip OpenLinker could take over. Reads as "switchable" without
+   adding a button to the list. */
+.status-badge.delivery-outcome-chip--switchable {
+  border-left: 2px solid var(--accent-primary);
+  padding-left: 6px;
+}
+
+.delivery-outcome-chip__caret {
+  margin-left: 4px;
+  opacity: 0.55;
+  font-weight: 600;
+}
+
+.delivery-rider-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--status-warning-border);
+  border-left-width: 3px;
+  border-radius: var(--radius-control);
+  background: var(--status-warning-soft);
+  color: var(--status-warning-fg);
+}
+
+.delivery-rider-banner--not-connected {
+  border-color: var(--status-conflict-border);
+  border-left-color: var(--status-conflict);
+  background: var(--status-conflict-soft);
+  color: var(--status-conflict-strong);
+}
+
+.delivery-rider-banner__text {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  flex: 1 1 16rem;
+}
+
+.delivery-rider-banner__button {
+  flex-shrink: 0;
+  padding: var(--space-1) var(--space-3);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.delivery-rider-banner__button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Fix-it deep-link buttons render as links (#1794) — reset anchor styling so
+   they read as buttons, matching the disabled placeholder they replace. */
+a.delivery-rider-banner__button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+a.delivery-rider-banner__button:hover {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+a.delivery-rider-banner__button:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+/* Deep-link pre-focus on the mappings add-row (#1794). */
+.mapping-panel__focus-hint {
+  margin: var(--space-3) 0 0;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.mapping-panel__source-select--focus {
+  border-color: var(--accent-primary);
+  box-shadow: var(--shadow-focus);
+}
+
+.order-delivery__carrier {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* "Shipped by" row (#1776) - connection mini-badge + name + muted routing note. */
+.order-delivery__shipped-by {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* Where the route comes from (#3958), on its own line under the route so the
+   "Change who ships it" action reads as acting on the route, not the name. */
+.order-delivery__route-origin {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-1);
+}
+
+.state-card {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-soft);
+}
+
+.state-card__header {
+  gap: 0.4rem;
+}
+
+.state-card__message {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.state-card--error {
+  border-color: var(--status-error-border);
+  background: var(--status-error-soft);
+}
+
+/* `AccessDeniedState` (#3096): neutral, not error-tinted - a 403 is a fact
+   about the session's role, not a fault, and it offers no Retry. */
+.state-card--denied {
+  border-color: var(--border-default);
+  background: var(--bg-surface-muted);
+}
+
+/* ── DetailSection (`shared/ui/detail-section.tsx`, #3096) ─────────────────
+   The card a detail page is built from: the mockups' `.detail-section` box
+   model, transcribed. Spacing between cards belongs to the parent stack's
+   `gap`, so the card itself carries no outer margin. */
+.detail-card {
+  min-width: 0;
+  padding: 1.25rem var(--space-5);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.detail-card--hero {
+  padding: 1.375rem var(--space-5);
+}
+
+.detail-card--actions {
+  padding: 1.125rem var(--space-5);
+}
+
+.detail-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.detail-card__title {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.detail-card__aside {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* A narrow phone keeps the card but takes the mockup's mobile inset (16 x
+   20 px) rather than its desktop 20 x 24: with the app's 16 px page gutter the
+   wider inset leaves a 310 px measure on a 390 px screen, which the two-column
+   facts grid needs more than the card needs air. */
+@media (max-width: 479.98px) {
+  .detail-card,
+  .detail-card--hero,
+  .detail-card--actions {
+    padding: var(--space-4) 1.25rem;
+  }
+}
+
+/* `Alert density="compact"` (#3096): the mockups' `.hold-banner` - an 8 px
+   radius, a 13 x 15 px inset, no inset rule, and a 14 px title in the tone's
+   own foreground colour. */
+.alert--compact {
+  gap: var(--space-3);
+  padding: 0.8125rem 0.9375rem;
+  border-radius: var(--radius-control);
+  box-shadow: none;
+}
+
+.alert--compact .alert__content {
+  gap: 0.1875rem;
+}
+
+.alert--compact .alert__title {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.alert--compact .alert__description {
+  font-size: 0.8125rem;
+}
+
+.alert--compact.alert--warning .alert__title {
+  color: var(--status-warning-fg);
+}
+
+.alert--compact.alert--error .alert__title {
+  color: var(--status-error-fg);
+}
+
+.alert--compact.alert--info .alert__title {
+  color: var(--status-info-fg);
+}
+
+.definition-list {
+  margin: 0;
+}
+
+.definition-list div {
+  display: grid;
+  gap: 0.2rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.definition-list div:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.definition-list dt {
+  color: var(--accent-primary-hover);
+  font-weight: 600;
+}
+
+.definition-list dd {
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.mono-text,
+.mono {
+  font-family: var(--font-mono);
+  letter-spacing: -0.01em;
+  /* Long space-free tokens (redirect URIs, IDs) must wrap, not overflow — without
+     this they escape cards with `overflow: visible` and collide with neighbouring
+     layout (e.g. the Allegro setup callout's redirect URI overlapping the wizard
+     summary card). `anywhere` only breaks when needed and feeds min-content sizing
+     so grid/flex tracks behave. The `.data-table td .mono-text` variant keeps its
+     own max-width + ellipsis. */
+  overflow-wrap: anywhere;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * .num — numeric column convenience utility.
+ * Equivalent to .mono.tabular. Used on table cells carrying durations,
+ * counts, timestamps, or any value where column alignment matters.
+ */
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.data-table td .mono-text {
+  display: inline-block;
+  max-width: 20ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sku-label {
+  margin-left: 0.5rem;
+}
+
+/*
+ * Mapping id-hint (#474) — muted, monospaced supplementary id chip rendered
+ * next to the human label on saved-mapping rows. Flat-name helper (no BEM
+ * parent block) — matches `.sku-label` / `.num` siblings above.
+ */
+.mapping-id-hint {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  letter-spacing: -0.01em;
+}
+
+/*
+ * Behaviour suffix on dynamic-kind mapping options (#517). Used in the
+ * saved-row table cells where styled children render. Matches the
+ * `.mapping-id-hint` muted treatment so the cue scans as metadata, not
+ * primary content. Native `<option>` elements append the same string as
+ * plain text via `optionPlainText` (style there is browser-default).
+ */
+.mapping-option__derived-suffix,
+.mapping-option__dynamic-suffix {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  letter-spacing: -0.01em;
+}
+
+/* ── DataTable (#775) ───────────────────────────────────────────────
+ * Operator-cockpit table. Sticky thead with mono caps treatment so
+ * column headers read as eyebrows; tabular figures on numeric cells;
+ * subtle hover via color-mix so it survives both themes without
+ * tone-specific overrides. Wrap in `.table-shell` for the bordered
+ * surface look.
+ */
+.data-table {
+  width: auto;
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.data-table__container {
+  overflow-x: auto;
+  /* Containing block for absolutely-positioned descendants, so this container's
+     `overflow-x` actually CLIPS them (#2388).
+
+     An element with `overflow` only clips a descendant for which it is in the
+     containing-block chain, and a `position: static` box never is. `.sr-only`
+     is `position: absolute`, so every screen-reader label inside a row sat at
+     its static x — INSIDE the wide table — and escaped this clip entirely,
+     extending the document's own scroll area.
+
+     Measured on `/orders` at 768 px: `documentElement.scrollWidth` 947 vs
+     `clientWidth` 768, and the page really scrolled ~180 px sideways onto empty
+     space, against the style guide's "no horizontal scrolling at any
+     breakpoint". With this line the page reports 768/768 while the container
+     keeps scrolling its own columns (1151/718) — which is the one overflow the
+     guide does allow. */
+  position: relative;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.data-table__container:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+/* Footer rail (bulk actions): a popover-style bar fixed to the viewport and
+   positioned by JS (see data-table.tsx) — anchored to the viewport bottom,
+   clamped to the table's top/bottom edges, and matched to the table's width, so
+   it stays on screen while the table is visible and never leaves the table's
+   box. Fixed (not sticky) because an ancestor's overflow would capture sticky.
+   top/left/width are set imperatively; the inner bar keeps its floating-card
+   look and drops its own positioning. */
+.data-table__footer-rail {
+  position: fixed;
+  z-index: 30;
+  /* The rail box spans the full table width and stays in the layout even when
+     the bar self-hides (count 0), so it must NOT catch pointer events itself —
+     otherwise an invisible fixed strip near the viewport bottom would swallow
+     clicks on the rows/pagination beneath it. Only the visible inner bar is a
+     click target. */
+  pointer-events: none;
+}
+.data-table__footer-rail .bulk-action-bar {
+  position: static;
+  margin: 0;
+  pointer-events: auto;
+}
+/* Re-assert inert when the bar has faded out at count 0 (equal specificity to
+   the rule above, so source order wins — keep this last). */
+.data-table__footer-rail .bulk-action-bar--hidden {
+  pointer-events: none;
+}
+
+/* Virtualized mode: the inner scroller owns both axes. */
+.data-table__container--virtual {
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.data-table__virtual-scroller {
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-xs);
+  contain: layout paint;
+}
+
+.data-table__virtual-scroller:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.data-table .data-table__cell--right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.data-table__empty-cell {
+  padding: var(--space-5) var(--space-3);
+  color: var(--text-muted);
+}
+
+.data-table__stack {
+  display: grid;
+  gap: 2px;
+}
+
+/* ── Data table radio cell (#2159) ── */
+.data-table__radio {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+/* ── Row action button groups (#3066) — the `table-actions` class name was
+   already used on `users-page.tsx` / `invoices-list-page.tsx` /
+   `prompt-template-detail-page.tsx` with no rule backing it. */
+.table-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* ── Fixed-width status-toggle action (#3066 follow-up) — Retire/Reactivate
+   render the same slot with different label lengths ("Retire" vs
+   "Reactivate"); without a fixed width the table's auto column layout
+   re-sizes the whole actions column — and with it the whole table — every
+   time a row's status flips. `min-width` alone is not enough: `.button` is
+   `inline-flex` with content-driven width, so the wider "Reactivate" label
+   still grows past a mere floor. `width` fixes the box regardless of
+   content; `.button`'s own `justify-content: center` keeps the shorter
+   "Retire" label centered inside it rather than left-aligned. */
+.loc-status-action {
+  width: 90px;
+  flex-shrink: 0;
+}
+
+/* ── Fixed-width status badge, desktop table cell only (#3066 follow-up) —
+   the SAME auto-table-layout mechanism as `.loc-status-action` above: with
+   `table-layout: auto` (the default, and `.data-table` sets none), EVERY
+   column's width is recomputed from the widest cell across ALL rows, so
+   "Active" (6 chars) vs "Retired" (7 chars) alone reflows the whole table on
+   toggle even with the action button already fixed — verified in an
+   isolated repro against the real stylesheet before landing this. Not
+   applied to the mobile card `meta` badge, which isn't inside a `<table>`
+   and has no column-width coupling to fix. */
+.loc-status-badge {
+  justify-content: center;
+  width: 72px;
+}
+
+/* ── Filter-bar inline checkbox toggle (#3066) — e.g. "show retired" ── */
+.toolbar__checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.data-table__action {
+  color: var(--accent-primary);
+  font-weight: 500;
+}
+.data-table__action:hover {
+  color: var(--accent-primary-hover);
+}
+
+.data-table th,
+.data-table td {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+  text-align: left;
+  vertical-align: middle;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.data-table thead th {
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-top: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  background: var(--bg-shell);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  user-select: none;
+}
+
+.data-table tbody td {
+  color: var(--text-primary);
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* ── DataTable frozen leading columns (horizontal sticky) ────────────────
+   `stickyLeftColumns` pins the identity cluster (expander / checkbox / name)
+   to the left while the rest of the row scrolls under it. Frozen cells need
+   opaque backgrounds so scrolled content can't bleed through, and they mirror
+   the row hover/expanded tints (which are transparent bg-shell mixes over the
+   surface) with their opaque equivalents. The boundary itself stays inert
+   until content is actually hidden beneath it — see --sticky-scrolled. */
+.data-table__sticky-col {
+  position: sticky;
+  z-index: 2;
+  background: var(--bg-surface);
+}
+.data-table thead th.data-table__sticky-col {
+  /* Corner cells are sticky on both axes; keep them above the frozen body
+     column (2) and the plain sticky header (1). */
+  z-index: 3;
+  background: var(--bg-shell);
+}
+.data-table__row--linked:hover .data-table__sticky-col,
+.data-table__row--expandable:hover .data-table__sticky-col,
+.data-table__row--activatable:hover .data-table__sticky-col {
+  background: color-mix(in oklab, var(--bg-shell) 60%, var(--bg-surface));
+}
+.data-table__row--expanded .data-table__sticky-col {
+  background: color-mix(in oklab, var(--bg-shell) 45%, var(--bg-surface));
+}
+
+/* Boundary divider: no edge at rest (the frozen columns read as ordinary
+   columns), escalating to a soft signal-orange edge + a shadow cast rightward
+   only once the row is scrolled and content is actually hidden beneath it. */
+.data-table__sticky-col--last {
+  box-shadow: none;
+}
+.data-table--sticky-scrolled .data-table__sticky-col--last {
+  box-shadow:
+    inset -1px 0 0 color-mix(in oklab, var(--accent-primary) 42%, transparent),
+    6px 0 12px -6px color-mix(in oklab, var(--accent-primary) 22%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .data-table__sticky-col--last {
+    transition: box-shadow var(--duration-normal) var(--ease-out);
+  }
+}
+/* Trailing pinned columns (#4026) mirror the leading boundary: no edge at rest,
+   a soft edge + leftward shadow while content scrolls beneath them. */
+.data-table--sticky-right-hidden .data-table__sticky-col--first-right {
+  box-shadow:
+    inset 1px 0 0 color-mix(in oklab, var(--accent-primary) 42%, transparent),
+    -6px 0 12px -6px color-mix(in oklab, var(--accent-primary) 22%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .data-table__sticky-col--first-right {
+    transition: box-shadow var(--duration-normal) var(--ease-out);
+  }
+}
+
+.data-table__row--linked {
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.data-table__row--linked:hover {
+  background: color-mix(in oklab, var(--bg-shell) 60%, transparent);
+}
+
+.data-table__row--linked:hover .data-table__row-link {
+  color: var(--accent-primary);
+}
+
+.data-table__row-link {
+  color: var(--text-primary);
+  text-decoration: none;
+  font-weight: 500;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.data-table__row-link:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--radius-inner);
+}
+
+/* `rowLinkDisplay="block"`. The default row link stays plain `inline`, which is
+   correct while it wraps plain text: its line box matches the row's height, so
+   the :focus-visible ring encloses it. A tall composite first cell (thumbnail +
+   name line + meta line) breaks that - the anchor's line box keeps its own
+   inline metrics, and the ring painted a thin band across the row's vertical
+   middle instead of around it (#2023). An atomic inline-level box makes the ring
+   one correctly-sized fragment. Opt-in per table so no existing consumer's ring
+   moves. */
+.data-table__row-link--block {
+  display: inline-flex;
+  width: 100%;
+}
+
+.data-table__header--sortable {
+  cursor: pointer;
+}
+
+.data-table__header-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  /* The global button style adds a shadow; a header label is not a raised control. */
+  box-shadow: none;
+  height: auto;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.data-table__header-button:hover {
+  color: var(--text-primary);
+}
+
+.data-table__header-button:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--radius-inner);
+}
+
+.data-table__cell--hide-below-480,
+.data-table__cell--hide-below-768,
+.data-table__cell--hide-below-1024,
+.data-table__cell--hide-below-1280 {
+  /* Visibility toggled below */
+}
+
+@media (max-width: 479.98px) {
+  .data-table__cell--hide-below-480 {
+    display: none;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .data-table__cell--hide-below-768 {
+    display: none;
+  }
+}
+
+@media (max-width: 1023.98px) {
+  .data-table__cell--hide-below-1024 {
+    display: none;
+  }
+}
+
+/* For a secondary column on a wide table: between 1024 and 1280 the sidebar
+   leaves ~720-980px of content, too little for seven columns (#4016). */
+@media (max-width: 1279.98px) {
+  .data-table__cell--hide-below-1280 {
+    display: none;
+  }
+}
+
+/* Mobile card view. The table is still rendered for desktop fallback /
+   screen-reader parity; the cards take over below 768 px. */
+
+.data-table__cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.data-table__card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+}
+
+.data-table__card--linked {
+  cursor: pointer;
+}
+
+.data-table__card--linked:hover {
+  background: var(--bg-surface-muted);
+}
+
+.data-table__card-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.data-table__card-main--link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.data-table__card-main--link:focus-visible {
+  outline: 2px solid var(--accent-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-inner);
+}
+
+.data-table__card-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.data-table__card-subtitle {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.data-table__card-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+  grid-column: 2;
+  grid-row: 2;
+}
+
+/* Shared badge-row slot content (products cockpit + orders cockpit mobile
+   cards) had no gap at all - badges/pills ran edge-to-edge with no
+   breathing room (#1720 review). */
+.data-table__badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.data-table__cards-empty {
+  padding: 24px 14px;
+  text-align: center;
+  color: var(--text-muted);
+  border: 1px dashed var(--border-default);
+  border-radius: var(--radius-surface);
+}
+
+/* ── Expandable rows (#1620) ─────────────────────────────────────────── */
+
+.data-table__expand-cell {
+  width: 2.25rem;
+  padding-left: var(--space-2) !important;
+  padding-right: 0 !important;
+  text-align: center;
+}
+
+.data-table__expand-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: var(--control-h-xs);
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-inner);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out);
+}
+
+.data-table__expand-toggle:hover {
+  color: var(--text-primary);
+  background: color-mix(in oklab, var(--bg-shell) 70%, transparent);
+}
+
+.data-table__expand-toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.data-table__expand-icon {
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.data-table__row--expandable,
+.data-table__row--activatable {
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.data-table__row--expandable:hover,
+.data-table__row--activatable:hover {
+  background: color-mix(in oklab, var(--bg-shell) 60%, transparent);
+}
+
+.data-table__row--expanded {
+  background: color-mix(in oklab, var(--bg-shell) 45%, transparent);
+}
+
+.data-table__detail-row > .data-table__detail-cell {
+  padding: 0;
+  background: var(--bg-shell);
+  border-top: 0;
+}
+
+.data-table__detail {
+  /* Pin the expanded drawer to the viewport, not the (often wider,
+     horizontally-scrolled) table: it sticks to the left edge of the scroll
+     container and takes the container's visible width (--dt-visible-width,
+     published from JS). So the detail stays fully readable and never slides
+     under the frozen columns, however far the row columns are scrolled.
+     Applies to every expandable table, not just frozen-column ones: when a
+     table has no horizontal overflow (no `stickyLeftColumns`), `sticky; left:0`
+     resolves to the same position as static and `--dt-visible-width` equals the
+     table width, so the drawer renders identically to before — a safe no-op. */
+  position: sticky;
+  left: 0;
+  width: var(--dt-visible-width, 100%);
+  box-sizing: border-box;
+  padding: var(--space-4) var(--space-4) var(--space-4) 2.75rem;
+}
+

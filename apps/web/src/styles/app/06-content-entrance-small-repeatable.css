@@ -1,0 +1,1168 @@
+/* ── Content entrance (#4029) ──────────────────────────────────────────
+ * One small, repeatable reveal: each block rises 8 px into place while it
+ * fades in, one after another, 50 ms apart, on EVERY page: the shell re-keys
+ * its content per route (`key={location.pathname}`), so each page mounts fresh
+ * and plays it once, while a filter or a search param change does not. It
+ * covers a page's blocks (the outermost `.page-section`'s children) and the
+ * cards of a KPI row. `.reveal-stagger` gives any container the same reveal
+ * for its children, every time it mounts. Transform and opacity only, and no
+ * transform is left behind once it ends (the keyframes set only `from`).
+ */
+.page-section > *,
+:is(.status-strip, .ds-grid, .reveal-stagger) > * {
+  --rise-i: 8;
+}
+
+.page-section > :nth-child(1),
+:is(.status-strip, .ds-grid, .reveal-stagger) > :nth-child(1) {
+  --rise-i: 0;
+}
+
+.page-section > :nth-child(2),
+:is(.status-strip, .ds-grid, .reveal-stagger) > :nth-child(2) {
+  --rise-i: 1;
+}
+
+.page-section > :nth-child(3),
+:is(.status-strip, .ds-grid, .reveal-stagger) > :nth-child(3) {
+  --rise-i: 2;
+}
+
+.page-section > :nth-child(4),
+:is(.status-strip, .ds-grid, .reveal-stagger) > :nth-child(4) {
+  --rise-i: 3;
+}
+
+.page-section > :nth-child(5),
+:is(.status-strip, .ds-grid, .reveal-stagger) > :nth-child(5) {
+  --rise-i: 4;
+}
+
+.page-section > :nth-child(6),
+:is(.status-strip, .ds-grid, .reveal-stagger) > :nth-child(6) {
+  --rise-i: 5;
+}
+
+.page-section > :nth-child(7),
+:is(.status-strip, .ds-grid, .reveal-stagger) > :nth-child(7) {
+  --rise-i: 6;
+}
+
+.page-section > :nth-child(8),
+:is(.status-strip, .ds-grid, .reveal-stagger) > :nth-child(8) {
+  --rise-i: 7;
+}
+
+/* `:not(.page-section .page-section)` keeps the outermost section only, so a
+ * nested section's children do not rise a second time inside a rising block. */
+.shell--app .shell-content .page-section:not(.page-section .page-section) > *,
+.reveal-stagger > * {
+  animation: content-rise 520ms var(--ease-out) backwards;
+  animation-delay: calc(60ms + var(--rise-i) * 50ms);
+}
+
+/* Cards in a row start once their row has begun, then follow one another.
+ * The scope is the whole content, not the route's first paint, on purpose: an
+ * animation plays once per mount, so a filter or search change (the KPI rows
+ * stay mounted, keyed by segment) replays nothing, while content that really
+ * arrives later, a tab panel or a loaded section, rises in like the rest. */
+.shell--app .shell-content :is(.status-strip, .ds-grid) > * {
+  animation: content-rise 520ms var(--ease-out) backwards;
+  animation-delay: calc(160ms + var(--rise-i) * 50ms);
+}
+
+@keyframes content-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell--app .shell-content .page-section:not(.page-section .page-section) > *,
+  .shell--app .shell-content :is(.status-strip, .ds-grid) > *,
+  .reveal-stagger > * {
+    animation: none;
+  }
+}
+
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell--app,
+  .shell--bench,
+  .shell--pending,
+  .guest-layout--pending,
+  .login-stage {
+    animation: none;
+  }
+}
+
+@keyframes shell-content-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell-content { animation: none; }
+}
+
+@media (min-width: 768px) {
+  .shell-content {
+    padding: 20px 24px 40px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .shell-content {
+    padding: 20px 32px 48px;
+  }
+}
+
+/* Preserve section titles + muted text outside of shell context. These
+   selectors used to be scoped with the removed sidebar-brand rules. */
+.section-title,
+.page-title,
+.state-card__title {
+  margin: 0;
+  color: var(--text-primary);
+}
+
+/* A page/section title carrying an inline HelpLink (#81) — same title
+   styling, plus a small gap so the "?" badge doesn't crowd the text. */
+.page-title__with-help,
+.section-title__with-help {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.page-description,
+.panel-copy,
+.muted-text {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+/* Panel / list-card / form-card / empty-state shared chrome.
+   `.metric-card` is deliberately NOT in this group: it declares its own
+   border, radius, background and box-shadow later in the file at equal
+   specificity, so every property here was overridden for it. Listing it
+   read as though `--shadow-soft` and `--border-default` applied when
+   neither did. */
+.panel,
+.list-card,
+.form-card,
+.empty-state {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-soft);
+}
+
+/* Flex + gap utility shared by several list/connection/form surfaces */
+.list-card__header,
+.connection-list__item,
+.form-actions,
+.panel__header,
+.toolbar,
+.toolbar__group,
+.connection-list__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.context-chip,
+.toolbar-chip,
+.panel__meta,
+.session-badge {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  padding: 0.25rem 0.65rem;
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.context-chip--info {
+  border-color: var(--status-info-border);
+  background: var(--status-info-soft);
+  color: var(--status-info-fg);
+}
+
+.context-chip--warning {
+  border-color: var(--status-warning-border);
+  background: var(--status-warning-soft);
+  color: var(--status-warning-fg);
+}
+
+.context-chip--review {
+  border-color: var(--status-review-border);
+  background: var(--status-review-soft);
+  color: var(--status-review-fg);
+}
+
+.context-chip--success {
+  border-color: var(--status-success-border);
+  background: var(--status-success-soft);
+  color: var(--status-success-fg);
+}
+
+.context-chip--neutral {
+  border-color: var(--status-disabled-border);
+  background: var(--status-disabled-soft);
+  color: var(--status-disabled-fg);
+}
+
+/* ── Chip (interactive filter pill) ─────────────────────────────────
+ * Distinct from `.context-chip` / `.toolbar-chip` — this one is a
+ * native <button> with an active state, used in list-page filter bars.
+ */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: var(--control-h-xs);
+  padding: 0 0.5rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  /* `.chip` is also used on an `<a>`/`<Link>` (e.g. the top-products
+     "Publish" action) — the global `a { text-decoration: underline }` must
+     not leak through a pill styled to look like a button. */
+  text-decoration: none;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.chip:hover {
+  background: var(--bg-surface-hover);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--accent-focus);
+  outline-offset: 2px;
+}
+
+/* Doubled class (#2100): the five `.chip--{tone}` rules below are also
+ * specificity (0,1,0) and declared LATER, so a toned chip rendered its tone in
+ * both states and the only difference between on and off was font-weight — far
+ * too thin for a control that silently changes the result set. */
+.chip.chip--active {
+  background: var(--accent-primary-soft);
+  border-color: color-mix(in oklab, var(--accent-primary) 35%, transparent);
+  color: var(--accent-primary-soft-strong);
+  font-weight: 600;
+}
+
+.chip--success {
+  background: var(--status-success-soft);
+  border-color: var(--status-success-border);
+  color: var(--status-success-strong);
+}
+
+.chip--warning {
+  background: var(--status-warning-soft);
+  border-color: var(--status-warning-border);
+  color: var(--status-warning-strong);
+}
+
+.chip--error {
+  background: var(--status-error-soft);
+  border-color: var(--status-error-border);
+  color: var(--status-error-strong);
+}
+
+.chip--info {
+  background: var(--status-info-soft);
+  border-color: var(--status-info-border);
+  color: var(--status-info-strong);
+}
+
+/* #2211 - the "resolved from a configured mapping" tone: a real catalogue hit
+   was not involved, so it is neither a plain success nor a warning. */
+.chip--review {
+  background: var(--status-review-soft);
+  border-color: var(--status-review-border);
+  color: var(--status-review-strong);
+}
+
+.chip__count {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  opacity: 0.85;
+}
+
+/* ── Filter primitives (#3507, mockup m4b-orders-filters) ──────────────
+ * The `FilterBar` the style guide describes (§ Composition patterns), split
+ * into composable pieces in `shared/ui`: `FilterToggleButton` ("Filters (n)"),
+ * `FilterPanel` + `FilterGroup` + `FilterField` (the accordion body),
+ * `FilterCheck` (checkbox/radio with a count), `ActiveFilterChips`
+ * (`{label: value} ×` + "Clear all"), `FilterSheet` + `FilterSection` (the
+ * mobile bottom sheet), and the `.quick-filters` row. Tokens only. */
+.filter-toggle { gap: var(--space-2); }
+.filter-toggle__count {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary);
+  color: var(--text-on-primary);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  text-align: center;
+}
+.filter-toggle__chev {
+  color: var(--text-muted);
+  font-size: 0.625rem;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+.filter-toggle[aria-expanded='true'] .filter-toggle__chev { transform: rotate(180deg); }
+.filter-toggle[aria-expanded='true'] {
+  background: var(--bg-surface-muted);
+  border-color: var(--border-strong);
+}
+
+.filter-panel {
+  margin-bottom: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-xs);
+}
+.filter-panel__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.filter-group {
+  margin: 0;
+  padding: var(--space-4);
+  border: 0;
+  border-left: 1px solid var(--border-subtle);
+  min-width: 0;
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+.filter-group:first-child { border-left: 0; }
+/* A `<legend>` is laid out outside the fieldset's grid; floating it full-width
+   puts it back into the flow so the group's `gap` applies below it. */
+.filter-group__legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  margin-bottom: var(--space-1);
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.filter-group > *:not(legend) { clear: both; }
+.filter-field { display: grid; gap: 6px; min-width: 0; }
+.filter-field__label { font-size: 0.75rem; font-weight: 500; color: var(--text-secondary); }
+.filter-field .control,
+.filter-field select { width: 100%; max-width: none; }
+.filter-field .segmented-control { display: flex; width: 100%; }
+.filter-field .segmented-control__option { flex: 1 1 0; padding: 0 6px; font-size: 0.75rem; white-space: nowrap; }
+.filter-range { display: grid; gap: 6px; }
+.filter-range__row {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+.filter-range__label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.filter-checks { display: grid; gap: 2px; }
+.filter-checks--scroll { max-height: 9.5rem; overflow-y: auto; }
+.filter-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  font-size: 0.8125rem;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.filter-check input { margin: 0; flex: none; accent-color: var(--accent-primary); }
+.filter-check__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filter-check__label--muted { color: var(--text-muted); }
+.filter-check__count {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.filter-check--warning .filter-check__count { color: var(--status-warning-strong); }
+.filter-check--error .filter-check__count { color: var(--status-error-strong); }
+.filter-panel__footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface-muted);
+  border-radius: 0 0 var(--radius-surface) var(--radius-surface);
+}
+.filter-panel__hint { font-size: 0.75rem; color: var(--text-muted); }
+.filter-panel__footer-end { margin-left: auto; display: flex; gap: var(--space-2); }
+@media (max-width: 1279.98px) {
+  .filter-panel__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filter-group:nth-child(odd) { border-left: 0; }
+  .filter-group:nth-child(n + 3) { border-top: 1px solid var(--border-subtle); }
+}
+
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  height: var(--control-h-xs);
+  padding: 0 3px 0 var(--space-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  font-size: 0.75rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+.filter-chip__label { color: var(--text-muted); }
+.filter-chip__value { display: inline-flex; align-items: center; color: var(--text-primary); font-weight: 500; }
+.filter-chip__value .order-tag { height: 18px; }
+
+.quick-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.quick-filters__label {
+  margin-right: var(--space-1);
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.quick-filters__sep { flex: none; width: 1px; height: 16px; margin: 0 var(--space-1); background: var(--border-default); }
+.quick-filters__end { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
+
+.filter-section { border-bottom: 1px solid var(--border-subtle); }
+.filter-section > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 52px;
+  cursor: pointer;
+}
+.filter-section > summary::-webkit-details-marker { display: none; }
+.filter-section > summary:focus-visible { outline: none; box-shadow: var(--shadow-focus); border-radius: var(--radius-control); }
+.filter-section__title { font-size: 0.875rem; font-weight: 600; color: var(--text-primary); }
+.filter-section__summary {
+  margin-left: auto;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.filter-section__summary--on { color: var(--accent-primary-soft-strong); font-weight: 500; }
+.filter-section__chev { color: var(--text-muted); transition: transform var(--duration-fast) var(--ease-out); }
+.filter-section[open] .filter-section__chev { transform: rotate(90deg); }
+.filter-section__body { display: grid; gap: var(--space-3); padding: 0 0 var(--space-4); }
+.filter-section .control,
+.filter-section select { width: 100%; max-width: none; min-height: 44px; }
+.filter-section .filter-check { min-height: 44px; }
+.filter-section .segmented-control__option { min-height: 44px; }
+
+@media (max-width: 767.98px) {
+  .active-filters,
+  .quick-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .active-filters > *,
+  .quick-filters > * { flex: none; }
+  .quick-filters__end { display: none; }
+  .filter-toggle { min-height: 44px; }
+}
+
+/* ── Price changes review queue (#3147, ADR-072) ──────────────────────
+ * The queue table's filter bar, grouped-row treatment, and price/action
+ * cells — a new pattern this feature introduces, mirroring
+ * docs/plans/mockups/price-changes-review-queue.html 1:1.
+ */
+.price-changes-queue .filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  align-items: center;
+}
+
+.price-changes-queue .filter-bar__label {
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-right: 2px;
+}
+
+.price-changes-queue .filter-note {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-bottom: var(--space-3);
+}
+
+/* A real <button> styled to read as inline text (#3151 review fix) — a link
+   look for an action that opens a dialog rather than navigating. */
+.price-changes-queue .filter-note__action {
+  display: inline;
+  height: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  color: var(--accent-primary-hover);
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+  cursor: pointer;
+}
+
+.price-changes-queue .filter-note__action:hover {
+  color: var(--accent-primary);
+  background: none;
+}
+
+/* The queue's row identity — grouping, resolved, flagged — hangs on
+ * `DataTable`'s `rowClassName` (#3237), never on hand-rolled `<table>`
+ * markup: the primitive supplies `.data-table__row`/`.data-table__container`
+ * and every generic header/cell rule, so only the app-specific STATE classes
+ * and cell CONTENT below are this feature's own. `<td>` carries no
+ * background of its own in the primitive (only `.data-table__sticky-col`
+ * does, and this table doesn't freeze columns), so a row's tint is set
+ * directly on `.data-table__row` and shows through every cell beneath it —
+ * the reason the pre-#3237 `tr.is-resolved td { background }` rule collapses
+ * to one `tr`-level declaration here. */
+.price-changes-queue .data-table__row.is-resolved {
+  background: var(--bg-surface-muted);
+  opacity: 0.6;
+}
+
+/* Every row carries a `border-top` by default (the primitive's own
+ * `.data-table td` rule) — the desktop group-start accent no longer needs to
+ * ADD one; a continuation row instead SUPPRESSES it, so the group reads as
+ * one unbroken block rather than a separately-bordered row. */
+.price-changes-queue .data-table__row.is-grouped:not(.is-group-start) td {
+  border-top: 0;
+}
+
+/* The persistent left-border accent tying a fanned-out price change's rows
+   together (#3147 AC: "exactly as in the mockup"). */
+.price-changes-queue .data-table__row.is-grouped td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent-primary-border);
+}
+
+.price-changes-queue .data-table__row.is-flagged {
+  background: color-mix(in oklab, var(--status-warning-soft) 55%, transparent);
+}
+
+.price-changes-queue .th-sub {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-muted);
+  font-size: 0.6rem;
+  margin-left: 4px;
+}
+
+.price-changes-queue .cell-product {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.price-changes-queue .cell-product__text {
+  min-width: 0;
+}
+
+.price-changes-queue .cell-product__name {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 24ch;
+}
+
+.price-changes-queue .cell-product__sku {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.price-changes-queue .cell-product__source {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
+.price-changes-queue .cell-continuation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 44px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.price-changes-queue .cell-continuation__help {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  font-size: 0.6rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  cursor: help;
+}
+
+.price-changes-queue .connection-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  padding: 3px 8px;
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.price-changes-queue .connection-tag:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.price-changes-queue .price-compare {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+  flex-wrap: wrap;
+}
+
+.price-changes-queue .price-compare__old {
+  color: var(--text-muted);
+  text-decoration: line-through;
+  font-size: 0.72rem;
+}
+
+.price-changes-queue .price-compare__new {
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+
+.price-changes-queue .delta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 600;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-control);
+  margin-left: 2px;
+}
+
+.price-changes-queue .delta-chip--up,
+.price-changes-queue .delta-chip--down,
+.price-changes-queue .delta-chip--flat {
+  background: var(--status-info-soft);
+  color: var(--status-info-fg);
+  border: 1px solid var(--status-info-border);
+}
+
+.price-changes-queue .delta-chip--steep {
+  background: var(--status-warning-soft);
+  color: var(--status-warning-fg);
+  border: 1px solid var(--status-warning-border);
+}
+
+/* #3164 review — `--up`/`--down` render the same color (matching the
+ * mockup, which distinguishes the two with an icon, not color); this is
+ * that icon's font-size, since the label carries its own +/- sign. */
+.price-changes-queue .delta-chip__icon {
+  font-size: 0.6rem;
+  line-height: 1;
+}
+
+.price-changes-queue .row-actions {
+  display: flex;
+  gap: 5px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.price-changes-queue .status-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: normal;
+  text-align: right;
+  justify-content: flex-end;
+}
+
+.price-changes-queue .status-note--accepted {
+  color: var(--status-success-fg);
+}
+
+.price-changes-queue .status-note--custom {
+  color: var(--status-info-fg);
+}
+
+.price-changes-queue .status-note .undo {
+  color: var(--accent-primary);
+  cursor: pointer;
+  font-weight: 500;
+  margin-left: 2px;
+  border: none;
+  background: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.price-changes-queue .refresh-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.price-changes-queue .refresh-note__text {
+  font-size: 0.68rem;
+  color: var(--status-warning-fg);
+  text-align: right;
+  max-width: 220px;
+}
+
+/* ── Price changes queue — mobile card view ──────────────────────────
+ * #3223 shipped a hand-rolled `@media (max-width: 767.98px)` block here that
+ * converted the queue's own `<table>` markup into cards with CSS Grid — the
+ * whole thing was necessary only because the queue's markup was hand-rolled
+ * in the first place. #3237 moved the queue onto the shared `DataTable` +
+ * `DataTableCardView` primitive (`rowClassName`/`rowAttributes` supply the
+ * grouping/resolved/flagged state that markup needed a row-level class hook
+ * for), so the responsive behaviour is now the primitive's own
+ * `.data-table__cards`/`.data-table__card*` rules — see `data-table.tsx` and
+ * its CSS block — and this feature carries no `@media` block of its own.
+ */
+
+/* ── Price change dialogs (#3148, ADR-072) ──────────────────────────
+ * No `@media` here either (#3165 round-3 review). The gap is the queue
+ * table's, one surface over, and it is the same tracked issue —
+ * openlinker-project/openlinker#3223 covers the price-changes feature's
+ * responsive treatment as a whole, dialogs included, rather than splitting
+ * one styling pass across two tickets. Dialogs are the surface most likely
+ * to be operated from a tablet, so this half is the more urgent one.
+ * Delete this paragraph together with the deferral, not before.
+ */
+
+.price-hero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--bg-surface-muted);
+  border-radius: var(--radius-control);
+  flex-wrap: wrap;
+}
+
+.price-hero__block {
+  text-align: center;
+}
+
+.price-hero__label {
+  font-size: 0.65rem;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.price-hero__value {
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-family: var(--font-mono);
+}
+
+.price-hero__value--old {
+  color: var(--text-muted);
+  text-decoration: line-through;
+  font-weight: 500;
+}
+
+.price-hero__value--new {
+  color: var(--status-success-fg);
+}
+
+.price-hero__arrow {
+  color: var(--text-muted);
+  font-size: 1rem;
+}
+
+.rule-note {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  padding: 8px 10px;
+  margin: 0;
+}
+
+.rule-note--muted {
+  color: var(--text-muted);
+  background: transparent;
+  border-style: dashed;
+}
+
+.opt-in-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: var(--space-3);
+  border: 1px solid var(--accent-primary-border);
+  background: var(--accent-primary-soft);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.opt-in-check input {
+  margin-top: 2px;
+}
+
+.opt-in-check__title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  display: block;
+}
+
+.opt-in-check__desc {
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+  margin-top: 2px;
+  display: block;
+}
+
+.mini-list {
+  display: grid;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.mini-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 8px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+}
+
+.mini-row__text {
+  min-width: 0;
+  flex: 1;
+}
+
+.mini-row__name {
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Was an inline style (#3168 round-3 review) — the dialog ships its own
+   stylesheet block, so the variant suffix belongs in it. */
+.mini-row__variant {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.mini-row__meta {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.mini-row__price {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.mini-row__price s {
+  color: var(--text-muted);
+  margin-right: 4px;
+}
+
+/* Initials-avatar chip inside a mini-row (#3148 review, finding 8; sizing
+   folded in here rather than left on a caller's inline style, #3151 review)
+   — was entirely unstyled: with no `display` rule an inline `<span>`
+   ignored width/height, and with no background/radius it rendered as bare,
+   uncentered text. Shared by BulkAcceptPriceChangesDialog and
+   AutoAppliedDialog — one rule, so neither caller carries an inline
+   width/height/fontSize style. */
+.mini-row .thumb {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+}
+
+.field__price-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  border-radius: var(--radius-control);
+  padding: 0 var(--space-3);
+  height: var(--control-h);
+}
+
+.field__price-input:focus-within {
+  border-color: var(--accent-primary-border);
+}
+
+.field__price-input.has-error {
+  border-color: var(--status-error-border);
+}
+
+/* `.field span { color: var(--text-primary); font-weight: 600 }` below has
+   higher specificity (0,1,1) than `.field__currency` alone (0,1,0) and wins
+   regardless of source order, since `.field__currency` renders as a `<span>`
+   inside a `.field` container — so the currency prefix rendered bold and
+   primary-colored instead of the intended muted chip (#3148 review, finding
+   6). Scoped two levels deep (0,2,0) rather than reordered, so the fix
+   holds however the two rules end up ordered in the file. */
+.field__price-input .field__currency {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-weight: 400;
+  flex-shrink: 0;
+}
+
+.field__price-input input {
+  border: none;
+  background: transparent;
+  outline: none;
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  width: 100%;
+  padding: 0;
+}
+
+.field__hint {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.field__hint button {
+  border: none;
+  background: none;
+  padding: 0;
+  margin: 0;
+  color: var(--accent-primary);
+  font-size: 0.68rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.field__feedback {
+  font-size: 0.7rem;
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+  min-height: 15px;
+}
+
+.field__feedback--warn {
+  color: var(--status-warning-fg);
+  font-family: inherit;
+}
+
+.field__feedback--error {
+  color: var(--status-error-fg);
+  font-family: inherit;
+}
+
+.field__link-row {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.publish-progress {
+  position: sticky;
+  bottom: var(--space-4);
+  margin-top: var(--space-4);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-lg);
+  padding: var(--space-3) var(--space-4);
+}
+
+.publish-progress__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: 8px;
+}
+
+.publish-progress__title {
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.publish-progress__count {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.publish-progress__track {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-muted);
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.publish-progress__fill {
+  height: 100%;
+  background: var(--accent-primary);
+  border-radius: var(--radius-pill);
+  transition: width var(--duration-fast) var(--ease-out);
+}
+
+.publish-progress__lanes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.publish-progress__lane {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  padding: 3px 8px;
+}
+
+.publish-progress__lane b {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.publish-progress__lane.is-done {
+  color: var(--status-success-fg);
+  border-color: var(--status-success-border);
+}
+
+/* A failed poll, and the terminal Dismiss action (#3148 review, findings
+   3/4) — this widget used to render `null` on either, which read as
+   "nothing is happening" rather than an actual signal. */
+.publish-progress--error {
+  border-color: var(--status-error-border);
+}
+
+.publish-progress--error .publish-progress__title {
+  color: var(--status-error-fg);
+  font-weight: 500;
+}
+
+.publish-progress__actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+

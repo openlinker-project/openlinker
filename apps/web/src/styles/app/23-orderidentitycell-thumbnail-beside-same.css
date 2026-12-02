@@ -1,0 +1,1009 @@
+/* ── OrderIdentityCell (#2087) ───────────────────────────────────────
+ * A thumbnail beside the same two-level stack `.orders-cell-stack` (:8894) and
+ * `.connection-cell__body` (below) already describe — what a person reads on
+ * top, the rest beneath. The thumbnail is what Orders lacks today and what
+ * Shipments and Invoices lack entirely.
+ *
+ * A column flex container with `align-items: flex-start` sizes each child to its
+ * own content, so a long order number or item title escapes the box once the
+ * column narrows; capping the children at the container width lets the ellipsis
+ * these primitives ALREADY declare (`.entity-label__name`,
+ * `.orders-items-preview`) actually fire, instead of introducing a character cap.
+ *
+ * No new colour, radius, shadow or spacing value: `--space-3` is the existing
+ * token, 2px matches the sibling stacks' inner gap, and 100% / `flex` are
+ * structural.
+ */
+.order-cell {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.order-cell__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  min-width: 0;
+  flex: 1 1 auto;
+  /* The mockup omits this cap, but its own specimen tables are auto-layout too,
+   * so it never exercised the failure: `max-width: 100%` below resolves against
+   * a container whose width is content-derived inside `.data-table`
+   * (`width: auto`, :2699), so line 1's ellipsis can never fire and a 30-char
+   * shop order ref widens the Order column and scrolls the whole table. 250px
+   * matches `.orders-items-line`, which already governs line 2 of this same
+   * cell, and mirrors why `.connection-cell__body` caps at 220px (:9538). */
+  max-width: 250px;
+}
+
+.order-cell__body > .copy-pill {
+  /* The pill's own width defines the body here, so `100%` would be circular
+   * and clip the order number; the body's 250px cap still bounds it. */
+  max-width: 250px;
+}
+
+.order-cell__body > * {
+  max-width: 100%;
+}
+
+/* Merged Document-type cell (#2090). Two columns answering one question became
+ * one two-line cell: the document number (a PDF link) over the document type.
+ * Same two-level shape as the identity cells above, without a thumbnail — there
+ * is no product to picture.
+ *
+ * Capped like its siblings, and for the same reason: neither line is actually
+ * bounded. `providerInvoiceNumber` is a `text` column filled from an
+ * operator-authored numbering pattern or from whatever the provider assigns
+ * (`FS/MAGAZYN-1/2026/08/000042` is a routine PL series), and `documentType` is
+ * open-world at the boundary. In an auto-layout `.data-table` a flex column with
+ * `align-items: flex-start` sizes to content, so without a cap no child's
+ * ellipsis can fire and one long series widens the column. 220px matches
+ * `.connection-cell__body`. */
+.invoice-document-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  min-width: 0;
+  max-width: 220px;
+}
+
+.invoice-document-cell > * {
+  max-width: 100%;
+}
+
+.invoice-document-cell__type {
+  font-size: 0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Customers' identity cell (#2093). Only the nameless branch renders a stack:
+ * with a name there is one line and nothing here applies. The email hash alone
+ * under a "Customer" header reads as a bug, so the second line states that no
+ * name was recorded — the same shape as `.invoice-document-cell` above, minus
+ * its cap.
+ *
+ * No cap is needed because neither child can widen the column: the qualifier is
+ * a constant string, and the hash — a 64-character SHA-256 hex, NOT a short
+ * value — is bounded by `.data-table td .mono-text { max-width: 20ch }` (:2656),
+ * which is also what makes it ellipsise. Drop the `.mono-text` class from the
+ * hash and this cell needs its own cap.
+ *
+ * The weight pin is not decoration: this is the FIRST cell, so `DataTable`
+ * wraps it in `.data-table__row-link` (`font-weight: 500`, :2885). Without it
+ * the qualifier renders at the same emphasis as the identity it qualifies —
+ * the inversion `.orders-cell-sub` pins 400 against on the card (:9688). */
+.customer-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.customer-identity__note {
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+/* Adopting `ConnectionCell` made the Source column (~2 lines) the tallest thing
+ * on a Customers row, so `.data-table td { vertical-align: middle }` (:2798)
+ * centres the one-line Customer name — the row's primary label — against it,
+ * while the connection name it should read beside sits on line 1. The style
+ * guide's heuristic: if another column sets the row height, align the WHOLE
+ * row. Customers has no leading control, so there is nothing to align on its
+ * own instead; this is the `.orders-table td` shape, same reason.
+ *
+ * Descendant match on purpose — `DataTable` hardcodes the `<table>` class and
+ * puts the caller's `className` on the container div — so it ties on
+ * specificity with `.data-table td` and wins by source order alone. It MUST
+ * stay after that rule in this file. */
+.customers-table td {
+  vertical-align: top;
+}
+
+/* The row's leading checkbox is the primary control on a list whose main action
+ * is "select rows -> Retry selected". `.data-table td` is `vertical-align:
+ * middle` (:2798), so at the ~60px identity-row height a 13px checkbox centres
+ * opposite the GAP between the two identity lines instead of the identity it
+ * selects — the same geometry #2089 fixed for its leading expander, but that rule
+ * is keyed on `.data-table__row--expandable` and this table has no expander. A
+ * column of misaligned boxes at 60px pitch is how an operator mis-ticks the
+ * neighbouring row. */
+.invoices-table td:first-child {
+  vertical-align: top;
+}
+
+/* Every cell in an Orders row is a stack, so the row is anchored at the top
+ * (#2091). `.data-table td` is `vertical-align: middle` (:2798), and the row
+ * height here is set by the MONEY column, which stacks four items on nearly
+ * every row (total, payment badge, invoice badge or the "Issue invoice" CTA,
+ * created) — 70-85px against the identity cell's ~37px. At that height the Order
+ * cell centres while #2089's global rule top-aligns the leading expander and the
+ * select checkbox centres in a third place: three vertical anchors in one row.
+ *
+ * Table-wide rather than `.invoices-table`'s `td:first-child` (:9562): that
+ * selector targets the CHECKBOX, which is Invoices' first cell because it has no
+ * `expandable`. Here the first cell is the expander, which #2089 already
+ * top-aligns, so the same selector would be a no-op — and it would still leave
+ * the identity cell centred against it. */
+.orders-table td {
+  vertical-align: top;
+}
+
+/* Products takes the same table-wide anchor as Orders, for the same reason
+ * (#2092). Applying the carve-out's heuristic — "what sets the row height?" —
+ * the answer here is NOT the identity cell: `ConnectionCell` is ~40px while
+ * Stock stacks value + badge + `reserved N` (~56px) and the merged money column
+ * stacks price + updated + created (~51px). Either dominates on its own and both
+ * are unconditional, so top-aligning the leading control alone would leave the
+ * Source cell centred against taller neighbours — exactly the three-anchor row
+ * #2091 removed from Orders. (Listings is ~41px, not the ~50px an earlier draft
+ * claimed: `.products-row-cta` overrides `.button--sm`'s 1.75rem with
+ * `height: auto` at equal specificity and later source order, so "+ Publish" is
+ * ~18px. The conclusion is unaffected.)
+ *
+ * Every cell here is a top-anchored composite — not literally a
+ * `.products-cell-stack`: the Product cell's root is `.product-row`, the select
+ * cell is a `CheckboxCell`, and Source is now `.connection-cell`. `top` is right
+ * for each by inspection rather than by construction, so re-walk the columns if
+ * you add one. The leading expander is separately covered by #2089's global rule;
+ * the select checkbox in the second cell is not, and gains line-1 alignment
+ * from this.
+ *
+ * `DataTable` puts the caller's `className` on the CONTAINER and hardcodes the
+ * `<table>` class, so this is a descendant match that ties on specificity with
+ * `.data-table td { vertical-align: middle }` (:2798) and wins by source order
+ * alone — it must stay AFTER that rule in this file. */
+.products-table td {
+  vertical-align: top;
+}
+
+/* Products paired `ConnectionCell` with a TEXT adornment before #3670, and the
+ * cell's 220px body cap was measured in #2027 for an adornment that is either
+ * absent or a 14px `ConnectionDot`. A `.channel-pill` is 2px border + 16px
+ * padding + a 6px dot + a 4px gap + mono 11px text at 0.6em advance, so
+ * `WooCommerce` runs ~100px — leaving the connection NAME ~113px inside 220px,
+ * about 17 characters at 13px. `PrestaShop - Terra Store` and
+ * `PrestaShop - Terra Outlet` therefore ellipsise to the same string: line 1
+ * stops discriminating on the exact axis it exists for, and the half that
+ * survives is the one the pill already said.
+ *
+ * Per the carve-out, a geometry budget is per-page and opted into positively,
+ * never inherited. 17rem gives the name ~165px; the two names above diverge at
+ * character 19 (~124px), so the failure mode is cleared with ~6 characters of
+ * slack rather than by fitting either name exactly. */
+.products-table .connection-cell__body {
+  max-width: 17rem;
+}
+
+/* Frozen-pane budget (#2089). 1024px is the worst case by construction: the
+ * sidebar becomes a persistent 252px grid column (12px gap + the 240px box)
+ * at exactly this width AND the tables hosting this cell un-hide their
+ * Connection column there, so content width is 1024 - 252 - 64 = 708px. Shipments freezes Status + Order
+ * (`stickyLeftColumns={2}`), and on a triage page Status carries a 32ch error
+ * string — at 250px the frozen cluster leaves under 100px of scrollable window
+ * for every remaining column. Narrower only inside the frozen pane, and only
+ * below the desktop anchor: an unfrozen instance of this cell has the whole row
+ * to grow into.
+ *
+ * Scoped to the page it was MEASURED for since #2091. Keyed on
+ * `.data-table__sticky-col` alone it silently caught Orders too, which freezes
+ * `stickyLeftColumns={2}` WITH `expandable` — a frozen pane of expander +
+ * checkbox + Order, nothing like Shipments' 32ch Status cluster. Worse, the cap
+ * could not even take effect there: the identity cell's two siblings inside
+ * `.orders-cell-stack` are uncapped (`.orders-order-channel` renders a pill plus
+ * `→ WooCommerce +2` at ~200px, `.orders-row-retry` is `white-space: nowrap`),
+ * so the column sized past 11rem and line 1 ellipsised beside empty space. A
+ * per-page geometry budget has to be opted into per page, not inherited by
+ * whichever table freezes a column next. */
+@media (max-width: 1279px) {
+  .shipments-table .data-table__sticky-col .order-cell__body {
+    max-width: 11rem;
+  }
+}
+
+/* The mobile card hosts this cell in `<strong class="data-table__card-title">`
+ * (weight 600). Line 1 pins its own 500 via `.entity-label__name`, so without
+ * this the item name would render BOLDER than the order number it qualifies —
+ * inverting the hierarchy on exactly the surface where the two-line cell is the
+ * card's title. `.orders-cell-sub` is never emphasis.
+ *
+ * `.orders-more-count` needs it for the same reason and pins no weight of its own
+ * (:8943), so without this the `+N` chip renders 600 on the card and 400 in the
+ * desktop column — one cell, two weights. */
+.orders-cell-sub,
+.orders-more-count {
+  font-weight: 400;
+}
+
+/* At ~60px the 24px expander centres opposite the GAP between the two text lines
+ * rather than the identity it belongs to. Shipments is the first tall row with a
+ * leading toggle (#2089); listings has no `expandable`.
+ *
+ * `vertical-align` ONLY — no padding nudge. The cell inherits the table's
+ * `--space-3` vertical padding (:2794) and the 24px toggle is the same height as
+ * a 13px line box, so top-aligning lands it on line 1 at every row height. A
+ * `padding-top` tuned for ~60px would misalign the two OTHER `expandable` tables
+ * (orders, products), which are out of this issue's scope; they inherit the
+ * top-alignment, which is an improvement on their two-line rows too. */
+.data-table__row--expandable .data-table__expand-cell {
+  vertical-align: top;
+}
+
+/* ── ConnectionCell (#2027) ──────────────────────────────────────────
+ * Two-line composition: adornment + name link on line 1, shortened id with
+ * hover-Copy plus an attention-only status note on line 2. The 220px cap
+ * matches the neighbouring stacked cells (.orders-items-line :8852,
+ * .orders-carrier :8922) - without it the cell is content-sized inside an
+ * auto-layout table, so a long connection name widens the column instead of
+ * firing the children's own ellipsis.
+ *
+ * Gaps are raw px throughout: 2px and 6px have no token at this density, and
+ * mixing them with var(--space-*) inside one block reads as an accident.
+ */
+.connection-cell {
+  display: inline-flex;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.connection-cell__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  min-width: 0;
+  max-width: 220px;
+}
+
+.connection-cell__body > * {
+  max-width: 100%;
+}
+
+.connection-cell__line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.conn-fold__adornment,
+.connection-cell__adornment {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.connection-cell__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* The shortened id is the disambiguator an operator scans, so it never absorbs
+ * the line's width deficit - the status note is the accessory that truncates. */
+.connection-cell__meta > .copyable-id {
+  flex: none;
+}
+
+.connection-cell__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+}
+
+.connection-cell__status-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* No base background: every status supplies its own below, so a fourth one
+ * added later renders no dot at all rather than a silent grey one that reads
+ * as a deliberate tone. The TS side is already exhaustive (STATUS_NOTES is a
+ * Record over every non-active ConnectionStatus), so the two fail together. */
+.connection-cell__status-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: var(--radius-pill);
+}
+
+/* The -fg family, not the raw hue: --status-warning is ~2.5:1 on white, under
+ * the 3:1 WCAG 1.4.11 non-text minimum, so a 6px amber dot vanishes in light
+ * theme. */
+.connection-cell__status--disabled .connection-cell__status-dot {
+  background: var(--status-disabled-fg);
+}
+
+.connection-cell__status--error {
+  color: var(--status-error-fg);
+}
+
+.connection-cell__status--error .connection-cell__status-dot {
+  background: var(--status-error-fg);
+}
+
+.connection-cell__status--needs_reauth {
+  color: var(--status-warning-fg);
+}
+
+.connection-cell__status--needs_reauth .connection-cell__status-dot {
+  background: var(--status-warning-fg);
+}
+
+/* ── Structured error list (#775) ───────────────────────────────────
+ * Compact tone-tinted rows that replace the "wall of red pills"
+ * treatment for repeated errors on connection-detail health tabs.
+ * Tone is communicated by a 3 px left rule + monospace code prefix.
+ */
+.error-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.error-list__row {
+  display: grid;
+  grid-template-columns: 7rem 16rem 1fr;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  background: var(--bg-surface);
+  border-left: 3px solid var(--status-disabled-border);
+  font-size: 0.75rem;
+  align-items: baseline;
+  cursor: default;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.error-list__row:hover {
+  background: color-mix(in oklab, var(--bg-shell) 60%, transparent);
+}
+
+.error-list__row--error { border-left-color: var(--status-error); }
+.error-list__row--warning { border-left-color: var(--status-warning); }
+.error-list__row--info { border-left-color: var(--status-info); }
+.error-list__row--review { border-left-color: var(--status-review); }
+
+.error-list__when {
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  letter-spacing: var(--tracking-wide);
+  white-space: nowrap;
+}
+
+.error-list__code {
+  color: var(--text-secondary);
+  font-size: 0.6875rem;
+  letter-spacing: var(--tracking-wide);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.error-list__msg {
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.error-list__row:hover .error-list__msg {
+  white-space: normal;
+}
+
+@media (max-width: 768px) {
+  .error-list__row {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+}
+
+/* ── DataTable density modifiers (#775) ─────────────────────────────
+ * Operator-cockpit pages benefit from a compact mode that fits more
+ * rows on screen. `<html data-density="compact">` toggles it globally
+ * — every `.data-table` inherits without per-page wiring. Cozy is the
+ * default and matches the .data-table rules above.
+ */
+html[data-density='compact'] .data-table th,
+html[data-density='compact'] .data-table td {
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+
+html[data-density='compact'] .data-table thead th {
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+  font-size: 0.625rem;
+}
+
+html[data-density='compact'] .entity-label__thumb,
+html[data-density='compact'] .product-thumbnail {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+html[data-density='compact'] .status-badge {
+  padding: 1px var(--space-2);
+  font-size: 0.625rem;
+}
+
+/* Topbar density toggle — 2-option segmented control */
+.density-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+}
+
+.density-toggle__option {
+  width: 1.75rem;
+  height: 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+
+.density-toggle__option:hover {
+  color: var(--text-primary);
+}
+
+.density-toggle__option.is-active {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-xs);
+}
+
+.density-toggle__option:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.density-toggle__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* ── Text size ──────────────────────────────────────────────────────
+ * One `zoom` per step instead of rewriting ~1700 px values: zoom scales
+ * text, spacing, radii and icons together. Default (no attribute, or
+ * `m`) is 18px-equivalent root; `s` is the pre-switch look.
+ */
+/* Registered so the zoom can be transitioned: the page eases to the new size
+ * instead of jumping. Every derived value (--ui-vh, --ui-vw, the zoomed
+ * content) follows the animated number. */
+@property --ui-zoom {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1.125;
+}
+
+html { --ui-zoom: 1.125; transition: --ui-zoom 240ms var(--ease-out); }
+html[data-font-size='s'] { --ui-zoom: 1; }
+html[data-font-size='m'] { --ui-zoom: 1.125; }
+html[data-font-size='l'] { --ui-zoom: 1.25; }
+html[data-font-size='xl'] { --ui-zoom: 1.375; }
+
+/* On a narrow viewport the text-size zoom steps aside. That is where browser
+ * zoom lands people who need big text (400% on a 1280px screen is 320 css px),
+ * and shrinking the room further by 1.375x loses controls off the edge
+ * (WCAG 1.4.10). The browser zoom is the size they chose there. */
+@media (max-width: 640px) {
+  html,
+  html[data-font-size='s'],
+  html[data-font-size='m'],
+  html[data-font-size='l'],
+  html[data-font-size='xl'] {
+    --ui-zoom: 1;
+  }
+}
+
+/* `vh` ignores zoom, so a calc(100 * var(--ui-vh)) shell would overflow the viewport by the
+ * zoom factor. Every vh below is written as N * var(--ui-vh). */
+@media (prefers-reduced-motion: reduce) {
+  html { transition: none; }
+}
+
+html { --ui-vw: calc(1vw / var(--ui-zoom)); --ui-vh: calc(1vh / var(--ui-zoom)); --ui-dvh: calc(1dvh / var(--ui-zoom)); }
+
+/* Zoom the CONTENT of body, not <html>: Radix/floating-ui position poppers
+ * from getBoundingClientRect, which is wrong inside a zoomed ancestor (menus
+ * drifted off-screen). The popper wrapper stays unzoomed so it is placed
+ * correctly; its child is zoomed so the menu itself still scales. */
+body > *:not([data-radix-popper-content-wrapper]),
+[data-radix-popper-content-wrapper] > * {
+  zoom: var(--ui-zoom);
+}
+
+/* ── Mobile / touch tweaks for #775 new primitives ─────────────────
+ * On touch devices there is no hover, so `.copyable-id__copy` and any
+ * other hover-revealed affordance has to stay visible. We also collapse
+ * the dev-ui patterns at the smallest viewport.
+ */
+
+@media (max-width: 480px) {
+  .ds-grid--2,
+  .ds-grid--3,
+  .ds-grid--4,
+  .ds-grid--5,
+  .ds-grid--6 {
+    grid-template-columns: 1fr;
+  }
+
+  .dialog__footer {
+    /* On the smallest viewports the rounded-bottom footer's negative
+       margin can clip oddly. Keep the actions stacked but flush. */
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .dialog__footer .button {
+    width: 100%;
+  }
+
+  .dropdown-menu__content,
+  .popover__content {
+    /* Constrain to viewport so portals don't trigger horizontal scroll
+       on narrow phones. The Radix portal already collision-shifts but
+       this caps the worst-case width. */
+    max-width: calc(calc(100 * var(--ui-vw)) - 1rem);
+  }
+
+  /* Density toggle hides on the smallest viewports — density only
+     matters when you can see >5 rows at once, which a phone can't. */
+  .shell-user-chip__menu .density-toggle,
+  .shell-user-chip__menu-section--density {
+    display: none;
+  }
+}
+
+/* ── BulkActionBar (#739) ────────────────────────────────────────────
+ * Sticky band that appears when an operator multi-selects on a list page.
+ * Pinned to the bottom of the viewport on mobile; sits inline above the
+ * page footer on desktop. Visually hidden — but kept in the DOM — when
+ * the selection is empty, so screen readers can announce changes on the
+ * `aria-live` region inside without re-mounting the node.
+ */
+.bulk-action-bar {
+  position: sticky;
+  bottom: var(--space-4);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-lg);
+  transition: opacity var(--duration-fast) var(--ease-out),
+              transform var(--duration-fast) var(--ease-out);
+}
+
+.bulk-action-bar--hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(4px);
+}
+
+.bulk-action-bar__count {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.bulk-action-bar__num {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.bulk-action-bar__label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.bulk-action-bar__hint {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.bulk-action-bar__actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* The actions wrap inside the bar instead of spilling past its edge: at text
+     size L on a 1100 px window the Orders bar carries six actions and the last
+     one (Dispatch) was cut off at the table's right edge (#4264). */
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+@media (max-width: 639.98px) {
+  /* Mobile: pin to viewport bottom edge. */
+  .bulk-action-bar {
+    position: fixed;
+    left: var(--space-3);
+    right: var(--space-3);
+    bottom: var(--space-3);
+    margin: 0;
+    flex-wrap: wrap;
+  }
+  .bulk-action-bar__hint {
+    flex-basis: 100%;
+    order: 3;
+  }
+  /* Four actions (Clear · Tags · Export N · Dispatch N, #3507) no longer fit
+     one 358 px row: let them wrap rather than spill past the bar's edge. */
+  .bulk-action-bar__actions {
+    margin-left: auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+}
+
+/* Selected-row highlight for products list (#739) */
+.products-list__row--selected td {
+  background: var(--accent-primary-soft);
+}
+
+/* ── Bulk dispatch dialog (#1109) ─────────────────────────────────────
+ * Batch generate-labels surface: shared parcel profile + per-order override
+ * rows + result view. Composes the Dialog primitive; widened for the row table.
+ */
+.bulk-dispatch {
+  width: min(880px, calc(calc(100 * var(--ui-vw)) - var(--space-6)));
+  max-width: min(880px, calc(calc(100 * var(--ui-vw)) - var(--space-6)));
+}
+
+.bulk-dispatch__body {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.bulk-dispatch__profile {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  border-radius: var(--radius-control);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.bulk-dispatch__profile-fields {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-5);
+  flex-wrap: wrap;
+}
+
+.bulk-dispatch__field-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: var(--space-1);
+}
+
+.bulk-dispatch__dims {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.bulk-dispatch__times {
+  color: var(--text-disabled);
+}
+
+/* Weight sits behind its own divider - it's a different physical quantity
+ * from L x W x H, not a fourth dimension, so the rule reads it as its own
+ * fact rather than a continuation of the dims group (#2669). Deliberately
+ * NOT `display: flex` - this wraps two different internal layouts (a single
+ * input in a row, a stacked label+input in the profile bar) and must not
+ * impose a direction of its own on either. */
+.bulk-dispatch__weight {
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--border-default);
+}
+
+/* `input.bulk-dispatch__num` (not `.bulk-dispatch__num` alone) is required to
+ * out-specificity the base `input[type='number'] { width: 100%; }` rule: that
+ * rule combines an element-type selector with an attribute selector (0,1,1),
+ * which beats a bare class selector (0,1,0) regardless of source order; adding
+ * the `input` element-type selector here brings this rule to the same
+ * specificity tier so it wins on source order instead - otherwise these
+ * compact dimension/weight fields silently stretch to share the row's flex
+ * space instead of staying at their intended width (#1658).
+ *
+ * Widths are sized for the agreed maximum value length plus the native
+ * number-input stepper: 4 digits of millimetres for dims, 5 digits of grams
+ * for weight (#2669 - the previous 52/68px clipped anything past 2-3 digits).
+ * `min-width` repeats the value so the input can never be squeezed below it
+ * even if a future layout change drops the explicit `width`. The base
+ * `.control` rule's 12px side padding is tightened to 4px here too - at the
+ * base padding a 64px input has ~40px left for digits + spinner, only
+ * ~3 digits, so widening the box alone was not enough to stop the clip
+ * (verified empirically: a 1500mm value rendered as "150" until the padding
+ * was cut down). */
+input.bulk-dispatch__num {
+  width: 64px;
+  min-width: 64px;
+  flex-shrink: 0;
+  padding: 0 var(--space-1);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+input.bulk-dispatch__num--wide {
+  width: 84px;
+  min-width: 84px;
+}
+
+.bulk-dispatch__apply {
+  margin-left: auto;
+}
+
+.bulk-dispatch__summary {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  margin: 0 0 var(--space-2);
+}
+
+.bulk-dispatch__note {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  margin: var(--space-3) 0 0;
+}
+
+.bulk-dispatch__rows {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  max-height: calc(46 * var(--ui-vh));
+  overflow-y: auto;
+}
+
+/* Flex-wrap, not a rigid grid (#2669): the id column no longer claims the
+ * whole flexible share, and the parcel-fields cluster (below) can drop to its
+ * own line as a group once the row runs out of width, instead of any input
+ * shrinking below its floor. */
+.bulk-dispatch__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.bulk-dispatch__row:last-child {
+  border-bottom: 0;
+}
+
+.bulk-dispatch__row--ineligible {
+  background: var(--bg-canvas);
+}
+
+.bulk-dispatch__row-id {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  /* Narrower than the old 140px grid track (#2669) - it no longer needs to
+   * carry the row's whole flexible share, just enough for the source pill +
+   * a couple of wrapped id lines + the buyer name. */
+  flex: 1 1 96px;
+  max-width: 168px;
+  min-width: 0;
+}
+
+/* Groups dims + weight + the Ready badge as one unit so they wrap together
+ * onto their own line under the id/badge instead of each input shrinking
+ * (#2669). */
+.bulk-dispatch__parcel-fields {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.bulk-dispatch__src {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  background: var(--bg-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-inner);
+  padding: 0 var(--space-1);
+  align-self: flex-start;
+}
+
+.bulk-dispatch__ordid {
+  font-size: 0.75rem;
+  color: var(--text-primary);
+  line-height: 1.35;
+  /* Wraps only at the <wbr> break points `splitIdForWrap` inserts (the
+   * `ol_x_` prefix boundary, then every 6 hex chars) - never bare
+   * `overflow-wrap: anywhere` (inherited from `.mono`), which broke this
+   * unbroken internal id one character per line once its squeezed column ran
+   * low on width (#1658). `normal` respects only explicit break
+   * opportunities, so a narrow column gets sane multi-character chunks
+   * instead. Capped at 2 lines so a very long id still can't inflate the row
+   * (and, once clipped by `.bulk-dispatch__rows`' max-height, the whole
+   * dialog) the way the pre-#1658 unbounded wrap did (#2669). */
+  white-space: normal;
+  overflow-wrap: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.bulk-dispatch__buyer {
+  font-size: 0.75rem;
+}
+
+.bulk-dispatch__row-error {
+  flex-basis: 100%;
+  font-size: 0.75rem;
+  color: var(--status-error-fg);
+}
+
+.bulk-dispatch__row-hint {
+  font-size: 0.75rem;
+  color: var(--status-warning-fg);
+  flex-basis: 100%;
+}
+
+.bulk-dispatch__link {
+  color: var(--text-link);
+}
+
+.bulk-dispatch__results {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  max-height: calc(52 * var(--ui-vh));
+  overflow-y: auto;
+}
+
+.bulk-dispatch__result-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.bulk-dispatch__result-row:last-child {
+  border-bottom: 0;
+}
+
+/* The result list is read to learn WHICH order was refused, so the id is shown
+ * whole: it wraps anywhere instead of clamping to two lines (clones and real
+ * ids differ only at the tail), and the row itself wraps so a narrow dialog
+ * drops the badge and reason under the id rather than squeezing it out. */
+.bulk-result__row {
+  flex-wrap: wrap;
+}
+
+.bulk-result__ordid {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+
+.bulk-dispatch__result-detail {
+  font-size: 0.8125rem;
+}
+
+.bulk-dispatch__result-footer {
+  justify-content: space-between;
+}
+
+.bulk-dispatch__protocols {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.bulk-dispatch__protocols-label {
+  font-size: 0.75rem;
+}
+
+@media (max-width: 767.98px) {
+  /* Stack each row's controls so dims/weight don't overflow on a phone -
+   * unchanged behaviour from before #2669, just expressed as a flex column
+   * instead of a single grid track (the row itself is flex-wrap now, not
+   * grid). Each control still lands on its own full-width line. */
+  .bulk-dispatch__row,
+  .bulk-dispatch__row--ineligible {
+    flex-direction: column;
+    align-items: flex-start;
+    row-gap: var(--space-2);
+  }
+  .bulk-dispatch__row-id {
+    flex-basis: auto;
+    max-width: none;
+  }
+  .bulk-dispatch__parcel-fields {
+    flex-direction: column;
+    align-items: flex-start;
+    margin-left: 0;
+    width: 100%;
+  }
+  .bulk-dispatch__profile-fields {
+    gap: var(--space-3);
+  }
+  .bulk-dispatch__apply {
+    margin-left: 0;
+  }
+}
+

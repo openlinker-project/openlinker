@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SettingsFactsBar } from './settings-facts-bar';
+import { readAppStylesheet } from '../../test/read-app-stylesheet';
 
 afterEach(cleanup);
 
@@ -31,7 +30,7 @@ describe('SettingsFactsBar', () => {
  * selector is pinned here for the states the global rules touch.
  */
 describe('settings rail heading styles', () => {
-  const css = readFileSync(resolve(__dirname, '../../index.css'), 'utf8');
+  const css = readAppStylesheet();
 
   it.each(['', ':hover', ':active', ':focus-visible'])(
     'should outrank the global button rule for %s',

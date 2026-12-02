@@ -1,0 +1,961 @@
+/* ─ Shared: correction dialog provider tag (used by ksef + subiekt) ─ */
+.section-card__provider {
+  font-size: 0.71875rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* ─ Shared: correction dialog "Correcting FV/… · KSeF … · Issued …"
+   reference line (all three providers — each names it differently:
+   `.ksef-correction__orig`, `.infakt-correction__orig`, `.corr__orig`).
+   Plain `<span>`s with no rule of their own ran the text together with no
+   visible space (verified live: "KSeF 9311084191-202…Issued 2026-09-17"). ─ */
+.ksef-correction__orig,
+.infakt-correction__orig,
+.corr__orig {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  margin-bottom: var(--space-4);
+}
+
+/* ─ Shared: correction line grid (#3090) — CorrectionLineGrid, mounted by
+   every provider's InvoiceCorrectionFlow. One row per invoice line: a
+   recessed read-only "as invoiced" column, an editable "after correction"
+   pair, and a computed "credit" column. */
+.credit-grid__scroll {
+  overflow-x: auto;
+}
+.credit-grid__lp {
+  width: 2.5rem;
+  text-align: right;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+}
+/* Evidence: recessed, never an input — the "before" side stays structurally
+   untouchable. Money never wraps: a figure broken across two lines is
+   unreadable in a container that already scrolls sideways. */
+.credit-cell--invoiced,
+.credit-cell--after,
+.credit-cell--credit,
+.credit-grid tfoot td {
+  white-space: nowrap;
+}
+.credit-cell--invoiced {
+  color: var(--text-secondary);
+}
+.credit-cell--credit {
+  font-variant-numeric: tabular-nums;
+}
+/* A line the return does not touch: present and inert, never hidden. */
+.credit-row--untouched td {
+  color: var(--text-muted);
+}
+.credit-cell__pair {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+.credit-cell__times {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+.credit-grid tfoot td {
+  border-top: 1px solid var(--border-default);
+  font-weight: 600;
+}
+
+/* ─ KSeF invoice correction dialog (#1220) ─ */
+.ksef-correction__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  border: 0;
+  padding: 0 0 var(--space-3);
+}
+.ksef-correction__reason {
+  margin-bottom: var(--space-4);
+}
+.ksef-correction__table-scroll {
+  overflow-x: auto;
+}
+.ksef-correction__col-qty {
+  min-width: 80px;
+}
+.ksef-correction__col-price {
+  min-width: 100px;
+}
+.ksef-correction__note {
+  margin-top: var(--space-3);
+}
+
+/* ─ Infakt invoice correction dialog (#1282) ─ */
+.infakt-correction__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  border: 0;
+  padding: 0 0 var(--space-3);
+}
+.infakt-correction__reason {
+  margin-bottom: var(--space-4);
+}
+.infakt-correction__table-scroll {
+  overflow-x: auto;
+}
+.infakt-correction__col-qty {
+  min-width: 80px;
+}
+.infakt-correction__col-price {
+  min-width: 100px;
+}
+.infakt-correction__note {
+  margin-top: var(--space-3);
+}
+
+/* ── Correction line picker (#2076) ── */
+.correction-line-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+/* The select must NOT inherit `.input--w-lp` (60px, sized for the old numeric
+   "Lp" field): a select adds `padding-right: var(--space-7)` for its chevron,
+   which at 60px leaves a ~0px content box and hides the very line label the
+   picker exists to show. Sized to fit "12. Product name — 2 × 1 234,50 zł"
+   and allowed to grow with its column. */
+.correction-line-picker__select {
+  min-width: 16rem;
+  width: 100%;
+  max-width: 28rem;
+}
+/* Shown only on the manual-entry fallback, where the operator has to verify the
+   line number against the issued document themselves. */
+.correction-line-picker__warning {
+  font-size: 0.6875rem;
+  line-height: 1.35;
+  color: var(--status-warning-fg);
+  max-width: 22rem;
+}
+
+/* ─ Correction disclosure in the sales document panel (issued state, #2558) ─
+   A `<details>`: a correction is a new linked document, not a replacement, so
+   its trigger sits behind its own disclosure rather than beside the record
+   it corrects. */
+.sales-document-panel__correction {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+.sales-document-panel__correction summary {
+  cursor: pointer;
+  font-size: 0.8125rem;
+  color: var(--text-link);
+  width: fit-content;
+}
+.sales-document-panel__correction .panel-copy {
+  margin: var(--space-2) 0;
+}
+
+/* ─ Scope note under a manual override action (#2561) ─
+   The override applies to ONE order, and the note says so beside the control
+   rather than in a tooltip. Full-width so it sits on its own row below a
+   wrapped flex action group. */
+.sales-document-panel__scope-note {
+  width: 100%;
+  font-size: 0.75rem;
+}
+
+/* ─ Routing-explanation disclosure above the manual override (#2561) ─ */
+.sales-document-panel__routing-disclosure summary {
+  cursor: pointer;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: var(--space-2);
+}
+
+/* ─ Manual-override cards (review finding: Issue-invoice and Register-receipt
+ * used to be two differently-shaped flex rows — one aligned its button left,
+ * the other pushed its button right via a `.spacer` hack, and the two had no
+ * shared visual boundary. Both are now identically-structured bordered cards
+ * (the `.rule-composer-section` / `.sales-document-tier` precedent), each
+ * with its own title, so the manual path reads as "one form with two equal
+ * options" instead of two ad hoc rows. ─ */
+.sales-document-panel__override-cards {
+  display: grid;
+  gap: var(--space-3);
+}
+.sales-document-panel__override-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  padding: var(--space-4);
+  display: grid;
+  gap: var(--space-3);
+}
+.sales-document-panel__override-card-title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.sales-document-panel__override-card-fields {
+  display: grid;
+  gap: var(--space-3);
+}
+.sales-document-panel__override-card-action {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.sales-document-panel__override-card-hint {
+  font-size: 0.82rem;
+}
+.sales-document-panel__override-card-scope {
+  margin: 0;
+  font-size: 0.78rem;
+}
+
+/* ─ Empty-state "routing could not decide" lead block (#2807) ─
+ * Mirrors the mockup: the headline + explanation + primary "fix it in
+ * Settings" action lead the empty state, ahead of the demoted manual
+ * override disclosure below. */
+.sales-document-panel__routing-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.sales-document-panel__routing-block-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+/* ── Fiscal receipt detail page (#3307/#3309 review, SUGGESTION) ───────
+ * Named spacing slots replacing the inline `style={{ marginBottom: … }}`
+ * the page shipped with — the token values were already correct, this
+ * just moves them somewhere discoverable. */
+.fiscal-receipt-detail__status {
+  margin-bottom: var(--space-3);
+}
+.fiscal-receipt-detail__failure-reason {
+  margin-bottom: var(--space-3);
+}
+.fiscal-receipt-detail__artefacts {
+  margin-top: var(--space-4);
+}
+
+/* ── KSeF UPO inline preview dialog (#1234) ─────────────────────────
+ * Wider dialog hosting a sandboxed <iframe> render of the official UPO
+ * confirmation (PDF / XML). The frame fills the available height so the
+ * document is legible without a download round-trip.
+ * Namespaced under .ksef-upo-* so it doesn't collide with other dialogs.
+ */
+.dialog__content--wide {
+  width: min(920px, calc(94 * var(--ui-vw)));
+  max-height: min(calc(92 * var(--ui-vh)), 880px);
+}
+
+.ksef-upo-preview__frame {
+  width: 100%;
+  height: min(calc(70 * var(--ui-vh)), 640px);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-shell);
+}
+
+.ksef-upo-preview__unsupported {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+/* ── Invoice detail slot-rows (#1228, B5 mockup pattern) ─────────────
+ * Horizontal key+hint | value rows used inside per-provider
+ * `invoiceDetailSection` slots. Mirrors the mockup's `.slot-row` layout.
+ */
+.slot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3, 0.75rem);
+  padding: var(--space-3, 0.75rem) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.slot-row:last-child { border-bottom: 0; }
+.slot-row__label { font-size: 0.8125rem; }
+.slot-row__hint { font-size: 0.71875rem; color: var(--text-muted); margin-top: 2px; }
+.slot-row__actions { display: flex; gap: var(--space-2, 0.5rem); align-items: center; }
+
+/* ── FA(3) inline preview area (#1228) ──────────────────────────────
+ * Fixed-height preview container for the FA(3) rendered invoice.
+ * Shows a chip label + placeholder/frame depending on load state.
+ */
+.doc-preview {
+  margin-top: var(--space-3, 0.75rem);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+  min-height: 150px;
+  display: grid;
+  place-items: center;
+  color: var(--text-disabled);
+  font-size: 0.75rem;
+  position: relative;
+  overflow: hidden;
+}
+.doc-preview__chip {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.59375rem;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps, 0.05em);
+  color: var(--text-muted);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-pill);
+  padding: 2px var(--space-2);
+}
+.doc-preview__frame {
+  width: 100%;
+  height: 100%;
+  min-height: 150px;
+  border: none;
+}
+
+/* -- KSeF FA(3) document preview (#1526) -------------------------------
+ * Document-styled, theme-aware visualization of an FA(3) XML invoice
+ * mirroring the official KSeF/MF layout. Fills the `.doc-preview`
+ * container; tokens only, so it follows light/dark themes.
+ */
+.ksef-fa3-view {
+  width: 100%;
+  max-width: 800px;
+  margin: 0 auto;
+  padding: var(--space-5);
+  text-align: left;
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.ksef-fa3-view__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border-default);
+  padding-bottom: var(--space-3);
+}
+.ksef-fa3-view__doc-number {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.ksef-fa3-view__doc-type {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  margin-top: var(--space-1);
+}
+.ksef-fa3-view__ksef-number { text-align: right; }
+.ksef-fa3-view__field-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps);
+  color: var(--text-muted);
+}
+.ksef-fa3-view__section-title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps);
+  color: var(--text-muted);
+  margin-bottom: var(--space-2);
+}
+.ksef-fa3-view__parties {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-4);
+}
+.ksef-fa3-view__party {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  padding: var(--space-3);
+  font-size: 0.8125rem;
+}
+.ksef-fa3-view__party-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps);
+  color: var(--text-muted);
+  margin-bottom: var(--space-1);
+}
+.ksef-fa3-view__party-name {
+  font-weight: 600;
+  margin-bottom: var(--space-1);
+}
+.ksef-fa3-view__party-line { color: var(--text-secondary); }
+.ksef-fa3-view__details {
+  display: flex;
+  gap: var(--space-5);
+  flex-wrap: wrap;
+  font-size: 0.8125rem;
+}
+.ksef-fa3-view__correction {
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--status-info);
+  border-radius: var(--radius-control);
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.8125rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+/* DEF-18 / DEF-20 / DEF-22: the seller's tax treatment on the KSeF connection form. */
+/* Same section rhythm as the rate-limit and stock/price sections beside it. */
+.ksef-tax-treatment {
+  margin: 0;
+  min-width: 0;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  padding: var(--space-2) 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.ksef-tax-treatment legend {
+  float: left;
+  width: 100%;
+  margin: 0 0 var(--space-1);
+  padding: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.ksef-tax-treatment > p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+.ksef-tax-treatment .checkbox-row,
+.ksef-issue-options .checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.ksef-tax-treatment .checkbox-row input,
+.ksef-issue-options .checkbox-row input {
+  margin-top: 0.2em;
+  flex: none;
+}
+/* DEF-29 / DEF-30: annotations that apply and parties besides seller and buyer. */
+.ksef-fa3-view__annotations {
+  font-size: 0.8125rem;
+}
+.ksef-fa3-view__annotations ul {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.ksef-fa3-view__table-wrap { overflow-x: auto; }
+.ksef-fa3-view__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+}
+.ksef-fa3-view__table th,
+.ksef-fa3-view__table td {
+  padding: var(--space-1) var(--space-2);
+  text-align: left;
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+.ksef-fa3-view__table th {
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg-surface-muted);
+}
+.ksef-fa3-view__table .ksef-fa3-view__col-num { text-align: right; }
+.ksef-fa3-view__table .ksef-fa3-view__col-desc { white-space: normal; }
+.ksef-fa3-view__before-correction summary {
+  cursor: pointer;
+  list-style: none;
+}
+.ksef-fa3-view__before-correction summary::-webkit-details-marker { display: none; }
+.ksef-fa3-view__before-correction summary:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--radius-control);
+}
+.ksef-fa3-view__total {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: var(--space-3);
+  border-top: 2px solid var(--border-strong);
+  padding-top: var(--space-2);
+}
+.ksef-fa3-view__total-value {
+  font-weight: 600;
+  font-size: 1rem;
+}
+.ksef-fa3-view__payment {
+  font-size: 0.8125rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* ── KSeF verification (QR) code (#1579) ─────────────────────────────
+ * KOD I verification-code footer: the QR (dark-on-light, kept theme-fixed
+ * for scannability) plus the KSeF number caption. Sits at the bottom of
+ * the rendered FA(3) document.
+ */
+.ksef-fa3-view__verification {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.ksef-fa3-view__verification-qr {
+  flex: 0 0 auto;
+  /* The QR SVG carries its own white background; frame it so it stays
+     readable on any theme surface. */
+  padding: var(--space-2);
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.ksef-fa3-view__verification-meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: 0.8125rem;
+}
+
+.ksef-fa3-view__verification-hint {
+  color: var(--text-secondary);
+  max-width: 32ch;
+}
+
+/* KOD I not-cleared placeholder (#3547, M24 `not-cleared`): a dashed frame
+ * the size of the QR in the FA(3) preview, beside why the code is not there
+ * yet. Dashed so it reads as "not here yet" rather than as a broken image.
+ * The frame's 148px matches `<QrCode size={148}>` in ksef-fa3-view.tsx - change
+ * both together. */
+.ksef-verification-pending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-default);
+}
+
+.ksef-verification-pending__frame {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 148px;
+  height: 148px;
+  padding: var(--space-2);
+  box-sizing: border-box;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-control);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.ksef-verification-pending__text {
+  flex: 1 1 12rem;
+  min-width: 0;
+  display: grid;
+  gap: var(--space-1);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.ksef-verification-pending__text strong {
+  color: var(--text-primary);
+}
+
+/* ── Inline Disclosure (#1303) ───────────────────────────────────────
+ * Native <details>/<summary> "collapsed value + Change affordance"
+ * pattern. First use: Infakt's default-payment-method field, which
+ * should read as an inline fact ("Payment method for invoice: Transfer")
+ * rather than a permanently-open form control most operators never touch.
+ */
+.inline-disclosure {
+  border: 1px dashed var(--accent-primary-border);
+  background: var(--accent-primary-soft);
+  border-radius: var(--radius-control);
+  padding: var(--space-3) var(--space-4);
+}
+
+.inline-disclosure__summary {
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.inline-disclosure__summary::-webkit-details-marker {
+  display: none;
+}
+
+.inline-disclosure__summary:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--radius-control);
+}
+
+.inline-disclosure__label {
+  color: var(--text-secondary);
+}
+
+.inline-disclosure__value {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.inline-disclosure__cta {
+  color: var(--accent-primary);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  font-weight: 600;
+}
+
+.inline-disclosure__panel {
+  margin-top: var(--space-3);
+}
+
+/* ── Demo Mode (#1127) ─────────────────────────────────────────── */
+
+/* In-app banner: shown below topbar in AppShell for all authenticated
+   users when OL_DEMO_MODE=true. */
+.demo-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 7px var(--space-4);
+  background: var(--status-info-soft);
+  border-bottom: 1px solid var(--status-info-border);
+  color: var(--status-info-fg);
+  font-size: 12px;
+  flex-shrink: 0;
+  /* Stick directly below the sticky topbar (height: 52px) so the demo-mode
+     reminder stays visible while shell content scrolls. z-index sits above
+     scrolled .shell-content but below the topbar (z-index: 10) so the two
+     header blocks never overlap. */
+  position: sticky;
+  top: var(--shell-topbar-height);
+  min-height: var(--demo-banner-height);
+  z-index: 9;
+}
+
+.demo-banner__icon {
+  flex-shrink: 0;
+  font-size: 14px;
+  line-height: 1;
+}
+
+/* Login / register page: info bar at top of the form-card. */
+.guest-form__demo-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  background: var(--status-info-soft);
+  border-bottom: 1px solid var(--status-info-border);
+  color: var(--status-info-fg);
+}
+
+.guest-form__demo-bar strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.guest-form__demo-bar span {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.guest-form__demo-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+.guest-form__demo-links a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.guest-form__demo-register {
+  justify-content: center;
+}
+
+/* "new here?" divider shown between sign-in and demo-register link. */
+.guest-form__divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.guest-form__divider::before,
+.guest-form__divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-subtle);
+}
+
+/* Register: demo-mode callout inside the form-card. */
+.guest-form__demo-callout {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  background: var(--status-info-soft);
+  border: 1px solid var(--status-info-border);
+  border-radius: var(--radius-control);
+  font-size: 12px;
+  color: var(--status-info-fg);
+}
+
+/* ── Marketing-tracking disclosure footnote (#1892) ──
+   Deliberately the least visually prominent thing on the card: no box, no
+   icon, no eyebrow label — a single line of fine print reading as boilerplate
+   footer text, not a feature. */
+.guest-form__tracking-footnote {
+  margin: var(--space-3) 0 0;
+  padding-top: var(--space-2);
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* ── Recording notice + consent page (#1938) ──
+   Session recording is a condition of the demo, not a choice on the form, so
+   registration carries a plain notice under the submit button plus a quiet
+   "what we record" disclosure — no checkbox, no validation state. The same
+   disclosure treatment is reused on the /consent page. */
+
+.guest-form__disclosure {
+  margin: 0 0 var(--space-3);
+}
+
+.guest-form__disclosure > summary,
+.demo-consent__disclosure > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  list-style: none;
+  cursor: pointer;
+  padding: 2px 0;
+  border-radius: var(--radius-control);
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.guest-form__disclosure > summary::-webkit-details-marker,
+.demo-consent__disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.guest-form__disclosure > summary::before,
+.demo-consent__disclosure > summary::before {
+  content: '▸';
+  font-size: 9px;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.guest-form__disclosure[open] > summary::before,
+.demo-consent__disclosure[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.guest-form__disclosure > summary:focus-visible,
+.demo-consent__disclosure > summary:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.guest-form__disclosure-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.demo-consent__bullets {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.guest-form__recording-notice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.guest-form__recording-notice p {
+  margin: 0;
+}
+
+.demo-consent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.demo-consent__title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  color: var(--text-primary);
+}
+
+.demo-consent__copy {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.demo-consent__disclosure-body {
+  margin-top: var(--space-2);
+}
+
+.demo-consent__actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.demo-consent__actions > .button {
+  flex: 1 1 auto;
+}
+
+.demo-consent__fineprint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* ── Product detail (#1304) ── */
+
+.product-detail-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+  padding: 1rem 1.125rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+}
+
+.product-detail-hero__body {
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.product-detail-hero__title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text-primary);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.product-detail-hero__badges {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-wrap: wrap;
+}
+
+.product-detail-hero__id {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.product-detail-hero__facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 0.5rem;
+  row-gap: 0.125rem;
+  align-items: baseline;
+  margin-top: 0.125rem;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.product-detail-hero__fact {
+  display: contents;
+}
+
+.product-detail-hero__fact-label {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+

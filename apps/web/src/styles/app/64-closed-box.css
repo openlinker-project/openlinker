@@ -1,0 +1,922 @@
+/* ── The closed box (#4356) ── */
+.bench-closed__hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 24px; align-items: center; }
+.bench-closed h2 { margin: 6px 0 4px; font-size: 28px; letter-spacing: -0.015em; }
+.bench-closed__sub { margin: 0; color: var(--text-secondary); font-size: 14px; }
+.bench-carton { --carton-cycle: 20s; width: 198px; height: 174px; overflow: visible; cursor: pointer; }
+.bench-carton path { fill: var(--bg-surface); stroke: var(--text-primary); stroke-width: 1.6; stroke-linejoin: round; }
+.bench-carton__mouth { fill: var(--bg-surface-muted) !important; }
+.bench-carton__inner { stroke: var(--border-strong) !important; stroke-width: 1 !important; }
+.bench-carton__flap, .bench-carton__tape, .bench-carton__wrap { transform-box: view-box; transform-origin: 0 0; animation: var(--carton-cycle) linear infinite; }
+/* A folding flap is squashed by its transform; keep its outline the width of the other edges. */
+.bench-carton .bench-carton__flap { vector-effect: non-scaling-stroke; stroke-width: 2.26px; }
+.bench-carton__flap--back { animation-name: bench-carton-back; }
+.bench-carton__flap--front { animation-name: bench-carton-front; }
+.bench-carton__tape, .bench-carton__wrap { fill: var(--accent-primary) !important; stroke: none !important; }
+.bench-carton__tape { animation-name: bench-carton-tape; }
+.bench-carton__wrap { animation-name: bench-carton-wrap; }
+/* The label goes on after the tape: a short drop that settles on the wall. */
+.bench-carton__label { stroke-dasharray: 3 2.5; transform-box: fill-box; transform-origin: 50% 50%; animation: bench-label-stick var(--carton-cycle) linear infinite; }
+/* One 20s cycle: the box closes in its first 3.254s
+   (16.27%), then stands closed, taped and labelled until it replays. The back flap folds first, the front
+   one starts before it has settled, each slaps down and settles with a small spring bounce, then the tape draws
+   along the seam and over the edge, and the label drops on and settles. */
+@keyframes bench-carton-back {
+  0%, 1.5% { transform: matrix(50,18,-25,9,70,32) scaleY(-1.6892) skewX(-26.1532deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  1.75% { transform: matrix(50,18,-25,9,70,32) scaleY(-1.7018) skewX(-27.3534deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  2% { transform: matrix(50,18,-25,9,70,32) scaleY(-1.7103) skewX(-30.0156deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  2.25% { transform: matrix(50,18,-25,9,70,32) scaleY(-1.6645) skewX(-32.7207deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  2.5% { transform: matrix(50,18,-25,9,70,32) scaleY(-1.5287) skewX(-34.4435deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  2.75% { transform: matrix(50,18,-25,9,70,32) scaleY(-1.2965) skewX(-34.6756deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  3% { transform: matrix(50,18,-25,9,70,32) scaleY(-0.9885) skewX(-33.2945deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  3.25% { transform: matrix(50,18,-25,9,70,32) scaleY(-0.6405) skewX(-30.4216deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  3.5% { transform: matrix(50,18,-25,9,70,32) scaleY(-0.29) skewX(-26.3531deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  3.75% { transform: matrix(50,18,-25,9,70,32) scaleY(0.0342) skewX(-21.5247deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  4% { transform: matrix(50,18,-25,9,70,32) scaleY(0.3149) skewX(-16.4438deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  4.25% { transform: matrix(50,18,-25,9,70,32) scaleY(0.5456) skewX(-11.5822deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  4.5% { transform: matrix(50,18,-25,9,70,32) scaleY(0.7274) skewX(-7.2803deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  4.75% { transform: matrix(50,18,-25,9,70,32) scaleY(0.8659) skewX(-3.7123deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  5% { transform: matrix(50,18,-25,9,70,32) scaleY(0.9678) skewX(-0.9138deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  5.25% { transform: matrix(50,18,-25,9,70,32) scaleY(0.9588) skewX(-1.1672deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  5.5% { transform: matrix(50,18,-25,9,70,32) scaleY(0.9061) skewX(-2.6244deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  5.75% { transform: matrix(50,18,-25,9,70,32) scaleY(0.8714) skewX(-3.5633deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  6% { transform: matrix(50,18,-25,9,70,32) scaleY(0.8518) skewX(-4.0864deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  6.25% { transform: matrix(50,18,-25,9,70,32) scaleY(0.8443) skewX(-4.2858deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  6.5% { transform: matrix(50,18,-25,9,70,32) scaleY(0.8459) skewX(-4.2419deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  6.75% { transform: matrix(50,18,-25,9,70,32) scaleY(0.8542) skewX(-4.0231deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  7% { transform: matrix(50,18,-25,9,70,32) scaleY(0.8668) skewX(-3.6865deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  7.25% { transform: matrix(50,18,-25,9,70,32) scaleY(0.882) skewX(-3.2787deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  7.5% { transform: matrix(50,18,-25,9,70,32) scaleY(0.8983) skewX(-2.837deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  7.75% { transform: matrix(50,18,-25,9,70,32) scaleY(0.9147) skewX(-2.39deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  8% { transform: matrix(50,18,-25,9,70,32) scaleY(0.9304) skewX(-1.9589deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  8.25% { transform: matrix(50,18,-25,9,70,32) scaleY(0.9448) skewX(-1.5586deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  8.5% { transform: matrix(50,18,-25,9,70,32) scaleY(0.9577) skewX(-1.1984deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  8.75% { transform: matrix(50,18,-25,9,70,32) scaleY(0.9689) skewX(-0.8834deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  9% { transform: matrix(50,18,-25,9,70,32) scaleY(0.9784) skewX(-0.6153deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  9.25% { transform: matrix(50,18,-25,9,70,32) scaleY(0.9862) skewX(-0.3932deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+  9.3%, 100% { transform: matrix(50,18,-25,9,70,32) scaleY(1) skewX(0deg) matrix(0.01,-0.02,0.02777778,0.05555556,-1.58888889,-0.37777778); }
+}
+@keyframes bench-carton-front {
+  0%, 4.5% { transform: matrix(50,18,25,-9,20,50) scaleY(0.275) skewX(-26.1532deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  4.75% { transform: matrix(50,18,25,-9,20,50) scaleY(0.3675) skewX(-27.3534deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  5% { transform: matrix(50,18,25,-9,20,50) scaleY(0.6005) skewX(-30.0156deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  5.25% { transform: matrix(50,18,25,-9,20,50) scaleY(0.9055) skewX(-32.7207deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  5.5% { transform: matrix(50,18,25,-9,20,50) scaleY(1.2146) skewX(-34.4435deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  5.75% { transform: matrix(50,18,25,-9,20,50) scaleY(1.4707) skewX(-34.6756deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  6% { transform: matrix(50,18,25,-9,20,50) scaleY(1.6385) skewX(-33.2945deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  6.25% { transform: matrix(50,18,25,-9,20,50) scaleY(1.7083) skewX(-30.4216deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  6.5% { transform: matrix(50,18,25,-9,20,50) scaleY(1.6916) skewX(-26.3531deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  6.75% { transform: matrix(50,18,25,-9,20,50) scaleY(1.6119) skewX(-21.5247deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  7% { transform: matrix(50,18,25,-9,20,50) scaleY(1.4955) skewX(-16.4438deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  7.25% { transform: matrix(50,18,25,-9,20,50) scaleY(1.3654) skewX(-11.5822deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  7.5% { transform: matrix(50,18,25,-9,20,50) scaleY(1.2384) skewX(-7.2803deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  7.75% { transform: matrix(50,18,25,-9,20,50) scaleY(1.1254) skewX(-3.7123deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  8% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0316) skewX(-0.9138deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  8.25% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0403) skewX(-1.1672deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  8.5% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0895) skewX(-2.6244deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  8.75% { transform: matrix(50,18,25,-9,20,50) scaleY(1.1205) skewX(-3.5633deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  9% { transform: matrix(50,18,25,-9,20,50) scaleY(1.1376) skewX(-4.0864deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  9.25% { transform: matrix(50,18,25,-9,20,50) scaleY(1.144) skewX(-4.2858deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  9.5% { transform: matrix(50,18,25,-9,20,50) scaleY(1.1426) skewX(-4.2419deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  9.75% { transform: matrix(50,18,25,-9,20,50) scaleY(1.1355) skewX(-4.0231deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  10% { transform: matrix(50,18,25,-9,20,50) scaleY(1.1245) skewX(-3.6865deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  10.25% { transform: matrix(50,18,25,-9,20,50) scaleY(1.1112) skewX(-3.2787deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  10.5% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0966) skewX(-2.837deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  10.75% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0817) skewX(-2.39deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  11% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0672) skewX(-1.9589deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  11.25% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0537) skewX(-1.5586deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  11.5% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0414) skewX(-1.1984deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  11.75% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0306) skewX(-0.8834deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  12% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0214) skewX(-0.6153deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  12.25% { transform: matrix(50,18,25,-9,20,50) scaleY(1.0137) skewX(-0.3932deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+  12.3%, 100% { transform: matrix(50,18,25,-9,20,50) scaleY(1) skewX(0deg) matrix(0.01,0.02,0.02777778,-0.05555556,-1.58888889,2.37777778); }
+}
+@keyframes bench-carton-tape {
+  0%, 11.05% { transform: matrix(50,18,6.5,-2.34,41.75,42.17) scaleX(0) matrix(0.01,0.07692308,0.02777778,-0.21367521,-1.58888889,5.7991453); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+  13.3%, 100% { transform: matrix(50,18,6.5,-2.34,41.75,42.17) scaleX(1) matrix(0.01,0.07692308,0.02777778,-0.21367521,-1.58888889,5.7991453); }
+}
+@keyframes bench-carton-wrap {
+  0%, 13% { transform: matrix(6.5,-2.34,0,10,91.75,60.17) scaleY(0) matrix(0.15384615,0.036,0,0.1,-14.11538462,-9.32); animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1); }
+  14%, 100% { transform: matrix(6.5,-2.34,0,10,91.75,60.17) scaleY(1) matrix(0.15384615,0.036,0,0.1,-14.11538462,-9.32); }
+}
+@keyframes bench-label-stick {
+  0%, 13.8% { opacity: 0; transform: translateY(-12px) rotate(-6deg); animation-timing-function: linear(0, 0.0184, 0.0677, 0.1394, 0.2263, 0.3221, 0.4215, 0.5201, 0.6147, 0.7028, 0.7826, 0.8531, 0.9138, 0.9645, 1.0057, 1.0379, 1.0619, 1.0786, 1.089, 1.094, 1.0945, 1.0917, 1.0862, 1.0788, 1.0702, 1.0609, 1.0515, 1.0422, 1.0335, 1.0254, 1); }
+  16.27%, 100% { opacity: 1; transform: translateY(0) rotate(0deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bench-carton__flap, .bench-carton__tape, .bench-carton__wrap, .bench-carton__label { animation: none; }
+}
+.bench-slip { display: grid !important; gap: 6px; width: 220px; padding: 12px 14px !important; border-radius: var(--radius-surface) !important; background: oklch(99.4% 0.004 95) !important; color: oklch(20% 0.01 260) !important; box-shadow: var(--elev-2) !important; text-align: left !important; animation: bench-slip 420ms 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.bench-slip__top { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; }
+.bench-slip__top small { color: oklch(45% 0.01 260); font-size: 11.5px; }
+.bench-slip .bench-bars { height: 40px; }
+.bench-slip code { font-size: 12.5px; letter-spacing: 0.04em; }
+.bench-slip__act { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: oklch(45% 0.01 260); }
+.bench-slip.is-printed { box-shadow: var(--elev-1) !important; }
+.bench-parcel__completion--acts { display: contents; }
+/* 18px stage gap + 10px = the 28px the two task columns keep between them, so the footer does not crowd the last task row. */
+.bench-closed__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 10px; }
+.bench-done-next { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font-size: 13px; color: var(--text-secondary); }
+.bench-done-next .bench-done-next__plinth { width: 32px; height: 32px; border-radius: var(--radius-control-lg); flex: none; }
+.bench-done-next__text { min-width: 0; }
+.bench-done-next__text code { display: inline-block; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.bench-done-next__text .bench-link { text-align: left; white-space: normal; }
+.bench-nextrow { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary); }
+.bench-nextrow .bench-plinth { border-radius: var(--radius-control-lg); }
+.bench-station--phone .bench-block h2, .bench-station--phone .bench-closed h2 { font-size: 22px; }
+.bench-station--phone .bench-closed__hero { grid-template-columns: auto 1fr; }
+.bench-station--phone .bench-slip { grid-column: 1 / -1; width: 100%; }
+.bench-station--phone .bench-carton { width: 84px; height: 74px; }
+.bench-station--phone .bench-carton .bench-carton__flap { stroke-width: 0.96px; }
+@media (max-width: 900px) {
+  .bench-closed__cols { grid-template-columns: minmax(0, 1fr); }
+}
+@keyframes bench-slip { from { opacity: 0; transform: translateY(18px) rotate(-2deg); } to { opacity: 1; transform: none; } }
+.bench-slip--wait { animation: none; }
+.bench-nolabel { display: grid; gap: 4px; width: 220px; padding: 14px; border-radius: var(--radius-surface); background: var(--status-error-soft); color: var(--status-error-fg); }
+.bench-nolabel small { color: var(--text-secondary); font-size: 12.5px; line-height: 1.4; }
+.bench-nolabel--calm { background: var(--bg-surface-muted); color: var(--text-primary); }
+.bench-printsent small { display: block; }
+.bench-printsent { display: inline-flex; flex-wrap: wrap; gap: 2px 4px; white-space: normal; justify-content: flex-end; }
+.bench-printsent { align-items: baseline; gap: 0 6px; }
+.bench-printsent .bench-link { display: inline; min-height: 0; padding: 0 !important; font-size: inherit; font-weight: 600; color: var(--text-primary); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--border-strong); }
+.bench-printsent .bench-link:hover { text-decoration-color: currentColor; }
+.bench-slip:has(.bench-labimg) { width: 184px; padding: 8px !important; gap: 8px; }
+.bench-slip:has(.bench-labimg) .bench-slip__act { justify-content: center; }
+.bench-printsent { white-space: nowrap; flex-wrap: nowrap; }
+.bench-labslot { --lab-w: 184px; display: grid; place-items: center; width: var(--lab-w); height: calc((var(--lab-w) - 16px) * 795 / 560 + 48px); }
+.bench-labslot > * { max-width: 100%; }
+.bench-labslot > .bench-slip { width: 100% !important; height: 100%; padding: 8px !important; gap: 8px; grid-template-rows: minmax(0, 1fr) auto; }
+.bench-labslot .bench-labimg { width: 100%; height: 100%; object-fit: contain; animation: bench-labin 260ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.bench-labslot .bench-labpdf { align-content: center; }
+.bench-labslot .bench-nolabel { width: 100%; }
+.bench-labsk { display: grid; grid-template-rows: 18% 1fr 14%; gap: 6px; height: 100%; padding: 6px; border-radius: var(--radius-inner); background: #fff; box-shadow: 0 0 0 1px oklch(90% 0.004 260); }
+.bench-labsk i { display: block; border-radius: var(--radius-3); background: oklch(93% 0.004 260); animation: bench-breathe 1.2s ease-in-out infinite; }
+.bench-labsk__top { grid-row: 1; }
+.bench-labsk__bars { grid-row: 2; width: 34%; background: repeating-linear-gradient(0deg, oklch(86% 0.004 260) 0 3px, transparent 3px 6px) !important; }
+.bench-labsk__lines { grid-row: 2; grid-column: 1; justify-self: end; align-self: center; width: 52%; height: 60%; }
+.bench-labsk__foot { grid-row: 3; }
+.bench-station--phone .bench-labslot { --lab-w: 150px; }
+@media (prefers-reduced-motion: reduce) {
+  .bench-labslot .bench-labimg, .bench-labsk i { animation: none; }
+}
+.bench-closed { container: closed / inline-size; }
+/* The closed box adapts to its own width, not the window (the mockup's container rules). */
+@container closed (max-width: 679px) {
+  .bench-closed__hero { grid-template-columns: minmax(0, 1fr) auto; gap: 16px; }
+  .bench-closed__hero .bench-carton { display: none; }
+  .bench-closed__hero h2 { font-size: 22px; }
+  .bench-labslot { --lab-w: 148px; }
+  .bench-closed__cols { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
+@container closed (max-width: 419px) {
+  .bench-closed__hero { grid-template-columns: minmax(0, 1fr); }
+  .bench-labslot { --lab-w: 132px; justify-self: start; }
+  .bench-closed__hero h2 { font-size: 20px; line-height: 1.2; min-height: 3lh; }
+}
+@keyframes bench-labin { from { opacity: 0; filter: blur(3px); } }.bench-nolabel code { overflow-wrap: anywhere; word-break: break-all; font-size: 12px; }
+
+.bench-steps { display: grid; gap: 8px; padding: 14px; border-radius: var(--radius-panel); background: var(--bg-surface-muted); }
+.bench-steps .bench-h { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 600; }
+.bench-steps__count { margin-left: auto; font: 500 13px var(--font-mono); color: var(--text-muted); }
+.bench-steps ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bench-step { width: 100%; gap: 12px; min-height: 48px; padding: 10px 12px !important; border-radius: var(--radius-surface) !important; background: var(--bg-surface) !important; box-shadow: var(--elev-1) !important; font-size: 15px; text-align: left; }
+.bench-step__text { min-width: 0; }
+.bench-step__box { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-control); box-shadow: inset 0 0 0 1.5px var(--border-strong); flex: none; }
+.bench-step.is-done { color: var(--text-secondary); }
+.bench-step.is-done .bench-step__box { background: var(--ink); color: var(--on-ink); box-shadow: none; }
+.bench-step:disabled { opacity: 0.55; cursor: not-allowed; }
+@media (max-width: 1024px) { .bench-step { min-height: 44px; } }
+.bench-notfound { align-self: flex-start; gap: 6px; font-size: 13px; color: var(--text-secondary); }
+.bench-points { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
+
+.bench-blocker { display: flex; align-items: center; gap: 16px; padding: 20px 22px; border-radius: var(--radius-dialog); background: var(--bg-surface); box-shadow: var(--elev-1); }
+.bench-blocker > svg { flex: none; color: var(--status-warning); }
+.bench-blocker > div { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.bench-blocker h2 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+.bench-blocker p { margin: 0; font-size: 15px; color: var(--text-secondary); }
+.bench-blocker--event > svg { color: var(--text-muted); }
+.bench-blocker--load { justify-content: space-between; }
+.bench-stage.is-blocked { opacity: 0.45; pointer-events: none; }
+/* A parcel that cannot be packed dims the queue and the box behind its one instruction card. */
+.is-blocked .bench-float, .is-blocked .bench-inline-box { opacity: 0.38; pointer-events: none; filter: saturate(0.4); transition: opacity 240ms; }
+
+/* ── LabelPreview (#4332): one fixed slot for every state of the label picture ── */
+.label-preview {
+  --lab-w: 184px;
+  display: grid;
+  place-items: center;
+  width: var(--lab-w);
+  height: calc((var(--lab-w) - 16px) * 795 / 560 + 48px);
+  max-width: 100%;
+}
+.label-preview__sheet {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 8px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  box-shadow: var(--elev-2);
+  color: var(--text-primary);
+}
+/* `display: grid` above would otherwise beat `hidden` and stack the sheet under a rendered page. */
+.label-preview__sheet[hidden] { display: none; }
+.label-preview__img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: var(--radius-inner);
+  background: var(--bg-surface);
+  box-shadow: var(--ring-hairline);
+  animation: label-preview-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes label-preview-in {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+  }
+}
+.label-preview__pdf {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.label-preview__pdf-sheet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.label-preview__pdf code {
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  color: var(--text-primary);
+}
+.label-preview__note {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+.label-preview__skeleton {
+  display: grid;
+  grid-template-rows: 18% 1fr 14%;
+  gap: 6px;
+  height: 100%;
+  padding: 6px;
+  border-radius: var(--radius-inner);
+  box-shadow: var(--ring-hairline);
+}
+.label-preview__skeleton i {
+  display: block;
+  border-radius: var(--radius-3);
+  background: var(--bg-surface-muted);
+  animation: label-preview-breathe 1.2s ease-in-out infinite;
+}
+.label-preview__sk-bars {
+  grid-row: 2;
+  width: 34%;
+}
+.label-preview__sk-lines {
+  grid-row: 2;
+  grid-column: 1;
+  justify-self: end;
+  align-self: center;
+  width: 52%;
+  height: 60%;
+}
+@keyframes label-preview-breathe {
+  50% {
+    opacity: 0.5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .label-preview__img,
+  .label-preview__skeleton i {
+    animation: none;
+  }
+}
+
+/* Order detail: "Shipping and documents" tab - label and sales document side by side (#4380). */
+.order-detail__tab.order-detail__tab--bare > *:not(:empty):not(.order-detail__parse-warning-row) { background: none; border: 0; border-radius: 0; padding: 0; }
+.order-ship-docs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; align-items: start; margin-bottom: 20px; }
+.order-ship-docs__col { display: grid; gap: 8px; min-width: 0; }
+.order-ship-docs__h { margin: 0; font-size: 20px; font-weight: 600; line-height: 30px; color: var(--text-primary); }
+.order-detail__tab--bare > .shipping-notice { margin-bottom: 20px; }
+/* The document column holds only its heading and the card: the panel's own surface and slot box go (#4380). */
+.order-ship-docs .sales-document-panel { background: none; border: 0; box-shadow: none; padding: 0; }
+.order-ship-docs .sales-document-panel .doc-slot,
+.order-ship-docs .sales-document-panel .doc-slot--filled { background: none; border: 0; padding: 0; }
+.order-ship-docs .order-shipment-panel { padding: 0; }
+/* Row heights the mock sets: a row holding an inline group (chip, point + caption) is 1.4 line, the tracking row carries the copy control (#4380 parity). */
+.order-ship-docs .fact-list dd:has(> .fact-list__row),
+.order-ship-docs .fact-list dd:has(> code:only-child),
+.order-ship-docs .fact-list dd:has(> .mono-text:only-child),
+.order-ship-docs .fact-list dd:has(> .status-card__nochip:only-child) { line-height: normal; }
+.order-ship-docs .fact-list__row { line-height: normal; }
+/* A badge in a fact row is 24px tall in the mock. */
+.order-ship-docs .fact-list dd > .status-badge { display: inline-flex; align-items: center; min-height: 24px; }
+.order-ship-docs .fact-list__row:has(.bench-copy) { min-height: 29.5px; }
+/* The overflow button is 36px tall in the mock and sets the action row's height when it is there. */
+.order-ship-docs .card-actions:has(.card-actions__more) { min-height: 36px; align-items: center; }
+/* ── Bench settings sheet (#4359) ── */
+.bench-settings { display: grid; gap: 22px; }
+.bench-settings section { display: grid; gap: 10px; }
+.bench-settings__test { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bench-settings__auto { display: grid; gap: 4px; }
+.bench-settings__auto small { color: var(--text-muted); font-size: 12.5px; padding-left: 44px; }
+.bench-settings__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
+.bench-settings__foot small { color: var(--text-muted); font-size: 12.5px; }
+.bench-noaccess { display: grid; justify-items: center; align-content: start; gap: 8px; width: 100%; max-width: 1180px; margin: 80px auto; padding: 28px 32px; text-align: center; color: var(--text-secondary); }
+.bench-noaccess h1 { margin: 0; font-size: 20px; }
+.bench-noaccess p { margin: 16px 0; font-size: 16px; }
+/* ── Bench motion (#4361) ── */
+.bench-blocker--quiet { min-height: 96px; background: transparent; box-shadow: none; }
+/* View transitions: the page root never moves; only the named parts animate.
+ * item:   the finished product flies from the stage into its row in the box (the flight names
+ *         are set by `vt`), the product text rolls like a departure board.
+ * parcel: the middle is wiped in from the queue side, the box column fills top-down a beat
+ *         later, and the open marker in the queue glides to the new row. */
+.bench-center .bench-now__info { view-transition-name: stage-info; }
+.bench-measure { view-transition-name: center; }
+.bench-float--right { view-transition-name: boxcol; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+::view-transition-group(*) { animation-duration: 460ms; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+html[data-vt='item'] ::view-transition-old(center), html[data-vt='item'] ::view-transition-new(center),
+html[data-vt='item'] ::view-transition-old(boxcol), html[data-vt='item'] ::view-transition-new(boxcol) { animation: none; }
+html[data-vt='item'] ::view-transition-group(center), html[data-vt='item'] ::view-transition-group(boxcol) { animation: none; }
+html[data-vt='item'] ::view-transition-image-pair(*) { isolation: auto; }
+html[data-vt='item'] ::view-transition-old(*):only-child { animation: bench-vt-sink 300ms cubic-bezier(0.55, 0, 1, 0.45) both; }
+html[data-vt='item'] ::view-transition-new(*):only-child { animation: bench-vt-pop 360ms 120ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+html[data-vt='item'] ::view-transition-old(stage-info) { animation: bench-vt-roll-out 200ms cubic-bezier(0.55, 0, 1, 0.45) both; }
+html[data-vt='item'] ::view-transition-new(stage-info) { animation: bench-vt-roll-in 380ms 140ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+html[data-vt='item'] ::view-transition-group(stage-info) { animation: none; }
+@keyframes bench-vt-roll-out { to { opacity: 0; transform: translateY(-14px); filter: blur(3px); } }
+@keyframes bench-vt-roll-in { from { opacity: 0; transform: translateY(18px); filter: blur(4px); } }
+@keyframes bench-vt-sink { to { opacity: 0; transform: scale(0.6); } }
+@keyframes bench-vt-pop { from { opacity: 0; transform: scale(0.85); } }
+html[data-vt='parcel'] .bench-center .bench-now__info { view-transition-name: none; }
+html[data-vt='parcel'] ::view-transition-group(center) { animation: none; }
+html[data-vt='parcel'] ::view-transition-old(center) { animation: bench-vt-leave 220ms cubic-bezier(0.55, 0, 1, 0.45) both; }
+html[data-vt='parcel'] ::view-transition-new(center) { animation: bench-vt-wipe 520ms 80ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+html[data-vt='parcel'] ::view-transition-group(boxcol) { animation: none; }
+html[data-vt='parcel'] ::view-transition-old(boxcol) { animation: bench-vt-fade 160ms ease-in both; }
+html[data-vt='parcel'] ::view-transition-new(boxcol) { animation: bench-vt-fill 560ms 200ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes bench-vt-leave { to { opacity: 0; transform: translateX(28px) scale(0.985); filter: blur(4px); } }
+@keyframes bench-vt-wipe { from { clip-path: inset(0 100% 0 0 round 16px); transform: translateX(-24px); opacity: 0.4; } to { clip-path: inset(0 0 0 0 round 0); } }
+@keyframes bench-vt-fade { to { opacity: 0; } }
+@keyframes bench-vt-fill { from { clip-path: inset(0 0 100% 0 round 14px); opacity: 0.5; } to { clip-path: inset(0 0 0 0 round 14px); } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+/* ── Shell <-> bench handover (#4340) ──
+ * Leaving an app page for /bench (and coming back) runs as a view transition started by the
+ * router (`shell-motion.ts`), which sets `<html data-vt="shell">` for its duration. The shell's
+ * parts are named ONLY under that marker, so the bench's own item/parcel transitions never see
+ * them. The root stays unanimated (rule above): it swaps in one frame and only the named parts
+ * move. Every part ends exactly where the static layout puts it; transform and opacity only.
+ *   sidebar      slides out to the left / back in from the left
+ *   top bar      swaps in place (identical strip); its moving parts are named on their own:
+ *   back button  slides in after the brand once the crumbs and search have glided aside / back out
+ *   bell, bench status, packed today, sound  fade out / in where they stand
+ *   page         the app page drifts left as the bench columns slide in from the right, and back
+ * `::view-transition` lets pointer events through, so the live page under the animation is
+ * usable at once: the transition never blocks the packer. */
+html[data-vt='shell'] .shell-sidebar { view-transition-name: shell-sidebar; }
+html[data-vt='shell'] .shell-topbar { view-transition-name: shell-topbar; }
+html[data-vt='shell'] .shell-topbar .bench-back { view-transition-name: shell-back; }
+html[data-vt='shell'] .shell-topbar > .shell-crumbs { view-transition-name: shell-crumbs; }
+html[data-vt='shell'] .shell-topbar > .shell-topbar__search { view-transition-name: shell-search; }
+html[data-vt='shell'] .shell-topbar .release-bell { view-transition-name: shell-bell; }
+html[data-vt='shell'] .shell-topbar > .bench-conn { view-transition-name: shell-bench-conn; }
+html[data-vt='shell'] .shell-topbar > .bench-topbar-count { view-transition-name: shell-bench-count; }
+html[data-vt='shell'] .shell-topbar > .bench-icon-btn { view-transition-name: shell-bench-sound; }
+html[data-vt='shell'] .shell:not(.shell--bench) > .shell-main > .shell-content { view-transition-name: shell-page-app; }
+html[data-vt='shell'] .shell--bench > .shell-main > .shell-content { view-transition-name: shell-page-bench; }
+/* The bench's own named parts travel inside its page here, not as separate layers. */
+html[data-vt='shell'] :is(.bench-measure, .bench-float--right, .bench-qr__bar),
+html[data-vt='shell'] .bench-center .bench-now__info { view-transition-name: none; }
+
+html[data-vt='shell']::view-transition { pointer-events: none; }
+html[data-vt='shell']::view-transition-group(*) { animation-duration: 260ms; animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1); }
+html[data-vt='shell']::view-transition-group(root), html[data-vt='shell']::view-transition-group(shell-topbar) { animation: none; }
+html[data-vt='shell']::view-transition-old(shell-topbar) { display: none; }
+html[data-vt='shell']::view-transition-new(shell-topbar) { animation: none; }
+/* The crumbs and the search glide at their own size (no stretched text); the search can change width
+   (it is flex: 1), so its layer clips to the moving box. Their old and new text swap quickly. */
+html[data-vt='shell']::view-transition-old(shell-crumbs), html[data-vt='shell']::view-transition-new(shell-crumbs),
+html[data-vt='shell']::view-transition-old(shell-search), html[data-vt='shell']::view-transition-new(shell-search) { inline-size: auto; block-size: 100%; }
+html[data-vt='shell']::view-transition-group(shell-search) { overflow: clip; border-radius: var(--radius-control-lg); }
+html[data-vt='shell']::view-transition-old(shell-crumbs), html[data-vt='shell']::view-transition-old(shell-search) { animation: shell-vt-fade-out 120ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+html[data-vt='shell']::view-transition-new(shell-crumbs), html[data-vt='shell']::view-transition-new(shell-search) { animation: shell-vt-fade-in 200ms 40ms cubic-bezier(0.25, 1, 0.5, 1) both; }
+/* Leaving parts go first and fast, so two pages never sit on top of each other for long; arriving
+   parts follow a beat later. Specific rules carry :only-child too, or the generic fade would win. */
+html[data-vt='shell']::view-transition-old(*):only-child { animation: shell-vt-fade-out 120ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+html[data-vt='shell']::view-transition-new(*):only-child { animation: shell-vt-fade-in 220ms 80ms cubic-bezier(0.25, 1, 0.5, 1) both; }
+html[data-vt='shell']::view-transition-old(shell-sidebar):only-child { animation: shell-vt-side-out 200ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+html[data-vt='shell']::view-transition-new(shell-sidebar):only-child { animation: shell-vt-side-in 280ms cubic-bezier(0.25, 1, 0.5, 1) both; }
+html[data-vt='shell']::view-transition-old(shell-back):only-child { animation: shell-vt-back-out 140ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+html[data-vt='shell']::view-transition-new(shell-back):only-child { animation: shell-vt-back-in 200ms 110ms cubic-bezier(0.25, 1, 0.5, 1) both; }
+html[data-vt='shell']::view-transition-old(shell-page-app):only-child { animation: shell-vt-page-out-left 140ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+html[data-vt='shell']::view-transition-new(shell-page-bench):only-child { animation: shell-vt-page-in-right 260ms 80ms cubic-bezier(0.25, 1, 0.5, 1) both; }
+html[data-vt='shell']::view-transition-old(shell-page-bench):only-child { animation: shell-vt-page-out-right 140ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+html[data-vt='shell']::view-transition-new(shell-page-app):only-child { animation: shell-vt-page-in-left 260ms 80ms cubic-bezier(0.25, 1, 0.5, 1) both; }
+@keyframes shell-vt-side-out { to { opacity: 0; transform: translateX(-32px); } }
+@keyframes shell-vt-side-in { from { opacity: 0; transform: translateX(-32px); } }
+@keyframes shell-vt-back-out { to { opacity: 0; transform: translateX(-8px); } }
+@keyframes shell-vt-back-in { from { opacity: 0; transform: translateX(-8px); } }
+@keyframes shell-vt-fade-out { to { opacity: 0; } }
+@keyframes shell-vt-fade-in { from { opacity: 0; } }
+@keyframes shell-vt-page-out-left { to { opacity: 0; transform: translateX(-16px); } }
+@keyframes shell-vt-page-in-right { from { opacity: 0; transform: translateX(32px); } }
+@keyframes shell-vt-page-out-right { to { opacity: 0; transform: translateX(16px); } }
+@keyframes shell-vt-page-in-left { from { opacity: 0; transform: translateX(-24px); } }
+/* ── Parcel switch (#4361): the mockup's `openRef` sequence ──
+ * The current parcel slides out, a skeleton slides in while the next one loads, then the real
+ * content slides in piece by piece. The order line (`.bench-order`) is chrome and never moves. The
+ * box column's own card stays put; only its rows fade out and slide in. */
+.bench-sw--center.is-out > :not(.bench-parcel):not(.bench-order),
+.bench-sw--center.is-out > .bench-parcel > :not(.bench-order) { animation: bench-sw-out 200ms cubic-bezier(0.55, 0, 1, 0.45) both; pointer-events: none; }
+.bench-sw--center.is-skel > :not(.bench-order) { animation: bench-sw-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.bench-sw--center.is-in > :not(.bench-parcel):not(.bench-order),
+.bench-sw--center.is-in > .bench-parcel > :not(.bench-order) { animation: bench-sw-in 460ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.bench-sw--center.is-in > .bench-parcel > :nth-child(3):not(.bench-order) { animation-delay: 60ms; }
+.bench-sw--center.is-in > .bench-parcel > :nth-child(4):not(.bench-order) { animation-delay: 120ms; }
+.bench-sw--center.is-in > .bench-parcel > :nth-child(5):not(.bench-order) { animation-delay: 180ms; }
+.bench-sw--box.is-out .bench-line,
+.bench-sw--box.is-out .bench-box-progress,
+.bench-sw--box.is-out .bench-sys > :not(h3),
+.bench-sw--box.is-out .bench-box__head > :not(.bench-label) { animation: bench-dim-out 180ms ease both; }
+.bench-sw--box.is-in .bench-line { animation: bench-sw-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.bench-sw--box.is-in .bench-line:nth-child(2) { animation-delay: 40ms; }
+.bench-sw--box.is-in .bench-line:nth-child(3) { animation-delay: 80ms; }
+.bench-sw--box.is-in .bench-line:nth-child(4) { animation-delay: 120ms; }
+.bench-sw--box.is-in .bench-line:nth-child(n+5) { animation-delay: 160ms; }
+.bench-sw--box.is-in .bench-sys > :not(h3) { animation: bench-sw-in 460ms 200ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes bench-sw-out { to { opacity: 0; transform: translateX(56px); filter: blur(3px); } }
+@keyframes bench-sw-in { from { opacity: 0; transform: translateX(-40px); } }
+@keyframes bench-dim-out { to { opacity: 0; } }
+/* The stage does not rise on its own inside the measure: the switch above and the item hand-off move it. */
+.bench-measure .bench-stage:not(.bench-skel) { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .bench-sw--center.is-out > *, .bench-sw--center.is-out > .bench-parcel > *, .bench-sw--center.is-skel > *, .bench-sw--center.is-in > *, .bench-sw--center.is-in > .bench-parcel > *,
+  .bench-sw--box.is-out *, .bench-sw--box.is-in .bench-line, .bench-sw--box.is-in .bench-sys > * { animation: none !important; }
+}
+
+/* ── Packing steps editor (#4363) ── */
+.packing-steps { display: grid; gap: 12px; }
+.packing-steps__hint, .packing-steps__empty { margin: 0; font-size: 13.5px; color: var(--text-secondary); }
+.packing-steps__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.packing-steps__row { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 10px; }
+.packing-steps__n { font: 500 13px var(--font-mono); color: var(--text-muted); text-align: right; }
+.packing-steps__acts { display: inline-flex; gap: 2px; }
+.packing-steps__err { grid-column: 2 / -1; color: var(--status-error-fg); font-size: 12.5px; }
+.packing-steps__foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.packing-steps__override { display: grid; gap: 10px; }
+.packing-steps__pick { display: grid; gap: 4px; font-size: 13px; color: var(--text-secondary); max-width: 320px; }
+
+/* ── Bench lock, idle bar and welcome back (#4360) ── */
+/* The mockup's lock region is as tall as its card plus 24 px, pinned under the bar, not centred in the page. */
+.bench-overlay { display: grid; place-items: start center; align-content: start; padding: 24px; background: var(--bg-canvas); }
+.bench-lock__card { width: min(420px, 100%); display: grid; gap: 12px; justify-items: start; padding: 32px; border-radius: var(--radius-stage); background: var(--bg-surface); box-shadow: var(--elev-2); }
+.bench-lock__ic { display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--ink); color: var(--on-ink); }
+.bench-lock__card h2 { margin: 0; font-size: 24px; }
+.bench-lock__card > p { margin: 0; color: var(--text-secondary); line-height: 1.5; font-size: 14px; }
+.bench-lock__card :is(form, .auth-card__alert-slot) { width: 100%; }
+.bench-idle { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--bg-surface); box-shadow: inset 0 -1px 0 var(--border-subtle); font-size: 14px; }
+.bench-idle > span { flex: 1; }
+
+/* ── Bench skeletons (#4361) ── */
+.bench-sk { display: block; position: relative; overflow: hidden; border-radius: var(--radius-control-lg); background: color-mix(in oklab, var(--text-primary) 7%, transparent); }
+.bench-sk::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--bg-surface) 70%, transparent), transparent); animation: bench-shimmer 1100ms ease-in-out infinite; }
+@keyframes bench-shimmer { to { transform: translateX(100%); } }
+.bench-skel { pointer-events: none; }
+.bench-sk--photo { width: 248px; height: 248px; border-radius: var(--radius-dialog); flex: none; }
+.bench-station--wide .bench-sk--photo { width: 300px; height: 300px; }
+.bench-station--phone .bench-sk--photo { width: 112px; height: 112px; }
+.bench-skel__info { display: grid; gap: 12px; align-content: start; flex: 1; min-width: 0; }
+.bench-sk--chip { width: 120px; height: 22px; border-radius: var(--radius-pill); }
+.bench-sk--h { width: 78%; height: 30px; } .bench-sk--h2 { width: 46%; height: 30px; }
+.bench-sk--meta { width: 60%; height: 16px; }
+.bench-skel__tiles { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
+.bench-sk--tile { width: 56px; height: 56px; border-radius: var(--radius-callout); } .bench-sk--n { width: 48px; height: 28px; }
+.bench-sk--line { height: 40px; border-radius: var(--radius-surface); }
+.bench-sk--pill { width: 92px; height: 26px; border-radius: var(--radius-pill); } .bench-sk--ref { width: 120px; height: 26px; } .bench-sk--buyer { width: 140px; height: 18px; }
+.bench-sk--lab { width: 60px; height: 12px; } .bench-sk--cnt { width: 48px; height: 16px; }
+.bench-sk--bar { height: 4px; margin: 10px 0 12px; border-radius: var(--radius-inner); }
+.bench-skel__row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 32px; gap: 12px; align-items: center; padding: 8px 6px; }
+.bench-skel__row .bench-sk::after { animation-delay: calc(var(--i) * 90ms); }
+.bench-sk--thumb { width: 40px; height: 40px; border-radius: var(--radius-9); }
+.bench-skel__lines { display: grid; gap: 6px; } .bench-sk--l1 { height: 13px; width: 80%; } .bench-sk--l2 { height: 10px; width: 50%; }
+.bench-sk--q { height: 14px; }
+.bench-sk--card { height: 92px; border-radius: var(--radius-callout); margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { .bench-sk::after { animation: none; } }
+.bench-skel__li { display: grid; grid-template-columns: 40px minmax(0, 1fr) 32px; gap: 12px; align-items: center; padding: 8px 6px; list-style: none; }
+.bench-skel ul { margin: 0; padding: 0; }
+
+/* ── Camera sheet restyle, error chip and dock variants (#4362) ── */
+.bench-dock__undo { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 48px; height: 52px; min-height: 52px; padding: 0; border-radius: var(--radius-panel); border: none; background: var(--bg-surface-muted); color: var(--text-primary); box-shadow: none; }
+.bench-dock__undo[disabled] { opacity: 0.5; }
+.bench-dock--idle { display: flex; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); order: 99; margin-top: auto; }
+.bench-dock--idle .bench-dock__camera { flex: 1 1 auto; }
+.bench-brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.bench-brand__name { font-size: 15px; }
+.bench-drawer__head { display: flex; align-items: center; justify-content: space-between; }
+.bench-drawer__head .bench-sheet__close { min-height: 34px; height: 34px; min-width: 34px; justify-content: center; padding: 0 8px; border-radius: var(--radius-9); color: var(--text-secondary); }
+.bench-drawer__head .bench-sheet__close:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+
+/* ── The box below the stage on tablet and phone (#4362, as the mockup) ── */
+.bench-inline-box { background: var(--bg-shell); border: 1px solid var(--border-subtle); border-radius: var(--radius-panel); margin-top: 8px; }
+.bench-station--phone .bench-inline-box { background: transparent; border: 0; }
+.bench-inline-box .bench-box { box-shadow: none; background: transparent; }
+.bench-station--phone .bench-parcel, .bench-station--tablet .bench-parcel { padding: 0; gap: 12px; flex: 1 1 auto; }
+.bench-station--phone .bench-inline-box { min-width: 0; }
+
+/* The label on the closed screen: EPIC 1's preview card, clickable to print (#4361). */
+.bench-labbtn { display: grid; justify-items: center; gap: 6px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--text-secondary); }
+.bench-labbtn:hover, .bench-labbtn:active { background: transparent; border-color: transparent; color: var(--text-primary); }
+.bench-labbtn:disabled { cursor: default; }
+.bench-labbtn__act { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; }
+/* The slot keeps the mock's fixed height; the card may overhang it by a few px, as in the mockup. */
+.bench-labslot:has(.bench-labbtn) { width: auto; }
+.bench-labslot > .bench-labbtn { width: 100%; height: 100%; grid-template-rows: minmax(0, 1fr) auto; }
+/* The mockup's label card: the paper and its "click to print" line sit in one raised card. */
+.bench-labbtn { padding: 8px; gap: 8px; border-radius: var(--radius-surface); background: oklch(99.4% 0.004 95); box-shadow: var(--elev-2); color: oklch(45% 0.01 260); }
+.bench-labbtn:hover, .bench-labbtn:active { background: oklch(99.4% 0.004 95); color: oklch(20% 0.01 260); }
+.bench-labbtn .label-preview { width: calc(var(--lab-w) - 16px); height: auto; }
+.bench-labbtn .label-preview__sheet { padding: 0; background: transparent; box-shadow: none; height: auto; }
+.bench-labbtn .label-preview__img { height: auto; aspect-ratio: 560 / 795; }
+.bench-labbtn__act { justify-content: center; }
+.bench-station--phone .bench-labbtn .label-preview { --lab-w: 150px; }
+
+/* Below the floating layouts the page owns the gutter (the mockup's body padding), so the dock can run to the screen edge. */
+/* The phone bar names only the page, as the mockup's does. */
+@media (max-width: 640px) {
+  .shell--bench .shell-crumbs__group,
+  .shell--bench .shell-crumbs__sep { display: none; }
+}
+.bench-station--phone .bench-columns, .bench-station--tablet .bench-columns { padding: 0; }
+.bench-station--tablet .bench-center { padding: 12px 12px 0; }
+.bench-station--phone .bench-center { padding: 8px 12px 0; }
+.bench-station--phone .bench-dock, .bench-station--tablet .bench-dock { margin: auto -12px 0; }
+.bench-station--phone .bench-measure, .bench-station--tablet .bench-measure { flex: 1 1 auto; }
+.bench-station--phone .bench-order__due { flex: 0 0 auto; }
+.bench-closed, .bench-closed__hero > :not(.bench-labslot) { min-width: 0; }
+
+/* The mock's task rows do not wrap (the chip truncates instead); only the phone layout needs the wrap. */
+.bench-station--phone .bench-closed .bench-list > li { flex-wrap: wrap; row-gap: 2px; }
+.bench-chip-off .connection-chip { opacity: 0.55; }
+.bench-back-list { display: inline-flex; align-items: center; gap: 6px; }
+.bench-station--phone .bench-closed .bench-list__r { white-space: normal; }
+/* A task row is a name, a chip, a number and a status. Below this width two columns cannot hold it on one
+   line, so the notice moves under the tasks; if a row is still too long, only the status wraps. */
+@container closed (max-width: 799px) {
+  .bench-closed__cols { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
+.bench-closed .bench-list li:not(.bench-list__note) { white-space: nowrap; }
+.bench-closed .bench-list li > .connection-chip, .bench-closed .bench-list li > code, .bench-closed .bench-list li > span:not(.bench-list__r) { flex-shrink: 0; }
+.bench-closed .bench-list__r { flex-shrink: 1000; min-width: 0; white-space: normal; }
+.bench-station--phone .bench-labbtn .label-preview { --lab-w: 150px; width: calc(var(--lab-w) - 16px); }
+
+.bench-labbtn .label-preview__pdf-sheet { flex-wrap: wrap; justify-content: center; text-align: center; }
+.bench-labbtn .label-preview__pdf code { max-width: 100%; word-break: break-all; font-size: 11px; }
+
+/* ── Automation rule controls (#4400) ── */
+.ol-switch.auto-switch { min-height: 0; margin-top: 1px; }
+.ol-switch.auto-switch .ol-switch__track { width: 36px; height: 22px; background: color-mix(in oklab, var(--text-primary) 18%, transparent); transition: background-color 180ms ease; }
+.ol-switch.auto-switch.ol-switch--on .ol-switch__track { background: var(--status-success); }
+.ol-switch.auto-switch .ol-switch__knob { top: 3px; left: 3px; width: 16px; height: 16px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+.ol-switch.auto-switch.ol-switch--on .ol-switch__knob { transform: translateX(14px); }
+button.auto-more { display: grid; box-shadow: none; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--radius-control-lg); background: transparent; color: var(--text-secondary); cursor: pointer; }
+button.auto-more:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+button.auto-more:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.auto-inline-link { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
+
+.auto-composer__form { margin: 0; }
+.auto-merge button { padding: 2px 6px; margin: 0; border: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: var(--bg-surface); box-shadow: none; cursor: pointer; }
+/* ── Automation run list (#4406) ── */
+/* The automation confirm (pack bench v7): icon tile, bold statement, list, flat footer. */
+.dialog__content.auto-confirm { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; width: min(440px, calc(100vw - 32px)); max-width: 440px; padding: 20px 22px; border: 0; border-radius: var(--radius-dialog); box-shadow: var(--elev-3); }
+.auto-confirm__ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--status-info-soft); color: var(--status-info-fg); }
+.auto-confirm--danger .auto-confirm__ic { background: var(--status-error-soft); color: var(--status-error-fg); }
+.auto-confirm__txt .dialog__title { margin: 6px 0 6px; font-size: 17px; }
+.auto-confirm__txt .dialog__description { margin: 0 0 8px; color: var(--text-primary); font-size: 14px; font-weight: 550; }
+.auto-confirm__txt ul { display: grid; gap: 6px; margin: 0; padding-left: 18px; color: var(--text-secondary); font-size: 13.5px; line-height: 1.45; }
+.auto-confirm__foot .button { height: 38px; padding: 0 16px; font-size: 14px; font-weight: 600; box-shadow: none; }
+.auto-confirm--danger .auto-confirm__foot .button--danger { background: var(--status-error-fg); color: var(--text-on-primary); }
+.auto-confirm__foot { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.auto-confirm-points { display: grid; gap: 6px; margin: 0; padding-left: 18px; color: var(--text-secondary); font-size: 13.5px; line-height: 1.45; }
+
+/* The buyer and office notes are the mockup's two "papers": white cards, buyer first. */
+.bench-notes { display: grid; gap: 8px; margin-bottom: 12px; }
+.bench-notes:empty { display: none; }
+.bench-notes .bench-buyer-note, .bench-notes .bench-office-note { margin: 0; gap: 8px; padding: 12px 14px; border: 0; border-radius: var(--radius-inner) var(--radius-callout) var(--radius-callout) var(--radius-callout); background: oklch(99.3% 0.006 95); color: oklch(22% 0.01 260); box-shadow: var(--elev-1); justify-items: start; }
+.bench-notes .bench-office-note { background: var(--bg-surface); color: var(--text-primary); }
+.bench-notes .bench-office-note .alert__title, .bench-notes .bench-office-note > :first-child { font-size: 12px; font-weight: 400; color: var(--text-muted); }
+.bench-notes .bench-buyer-note .bench-parcel__field-label { color: oklch(48% 0.01 260); font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: normal; font-family: inherit; }
+.bench-notes .bench-buyer-note__text { font-size: 15px; line-height: 1.45; color: oklch(22% 0.01 260); }
+/* The mockup's buyer note is one small line, the quote and the button: no icon, no explanation. */
+.bench-notes .bench-buyer-note__head { display: block; line-height: 18px; } /* the caption sets the row height, as the mock's small text does */
+.bench-notes .bench-buyer-note__head svg, .bench-notes .bench-buyer-note__meta, .bench-notes .bench-buyer-note__hint { display: none; }
+.bench-notes .bench-buyer-note__text { font-weight: 400; max-width: none; }
+.bench-notes .bench-buyer-note__text::before { content: '\201E'; }
+.bench-notes .bench-buyer-note__text::after { content: '\201D'; }
+.bench-notes .bench-buyer-note__foot .button { min-height: 38px; gap: 8px; padding: 0 14px; font-size: 14px; font-weight: 600; border-radius: var(--radius-surface); background: #fff; color: oklch(22% 0.01 260); box-shadow: var(--elev-1); }
+.bench-notes .bench-buyer-note--read .bench-buyer-note__text { font-size: 15px; }
+.bench-notes .bench-buyer-note:not(.bench-buyer-note--read) { opacity: 1; }
+.bench-notes .bench-buyer-note--read { opacity: 0.75; }
+.bench-notes .bench-office-note__body { font-size: 13.5px; line-height: 1.45; }
+
+/* The leave prompt: a popover under the back button, no scrim (mock `.b7-leave`). */
+.bench-leave { position: fixed; top: 60px; left: 16px; z-index: 95; width: min(380px, calc(100% - 32px)); display: grid; gap: 10px; padding: 16px 18px; border-radius: var(--radius-panel); background: var(--bg-surface-elevated); box-shadow: var(--elev-3); animation: bench-in 160ms cubic-bezier(0.22, 1, 0.36, 1); }
+.bench-leave h3 { margin: 0; font-size: 16px; }
+.bench-leave p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text-secondary); font-weight: 400; }
+.bench-leave span { display: flex; gap: 8px; }
+/* Every bench modal scrim covers the whole viewport, top bar included. */
+/* The bench confirmation box (the mockup's `.b7-dialog.b8-confirm`). */
+.bench-scrim--confirm { z-index: 90; }
+.bench-dialog { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; display: grid; gap: 12px; padding: 20px 22px; background: var(--bg-surface-elevated); border-radius: var(--radius-dialog); box-shadow: var(--elev-3); }
+.bench-dialog__foot { display: flex; justify-content: flex-end; }
+.bench-confirm-box { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; width: min(460px, calc(100vw - 32px)); max-width: 440px; }
+.bench-confirm-box__ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--status-info-soft); color: var(--status-info-fg); }
+.bench-confirm-box.is-danger .bench-confirm-box__ic { background: var(--status-error-soft); color: var(--status-error-fg); }
+.bench-confirm-box__txt h2 { margin: 6px 0 6px; font-size: 17px; }
+.bench-confirm-box__txt p { margin: 0 0 8px; color: var(--text-primary); font-size: 14px; font-weight: 550; }
+.bench-confirm-box__txt ul { display: grid; gap: 6px; margin: 0; padding-left: 18px; color: var(--text-secondary); font-size: 13.5px; line-height: 1.45; }
+.bench-confirm-box .bench-dialog__foot { grid-column: 1 / -1; margin-top: 12px; }
+
+/* The station settings box (the mockup's `.b9-sheet`). */
+.bench-set { width: min(560px, calc(100vw - 32px)) !important; max-width: none !important; padding: 0 !important; display: grid; gap: 0; overflow: hidden; }
+.bench-set__head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 18px 20px 14px; }
+.bench-set__head h2 { margin: 0; font-size: 17px; }
+.bench-set__head p { margin: 2px 0 0; font-size: 12.5px; color: var(--text-muted); }
+.bench-set__ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-surface); background: var(--ink); color: var(--bg-surface); }
+.bench-set__sec { display: grid; gap: 10px; padding: 16px 20px; border-top: 1px solid var(--border-subtle); }
+.bench-set__sec h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13.5px; font-weight: 650; }
+.bench-set__modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+button.bench-set__mode { display: grid; gap: 4px; align-content: start; justify-items: start; padding: 10px 10px 12px; margin: 0; border: 1px solid var(--border-subtle); border-radius: var(--radius-callout); background: var(--bg-surface); text-align: left; cursor: pointer; transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease; }
+button.bench-set__mode:hover { border-color: var(--border-strong); }
+button.bench-set__mode[aria-checked='true'] { border-color: var(--accent-primary); box-shadow: inset 0 0 0 1px var(--accent-primary); background: color-mix(in oklab, var(--accent-primary) 5%, var(--bg-surface)); }
+.bench-set__mode b { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; font-size: 13.5px; font-weight: 650; color: var(--text-primary); }
+.bench-set__mode em { font-style: normal; font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: var(--radius-pill); background: var(--bg-surface-muted); color: var(--text-muted); }
+.bench-set__mode small { font-size: 12px; line-height: 1.4; color: var(--text-secondary); }
+.bench-set__pic { display: grid; place-items: center; width: 100%; height: 62px; border-radius: var(--radius-control-lg); background: var(--bg-surface-muted); }
+/* the three ways paper comes out, drawn with the interface's own shapes: a dialog, a printer, a printer on the network */
+.bench-pic-dialog { position: relative; width: 58px; height: 40px; border-radius: var(--radius-5); background: var(--bg-surface); box-shadow: 0 0 0 1px var(--border-strong); }
+.bench-pic-dialog i { position: absolute; left: 7px; right: 7px; height: 3px; border-radius: var(--radius-2); background: var(--border-strong); }
+.bench-pic-dialog i:first-child { top: 8px; width: 60%; } .bench-pic-dialog i:nth-child(2) { top: 15px; }
+.bench-pic-dialog b { position: absolute; right: 6px; bottom: 6px; width: 18px; height: 8px; border-radius: var(--radius-3); background: var(--accent-primary); }
+.bench-pic-printer { position: relative; width: 48px; height: 42px; }
+.bench-pic-printer b { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; border-radius: var(--radius-control); background: var(--ink); }
+.bench-pic-printer i { position: absolute; left: 12px; right: 12px; top: 0; height: 26px; border-radius: var(--radius-2); background: var(--bg-surface); box-shadow: 0 0 0 1px var(--border-strong); }
+.bench-pic-net { position: relative; width: 60px; height: 42px; }
+.bench-pic-net b { position: absolute; right: 0; bottom: 0; width: 30px; height: 18px; border-radius: var(--radius-5); background: var(--ink); }
+.bench-pic-net i { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); }
+.bench-pic-net i:first-child { left: 2px; top: 6px; } .bench-pic-net i:nth-child(2) { left: 16px; top: 18px; background: var(--accent-primary); }
+button.bench-set__mode[aria-checked='true'] .bench-pic-printer i { animation: bench-feed 1.6s ease-in-out 1; }
+@keyframes bench-feed { 0% { transform: translateY(10px); } 60%, 100% { transform: none; } }
+.bench-set__test { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.bench-set__res { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--status-success-fg); animation: bench-saved 1.2s ease both; }
+.bench-set__autos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+button.bench-set__auto { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; margin: 0; border: 1px solid var(--border-subtle); border-radius: var(--radius-surface); background: var(--bg-surface); font-size: 13px; color: var(--text-primary); text-align: left; cursor: pointer; transition: border-color 160ms ease, background-color 160ms ease; }
+button.bench-set__auto[aria-checked='true'] { border-color: color-mix(in oklab, var(--accent-primary) 55%, var(--border-subtle)); background: color-mix(in oklab, var(--accent-primary) 5%, var(--bg-surface)); }
+.bench-set__sw { position: relative; width: 28px; height: 16px; border-radius: var(--radius-pill); background: color-mix(in oklab, var(--text-primary) 18%, transparent); transition: background-color 180ms ease; }
+.bench-set__sw i { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+button.bench-set__auto[aria-checked='true'] .bench-set__sw { background: var(--accent-primary); }
+button.bench-set__auto[aria-checked='true'] .bench-set__sw i { transform: translateX(12px); }
+.bench-set__effect { margin: 0; padding: 9px 12px; border-radius: var(--radius-surface); background: var(--bg-surface-muted); font-size: 12.5px; line-height: 1.45; color: var(--text-secondary); animation: bench-saved 700ms ease both; }
+.bench-set__sound { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.bench-set__sound .bench-hseg--fill { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bench-set__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-top: 1px solid var(--border-subtle); background: var(--bg-surface-muted); }
+.bench-set__foot small { font-size: 12px; color: var(--text-muted); }
+@media (max-width: 560px) { .bench-set__modes, .bench-set__autos { grid-template-columns: minmax(0, 1fr); } .bench-set__pic { height: 48px; } .bench-set__sound { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .bench-pic-printer i, .bench-set__effect, .bench-set__res { animation: none !important; } }
+button.bench-set__mode { height: auto !important; max-height: none; white-space: normal; }
+button.bench-set__auto { height: auto !important; white-space: normal; }
+@media (max-width: 560px) {
+  button.bench-set__mode { grid-template-columns: 72px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 12px; align-items: center; justify-items: stretch; padding: 10px !important; }
+  .bench-set__pic { grid-row: 1 / 3; height: 52px; }
+  .bench-set__mode b { margin-top: 0; }
+  .bench-pic-dialog { transform: scale(0.8); } .bench-pic-printer, .bench-pic-net { transform: scale(0.75); }
+}
+.bench-set__mode:disabled { opacity: .55; cursor: not-allowed; }
+.bench-hseg--fill { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@keyframes bench-saved { 0% { opacity: 0; transform: translateY(4px); } 15%, 100% { opacity: 1; transform: none; } }
+
+.bench-dialog__head { display: flex; justify-content: space-between; align-items: center; }
+.bench-dialog__head h2 { margin: 0; font-size: 22px; }
+.bench-dlg-msg { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-surface); background: var(--bg-surface-muted); font-size: 13px; margin: 1em 0; }
+.bench-dlg-msg--err { background: var(--status-error-soft); color: var(--status-error-fg); }
+.bench-confirm-list { display: grid; gap: 8px; margin: 8px 0; }
+:root[data-theme='dark'] .bench-notes .bench-buyer-note .button { background: #fff !important; color: oklch(22% 0.01 260) !important; }
+
+/* ── Change size dialog (the mockup's `.b7-dialog` with sizes, dims and notice) ── */
+.dialog__content.bench-change-size { width: min(520px, calc(100vw - 32px)); max-width: none; display: grid; gap: 12px; padding: 20px 22px; background: var(--bg-surface-elevated); border-radius: var(--radius-dialog); box-shadow: var(--elev-3); }
+.bench-change-size .bench-dialog__head { display: flex; justify-content: space-between; align-items: center; }
+.bench-change-size { border: 0; }
+.bench-change-size .dialog__title { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: normal; }
+.bench-change-size .dialog__description { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-muted); }
+.bench-change-size__form { gap: 12px; }
+/* Line boxes as the mock's: 18px captions, 20px segment buttons, and the notice carries the browser's own paragraph margin. */
+.bench-change-size .dialog__description, .bench-change-size__modes legend { line-height: 18px; }
+.bench-change-size .bench-hseg button { line-height: 20px; }
+.bench-change-size .bench-kiosk { margin: 13px 0; }
+.bench-change-size__control { font: 500 15px var(--font-mono); }
+.bench-change-size .form-field { gap: 4px; }
+.bench-change-size .form-field input.control, .bench-change-size .bench-change-size__control { height: 38px; min-height: 0; font: 500 15px var(--font-mono); padding: 0 10px; border-radius: var(--radius-control-lg); }
+.bench-change-size__modes legend { line-height: 1.45; font-size: 12.5px; font-weight: 400; color: var(--text-muted); }
+/* The mockup's fieldset keeps the browser's own frame around the mode switch; matched on purpose (1:1 audit). */
+.bench-change-size__modes { display: block; min-width: 0; margin: 0 2px; padding: 5.6px 13px 10px; border: 1px solid var(--border-default); }
+.bench-change-size__modes legend { width: auto; margin: 0; padding: 0 2px; }
+.bench-change-size__modes .bench-hseg { max-width: 100%; }
+.bench-change-size__modes .bench-hseg button { min-width: 0; }
+.bench-change-size .bench-hseg button[aria-checked='true'] { background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--elev-1); }
+.bench-change-size .bench-hseg button { min-height: 0; height: 30px; line-height: 1.5; gap: 0; }
+.bench-sizes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.bench-size { position: relative; display: grid; justify-content: start; gap: 4px; justify-items: start; align-content: start; height: auto; min-height: 0; padding: 12px; border-radius: var(--radius-callout); border: 0; background: var(--bg-surface-muted); box-shadow: none; color: var(--text-primary); text-align: left; cursor: pointer; }
+.bench-size b { font: 600 22px var(--font-mono); }
+.bench-size small { font-size: 12px; color: var(--text-muted); }
+.bench-size em { position: absolute; top: 10px; right: 10px; font-style: normal; font-size: 11px; color: var(--text-muted); }
+.bench-size.is-on { background: var(--ink); color: var(--on-ink); }
+.bench-size.is-on small, .bench-size.is-on em { color: color-mix(in oklab, var(--on-ink) 75%, transparent); }
+.bench-dims { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.bench-kiosk { display: flex; gap: 10px; margin: 0; padding: 12px; border-radius: var(--radius-callout); background: var(--bg-surface-muted); font-size: 13px; font-weight: 400; line-height: 1.5; }
+.bench-kiosk svg { flex: none; margin-top: 2px; }
+.dialog__overlay.bench-change-size__overlay { background: rgb(10 12 18 / 0.4); backdrop-filter: none; }
+
+/* A closed box shows its papers in the stage; the mock has no box list under it. The panel stays mounted: it owns Change size. */
+.bench-inline-box.is-closed { display: none; }
+
+/* Skeleton for the documents block while a parcel opens: two cards at the height the real ones will take. */
+.bench-skcards { display: grid; gap: 10px; width: 100%; }
+.bench-skcard { display: grid; gap: 11px; padding: 14px 16px; border-radius: var(--radius-callout); background: var(--bg-surface); box-shadow: var(--elev-1); justify-items: start; }
+.bench-skcard__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: 24px; }
+.bench-sk--t { width: 96px; height: 16px; } .bench-sk--chip2 { width: 92px; height: 22px; border-radius: var(--radius-pill); }
+.bench-sk--m1 { width: 88%; height: 12px; } .bench-sk--s1 { width: 70%; height: 16px; }
+.bench-sk--m2 { width: 94%; height: 12px; } .bench-sk--m3 { width: 52%; height: 12px; }
+.bench-skel .bench-box-progress i { background: color-mix(in oklab, var(--text-primary) 7%, transparent); }
+
+/* ── v8 refinement (#4340) ─────────────────────────────────────────────────
+ * The pack bench v7 mockup's `look-v8` layer (pack-v8.css), ported 1:1 and
+ * unscoped from any toggle: v8 is the only look of the four surfaces it covers.
+ * `.look-v8` became each surface's own root, so every rule keeps the mockup's
+ * specificity: the bench (`.shell--bench`), the order's shipping tab
+ * (`.order-detail__tab--bare`), packing rules (`.packing-rules`) and automations
+ * (`.auto-page`). Dialogs and the composer render in a portal, outside those
+ * roots, so they are named by their own class. Mockup class -> app class:
+ * `b6-x`/`b7-x` -> `bench-x`, `b8-x` -> `auto-x`, `b7-rule*`/`b7-opt*` ->
+ * `packing-*`, `b7-pcard`/`b7-ship__card` -> `status-card--panel`/`--compact`,
+ * `b7-facts` -> `fact-list`, `b7-callout` -> `callout`. */
+
+/* the elevations, re-layered: a hairline ring plus two soft offset layers, never a hard border.
+   On the bench this layer covers the page under the bar, never the bar: the top bar is the app's own. */
+:is(.shell--bench > .shell-main > .shell-content, .order-detail__tab--bare, .packing-rules, .auto-page, .side-panel.auto-composer, .dialog__content.auto-confirm, .dialog__content.bench-change-size) {
+  --elev-1: var(--elev-soft-1);
+  --elev-2: var(--elev-soft-2);
+  --elev-3: var(--elev-soft-3);
+  --shadow-sm: var(--elev-soft-2);
+  --bg-selected: var(--bg-selected-warm);
+  --text-muted: var(--text-quiet);
+}
+
+/* browser surfaces */
+:is(.shell--bench > .shell-main > .shell-content, .order-detail__tab--bare, .packing-rules, .auto-page) ::selection { background: color-mix(in oklab, var(--accent-primary) 22%, transparent); }
+:is(.shell--bench > .shell-main > .shell-content, .order-detail__tab--bare, .packing-rules, .auto-page, .side-panel.auto-composer) :is(input, textarea) { caret-color: var(--accent-primary); }
+:is(.shell--bench > .shell-main > .shell-content, .order-detail__tab--bare, .packing-rules, .auto-page, .side-panel.auto-composer, .dialog__content.auto-confirm, .dialog__content.bench-change-size) :focus-visible { outline: 2px solid var(--accent-primary) !important; outline-offset: 2px; transition: none !important; }
+:is(.shell--bench > .shell-main > .shell-content, .order-detail__tab--bare, .packing-rules, .auto-page) :is(code, kbd, time, .bench-line__q, .bench-box__count) { font-variant-numeric: tabular-nums; }
+:is(.shell--bench > .shell-main > .shell-content, .order-detail__tab--bare, .packing-rules, .auto-page, .side-panel.auto-composer) :is(select, input, textarea):disabled { background-color: var(--bg-surface-muted) !important; color: var(--text-muted) !important; cursor: not-allowed; opacity: 1; }
+
+/* type: a calmer scale, weight steps instead of colour shouting */
+.shell--bench .bench-station:not(.bench-station--phone) .bench-now__name { font-size: 32px; line-height: 1.1; letter-spacing: -0.02em; }
+.shell--bench .bench-now__meta { color: var(--text-muted); }
+.shell--bench .bench-fine, .auto-page .auto-fine { color: var(--text-muted); }
+.packing-rules .packing-rules__head h1, .auto-page .auto-page__head h1 { font-size: 30px; line-height: 1.15; letter-spacing: -0.02em; font-weight: 650; text-wrap: balance; }
+.packing-rules .packing-rules__head p, .auto-page .auto-page__head p { color: var(--text-muted); }
+.shell--bench :is(.bench-block, .bench-nobox, .bench-closed) h2 { letter-spacing: -0.02em; text-wrap: balance; }
+
+/* labels and badges in the body face, sentence case, never tracked capitals */
+.shell--bench .bench-qlabel { font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text-secondary); }
+.shell--bench .bench-qgroup, .auto-page .auto-rule__k, :is(.shell--bench, .order-detail__tab--bare) .provider-details__from { text-transform: none !important; letter-spacing: 0 !important; font-family: var(--font-sans) !important; }
+.shell--bench .bench-qgroup { font-size: 12px !important; font-weight: 600 !important; color: var(--text-muted) !important; }
+.side-panel.auto-composer .auto-sent__k { text-transform: none !important; letter-spacing: 0 !important; font-family: var(--font-sans) !important; font-size: 13px !important; color: var(--text-primary) !important; }
+:is(.shell--bench, .order-detail__tab--bare) .status-card__badge, :is(.auto-page, .side-panel.auto-composer) .auto-badge { height: 22px; padding: 0 8px; gap: 4px; border-radius: var(--radius-pill); font: 600 12px/1 var(--font-sans); letter-spacing: 0; text-transform: none; }
+:is(.shell--bench, .order-detail__tab--bare) .status-card__badge::first-letter, :is(.auto-page, .side-panel.auto-composer) .auto-badge::first-letter { text-transform: uppercase; }
+:is(.shell--bench, .order-detail__tab--bare) .status-card__badge i, :is(.auto-page, .side-panel.auto-composer) .auto-badge i { width: 6px; height: 6px; }
+
+/* controls */
+.shell--bench .bench-btn, :is(.shell--bench, .order-detail__tab--bare) .card-actions__btn, :is(.auto-page, .side-panel.auto-composer) .button.auto-btn, .packing-rules .packing-rules__quiet-button, .dialog__content.auto-confirm .auto-confirm__foot .button {
+  border-radius: var(--radius-surface) !important;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), box-shadow 140ms var(--ease-out), transform 140ms var(--ease-out) !important;
+}
+.shell--bench .bench-btn--primary, :is(.shell--bench, .order-detail__tab--bare) .card-actions__btn--primary, :is(.auto-page, .side-panel.auto-composer) .button.auto-btn--primary { box-shadow: 0 1px 2px var(--shadow-tint-2), inset 0 1px 0 var(--highlight-top) !important; }
+.shell--bench .bench-btn--primary:hover:not(:disabled), :is(.shell--bench, .order-detail__tab--bare) .card-actions__btn--primary:hover:not(:disabled), :is(.auto-page, .side-panel.auto-composer) .button.auto-btn--primary:hover:not(:disabled) { box-shadow: 0 2px 8px -2px color-mix(in oklab, var(--accent-primary) 45%, transparent) !important; }
+.shell--bench .bench-btn:active:not(:disabled), :is(.shell--bench, .order-detail__tab--bare) .card-actions__btn:active:not(:disabled), :is(.auto-page, .side-panel.auto-composer) .button.auto-btn:active:not(:disabled), .packing-rules .packing-rules__quiet-button:active:not(:disabled), .dialog__content.auto-confirm .auto-confirm__foot .button:active:not(:disabled) { transform: translateY(1px); }
+.shell--bench .bench-btn--quiet, :is(.shell--bench, .order-detail__tab--bare) .card-actions__btn--quiet, :is(.auto-page, .side-panel.auto-composer) .button.auto-btn--quiet, .packing-rules .packing-rules__quiet-button { box-shadow: var(--elev-1) !important; }
+.shell--bench :is(.bench-link, .bench-icon-btn):hover, :is(.auto-page, .side-panel.auto-composer) :is(.button.auto-link, .button.auto-icon-btn):hover, .packing-rules .packing-rules__link:hover { background: var(--bg-hover-soft) !important; }
+.shell--bench .bench-kbd { border-radius: var(--radius-kbd); }
+
+/* the bench: three objects on a quiet table, more air between them */
+.shell--bench .bench-columns { gap: 16px; padding: 16px; }
+.shell--bench .bench-float { border: 0; border-radius: var(--radius-2xl); box-shadow: var(--elev-2); }
+.shell--bench :is(.bench-queue__head, .bench-box__head) { align-items: center; }
+
+/* queue: selection is a calm warm fill with a ring, never a bar down one side */
+.shell--bench .bench-qr { border-radius: var(--radius-surface); }
+.shell--bench .bench-qr:hover { background: var(--bg-hover-soft); }
+.shell--bench .bench-qr.is-open { background: var(--bg-selected-warm); box-shadow: inset 0 0 0 1px var(--border-selected-warm); }
+.shell--bench .bench-qr__bar { display: none; }
+.shell--bench .bench-qtabs { gap: 20px; }
+.shell--bench :is(.bench-qsearch, .bench-pf__btn) { border-radius: var(--radius-surface) !important; }
+
+/* the open item */
+.shell--bench .bench-tiles__row .bench-tile { border-radius: var(--radius-callout); }
+.shell--bench .bench-tiles__row .bench-tile.next { box-shadow: inset 0 0 0 2px var(--accent-primary), 0 0 0 4px color-mix(in oklab, var(--accent-primary) 16%, transparent), 0 3px 0 var(--border-default); }
+.shell--bench .bench-station:not(.bench-station--phone) .bench-tiles__n b { font-size: 34px; letter-spacing: -0.02em; }
+.shell--bench .bench-codebox { border-radius: var(--radius-surface) !important; }
+.shell--bench .bench-plinth { border-radius: var(--radius-panel); }
+
+/* the box: rows sit in their own rhythm, the active one is a warm fill and a ring */
+.shell--bench .bench-station:not(.bench-station--phone) .bench-box { gap: 16px; padding: 20px; }
+.shell--bench .bench-box__count b { font-size: 18px; }
+
+/* Compact density on the bench (the profile's density setting, the #775 switch the data tables read).
+   Tighter queue rows, box lines and gaps between the station's sections; comfortable is the rules above.
+   Every row keeps the bench's unconditional 44 px touch floor. */
+html[data-density='compact'] .shell--bench .bench-station .bench-columns { gap: var(--space-3); padding: var(--space-3); }
+html[data-density='compact'] .shell--bench .bench-station .bench-qr { height: 66px; padding: 5px var(--space-2); column-gap: 10px; grid-template-columns: 28px minmax(0, 1fr) auto; }
+html[data-density='compact'] .shell--bench .bench-station :is(.bench-qr__thumb, .bench-qr__plinth) { width: 28px; height: 28px; }
+html[data-density='compact'] .shell--bench .bench-station .bench-qr__body { gap: 0; }
+html[data-density='compact'] .shell--bench .bench-station .bench-qr__3 { margin-top: 0; }
+html[data-density='compact'] .shell--bench .bench-station:not(.bench-station--phone) .bench-box { gap: 10px; padding: 14px; }
+html[data-density='compact'] .shell--bench .bench-station .bench-box ul { gap: 0; }
+html[data-density='compact'] .shell--bench .bench-station:not(.bench-station--phone) .bench-line { grid-template-columns: 32px minmax(0, 1fr) 44px minmax(40px, auto); padding: 2px 6px; min-height: 44px; }
+/* BenchPhoto sizes itself inline (its size is a prop), so only !important reaches it. */
+html[data-density='compact'] .shell--bench .bench-station:not(.bench-station--phone) .bench-line .bench-plinth { width: 32px !important; height: 32px !important; }
+html[data-density='compact'] .shell--bench .bench-station:not(.bench-station--phone) .bench-sys { gap: 6px; padding-top: var(--space-3); }
+html[data-density='compact'] .shell--bench .bench-station :is(.bench-stage, .bench-closed) { gap: var(--space-3); }
+html[data-density='compact'] .shell--bench .bench-station .bench-closed__hero { gap: var(--space-4); }
+@media (hover: none), (pointer: coarse) {
+  html[data-density='compact'] .shell--bench .bench-station .bench-qr { height: 72px; }
+}
+.shell--bench .bench-box-progress { gap: 4px; }
+.shell--bench .bench-box-progress i { height: 6px; border-radius: var(--radius-pill); }
+.shell--bench .bench-box-progress:not(:has(i:not(.on))) i { background: var(--status-success); }
+.shell--bench .bench-line { border-radius: var(--radius-surface); }
+.shell--bench .bench-station:not(.bench-station--phone) .bench-line + .bench-line { margin-top: 2px; }
+.shell--bench .bench-line.is-act { background: var(--bg-selected-warm); box-shadow: inset 0 0 0 1px var(--border-selected-warm); }
+.shell--bench .bench-line.is-act::before { content: none; }
+.shell--bench .bench-station:not(.bench-station--phone) .bench-box .bench-sys { padding-top: 20px; margin-top: 4px; }
+:is(.shell--bench, .order-detail__tab--bare) .status-card--compact { border-radius: var(--radius-panel); box-shadow: var(--elev-1); }
+
+/* stage states: the state line sits under its heading as a soft plate */
+.shell--bench .bench-block > .bench-block__ic { order: 0; }
+.shell--bench .bench-block > h2 { order: 1; }
+.shell--bench .bench-block > .bench-eyebrow { order: 2; }
+.shell--bench .bench-block > :not(.bench-block__ic):not(h2):not(.bench-eyebrow) { order: 3; }
+.shell--bench :is(.bench-closed__hero > div:has(> .bench-eyebrow), .bench-pick, .bench-empty), .auto-page .auto-page__head > div:has(> .auto-mode) { display: flex; flex-direction: column; align-items: flex-start; }
+.shell--bench :is(.bench-closed__hero > div, .bench-pick, .bench-empty) > :is(h1, h2), .auto-page .auto-page__head > div > :is(h1, h2) { order: 1; }
+.shell--bench :is(.bench-closed__hero > div, .bench-pick, .bench-empty) > .bench-eyebrow, .auto-page .auto-page__head > div > .auto-mode { order: 2; }
+.shell--bench :is(.bench-closed__hero > div, .bench-pick, .bench-empty) > :not(h1):not(h2):not(.bench-eyebrow), .auto-page .auto-page__head > div > :not(h1):not(h2):not(.auto-mode) { order: 3; }
+.shell--bench .bench-eyebrow, .auto-page .auto-mode { margin: 8px 0 8px !important; padding: 4px 12px; border-radius: var(--radius-pill); background: color-mix(in oklab, var(--text-primary) 6%, transparent); color: var(--text-secondary) !important; }
+.shell--bench .bench-eyebrow--ok { background: var(--status-success-soft); color: var(--status-success-fg) !important; }
+.shell--bench :is(.bench-block, .bench-nobox) { gap: 16px; }
+.shell--bench .bench-block__ic { box-shadow: 0 0 0 6px color-mix(in oklab, var(--ink) 6%, transparent); }
+
+/* plates and callouts: soft tint, no hard inner borders */
+:is(.shell--bench, .order-detail__tab--bare) .callout, :is(.auto-page, .side-panel.auto-composer) :is(.auto-note, .auto-order-note), .packing-rules :is(.packing-rules__locknote, .packing-rule__note) { border-radius: var(--radius-callout) !important; box-shadow: none !important; }
+.shell--bench :is(.bench-banner, .bench-answer), .auto-page .auto-attn { border-radius: var(--radius-callout) !important; }
+
+/* pages: the same floating white boxes, more air, fewer borders */
+.packing-rules.packing-rules, .auto-page.auto-page { gap: 32px; }
+:is(.shell--bench, .order-detail__tab--bare) .status-card--panel, .packing-rules :is(.packing-rule, .packing-rules__aside), :is(.auto-page, .side-panel.auto-composer) :is(.auto-rule, .auto-page__aside, .auto-runs, .auto-dry) {
+  border: 0 !important; border-radius: var(--radius-panel) !important; box-shadow: var(--elev-2) !important;
+}
+:is(.shell--bench, .order-detail__tab--bare) .status-card--panel { gap: 16px; padding: 20px 24px; }
+.packing-rules .packing-rule { gap: 24px; padding: 24px; }
+.auto-page .auto-rule { padding: 16px 20px; }
+:is(.shell--bench, .order-detail__tab--bare) .fact-list > div { padding: 12px 0; }
+:is(.shell--bench, .order-detail__tab--bare) .fact-list dt { color: var(--text-muted); }
+
+/* packing rules: options are calm cards; the chosen one is a warm fill and a ring */
+.packing-rules .packing-opt { border: 0 !important; border-radius: var(--radius-callout) !important; box-shadow: var(--elev-1); transition: box-shadow 140ms var(--ease-out), background-color 140ms var(--ease-out); }
+.packing-rules .packing-opt:hover { box-shadow: var(--elev-2); }
+.packing-rules .packing-opt.is-on { background: var(--bg-selected-warm) !important; box-shadow: inset 0 0 0 1.5px var(--accent-primary); }
+
+/* automations */
+.auto-page .auto-group__head { margin-bottom: 12px; }
+.auto-page .auto-group + .auto-group { margin-top: 8px; }
+.side-panel.auto-composer:is(.side-panel--floating, .side-panel--modal), .dialog__content.auto-confirm.auto-confirm, .dialog__content.bench-change-size.bench-change-size, .shell--bench :is(.bench-dialog, .bench-set, .bench-confirm-box) { border-radius: var(--radius-2xl) !important; box-shadow: var(--elev-soft-3) !important; }
+:is(.auto-page, .side-panel.auto-composer) :is(.auto-chain__s, .auto-seed, .auto-soon) { border-radius: var(--radius-control) !important; }
+@media (max-width: 720px) {
+  .auto-page :is(.auto-run, .auto-runs--compact .auto-run) { grid-template-columns: minmax(0, 1fr) !important; gap: 8px; }
+  .auto-page .auto-run__acts { justify-items: start; grid-auto-flow: column; justify-content: start; }
+}
+
+/* motion: one moment, a unit lands in the box */
+@keyframes bench-land { from { transform: translateY(-3px) scale(0.92); } to { transform: translateY(2px) scale(1); } }
+.shell--bench .bench-tiles__row .bench-tile.on { animation: bench-land 220ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  .shell--bench .bench-tiles__row .bench-tile.on { animation: none; }
+  .shell--bench .bench-btn, :is(.shell--bench, .order-detail__tab--bare) .card-actions__btn, :is(.auto-page, .side-panel.auto-composer) .button.auto-btn, .packing-rules :is(.packing-rules__quiet-button, .packing-opt), .dialog__content.auto-confirm .auto-confirm__foot .button { transition: none !important; }
+}

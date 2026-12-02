@@ -20,6 +20,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readAppStylesheet } from '../../test/read-app-stylesheet';
 
 const WEB_SRC = join(__dirname, '..', '..');
 const PREFIX = 'fulfilment-work-detail';
@@ -54,7 +55,7 @@ function detailClassNames(source: string): string[] {
 }
 
 function readCss(): string {
-  return readFileSync(join(WEB_SRC, 'index.css'), 'utf8');
+  return readAppStylesheet();
 }
 
 /** A commented-out rule is the exact vector a naive regex matches. */

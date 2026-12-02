@@ -1,0 +1,910 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Order detail redesign (#924)
+   Operator cockpit: derived health header + strip, failure banner, pricing,
+   delivery rail, audit timeline. Tokens-only; mobile-first (768 / 1024).
+   ───────────────────────────────────────────────────────────────────────── */
+
+/* Header */
+.order-header {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+}
+.order-header__top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.order-header__title {
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  color: var(--text-primary);
+}
+
+/* One-line order-contents summary */
+.order-header__summary-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+.order-header__summary-sep {
+  color: var(--text-disabled);
+}
+/*
+ * #2310 — the one-line "what is this order waiting on" note under the header
+ * badges. Detail only: the list row has no room for a sentence and already
+ * carries five badge vocabularies.
+ */
+.order-header__phase-note {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+/* Wraps a channel-reported phase badge with its attribution (title + SR text). */
+.order-phase-badge {
+  display: inline-flex;
+  align-items: center;
+}
+.order-product-link {
+  color: var(--text-primary);
+  text-decoration: none;
+  font-weight: 500;
+  border-bottom: 1px solid var(--border-default);
+  transition: color var(--duration-fast) var(--ease-out);
+}
+.order-product-link:hover,
+.order-product-link:focus-visible {
+  color: var(--accent-primary);
+  border-bottom-color: var(--accent-primary);
+}
+.order-product-link--plain {
+  border-bottom: none;
+  cursor: default;
+}
+
+/* Derived health strip */
+.order-health {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+@media (min-width: 768px) {
+  .order-health {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.order-health__cell {
+  position: relative;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  padding: var(--space-3) var(--space-4);
+  box-shadow: var(--shadow-xs);
+}
+.order-health__cell--alarm::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  border-radius: var(--radius-inner) 0 0 var(--radius-inner);
+  background: var(--status-error);
+}
+.order-health__k {
+  font-size: 0.6875rem;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.order-health__v {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin-top: 4px;
+  letter-spacing: var(--tracking-tight);
+  color: var(--text-primary);
+}
+.order-health__v--alarm {
+  color: var(--status-error-fg);
+}
+.order-health__hint {
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* Pricing & tax */
+.order-pricing {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-xs);
+  overflow: hidden;
+}
+.order-pricing__summary {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+.order-pricing__treatment {
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: var(--font-sans);
+}
+.order-pricing__note {
+  display: block;
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-surface-muted);
+  border-top: 1px solid var(--border-subtle);
+}
+.order-pricing__note b {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* Detail grid: summary/sync (left) + delivery/shipment/customer (right) */
+.order-detail__primary-grid--split {
+  display: grid;
+  gap: var(--space-5);
+}
+@media (min-width: 1024px) {
+  .order-detail__primary-grid--split {
+    grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
+    align-items: start;
+  }
+}
+.order-detail__stack {
+  display: grid;
+  /* `minmax(0, …)`, not the implicit `auto`: one wide panel (a line-items
+     table, a long carrier name) otherwise floors the track at its min-content
+     and pushes every section in the stack past the page gutter on a phone. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-content: start;
+}
+@media (max-width: 767.98px) {
+  .order-detail__primary-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Failure banner rows */
+.order-detail__failed-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+}
+.order-detail__failed-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.order-detail__failed-raw {
+  font-size: 0.6875rem;
+  color: var(--text-link);
+  text-decoration: none;
+}
+.order-detail__failed-raw:hover,
+.order-detail__failed-raw:focus-visible {
+  text-decoration: underline;
+}
+
+/* Sync status compact rows */
+.order-sync-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.order-sync-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+.order-sync-row__ext {
+  margin-left: auto;
+  font-size: 0.75rem;
+}
+.order-sync-list__note {
+  margin: var(--space-2) 0 0;
+  font-size: 0.6875rem;
+  line-height: 1.5;
+}
+
+/* ── Order payment panel (#3963) ──
+   One headline, a quiet progress line, one word per shop. The status words use
+   a dot plus text, so colour is never the only signal. */
+.order-payment-panel { display: grid; gap: var(--space-3); }
+.order-payment-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+}
+.order-payment-panel__lead { display: grid; gap: 2px; min-width: 0; }
+.order-payment-panel__headline {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.2;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.order-payment-panel__headline--ok { color: var(--status-success-fg); }
+.order-payment-panel__headline--warn { color: var(--status-warning-fg); }
+.order-payment-panel__meta { margin: 0; font-size: 0.8125rem; color: var(--text-secondary); }
+.order-payment-panel__progress { display: grid; gap: 6px; min-width: 180px; }
+.order-payment-panel__progress-label { font-size: 0.75rem; color: var(--text-secondary); text-align: right; }
+.order-payment-panel__track {
+  display: block;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-muted);
+  overflow: hidden;
+}
+.order-payment-panel__fill { display: block; height: 100%; border-radius: inherit; background: var(--status-info-fg); }
+.order-payment-panel__fill--done { background: var(--status-success-fg); }
+.order-payment-panel__shops {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  border-top: 1px solid var(--border-subtle);
+}
+.order-payment-panel__shop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.order-payment-panel__state {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-3);
+}
+.order-payment-panel__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.order-payment-panel__dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.order-payment-panel__status--ok .order-payment-panel__dot { background: var(--status-success-fg); }
+.order-payment-panel__status--busy .order-payment-panel__dot {
+  background: var(--status-info-fg);
+  animation: order-payment-pulse 1.6s ease-in-out infinite;
+}
+.order-payment-panel__status--warn { color: var(--status-warning-fg); }
+.order-payment-panel__status--warn .order-payment-panel__dot { background: var(--status-warning-fg); }
+.order-payment-panel__status--muted { color: var(--text-secondary); }
+.order-payment-panel__status--muted .order-payment-panel__dot { box-shadow: inset 0 0 0 1.5px var(--text-muted); }
+.order-payment-panel__helper { font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; }
+.order-payment-panel__foot { margin: 0; font-size: 0.75rem; color: var(--text-muted); }
+.order-payment-panel__alert-actions { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
+@keyframes order-payment-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  .order-payment-panel__status--busy .order-payment-panel__dot { animation: none; }
+}
+@media (max-width: 560px) {
+  .order-payment-panel__shop { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  .order-payment-panel__state { justify-content: flex-start; }
+  .order-payment-panel__progress { min-width: 0; width: 100%; }
+  .order-payment-panel__progress-label { text-align: left; }
+}
+
+/* ── Payment not sent to shop: list marker + bulk bar (#3963) ── */
+.order-payment-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--status-warning-fg);
+}
+.order-payment-marker__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--status-warning-fg); flex: none; }
+.order-payment-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+  border: 1px solid var(--status-warning-border);
+  border-radius: var(--radius-control);
+  background: var(--status-warning-soft);
+  font-size: 0.8125rem;
+  color: var(--text-primary);
+}
+.order-payment-bulk__actions { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* ── "When the buyer pays later" connection setting (#3963) ── */
+.payment-writeback-section__options { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.payment-writeback-section__option {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  cursor: pointer;
+}
+.payment-writeback-section__option--on { border-color: var(--accent-primary); }
+.payment-writeback-section__option input { margin: 3px 0 0; accent-color: var(--accent-primary); }
+.payment-writeback-section__option:has(input:focus-visible) { box-shadow: var(--shadow-focus); }
+.payment-writeback-section__body { display: grid; gap: 4px; min-width: 0; }
+.payment-writeback-section__title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.payment-writeback-section__rec { font-size: 0.75rem; font-weight: 500; color: var(--status-success-fg); }
+.payment-writeback-section__hint { font-size: 0.8125rem; color: var(--text-secondary); }
+.payment-writeback-section__field {
+  display: grid;
+  gap: 4px;
+  margin-top: var(--space-2);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.payment-writeback-section__field .select { max-width: 320px; }
+.payment-writeback-section__facts {
+  margin: var(--space-3) 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+/* Delivery panel */
+.order-delivery__card {
+  display: grid;
+  gap: var(--space-3);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-xs);
+  padding: var(--space-4);
+}
+.order-delivery__addr {
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+.order-delivery__pickup {
+  display: grid;
+  gap: 2px;
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  padding: var(--space-2) var(--space-3);
+}
+.order-delivery__pickup-code {
+  font-size: 0.8125rem;
+}
+.order-delivery__pickup-caption {
+  font-size: 0.6875rem;
+}
+
+/* Activity: actor eyebrow + footer caption */
+.order-activity__by {
+  margin-left: var(--space-2);
+  font-size: 0.625rem;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.order-activity__caption {
+  margin: var(--space-3) 0 0;
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+}
+
+/* ── Shop publish (#1044) ──────────────────────────────────────────────
+   The wizard reuses existing primitives (dialog, button, form-field,
+   alert, status-badge, empty-state). New classes below cover the
+   segmented visibility toggle, the variant line / chips display, the
+   single-publish stepper, and the bulk-batch progress bar. */
+
+/* Segmented Draft / Published toggle */
+.segmented {
+  display: inline-flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  align-self: flex-start;
+}
+.segmented__opt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.segmented__opt:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+.segmented__opt--active {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+  font-weight: 600;
+}
+.segmented__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  display: inline-block;
+}
+.segmented__dot--draft {
+  background: var(--text-muted);
+}
+.segmented__dot--pub {
+  background: var(--status-success);
+}
+
+.shop-publish-hint {
+  font-size: 0.6875rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/* Single-mode variant line + bulk-mode variant chips (display-only) */
+.shop-publish-variant-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+  font-size: 0.8125rem;
+}
+.shop-publish-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.shop-publish-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  font-size: 0.75rem;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Removable chip variant — selection tray + configure-step summary (#1414) */
+.shop-publish-chip--removable {
+  gap: var(--space-1);
+  max-width: 220px;
+}
+.shop-publish-chip--removable span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shop-publish-chip--removable button {
+  flex: none;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.85rem;
+  line-height: 1;
+  padding: 0 0 0 var(--space-1);
+  border-radius: var(--radius-pill);
+}
+.shop-publish-chip--removable button:hover {
+  color: var(--status-error-fg);
+}
+
+/* Stock + price-override two-column row */
+.shop-publish-field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+@media (max-width: 480px) {
+  .shop-publish-field-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Price-override affix (currency prefix + input) */
+.shop-publish-affix {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  background: var(--bg-surface);
+}
+.shop-publish-affix__pre {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 0 var(--space-3);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  background: var(--bg-surface-muted);
+  border-right: 1px solid var(--border-subtle);
+}
+.shop-publish-affix__input {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.shop-publish-affix__input:focus-visible {
+  box-shadow: none;
+}
+
+.shop-publish-callout {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  background: var(--bg-surface-muted);
+  border: 1px dashed var(--border-default);
+  border-radius: var(--radius-control);
+  padding: var(--space-3);
+}
+
+/* ── Publish-to-shop dialog: width, truncation, tray, config table (#1414) ── */
+
+/* Wider than the 520px dialog default — enough room for the config table's
+ * 2-column Stock/Price fields without wrapping, and for real product names
+ * to have space to truncate gracefully instead of overflowing at 520px. */
+.dialog__content--publish {
+  width: min(680px, calc(94 * var(--ui-vw)));
+  max-height: min(calc(90 * var(--ui-vh)), 800px);
+}
+
+/* Product/variant name truncation in the search picker — names spilled past
+ * the dialog edge and pushed the SKU/EAN column off-canvas before this. */
+.shop-publish-picker {
+  display: grid;
+  gap: var(--space-2);
+}
+.shop-publish-picker__product-name,
+.shop-publish-picker__variant-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shop-publish-picker__code {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* Selection tray — accumulates checked variants across searches before
+ * "Continue" locks in single vs. bulk mode. */
+.shop-publish-tray {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border-top: 1px solid var(--border-subtle);
+  padding-top: var(--space-3);
+}
+.shop-publish-tray__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.75rem;
+}
+.shop-publish-tray__count {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.shop-publish-tray__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  max-height: 4.5rem;
+  overflow-y: auto;
+}
+.shop-publish-tray__empty-hint {
+  font-size: 0.75rem;
+  font-style: italic;
+  margin: 0;
+}
+
+/* Per-product configure table — stock/price are per-product (#1414), not one
+ * shared field for the whole batch. */
+.shop-publish-config-table {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  overflow: hidden;
+}
+.shop-publish-config-table__body {
+  max-height: 320px;
+  overflow-y: auto;
+}
+.shop-publish-config-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+.shop-publish-config-row + .shop-publish-config-row {
+  border-top: 1px solid var(--border-subtle);
+}
+.shop-publish-config-row__top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.shop-publish-config-row__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+}
+.shop-publish-config-row__remove {
+  flex: none;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.9rem;
+  line-height: 1;
+  padding: var(--space-1);
+  border-radius: var(--radius-control);
+}
+.shop-publish-config-row__remove:hover {
+  color: var(--status-error-fg);
+  background: var(--status-error-soft);
+}
+.shop-publish-config-row__fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+@media (max-width: 480px) {
+  .shop-publish-config-row__fields {
+    grid-template-columns: 1fr;
+  }
+}
+.shop-publish-config-table__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-shell);
+  border-top: 1px solid var(--border-subtle);
+}
+.shop-publish-config-table__foot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Review key-value list (also reused by the single tracker) */
+.shop-publish-kv {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  margin: 0;
+}
+.shop-publish-kv__row {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 0.8125rem;
+}
+.shop-publish-kv__row:last-child {
+  border-bottom: 0;
+}
+.shop-publish-kv__row dt {
+  color: var(--text-muted);
+  margin: 0;
+}
+.shop-publish-kv__row dd {
+  color: var(--text-primary);
+  margin: 0;
+  word-break: break-word;
+}
+
+/* Tracker shell */
+.shop-publish-tracker {
+  display: grid;
+  gap: var(--space-4);
+}
+.shop-publish-tracker__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.shop-publish-tracker__title {
+  font-weight: 600;
+  font-size: 0.9375rem;
+  color: var(--text-primary);
+}
+
+/* Single-publish vertical stepper */
+.shop-publish-stepper {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+.shop-publish-stepper__step {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  align-items: start;
+  gap: var(--space-3);
+  position: relative;
+  padding-bottom: var(--space-4);
+}
+.shop-publish-stepper__step:last-child {
+  padding-bottom: 0;
+}
+.shop-publish-stepper__step::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 16px;
+  bottom: 0;
+  width: 2px;
+  background: var(--border-subtle);
+}
+.shop-publish-stepper__step:last-child::before {
+  display: none;
+}
+.shop-publish-stepper__dot {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--border-strong);
+  background: var(--bg-surface);
+  margin-top: 2px;
+  z-index: 1;
+}
+.shop-publish-stepper__step--done .shop-publish-stepper__dot {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+.shop-publish-stepper__step--done::before {
+  background: var(--accent-primary);
+}
+.shop-publish-stepper__step--current .shop-publish-stepper__dot {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+.shop-publish-stepper__label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+/* Bulk-batch progress */
+.shop-publish-batch {
+  display: grid;
+  gap: var(--space-4);
+}
+.shop-publish-batch__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.shop-publish-batch__count {
+  font-size: 1.375rem;
+  font-weight: 600;
+  font-family: var(--font-mono);
+}
+.shop-publish-batch__legend {
+  display: flex;
+  gap: var(--space-4);
+  font-size: 0.75rem;
+}
+.shop-publish-batch__legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+}
+.shop-publish-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  display: inline-block;
+}
+.shop-publish-dot--ok {
+  background: var(--status-success);
+}
+.shop-publish-dot--fail {
+  background: var(--status-error);
+}
+.shop-publish-dot--run {
+  background: var(--text-disabled);
+}
+.shop-publish-progress {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-muted);
+  overflow: hidden;
+  display: flex;
+}
+.shop-publish-progress__ok {
+  background: var(--status-success);
+}
+.shop-publish-progress__fail {
+  background: var(--status-error);
+}
+.shop-publish-batch__rows {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+.shop-publish-batch__row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 0.8125rem;
+}
+.shop-publish-batch__row:last-child {
+  border-bottom: 0;
+}
+

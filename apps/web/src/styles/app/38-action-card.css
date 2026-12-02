@@ -1,0 +1,926 @@
+/* ── #3096 action card (the mockup's `.detail-actions`) ── */
+.fulfilment-work-detail__actions-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* A small label, not a section title — the mockup draws it 12 px muted and in
+   sentence case, above the buttons. */
+.fulfilment-work-detail__actions-label {
+  width: 100%;
+  margin-bottom: 2px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.fulfilment-work-detail__actions .fulfilment-task__actions {
+  padding-top: 0;
+}
+
+/* Touch: the 32 px action buttons grow to the 44 px target. */
+@media (pointer: coarse) {
+  .fulfilment-work-detail__actions .button,
+  .fulfilment-work-packer__controls .button {
+    min-height: 44px;
+  }
+}
+
+/* ── #3096 Packer card (from `assign-packing-work.html`'s lane head) ── */
+.fulfilment-work-packer__holder {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.fulfilment-work-packer__identity {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fulfilment-work-packer__name {
+  margin: 0;
+  font-size: 0.84375rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.fulfilment-work-packer__sub {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+}
+
+.fulfilment-work-packer__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.fulfilment-work-packer .alert {
+  margin-top: var(--space-3);
+}
+
+/* ── #3096 Payment card + rail states ── */
+.fulfilment-work-detail__payment-method {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: var(--space-3) 0 0;
+  font-size: 0.8125rem;
+}
+.fulfilment-work-detail__payment-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-3) 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.8125rem;
+}
+
+.fulfilment-work-detail__order-unavailable {
+  margin: 0 0 var(--space-3);
+  font-size: 0.875rem;
+}
+
+.fulfilment-work-detail__skeleton-line {
+  margin-top: var(--space-2);
+}
+
+/* ── #3102 vs-Orders explainer ── */
+
+/* Why this screen is not a duplicate of Orders. ALWAYS VISIBLE - there is no
+   collapsed variant of this block and no rule here may introduce one, because
+   the reader who needs it is the one who does not know they need it. One
+   stack, one outer margin: neither part carries a margin of its own, so the
+   gap between them and the distance to the hero are each set in one place. */
+.fulfilment-work-detail__vs-orders {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  /* The mockup's 20 px from the comparison to the hero (`.detail-hero`). */
+  margin-bottom: 1.25rem;
+  /* The mockup's own measure. Two sentences side by side are unreadable at a
+     full-width container, and this block is context rather than content. */
+  max-width: 78ch;
+}
+
+/* Two columns that REFLOW to one below 640px rather than truncating: each half
+   is a whole sentence about a different thing, so an ellipsis would hide
+   whichever happens to be second and leave the comparison half-made. */
+.fulfilment-work-detail__compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  /* The columns paint to the edge; the radius has to clip them. */
+  overflow: hidden;
+}
+
+.fulfilment-work-detail__compare-col {
+  /* The mockup's `.compare__col`: 14 x 16 px. */
+  padding: 0.875rem var(--space-4);
+  background: var(--bg-surface-muted);
+  border-right: 1px solid var(--border-default);
+}
+
+/* Positional, not semantic: the divider belongs BETWEEN the halves, so it is
+   the last column that drops it rather than the one that happens to be "this
+   task". Swapping the two would then still leave exactly one divider. */
+.fulfilment-work-detail__compare-col:last-child {
+  border-right: none;
+}
+
+/* The half the operator is actually on sits on the plain surface, so the pair
+   reads as "that one, then this one" with no second colour and no accent -
+   accent on this page marks attention, and attention here is the hold banners. */
+.fulfilment-work-detail__compare-col--this {
+  background: var(--bg-surface);
+}
+
+.fulfilment-work-detail__compare-label {
+  margin-bottom: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* `margin: 0` is load-bearing on a `dd`: the UA default indents it by 40px,
+   which would step the two sentences in from their own labels. */
+.fulfilment-work-detail__compare-text {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 599.98px) {
+  .fulfilment-work-detail__compare {
+    grid-template-columns: 1fr;
+  }
+
+  /* Stacked, the divider is the one between the rows. Nothing is hidden - the
+     column that was beside the first is now beneath it. */
+  .fulfilment-work-detail__compare-col {
+    border-right: none;
+    border-bottom: 1px solid var(--border-default);
+  }
+
+  .fulfilment-work-detail__compare-col:last-child {
+    border-bottom: none;
+  }
+}
+
+/* ── #3101 detail actions ── */
+/* `FulfillmentTaskActions` brings its own `.fulfilment-task__actions` flex
+   row, so this wrapper exists for the two things that row cannot carry:
+   `aria-busy` for the whole write surface of a one-task page, and a home for
+   the "nothing left" sentence when the server offers no action at all.
+   Flex-wrap so a long action set falls to a second line rather than
+   overflowing - there is nothing here worth truncating. */
+.fulfilment-work-detail__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Deliberately quiet: it reports an absence of work, not a problem. No
+   typography-scale token family exists in this stylesheet, so the size is a
+   literal - the shape `.fulfilment-work-detail__summary` above already
+   takes. */
+.fulfilment-work-detail__actions-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+/* ── end Fulfilment work detail (#3096) ── */
+
+/* ── Sales-document glyph + headline (#2535) ───────────────────────────
+   The kind is an entity axis, so the glyph inherits `currentColor` and takes
+   no tone of its own. On the headline, colour marks exceptions only: `done`
+   and `idle` stay plain ink, and every tinted state carries a second
+   non-colour signal (a tick, a live dot, or the state word itself). */
+
+.document-glyph {
+  flex: none;
+  color: inherit;
+}
+
+.document-headline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.document-headline__main {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  color: var(--text-primary);
+}
+
+.document-headline__main .document-glyph {
+  width: 20px;
+  height: 20px;
+}
+
+.document-headline__word {
+  min-width: 0;
+}
+
+.document-headline__sep {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.document-headline__main--idle {
+  color: var(--text-muted);
+}
+
+.document-headline__main--warning {
+  color: var(--status-warning-fg);
+}
+
+.document-headline__main--error {
+  color: var(--status-error-fg);
+}
+
+/* A finished or in-flight document is not an exception, so its glyph recedes
+   and the words stay in ordinary ink. */
+.document-headline__main--done .document-glyph,
+.document-headline__main--progress .document-glyph {
+  color: var(--text-muted);
+}
+
+.document-headline__tick {
+  flex: none;
+  color: var(--status-success);
+}
+
+.document-headline__live {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--status-info);
+  animation: document-headline-pulse 1.6s var(--ease-out) infinite;
+}
+
+@keyframes document-headline-pulse {
+  0% {
+    opacity: 0.95;
+  }
+  70% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0.95;
+  }
+}
+
+/* The dot's tint already says "in flight"; the animation is decorative. */
+@media (prefers-reduced-motion: reduce) {
+  .document-headline__live {
+    animation: none;
+  }
+}
+
+.document-headline__sub {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* ── Document lifecycle trail (#2536) ──────────────────────────────────
+   One step per persisted stage of an invoice. State is carried by the
+   marker's SHAPE as well as its tint, and each step announces its state in
+   words, so the trail survives without colour. */
+
+.document-lifecycle {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.document-lifecycle__step {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding-top: 20px;
+  text-align: center;
+}
+
+/* Review fix (#2536 regression): the connector used to run from THIS column's
+   own left edge to its own center (`left:0; right:50%`) — it never reached
+   the PREVIOUS step's marker at all, so on any two unequally-sized columns
+   the line visibly started partway through the row instead of connecting the
+   two circles. `left:-50%; width:100%` is the standard connected-track trick:
+   with equal `flex:1` columns, half of THIS column's width plus half of the
+   PREVIOUS column's width is exactly one full inter-marker span, so the line
+   now runs center-to-center regardless of how long either label is. */
+.document-lifecycle__step::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  top: 6px;
+  left: -50%;
+  width: 100%;
+  height: 2px;
+  background: var(--border-subtle);
+}
+
+.document-lifecycle__step:first-child::before {
+  content: none;
+}
+
+.document-lifecycle__step--done::before {
+  background: var(--status-success-border);
+}
+
+/* `left: 50%; transform: translateX(-50%)` centers regardless of the
+   marker's own width — the previous `calc(50% - 6px)` silently assumed a
+   fixed 12px box and drifted the moment that number and the width diverged.
+   Flex centering (not `inline-grid; place-items`) for the SVG child fixes
+   the "object in circle not centered" finding — a checkmark/cross SVG's
+   reported intrinsic size does not always agree with a grid track's sizing
+   pass, but always agrees with flex's content-box centering. */
+.document-lifecycle__marker {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-inverse);
+}
+
+.document-lifecycle__step--done .document-lifecycle__marker {
+  border-color: var(--status-success);
+  background: var(--status-success);
+}
+
+.document-lifecycle__step--error .document-lifecycle__marker {
+  border-color: var(--status-error);
+  background: var(--status-error);
+}
+
+.document-lifecycle__step--active .document-lifecycle__marker {
+  border-color: var(--status-info);
+  animation: document-lifecycle-pulse 1.6s var(--ease-out) infinite;
+}
+
+@keyframes document-lifecycle-pulse {
+  0% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* The marker's shape and the announced state word both survive without it. */
+@media (prefers-reduced-motion: reduce) {
+  .document-lifecycle__step--active .document-lifecycle__marker {
+    animation: none;
+  }
+}
+
+.document-lifecycle__label {
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.document-lifecycle__step--todo .document-lifecycle__label {
+  color: var(--text-muted);
+}
+
+.document-lifecycle__time {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+}
+
+/* Pack bench (#2413, W3b-1) -------------------------------------------------
+ *
+ * `bench-body--concealed` is load-bearing, not decoration. The bench body is
+ * deliberately never UNMOUNTED — that is how a lock and a handover leave the
+ * packer's half-verified parcel intact (stories A2/A3) — so on the locked
+ * state it has to be hidden instead. The locked screen must show "nothing
+ * about the order — no reference, no buyer, no address, nothing about what is
+ * in the box", because a shared floor terminal is routinely unattended.
+ *
+ * `visibility: hidden` rather than `display: none`: it removes the content
+ * from view and from the accessibility tree while leaving the subtree laid out,
+ * so the overlay does not reflow the page as it appears and disappears. The
+ * component pairs it with `aria-hidden` and `inert`.
+ */
+.bench-surface {
+  position: relative;
+}
+
+.bench-body--concealed {
+  visibility: hidden;
+}
+
+.bench-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  background: var(--bg-surface-elevated);
+}
+
+/* ── Pack bench — work list (#2416, W3b-3) ──────────────────────────────────
+ *
+ * Sized for a bench rather than a desk. The 44 px touch floor is unconditional
+ * — not behind a `pointer: coarse` media query, because a bench terminal is
+ * routinely a mouse-driven all-in-one and the guarantee is about gloved hands,
+ * not about the input device.
+ *
+ * It covers the SCAN PATH, which is what the mockup itself decided: its own
+ * `.hero-line__scan .btn, .rail__search + div .btn, .hero-line__scan input`
+ * rule raises the scan field, the hand-confirm, the undo and the take-next
+ * button to 44 px and leaves the rail's SEARCH and TABS at 36 px. Those two
+ * are navigation a packer uses between boxes rather than controls they hit
+ * with a full hand mid-pack, so the row-action and parcel-surface floors
+ * (asserted by `bench-parcel-targets.test.ts`) are the binding ones and the
+ * rail's own chrome follows the mockup.
+ *
+ * State is carried by TEXT and by SECTION (story B4). Everything below is an
+ * addition to that, never the carrier — `bench-work-row.test.tsx` asserts state
+ * from `textContent` alone, so removing all of this would leave the surface
+ * correct and merely plain.
+ */
+/* ── Two-pane bench shell (mockup-parity epic #3401) ─────────────────────
+ * `docs/plans/mockups/pack-bench-redesign.html`'s `.bench-grid`: a 340 px
+ * rail beside a 1fr panel. A packer reads what is next off the rail while
+ * their hands are in the current box, so the two are side by side and not
+ * one after the other — see `bench-page.tsx`'s own docblock. Collapses to
+ * one column below the mockup's own 900 px breakpoint. */
+/* `.bench-shell`, NOT `.bench-body` — the identity overlay already owns that
+   class for the subtree it conceals, and two elements carrying it nested one
+   inside the other applied the page gutter twice (48px instead of 24px). */
+
+
+
+
+
+
+/* Both panes carry the mockup's `.panel` chrome — a surface, a hairline and
+   a radius — so the rail reads as a column rather than as loose rows on the
+   canvas. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* The mockup accents the section a packer's own work is in, and tints the
+   hold section's label with the status hue it already uses on those rows. */
+
+
+
+
+
+
+
+
+
+
+/* ── Metric row (#3413, mockup-parity epic #3401) ────────────────────────── */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* The mockup's `.rail-row`: a compact card sized for a 340 px column, not
+   the four-column dashboard grid this was before #3401. State is still
+   carried by WORDS and by SECTION — every tint below is an addition. */
+
+
+
+
+
+
+/* Unassigned: available to anyone, and visually quieter than a row that is
+   already yours. The mockup's own `.rail-row--open` treatment. */
+
+
+
+
+/* The whole card is the target — see the component docblock. */
+/* Undoes the global `button, .button` rule near the top of this file, which
+   is what a bare `<button>` inherits here: it pins `height: 2rem` and paints
+   the accent background, so the card's own content overflowed a 32 px box and
+   the action strip below it landed on top of the meta line. */
+/* `grid-template-columns` is load-bearing, not decorative: with no explicit
+   track the browser auto-sizes the implicit single column to its widest
+   child's UNCONSTRAINED content width — the same "table-layout: auto"
+   behaviour grids fall back to — so a row whose reference had no wrap point
+   (no space or hyphen for the browser to break on) grew wider than the
+   340 px rail and got hard-clipped by `.bench-panel`'s `overflow: hidden`,
+   always from the right, i.e. the badge. `minmax(0, 1fr)` caps the track at
+   the rail's own width so every child is forced to size — and, where it
+   can't, shrink — within it instead. */
+
+
+/* The same global rule paints `button:hover` / `:active` solid accent with
+   white text. A bare `<button>` used as a LAYOUT surface has to opt out of
+   every one of those states, not just the resting one — a pointer left over
+   a clicked row turned the whole card orange. */
+
+
+
+
+
+
+
+
+
+
+
+
+/* `min-width: 0` overrides a grid item's default `auto` (content-based)
+   minimum — the same reason a flex item needs it — so this row can actually
+   shrink to the track width the rule above now caps it at, instead of
+   pushing that track wider. The badge (B4's one carrier of state, never
+   truncated) is pinned at its full size; the reference is the one that
+   gives, in the rule below. */
+
+
+
+
+
+
+/* ── Rail row: what is in the box (#3415) ────────────────────────────────
+   The row leads with the goods. A packer scanning this rail is choosing
+   which trolley to walk to, and the order reference they used to lead with
+   is a 36-character uuid on this data - the loudest thing on the row and
+   the one thing they cannot act on.
+   The list is capped server-side at three, so these rules size for three
+   and the overflow line carries the rest. */
+
+/* The badge's own line. `flex-start` so a badge never stretches to the rail
+   width - it is a chip, and a full-width chip reads as a banner. */
+
+
+
+
+
+
+/* The fallback line for a parcel whose every unit was cancelled. Muted,
+   because it is a statement about an absence rather than a product. */
+
+
+/* 28px, deliberately smaller than the parcel pane's own thumb: this is a
+   recognition cue in a scrolling list, not the picture a packer checks the
+   item against once the box is open. */
+
+
+
+
+/* Fixed base so every name starts at the same x, whatever the quantity. A
+   ragged left edge down a list of three is what made the old meta line hard
+   to scan. */
+
+
+/* Truncated, never wrapped, for the reason the reference was: a wrapping
+   name makes row height depend on the length of a product name, and a rail
+   of uneven rows cannot be scanned. The full name rides in `title`. */
+
+
+/* A line whose variant is not in the catalogue. Italic and muted so it reads
+   as a missing answer rather than as a product called that. */
+
+
+
+
+/* Tint and left rule follow the state the row already states in words. */
+
+
+
+
+
+
+/* Truncates rather than wrapping. Two things this fixes at once: it's what
+   gives room to the badge above (the reference is the one that gives, never
+   the status), and it keeps every row the same one-line height — a
+   hyphenated reference (a UUID) previously wrapped onto a second line at
+   this same width, wherever it happened to have a break point, which made
+   row height depend on the shape of the id rather than its content. A
+   reference is recognisable from its first characters, so truncating the
+   tail loses nothing a packer reads it for. */
+
+
+
+
+
+
+
+
+/* Small enough for a 340 px column, and still over the 44 px touch floor the
+   section header insists on — height comes from `min-height`, not from type.
+   Light, because the row itself is now the primary target. */
+/* Type is compact for a 340 px column; HEIGHT is not, and must not be. The
+   44 px floor below is unconditional and `bench-parcel-targets.test.ts` pins
+   it, so a row carrying an action is ~50 px taller than the mockup's. That
+   difference is invisible to the audience: both controls are write-gated, so
+   a PACKER sees a row of exactly the mockup's height and only an operator
+   sees the taller one. */
+
+
+/* Every remaining prose block in the rail is inset to the panel's own gutter;
+   at full width they ran past the column's border. */
+
+
+
+
+/* The 44 px floor, unconditional. See the section header. */
+
+
+/* #3341 — replaces the open control when the viewer may not claim this parcel. */
+
+
+.bench-work-empty {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  max-width: 42rem;
+  /* The same side gutter as the rail's search, take-next and tabs above it. */
+  padding: var(--space-6) var(--space-4);
+}
+
+.bench-work-empty__title {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
+}
+
+.bench-work-empty__body,
+.bench-work-empty__note {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+
+.bench-work-empty__note {
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+/* One column below the tablet breakpoint: the row's four columns cannot hold
+   their meaning at a narrow width, and reflowing keeps every part visible
+   rather than hiding the state column — which is the one part story B4 says
+   must never depend on anything but text and position. */
+
+
+/* ── Rail row (#3416, mockup-parity epic #3401) ──────────────────────────
+ * The lighter row used by the "waiting on carrier" and "packed today"
+ * sections — flex rather than `.bench-work-row`'s four-column grid, since
+ * neither row carries a deadline countdown or an actions column. */
+
+
+
+
+
+
+
+
+
+
+
+
+/* ── Pack bench — the open box (#2418 layout, #2421 story C4) ────────────────
+ *
+ * C4's conditions are glare, gloves, one hand occupied, and a bench-height
+ * screen. Three rules follow, and each is written unconditionally on purpose.
+ *
+ * 1. **The ≥44 px touch floor is NOT behind `@media (hover: none) and
+ *    (pointer: coarse)`.** That global rule near the top of this file keys on
+ *    POINTER TYPE, while the acceptance criterion and § 2.3 both frame the
+ *    guarantee in terms of WIDTH. A bench terminal is routinely a mouse-driven
+ *    all-in-one, so the pointer test would give it nothing — and neither a
+ *    768 px desktop window nor any component test would get a floor at all,
+ *    which makes the criterion a claim nothing proves. The same trap was
+ *    recorded for the returns custody forms (#2380). Do not "simplify" these
+ *    declarations into that media query.
+ *    `bench-parcel-targets.test.ts` fails the build if they move inside one.
+ *
+ * 2. **No state that matters is carried by colour.** Every tint below sits
+ *    beside a word the component already renders — the count, the state badge,
+ *    the in-flight marker. Deleting this entire block leaves the surface
+ *    correct and merely plain, which is the property `bench-parcel.test.tsx`
+ *    asserts from `textContent`.
+ *
+ * 3. **Motion is optional.** The one animation is the in-flight pulse, and it
+ *    is suppressed under `prefers-reduced-motion` — where the marker's own
+ *    words remain, so nothing is lost.
+ */
+.bench-parcel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background: transparent;
+}
+
+/* ── The hero scan card (mockup-parity epic #3401) ───────────────────────
+ * The mockup's `.hero-line`: the ONE item the box is waiting for next,
+ * lifted out of the list and given the width of the pane, with the visible
+ * scan field on it. Before #3401 this surface had no scan field at all —
+ * the listener was on the document, so a bench with a keyboard-wedge reader
+ * looked like a screen with nothing to type into. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* The mockup's own breakpoint for both. */
+@media (max-width: 599.98px) {
+  .bench-documents__cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── The progress bar (mockup-parity epic #3401) ─────────────────────────
+ * The mockup's `.progress-block`. The bar is an ADDITION to the count
+ * beside it — deleting this block leaves "3 of 6 units scanned" on screen
+ * and the surface correct. */
+
+
+
+
+/* The mockup's `.order-head__field dt`: a mono-caps term over its value.
+   Deliberately NOT `.eyebrow`, which is 12 px bold accent — six accent
+   headings across one strip made the head shout and pushed it onto a second
+   row, which is what buried the hero below the fold. */
+.bench-parcel__field-label {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* `.order-head__field dd`. One size for every value on the strip. */
+
+
+/* #3418 (epic #3401) — pushes the status pill and the back control to the
+   row's trailing edge, matching the mockup's `.order-head__spacer`. */
+
+
+/* ── Notes from the office (D12, G03-6) ──────────────────────────────────
+ * The mockup's `.alert--info.bench-office-note`: the box itself is the Alert
+ * primitive's, unchanged. Notes stack at the mockup's `--space-3` and wrap
+ * freely, so a long note never forces horizontal scroll on a phone. */
+.bench-office-note {
+  margin: 0;
+}
+
+.bench-office-note__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.bench-office-note__body {
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.bench-office-note__meta {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+

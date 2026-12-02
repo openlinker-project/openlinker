@@ -1,0 +1,729 @@
+/* ══ THE COMPACT BENCH (mobile-first rebuild, epic #3401) ═══════════════════
+ *
+ * A phone or tablet bench is REBUILT around the bottom of the screen, not the
+ * desktop bench narrowed. A packer here holds a box in one hand, so every
+ * control is sticky furniture in thumb reach and the reading matter scrolls
+ * above it. `use-bench-layout.ts` decides which tree renders; this block
+ * styles the pieces that only exist in the compact one.
+ *
+ * The 44 px touch floor is at its most load-bearing here, and every control
+ * below clears it unconditionally.
+ */
+
+
+
+
+/* ── The bottom bar: count, camera, undo (#4362, as the mockup) ────────── */
+.bench-dock { position: sticky; bottom: 0; z-index: 15; flex: none; min-width: 0; display: flex; align-items: center; gap: 8px; margin: auto 0 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--bg-surface); box-shadow: 0 -1px 0 var(--border-subtle), 0 -8px 24px rgb(15 18 26 / 0.06); }
+.bench-dock__box { display: grid; justify-items: center; align-content: center; min-width: 56px; height: 52px; padding: 0 8px; border: 0; border-radius: var(--radius-callout); background: var(--bg-surface-muted); box-shadow: none; color: var(--text-primary); }
+.bench-dock__box b { font: 600 16px var(--font-mono); }
+.bench-dock__box small { font-size: 11px; color: var(--text-muted); }
+.bench-dock__sp { flex: 1 1 0; }
+.bench-dock__camera {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 52px;
+  border-radius: var(--radius-panel);
+  border: none;
+  background: var(--ink);
+  color: var(--on-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: normal;
+}
+
+.bench-dock__camera:hover,
+.bench-dock__camera:active {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.bench-dock__camera[disabled] {
+  opacity: 0.5;
+}
+
+
+/* ── The camera sheet (#4362, as the mockup: a dark sheet under the top bar, a lit frame, a
+   light bar with the one way out) ───────────────────────────────────── */
+.bench-camera {
+  position: fixed;
+  inset: 48px 0 0;
+  z-index: 30;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  background: #0b0d12;
+}
+
+.bench-camera__view {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 16px;
+  min-height: 0;
+  color: #fff;
+}
+
+/* The live picture fills the view; the frame below only dims what is outside it. */
+.bench-camera__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.bench-camera__frame {
+  position: relative;
+  width: 240px;
+  height: 140px;
+  border-radius: var(--radius-panel);
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.85), 0 0 0 999px rgb(0 0 0 / 0.35);
+}
+
+.bench-camera__frame.is-torch {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 999px rgb(255 255 255 / 0.2);
+}
+
+.bench-camera__frame::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 50%;
+  height: 2px;
+  background: var(--status-error);
+  animation: bench-camera-scanline 1.6s ease-in-out infinite;
+}
+
+@keyframes bench-camera-scanline {
+  50% {
+    transform: translateY(-40px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bench-camera__frame::after {
+    animation: none;
+  }
+}
+
+.bench-camera__aim,
+.bench-camera__err {
+  position: relative;
+  margin: 0;
+  font-size: 14px;
+  opacity: 0.85;
+}
+
+.bench-camera__err {
+  max-width: 280px;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.bench-camera__torch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.bench-camera__torch[aria-pressed='true'] {
+  background: #fff;
+  color: #111;
+}
+
+.bench-camera__foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  display: grid;
+  gap: 4px;
+  padding: 0 24px;
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.bench-camera__read,
+.bench-camera__note {
+  margin: 0;
+}
+
+.bench-camera__read {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: #7ee2a8;
+}
+
+.bench-camera__note {
+  font-size: 11px;
+  color: rgb(255 255 255 / 0.6);
+}
+
+.bench-camera__bar {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  background: var(--bg-surface);
+}
+
+.bench-camera__bar .bench-btn {
+  flex: 1;
+  min-height: 48px;
+}
+
+/* ── The work list, as a sheet over the box ────────────────────────────── */
+
+
+
+
+.bench-sheet__close {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.bench-sheet__close:hover,
+.bench-sheet__close:active {
+  background: var(--bg-surface-hover);
+  border-color: transparent;
+  color: var(--text-primary);
+  box-shadow: none;
+}
+
+
+
+/* ── Bench connectivity readout (#3422, moved by #3653, restyled by #4342) ──
+ * Lives in the shared topbar's `beforeProfile` slot. Colour is never the only
+ * signal: the dot is always paired with its own word. The middle tone is NOT
+ * "hardware" - see `bench-connectivity-indicator.tsx`. The healthy state is
+ * quiet and only on wide bars; a refusal is always shown. */
+.bench-conn {
+  align-items: center;
+  display: inline-flex;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.bench-conn__dot {
+  border-radius: 50%;
+  flex-shrink: 0;
+  height: 8px;
+  width: 8px;
+  background: var(--status-success);
+}
+
+.bench-conn__short {
+  display: none;
+}
+
+.bench-conn--server-unreachable .bench-conn__dot {
+  background: var(--status-warning);
+}
+
+.bench-conn--link-down .bench-conn__dot {
+  background: var(--status-error);
+}
+
+/* The label carries the tone too, so the state survives a monochrome screen
+   and a colour-blind reader. */
+.bench-conn--server-unreachable {
+  color: var(--status-warning-text, var(--text-primary));
+}
+
+.bench-conn--link-down {
+  color: var(--status-error-fg);
+  font-weight: 600;
+}
+
+.bench-conn--link-down .bench-conn__dot {
+  animation: bench-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes bench-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bench-conn--link-down .bench-conn__dot {
+    animation: none;
+  }
+}
+
+.bench-topbar-count {
+  font-size: 13px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  /* The count arrives with its query, often after the bar is already on screen (#4340): it fades in
+     rather than popping. Fills backwards only, so nothing is left applied once it ends. */
+  animation: shell-vt-fade-in 220ms cubic-bezier(0.25, 1, 0.5, 1) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bench-topbar-count { animation: none; }
+}
+
+.bench-topbar-count b {
+  font: 600 14px var(--font-mono);
+  color: var(--text-primary);
+}
+
+/* Desk and wide only: the quiet "all working" and the count. */
+@media (max-width: 1023.98px) {
+  .bench-conn--ok,
+  .bench-topbar-count {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .bench-conn__label {
+    display: none;
+  }
+  .bench-conn__short {
+    display: inline;
+  }
+}
+
+/* The crumb group as a button (the bench's way back, #4343). */
+.shell-crumbs__link {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  height: auto;
+  font: inherit;
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  box-shadow: none;
+  border-radius: 0;
+  letter-spacing: normal;
+  display: inline;
+}
+
+.shell-crumbs__link:hover {
+  color: var(--text-primary);
+  background: transparent;
+}
+
+/* `.order-head__ref` — the one value on the strip the mockup lifts, and only
+   by a point. */
+
+
+/* #3409 (epic #3401) — the order-head fields reversing the PII exclusion. */
+
+
+/* Read from arm's length across a bench, so it carries the largest type on the
+   surface after the order reference. */
+
+
+/* ── The item list, on the mockup's column rhythm (epic #3401) ───────────
+ * `.lines-wrap` in the mockup is a real `<table>` with ITEM / IDENTIFIERS /
+ * LOCATION / SCANNED / STATUS. The columns are reproduced here as one shared
+ * grid template on the header strip and on every row, so the eye runs down a
+ * column — but the rows stay generous `<li>`s rather than table cells,
+ * because the 44 px touch floor at a bench is not negotiable and a dense
+ * table row cannot hold it. */
+
+
+.bench-parcel__lines-head,
+.bench-parcel-line {
+  display: grid;
+  /* Leading `auto` is the #3410 thumbnail column — absent from the grid, not
+     merely hidden, when a line's `imageUrl` is null (the `<img>` renders
+     nothing, so this column collapses to its content, 0). */
+  /* FIXED trailing tracks, not `auto`. The header strip and the rows are two
+     separate grids, so an `auto` track sized to a column label in one and to
+     a 44 px button in the other — the labels stood off their own columns. */
+  grid-template-columns:
+    44px minmax(0, 1.7fr) minmax(0, 1fr) 6.5rem 7rem 8.5rem 9.5rem;
+  align-items: center;
+
+/* No line in this box carries a bin code, so the Location column has nothing
+   to put in it on any row. An always-empty column with a heading is the same
+   dead affordance as a control that does nothing: it takes width a packer's
+   eye has to cross and promises information that is not coming. `binCode` is
+   real and operator-authored (#3402) — this collapses the column only where
+   the data is genuinely absent, and it comes back the moment a bin is set. */
+.bench-parcel-line--no-bins {
+  grid-template-columns:
+    44px minmax(0, 1.7fr) minmax(0, 1fr) 0 7rem 8.5rem 9.5rem;
+}
+  gap: var(--space-3);
+}
+
+/* Reserves the thumbnail column so the labels sit over their own cells. */
+
+
+.bench-parcel-line {
+  padding: var(--space-3) var(--space-4);
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: var(--bg-surface);
+  /* The touch floor, unconditional — see this section's header. */
+  min-height: 3.5rem;
+}
+
+.bench-parcel-line:first-child {
+  border-top: none;
+}
+
+.bench-parcel-line__location {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  min-width: 0;
+}
+
+.bench-parcel-line__location .bench-parcel-line__bin-code {
+  white-space: nowrap;
+}
+
+.bench-parcel-line__state,
+.bench-parcel-line__actions {
+  justify-self: end;
+  min-width: 0;
+}
+
+/* Tints. Additions to the words, never the carrier — see rule 2 above. */
+.bench-parcel-line--verified {
+  border-color: var(--status-success-border);
+  background: var(--status-success-soft);
+}
+
+.bench-parcel-line--in-progress {
+  border-color: var(--accent-primary);
+}
+
+.bench-parcel-line__name {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+
+.bench-parcel-line__codes {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* ── Catalogue detail on the line card (#3410/#3417, mockup-parity epic #3401) ── */
+.bench-parcel-line__thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-default);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+/* No picture, or one that did not load (#3340 follow-up). All three bench
+   slots keep their own size and border above and share only this: the item's
+   initial, centred, so an empty square says "no photo" instead of nothing.
+   `BenchThumb` decides WHICH of the two states applies; see its docblock. */
+
+
+
+
+.bench-dock__thumb--empty,
+.bench-parcel-line__thumb--empty {
+  font-size: 1.125rem;
+}
+
+.bench-parcel-line__attributes {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.bench-parcel-line__physical {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.bench-parcel-line__bin-code {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px var(--space-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+
+/* Without this the child spans are inline and the product name runs straight
+   into its own EAN — "Canvas tote bagEAN 5901234123488". */
+.bench-parcel-line__identity {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.bench-parcel-line__count {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  justify-items: end;
+  min-width: 0;
+  text-align: right;
+}
+
+.bench-parcel-line__count-value {
+  font-family: var(--font-mono);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+.bench-parcel-line__count-note {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  line-height: 1.35;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+
+.bench-parcel-line__state {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: end;
+}
+
+/* H2's in-flight marker. A word, in a colour that is not any of the three line
+   states, so it can never be mistaken for one of them. */
+.bench-parcel-line__pending {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.bench-parcel-line--pending {
+  border-style: dashed;
+  animation: bench-pending-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes bench-pending-pulse {
+  50% {
+    border-color: var(--accent-primary);
+  }
+}
+
+.bench-parcel-line__actions {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: end;
+}
+
+.bench-parcel-line__confirm-hint{
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+
+/* Rule 1 — the width-keyed touch floor, declared outside every media query. */
+.bench-parcel .button,
+.bench-parcel-line .button{
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.bench-parcel-line__actions .button {
+  min-height: 44px;
+  min-width: 44px;
+  font-size: 1rem;
+  padding-inline: var(--space-4);
+}
+
+/* ── Pack-bench completion (mockup-parity bench, #3340) ──────────────────── */
+.bench-parcel__completion {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  padding-top: var(--space-2);
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.bench-parcel__completion .button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.bench-parcel__completion-hint {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+
+.bench-parcel__completion-done {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--status-success-fg);
+}
+
+.bench-parcel__completion-print-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.bench-parcel__completion-print-actions .button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* ── Recent activity (#3411, mockup-parity epic #3401) ──────────────────── */
+.bench-activity {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.bench-activity h3 {
+  margin: 0 0 var(--space-3);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps);
+  color: var(--text-muted);
+}
+
+.bench-activity ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.bench-activity li {
+  display: flex;
+  gap: var(--space-3);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  align-items: baseline;
+}
+
+.bench-activity time {
+  font-family: var(--font-mono);
+  color: var(--text-disabled);
+  font-size: 0.75rem;
+  flex-shrink: 0;
+  /* Wide enough for a 12-hour clock's own widest rendering, and told not to
+     wrap. At 48px `1:16 AM` broke after the digits, so every row in the log
+     was two lines with `AM` alone on the second — and the rows below it no
+     longer lined up with their own timestamps. */
+  width: 4.5rem;
+  white-space: nowrap;
+}
+
+/* The ship-by field carries the clock time AND how long is left, because the
+   bench is a touch kiosk with no hover and the second half used to live in a
+   `title`. Toned by urgency, and written in words as well — colour is never
+   the only signal on this surface. */
+
+
+/* Rule 3 — the pulse is the only motion here, and its words survive without it. */
+@media (prefers-reduced-motion: reduce) {
+  .bench-parcel-line--pending {
+    animation: none;
+  }
+}
+
+/* ── The item list below a desktop pane (mockup-parity epic #3401) ───────
+ * The seven-column rhythm needs ~600 px of pane. Between 900 px and 1200 px
+ * the rail is still beside the parcel, so the pane is ~570 px and the fixed
+ * tracks overflowed it — the identifiers column collapsed to one character
+ * per line and the confirm control hung off the panel.
+ *
+ * Below 1200 px the row becomes a card: the thumbnail keeps its column and
+ * everything else stacks beside it. The column HEADINGS go with it — labels
+ * over columns that no longer exist are worse than none, and on a phone they
+ * rendered as an unreadable `ITEMIDENTIFIERS SC` band. */
+@media (max-width: 1199px) {
+
+  .bench-parcel-line {
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: start;
+    row-gap: 6px;
+  }
+
+  .bench-parcel-line > *:not(.bench-parcel-line__thumb) {
+    grid-column: 2;
+  }
+
+  .bench-parcel-line__count,
+  .bench-parcel-line__state,
+  .bench-parcel-line__actions {
+    justify-self: start;
+    justify-items: start;
+    text-align: left;
+  }
+}
+
+/* One column on a phone: even the thumbnail's own column costs more than it
+   returns when the name beside it has 46 characters of room. */
+@media (max-width: 599.98px) {
+  .bench-parcel-line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bench-parcel-line > *:not(.bench-parcel-line__thumb) {
+    grid-column: 1;
+  }
+}
+

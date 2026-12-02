@@ -26,9 +26,9 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readAppStylesheet } from '../../test/read-app-stylesheet';
 
 const WEB_SRC = join(__dirname, '..', '..');
-const CSS_PATH = join(WEB_SRC, 'index.css');
 
 /** The properties the global `button` rule imposes on anything it matches. */
 const IMPOSED_BY_GLOBAL_BUTTON = [
@@ -95,7 +95,7 @@ describe('card-button reset', () => {
    * rationale is worse than none.
    */
   it('the global button rule still imposes a fixed height', () => {
-    const css = readFileSync(CSS_PATH, 'utf8');
+    const css = readAppStylesheet();
     const bodies = ruleBodiesFor(css, 'button');
     const withHeight = bodies.filter((b) => /(^|;)\s*height\s*:/.test(b));
 
@@ -104,7 +104,7 @@ describe('card-button reset', () => {
   });
 
   it('.card-button-reset undoes every property the global button rule imposes', () => {
-    const css = readFileSync(CSS_PATH, 'utf8');
+    const css = readAppStylesheet();
     const bodies = ruleBodiesFor(css, '.card-button-reset');
 
     // A guard over a rule that does not exist would otherwise pass vacuously.
@@ -121,7 +121,7 @@ describe('card-button reset', () => {
    * height stops the card overflowing its own button.
    */
   it('.card-button-reset releases the height rather than restating one', () => {
-    const css = readFileSync(CSS_PATH, 'utf8');
+    const css = readAppStylesheet();
     const bodies = ruleBodiesFor(css, '.card-button-reset');
     expect(bodies.some((b) => /height\s*:\s*auto/.test(b))).toBe(true);
   });
@@ -132,7 +132,7 @@ describe('card-button reset', () => {
    * assertions above would pass on a neighbour's strength.
    */
   it('matches selectors as whole tokens, not substrings', () => {
-    const css = readFileSync(CSS_PATH, 'utf8');
+    const css = readAppStylesheet();
     expect(css.includes('.card-button-reset')).toBe(true);
     expect(ruleBodiesFor(css, '.card-button-rese')).toEqual([]);
   });

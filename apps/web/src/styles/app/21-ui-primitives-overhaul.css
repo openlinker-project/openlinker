@@ -1,0 +1,1250 @@
+/* ════════════════════════════════════════════════════════════════════
+ *
+ *   #775 — UI primitives overhaul · design-system page extras
+ *
+ *   New classes used by the /dev/ui design-system page (brandbook +
+ *   primitives gallery + composed patterns). Production primitives
+ *   inherit from the existing classes earlier in this file; the rules
+ *   below are net-new and only used by the dev page.
+ *
+ * ════════════════════════════════════════════════════════════════════ */
+
+/* ── Layout helpers ──────────────────────────────────────────────── */
+.ds-stack { display: flex; flex-direction: column; gap: var(--space-4); }
+.ds-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.ds-row--end { justify-content: flex-end; }
+.ds-row--baseline { align-items: baseline; }
+.ds-grid { display: grid; gap: var(--space-4); }
+.ds-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ds-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ds-grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ds-grid--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.ds-grid--6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 960px) {
+  .ds-grid--3, .ds-grid--4, .ds-grid--5, .ds-grid--6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ── Orders list redesign (#929) ───────────────────────────────────── */
+/* Status segments double as clickable health filters: a reset button wraps a
+   MetricCard; the active segment mirrors the chip-active accent treatment. */
+/* `grid-auto-rows: minmax(5.5rem, auto)` reserves the real card height on the
+   track (#943): `.orders-segment` is a `<button>` and its `.metric-card` child
+   uses `height: 100%`, so a percentage height against the auto-height button
+   collapses during track sizing — the track shrank to ~32px while the cards
+   render 88px and overflowed downward, colliding with the filter bar below.
+   5.5rem matches `.metric-card`'s own `min-height`. */
+.orders-segments { margin-bottom: var(--space-4); grid-auto-rows: minmax(5.5rem, auto); }
+/* Layout only — the button reset itself lives in `.card-button-reset`,
+   which this element also carries (including the #1646 `white-space`
+   fix that used to be restated here). */
+.orders-segment {
+  border-radius: var(--radius-control);
+}
+.orders-segment > .metric-card { height: 100%; }
+.orders-segment:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+.orders-segment--active .metric-card {
+  border-color: var(--accent-primary-border);
+  box-shadow: var(--shadow-focus);
+}
+
+/* Two-line table cells (customer / items / channel). */
+.orders-cell-stack { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.orders-cell-sub { font-size: 0.75rem; }
+.orders-status-reason {
+  font-size: 0.6875rem;
+  color: var(--status-error-strong);
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Items preview under the Order cell (#1646) — a glance at contents before
+   expanding the row; truncates long/multi-item snapshots on one line. */
+.orders-items-preview {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Ghost (capture-gap) columns — Ship-by (#927), Payment (#928): the layout
+   reserves their space so they drop in with zero rework once captured. */
+.orders-ghost {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-disabled);
+  border: 1px dashed var(--border-default);
+  border-radius: var(--radius-control);
+  padding: 1px 7px;
+}
+
+/* ── Orders list redesign (#1713) ────────────────────────────────────
+   Merged Shipment + money columns, per-label sort controls, the row items
+   summary, the folded channel line, and the mobile card summary/facts. */
+
+/* Right-aligned two-line stack (the money column). `min-width: 8rem`
+   co-anchors the body column width with the header sort buttons so the
+   column doesn't resize between sorts, matching the products table (#1747). */
+.orders-cell-stack--end { align-items: flex-end; text-align: right; min-width: 8rem; }
+.orders-money-total { font-weight: 640; }
+
+/* Row items summary: a truncating first-item name + a never-truncated "+N"
+   count chip, so a multi-item order never reads as a single-item one. */
+.orders-items-line { display: inline-flex; align-items: center; gap: 6px; max-width: 250px; min-width: 0; }
+.orders-items-line .orders-items-preview { flex: 0 1 auto; min-width: 0; }
+.orders-more-count {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  padding: 0 5px;
+}
+
+/* Inline row action shown in place of a status pill when the next step is
+   unstarted — "Generate label" (no shipment) / "Issue invoice" (no invoice).
+   Neutral/ghost at rest so the accent stays reserved (#1713 review): a plain
+   outline that lifts to the accent on hover/focus. `min-height: 24px` meets the
+   WCAG 2.5.8 target size without enlarging the visible text. */
+.orders-row-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 1px 8px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.orders-row-cta:hover,
+.orders-row-cta:focus-visible {
+  border-color: var(--accent-primary-border);
+  color: var(--accent-primary-soft-strong);
+}
+.orders-row-cta:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.orders-row-cta__plus { color: var(--text-muted); font-weight: 700; }
+
+/* ── Sales-document cell (#2552/#2553) ──────────────────────────────────
+   The line inside the money cluster where the CTA above used to sit. Colour
+   marks exceptions only: `--done`/`--progress` stay in secondary ink, `--idle`
+   (issue-on-request, or nothing routed yet with no attention) is muted, and
+   only `--warning`/`--error` pick up a status tint. */
+.sales-doc {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-width: 0;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.sales-doc__glyph { flex: none; }
+/* `min-width: 0` is load-bearing (#2555): a flex child defaults to
+   `min-width: auto`, which refuses to shrink below its own text's intrinsic
+   width — so on a narrow mobile card the word would push the trigger wider
+   than the card rather than truncate inside it. */
+.sales-doc__word {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sales-doc--done,
+.sales-doc--progress { color: var(--text-secondary); }
+.sales-doc--idle { color: var(--text-muted); }
+.sales-doc--warning { color: var(--status-warning-fg); }
+.sales-doc--error { color: var(--status-error-fg); }
+.sales-doc__tick { color: var(--status-success); flex: none; }
+.sales-doc__live {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--status-info);
+  flex: none;
+  animation: sales-doc-pulse 1.6s ease-in-out infinite;
+}
+@keyframes sales-doc-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sales-doc__live { animation: none; }
+}
+.sales-doc__dupe {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--status-warning-soft);
+  border: 1px solid var(--status-warning-border);
+  color: var(--status-warning-fg);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  flex: none;
+}
+/* The clickable trigger (#2553) — same ink as the static line, an
+   underline-on-hover/focus is the only affordance change, matching the
+   ghost-first, accent-on-interaction rule the row CTA above already follows. */
+.sales-doc-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-width: 0;
+  padding: 1px var(--space-1);
+  margin: -1px calc(var(--space-1) * -1);
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+}
+.sales-doc-trigger:hover,
+.sales-doc-trigger:focus-visible { background: var(--bg-surface-hover); }
+.sales-doc-trigger:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+/* #2555 — a real tap target on touch: the button's own box is tight (icon +
+   word), so the minimum comes from padding rather than font-size. `min-height`
+   only; width is intentionally left to content — a full-width hit target here
+   would make the whole card row read as one giant tappable area. */
+@media (pointer: coarse) {
+  .sales-doc-trigger { min-height: 44px; }
+}
+/* The mobile card's document line must fold, never push the card sideways
+   (#2555 acceptance criteria: no horizontal page scroll at 360px). The card
+   grid cell already carries `min-width: 0` (`.orders-card-facts > div`), so
+   this only needs to stop the trigger claiming more than the cell offers. */
+@media (max-width: 767.98px) {
+  .orders-card-facts .sales-doc-trigger,
+  .orders-card-facts .sales-doc { max-width: 100%; }
+  .orders-card-facts .sales-doc__word { min-width: 0; }
+}
+/* The document popover's own box (#2761 review: was an inline `style` width).
+   Desktop pins the width so the identity facts' two-column grid does not
+   reflow per row; the mobile `row` layout caps it instead, so a narrow
+   viewport shrinks the panel rather than overflowing it. */
+.sales-doc-popover { width: 20rem; }
+.sales-doc-popover--row { width: auto; max-width: 20rem; }
+.sales-doc-popover__head { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border-subtle); }
+.sales-doc-popover__body { padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); }
+.sales-doc-popover__foot {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.sales-doc-popover__why { margin: 0; font-size: 0.8125rem; color: var(--text-secondary); }
+.sales-doc-popover__warn {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--status-warning-soft);
+  border: 1px solid var(--status-warning-border);
+  color: var(--status-warning-fg);
+  font-size: 0.8125rem;
+}
+.sales-doc-fact {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  gap: var(--space-2);
+  font-size: 0.8125rem;
+}
+.sales-doc-fact__label { color: var(--text-muted); font-size: 0.75rem; }
+.sales-doc-fact__value { font-family: var(--font-mono); font-size: 0.75rem; overflow-wrap: anywhere; }
+.sales-doc-tone { font-weight: 500; font-size: 0.8125rem; }
+.sales-doc-tone--success { color: var(--status-success-fg); }
+.sales-doc-tone--info { color: var(--status-info-fg); }
+.sales-doc-tone--error { color: var(--status-error-fg); }
+.sales-doc-tone--neutral { color: var(--text-muted); }
+
+/* Inline Retry under the order name (#1713). Sits in the Order cell rather than
+   a trailing column so a rare failed row can't widen the whole table. Carries an
+   error tint because it only ever appears on a failed sync — a ghost button read
+   as decoration next to the row's error badge. */
+.orders-row-retry {
+  min-height: 24px;
+  margin-top: 2px;
+  padding: 1px 8px;
+  border: 1px solid var(--status-error-border);
+  border-radius: var(--radius-control);
+  background: var(--status-error-soft);
+  color: var(--status-error-strong);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.orders-row-retry:hover:not(:disabled) {
+  border-color: var(--status-error-strong);
+  background: var(--status-error-soft);
+  color: var(--status-error-strong);
+}
+
+/* Ship-by badge + live countdown share one line inside the Shipment cell. */
+.orders-shipby-row { display: inline-flex; align-items: center; gap: 6px; }
+.orders-carrier { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Packed tick (#2288). A workflow POSITION, so it reads as a tick rather than
+   one more badge — the row already carries four badge vocabularies. Colour is
+   never the only signal: the glyph and the word carry the fact on their own. */
+.orders-packed-tick { display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; }
+.orders-packed-tick__mark { color: var(--status-success-fg); font-weight: 600; }
+.orders-packed-tick__label { color: var(--text-muted); }
+/* #3482 - the packing position reuses the Packed tick; only the mark colour varies per step. */
+.orders-packed-tick--to-pack .orders-packed-tick__mark { color: var(--text-muted); }
+.orders-packed-tick--packing .orders-packed-tick__mark { color: var(--status-info-fg); }
+.orders-packed-tick__who { color: var(--text-secondary); }
+.orders-packed-control { gap: var(--space-3); }
+.orders-packed-state { display: inline-flex; align-items: center; gap: 4px; }
+
+/* Channel folds under the order name below the Channel column's 1024px hide
+   breakpoint — hidden on wide screens where the standalone column shows. */
+.orders-order-channel { display: none; align-items: center; gap: 6px; }
+@media (max-width: 1023.98px) {
+  .orders-order-channel { display: inline-flex; }
+}
+
+/* Per-label sort controls in the merged-column headers. */
+.orders-sortstack { display: inline-flex; flex-direction: column; gap: 4px; }
+.orders-sortstack--left { align-items: flex-start; }
+/* `display: flex` + `width: 100%` makes the right-hand money stack fill the
+   entire <th> so `align-items: flex-end` reliably pins the buttons to the
+   right edge; the th's text-align alone left it content-width and off-edge.
+   Scoped to --right so the left/plain header stacks stay content-width (#1747). */
+.orders-sortstack--right { display: flex; width: 100%; align-items: flex-end; }
+/* Stable per-button width so the three labels line up flush-right with even
+   gaps, matching the products header (#1747, mirrors .sortbtn from #1720). */
+.orders-sortstack--right .orders-sortbtn { justify-content: flex-end; min-width: 8rem; }
+.orders-sortbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  /* Opt out of the global `button { height: var(--control-h)}` so the stacked sort
+     labels are content-height (~15px), not 32px each - otherwise the header
+     renders ~2x taller than the products table (#1747, mirrors .sortbtn). */
+  height: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.orders-sortbtn:hover { color: var(--text-secondary); }
+.orders-sortbtn:focus-visible { outline: none; box-shadow: var(--shadow-focus); border-radius: var(--radius-inner); }
+.orders-sortbtn--active { color: var(--text-secondary); }
+.orders-sortbtn__ind { color: var(--text-muted); font-size: 0.625rem; }
+.orders-sortbtn--active .orders-sortbtn__ind { color: var(--accent-primary); }
+
+/* Accordion "Open order" links strip + itemised line list. */
+.orders-detail__links {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px dashed var(--border-default);
+}
+.orders-ext-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color var(--duration-fast), color var(--duration-fast);
+}
+.orders-ext-link:hover { border-color: var(--accent-primary-border); color: var(--accent-primary-soft-strong); }
+.orders-ext-link:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.orders-ext-link::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  flex-shrink: 0;
+}
+.orders-ext-link[data-channel='allegro']::before { background: var(--channel-allegro); }
+.orders-ext-link[data-channel='prestashop']::before { background: var(--channel-prestashop); }
+.orders-ext-link[data-channel='erli']::before { background: var(--channel-erli); }
+.orders-ext-link__arrow { color: var(--accent-primary); }
+.orders-ext-link--internal { border-color: var(--accent-primary-border); color: var(--accent-primary-soft-strong); font-weight: 600; }
+.orders-ext-link--internal::before { background: var(--accent-primary); }
+
+.orders-detail__invoice { display: inline-flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.orders-detail__items-list { display: flex; flex-direction: column; gap: 6px; }
+.orders-line-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: var(--space-3);
+  padding: 7px 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+.orders-line-item__qty { color: var(--text-muted); font-size: 0.75rem; }
+.orders-line-item__name { min-width: 0; font-size: 0.8125rem; color: var(--text-secondary); }
+.orders-line-item__sku { display: block; font-size: 0.6875rem; color: var(--text-muted); }
+.orders-line-item__price { font-size: 0.75rem; color: var(--text-secondary); white-space: nowrap; }
+
+/* Mobile card: subtitle (channel + relative time), always-visible summary +
+   facts grid, and the collapsible-detail disclosure. */
+.orders-card-sub { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.orders-card-summary { display: flex; flex-direction: column; gap: var(--space-3); }
+.orders-card-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+  padding: var(--space-3);
+  background: var(--bg-surface-muted);
+  border-radius: var(--radius-surface);
+}
+.orders-card-facts > div { min-width: 0; }
+.orders-card-facts__wide { grid-column: 1 / -1; }
+.orders-card-facts dt {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 3px;
+}
+.orders-card-facts dd { margin: 0; font-size: 0.8125rem; color: var(--text-secondary); }
+
+.data-table__card-summary { margin-top: var(--space-3); }
+.data-table__card-actions { margin-top: var(--space-3); display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.data-table__card-disclosure {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--space-3);
+  padding: 4px 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: var(--tracking-wide);
+  color: var(--text-muted);
+}
+.data-table__card-disclosure:hover { color: var(--text-secondary); }
+.data-table__card-disclosure:focus-visible { outline: none; box-shadow: var(--shadow-focus); border-radius: var(--radius-inner); }
+.data-table__card-disclosure-chev { color: var(--accent-primary); }
+
+/* ── Orders list search + filter bar (#3507, mockup m4b-orders-filters) ──
+ * One row: search (flex, capped at 40rem) · "Filters (n)" · result count on the
+ * right. Built from the shared filter primitives (`.filter-*`, `.quick-filters`);
+ * only the search row's own layout lives here. */
+.orders-filterbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.list-search { position: relative; flex: 1 1 auto; min-width: 0; max-width: 40rem; }
+.list-search .control {
+  width: 100%;
+  max-width: none;
+  padding-left: 2rem;
+  padding-right: 2rem;
+}
+.list-search__glyph {
+  position: absolute;
+  left: 0.7rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  pointer-events: none;
+}
+.list-search__kbd {
+  position: absolute;
+  right: 0.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  margin-left: 0;
+  background: var(--bg-surface-muted);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.list-results { margin-left: auto; font-size: 0.75rem; white-space: nowrap; }
+
+/* KPI strip: the six partition cards on ONE row on a desktop (the 6th used to
+   wrap alone onto a second row), 3×2 on a tablet, and a horizontally scrolling
+   snap strip on a phone instead of six full-width cards stacked before the
+   first order (#3507, DEC-8). */
+.orders-segments.orders-segments--6 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: auto;
+  gap: var(--space-3);
+}
+/* `space-between`: a label that wraps (an icon + "AWAITING MAPPING" in a
+   narrow sixth of the row) must not push its value below its neighbours'. */
+.orders-segments--6 .metric-card {
+  padding: var(--space-3) var(--space-4);
+  min-height: 0;
+  gap: var(--space-1);
+  justify-content: space-between;
+}
+.orders-segments--6 .metric-card__value { font-size: 1.5rem; }
+@media (max-width: 1279.98px) {
+  .orders-segments.orders-segments--6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* ── Orders list: one filter system (#4026) ─────────────────────────
+ * Status tabs + "Needs a look" on one line, a toolbar with ONE joined filter
+ * group, applied pills, the badge cap and the order peek. */
+.list-statusbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+}
+/* Listings (#4241): the saved-views strip sits where the status tabs did, so it carries the one rule. */
+.list-statusbar--views { border-bottom: 1px solid var(--border-subtle); }
+.list-statusbar--views .sv-strip { flex: 1 1 auto; min-width: 0; border-bottom: 0; }
+.status-tabs-scroll { flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.status-tabs-scroll::-webkit-scrollbar { display: none; }
+.status-tabs { position: relative; display: flex; gap: 2px; min-width: max-content; }
+.status-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: auto;
+  padding: 6px var(--space-3) 9px;
+  border: none;
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+  background: none;
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  transition: background var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+.status-tab:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+.status-tab:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.status-tab[aria-selected='true'] { color: var(--text-primary); font-weight: 600; }
+.status-tab__dot { width: 0.4375rem; height: 0.4375rem; border-radius: var(--radius-pill); }
+.status-tab__dot--error { background: var(--status-error); }
+.status-tab__dot--warning { background: var(--status-warning); }
+.status-tab__dot--info { background: var(--status-info); }
+.status-tab__dot--success { background: var(--status-success); }
+.status-tab__count {
+  min-width: 1.5rem;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.status-tab__count--error { background: var(--status-error-soft); color: var(--status-error-fg); }
+.status-tab__count--warning { background: var(--status-warning-soft); color: var(--status-warning-fg); }
+.status-tab__count--zero { background: transparent; color: var(--text-muted); }
+.status-tabs__indicator {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  border-radius: var(--radius-inner);
+  background: var(--accent-primary);
+  transition: transform var(--duration-slow) var(--ease-out), width var(--duration-slow) var(--ease-out);
+}
+/* Scroll cues for the status tabs: a fade on the edge that still hides tabs,
+   with a small chevron button over it. Both appear only while there is
+   something to scroll to, and slide in from their own edge. */
+.status-tabs-frame { position: relative; flex: 1 1 auto; min-width: 0; }
+.status-tabs-frame .status-tabs-scroll { flex: none; }
+.status-tabs-frame[data-scroll-right] .status-tabs-scroll {
+  mask-image: linear-gradient(to right, #000 calc(100% - 3.5rem), transparent);
+}
+.status-tabs-frame[data-scroll-left] .status-tabs-scroll {
+  mask-image: linear-gradient(to left, #000 calc(100% - 3.5rem), transparent);
+}
+.status-tabs-frame[data-scroll-left][data-scroll-right] .status-tabs-scroll {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 3.5rem,
+    #000 calc(100% - 3.5rem),
+    transparent
+  );
+}
+.status-tabs__nudge {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  /* The tap target; the visible control is the dot inside it. */
+  width: 2.25rem;
+  height: var(--control-h);
+  margin-top: calc(-1.125rem - 2px);
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--text-secondary);
+  opacity: 0;
+  pointer-events: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    color var(--duration-fast) var(--ease-out);
+}
+.status-tabs__nudge:focus,
+.status-tabs__nudge:active { background: transparent; color: var(--text-primary); outline: none; }
+.status-tabs__nudge-dot {
+  display: grid;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-xs);
+  transition: border-color var(--duration-fast) var(--ease-out), transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.status-tabs__nudge:hover .status-tabs__nudge-dot { border-color: var(--border-strong); }
+.status-tabs__nudge:active .status-tabs__nudge-dot { transform: scale(0.9); }
+.status-tabs__nudge--left { left: 0; transform: translateX(-4px); }
+.status-tabs__nudge--right { right: 0; transform: translateX(4px); }
+.status-tabs-frame[data-scroll-left] .status-tabs__nudge--left,
+.status-tabs-frame[data-scroll-right] .status-tabs__nudge--right {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+.status-tabs__chevron {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-top: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  border-radius: 1px;
+}
+.status-tabs__nudge--right .status-tabs__chevron { margin-left: -2px; transform: rotate(45deg); }
+.status-tabs__nudge--left .status-tabs__chevron { margin-right: -2px; transform: rotate(-135deg); }
+@media (prefers-reduced-motion: reduce) {
+  .status-tabs__nudge { transition: opacity var(--duration-fast) linear; transform: none; }
+}
+
+.attention-summary {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-bottom: 6px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.attention-summary__label { margin-right: 6px; }
+.attention-summary__sep { color: var(--border-strong); }
+.attention-summary__link {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  height: auto;
+  padding: 3px 6px;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  transition: background var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+.attention-summary__link:hover,
+.attention-summary__link[aria-expanded='true'] { background: var(--bg-surface-hover); color: var(--text-primary); }
+.attention-summary__link:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.attention-summary__n { font-weight: 600; color: var(--text-primary); }
+.attention-summary__link--error .attention-summary__n { color: var(--status-error-fg); }
+.attention-summary__phrase { display: inline-flex; align-items: baseline; gap: 5px; border-bottom: 1px dotted currentColor; transition: border-color var(--duration-fast) var(--ease-out); }
+.attention-summary__link:hover .attention-summary__phrase { border-bottom-style: solid; }
+.attention-summary__link--on { background: var(--accent-primary-soft); color: var(--accent-primary-soft-strong); }
+.attention-summary__on {
+  align-self: center;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary);
+}
+.popover__content.attention-pop { width: 360px; max-width: calc(calc(100 * var(--ui-vw)) - 32px); padding: 4px; }
+.attention-pop__head { padding: 6px 10px 4px; font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); }
+.attention-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: start;
+  width: 100%;
+  height: auto;
+  padding: 8px 10px;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  color: var(--text-primary);
+}
+.attention-item:hover,
+.attention-item:focus-visible { outline: none; background: var(--bg-surface-hover); }
+.attention-item__box {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-inner);
+}
+.attention-item[aria-pressed='true'] .attention-item__box {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  box-shadow: inset 0 0 0 3px var(--bg-surface-elevated);
+}
+.attention-item__text { display: flex; flex-direction: column; gap: 1px; min-width: 0; white-space: normal; }
+.attention-item__title { font-size: 0.8125rem; font-weight: 500; }
+.attention-item__desc { font-size: 0.75rem; color: var(--text-muted); }
+.attention-item__meta { display: flex; flex-direction: column; align-items: flex-end; }
+.attention-item__n { font-weight: 600; color: var(--text-muted); }
+.attention-item__n--error { color: var(--status-error-fg); }
+.attention-item__n--warning { color: var(--status-warning-fg); }
+.attention-item__age { font-size: 0.625rem; color: var(--text-muted); white-space: nowrap; }
+/* A group that explains rather than filters (#4027, "no cost price"). */
+.attention-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: 6px 10px 8px;
+  max-width: 22rem;
+}
+.attention-note p { margin: 0; font-size: 0.8125rem; color: var(--text-secondary); white-space: normal; }
+/* Related groups under a filter item (#4044, shipments "to fix"). */
+.attention-pop__sub {
+  margin-top: 4px;
+  padding: 8px 10px 2px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+}
+.attention-cause {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 6px 10px;
+}
+.attention-cause__text { display: flex; flex-direction: column; min-width: 0; font-size: 0.8125rem; }
+.attention-cause__text .mono-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; color: var(--text-muted); }
+.attention-pop__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: 4px;
+  padding: 8px 10px 6px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.75rem;
+}
+
+.list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.list-toolbar .list-search { flex: 0 1 420px; min-width: 200px; }
+.list-toolbar__spacer { flex: 1; }
+.list-toolbar .list-results { margin-left: 0; }
+.joined-filters {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+}
+.joined-filters__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: none;
+  border-right: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: none;
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+.joined-filters__btn:first-child { border-radius: var(--radius-control) 0 0 var(--radius-control); }
+.joined-filters__btn:last-child { border-right: none; border-radius: 0 var(--radius-control) var(--radius-control) 0; }
+.joined-filters__btn:hover,
+.joined-filters__btn[aria-expanded='true'] { background: var(--bg-surface-hover); color: var(--text-primary); }
+.joined-filters__btn:focus-visible { outline: none; box-shadow: var(--shadow-focus); position: relative; }
+.joined-filters__btn--on { background: var(--accent-primary-soft); color: var(--accent-primary-soft-strong); }
+.joined-filters__key { color: var(--text-muted); }
+.joined-filters__val { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.joined-filters__caret { margin-top: -3px; font-size: 0.75rem; opacity: 0.7; }
+.button__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary);
+  color: var(--text-on-primary);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+}
+.popover__content.choice-pop { min-width: 240px; padding: 6px; }
+.popover__content.choice-pop--sort { min-width: 220px; }
+.choice-pop__opt {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  height: auto;
+  padding: 6px var(--space-2);
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  cursor: pointer;
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  text-align: left;
+}
+.choice-pop__opt:hover,
+.choice-pop__opt:focus-visible { outline: none; background: var(--bg-surface-hover); }
+.choice-pop__mark {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+}
+.choice-pop__opt[aria-pressed='true'] .choice-pop__mark {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary);
+  box-shadow: inset 0 0 0 3px var(--bg-surface-elevated);
+}
+.choice-pop__dot { width: 0.4375rem; height: 0.4375rem; border-radius: var(--radius-pill); background: var(--border-strong); }
+.choice-pop__dot--error { background: var(--status-error); }
+.choice-pop__dot--warning { background: var(--status-warning); }
+.choice-pop__dot--info { background: var(--status-info); }
+.choice-pop__dot--success { background: var(--status-success); }
+.choice-pop__meta { margin-left: auto; font-size: 0.6875rem; color: var(--text-muted); }
+.choice-pop__note { margin: 0; padding: 6px var(--space-2); max-width: 240px; font-size: 0.75rem; color: var(--text-muted); }
+.choice-pop__opt:disabled { cursor: not-allowed; color: var(--text-muted); }
+.choice-pop__opt:disabled:hover { background: none; }
+
+.filter-sections { display: flex; flex-direction: column; }
+.filter-sections .filter-section__body { display: flex; flex-direction: column; gap: var(--space-3); }
+
+/* Fixed column widths: switching a tab, a filter or a page never resizes a
+   column. Widths come from each column's `width`. Below 1120px the table
+   scrolls under its sticky first and last columns rather than squeezing
+   seven columns until every cell clips. */
+.list-table--fixed .data-table { width: 100%; table-layout: fixed; min-width: 1120px; }
+.list-table--fixed .data-table td { overflow-wrap: anywhere; }
+.orders-sortbtn--active {
+  margin: 0 -4px;
+  padding: 1px 4px;
+  border-radius: var(--radius-inner);
+  background: var(--accent-primary-soft);
+  color: var(--text-primary);
+}
+/* A fixed column must contain its content: long item names and status reasons
+   truncate inside the column instead of painting over the next one. */
+.list-table--fixed .data-table td { overflow: hidden; }
+/* A connection chip reveals its name to the right on hover, past the cell's
+   edge; the clip above would cut it off mid-word, so a chip's cell does not
+   clip and the hovered one paints above the next column. */
+.list-table--fixed .data-table td:has(.connection-chip) { overflow: visible; }
+.list-table--fixed .data-table td:has(.connection-chip:hover),
+.list-table--fixed .data-table td:has(.connection-chip:focus-visible) { position: relative; z-index: 2; }
+.list-table--fixed .orders-items-line,
+.list-table--fixed .orders-status-reason { max-width: 100%; }
+.list-table--fixed .orders-status-reason { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A badge longer than its column ends in an ellipsis instead of being cut
+   mid-letter by the cell's clip ("PO TERI"). */
+.list-table--fixed .data-table td :is(.status-badge, .order-destination-routing-badge) { max-width: 100%; min-width: 0; }
+.list-table--fixed .data-table td .status-badge > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.list-table--fixed thead th { vertical-align: bottom; }
+.list-table--fixed .orders-sortstack--right .orders-sortbtn { min-width: 0; }
+.list-table--fixed .orders-cell-stack--end { min-width: 0; }
+.orders-sortbtn--active .orders-sortbtn__ind { color: var(--accent-primary-soft-strong); }
+.orders-sortbtn:not(.orders-sortbtn--active) .orders-sortbtn__ind { opacity: 0; transition: opacity var(--duration-fast); }
+.orders-table th:hover .orders-sortbtn__ind { opacity: 0.7; }
+.list-row--peek > td {
+  background: var(--accent-primary-soft);
+  box-shadow: inset 0 1px 0 var(--accent-primary-border), inset 0 -1px 0 var(--accent-primary-border);
+}
+.list-row--peek > td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent-primary), inset 0 1px 0 var(--accent-primary-border), inset 0 -1px 0 var(--accent-primary-border);
+}
+/* The peek arrow (#4026): a pinned, centered control whose chevron points at
+   where the panel comes from. At rest it is quiet; hovering the row draws its
+   ring and nudges the chevron toward the panel; the open order's arrow is
+   filled. The easing is the side panel's own, so the nudge reads as the first
+   frame of the slide. */
+.list-table--fixed .data-table td:last-child,
+.list-table--fixed .data-table th:last-child {
+  padding-left: 0;
+  padding-right: 0;
+  text-align: center;
+  vertical-align: middle;
+}
+.peek-arrow {
+  --peek-arrow-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  cursor: pointer;
+  color: var(--text-muted);
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+.peek-arrow__chevron {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  /* Optical centre: a rotated corner's mass sits left of its box. */
+  margin-left: -2px;
+  border-top: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  border-radius: 1px;
+  transform: rotate(45deg);
+  transition: transform 260ms var(--peek-arrow-ease);
+}
+.list-table--fixed tr:hover .peek-arrow,
+.peek-arrow:focus-visible {
+  border-color: var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+.list-table--fixed tr:hover .peek-arrow__chevron,
+.peek-arrow:focus-visible .peek-arrow__chevron {
+  transform: translateX(2px) rotate(45deg);
+}
+.peek-arrow:active { transform: scale(0.94); }
+.list-row--peek .peek-arrow,
+.list-table--fixed tr.list-row--peek:hover .peek-arrow {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary);
+  color: var(--text-on-primary);
+}
+.peek-arrow:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+@media (prefers-reduced-motion: reduce) {
+  .peek-arrow,
+  .peek-arrow__chevron { transition: none; }
+  .list-table--fixed tr:hover .peek-arrow__chevron { transform: rotate(45deg); }
+  .peek-arrow:active { transform: none; }
+}
+
+/* Phone cards: the whole card opens the peek, so the chevron is a cue, not a
+   control, and sits beside the order reference. */
+.list-table--peek .data-table__card { position: relative; }
+.list-table--peek .data-table__card-head { padding-right: var(--space-6); }
+.list-table--peek .data-table__card::after {
+  content: '';
+  position: absolute;
+  top: 23px;
+  right: 16px;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-top: 1.5px solid var(--text-muted);
+  border-right: 1.5px solid var(--text-muted);
+  border-radius: 1px;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+/* Cards open the peek, so they answer a touch: a slight press, a tinted
+   surface and the chevron nudging toward the sheet. Hover only where a
+   pointer can hover. */
+.list-table--peek .data-table__card {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+.list-table--peek .data-table__card::after { transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+.list-table--peek .data-table__card:active {
+  transform: scale(0.985);
+  border-color: var(--border-strong);
+  background: var(--bg-surface-hover);
+}
+.list-table--peek .data-table__card:active::after { transform: translateX(2px) rotate(45deg); }
+@media (hover: hover) and (pointer: fine) {
+  .list-table--peek .data-table__card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
+  .list-table--peek .data-table__card:hover::after { transform: translateX(2px) rotate(45deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .list-table--peek .data-table__card,
+  .list-table--peek .data-table__card::after { transition: none; }
+  .list-table--peek .data-table__card:active { transform: none; }
+}
+
+.capped-badges { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.capped-badges--end { align-items: flex-end; }
+.capped-badges[data-capped] > :nth-child(n + 3):not(.capped-badges__more) { display: none; }
+.capped-badges__more {
+  height: auto;
+  padding: 0 5px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-control);
+  background: none;
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  line-height: 1.6;
+}
+.capped-badges__more:hover { color: var(--text-primary); background: var(--bg-surface-hover); }
+
+/* Order peek */
+.peek-panel__title-link { color: inherit; text-decoration: none; font-family: var(--font-mono); }
+.peek-panel__title-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* A product peek (#4027) is titled by name, not by a reference. */
+.product-peek__id { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.product-peek__id .peek-panel__title-link { font-family: var(--font-sans); }
+.peek-panel__title-arrow { margin-left: 4px; font-size: 0.75em; color: var(--text-muted); }
+.peek-panel__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 0.75rem; color: var(--text-muted); }
+.peek-panel__total { font-size: 1.25rem; font-weight: 600; letter-spacing: var(--tracking-tight); white-space: nowrap; }
+.peek-panel__body { display: flex; flex-direction: column; gap: var(--space-4); animation: orders-peek-swap 240ms var(--ease-out); }
+@keyframes orders-peek-swap {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.peek-panel__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.peek-panel__state { border: 1px solid var(--border-subtle); border-radius: var(--radius-surface); }
+.peek-panel__state-row {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  padding: 10px var(--space-3);
+}
+.peek-panel__state-row + .peek-panel__state-row { border-top: 1px solid var(--border-subtle); }
+.peek-panel__state-row .eyebrow { padding-top: 3px; }
+.peek-panel__state-value { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.peek-panel__body .orders-detail { margin: 0; }
+.peek-panel__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; }
+
+@media (max-width: 760px) {
+  .attention-summary { padding: 6px 0; }
+  .joined-filters { width: 100%; overflow-x: auto; }
+  .list-toolbar .list-search { flex-basis: 100%; }
+}
+.attention-summary { margin-left: auto; }
+@media (max-width: 760px) { .attention-summary { margin-left: 0; } }
+
+/* The order peek, as in the mockup: muted header, reference + Copy, a note
+   callout, an item list and a field grid. */
+.peek-panel .side-panel__head { background: var(--bg-surface-muted); }
+.peek-panel .side-panel__title { font-size: 1rem; }
+.peek-panel__ref { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.peek-panel__copy {
+  height: auto;
+  padding: 0 2px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+.peek-panel__copy:hover { color: var(--text-primary); }
+.peek-panel .side-panel__body { padding: var(--space-4) var(--space-5); }
+.peek-panel__note {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--accent-primary);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  background: var(--accent-primary-soft);
+}
+.peek-panel__note p { margin: 2px 0 0; font-size: 0.8125rem; }
+.peek-panel__note .orders-detail__field { display: flex; flex-direction: column; gap: 2px; }
+.peek-panel__note .orders-detail__label {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.peek-panel__note .orders-detail__value { margin: 0; font-size: 0.8125rem; }
+.peek-panel__note--empty { border-left-color: var(--border-strong); background: var(--bg-surface-muted); }
+.peek-panel__note--empty p { color: var(--text-muted); }
+.peek-panel__h { display: flex; gap: 6px; margin: 0 0 var(--space-2); font-size: 0.8125rem; font-weight: 600; }
+.peek-panel__items { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border-subtle); border-radius: var(--radius-surface); }
+.peek-panel__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.8125rem;
+}
+.peek-panel__items > li + li { border-top: 1px solid var(--border-subtle); }
+/* A mapped line opens its product: the row is the link, with a quiet chevron
+   that nudges right on hover like the list's peek arrow. */
+.peek-panel__item--link {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  color: inherit;
+  text-decoration: none;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+.peek-panel__items > li:first-child .peek-panel__item--link { border-radius: var(--radius-surface) var(--radius-surface) 0 0; }
+.peek-panel__items > li:last-child .peek-panel__item--link { border-radius: 0 0 var(--radius-surface) var(--radius-surface); }
+.peek-panel__items > li:only-child .peek-panel__item--link { border-radius: var(--radius-surface); }
+.peek-panel__item--link:hover { background: var(--bg-surface-hover); color: inherit; }
+.peek-panel__item--link:hover .text-muted { color: var(--text-muted); }
+.peek-panel__item--link:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.peek-panel__item--link:hover .peek-panel__item-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--border-strong);
+}
+.peek-panel__item-go {
+  width: 0.375rem;
+  height: 0.375rem;
+  margin-right: 2px;
+  border-top: 1.5px solid var(--text-muted);
+  border-right: 1.5px solid var(--text-muted);
+  border-radius: 1px;
+  transform: rotate(45deg);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color var(--duration-fast) var(--ease-out);
+}
+.peek-panel__item--link:hover .peek-panel__item-go {
+  border-color: var(--text-primary);
+  transform: translateX(2px) rotate(45deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .peek-panel__item-go { transition: none; }
+  .peek-panel__item--link:hover .peek-panel__item-go { transform: rotate(45deg); }
+}
+.peek-panel__item-name { display: flex; flex-direction: column; min-width: 0; }
+/* An order line OpenLinker has not matched to a catalogue product: says why it
+   does not open, instead of looking like a link that is broken. */
+.peek-panel__item-unmapped { font-size: 0.6875rem; color: var(--status-warning-fg); }
+.peek-panel__thumb {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+}
+.peek-panel__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3) var(--space-4); }
+.peek-panel__grid p { margin: 2px 0 0; font-size: 0.8125rem; overflow-wrap: anywhere; }
+.peek-panel__line { display: block; }
+
+/* The "More" panel, as in the mockup: compact head, full-bleed sections with
+   the chevron first. On a phone the sheet keeps the 44px touch targets. */
+.filters-panel .side-panel__head { padding: var(--space-3) var(--space-4); }
+.filters-panel .side-panel__title { font-size: 0.9375rem; }
+.filters-panel .side-panel__body { padding: 0; }
+.filters-panel .filter-section > summary { min-height: 0; padding: var(--space-3) var(--space-4); }
+.filters-panel .filter-section__chev { order: -1; font-size: 0.625rem; }
+.filters-panel .filter-section__title { font-size: 0.8125rem; }
+.filters-panel .filter-section__body { padding: 0 var(--space-4) var(--space-4); }
+.filters-panel .side-panel__foot { justify-content: space-between; padding: var(--space-3) var(--space-4); }
+@media (min-width: 641px) {
+  .filters-panel .filter-section .control,
+  .filters-panel .filter-section select { min-height: var(--control-h); }
+  .filters-panel .filter-section .filter-check { min-height: 0; }
+  .filters-panel .filter-section .segmented-control__option { min-height: 0; }
+}
+/* The app's `.eyebrow` is the accent; the peek's field labels are the quiet
+   mono caps the mockup draws. */
+.peek-panel .eyebrow {
+  color: var(--text-muted);
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+}
+.peek-panel__foot { font-size: 0.75rem; }
+.peek-panel__foot .mono { font-family: var(--font-sans); }
+@media (prefers-reduced-motion: reduce) {
+  .status-tabs__indicator,
+  .status-tab { transition: none; }
+  .peek-panel__body { animation: none; }
+}
+@media (max-width: 767.98px) {
+  .orders-segments.orders-segments--6 {
+    display: flex;
+    overflow-x: auto;
+    gap: var(--space-2);
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    padding: 2px 2px var(--space-1);
+    margin-left: -2px;
+    margin-right: -2px;
+  }
+  .orders-segments--6 > * { flex: 0 0 9.5rem; scroll-snap-align: start; }
+  .orders-filterbar { flex-wrap: wrap; }
+  .list-search { flex: 1 1 100%; max-width: none; }
+  .list-search__kbd { display: none; }
+}
+

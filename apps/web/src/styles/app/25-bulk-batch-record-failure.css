@@ -1,0 +1,1104 @@
+/* ── Bulk batch record failure detail (#806) ──────────────────────── */
+.bulk-batch__err-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.bulk-batch__detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+}
+
+.bulk-batch__detail-row {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+}
+
+.bulk-batch__detail-row--errors {
+  align-items: flex-start;
+}
+
+.bulk-batch__detail-label {
+  flex: 0 0 84px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.bulk-batch__detail-row dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.bulk-batch__err-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.bulk-batch__err-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.bulk-batch__err-code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--status-error-fg);
+  background: var(--status-error-soft);
+  border: 1px solid var(--status-error-border);
+  border-radius: var(--radius-control);
+  padding: 1px 6px;
+}
+
+.bulk-batch__err-field {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.bulk-batch__err-msg {
+  font-size: 13px;
+  color: var(--text-primary);
+  min-width: 0;
+}
+
+@media (max-width: 639.98px) {
+  .bulk-batch__summary {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .bulk-batch__summary-links {
+    margin-left: 0;
+    flex-wrap: wrap;
+  }
+}
+
+/* ── Per-variant bulk offer review + editor (#1741) ───────────────────────────
+ * Expandable product rows -> aligned per-variant sub-rows (bespoke CSS grid so
+ * sub-rows column-align to the header, which DataTable's single detail panel
+ * cannot); two-pane editor (variant rail + inherit/override form); per-product
+ * progress rollup. Namespaced so the mockup's generic class names don't collide
+ * with app-wide styles. */
+
+.bulk-review__summary {
+  display: flex;
+  gap: var(--space-5);
+  align-items: center;
+  flex-wrap: wrap;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-muted);
+  font-size: 14px;
+}
+.bulk-review__summary .ready,
+.bulk-review__summary .attn,
+.bulk-review__summary .off {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.bulk-review__summary .n { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 16px; }
+.bulk-review__summary .ready .n { color: var(--status-success-fg); }
+.bulk-review__summary .attn .n { color: var(--status-warning-fg); }
+.bulk-review__summary .off .n { color: var(--text-muted); }
+.bulk-review__summary .lbl {
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+/* Review pagination bar (#1741) - shown only when the batch exceeds one page. */
+.bulk-review__pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding-top: var(--space-2);
+}
+.bulk-review__pager-count { font-size: 12.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.bulk-review__pager-nav { display: inline-flex; align-items: center; gap: var(--space-2); }
+.bulk-review__pager-page {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  min-width: 3ch;
+  text-align: center;
+}
+
+.bulk-review__banner {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--status-warning-border);
+  background: var(--status-warning-soft);
+  color: var(--status-warning-fg);
+  border-radius: var(--radius-control);
+  font-size: 12.5px;
+}
+.bulk-review__banner--ok {
+  border-color: var(--status-success-border);
+  background: var(--status-success-soft);
+  color: var(--status-success-fg);
+}
+.bulk-review__banner b { color: var(--text-primary); }
+
+.bulk-review__header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+.bulk-review__intro { min-width: 0; }
+.bulk-review__toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: nowrap;
+  margin-left: auto;
+}
+.bulk-review__toolbar .grow { flex: 1; }
+.bulk-review__toolbar > .button { white-space: nowrap; flex-shrink: 0; }
+.bulk-review__filter { min-width: 200px; }
+/* CTA shown top-right on desktop; the two mobile copies (above + below the
+ * table) are hidden until the 720px breakpoint. */
+.bulk-review__cta--mobile { display: none; }
+
+/* Orange accent for the per-row Edit action and the footer back link (#1741) */
+.bulk-review__edit,
+.bulk-review__back {
+  color: var(--accent-primary);
+}
+.bulk-review__edit:hover,
+.bulk-review__back:hover {
+  color: var(--accent-primary-hover);
+}
+.bulk-review__back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.bulk-review__table {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  overflow: hidden;
+  background: var(--bg-surface);
+}
+
+.bulk-review__grid {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 2.4fr) 1.4fr 0.7fr 0.9fr 72px;
+  gap: var(--space-3);
+  align-items: center;
+}
+.bulk-review__c-stock { text-align: right; }
+.bulk-review__c-price { text-align: right; }
+.bulk-review__c-action { text-align: right; }
+
+.bulk-review__head {
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-shell);
+}
+.bulk-review__head span {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.bulk-review__prow { border-bottom: 1px solid var(--border-subtle); }
+.bulk-review__prow:last-child { border-bottom: none; }
+.bulk-review__prow-main {
+  padding: var(--space-3) var(--space-4);
+  width: 100%;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+}
+.bulk-review__prow-main:hover { background: var(--bg-surface-hover); }
+.bulk-review__prow-main--flat { cursor: default; }
+.bulk-review__prow-main--flat:hover { background: transparent; }
+.bulk-review__prow-main--excluded .bulk-review__name b,
+.bulk-review__prow-main--excluded .bulk-review__c-stock,
+.bulk-review__prow-main--excluded .bulk-review__c-price { opacity: 0.5; }
+
+.bulk-review__lead { display: flex; align-items: center; gap: 8px; }
+/* Center the checkbox against the full row height (matters most on mobile,
+ * where the lead cell spans the name + status rows). */
+.bulk-review__c-lead { align-self: center; }
+/* Larger product image than the shared md thumbnail on this dense review row. */
+.bulk-review__thumb { width: 3.25rem; height: 3.25rem; font-size: 0.8125rem; }
+/* Zoomable thumbnail: button reset + zoom-in affordance (#1741). */
+.bulk-review__thumb-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: zoom-in;
+  display: inline-flex;
+  border-radius: var(--radius-control);
+}
+.bulk-review__thumb-btn:focus-visible { box-shadow: var(--shadow-focus); }
+.bulk-review__thumb-btn .bulk-review__thumb { transition: transform 0.15s ease; }
+.bulk-review__thumb-btn:hover .bulk-review__thumb { transform: scale(1.04); }
+
+/* Medium-style image lightbox (#1741) - shared by Review + Edit modal.
+   z-index sits above the elevated dialog tier (101) so it renders over the
+   edit modal when opened from there. */
+.bulk-image-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+  background: color-mix(in srgb, var(--bg-shell) 88%, black);
+  cursor: zoom-out;
+  animation: bulk-image-lightbox-fade 0.18s ease;
+}
+.bulk-image-lightbox__img {
+  max-width: min(calc(90 * var(--ui-vw)), 900px);
+  max-height: calc(90 * var(--ui-vh));
+  object-fit: contain;
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-lg);
+  cursor: default;
+  animation: bulk-image-lightbox-zoom 0.18s ease;
+}
+.bulk-image-lightbox__close {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 15px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.bulk-image-lightbox__close:hover { background: var(--bg-surface-hover); }
+.bulk-image-lightbox__close:focus-visible { box-shadow: var(--shadow-focus); }
+@keyframes bulk-image-lightbox-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes bulk-image-lightbox-zoom {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bulk-image-lightbox,
+  .bulk-image-lightbox__img { animation: none; }
+  .bulk-review__thumb-btn:hover .bulk-review__thumb { transform: none; }
+}
+.bulk-review__caret {
+  transition: transform 0.15s ease;
+  color: var(--text-muted);
+  font-size: 12px;
+  display: inline-block;
+}
+.bulk-review__prow--open .bulk-review__caret { transform: rotate(90deg); }
+.bulk-review__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  background: none;
+  border: none;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  color: inherit;
+}
+.bulk-review__toggle:focus-visible { box-shadow: var(--shadow-focus); }
+.bulk-review__chk { width: 16px; height: 16px; accent-color: var(--accent-primary); cursor: pointer; flex: none; }
+
+.bulk-review__name { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.bulk-review__name .t { min-width: 0; }
+.bulk-review__name .t b { font-weight: 600; display: block; }
+.bulk-review__name .t small {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.bulk-review__name .t small.bad { color: var(--status-error-fg); }
+
+.bulk-review__chips { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* ── Review: Category column (#3994) ──────────────────────────────────────
+   Which category each row submits under and where that answer came from.
+   Scoped to the marketplace table: the shop review step shares the grid
+   classes and has no category to show. */
+.bulk-review__table--with-category .bulk-review__grid {
+  /* Every row is its own grid, so the tracks must not depend on row content
+     (min-content would size Status per row and Category would stop lining up).
+     The fixed floor fits the usual widest chip, "already on {destination}". */
+  grid-template-columns: 30px minmax(0, 1.8fr) minmax(232px, 1.3fr) minmax(0, 1.5fr) minmax(0, 0.55fr) minmax(0, 0.85fr) 64px;
+}
+/* A destination name longer than the floor wraps inside its chip instead of
+   spilling into the Category column. */
+.bulk-review__table--with-category .bulk-chip {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+/* Tablet: seven columns do not fit, so the category moves under the product
+   name - the row still reads "what, which category" left to right. */
+@media (min-width: 721px) and (max-width: 1023px) {
+  .bulk-review__table--with-category .bulk-review__grid {
+    grid-template-columns: 30px minmax(0, 1.6fr) minmax(0, 1.3fr) minmax(0, 0.55fr) minmax(0, 0.85fr) 56px;
+    grid-template-areas:
+      "lead name status stock price action"
+      "lead cat  status stock price action";
+    row-gap: var(--space-2);
+  }
+  .bulk-review__table--with-category .bulk-review__c-lead { grid-area: lead; }
+  .bulk-review__table--with-category .bulk-review__name { grid-area: name; }
+  .bulk-review__table--with-category .bulk-review__c-status { grid-area: status; }
+  .bulk-review__table--with-category .bulk-review__c-cat { grid-area: cat; }
+  .bulk-review__table--with-category .bulk-review__c-stock { grid-area: stock; }
+  .bulk-review__table--with-category .bulk-review__c-price { grid-area: price; }
+  .bulk-review__table--with-category .bulk-review__c-action { grid-area: action; }
+  .bulk-review__table--with-category .bulk-review__head .bulk-review__c-cat { display: none; }
+  .bulk-review__table--with-category .bulk-review__vrow .bulk-review__c-cat { padding-left: 28px; }
+}
+.review-cat {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  justify-items: start;
+}
+/* Leaf and source share a line: what the category is, then who decided it. */
+.review-cat__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.review-cat__leaf {
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.review-cat__leaf--pending { color: var(--text-muted); font-weight: 400; }
+.review-cat__trail {
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The source is a fact about the row, not an alert: quiet by default, tinted
+   only where it carries meaning (agreement, an operator's own choice). */
+.review-cat__source {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+  cursor: help;
+}
+/* The common answers need no badge; text alone keeps a column of mappings calm. */
+.review-cat__source--mapping,
+.review-cat__source--shared {
+  padding: 0;
+  background: none;
+  color: var(--text-muted);
+}
+.review-cat__source--card {
+  background: var(--status-info-soft);
+  color: var(--status-info-fg);
+}
+.review-cat__source--card-agrees {
+  background: var(--status-success-soft);
+  color: var(--status-success-fg);
+}
+.review-cat__source--picked {
+  background: var(--accent-primary-soft);
+  color: var(--accent-primary);
+}
+.review-cat__none { font-size: 12.5px; color: var(--text-muted); }
+
+/* The disagreement sits on the category it disputes, as one sentence that
+   opens the comparison. */
+.review-cat__conflict {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  margin-top: 2px;
+  padding: 2px 8px 2px 6px;
+  border: 1px solid var(--status-warning-border);
+  border-radius: var(--radius-control);
+  background: var(--status-warning-soft);
+  color: var(--status-warning-fg);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.review-cat__conflict:hover { border-color: var(--status-warning-fg); }
+.review-cat__conflict:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.review-cat__conflict-icon { flex: none; }
+.review-cat__conflict-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .review-cat__conflict { transition: none; }
+}
+.bulk-review__vrow--excluded .bulk-review__c-cat,
+.bulk-review__prow-main--excluded .bulk-review__c-cat { opacity: 0.5; }
+
+/* ── Barcode vs mapping: the category fork (#3994) ──
+   The two category paths drawn as one tree: the shared trunk once, then the
+   split. How far up the tree it splits is the whole answer. */
+.cat-fork-dialog { width: min(620px, calc(94 * var(--ui-vw))); }
+.cat-fork-dialog__lede { line-height: 1.55; }
+.cat-fork-dialog__lede strong { color: var(--text-primary); font-weight: 600; }
+.cat-fork-dialog__ean { font-family: var(--font-mono); font-size: 12.5px; }
+
+.cat-fork {
+  margin: var(--space-5) 0 var(--space-4);
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface-muted);
+}
+.cat-fork__trunk {
+  position: relative;
+  padding-left: 22px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+/* The trunk's node: where both paths still agree. */
+.cat-fork__trunk::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 0.5em;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+.cat-fork__trunk--none { color: var(--text-muted); }
+.cat-fork__trunk--none::before {
+  background: transparent;
+  border: 1.5px dashed var(--border-strong);
+  box-sizing: border-box;
+}
+
+.cat-fork__branches {
+  position: relative;
+  margin: 6px 0 0 7px;
+  padding: 0;
+  list-style: none;
+}
+.cat-fork__branch {
+  position: relative;
+  padding: 10px 0 10px 26px;
+}
+/* Elbow from the trunk into each branch, and the trunk line continuing past
+   every branch but the last. */
+.cat-fork__branch::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 16px;
+  height: 22px;
+  border-left: 1.5px solid var(--border-strong);
+  border-bottom: 1.5px solid var(--border-strong);
+  border-bottom-left-radius: var(--radius-surface);
+}
+.cat-fork__branch:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-left: 1.5px solid var(--border-strong);
+}
+.cat-fork__branch--used::before,
+.cat-fork__branch--used:not(:last-child)::after { border-color: var(--accent-primary); }
+
+.cat-fork__path { font-size: 13px; line-height: 1.45; color: var(--text-muted); }
+.cat-fork__leaf { font-size: 15px; font-weight: 600; color: var(--text-secondary); }
+.cat-fork__branch--used .cat-fork__leaf { color: var(--text-primary); }
+.cat-fork__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.cat-fork__tag {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.cat-fork__branch--used .cat-fork__tag {
+  background: var(--accent-primary-soft);
+  color: var(--accent-primary);
+}
+.cat-fork__branch--other .cat-fork__tag {
+  background: var(--status-warning-soft);
+  color: var(--status-warning-fg);
+}
+.cat-fork__id { font-variant-numeric: tabular-nums; }
+.cat-fork-dialog__note {
+  margin: 0 0 var(--space-2);
+  max-width: 62ch;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.bulk-review__vrows { background: var(--bg-shell); border-top: 1px solid var(--border-subtle); }
+.bulk-review__vrow {
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.bulk-review__vrow:last-child { border-bottom: none; }
+.bulk-review__vrow--excluded .bulk-review__name .t,
+.bulk-review__vrow--excluded .bulk-review__c-stock,
+.bulk-review__vrow--excluded .bulk-review__c-price { opacity: 0.5; }
+
+/* Blocker/status chip - a real <button> when it routes to a fix, else a <span>. */
+.bulk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-weight: 600;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.bulk-chip__dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+.bulk-chip--success { background: var(--status-success-soft); border-color: var(--status-success-border); color: var(--status-success-fg); }
+.bulk-chip--success .bulk-chip__dot { background: var(--status-success); }
+.bulk-chip--error { background: var(--status-error-soft); border-color: var(--status-error-border); color: var(--status-error-fg); }
+.bulk-chip--error .bulk-chip__dot { background: var(--status-error); }
+.bulk-chip--warning { background: var(--status-warning-soft); border-color: var(--status-warning-border); color: var(--status-warning-fg); }
+.bulk-chip--warning .bulk-chip__dot { background: var(--status-warning); }
+.bulk-chip--neutral { background: var(--bg-muted); border-color: var(--border-default); color: var(--text-muted); }
+.bulk-chip--neutral .bulk-chip__dot { background: var(--text-disabled); }
+.bulk-chip--info { background: var(--status-info-soft); border-color: var(--status-info-border); color: var(--status-info-fg); }
+.bulk-chip--info .bulk-chip__dot { background: var(--status-info); }
+button.bulk-chip { cursor: pointer; }
+button.bulk-chip:hover { filter: brightness(0.97); }
+button.bulk-chip:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
+
+/* ── Two-pane editor (#1741) ── */
+.bulk-editor__content {
+  width: min(960px, 100%);
+  max-width: 960px;
+  max-height: calc(88 * var(--ui-vh));
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.bulk-editor__head {
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: none;
+}
+.bulk-editor__head .bulk-editor__title { flex: 1; margin: 0; font-size: 15px; font-weight: 600; }
+.bulk-editor__head .bulk-editor__title span { color: var(--text-muted); font-weight: 400; }
+
+.bulk-editor__cat-chip {
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 12.5px;
+  background: var(--bg-shell);
+  flex-wrap: wrap;
+  flex: none;
+}
+.bulk-editor__cat-chip .crumb { color: var(--text-secondary); }
+.bulk-editor__cat-chip .crumb b { color: var(--text-primary); }
+.bulk-editor__cat-chip .sep { color: var(--text-disabled); }
+/* Clickable breadcrumb / "Not set" - opens the Choose-category modal. Looks
+ * identical to the plain crumb at rest; hover adds an underline + pointer. */
+.bulk-editor__cat-crumb {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.bulk-editor__cat-crumb:hover,
+.bulk-editor__cat-crumb:hover b { text-decoration: underline; }
+.bulk-editor__cat-crumb:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--radius-control);
+}
+/* Missing category ("Not set") - warning-toned with a small triangle marker. */
+.bulk-editor__cat-missing { color: var(--status-warning-fg); font-weight: 600; }
+.bulk-editor__warn-tri { color: var(--status-warning-fg); font-size: 10px; cursor: default; }
+/* Small info glyph that reveals help text in a tooltip (e.g. Publish immediately). */
+.bulk-editor__infotip { color: var(--text-muted); cursor: help; font-size: 13px; vertical-align: middle; }
+.bulk-editor__infotip:hover { color: var(--accent-primary); }
+
+.bulk-editor__body { display: grid; grid-template-columns: 220px 1fr; min-height: 0; flex: 1 1 auto; }
+.bulk-editor__body--simple { grid-template-columns: 1fr; }
+
+.bulk-editor__rail {
+  border-right: 1px solid var(--border-subtle);
+  padding: var(--space-3);
+  overflow-y: auto;
+  background: var(--bg-shell);
+}
+.bulk-editor__rail-eyebrow { padding: var(--space-2) var(--space-2) var(--space-1); }
+.bulk-editor__rail-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: var(--radius-control);
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  margin-bottom: 2px;
+}
+.bulk-editor__rail-item:hover { background: var(--bg-surface-hover); }
+.bulk-editor__rail-item--active {
+  background: var(--accent-primary-soft);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--accent-primary);
+}
+.bulk-editor__rail-item:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
+.bulk-editor__rail-item .rd { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.bulk-editor__rail-item .rd--ok { background: var(--status-success); }
+.bulk-editor__rail-item .rd--attn { background: var(--status-warning); }
+.bulk-editor__rail-item .rd--base { background: var(--accent-primary); }
+.bulk-editor__rail-item .rd--off { background: var(--text-disabled); }
+.bulk-editor__rail-item .rlabel { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bulk-editor__rail-item--excluded .rlabel { text-decoration: line-through; opacity: 0.6; }
+.bulk-editor__rail-sep { height: 1px; background: var(--border-subtle); margin: var(--space-2) var(--space-1); }
+
+.bulk-editor__scopes { min-width: 0; }
+@media (min-width: 641px) { .bulk-editor__scopes { min-height: 0; overflow-y: auto; } }
+.bulk-editor__form { padding: var(--space-5); }
+.bulk-editor__scope-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  flex-wrap: wrap;
+}
+.bulk-editor__scope-head h4 { font-size: 14px; margin: 0; font-weight: 600; }
+/* Stacked variant toggles (Include + Publish) under one column, top-right. */
+.bulk-editor__scope-toggles { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+.bulk-editor__scope-head .grow { flex: 1; }
+
+.bulk-editor__field { margin-bottom: var(--space-4); }
+.bulk-editor__field > label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.bulk-editor__field .hint { color: var(--text-muted); font-size: 11.5px; margin-top: 5px; }
+.bulk-editor__row2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+
+.bulk-editor__input {
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  border-radius: var(--radius-control);
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 13px;
+  width: 100%;
+}
+.bulk-editor__input:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); border-color: var(--accent-primary); }
+.bulk-editor__input::placeholder { color: var(--text-disabled); }
+textarea.bulk-editor__input { resize: vertical; min-height: 66px; font-family: inherit; }
+.bulk-editor__input--inherited { color: var(--text-muted); font-style: italic; }
+.bulk-editor__input--overridden { font-weight: 600; border-color: var(--accent-primary-border); }
+/* The provenance cue on a RICH-TEXT field is chrome only. The two rules above
+   were written for a <textarea>; on the editor container `font-style: italic`
+   renders the whole authoring surface italic - in a control that also offers an
+   Italic mark, so real emphasis and "inherited" become indistinguishable - and
+   `font-weight: 600` does the same to bold. The textual cue is carried by the
+   inherit/override badge beside the field, which is where it belongs. */
+.rich-text.bulk-editor__input--inherited { font-style: normal; color: inherit; border-style: dashed; }
+.rich-text.bulk-editor__input--overridden { font-weight: 400; }
+.bulk-editor__input--error { border-color: var(--status-error-border) !important; box-shadow: none; }
+/* Read-only fields (Distinguishing / Stock / Currency) - a locked, muted look
+ * so they read as non-editable, not like the other inputs. */
+.bulk-editor__input[readonly] {
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+  border-color: var(--border-subtle);
+  border-style: dashed;
+  cursor: default;
+  font-style: normal;
+}
+.bulk-editor__input[readonly]:focus-visible {
+  outline: none;
+  box-shadow: none;
+  border-color: var(--border-subtle);
+}
+.bulk-editor__ean-err { color: var(--status-error-fg); font-size: 11.5px; margin-top: 5px; }
+
+/* ── EAN override (#3492) ── */
+/* One definition for the "I confirm this EAN is correct" block, shared by the
+ * simple-product and per-variant scopes so the two cannot look different. */
+.bulk-editor__ean-ack { margin-top: var(--space-2); }
+.bulk-editor__ean-ack .checkbox-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* ── end EAN override (#3492) ── */
+
+.bulk-editor__prov {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+}
+.bulk-editor__prov--inherit { color: var(--text-muted); background: var(--bg-muted); }
+.bulk-editor__prov--master { color: var(--status-info-fg); background: var(--status-info-soft); }
+.bulk-editor__prov--override { color: var(--accent-primary-soft-strong); background: var(--accent-primary-soft); }
+.bulk-editor__prov--distinct { color: var(--text-secondary); background: var(--bg-muted); }
+.bulk-editor__prov--policy { color: var(--status-info-fg); background: var(--status-info-soft); }
+.bulk-editor__prov--defaults { color: var(--text-muted); background: var(--bg-muted); }
+.bulk-editor__prov--rule { color: var(--status-info-fg); background: var(--status-info-soft); }
+.bulk-editor__prov--rejected { color: var(--status-warning-fg); background: var(--status-warning-soft); }
+/* What the connection's attribute rules do with a parameter (#3995). The badge
+   carries the ordinary case; a line appears only for an exception. */
+.bulk-editor__prov--rule { cursor: help; }
+.bulk-editor__prov--rule:focus-visible, .rules-chip:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.bulk-editor__rule-hint { margin: 4px 0 0; font-size: 12px; line-height: 1.45; color: var(--text-muted); }
+.bulk-editor__rule-hint--warn { color: var(--status-warning-fg); }
+.bulk-editor__rule-hint--warn::before { content: '\25B2'; font-size: 9px; margin-right: 6px; vertical-align: 1px; }
+.bulk-editor__rules-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  margin: 0 0 var(--space-3);
+  padding: 6px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.bulk-editor__vparam { display: grid; align-content: start; min-width: 0; }
+.bulk-editor__rules-line a { font-weight: 500; }
+.bulk-editor__rules-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--status-info); align-self: center; }
+/* Grouping-param per-variant override consequence chip (#1741). */
+.bulk-editor__prov--split { color: var(--status-warning-fg); background: var(--status-warning-soft); }
+
+/* Quiet accent affordance to unlock a base-only grouping param (#1741). */
+.bulk-editor__override-link {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 2px 0;
+  background: none;
+  border: none;
+  color: var(--accent-primary);
+  font-size: 12px;
+  cursor: pointer;
+}
+.bulk-editor__override-link:hover { color: var(--accent-primary-hover); text-decoration: underline; }
+
+/* Compact warning callout gating a grouping-param override (#1741). */
+.bulk-editor__split-warn {
+  margin-top: 6px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--status-warning-border);
+  background: var(--status-warning-soft);
+  color: var(--status-warning-fg);
+  border-radius: var(--radius-control);
+  font-size: 12.5px;
+}
+.bulk-editor__split-warn p { margin: 0 0 var(--space-3); }
+.bulk-editor__split-warn-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.bulk-editor__reset {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+.bulk-editor__reset:hover {
+  color: var(--accent-primary);
+  background: var(--accent-primary-soft);
+  border-radius: var(--radius-control);
+}
+
+.bulk-editor__platform-slot {
+  margin-top: var(--space-2);
+  border: 1px dashed var(--status-info-border);
+  border-radius: var(--radius-control);
+  padding: var(--space-3) var(--space-4);
+  background: var(--status-info-soft);
+}
+.bulk-editor__slot-tag { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
+
+.bulk-editor__banner {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  font-size: 12.5px;
+  margin-bottom: var(--space-3);
+  border: 1px solid var(--status-warning-border);
+  background: var(--status-warning-soft);
+  color: var(--status-warning-fg);
+}
+.bulk-editor__banner--error { border-color: var(--status-error-border); background: var(--status-error-soft); color: var(--status-error-fg); }
+.bulk-editor__banner b { color: var(--text-primary); }
+/* What blocks a variant (#4003): one neutral list, one row per cause.
+   Colour marks only the cause's tone (a 2 px rule and a dot), never the
+   whole panel - an editor with three blockers must not read as an incident.
+   Advisory rows are hollow and muted: they do not gate the batch. */
+.blocker-list {
+  list-style: none;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+.blocker-list__item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr);
+  column-gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+.blocker-list__item + .blocker-list__item { border-top: 1px solid var(--border-subtle); }
+.blocker-list__item::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  background: transparent;
+}
+.blocker-list__mark {
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+.blocker-list__item--error::before { background: var(--status-error); }
+.blocker-list__item--error .blocker-list__mark { background: var(--status-error); }
+.blocker-list__item--warning::before { background: var(--status-warning); }
+.blocker-list__item--warning .blocker-list__mark { background: var(--status-warning); }
+.blocker-list__item--advisory .blocker-list__mark,
+.blocker-list__item--consequence .blocker-list__mark {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+}
+.blocker-list__body { min-width: 0; display: grid; gap: 6px; }
+.blocker-list__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.blocker-list__label {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--text-primary);
+}
+.blocker-list__label::first-letter { text-transform: uppercase; }
+.blocker-list__item--advisory .blocker-list__label,
+.blocker-list__item--consequence .blocker-list__label { font-weight: 500; color: var(--text-secondary); }
+.blocker-list__note { font-size: 12px; color: var(--text-muted); }
+.blocker-list__title,
+.blocker-list__detail { margin: 0; font-size: 13px; line-height: 19px; max-width: 72ch; }
+.blocker-list__title { color: var(--text-primary); }
+.blocker-list__detail { color: var(--text-secondary); }
+.blocker-list__item--advisory .blocker-list__title { color: var(--text-secondary); }
+.blocker-list__tokens { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0; }
+.blocker-list__token {
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 18px;
+  padding: 3px 9px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.blocker-list__token:hover { border-color: var(--border-strong); background: var(--bg-surface); }
+.blocker-list__token:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 1px; }
+.blocker-list__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); padding-top: 2px; }
+@media (prefers-reduced-motion: reduce) { .blocker-list__token { transition: none; } }
+
+/* Variant blocker chips (#2240) - cause + consequence above the banner, so
+   the panel states what is wrong before it states what to do about it. */
+.bulk-editor__blocker-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.bulk-editor__img-strip { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+.bulk-editor__img-thumb {
+  width: 64px; height: 64px;
+  border-radius: var(--radius-control);
+  background: var(--bg-muted);
+  font-size: 12px;
+  border: 1px solid var(--border-subtle);
+  position: relative;
+  /* Clip the image to the rounded bounds (clean corners); the remove badge sits
+     INSIDE the box so it is not clipped. */
+  overflow: hidden;
+}
+/* Zoomable inner wrapper - clips the image to the rounded thumb bounds. */
+.bulk-editor__thumb-btn {
+  display: grid; place-items: center;
+  width: 100%; height: 100%;
+  padding: 0; border: none; background: none;
+  border-radius: inherit;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.bulk-editor__thumb-btn:focus-visible { box-shadow: var(--shadow-focus); }
+.bulk-editor__img-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bulk-editor__img-thumb--ghost { opacity: 0.5; }
+.bulk-editor__img-x {
+  position: absolute; top: 3px; right: 3px;
+  width: 18px; height: 18px; border-radius: 50%;
+  border: 1px solid var(--border-default); background: var(--bg-surface);
+  color: var(--text-muted); font-size: 11px; line-height: 1; cursor: pointer; padding: 0;
+  z-index: 1;
+  display: grid; place-items: center;
+  box-shadow: var(--shadow-xs);
+}
+.bulk-editor__img-x:hover { color: var(--status-error-fg); border-color: var(--status-error-border); }
+
+.bulk-editor__excl-note {
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--status-warning-border);
+  background: var(--status-warning-soft);
+  color: var(--status-warning-fg);
+  font-size: 12px;
+}
+.bulk-editor__form--excluded .bulk-editor__field,
+.bulk-editor__form--excluded .bulk-editor__platform-slot { opacity: 0.45; pointer-events: none; }
+
+.bulk-editor__foot {
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  flex: none;
+}
+.bulk-editor__foot .grow { flex: 1; color: var(--text-muted); font-size: 12px; min-width: 140px; }
+
+.bulk-editor__acc-head { display: none; }
+
+@media (max-width: 599.98px) {
+  .bulk-editor__content { max-width: 100%; max-height: calc(100 * var(--ui-vh)); height: calc(100 * var(--ui-dvh)); border-radius: 0; }
+  .bulk-editor__body { display: block; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .bulk-editor__rail { display: none; }
+  .bulk-editor__scopes { overflow: visible; }
+  .bulk-editor__form { display: none; }
+  .bulk-editor__form--acc-open { display: block; }
+  .bulk-editor__row2 { grid-template-columns: 1fr; }
+  .bulk-editor__acc-head {
+    display: flex; align-items: center; gap: var(--space-2); width: 100%;
+    padding: var(--space-3) var(--space-5);
+    border: none; border-bottom: 1px solid var(--border-subtle);
+    background: var(--bg-shell); font: inherit; font-size: 13px; font-weight: 600;
+    cursor: pointer; color: var(--text-primary);
+  }
+  .bulk-editor__acc-head .rd { width: 7px; height: 7px; border-radius: 50%; }
+  .bulk-editor__acc-head .rd--ok { background: var(--status-success); }
+  .bulk-editor__acc-head .rd--attn { background: var(--status-warning); }
+  .bulk-editor__acc-head .rd--base { background: var(--accent-primary); }
+  .bulk-editor__acc-head .chev { margin-left: auto; color: var(--text-muted); }
+}
+

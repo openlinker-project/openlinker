@@ -1,0 +1,1060 @@
+/* ── Buttons ──────────────────────────────────────────────────────────
+ * Primary is signal orange (`--accent-primary`) per #775, paired with
+ * `--text-on-primary` for legible text. Tone variants: primary (default),
+ * secondary (surface + border), ghost (transparent), danger (status-error).
+ * Sizes: --xs, --sm, --md (default), --lg.
+ */
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 1px solid var(--accent-primary-border);
+  border-radius: var(--radius-control);
+  padding: 0 var(--space-4);
+  height: var(--control-h);
+  background: var(--accent-primary);
+  color: var(--text-on-primary);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: var(--tracking-normal);
+  cursor: pointer;
+  text-decoration: none;
+  user-select: none;
+  white-space: nowrap;
+  box-shadow: var(--shadow-xs), var(--shadow-inset-top);
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+/* `:where(button)` keeps the bare-element hover at a single pseudo-class of
+   weight, so a component that gives its own <button> a background at rest
+   (a sort header, an info mark, a copy affordance) keeps it on hover instead of
+   turning into a primary button. `.button` keeps the full primary hover. */
+:where(button):hover,
+.button:hover {
+  background: var(--button-primary-bg-hover);
+  border-color: var(--button-primary-bg-hover);
+  color: var(--text-on-primary);
+}
+
+:where(button):active,
+.button:active {
+  background: var(--accent-primary-active);
+  border-color: var(--accent-primary-active);
+}
+
+/* A press reads as a press: the button sinks 2% and springs back. `scale` is
+   its own property, so it composes with any `transform` a button positions by. */
+@media (prefers-reduced-motion: no-preference) {
+  .button { transition-property: background, border-color, color, box-shadow, scale; }
+  .button:active:not(:disabled) { scale: 0.98; }
+}
+
+button:focus-visible,
+.button:focus-visible,
+.nav-link:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+button:focus-visible,
+.button:focus-visible,
+.control:focus-visible,
+.nav-link:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.button--secondary {
+  border-color: var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-xs), var(--shadow-inset-top);
+}
+
+.button--secondary:hover {
+  background: var(--bg-surface-muted);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.button--secondary:active {
+  background: var(--bg-surface-hover);
+}
+
+.button--danger {
+  border-color: color-mix(in oklab, var(--status-error) 80%, black);
+  background: var(--status-error);
+  color: #ffffff;
+  box-shadow: var(--shadow-xs), var(--shadow-inset-top);
+}
+
+.button--danger:hover {
+  background: color-mix(in oklab, var(--status-error) 90%, black);
+  border-color: color-mix(in oklab, var(--status-error) 70%, black);
+  color: #ffffff;
+}
+
+.button--ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  box-shadow: none;
+}
+
+.button--ghost:hover {
+  background: var(--bg-surface-muted);
+  border-color: transparent;
+  color: var(--text-primary);
+}
+
+button:disabled,
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  box-shadow: none;
+}
+
+/* ── Button in-flight spinner (#2807 review) ────────────────────────
+   A `disabled` button with no other signal reads as dead, not busy - the
+   sales-document panel's Issue-invoice/Register-receipt actions can each sit
+   pending for several seconds (a real provider round-trip), and the plain
+   opacity dim above is a static "nothing happening" look, indistinguishable
+   from a refused control. This is a leading icon, not a layout swap: the
+   button keeps its width and the label text still renders beside it. */
+.button__spinner {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: var(--space-2);
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: var(--radius-pill);
+  opacity: 0.85;
+  animation: button-spinner-rotate var(--duration-slow) linear infinite;
+  vertical-align: -0.125em;
+}
+@keyframes button-spinner-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .button__spinner {
+    animation: none;
+    /* Half-ring still reads as "not a solid dot" without motion. */
+    border-top-color: currentColor;
+    opacity: 0.4;
+  }
+}
+
+/* ── Card-button reset (#2675) ────────────────────────────────────────
+ * For a `<button>` that exists only as a click target around a card: the
+ * card does the drawing, the button must get out of its way.
+ *
+ * The global `button, .button` rule above is written for an ordinary
+ * control, and every property it sets is wrong here — most of all
+ * `height: 2rem`, which pins the wrapper to 32px while a `.metric-card`
+ * is 5.5rem. A wrapper that resets only `padding`/`border`/`background`
+ * still carries that pin, and the card overflows its own button.
+ *
+ * That is not hypothetical and it is not one surface. `.returns-segment`
+ * showed it outright: with `inline-flex` + `align-items: center` still in
+ * force the card overflowed 28px in EACH direction and ran through the
+ * page description above the strip. `.orders-segment` and
+ * `.products-segment` carried the identical pin and merely hid it —
+ * `display: block` sent the overflow downward, and their grid's
+ * `grid-auto-rows: minmax(5.5rem, auto)` happened to equal the card's own
+ * `min-height`, so the rows lined up by coincidence. Grow one card past
+ * that floor (a description, or a label that wraps at a narrow width) and
+ * the grid keeps measuring the 32px button, so the row does not follow
+ * and the cards collide.
+ *
+ * `box-shadow: none` matters on its own: the button's drop shadow and
+ * inset highlight paint a rounded rectangle at the wrapper's size, which
+ * on Returns read as a "ghost" outline offset from the card.
+ *
+ * `white-space: normal` restores wrapping (#1646) — `nowrap` inherits
+ * into `.metric-card__label` and forces labels like "Awaiting mapping"
+ * onto one unbreakable line, which at narrow widths grows the track until
+ * the card overflows the viewport, clipped invisibly by
+ * `.shell-content`'s `overflow-x: hidden` rather than producing a
+ * scrollbar.
+ *
+ * Guarded by `shared/ui/card-button-reset-styles.test.ts` — `index.css`
+ * has no parser in the pipeline (#2674), so that test is the only gate
+ * this rule can have.
+ */
+.card-button-reset {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  white-space: normal;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Let the card fill the wrapper so sibling cards in a grid row line up. */
+.card-button-reset > .metric-card {
+  height: 100%;
+}
+
+/* ── Button sizes (#775) ─────────────────────────────────────────── */
+.button--xs {
+  height: var(--control-h-xs);
+  padding: 0 var(--space-2);
+  font-size: 0.6875rem;
+  border-radius: var(--radius-control);
+  gap: var(--space-1);
+}
+.button--sm {
+  height: var(--control-h-sm);
+  padding: 0 var(--space-3);
+  font-size: 0.75rem;
+}
+.button--md {
+  /* default — matches base .button */
+}
+.button--lg {
+  height: var(--control-h-lg);
+  padding: 0 var(--space-5);
+  font-size: 0.875rem;
+}
+
+/* ── Icon-only button (#775) ─────────────────────────────────────── */
+.button--icon {
+  padding: 0;
+  width: 2rem;
+}
+.button--icon.button--xs { width: 1.5rem; }
+.button--icon.button--sm { width: 1.75rem; }
+.button--icon.button--lg { width: 2.375rem; }
+
+/* ── Bare icon button (#3507) ──────────────────────────────────────
+ * A glyph-only button that sits INSIDE another component — the `×` in a tag
+ * pill or an active-filter chip. Every `<button>` inherits the global
+ * `button { height: var(--control-h); padding; border; background; box-shadow }` rule
+ * above, so an un-reset `×` silently grew a 22 px pill to 38 px. This modifier
+ * zeroes that whole box (the class is doubled to outrank the toned
+ * `.button--*` rules declared later). On a coarse pointer the global 44 px floor
+ * would blow the pill up again, so the TAP TARGET grows through an invisible
+ * `::after` instead of the box. */
+.button--bare.button--bare {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1;
+}
+.button--bare.button--bare-sm { width: 1.125rem; height: 1.125rem; }
+.button--bare.button--bare:hover {
+  background: var(--bg-surface-hover);
+  border-color: transparent;
+  color: var(--text-primary);
+}
+.button--bare.button--bare:active { background: var(--bg-surface-hover); }
+.button--bare.button--bare:focus-visible { box-shadow: var(--shadow-focus); }
+.button--bare.button--bare:disabled { cursor: not-allowed; opacity: 0.5; background: transparent; }
+@media (hover: none) and (pointer: coarse) {
+  .button--bare.button--bare { min-width: 0; min-height: 0; }
+  .button--bare.button--bare::after { content: ''; position: absolute; inset: -14px; }
+}
+
+/* ── Contextual help link (#81) ───────────────────────────────────── */
+.help-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-default);
+  color: var(--text-muted);
+  text-decoration: none;
+  flex-shrink: 0;
+}
+.help-link:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+.help-link:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+.help-link__glyph {
+  font-size: 0.6875rem;
+  line-height: 1;
+  font-weight: 600;
+}
+
+/* ── Keyboard shortcut affordance inside a button (#775) ─────────── */
+.button__shortcut {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.125rem;
+  padding: 1px 5px;
+  margin-left: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  line-height: 1;
+  letter-spacing: var(--tracking-wide);
+  border-radius: var(--radius-inner);
+  background: rgb(255 255 255 / 0.20);
+  color: inherit;
+  opacity: 0.85;
+}
+.button--secondary .button__shortcut,
+.button--ghost .button__shortcut {
+  background: var(--bg-surface-muted);
+  color: var(--text-muted);
+}
+
+/* ── Form controls (#775) ───────────────────────────────────────────
+ * Single-line text-like controls are 32px tall to align with the
+ * default button size. Textarea grows from a 5rem min. Padding is
+ * tightened to 8/12; radius lands on --radius-control to match buttons.
+ * Focus is communicated by a 3px accent ring, not by changing border
+ * thickness (no layout shift). Invalid mirrors the same idea with the
+ * danger tone.
+ *
+ * The selector explicitly lists text-like input types so that
+ * `<input type="checkbox|radio|file|color|range|submit|button>` are
+ * unaffected — those are styled in their own blocks below.
+ */
+.control,
+select,
+textarea,
+input[type='text'],
+input[type='email'],
+input[type='password'],
+input[type='search'],
+input[type='tel'],
+input[type='url'],
+input[type='number'],
+input[type='date'],
+input[type='datetime-local'],
+input[type='month'],
+input[type='time'],
+input[type='week'],
+input:not([type]) {
+  width: 100%;
+  height: var(--control-h);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  padding: 0 var(--space-3);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  box-shadow: var(--shadow-xs);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.control:hover:not(:disabled),
+select:hover:not(:disabled),
+textarea:hover:not(:disabled),
+input[type='text']:hover:not(:disabled),
+input[type='email']:hover:not(:disabled),
+input[type='password']:hover:not(:disabled),
+input[type='search']:hover:not(:disabled),
+input[type='tel']:hover:not(:disabled),
+input[type='url']:hover:not(:disabled),
+input[type='number']:hover:not(:disabled),
+input[type='date']:hover:not(:disabled),
+input[type='datetime-local']:hover:not(:disabled),
+input[type='month']:hover:not(:disabled),
+input[type='time']:hover:not(:disabled),
+input[type='week']:hover:not(:disabled),
+input:not([type]):hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+
+.control:disabled,
+select:disabled,
+textarea:disabled,
+input:disabled {
+  background: var(--bg-surface-muted);
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+/* ── Checkboxes + Radios (#775) ─────────────────────────────────────
+ * Native controls — we lean on `accent-color` (Baseline 2022, well
+ * supported) so the browser paints them in our brand orange without
+ * needing to rebuild the indicator. Sized to align with 13px body
+ * text; opacity-only disabled state to keep the click target visible.
+ *
+ * The earlier `.control,input,select,textarea` rule used to stretch
+ * checkboxes to 100% × 32px (and add a card border + shadow). That's
+ * the "checkboxes are too big" bug surfaced post-PR.
+ */
+input[type='checkbox'],
+input[type='radio'] {
+  width: 0.875rem;
+  height: 0.875rem;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  accent-color: var(--accent-primary);
+  cursor: pointer;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+input[type='checkbox']:disabled,
+input[type='radio']:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+input[type='checkbox']:focus-visible,
+input[type='radio']:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--radius-inner);
+}
+
+.control {
+  appearance: none;
+}
+
+.control--select,
+select {
+  /* Closes #325 — chevron anchored to the edge so the selected option
+     never clips against the caret at narrow widths. */
+  padding-right: var(--space-7);
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-secondary) 50%),
+    linear-gradient(135deg, var(--text-secondary) 50%, transparent 50%);
+  background-position:
+    calc(100% - 14px) calc(50% - 2px),
+    calc(100% - 8px) calc(50% - 2px);
+  background-size:
+    5px 5px,
+    5px 5px;
+  background-repeat: no-repeat;
+}
+
+/* `input.control--invalid` (0,1,1) matches the specificity of the base
+   `input[type='text']` group above; a bare `.control--invalid` (0,1,0) lost to
+   it, so a standalone `<Input invalid />` never painted its error border (#2415).
+   The bare arm still covers textarea/select/other `.control` elements. */
+input.control--invalid,
+.control--invalid,
+input[aria-invalid='true'],
+textarea[aria-invalid='true'],
+select[aria-invalid='true'] {
+  border-color: var(--status-error);
+}
+
+input.control--invalid:focus-visible,
+.control--invalid:focus-visible,
+input[aria-invalid='true']:focus-visible,
+textarea[aria-invalid='true']:focus-visible,
+select[aria-invalid='true']:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--status-error) 30%, transparent);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-disabled);
+}
+
+textarea,
+.textarea {
+  height: auto;
+  min-height: 5rem;
+  padding: var(--space-2) var(--space-3);
+  resize: vertical;
+  line-height: 1.45;
+}
+
+/* FileUpload primitive (#449) — vanilla-CSS dropzone over a native
+   <input type="file">. Token-driven; status-tone surfaces via
+   --status-error-* on the invalid modifier. */
+.file-upload {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 6.5rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 120ms, background-color 120ms, color 120ms;
+}
+
+.file-upload:hover:not(.file-upload--disabled):not(.file-upload--busy) {
+  border-color: var(--accent-primary);
+  background: var(--bg-surface-hover);
+}
+
+.file-upload:focus-within {
+  outline: 2px solid var(--accent-focus);
+  outline-offset: 2px;
+}
+
+.file-upload--drag-over {
+  /* Step up to 2px solid so the "now drop" affordance is unmistakable
+     and doesn't shift layout (1px dashed → 2px solid keeps the visual
+     box the same since the extra pixel comes from the border itself). */
+  border-width: 2px;
+  border-style: solid;
+  border-color: var(--accent-primary);
+  background: var(--accent-primary-soft);
+  color: var(--text-primary);
+}
+
+.file-upload--invalid {
+  border-color: var(--status-error-border);
+  background: var(--status-error-soft);
+}
+
+.file-upload--busy {
+  cursor: progress;
+  opacity: 0.85;
+}
+
+/* At-cap / explicitly-disabled state. Visually retreats — dotted border,
+   no hover tone, muted text — so the operator reads it as inert and
+   looks at the hint for the cause. */
+.file-upload--disabled {
+  cursor: not-allowed;
+  border-style: dotted;
+  border-color: var(--border-subtle);
+  background: var(--bg-canvas);
+  color: var(--text-muted);
+}
+
+.file-upload__input {
+  /* Hide the native input but keep it in the a11y tree.
+     The <label> wrapper triggers it on click. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.file-upload__label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: inherit;
+}
+
+.file-upload__hint {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.file-upload__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.file-upload__list-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  font-size: 0.8125rem;
+}
+
+.file-upload__list-item-name {
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.file-upload__list-item-meta {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+/* Mobile-only refinements for the FileUpload primitive. The
+   `.file-upload__list-item-remove` class is applied at all viewport
+   widths but only carries styles inside this media query — on desktop
+   the row-level remove button keeps `button--sm` defaults. */
+@media (max-width: 767px) {
+  .file-upload {
+    /* Tap target — operator may upload from a phone. */
+    min-height: 7.5rem;
+    padding: 1.5rem 1rem;
+  }
+
+  .file-upload__list-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name remove'
+      'meta remove';
+    row-gap: 0.125rem;
+  }
+
+  .file-upload__list-item-name {
+    grid-area: name;
+  }
+
+  .file-upload__list-item-meta {
+    grid-area: meta;
+  }
+
+  .file-upload__list-item-remove {
+    grid-area: remove;
+    align-self: center;
+    /* Tap target — operator may remove from a phone. */
+    min-height: 2.75rem;
+  }
+}
+
+#root {
+  min-height: calc(100 * var(--ui-vh));
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/*
+ * ── Shell (FE-002 / Phase 2) ─────────────────────────────────────────
+ * Mobile-first: content is full-width, sidebar is hidden and surfaced
+ * via a native <dialog> drawer triggered by the topbar hamburger.
+ * Desktop (≥ 1024 px): full-width sticky topbar carrying the brand, the
+ * 240 px sidebar floats below it in a box, main region fills the rest.
+ */
+
+.shell {
+  /* Positioned so it paints over the fixed dashboard glow (z-index 0) that
+     the app shell renders just before it. */
+  position: relative;
+  min-height: calc(100 * var(--ui-vh));
+  background: var(--bg-canvas);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas: 'main';
+}
+
+/* The <aside> sidebar is the drawer on mobile/tablet — keep it out of
+   the layout so the topbar can take full width. On desktop we drop it
+   back into the grid as a persistent column. */
+.shell-sidebar {
+  display: none;
+}
+
+/* Desktop (>= 1024px): one layout from here up, the one ultrawide introduced
+   (#4026 follow-up). The top bar spans the full width with the brand in it,
+   and the sidebar floats below it in a box, so the brand never moves between
+   the bar and the sidebar as the window is resized, and the brand light
+   (.dashboard-glow) shows around the box instead of stopping at a hard rule.
+
+     --shell-side = the sidebar column: 12px gap + the 240px box. The box sits
+     at the column's right edge, right beside the content, whose own 32px
+     padding is the gap on that side. */
+@media (min-width: 1024px) {
+  .shell {
+    --shell-side: 252px;
+    /* Where the top bar's own box starts: the main column here, the left edge
+       on the pack bench (.shell--no-sidebar), whose bar spans the full width.
+       Every bar offset below subtracts it, so the bench's bar lays out the
+       brand, the crumbs and the search at exactly the same x as every other
+       page's bar instead of keeping a copy of that geometry (#4340). */
+    --shell-bar-x: var(--shell-side);
+    grid-template-columns: var(--shell-side) minmax(0, 1fr);
+    grid-template-areas: 'sidebar main';
+  }
+
+  .shell.shell--no-sidebar {
+    --shell-bar-x: 0px;
+  }
+
+  /* The bar's content starts where the page content does: the main column
+     plus the content's own 32px padding. */
+  .shell .shell-topbar {
+    padding-left: calc(var(--shell-side) + 32px - var(--shell-bar-x));
+  }
+
+  /* The brand sits in the bar above the sidebar box: the box starts 240px
+     left of the main column, and 16px is the box's own inner padding. The
+     bench has no sidebar, so its one brand copy takes the same place. */
+  .shell .shell-topbar > .shell-brand--wide,
+  .shell.shell--no-sidebar .shell-topbar > .shell-brand {
+    display: flex;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--shell-side) - 240px - var(--shell-bar-x));
+    z-index: 1;
+    align-items: center;
+    padding: 0 0 0 16px;
+  }
+
+  .shell-sidebar > .shell-brand {
+    display: none;
+  }
+
+  /* The bar lives in the main column; with the sidebar now below it, its
+     background and bottom rule continue over the sidebar column so the bar
+     reads as one full-width strip. */
+  .shell:not(.shell--no-sidebar) .shell-topbar::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: -1px;
+    left: calc(-1 * var(--shell-side));
+    width: var(--shell-side);
+    background: var(--bg-shell);
+    border-bottom: 1px solid var(--border-subtle);
+    pointer-events: none;
+  }
+
+  .shell-sidebar {
+    grid-area: sidebar;
+    display: flex;
+    flex-direction: column;
+    justify-self: end;
+    width: 240px;
+    background: var(--bg-shell);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-surface);
+    box-shadow: var(--shadow-sm);
+    padding: 12px 0;
+    /* Pinned to the viewport by its edges, not sized from a viewport unit:
+       `vh` inside the text-size `zoom` resolves differently per engine
+       (Safari left the box 1/zoom short of the window), while `top` and
+       `bottom` always measure from the window itself. Below the top bar, at
+       the right edge of the sidebar column; the menu inside (`.shell-nav`)
+       scrolls on its own when it outgrows the box. */
+    position: fixed;
+    top: calc(var(--shell-topbar-height) + 12px);
+    bottom: 12px;
+    left: calc(var(--shell-side) - 240px);
+    z-index: 1;
+    overflow: hidden;
+  }
+}
+
+/* Ultrawide (>= 2560px): the sidebar and the content move together as one
+   centred block (#4026 follow-up). The sidebar column absorbs the left half
+   of the spare width:
+
+     block = --layout-max-width = 240px (box) + 32px (content padding) + content
+     side  = (100vw - block) / 2 + 240px   so that the outer gaps are equal:
+     left  = side - 240px
+     right = 100vw - side - (block - 240px)
+
+   The top bar keeps its full width, but its content is padded to line up
+   with the content block's edges. */
+/* Keep this media query equal to --layout-max-width (a media query cannot
+   read a custom property). */
+@media (min-width: 2560px) {
+  .shell {
+    --shell-side: max(264px, calc((calc(100 * var(--ui-vw)) - var(--layout-max-width)) / 2 + 240px));
+  }
+
+  .shell .page-layout,
+  .shell .shell-content:not(.shell-content--flush):not(.login-backdrop__scenes) > * {
+    margin-inline: 0 auto;
+  }
+
+  /* Measured from the viewport's right edge, which both bars share, so the
+     pack bench takes the same rule. */
+  .shell .shell-topbar {
+    padding-right: max(16px, calc(calc(100 * var(--ui-vw)) - var(--shell-side) - var(--layout-max-width) + 240px));
+  }
+}
+
+/* The pack bench keeps the same centred block as every other page at >= 2560px: its floating
+   columns line up with the sidebar box and the content's edges instead of stretching edge to
+   edge. The station's own 12px gutter sits outside the block, so the queue starts where the
+   sidebar box does. Below 2560px nothing changes. Keep the query equal to --layout-max-width. */
+@media (min-width: 2560px) {
+  .shell--bench .bench-station {
+    width: 100%;
+    max-width: calc(var(--layout-max-width) + 24px);
+    margin-inline: auto;
+  }
+}
+
+.shell-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 16px 16px;
+}
+
+.shell-brand__mark {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-control);
+  display: block;
+  object-fit: cover;
+}
+
+.shell-brand__name {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+
+/* A shell with no sidebar (the pack bench): the topbar and content take the
+   full width at every breakpoint, and the brand mark moves into the topbar,
+   where it sits flush instead of carrying the sidebar's padding. */
+@media (min-width: 1024px) {
+  .shell.shell--no-sidebar {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'main';
+  }
+}
+
+.shell-topbar .shell-brand {
+  padding: 0;
+  flex-shrink: 0;
+}
+
+/* The wide copy of the brand (#4026 follow-up) shows only from 1024px, in the top bar. */
+.shell-brand--wide {
+  display: none;
+}
+
+/* On a phone the rest of the app's topbar opens with a 36 px menu button and
+   the breadcrumb. The brand takes that slot here, so only the mark stays and
+   the name and environment badge give the breadcrumb its room back. */
+@media (max-width: 767px) {
+  .shell-topbar:not([data-signed-out]) .shell-brand__name,
+  .shell-topbar:not([data-signed-out]) .shell-brand .context-chip {
+    display: none;
+  }
+}
+
+/* The page owns its own gutters (`.bench-shell`), so the shell adds none. */
+.shell-content.shell-content--flush {
+  padding: 0;
+}
+
+/* ── Dashboard glow ──────────────────────────────────────────────────
+ * The login light (.login-glow, #4029), dimmer, behind the signed-in shell.
+ * `html` and `body` both carry the canvas colour here, so a negative z-index
+ * would paint UNDER body's background and vanish. The glow sits at z-index 0
+ * instead and `.shell` is positioned, which paints it later in DOM order; the
+ * shell's content area is transparent and lets the light through, while the
+ * sidebar and top bar keep their own solid background.
+ *
+ * Every orb has four layers, and each animates only transform and opacity,
+ * so nothing here costs a layout:
+ *   __lean   the size of the viewport, translated by motion: a percentage of
+ *            its own size is a percentage of the screen (the page's spot);
+ *   __drift  the size of the viewport, translated by the pointer;
+ *   __pos    pins the orb's centre to the top-left corner;
+ *   __orb    breathes (CSS keyframes).
+ */
+.dashboard-glow {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition:
+    opacity 480ms var(--ease-out),
+    visibility 0s;
+}
+
+/* Switched off in the account menu: fade out, then leave the compositor
+   (visibility flips once the fade ends). The breathing pauses rather than
+   stopping, so switching back on resumes it without a jump. */
+.dashboard-glow--off {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 480ms var(--ease-standard),
+    visibility 0s linear 480ms;
+}
+
+.dashboard-glow--off .dashboard-glow__orb {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-glow,
+  .dashboard-glow--off {
+    transition: none;
+  }
+}
+
+.dashboard-glow::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.045;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.dashboard-glow__lean {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+
+.dashboard-glow__drift {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+
+.dashboard-glow__pos {
+  --orb-size: calc(58 * max(var(--ui-vw), var(--ui-vh)));
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--orb-size);
+  height: var(--orb-size);
+  margin: calc(var(--orb-size) / -2) 0 0 calc(var(--orb-size) / -2);
+}
+
+.dashboard-glow__lean--b .dashboard-glow__pos {
+  --orb-size: calc(46 * max(var(--ui-vw), var(--ui-vh)));
+}
+
+.dashboard-glow__orb {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  /* An eased fall-off: a two-stop gradient at low alpha bands into visible rings. */
+  background: radial-gradient(
+    closest-side,
+    var(--glow) 0%,
+    color-mix(in oklab, var(--glow) 82%, transparent) 16%,
+    color-mix(in oklab, var(--glow) 56%, transparent) 36%,
+    color-mix(in oklab, var(--glow) 30%, transparent) 56%,
+    color-mix(in oklab, var(--glow) 12%, transparent) 74%,
+    color-mix(in oklab, var(--glow) 3%, transparent) 88%,
+    transparent 100%
+  );
+  /* Rests on the breathe's first frame, so the animation starts and ends
+     without a jump. */
+  opacity: 0.9;
+  will-change: transform, opacity;
+  /* Two breaths, then still: an endless animation keeps the compositor drawing
+     a frame every vsync on an idle page. DashboardGlow remounts the orb on a
+     page change, which starts it again. */
+  animation: dashboard-glow-breathe 14s ease-in-out 2 alternate;
+}
+
+.dashboard-glow__orb--a {
+  --glow: color-mix(in oklab, var(--accent-primary) 10%, transparent);
+}
+
+.dashboard-glow__orb--b {
+  --glow: color-mix(in oklab, var(--accent-primary) 6%, transparent);
+  animation-duration: 18s;
+  /* Out of step with orb a. A positive delay holds the resting frame, so the
+     restart on a page change does not jump. */
+  animation-delay: 3s;
+}
+
+/* Muted text over orb a's centre has to keep 4.5:1. Light lands near 4.8:1 at
+   10%; dark is tighter, so it takes 9% to keep a margin above 4.5:1. */
+html[data-theme='dark'] .dashboard-glow__orb--a {
+  --glow: color-mix(in oklab, var(--accent-primary) 9%, transparent);
+}
+
+html[data-theme='dark'] .dashboard-glow__orb--b {
+  --glow: color-mix(in oklab, var(--accent-primary) 7%, transparent);
+}
+
+@keyframes dashboard-glow-breathe {
+  0% { transform: scale(1); opacity: 0.9; }
+  100% { transform: scale(1.05); opacity: 1; }
+}
+
+.dashboard-glow--still .dashboard-glow__orb {
+  animation: none;
+}
+
+/* The layers are viewport-sized (the orb up to 58 x the larger viewport side),
+   so a permanent will-change keeps large compositor layers alive for a static
+   image on a 4K screen. Drop it once nothing moves: reduced motion, glow off,
+   or an orb whose two breaths have ended. Motion re-promotes a layer while it
+   animates. */
+:is(.dashboard-glow--still, .dashboard-glow--off)
+  :is(.dashboard-glow__lean, .dashboard-glow__drift, .dashboard-glow__orb),
+.dashboard-glow__orb--rested {
+  will-change: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-glow__orb {
+    animation: none;
+  }
+}
+
+/* The app shell's content area lets the light through. Only the app shell:
+   the pack bench and the login page's preview keep the canvas colour. */
+.shell:is(.shell--app, .shell--pending) {
+  background: transparent;
+}
+
+/* A phone sheet pushes the shell back over a near-black backdrop; the light
+   would show in that gap as a coloured halo. */
+body.side-panel-sheet-open .dashboard-glow {
+  display: none;
+}
+

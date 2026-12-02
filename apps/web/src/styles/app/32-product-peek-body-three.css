@@ -1,0 +1,1019 @@
+/* ── Product peek body (#4027 follow-up) ──
+ * Three titled sections, each on a shared primitive: the variants and the
+ * marketplace offers as bordered DataTables, the identifiers as a
+ * KeyValueList. The peek body is already the surface, so this block is not a
+ * second inset box. */
+.products-row-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.peek-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.peek-section__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  color: var(--text-primary);
+}
+.peek-section__count {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.peek-section__empty {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+/* A DataTable inside a peek: the bordered surface of `.table-shell`, a notch
+   tighter, and no sticky header (the peek body is the scroller). */
+.peek-table.data-table__container {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+}
+.peek-table .data-table th,
+.peek-table .data-table td {
+  padding: var(--space-2) var(--space-3);
+}
+.peek-table .data-table thead th {
+  position: static;
+}
+.peek-table .data-table tbody tr:first-child td {
+  border-top: 0;
+}
+
+/* Order peek items (#4026 follow-up): the product cell carries the thumbnail,
+   name and SKU; a mapped line is a row link to the product's peek. */
+.order-peek-items__product {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.order-peek-items__name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.order-peek-items__title { font-weight: 550; color: var(--text-primary); }
+.order-peek-items .mono-text { font-size: 0.6875rem; }
+.order-peek-items__total { font-weight: 600; }
+/* A line that opens its product reads as a link before it is hovered: the
+   name in the link colour and a chevron button at the end. Hover adds the
+   underline, an accent ring on the chevron and nudges it right - the same
+   arrow the list rows use to open a peek. */
+.order-peek-items__row--open .order-peek-items__title {
+  color: var(--text-link);
+}
+.order-peek-items__row--open:hover .order-peek-items__title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.order-peek-items__row--open .order-peek-items__go {
+  border-color: var(--border-subtle);
+  color: var(--text-secondary);
+}
+.order-peek-items__row--open:hover .order-peek-items__go {
+  border-color: var(--accent-primary-border);
+  background: var(--accent-primary-soft);
+  color: var(--accent-primary);
+}
+.order-peek-items__row--open:hover .peek-arrow__chevron {
+  transform: translateX(2px) rotate(45deg);
+}
+/* A line with no product to open is not interactive at all. */
+.order-peek-items .order-peek-items__row--static {
+  cursor: default;
+}
+.order-peek-items .order-peek-items__row--static:hover {
+  background: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .order-peek-items__row--open:hover .peek-arrow__chevron { transform: rotate(45deg); }
+}
+
+/* Order peek facts: the shared KeyValueList, label column sized to its labels. */
+.peek-facts.key-value-list {
+  grid-template-columns: minmax(7.5rem, max-content) minmax(0, 1fr);
+}
+.peek-facts .key-value-list__label,
+.peek-facts .key-value-list__value {
+  padding: var(--space-2) var(--space-3);
+}
+.peek-facts__lines {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+/* Identifiers: the shared KeyValueList, label column sized to its labels at
+   every width (the peek is narrow even on a wide viewport). */
+.products-detail-fields.key-value-list {
+  grid-template-columns: minmax(7.5rem, max-content) minmax(0, 1fr);
+}
+.products-detail-fields .key-value-list__label,
+.products-detail-fields .key-value-list__value {
+  padding: var(--space-2) var(--space-3);
+}
+.products-detail-fields .key-value-list__label,
+.products-detail-fields .key-value-list__value {
+  display: flex;
+  align-items: center;
+}
+/* The full id, wrapping, rather than a second ellipsis: there is room for it
+   here, and the peek is where an operator goes to read it. */
+.products-detail-fields .copyable-id,
+.peek-facts .copyable-id {
+  max-width: 100%;
+}
+.products-detail-fields .copyable-id__value,
+.peek-facts .copyable-id__value {
+  max-width: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+
+/* Still used by the analytics variant/channel matrix (#2765). */
+.products-detail-variants { display: flex; flex-direction: column; gap: var(--space-2); }
+.products-detail-field__label {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 3px;
+}
+
+/* Marketplace offers (#1760): no offers yet is one quiet line with the next
+   step, not a full empty-state card. */
+.offer-publication-status__empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px dashed var(--border-default);
+  border-radius: var(--radius-control);
+}
+.offer-publication-status__empty-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+.offer-publication-status__empty-text strong {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.offer-publication-status__offer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.offer-publication-status__id { font-size: 0.75rem; color: var(--text-secondary); }
+
+/* Every reason an offer cannot sell (#2231): the sentence for the seller, the
+   channel's own code for whoever checks it against the channel's docs. Sits
+   under the offer id inside the Offer cell. */
+.offer-publication-status__problems {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.problem-line {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  font-size: 0.75rem;
+}
+.problem-line__mark {
+  color: var(--status-error-fg);
+  font-size: 0.6875rem;
+  flex: 0 0 auto;
+}
+.problem-line__text {
+  color: var(--text-secondary);
+}
+.problem-line__text b {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.problem-line__code {
+  font-size: 0.625rem;
+  color: var(--text-disabled);
+  flex: 0 0 auto;
+}
+
+/* Variant cells inside the peek's variants table. */
+.products-variant-row__id { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.products-variant-row__attrs { font-size: 0.8125rem; font-weight: 550; color: var(--text-primary); }
+.products-variant-row__meta { font-size: 0.6875rem; color: var(--text-muted); }
+.peek-table td .products-variant-row__meta { max-width: none; overflow: visible; white-space: normal; }
+.products-variant-row__stock-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+.products-variant-row__stock { font-size: 0.8125rem; font-weight: 600; color: var(--text-primary); }
+.products-variant-row__stock-reserved { margin-left: 4px; font-size: 0.6875rem; font-weight: 400; color: var(--text-muted); }
+.products-variant-row__listings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.products-detail-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.products-detail-links__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.12s, color 0.12s;
+}
+.products-detail-links__link::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  flex-shrink: 0;
+}
+.products-detail-links__link:hover {
+  border-color: var(--accent-primary-border);
+  color: var(--accent-primary-soft-strong);
+}
+.products-detail-links__link--internal {
+  border-color: var(--accent-primary-border);
+  color: var(--accent-primary-soft-strong);
+  font-weight: 600;
+}
+.products-detail-links__link--internal::before { background: var(--accent-primary); }
+.products-detail-links__link[data-channel='prestashop']::before { background: var(--channel-prestashop); }
+.products-detail-links__link[data-channel='allegro']::before { background: var(--channel-allegro); }
+.products-detail-links__link[data-channel='woocommerce']::before { background: var(--channel-woocommerce); }
+.products-detail-links__link .products-detail-links__arrow { color: var(--accent-primary); font-size: 0.75rem; }
+
+/* ── Variant × channel sales matrix (#2765) — Analytics Top Products expand
+   panel. Reuses .data-table/.data-table__container/.data-table__stack
+   wholesale so the nested table reads as a continuation of the outer one,
+   not a second visual language. ── */
+.variant-matrix__channel-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.variant-matrix__units { font-size: 0.6875rem; color: var(--text-muted); }
+.variant-matrix__total-cell .tabular:first-child { font-weight: 600; color: var(--text-primary); }
+.variant-matrix__total-row td {
+  border-top: 2px solid var(--border-strong);
+  background: var(--bg-shell);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* ── RoutingSplitBar (#1739) ──────────────────────────────────────────
+ * Segmented proportion bar on the Fulfillment tab: how many delivery
+ * methods route to each processor, recomputed live from unsaved edits.
+ * The bar is decorative (aria-hidden); the legend carries the counts. */
+.routing-split {
+  margin-bottom: var(--space-4);
+}
+
+.routing-split__bar {
+  display: flex;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  border: 1px solid var(--border-default);
+}
+
+.routing-split__seg {
+  transition: flex-grow var(--duration-normal) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .routing-split__seg {
+    transition: none;
+  }
+}
+
+.routing-split__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin-top: var(--space-2);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.routing-split__key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.routing-split__swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-inner);
+  flex: none;
+}
+
+.routing-split__count {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── inFakt webhook config modal (#1770) ── */
+.infakt-webhook {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding-top: var(--space-2);
+}
+.infakt-webhook__intro {
+  margin: 0;
+  max-width: 64ch;
+  line-height: 1.6;
+}
+
+/* status strip: two independent axes (activation + optional signature) */
+.infakt-webhook__status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  padding: var(--space-4) var(--space-5);
+  background: var(--bg-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+}
+.infakt-webhook__status-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.infakt-webhook__status-key {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.infakt-webhook__status-val {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.infakt-webhook__status-val--muted { color: var(--text-muted); font-weight: 400; }
+
+/* ── PrestaShop rate-limit readout (#1810) ── */
+.prestashop-rate-limit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  margin-top: var(--space-3);
+}
+.prestashop-rate-limit__line {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+}
+
+/* the exchange: a bidirectional relay with a center seam */
+.infakt-webhook__exchange {
+  display: grid;
+  grid-template-columns: 1fr 1px 1fr;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  overflow: hidden;
+}
+.infakt-webhook__lane {
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.infakt-webhook__seam {
+  position: relative;
+  background: var(--border-subtle);
+}
+.infakt-webhook__seam-glyph {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--accent-primary);
+}
+
+/* lane direction header: a small badge + role text */
+.infakt-webhook__dir {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  margin-bottom: var(--space-1);
+}
+.infakt-webhook__dir-badge {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--accent-primary-soft);
+  color: var(--accent-primary-soft-strong);
+  border: 1px solid var(--accent-primary-border);
+}
+.infakt-webhook__lane-label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* events checklist — mirrors inFakt's own checkbox labels */
+.infakt-webhook__events-label {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+/* ── Mapping pairing route strip (#1784) ──────────────────────────────
+ * Source -> destination pair shown under the Mapping Configuration title.
+ * Two labelled platform nodes joined by a directional connector; stacks
+ * vertically on narrow viewports (see the responsive block below).
+ */
+.mapping-pair {
+  margin: var(--space-4) 0 var(--space-5);
+}
+.mapping-pair__row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: stretch;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface-elevated);
+  overflow: hidden;
+}
+.mapping-pair__node {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  min-width: 0;
+}
+.mapping-pair__node--dest {
+  align-items: flex-end;
+  text-align: right;
+  background: var(--bg-surface);
+}
+.mapping-pair__role {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.infakt-webhook__events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.infakt-webhook__event {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: 12.5px;
+  color: var(--text-primary);
+}
+.infakt-webhook__event-mark {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-control);
+  display: inline-grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  transform: translateY(2px);
+}
+.infakt-webhook__event--req .infakt-webhook__event-mark {
+  background: var(--status-success-soft);
+  color: var(--status-success-fg);
+  border: 1px solid var(--status-success-border);
+}
+.infakt-webhook__event--opt {
+  color: var(--text-secondary);
+}
+.infakt-webhook__event--opt .infakt-webhook__event-mark {
+  background: var(--bg-strong);
+  color: var(--text-muted);
+  border: 1px solid var(--border-default);
+}
+.infakt-webhook__event-note {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+/* secret paste field */
+.infakt-webhook__field {
+  display: flex;
+  gap: var(--space-2);
+  align-items: stretch;
+}
+.infakt-webhook__field > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.infakt-webhook__hint {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+/* disclosure */
+.infakt-webhook__why {
+  margin-top: var(--space-1);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+.infakt-webhook__why > summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  list-style: none;
+}
+.infakt-webhook__why > summary::-webkit-details-marker { display: none; }
+.infakt-webhook__why > summary::before {
+  content: '+';
+  display: inline-block;
+  width: 1.2em;
+  font-family: var(--font-mono);
+  color: var(--accent-primary);
+  font-weight: 700;
+}
+.infakt-webhook__why[open] > summary::before { content: '\2013'; }
+.infakt-webhook__why > p {
+  margin: var(--space-3) 0 0;
+  max-width: 74ch;
+  line-height: 1.6;
+}
+
+@media (max-width: 599.98px) {
+  .infakt-webhook__exchange { grid-template-columns: 1fr; }
+  .infakt-webhook__seam { height: 1px; width: 100%; }
+  .infakt-webhook__seam-glyph { transform: translate(-50%, -50%) rotate(90deg); }
+}
+.mapping-pair__connector {
+  position: relative;
+  width: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(var(--border-subtle), var(--border-subtle)) center / 100% 1px no-repeat;
+}
+.mapping-pair__arrow {
+  position: relative;
+  z-index: 1;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-pill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+.mapping-pair__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.mapping-pair__chip--dest {
+  /* Neutral surface — the dest chip is read-only, so it must not borrow the
+     signal-orange accent reserved for actions/active/focus (#1784 S13).
+     Direction is carried by the role eyebrows + arrow, not colour. */
+  background: var(--bg-surface-muted);
+  border-color: var(--border-default);
+}
+.mapping-pair__chip--empty {
+  color: var(--text-muted);
+  font-weight: 400;
+  border-style: dashed;
+}
+.mapping-pair__glyph {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-control);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-default);
+}
+.mapping-pair__chip-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mapping-pair__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mapping-pair__platform {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.mapping-pair__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin: var(--space-2) 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.mapping-pair__lock {
+  color: var(--text-disabled);
+}
+.mapping-pair .control--select {
+  max-width: 22rem;
+}
+
+/* ── Responsive: mapping tables collapse to cards (#1784) ──────────────
+ * Scoped to `.data-table--stackable` (the mapping + routing tables) so the
+ * app-wide DataTable stays untouched. At <=640px each row becomes a card:
+ * the source value heads the card and each remaining cell stacks beneath its
+ * column label, surfaced from the visually-hidden <th> via `data-label`.
+ */
+@media (max-width: 599.98px) {
+  .mapping-pair__row {
+    grid-template-columns: 1fr;
+  }
+  .mapping-pair__node--dest {
+    align-items: flex-start;
+    text-align: left;
+  }
+  .mapping-pair__connector {
+    width: auto;
+    height: 2.5rem;
+    background: linear-gradient(var(--border-subtle), var(--border-subtle)) center / 1px 100% no-repeat;
+  }
+  .mapping-pair__arrow {
+    transform: rotate(90deg);
+  }
+  .mapping-pair__chip {
+    width: 100%;
+  }
+  .mapping-pair .control--select {
+    max-width: none;
+  }
+
+  .data-table--stackable,
+  .data-table--stackable tbody {
+    display: block;
+    width: 100%;
+  }
+  .data-table--stackable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .data-table--stackable tbody {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .data-table--stackable tr {
+    display: block;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-control);
+    background: var(--bg-surface);
+    padding: var(--space-3) var(--space-4);
+  }
+  .data-table--stackable td {
+    display: block;
+    border: none;
+    padding: 0;
+    height: auto;
+  }
+  .data-table--stackable td[data-label] {
+    margin-top: var(--space-3);
+  }
+  .data-table--stackable td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: var(--space-1);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .data-table--stackable td:first-child {
+    margin-top: 0;
+    font-weight: 600;
+  }
+  .data-table--stackable td:first-child[data-label]::before {
+    content: none;
+  }
+  .data-table--stackable td.data-table__cell--actions {
+    margin-top: var(--space-3);
+  }
+  .data-table--stackable select,
+  .data-table--stackable .control {
+    width: 100%;
+    max-width: none;
+  }
+
+  /* Mapping tab bar scrolls horizontally instead of wrapping (scoped by label).
+     A right-edge fade (mask-image) hints the overflow now the scrollbar is
+     suppressed, so operators discover the extra tabs (#1784 S14). */
+  .tabs__list[aria-label='Mapping types'] {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
+  }
+  .tabs__list[aria-label='Mapping types']::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* ── MCP tokens (#1486) ─────────────────────────────────────────────── */
+
+.mcp-tokens-panel {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.mcp-token-create-form {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 560px;
+}
+
+.mcp-token-reveal {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: var(--space-4);
+}
+
+.mcp-token-reveal__label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.mcp-token-reveal__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Deliberately always-visible copy affordance — the value is
+   unrecoverable once this dialog closes (see mcp-token-reveal-dialog.tsx). */
+.mcp-token-reveal__value {
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+  font-size: 0.75rem;
+}
+
+.mcp-token-reveal__hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* ── Listings table row anatomy (#2028) ──────────────────────────────────────
+   Transcribed from the #1965 mockup: a listing row leads with the catalog
+   product name, groups its three identifiers on a second line, and keeps the
+   two commercial columns mono + tabular so they scan as columns. */
+/* The identity column carries four facts, so it gets the width to keep them on
+   two lines; below this the row grows to four and the ~36px density budget is
+   gone. Scoped to this table's own container class - the mockup hung it off
+   `.data-table td:first-child`, which in the app would reach every other
+   DataTable. */
+.listings-table th:first-child,
+.listings-table td:first-child {
+  min-width: 28rem;
+}
+/* `inline-flex`, not `flex`: DataTable wraps the first cell in an <a> whose
+   focus ring is a box-shadow, and a block box inside an inline anchor paints
+   that ring around inline fragments wrapping an anonymous block - a hairline or
+   nothing. An atomic inline-level box keeps the ring as ONE fragment (verified
+   live). Sizing that fragment to the row is the anchor's own job, handled by
+   the table's `rowLinkDisplay="block"` prop rather than by a listings rule. */
+.listing-cell {
+  display: inline-flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.listing-cell__body {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.listing-cell__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+/* Shrink only when the row genuinely runs out of room (a long name next to a
+   badge), never at a fixed character cap - a truncated name with empty space
+   beside it reads as a bug. */
+/* Inherits from the row link / card title rather than declaring its own colour,
+   so DataTable's own `:hover .data-table__row-link` accent reaches it without a
+   listings rule keying off a DataTable-internal modifier. */
+.listing-cell__name {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: inherit;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.listing-cell__name--missing {
+  font-weight: 500;
+  font-style: italic;
+  color: var(--text-muted);
+}
+.listing-cell__variant,
+.listing-cell__badge {
+  flex: 0 0 auto;
+}
+.listing-cell__variant {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  padding: 1px 6px;
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-inner);
+  white-space: nowrap;
+}
+/* An external offer ID has no length contract - some adapters' ids run 40+
+   chars - and it leads the meta line, so without a cap of its own it eats the
+   line's width and pushes SKU/EAN off the edge of `.listing-cell__meta`'s
+   `overflow: hidden`. The cap lives HERE, on the one field that needs it,
+   rather than on every meta span: a routine 20-char SKU was being ellipsed on
+   a wide desktop with room to spare (#2032 review). The full value stays one
+   hover away via the span's own `title`. */
+.listing-cell__offerid {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+  max-width: 16ch;
+}
+/* Weight is declared, not inherited: on the mobile card DataTable wraps the
+   title in a 600-weight <strong>, which would otherwise make the identifier
+   line and the validator message read as headings. */
+.listing-cell__meta {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--text-muted);
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+/* Shrink-and-ellipsis for every meta field, but no fixed character cap: a
+   field only truncates when the line genuinely runs out of room (`flex: 0 1
+   auto` + `min-width: 0`), so a wide desktop shows a long SKU in full. An
+   unusually long value then shows `…` rather than vanishing past
+   `.listing-cell__meta`'s own `overflow: hidden` with no indication anything
+   was cut. Each span carries its own `title` since it can truncate. The offer
+   ID is the one field with a hard cap - see `.listing-cell__offerid` above. */
+.listing-cell__meta span {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.listing-cell__meta span + span::before {
+  content: '·';
+  margin-right: var(--space-2);
+  color: var(--border-strong);
+}
+.listing-cell__meta em {
+  font-style: normal;
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+}
+/* The validator's own words, verbatim - this is the one place the marketplace
+   speaks directly to the seller, so it is not paraphrased. Also carries the
+   overselling warning for a stale variant that still reports channel stock. */
+.listing-cell__reason {
+  font-size: 0.6875rem;
+  font-weight: 400;
+  color: var(--status-error-strong);
+  max-width: 46ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The same slot when it reports a state rather than outstanding work (#2231) -
+   an offer switched off deliberately, or one whose only problem is shop-level and
+   is carried by the notice above the table. Muted so the red treatment above
+   keeps meaning "someone has to change something". */
+.listing-cell__reason--muted {
+  color: var(--text-muted);
+}
+

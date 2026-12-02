@@ -1,0 +1,938 @@
+/* ── KpiGrid (`shared/ui/kpi-card.tsx`, #3096) ────────────────────────────
+   A row of KPI cards that WRAPS by grid track, never by flex line: a wrapped
+   flex row resolves `.kpi-card`'s `height: 100%` against the row track and
+   lets cards overlap whatever follows (measured on the fulfilment board at
+   390 px). Same tracks as the mockups' `.metric-row` and `.bench-metric-row`. */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-4);
+}
+
+/* The mockups' `.metric-card` scale: 16 px inset, 28 px value. The KPI card's
+   own 24 px / 32 px is the Insights page's, where the value is the headline. */
+.kpi-card--compact {
+  gap: var(--space-2);
+  padding: var(--space-4);
+  min-height: 0;
+}
+
+.kpi-card--compact .kpi-card__value {
+  font-size: 1.75rem;
+  line-height: 1.05;
+}
+
+/* ── Analytics KPI card extras (#1990) ───────────────────────────────
+ * The richer anatomy the #1990 design mockup calls for, layered on top of
+ * the base `.kpi-card` chrome above: a headline+metric+delta stack, one or
+ * more qualifier rows pinned to the card floor by a hairline, a dashed
+ * "planned" treatment for a card with no real figure at all, and a
+ * click-to-open (ⓘ) definitions popover on the label row.
+ */
+/* `.status-strip.status-strip--analytics` (not bare `.status-strip--analytics`): the
+ * Phase 6 insights-triage `.status-strip` breakpoints below share this rule's
+ * specificity (0,1,0) and sit later in the file, so without the compound
+ * selector their `repeat(4, …)` at ≥1024px silently won, packing 6 KPI cards
+ * as 4-then-2 instead of the mockup's 3-per-row. */
+.status-strip.status-strip--analytics {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 768px) {
+  .status-strip.status-strip--analytics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .status-strip.status-strip--analytics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.status-strip--analytics .kpi-card {
+  min-height: 9.5rem;
+}
+
+.kpi-card__headline {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.kpi-card__metric {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--text-secondary);
+}
+
+.kpi-card__delta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.kpi-card__delta-glyph {
+  font-size: 0.8125rem;
+  line-height: 1;
+}
+
+.kpi-card__delta-basis {
+  color: var(--text-muted);
+}
+
+/* Period-over-period delta value — same success/error/neutral tone
+   vocabulary as `.sparkline--*` above, since `deltaTone()` reuses
+   `TrendTone` rather than a parallel one. */
+.kpi-card__delta-value--success {
+  color: var(--status-success);
+}
+
+.kpi-card__delta-value--error {
+  color: var(--status-error);
+}
+
+.kpi-card__delta-value--neutral {
+  color: var(--text-muted);
+}
+
+.kpi-card__qualifiers {
+  display: flex;
+  flex-direction: column;
+  margin-top: auto;
+}
+
+.kpi-card__qualifier {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.kpi-card__qualifier + .kpi-card__qualifier {
+  margin-top: var(--space-3);
+}
+
+.kpi-card__qualifier-label {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  min-width: 0;
+}
+
+.kpi-card__qualifier-value {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+/* ── Rate provenance line under a converted qualifier (#2778/#2779) ── */
+/* `--text-secondary`, not `--text-muted`: this line's whole job is to be READ
+   and checked against the figure above it (#2788 review). Both tokens clear
+   WCAG AA on `--bg-surface` (muted measures 5.51:1 light / 4.91:1 dark), but
+   4.91:1 at 11px is close to the floor for evidence an operator is asked to
+   verify; `--text-secondary` measures 10.02:1 / 9.69:1 on the same surfaces. */
+.kpi-card__qualifier-rate {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 400;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.status-strip--analytics .kpi-card--planned {
+  border-style: dashed;
+  border-color: var(--border-strong);
+  background: var(--bg-shell);
+}
+.kpi-card--planned .kpi-card__value,
+.kpi-card--planned .kpi-card__qualifier-value {
+  color: var(--text-secondary);
+}
+.kpi-card--planned-half .kpi-card__value {
+  color: var(--text-muted);
+}
+
+.kpi-card__planned-tag {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-control);
+  border: 1px dashed var(--border-strong);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.gap-mark {
+  color: var(--accent-primary-hover);
+  font-weight: 700;
+  cursor: help;
+  font-family: var(--font-mono);
+}
+
+/* ── GapMark clickable variant (#2480) — opens the coverage category's
+   own detail modal instead of only showing a tooltip. */
+.gap-mark--clickable {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.gap-mark--clickable:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.section-infotip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  margin-left: 2px;
+  background: none;
+  border: 0;
+  cursor: help;
+  font-size: 0.8125rem;
+  line-height: 1;
+  color: var(--text-muted);
+}
+.section-infotip:hover {
+  color: var(--text-secondary);
+}
+.section-infotip:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--radius-inner);
+}
+
+.infotip-popover {
+  max-width: min(22rem, calc(70 * var(--ui-vw)));
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  text-transform: none;
+  letter-spacing: var(--tracking-normal);
+}
+.infotip-def {
+  display: block;
+}
+.infotip-def + .infotip-def {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+.infotip-def__term {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.infotip-def__formula {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--text-primary);
+  background: var(--bg-shell);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  padding: 3px 6px;
+  width: max-content;
+  max-width: 100%;
+}
+.infotip-def__caveat {
+  display: block;
+  margin-top: 6px;
+  color: var(--text-muted);
+}
+
+.sparkline__line {
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+.sparkline__area {
+  fill: currentColor;
+  opacity: 0.12;
+}
+
+.sparkline--neutral {
+  color: var(--text-muted);
+}
+
+.sparkline--success {
+  color: var(--status-success);
+}
+
+.sparkline--warning {
+  color: var(--status-warning);
+}
+
+.sparkline--error {
+  color: var(--status-error);
+}
+
+/* ── DataTable footnote (#1990 / #2098 follow-up) ──
+   A plain, low-emphasis line under a DataTable disclosing something the rows
+   above deliberately don't show — e.g. the by-channel table's count of
+   orders excluded because they have no reporting-currency FX stamp yet. No
+   box, no icon — reads as fine print, not a callout. */
+.data-table__footnote {
+  margin: var(--space-2) 0 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+/* KeyValueList ------------------------------------------------------ */
+
+/* ── KeyValueList (#775) ────────────────────────────────────────────
+ * Detail-view rows on a 2-col grid (label on shell bg, value on
+ * surface). Mono+caps label so the rows scan as an audit log; the
+ * value column flexes to whatever the consumer hands us.
+ */
+.key-value-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+@media (min-width: 768px) {
+  .key-value-list {
+    grid-template-columns: minmax(160px, max-content) 1fr;
+  }
+}
+
+.key-value-list__label,
+.key-value-list__value {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+  margin: 0;
+}
+
+.key-value-list__label {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  background: var(--bg-shell);
+}
+
+.key-value-list__value {
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  word-break: break-word;
+}
+
+/* `grid-template-columns: 1fr` above is `minmax(auto, 1fr)`, and that `auto`
+   minimum floors the track at the widest item's MIN-CONTENT. A value carrying
+   an inline-flex child that cannot wrap — `ConnectionEntityLabel` is the one
+   that surfaced it — therefore pushes the track past the list's own box, and
+   `.key-value-list`'s `overflow: hidden` then CLIPS it: no ellipsis, no
+   scrollbar, no way to read the rest.
+
+   Measured on `/returns` at 375 px before this rule (#2388): 3 of 8 lists had a
+   434 px track inside a 311 px box, cutting a 58-character connection name
+   mid-word AND hiding the id beside it. The page itself never scrolled — the
+   shell clips — so the loss was silent, which is worse than a scrollbar.
+
+   `min-width: 0` releases only the floor the `1fr` already intended, so the
+   child's own `text-overflow: ellipsis` (and its `title`) can finally do their
+   job. Nothing widens; the only change is that an over-wide value now shrinks
+   instead of being cut off. */
+.key-value-list__label,
+.key-value-list__value {
+  min-width: 0;
+}
+
+/* The host half of the same rule. `min-width: 0` lets the TRACK shrink, but an
+   inline-level child in a block value box still sizes to its own max-content
+   and overflows — `.entity-label` is `inline-flex`, so it did exactly that
+   (402 px inside a 309 px value). This is the containment pattern the #2094
+   connection fold already documents: a definite width on the host plus
+   `> * { max-width: 100% }`, without which a child's own ellipsis can never
+   fire. `.entity-label__name` already carries `text-overflow: ellipsis` and the
+   full string stays reachable through its `title`. */
+.key-value-list__value > * {
+  max-width: 100%;
+}
+
+.key-value-list__value--mono {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.key-value-list__label:first-of-type,
+.key-value-list > :nth-child(-n + 2) {
+  border-top: 0;
+}
+
+/* RawPayloadPanel --------------------------------------------------- */
+
+.raw-payload {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+
+.raw-payload__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--bg-surface-muted);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.raw-payload--open .raw-payload__header {
+  border-bottom-color: var(--border-default);
+}
+
+.raw-payload:not(.raw-payload--open) .raw-payload__header {
+  border-bottom: none;
+}
+
+.raw-payload__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.raw-payload__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.raw-payload__description {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.raw-payload__actions {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.raw-payload__action {
+  font-size: 12px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.raw-payload__action:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+.raw-payload__action:focus-visible {
+  outline: 2px solid var(--accent-focus);
+  outline-offset: 1px;
+}
+
+.raw-payload__body {
+  margin: 0;
+  padding: 14px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-primary);
+  background: var(--bg-canvas);
+  overflow-x: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: 520px;
+  white-space: pre;
+  tab-size: 2;
+}
+
+.raw-payload__body:focus-visible {
+  outline: 2px solid var(--accent-focus);
+  /* Negative offset keeps the outline inside the panel so it doesn't
+     collide with the header border on short payloads. */
+  outline-offset: -2px;
+}
+
+.raw-payload__body[hidden] {
+  display: none;
+}
+
+.raw-payload__token-key {
+  color: var(--status-info-strong);
+}
+
+.raw-payload__token-string {
+  color: var(--status-success-strong);
+}
+
+.raw-payload__token-number {
+  color: var(--status-warning-strong);
+}
+
+.raw-payload__token-literal {
+  color: var(--status-review-strong);
+  font-style: italic;
+}
+
+/* Radix Dialog wrapper --------------------------------------------- */
+
+/* ── Radix Dialog wrapper (#775) ────────────────────────────────────
+ * Overlay scrim + centered surface card with title/description/footer
+ * slots. Shell-bg footer separates actions from body content.
+ */
+.dialog__overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--overlay-scrim);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  animation: dialog-fade-in var(--duration-fast) var(--ease-out);
+  z-index: 40;
+}
+
+.dialog__content {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(520px, calc(92 * var(--ui-vw)));
+  max-height: min(calc(90 * var(--ui-vh)), 720px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-overlay);
+  padding: var(--space-5) var(--space-6);
+  z-index: 50;
+  animation: dialog-fade-in var(--duration-fast) var(--ease-out);
+}
+
+/* Elevated tier for a dialog opened ON TOP of another dialog (e.g. the bulk
+ * editor's Choose-category + discard-changes modals). The base overlay z-index
+ * (40) sits below any dialog content (50), so a nested dialog's scrim would not
+ * dim the modal beneath it - these push the nested overlay + content above. */
+.dialog__overlay--elevated { z-index: 100; }
+.dialog__content--elevated { z-index: 101; }
+
+/* Bottom sheet (#3507) — the same Radix Dialog (focus trap, Esc, scroll lock,
+ * `aria-modal`) docked to the bottom edge on a phone: the filter sheet, the
+ * mobile tag picker. Header / body / footer are flex children so only the body
+ * scrolls and the footer stays reachable above the home indicator. */
+.dialog__content.dialog__content--sheet {
+  top: auto;
+  bottom: 0;
+  left: 0;
+  transform: none;
+  width: 100%;
+  max-width: none;
+  max-height: calc(88 * var(--ui-dvh));
+  padding: 0;
+  border-bottom: 0;
+  border-radius: var(--radius-surface) var(--radius-surface) 0 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: sheet-slide-up var(--duration-normal) var(--ease-out);
+}
+.sheet__grabber {
+  flex: none;
+  width: 36px;
+  height: 4px;
+  margin: var(--space-2) auto 0;
+  border-radius: var(--radius-inner);
+  background: var(--border-strong);
+}
+.sheet__header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.sheet__header .dialog__title { margin: 0; }
+.sheet__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 var(--space-4); }
+.sheet__footer {
+  flex: none;
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+}
+.sheet__footer > .button,
+.sheet__footer > button { flex: 1 1 0; min-height: 44px; }
+
+@keyframes sheet-slide-up {
+  from { transform: translateY(16px); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+
+/* ── SidePanel (#4026) ─────────────────────────────────────────────
+ * A drawer docked to the right edge (floating by default: inset 8px with
+ * rounded corners over a blurred scrim). On a phone it becomes a vaul-style
+ * bottom sheet with a grab handle, and the app shell scales back behind it. */
+.side-panel__overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.side-panel__overlay-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--overlay-scrim);
+}
+
+.side-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 41;
+  width: min(var(--side-panel-width, 480px), calc(100 * var(--ui-vw)));
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface-elevated);
+  border-left: 1px solid var(--border-default);
+  box-shadow: var(--shadow-overlay);
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.side-panel__overlay--elevated { z-index: 60; }
+
+/* Wide screens (>= 1920px): the panel opens as a centred modal (#4026 follow-up).
+   Centred with auto margins rather than a translate, because Motion owns the
+   transform for the open/close scale. The height is definite, not `fit-content`:
+   a short or still-loading body must not shrink the modal to a squeezed card
+   (#4269); the body scrolls inside it. */
+.side-panel.side-panel--modal {
+  inset: 0;
+  margin: auto;
+  width: min(calc(var(--side-panel-width, 480px) + 120px), calc(calc(100 * var(--ui-vw)) - 64px));
+  height: min(880px, calc(calc(100 * var(--ui-vh)) - 96px));
+  max-height: min(880px, calc(calc(100 * var(--ui-vh)) - 96px));
+  padding: 0;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  overflow: hidden;
+  transform-origin: 50% 60%;
+}
+.side-panel__overlay--modal .side-panel__overlay-fill {
+  backdrop-filter: blur(6px) saturate(0.8);
+  -webkit-backdrop-filter: blur(6px) saturate(0.8);
+}
+.side-panel--elevated { z-index: 61; }
+/* A panel stacked on another adds no second scrim: the one below already
+   dims the page. The overlay stays, transparent, so a click beside the top
+   panel still closes it. */
+.side-panel__overlay--elevated .side-panel__overlay-fill,
+.side-panel__overlay--elevated.side-panel__overlay--modal .side-panel__overlay-fill {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.side-panel__head {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.side-panel__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 2rem;
+}
+
+.side-panel__kicker {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: baseline;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.side-panel__kicker .mono-text { font-size: 0.75rem; color: var(--text-secondary); }
+
+.side-panel__title-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.side-panel__title-main { display: grid; gap: var(--space-2); min-width: 0; }
+.side-panel__aside { display: grid; justify-items: end; gap: var(--space-1); }
+
+.side-panel__title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
+  color: var(--text-primary);
+}
+.side-panel__title-row--with-close { display: flex; align-items: flex-start; }
+.side-panel__title-row--with-close .side-panel__title-main { flex: 1 1 auto; }
+.side-panel__close--icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin: calc(var(--space-1) * -1) calc(var(--space-2) * -1) 0 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+.side-panel__close--icon:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+.side-panel__close--icon:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+
+.side-panel__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.side-panel__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-5);
+}
+
+.side-panel__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.side-panel__handle { display: none; }
+
+.shell {
+  transform-origin: 50% 0;
+  transition:
+    transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 641px) {
+  .side-panel.side-panel--floating {
+    top: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: min(var(--side-panel-width, 480px), calc(calc(100 * var(--ui-vw)) - 16px));
+    margin-top: env(safe-area-inset-top, 0px);
+    margin-bottom: env(safe-area-inset-bottom, 0px);
+    margin-right: env(safe-area-inset-right, 0px);
+    padding: 0;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-surface);
+    overflow: hidden;
+  }
+
+  .side-panel__overlay-fill {
+    backdrop-filter: blur(3px) saturate(0.85);
+    -webkit-backdrop-filter: blur(3px) saturate(0.85);
+  }
+}
+
+@media (max-width: 640px) {
+  .side-panel.side-panel--sheet {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: calc(calc(100 * var(--ui-dvh)) - 44px - env(safe-area-inset-top, 0px));
+    border-left: 0;
+    border-top: 1px solid var(--border-default);
+    border-radius: var(--radius-surface) var(--radius-surface) 0 0;
+    padding-top: 0;
+    padding-right: 0;
+  }
+
+  .side-panel__handle {
+    display: flex;
+    flex: none;
+    justify-content: center;
+    padding: 10px 0 4px;
+    touch-action: none;
+    cursor: grab;
+  }
+
+  .side-panel__handle span {
+    width: 40px;
+    height: 5px;
+    border-radius: var(--radius-pill);
+    background: var(--border-strong);
+  }
+
+  .side-panel--sheet .side-panel__head { touch-action: none; padding-top: var(--space-2); }
+  .side-panel--sheet .side-panel__foot { padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); }
+  .side-panel--sheet .side-panel__foot > .button { flex: 1 1 0; min-height: 44px; }
+
+  /* The shell recedes like an iOS sheet. The backdrop behind it is near-black
+     in both themes on purpose, so it reads as depth rather than as a surface. */
+  body.side-panel-sheet-open { background: oklch(10% 0.005 270); }
+  body.side-panel-sheet-open .shell {
+    transform: scale(0.97) translateY(calc(env(safe-area-inset-top, 0px) + 6px));
+    border-radius: var(--radius-surface);
+    overflow: hidden;
+    background: var(--bg-canvas);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell { transition: none; }
+  body.side-panel-sheet-open .shell { transform: none; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .side-panel__overlay-fill { backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+
+.dialog__title {
+  margin: 0 0 var(--space-1);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  color: var(--text-primary);
+}
+
+.dialog__description {
+  margin: 0 0 var(--space-4);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.dialog__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin: var(--space-5) calc(var(--space-6) * -1) calc(var(--space-5) * -1);
+  padding: var(--space-4) var(--space-6);
+  background: var(--bg-shell);
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0 0 var(--radius-surface) var(--radius-surface);
+}
+
+@keyframes dialog-fade-in {
+  from { opacity: 0; transform: translate(-50%, -48%); }
+  to   { opacity: 1; transform: translate(-50%, -50%); }
+}
+
+/* ── Radix DropdownMenu wrapper (#775) ──────────────────────────────
+ * Grouped item list with optional shortcut hints (mono caps glyphs).
+ * Subtle highlight on hover/keyboard navigation; tone-aware danger item.
+ */
+.dropdown-menu__content {
+  min-width: 220px;
+  padding: var(--space-1);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-md);
+  z-index: 50;
+}
+
+.dropdown-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 6px var(--space-3);
+  font-size: 0.8125rem;
+  color: var(--text-primary);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.dropdown-menu__item[data-highlighted] {
+  background: var(--bg-surface-muted);
+}
+
+.dropdown-menu__item[data-disabled] {
+  color: var(--text-disabled);
+  pointer-events: none;
+}
+
+.dropdown-menu__label {
+  padding: 6px var(--space-3);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.dropdown-menu__separator {
+  height: 1px;
+  background: var(--border-subtle);
+  margin: var(--space-1) calc(var(--space-1) * -1);
+}
+
+.dropdown-menu__shortcut {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  color: var(--text-muted);
+}
+

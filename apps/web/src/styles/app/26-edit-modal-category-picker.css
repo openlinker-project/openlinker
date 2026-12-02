@@ -1,0 +1,1132 @@
+/* ── Edit modal category picker (#1741) ── */
+
+/* Product-type eyebrow line - sits below the CATEGORY row, right-aligned. */
+.bulk-editor__ptype {
+  padding: var(--space-1) var(--space-5) var(--space-3);
+  border-bottom: 1px solid var(--border-default);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  text-align: right;
+  flex: none;
+}
+
+/* CATEGORY chip change button - orange accented outline, regular size. */
+.bulk-editor__cat-change {
+  color: var(--accent-primary);
+  border: 1px solid var(--accent-primary-border);
+  background: transparent;
+  font-weight: 600;
+}
+.bulk-editor__cat-change:hover:not(:disabled) {
+  color: var(--accent-primary-hover);
+  border-color: var(--accent-primary);
+  background: var(--accent-primary-soft);
+}
+
+/* Even vertical rhythm between every top-level field group in the scope form
+   (#4). Nested fields keep their own margin; only direct children are spaced. */
+.bulk-editor__form > * { margin-bottom: var(--space-4); }
+.bulk-editor__form > *:last-child { margin-bottom: 0; }
+
+/* Editable base image strip (#6): hover/focus reveals the remove control and a
+   dashed add tile trails the thumbnails. */
+.bulk-editor__img-strip--editable .bulk-editor__img-x { display: none; }
+.bulk-editor__img-strip--editable .bulk-editor__img-thumb:hover .bulk-editor__img-x,
+.bulk-editor__img-strip--editable .bulk-editor__img-thumb:focus-within .bulk-editor__img-x { display: block; }
+.bulk-editor__img-add {
+  width: 64px; height: 64px;
+  border-radius: var(--radius-control);
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 22px; line-height: 1;
+  cursor: pointer;
+  display: grid; place-items: center;
+  flex: none;
+}
+.bulk-editor__img-add:hover { border-color: var(--accent-primary); color: var(--accent-primary); }
+.bulk-editor__img-add:disabled { cursor: not-allowed; opacity: 0.5; }
+.bulk-editor__img-add-row {
+  display: flex; align-items: center; gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.bulk-editor__img-add-row .bulk-editor__input { flex: 1; }
+.bulk-editor__img-add-row + .form-field__error { margin-top: var(--space-1); }
+
+/* ── Broken image thumbnail ── a tile whose image failed to load in the
+   browser. The outline plus the text badge carry the state together, so it
+   never rests on colour alone; the note under the strip says what to do. It
+   is a warning, not a block: a valid image can also fail here (CORS, a slow
+   CDN, offline). */
+.bulk-editor__img-thumb--broken {
+  border-color: var(--status-error-border);
+  box-shadow: inset 0 0 0 1px var(--status-error-border);
+  background: var(--status-error-soft);
+}
+.bulk-editor__img-broken {
+  position: absolute; left: 2px; right: 2px; bottom: 2px;
+  padding: 1px 2px;
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  color: var(--status-error-fg);
+  font-size: 10px; line-height: 1.2;
+  text-align: center;
+  pointer-events: none;
+}
+.bulk-editor__img-note {
+  margin: var(--space-1) 0 0;
+  color: var(--status-warning-fg);
+  font-size: 12px;
+}
+.bulk-editor__img-note:empty { margin: 0; }
+
+/* CATEGORY PARAMETERS inside the bulk modal only (#7 / #8) - scoped to the
+   platform slot so the single-offer wizard's step is untouched. */
+.bulk-editor__platform-slot .category-parameters-step__expander {
+  margin-top: var(--space-1);
+  padding-top: var(--space-2);
+}
+@media (min-width: 641px) {
+  .bulk-editor__platform-slot .category-parameters-step__group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+  .bulk-editor__platform-slot .category-parameters-step__group-legend { grid-column: 1 / -1; }
+  /* Variant-scope params are hand-rendered (not a category-parameters-step
+     group); mirror the base 2-column desktop layout. */
+  .bulk-editor__vparams-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+    align-items: start;
+  }
+}
+
+/* Choose-category modal (#2) - external picker matching the mockup chrome. */
+.bulk-editor__catpick {
+  width: min(560px, 100%);
+  max-width: 560px;
+  max-height: calc(80 * var(--ui-vh));
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.bulk-editor__catpick-head {
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: none;
+}
+.bulk-editor__catpick-title { flex: 1; margin: 0; font-size: 15px; font-weight: 600; }
+.bulk-editor__catpick-title span { color: var(--text-muted); font-weight: 400; }
+.bulk-editor__catpick-search {
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--border-subtle);
+  flex: none;
+}
+.bulk-editor__catpick-crumbs {
+  padding: var(--space-2) var(--space-5);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-shell);
+  flex: none;
+}
+.bulk-editor__catpick-crumb {
+  background: none;
+  border: none;
+  color: var(--accent-primary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: var(--radius-inner);
+}
+.bulk-editor__catpick-crumb:hover:not(:disabled) { background: var(--accent-primary-soft); }
+.bulk-editor__catpick-crumb:disabled { color: var(--text-disabled); cursor: default; }
+.bulk-editor__catpick-crumb-cur { color: var(--text-primary); font-weight: 600; }
+.bulk-editor__catpick-sep { color: var(--text-disabled); }
+.bulk-editor__catpick-list {
+  overflow-y: auto;
+  flex: 1;
+  padding: var(--space-2) var(--space-3);
+}
+.bulk-editor__catpick-items { list-style: none; margin: 0; padding: 0; }
+.bulk-editor__catpick-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+}
+.bulk-editor__catpick-item:hover { background: var(--bg-surface-hover); }
+.bulk-editor__catpick-item--current { background: var(--accent-primary-soft); box-shadow: inset 2px 0 0 var(--accent-primary); }
+.bulk-editor__catpick-name { flex: 1; min-width: 0; }
+.bulk-editor__catpick-name b { font-weight: 600; display: block; }
+.bulk-editor__catpick-name small { display: block; color: var(--text-muted); font-size: 11px; }
+/* Shop picker (#1834): a shop node is both selectable and browsable, so its row
+   carries two actions side by side (marketplace rows carry only one). */
+.bulk-editor__catpick-actions { display: inline-flex; align-items: center; gap: var(--space-2); flex-shrink: 0; }
+.bulk-editor__catpick-empty { padding: var(--space-4); color: var(--text-muted); font-size: 12.5px; }
+.bulk-editor__catpick-foot {
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  flex: none;
+}
+.bulk-editor__catpick-foot .grow { flex: 1; color: var(--text-muted); font-size: 12px; min-width: 140px; }
+
+@media (max-width: 599.98px) {
+  .bulk-editor__catpick { max-width: 100%; max-height: calc(100 * var(--ui-vh)); height: calc(100 * var(--ui-dvh)); border-radius: 0; }
+}
+
+/* ── Shop attribute picker (#1835) ── */
+.shop-attr-picker { display: flex; flex-direction: column; gap: var(--space-3); }
+.shop-attr-picker__panel { display: flex; flex-direction: column; gap: var(--space-2); }
+.shop-attr-picker__label { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.shop-attr-picker__terms {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  padding: var(--space-2) var(--space-3);
+  max-height: 220px;
+  overflow-y: auto;
+}
+.shop-attr-picker__term { display: flex; align-items: center; gap: var(--space-2); font-size: 13px; }
+.shop-attr-picker__hint { color: var(--text-muted); font-size: 11px; }
+.shop-attr-picker__empty { padding: var(--space-3); color: var(--text-muted); font-size: 12.5px; }
+.shop-attr-picker__foot { display: flex; justify-content: flex-end; }
+
+/* ── Shop editor: collected attributes list (#1830) ── */
+.shop-attr-picker__added {
+  list-style: none;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.shop-attr-picker__added-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+  font-size: 12.5px;
+}
+.shop-attr-picker__added-label { flex: 1; min-width: 0; word-break: break-word; }
+
+/* ── Per-product progress rollup (#1741) ── */
+.bulk-progress__list { display: flex; flex-direction: column; gap: var(--space-2); }
+.bulk-progress__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+}
+.bulk-progress__row--incomplete { border-color: var(--status-warning-border); background: var(--status-warning-soft); }
+.bulk-progress__name { flex: 1; font-weight: 600; min-width: 0; }
+.bulk-progress__name small { display: block; font-weight: 400; color: var(--text-muted); font-size: 11.5px; }
+.bulk-progress__bar { width: 84px; height: 6px; border-radius: var(--radius-pill); background: var(--bg-muted); overflow: hidden; flex: none; }
+.bulk-progress__bar span { display: block; height: 100%; background: var(--status-success); }
+.bulk-progress__bar--warn span { background: var(--status-warning); }
+
+@media (max-width: 720px) {
+  /* Mobile review row: identity on top, then two stacked columns -
+     LEFT: stock over price (price is the one emphasised figure).
+     RIGHT: status over Edit.
+     Multi-variant parents read "per variant" instead of a bare dash, since
+     stock lives on each sibling below. */
+  .bulk-review__grid {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "lead name   name"
+      "lead stock  status"
+      "lead price  action";
+    row-gap: var(--space-2);
+    column-gap: var(--space-3);
+    align-items: center;
+    padding-top: var(--space-3);
+    padding-bottom: var(--space-3);
+  }
+  .bulk-review__head { display: none; }
+  .bulk-review__c-lead { grid-area: lead; align-self: start; padding-top: 2px; }
+  .bulk-review__name { grid-area: name; align-self: start; }
+
+  .bulk-review__c-stock {
+    grid-area: stock; justify-self: start; align-self: end;
+    display: inline-flex; align-items: baseline; gap: var(--space-1);
+    font-size: 13px; color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+  .bulk-review__c-stock::before {
+    content: 'Qty';
+    font-family: var(--font-mono);
+    font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  /* Multi-variant parent: a muted "per variant" note, no Qty label. */
+  .bulk-review__c-stock--note { color: var(--text-muted); font-variant-numeric: normal; }
+  .bulk-review__c-stock--note::before { content: none; }
+  .bulk-review__c-price {
+    grid-area: price; justify-self: start; align-self: start;
+    font-size: 15px; font-weight: 600; color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .bulk-review__c-status { grid-area: status; justify-self: end; align-self: end; }
+  .bulk-review__table--with-category .bulk-review__grid {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "lead name   name"
+      "lead cat    cat"
+      "lead stock  status"
+      "lead price  action";
+  }
+  .bulk-review__c-cat { grid-area: cat; }
+  .bulk-review__c-action { grid-area: action; justify-self: end; align-self: start; }
+
+  /* Stack the header: title + description on their own full-width row, the
+   * filter below it, and drop the top CTA in favour of the two mobile copies
+   * placed directly above and below the table. */
+  .bulk-review__header { flex-direction: column; align-items: stretch; }
+  .bulk-review__toolbar { margin-left: 0; width: 100%; }
+  .bulk-review__filter { min-width: 0; width: 100%; flex: 1; }
+  .bulk-review__cta--top { display: none; }
+  .bulk-review__cta--mobile {
+    display: inline-flex;
+    justify-content: center;
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bulk-review__caret { transition: none; }
+}
+
+/* ── Order shipment panel (#769) ─────────────────────────────────────────
+ * Order-detail dispatch lifecycle panel: status badge + KeyValueList rows +
+ * status-gated action row + inline Generate Label form. Capability-gated to
+ * connections that declare ShippingProviderManager. Embeds in the order
+ * detail page between Addresses and Activity Timeline. Token-only — never
+ * raw hex.
+ */
+
+.order-shipment-panel {
+  /* inherits .detail-section grid; tighten the gap so the action row stays
+     visually adjacent to the body rather than floating mid-card. */
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.order-shipment-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.order-shipment-panel__body {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.order-shipment-panel__error {
+  margin: 0;
+}
+
+/* #1800 — persisted rejection message + failedAt on a revisited failed shipment */
+.order-shipment-panel__error-message {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.order-shipment-panel__error-meta {
+  margin: var(--space-1) 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* ── Shipments list — failed-rejection hint in the status cell (#1800) ── */
+.shipment-status-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: flex-start;
+}
+
+.shipment-status-cell__error {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 32ch;
+}
+
+.shipment-status-cell__error-message {
+  font-size: 0.75rem;
+  color: var(--status-error-fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shipment-status-cell__error-time {
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+}
+
+/* ── Shipments list — row-accordion recovery detail (#1826) ─────────────── */
+.shipment-row-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.shipment-row-detail__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Action-column severity label (#1826) — plain, non-interactive text riding
+   alongside the row's real control (the `expandable` toggle). Deliberately
+   NO chip/border/dot/background — that styling would read as a second
+   clickable control, which an earlier UX pass on this issue's mockup
+   specifically flagged and reversed. Color is reinforcement only; the word
+   itself (Fix/Finish/Send/View) is the actual signal. */
+.shipments-page__severity {
+  font-weight: 600;
+  font-size: 0.8125rem;
+}
+
+.shipments-page__severity[data-severity='Fix'] {
+  color: var(--status-error);
+}
+
+.shipments-page__severity[data-severity='Finish'] {
+  color: var(--status-warning-fg);
+}
+
+.shipments-page__severity[data-severity='Send'] {
+  color: var(--status-info-fg);
+}
+
+.shipments-page__severity[data-severity='View'] {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+/* #1800 — mobile card view. The dense desktop table row keeps the reason on
+   one truncated line (density budget) with the full text on native `title`
+   hover; a card has vertical room and no hover on touch, so let the reason
+   wrap to full text there — otherwise triage-from-phone can only read a
+   clamped fragment. `overflow-wrap: anywhere` keeps a long unbroken token
+   (e.g. a traceId embedded in the message) from overflowing the card. */
+.data-table__card .shipment-status-cell__error {
+  max-width: 100%;
+}
+
+.data-table__card .shipment-status-cell__error-message {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+/* Loading-state skeleton (avoids CLS on first paint while connections
+ * settle — tech-review SUGGESTION). Reserves the same vertical footprint
+ * the populated panel will occupy. */
+.order-shipment-panel__skeleton {
+  min-height: 132px;
+  border-radius: var(--radius-control);
+  background: linear-gradient(
+    90deg,
+    var(--bg-surface-muted) 0%,
+    var(--bg-surface-hover) 50%,
+    var(--bg-surface-muted) 100%
+  );
+  background-size: 200% 100%;
+  animation: order-shipment-panel-shimmer 1.4s ease-in-out infinite;
+}
+
+.order-shipment-panel--loading {
+  /* Panel chrome stays visible during the skeleton; just slightly muted so
+     the user reads "loading", not "empty". */
+  background: var(--bg-surface);
+}
+
+@keyframes order-shipment-panel-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .order-shipment-panel__skeleton {
+    animation: none;
+    background: var(--bg-surface-muted);
+  }
+}
+
+/* ── Shipment action buttons (#769) ────────────────────────────────────── */
+
+.shipment-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-subtle);
+}
+
+@media (max-width: 767px) {
+  /* Mobile parity (per docs/frontend-ui-style-guide.md § Responsive): keep
+     tap targets ≥ 44 px; stack to one button per row so labels don't
+     truncate. */
+  .shipment-action-buttons {
+    flex-direction: column;
+  }
+  .shipment-action-buttons > .button {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
+/* ── Shipment tracking link (#769) ─────────────────────────────────────── */
+
+.shipment-tracking-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-link);
+  text-decoration: none;
+  border-radius: var(--radius-control);
+}
+
+.shipment-tracking-link:hover,
+.shipment-tracking-link:focus-visible {
+  text-decoration: underline;
+}
+
+.shipment-tracking-link:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.shipment-tracking-link__icon {
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
+.shipment-tracking-link:hover .shipment-tracking-link__icon,
+.shipment-tracking-link:focus-visible .shipment-tracking-link__icon {
+  opacity: 1;
+}
+
+/* ── Generate label form (#769) ────────────────────────────────────────── */
+
+/* Inline expansion inside .order-shipment-panel — NOT a Dialog (see plan
+ * §3.3). Sits flush against the panel body with a subtle top divider so
+ * the form reads as "an expanded sub-region of this card", not a separate
+ * surface.
+ */
+.generate-label-form {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.generate-label-form__heading {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps);
+}
+
+.generate-label-form__fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* `<fieldset disabled>` greys controls via native browser styling, but the
+ * Recipient KeyValueList isn't an input — dim it manually so the whole
+ * region reads as "frozen while submitting". */
+.generate-label-form__fieldset:disabled {
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.generate-label-form__recipient {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.generate-label-form__section-label {
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps);
+}
+
+/* Dimensions composite — three numeric inputs in a row at desktop; stacks
+ * on mobile per the responsive matrix. */
+.generate-label-form__dimensions {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: var(--space-2);
+}
+
+@media (max-width: 767px) {
+  .generate-label-form__dimensions {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── COD payment panel (#1435) ──────────────────────────────────────────────
+ * Payment-status-driven COD surface. Neutral recap container shared by the
+ * read-only "from the order" amount and the fallback manual input, so both read
+ * as siblings; the status is carried by a StatusBadge pill (reused, not a new
+ * hue). No heavy tone-filled panel. */
+.generate-label-form__cod-panel {
+  background: var(--bg-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  padding: var(--space-3);
+}
+
+.generate-label-form__cod-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.generate-label-form__cod-source {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.generate-label-form__cod-amount {
+  margin: var(--space-2) 0 0;
+  font-size: 1.4rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.generate-label-form__cod-note {
+  margin: var(--space-1) 0 0;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+/* ── Generate-label COD money field (#1569) ──────────────────────────────────
+ * Amount + currency as a single control: a bordered row wrapping a borderless
+ * amount input and a currency segment. The segment is a borderless select for a
+ * multi-currency carrier, or a static suffix for a single-currency carrier. */
+.generate-label-form__money {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  margin-top: var(--space-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-xs);
+  overflow: hidden;
+}
+.generate-label-form__money:focus-within {
+  box-shadow: var(--shadow-focus);
+}
+.generate-label-form__money-amount.control {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.generate-label-form__money-amount.control:focus-visible {
+  box-shadow: none;
+}
+.generate-label-form__money-ccy.control {
+  width: auto;
+  flex: 0 0 auto;
+  border: 0;
+  border-left: 1px solid var(--border-subtle);
+  border-radius: 0;
+  box-shadow: none;
+  background-color: var(--bg-muted);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+}
+.generate-label-form__money-ccy.control:focus-visible {
+  box-shadow: none;
+}
+.generate-label-form__money-ccy--static {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  height: 2rem;
+  padding: 0 var(--space-3);
+  border-left: 1px solid var(--border-subtle);
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+.generate-label-form__cod-caption {
+  margin: var(--space-2) 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* ── COD currency support (read-only carrier info, #1569) ────────────────────
+ * Chips listing a carrier's supported COD currencies on its connection setup —
+ * informational, not a control (the carrier API decides, not the operator). */
+.cod-currency-support {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.cod-currency-support__chip {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-default);
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+}
+
+/* ── Declared-value / insurance panel (#1542) ───────────────────────────────
+ * Operator-supplied insured value. Mirrors the COD manual-input panel visually
+ * (same neutral recap container + StatusBadge pill) but is always shown and not
+ * payment-gated — insurance is a free operator choice, not a payment mode. */
+.generate-label-form__insured-panel {
+  background: var(--bg-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  padding: var(--space-3);
+}
+
+.generate-label-form__insured-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.generate-label-form__insured-note {
+  margin: var(--space-1) 0 0;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.generate-label-form__insured {
+  display: grid;
+  grid-template-columns: 1fr 7rem;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.generate-label-form__slow-notice {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  padding: var(--space-2) var(--space-3);
+  background: var(--status-info-soft);
+  border: 1px solid var(--status-info-border);
+  border-left: 3px solid var(--status-info);
+  border-radius: var(--radius-control);
+}
+
+.generate-label-form__missing,
+.generate-label-form__error {
+  margin: 0;
+}
+
+/* #1806 — per-field carrier validation breakdown under the generic message */
+.generate-label-form__error-message {
+  margin: 0;
+}
+
+.generate-label-form__error .structured-error-list {
+  margin-top: var(--space-2);
+}
+
+/* #1800 — carrier support reference (traceId) under the error breakdown.
+   The mono id + copy affordance come from the shared CopyableId primitive;
+   this rule only spaces + tones the wrapping line. */
+.generate-label-form__error-trace {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.generate-label-form__missing-list {
+  margin: var(--space-1) 0 0 var(--space-4);
+  padding: 0;
+  font-size: 0.8125rem;
+  color: var(--text-primary);
+}
+
+.generate-label-form__missing-hint {
+  margin: var(--space-2) 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.generate-label-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-subtle);
+}
+
+@media (max-width: 767px) {
+  .generate-label-form__actions {
+    flex-direction: column-reverse;
+  }
+  .generate-label-form__actions > .button {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
+/* ── Shipment lifecycle redesign (#1425) ────────────────────────────────────
+ * Signature lifecycle rail for the order-detail shipment panel + the
+ * segmented locker-size control and checkbox-gated COD reveal in the
+ * generate-label form. Token-only: status hues carry lifecycle meaning; the
+ * signal-orange accent is reserved for the current live node, the pressed
+ * segment, and focus rings.
+ */
+
+/* Lifecycle rail — 4 stages: Label ready → Dispatched → In transit → Delivered */
+.shipment-lifecycle-rail {
+  display: flex;
+  align-items: flex-start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shipment-lifecycle-rail__step {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+/* Connectors: two half-width rules per step so each leg can be tinted by the
+   step that owns it (incoming ::before, outgoing ::after). */
+.shipment-lifecycle-rail__step::before,
+.shipment-lifecycle-rail__step::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  height: 2px;
+  background: var(--border-default);
+}
+
+.shipment-lifecycle-rail__step::before {
+  left: 0;
+  right: 50%;
+}
+
+.shipment-lifecycle-rail__step::after {
+  left: 50%;
+  right: 0;
+}
+
+.shipment-lifecycle-rail__step:first-child::before,
+.shipment-lifecycle-rail__step:last-child::after {
+  display: none;
+}
+
+.shipment-lifecycle-rail__node {
+  position: relative;
+  z-index: 1;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  border: 2px solid var(--border-default);
+}
+
+.shipment-lifecycle-rail__label {
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--text-muted);
+}
+
+/* Done: filled success node + solid success connectors. */
+.shipment-lifecycle-rail__step--done .shipment-lifecycle-rail__node {
+  background: var(--status-success-fg);
+  border-color: var(--status-success-fg);
+}
+
+.shipment-lifecycle-rail__step--done::before,
+.shipment-lifecycle-rail__step--done::after {
+  background: var(--status-success-fg);
+}
+
+.shipment-lifecycle-rail__step--done .shipment-lifecycle-rail__label {
+  color: var(--text-secondary);
+}
+
+/* Current (in-flight): accent node + emphasised label; the incoming leg reads
+   as completed. Excludes the terminal-delivered (also --done) and halt cases. */
+.shipment-lifecycle-rail__step--current:not(.shipment-lifecycle-rail__step--done):not(.shipment-lifecycle-rail__step--halt)::before {
+  background: var(--status-success-fg);
+}
+
+.shipment-lifecycle-rail__step--current:not(.shipment-lifecycle-rail__step--done):not(.shipment-lifecycle-rail__step--halt)
+  .shipment-lifecycle-rail__node {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 4px var(--accent-primary-soft);
+}
+
+.shipment-lifecycle-rail__step--current .shipment-lifecycle-rail__label {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* Terminal delivered: success fill (done) kept, with an accent ring so the node
+   still reads as "you are here". */
+.shipment-lifecycle-rail__step--current.shipment-lifecycle-rail__step--done
+  .shipment-lifecycle-rail__node {
+  box-shadow: 0 0 0 4px var(--accent-primary-soft);
+}
+
+/* Live pulse on a non-terminal current node. */
+.shipment-lifecycle-rail__step--current.shipment-lifecycle-rail__step--live
+  .shipment-lifecycle-rail__node {
+  animation: shipment-lifecycle-rail-pulse 1.8s var(--ease-in-out) infinite;
+}
+
+@keyframes shipment-lifecycle-rail-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px var(--accent-primary-soft);
+  }
+  50% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shipment-lifecycle-rail__step--live .shipment-lifecycle-rail__node {
+    animation: none;
+  }
+}
+
+/* Interrupted rail — failed: error-tinted halt node at the dispatch stage. */
+.shipment-lifecycle-rail--halted .shipment-lifecycle-rail__step--halt .shipment-lifecycle-rail__node {
+  background: var(--status-error-soft);
+  border-color: var(--status-error-fg);
+}
+
+.shipment-lifecycle-rail--halted .shipment-lifecycle-rail__step--halt::before {
+  background: var(--status-error-fg);
+}
+
+.shipment-lifecycle-rail--halted .shipment-lifecycle-rail__step--halt .shipment-lifecycle-rail__label {
+  color: var(--status-error-fg);
+  font-weight: 600;
+}
+
+/* Interrupted rail — cancelled: dashed, muted halt node. */
+.shipment-lifecycle-rail--cancelled
+  .shipment-lifecycle-rail__step--halt
+  .shipment-lifecycle-rail__node {
+  background: var(--status-disabled-soft);
+  border-color: var(--status-disabled-fg);
+  border-style: dashed;
+}
+
+.shipment-lifecycle-rail--cancelled .shipment-lifecycle-rail__step--halt::before {
+  background: var(--status-disabled-border);
+}
+
+.shipment-lifecycle-rail--cancelled
+  .shipment-lifecycle-rail__step--halt
+  .shipment-lifecycle-rail__label {
+  color: var(--status-disabled-fg);
+  font-weight: 600;
+}
+
+/* Segmented control — shared SegmentedControl primitive (shared/ui).
+ * A quiet track with a thumb that slides to the chosen option (the thumb is a Motion layout element in
+ * the active option). No dividers and no per-option borders: the track is the only edge, so the
+ * control reads as one piece and the selection is the only thing that moves. */
+.segmented-control {
+  display: inline-flex;
+  align-self: flex-start;
+  position: relative;
+  isolation: isolate;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+}
+
+.segmented-control__option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  position: relative;
+  z-index: 1;
+  padding: 6px var(--space-3);
+  border: none;
+  border-radius: calc(var(--radius-control) - 3px);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.3;
+  /* Labels are authored in their final case; `capitalize` title-cased every word of a phrase ("Nie Drukuj"). */
+  text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+  /* The label changes colour while the thumb is travelling, a beat after it leaves, so white never
+     sits on the grey track. */
+  transition:
+    color 120ms var(--ease-standard) 40ms,
+    background-color var(--duration-fast) var(--ease-standard);
+}
+
+/* The global `button` rules paint every button orange with a raised shadow, and `button:hover` /
+   `:active` repaint it on press. An option is only text on the track; the thumb is the fill. These win
+   by specificity (a class on a class, then the state) so no state ever fills the option itself. */
+.segmented-control .segmented-control__option,
+.segmented-control .segmented-control__option:hover,
+.segmented-control .segmented-control__option:active {
+  height: auto;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.segmented-control .segmented-control__option:hover:not(.segmented-control__option--active),
+.segmented-control .segmented-control__option:active:not(.segmented-control__option--active) {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+}
+.segmented-control .segmented-control__option--active,
+.segmented-control .segmented-control__option--active:hover,
+.segmented-control .segmented-control__option--active:active {
+  color: var(--text-on-primary);
+}
+.segmented-control .segmented-control__option:focus-visible { box-shadow: var(--shadow-focus); }
+
+.segmented-control__thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: calc(var(--radius-control) - 3px);
+  pointer-events: none;
+  background: var(--accent-primary);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--accent-primary) 40%, transparent);
+}
+
+.segmented-control__option--active {
+  color: var(--text-on-primary);
+}
+
+.segmented-control__option:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.segmented-control__hint {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.segmented-control__option--active .segmented-control__hint {
+  color: inherit;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--text-on-primary) 16%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .segmented-control .segmented-control__option { transition: none; }
+}
+
+@media (forced-colors: active) {
+  .segmented-control__thumb { background: Highlight; }
+  .segmented-control__option--active { color: HighlightText; }
+}
+
+/* COD reveal (#1425) — checkbox toggle; the amount row mounts only when on. */
+.generate-label-form__cod-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.generate-label-form__cod-toggle input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent-primary);
+  cursor: pointer;
+}
+
+.generate-label-form__cod-toggle input[type='checkbox']:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--radius-inner);
+}
+

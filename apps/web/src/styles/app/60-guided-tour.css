@@ -1,0 +1,1568 @@
+/* ── Guided tour (#4149) ── */
+.popover__content.release-panel { z-index: 62; }
+/* Release center layers, low to high: tour ring 9 (below the sticky topbar, z 10, so the
+   highlight never paints over chrome), popover 50, tour card 61, bell panel 62
+   (stays readable and clickable above the highlight), toast 70. The topbar is dimmed by
+   its own ::after while a tour runs, so chrome is dimmed exactly once (#4154). */
+/* Document coordinates (#4154): the ring scrolls with the content and is never re-measured per scroll event. */
+.tour-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 9;
+  border-radius: var(--radius-surface);
+  box-shadow:
+    0 0 0 1.5px var(--accent-primary),
+    0 0 0 9999px var(--overlay-scrim);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tour-ring { transition: top 240ms var(--ease-out), left 240ms var(--ease-out), width 240ms var(--ease-out), height 240ms var(--ease-out), opacity 150ms; }
+  .tour-card { animation: release-fade-up 380ms var(--ease-out) both; }
+  /* Same keyframes under a second name: the card is not remounted between steps, and a changed animation-name is what plays the entrance again. */
+  .tour-card[data-parity='1'] { animation-name: release-fade-up-b; }
+}
+
+/* While a tour card is up the page gains room under its last row, so every
+   target can scroll clear of the card. The value is set from the card height. */
+.shell-content::after { content: ""; display: block; height: var(--tour-card-space, 0px); }
+.tour-active .shell-topbar::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 -1px 0;
+  background: var(--overlay-scrim);
+  pointer-events: none;
+}
+/* Desktop: the brand sits in a strip the bar extends over the sidebar column
+   (see `.shell-topbar::before`), outside the bar's own box, so the dim reaches
+   across it too and the logo does not stay lit while the rest is dimmed. */
+@media (min-width: 1024px) {
+  .tour-active .shell:not(.shell--no-sidebar) .shell-topbar::after {
+    left: calc(-1 * var(--shell-side));
+    /* Above the brand copy, which is lifted with z-index: 1. */
+    z-index: 2;
+  }
+}
+.tour-card {
+  position: fixed;
+  z-index: 61;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  margin-inline: auto;
+  width: min(430px, calc(100% - 24px));
+  box-sizing: border-box;
+  display: grid;
+  /* A grid track defaults to min-content, so one unbreakable row (the footer) used to
+     stretch the whole card past its box; the explicit track keeps it inside (#4154). */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  overflow-wrap: anywhere;
+  padding: 14px 16px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-overlay);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+/* The status region stays mounted so a screen reader announces what lands in it,
+   which makes it a grid row; while empty it leaves the flow so no gap is left behind. */
+.tour-card__live:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+@media (min-width: 1180px) {
+  .tour-card { right: 16px; left: auto; margin-inline: 0; width: 340px; }
+}
+/* Free side: the card moves beside a target that leaves room, so it never covers it (#4154). */
+@media (min-width: 640px) {
+  .tour-card[data-dock='right'] { top: var(--tour-card-top, 72px); bottom: auto; right: 16px; left: auto; margin-inline: 0; width: 340px; }
+}
+/* Phone: a full-width sheet flush with the bottom edge; the lit area shrinks to what remains above it. */
+@media (max-width: 639px) {
+  .tour-card { left: 0; right: 0; bottom: 0; width: 100%; margin-inline: 0; border-radius: var(--radius-surface) var(--radius-surface) 0 0; border-bottom: 0; padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+}
+.tour-card:focus-visible { outline: none; box-shadow: var(--shadow-overlay), var(--shadow-focus); }
+
+.tour-card__rail { display: flex; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.tour-card__seg { flex: 1; display: flex; min-width: 0; }
+/* The bar stays thin; the button around it is a tall, easy target. */
+
+/* Skipped: a solid grey bar with a diagonal hatch, so it differs from the dashed unvisited segments without relying on colour alone. */
+
+.tour-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.tour-card__top-end { display: inline-flex; align-items: center; gap: 6px; }
+.tour-card__close {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.tour-card__close:hover { background: var(--bg-strong); color: var(--text-primary); }
+.tour-card__close:active { transform: scale(0.92); }
+.tour-card__close:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.tour-card__text { display: grid; gap: 4px; }
+.tour-card__title { margin: 0; font-size: 0.9375rem; font-weight: 600; line-height: 1.35; }
+.tour-card__body { margin: 0; font-size: 0.8125rem; color: var(--text-secondary); }
+.tour-card__hint,
+.tour-card__reason { margin: 0; font-size: 0.75rem; color: var(--text-muted); }
+
+.tour-card__choices { display: grid; gap: 6px; }
+.tour-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  justify-content: normal;
+  padding: 9px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: normal;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+.tour-choice { box-shadow: none; height: auto; }
+.tour-choice:active { border-color: var(--border-strong); background: var(--bg-surface-muted); color: var(--text-primary); }
+@media (hover: hover) {
+  .tour-choice:hover { border-color: var(--border-strong); background: var(--bg-surface-muted); color: var(--text-primary); }
+}
+.tour-choice:active { transform: translateY(1px); }
+.tour-choice:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.tour-choice:disabled { opacity: 0.6; cursor: not-allowed; }
+.tour-choice__dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  flex-shrink: 0;
+  transition: border-color 200ms, box-shadow 200ms;
+}
+.tour-choice[aria-pressed='true'],
+.tour-choice[aria-pressed='true']:hover {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary-soft);
+}
+.tour-choice[aria-pressed='true'] .tour-choice__dot {
+  border-color: var(--accent-primary);
+  box-shadow: inset 0 0 0 3px var(--bg-surface), inset 0 0 0 9px var(--accent-primary);
+}
+
+.tour-done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  background: var(--status-success-soft);
+  border: 1px solid var(--status-success-border);
+  color: var(--status-success-fg);
+  font-size: 0.8125rem;
+}
+.tour-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+/* Quiet action left, Back as an icon, primary right, on one row. Where even that does not fit
+   (a very narrow phone in a long language) the row wraps and the actions stay right-aligned; nothing clips. */
+.tour-card__footer { flex-wrap: wrap; }
+.tour-card > *, .tour-card__top > *, .tour-card__nav { min-width: 0; }
+.tour-card__footer .button { white-space: nowrap; max-width: 100%; }
+.tour-card__footer > .button { padding-inline: 8px; }
+.tour-card__nav { display: flex; gap: 6px; flex: 1 1 auto; justify-content: flex-end; }
+.tour-card__back { padding-inline: 8px; }
+.tour-card .button[aria-disabled='true'] { opacity: 0.55; cursor: not-allowed; }
+
+/* ── SettingsPageTemplate (#4132) ───────────────────────────────────────
+   One layout for every settings screen. The sticky contents keep a
+   --space-5 gap below the sticky topbar so they never touch the navbar.
+   Stickiness needs `.shell-content` to clip rather than scroll (overflow-x:
+   clip), otherwise it becomes the rail's scroll container and nothing pins. */
+.settings-page__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+.settings-page__heading { display: grid; gap: var(--space-1); min-width: 0; }
+.settings-page__heading > *,
+.settings-page__section-head > *,
+.settings-page__section-head h3 { margin: 0; }
+.settings-page__slots { display: grid; gap: var(--space-4); min-width: 0; }
+.settings-page__slots:empty { display: none; }
+.settings-page__title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.settings-page__description {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  max-width: 62ch;
+}
+.settings-page__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius-control);
+  background: var(--mark-hue, var(--bg-surface-muted));
+  color: var(--mark-ink, var(--text-primary));
+  font-weight: 700;
+  font-size: 1.0625rem;
+  letter-spacing: 0.02em;
+}
+.settings-page__layout {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: var(--space-6, 2rem);
+  align-items: start;
+}
+.settings-page__toc {
+  position: sticky;
+  top: calc(var(--shell-topbar-height) + var(--space-5));
+  align-self: start;
+  display: grid;
+  justify-items: stretch;
+  gap: 2px;
+  font-size: 0.8125rem;
+  text-align: left;
+}
+.settings-page__toc-title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 0 var(--space-3) var(--space-2);
+}
+.settings-page__toc-list {
+  position: relative;
+  display: grid;
+  gap: 1px;
+  border-left: 1px solid var(--border-subtle);
+}
+.settings-page__toc-mark {
+  position: absolute;
+  left: -1px;
+  top: 0;
+  width: 2px;
+  height: 0;
+  background: var(--accent-primary);
+  /* Driven per frame from scroll; any easing here would lag the page. */
+  opacity: 0;
+  will-change: transform;
+}
+.settings-page__toc-link {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  box-shadow: none;
+  appearance: none;
+  background: transparent;
+  padding: var(--space-1) var(--space-3);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font: inherit;
+  font-size: inherit;
+  line-height: 1.4;
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+.settings-page__toc-link:hover:not(:focus-visible) { color: var(--text-primary); background: var(--bg-surface-muted); box-shadow: none; }
+.settings-page__toc-link:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.settings-page__toc-link[data-visible='true'] {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.settings-page__toc-page {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(var(--space-2));
+  transform-origin: left top;
+  transition:
+    grid-template-rows var(--duration-slow) var(--ease-spring),
+    opacity var(--duration-normal) var(--ease-out),
+    transform var(--duration-slow) var(--ease-spring);
+}
+.settings-page__toc-page[data-on='true'] { grid-template-rows: 1fr; opacity: 1; transform: none; }
+.settings-page__toc-page > div { overflow: hidden; min-height: 0; }
+/* The rail heading is a button, so the global `button` rules (orange fill,
+   centred label, orange hover) would apply; the doubled selector outranks
+   `button:hover` and `button:active` in every state. It reads as the rail's
+   heading, aligned with the links below it, not as a call to action. */
+.settings-page__toc .settings-page__toc-page-btn {
+  display: grid;
+  justify-items: start;
+  justify-content: stretch;
+  gap: 1px;
+  width: 100%;
+  height: auto;
+  margin: 0 0 var(--space-2);
+  padding: var(--space-1) var(--space-3) var(--space-2) calc(var(--space-3) + 1px);
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-primary);
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.settings-page__toc .settings-page__toc-page-btn:hover {
+  background: var(--bg-surface-muted);
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
+}
+.settings-page__toc .settings-page__toc-page-btn:active {
+  background: var(--bg-surface-hover);
+  border-color: var(--border-subtle);
+}
+/* Inset: the slide-in wrapper clips anything drawn outside the button. */
+.settings-page__toc .settings-page__toc-page-btn:focus-visible {
+  outline: none;
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--accent-primary);
+}
+.settings-page__toc-page-btn strong {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.settings-page__toc-page-btn span { font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
+.settings-page__card {
+  max-width: 40rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-xs);
+}
+/* `wide` fills the main column up to 90rem: tables, two-column editors and
+   rails need room, and a reading-width card clipped them (#4154). */
+.settings-page__card[data-wide] { max-width: none; }
+/* Prose keeps a reading measure whatever the card width, so wide pages do not
+   turn explanations into full-width walls. */
+.settings-page__section > p,
+.settings-page__section .page-section > p,
+.settings-page__section .muted-text:is(p) { max-width: 70ch; }
+/* A control in a table cell must keep a usable width: a table that is squeezed
+   shrinks a bare select to its arrow and the cell reads as empty. */
+.settings-page__section .data-table select,
+.settings-page__section .data-table .control { min-width: 10rem; }
+/* A table on a settings page is a bordered scroller of last resort: tighter
+   cells keep most tables whole, and a fade on the clipped edge says there is
+   more to scroll to instead of letting a column look cut off. */
+.settings-page__section .data-table__container {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background:
+    linear-gradient(to right, var(--bg-surface) 30%, transparent) 0 0 / 2rem 100% no-repeat local,
+    linear-gradient(to left, var(--bg-surface) 30%, transparent) 100% 0 / 2rem 100% no-repeat local,
+    linear-gradient(to right, var(--border-default), transparent) 0 0 / 0.5rem 100% no-repeat scroll,
+    linear-gradient(to left, var(--border-default), transparent) 100% 0 / 0.5rem 100% no-repeat scroll;
+}
+.settings-page__section .data-table :is(th, td) { padding-inline: var(--space-3); }
+.settings-page__fields { display: grid; min-width: 0; margin: 0; padding: 0; border: 0; }
+.settings-page__readonly {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-4) var(--space-5) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+.settings-page__section {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-bottom: 1px solid var(--border-subtle);
+  scroll-margin-top: calc(var(--shell-topbar-height) + var(--space-5));
+}
+.settings-page__section-head { display: grid; gap: 2px; }
+.settings-page__section-head h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.settings-page__section-head p { font-size: 0.8125rem; color: var(--text-muted); max-width: 56ch; }
+.settings-page__actions {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  background: var(--bg-surface-elevated);
+  border-radius: 0 0 var(--radius-surface) var(--radius-surface);
+}
+.settings-page__fields > .settings-page__section:last-child { border-bottom: 0; }
+@media (max-width: 767px) {
+  .settings-page__layout { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  /* The contents become a pinned strip of links under the topbar. */
+  .settings-page__toc {
+    top: var(--shell-topbar-height);
+    z-index: 5;
+    margin-inline: calc(var(--space-4) * -1);
+    padding: var(--space-1) var(--space-4);
+    background: var(--bg-canvas, var(--bg-surface));
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .settings-page__toc-title,
+  .settings-page__toc-page { display: none; }
+  .settings-page__toc-list {
+    display: flex;
+    gap: var(--space-1);
+    overflow-x: auto;
+    border-left: 0;
+    scrollbar-width: none;
+  }
+  .settings-page__toc-link { width: auto; flex: none; white-space: nowrap; border-radius: var(--radius-control); }
+  .settings-page__toc-mark {
+    left: 0;
+    top: auto;
+    bottom: 0;
+    width: 0;
+    height: 2px;
+  }
+  .settings-page__section {
+    scroll-margin-top: calc(var(--shell-topbar-height) + 3.25rem);
+    padding: var(--space-4);
+  }
+  .settings-page__head { align-items: flex-start; }
+}
+@media (hover: none) and (pointer: coarse) {
+  .settings-page__toc-link { min-height: 44px; display: flex; align-items: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-page__toc-page,
+  .settings-page__toc-link { transition: none; }
+}
+
+/* ── Settings hub and platform mark (#4154) ── */
+.settings-page__mark[data-channel='allegro'] { --mark-hue: var(--channel-allegro); --mark-ink: oklch(18% 0.02 270); }
+.settings-page__mark[data-channel='prestashop'] { --mark-hue: var(--channel-prestashop); --mark-ink: oklch(98% 0.01 270); }
+.settings-page__mark[data-channel='erli'] { --mark-hue: var(--channel-erli); --mark-ink: oklch(18% 0.02 270); }
+.settings-page__mark[data-channel='woocommerce'],
+.settings-page__mark[data-channel='shopify'] { --mark-hue: var(--channel-woocommerce); --mark-ink: oklch(18% 0.02 270); }
+.settings-page__mark[data-channel='amazon'] { --mark-hue: var(--channel-amazon); --mark-ink: oklch(18% 0.02 270); }
+/* ── Settings index (#4154) ──
+   The hub drops the template card (`data-plain`). Each group is a heading with
+   its purpose and area count above ONE surface of rows; the installation facts
+   sit in a bar above them. Hairlines separate rows, surfaces separate groups.
+   Boldness is spent once: the status chips. On wide screens the groups sit in
+   two columns (a container query, so the sidebar and rail are already counted). */
+.settings-page__card[data-plain] {
+  max-width: none;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  container-type: inline-size;
+}
+.settings-page__card[data-plain] .settings-page__fields {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  row-gap: var(--space-6);
+  column-gap: var(--space-6);
+}
+.settings-page__card[data-plain] .settings-page__section {
+  padding: 0;
+  gap: var(--space-3);
+  border: 0;
+}
+.settings-page__card[data-plain] .settings-page__section-head h3 {
+  font-size: 1.0625rem;
+  letter-spacing: var(--tracking-tight);
+}
+.settings-page__card[data-plain] .settings-page__section-head p { max-width: 62ch; }
+/* Two columns only when each column keeps at least ~40rem: below that the value chip squeezes the
+   title into a few characters per line (worse in Polish, whose labels run longer). */
+@container (min-width: 84rem) {
+  .settings-page__card[data-plain] .settings-page__fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto 1fr;
+  }
+  .settings-page__card[data-plain] .settings-page__section:first-child { grid-column: 1 / -1; }
+  /* Two columns: the long Orders group runs down the right while the two
+     shorter groups stack on the left, so neither column ends in a gap. This
+     index is the only plain-variant page; its group order is part of its design. */
+  .settings-page__card[data-plain] .settings-page__section:nth-child(3) { grid-column: 2; grid-row: 2 / span 2; }
+  .settings-page__card[data-plain] .settings-page__section:nth-child(2) { grid-column: 1; grid-row: 2; }
+  .settings-page__card[data-plain] .settings-page__section:nth-child(4) { grid-column: 1; grid-row: 3; }
+}
+.settings-index__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.375rem;
+  height: 1.375rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-muted);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Installation facts */
+.settings-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  margin: 0;
+  background: var(--border-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-xs);
+  overflow: hidden;
+}
+/* Hairlines are the 1px grid gap showing the bar's background, so they stay
+   right however the cells wrap. */
+.settings-facts__cell {
+  flex: 1 1 8.25rem;
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+  min-height: 4.5rem;
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-surface);
+}
+.settings-facts dt { font-size: 0.75rem; color: var(--text-muted); }
+.settings-facts dd { margin: 0; font-size: 0.9375rem; font-weight: 600; line-height: 1.35; color: var(--text-primary); overflow-wrap: anywhere; }
+.settings-facts dd[data-mono] { font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 500; overflow-wrap: normal; white-space: nowrap; }
+.settings-facts__cell[data-wide] { flex: 2 1 13rem; }
+.settings-facts .settings-facts__note { font-size: 0.75rem; font-weight: 400; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Rows */
+.settings-index {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-xs);
+  overflow: hidden;
+}
+.settings-index[data-pending] .settings-row__lock { visibility: hidden; }
+.settings-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(1.75rem, auto);
+  align-items: center;
+  column-gap: var(--space-4);
+  min-height: 4.5rem;
+  padding: var(--space-3) var(--space-4);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.settings-row[data-has-icon] { grid-template-columns: 2.25rem minmax(0, 1fr) minmax(0, auto) minmax(1.75rem, auto); }
+.settings-row + .settings-row { border-top: 1px solid var(--border-subtle); }
+.settings-row:hover:not([data-locked]),
+.settings-row:has(.settings-row__link:focus-visible) { background: var(--bg-surface-muted); }
+.settings-row:active:not([data-locked]) { background: var(--bg-surface-hover); }
+.settings-glyph__node { fill: var(--settings-glyph-accent, var(--accent-primary)); }
+.settings-row[data-locked] .settings-glyph__node { fill: currentColor; }
+.settings-row__icon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-muted);
+  box-shadow: var(--shadow-inset-top);
+  color: var(--text-secondary);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.settings-row:hover:not([data-locked]) .settings-row__icon {
+  background: var(--accent-primary-soft);
+  border-color: var(--accent-primary-border);
+  color: var(--text-primary);
+}
+.settings-row[data-locked] .settings-row__icon { color: var(--text-muted); }
+.settings-row__text { display: grid; gap: 2px; min-width: 0; }
+.settings-row__title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+.settings-row[data-locked] .settings-row__title { color: var(--text-secondary); }
+.settings-row__description {
+  margin: 0;
+  max-width: 62ch;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+.settings-row__value {
+  display: grid;
+  justify-items: end;
+  align-content: center;
+  gap: 3px;
+  width: 13rem;
+  min-width: 0;
+  text-align: right;
+}
+.settings-row__caption { font-size: 0.75rem; line-height: 1.3; color: var(--text-muted); }
+.settings-row__reading {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+.settings-row__suffix { font-size: 0.75rem; line-height: 1.3; color: var(--text-muted); }
+.settings-row__figure {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.settings-row__figure[data-mono] { font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 500; }
+.settings-row__notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--status-warning-fg);
+}
+.settings-row__notice svg { flex: none; margin-top: 2px; }
+.settings-row__line { display: block; }
+.settings-row__warning { color: var(--status-warning-fg); }
+.settings-row__value--error { font-size: 0.75rem; color: var(--status-error-fg); }
+.settings-row__skeleton {
+  display: block;
+  width: 4.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--bg-muted);
+}
+.settings-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h-xs);
+  max-width: 100%;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.settings-chip[data-tone='success'] { background: var(--status-success-soft); border-color: var(--status-success-border); color: var(--status-success-fg); }
+.settings-chip[data-tone='warning'] { background: var(--status-warning-soft); border-color: var(--status-warning-border); color: var(--status-warning-fg); }
+.settings-chip[data-tone='info'] { background: var(--status-info-soft); border-color: var(--status-info-border); color: var(--status-info-fg); }
+.settings-chip[data-dot]::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-right: var(--space-1);
+  border-radius: 50%;
+  background: currentColor;
+}
+.settings-chip[data-tone='muted'] { background: transparent; border-style: dashed; color: var(--text-muted); font-weight: 500; }
+.settings-row__action {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.settings-row__secondary {
+  position: relative;
+  z-index: 1;
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--border-subtle);
+}
+.settings-row__link {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  text-decoration: none;
+}
+/* The link covers the whole row so the row is one target, not a link plus
+   dead space; the focus ring is drawn on the row for the same reason. These
+   selectors outrank the global `button` / `a:hover` rules. */
+.settings-row .settings-row__link:hover { background: transparent; border: 0; color: var(--text-primary); }
+.settings-row .settings-row__link:active { background: transparent; border: 0; }
+.settings-row__link::after { content: ''; position: absolute; inset: 0; }
+.settings-row .settings-row__link:focus-visible { outline: none; box-shadow: none; }
+.settings-row .settings-row__link:focus-visible::after { box-shadow: inset 0 0 0 2px var(--accent-ring); }
+.settings-row__chevron { transition: transform var(--duration-fast) var(--ease-out); }
+.settings-row:hover .settings-row__link { color: var(--text-primary); }
+.settings-row:hover .settings-row__chevron { transform: translateX(2px); }
+.settings-row:active .settings-row__chevron { transform: translateX(4px); }
+.settings-row__lock {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-control);
+  color: var(--text-muted);
+  cursor: default;
+}
+.settings-row__lock:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.settings-index__soon { margin: var(--space-1) 0 0; font-size: 0.8125rem; color: var(--text-muted); max-width: 62ch; }
+@media (max-width: 767px) {
+  .settings-row,
+  .settings-row[data-has-icon] {
+    grid-template-columns: 2.25rem minmax(0, 1fr) minmax(1.75rem, auto);
+    row-gap: var(--space-2);
+    padding: var(--space-3);
+  }
+  .settings-row:not([data-has-icon]) { grid-template-columns: minmax(0, 1fr) minmax(1.75rem, auto); }
+  .settings-row__value { grid-column: 2; grid-row: 2; justify-items: start; text-align: left; width: auto; }
+  .settings-row__reading { justify-content: flex-start; }
+  .settings-row__secondary { padding-left: 0; border-left: 0; }
+  .settings-row:not([data-has-icon]) .settings-row__value { grid-column: 1; }
+  .settings-row__action { grid-column: 3; grid-row: 1 / span 2; }
+  .settings-row:not([data-has-icon]) .settings-row__action { grid-column: 2; }
+  .settings-chip { text-align: left; }
+}
+@media (hover: none) and (pointer: coarse) {
+  .settings-row { min-height: 44px; }
+  .settings-row__link,
+  .settings-row__lock { min-width: 44px; min-height: 44px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .settings-row__skeleton { animation: settings-row-pulse 1.4s ease-in-out infinite; }
+}
+@keyframes settings-row-pulse { 50% { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) {
+  .settings-row,
+  .settings-row__icon,
+  .settings-row__chevron { transition: none; }
+  .settings-row:hover .settings-row__chevron,
+  .settings-row:active .settings-row__chevron { transform: none; }
+}
+
+/* One restrained reveal on load: the groups settle in order. Nothing else on the
+   page moves unprompted, and nothing at all under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .settings-page__card[data-plain] .settings-page__section {
+    animation: settings-group-in 160ms var(--ease-out) both;
+  }
+  .settings-page__card[data-plain] .settings-page__section:nth-child(2) { animation-delay: 30ms; }
+  .settings-page__card[data-plain] .settings-page__section:nth-child(3) { animation-delay: 60ms; }
+  .settings-page__card[data-plain] .settings-page__section:nth-child(4) { animation-delay: 90ms; }
+}
+@keyframes settings-group-in {
+  from { opacity: 0; transform: translateY(4px); }
+}
+
+/* ── Release center settings section (#4143) ── */
+.release-settings { gap: 16px; padding: 22px 24px; font-size: 0.875rem; line-height: 1.5; }
+.release-settings__head { display: grid; gap: 2px; }
+.release-settings__title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1rem; font-weight: 600; }
+.release-settings__lead { margin: 0; color: var(--text-muted); font-size: 0.8125rem; max-width: 56ch; }
+.release-settings__check { display: flex; align-items: flex-start; gap: 10px; font-size: 0.8125rem; cursor: pointer; }
+.release-settings__check small { display: block; margin-top: 2px; color: var(--text-muted); font-size: 0.75rem; }
+.release-settings__source { margin: 0; color: var(--text-muted); font-size: 0.75rem; }
+.release-settings__actions { display: flex; gap: var(--space-2); }
+
+/* Mapping panel: staged rows, unsaved bar, saved confirmation (#4154). */
+.mapping-row--staged td {
+  background: var(--accent-primary-soft);
+}
+
+.mapping-row__chip {
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: 2px var(--space-2);
+  border: 1px solid var(--accent-primary-border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--accent-primary-soft-strong);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mapping-panel__add-hint {
+  margin: var(--space-2) 0 0;
+  font-size: 0.8125rem;
+}
+
+.mapping-panel__saved {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--status-success-border);
+  border-radius: var(--radius-control);
+  background: var(--status-success-soft);
+  color: var(--status-success-fg);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.mapping-panel__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.mapping-panel__bar--dirty {
+  position: sticky;
+  bottom: 0;
+  justify-content: space-between;
+  padding: var(--space-3);
+  border: 1px solid var(--accent-primary-border);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-elevated);
+  box-shadow: 0 -4px 12px oklch(0% 0 0 / 0.08);
+  z-index: 2;
+}
+
+.mapping-panel__bar-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.875rem;
+}
+
+.mapping-panel__bar-actions {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.tabs__unsaved-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: var(--space-2);
+  border-radius: 50%;
+  background: var(--accent-primary);
+}
+
+/* What's new: the setup block reuses the notification card, so it only needs a heading. */
+.whats-new__setup { display: grid; gap: 12px; padding: 0; background: none; border: 0; box-shadow: none; }
+.whats-new__setup-title { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); }
+.whats-new__setup .release-card { box-shadow: var(--shadow-xs); }
+@media (min-width: 1024px) {
+  .whats-new__rail { grid-row: 2; top: 76px; }
+  .whats-new__lang { margin-top: -4px; }
+}
+
+/* What's new has the whole page to scroll, so the setup card does not add scrollbars of its own:
+   the rail flows with the page and the step list shows in full. */
+@media (min-width: 1024px) {
+  .whats-new__rail { position: static; max-height: none; overflow: visible; padding: 0; margin: 0; }
+}
+
+.whats-new__setup .release-card__actions { position: static; }
+
+/* Only the release index stays in view: the rail stretches to the full height of the changelog so
+   the index has room to travel while the setup card scrolls away with the page. */
+@media (min-width: 1024px) {
+  .whats-new__rail { align-self: stretch; align-content: start; }
+  .whats-new__index { position: sticky; top: 76px; }
+  .whats-new__index ul { max-height: min(24rem, calc(100 * var(--ui-dvh) - 190px)); }
+}
+
+/* Step list (What's new and the bell): one quiet note instead of a hint under every step. */
+.release-steps__note { margin: 10px 0 0; font-size: 0.75rem; color: var(--text-muted); max-width: 52ch; }
+.release-step__chips .connection-chip { flex: none; }
+/* A control wrapped only to carry a tour target keeps its own box. */
+.tour-anchor { display: inline-flex; }
+/* Showcase (tour-only) items: info hue, so they never read as a task to do. */
+.release-chip--muted {
+  background: var(--bg-surface-elevated);
+  border-color: var(--border-default);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.release-showcase {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+.release-showcase--page { border-top: 0; padding-top: 0; margin-top: 0; }
+
+.release-showcase__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+.release-showcase__title { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); }
+.release-showcase__tally { font-size: 0.75rem; color: var(--text-muted); }
+.release-showcase__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.release-show {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr);
+  gap: 0 12px;
+  padding: 10px 8px;
+  margin-inline: -8px;
+  border-radius: var(--radius-control);
+  transition: background 160ms var(--ease-out);
+}
+.release-show:hover,
+.release-show:focus-within { background: color-mix(in srgb, var(--status-info) 5%, transparent); }
+.release-show__dot {
+  margin-top: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--status-info);
+  transition: background 220ms var(--ease-out);
+}
+.release-show[data-viewed='true'] .release-show__dot { background: var(--status-info); }
+.release-show__body { display: grid; gap: 6px; min-width: 0; }
+.release-show__title { margin: 0; font-size: 0.8125rem; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+.release-show[data-viewed='true'] .release-show__title { color: var(--text-secondary); }
+.release-show__why { margin: 0; font-size: 0.75rem; color: var(--text-secondary); max-width: 52ch; }
+.release-show__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.release-show__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.release-show__undo {
+  background: none;
+  border: 0;
+  padding: 4px 2px;
+  font: inherit;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: var(--radius-control);
+}
+.release-show__undo:hover { color: var(--text-primary); text-decoration: underline; }
+.release-show__undo:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+@media (hover: none) and (pointer: coarse) {
+  .release-show .button,
+  .release-show__undo { min-height: 44px; }
+  .release-show__undo { padding-inline: 10px; }
+}
+@media (max-width: 480px) {
+  .release-show { margin-inline: -4px; padding-inline: 4px; }
+  .release-showcase__head { flex-direction: column; align-items: flex-start; gap: 2px; }
+}
+/* In the tour: a showcase segment is info-toned and shows its stops as pips over the bar. */
+.tour-card__seg { position: relative; }
+
+/* Every stop is a whole segment: reached ones are tinted, the one on screen is solid. Never a half fill. */
+
+.tour-card__stop { margin: 0; font-size: 0.75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: no-preference) {
+  .tour-card__stop { animation: release-fade-up 180ms var(--ease-out) both; }
+}
+/* The close button is a plain icon: a global button style used to give it a white disc and a shadow. */
+.tour-card .tour-card__close {
+  appearance: none;
+  width: 30px;
+  height: 30px;
+  margin-right: -6px;
+  background: transparent;
+  background-image: none;
+  border: 0;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+.tour-card .tour-card__close:hover { background: var(--bg-strong); box-shadow: none; color: var(--text-primary); }
+.tour-card .tour-card__close:focus-visible { box-shadow: var(--shadow-focus); }
+/* One progress bar. Every step is a flush segment of a single track; a release is one capsule of it, named by a
+   label above, with a small gap to the next. Three tones only: accent (tour: reached tinted, on screen solid),
+   info (tour-only items), grey (not reached; optional is the lighter grey). */
+.tour-card__rail { display: flex; gap: 6px; margin: 0; padding: 0; align-items: flex-end; }
+.tour-card__release { display: grid; gap: 3px; min-width: 26px; }
+.tour-card__release + .tour-card__release { margin-left: 0; padding-left: 0; border-left: 0; }
+
+.tour-card__release-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  transition: color 200ms var(--ease-out);
+}
+.tour-card__release-label::after { content: none; }
+.tour-card__release[data-active='true'] .tour-card__release-label { color: var(--text-primary); font-weight: 700; }
+.tour-card__seg { flex: 1; min-width: 0; }
+
+/* The ends of a release capsule are round, the joins between its steps are flush. */
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-card__release-label { transition: none; }
+}
+/* One shared bar: the whole run is a single capsule. Steps are 1px apart, a release boundary is a slightly
+   wider 3px notch, and only the two outer ends of the whole bar are round. */
+.tour-card__rail { gap: 3px; }
+
+.tour-card__release-label { cursor: default; border-radius: var(--radius-inner); }
+.tour-card__release-label:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+/* The release tooltip sits above the tour card and never leaves the screen (collision padding in the component). */
+.tooltip__content.tour-card__tip { z-index: 75; display: grid; gap: 2px; }
+.tour-card__tip strong { font-weight: 600; }
+.tour-card__tip span { opacity: 0.8; font-size: 0.75rem; }
+/* Contrast pass: the unreached part of the bar must read as a track, not disappear into the card. */
+
+/* Polish pass: one grey for everything not reached (the card header already says required or optional),
+   and a small tick above each release boundary that ties its label to its part of the bar. */
+
+.tour-card__release { position: relative; min-width: 34px; }
+.tour-card__release + .tour-card__release::before {
+  content: '';
+  position: absolute;
+  left: -2px;
+  top: 1px;
+  height: 11px;
+  width: 1px;
+  background: var(--border-strong);
+}
+.tour-card__release + .tour-card__release .tour-card__release-label { padding-left: 4px; }
+/* The ring tracks its target in viewport coordinates (see tour-card): a target that is sticky or in a
+   scroller of its own would drift away from a ring pinned to the document. */
+.tour-ring { position: fixed; }
+/* A target inside the topbar: the ring sits above the bar and dims it itself, so the bar's own dimming steps aside. */
+.tour-ring[data-chrome='true'] { z-index: 11; }
+.tour-chrome-target .shell-topbar::after { display: none; }
+/* Badge row under the title in the tour card, matching the steps list. */
+.tour-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 2px; }
+.tour-card__text { gap: 6px; }
+.tour-card__stop { font-size: 0.75rem; color: var(--text-muted); }
+/* The pinned actions bar: while it floats over the steps (not yet at the card's bottom edge) its lower
+   corners must be rounder than the card's, and on an unread card it leaves the 3px accent stripe
+   uncovered, so no stub of the stripe pokes out at the corner. */
+.release-card__actions { border-radius: 0 0 var(--radius-surface) var(--radius-surface); }
+.release-card[data-unread='true'] .release-card__actions { margin-left: -11px; padding-left: 11px; }
+/* Message notifications: a flat row, not a card. Severity = shape (icon) + word + a thin accent. */
+.msg {
+  --msg-accent: var(--text-muted);
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 32px;
+  gap: 10px;
+  padding: 10px 8px 10px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+}
+.msg::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: var(--radius-inner);
+  background: var(--msg-accent);
+}
+.msg--info { --msg-accent: var(--status-info); }
+.msg--warning { --msg-accent: var(--status-warning); }
+.msg--error { --msg-accent: var(--status-error); }
+.msg--success { --msg-accent: var(--status-success); }
+.msg[data-archived='true'] { background: var(--bg-surface-elevated); }
+.msg__icon { color: var(--msg-accent); margin-top: 1px; }
+.msg__main { min-width: 0; display: grid; gap: 2px; }
+.msg__title { margin: 0; font-size: 0.875rem; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+.msg[data-unread='true'] .msg__title { font-weight: 600; }
+.msg__dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+  vertical-align: 1px;
+}
+.msg__body {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.msg__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 4px; font-size: 0.75rem; color: var(--text-muted); }
+.msg__sev { font-weight: 600; color: var(--text-secondary); }
+.msg__action {
+  margin-left: auto;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent-primary);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+.msg__action:hover { text-decoration-thickness: 2px; }
+.msg__action:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+@media (hover: none) and (pointer: coarse) {
+  .msg { grid-template-columns: 20px minmax(0, 1fr) 44px; }
+  .msg__action { min-height: 44px; padding-inline: 4px; }
+}
+@media (max-width: 400px) { .msg__action { margin-left: 0; flex-basis: 100%; text-align: left; } }
+@media (forced-colors: active) { .msg::before { background: CanvasText; } }
+/* The popup that drops from the bell when a message arrives. */
+.bell-nudge {
+  --msg-accent: var(--status-info);
+  position: fixed;
+  z-index: 62;
+  width: min(340px, calc(100vw - 16px));
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 28px;
+  gap: 10px;
+  padding: 12px 10px 12px 14px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-overlay);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  transform-origin: calc(100% - 6px) -8px;
+}
+.bell-nudge[data-severity='warning'] { --msg-accent: var(--status-warning); }
+.bell-nudge[data-severity='error'] { --msg-accent: var(--status-error); }
+.bell-nudge[data-severity='success'] { --msg-accent: var(--status-success); }
+/* The tail points at the bell's centre. */
+.bell-nudge::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: clamp(18px, calc(var(--nudge-tail, 280px) - 5px), calc(100% - 28px));
+  width: 10px;
+  height: 10px;
+  background: var(--bg-surface);
+  border-left: 1px solid var(--border-default);
+  border-top: 1px solid var(--border-default);
+  transform: rotate(45deg);
+}
+.bell-nudge__icon { color: var(--msg-accent); margin-top: 1px; }
+.bell-nudge__main { min-width: 0; display: grid; gap: 2px; }
+.bell-nudge__title { margin: 0; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.bell-nudge__body { margin: 0; font-size: 0.8125rem; color: var(--text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bell-nudge__foot { display: flex; align-items: center; gap: 10px; margin-top: 4px; font-size: 0.75rem; }
+.bell-nudge__more { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.bell-nudge__close {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.bell-nudge__close:hover { background: var(--bg-strong); color: var(--text-primary); }
+.bell-nudge__close:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+@media (hover: none) and (pointer: coarse) { .bell-nudge__close { width: 44px; height: 44px; } }
+/* Time left, as a hairline along the bottom; it stops while the pointer or focus is on the card. */
+.bell-nudge__timer {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 0;
+  height: 2px;
+  border-radius: var(--radius-inner);
+  background: var(--msg-accent);
+  opacity: 0.55;
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bell-nudge { animation: bell-nudge-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .bell-nudge[data-leaving='true'] { animation: bell-nudge-out 150ms ease-in both; }
+  .bell-nudge__timer { animation: bell-nudge-timer var(--nudge-ms, 6000ms) linear both; }
+  .bell-nudge:hover .bell-nudge__timer,
+  .bell-nudge:focus-within .bell-nudge__timer { animation-play-state: paused; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bell-nudge { animation: bell-nudge-fade 120ms linear both; }
+  .bell-nudge__timer { display: none; }
+}
+@keyframes bell-nudge-in { from { opacity: 0; transform: translateY(-6px) scale(0.94); } }
+@keyframes bell-nudge-out { to { opacity: 0; transform: translateY(-4px) scale(0.96); } }
+@keyframes bell-nudge-fade { from { opacity: 0; } }
+@keyframes bell-nudge-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+/* The message action is a small text button with real padding. A global button style used to fill it
+   with the accent on hover and left it without side padding, so it is set explicitly here. */
+.msg .msg__action,
+.bell-nudge .msg__action {
+  appearance: none;
+  margin-left: auto;
+  margin-right: -6px;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent-primary);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-out);
+}
+.msg .msg__action:hover,
+.bell-nudge .msg__action:hover {
+  background: color-mix(in srgb, var(--accent-primary) 10%, transparent);
+  color: var(--accent-primary);
+  box-shadow: none;
+}
+.msg .msg__action:active,
+.bell-nudge .msg__action:active { background: color-mix(in srgb, var(--accent-primary) 16%, transparent); }
+.msg .msg__action:focus-visible,
+.bell-nudge .msg__action:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+@media (max-width: 400px) { .msg .msg__action { margin-left: -10px; } }
+/* Archive sits next to the item menu: one click, and it reads the item too. */
+.release-card__top-actions,
+.msg__tools { display: flex; align-items: flex-start; gap: 2px; flex-shrink: 0; }
+.msg { grid-template-columns: 20px minmax(0, 1fr) auto; }
+@media (hover: none) and (pointer: coarse) { .msg { grid-template-columns: 20px minmax(0, 1fr) auto; } }
+/* The card in the bell: one row of equal segments. Optional is the lighter grey, done is the accent. */
+
+/* The card in the bell uses the same bar as the tour: flush segments in one capsule, one grey for what is
+   not done, the accent for what is, info blue for tour-only items, a small notch between the groups. */
+
+/* One list for the whole release: steps and tour-only items share the marker column, title, chips and actions. */
+.release-step[data-status='done'] .release-step__title,
+.release-step[data-status='not_applicable'] .release-step__title { text-decoration: none; color: var(--text-secondary); }
+.release-showcase { gap: 12px; margin-top: 18px; padding-top: 14px; }
+.release-steps--showcase .release-step { padding-bottom: 14px; }
+.release-steps--showcase .release-step::before,
+.release-steps--showcase .release-step::after { display: none; }
+.release-step[data-kind='showcase'] .release-step__ind {
+  border-style: solid;
+  border-color: var(--status-info);
+  color: var(--status-info);
+  background: var(--bg-surface);
+}
+.release-step[data-kind='showcase'][data-status='done'] .release-step__ind {
+  background: var(--status-info);
+  border-color: transparent;
+  color: var(--text-on-primary);
+  transform: none;
+}
+/* Old standalone-row styles are no longer used. */
+.release-show { display: none; }
+/* One step for several accounts: a title, one explanation, then a quiet row per account. */
+.release-step__targets { display: grid; gap: 10px; margin-top: 2px; }
+.release-step__target { display: grid; gap: 6px; }
+.release-step__target[data-several='true'] {
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent);
+}
+.release-step__single { display: grid; gap: 6px; }
+/* Steps disclosure: a light text control, not a second button bar. Open and close are different motions:
+   it unfolds with an expo-out, its content fades and rises a beat later and the rows arrive one by one;
+   closing is quicker and leads with the fade, so it never feels like it is dragging. */
+.release-card__toggle {
+  width: auto;
+  align-self: start;
+  justify-self: start;
+  gap: 6px;
+  margin-left: -8px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-primary);
+}
+.release-card__toggle:hover,
+.release-card__toggle:active { background: color-mix(in srgb, var(--accent-primary) 8%, transparent); border-color: transparent; }
+.release-card__toggle-label { font-variant-numeric: tabular-nums; }
+
+@keyframes release-row-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* Steps disclosure as an accordion row: label and count on the left, a round chevron on the right, no rule
+   above. It spans the card, so the target is large and the row reads as a section, not a stray button. */
+.release-card__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  align-self: stretch;
+  margin: 2px 0 0;
+  padding: 6px 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.release-card__toggle:hover,
+.release-card__toggle:active { background: transparent; border-color: transparent; color: var(--text-primary); }
+.release-card__toggle-label { display: inline-flex; align-items: center; gap: 8px; }
+.release-card__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-strong);
+  color: var(--text-secondary);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.release-card__toggle:hover .release-card__count { background: color-mix(in srgb, var(--accent-primary) 14%, var(--bg-strong)); }
+@media (hover: none) and (pointer: coarse) { .release-card__toggle { min-height: 44px; } }
+/* The steps row keeps its full-width target, but label and count sit right, next to the chevron. */
+.release-card__toggle { justify-content: flex-end; gap: 8px; }
+/* A message's severity accent follows the card's rounded border, like the unread release card, instead of a
+   short bar that stops short of the corners. */
+.msg::before { content: none; }
+.msg {
+  border-color: color-mix(in srgb, var(--msg-accent) 40%, var(--border-subtle));
+  box-shadow: inset 3px 0 0 var(--msg-accent);
+  padding-left: 16px;
+}
+.msg[data-archived='true'] { border-color: var(--border-subtle); box-shadow: inset 3px 0 0 color-mix(in srgb, var(--msg-accent) 50%, transparent); }
+@media (forced-colors: active) { .msg { box-shadow: inset 3px 0 0 CanvasText; } }
+
+/* In the bell panel messages are flat rows, not cards. A card per message put a coloured outline, a
+   coloured bar and a coloured icon on every row, so six identical successes read as six green alarm
+   boxes. Now: a hairline between rows, a tinted icon chip for severity, an accent wash plus a dot in
+   the gutter for unread, and the archive/more tools only on hover or focus. The popup that announces a
+   message keeps the card look; only rows inside the panel are flattened. */
+.release-panel .msg,
+.release-panel .msg[data-archived='true'] {
+  margin-inline: -12px;
+  padding: 12px 14px 12px 20px;
+  gap: 12px;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  transition: background-color 120ms var(--ease-out);
+}
+/* Consecutive rows form one list: cancel the panel's card gap between them. */
+.release-panel .msg + .msg { margin-top: -10px; }
+.release-panel .msg:focus-within { background: color-mix(in srgb, var(--text-primary) 3%, transparent); }
+@media (hover: hover) { .release-panel .msg:hover { background: color-mix(in srgb, var(--text-primary) 3%, transparent); } }
+.release-panel .msg[data-unread='true'] { background: color-mix(in srgb, var(--accent-primary) 2.5%, transparent); }
+.release-panel .msg[data-unread='true']:focus-within {
+  background: color-mix(in srgb, var(--accent-primary) 5%, transparent);
+}
+@media (hover: hover) {
+  .release-panel .msg[data-unread='true']:hover { background: color-mix(in srgb, var(--accent-primary) 5%, transparent); }
+}
+.release-panel .msg[data-archived='true'] .msg__main { opacity: 0.75; }
+.release-panel .msg__icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--msg-accent) 14%, transparent);
+}
+/* The dot lives in its own gutter so read and unread titles line up. */
+.release-panel .msg__dot { position: absolute; left: 8px; top: 21px; width: 7px; height: 7px; margin: 0; }
+/* Severity is the icon's job; the word stays for screen readers. */
+.release-panel .msg__sev {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.release-panel .msg__foot { margin-top: 2px; }
+.release-panel .msg .msg__action { margin-left: auto; }
+.release-panel .msg__tools { opacity: 0; transition: opacity 120ms var(--ease-out); }
+.release-panel .msg:hover .msg__tools,
+.release-panel .msg:focus-within .msg__tools,
+.release-panel .msg__tools:has([aria-expanded='true']) { opacity: 1; }
+@media (hover: none) { .release-panel .msg__tools { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .release-panel .msg,
+  .release-panel .msg__tools { transition: none; }
+}
+@media (forced-colors: active) {
+  .release-panel .msg { border-bottom-color: CanvasText; }
+  .release-panel .msg__icon { background: transparent; border: 1px solid CanvasText; }
+}
+
+/* Release cards in the panel are rows too, so a message and a release read as one list: same hairline,
+   same unread wash and gutter dot, no outline. Solid fills (not transparent) because the pinned actions
+   bar inherits the card's background. */
+:is(.release-panel, .whats-new__setup) .release-card {
+  margin-inline: -12px;
+  padding: 14px 14px 14px 20px;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--bg-surface);
+  transition: background-color 120ms var(--ease-out);
+}
+@media (hover: hover) { :is(.release-panel, .whats-new__setup) .release-card:hover { background: color-mix(in srgb, var(--text-primary) 3%, var(--bg-surface)); } }
+:is(.release-panel, .whats-new__setup) .release-card[data-unread='true'] {
+  border-color: var(--border-subtle);
+  box-shadow: none;
+  background: color-mix(in srgb, var(--accent-primary) 2.5%, var(--bg-surface));
+}
+:is(.release-panel, .whats-new__setup) .release-card[data-unread='true']::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 21px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+}
+@media (hover: hover) {
+  :is(.release-panel, .whats-new__setup) .release-card[data-unread='true']:hover {
+    background: color-mix(in srgb, var(--accent-primary) 2.5%, color-mix(in srgb, var(--text-primary) 3%, var(--bg-surface)));
+  }
+}
+:is(.release-panel, .whats-new__setup) .release-card + .release-card,
+:is(.release-panel, .whats-new__setup) .release-card + .msg,
+:is(.release-panel, .whats-new__setup) .msg + .release-card { margin-top: -10px; }
+.release-panel .msg:has(+ .release-card),
+:is(.release-panel, .whats-new__setup) .release-card:last-child { border-bottom: 1px solid var(--border-subtle); }
+/* Spacing: the card's content hangs from the title column (icon 28 + gap 12), like a message's text,
+   with more air between its parts. */
+:is(.release-panel, .whats-new__setup) .release-card { padding: 16px 16px 16px 20px; gap: 12px; }
+:is(.release-panel, .whats-new__setup) .release-card > :not(.release-card__top):not(.release-card__actions) { margin-left: 40px; }
+/* The toggle is as wide as the card, so its 40px indent must come out of its width, not push it past the card edge. */
+:is(.release-panel, .whats-new__setup) .release-card > .release-card__toggle { max-width: calc(100% - 40px); }
+/* The step list scrolls on its own, so the card is never taller than the panel and its buttons no longer
+   need to float over the content; pinned, they stacked up at the bottom of the panel and left a blank band
+   above them. They sit at the end of the card, in the content column. */
+:is(.release-panel, .whats-new__setup) .release-card__actions,
+:is(.release-panel, .whats-new__setup) .release-card[data-unread='true'] .release-card__actions {
+  position: static;
+  margin: 0 0 0 40px;
+  padding: 0;
+  background: none;
+  border-top: 0;
+  border-radius: 0;
+}
+/* The step list takes the height it needs: the panel is the only scroller, so the wheel never gets caught
+   inside a card. A static heading replaces the old disclosure button. */
+.release-card__list { display: grid; gap: 0; min-width: 0; }
+:is(.release-panel, .whats-new__setup) .release-card__toggle--static {
+  margin: 0;
+  cursor: default;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  padding: 4px 0 0;
+}
+/* Same icon chip as a message, so the two read as one family; info blue because a release is information. */
+:is(.release-panel, .whats-new__setup) .release-card__top { gap: 12px; }
+:is(.release-panel, .whats-new__setup) .release-card__top > div:not(.release-card__top-actions) { flex: 1; }
+:is(.release-panel, .whats-new__setup) .release-card__top-actions { margin-left: auto; flex: none; }
+.release-card__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--status-info);
+  background: color-mix(in srgb, var(--status-info) 14%, transparent);
+}
+/* A message's tools sit over the row's corner instead of reserving a column, so the text uses the full width. */
+.release-panel .msg,
+.release-panel .msg[data-archived='true'] { grid-template-columns: 28px minmax(0, 1fr); }
+.release-panel .msg__tools {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  padding: 2px;
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-hover);
+}
+.release-panel .msg[data-unread='true'] .msg__tools { background: color-mix(in srgb, var(--accent-primary) 5%, var(--bg-surface-elevated)); }
+@media (prefers-reduced-motion: reduce) { :is(.release-panel, .whats-new__setup) .release-card { transition: none; } }
+@media (forced-colors: active) { :is(.release-panel, .whats-new__setup) .release-card { border-bottom-color: CanvasText; } }
+/* A page can ask for one column: the sections alone, with no rail beside them. */
+.settings-page[data-single] .settings-page__layout { grid-template-columns: minmax(0, 1fr); }
+.settings-page[data-single] .settings-page__toc { display: none; }
+
