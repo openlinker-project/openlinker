@@ -11,8 +11,7 @@
  * @module apps/web/src/features/returns/components
  */
 import type { ReactElement } from 'react';
-import { SegmentedControl } from '../../../shared/ui/segmented-control';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert, SegmentedControl } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import {

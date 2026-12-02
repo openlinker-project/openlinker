@@ -23,19 +23,8 @@ import {
   type ReactNode,
 } from 'react';
 import { Link } from 'react-router-dom';
-import { Popover, PopoverContent, PopoverTrigger } from '../../../shared/ui/popover';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTitle,
-  DialogTrigger,
-} from '../../../shared/ui/dialog';
-import { Input } from '../../../shared/ui/input';
-import { Button } from '@openlinker/ui';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert, Button, Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger, Input, Popover, PopoverContent, PopoverTrigger, useMediaQuery } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
-import { useMediaQuery } from '../../../shared/ui/use-media-query';
 import { useIsAdmin } from '../../../shared/auth/use-permission';
 import type { OrderTag } from '../api/orders.types';
 import { useOrderTagsQuery } from '../hooks/use-order-tags-query';

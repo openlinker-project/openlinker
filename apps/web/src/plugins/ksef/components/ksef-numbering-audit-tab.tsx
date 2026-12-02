@@ -19,13 +19,7 @@ import {
   type NumberingSeries,
   type SeriesAuditEntry,
 } from '../../../features/invoicing';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { EmptyState, ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
-import { Select } from '../../../shared/ui/select';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { Textarea } from '../../../shared/ui/textarea';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '../../../shared/ui/dialog';
+import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, EmptyState, ErrorState, LoadingState, Select, StatusBadge, Textarea } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';

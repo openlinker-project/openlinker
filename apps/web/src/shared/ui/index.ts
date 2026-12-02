@@ -19,91 +19,91 @@
  */
 
 // ── Feedback / status ──────────────────────────────────────────────
-export { AbsentValue } from './absent-value';
-export { Alert } from './alert';
-export type { AlertDensity, AlertTone } from './alert';
-export { StatusBadge } from './status-badge';
-export type { StatusBadgeTone } from './status-badge';
-export { AccessDeniedState, EmptyState, ErrorState, LoadingState } from './feedback-state';
+export { AbsentValue } from '@openlinker/ui';
+export { Alert } from '@openlinker/ui';
+export type { AlertDensity, AlertTone } from '@openlinker/ui';
+export { StatusBadge } from '@openlinker/ui';
+export type { StatusBadgeTone } from '@openlinker/ui';
+export { AccessDeniedState, EmptyState, ErrorState, LoadingState } from '@openlinker/ui';
 export { QueryErrorState } from './query-error-state';
 export type { QueryErrorStateCopy, QueryErrorStateProps } from './query-error-state';
-export { StructuredErrorList } from './structured-error-list';
+export { StructuredErrorList } from '@openlinker/ui';
 
 // ── Controls ───────────────────────────────────────────────────────
 export { Button } from '@openlinker/ui';
 export type { ButtonProps, ButtonTone } from '@openlinker/ui';
-export { BareIconButton } from './bare-icon-button';
-export type { BareIconButtonProps, BareIconButtonSize } from './bare-icon-button';
-export { Input } from './input';
-export { Textarea } from './textarea';
-export { Select } from './select';
-export { Switch } from './switch';
-export type { SwitchProps } from './switch';
-export { Combobox } from './combobox';
-export type { ComboboxOption, ComboboxValue } from './combobox';
-export { SegmentedControl } from './segmented-control';
-export type { SegmentedControlOption, SegmentedControlProps } from './segmented-control';
+export { BareIconButton } from '@openlinker/ui';
+export type { BareIconButtonProps, BareIconButtonSize } from '@openlinker/ui';
+export { Input } from '@openlinker/ui';
+export { Textarea } from '@openlinker/ui';
+export { Select } from '@openlinker/ui';
+export { Switch } from '@openlinker/ui';
+export type { SwitchProps } from '@openlinker/ui';
+export { Combobox } from '@openlinker/ui';
+export type { ComboboxOption, ComboboxValue } from '@openlinker/ui';
+export { SegmentedControl } from '@openlinker/ui';
+export type { SegmentedControlOption, SegmentedControlProps } from '@openlinker/ui';
 
 // ── Filters (#3507 — the style guide's FilterBar, as composable parts) ──
-export { Chip } from './chip';
-export type { ChipProps, ChipTone } from './chip';
-export { FilterToggleButton } from './filter-toggle-button';
-export type { FilterToggleButtonProps } from './filter-toggle-button';
+export { Chip } from '@openlinker/ui';
+export type { ChipProps, ChipTone } from '@openlinker/ui';
+export { FilterToggleButton } from '@openlinker/ui';
+export type { FilterToggleButtonProps } from '@openlinker/ui';
 export {
   FilterPanel,
   FilterPanelFooter,
   FilterGroup,
   FilterField,
   FilterRange,
-} from './filter-panel';
-export type { FilterPanelProps, FilterGroupProps, FilterFieldProps } from './filter-panel';
-export { FilterCheck, FilterChecks } from './filter-check';
-export type { FilterCheckProps, FilterCheckTone } from './filter-check';
-export { ActiveFilterChips } from './active-filter-chips';
-export type { ActiveFilterChip, ActiveFilterChipsProps } from './active-filter-chips';
-export { FilterSheet, FilterSection } from './filter-sheet';
-export { SidePanel } from './side-panel';
-export type { SidePanelProps } from './side-panel';
-export type { FilterSheetProps, FilterSectionProps } from './filter-sheet';
-export { QuickFilters, QuickFiltersLabel, QuickFiltersSeparator } from './quick-filters';
-export type { QuickFiltersProps } from './quick-filters';
+} from '@openlinker/ui';
+export type { FilterPanelProps, FilterGroupProps, FilterFieldProps } from '@openlinker/ui';
+export { FilterCheck, FilterChecks } from '@openlinker/ui';
+export type { FilterCheckProps, FilterCheckTone } from '@openlinker/ui';
+export { ActiveFilterChips } from '@openlinker/ui';
+export type { ActiveFilterChip, ActiveFilterChipsProps } from '@openlinker/ui';
+export { FilterSheet, FilterSection } from '@openlinker/ui';
+export { SidePanel } from '@openlinker/ui';
+export type { SidePanelProps } from '@openlinker/ui';
+export type { FilterSheetProps, FilterSectionProps } from '@openlinker/ui';
+export { QuickFilters, QuickFiltersLabel, QuickFiltersSeparator } from '@openlinker/ui';
+export type { QuickFiltersProps } from '@openlinker/ui';
 
 // ── Form composition ───────────────────────────────────────────────
-export { FormField, useFormFieldControl, type FormFieldControlProps } from './form-field';
-export { FieldError } from './field-error';
-export { FormErrorSummary } from './form-error-summary';
+export { FormField, useFormFieldControl, type FormFieldControlProps } from '@openlinker/ui';
+export { FieldError } from '@openlinker/ui';
+export { FormErrorSummary } from '@openlinker/ui';
 
 // ── Layout / navigation ────────────────────────────────────────────
-export { PageLayout } from './page-layout';
-export { BackLink } from './back-link';
-export { Tabs, TabsList, TabsTrigger, TabsContent } from './tabs';
-export { SetupStepper } from './setup-stepper';
+export { PageLayout } from '@openlinker/ui';
+export { BackLink } from '@openlinker/ui';
+export { Tabs, TabsList, TabsTrigger, TabsContent } from '@openlinker/ui';
+export { SetupStepper } from '@openlinker/ui';
 
 // ── Overlays / popovers (Radix-wrapped) ────────────────────────────
-export { CommandPalette, CommandPaletteTrigger } from './command-palette';
-export type { CommandPaletteProps, PaletteItem, PaletteGroup } from './command-palette';
-export { Dialog } from './dialog';
-export { ConfirmDialog } from './confirm-dialog';
-export { DropdownMenu } from './dropdown-menu';
-export { Popover, PopoverTrigger, PopoverContent } from './popover';
-export type { PopoverProps } from './popover';
-export { Infotip } from './infotip';
-export type { InfotipProps, InfotipDefinition } from './infotip';
-export { Tooltip } from './tooltip';
+export { CommandPalette, CommandPaletteTrigger } from '@openlinker/ui';
+export type { CommandPaletteProps, PaletteItem, PaletteGroup } from '@openlinker/ui';
+export { Dialog } from '@openlinker/ui';
+export { ConfirmDialog } from '@openlinker/ui';
+export { DropdownMenu } from '@openlinker/ui';
+export { Popover, PopoverTrigger, PopoverContent } from '@openlinker/ui';
+export type { PopoverProps } from '@openlinker/ui';
+export { Infotip } from '@openlinker/ui';
+export type { InfotipProps, InfotipDefinition } from '@openlinker/ui';
+export { Tooltip } from '@openlinker/ui';
 
 // ── Data surfaces ──────────────────────────────────────────────────
-export { DataTable } from './data-table';
-export type { DataTableColumn, DataTableCardView, DataTableHideBreakpoint } from './data-table';
-export { KeyValueList } from './key-value-list';
+export { DataTable } from '@openlinker/ui';
+export type { DataTableColumn, DataTableCardView, DataTableHideBreakpoint } from '@openlinker/ui';
+export { KeyValueList } from '@openlinker/ui';
 export { ListPagination } from '@openlinker/ui';
 export type { ListPaginationProps } from '@openlinker/ui';
-export { RawPayloadPanel } from './raw-payload-panel';
-export { TimeDisplay } from './time-display';
-export { MetricCard } from './metric-card';
-export { KpiCard, KpiGrid } from './kpi-card';
-export type { KpiCardDensity, KpiGridProps } from './kpi-card';
-export { DetailSection } from './detail-section';
-export type { DetailSectionProps, DetailSectionTone } from './detail-section';
+export { RawPayloadPanel } from '@openlinker/ui';
+export { TimeDisplay } from '@openlinker/ui';
+export { MetricCard } from '@openlinker/ui';
+export { KpiCard, KpiGrid } from '@openlinker/ui';
+export type { KpiCardDensity, KpiGridProps } from '@openlinker/ui';
+export { DetailSection } from '@openlinker/ui';
+export type { DetailSectionProps, DetailSectionTone } from '@openlinker/ui';
 
 // ── Sales documents (#2535) ────────────────────────────────────────
 export {
@@ -111,118 +111,118 @@ export {
   DOCUMENT_KIND_LABEL,
   NO_DOCUMENT_LABEL,
   useDocumentKindLabels,
-} from './document-kind-glyph';
-export type { DocumentKind, DocumentKindGlyphProps } from './document-kind-glyph';
-export { DocumentHeadline } from './document-headline';
-export type { DocumentHeadlineProps, DocumentHeadlineTone } from './document-headline';
-export { DocumentLifecycle } from './document-lifecycle';
+} from '@openlinker/ui';
+export type { DocumentKind, DocumentKindGlyphProps } from '@openlinker/ui';
+export { DocumentHeadline } from '@openlinker/ui';
+export type { DocumentHeadlineProps, DocumentHeadlineTone } from '@openlinker/ui';
+export { DocumentLifecycle } from '@openlinker/ui';
 export type {
   DocumentLifecycleProps,
   DocumentLifecycleStep,
   DocumentLifecycleStepState,
-} from './document-lifecycle';
+} from '@openlinker/ui';
 
 // ── Identity / labels ──────────────────────────────────────────────
-export { EntityLabel, shortenId } from './entity-label';
-export { ProductThumbnail } from './product-thumbnail';
-export { CopyableId } from './copyable-id';
-export { CopyCode } from './copy-code';
-export { CopyButton, type CopyButtonProps } from './copy-button';
-export { DensityToggle, useDensity } from './density-toggle';
-export type { Density } from './density-toggle';
-export { FontSizeToggle, useFontSize } from './font-size-toggle';
-export type { FontSize } from './font-size-toggle';
+export { EntityLabel, shortenId } from '@openlinker/ui';
+export { ProductThumbnail } from '@openlinker/ui';
+export { CopyableId } from '@openlinker/ui';
+export { CopyCode } from '@openlinker/ui';
+export { CopyButton, type CopyButtonProps } from '@openlinker/ui';
+export { DensityToggle, useDensity } from '@openlinker/ui';
+export type { Density } from '@openlinker/ui';
+export { FontSizeToggle, useFontSize } from '@openlinker/ui';
+export type { FontSize } from '@openlinker/ui';
 
 // ── Bulk-selection (#739, #1109) ────────────────────────────────────
-export { BulkActionBar } from './bulk-action-bar';
-export type { BulkActionBarProps } from './bulk-action-bar';
-export { CheckboxCell } from './checkbox-cell';
-export type { CheckboxCellProps } from './checkbox-cell';
+export { BulkActionBar } from '@openlinker/ui';
+export type { BulkActionBarProps } from '@openlinker/ui';
+export { CheckboxCell } from '@openlinker/ui';
+export type { CheckboxCellProps } from '@openlinker/ui';
 
 // ── Disclosure (#1303) ───────────────────────────────────────────────
-export { InlineDisclosure } from './inline-disclosure';
-export type { InlineDisclosureProps } from './inline-disclosure';
+export { InlineDisclosure } from '@openlinker/ui';
+export type { InlineDisclosureProps } from '@openlinker/ui';
 
 // ── Access (#1993) ───────────────────────────────────────────────────
 // Content gate. For a *write affordance* reach for `useWriteAccess` +
 // `ReadOnlyLock` instead — demo mode inverts the policy between the two.
 export { AccessGate } from './access-gate';
 export type { AccessGateProps } from './access-gate';
-export { RichTextEditor } from './rich-text-editor';
-export type { RichTextEditorProps } from './rich-text-editor';
-export { RichTextView } from './rich-text-view';
-export type { RichTextViewProps } from './rich-text-view';
-export { deriveRichTextProfile, byteLength, exceedsDescriptionCap } from './rich-text-profiles';
-export type { RichTextProfile } from './rich-text-profiles';
-export type { DescriptionFormat, DescriptionRewrite, RichTextMark } from './rich-text.types';
-export { MASTER_DESCRIPTION_FORMAT } from './rich-text.types';
+export { RichTextEditor } from '@openlinker/ui';
+export type { RichTextEditorProps } from '@openlinker/ui';
+export { RichTextView } from '@openlinker/ui';
+export type { RichTextViewProps } from '@openlinker/ui';
+export { deriveRichTextProfile, byteLength, exceedsDescriptionCap } from '@openlinker/ui';
+export type { RichTextProfile } from '@openlinker/ui';
+export type { DescriptionFormat, DescriptionRewrite, RichTextMark } from '@openlinker/ui';
+export { MASTER_DESCRIPTION_FORMAT } from '@openlinker/ui';
 
 // ── QR verification code (#1579) ────────────────────────────
-export { QrCode } from './qr-code';
-export type { QrCodeErrorCorrectionLevel } from './qr-code';
-export { LanguageFlag } from './language-flag';
-export { MotionProvider } from './motion-provider';
+export { QrCode } from '@openlinker/ui';
+export type { QrCodeErrorCorrectionLevel } from '@openlinker/ui';
+export { LanguageFlag } from '@openlinker/ui';
+export { MotionProvider } from '@openlinker/ui';
 
 // ── Switch primitives (#4029) ───────────────────────────────
-export { PeekButton } from './peek-button';
-export type { PeekButtonProps } from './peek-button';
-export { MotionPopover, useAnchoredPopover, anchoredPosition } from './motion-popover';
+export { PeekButton } from '@openlinker/ui';
+export type { PeekButtonProps } from '@openlinker/ui';
+export { MotionPopover, useAnchoredPopover, anchoredPosition } from '@openlinker/ui';
 export type {
   MotionPopoverProps,
   AnchoredPopover,
   PopoverPlacement,
   PopoverAlign,
-} from './motion-popover';
-export { PopoverOnHover } from './popover-on-hover';
-export type { PopoverOnHoverProps, PopoverOnHoverTriggerProps } from './popover-on-hover';
-export { IconWithOnHoverPopoverTooltip } from './icon-with-popover-tooltip';
+} from '@openlinker/ui';
+export { PopoverOnHover } from '@openlinker/ui';
+export type { PopoverOnHoverProps, PopoverOnHoverTriggerProps } from '@openlinker/ui';
+export { IconWithOnHoverPopoverTooltip } from '@openlinker/ui';
 export type {
   IconWithOnHoverPopoverTooltipProps,
   IconTooltipTone,
-} from './icon-with-popover-tooltip';
-export { WarningPopoverTooltip } from './warning-popover-tooltip';
-export type { WarningPopoverTooltipProps } from './warning-popover-tooltip';
-export { PopoverCard } from './popover-card';
-export type { PopoverCardProps, PopoverCardTone } from './popover-card';
-export { WarningIcon, InfoIcon, ChevronRightIcon, MoreIcon, LabelTagIcon, NoteIcon, PrinterIcon, TruckIcon, EditIcon } from './icons';
-export type { IconProps } from './icons';
-export { OptionList } from './option-list';
-export type { OptionListItem, OptionListProps } from './option-list';
-export { DescribedSelect } from './described-select';
-export type { DescribedSelectOption, DescribedSelectProps } from './described-select';
-export { SegmentedSwitch, SegmentedSwitchSizeValues } from './segmented-switch';
+} from '@openlinker/ui';
+export { WarningPopoverTooltip } from '@openlinker/ui';
+export type { WarningPopoverTooltipProps } from '@openlinker/ui';
+export { PopoverCard } from '@openlinker/ui';
+export type { PopoverCardProps, PopoverCardTone } from '@openlinker/ui';
+export { WarningIcon, InfoIcon, ChevronRightIcon, MoreIcon, LabelTagIcon, NoteIcon, PrinterIcon, TruckIcon, EditIcon } from '@openlinker/ui';
+export type { IconProps } from '@openlinker/ui';
+export { OptionList } from '@openlinker/ui';
+export type { OptionListItem, OptionListProps } from '@openlinker/ui';
+export { DescribedSelect } from '@openlinker/ui';
+export type { DescribedSelectOption, DescribedSelectProps } from '@openlinker/ui';
+export { SegmentedSwitch, SegmentedSwitchSizeValues } from '@openlinker/ui';
 export type {
   SegmentedSwitchLabels,
   SegmentedSwitchOption,
   SegmentedSwitchProps,
   SegmentedSwitchSize,
-} from './segmented-switch';
-export { SNAPPY_SPRING, THUMB_SPRING, ENTRANCE_GROUP, ENTRANCE_ITEM } from './motion-presets';
+} from '@openlinker/ui';
+export { SNAPPY_SPRING, THUMB_SPRING, ENTRANCE_GROUP, ENTRANCE_ITEM } from '@openlinker/ui';
 
-export { SettingsPageTemplate } from './settings-page-template';
-export type { SettingsPageSection, SettingsPageTemplateProps } from './settings-page-template';
-export { SettingsIndexList, SettingsIndexRow } from './settings-index-row';
-export { SettingsFactsBar } from './settings-facts-bar';
-export type { SettingsFact } from './settings-facts-bar';
-export { SettingsGlyph } from './settings-glyph';
-export type { SettingsGlyphName } from './settings-glyph';
-export type { SettingsIndexRowProps, SettingsRowAction } from './settings-index-row';
-export { SettingsPageFrame } from './settings-page-frame';
-export type { SettingsPageFrameProps } from './settings-page-frame';
+export { SettingsPageTemplate } from '@openlinker/ui';
+export type { SettingsPageSection, SettingsPageTemplateProps } from '@openlinker/ui';
+export { SettingsIndexList, SettingsIndexRow } from '@openlinker/ui';
+export { SettingsFactsBar } from '@openlinker/ui';
+export type { SettingsFact } from '@openlinker/ui';
+export { SettingsGlyph } from '@openlinker/ui';
+export type { SettingsGlyphName } from '@openlinker/ui';
+export type { SettingsIndexRowProps, SettingsRowAction } from '@openlinker/ui';
+export { SettingsPageFrame } from '@openlinker/ui';
+export type { SettingsPageFrameProps } from '@openlinker/ui';
 
 // Status cards (#4322): the shell, rail, facts, callout, actions and provider
 // details the label card and the sales document card are built from.
-export { StatusCard, StatusCardBadge } from './status-card';
-export type { StatusCardBadgeProps, StatusCardProps, StatusCardTone } from './status-card';
-export { StageRail } from './stage-rail';
-export type { StageRailProps, StageRailStep } from './stage-rail';
-export { FactList } from './fact-list';
-export type { FactListProps, FactRow } from './fact-list';
-export { Callout } from './callout';
-export type { CalloutProps } from './callout';
-export { CardActions } from './card-actions';
-export type { CardAction, CardActionsProps, CardOverflowAction } from './card-actions';
-export { ProviderDetails } from './provider-details';
-export type { ProviderDetailsProps } from './provider-details';
-export { PlatformChip } from './platform-chip';
-export type { PlatformChipProps } from './platform-chip';
+export { StatusCard, StatusCardBadge } from '@openlinker/ui';
+export type { StatusCardBadgeProps, StatusCardProps, StatusCardTone } from '@openlinker/ui';
+export { StageRail } from '@openlinker/ui';
+export type { StageRailProps, StageRailStep } from '@openlinker/ui';
+export { FactList } from '@openlinker/ui';
+export type { FactListProps, FactRow } from '@openlinker/ui';
+export { Callout } from '@openlinker/ui';
+export type { CalloutProps } from '@openlinker/ui';
+export { CardActions } from '@openlinker/ui';
+export type { CardAction, CardActionsProps, CardOverflowAction } from '@openlinker/ui';
+export { ProviderDetails } from '@openlinker/ui';
+export type { ProviderDetailsProps } from '@openlinker/ui';
+export { PlatformChip } from '@openlinker/ui';
+export type { PlatformChipProps } from '@openlinker/ui';

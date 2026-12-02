@@ -24,9 +24,7 @@
  * @module apps/web/src/features/orders/components
  */
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
-import { Button } from '@openlinker/ui';
-import { Popover, PopoverContent, PopoverTrigger } from '../../../shared/ui/popover';
-import { useMediaQuery } from '../../../shared/ui/use-media-query';
+import { Button, Popover, PopoverContent, PopoverTrigger, useMediaQuery } from '@openlinker/ui';
 import {
   ORDER_LIST_COLUMN_IDS,
   type OrderColumnPreset,

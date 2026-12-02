@@ -52,10 +52,7 @@ import { useDemoMode } from '../../features/system';
 import { demoReadOnlyActionMessage } from '../../shared/config/demo-mode';
 import { useIsAdmin, useWriteAccess } from '../../shared/auth/use-permission';
 import { interpolate, useMessages } from '../../shared/i18n';
-import { Alert } from '../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback-state';
-import { SettingsPageFrame } from '../../shared/ui/settings-page-frame';
+import { Alert, Button, EmptyState, ErrorState, LoadingState, SettingsPageFrame } from '@openlinker/ui';
 import { findOmsConnections } from './oms-connection';
 import { describeApiError } from '../../shared/api/describe-api-error';
 

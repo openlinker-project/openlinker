@@ -8,8 +8,8 @@
  * @module features/auth/components/login-stage
  */
 import { forwardRef, useState } from 'react';
-import { Button } from '@openlinker/ui';
-import { Input, type InputProps } from '../../../../shared/ui/input';
+import { Button, Input } from '@openlinker/ui';
+import type { InputProps } from '@openlinker/ui';
 
 interface PasswordInputProps extends Omit<InputProps, 'type'> {
   labels: { show: string; hide: string; showPw: string; hidePw: string };

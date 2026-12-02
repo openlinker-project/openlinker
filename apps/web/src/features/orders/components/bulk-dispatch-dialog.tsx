@@ -26,11 +26,8 @@ import {
   type Messages,
   type ResolvedCopy,
 } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter } from '../../../shared/ui/dialog';
-import { Input } from '../../../shared/ui/input';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, Input, StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import {
   useBulkGenerateLabelsMutation,

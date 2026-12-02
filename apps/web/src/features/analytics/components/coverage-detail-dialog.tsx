@@ -15,9 +15,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Button } from '@openlinker/ui';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '../../../shared/ui/dialog';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, ErrorState, LoadingState } from '@openlinker/ui';
 
 export interface CoverageDetailDialogProps<T> {
   open: boolean;

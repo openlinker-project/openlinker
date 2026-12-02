@@ -11,9 +11,7 @@
  * @module apps/web/src/features/cursors/components
  */
 import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { SidePanel } from '../../../shared/ui/side-panel';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { Input } from '../../../shared/ui/input';
+import { Input, SidePanel, StatusBadge } from '@openlinker/ui';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { buildSyncGuide, type SyncGuideItem } from '../lib/sync-guide';
 

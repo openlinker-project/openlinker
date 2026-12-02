@@ -22,11 +22,8 @@
  */
 import { useState, type ChangeEvent, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert } from '../../../shared/ui/alert';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
-import { Button } from '@openlinker/ui';
-import { Select } from '../../../shared/ui/select';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import { Alert, Button, ErrorState, LoadingState, Select, StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import type { ConnectionStatus } from '../../connections';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useWriteAccess } from '../../../shared/auth/use-permission';

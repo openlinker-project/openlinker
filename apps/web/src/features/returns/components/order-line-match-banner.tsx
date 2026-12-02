@@ -15,9 +15,7 @@
  */
 import { useState, type ReactElement } from 'react';
 
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { Select } from '../../../shared/ui/select';
+import { Alert, Button, Select } from '@openlinker/ui';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import { useToast } from '../../../shared/ui/toast-provider';
 import {

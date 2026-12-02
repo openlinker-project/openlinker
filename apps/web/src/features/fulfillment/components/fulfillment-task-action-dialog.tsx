@@ -26,19 +26,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useMemo, type ReactElement } from 'react';
 import { useForm } from 'react-hook-form';
 
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { FormField } from '../../../shared/ui/form-field';
-import { Select } from '../../../shared/ui/select';
-import { Textarea } from '../../../shared/ui/textarea';
+import { Alert, Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, FormField, Select, Textarea } from '@openlinker/ui';
 import { useMessages } from '../../../shared/i18n';
 import { HoldReasonValues, holdReasonLabel } from '../../orders';
 import type { ApplyFulfillmentTaskActionRequest } from '../api/fulfillment.types';

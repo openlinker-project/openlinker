@@ -22,9 +22,7 @@
  * @module plugins/shoper/components
  */
 import type { ReactElement } from 'react';
-import { Alert } from '../../../shared/ui/alert';
-import { FormField } from '../../../shared/ui/form-field';
-import { Select } from '../../../shared/ui/select';
+import { Alert, FormField, Select } from '@openlinker/ui';
 import { useMappingOptions } from '../../../features/mappings';
 import type { MappingOption } from '../../../features/mappings';
 import type { StructuredConfigSectionProps } from '../../../shared/plugins';

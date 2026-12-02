@@ -14,15 +14,9 @@
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AccessGate } from '../../shared/ui/access-gate';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { AccessDeniedState, ErrorState } from '../../shared/ui/feedback-state';
+import { AccessDeniedState, Button, ErrorState, Input, ListPagination, PageLayout, SegmentedControl, Select, SidePanel } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
-import { Button, ListPagination } from '@openlinker/ui';
 import { getMessages, interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
-import { Input } from '../../shared/ui/input';
-import { Select } from '../../shared/ui/select';
-import { SegmentedControl } from '../../shared/ui/segmented-control';
-import { SidePanel } from '../../shared/ui/side-panel';
 import { useDebouncedValue } from '../../shared/hooks/use-debounced-value';
 import { useConnectionsQuery } from '../../features/connections';
 import {

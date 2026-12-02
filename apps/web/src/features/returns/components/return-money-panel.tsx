@@ -29,9 +29,7 @@
 import { useState, type ReactElement } from 'react';
 
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { KeyValueList } from '../../../shared/ui/key-value-list';
+import { Alert, Button, KeyValueList } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { RefundConfirmationForm, describeRefundReason, useRefundSendTarget } from '../../orders';

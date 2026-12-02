@@ -6,7 +6,7 @@
  */
 import type { ReactElement } from 'react';
 import { KsefSetupForm } from './ksef-setup-form';
-import { PageLayout } from '../../../shared/ui/page-layout';
+import { PageLayout } from '@openlinker/ui';
 import { useKsefMessages } from '../messages';
 
 export function KsefSetupPage(): ReactElement {

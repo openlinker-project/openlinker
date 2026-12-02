@@ -18,15 +18,8 @@ import { useId, useMemo, useState, type ReactElement } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, messagesIn, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { Dialog, DialogContent, DialogFooter, DialogTitle } from '../../../shared/ui/dialog';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { RichTextEditor } from '../../../shared/ui/rich-text-editor';
-import type { DescriptionFormat } from '../../../shared/ui/rich-text.types';
-import { SegmentedControl } from '../../../shared/ui/segmented-control';
-import { Textarea } from '../../../shared/ui/textarea';
+import { Alert, Button, Dialog, DialogContent, DialogFooter, DialogTitle, FormField, Input, RichTextEditor, SegmentedControl, Textarea } from '@openlinker/ui';
+import type { DescriptionFormat } from '@openlinker/ui';
 import {
   LoginPageCopyFieldValues,
   type LoginPageCopyField,

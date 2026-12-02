@@ -1,11 +1,8 @@
 import { useEffect, useMemo, useRef, type ReactElement } from 'react';
 import { useAdaptersQuery } from '../../features/adapters/hooks/use-adapters-query';
 import type { AdapterSummary } from '../../features/adapters/api/adapters.types';
-import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
-import { ErrorState, LoadingState, EmptyState } from '../../shared/ui/feedback-state';
-import { StatusBadge } from '../../shared/ui/status-badge';
-import { Button } from '@openlinker/ui';
-import { PageLayout } from '../../shared/ui/page-layout';
+import { Button, DataTable, EmptyState, ErrorState, LoadingState, PageLayout, StatusBadge } from '@openlinker/ui';
+import type { DataTableColumn } from '@openlinker/ui';
 import { bucketCount, captureDemoEvent } from '../../features/demo';
 import { useMessages, type Messages, type ResolvedCopy } from '../../shared/i18n';
 import { describeApiError } from '../../shared/api/describe-api-error';

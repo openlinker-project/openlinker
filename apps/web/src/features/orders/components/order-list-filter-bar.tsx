@@ -19,19 +19,11 @@
  * @module apps/web/src/features/orders/components
  */
 import { useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { ActiveFilterChips, type ActiveFilterChip } from '../../../shared/ui/active-filter-chips';
-import { Button } from '@openlinker/ui';
-import { FilterCheck, FilterChecks } from '../../../shared/ui/filter-check';
-import { FilterField, FilterRange } from '../../../shared/ui/filter-panel';
-import { FilterSection } from '../../../shared/ui/filter-sheet';
-import { Input } from '../../../shared/ui/input';
+import { ActiveFilterChips, Button, FilterCheck, FilterChecks, FilterField, FilterRange, FilterSection, Input, SegmentedControl, Select, SidePanel } from '@openlinker/ui';
+import type { ActiveFilterChip, StatusBadgeTone } from '@openlinker/ui';
 import { FilterDropdown, FilterGroup, type FilterOptionDot } from '../../../shared/ui/filter-dropdown';
-import { SegmentedControl } from '../../../shared/ui/segmented-control';
-import { Select } from '../../../shared/ui/select';
 import { SearchableSelect } from '../../../shared/ui/searchable-select';
-import { SidePanel } from '../../../shared/ui/side-panel';
 import { SortMenu } from '../../../shared/ui/sort-menu';
-import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
 import type {
   OrderHealthSummary,
   OrderLifecyclePhaseSummary,

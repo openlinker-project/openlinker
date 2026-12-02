@@ -17,19 +17,7 @@ import { useEffect, useMemo, type ReactElement, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { renderRich, useMessages, type Messages, type ResolvedCopy } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { FormField } from '../../../shared/ui/form-field';
-import { Textarea } from '../../../shared/ui/textarea';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { Alert, Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, FormField, Textarea, TimeDisplay } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import type { OrderHold, ProvisioningResume } from '../api/orders.types';
 import { describeHoldWriteError } from '../lib/order-hold-errors';

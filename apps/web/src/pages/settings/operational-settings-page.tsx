@@ -27,13 +27,8 @@
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { describeApiError } from '../../shared/api/describe-api-error';
 import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
-import { Alert } from '../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { ErrorState, LoadingState } from '../../shared/ui/feedback-state';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { SettingsPageFrame } from '../../shared/ui/settings-page-frame';
+import { Alert, Button, ErrorState, LoadingState, PageLayout, Select, SettingsPageFrame } from '@openlinker/ui';
 import { RangeNumberInput } from '../../shared/ui/range-number-input';
-import { Select } from '../../shared/ui/select';
 import { useToast } from '../../shared/ui/toast-provider';
 import { useSession } from '../../shared/auth/use-session';
 import { PacingValueField } from '../../features/settings/components/pacing-value-field';

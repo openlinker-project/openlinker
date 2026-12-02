@@ -30,11 +30,7 @@ import { useEffect, useMemo, type ReactElement } from 'react';
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { z } from 'zod/v4';
 
-import { Button } from '@openlinker/ui';
-import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Textarea } from '../../../shared/ui/textarea';
+import { Button, FormErrorSummary, FormField, Input, Textarea } from '@openlinker/ui';
 import { useMessages, type Messages, type ResolvedCopy } from '../../../shared/i18n';
 import { outstandingToReceive } from '../lib/return-line-quantities';
 import type { ReturnLine } from '../api/returns.types';

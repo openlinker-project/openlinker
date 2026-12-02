@@ -17,11 +17,8 @@
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { CheckboxCell } from '../../../shared/ui/checkbox-cell';
-import { DetailSection } from '../../../shared/ui/detail-section';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import { Alert, Button, CheckboxCell, DetailSection, StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { formatAbsoluteDate, formatAbsoluteTime } from '../../../shared/format/format-date';
 import { usePlatforms } from '../../../shared/plugins';
 import { describeApiError } from '../../../shared/api/describe-api-error';

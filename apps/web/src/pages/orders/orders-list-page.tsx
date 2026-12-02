@@ -29,15 +29,9 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
-import { ErrorState, EmptyState } from '../../shared/ui/feedback-state';
+import { BulkActionBar, Button, CheckboxCell, DataTable, EmptyState, ErrorState, ListPagination, PageLayout, StatusBadge, TimeDisplay } from '@openlinker/ui';
+import type { DataTableColumn, StatusBadgeTone } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
-import { Button, ListPagination } from '@openlinker/ui';
-import { BulkActionBar } from '../../shared/ui/bulk-action-bar';
-import { CheckboxCell } from '../../shared/ui/checkbox-cell';
-import { TimeDisplay } from '../../shared/ui/time-display';
-import { StatusBadge, type StatusBadgeTone } from '../../shared/ui/status-badge';
 import { useToast } from '../../shared/ui/toast-provider';
 import { formatShipBy, type ShipByLevel } from '../../shared/format/format-ship-by';
 import {

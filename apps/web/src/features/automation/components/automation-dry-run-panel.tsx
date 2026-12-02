@@ -18,8 +18,7 @@
  * @module apps/web/src/features/automation/components
  */
 import { useMemo, useState, type ReactElement } from 'react';
-import { Button } from '@openlinker/ui';
-import { shortenId } from '../../../shared/ui/entity-label';
+import { Button, shortenId } from '@openlinker/ui';
 import { getBcp47Locale, interpolate, useActiveLocale, useFormat, useMessages } from '../../../shared/i18n';
 import { useConnectionsQuery } from '../../connections';
 import { useOrdersQuery, type OrderRecord } from '../../orders';

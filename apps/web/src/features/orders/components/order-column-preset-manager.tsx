@@ -25,11 +25,7 @@
  * @module apps/web/src/features/orders/components
  */
 import { useState, type ReactElement } from 'react';
-import { Button } from '@openlinker/ui';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
+import { Button, ConfirmDialog, FormField, Input, Select } from '@openlinker/ui';
 import { useIsAdmin } from '../../../shared/auth/use-permission';
 import {
   useCreateColumnPresetMutation,

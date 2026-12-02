@@ -14,10 +14,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { useDebouncedValue } from '../../../shared/hooks/use-debounced-value';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { Input } from '../../../shared/ui/input';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import { Alert, Button, Input, StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import type { CustomerProjection } from '../../customers';
 import type {
   PromotionDryRunResult,

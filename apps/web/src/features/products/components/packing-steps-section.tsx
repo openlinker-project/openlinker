@@ -14,10 +14,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 
 import { useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { DetailSection } from '../../../shared/ui/detail-section';
-import { Input } from '../../../shared/ui/input';
+import { Alert, Button, DetailSection, Input } from '@openlinker/ui';
 import { usePackingStepsQuery, useSetPackingStepsMutation } from '../hooks/use-packing-steps';
 import {
   PACKING_STEPS_MAX,

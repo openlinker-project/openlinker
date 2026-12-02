@@ -35,8 +35,7 @@
  */
 import { forwardRef, useState, type ReactElement } from 'react';
 import { describeApiError } from '../api/describe-api-error';
-import { Button } from '@openlinker/ui';
-import { LoadingState, ErrorState, EmptyState } from './feedback-state';
+import { Button, EmptyState, ErrorState, LoadingState } from '@openlinker/ui';
 import { useMessages } from '../i18n/use-messages';
 import { interpolate } from '../i18n/interpolate';
 

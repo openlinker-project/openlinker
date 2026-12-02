@@ -13,17 +13,9 @@
  */
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import {
-  StructuredErrorList,
-  type StructuredError,
-} from '../../../shared/ui/structured-error-list';
-import { Button } from '@openlinker/ui';
+import { Alert, Button, exceedsDescriptionCap, RichTextEditor, StatusBadge, StructuredErrorList } from '@openlinker/ui';
+import type { DescriptionFormat, StructuredError } from '@openlinker/ui';
 import { DesktopOnlyBanner } from '../../../shared/ui/desktop-only-banner';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { RichTextEditor } from '../../../shared/ui/rich-text-editor';
-import { exceedsDescriptionCap } from '../../../shared/ui/rich-text-profiles';
-import type { DescriptionFormat } from '../../../shared/ui/rich-text.types';
 import { translateAllegroError } from '../../allegro';
 
 const MAX_VALUE_LENGTH = 65_536;

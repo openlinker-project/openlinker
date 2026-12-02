@@ -87,18 +87,12 @@ import {
   usePlural,
   type PluralFn,
 } from '../../../../shared/i18n';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../../../shared/ui/tooltip';
+import { Combobox, Dialog, DialogContent, DialogDescription, DialogTitle, Tooltip, TooltipContent, TooltipTrigger } from '@openlinker/ui';
+import type { ComboboxValue } from '@openlinker/ui';
 import { Link } from 'react-router-dom';
 import { useToast } from '../../../../shared/ui/toast-provider';
 import { ReadOnlyLock } from '../../../../shared/ui/read-only-lock';
 import { demoReadOnlyActionMessage } from '../../../../shared/config/demo-mode';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '../../../../shared/ui/dialog';
-import { Combobox, type ComboboxValue } from '../../../../shared/ui/combobox';
 import { SuggestionDialog } from '../../../content';
 import {
   CategoryParametersStep,

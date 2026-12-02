@@ -29,15 +29,7 @@
  * @module apps/web/src/features/returns/components
  */
 import type { ReactElement } from 'react';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
+import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@openlinker/ui';
 import { useAuthorizeReturnMutation } from '../hooks/use-authorize-return-mutation';
 import { isSourceIngestedAuthorizeRefusal } from '../lib/authorize-error';
 import { useMessages } from '../../../shared/i18n';

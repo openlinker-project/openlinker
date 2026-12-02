@@ -17,16 +17,7 @@
 import { useEffect, useState, type ReactElement } from 'react';
 
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
+import { Alert, Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import type { ConfirmOrderChangeResult } from '../api/order-cancel.types';
 import { useConfirmOrderChangeMutation } from '../hooks/use-confirm-order-change-mutation';

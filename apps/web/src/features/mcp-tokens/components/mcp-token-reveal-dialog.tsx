@@ -16,16 +16,7 @@
  */
 import { useCallback, useState, type ReactElement } from 'react';
 import { interpolate, renderRich, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { CopyButton } from '../../../shared/ui/copy-button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
+import { Alert, Button, CopyButton, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@openlinker/ui';
 
 /** The literal header an MCP client sends - a protocol value, not copy. */
 const AUTHORIZATION_HEADER_EXAMPLE = 'Authorization: Bearer <token>';

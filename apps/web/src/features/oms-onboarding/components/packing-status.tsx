@@ -25,9 +25,7 @@ import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
+import { Alert, Button, ConfirmDialog } from '@openlinker/ui';
 import type { PackerSummary } from '../../users';
 import type { SetupStepsView } from '../hooks/use-setup-steps';
 import {

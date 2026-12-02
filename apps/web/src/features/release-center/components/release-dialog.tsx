@@ -13,16 +13,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import type { ChangelogEntry } from '../../../build-time/changelog-parser';
 import { useMessages, usePlural, interpolate } from '../../../shared/i18n';
-import { Button } from '@openlinker/ui';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, StatusBadge } from '@openlinker/ui';
 import type { ReleaseStepRow } from '../lib/release-dialog-content';
 import { ReleaseIcon } from './release-icon';
 import { useStepCopy } from './release-step-copy';

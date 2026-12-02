@@ -18,17 +18,8 @@
  */
 import type { ReactElement } from 'react';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { KeyValueList, type KeyValueItem } from '../../../shared/ui/key-value-list';
+import { Alert, Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, KeyValueList } from '@openlinker/ui';
+import type { KeyValueItem } from '@openlinker/ui';
 import type { CurrencySettingsView } from '../api/currency-settings.types';
 
 interface CurrencyCoverageDialogProps {

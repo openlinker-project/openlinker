@@ -10,8 +10,7 @@
  */
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
+import { Alert, Button } from '@openlinker/ui';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import { useMarginAnalyticsQuery } from '../hooks/use-margin-analytics-query';
 import { useMarginPanelVisible } from '../hooks/use-margin-panel-visible';

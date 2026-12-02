@@ -11,19 +11,8 @@
  */
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
-import { Button } from '@openlinker/ui';
-import { Combobox, type ComboboxOption } from '../../../shared/ui/combobox';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { FormField } from '../../../shared/ui/form-field';
-import { Infotip } from '../../../shared/ui/infotip';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
+import { Button, Combobox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, FormField, Infotip, Input, Select } from '@openlinker/ui';
+import type { ComboboxOption } from '@openlinker/ui';
 import { ISO_3166_1_COUNTRIES } from '../../../shared/lib/iso-3166-1-countries';
 import type { MappingOption } from '../../mappings';
 import type {

@@ -16,12 +16,8 @@
 import type { ReactElement } from 'react';
 import { useFormat, useMessages } from '../../../shared/i18n';
 import { RichTextView } from '../../../shared/ui';
-import { Button } from '@openlinker/ui';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
-import { KeyValueList } from '../../../shared/ui/key-value-list';
-import { ProductThumbnail } from '../../../shared/ui/product-thumbnail';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { Button, ErrorState, KeyValueList, LoadingState, ProductThumbnail, StatusBadge, TimeDisplay } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { ApiError } from '../../../shared/api/api-error';
 import { useListingMarketplaceOfferQuery } from '../hooks/use-listing-marketplace-offer-query';
 import { describeApiError } from '../../../shared/api/describe-api-error';

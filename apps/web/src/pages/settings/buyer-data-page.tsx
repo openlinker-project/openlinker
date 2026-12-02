@@ -27,14 +27,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { describeApiError } from '../../shared/api/describe-api-error';
 import { interpolate, useMessages } from '../../shared/i18n';
 import { AccessGate } from '../../shared/ui/access-gate';
-import { Alert } from '../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { Infotip } from '../../shared/ui/infotip';
-import { ConfirmDialog } from '../../shared/ui/confirm-dialog';
-import { AccessDeniedState, LoadingState } from '../../shared/ui/feedback-state';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { StatusBadge } from '../../shared/ui/status-badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../shared/ui/tabs';
+import { AccessDeniedState, Alert, Button, ConfirmDialog, Infotip, LoadingState, PageLayout, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger } from '@openlinker/ui';
 import { useToast } from '../../shared/ui/toast-provider';
 import {
   RetentionScope,

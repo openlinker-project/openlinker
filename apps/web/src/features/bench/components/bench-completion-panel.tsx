@@ -55,9 +55,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
 
 import { useApiClient } from '../../../app/api/api-client-provider';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert, Button } from '@openlinker/ui';
 import { BenchIcon } from './bench-icons';
-import { Button } from '@openlinker/ui';
 import { formatAbsoluteTime } from '../../../shared/format/format-date';
 import type { BenchParcel } from '../api/bench-parcel.types';
 import { benchQueryKeys } from '../api/bench-work.query-keys';

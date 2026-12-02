@@ -10,11 +10,7 @@
 import { type ReactElement, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Button } from '@openlinker/ui';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert, Button, FormErrorSummary, FormField, Input } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { exceedsDescriptionCap } from '../../../shared/ui';
 import { interpolate, renderRich, useFormat, useMessages } from '../../../shared/i18n';

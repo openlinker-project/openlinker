@@ -13,8 +13,7 @@
 import { useClientList } from '../../../shared/hooks/use-client-list';
 import { ClientListNoMatches, ClientListPager, ClientListSearch } from '../../../shared/ui/client-list-controls';
 import { useState, type ReactElement } from 'react';
-import { Button } from '@openlinker/ui';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
+import { Button, ErrorState, LoadingState } from '@openlinker/ui';
 import {
   AttributeRuleKindValues,
   PlaceValueSourceValues,

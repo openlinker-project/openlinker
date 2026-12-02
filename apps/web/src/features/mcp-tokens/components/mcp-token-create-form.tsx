@@ -20,10 +20,7 @@ import {
   type Messages,
   type ResolvedCopy,
 } from '../../../shared/i18n';
-import { Button } from '@openlinker/ui';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
+import { Button, FormField, Input, Select } from '@openlinker/ui';
 import type { CreateMcpTokenInput, McpTokenScope } from '../api/mcp-tokens.types';
 
 const MAX_EXPIRY_DAYS = 365;

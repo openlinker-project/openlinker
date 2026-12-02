@@ -66,7 +66,8 @@
 import { useCallback, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
-import { Dialog, DialogContent, DialogTitle } from '../../../shared/ui/dialog';
+import { Alert, Button, Dialog, DialogContent, DialogTitle, KeyValueList, Select, StatusBadge, TimeDisplay } from '@openlinker/ui';
+import type { KeyValueItem } from '@openlinker/ui';
 
 import { useConnectionsQuery } from '../../connections';
 import {
@@ -86,14 +87,9 @@ import {
 } from '../../../shared/i18n';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { isSafeHttpUrl } from '../../../shared/lib/is-safe-http-url';
-import { StatusBadge } from '../../../shared/ui/status-badge';
 import { formatDateTimeThisYear } from '../../../shared/format/format-date';
 import { useActiveLocale } from '../../../shared/i18n/use-locale';
 import { printBlob } from '../../../shared/lib/print-blob';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { Select } from '../../../shared/ui/select';
-import { KeyValueList, type KeyValueItem } from '../../../shared/ui/key-value-list';
 import { ApiError } from '../../../shared/api/api-error';
 import { usePlatform, usePlatforms } from '../../../shared/plugins';
 import { resolvePlatformShortLabel } from '../../mappings';
@@ -106,7 +102,6 @@ import { useWriteAccess, useIsAdmin } from '../../../shared/auth/use-permission'
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { formatTaxRate } from '../../../shared/format/format-tax-rate';
 import { useDemoMode } from '../../system';
-import { TimeDisplay } from '../../../shared/ui/time-display';
 import {
   resolveSalesDocumentCardState,
   resolveSalesDocumentReasonCopy,

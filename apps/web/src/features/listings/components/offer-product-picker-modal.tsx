@@ -60,17 +60,7 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { Input } from '../../../shared/ui/input';
-import { SegmentedControl } from '../../../shared/ui/segmented-control';
+import { Alert, Button, ConfirmDialog, Dialog, DialogContent, DialogDescription, DialogTitle, Input, SegmentedControl } from '@openlinker/ui';
 import { useDebouncedValue } from '../../../shared/hooks/use-debounced-value';
 import { useConnectionsQuery } from '../../connections';
 import { useProductsQuery } from '../../products';

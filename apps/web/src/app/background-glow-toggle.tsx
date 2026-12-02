@@ -10,11 +10,8 @@
  */
 import { useMemo, type ReactElement } from 'react';
 import { useMessages } from '../shared/i18n';
-import {
-  SegmentedSwitch,
-  type SegmentedSwitchOption,
-  type SegmentedSwitchSize,
-} from '../shared/ui/segmented-switch';
+import { SegmentedSwitch } from '@openlinker/ui';
+import type { SegmentedSwitchOption, SegmentedSwitchSize } from '@openlinker/ui';
 import { useBackgroundGlow } from './hooks/use-background-glow';
 
 type GlowChoice = 'on' | 'off';

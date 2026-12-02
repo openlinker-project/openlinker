@@ -1,15 +1,8 @@
 import { useMemo, type ReactElement, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { describeApiError } from '../../shared/api/describe-api-error';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { DataTable } from '../../shared/ui/data-table';
-import { ErrorState, EmptyState } from '../../shared/ui/feedback-state';
+import { Button, DataTable, EmptyState, ErrorState, Input, PageLayout, Select, StatusBadge, TimeDisplay } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
-import { Button } from '@openlinker/ui';
-import { Input } from '../../shared/ui/input';
-import { Select } from '../../shared/ui/select';
-import { StatusBadge } from '../../shared/ui/status-badge';
-import { TimeDisplay } from '../../shared/ui/time-display';
 import { useWebhookDeliveriesQuery } from '../../features/webhook-deliveries/hooks/use-webhook-deliveries-query';
 import { useConnectionsQuery } from '../../features/connections/hooks/use-connections-query';
 import { ConnectionEntityLabel } from '../../features/connections/components/ConnectionEntityLabel';

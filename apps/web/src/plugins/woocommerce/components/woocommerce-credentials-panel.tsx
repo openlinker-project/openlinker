@@ -12,10 +12,7 @@
 import { useState, type FormEvent, type ReactElement } from 'react';
 import type { Connection } from '../../../features/connections';
 import { useUpdateConnectionCredentialsMutation } from '../../../features/connections';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
+import { Alert, Button, FormField, Input } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useWoocommerceMessages } from '../messages';
 import { describeApiError } from '../../../shared/api/describe-api-error';

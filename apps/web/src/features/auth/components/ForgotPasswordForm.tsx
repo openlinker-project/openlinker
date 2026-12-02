@@ -8,11 +8,7 @@ import {
   createForgotPasswordFormSchema,
   type ForgotPasswordFormValues,
 } from './forgot-password-form.schema';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
+import { Alert, Button, FormErrorSummary, FormField, Input } from '@openlinker/ui';
 import { useMessages } from '../../../shared/i18n';
 
 const DEFAULT_VALUES: ForgotPasswordFormValues = { email: '' };

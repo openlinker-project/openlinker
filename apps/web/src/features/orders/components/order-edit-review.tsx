@@ -23,8 +23,7 @@
  */
 import type { ReactElement } from 'react';
 
-import { Alert } from '../../../shared/ui/alert';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { Alert, StatusBadge } from '@openlinker/ui';
 import { describeCombinedDiscount } from '../lib/combined-discount';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import type {

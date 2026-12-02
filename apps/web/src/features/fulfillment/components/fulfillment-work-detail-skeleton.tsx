@@ -13,7 +13,7 @@
  */
 import type { ReactElement } from 'react';
 
-import { DetailSection } from '../../../shared/ui/detail-section';
+import { DetailSection } from '@openlinker/ui';
 import { useMessages } from '../../../shared/i18n';
 
 function SkeletonCard({ lines, tone }: { lines: number; tone?: 'hero' }): ReactElement {

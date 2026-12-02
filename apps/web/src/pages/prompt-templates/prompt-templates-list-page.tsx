@@ -14,17 +14,8 @@ import { useMemo, useState, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useSession } from '../../shared/auth/use-session';
 import { getMessages, interpolate, useFormat, useMessages } from '../../shared/i18n';
-import { Button } from '@openlinker/ui';
-import { PageLayout } from '../../shared/ui/page-layout';
-import {
-  DataTable,
-  type DataTableCardView,
-  type DataTableColumn,
-} from '../../shared/ui/data-table';
-import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback-state';
-import { StatusBadge, type StatusBadgeTone } from '../../shared/ui/status-badge';
-import { Select } from '../../shared/ui/select';
-import { FormField } from '../../shared/ui/form-field';
+import { Button, DataTable, EmptyState, ErrorState, FormField, LoadingState, PageLayout, Select, StatusBadge } from '@openlinker/ui';
+import type { DataTableCardView, DataTableColumn, StatusBadgeTone } from '@openlinker/ui';
 import { usePlatform, usePlatforms } from '../../shared/plugins';
 import type { Platform } from '../../shared/plugins';
 import { usePromptTemplatesQuery } from '../../features/prompt-templates/hooks/use-prompt-templates-query';

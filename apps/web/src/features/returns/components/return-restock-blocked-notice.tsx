@@ -33,8 +33,7 @@
  */
 import { useState, type ReactElement } from 'react';
 
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
+import { Alert, Button } from '@openlinker/ui';
 import { interpolate, renderRich, useFormat, useMessages } from '../../../shared/i18n';
 import type { ReturnRestockAttestation, ReturnRestockBlock } from '../api/returns.types';
 

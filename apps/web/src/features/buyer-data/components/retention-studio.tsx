@@ -15,9 +15,7 @@
  */
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { useFormat, useMessages } from '../../../shared/i18n';
-import { Button } from '@openlinker/ui';
-import { Dialog, DialogClose, DialogContent, DialogTitle } from '../../../shared/ui/dialog';
-import { SegmentedControl } from '../../../shared/ui/segmented-control';
+import { Button, Dialog, DialogClose, DialogContent, DialogTitle, SegmentedControl } from '@openlinker/ui';
 import { isBuyerDataEraseMode, type BuyerDataRules } from '../api/buyer-data.types';
 import { useBuyerDataAgeHistogram } from '../hooks/use-buyer-data-age-histogram';
 import { useBuyerDataFollowersHistogram } from '../hooks/use-buyer-data-followers';

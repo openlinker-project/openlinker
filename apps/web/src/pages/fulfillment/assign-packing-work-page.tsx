@@ -80,14 +80,7 @@ import { usePackersQuery, type PackerSummary } from '../../features/users';
 import { useDemoMode } from '../../features/system';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { AccessGate } from '../../shared/ui/access-gate';
-import { Alert } from '../../shared/ui/alert';
-import { Button, ListPagination } from '@openlinker/ui';
-import { EmptyValue } from '../../shared/ui/empty-value';
-import { EmptyState, ErrorState } from '../../shared/ui/feedback-state';
-import { Input } from '../../shared/ui/input';
-import { KpiCard, KpiGrid } from '../../shared/ui/kpi-card';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { SegmentedControl } from '../../shared/ui/segmented-control';
+import { Alert, Button, EmptyState, EmptyValue, ErrorState, Input, KpiCard, KpiGrid, ListPagination, PageLayout, SegmentedControl } from '@openlinker/ui';
 import { useMessages } from '../../shared/i18n';
 
 /**

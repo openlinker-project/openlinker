@@ -24,10 +24,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { Alert, Button, ConfirmDialog, StatusBadge } from '@openlinker/ui';
 import type { Connection } from '../../connections';
 import {
   FulfillmentRoutingSection,

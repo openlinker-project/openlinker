@@ -16,14 +16,9 @@
  */
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { interpolate, useMessages, usePlural } from '../../shared/i18n';
-import { ActiveFilterChips, type ActiveFilterChip } from '../../shared/ui/active-filter-chips';
-import { Button } from '@openlinker/ui';
-import { FilterCheck, FilterChecks } from '../../shared/ui/filter-check';
+import { ActiveFilterChips, Button, FilterCheck, FilterChecks, FilterRange, FilterSection, Input, SidePanel } from '@openlinker/ui';
+import type { ActiveFilterChip } from '@openlinker/ui';
 import { FilterDropdown, FilterGroup } from '../../shared/ui/filter-dropdown';
-import { FilterRange } from '../../shared/ui/filter-panel';
-import { FilterSection } from '../../shared/ui/filter-sheet';
-import { Input } from '../../shared/ui/input';
-import { SidePanel } from '../../shared/ui/side-panel';
 import {
   SHIPPING_METHOD_LABEL,
   SHIPPING_METHOD_VALUES,

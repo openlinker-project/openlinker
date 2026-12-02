@@ -58,6 +58,7 @@ export interface UiFormatters {
 export type UiPlural = (count: number, forms: PluralForms, params?: InterpolationParams) => string;
 
 interface UiLabelsContextValue {
+  readonly locale: string;
   readonly labels: UiLabels;
   readonly format: UiFormatters;
   readonly plural: UiPlural;
@@ -80,12 +81,15 @@ const defaultPlural: UiPlural = (count, forms, params = {}) => {
 };
 
 const UiLabelsContext = createContext<UiLabelsContextValue>({
+  locale: 'en',
   labels: DEFAULT_UI_LABELS,
   format: DEFAULT_FORMATTERS,
   plural: defaultPlural,
 });
 
 export interface UiLabelsProviderProps {
+  /** The host's UI language code (`'en'`, `'pl'`). Defaults to `'en'`. */
+  readonly locale?: string;
   /** The host's labels. Any object with these groups works, e.g. the host's own `ui` catalog. */
   readonly labels: UiLabels;
   /** How the host formats numbers and dates. Defaults to English `Intl`. */
@@ -95,8 +99,8 @@ export interface UiLabelsProviderProps {
   readonly children: ReactNode;
 }
 
-export function UiLabelsProvider({ labels, format = DEFAULT_FORMATTERS, plural = defaultPlural, children }: UiLabelsProviderProps): ReactElement {
-  const value = useMemo(() => ({ labels, format, plural }), [labels, format, plural]);
+export function UiLabelsProvider({ locale = 'en', labels, format = DEFAULT_FORMATTERS, plural = defaultPlural, children }: UiLabelsProviderProps): ReactElement {
+  const value = useMemo(() => ({ locale, labels, format, plural }), [locale, labels, format, plural]);
   return <UiLabelsContext.Provider value={value}>{children}</UiLabelsContext.Provider>;
 }
 
@@ -119,4 +123,9 @@ export function useUiFormat(): UiFormatters {
 /** The host's plural function. */
 export function useUiPlural(): UiPlural {
   return useContext(UiLabelsContext).plural;
+}
+
+/** The host's UI language code, `'en'` without a provider. */
+export function useUiLocale(): string {
+  return useContext(UiLabelsContext).locale;
 }

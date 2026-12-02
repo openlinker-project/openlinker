@@ -26,14 +26,7 @@
  */
 import { useState, type ReactElement, type ReactNode } from 'react';
 
-import { Button } from '@openlinker/ui';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { OrderLineMatchBanner } from './order-line-match-banner';

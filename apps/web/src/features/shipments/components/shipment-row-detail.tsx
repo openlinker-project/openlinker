@@ -49,11 +49,7 @@ import {
 } from '../lib/shipment-action-eligibility';
 import { cancelShipmentCopy } from '../lib/cancel-shipment-dialog';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Button } from '@openlinker/ui';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
-import { CopyableId } from '../../../shared/ui/copyable-id';
-import { shortenId } from '../../../shared/ui/entity-label';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { Button, ConfirmDialog, CopyableId, shortenId, TimeDisplay } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import {
   DELIVERY_INTENT_LABEL,

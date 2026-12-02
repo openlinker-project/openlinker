@@ -8,14 +8,7 @@
  * @module apps/web/src/features/mappings/components
  */
 import { useState, type ReactElement } from 'react';
-import { Button } from '@openlinker/ui';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@openlinker/ui';
 import {
   isDraftEmpty,
   isListedParcelTemplate,

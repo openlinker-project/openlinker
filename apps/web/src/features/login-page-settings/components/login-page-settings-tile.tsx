@@ -9,7 +9,7 @@
  */
 import type { ReactElement } from 'react';
 import { useMessages } from '../../../shared/i18n';
-import { SettingsIndexRow } from '../../../shared/ui/settings-index-row';
+import { SettingsIndexRow } from '@openlinker/ui';
 import { useLoginPageSettingsQuery } from '../hooks/use-login-page-settings-query';
 import type { LoginPageSettingsView } from '../api/login-page-settings.types';
 

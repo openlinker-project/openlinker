@@ -9,8 +9,7 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
+import { Alert, Button } from '@openlinker/ui';
 
 export interface BundleLoadErrorProps {
   onRetry: () => void;

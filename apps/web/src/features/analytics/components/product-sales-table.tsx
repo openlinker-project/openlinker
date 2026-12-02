@@ -98,12 +98,8 @@
 import { type ReactElement, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { describeApiError } from '../../../shared/api/describe-api-error';
-import { DataTable, type DataTableColumn } from '../../../shared/ui/data-table';
-import { Button } from '@openlinker/ui';
-import { EmptyValue } from '../../../shared/ui/empty-value';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
-import { ProductThumbnail } from '../../../shared/ui/product-thumbnail';
-import { SegmentedControl } from '../../../shared/ui/segmented-control';
+import { Button, DataTable, EmptyValue, ErrorState, LoadingState, ProductThumbnail, SegmentedControl } from '@openlinker/ui';
+import type { DataTableColumn } from '@openlinker/ui';
 import {
   getMessages,
   interpolate,

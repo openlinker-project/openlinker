@@ -29,8 +29,8 @@
 import { useEffect, useMemo, type ReactElement, type ReactNode } from 'react';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
 
-import { Combobox, type ComboboxOption, type ComboboxValue } from '../../../shared/ui/combobox';
-import { FormField } from '../../../shared/ui/form-field';
+import { Combobox, FormField } from '@openlinker/ui';
+import type { ComboboxOption, ComboboxValue } from '@openlinker/ui';
 import {
   interpolate,
   useFormat,

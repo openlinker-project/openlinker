@@ -11,17 +11,8 @@
  * @module apps/web/src/pages/inventory
  */
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../shared/ui/dialog';
+import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, Textarea } from '@openlinker/ui';
 import { renderRich, useMessages, usePlural } from '../../shared/i18n';
-import { Button } from '@openlinker/ui';
-import { Textarea } from '../../shared/ui/textarea';
-import { Alert } from '../../shared/ui/alert';
 import {
   buildRemediationDeleteSql,
   type RemediationDeletion,

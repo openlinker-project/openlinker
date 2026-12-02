@@ -22,9 +22,8 @@
  * @module apps/web/src/features/orders/components
  */
 import type { ReactElement } from 'react';
-import { Button } from '@openlinker/ui';
+import { Button, TimeDisplay } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
-import { TimeDisplay } from '../../../shared/ui/time-display';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';

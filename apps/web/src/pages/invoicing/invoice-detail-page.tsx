@@ -25,12 +25,8 @@
  */
 import type { ReactElement } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { Alert } from '../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { ErrorState, EmptyState } from '../../shared/ui/feedback-state';
-import { TimeDisplay } from '../../shared/ui/time-display';
-import { KeyValueList, type KeyValueItem } from '../../shared/ui/key-value-list';
+import { Alert, Button, EmptyState, ErrorState, KeyValueList, PageLayout, TimeDisplay } from '@openlinker/ui';
+import type { KeyValueItem } from '@openlinker/ui';
 import { renderRich, useMessages } from '../../shared/i18n';
 import { useToast } from '../../shared/ui/toast-provider';
 import { ApiError } from '../../shared/api/api-error';

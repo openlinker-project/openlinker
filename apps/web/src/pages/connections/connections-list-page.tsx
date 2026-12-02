@@ -5,14 +5,9 @@ import type { Connection, ConnectionFilters, ConnectionStatus } from '../../feat
 import { canArchive } from '../../features/connections/api/connections.types';
 import { usePlatforms } from '../../shared/plugins';
 import { resolvePlatformLabel } from '../../features/mappings';
-import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
+import { Button, DataTable, EmptyState, ErrorState, Input, ListPagination, LoadingState, PageLayout, Select, StatusBadge } from '@openlinker/ui';
+import type { DataTableColumn, StatusBadgeTone } from '@openlinker/ui';
 import { useTableSort } from '../../shared/ui/use-table-sort';
-import { ErrorState, LoadingState, EmptyState } from '../../shared/ui/feedback-state';
-import { StatusBadge, type StatusBadgeTone } from '../../shared/ui/status-badge';
-import { Button, ListPagination } from '@openlinker/ui';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { Select } from '../../shared/ui/select';
-import { Input } from '../../shared/ui/input';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { useDemoMode } from '../../features/system';
 import { captureDemoEvent } from '../../features/demo';

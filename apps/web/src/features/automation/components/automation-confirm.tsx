@@ -9,8 +9,7 @@
  * @module apps/web/src/features/automation/components
  */
 import { useRef, type ReactElement } from 'react';
-import { Button } from '@openlinker/ui';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../../shared/ui/dialog';
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '@openlinker/ui';
 import { AutoIcon } from './automation-icons';
 
 export interface AutomationConfirmProps {

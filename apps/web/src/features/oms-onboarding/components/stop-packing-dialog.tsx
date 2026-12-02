@@ -13,8 +13,7 @@
  */
 import type { ReactElement } from 'react';
 
-import { Button } from '@openlinker/ui';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '../../../shared/ui/dialog';
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@openlinker/ui';
 import { useOmsOnboardingCopy } from '../hooks/use-oms-onboarding-copy';
 
 export interface StopPackingDialogProps {

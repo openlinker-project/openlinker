@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { useLocation } from 'react-router-dom';
 import { displayConnectionName } from '../../../shared/lib/display-connection-name';
-import { EntityLabel } from '../../../shared/ui/entity-label';
+import { EntityLabel } from '@openlinker/ui';
 import { useConnectionQuery } from '../hooks/use-connection-query';
 import { isSystemConnectionId, resolveConnectionLinkTarget } from '../lib/connection-link-target';
 

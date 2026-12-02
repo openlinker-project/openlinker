@@ -52,17 +52,7 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
-import { Select } from '../../../shared/ui/select';
+import { Alert, Button, ConfirmDialog, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, Select } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useWriteAccess } from '../../../shared/auth/use-permission';

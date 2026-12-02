@@ -39,18 +39,7 @@
  */
 import { createPortal } from 'react-dom';
 import { useState, type FormEvent, type ReactElement } from 'react';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Textarea } from '../../../shared/ui/textarea';
+import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, FormField, Input, Textarea } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useDeclineReturnMutation } from '../hooks/use-decline-return-mutation';
 import { describeDeclineError } from '../lib/decline-error';

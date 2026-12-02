@@ -24,9 +24,7 @@
  */
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '../../../shared/ui/dialog';
-import { Button } from '@openlinker/ui';
-import { EmptyState } from '../../../shared/ui/feedback-state';
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, EmptyState } from '@openlinker/ui';
 import { useDestinationPricingSyncSummaries } from '../hooks/use-destination-pricing-sync-summaries';
 import { ruleLabelFor, syncModeLabelFor, toRuleSummary } from '../lib/price-rule-labels';
 import { interpolate, usePlural, useMessages } from '../../../shared/i18n';

@@ -8,14 +8,9 @@
  */
 import { useState, type ReactElement } from 'react';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
-import { EmptyState } from '../../../shared/ui/feedback-state';
+import { Alert, Button, ConfirmDialog, EmptyState, StatusBadge, TimeDisplay } from '@openlinker/ui';
 import { ClientListNoMatches, ClientListPager, ClientListSearch } from '../../../shared/ui/client-list-controls';
 import { useClientList } from '../../../shared/hooks/use-client-list';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { TimeDisplay } from '../../../shared/ui/time-display';
 import type { McpToken } from '../api/mcp-tokens.types';
 
 interface McpTokenListProps {

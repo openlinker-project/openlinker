@@ -74,11 +74,7 @@ import { isAccessDeniedError } from '../../shared/api/access-denied-error';
 import { ApiError } from '../../shared/api/api-error';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { AccessGate } from '../../shared/ui/access-gate';
-import { Button } from '@openlinker/ui';
-import { DetailSection } from '../../shared/ui/detail-section';
-import { shortenId } from '../../shared/ui/entity-label';
-import { EmptyState, ErrorState } from '../../shared/ui/feedback-state';
-import { PageLayout } from '../../shared/ui/page-layout';
+import { Button, DetailSection, EmptyState, ErrorState, PageLayout, shortenId } from '@openlinker/ui';
 import { getMessages, interpolate, useMessages } from '../../shared/i18n';
 
 export function FulfillmentWorkDetailPage(): ReactElement {

@@ -12,9 +12,7 @@
 import { useState, type ReactElement } from 'react';
 import { formatAbsoluteDate as formatDate } from '../../../shared/format/format-date';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { Input } from '../../../shared/ui/input';
+import { Alert, Button, Input } from '@openlinker/ui';
 import type { Promotion } from '../api/promotions.types';
 import { isSelfPaused } from '../lib/promotion-view';
 

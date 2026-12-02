@@ -16,9 +16,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement, type SyntheticEvent } from 'react';
 import { interpolate } from '../../../shared/i18n/interpolate';
 import { useMessages } from '../../../shared/i18n/use-messages';
-import { Button } from '@openlinker/ui';
-import { Select } from '../../../shared/ui/select';
-import { SidePanel } from '../../../shared/ui/side-panel';
+import { Button, Select, SidePanel } from '@openlinker/ui';
 import { useReorderDnd, type ReorderDnd } from '../hooks/use-reorder-dnd';
 import { partsOf, reorder } from '../lib/column-parts';
 import type { ViewSort } from '../lib/saved-view.types';

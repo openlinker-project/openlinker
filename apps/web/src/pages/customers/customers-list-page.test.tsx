@@ -23,7 +23,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import { renderWithProviders, createMockApiClient } from '../../test/test-utils';
 import { mockMobileViewport } from '../../test/viewport';
 import { CustomersListPage } from './customers-list-page';
-import { shortenId } from '../../shared/ui/entity-label';
+import { shortenId } from '@openlinker/ui';
 import type { Connection } from '../../features/connections/api/connections.types';
 import type {
   CustomerProjection,

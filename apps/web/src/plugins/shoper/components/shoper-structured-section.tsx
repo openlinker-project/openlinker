@@ -10,9 +10,7 @@
  * @module plugins/shoper/components
  */
 import type { ReactElement } from 'react';
-import { Alert } from '../../../shared/ui/alert';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
+import { Alert, FormField, Input } from '@openlinker/ui';
 import type { StructuredConfigSectionProps } from '../../../shared/plugins';
 import { useShoperMessages } from '../messages';
 import { ShoperOrderDefaultsSection } from './shoper-order-defaults-section';

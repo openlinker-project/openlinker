@@ -37,8 +37,7 @@
  */
 import { useEffect, useId, useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '../../../shared/ui/dialog';
-import { Button } from '@openlinker/ui';
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@openlinker/ui';
 import { formatAmount } from '../../../shared/format/format-amount';
 import type { PriceChangeItem } from '../api/price-changes.types';
 import { clampToStorablePrecision, parseLocalizedAmount } from '../lib/price-amount';

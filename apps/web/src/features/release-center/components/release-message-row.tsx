@@ -10,14 +10,7 @@
 import type { ReactElement } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMessages } from '../../../shared/i18n';
-import { Button } from '@openlinker/ui';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '../../../shared/ui/dropdown-menu';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, TimeDisplay } from '@openlinker/ui';
 import { useReleaseActions } from '../hooks/use-release-actions';
 import { runNotificationAction } from '../lib/notification-action';
 import type { MessageNotification } from '../lib/notification-store';

@@ -23,15 +23,7 @@
 import type { ReactElement } from 'react';
 
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
+import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@openlinker/ui';
 import type { SourcingRule } from '../api/sourcing-rules.types';
 import { sourcingRuleNameLabel } from '../lib/sourcing-rule-labels';
 

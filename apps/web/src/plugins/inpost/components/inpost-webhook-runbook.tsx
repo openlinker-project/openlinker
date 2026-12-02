@@ -22,9 +22,7 @@
  */
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { publicApiBaseUrl } from '../../../shared/config/public-api-base-url';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { CopyableId } from '../../../shared/ui/copyable-id';
+import { Alert, Button, CopyableId } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import type { Connection } from '../../../features/connections';
 import { useRotateWebhookSecretMutation } from '../../../features/connections';

@@ -11,11 +11,8 @@
  */
 import { useMemo, useState, type ReactElement } from 'react';
 import { interpolate, useFormat } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { Chip, type ChipTone } from '../../../shared/ui/chip';
-import { EmptyState } from '../../../shared/ui/feedback-state';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { Alert, Button, Chip, EmptyState, StatusBadge } from '@openlinker/ui';
+import type { ChipTone } from '@openlinker/ui';
 import type { BatchQueueEntry, BatchRun, BatchRunItem } from '../api/sales-document-batch.types';
 import { useBatchCopy } from '../hooks/use-batch-copy';
 import { useStartSalesDocumentBatchRunMutation } from '../hooks/use-start-sales-document-batch-run-mutation';

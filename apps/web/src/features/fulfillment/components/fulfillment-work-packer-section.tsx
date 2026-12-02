@@ -30,8 +30,7 @@
 import type { ReactElement } from 'react';
 
 import { formatInitials } from '../../../shared/format/format-initials';
-import { Alert } from '../../../shared/ui/alert';
-import { DetailSection } from '../../../shared/ui/detail-section';
+import { Alert, DetailSection } from '@openlinker/ui';
 import { usePackersQuery } from '../../users';
 import type { FulfillmentTask } from '../api/fulfillment.types';
 import { useFulfillmentAssignmentRunner } from '../hooks/use-fulfillment-assignment-runner';

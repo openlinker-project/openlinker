@@ -25,6 +25,7 @@ import { UiLabelsProvider } from '@openlinker/ui';
 import { env } from '../config/env';
 import { setActiveLocale } from './active-locale';
 import { useFormat } from './use-format';
+import { useActiveLocale } from './use-locale';
 import { useMessages } from './use-messages';
 import { usePlural } from './use-plural';
 import { applyZodLocale } from './zod-locale';
@@ -168,11 +169,12 @@ export function LocaleProvider({
  * pseudo-locale) reaches them like any other copy.
  */
 function UiLabelsBridge({ children }: { children: ReactNode }): ReactElement {
+  const locale = useActiveLocale();
   const labels = useMessages('ui');
   const format = useFormat();
   const plural = usePlural();
   return (
-    <UiLabelsProvider labels={labels} format={format} plural={plural}>
+    <UiLabelsProvider locale={locale} labels={labels} format={format} plural={plural}>
       {children}
     </UiLabelsProvider>
   );

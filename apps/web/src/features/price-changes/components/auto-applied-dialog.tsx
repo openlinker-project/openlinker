@@ -18,10 +18,7 @@
  * @module apps/web/src/features/price-changes/components
  */
 import type { ReactElement } from 'react';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '../../../shared/ui/dialog';
-import { Button } from '@openlinker/ui';
-import { TimeDisplay } from '../../../shared/ui/time-display';
-import { AbsentValue } from '../../../shared/ui/absent-value';
+import { AbsentValue, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, TimeDisplay } from '@openlinker/ui';
 import { formatAmount } from '../../../shared/format/format-amount';
 import type { PriceChangeAutoAppliedItem } from '../api/price-changes.types';
 import { initialsFor } from '../lib/initials';

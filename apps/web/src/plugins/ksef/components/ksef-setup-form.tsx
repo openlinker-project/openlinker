@@ -30,13 +30,7 @@ import {
   type KsefSetupFormSubmission,
   type KsefSetupFormValues,
 } from './ksef-setup.schema';
-import { Alert } from '../../../shared/ui/alert';
-import { BackLink } from '../../../shared/ui/back-link';
-import { Button } from '@openlinker/ui';
-import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
+import { Alert, BackLink, Button, FormErrorSummary, FormField, Input, Select } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { interpolate } from '../../../shared/i18n';
 import { useKsefMessages } from '../messages';

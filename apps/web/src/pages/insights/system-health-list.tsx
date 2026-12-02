@@ -19,10 +19,8 @@
  * @module pages/insights
  */
 import { useMemo, useState, type ReactElement } from 'react';
-import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
-import { Input } from '../../shared/ui/input';
-import { ListPagination } from '@openlinker/ui';
-import { StatusBadge } from '../../shared/ui/status-badge';
+import { DataTable, Input, ListPagination, StatusBadge } from '@openlinker/ui';
+import type { DataTableColumn } from '@openlinker/ui';
 import { StatusTabs, type StatusTab } from '../../shared/ui/status-tabs';
 import { CONNECTION_STATUS_LABEL_KEY } from './connection-health';
 import { ConnectionChip, type Connection } from '../../features/connections';

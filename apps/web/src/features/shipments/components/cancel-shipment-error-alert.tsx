@@ -8,7 +8,7 @@
  * @module apps/web/src/features/shipments/components
  */
 import type { ReactElement } from 'react';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert } from '@openlinker/ui';
 import { useMessages } from '../../../shared/i18n';
 import { classifyCancelShipmentError } from '../lib/cancel-shipment-error';
 

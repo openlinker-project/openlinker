@@ -52,11 +52,7 @@ import {
   useUpdateConnectionCredentialsMutation,
   useUpdateConnectionMutation,
 } from '../../../features/connections';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
+import { Alert, Button, FormField, Input, Select } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { renderRich } from '../../../shared/i18n';
 import { useErliMessages } from '../messages';

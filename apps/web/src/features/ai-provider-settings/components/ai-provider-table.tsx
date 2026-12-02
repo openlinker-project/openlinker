@@ -17,15 +17,8 @@
 import { useState, type ReactElement } from 'react';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
-import { Button } from '@openlinker/ui';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '../../../shared/ui/tooltip';
+import { Button, ConfirmDialog, StatusBadge, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import type {
   AiProvider,

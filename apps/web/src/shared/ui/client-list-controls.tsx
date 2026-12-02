@@ -8,8 +8,7 @@ import type { ReactElement } from 'react';
 import type { UseClientListResult } from '../hooks/use-client-list';
 import { useMessages } from '../i18n/use-messages';
 import { interpolate } from '../i18n/interpolate';
-import { Button, ListPagination } from '@openlinker/ui';
-import { Input } from './input';
+import { Button, Input, ListPagination } from '@openlinker/ui';
 
 export function ClientListSearch<T>({
   list,

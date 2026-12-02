@@ -67,11 +67,7 @@
  * @module plugins/infakt/components
  */
 import type { ReactElement } from 'react';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { FormField } from '../../../shared/ui/form-field';
-import { InlineDisclosure } from '../../../shared/ui/inline-disclosure';
-import { Select } from '../../../shared/ui/select';
+import { Alert, Button, FormField, InlineDisclosure, Select } from '@openlinker/ui';
 import { interpolate, renderRich } from '../../../shared/i18n';
 import type { StructuredConfigSectionProps } from '../../../shared/plugins';
 import { useBankAccountsQuery, usePickBankAccount } from '../../../features/connections';

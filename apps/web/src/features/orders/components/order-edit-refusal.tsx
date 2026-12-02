@@ -16,8 +16,7 @@
  */
 import type { ReactElement } from 'react';
 
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
+import { Alert, Button } from '@openlinker/ui';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import {
   orderEditRefusalCopy,

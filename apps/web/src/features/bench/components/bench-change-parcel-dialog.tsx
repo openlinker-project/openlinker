@@ -24,14 +24,7 @@ import { z } from 'zod';
 
 import { useMessages, type Messages, type ResolvedCopy } from '../../../shared/i18n';
 import { BenchIcon } from './bench-icons';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, FormField, Input } from '@openlinker/ui';
 import {
   LOCKER_TEMPLATE_DIMENSIONS_CM,
   LOCKER_TEMPLATE_GABARYT,

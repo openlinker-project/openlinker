@@ -32,18 +32,7 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, renderRich, useFormat, useMessages, usePlural } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { FormField } from '../../../shared/ui/form-field';
-import { Select } from '../../../shared/ui/select';
+import { Alert, Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, FormField, Select } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useSetReportingCurrencyMutation } from '../hooks/use-set-reporting-currency-mutation';
 import type { CurrencySettingsView } from '../api/currency-settings.types';

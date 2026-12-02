@@ -19,18 +19,7 @@ import { ApiError } from '../../../shared/api/api-error';
 import { ordersQueryKeys } from '../api/orders.query-keys';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
 
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { FormField } from '../../../shared/ui/form-field';
-import { Select } from '../../../shared/ui/select';
-import { Textarea } from '../../../shared/ui/textarea';
+import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, FormField, Select, Textarea } from '@openlinker/ui';
 import type { BulkCancelOrdersResult } from '../api/order-bulk-actions.types';
 import { useBulkCancelOrdersMutation } from '../hooks/use-bulk-order-actions';
 import { bulkCancelRow, describeCancelWarning } from '../lib/bulk-order-actions';

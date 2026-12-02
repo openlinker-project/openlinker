@@ -12,7 +12,7 @@
 import type { Connection } from '../../features/connections';
 import { readSourcingClaim } from '../../features/oms-onboarding';
 import { getMessages } from '../../shared/i18n';
-import type { StatusBadgeTone } from '../../shared/ui/status-badge';
+import type { StatusBadgeTone } from '@openlinker/ui';
 
 /** The discriminator `createOmsFulfillmentRouterResolver` uses (ADR-055). */
 export const OMS_PLATFORM_TYPE = 'openlinker';

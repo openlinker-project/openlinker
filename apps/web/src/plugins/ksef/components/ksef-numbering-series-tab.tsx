@@ -16,10 +16,7 @@ import {
   useNumberingSeriesListQuery,
   type NumberingSeries,
 } from '../../../features/invoicing';
-import { Button } from '@openlinker/ui';
-import { EmptyState, ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
-import { Select } from '../../../shared/ui/select';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { Button, EmptyState, ErrorState, LoadingState, Select, StatusBadge } from '@openlinker/ui';
 import { KsefNumberingEditor } from './ksef-numbering-editor';
 import { KsefNumberingRoutingCard, type RoutingSeriesPrefill } from './ksef-numbering-routing-card';
 import { KSEF_TIME_ZONE, documentTypeLabel, RESET_POLICY_LABELS } from './ksef-numbering.lib';

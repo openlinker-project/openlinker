@@ -61,14 +61,7 @@ import {
   BuyerDataWizardStep,
   DEFAULT_BUYER_DATA_WIZARD_VALUE,
 } from '../../buyer-data';
-import { Alert } from '../../../shared/ui/alert';
-import { BackLink } from '../../../shared/ui/back-link';
-import { Button } from '@openlinker/ui';
-import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
-import { SetupStepper } from '../../../shared/ui/setup-stepper';
+import { Alert, BackLink, Button, FormErrorSummary, FormField, Input, Select, SetupStepper } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { WizardLayout } from '../../../shared/ui/wizard-layout';
 import { TargetShopRow } from './wizard-created-screen';

@@ -34,9 +34,7 @@ import {
 } from '../lib/capability-metadata';
 import { MCP_TOOL_CAPABILITIES, useMcpConnectionChangeHint } from '../../mcp-tokens';
 import { AccessGate } from '../../../shared/ui/access-gate';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { Alert, Button, StatusBadge } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { CapabilityName } from './capability-name';

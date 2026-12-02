@@ -34,15 +34,9 @@ import {
   type InfaktWebhookSecretFormSubmission,
   type InfaktWebhookSecretFormValues,
 } from './infakt-webhook-secret.schema';
-import { Dialog, DialogContent, DialogFooter, DialogTitle } from '../../../shared/ui/dialog';
+import { Alert, Button, ConfirmDialog, CopyableId, Dialog, DialogContent, DialogFooter, DialogTitle, FormField, Input, StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { publicApiBaseUrl } from '../../../shared/config/public-api-base-url';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
-import { CopyableId } from '../../../shared/ui/copyable-id';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { interpolate, renderRich } from '../../../shared/i18n';
 import { getInfaktMessages, useInfaktMessages } from '../messages';

@@ -20,16 +20,7 @@
  */
 import { useState, type FormEvent, type ReactElement } from 'react';
 
-import { Button } from '@openlinker/ui';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { FormField } from '../../../shared/ui/form-field';
-import { Textarea } from '../../../shared/ui/textarea';
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, FormField, Textarea } from '@openlinker/ui';
 import { useMessages } from '../../../shared/i18n';
 import { canMarkNotReturned } from '../lib/return-line-quantities';
 import type { ReturnLine } from '../api/returns.types';

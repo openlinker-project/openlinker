@@ -14,8 +14,8 @@
 import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
-import { Button } from '@openlinker/ui';
-import { DescribedSelect, type DescribedSelectOption } from '../../../shared/ui/described-select';
+import { Button, DescribedSelect } from '@openlinker/ui';
+import type { DescribedSelectOption } from '@openlinker/ui';
 import { HelpHint } from '../../../shared/ui/help-hint';
 import { VariantThumbnail } from '../../products';
 import {

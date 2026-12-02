@@ -13,7 +13,7 @@
  */
 import { useId, type ReactElement, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { SNAPPY_SPRING, THUMB_SPRING } from './motion-presets';
+import { SNAPPY_SPRING, THUMB_SPRING } from '@openlinker/ui';
 
 export interface RadioCardOption<V extends string> {
   value: V;

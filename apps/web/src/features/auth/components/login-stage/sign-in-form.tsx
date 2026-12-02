@@ -13,8 +13,7 @@
  */
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { FormEvent, ReactElement, ReactNode } from 'react';
-import { Alert } from '../../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
+import { Alert, Button } from '@openlinker/ui';
 import { AuthField, type AuthFieldControlProps } from './auth-field';
 import { LOGIN_STAGE_EASE, LOGIN_STAGE_SPRING } from './login-stage-motion';
 import { handleLoginFormTab } from './login-focus-order';

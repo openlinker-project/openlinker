@@ -16,7 +16,7 @@ import {
   type BulkOrderTagOutcome,
 } from '../api/order-bulk-actions.types';
 import type { OrderRecord } from '../api/orders.types';
-import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import type { BulkActionsCopy, BulkRowView } from './bulk-order-actions.types';
 
 export { BULK_ORDER_ACTION_MAX };

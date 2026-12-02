@@ -1,11 +1,6 @@
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { LoadingState, ErrorState } from '../../shared/ui/feedback-state';
-import { Button } from '@openlinker/ui';
-import { KeyValueList } from '../../shared/ui/key-value-list';
-import { RawPayloadPanel } from '../../shared/ui/raw-payload-panel';
-import { TimeDisplay } from '../../shared/ui/time-display';
+import { Button, ErrorState, KeyValueList, LoadingState, PageLayout, RawPayloadPanel, TimeDisplay } from '@openlinker/ui';
 import { usePlatform } from '../../shared/plugins';
 import { interpolate, type Messages, type ResolvedCopy, useMessages } from '../../shared/i18n';
 import { useListingQuery } from '../../features/listings/hooks/use-listing-query';

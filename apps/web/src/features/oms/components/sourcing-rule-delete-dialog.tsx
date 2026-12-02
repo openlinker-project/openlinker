@@ -53,15 +53,7 @@ import {
   type Messages,
   type ResolvedCopy,
 } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
+import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@openlinker/ui';
 import type { SourcingRule } from '../api/sourcing-rules.types';
 import { useDeleteSourcingRuleMutation } from '../hooks/use-delete-sourcing-rule-mutation';
 import { useUpdateSourcingRuleMutation } from '../hooks/use-update-sourcing-rule-mutation';

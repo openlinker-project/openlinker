@@ -19,11 +19,7 @@
 
 import { useCallback, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../shared/ui/tabs';
-import { Alert } from '../../shared/ui/alert';
-import { Button } from '@openlinker/ui';
-import { ConfirmDialog } from '../../shared/ui/confirm-dialog';
+import { Alert, Button, ConfirmDialog, EmptyState, ErrorState, LoadingState, PageLayout, Tabs, TabsContent, TabsList, TabsTrigger } from '@openlinker/ui';
 import { MappingPanel, type MappingRow } from '../../features/mappings/components/MappingPanel';
 import { FulfillmentRoutingSection } from '../../features/mappings/components/fulfillment-routing-section';
 import { AttributeRulesPanel } from '../../features/mappings/components/attribute-rules-panel';
@@ -54,7 +50,6 @@ import {
   type MappingOption,
   type MappingOptions,
 } from '../../features/mappings/api/mappings.types';
-import { LoadingState, ErrorState, EmptyState } from '../../shared/ui/feedback-state';
 import {
   interpolate,
   renderRich,

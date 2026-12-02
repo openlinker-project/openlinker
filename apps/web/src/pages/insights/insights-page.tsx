@@ -37,14 +37,8 @@ import type {
 import { INSIGHTS_HEALTH_INTERVAL_MS, INSIGHTS_JOBS_INTERVAL_MS } from './intervals';
 import { ConnectionHealthList } from './connection-health-list';
 import { SystemHealthList } from './system-health-list';
-import { Button, ListPagination } from '@openlinker/ui';
-import { DataTable, type DataTableColumn, type DataTableSort } from '../../shared/ui/data-table';
-import { ErrorState, LoadingState } from '../../shared/ui/feedback-state';
-import { KpiCard } from '../../shared/ui/kpi-card';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { StatusBadge } from '../../shared/ui/status-badge';
-import { TimeDisplay } from '../../shared/ui/time-display';
-import { Input } from '../../shared/ui/input';
+import { Button, DataTable, ErrorState, Input, KpiCard, ListPagination, LoadingState, PageLayout, StatusBadge, TimeDisplay } from '@openlinker/ui';
+import type { DataTableColumn, DataTableSort } from '@openlinker/ui';
 import { FilterDropdown, FilterGroup } from '../../shared/ui/filter-dropdown';
 import { useToast } from '../../shared/ui/toast-provider';
 

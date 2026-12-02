@@ -29,9 +29,8 @@
  * @module apps/web/src/features/sales-documents/components
  */
 import type { ReactElement } from 'react';
-import { Button } from '@openlinker/ui';
-import { DocumentKindGlyph } from '../../../shared/ui/document-kind-glyph';
-import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
+import { Button, DocumentKindGlyph } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import {
   describeSalesDocumentMarketOutcome,
   type SalesDocumentMarketOutcomeCopy,
