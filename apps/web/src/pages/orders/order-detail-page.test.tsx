@@ -336,10 +336,10 @@ describe('OrderDetailPage', () => {
       renderDetail(api);
 
       expect(await screen.findByText('Carrier')).toBeInTheDocument();
-      // Appears four times: the "Method" field, the "Carrier" field's fallback
-      // to the same value (no shipment record exists for this order), the
-      // header's delivery line and the Shipping tab's method row.
-      expect(screen.getAllByText('InPost Paczkomat').length).toBe(4);
+      // Appears three times: the "Method" field, the "Carrier" field's fallback
+      // to the same value (no shipment record exists for this order) and the
+      // header's delivery line. The Shipping tab and its method row are gone.
+      expect(screen.getAllByText('InPost Paczkomat').length).toBe(3);
     });
 
     it('renders "-" for carrier when neither a shipment nor a delivery method is present', async () => {
