@@ -10,7 +10,7 @@
  * - `CollapsibleList`: a native `<details>` accordion with a count in the
  *   summary, for sections that have room but should not start expanded.
  *
- * Both show a search box once the list passes `SEARCH_THRESHOLD` items, so a
+ * Both show a search box once the list passes `CLIENT_SEARCH_THRESHOLD` items, so a
  * tenant with 80 connections can still find one.
  *
  * @module shared/ui
@@ -20,9 +20,9 @@ import { Input } from './input';
 import { Popover, PopoverContent, PopoverTrigger } from './popover';
 import { useMessages } from '../i18n/use-messages';
 import { interpolate } from '../i18n/interpolate';
+import { CLIENT_SEARCH_THRESHOLD, filterByQuery } from '../lib/client-search';
 
 /** Past this many items a list gets a search box. */
-export const SEARCH_THRESHOLD = 10;
 export const DEFAULT_CHIP_LIMIT = 3;
 
 export interface OverflowItem {
@@ -34,10 +34,7 @@ export interface OverflowItem {
 }
 
 function useFiltered(items: readonly OverflowItem[], query: string): OverflowItem[] {
-  return useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return q ? items.filter((i) => i.searchText.toLowerCase().includes(q)) : [...items];
-  }, [items, query]);
+  return useMemo(() => filterByQuery(items, query, (i) => i.searchText), [items, query]);
 }
 
 export type OverflowLayout = 'wrap' | 'stack';
@@ -54,7 +51,7 @@ function SearchableBody({
   const copy = useMessages('ui').overflowList;
   const [query, setQuery] = useState('');
   const filtered = useFiltered(items, query);
-  const searchable = items.length > SEARCH_THRESHOLD;
+  const searchable = items.length > CLIENT_SEARCH_THRESHOLD;
   return (
     <div className="overflow-list__body">
       {searchable ? (

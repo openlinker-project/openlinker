@@ -27,12 +27,43 @@
  * inputs. An empty corpus is fatal: a guard that finds nothing to check must
  * not report green.
  */
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const SCAN_ROOT = resolve(ROOT, 'apps/web/src');
+const REQUIRED_STYLESHEET = 'apps/web/src/index.css';
+
+/**
+ * The walk is filesystem-based, not `git ls-files`: the CI runner that runs
+ * `pnpm lint` has no `git` on PATH, so a git-based walk passes locally and dies
+ * with `spawnSync git ENOENT` in CI (`check-css-structure.mjs`,
+ * `check-nul-bytes.mjs` and `check-repo-urls.mjs` document the same trap).
+ *
+ * Because a disk walk also sees untracked files, two name patterns are skipped:
+ * a directory starting with `.` and one starting with a single `_`. No tracked
+ * source under `apps/web/src` uses either (`__tests__` starts with two and is
+ * still walked); both are the shape of local scratch, which would otherwise
+ * fail a developer's lint for files CI never sees.
+ */
+const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'coverage']);
+
+export function isSkippedDir(name) {
+  return SKIP_DIRS.has(name) || name.startsWith('.') || /^_[^_]/.test(name);
+}
+
+function listStylesheets(dir) {
+  const out = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      if (!isSkippedDir(entry.name)) out.push(...listStylesheets(join(dir, entry.name)));
+    } else if (entry.isFile() && entry.name.endsWith('.css')) {
+      out.push(relative(ROOT, join(dir, entry.name)));
+    }
+  }
+  return out;
+}
 
 const TOKEN = /^var\(--radius-(inner|control|surface|pill)\)$/;
 const KEYWORDS = new Set(['0', '50%', '100%', 'inherit', '1px']);
@@ -87,19 +118,22 @@ function selfCheck() {
   const sample = '/* border-radius: 8px; */\n.a { border-radius: 3px; }\n.b{border-top-left-radius:var(--radius-inner)}';
   const found = findViolations(sample);
   if (found.length !== 1 || found[0].line !== 2) failures.push(`findViolations sample: ${JSON.stringify(found)}`);
+  for (const [name, skipped] of [['_scratch', true], ['.cache', true], ['__tests__', false], ['features', false], ['node_modules', true]]) {
+    if (isSkippedDir(name) !== skipped) failures.push(`isSkippedDir(${name}) should be ${skipped}`);
+  }
   if (failures.length) {
     console.error(`check-css-radius self-check failed:\n  ${failures.join('\n  ')}`);
     process.exit(1);
   }
-  console.log(`check-css-radius self-check: ${ok.length + bad.length + 1} cases pass`);
+  console.log(`check-css-radius self-check: ${ok.length + bad.length + 6} cases pass`);
 }
 
 function main() {
-  const files = execFileSync('git', ['ls-files', 'apps/web/src/**/*.css', 'apps/web/src/*.css'], { cwd: ROOT, encoding: 'utf8' })
-    .split('\n')
-    .filter(Boolean);
-  if (files.length === 0) {
-    console.error('check-css-radius: no stylesheets found under apps/web/src - refusing to report green over nothing');
+  const files = listStylesheets(SCAN_ROOT).sort();
+  if (files.length === 0 || !files.includes(REQUIRED_STYLESHEET)) {
+    console.error(
+      `check-css-radius: ${REQUIRED_STYLESHEET} not found by the walk of apps/web/src - refusing to report green over nothing`,
+    );
     process.exit(1);
   }
   const problems = [];

@@ -2,13 +2,13 @@
  * Client-side list state: search + page window (or "show more" cap).
  *
  * For lists the backend returns whole; keeps a long list from rendering every
- * row. Search appears only past SEARCH_THRESHOLD items.
+ * row. Search appears only past CLIENT_SEARCH_THRESHOLD items.
  *
  * @module shared/hooks
  */
 import { useEffect, useMemo, useState } from 'react';
+import { CLIENT_SEARCH_THRESHOLD, filterByQuery } from '../lib/client-search';
 
-export const CLIENT_LIST_SEARCH_THRESHOLD = 10;
 export const CLIENT_LIST_DEFAULT_PAGE_SIZE = 20;
 
 export interface UseClientListResult<T> {
@@ -39,11 +39,8 @@ export function useClientList<T>(
   const [page, setPage] = useState(0);
   const [visibleCount, setVisibleCount] = useState(pageSize);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return q ? items.filter((i) => searchText(i).toLowerCase().includes(q)) : [...items];
-    // searchText is expected to be a stable projection of the item.
-  }, [items, query]);
+  // searchText is expected to be a stable projection of the item.
+  const filtered = useMemo(() => filterByQuery(items, query, searchText), [items, query]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   useEffect(() => {
@@ -55,7 +52,7 @@ export function useClientList<T>(
   return {
     query,
     setQuery,
-    searchable: items.length > CLIENT_LIST_SEARCH_THRESHOLD,
+    searchable: items.length > CLIENT_SEARCH_THRESHOLD,
     filtered,
     pageItems: filtered.slice(safePage * pageSize, safePage * pageSize + pageSize),
     page: safePage,
