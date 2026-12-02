@@ -102,7 +102,7 @@ export class DpdShippingAdapter
     const waybill = this.assertResponseOk('create', response, () =>
       assertCreateSucceededAndExtractWaybill(response),
     );
-    return toGenerateLabelResult(waybill);
+    return toGenerateLabelResult(waybill, cmd);
   }
 
   async fetchLabel(input: { providerShipmentId: string }): Promise<LabelDocument> {

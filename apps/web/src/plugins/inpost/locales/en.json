@@ -17,6 +17,14 @@
   "inpostSetupRoute": {
     "crumb": "Connect InPost"
   },
+  "inpostShipmentDetails": {
+    "cod": "Cash on delivery",
+    "none": "none",
+    "notStored": "not stored",
+    "pickupPoint": "Locker or pickup point",
+    "service": "ShipX service",
+    "shipmentId": "Shipment ID"
+  },
   "inpostWebhookRunbook": {
     "copyEmail": "Copy email template",
     "emailTemplate": "Hello InPost Integration Team,\n\nPlease enable shipment-tracking webhooks for our account, delivered to:\n\n{webhookUrl}\n\nTopic: Shipment.Tracking\n\nThank you.",

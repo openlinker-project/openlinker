@@ -258,6 +258,7 @@
     "tooShort": "Secret must be at least 8 characters"
   },
   "plugin": {
+    "documentRouteNote": "Invoice in inFakt, inFakt sends it to KSeF",
     "setupCard": {
       "badge": "API key",
       "description": "Polish accounting platform with native KSeF integration"

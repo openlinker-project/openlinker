@@ -18,48 +18,48 @@
  *
  * @module apps/web/src/features/orders/components
  */
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 
-import { useConnectionsQuery } from '../../connections';
+import { ConnectionChip, useConnectionsQuery } from '../../connections';
 import { captureDemoEvent } from '../../demo';
 import {
+  buildCarrierTrackingUrl,
   getCarrierDisplayName,
+  LabelCard,
   pickActiveShipment,
-  REDACTED_ERROR_MESSAGE,
-  ShipmentStatusBadge,
+  resolveLabelCardState,
   useOrderShipmentsQuery,
-  type Shipment,
 } from '../../shipments';
 import { usePermission } from '../../../shared/auth/use-permission';
+import { useSession } from '../../../shared/auth/use-session';
 import {
   interpolate,
   useFormat,
   useMessages,
-  type Formatters,
   type Messages,
   type ResolvedCopy,
 } from '../../../shared/i18n';
-import { usePlatform, type Platform } from '../../../shared/plugins';
+import { PlatformChip } from '../../../shared/ui';
+import { usePlatform } from '../../../shared/plugins';
+import { ProviderDetails } from '../../../shared/ui';
+import { toCardRole } from '../../../shared/types/card-role.types';
 import { Alert } from '../../../shared/ui/alert';
-import { LoadingState, ErrorState, EmptyState } from '../../../shared/ui/feedback-state';
-import { KeyValueList, type KeyValueItem } from '../../../shared/ui/key-value-list';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { LoadingState, ErrorState } from '../../../shared/ui/feedback-state';
 import { Button } from '../../../shared/ui/button';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { StatusBadge } from '../../../shared/ui/status-badge';
 
 import type { OrderDeliveryRider, OrderRecord } from '../api/orders.types';
-import { parseOrderSnapshot, type PaymentStatus } from '../api/order-snapshot.schema';
+import { parseOrderSnapshot } from '../api/order-snapshot.schema';
 import { hasLiveOlCarrierRoute } from '../lib/delivery-outcome';
+import { LabelCardActions } from './label-card-actions';
+import { toOrderLabelCardInput } from '../lib/to-label-card-input';
 import { DeliveryRiderAction } from './delivery-rider-action';
 import { GenerateLabelForm } from './generate-label-form';
 import {
-  ShipmentActionButtons,
   PAYMENT_BLOCKS_DISPATCH,
   generateLabelBlockReason,
   resolveGenerateLabelBlock,
 } from './shipment-action-buttons';
-import { ShipmentLifecycleRail } from './shipment-lifecycle-rail';
-import { ShipmentTrackingLink } from './shipment-tracking-link';
 import { ShippingRouteAction } from './shipping-route-action';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 
@@ -138,6 +138,8 @@ export function OrderShipmentPanel({
   const routeOrigin = ordersCopy.shippingRouteOrigin;
   const copy = ordersCopy.orderShipmentPanel;
   const connectionsQuery = useConnectionsQuery();
+  const format = useFormat();
+  const shipmentMessages = useMessages('shipments');
   const shipmentsQuery = useOrderShipmentsQuery(order.internalOrderId);
   const [manualOpen, setManualOpen] = useState(false);
   const [autoDismissed, setAutoDismissed] = useState(false);
@@ -148,10 +150,17 @@ export function OrderShipmentPanel({
   // same way the button below it would). Parsed from the order snapshot here
   // (server state stays in the page-level query); the presentational button
   // receives it as a prop.
-  const paymentStatus = useMemo(
-    () => parseOrderSnapshot(order.orderSnapshot).paymentStatus,
+  const parsedSnapshot = useMemo(
+    () => parseOrderSnapshot(order.orderSnapshot),
     [order.orderSnapshot],
   );
+  const paymentStatus = parsedSnapshot.paymentStatus;
+  const shippingAddress = parsedSnapshot.shippingAddress;
+  const addressText =
+    shippingAddress === undefined
+      ? null
+      : `${shippingAddress.address1}${shippingAddress.address2 ? ` ${shippingAddress.address2}` : ''}, ${shippingAddress.postalCode} ${shippingAddress.city}`;
+  const session = useSession().session;
   const paymentBlocksDispatch =
     paymentStatus !== undefined && PAYMENT_BLOCKS_DISPATCH.has(paymentStatus);
 
@@ -288,6 +297,16 @@ export function OrderShipmentPanel({
       ? takeoverMessage(rider, candidateCarrier, copy.takeover)
       : shopFulfilledMessage(shopConnectionName, copy.shopFulfilled);
 
+  // Active-shipment resolution: in v1 there's at most one shipment per order.
+  // Show the most recent non-terminal one when present, otherwise the most
+  // recent terminal row (so operators can see the history). Resolved above the
+  // early returns because the platform lookup below is a hook.
+  const activeShipment = pickActiveShipment(shipmentsQuery.data?.items ?? null);
+  const shippingConnection = activeShipment
+    ? (connectionsQuery.data ?? []).find((c) => c.id === activeShipment.connectionId)
+    : undefined;
+  const shippingPlatform = usePlatform(shippingConnection?.platformType ?? undefined);
+
   // AC-8 — global capability gate. If no connection declares
   // ShippingProviderManager, render nothing (the operator has no way to
   // dispatch anything). Wait for the connections query to settle so we
@@ -318,13 +337,6 @@ export function OrderShipmentPanel({
     return null;
   }
 
-  // Active-shipment resolution: in v1 there's at most one shipment per order.
-  // Show the most recent non-terminal one when present, otherwise the most
-  // recent terminal row (so operators can see the history).
-  const activeShipment = pickActiveShipment(shipmentsQuery.data?.items ?? null);
-  const shippingConnection = activeShipment
-    ? (connectionsQuery.data ?? []).find((c) => c.id === activeShipment.connectionId)
-    : undefined;
 
   // No OL shipment row but the rollup already reads dispatched/delivered → the
   // order was fulfilled outside OpenLinker; there is no label to generate here.
@@ -332,13 +344,48 @@ export function OrderShipmentPanel({
     !activeShipment &&
     (order.fulfillmentState === 'dispatched' || order.fulfillmentState === 'delivered');
 
+  // One neutral input for the shared label card (#4320). The same resolver the
+  // bench reads decides the state, so the two surfaces cannot disagree.
+  const labelInput = toOrderLabelCardInput({
+    shipments: shipmentsQuery.data?.items ?? null,
+    order,
+    carrierName: shippingConnection?.name ?? getCarrierDisplayName(activeShipment?.carrier ?? null),
+    role: toCardRole(session.user?.role),
+  });
+
+  // The two fix-it deep links the old empty states carried (#1776, #3958). The
+  // label card decides WHICH action exists; these are what an admin's "Switch the
+  // connection on" and "Assign a carrier" open.
+  const fixItNode: ReactNode =
+    activeShipment !== null || formOpen || dispatchedOutsideOl || olCarrierRoute
+      ? null
+      : takeover
+        ? rider && order.sourceConnectionId
+          ? (
+              <DeliveryRiderAction
+                rider={rider}
+                sourceConnectionId={order.sourceConnectionId}
+                sourceDeliveryMethodId={order.sourceDeliveryMethodId}
+                sourceDeliveryMethodName={order.sourceDeliveryMethodName}
+              />
+            )
+          : null
+        : order.sourceConnectionId
+          ? (
+              <ShippingRouteAction
+                sourceConnectionId={order.sourceConnectionId}
+                methodLabel={order.sourceDeliveryMethodName ?? order.sourceDeliveryMethodId}
+                methodId={order.sourceDeliveryMethodId}
+                label={routeOrigin.chooseAction}
+              />
+            )
+          : null;
+  const labelState = resolveLabelCardState(labelInput);
+  const channelName =
+    (connectionsQuery.data ?? []).find((c) => c.id === order.sourceConnectionId)?.name ?? null;
+
   return (
     <section className="detail-section order-shipment-panel">
-      <header className="order-shipment-panel__header">
-        <h3 className="detail-section__title">{copy.title}</h3>
-        {activeShipment ? <ShipmentStatusBadge status={activeShipment.status} /> : null}
-      </header>
-
       {shipmentsQuery.isLoading ? (
         <LoadingState title={copy.loading.title} message={copy.loading.message} />
       ) : shipmentsQuery.isError ? (
@@ -351,88 +398,118 @@ export function OrderShipmentPanel({
             </Button>
           }
         />
-      ) : activeShipment ? (
-        <>
-          {/* Lifecycle rail (#1425) — between the header and the facts. Skipped
-              for destination-fulfilled (OMP) shipments, which carry no OL
-              dispatch lifecycle. */}
-          {activeShipment.shippingMethod !== 'omp' ? (
-            <ShipmentLifecycleRail status={activeShipment.status} />
-          ) : null}
-          <OrderShipmentPanelBody
-            shipment={activeShipment}
-            shippingPlatformType={shippingConnection?.platformType ?? null}
-            paymentStatus={paymentStatus}
-            canWrite={canWrite}
-            mutationError={null /* surfaced via the action-buttons own state */}
-          />
-        </>
-      ) : formOpen ? null : dispatchedOutsideOl ? (
-        // No OL shipment row, yet the rollup says the order is already
-        // dispatched/delivered → it was fulfilled outside OpenLinker. Show a
-        // passive note instead of an active "Generate a label" CTA (this takes
-        // precedence over the normal live-route empty state).
-        <EmptyState
-          title={copy.outsideOpenLinker.title}
-          message={copy.outsideOpenLinker.message}
-        />
-      ) : !olCarrierRoute ? (
-        takeover ? (
-          // Takeover nudge (#1776 E3) — OpenLinker could ship this once the
-          // operator maps / connects / enables the carrier. The fix-it deep link
-          // is the EmptyState's action (needs the source connection + method).
-          <EmptyState
-            title={copy.takeover.title}
-            message={takeoverMessage(rider, candidateCarrier, copy.takeover)}
-            action={
-              rider && order.sourceConnectionId ? (
-                <DeliveryRiderAction
-                  rider={rider}
-                  sourceConnectionId={order.sourceConnectionId}
-                  sourceDeliveryMethodId={order.sourceDeliveryMethodId}
-                  sourceDeliveryMethodName={order.sourceDeliveryMethodName}
-                />
-              ) : undefined
-            }
-          />
-        ) : (
-          // Affirmative shop-fulfilled empty state (#1776 E2) — the shop owns
-          // fulfilment, so there is no label action. The one action is to pick
-          // a carrier for the delivery method (#3958): the panel used to end
-          // here with nothing to do when the method name matched no carrier.
-          <EmptyState
-            title={copy.shopFulfilled.title}
-            message={shopFulfilledMessage(shopConnectionName, copy.shopFulfilled)}
-            action={
-              order.sourceConnectionId ? (
-                <ShippingRouteAction
-                  sourceConnectionId={order.sourceConnectionId}
-                  methodLabel={order.sourceDeliveryMethodName ?? order.sourceDeliveryMethodId}
-                  methodId={order.sourceDeliveryMethodId}
-                  label={routeOrigin.chooseAction}
-                />
-              ) : undefined
-            }
-          />
-        )
       ) : (
-        <EmptyState
-          title={copy.noShipment.title}
-          message={copy.noShipment.message}
-          // Same permission gate the action row and `/shipments`' Regenerate
-          // link apply (#1905) — a viewer saw a live CTA here before.
-          action={
-            canWrite ? (
-              <Button
-                tone="primary"
-                onClick={() => {
-                  captureDemoEvent('demo_label_form_opened', { entry: 'empty_state' });
-                  setFormOpen(true);
-                }}
+        <LabelCard
+          variant="panel"
+          input={labelInput}
+          connection={
+            shippingConnection === undefined ? (
+              labelInput.carrierName === null ? null : (
+                <PlatformChip platform={null} name={labelInput.carrierName} />
+              )
+            ) : (
+              <ConnectionChip
+                connectionId={shippingConnection.id}
+                name={shippingConnection.name}
+                channel={{ platformType: shippingConnection.platformType, label: null }}
+              />
+            )
+          }
+          failure={
+            activeShipment === null
+              ? null
+              : {
+                  carrierMessage: canWrite ? activeShipment.errorMessage : null,
+                  providerCode: activeShipment.providerCode,
+                  redacted: !canWrite && activeShipment.errorMessage !== null,
+                }
+          }
+          addressText={addressText}
+          pickupLabel={
+            activeShipment === null || activeShipment.paczkomatId === null
+              ? null
+              : activeShipment.shippingMethod === 'pickup'
+                ? copy.fields.pickupPoint
+                : copy.fields.paczkomat
+          }
+          pickupCaption={
+            activeShipment === null || activeShipment.paczkomatId === null
+              ? null
+              : shippingPlatform?.pickupPointResolvesAsync === true
+                ? interpolate(copy.fields.buyerSelectedVia, { provider: shippingPlatform.displayName })
+                : copy.fields.operatorSelected
+          }
+          extraFacts={
+            paymentStatus === 'cod'
+              ? [
+                  {
+                    key: 'cod',
+                    label: copy.fields.payment,
+                    value: (
+                      <span className="fact-list__row">
+                        <StatusBadge tone="warning" withDot>
+                          {copy.fields.cod}
+                        </StatusBadge>
+                        <span className="fact-list__sub">{copy.fields.codNote}</span>
+                      </span>
+                    ),
+                  },
+                ]
+              : undefined
+          }
+          details={
+            shippingPlatform?.shipmentDetailsSection !== undefined &&
+            shippingConnection !== undefined &&
+            activeShipment !== null &&
+            activeShipment.shippingMethod !== 'omp' &&
+            labelState.stage !== 'shop' &&
+            labelState.stage !== 'unmapped' ? (
+              <ProviderDetails
+                summary={interpolate(shipmentMessages.labelCard.details.summary, {
+                  provider: shippingPlatform.displayName,
+                })}
+                sourceTag={shipmentMessages.labelCard.details.from}
+                // A failed label is the one state where the carrier's own fields
+                // are what the operator needs first; a viewer sees none of them.
+                open={labelState.stage === 'failed' && labelInput.role !== 'viewer'}
               >
-                {copy.noShipment.action}
-              </Button>
-            ) : undefined
+                <shippingPlatform.shipmentDetailsSection
+                  shipment={activeShipment}
+                  connection={shippingConnection}
+                />
+              </ProviderDetails>
+            ) : null
+          }
+          failedAtText={activeShipment?.failedAt ? format.dateTime(activeShipment.failedAt) : null}
+          calloutBody={activeShipment === null && !formOpen ? noRouteMessage : null}
+          trackAriaLabel={
+            activeShipment === null
+              ? undefined
+              : getCarrierDisplayName(activeShipment.carrier) !== null
+                ? interpolate(ordersCopy.shipmentTrackingLink.trackOn, {
+                    carrier: getCarrierDisplayName(activeShipment.carrier) ?? '',
+                  })
+                : ordersCopy.shipmentTrackingLink.track
+          }
+          handedOverAt={activeShipment?.dispatchedAt ? format.dateTime(activeShipment.dispatchedAt) : null}
+          deliveredAt={activeShipment?.deliveredAt ? format.dateTime(activeShipment.deliveredAt) : null}
+          trackUrl={activeShipment === null ? null : buildCarrierTrackingUrl(activeShipment)}
+          actions={
+            <LabelCardActions
+              state={labelState}
+              shipment={activeShipment !== null && activeShipment.shippingMethod !== 'omp' ? activeShipment : null}
+              canWrite={canWrite}
+              paymentStatus={paymentStatus}
+              routeUnavailable={!olCarrierRoute}
+              onGenerateLabelClick={() => {
+                captureDemoEvent('demo_label_form_opened', {
+                  entry: activeShipment === null ? 'empty_state' : 'active_shipment_row',
+                });
+                setFormOpen(true);
+              }}
+              channelName={channelName}
+              fixItNodes={{ switchOn: fixItNode, assignCarrier: fixItNode }}
+            />
           }
         />
       )}
@@ -454,22 +531,6 @@ export function OrderShipmentPanel({
         </Alert>
       ) : null}
 
-      {/* Active-state action row (omitted in the empty state — the EmptyState
-          owns its own CTA). Generate/re-generate is blocked when there's no live
-          OL carrier route (#1799); Cancel / Download / Mark-dispatched stay. */}
-      {activeShipment ? (
-        <ShipmentActionButtons
-          shipment={activeShipment}
-          canWrite={canWrite}
-          paymentStatus={paymentStatus}
-          onGenerateLabelClick={() => {
-            captureDemoEvent('demo_label_form_opened', { entry: 'active_shipment_row' });
-            setFormOpen(true);
-          }}
-          routeUnavailable={!olCarrierRoute}
-        />
-      ) : null}
-
       {/* Inline expansion (NOT a modal) — see plan §3.3 "Modal vs inline". */}
       {formOpen ? (
         <GenerateLabelForm
@@ -481,145 +542,4 @@ export function OrderShipmentPanel({
       ) : null}
     </section>
   );
-}
-
-function OrderShipmentPanelBody({
-  shipment,
-  shippingPlatformType,
-  paymentStatus,
-  canWrite,
-  mutationError,
-}: {
-  shipment: Shipment;
-  shippingPlatformType: string | null;
-  paymentStatus: PaymentStatus | undefined;
-  /** `usePermission('shipments:write')` — gates the raw carrier `errorMessage`
-   *  the same way `/shipments`' status cell and row accordion do (#1826). */
-  canWrite: boolean;
-  mutationError: string | null;
-}): ReactElement {
-  // Resolve the shipping platform's contribution here (a component) rather than
-  // in the parent, which has early returns above its `shippingConnection`
-  // computation — a `usePlatform` call there would be conditional (#893).
-  const shippingPlatform = usePlatform(shippingPlatformType ?? undefined);
-  const copy = useMessages('orders').orderShipmentPanel;
-  const format = useFormat();
-  const items = buildShipmentFieldItems(shipment, shippingPlatform, paymentStatus, copy, format);
-  return (
-    <div className="order-shipment-panel__body">
-      <KeyValueList items={items} />
-      {/* Persisted rejection (#1800) — the richer `errorMessage` / `failedAt`
-          the dispatch service stores on a failed shipment is otherwise only
-          visible synchronously during the failing mutation; render it here so
-          an operator revisiting a `failed` shipment still sees why.
-          Viewer-role redaction (#1826): this is the third of the three
-          surfaces that carry the raw carrier message — `/shipments`' status
-          cell (+ its `title`) and row accordion are the other two — and must
-          stay in lockstep with them, since this panel is one click away from
-          the Order-column link the `/shipments` fix added. */}
-      {shipment.status === 'failed' && shipment.errorMessage ? (
-        <Alert tone="error" className="order-shipment-panel__error">
-          <p className="order-shipment-panel__error-message">
-            {canWrite ? shipment.errorMessage : REDACTED_ERROR_MESSAGE}
-          </p>
-          {shipment.failedAt ? (
-            <p className="order-shipment-panel__error-meta">
-              {copy.failed} <TimeDisplay iso={shipment.failedAt} />
-            </p>
-          ) : null}
-        </Alert>
-      ) : null}
-      {mutationError ? (
-        <Alert tone="error" className="order-shipment-panel__error">
-          {mutationError}
-        </Alert>
-      ) : null}
-    </div>
-  );
-}
-
-function buildShipmentFieldItems(
-  shipment: Shipment,
-  shippingPlatform: Platform | undefined,
-  paymentStatus: PaymentStatus | undefined,
-  copy: ShipmentPanelCopy,
-  format: Formatters,
-): KeyValueItem[] {
-  const fields = copy.fields;
-  const items: KeyValueItem[] = [];
-
-  // Tracking number — formatted as a link when carrier resolves, copy-text
-  // when not.
-  items.push({
-    id: 'tracking',
-    label: fields.tracking,
-    value: shipment.trackingNumber ? (
-      <ShipmentTrackingLink shipment={shipment} />
-    ) : (
-      <span className="text-muted">—</span>
-    ),
-  });
-
-  // Carrier-of-record — the actual courier moving the parcel (#769). Null
-  // until the status-sync poll backfills it.
-  const carrierName = getCarrierDisplayName(shipment.carrier);
-  items.push({
-    id: 'carrier',
-    label: fields.carrier,
-    value: carrierName ?? <span className="text-muted">— {fields.awaiting}</span>,
-  });
-
-  // Paczkomat row — caption keyed on the shipping platform's
-  // `pickupPointResolvesAsync` trait (#893), NOT the shipment's
-  // `paczkomatId === null` (a null is "kurier shipment", a value is "paczkomat
-  // shipment"; caption tells operator who selected it). Platforms whose locker
-  // is buyer-selected on-platform set the trait; everything else is operator-set.
-  if (shipment.paczkomatId !== null) {
-    const caption =
-      shippingPlatform?.pickupPointResolvesAsync === true
-        ? interpolate(fields.buyerSelectedVia, { provider: shippingPlatform.displayName })
-        : fields.operatorSelected;
-    // Row label follows the method: parcel-shop / PUDO methods ('pickup', e.g.
-    // DPD Pickup) read "Pickup point"; locker methods ('paczkomat') keep their
-    // name. Both carry their point id on `paczkomatId`.
-    const pointLabel = shipment.shippingMethod === 'pickup' ? fields.pickupPoint : fields.paczkomat;
-    items.push({
-      id: 'paczkomat',
-      label: pointLabel,
-      value: (
-        <>
-          <span className="mono-text">{shipment.paczkomatId}</span>{' '}
-          <span className="text-muted">{caption}</span>
-        </>
-      ),
-    });
-  }
-
-  // COD indicator (#966, decision A) — surfaces that the order is cash-on-delivery
-  // from the source-reported payment status. The amount is NOT persisted on the
-  // shipment (operator-entered at dispatch), so this is a status row, not a figure.
-  if (paymentStatus === 'cod') {
-    items.push({
-      id: 'cod',
-      label: fields.payment,
-      value: (
-        <>
-          <StatusBadge tone="warning" withDot>
-            {fields.cod}
-          </StatusBadge>{' '}
-          <span className="text-muted">{fields.codNote}</span>
-        </>
-      ),
-    });
-  }
-
-  items.push({
-    id: 'dispatchedAt',
-    label: fields.dispatchedAt,
-    value: shipment.dispatchedAt ? format.dateTime(shipment.dispatchedAt) : (
-      <span className="text-muted">—</span>
-    ),
-  });
-
-  return items;
 }

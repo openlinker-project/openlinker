@@ -41,6 +41,7 @@ import type { OpenLinkerPlugin } from '../../shared/plugins';
 import { definePlugin } from '../define-plugin';
 import { eparagonyMessages, getEparagonyMessages } from './messages';
 import { EparagonyInvoiceCorrectionFlow } from './components/eparagony-invoice-correction-flow';
+import { EparagonyReceiptDetailsSection } from './components/eparagony-receipt-details-section';
 import { EparagonyInvoiceDetailSection } from './components/eparagony-invoice-detail-section';
 import { EparagonyStructuredSection } from './components/eparagony-structured-section';
 import { eparagonyConnectionConfig } from './eparagony-connection-config';
@@ -54,6 +55,12 @@ export const eparagonyPlugin: OpenLinkerPlugin = definePlugin({
     routes: [eparagonySetupRoute],
   },
   platform: {
+    get documentWaitingNote(): string {
+      return getEparagonyMessages().plugin.documentWaitingNote;
+    },
+    get documentRouteNote(): string {
+      return getEparagonyMessages().plugin.documentRouteNote;
+    },
     displayName: 'eparagony.pl',
     // Getters, not values: the card is read at render, so the copy follows
     // the active language instead of freezing at module load.
@@ -70,6 +77,7 @@ export const eparagonyPlugin: OpenLinkerPlugin = definePlugin({
     StructuredConfigSection: EparagonyStructuredSection,
     connectionConfig: eparagonyConnectionConfig,
     invoiceDetailSection: EparagonyInvoiceDetailSection,
+    receiptDetailsSection: EparagonyReceiptDetailsSection,
     invoiceCorrectionFlow: EparagonyInvoiceCorrectionFlow,
   },
 });

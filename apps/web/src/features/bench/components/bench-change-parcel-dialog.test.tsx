@@ -8,7 +8,7 @@
  * nothing was cancelled, a demo viewer sees the control locked rather than
  * hidden, and a double click sends one request.
  */
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -46,7 +46,7 @@ const PACKER = {
 
 function mount(
   replace: (...args: never[]) => Promise<BenchLabelReplaceResult>,
-  options: { templates?: string[]; permissions?: string[]; demoMode?: boolean } = {}
+  options: { templates?: string[]; permissions?: string[]; demoMode?: boolean; parcelTemplate?: string } = {}
 ) {
   const replaceLabel = vi.fn(replace);
   const getDocuments = vi.fn().mockResolvedValue({
@@ -69,6 +69,16 @@ function mount(
       failedAt: null,
       carrierMessageRedacted: false,
       parcelTemplates: options.templates ?? [],
+      parcel:
+        options.parcelTemplate === undefined
+          ? null
+          : {
+              template: options.parcelTemplate,
+              lengthMm: null,
+              widthMm: null,
+              heightMm: null,
+              weightGrams: null,
+            },
     },
   });
   const apiClient = createMockApiClient({
@@ -90,7 +100,7 @@ function mount(
 }
 
 async function fillBox(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  await user.click(await screen.findByRole('button', { name: /change size/i }));
+  await user.click(await screen.findByRole('button', { name: /change (size|dimensions)/i }));
   await user.type(screen.getByLabelText(/length \(cm\)/i), '30');
   await user.type(screen.getByLabelText(/width \(cm\)/i), '20');
   await user.type(screen.getByLabelText(/height \(cm\)/i), '10.5');
@@ -126,14 +136,14 @@ describe('unit conversion (#3655)', () => {
 describe('Change size (#3655)', () => {
   it('should hide the control from a session without bench:write', async () => {
     mount(() => Promise.resolve(REPLACED), { permissions: [] });
-    expect(await screen.findByRole('button', { name: /print label/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /change size/i })).toBeNull();
+    expect((await screen.findAllByRole('button', { name: 'Print' })).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /change (size|dimensions)/i })).toBeNull();
   });
 
   it('should offer parcel fields only and never an address, recipient or carrier', async () => {
     const user = userEvent.setup();
     mount(() => Promise.resolve(REPLACED));
-    await user.click(await screen.findByRole('button', { name: /change size/i }));
+    await user.click(await screen.findByRole('button', { name: /change (size|dimensions)/i }));
     expect(screen.queryByLabelText(/address|recipient|street|name|carrier|email|phone/i)).toBeNull();
     expect(screen.getByText(/current label will be cancelled and a new one bought/i)).toBeInTheDocument();
   });
@@ -163,12 +173,49 @@ describe('Change size (#3655)', () => {
     const { replaceLabel } = mount(() => Promise.resolve(REPLACED), {
       templates: ['A', 'B'],
     });
-    await user.click(await screen.findByRole('button', { name: /change size/i }));
-    await user.selectOptions(screen.getByLabelText(/^size$/i), 'B');
+    await user.click(await screen.findByRole('button', { name: /change (size|dimensions)/i }));
+    await user.click(screen.getByRole('radio', { name: /B/ }));
     await submit(user);
     await waitFor(() => {
       expect(replaceLabel).toHaveBeenCalledWith('w-1', { template: 'B' });
     });
+  });
+
+  it('should show the locker size letters with what fits, and mark the current size', async () => {
+    const user = userEvent.setup();
+    mount(() => Promise.resolve(REPLACED), {
+      templates: ['small', 'medium', 'large'],
+      parcelTemplate: 'medium',
+    });
+    await user.click(await screen.findByRole('button', { name: /change (size|dimensions)/i }));
+    expect(screen.getByRole('radio', { name: /19 × 38 × 64 cm/ })).toBeInTheDocument();
+    expect(screen.getByText('current')).toBeInTheDocument();
+    expect(screen.getAllByText('current')).toHaveLength(1);
+  });
+
+  it('should offer the three modes only when the carrier lists sizes, and two for a courier', async () => {
+    const user = userEvent.setup();
+    mount(() => Promise.resolve(REPLACED), { templates: ['small'] });
+    await user.click(await screen.findByRole('button', { name: /change (size|dimensions)/i }));
+    const group = screen.getByRole('radiogroup', { name: 'What is wrong' });
+    expect(within(group).getAllByRole('radio')).toHaveLength(3);
+  });
+
+  it('should ask for a size before sending when none is picked', async () => {
+    const user = userEvent.setup();
+    const { replaceLabel } = mount(() => Promise.resolve(REPLACED), { templates: ['small', 'medium'] });
+    await user.click(await screen.findByRole('button', { name: /change (size|dimensions)/i }));
+    await submit(user);
+    expect(await screen.findByText('Choose a size first.')).toBeInTheDocument();
+    expect(replaceLabel).not.toHaveBeenCalled();
+  });
+
+  it('should say Try again on the submit after a refusal', async () => {
+    const user = userEvent.setup();
+    mount(() => Promise.resolve(refused('cannot-cancel')));
+    await fillBox(user);
+    await submit(user);
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
   it.each([
@@ -226,8 +273,9 @@ describe('Change size (#3655)', () => {
     expect(warning).toHaveTextContent(/do not use it/i);
     expect(warning).not.toHaveTextContent(/the old label is void/i);
     // The row still reads live after an in-doubt void; the card must not offer it.
-    expect(screen.queryByTestId('bench-documents-label')).toBeNull();
-    expect(screen.queryByRole('button', { name: /print label/i })).toBeNull();
+    expect(
+      within(screen.getByTestId('label-card-bench')).queryByRole('button', { name: 'Print' }),
+    ).toBeNull();
     expect(screen.queryByTestId('bench-label-replaced')).toBeNull();
   });
 
@@ -247,8 +295,8 @@ describe('Change size (#3655)', () => {
   it('should name the kept size when only the weight was corrected', async () => {
     const user = userEvent.setup();
     mount(() => Promise.resolve({ ...REPLACED, keptTemplate: 'small' }));
-    await user.click(await screen.findByRole('button', { name: /change size/i }));
-    await user.click(screen.getByRole('button', { name: /weight only/i }));
+    await user.click(await screen.findByRole('button', { name: /change (size|dimensions)/i }));
+    await user.click(screen.getByRole('radio', { name: /weight only/i }));
     await user.type(screen.getByLabelText(/weight \(kg\)/i), '2');
     await submit(user);
 
@@ -257,7 +305,7 @@ describe('Change size (#3655)', () => {
 
   it('should show the control locked, not hidden, to a demo viewer without bench:write', async () => {
     mount(() => Promise.resolve(REPLACED), { permissions: [], demoMode: true });
-    const button = await screen.findByRole('button', { name: /change size/i });
+    const button = await screen.findByRole('button', { name: /change (size|dimensions)/i });
     expect(button).toBeDisabled();
   });
 
@@ -286,7 +334,7 @@ describe('Change size (#3655)', () => {
   it('should not send anything while a measurement is missing', async () => {
     const user = userEvent.setup();
     const { replaceLabel } = mount(() => Promise.resolve(REPLACED));
-    await user.click(await screen.findByRole('button', { name: /change size/i }));
+    await user.click(await screen.findByRole('button', { name: /change (size|dimensions)/i }));
     await submit(user);
     expect((await screen.findAllByText(/enter a number above zero/i)).length).toBeGreaterThan(0);
     expect(replaceLabel).not.toHaveBeenCalled();

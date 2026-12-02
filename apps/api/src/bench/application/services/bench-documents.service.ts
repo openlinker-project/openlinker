@@ -49,6 +49,7 @@ import {
   type InvoiceRecord,
   type InvoicingPort,
 } from '@openlinker/core/invoicing';
+import { readAutoDispatchConfig } from '@openlinker/core/identifier-mapping';
 import { INTEGRATIONS_SERVICE_TOKEN, IIntegrationsService } from '@openlinker/core/integrations';
 import {
   ORDER_RECORD_SERVICE_TOKEN,
@@ -59,6 +60,7 @@ import {
 import {
   SHIPMENT_QUERY_SERVICE_TOKEN,
   type IShipmentQueryService,
+  type Shipment,
 } from '@openlinker/core/shipping';
 import { Logger } from '@openlinker/shared/logging';
 
@@ -79,6 +81,8 @@ import type {
   BenchUnlabelledParcelView,
 } from '../types/bench-parcel.types';
 import { BenchExecutorResolver } from './bench-executor.resolver';
+import { BenchRouteResolver } from './bench-route.resolver';
+import { readBenchLabel } from '../bench-label-shipment';
 
 /**
  * The most finished-and-unlabelled parcels this read will report.
@@ -88,7 +92,23 @@ import { BenchExecutorResolver } from './bench-executor.resolver';
  * box nobody looks for. `total` is reported alongside so the surface can say it
  * is showing part of the set.
  */
+/** The route kinds that buy a label through OpenLinker; `omp_fulfilled` is the shop shipping it. */
+const LABEL_BUYING_KINDS: readonly string[] = ['ol_managed_carrier', 'source_brokered'];
+
 export const BENCH_UNLABELLED_HARD_CAP = FULFILLMENT_WORKLIST_MAX_LIMIT;
+
+/**
+ * The sizes a locker or pickup-point shipment can be bought in. Mirrors the
+ * list the order page's label form offers; a courier shipment is described by
+ * dimensions and a weight instead, so it has none.
+ */
+const POINT_PARCEL_TEMPLATES: readonly string[] = ['small', 'medium', 'large'];
+
+function parcelTemplatesFor(shipment: Shipment): readonly string[] {
+  return shipment.shippingMethod === 'paczkomat' || shipment.shippingMethod === 'pickup'
+    ? POINT_PARCEL_TEMPLATES
+    : [];
+}
 
 @Injectable()
 export class BenchDocumentsService implements IBenchDocumentsService {
@@ -107,14 +127,15 @@ export class BenchDocumentsService implements IBenchDocumentsService {
     @Inject(SHIPMENT_QUERY_SERVICE_TOKEN)
     private readonly shipments: IShipmentQueryService,
     @Inject(SALES_DOCUMENT_VIEW_SERVICE_TOKEN)
-    private readonly salesDocuments: ISalesDocumentViewService
+    private readonly salesDocuments: ISalesDocumentViewService,
+    private readonly routes: BenchRouteResolver
   ) {}
 
   async getDocuments(work: FulfillmentWorkView, canSeeCarrierText: boolean): Promise<BenchDocumentsView> {
     const [invoice, salesDocument, label] = await Promise.all([
       this.describeInvoice(work.orderId),
       this.describeSalesDocument(work.orderId),
-      this.describeLabel(work.id, canSeeCarrierText),
+      this.describeLabel(work, canSeeCarrierText),
     ]);
     return { workId: work.id, invoice, ...salesDocument, label };
   }
@@ -161,9 +182,12 @@ export class BenchDocumentsService implements IBenchDocumentsService {
           kind: 'invoice',
           recordId: document.identity.recordId,
           connectionId: document.identity.connectionId,
+          platformType: document.identity.providerType,
           status: document.status,
           failureMode: document.failureMode,
           documentNumber: document.identity.documentNumber,
+          clearanceReference: document.clearanceReference,
+          regulatoryStatus: document.regulatoryStatus,
           completedAt: document.identity.completedAt,
           printable,
           verificationUrl,
@@ -294,43 +318,92 @@ export class BenchDocumentsService implements IBenchDocumentsService {
    * a split order has one shipment per parcel, and answering with the order's
    * would put another box's tracking number on this one's screen.
    */
-  private async describeLabel(workId: string, canSeeCarrierText: boolean): Promise<BenchLabelView> {
-    const byWork = await this.shipments.findByFulfillmentWorkIds([workId], 'outbound');
-    const shipments = byWork.get(workId) ?? [];
-    if (shipments.length === 0) return { state: 'none' };
-
-    const ready = shipments.find((shipment) => shipment.providerShipmentId !== null);
-    if (ready !== undefined) {
-      return {
-        state: 'ready',
-        shipmentId: ready.id,
-        carrier: ready.carrier,
-        trackingNumber: ready.trackingNumber,
-      };
+  private async describeLabel(
+    work: FulfillmentWorkView,
+    canSeeCarrierText: boolean
+  ): Promise<BenchLabelView> {
+    const byWork = await this.shipments.findByFulfillmentWorkIds([work.id], 'outbound');
+    const shipments = byWork.get(work.id) ?? [];
+    if (shipments.length === 0) {
+      return (await this.isAwaitingPurchase(work))
+        ? { state: 'pending', phase: 'awaiting-purchase', carrier: null }
+        : { state: 'none' };
     }
 
-    // Packed and unlabelled — the state Surface F exists for. Newest first, so
-    // the reason shown is the most recent attempt's rather than the first.
-    const latest = [...shipments].sort(
-      (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
-    )[0];
+    const reading = readBenchLabel(shipments);
+    switch (reading.kind) {
+      case 'none':
+        return { state: 'none' };
+      case 'ready':
+        return {
+          state: 'ready',
+          shipmentId: reading.shipment.id,
+          carrier: reading.shipment.carrier,
+          trackingNumber: reading.shipment.trackingNumber,
+          parcel: reading.shipment.parcel,
+          parcelTemplates: parcelTemplatesFor(reading.shipment),
+        };
+      case 'purchasing':
+        return { state: 'pending', phase: 'purchasing', carrier: reading.shipment.carrier };
+      case 'voided':
+        return {
+          state: 'voided',
+          voidState: reading.voidState,
+          shipmentId: reading.shipment.id,
+          trackingNumber: reading.shipment.trackingNumber,
+        };
+      case 'failed': {
+        const latest = reading.shipment;
+        return {
+          state: 'unavailable',
+          shipmentId: latest.id,
+          carrier: latest.carrier,
+          providerCode: latest.providerCode,
+          // Gated exactly as `ShipmentResponseDto` gates it: the raw carrier
+          // rejection text may embed address fragments, and a `packer` holds no
+          // permissions at all. `providerCode` above is a short discriminator and
+          // is never redacted - the same distinction that DTO already draws.
+          carrierMessage: canSeeCarrierText ? latest.errorMessage : null,
+          // So the surface can say "hidden from your role" rather than "the
+          // carrier gave no reason", which for a packer would otherwise be false
+          // whenever a reason exists.
+          carrierMessageRedacted: !canSeeCarrierText && latest.errorMessage !== null,
+          failedAt: latest.failedAt?.toISOString() ?? null,
+        };
+      }
+    }
+  }
 
-    return {
-      state: 'unavailable',
-      shipmentId: latest.id,
-      carrier: latest.carrier,
-      providerCode: latest.providerCode,
-      // Gated exactly as `ShipmentResponseDto` gates it: the raw carrier
-      // rejection text may embed address fragments, and a `packer` holds no
-      // permissions at all. `providerCode` above is a short discriminator and is
-      // never redacted — the same distinction that DTO already draws.
-      carrierMessage: canSeeCarrierText ? latest.errorMessage : null,
-      // So the surface can say "hidden from your role" rather than "the carrier
-      // gave no reason", which for a packer would otherwise be false whenever a
-      // reason exists.
-      carrierMessageRedacted: !canSeeCarrierText && latest.errorMessage !== null,
-      failedAt: latest.failedAt?.toISOString() ?? null,
-    };
+  /**
+   * No shipment yet, but auto-dispatch (#3340) will buy one: the connection that
+   * holds the work opted in, and the route resolves to a carrier that is
+   * switched on. Anything else is the ordinary "dispatch prints it" state, so a
+   * failed read answers `false` rather than promising a label.
+   */
+  private async isAwaitingPurchase(work: FulfillmentWorkView): Promise<boolean> {
+    if (work.assignedConnectionId === null) return false;
+    try {
+      const { connection } = await this.integrations.getAdapter(work.assignedConnectionId);
+      if (!readAutoDispatchConfig(connection.config).enabled) return false;
+      const [order] = await this.orders.findByIds([work.orderId]);
+      if (order === undefined) return false;
+      const route = await this.routes.resolve({
+        sourceConnectionId: order.sourceConnectionId,
+        sourceDeliveryMethodId: order.sourceDeliveryMethodId ?? null,
+        methodLabel: order.sourceDeliveryMethodName ?? null,
+      });
+      return (
+        route !== null &&
+        route.processorAvailable &&
+        LABEL_BUYING_KINDS.includes(route.processorKind)
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Could not tell whether auto-dispatch will buy the label for work ${work.id}: ` +
+          `${error instanceof Error ? error.message : String(error)}`
+      );
+      return false;
+    }
   }
 
   async listUnlabelled(): Promise<BenchUnlabelledParcelListView> {
@@ -392,11 +465,11 @@ export class BenchDocumentsService implements IBenchDocumentsService {
       // shipment at all is: a closed box nothing has been bought for is exactly
       // as stuck as one whose carrier refused, and hiding it would leave it on
       // a floor with nobody looking for it.
-      if (shipments.some((shipment) => shipment.providerShipmentId !== null)) continue;
-
-      const latest = [...shipments].sort(
-        (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
-      )[0];
+      // The same reading the label card uses, so a box whose label was voided
+      // and not replaced is listed here instead of passing for labelled.
+      const reading = readBenchLabel(shipments);
+      if (reading.kind === 'ready' || reading.kind === 'purchasing') continue;
+      const latest = reading.kind === 'none' ? undefined : reading.shipment;
       const parcelIds = siblings.get(work.orderId) ?? [work.id];
       const index = parcelIds.indexOf(work.id);
 

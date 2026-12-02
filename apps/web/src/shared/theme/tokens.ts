@@ -61,6 +61,8 @@ export const tokens = {
 
   // ── Shadows ─────────────────────────────────────────────────────
   'shadow-xs': 'var(--shadow-xs)',
+  'ring-hairline': 'var(--ring-hairline)',
+  'elev-1': 'var(--elev-1)',
   'shadow-sm': 'var(--shadow-sm)',
   'shadow-md': 'var(--shadow-md)',
   'shadow-lg': 'var(--shadow-lg)',
