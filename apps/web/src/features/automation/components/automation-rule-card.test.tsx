@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createAuthenticatedSessionAdapter, createMockApiClient, renderWithProviders } from '../../../test/test-utils';
 import { AutomationRuleCard, type AutomationRuleCardProps } from './automation-rule-card';
 import { testRule, testVocabulary } from './automation-test-fixtures';
+import { getMessages } from '../../../shared/i18n';
 
 function render(props: Partial<AutomationRuleCardProps> = {}) {
   const onToggle = vi.fn();
@@ -52,7 +53,7 @@ describe('AutomationRuleCard', () => {
 
   it('should say every order when there are no conditions', () => {
     render();
-    expect(screen.getByText(/every order/)).toBeInTheDocument();
+    expect(screen.getByText(/Every order/)).toBeInTheDocument();
   });
 
   it('should stop at the first step with the error note when that step cannot run', () => {
@@ -83,7 +84,7 @@ describe('AutomationRuleCard', () => {
       vocabulary: testVocabulary({ emitted: { 'return.disposed': false } }),
     });
 
-    expect(screen.getByText(/does not happen yet/)).toBeInTheDocument();
+    expect(screen.getByText(getMessages('automation').index.soonNote)).toBeInTheDocument();
   });
 
   it('should show the money badge and the last run', () => {
@@ -94,7 +95,7 @@ describe('AutomationRuleCard', () => {
       }),
     });
 
-    expect(screen.getByText('Spends money')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'What “Cannot be undone” means' })).toBeInTheDocument();
     expect(screen.getByText(/^Failed/)).toBeInTheDocument();
   });
 

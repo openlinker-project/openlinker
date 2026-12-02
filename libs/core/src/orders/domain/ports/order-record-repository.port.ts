@@ -60,6 +60,7 @@ import type {
 } from '../types/coverage-detection.types';
 import type { FxRestatementRemainingSummary } from '../types/order-fx-restatement.types';
 import type { PaymentWritebackEntry } from '../types/payment-writeback.types';
+import type { ShippingNoticeEntry } from '../types/shipping-notice.types';
 import type {
   OrderSearchTextReindexRow,
   OrderSearchTextRewrite,
@@ -628,6 +629,18 @@ export interface OrderRecordRepositoryPort {
   ): Promise<void>;
 
   /**
+   * Overwrite ONE connection's shipping-notice entry (#4383) with an atomic
+   * single-key `jsonb_set`, leaving every other connection's entry untouched
+   * (no read-modify-write, so two connections answering at once both survive).
+   * `entry.detail` is cut to 200 characters before the write.
+   */
+  recordShippingNotice(
+    internalOrderId: string,
+    connectionId: string,
+    entry: ShippingNoticeEntry
+  ): Promise<void>;
+
+  /**
    * Mark every problem entry on these orders as `handled` (#3963) - the
    * operator dealt with it in the shop. Returns how many orders changed.
    */
@@ -886,6 +899,12 @@ export interface OrderRecordRepositoryPort {
    * the caller re-reads to tell them apart, as with {@link markPacked}).
    */
   markBuyerNoteRead(internalOrderId: string, readAt: Date, readByUserId: string): Promise<boolean>;
+
+  /**
+   * Narrow absolute-set on `isGiftOrder` only (#4368). `false` means no such
+   * order. Sole writer of the column.
+   */
+  setGiftOrder(internalOrderId: string, isGiftOrder: boolean): Promise<boolean>;
 
   /**
    * Buyer data retention (#4289): count the orders a scope would hide and

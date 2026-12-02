@@ -19,11 +19,17 @@
  * the same resolver `ConnectionEntityLabel` renders from, so the chip and the
  * name link cannot drift apart.
  *
+ * A bench-only session (a packer) has no dashboard to open, so for it every chip
+ * renders as the static face whatever the host asked for (#4340): no link, no
+ * slide-out, nothing focusable. Decided here once so no host can forget it.
+ *
  * @module features/connections/components
  */
 import { interpolate, useMessages } from '../../../shared/i18n';
-import type { FocusEvent, PointerEvent, ReactElement } from 'react';
+import { useContext, type FocusEvent, type PointerEvent, type ReactElement } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { resolveSessionSurface } from '../../../shared/auth/session-surface';
+import { SessionContext } from '../../../shared/auth/session-provider';
 import type { ConnectionEnvironment } from '../lib/connection-environment';
 import { resolveConnectionLinkTarget } from '../lib/connection-link-target';
 
@@ -87,14 +93,25 @@ function placeFloatingReveal(chip: HTMLElement): void {
   const reveal = chip.querySelector<HTMLElement>('.connection-chip__reveal');
   if (!face || !reveal) return;
   const rect = face.getBoundingClientRect();
-  const width = reveal.offsetWidth;
   const overlap = 12;
   const margin = 8;
-  const fitsRight = rect.right - overlap + width <= window.innerWidth - margin;
-  chip.dataset.side = fitsRight ? 'right' : 'left';
-  const x = fitsRight ? rect.right - overlap : Math.max(margin, rect.left + overlap - width);
-  chip.style.setProperty('--reveal-x', `${x}px`);
-  chip.style.setProperty('--reveal-y', `${rect.top}px`);
+  // Measured in its right-hand shape, then again once the side (and with it the padding) is set.
+  chip.dataset.side = 'right';
+  const fitsRight = rect.right - overlap + reveal.getBoundingClientRect().width <= window.innerWidth - margin;
+  // Opening leftward slid over whatever sits before the chip (a card title), so a chip
+  // with no room on the right drops its name below itself, right-aligned to the face.
+  chip.dataset.side = fitsRight ? 'right' : 'below';
+  const x = fitsRight ? rect.right - overlap : Math.max(margin, rect.right - reveal.getBoundingClientRect().width);
+  const y = fitsRight ? rect.top : rect.bottom + 4;
+  // `x`/`y` are screen pixels, but `left`/`top` land in the reveal's containing block and in
+  // its zoomed CSS pixels (the app's text-size zoom), so place at the origin first and offset
+  // from where that actually lands.
+  chip.style.setProperty('--reveal-x', '0px');
+  chip.style.setProperty('--reveal-y', '0px');
+  const origin = reveal.getBoundingClientRect();
+  const zoom = reveal.currentCSSZoom || 1;
+  chip.style.setProperty('--reveal-x', `${(x - origin.left) / zoom}px`);
+  chip.style.setProperty('--reveal-y', `${(y - origin.top) / zoom}px`);
 }
 
 export function ConnectionChip({
@@ -103,7 +120,7 @@ export function ConnectionChip({
   loading = false,
   channel,
   lead = 'name',
-  static: staticFace = false,
+  static: staticProp = false,
   to,
   onNavigate,
   linkLabel,
@@ -111,6 +128,12 @@ export function ConnectionChip({
   floatReveal = false,
 }: ConnectionChipProps): ReactElement {
   const copy = useMessages('connections').connectionChip;
+  // Read without `useSession` so a host rendered outside a provider (a unit test) keeps today's chip.
+  const sessionContext = useContext(SessionContext);
+  const staticFace =
+    staticProp ||
+    (sessionContext !== null &&
+      resolveSessionSurface(sessionContext.isReady, sessionContext.session) === 'bench-only');
   const location = useLocation();
   const target = resolveConnectionLinkTarget({
     connectionId,
@@ -147,6 +170,12 @@ export function ConnectionChip({
   // Without a platform label there is nothing to slide out: the name is the
   // face whichever way the chip leads.
   const nameFirst = lead === 'name' && faceLabel !== null;
+
+  // A linked chip that slides its platform out already says on hover what the title would,
+  // so the native tooltip would only stack a second hover UI on top of it. The resolver's
+  // own title (System, an unresolved id) is kept: no slide-out carries that.
+  const hasReveal = linked && faceLabel !== null;
+  const nativeTitle = hasReveal && target.title === undefined ? undefined : title;
 
   const classes = [
     'connection-chip',
@@ -239,7 +268,7 @@ export function ConnectionChip({
       onClick={onNavigate}
       className={classes}
       data-channel={channel.platformType ?? undefined}
-      title={title}
+      title={nativeTitle}
       onPointerEnter={floatReveal ? onFloatEnter : undefined}
       onFocus={floatReveal ? onFloatEnter : undefined}
       // Face and slide-out are adjacent inline boxes, so the computed name would

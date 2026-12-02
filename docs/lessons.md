@@ -23,6 +23,18 @@ When a lesson hardens into a rule, **graduate it** to the canonical doc and leav
 
 ---
 
+## Read a label by the NEWEST shipment's status, never by "does a labelled shipment exist"
+
+**Context**: the pack bench decides what to tell a packer about a parcel's label (#4334). The first read took any shipment of the work that had a label reference and showed it as ready.
+
+**Problem**: the read was blind to status. A label that had been cancelled, voided at the carrier, or replaced by a newer one still had its reference, so the bench showed it as ready and a packer stuck a dead label on a box. Worse, a void the carrier never confirmed left the row in its old status, so even a status filter reads it as ready: "we asked and do not know" looks exactly like "nothing happened".
+
+**Rule**: derive a label's state from the newest non-cancelled shipment's status, and record an unconfirmed void as its own fact (`voidInDoubtAt`) that outranks the row's status. A cancelled-only history is "voided", a draft with no failure is "pending", and a status this build does not know is "unknown", never "none". Offer Print only from a state that proves a usable label. Put the rule in ONE resolver both surfaces read; a second reader will disagree with it.
+
+**Applies to**: `apps/api/src/bench/application/bench-label-shipment.ts`, `libs/core/src/shipping` (void and cancellation), `features/shipments/lib/label-card-state.ts`, any surface that shows or prints a label.
+
+**Source**: #4334, #4319
+
 ## Filter a synthetic product id at every consumer, through one helper
 
 **Context**: #4280 accepts a marketplace order line that matches no catalogue product (`catalogueMode: 'none'`) and gives it a deterministic placeholder `productId` (`unmatched:<connectionId>:<offerId>`) because `order_line_items.productId` is `NOT NULL`.

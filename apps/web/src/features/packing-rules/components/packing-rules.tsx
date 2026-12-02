@@ -121,7 +121,7 @@ export function PackingRules({
           <PackedAutomations context={context} />
           <PackingDeviceNote context={context} />
         </div>
-        <aside className="packing-rules__aside">
+        <aside className="packing-rules__aside" data-tour="packing-rules-flow">
           <RuleFlow labelWhen={labelWhen} policy={readPackPolicy(connection.config)} />
         </aside>
       </div>

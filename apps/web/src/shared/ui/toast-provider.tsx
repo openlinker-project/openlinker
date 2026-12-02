@@ -35,9 +35,11 @@ interface Toast {
 /**
  * `inverse` is a dark pill that drops in under the topbar and carries no
  * dismiss button: the release center's confirmation toast (ADR-086). Every
- * other caller keeps the default tone-accented card in the corner.
+ * `bench` is the pack bench's done toast: the same dark pill, centred at the bottom of the
+ * screen and rising in (the mockup's `b7-toast`), with the action as an underlined link.
+ * Every other caller keeps the default tone-accented card in the corner.
  */
-export type ToastVariant = 'inverse';
+export type ToastVariant = 'inverse' | 'bench';
 
 interface ShowToastOptions {
   /** An inline action (e.g. "Undo") rendered alongside the dismiss button (#3148). */
@@ -129,7 +131,7 @@ export function ToastProvider({ children }: PropsWithChildren): ReactElement {
                   </button>
                 </RadixToast.Action>
               ) : null}
-              {toast.variant === 'inverse' ? null : (
+              {toast.variant === 'inverse' || toast.variant === 'bench' ? null : (
                 <RadixToast.Close
                   aria-label={interpolate(copy.dismissNamed, {
                     title: toast.title ?? copy.notification,

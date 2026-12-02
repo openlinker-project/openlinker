@@ -258,6 +258,7 @@
     "tooShort": "Sekret musi mieć co najmniej 8 znaków"
   },
   "plugin": {
+    "documentRouteNote": "Faktura w inFakt, inFakt wysyła ją do KSeF",
     "setupCard": {
       "badge": "Klucz API",
       "description": "Polska platforma księgowa z wbudowaną integracją z KSeF"

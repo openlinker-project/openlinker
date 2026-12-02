@@ -1,6 +1,7 @@
 /**
  * Bench documents controller (#2418, `W3b-5`; label-print stamp moved here #3340)
  */
+import type { BenchPackingSlipService } from '../application/services/bench-packing-slip.service';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { Response } from 'express';
 import { Reflector } from '@nestjs/core';
@@ -50,10 +51,18 @@ function work(overrides: Partial<FulfillmentWorkView> = {}): FulfillmentWorkView
 function documentsView(overrides: Partial<BenchDocumentsView> = {}): BenchDocumentsView {
   return {
     workId: 'work-1',
+    slip: { state: 'none' },
     invoice: { state: 'missing', blockReason: null, unresolvedReason: null },
     document: null,
     noDocument: { documentKind: null, blockReason: null, unresolvedReason: null },
-    label: { state: 'ready', shipmentId: 'ol_shipment_1', carrier: 'dpd', trackingNumber: '123' },
+    label: {
+      state: 'ready',
+      shipmentId: 'ol_shipment_1',
+      carrier: 'dpd',
+      trackingNumber: '123',
+      parcel: null,
+      parcelTemplates: [],
+    },
     ...overrides,
   } as BenchDocumentsView;
 }
@@ -89,6 +98,7 @@ describe('BenchDocumentsController — GET work/:workId/documents/label (#3340)'
   let verification: jest.Mocked<IFulfillmentVerificationService>;
   let labelDocuments: jest.Mocked<IShipmentLabelService>;
   let salesDocuments: jest.Mocked<Pick<ISalesDocumentViewService, 'getReceiptHandoverArtefact'>>;
+  let packingSlips: { render: jest.Mock };
   let controller: BenchDocumentsController;
 
   const labelDoc: LabelDocument = {
@@ -111,6 +121,7 @@ describe('BenchDocumentsController — GET work/:workId/documents/label (#3340)'
       listActivity: jest.fn(),
       claimParcel: jest.fn(),
       acknowledgeBuyerNote: jest.fn(),
+      tickPackingStep: jest.fn(),
       completeParcel: jest.fn(),
       undoCompletion: jest.fn(),
     };
@@ -125,12 +136,14 @@ describe('BenchDocumentsController — GET work/:workId/documents/label (#3340)'
       listVerifications: jest.fn(),
       markInvoicePrinted: jest.fn(),
       markLabelPrinted: jest.fn().mockResolvedValue(true),
+      markSlipPrinted: jest.fn().mockResolvedValue(true),
       acknowledgeBuyerNote: jest.fn().mockResolvedValue(true),
       complete: jest.fn(),
       undoCompletion: jest.fn(),
     };
     labelDocuments = { fetchLabel: jest.fn().mockResolvedValue(labelDoc) };
     salesDocuments = { getReceiptHandoverArtefact: jest.fn().mockResolvedValue(null) };
+    packingSlips = { render: jest.fn().mockResolvedValue(Buffer.from('%PDF-1.4')) };
 
     controller = new BenchDocumentsController(
       documents,
@@ -139,7 +152,8 @@ describe('BenchDocumentsController — GET work/:workId/documents/label (#3340)'
       integrations,
       verification,
       labelDocuments,
-      salesDocuments as unknown as ISalesDocumentViewService
+      salesDocuments as unknown as ISalesDocumentViewService,
+      packingSlips as unknown as BenchPackingSlipService
     );
   });
 
@@ -186,6 +200,67 @@ describe('BenchDocumentsController — GET work/:workId/documents/label (#3340)'
     expect(bytes).toEqual(Buffer.from(labelDoc.body));
   });
 
+  describe('previewLabel', () => {
+    it('should admit exactly admin, operator and packer', () => {
+      const roles = new Reflector().get<string[]>(ROLES_KEY, BenchDocumentsController.prototype.previewLabel);
+      expect(roles).toEqual(['admin', 'operator', 'packer']);
+    });
+
+    it('should serve the same bytes inline and NEVER stamp labelPrintedAt', async () => {
+      const { res, setHeader } = makeRes();
+
+      const streamable = await controller.previewLabel('work-1', res);
+
+      expect(setHeader).toHaveBeenCalledWith('Content-Type', 'application/pdf');
+      expect(setHeader).toHaveBeenCalledWith(
+        'Content-Disposition',
+        expect.stringMatching(/^inline;/)
+      );
+      expect(await readStream(streamable.getStream())).toEqual(Buffer.from(labelDoc.body));
+      expect(verification.markLabelPrinted).not.toHaveBeenCalled();
+    });
+
+    it('should serve an image/svg+xml label as attachment, never inline', async () => {
+      labelDocuments.fetchLabel.mockResolvedValue({ ...labelDoc, contentType: 'image/svg+xml' });
+      const { res, setHeader } = makeRes();
+
+      await controller.previewLabel('work-1', res);
+
+      expect(setHeader).toHaveBeenCalledWith('Content-Type', 'image/svg+xml');
+      expect(setHeader).toHaveBeenCalledWith(
+        'Content-Disposition',
+        expect.stringMatching(/^attachment;/)
+      );
+    });
+
+    it('should 404 when the parcel has no ready label', async () => {
+      documents.getDocuments.mockResolvedValue(documentsView({ label: { state: 'none' } }));
+      await expect(controller.previewLabel('work-1', {} as never)).rejects.toBeInstanceOf(
+        NotFoundException
+      );
+      expect(labelDocuments.fetchLabel).not.toHaveBeenCalled();
+    });
+
+    it('should answer one neutral 409 when the provider fetch fails', async () => {
+      labelDocuments.fetchLabel.mockRejectedValue(new Error('carrier said something private'));
+      const err = await controller.previewLabel('work-1', {} as never).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ConflictException);
+      expect(JSON.stringify((err as ConflictException).getResponse())).not.toContain('private');
+    });
+  });
+
+  it.each([
+    [{ state: 'voided', voidState: 'confirmed', shipmentId: 's', trackingNumber: 'T' }],
+    [{ state: 'pending', phase: 'purchasing', carrier: null }],
+  ] as const)(
+    'should 404 and never print or stamp a label that is not ready (%#)',
+    async (label) => {
+      documents.getDocuments.mockResolvedValue(documentsView({ label }));
+      await expect(controller.downloadLabel('work-1', {} as never)).rejects.toBeDefined();
+      expect(labelDocuments.fetchLabel).not.toHaveBeenCalled();
+    },
+  );
+
   it('should 404 when the parcel has no ready label — matching the documents read', async () => {
     documents.getDocuments.mockResolvedValue(documentsView({ label: { state: 'none' } }));
     const { res } = makeRes();
@@ -211,6 +286,7 @@ describe('BenchDocumentsController — receipt (#3646)', () => {
   let documents: jest.Mocked<IBenchDocumentsService>;
   let parcels: jest.Mocked<Pick<IBenchParcelService, 'getWorkForDocuments'>>;
   let salesDocuments: jest.Mocked<Pick<ISalesDocumentViewService, 'getReceiptHandoverArtefact'>>;
+  let packingSlips: { render: jest.Mock };
   let controller: BenchDocumentsController;
 
   beforeEach(() => {
@@ -227,7 +303,8 @@ describe('BenchDocumentsController — receipt (#3646)', () => {
       {} as IIntegrationsService,
       {} as IFulfillmentVerificationService,
       {} as IShipmentLabelService,
-      salesDocuments as unknown as ISalesDocumentViewService
+      salesDocuments as unknown as ISalesDocumentViewService,
+      packingSlips as unknown as BenchPackingSlipService
     );
   });
 
@@ -351,6 +428,7 @@ describe('BenchDocumentsController — receipt (#3646)', () => {
           recordId: 'fis-1',
           connectionId: 'conn-ep',
           platformType: 'eparagony',
+          connectionName: 'Kasa online',
           status: 'registered',
           failureMode: null,
           documentReference: '16240',
@@ -368,8 +446,11 @@ describe('BenchDocumentsController — receipt (#3646)', () => {
       recordId: 'fis-1',
       connectionId: 'conn-ep',
       platformType: 'eparagony',
+      connectionName: 'Kasa online',
       status: 'registered',
       failureMode: null,
+      clearanceReference: null,
+      regulatoryStatus: null,
       documentNumber: '16240',
       completedAt: '2026-09-30T09:00:00.000Z',
       printable: false,
@@ -432,7 +513,8 @@ describe('BenchDocumentsController — invoice Content-Disposition (#3646 review
       integrations,
       { markInvoicePrinted: jest.fn() } as unknown as IFulfillmentVerificationService,
       {} as IShipmentLabelService,
-      {} as ISalesDocumentViewService
+      {} as ISalesDocumentViewService,
+      {} as BenchPackingSlipService
     );
   });
 
@@ -488,7 +570,8 @@ describe('BenchDocumentsController — invoice Content-Disposition (#3646 review
         integrations,
         { markInvoicePrinted: jest.fn() } as unknown as IFulfillmentVerificationService,
         {} as IShipmentLabelService,
-        {} as ISalesDocumentViewService
+        {} as ISalesDocumentViewService,
+        {} as BenchPackingSlipService
       );
 
       await expect(c.downloadInvoice('work-1', makeRes().res)).rejects.toBeInstanceOf(ConflictException);
@@ -502,5 +585,50 @@ describe('BenchDocumentsController — invoice Content-Disposition (#3646 review
         ConflictException
       );
     });
+  });
+});
+
+describe('BenchDocumentsController packing slip (#4369)', () => {
+  function build(render: jest.Mock, markSlipPrinted: jest.Mock): BenchDocumentsController {
+    return new BenchDocumentsController(
+      {} as IBenchDocumentsService,
+      { getWorkForDocuments: jest.fn().mockResolvedValue(work()) } as unknown as IBenchParcelService,
+      {} as IInvoiceService,
+      {} as IIntegrationsService,
+      { markSlipPrinted } as unknown as IFulfillmentVerificationService,
+      {} as IShipmentLabelService,
+      {} as ISalesDocumentViewService,
+      { render } as unknown as BenchPackingSlipService
+    );
+  }
+
+  it('should serve the PDF inline and stamp the print for a gift order', async () => {
+    const render = jest.fn().mockResolvedValue(Buffer.from('%PDF-1.4'));
+    const markSlipPrinted = jest.fn().mockResolvedValue(true);
+    const { res, setHeader } = makeRes();
+
+    await build(render, markSlipPrinted).downloadPackingSlip('work-1', res);
+
+    expect(markSlipPrinted).toHaveBeenCalledWith('work-1', expect.any(Date));
+    expect(setHeader).toHaveBeenCalledWith('Content-Type', 'application/pdf');
+  });
+
+  it('should answer 404 and stamp nothing when the order is not a gift', async () => {
+    const render = jest.fn().mockResolvedValue(null);
+    const markSlipPrinted = jest.fn();
+
+    await expect(
+      build(render, markSlipPrinted).downloadPackingSlip('work-1', makeRes().res)
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(markSlipPrinted).not.toHaveBeenCalled();
+  });
+
+  it('should still serve the PDF when the stamp fails', async () => {
+    const render = jest.fn().mockResolvedValue(Buffer.from('%PDF-1.4'));
+    const markSlipPrinted = jest.fn().mockRejectedValue(new Error('db down'));
+
+    await expect(
+      build(render, markSlipPrinted).downloadPackingSlip('work-1', makeRes().res)
+    ).resolves.toBeDefined();
   });
 });

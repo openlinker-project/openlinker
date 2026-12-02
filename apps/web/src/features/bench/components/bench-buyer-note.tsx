@@ -63,6 +63,14 @@ function NoteIcon(): ReactElement {
   );
 }
 
+/** "Anna Wiśniewska" -> "Anna W." (the mockup's note byline); null when there is no name. */
+function buyerInitials(name: string | null): string | null {
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return null;
+  if (parts.length === 1) return parts[0];
+  return `${parts[0]} ${parts[parts.length - 1].charAt(0)}.`;
+}
+
 export function BenchBuyerNote({
   parcel,
   canAcknowledge,
@@ -158,6 +166,8 @@ export function BenchBuyerNote({
         <h3 className="bench-parcel__field-label" id={titleId} style={{ margin: 0 }}>
           <NoteIcon />
           {noteCopy.title}
+          {buyerInitials(parcel.buyerName) !== null ? ` · ${buyerInitials(parcel.buyerName)}` : ''}
+          {parcel.buyerNoteAt != null ? ` · ${formatAbsoluteTime(parcel.buyerNoteAt)}` : ''}
         </h3>
         <span className="bench-buyer-note__meta">
           {wholeOrder ? noteCopy.metaWholeOrder : noteCopy.meta}
@@ -219,6 +229,7 @@ export function BenchBuyerNote({
               acknowledge.mutate(parcel.workId);
             }}
           >
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
             {acknowledge.isPending ? noteCopy.saving : noteCopy.acknowledge}
           </Button>
         ) : null}

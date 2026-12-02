@@ -20,9 +20,31 @@ import type {
   BenchParcelLine,
   BenchVerificationResult,
 } from '../api/bench-parcel.types';
+import { getMessages } from '../../../shared/i18n';
 import { resetGestureLogForTests } from '../lib/scanner-gesture-log';
 import { dispatchScannerBurst } from '../lib/scanner-burst.test-helper';
 import { BenchParcelView } from './bench-parcel';
+
+// Copy comes from the catalogue, so a wording change does not break what these tests pin.
+const benchCopy = getMessages('bench');
+const stageCopy = benchCopy.stage;
+const completionCopy = benchCopy.parcel.completion;
+/** The literal text of a `{placeholder}` template before its first placeholder. */
+const lead = (template: string): string => template.split('{')[0];
+const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The scan line's own action, not the per-line hand-confirm that shares its words. */
+function scanLineButton(name: string): HTMLElement {
+  return within(screen.getByTestId('bench-scan-line')).getByRole('button', {
+    name: new RegExp(`^${escapeRe(name)}`, 'i'),
+  });
+}
+
+/** The completed box's way back. Its words differ per layout, its test id does not. */
+const takeBack = (): Promise<HTMLElement> => screen.findByTestId('bench-parcel-undo-completion-action');
+const queryTakeBack = (): HTMLElement | null =>
+  screen.queryByTestId('bench-parcel-undo-completion-action');
+const markDone = (): Promise<HTMLElement> => screen.findByTestId('bench-parcel-complete-action');
 
 /** Type a barcode at scanner speed and terminate it, exactly as #2416's hook expects. */
 function scan(value: string): void {
@@ -116,7 +138,8 @@ function mount(
   data: BenchParcel,
   bench: Partial<Record<string, unknown>> = {},
   onClose: () => void = vi.fn(),
-  permissions: readonly string[] = ['bench:write', 'bench:read']
+  permissions: readonly string[] = ['bench:write', 'bench:read'],
+  onOpenParcel?: (workId: string) => void
 ) {
   const apiClient = createMockApiClient({
     bench: {
@@ -154,7 +177,7 @@ function mount(
   return {
     apiClient,
     onClose,
-    ...renderWithProviders(<BenchParcelView workId="w-1" onClose={onClose} />, {
+    ...renderWithProviders(<BenchParcelView workId="w-1" onClose={onClose} onOpenParcel={onOpenParcel} />, {
       apiClient,
       sessionAdapter: createAuthenticatedSessionAdapter({
         ...PACKER,
@@ -171,6 +194,13 @@ function verified(over: Partial<BenchVerificationResult> = {}): BenchVerificatio
     parcel: parcel({ lines: [line({ verifiedQuantity: 1 })] }),
     ...over,
   };
+}
+
+/** The closed screen asks before it reopens: the trigger first, then the dialog's own confirm. */
+async function reopenThroughDialog(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await user.click(await screen.findByRole('button', { name: /^reopen$/i }));
+  const buttons = await screen.findAllByRole('button', { name: /^reopen$/i });
+  await user.click(buttons[buttons.length - 1]);
 }
 
 describe('BenchParcelView (#2418)', () => {
@@ -212,7 +242,7 @@ describe('BenchParcelView (#2418)', () => {
     // the inventory below is the box as the packer sees it, not whatever had
     // rendered by the time the parcel did — reading too early hid its two
     // print controls and made this pass or fail on timing.
-    await screen.findByRole('button', { name: 'Print label' });
+    await screen.findAllByRole('button', { name: 'Print' });
 
     // Asserts the PERMITTED set, not a denied word list (#2905 review). A grep
     // for `done|finish|commit` can only refuse the spellings somebody thought
@@ -228,35 +258,36 @@ describe('BenchParcelView (#2418)', () => {
     expect(names).toEqual(
       [
         // The bench's only exit (C2).
-        'Back to the list',
+        'Back to the queue',
         // Documents panel's label-size control, rendered for a session that may write (#3734).
-        'Change size',
-        // Two copy controls (mockup-parity epic #3401): the order reference on
-        // the head, and the hero's barcode. They render an SVG glyph, so their
-        // `textContent` is empty rather than their accessible name — the
-        // name is `aria-label`, which this assertion deliberately does not
-        // read, since what it is guarding is the VISIBLE control inventory.
-        // Neither commits anything: both write to the clipboard.
+        'Change dimensions',
+        // The scan line's own hand-confirm (#4349). The SAME act as the row's,
+        // on the one line the box is waiting for next, through the same
+        // `submit`. Its visible text carries the key it is bound to.
+        'Confirm by handC',
+        // Two copy controls: the order reference on the head and the barcode.
+        // They show the code itself with a glyph; neither commits anything.
+        'OL-4471',
+        '5901234123457',
+        // E4's hand-confirm — one icon-only button per unverified line in the box list, and the
+        // fixture has one.
+        '',
+        // The unit tiles (one per unit of the line, two in the fixture): each only opens its hover
+        // card explaining the unit, so the explanation is reachable by focus and tap too.
         '',
         '',
-        // E4's hand-confirm — one per unverified line, and the fixture has one.
-        'Confirm this item',
-        // The hero card's own hand-confirm (mockup-parity epic #3401). The
-        // SAME act as the row's, on the one line the box is waiting for next,
-        // and it goes through the same `submit` — so it commits nothing the
-        // row could not already commit. A deliberate addition to this
-        // allowlist, not an oversight.
-        'Confirm this item',
-        // C4's sound toggle. Renders one of two labels; this is the muted-off one.
-        'Turn the sound off',
+        // The "cannot find the product" link under the quantity (#4364): a hold, never a close.
+        'Cannot find the product? Hold the parcel',
+        // The box column's history toggle: a read.
+        'Parcel history',
         // #3405 (epic #3401) — the OPPOSITE of a commit: voids the single most
         // recent scan on an OPEN parcel, and cannot reach a closed box. A
         // deliberate addition to this allowlist, not an oversight.
-        'Undo last scan',
-        // The documents panel's two print controls. Printing makes paper; it
+        'UndoU',
+        // The two document cards' print controls (the label's and the invoice's). Printing makes paper; it
         // neither commits the contents nor closes the box.
-        'Print invoice',
-        'Print label',
+        'Print',
+        'Print',
       ].sort()
     );
   });
@@ -277,7 +308,7 @@ describe('BenchParcelView (#2418)', () => {
       );
 
       const block = await screen.findByTestId('bench-office-notes');
-      expect(block.textContent).toContain('Notes from the office (1)');
+      expect(block.textContent).toContain('Parcel note');
       expect(block.textContent).toContain('Put the printed invoice under the flap.');
       expect(block.textContent).toContain('marta.nowak');
     });
@@ -294,7 +325,7 @@ describe('BenchParcelView (#2418)', () => {
   // "0 of 1", because it keyed on the label state alone. The parcel view is
   // the one place that knows whether the box is closed, so it must pass it.
   describe('a missing label on an OPEN box (G03-6)', () => {
-    it('should show the pending label card, not the unlabelled block, while the box is open', async () => {
+    it('should say the carrier did not issue a label, not that the box is packed, while it is open', async () => {
       mount(parcel(), {
         getDocuments: vi.fn().mockResolvedValue({
           workId: 'w-1',
@@ -319,8 +350,9 @@ describe('BenchParcelView (#2418)', () => {
         }),
       });
 
-      expect(await screen.findByTestId('bench-documents-label-pending')).toBeInTheDocument();
-      expect(screen.queryByTestId('bench-documents-unlabelled')).not.toBeInTheDocument();
+      const card = await screen.findByTestId('label-card-bench');
+      expect(card).toHaveTextContent('The carrier rejected the label');
+      expect(card).not.toHaveTextContent('Packed, but no label');
     });
   });
 
@@ -371,12 +403,14 @@ describe('BenchParcelView (#2418)', () => {
       workLineId: 'wl-1',
       parcel: parcel({ lines: [line({ verifiedQuantity: 0 })] }),
     });
-    mount(parcel(), { undoLastScan });
+    // Undo is offered only once something is in the box.
+    mount(parcel({ lines: [line({ verifiedQuantity: 1 })] }), { undoLastScan });
+    await screen.findByTestId('bench-scan-line');
 
-    await user.click(await screen.findByRole('button', { name: 'Undo last scan' }));
+    await user.click(scanLineButton(stageCopy.scan.undo));
 
     expect(undoLastScan).toHaveBeenCalledWith('w-1');
-    expect(await screen.findByTestId('bench-parcel-undo-notice')).toHaveTextContent(
+    expect(await screen.findByTestId('bench-answer')).toHaveTextContent(
       /Ceramic mug, matte white, 350 ml/
     );
   });
@@ -387,22 +421,17 @@ describe('BenchParcelView (#2418)', () => {
       outcome: 'refused',
       reason: 'nothing-to-undo',
       workLineId: null,
-      parcel: parcel(),
+      parcel: parcel({ lines: [line({ verifiedQuantity: 1 })] }),
     });
-    mount(parcel(), { undoLastScan });
+    // The server can still refuse (a peer undid it first) after the screen offered the control.
+    mount(parcel({ lines: [line({ verifiedQuantity: 1 })] }), { undoLastScan });
+    await screen.findByTestId('bench-scan-line');
 
-    await user.click(await screen.findByRole('button', { name: 'Undo last scan' }));
+    await user.click(scanLineButton(stageCopy.scan.undo));
 
-    expect(await screen.findByTestId('bench-parcel-undo-notice')).toHaveTextContent(
-      'Nothing to undo yet.'
+    expect(await screen.findByTestId('bench-answer')).toHaveTextContent(
+      benchCopy.parcel.undo.nothingToUndo
     );
-  });
-
-  it('should promise the packer that the box closes itself', async () => {
-    mount(parcel());
-    expect(
-      await screen.findByText(/This box closes itself the moment the last item is verified/i)
-    ).toBeInTheDocument();
   });
 
   // ── RULE 2 — a hand-confirmed line is indistinguishable from a scanned one ──
@@ -414,9 +443,9 @@ describe('BenchParcelView (#2418)', () => {
     await screen.findByTestId('bench-parcel');
     scan('5901234123457');
     await waitFor(() => {
-      expect(screen.getByTestId('bench-parcel-line').textContent).toContain('1 of 2');
+      expect(screen.getByTestId('bench-box-line').textContent).toContain('1/2');
     });
-    const scannedMarkup = screen.getByTestId('bench-parcel-line').outerHTML;
+    const scannedMarkup = screen.getByTestId('bench-box-line').outerHTML;
     const scannedRequest = (scanned.apiClient.bench.verifyUnit as ReturnType<typeof vi.fn>).mock
       .calls[0];
     scanned.unmount();
@@ -424,11 +453,11 @@ describe('BenchParcelView (#2418)', () => {
     resetGestureLogForTests();
     const confirmed = mount(parcel(), { verifyUnit: vi.fn().mockResolvedValue(after) });
     await screen.findByTestId('bench-parcel');
-    await user.click(screen.getByRole('button', { name: /confirm this item/i }));
+    await user.click(scanLineButton(stageCopy.scan.confirm));
     await waitFor(() => {
-      expect(screen.getByTestId('bench-parcel-line').textContent).toContain('1 of 2');
+      expect(screen.getByTestId('bench-box-line').textContent).toContain('1/2');
     });
-    const confirmedMarkup = screen.getByTestId('bench-parcel-line').outerHTML;
+    const confirmedMarkup = screen.getByTestId('bench-box-line').outerHTML;
     const confirmedRequest = (confirmed.apiClient.bench.verifyUnit as ReturnType<typeof vi.fn>).mock
       .calls[0];
 
@@ -463,7 +492,10 @@ describe('BenchParcelView (#2418)', () => {
         await Promise.resolve();
       });
 
-      expect(verifyUnit).toHaveBeenCalledTimes(1);
+      // The keymap waits a beat so a letter inside a scanner burst is never a key.
+      await waitFor(() => {
+        expect(verifyUnit).toHaveBeenCalledTimes(1);
+      });
       const request = verifyUnit.mock.calls[0][1] as { workLineId: string; gestureId: string };
       expect(request.workLineId).toBe('wl-1');
       expect(Object.keys(request).sort()).toEqual(['gestureId', 'workLineId']);
@@ -554,13 +586,31 @@ describe('BenchParcelView (#2418)', () => {
 
     scan('4006381333931');
 
-    expect(await screen.findByText(/does not belong in this box/i)).toBeInTheDocument();
-    // What it expected, and what it got — both named, per E2.
-    const refusal = screen.getByRole('alert');
-    expect(refusal.textContent).toContain('5901234123457');
+    await waitFor(() => {
+      expect(screen.getByTestId('bench-answer')).toHaveTextContent(stageCopy.answer.wrongTitle);
+    });
+    // What it is still waiting for, and what it got — both named, per E2.
+    const refusal = screen.getByTestId('bench-answer');
+    expect(refusal.textContent).toContain('Ceramic mug, matte white, 350 ml');
     expect(refusal.textContent).toContain('4006381333931');
     // Nothing recorded: no request at all.
     expect(verifyUnit).not.toHaveBeenCalled();
+  });
+
+  it('should name the scanned product instead of echoing its barcode when the catalogue knows it', async () => {
+    const classifyScan = vi.fn().mockResolvedValue({ kind: 'product', productName: 'HDMI cable 2 m' });
+    mount(parcel(), { classifyScan });
+    await screen.findByTestId('bench-parcel');
+
+    scan('5907700112233');
+
+    await waitFor(() => {
+      expect(screen.getByTestId('bench-answer')).toHaveTextContent(stageCopy.answer.wrongTitle);
+    });
+    const refusal = screen.getByTestId('bench-answer');
+    expect(refusal.textContent).toContain('HDMI cable 2 m');
+    expect(refusal.textContent).not.toContain('5907700112233');
+    expect(classifyScan).toHaveBeenCalledWith('5907700112233');
   });
 
   // ── RULE 6 — the interrupt fires ONLY when the box becomes unpackable ────
@@ -597,85 +647,82 @@ describe('BenchParcelView (#2418)', () => {
     await advancePastPoll();
 
     await waitFor(() => {
-      expect(screen.getByText(/has just been put on hold/i)).toBeInTheDocument();
+      expect(screen.getByText(/This parcel was just put on hold/i)).toBeInTheDocument();
     });
-    expect(
-      screen.getByText(/Stop scanning, put the tote back on the trolley/i)
-    ).toBeInTheDocument();
-  });
-
-  // ── D2 / D3 ─────────────────────────────────────────────────────────────
-  it('should always say which parcel of the order this is', async () => {
-    mount(parcel());
-    expect(await screen.findByText('Parcel 1 of 2')).toBeInTheDocument();
-    expect(screen.getByText(/belongs in this box only/i)).toBeInTheDocument();
+    expect(screen.getByText(/Put the box with the held parcels/i)).toBeInTheDocument();
   });
 
   // ── #3418 (epic #3401) — the order-head status pill ────────────────────
   describe('the order-head status pill', () => {
     it('reads "In progress" for an open, un-refused box', async () => {
       mount(parcel({ refusal: null, closedAt: null }));
-      expect(await screen.findByText('In progress')).toBeInTheDocument();
+      expect(await screen.findByText('open')).toBeInTheDocument();
     });
 
     it('reads "On hold" for a held box', async () => {
       mount(parcel({ refusal: 'held', holdReason: 'payment_review', closedAt: null }));
-      expect(await screen.findByText('On hold')).toBeInTheDocument();
+      expect(await screen.findByText('stopped')).toBeInTheDocument();
     });
 
     it('reads "Cancelled" for a cancelled box', async () => {
       mount(parcel({ refusal: 'cancelled', closedAt: null }));
-      expect(await screen.findByText('Cancelled')).toBeInTheDocument();
+      expect(await screen.findByText('stopped')).toBeInTheDocument();
     });
 
     it('reads "Packed" for a closed, un-refused box', async () => {
       mount(parcel({ refusal: null, closedAt: '2026-09-04T14:36:00Z' }));
-      expect(await screen.findByText('Packed')).toBeInTheDocument();
+      expect(await screen.findByText('packed')).toBeInTheDocument();
     });
   });
 
   it('should refuse a box that must not be packed, in the same words as the list', async () => {
-    mount(parcel({ refusal: 'held', holdReason: 'payment_review' }));
+    mount(parcel({ refusal: 'held', holdReason: 'payment-review' }));
 
-    expect(await screen.findByText(/On hold - do not pack this box/i)).toBeInTheDocument();
-    expect(screen.getByText(/payment_review/)).toBeInTheDocument();
+    expect(await screen.findByText(/Put the box with the held parcels/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Payment review/).length).toBeGreaterThan(0);
     // And no confirm control while the box may not be packed.
-    expect(screen.queryByRole('button', { name: /confirm this item/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /confirm by hand/i })).toBeNull();
   });
 
   it('should say a refusal it does not recognise is still a refusal', async () => {
     mount(parcel({ refusal: 'quarantined-by-a-newer-build' }));
-    expect(await screen.findByText(/This box must not be packed/i)).toBeInTheDocument();
+    expect(await screen.findByTestId('bench-blocker')).toBeInTheDocument();
   });
 
   // ── E3 ──────────────────────────────────────────────────────────────────
+  // A second, still-open line keeps the stage (and so its answer row) on screen: a box with every
+  // line full has no stage to answer on.
+  const openLine = line({ workLineId: 'wl-2', name: 'Tea towel', sku: 'TT-1', ean: '5900000000017' });
+
   it('should refuse an over-pack in the mockup words, with the count unmoved', async () => {
     const full = line({ verifiedQuantity: 2 });
-    mount(parcel({ lines: [full] }));
+    mount(parcel({ lines: [full, openLine] }));
     await screen.findByTestId('bench-parcel');
 
     scan('5901234123457');
 
-    expect(
-      await screen.findByText(/this box takes 2\. The count stayed at 2\. The bench beeped\./i)
-    ).toBeInTheDocument();
-    expect(within(screen.getByTestId('bench-parcel-line')).getByText('2 of 2')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByTestId('bench-answer')).toHaveTextContent(lead(stageCopy.answer.tooMany));
+    });
+    expect(screen.getByTestId('bench-answer')).toHaveTextContent('Ceramic mug');
+    expect(screen.getAllByTestId('bench-box-line')[0].textContent).toContain('2/2');
   });
 
   it('should render a server-side over-pack refusal in the same words', async () => {
     const verifyUnit = vi.fn().mockResolvedValue({
       outcome: 'refused',
       reason: 'over-packed',
-      parcel: parcel({ lines: [line({ verifiedQuantity: 2, requiredQuantity: 2 })] }),
+      parcel: parcel({ lines: [line({ verifiedQuantity: 2, requiredQuantity: 2 }), openLine] }),
     });
-    mount(parcel({ lines: [line({ verifiedQuantity: 1 })] }), { verifyUnit });
+    mount(parcel({ lines: [line({ verifiedQuantity: 1 }), openLine] }), { verifyUnit });
     await screen.findByTestId('bench-parcel');
 
     scan('5901234123457');
 
-    expect(
-      await screen.findByText(/this box takes 2\. The count stayed at 2\./i)
-    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByTestId('bench-answer')).toHaveTextContent(lead(stageCopy.answer.tooMany));
+    });
+    expect(screen.getByTestId('bench-answer')).toHaveTextContent('Ceramic mug');
   });
 
   // ── E5 / E6 ─────────────────────────────────────────────────────────────
@@ -688,9 +735,8 @@ describe('BenchParcelView (#2418)', () => {
     );
 
     expect(await screen.findByTestId('bench-parcel-closed')).toBeInTheDocument();
-    expect(
-      screen.getByText(/The last scan closed it - there was nothing to press\./i)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Box closed by the last scan/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /close (this )?box|seal|finish/i })).toBeNull();
   });
 
   it('should offer a reopen on a closed box, sending the version it was shown', async () => {
@@ -702,7 +748,7 @@ describe('BenchParcelView (#2418)', () => {
     });
     mount(parcel({ closedAt: '2026-09-04T14:32:00Z', version: 9 }), { reopenParcel });
 
-    await user.click(await screen.findByRole('button', { name: /reopen this box/i }));
+    await reopenThroughDialog(user);
 
     await waitFor(() => {
       expect(reopenParcel).toHaveBeenCalledWith('w-1', 9);
@@ -718,7 +764,7 @@ describe('BenchParcelView (#2418)', () => {
     });
     mount(parcel({ closedAt: '2026-09-04T14:32:00Z' }), { reopenParcel });
 
-    await user.click(await screen.findByRole('button', { name: /reopen this box/i }));
+    await reopenThroughDialog(user);
 
     expect(
       await screen.findByText(/the goods are not in the building any more/i)
@@ -734,7 +780,7 @@ describe('BenchParcelView (#2418)', () => {
     });
     mount(parcel({ closedAt: '2026-09-04T14:32:00Z' }), { reopenParcel });
 
-    await user.click(await screen.findByRole('button', { name: /reopen this box/i }));
+    await reopenThroughDialog(user);
 
     expect(await screen.findByText(/there is nothing to reopen/i)).toBeInTheDocument();
   });
@@ -752,14 +798,14 @@ describe('BenchParcelView (#2418)', () => {
     it('should offer "Mark as done here" on a closed, not-yet-completed box', async () => {
       mount(parcel({ closedAt: '2026-09-04T14:32:00Z', completedAt: null }));
 
-      expect(await screen.findByRole('button', { name: /mark as done here/i })).toBeInTheDocument();
+      expect(await markDone()).toBeInTheDocument();
     });
 
     it('should NOT offer "Mark as done here" on an open box', async () => {
       mount(parcel());
       await screen.findByTestId('bench-parcel');
 
-      expect(screen.queryByRole('button', { name: /mark as done here/i })).not.toBeInTheDocument();
+      expect(screen.queryByTestId('bench-parcel-complete-action')).not.toBeInTheDocument();
     });
 
     it('should show it was already marked sent, with no button left to press', async () => {
@@ -771,8 +817,8 @@ describe('BenchParcelView (#2418)', () => {
       );
 
       expect(await screen.findByTestId('bench-parcel-completed')).toBeInTheDocument();
-      expect(screen.getByText(/Marked done at/i)).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /mark as done here/i })).not.toBeInTheDocument();
+      expect(screen.getByText(stageCopy.closed.eyebrowDone)).toBeInTheDocument();
+      expect(screen.queryByTestId('bench-parcel-complete-action')).not.toBeInTheDocument();
     });
 
     it('should complete straight through when both papers were already printed, and STAY on the parcel', async () => {
@@ -795,11 +841,11 @@ describe('BenchParcelView (#2418)', () => {
         { completeParcel }
       );
 
-      await user.click(await screen.findByRole('button', { name: /mark as done here/i }));
+      await user.click(await markDone());
 
       // No dialog: nothing was left unprinted, so pressing it went straight
       // through rather than asking first.
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
       await waitFor(() => {
         expect(completeParcel).toHaveBeenCalledWith('w-1', 9);
       });
@@ -810,6 +856,37 @@ describe('BenchParcelView (#2418)', () => {
         // "Packed today" is a read-only log. The undo was unreachable.
         expect(onClose).not.toHaveBeenCalled();
       });
+    });
+
+    it('should claim the next free parcel AND open it when the rule is "next free"', async () => {
+      const user = userEvent.setup();
+      const done = parcel({ closedAt: '2026-09-04T14:32:00Z', completedAt: '2026-09-04T14:40:00Z' });
+      const completeParcel = vi.fn().mockResolvedValue({ outcome: 'completed', reason: null, parcel: done });
+      const claimNext = vi.fn().mockResolvedValue({
+        outcome: 'claimed',
+        parcel: parcel({ workId: 'w-next', orderReference: 'OL-4480' }),
+      });
+      const onOpenParcel = vi.fn();
+      mount(
+        parcel({
+          closedAt: '2026-09-04T14:32:00Z',
+          version: 9,
+          invoicePrintedAt: '2026-09-04T14:33:00Z',
+          labelPrintedAt: '2026-09-04T14:34:00Z',
+          packingPolicy: { doneCheck: 'printed', afterDone: 'nextFree', shelf: 'hold', labelAtAcceptance: false },
+        }),
+        { completeParcel, claimNext },
+        vi.fn(),
+        ['bench:write', 'bench:read'],
+        onOpenParcel
+      );
+
+      await user.click(await markDone());
+
+      await waitFor(() => {
+        expect(claimNext).toHaveBeenCalledTimes(1);
+        expect(onOpenParcel).toHaveBeenCalledWith('w-next');
+      }, { timeout: 4000 });
     });
 
     it('should ask first when the label was never printed, naming what is missing', async () => {
@@ -824,14 +901,12 @@ describe('BenchParcelView (#2418)', () => {
         { completeParcel }
       );
 
-      await user.click(await screen.findByRole('button', { name: /mark as done here/i }));
+      await user.click(await markDone());
 
-      const dialog = await screen.findByRole('dialog');
-      expect(within(dialog).getByText(/label.*has not been printed yet/i)).toBeInTheDocument();
+      const dialog = await screen.findByRole('alertdialog');
+      expect(within(dialog).getByText(completionCopy.confirmBodyLabel)).toBeInTheDocument();
       // Never says the invoice is missing when only the label is.
-      expect(
-        within(dialog).queryByText(/invoice.*has not been printed yet/i)
-      ).not.toBeInTheDocument();
+      expect(within(dialog).queryByText(completionCopy.confirmBodyInvoice)).not.toBeInTheDocument();
       expect(completeParcel).not.toHaveBeenCalled();
     });
 
@@ -859,17 +934,17 @@ describe('BenchParcelView (#2418)', () => {
       );
       apiClient.bench.downloadLabel = downloadLabel;
 
-      await user.click(await screen.findByRole('button', { name: /mark as done here/i }));
-      const dialog = await screen.findByRole('dialog');
+      await user.click(await markDone());
+      const dialog = await screen.findByRole('alertdialog');
 
-      await user.click(within(dialog).getByRole('button', { name: /print the label/i }));
+      await user.click(within(dialog).getByRole('button', { name: completionCopy.printLabelAction }));
       await waitFor(() => {
         expect(downloadLabel).toHaveBeenCalledWith('w-1');
       });
 
       // The packer goes ahead regardless — the dialog never blocks a
       // completion that the operator wants to make now.
-      await user.click(within(dialog).getByRole('button', { name: /mark as done anyway/i }));
+      await user.click(within(dialog).getByRole('button', { name: completionCopy.confirmAction }));
       await waitFor(() => {
         expect(completeParcel).toHaveBeenCalledWith('w-1', 9);
       });
@@ -892,7 +967,7 @@ describe('BenchParcelView (#2418)', () => {
         { completeParcel }
       );
 
-      await user.click(await screen.findByRole('button', { name: /mark as done here/i }));
+      await user.click(await markDone());
 
       expect(await screen.findByText(/somebody else changed this box/i)).toBeInTheDocument();
       expect(onClose).not.toHaveBeenCalled();
@@ -914,7 +989,7 @@ describe('BenchParcelView (#2418)', () => {
       );
       const user = userEvent.setup();
 
-      await user.click(await screen.findByRole('button', { name: /mark as done here/i }));
+      await user.click(await markDone());
 
       await waitFor(() => {
         // STAYS OPEN, deliberately (#3415). Closing here shut the pane on the
@@ -966,15 +1041,20 @@ describe('BenchParcelView (#2418)', () => {
       );
 
       // The unlabelled panel's own claim: this box cannot go out.
-      expect(await screen.findByTestId('bench-documents-unlabelled')).toBeInTheDocument();
+      expect(await screen.findByTestId('label-card-bench')).toHaveTextContent(/packed, but no label/i);
 
       // The completion control is still offered — the packer's part is done —
       // and its hint never claims the box is labelled or sent.
-      expect(screen.getByRole('button', { name: /mark as done here/i })).toBeInTheDocument();
+      expect(screen.getByTestId('bench-parcel-complete-action')).toBeInTheDocument();
       expect(screen.queryByText(/labelled/i)).not.toBeInTheDocument();
       expect(screen.queryByText(/on the trolley/i)).not.toBeInTheDocument();
-      expect(screen.queryByText(/\bsent\b/i)).not.toBeInTheDocument();
-      expect(screen.getByText(/off your bench now/i)).toBeInTheDocument();
+      expect(
+        screen
+          .queryAllByText(/\bsent\b/i)
+          .filter((element) => !(element.textContent ?? '').trim().startsWith(stageCopy.closed.sentToPrint))
+      ).toEqual([]);
+      // The closed screen says the carrier issued nothing, in its own words.
+      expect(screen.getByText(stageCopy.closed.slotFailedTitle)).toBeInTheDocument();
     });
   });
 
@@ -982,15 +1062,15 @@ describe('BenchParcelView (#2418)', () => {
   describe('take back a completion', () => {
     it('should offer "Take this back" only once the parcel is completed', async () => {
       mount(parcel({ closedAt: '2026-09-04T14:32:00Z', completedAt: null }));
-      await screen.findByRole('button', { name: /mark as done here/i });
+      await markDone();
 
-      expect(screen.queryByRole('button', { name: /take this back/i })).not.toBeInTheDocument();
+      expect(queryTakeBack()).not.toBeInTheDocument();
     });
 
     it('should offer "Take this back" on a completed parcel', async () => {
       mount(parcel({ closedAt: '2026-09-04T14:32:00Z', completedAt: '2026-09-04T14:40:00Z' }));
 
-      expect(await screen.findByRole('button', { name: /take this back/i })).toBeInTheDocument();
+      expect(await takeBack()).toBeInTheDocument();
     });
 
     it('should send the token read WITH the parcel', async () => {
@@ -1009,7 +1089,7 @@ describe('BenchParcelView (#2418)', () => {
         { undoCompletion }
       );
 
-      await user.click(await screen.findByRole('button', { name: /take this back/i }));
+      await user.click(await takeBack());
 
       await waitFor(() => {
         expect(undoCompletion).toHaveBeenCalledWith('w-1', 10);
@@ -1032,13 +1112,13 @@ describe('BenchParcelView (#2418)', () => {
         { undoCompletion }
       );
 
-      await user.click(await screen.findByRole('button', { name: /take this back/i }));
+      await user.click(await takeBack());
 
       // The undo mutation's own `setQueryData` replaces the cache with the
       // fresh, un-completed parcel, so the panel falls back out of the
       // completed branch on the next render.
-      expect(await screen.findByRole('button', { name: /mark as done here/i })).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /take this back/i })).not.toBeInTheDocument();
+      expect(await markDone()).toBeInTheDocument();
+      expect(queryTakeBack()).not.toBeInTheDocument();
     });
 
     it('should say a stale token means the screen has moved on', async () => {
@@ -1061,7 +1141,7 @@ describe('BenchParcelView (#2418)', () => {
         { undoCompletion }
       );
 
-      await user.click(await screen.findByRole('button', { name: /take this back/i }));
+      await user.click(await takeBack());
 
       expect(await screen.findByText(/somebody else changed this box/i)).toBeInTheDocument();
     });
@@ -1086,10 +1166,10 @@ describe('BenchParcelView (#2418)', () => {
         undoCompletion,
       });
 
-      await user.click(await screen.findByRole('button', { name: /take this back/i }));
+      await user.click(await takeBack());
 
-      expect(await screen.findByRole('button', { name: /mark as done here/i })).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /take this back/i })).not.toBeInTheDocument();
+      expect(await markDone()).toBeInTheDocument();
+      expect(queryTakeBack()).not.toBeInTheDocument();
     });
 
     /**
@@ -1110,7 +1190,7 @@ describe('BenchParcelView (#2418)', () => {
         undoCompletion,
       });
 
-      await user.click(await screen.findByRole('button', { name: /take this back/i }));
+      await user.click(await takeBack());
 
       expect(await screen.findByText(/assigned to someone else right now/i)).toBeInTheDocument();
       expect(screen.queryByText(/trolley/i)).not.toBeInTheDocument();
@@ -1127,9 +1207,9 @@ describe('BenchParcelView (#2418)', () => {
         undoCompletion,
       });
 
-      await user.click(await screen.findByRole('button', { name: /take this back/i }));
+      await user.click(await takeBack());
 
-      expect(await screen.findByText(/this bench cannot say why/i)).toBeInTheDocument();
+      expect(await screen.findByText(completionCopy.undoRefusedUnknown)).toBeInTheDocument();
     });
   });
 
@@ -1149,10 +1229,10 @@ describe('BenchParcelView (#2418)', () => {
           ],
         })
       );
-      expect(await screen.findByTestId('bench-bundle-header')).toHaveTextContent('Bundle: Zestaw poranny');
-      expect(screen.getByTestId('bench-bundle-progress')).toHaveTextContent('1 of 3 in the box');
+      expect(await screen.findByTestId('bench-bundle-header')).toHaveTextContent('Zestaw poranny');
+      expect(screen.getByTestId('bench-bundle-progress')).toHaveTextContent('1/2');
       // Both components sit before the ordinary line.
-      const ids = screen.getAllByTestId('bench-parcel-line').map((el) => el.getAttribute('data-line-id'));
+      const ids = screen.getAllByTestId('bench-box-line').map((el) => el.getAttribute('data-line-id'));
       expect(ids).toEqual(['a', 'b', 'solo']);
     });
 
@@ -1179,8 +1259,10 @@ describe('BenchParcelView (#2418)', () => {
         })
       );
       const alert = await screen.findByTestId('bench-component-missing-alert');
-      expect(alert).toHaveTextContent('a bundle component is missing');
-      expect(screen.getByTestId('bench-missing-detail')).toHaveTextContent('Cannot be verified (nothing to scan): Kawa');
+      expect(alert).toHaveTextContent(getMessages('bundles').bench.missingTitle);
+      // The component nothing can be scanned for is named; Kubek is already in the box.
+      expect(screen.getByTestId('bench-missing-detail')).toHaveTextContent('Kawa');
+      expect(screen.getByTestId('bench-missing-detail')).not.toHaveTextContent('Kubek');
     });
 
     it('should not raise the refusal while ordinary items are still to scan', async () => {

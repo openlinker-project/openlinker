@@ -1,9 +1,9 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConnectionChip } from './ConnectionChip';
 import { SYSTEM_CONNECTION_ID } from '../api/connections.types';
-import { renderWithProviders } from '../../../test/test-utils';
+import { createAuthenticatedSessionAdapter, renderWithProviders } from '../../../test/test-utils';
 
 const CONNECTION_ID = 'aa966882-0d21-4e2f-9d5a-71c4a5f14cfb';
 const CHANNEL = { platformType: 'erli', label: 'Erli' };
@@ -25,10 +25,11 @@ describe('ConnectionChip', () => {
     // The platform stays in the DOM; only its visibility is animated on hover.
     expect(link.querySelector('.connection-chip__reveal')).toHaveTextContent(/^Erli$/);
     expect(link).toHaveAttribute('data-channel', 'erli');
-    expect(link).toHaveAttribute('title', 'Erli Demo - Erli');
+    // The slide-out says it on hover; a native title would stack a second tooltip on top.
+    expect(link).not.toHaveAttribute('title');
   });
 
-  it('should show the registry short label in the slide-out and the full label in the title when one is declared', () => {
+  it('should show the registry short label in the slide-out and the full label in the accessible name when one is declared', () => {
     renderWithProviders(
       <ConnectionChip
         connectionId={CONNECTION_ID}
@@ -41,9 +42,8 @@ describe('ConnectionChip', () => {
       />,
     );
 
-    const link = screen.getByRole('link');
+    const link = screen.getByRole('link', { name: 'Subiekt GT Demo, Subiekt GT (Sfera GT bridge)' });
     expect(link.querySelector('.connection-chip__reveal')).toHaveTextContent(/^Subiekt GT$/);
-    expect(link).toHaveAttribute('title', 'Subiekt GT Demo - Subiekt GT (Sfera GT bridge)');
   });
 
   it('should keep the full label in the slide-out when no short label is declared', () => {
@@ -82,7 +82,6 @@ describe('ConnectionChip', () => {
     expect(sandbox.querySelector('.connection-chip__env')).toHaveTextContent(/^sandbox$/);
     expect(sandbox.querySelector('.connection-chip__face')).toHaveTextContent(/^Allegro testsandbox$/);
     expect(sandbox.querySelector('.connection-chip__reveal')).toHaveTextContent(/^Allegro \(sandbox\)$/);
-    expect(sandbox).toHaveAttribute('title', 'Allegro test - Allegro (sandbox)');
   });
 
   it('should keep the platform on the face when the surface already prints the name', () => {
@@ -186,5 +185,61 @@ describe('ConnectionChip', () => {
     expect(link).toHaveAttribute('href', '/x?scope=1');
     await userEvent.click(link);
     expect(onNavigate).toHaveBeenCalledTimes(1);
+  });
+
+  // #4340: a packer has no dashboard to open, so the chip is a plain label for it.
+  it('should render a static face with no link when the session is bench-only', async () => {
+    renderWithProviders(
+      <ConnectionChip connectionId={CONNECTION_ID} name="InPost (sandbox)" channel={CHANNEL} />,
+      {
+        sessionAdapter: createAuthenticatedSessionAdapter({
+          id: 'user_2',
+          username: 'packer',
+          email: 'packer@example.com',
+          role: 'packer',
+          permissions: ['bench:write'],
+          analyticsConsent: false,
+        }),
+      },
+    );
+
+    // The session hydrates asynchronously; until then the chip cannot know the role.
+    await waitFor(() => {
+      expect(screen.queryByRole('link')).toBeNull();
+    });
+    expect(screen.getByText('InPost (sandbox)').closest('.connection-chip')).toHaveClass(
+      'connection-chip--static',
+    );
+  });
+
+  it('should place the floating slide-out against the face in zoomed CSS pixels', () => {
+    renderWithProviders(
+      <ConnectionChip connectionId={CONNECTION_ID} name="InPost" channel={CHANNEL} floatReveal />,
+    );
+    const link = screen.getByRole('link');
+    const face = link.querySelector<HTMLElement>('.connection-chip__face')!;
+    const reveal = link.querySelector<HTMLElement>('.connection-chip__reveal')!;
+    const box = (left: number, top: number, width: number, height: number): DOMRect =>
+      ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top }) as DOMRect;
+    face.getBoundingClientRect = (): DOMRect => box(200, 100, 90, 22);
+    // At --reveal-x/y 0 the reveal lands at its containing block's origin (40, 10); zoom 1.125.
+    reveal.getBoundingClientRect = (): DOMRect => box(40, 10, 60, 22);
+    Object.defineProperty(reveal, 'currentCSSZoom', { value: 1.125 });
+
+    fireEvent.pointerEnter(link);
+
+    expect(link.dataset.side).toBe('right');
+    // Face right 290 - 12 overlap = 278 on screen, (278 - 40) / 1.125 in CSS px.
+    expect(link.style.getPropertyValue('--reveal-x')).toBe(`${(278 - 40) / 1.125}px`);
+    expect(link.style.getPropertyValue('--reveal-y')).toBe(`${(100 - 10) / 1.125}px`);
+  });
+
+  it('should stay a link for an admin session', async () => {
+    renderWithProviders(
+      <ConnectionChip connectionId={CONNECTION_ID} name="InPost (sandbox)" channel={CHANNEL} />,
+      { sessionAdapter: createAuthenticatedSessionAdapter() },
+    );
+
+    expect(await screen.findByRole('link')).toHaveAttribute('href', `/connections/${CONNECTION_ID}`);
   });
 });

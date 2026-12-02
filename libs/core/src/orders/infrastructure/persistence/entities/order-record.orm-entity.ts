@@ -199,6 +199,15 @@ export class OrderRecordOrmEntity {
   buyerDataRedactedAt!: Date | null;
 
   /**
+   * This order is a present (#4368): the bench shows a gift chip and prints a
+   * packing slip without prices. Named `isGiftOrder` so it cannot be confused
+   * with the free-item "gift" line. Sole writer `setGiftOrder`; never part of
+   * the ingestion upsert, so re-ingestion cannot clear an operator's choice.
+   */
+  @Column({ type: 'boolean', default: false })
+  isGiftOrder!: boolean;
+
+  /**
    * Per-order fulfillment rollup (#1108) — denormalized projection of the
    * order's shipment lifecycle (`not-shipped | dispatched | delivered |
    * failed`), pushed from the shipping context. Indexed so the orders list can
@@ -711,6 +720,15 @@ export class OrderRecordOrmEntity {
    */
   @Column({ type: 'jsonb', nullable: true })
   paymentWriteback!: Record<string, unknown> | null;
+
+  /**
+   * What each connection answered to "this order shipped" (#4383), keyed by
+   * connection id. Display state only. Sole writer `recordShippingNotice` (a
+   * single-key `jsonb_set`); deliberately NOT round-tripped through `toOrm`, so
+   * a re-ingestion can never overwrite it.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  shippingNotice!: Record<string, unknown> | null;
 
   /**
    * Denormalised "a shop still shows this order unpaid and OpenLinker gave up"

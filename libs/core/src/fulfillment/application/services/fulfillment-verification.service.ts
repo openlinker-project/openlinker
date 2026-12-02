@@ -336,6 +336,10 @@ export class FulfillmentVerificationService implements IFulfillmentVerificationS
     return this.works.acknowledgeBuyerNote(workId, at, byUserId);
   }
 
+  async markSlipPrinted(workId: string, at: Date): Promise<boolean> {
+    return this.works.markSlipPrinted(workId, at);
+  }
+
   async markLabelPrinted(workId: string, at: Date): Promise<boolean> {
     return this.works.markLabelPrinted(workId, at);
   }

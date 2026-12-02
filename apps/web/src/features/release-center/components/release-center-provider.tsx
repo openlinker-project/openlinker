@@ -26,6 +26,7 @@ import {
   type ReactElement,
 } from 'react';
 import { useConnectionsQuery } from '../../connections';
+import { useOmsRoutingState } from '../../fulfillment-authority';
 import { useSession } from '../../../shared/auth/use-session';
 import { useMessages } from '../../../shared/i18n';
 import { interpolate } from '../../../shared/i18n';
@@ -90,6 +91,13 @@ export function ReleaseCenterProvider({ children }: PropsWithChildren): ReactEle
   const { showToast } = useToast();
   const copy = useMessages('release-center');
   const state = stateQuery.data ?? EMPTY_STATE;
+  const { session } = useSession();
+  const role = session.status === 'authenticated' ? session.user?.role : undefined;
+  const permissions = session.user?.permissions;
+  // The API answers the routing status to these roles only; for anyone else it stays `unknown`.
+  const oms = useOmsRoutingState({
+    enabled: canRead && (role === 'admin' || role === 'operator' || role === 'viewer'),
+  });
 
   const instances = useMemo(
     () => {
@@ -115,9 +123,13 @@ export function ReleaseCenterProvider({ children }: PropsWithChildren): ReactEle
     [connectionsQuery.data, enabled]
   );
   const showcases = useMemo(() => {
-    const all = buildShowcaseInstances(RELEASE_SHOWCASES, APP_VERSION);
+    const all = buildShowcaseInstances(RELEASE_SHOWCASES, APP_VERSION, {
+      oms,
+      role,
+      can: (permission) => permissions?.includes(permission) ?? false,
+    });
     return enabled ? all : all.filter((instance) => instance.showcase.introducedIn === undefined);
-  }, [enabled]);
+  }, [enabled, oms, role, permissions]);
   const notifications = useMemo(
     () =>
       buildReleaseNotifications(
@@ -129,7 +141,6 @@ export function ReleaseCenterProvider({ children }: PropsWithChildren): ReactEle
     [instances, showcases, enabled]
   );
   const now = useMemo(() => Date.now(), [state]);
-  const { session } = useSession();
   const userId = session.user?.id ?? null;
   const ready = canRead && stateQuery.data !== undefined;
   const active = ready;

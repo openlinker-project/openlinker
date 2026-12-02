@@ -42,22 +42,21 @@ describe('LabelRule', () => {
   it('should select "office" and show no fields when autoDispatch is off or absent', () => {
     setup({});
 
-    expect(screen.getByRole('radio', { name: /The office generates it/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /Generate by hand on the order/ })).toBeChecked();
     expect(screen.queryByText('Locker size')).not.toBeInTheDocument();
   });
 
-  it('should write enabled=true with the saved fields and keep every other config key', async () => {
+  it('should send only autoDispatch as a configPatch with enabled=true and the saved fields', async () => {
     const { update, onSaved } = setup({
       baseUrl: 'keep-me',
       autoDispatch: { enabled: false, parcelTemplate: 'medium', defaultWeightGrams: 900 },
     });
 
-    fireEvent.click(screen.getByRole('radio', { name: /Buy as soon as the order is accepted/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Generate as soon as the order is accepted/ }));
 
     await waitFor(() => expect(update).toHaveBeenCalled());
     expect(update).toHaveBeenCalledWith('c1', {
-      config: {
-        baseUrl: 'keep-me',
+      configPatch: {
         autoDispatch: { enabled: true, parcelTemplate: 'medium', defaultWeightGrams: 900 },
       },
     });
@@ -67,7 +66,7 @@ describe('LabelRule', () => {
   it('should write nothing and say what is missing when "accept" is chosen without a weight', () => {
     const { update } = setup({});
 
-    fireEvent.click(screen.getByRole('radio', { name: /Buy as soon as the order is accepted/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Generate as soon as the order is accepted/ }));
 
     expect(update).not.toHaveBeenCalled();
     expect(screen.getByRole('alert')).toHaveTextContent('Enter a unit weight');
@@ -79,11 +78,11 @@ describe('LabelRule', () => {
       autoDispatch: { enabled: true, parcelTemplate: 'large', defaultWeightGrams: 500, lengthMm: 300, widthMm: 200, heightMm: 100 },
     });
 
-    fireEvent.click(screen.getByRole('radio', { name: /The office generates it/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Generate by hand on the order/ }));
 
     await waitFor(() => expect(update).toHaveBeenCalled());
     expect(update).toHaveBeenCalledWith('c1', {
-      config: {
+      configPatch: {
         autoDispatch: { enabled: false, parcelTemplate: 'large', defaultWeightGrams: 500, lengthMm: 300, widthMm: 200, heightMm: 100 },
       },
     });
@@ -109,6 +108,6 @@ describe('LabelRule', () => {
   it('should disable every card for a role without write access', () => {
     setup({}, true);
 
-    expect(screen.getByRole('radio', { name: /The office generates it/ })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: /Generate by hand on the order/ })).toBeDisabled();
   });
 });

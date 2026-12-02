@@ -8,6 +8,7 @@
  * `scripts/check-release-center-catalog.mjs` reads this file textually, so keep
  * each entry's `id` and `introducedIn` as plain string literals and write every
  * stop as one `{ routePattern: '...', target: '...' }` object on its own line.
+ * Array order is the order on the release card and in "Start the guide".
  *
  * @module features/release-center
  */
@@ -22,6 +23,50 @@ export const RELEASE_SHOWCASES: readonly ReleaseShowcaseEntry[] = [
       { routePattern: 'whats-new', target: 'release-bell' },
       { routePattern: 'whats-new', target: 'whats-new-setup' },
     ],
+  },
+  {
+    id: 'pack-bench-setup',
+    introducedIn: '0.22.0',
+    // Only an admin can turn packing on.
+    appliesWhen: (ctx) => ctx.oms === 'off' && ctx.role === 'admin',
+    stops: [{ routePattern: 'settings', target: 'settings-packing' }],
+  },
+  {
+    id: 'pack-bench-view',
+    introducedIn: '0.22.0',
+    // Every role with a dashboard (a packer has none). It walks a read-only preview parcel, so nothing is packed.
+    appliesWhen: (ctx) => ctx.oms === 'on' && ctx.role !== 'packer' && ctx.can('bench:read'),
+    stops: [
+      { routePattern: 'bench', target: 'bench-queue' },
+      { routePattern: 'bench', target: 'bench-parcel' },
+      { routePattern: 'bench', target: 'bench-box' },
+    ],
+  },
+  {
+    id: 'automations-index',
+    introducedIn: '0.22.0',
+    appliesWhen: (ctx) => ctx.can('automations:read'),
+    stops: [
+      { routePattern: 'automations', target: 'automations-groups' },
+      { routePattern: 'automations', target: 'automations-money' },
+      { routePattern: 'automations', target: 'automations-new' },
+    ],
+  },
+  {
+    id: 'order-shipping-tab',
+    introducedIn: '0.22.0',
+    group: 'more',
+    appliesWhen: (ctx) => ctx.can('orders:read'),
+    stops: [
+      { routePattern: 'orders', target: 'orders-table', follow: { pathPrefix: 'orders', target: 'order-tab-shipping' } },
+    ],
+  },
+  {
+    id: 'packing-rules',
+    introducedIn: '0.22.0',
+    group: 'more',
+    appliesWhen: (ctx) => ctx.oms === 'on' && ctx.can('connections:read'),
+    stops: [{ routePattern: 'settings/packing/rules', target: 'packing-rules-flow' }],
   },
   // Standalone: no `introducedIn`, so it belongs to no release and is started by id.
   {

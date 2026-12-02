@@ -46,7 +46,7 @@ describe('AutomationOtherEvents', () => {
       />,
     );
 
-    expect(screen.getByText('Does not happen yet')).toBeInTheDocument();
+    expect(screen.getByText('Not available yet')).toBeInTheDocument();
     expect(screen.queryByText(/Working steps/)).toBeNull();
   });
 

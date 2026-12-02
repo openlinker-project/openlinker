@@ -43,7 +43,13 @@ import {
 } from 'motion/react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useLocation } from 'react-router-dom';
-import { GLOW_START_SPOTS, pickGlowSpots, type GlowSpots } from './dashboard-glow-spots';
+import {
+  GLOW_BENCH_SPOTS,
+  GLOW_CLOSED_SPOTS,
+  GLOW_START_SPOTS,
+  pickGlowSpots,
+  type GlowSpots,
+} from './dashboard-glow-spots';
 import { useBackgroundGlow } from './hooks/use-background-glow';
 
 // Duration-based springs with no bounce: they settle in a known time, so the
@@ -120,12 +126,14 @@ function GlowOrb({
   still,
   breath,
   pointer,
+  bench,
 }: {
   orb: (typeof ORBS)[number];
   spot: GlowSpots[number];
   still: boolean;
   breath: number;
   pointer: { x: MotionValue<number>; y: MotionValue<number> };
+  bench: boolean;
 }): ReactElement {
   // The breath this orb finished; a page change bumps `breath`, remounts the
   // orb and so starts it (and its will-change) again.
@@ -148,7 +156,12 @@ function GlowOrb({
       initial={false}
       animate={{ x: `${spot.x}%`, y: `${spot.y}%` }}
       transition={
-        still ? { duration: 0 } : { type: 'spring', visualDuration: orb.visualDuration, bounce: 0 }
+        still
+          ? { duration: 0 }
+          : bench
+            ? // The pack bench's light follows the mockup's own curve: 1.6 s, decelerating, so it settles behind the finished parcel.
+              { duration: 1.6, ease: [0.22, 1, 0.36, 1] }
+            : { type: 'spring', visualDuration: orb.visualDuration, bounce: 0 }
       }
     >
       <motion.div className="dashboard-glow__drift" style={{ x, y }}>
@@ -170,7 +183,10 @@ function GlowOrb({
   );
 }
 
-export function DashboardGlow(): ReactElement {
+export function DashboardGlow({ closed }: { closed?: boolean } = {}): ReactElement {
+  // `closed` is only passed by the pack bench, whose light rests in fixed places
+  // instead of wandering on every page change.
+  const bench = closed !== undefined;
   const still = useReducedMotionConfig() ?? false;
   const [enabled] = useBackgroundGlow();
   const { pathname } = useLocation();
@@ -196,6 +212,7 @@ export function DashboardGlow(): ReactElement {
         'dashboard-glow',
         still ? 'dashboard-glow--still' : '',
         enabled ? '' : 'dashboard-glow--off',
+        closed === true ? 'is-closed' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -206,10 +223,11 @@ export function DashboardGlow(): ReactElement {
         <GlowOrb
           key={orb.key}
           orb={orb}
-          spot={spots[index]}
+          spot={(bench ? (closed ? GLOW_CLOSED_SPOTS : GLOW_BENCH_SPOTS) : spots)[index]}
           still={still}
           breath={breath}
           pointer={pointer}
+          bench={bench}
         />
       ))}
     </div>

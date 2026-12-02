@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { renderWithProviders } from '../../../test/test-utils';
 import { AutomationActionAvailabilityPanel } from './automation-action-availability-panel';
 import type { AutomationActionVocabulary } from '../api/automation.types';
+import { getMessages } from '../../../shared/i18n';
 
 const ACTIONS: AutomationActionVocabulary[] = [
   { action: 'relay-status-to-source', availability: 'available', reason: null, irreversible: false },
@@ -34,7 +35,9 @@ describe('AutomationActionAvailabilityPanel', () => {
   it('should use our own sentence for a blocked action and the server reason only as a fallback', () => {
     renderWithProviders(<AutomationActionAvailabilityPanel actions={ACTIONS} />);
 
-    expect(screen.getByText(/Hold an order by hand on its detail page/)).toBeInTheDocument();
+    expect(
+      screen.getByText((getMessages('automation').availabilityReasons as Record<string, string>)['place-hold'])
+    ).toBeInTheDocument();
     expect(screen.getByText('Only the server knows')).toBeInTheDocument();
     expect(screen.queryByText('Server wording')).toBeNull();
   });
@@ -42,6 +45,6 @@ describe('AutomationActionAvailabilityPanel', () => {
   it('should flag an action that spends money', () => {
     renderWithProviders(<AutomationActionAvailabilityPanel actions={ACTIONS} />);
 
-    expect(screen.getAllByText('spends money')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'What “Cannot be undone” means' })).toHaveLength(1);
   });
 });

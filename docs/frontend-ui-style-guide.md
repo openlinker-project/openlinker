@@ -193,7 +193,7 @@ The FE-001 baseline should move away from a dark SaaS concept-shot aesthetic and
 
 Corrective direction:
 
-- use a warm-neutral light base with restrained accent usage
+- use a cool-grey light base with restrained accent usage (warm hue 80 reversed by #4341)
 - reduce panel padding and decorative empty space
 - replace roadmap or product-planning content with operator-facing queues, health lists, and activity views
 - prefer tables, compact lists, and timelines over large descriptive cards
@@ -204,7 +204,8 @@ Corrective direction:
 The current visual system supersedes the monochrome stance from #371. The flat monochrome accent surfaced as the "doesn't feel like a designed product" complaint — #775 reintroduces a brand accent and rebuilds the palette on a perceptual model.
 
 - **Signal-orange accent** — `--accent-primary` is `oklch(68% 0.18 50)` in light, `oklch(72% 0.18 50)` in dark. Used sparingly: primary buttons, active-tab underline, KPI top-rule, pulsing live dot, focus rings, stepper done state, chip-active fill. Status hues remain reserved for status meaning.
-- **OKLCH-driven palette** — both themes share a single perceptual model. Warm neutrals in light (hue 80), cool neutrals in dark (hue 270).
+- **OKLCH-driven palette** — both themes share a single perceptual model. Cool-grey neutrals in both themes (light hue 260, dark hue 270).
+- **Cool greys and toned statuses (#4341, partial reversal of #775)** — PO decision for the pack bench v7 redesign (#4340): neutrals move from warm cream (hue 80) to cool grey (hue 260), status `-soft` / `-border` tones are barely tinted and warning moves from yellow (hue 85) to a low-chroma amber (hue 70), the signal-orange accent stays. Colour is left for status and the accent. New tokens: `--bg-selected`, `--ink` / `--on-ink`, `--ring-hairline`, `--elev-1..3` (ring plus shadow used instead of a border).
 - **Live reference** — navigate to `/dev/ui` in the running app (admin tree, hidden from nav). Three tabs: Brandbook (every token), Primitives (kitchen sink), Patterns (composed cockpit examples). Use it as the canonical visual reference.
 
 ## Theme Tokens
@@ -216,11 +217,11 @@ Light theme tokens (canonical source: `apps/web/src/index.css :root`):
 ```css
 :root,
 [data-theme='light'] {
-  /* Surfaces — warm-neutral OKLCH ramp (hue 80) */
-  --bg-canvas: oklch(99% 0.003 80);
-  --bg-shell: oklch(97.5% 0.004 80);
+  /* Surfaces — cool-grey OKLCH ramp (hue 260, #4341) */
+  --bg-canvas: oklch(97.4% 0.003 260);
+  --bg-shell: oklch(96.6% 0.003 260);
   --bg-surface: #ffffff;
-  --bg-surface-elevated: oklch(99% 0.003 80);
+  --bg-surface-elevated: #ffffff;
   --bg-surface-muted: oklch(96% 0.005 80);
   --bg-surface-hover: oklch(93% 0.006 80);
   --bg-muted: oklch(96% 0.005 80);

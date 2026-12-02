@@ -15,7 +15,6 @@
 import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../../../shared/ui/button';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import type { AutomationRun, AutomationStepResult } from '../api/automation.types';
@@ -25,7 +24,9 @@ import { useRetryAutomationRunMutation } from '../hooks/use-retry-automation-run
 import { retryRefusalCopy } from '../lib/automation-failure';
 import { isActionWorking } from '../lib/action-availability';
 import { describeStepReason } from '../lib/step-reason';
+import { useRuleDisplayName } from '../hooks/use-rule-display-name';
 import { AutoIcon } from './automation-icons';
+import { AutomationConfirm } from './automation-confirm';
 import { AutomationNote } from './automation-note';
 
 export interface AutomationRunListProps {
@@ -56,6 +57,7 @@ export function AutomationRunList({
   readOnlyMessage = '',
 }: AutomationRunListProps): ReactElement {
   const messages = useMessages('automation');
+  const displayName = useRuleDisplayName();
   const copy = messages.runList;
   const fmt = useFormat();
   const vocabulary = useAutomationVocabularyQuery().data;
@@ -75,9 +77,10 @@ export function AutomationRunList({
               : `/orders/${encodeURIComponent(run.subjectId)}`;
           const failedStep = run.steps.find((step) => step.status === 'failed');
           const refusal = retryRefusalCopy(run.retryRefusalReason);
-          const showActions = stuck && (canWrite || readOnlyLocked);
+          // A rule's compact history is a record, not a worklist: the retry and "handled" controls live on the log and the trigger page.
+          const showActions = !compact && stuck && (canWrite || readOnlyLocked);
           const blockedNames = (run.blockedBy ?? []).map(
-            (entry) => entry.ruleName ?? copy.deletedRule,
+            (entry) => displayName(entry.ruleName) ?? copy.deletedRule,
           );
           return (
             <li key={run.id} className={['auto-run', stuck ? 'is-stuck' : ''].filter(Boolean).join(' ')}>
@@ -93,7 +96,7 @@ export function AutomationRunList({
                         className="auto-run__rule"
                         to={`/automations/${encodeURIComponent(run.trigger)}`}
                       >
-                        {run.ruleName}
+                        {displayName(run.ruleName)}
                       </Link>
                       <span className="auto-run__sep" aria-hidden="true">
                         ·
@@ -107,8 +110,9 @@ export function AutomationRunList({
                     {fmt.relativeTime(run.firedAt)}
                   </time>
                 </p>
-                {run.steps.length > 0 ? (
-                  <ul className="auto-run__steps">
+                {run.steps.length > 0 || run.outcome === 'blocked' ? (
+                  // A blocked run has no steps; the empty list keeps the design's spacing above its note.
+                  <ul className="auto-run__steps" aria-hidden={run.steps.length === 0 ? true : undefined}>
                     {run.steps.map((step) => {
                       const reason = describeStepReason(step);
                       return (
@@ -198,22 +202,16 @@ export function AutomationRunList({
           );
         })}
       </ul>
-      <ConfirmDialog
+      <AutomationConfirm
         open={dismissing !== null}
         onOpenChange={(open) => {
           if (!open) setDismissing(null);
         }}
         title={copy.dismissTitle}
-        description={dismissing?.ruleName ?? ''}
-        body={
-          <ul className="auto-confirm-points">
-            <li>{copy.dismissPoint1}</li>
-            <li>{copy.dismissPoint2}</li>
-          </ul>
-        }
+        description={displayName(dismissing?.ruleName) ?? ''}
+        points={[copy.dismissPoint1, copy.dismissPoint2, copy.dismissPoint3]}
         confirmLabel={copy.dismissConfirm}
         cancelLabel={copy.cancel}
-        initialFocus="cancel"
         onConfirm={() => {
           const run = dismissing;
           setDismissing(null);

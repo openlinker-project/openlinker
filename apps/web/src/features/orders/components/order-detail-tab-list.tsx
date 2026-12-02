@@ -32,7 +32,12 @@ export function OrderDetailTabList({
   return (
     <TabsList aria-label={ariaLabel} className="order-detail__tab-list">
       {tabs.map((tab) => (
-        <TabsTrigger key={tab.id} value={tab.id} id={`order-tab-${tab.id}`}>
+        <TabsTrigger
+          key={tab.id}
+          value={tab.id}
+          id={`order-tab-${tab.id}`}
+          data-tour={tab.id !== 'shipping' ? undefined : 'order-tab-shipping'}
+        >
           {tab.label}
           {tab.flag ? <span className="order-detail__tab-dot" role="img" aria-label={attentionLabel} /> : null}
           {tab.count !== undefined && tab.count > 0 ? (

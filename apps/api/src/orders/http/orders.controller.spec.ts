@@ -191,6 +191,7 @@ describe('OrdersController', () => {
       countStampedByReportingCurrency: jest.fn(),
       markPacked: jest.fn(),
       markBuyerNoteRead: jest.fn(),
+      setGiftOrder: jest.fn(),
       countEarlierOrdersForCustomer: jest.fn(),
       clearPacked: jest.fn(),
       applyOrderEdit: jest.fn(),
@@ -227,6 +228,7 @@ describe('OrdersController', () => {
       claimPaymentWriteback: jest.fn().mockResolvedValue(true),
       recordPaymentWriteback: jest.fn().mockResolvedValue(undefined),
       markPaymentWritebackHandled: jest.fn().mockResolvedValue(0),
+      recordShippingNotice: jest.fn().mockResolvedValue(undefined),
       countOrdersMatchingSearchSince: jest.fn(),
       getBuyerDataAgeHistogram: jest.fn(),
     };
@@ -234,6 +236,7 @@ describe('OrdersController', () => {
     const mockOrderRecordService = {
       markPacked: jest.fn(),
       markBuyerNoteRead: jest.fn(),
+      setGiftOrder: jest.fn(),
       clearPacked: jest.fn(),
       applyOrderEdit: jest.fn(),
       recordAmendment: jest.fn(),
@@ -2974,6 +2977,23 @@ describe('OrdersController', () => {
       const result = await controller.listOrders({ limit: 20, offset: 0 });
 
       expect(result.items[0].buyerNoteReadAt).toBe('2026-10-01T08:00:00.000Z');
+    });
+
+    it('sets the gift flag through the service and projects it (#4368)', async () => {
+      orderRecordService.setGiftOrder.mockResolvedValue(orderRecordWith({ isGiftOrder: true }));
+
+      const result = await controller.setGiftOrder('ol_order_001', { isGiftOrder: true });
+
+      expect(orderRecordService.setGiftOrder).toHaveBeenCalledWith('ol_order_001', true);
+      expect(result.isGiftOrder).toBe(true);
+    });
+
+    it('answers 404 when setting the gift flag of an unknown order (#4368)', async () => {
+      orderRecordService.setGiftOrder.mockRejectedValue(new OrderRecordNotFoundException('missing'));
+
+      await expect(controller.setGiftOrder('missing', { isGiftOrder: true })).rejects.toBeInstanceOf(
+        NotFoundException
+      );
     });
 
     it('marks the note read as the acting user and projects the marker', async () => {

@@ -32,7 +32,7 @@ import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '../../../shared/ui/button';
-import { Dialog, DialogContent, DialogTitle } from '../../../shared/ui/dialog';
+import { SidePanel } from '../../../shared/ui/side-panel';
 import { useConnectionsQuery, type Connection } from '../../connections';
 import { interpolate, usePlural, useMessages } from '../../../shared/i18n';
 import { describeAutomationWriteError } from '../lib/automation-write-error';
@@ -144,6 +144,8 @@ function blankValues(
     effectiveTo: '',
   };
 }
+
+const FORM_ID = 'automation-composer-form';
 
 export function AutomationComposerDialog({
   open,
@@ -341,17 +343,48 @@ export function AutomationComposerDialog({
   const pending = createRule.isPending || replaceRule.isPending;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent aria-describedby={undefined} className="auto-composer">
-        <header className="auto-composer__head">
-          <DialogTitle asChild>
-            <h2>{editing ? copy.editTitle : copy.createTitle}</h2>
-          </DialogTitle>
-          <Button tone="ghost" className="auto-icon-btn" onClick={() => onOpenChange(false)} aria-label={copy.close}>
-            <AutoIcon.X size={18} />
+    <SidePanel
+      open={open}
+      onOpenChange={onOpenChange}
+      title={editing ? copy.editTitle : copy.createTitle}
+      description={editing ? copy.editTitle : copy.createTitle}
+      width={720}
+      closeIcon
+      closeLabel={copy.close}
+      className="auto-composer"
+      footer={
+        <div className="auto-composer__foot">
+          <label className="auto-chk">
+            <input type="checkbox" {...register('isActive')} />
+            {copy.switchOn}
+          </label>
+          {needsMoneyAck ? (
+            <label className="auto-chk auto-chk--money">
+              <input type="checkbox" {...register('moneyAcknowledged')} />
+              {copy.moneyTick}
+            </label>
+          ) : null}
+          <span className="auto-sp" />
+          {gate === 'required' ? <small className="auto-gate">{copy.gateRequired}</small> : null}
+          {gate === 'stale' ? <small className="auto-gate">{copy.gateStale}</small> : null}
+          <Button tone="ghost" className="auto-btn auto-btn--ghost" onClick={() => onOpenChange(false)}>
+            {copy.cancel}
           </Button>
-        </header>
+          <Button
+            type="submit"
+            // The footer sits outside the form (SidePanel pins it), so the button names its form.
+            form={FORM_ID}
+            className="auto-btn auto-btn--primary"
+            aria-disabled={blocked || pending}
+            disabled={pending}
+          >
+            {pending ? copy.saving : copy.save}
+          </Button>
+        </div>
+      }
+    >
         <form
+          id={FORM_ID}
           className="auto-composer__form"
           noValidate
           onSubmit={(event) => {
@@ -486,34 +519,7 @@ export function AutomationComposerDialog({
               </AutomationNote>
             ) : null}
           </div>
-          <footer className="auto-composer__foot">
-            <label className="auto-chk">
-              <input type="checkbox" {...register('isActive')} />
-              {copy.switchOn}
-            </label>
-            {needsMoneyAck ? (
-              <label className="auto-chk auto-chk--money">
-                <input type="checkbox" {...register('moneyAcknowledged')} />
-                {copy.moneyTick}
-              </label>
-            ) : null}
-            <span className="auto-sp" />
-            {gate === 'required' ? <small className="auto-gate">{copy.gateRequired}</small> : null}
-            {gate === 'stale' ? <small className="auto-gate">{copy.gateStale}</small> : null}
-            <Button tone="ghost" className="auto-btn auto-btn--ghost" onClick={() => onOpenChange(false)}>
-              {copy.cancel}
-            </Button>
-            <Button
-              type="submit"
-              className="auto-btn auto-btn--primary"
-              aria-disabled={blocked || pending}
-              disabled={pending}
-            >
-              {pending ? copy.saving : copy.save}
-            </Button>
-          </footer>
         </form>
-      </DialogContent>
-    </Dialog>
+    </SidePanel>
   );
 }

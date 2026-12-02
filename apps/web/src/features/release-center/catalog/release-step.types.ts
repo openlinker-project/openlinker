@@ -8,6 +8,8 @@
  *
  * @module features/release-center
  */
+import type { Permission } from '../../../shared/auth/session.types';
+import type { OmsRoutingState } from '../../fulfillment-authority';
 
 export type ReleaseStepScope = 'connection' | 'installation';
 export type ReleaseStepImportance = 'required' | 'optional';
@@ -64,6 +66,19 @@ export interface ReleaseStepEntry {
   completeOn: ReleaseStepCompletion;
 }
 
+/**
+ * What a showcase may be decided on: the session, and whether packing in
+ * OpenLinker is on. `oms` is `useOmsRoutingState`'s answer, so `unknown` (still
+ * loading) and `unreadable` are neither on nor off: an entry that tests for one
+ * of them stays hidden rather than flashing in and out.
+ */
+export interface ReleaseShowcaseContext {
+  oms: OmsRoutingState;
+  role: string | undefined;
+  /** Whether the session holds this permission; a UX marker, the API still decides. */
+  can: (permission: Permission) => boolean;
+}
+
 /** One place a showcase points at: a screen and the element on it. */
 export interface ReleaseShowcaseStop {
   routePattern: string;
@@ -89,6 +104,8 @@ export interface ReleaseShowcaseEntry {
    * `requestReleaseTour({ showcaseId })` from whatever surface decides it is time.
    */
   introducedIn?: string;
-  appliesWhen: () => boolean;
+  /** `more` lists it under "Other changes" on the release card, after the main guides. Default `main`. */
+  group?: 'main' | 'more';
+  appliesWhen: (ctx: ReleaseShowcaseContext) => boolean;
   stops: readonly ReleaseShowcaseStop[];
 }

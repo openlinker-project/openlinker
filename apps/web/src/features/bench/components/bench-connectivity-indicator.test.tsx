@@ -10,6 +10,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { getMessages } from '../../../shared/i18n';
 import { BenchConnectivityIndicator } from './bench-connectivity-indicator';
 import { BenchReachabilityContext } from '../hooks/bench-reachability-context';
 import type { BenchConnectivity } from '../hooks/use-bench-reachability';
@@ -34,7 +35,10 @@ describe('the connectivity readout (#3422, on #3407\'s decision)', () => {
     mount();
 
     expect(screen.getByTestId('bench-connectivity')).toHaveAttribute('data-connectivity', 'ok');
-    expect(screen.getByText('All systems')).toBeInTheDocument();
+    // The label and its phone short form are both in the DOM; CSS shows one.
+    expect(screen.getByTestId('bench-connectivity')).toHaveTextContent(
+      getMessages('bench').connectivity.connectivity.ok.label
+    );
   });
 
   it('never says the scanner is broken, because nothing here can know that', () => {
@@ -48,7 +52,7 @@ describe('the connectivity readout (#3422, on #3407\'s decision)', () => {
     const readout = screen.getByTestId('bench-connectivity');
     expect(readout).toHaveAttribute('data-connectivity', 'server-unreachable');
     expect(readout.textContent ?? '').not.toMatch(/scanner|hardware|usb|cable|printer/i);
-    expect(screen.getByText('OpenLinker not answering')).toBeInTheDocument();
+    expect(screen.getByText('OpenLinker not responding · scans paused')).toBeInTheDocument();
   });
 
   it('tells a dead link apart from a server that is not answering', () => {
@@ -60,7 +64,7 @@ describe('the connectivity readout (#3422, on #3407\'s decision)', () => {
       'data-connectivity',
       'link-down'
     );
-    expect(screen.getByText('No connection')).toBeInTheDocument();
+    expect(screen.getByText('No network · scans paused')).toBeInTheDocument();
   });
 
   it('never promises that scans will sync later', () => {

@@ -1864,13 +1864,25 @@ export class ConnectionService implements IConnectionService {
   }
 
   async update(connectionId: string, input: ConnectionUpdateInput): Promise<Connection> {
-    const { orderSyncStart, ...patch } = input;
+    const { orderSyncStart, configPatch, ...patch } = input;
     try {
+      if (configPatch !== undefined && patch.config !== undefined) {
+        throw codedHttpError(
+          HttpStatus.BAD_REQUEST,
+          'CONNECTION_CONFIG_INPUT_AMBIGUOUS',
+          'Send either config (the whole config) or configPatch (keys to merge), not both'
+        );
+      }
       this.logger.log(
         `Updating connection: ${connectionId}${patch.status ? ` (status: ${patch.status})` : ''}`
       );
 
       const existing = await this.connectionPort.get(connectionId);
+      // #4387 - a merge is validated as the whole config it produces, so every
+      // check below sees the same shape a full replacement would give it.
+      if (configPatch !== undefined) {
+        patch.config = { ...existing.config, ...configPatch };
+      }
 
       // #3657 — `archived` is reachable only through archive(), which also
       // removes the credential; a plain PATCH must not produce an archived row
@@ -1970,17 +1982,21 @@ export class ConnectionService implements IConnectionService {
         this.validateSalesDocumentBatchConfig(patch.config);
         await this.validateStockLocationOverride(patch.config, existing.config);
         await this.validateConfigShape(metadata.adapterKey, patch.config, existing.config);
-        // #2407 — inside this branch, which is correct ONLY because
-        // `ConnectionRepository.update` REPLACES `config` wholesale rather than
-        // merging it (connection.repository.ts:109-111): a patch omitting
-        // `config` therefore cannot move the A2 claim. If that write ever
-        // starts merging, this placement becomes a hole.
+        // #2407 — inside this branch, which is correct ONLY because a patch
+        // omitting both `config` and `configPatch` cannot move the A2 claim. A
+        // `configPatch` reaches here as the merged whole config (#4387), so the
+        // claim is checked against what the merge will store.
         await this.assertRouterEnablementPreconditions(patch.config, existing.config);
         // #3391 — exclude this connection's own row from the collision check.
         await this.assertUniqueConfigKeys(metadata, patch.config, connectionId);
       }
 
-      const connection = await this.connectionPort.update(connectionId, patch);
+      // The merge itself happens under the row lock in the repository, so a
+      // peer's save of another key between our read and this write survives.
+      const connection = await this.connectionPort.update(
+        connectionId,
+        configPatch !== undefined ? { ...patch, config: undefined, configPatch } : patch
+      );
       this.logger.log(
         `Connection updated successfully: ${connection.id} (status: ${connection.status})`
       );

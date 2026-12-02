@@ -64,6 +64,19 @@ export interface BenchParcelLine {
   readonly lengthMm: number | null;
   readonly widthMm: number | null;
   readonly heightMm: number | null;
+  /**
+   * Packing steps from the product card (#4352), resolved server-side from the
+   * variant then the product. Absent from an API that predates them: reads as "no
+   * steps", never "steps done".
+   */
+  readonly packingSteps?: readonly BenchPackingStep[];
+}
+
+/** One packing step on a line; `tickedAt` is `null` until somebody ticks it. */
+export interface BenchPackingStep {
+  readonly index: number;
+  readonly text: string;
+  readonly tickedAt: string | null;
 }
 
 /**
@@ -97,6 +110,21 @@ export interface BenchParcelRoute {
   readonly methodLabel: string | null;
 }
 
+/** The sales channel an order came from (#4367); `null` when its connection is gone. */
+export interface BenchChannel {
+  readonly connectionId: string;
+  readonly name: string;
+  readonly platformType: string;
+}
+
+/** One connection's answer to a shipping notice (#4383). */
+export interface BenchShippingNoticeEntry {
+  readonly connectionId: string;
+  readonly role: 'source' | 'mirror';
+  readonly state: string;
+  readonly at: string;
+}
+
 /**
  * The company's packing rules for this box's OMS connection (#4394). Plain
  * strings, like every server-owned vocabulary here; the bench reads an unknown
@@ -118,6 +146,8 @@ export interface BenchParcel {
   readonly workId: string;
   /** Optimistic token. Sent back on a reopen. */
   readonly version: number;
+  /** The internal order id (#4340); absent on an API that predates it. */
+  readonly orderId?: string;
   readonly orderReference: string;
   readonly buyerName: string | null;
   /** The order's total, in the source's own currency. */
@@ -131,6 +161,9 @@ export interface BenchParcel {
    * shipment says.
    */
   readonly route: BenchParcelRoute | null;
+  readonly channel?: BenchChannel | null;
+  /** What each connection answered to "this order shipped" (#4383), source first. Absent on older APIs. */
+  readonly channels?: readonly BenchShippingNoticeEntry[];
   /** The company's packing rules (#4394); the defaults when the API predates the field. */
   readonly packingPolicy: BenchPackingPolicy;
   readonly dispatchByAt: string | null;
@@ -151,6 +184,8 @@ export interface BenchParcel {
   /** When the last verification shut the box, or `null` while it is open. */
   readonly closedAt: string | null;
   readonly packedByUserId: string | null;
+  /** The packer's display name (#4372). Optional for fixtures; `null` when unknown. */
+  readonly packedByName?: string | null;
   /**
    * Who this parcel is assigned to, or `null` for the unassigned pool.
    *
@@ -167,6 +202,10 @@ export interface BenchParcel {
   readonly invoicePrintedAt: string | null;
   /** The label sibling of `invoicePrintedAt`. Same reading. */
   readonly labelPrintedAt: string | null;
+  /** When the packing slip was first fetched for printing (#4369). Optional for hand-built fixtures. */
+  readonly slipPrintedAt?: string | null;
+  /** The order is a present (#4369): a gift chip and a priceless slip. Optional for fixtures. */
+  readonly isGiftOrder?: boolean;
   /**
    * When an operator declared this parcel finished and off the bench, or
    * `null` until that act. A distinct, later instant from `closedAt` — the
@@ -192,6 +231,8 @@ export interface BenchParcel {
   readonly hasBuyerNote: boolean;
   /** When THIS parcel's note was first acknowledged at the bench, or `null`. */
   readonly buyerNoteAcknowledgedAt: string | null;
+  /** When OpenLinker last saw the buyer's note change; absent from an API that predates it. */
+  readonly buyerNoteAt?: string | null;
   /** Who acknowledged it - a raw OL user id, like `packedByUserId`. */
   readonly buyerNoteAcknowledgedByUserId: string | null;
   /**
@@ -307,10 +348,13 @@ export interface BenchInvoice {
 
 /** The paper that goes ON the box. */
 export interface BenchLabel {
-  /** `ready` | `unavailable` | `none`. */
+  /** `ready` | `unavailable` | `none` | `pending` | `voided`, or something newer. */
   readonly state: string;
   readonly shipmentId: string | null;
   readonly carrier: string | null;
+  /** The shipping connection and its platform, for the chip's dot; `null` when not reported. */
+  readonly carrierConnectionId?: string | null;
+  readonly carrierPlatformType?: string | null;
   readonly trackingNumber: string | null;
   /** The carrier's own short code. A discriminator, not prose. */
   readonly providerCode: string | null;
@@ -328,7 +372,25 @@ export interface BenchLabel {
    * prose, it would print the first whenever the second is true.
    */
   readonly carrierMessageRedacted: boolean;
+  /**
+   * The pickup point the label was bought or asked for (#4340), `null` for a door
+   * delivery. `method` is the shipment's own (`paczkomat` | `pickup`). Optional
+   * because an API older than #4340 does not send it.
+   */
+  readonly pickupPoint?: { readonly id: string; readonly method: string } | null;
   readonly failedAt: string | null;
+  /** `ready` only (#4336): what the label was bought with; `null` for one that predates it. */
+  readonly parcel?: {
+    readonly template: string | null;
+    readonly lengthMm: number | null;
+    readonly widthMm: number | null;
+    readonly heightMm: number | null;
+    readonly weightGrams: number | null;
+  } | null;
+  /** `pending` only (#4333): `awaiting-purchase` | `purchasing`. */
+  readonly phase?: string | null;
+  /** `voided` only (#4334): `confirmed` | `in-doubt`. */
+  readonly voidState?: string | null;
   /**
    * Size codes the routed carrier accepts (#3655). Optional on the wire: the
    * backend contract (#3654) does not promise a list, so `[]` means "offer a
@@ -370,6 +432,22 @@ export interface BenchSalesDocument {
   /** Invoices only: issued AND printable. */
   readonly printable: boolean;
   /**
+   * Invoices only (#4338): the authority-assigned KSeF number. Optional until the
+   * backend sends it; absent reads as "not reported", never as "none".
+   */
+  readonly clearanceReference?: string | null;
+  /**
+   * The operator's own name for the connection that issued it, so a bench chip leads with the name the
+   * office chose. A packer cannot read the connections list, so the name has to travel here. Absent
+   * reads as "not reported" and the chip falls back to the platform name.
+   */
+  readonly connectionName?: string | null;
+  /**
+   * Invoices only (#4338): where the authority's clearance stands, as
+   * `RegulatoryStatus` spells it. Absent on an API older than #4338.
+   */
+  readonly regulatoryStatus?: string | null;
+  /**
    * Invoices only (#3648): the authority's public link, present when the
    * provider cannot render a document but can point at one a person prints from.
    * Built by the backend - the browser never assembles it.
@@ -396,6 +474,8 @@ export interface BenchDocuments {
   /** Why there is no document. Only ever set when {@link document} is `null`. */
   readonly blockReason: string | null;
   readonly unresolvedReason: string | null;
+  /** The priceless packing slip (#4369): `ready` for a gift order. Optional on older fixtures. */
+  readonly slip?: { readonly state: string };
   readonly label: BenchLabel;
 }
 
@@ -501,6 +581,8 @@ export interface BenchActivityEntry {
   readonly kind: string;
   readonly at: string;
   readonly byUserId: string | null;
+  /** `step-ticked` only (#4352): the text of the step that was ticked. */
+  readonly detail?: string | null;
 }
 
 /** One row of the "Packed today" tab (#3413). */
@@ -512,6 +594,8 @@ export interface BenchPackedTodayRow {
   readonly parcelTotal: number;
   readonly closedAt: string;
   readonly packedByUserId: string | null;
+  /** The calling user packed it (#4372). */
+  readonly mine?: boolean;
 }
 
 export interface BenchPackedTodayList {
@@ -524,6 +608,8 @@ export interface BenchMetrics {
   readonly packedToday: number;
   readonly packedYesterday: number;
   readonly toPackAllBenches: number;
+  /** Parcels the calling user packed today (#4372). */
+  readonly packedTodayByViewer?: number;
 }
 
 // ── Change size (#3655, backend #3654) ──────────────────────────────────────

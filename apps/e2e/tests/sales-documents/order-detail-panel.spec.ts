@@ -103,19 +103,13 @@ test.describe('sales documents: order-detail panel (#2563 M10)', () => {
   test('filled — an authority rejection offers Resend, never a re-issue', async ({ page }) => {
     await gotoOrder(page, SEED_ORDER_IDS.invoiceAuthorityRejected);
     const slot = panel(page).locator('.doc-slot--filled');
-    await expect(
-      slot.getByText('Clearance rejected this transmission'),
-    ).toBeVisible();
-    await expect(
-      slot.getByText(
-        'The document was issued; only its transmission failed.',
-        { exact: false },
-      ),
-    ).toBeVisible();
-    await expect(slot.getByRole('button', { name: 'Resend' })).toBeVisible();
+    // The shared card names the stage (callout title), not the old alert.
+    await expect(slot.getByText('KSeF rejected the invoice')).toBeVisible();
+    await expect(slot.getByText('Fix the tax ID on the order and resend.')).toBeVisible();
+    await expect(slot.getByRole('button', { name: 'Resend to KSeF' })).toBeVisible();
     // Never a "retry/re-issue" affordance beside a rejection — re-issuing
     // would create a SECOND document for an already-issued one.
-    await expect(slot.getByRole('button', { name: 'Retry' })).toHaveCount(0);
+    await expect(slot.getByRole('button', { name: 'Try again' })).toHaveCount(0);
   });
 
   test('filled — a document on a second connection surfaces as a duplicate warning', async ({
@@ -165,15 +159,13 @@ test.describe('sales documents: order-detail panel (#2563 M10)', () => {
   test('filled — an unconfirmed receipt never offers a blind retry', async ({ page }) => {
     await gotoOrder(page, SEED_ORDER_IDS.fiscalUnconfirmed);
     const slot = panel(page).locator('.doc-slot--filled');
-    await expect(
-      slot.getByText('This sale may already be registered'),
-    ).toBeVisible();
+    await expect(slot.getByText(/did not answer in time/)).toBeVisible();
     await expect(
       slot.getByText('Registering again could produce a second fiscal receipt', {
         exact: false,
       }),
     ).toBeVisible();
-    await expect(slot.getByRole('button', { name: 'Look it up' })).toBeVisible();
+    await expect(slot.getByRole('button', { name: 'Check with the provider' })).toBeVisible();
     await expect(slot.getByRole('button', { name: 'Register receipt' })).toHaveCount(0);
   });
 

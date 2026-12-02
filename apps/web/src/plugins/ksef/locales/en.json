@@ -784,6 +784,7 @@
     }
   },
   "plugin": {
+    "documentRouteNote": "Invoice sent straight to KSeF",
     "setupCard": {
       "badge": "e-Invoicing",
       "description": "Connect the Polish national e-invoicing system (Krajowy System e-Faktur) to clear invoices. You will need a KSeF authorization token or a qualified electronic seal."

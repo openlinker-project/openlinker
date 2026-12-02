@@ -38,6 +38,7 @@ import {
   type HoldReason,
 } from '@openlinker/core/order-lifecycle';
 import { OrderHoldDto } from './order-hold-response.dto';
+import { OrderShippingNoticeEntryDto } from './order-shipping-notice-entry.dto';
 import { OrderPaymentWritebackEntryDto } from './order-payment-writeback-entry.dto';
 import { OrderEditsViewDto } from './order-edit-response.dto';
 import {
@@ -320,6 +321,15 @@ export class OrderRecordResponseDto {
   paymentWriteback!: OrderPaymentWritebackEntryDto[];
 
   @ApiPropertyOptional({
+    type: [OrderShippingNoticeEntryDto],
+    description:
+      'Per connection (the source channel first, then each shop copy): what it answered when ' +
+      'OpenLinker told it the order shipped (#4385). DETAIL READ ONLY. An empty array means ' +
+      'nothing was relayed yet. `errorDetail` is returned to admins only.',
+  })
+  shippingNotice?: OrderShippingNoticeEntryDto[];
+
+  @ApiPropertyOptional({
     nullable: true,
     description:
       'When the CURRENT sales-document hold started (ISO 8601), or null when the order is not ' +
@@ -457,6 +467,13 @@ export class OrderRecordResponseDto {
       '`buyerNote` tells them apart where the text is stored.',
   })
   hasBuyerNote!: boolean;
+
+  @ApiProperty({
+    description:
+      'This order is a present (#4368): the pack bench shows a gift chip and prints a priceless packing slip. ' +
+      'NOT the free-item gift line (`giftUnits`). False for every order that predates the flag.',
+  })
+  isGiftOrder!: boolean;
 
   @ApiProperty({
     description:

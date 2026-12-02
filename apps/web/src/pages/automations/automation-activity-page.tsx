@@ -37,6 +37,7 @@ import {
   setAutomationActivityFilterParam,
   setAutomationActivityOffsetParam,
   useAllAutomationRulesQuery,
+  useRuleDisplayName,
   useAutomationRunFeedQuery,
   type AutomationRunOutcome,
 } from '../../features/automation';
@@ -68,6 +69,7 @@ export function AutomationActivityPage(): ReactElement {
 
 function AutomationActivityBody(): ReactElement {
   const messages = useMessages('automation');
+  const displayName = useRuleDisplayName();
   const copy = messages.activityLog;
   const demoMode = useDemoMode();
   const write = useWriteAccess('automations:write', demoMode);
@@ -169,7 +171,7 @@ function AutomationActivityBody(): ReactElement {
           </button>
           {ruleName === null ? null : (
             <button type="button" className="auto-chip is-on" onClick={() => patch('ruleId', '')}>
-              {interpolate(copy.ruleChip, { name: ruleName })}
+              {interpolate(copy.ruleChip, { name: displayName(ruleName) })}
               <AutoIcon.X size={12} />
             </button>
           )}
@@ -187,6 +189,7 @@ function AutomationActivityBody(): ReactElement {
             ))}
           </select>
           <SegmentedControl<OutcomeChoice>
+            className="auto-hseg"
             aria-label={copy.outcomeAria}
             options={outcomeOptions}
             value={filters.outcome ?? ''}

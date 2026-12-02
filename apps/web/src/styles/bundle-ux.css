@@ -1610,7 +1610,7 @@ button.s2-restore:focus-visible, .s2-restore:focus-visible { outline: 2px solid 
 .page-header__content > .eyebrow,
 .bundle-form .eyebrow,
 .bundle-form .pm-help a {
-  color: color-mix(in oklch, var(--accent-primary-hover) 62%, var(--text-primary));
+  color: color-mix(in srgb, var(--accent-primary-hover) 62%, var(--text-primary));
 }
 
 /* Round 6, lane B: listing wizard bundle advisories */

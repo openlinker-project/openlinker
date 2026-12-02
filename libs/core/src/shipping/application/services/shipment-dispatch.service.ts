@@ -384,7 +384,18 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
     // holds a per-order lock around the whole path (#1917), so the concurrent
     // window it used to leave open is closed by construction.
     const active = await this.shipments.findActiveByOrderId(input.orderId, 'outbound');
-    if (active) {
+    // A waybill-less `draft` on THIS carrier connection is not a shipment in
+    // flight: we hold the per-order lock, so no peer is mid-`generateLabel`.
+    // It is an attempt that reset the row and died before settling it (e.g.
+    // the `failed` write below lost its database connection). Handing it back
+    // would report a label that was never bought, so fall through to the retry
+    // path, which reuses this exact row (it is `priorBranchOne`) and first asks
+    // the carrier whether that attempt committed after all.
+    const abandonedAttempt =
+      active?.status === SHIPMENT_STATUS.Draft &&
+      active.providerShipmentId === null &&
+      active.connectionId === processorConnectionId;
+    if (active && !abandonedAttempt) {
       // #3340 follow-up: on a split order this "already active" row may
       // belong to a SIBLING work, not this one — see
       // `assertNotClaimedBySiblingWork`.
@@ -481,6 +492,7 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
           deliveryIntent: intent,
           paczkomatId: input.paczkomatId ?? null,
           sourceDeliveryMethodId: input.sourceDeliveryMethodId ?? null,
+          parcel: input.parcel,
           failedAt: null,
           errorMessage: null,
         })
@@ -491,6 +503,7 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
           deliveryIntent: intent,
           paczkomatId: input.paczkomatId,
           sourceDeliveryMethodId: input.sourceDeliveryMethodId ?? undefined,
+          parcel: input.parcel,
           // Work linkage (#2402). Stamped at birth on the create branch.
           fulfillmentWorkId: linkedWorkId,
         });
@@ -583,6 +596,11 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
         // Some providers issue tracking asynchronously; leave null when absent.
         trackingNumber: result.trackingNumber ?? undefined,
         labelPdfRef: result.labelPdfRef,
+        // What the label was bought as (#4337): the carrier's own service name, and
+        // the COD that actually went to it. A carrier that reports no service
+        // leaves the column null rather than guessing one.
+        serviceCode: result.serviceCode ?? null,
+        cod: cod ?? null,
       });
       // Project the order's fulfillment rollup (#1108) — best-effort, never throws.
       await this.fulfillmentProjection.recompute(input.orderId);

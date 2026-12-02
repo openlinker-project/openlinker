@@ -226,6 +226,10 @@ export class ProductsService implements IProductsService {
     return this.variantRepository.countByProductIds(productIds);
   }
 
+  async getProductIdsWithPackingSteps(productIds: readonly string[]): Promise<Set<string>> {
+    return this.productRepository.findIdsWithPackingSteps(productIds);
+  }
+
   async getStaleVariantCountsByProductIds(
     productIds: readonly string[]
   ): Promise<Map<string, number>> {

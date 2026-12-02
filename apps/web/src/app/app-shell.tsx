@@ -18,6 +18,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -39,6 +40,8 @@ import { useBackdropDismiss } from './hooks/use-backdrop-dismiss';
 import { prefersMotion } from '../shared/ui/prefers-motion';
 import { motion, useReducedMotionConfig } from 'motion/react';
 import { DashboardGlow } from './dashboard-glow';
+import { isBenchShellMounted, registerAppShell } from './shell-handover';
+import { isBenchPathname, useShellHandoverMarker } from './shell-motion';
 import { BackgroundGlowToggle } from './background-glow-toggle';
 import { Button } from '../shared/ui/button';
 import { MenuDrillIn, type MenuDrillDirection } from '../shared/ui/menu-drill-in';
@@ -88,6 +91,7 @@ export function SidebarNav({
   // being pinned to en-US. `'en'` maps to BCP 47 `'en-GB'` and `'pl'` to
   // `'pl-PL'`, so each language gets its own grouping separators.
   const numberFormatter = useNumberFormat();
+  const location = useLocation();
   const formatCount = (value: number | null): string | null =>
     value === null ? null : numberFormatter.format(value);
   const navRef = useRef<HTMLElement>(null);
@@ -172,6 +176,13 @@ export function SidebarNav({
                       <li key={item.label}>
                         <NavLink
                           to={item.to}
+                          // The bench's way back needs to know where the user
+                          // came from (#4343); no other entry carries state.
+                          state={
+                            item.to === '/bench'
+                              ? { from: `${location.pathname}${location.search}` }
+                              : undefined
+                          }
                           end={item.end}
                           onClick={onNavigate}
                           className={({ isActive }) =>
@@ -450,9 +461,11 @@ interface UserChipProps {
   email?: string | null;
   onLogout: () => void;
   username: string;
+  /** Items a page adds above "Sign out"; `close` shuts the menu (#4342). */
+  menuExtra?: (close: () => void) => ReactNode;
 }
 
-function UserChip({ email, onLogout, username }: UserChipProps): ReactElement {
+function UserChip({ email, onLogout, username, menuExtra }: UserChipProps): ReactElement {
   const copy = useMessages('app').userMenu;
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<AccountMenuView>('main');
@@ -580,6 +593,14 @@ function UserChip({ email, onLogout, username }: UserChipProps): ReactElement {
                 <AppearanceRowValue />
                 <ChevronIcon direction="right" />
               </DropdownMenuItem>
+              {menuExtra ? (
+                <>
+                  <DropdownMenuSeparator />
+                  {menuExtra(() => {
+                    setOpen(false);
+                  })}
+                </>
+              ) : null}
               <DropdownMenuSeparator />
               <DropdownMenuItem className="shell-user-chip__signout" onSelect={onLogout}>
                 <SignOutIcon />
@@ -604,6 +625,8 @@ export interface ShellTopbarProps {
    * control shaped like one that is not.
    */
   readonly onOpenMenu?: () => void;
+  /** The menu button's glyph; the bench opens a queue, not a navigation drawer, and says so with its own. */
+  readonly menuIcon?: ReactNode;
   /**
    * Renders the brand mark at the start of the bar. Only a layout with no
    * sidebar needs it: everywhere else the sidebar carries the logo.
@@ -620,6 +643,23 @@ export interface ShellTopbarProps {
    * this bar and must not reach the release center (a packer has no access).
    */
   readonly alerts?: ReactNode;
+  /**
+   * Content right after the brand, before the crumbs: a way back or a context
+   * switch (#4342). Pages pass what is theirs into named slots; they never
+   * fork the bar.
+   */
+  readonly afterBrand?: ReactNode;
+  /**
+   * Live status for the current page, right before the profile chip. The
+   * generalised form of `alerts`, which stays as an alias.
+   */
+  readonly beforeProfile?: ReactNode;
+  /** Items the page adds to the account menu, above "Sign out". */
+  readonly menuExtra?: (close: () => void) => ReactNode;
+  /** Makes the crumb group a button (the bench's way back, #4343). */
+  readonly onGroup?: () => void;
+  /** The locked bench shows the brand and nothing else, as in the mockup. */
+  readonly showCrumbs?: boolean;
   readonly onLogout: () => void;
 }
 
@@ -631,9 +671,15 @@ export interface ShellTopbarProps {
  */
 export function ShellTopbar({
   onOpenMenu,
+  menuIcon,
   showBrand = false,
   showSearch = true,
   alerts = null,
+  afterBrand = null,
+  beforeProfile = null,
+  menuExtra,
+  onGroup,
+  showCrumbs = true,
   onLogout,
 }: ShellTopbarProps): ReactElement {
   const { session } = useSession();
@@ -643,7 +689,10 @@ export function ShellTopbar({
   const crumbs = resolveCrumbFromMatches(useMatches(), copy);
 
   return (
-    <header className="shell-topbar">
+    <header
+      className="shell-topbar"
+      data-signed-out={session.status === 'authenticated' ? undefined : 'true'}
+    >
       {onOpenMenu ? (
         <button
           type="button"
@@ -651,7 +700,7 @@ export function ShellTopbar({
           aria-label={copy.shell.openMenu}
           className="shell-topbar__hamburger"
         >
-          <span aria-hidden="true">☰</span>
+          {menuIcon ?? <span aria-hidden="true">☰</span>}
         </button>
       ) : null}
 
@@ -659,8 +708,17 @@ export function ShellTopbar({
           box, instead of inside it; CSS shows this copy only there. */}
       {showBrand ? <SidebarBrand /> : <SidebarBrand className="shell-brand--wide" />}
 
+      {afterBrand}
+
+      {showCrumbs ? (
       <nav aria-label={copy.shell.breadcrumb} className="shell-crumbs">
-        <span className="shell-crumbs__group">{crumbs.group}</span>
+        {onGroup ? (
+          <button type="button" className="shell-crumbs__group shell-crumbs__link" onClick={onGroup}>
+            {crumbs.group}
+          </button>
+        ) : (
+          <span className="shell-crumbs__group">{crumbs.group}</span>
+        )}
         {crumbs.title ? (
           <>
             <span className="shell-crumbs__sep" aria-hidden="true">
@@ -670,14 +728,18 @@ export function ShellTopbar({
           </>
         ) : null}
       </nav>
+      ) : null}
 
       {showSearch ? <TopbarSearchTrigger /> : null}
 
       <div className="shell-topbar__spacer" />
 
       {alerts}
+      {beforeProfile}
 
-      {username ? <UserChip username={username} email={email} onLogout={onLogout} /> : null}
+      {username ? (
+        <UserChip username={username} email={email} onLogout={onLogout} menuExtra={menuExtra} />
+      ) : null}
     </header>
   );
 }
@@ -695,6 +757,13 @@ export function AppShell({ children }: PropsWithChildren): ReactElement {
   // shell with a "Preparing workspace" placeholder. It stays invisible for a
   // short check (`.shell--pending`), and the shell fades in once it is settled.
   const settled = isReady && !systemConfigQuery.isPending;
+  // Arriving from the pack bench is a route change, not a first load: the bar
+  // was already on screen, so the shell must not fade in (see shell-handover).
+  const [fromBench] = useState(isBenchShellMounted);
+  // Tells the bench layout it is replacing the app, so arriving there does not replay its fade.
+  useLayoutEffect(registerAppShell, []);
+  // Keeps the shell's parts named while the handover to or from /bench animates.
+  useShellHandoverMarker(isBenchPathname);
   // Initialize density at boot so <html data-density="..."> is set before
   // any .data-table renders (avoids a flash of cozy-density rows for
   // users who selected compact). useDensity is a no-op hook for the
@@ -785,7 +854,11 @@ export function AppShell({ children }: PropsWithChildren): ReactElement {
   return (
     <CommandPaletteProvider>
       {settled ? <DashboardGlow /> : null}
-      <div className={settled ? 'shell shell--app' : 'shell shell--pending'}>
+      <div
+        className={
+          settled ? `shell shell--app${fromBench ? ' shell--handover' : ''}` : 'shell shell--pending'
+        }
+      >
         <div className="shell-sidebar">
           <SidebarBrand />
           <SidebarNav ariaLabel={copy.shell.navPrimary} counts={counts} groups={groups} />

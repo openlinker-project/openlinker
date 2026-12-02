@@ -7,6 +7,7 @@
  *
  * @module apps/web/src/features/automation/components
  */
+import { AutomationMoneyWarning } from './automation-money-warning';
 import type { ReactElement } from 'react';
 import { useMessages } from '../../../shared/i18n';
 import type { AutomationActionVocabulary } from '../api/automation.types';
@@ -31,13 +32,19 @@ export function AutomationActionAvailabilityPanel({
           const reason = describeActionReason(vocabulary, action.action);
           const works = reason === null && action.availability !== 'unavailable';
           return (
-            <li key={action.action} className={works ? '' : 'is-off'}>
+            <li
+              key={action.action}
+              className={works ? '' : 'is-off'}
+              data-tour={!action.irreversible ? undefined : 'automations-money'}
+            >
               <span className="auto-acts__ic">
                 <Icon size={14} />
               </span>
               <span>
-                <b>{(messages.actions as Record<string, string>)[action.action] ?? action.action}</b>
-                {action.irreversible ? <em>{copy.spendsMoney}</em> : null}
+                <span className="auto-acts__name">
+                  <b>{(messages.actions as Record<string, string>)[action.action] ?? action.action}</b>
+                  {action.irreversible ? <AutomationMoneyWarning action={action.action} /> : null}
+                </span>
                 <small>{works ? copy.works : (reason ?? action.reason ?? '')}</small>
               </span>
               <i className={`auto-dot auto-dot--${works ? 'ok' : 'off'}`} aria-hidden="true" />

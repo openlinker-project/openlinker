@@ -43,6 +43,7 @@ import type { TourStepInput } from './tour-context';
 import type { TourAction, TourState } from './tour-reducer';
 import { bottomReserve, chooseDock, RING_PADDING, ringBoxInDocument, type TourDock } from './tour-geometry';
 import { resolveTourStop, tourItemKey, tourItemMinor } from './tour-stop';
+import { oncePerFrame } from './once-per-frame';
 import { useTourTarget } from './use-tour-target';
 
 /**
@@ -238,8 +239,6 @@ export function TourCard({ state, dispatch, onClose, onDismiss, onModalChange }:
     const card = cardRef.current;
     if (!card) return undefined;
     document.documentElement.classList.add('tour-active');
-    let frame = 0;
-    let dockFrame = 0;
     let scrolled = false;
     let dock: TourDock = 'bottom';
 
@@ -312,15 +311,11 @@ export function TourCard({ state, dispatch, onClose, onDismiss, onModalChange }:
         }
       }
     };
-    const schedule = (): void => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(place);
-    };
+    const placeTask = oncePerFrame(place);
+    const schedule = placeTask.schedule;
     // Only the card's side depends on what is on screen; it is cheap and the ring is untouched.
-    const scheduleDock = (): void => {
-      cancelAnimationFrame(dockFrame);
-      dockFrame = requestAnimationFrame(applyDock);
-    };
+    const dockTask = oncePerFrame(applyDock);
+    const scheduleDock = dockTask.schedule;
     // Hidden and un-tweened until the first measurement so the ring never flashes at the origin or a stale rect.
     ring.style.visibility = 'hidden';
     ring.style.transition = 'none';
@@ -374,8 +369,8 @@ export function TourCard({ state, dispatch, onClose, onDismiss, onModalChange }:
       document.documentElement.classList.remove('tour-active');
       document.documentElement.classList.remove('tour-chrome-target');
       document.documentElement.style.removeProperty('--tour-card-space');
-      cancelAnimationFrame(frame);
-      cancelAnimationFrame(dockFrame);
+      placeTask.cancel();
+      dockTask.cancel();
       cancelAnimationFrame(followFrame);
       setOffscreen(null);
       window.clearTimeout(settle);

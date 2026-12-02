@@ -20,7 +20,7 @@
 import { useMemo, useState, type ReactElement } from 'react';
 import { Button } from '../../../shared/ui/button';
 import { shortenId } from '../../../shared/ui/entity-label';
-import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
+import { getBcp47Locale, interpolate, useActiveLocale, useFormat, useMessages } from '../../../shared/i18n';
 import { useConnectionsQuery } from '../../connections';
 import { useOrdersQuery, type OrderRecord } from '../../orders';
 import type { AutomationDryRunResult, AutomationVerdict } from '../api/automation.types';
@@ -28,6 +28,7 @@ import { useConditionText } from '../hooks/use-condition-text';
 import { describeNonFiringReason, describeVerdict, siblingVerdicts, subjectVerdict } from '../lib/dry-run-verdict';
 import { readRuleConditions } from '../lib/automation-rule-view';
 import { describeAutomationWriteError } from '../lib/automation-write-error';
+import { useRuleDisplayName } from '../hooks/use-rule-display-name';
 import { AutoIcon } from './automation-icons';
 import { AutomationNote } from './automation-note';
 
@@ -72,8 +73,13 @@ export function AutomationDryRunPanel({
   gate,
 }: AutomationDryRunPanelProps): ReactElement {
   const messages = useMessages('automation');
+  const displayName = useRuleDisplayName();
   const copy = messages.dryRun;
   const fmt = useFormat();
+  const locale = useActiveLocale();
+  // Orders in the picker are recent, so the year adds noise: "27 lis, 13:32".
+  const shortWhen = (iso: string): string =>
+    new Intl.DateTimeFormat(getBcp47Locale(locale), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
   const conditionText = useConditionText();
   const [orderId, setOrderId] = useState('');
   const connectionsQuery = useConnectionsQuery();
@@ -143,7 +149,7 @@ export function AutomationDryRunPanel({
             <option key={order.internalOrderId} value={order.internalOrderId}>
               {interpolate(copy.orderOption, {
                 number: orderNumber(order),
-                when: fmt.dateTime(order.createdAt),
+                when: shortWhen(order.createdAt),
                 source: sourceName(order.sourceConnectionId) ?? '',
               })}
             </option>
@@ -230,7 +236,7 @@ export function AutomationDryRunPanel({
                   const tone = blocked ? 'warn' : verdict.wouldFire ? 'ok' : 'off';
                   return (
                     <li key={verdict.ruleId}>
-                      <span>{verdict.ruleName}</span>
+                      <span>{displayName(verdict.ruleName)}</span>
                       <span className={`auto-badge auto-badge--${tone}`}>
                         <i aria-hidden="true" />
                         {blocked ? copy.otherBlock : verdict.wouldFire ? copy.otherRuns : copy.otherNo}
@@ -260,7 +266,7 @@ export function AutomationDryRunPanel({
             </div>
             <div>
               <dt>{copy.factWhenLabel}</dt>
-              <dd>{result?.facts.occurredAt == null ? copy.factUnknown : fmt.dateTime(result.facts.occurredAt)}</dd>
+              <dd>{result?.facts.occurredAt == null ? copy.factUnknown : shortWhen(result.facts.occurredAt)}</dd>
             </div>
           </dl>
         </div>

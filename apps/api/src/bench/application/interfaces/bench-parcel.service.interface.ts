@@ -172,6 +172,14 @@ export interface IBenchParcelService {
    * It records a fact and gates nothing: scanning never waits on it, and it is
    * not a parcel close (ADR-071).
    */
+  /** Tick one packing step of a line (#4371). Idempotent; throws `BenchStepRefusedError` when it cannot. */
+  tickPackingStep(input: {
+    readonly workId: string;
+    readonly workLineId: string;
+    readonly stepIndex: number;
+    readonly viewerId: string;
+  }): Promise<BenchParcelView>;
+
   acknowledgeBuyerNote(
     workId: string,
     viewerId: string

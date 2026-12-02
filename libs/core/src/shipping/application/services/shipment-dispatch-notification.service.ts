@@ -197,6 +197,7 @@ export class ShipmentDispatchNotificationService
         internalOrderId,
         originConnectionId,
         event: { type: 'dispatched', trackingNumber: payload.trackingNumber, carrier: payload.carrier },
+        recordShippingNotice: true,
       });
       return { result, threw: false };
     } catch (error) {
