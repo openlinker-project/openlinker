@@ -19,3 +19,8 @@ export type { ButtonProps, ButtonTone } from './components/button/button';
 // ── Lists ──────────────────────────────────────────────────────────
 export { formatPaginatedTotal, ListPagination } from './components/list-pagination/list-pagination';
 export type { ListPaginationProps, PaginatedTotalState } from './components/list-pagination/list-pagination';
+
+// ── Hooks and shared types ─────────────────────────────────────────
+export { COPY_CONFIRM_MS, useCopy } from './hooks/use-copy';
+export type { UseCopyResult } from './hooks/use-copy';
+export type { StructuredError, StructuredErrorTranslation } from './types/structured-error';
