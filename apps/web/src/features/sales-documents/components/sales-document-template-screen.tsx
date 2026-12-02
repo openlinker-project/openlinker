@@ -29,7 +29,7 @@ import { useConnectionsQuery } from '../../connections';
 import { selectInvoicingCandidates } from '../../invoicing';
 import { selectFiscalizationCandidates } from '../../fiscalization';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Select } from '../../../shared/ui/select';
 import { LoadingState } from '../../../shared/ui/feedback-state';
 import { useSalesDocumentTemplateQuery } from '../hooks/use-sales-document-template-query';

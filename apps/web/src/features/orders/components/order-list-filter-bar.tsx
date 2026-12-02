@@ -20,7 +20,7 @@
  */
 import { useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ActiveFilterChips, type ActiveFilterChip } from '../../../shared/ui/active-filter-chips';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { FilterCheck, FilterChecks } from '../../../shared/ui/filter-check';
 import { FilterField, FilterRange } from '../../../shared/ui/filter-panel';
 import { FilterSection } from '../../../shared/ui/filter-sheet';

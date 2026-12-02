@@ -22,7 +22,7 @@ import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { ErrorState, EmptyState } from '../../shared/ui/feedback-state';
 import { StatusBadge, type StatusBadgeTone } from '../../shared/ui/status-badge';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Select } from '../../shared/ui/select';
 import { EmptyValue } from '../../shared/ui/empty-value';
 import { ReadOnlyLock } from '../../shared/ui/read-only-lock';

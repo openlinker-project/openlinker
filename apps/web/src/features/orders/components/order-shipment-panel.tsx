@@ -47,7 +47,7 @@ import { ProviderDetails } from '../../../shared/ui';
 import { toCardRole } from '../../../shared/types/card-role.types';
 import { Alert } from '../../../shared/ui/alert';
 import { LoadingState, ErrorState } from '../../../shared/ui/feedback-state';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { StatusBadge } from '../../../shared/ui/status-badge';
 
 import type { OrderRecord } from '../api/orders.types';

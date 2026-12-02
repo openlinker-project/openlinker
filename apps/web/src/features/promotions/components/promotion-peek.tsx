@@ -12,7 +12,7 @@ import { useMemo, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { formatAbsoluteDate as formatDate } from '../../../shared/format/format-date';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { SidePanel } from '../../../shared/ui/side-panel';
 import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
 import type { Connection } from '../../connections';

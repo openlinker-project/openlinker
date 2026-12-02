@@ -37,7 +37,7 @@ import {
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '../../../shared/ui/dialog';
 import { publicApiBaseUrl } from '../../../shared/config/public-api-base-url';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { CopyableId } from '../../../shared/ui/copyable-id';
 import { FormField } from '../../../shared/ui/form-field';

@@ -15,7 +15,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useConnectionsQuery } from '../../features/connections';
 import { PackingRules } from '../../features/packing-rules';
 import { useMessages } from '../../shared/i18n';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ErrorState, LoadingState } from '../../shared/ui/feedback-state';
 import { PageLayout } from '../../shared/ui/page-layout';
 import { findOmsConnections } from './oms-connection';

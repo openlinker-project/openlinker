@@ -12,7 +12,7 @@ import { useEffect, useRef, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMessages } from '../../../shared/i18n';
 import changelog from 'virtual:openlinker-changelog';
-import { ListPagination } from '../../../shared/ui/list-pagination';
+import { ListPagination } from '@openlinker/ui';
 import { StatusBadge } from '../../../shared/ui/status-badge';
 import { compareVersions, isValidVersion } from '../lib/compare-versions';
 import {

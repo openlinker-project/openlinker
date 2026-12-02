@@ -15,7 +15,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '../../../shared/ui/dialog';
 import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
 

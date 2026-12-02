@@ -47,7 +47,7 @@ import { useState, type ReactElement } from 'react';
 
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { EmptyState, ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
 import type { SourcingRule } from '../api/sourcing-rules.types';
 import { useReorderSourcingRulesMutation } from '../hooks/use-reorder-sourcing-rules-mutation';

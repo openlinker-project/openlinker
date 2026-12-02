@@ -26,7 +26,7 @@ import {
 } from '../../../shared/i18n';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';

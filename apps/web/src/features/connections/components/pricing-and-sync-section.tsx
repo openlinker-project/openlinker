@@ -67,7 +67,7 @@ import {
 } from '../../../shared/i18n';
 import { useEffect, useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Select } from '../../../shared/ui/select';
 import { Input } from '../../../shared/ui/input';
 import { SegmentedControl } from '../../../shared/ui/segmented-control';

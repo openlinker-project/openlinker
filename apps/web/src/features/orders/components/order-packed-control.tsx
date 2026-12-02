@@ -22,7 +22,7 @@
  * @module apps/web/src/features/orders/components
  */
 import type { ReactElement } from 'react';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { TimeDisplay } from '../../../shared/ui/time-display';
 import { useToast } from '../../../shared/ui/toast-provider';

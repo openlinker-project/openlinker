@@ -35,7 +35,7 @@ import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useDemoMode } from '../../system';
 import { useAdaptersQuery } from '../../adapters';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
 import type { Connection, ConnectionStatus, OrderStartStatus } from '../api/connections.types';
 import { ORDER_SYNC_START_DEFAULT_MODES } from '../lib/order-sync-start';

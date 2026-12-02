@@ -15,7 +15,7 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { interpolate, renderRich, useFormat, useMessages, usePlural } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { TimeDisplay } from '../../../shared/ui/time-display';
 import type { StockView, StockViewVariant } from '../api/inventory.types';
 import { useConnectionNames } from '../hooks/use-connection-names';

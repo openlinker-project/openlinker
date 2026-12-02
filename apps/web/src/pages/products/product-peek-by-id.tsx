@@ -18,7 +18,7 @@ import { useCallback, useState, type ReactElement } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMessages } from '../../shared/i18n';
 import { describeApiError } from '../../shared/api/describe-api-error';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback-state';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { useDemoMode } from '../../features/system';

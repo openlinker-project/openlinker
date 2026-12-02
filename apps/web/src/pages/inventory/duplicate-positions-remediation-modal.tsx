@@ -19,7 +19,7 @@ import {
   DialogTitle,
 } from '../../shared/ui/dialog';
 import { renderRich, useMessages, usePlural } from '../../shared/i18n';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Textarea } from '../../shared/ui/textarea';
 import { Alert } from '../../shared/ui/alert';
 import {

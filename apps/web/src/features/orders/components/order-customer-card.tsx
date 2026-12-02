@@ -16,7 +16,7 @@
 import { Link } from 'react-router-dom';
 import type { ReactElement } from 'react';
 import { useFormat, useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { TimeDisplay } from '../../../shared/ui/time-display';
 import { useCustomerQuery } from '../../customers';
 import { useOrdersQuery } from '../hooks/use-orders-query';

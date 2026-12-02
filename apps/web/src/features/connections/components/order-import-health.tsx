@@ -14,7 +14,7 @@
 import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { SidePanel } from '../../../shared/ui/side-panel';
 import { useCountUp } from '../hooks/use-count-up';
 import type { OrderImportStatus } from '../api/connections.types';

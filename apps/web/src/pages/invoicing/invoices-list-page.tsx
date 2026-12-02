@@ -42,7 +42,7 @@ import { Alert } from '../../shared/ui/alert';
 import { Chip } from '../../shared/ui/chip';
 import { BulkActionBar } from '../../shared/ui/bulk-action-bar';
 import { ConfirmDialog } from '../../shared/ui/confirm-dialog';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Input } from '../../shared/ui/input';
 import { Select } from '../../shared/ui/select';
 import { TimeDisplay } from '../../shared/ui/time-display';

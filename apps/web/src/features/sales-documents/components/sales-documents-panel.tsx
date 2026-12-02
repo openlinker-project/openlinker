@@ -24,7 +24,7 @@ import { useState, type ChangeEvent, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../../shared/ui/alert';
 import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Select } from '../../../shared/ui/select';
 import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
 import type { ConnectionStatus } from '../../connections';

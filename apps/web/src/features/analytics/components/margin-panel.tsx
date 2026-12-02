@@ -15,7 +15,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { describeApiError } from '../../../shared/api/describe-api-error';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { EmptyValue } from '../../../shared/ui/empty-value';
 import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
 import { interpolate, renderRich, useFormat, useMessages, usePlural } from '../../../shared/i18n';

@@ -37,7 +37,7 @@ import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
 import { PageLayout } from '../../../shared/ui/page-layout';
 import { SetupStepper } from '../../../shared/ui/setup-stepper';
 import { WizardLayout } from '../../../shared/ui/wizard-layout';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import type { Connection } from '../../connections';
 import { useWhoDecidesStatusQuery } from '../../fulfillment-authority';
 import type { InventoryLocation } from '../../inventory';

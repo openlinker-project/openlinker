@@ -9,7 +9,7 @@
  * @module apps/web/src/features/automation/components
  */
 import { useRef, type ReactElement } from 'react';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../../shared/ui/dialog';
 import { AutoIcon } from './automation-icons';
 

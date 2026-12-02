@@ -31,7 +31,7 @@
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { SidePanel } from '../../../shared/ui/side-panel';
 import { useConnectionsQuery, type Connection } from '../../connections';
 import { interpolate, usePlural, useMessages } from '../../../shared/i18n';

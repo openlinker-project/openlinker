@@ -20,7 +20,7 @@
 import { useState, type ReactElement } from 'react';
 
 import { getMessages, interpolate, renderRich, useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { TimeDisplay } from '../../../shared/ui/time-display';
 import type { FailureCode } from '../api/invoicing.types';

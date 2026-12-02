@@ -37,7 +37,7 @@ import { useSearchParams } from 'react-router-dom';
 import { PageLayout } from '../../shared/ui/page-layout';
 import { KpiCard } from '../../shared/ui/kpi-card';
 import { Alert } from '../../shared/ui/alert';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Input } from '../../shared/ui/input';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';

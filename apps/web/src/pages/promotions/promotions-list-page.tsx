@@ -13,7 +13,7 @@ import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMessages } from '../../shared/i18n';
 import { Alert } from '../../shared/ui/alert';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ConfirmDialog } from '../../shared/ui/confirm-dialog';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { ErrorState } from '../../shared/ui/feedback-state';

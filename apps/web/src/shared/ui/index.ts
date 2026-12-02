@@ -30,8 +30,8 @@ export type { QueryErrorStateCopy, QueryErrorStateProps } from './query-error-st
 export { StructuredErrorList } from './structured-error-list';
 
 // ── Controls ───────────────────────────────────────────────────────
-export { Button } from './button';
-export type { ButtonProps, ButtonTone } from './button';
+export { Button } from '@openlinker/ui';
+export type { ButtonProps, ButtonTone } from '@openlinker/ui';
 export { BareIconButton } from './bare-icon-button';
 export type { BareIconButtonProps, BareIconButtonSize } from './bare-icon-button';
 export { Input } from './input';
@@ -95,8 +95,8 @@ export { Tooltip } from './tooltip';
 export { DataTable } from './data-table';
 export type { DataTableColumn, DataTableCardView, DataTableHideBreakpoint } from './data-table';
 export { KeyValueList } from './key-value-list';
-export { ListPagination } from './list-pagination';
-export type { ListPaginationProps } from './list-pagination';
+export { ListPagination } from '@openlinker/ui';
+export type { ListPaginationProps } from '@openlinker/ui';
 export { RawPayloadPanel } from './raw-payload-panel';
 export { TimeDisplay } from './time-display';
 export { MetricCard } from './metric-card';

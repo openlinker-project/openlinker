@@ -31,7 +31,7 @@ import {
 import { PageLayout } from '../../shared/ui/page-layout';
 import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
 import { LoadingState, ErrorState, EmptyState } from '../../shared/ui/feedback-state';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Chip } from '../../shared/ui/chip';
 import { SearchableSelect } from '../../shared/ui/searchable-select';
 import { StatusBadge } from '../../shared/ui/status-badge';

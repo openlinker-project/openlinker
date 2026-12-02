@@ -10,7 +10,7 @@ import { ArchiveConnectionButton } from './archive-connection-button';
 import { RestoreConnectionButton } from './restore-connection-button';
 import { usePlatform } from '../../../shared/plugins';
 import { TriggerSyncDialog } from '../../sync-jobs';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { Alert } from '../../../shared/ui/alert';
 import { useToast } from '../../../shared/ui/toast-provider';

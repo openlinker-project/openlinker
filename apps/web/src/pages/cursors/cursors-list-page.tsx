@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactElement } from 're
 import { Link, useSearchParams } from 'react-router-dom';
 import { describeApiError } from '../../shared/api/describe-api-error';
 import { PageLayout } from '../../shared/ui/page-layout';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Input } from '../../shared/ui/input';
 import { Select } from '../../shared/ui/select';
 import { SegmentedControl } from '../../shared/ui/segmented-control';

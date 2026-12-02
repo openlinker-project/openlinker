@@ -18,7 +18,7 @@
  */
 import { useId, useState, type FormEvent, type ReactElement } from 'react';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { EmptyState, LoadingState } from '../../../shared/ui/feedback-state';
 import { StatusBadge } from '../../../shared/ui/status-badge';

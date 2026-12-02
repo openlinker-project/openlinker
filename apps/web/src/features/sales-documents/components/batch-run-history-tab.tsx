@@ -11,7 +11,7 @@
  */
 import { useState, type ReactElement } from 'react';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { EmptyState, ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
 import { MetricCard } from '../../../shared/ui/metric-card';
 import { StatusBadge } from '../../../shared/ui/status-badge';

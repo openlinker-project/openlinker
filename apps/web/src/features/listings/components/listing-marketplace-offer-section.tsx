@@ -16,7 +16,7 @@
 import type { ReactElement } from 'react';
 import { useFormat, useMessages } from '../../../shared/i18n';
 import { RichTextView } from '../../../shared/ui';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
 import { KeyValueList } from '../../../shared/ui/key-value-list';
 import { ProductThumbnail } from '../../../shared/ui/product-thumbnail';

@@ -37,7 +37,7 @@ import type { Connection } from '../../features/connections/api/connections.type
 import { LoadingState, ErrorState, EmptyState } from '../../shared/ui/feedback-state';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../shared/ui/dialog';
 import { Alert } from '../../shared/ui/alert';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Chip } from '../../shared/ui/chip';
 import { Input } from '../../shared/ui/input';
 import { SegmentedControl } from '../../shared/ui/segmented-control';

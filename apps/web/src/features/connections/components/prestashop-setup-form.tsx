@@ -39,7 +39,7 @@ import { CAPABILITY_HELP } from '../lib/capability-metadata';
 import { useAdaptersQuery } from '../../adapters';
 import { Alert } from '../../../shared/ui/alert';
 import { BackLink } from '../../../shared/ui/back-link';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
 import { FormField } from '../../../shared/ui/form-field';
 import { Input } from '../../../shared/ui/input';

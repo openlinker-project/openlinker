@@ -21,7 +21,7 @@ import { Alert } from '../../shared/ui/alert';
 import { CollapsibleList } from '../../shared/ui/overflow-list';
 import { StockAtRiskCallout } from '../../features/orders/components/stock-at-risk-callout';
 import { LoadingState, ErrorState } from '../../shared/ui/feedback-state';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Tabs, TabsContent } from '../../shared/ui/tabs';
 import { OrderNextStepCard } from '../../features/orders/components/order-next-step-card';
 import { deriveOrderIssues } from '../../features/orders/lib/order-next-step';

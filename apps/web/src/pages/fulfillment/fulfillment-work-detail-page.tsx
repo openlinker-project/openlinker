@@ -74,7 +74,7 @@ import { isAccessDeniedError } from '../../shared/api/access-denied-error';
 import { ApiError } from '../../shared/api/api-error';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { AccessGate } from '../../shared/ui/access-gate';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { DetailSection } from '../../shared/ui/detail-section';
 import { shortenId } from '../../shared/ui/entity-label';
 import { EmptyState, ErrorState } from '../../shared/ui/feedback-state';

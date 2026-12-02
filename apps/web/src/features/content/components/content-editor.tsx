@@ -20,7 +20,7 @@ import { StatusBadge } from '../../../shared/ui/status-badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../shared/ui/tabs';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useMediaQuery } from '../../../shared/ui/use-media-query';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { extractPlatformErrors } from '../lib/extract-platform-errors';
 import { usePlatforms } from '../../../shared/plugins';
 import { captureDemoEvent } from '../../demo';

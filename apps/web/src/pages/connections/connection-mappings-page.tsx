@@ -22,7 +22,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { PageLayout } from '../../shared/ui/page-layout';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../shared/ui/tabs';
 import { Alert } from '../../shared/ui/alert';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ConfirmDialog } from '../../shared/ui/confirm-dialog';
 import { MappingPanel, type MappingRow } from '../../features/mappings/components/MappingPanel';
 import { FulfillmentRoutingSection } from '../../features/mappings/components/fulfillment-routing-section';

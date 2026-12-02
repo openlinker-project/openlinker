@@ -21,14 +21,13 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageLayout } from '../../shared/ui/page-layout';
 import { Alert } from '../../shared/ui/alert';
-import { Button } from '../../shared/ui/button';
+import { Button, ListPagination } from '@openlinker/ui';
 import { BulkActionBar } from '../../shared/ui/bulk-action-bar';
 import { CheckboxCell } from '../../shared/ui/checkbox-cell';
 import { Input } from '../../shared/ui/input';
 import { Select } from '../../shared/ui/select';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback-state';
-import { ListPagination } from '../../shared/ui/list-pagination';
 import { ReadOnlyLock } from '../../shared/ui/read-only-lock';
 import { Tabs, TabsList, TabsTrigger } from '../../shared/ui/tabs';
 import {

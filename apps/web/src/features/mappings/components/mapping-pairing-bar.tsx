@@ -15,7 +15,7 @@
 
 import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Select } from '../../../shared/ui/select';
 import { usePlatforms } from '../../../shared/plugins';
 import type { Connection } from '../../connections';

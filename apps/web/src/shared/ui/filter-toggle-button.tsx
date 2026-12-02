@@ -11,7 +11,7 @@
  * @module shared/ui
  */
 import { forwardRef, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react';
-import { Button } from './button';
+import { Button } from '@openlinker/ui';
 import { FILTER_COPY } from './filter.copy';
 
 export interface FilterToggleButtonProps

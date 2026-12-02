@@ -9,8 +9,7 @@ import { render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { ListPagination } from './list-pagination';
-import { formatPaginatedTotal } from '../hooks/use-paginated-total';
+import { formatPaginatedTotal, ListPagination } from './list-pagination';
 
 function renderPagination(overrides: Partial<ComponentProps<typeof ListPagination>> = {}): {
   onOffsetChange: ReturnType<typeof vi.fn>;

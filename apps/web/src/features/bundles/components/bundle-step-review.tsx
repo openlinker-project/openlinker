@@ -12,7 +12,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { formatPlural, interpolate, useFormat, useLocale, useMessages } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ReadbackSentence } from '../../../shared/ui/readback-sentence';
 import { useConnectionsQuery } from '../../connections';
 import { displayConnectionName } from '../../../shared/lib/display-connection-name';

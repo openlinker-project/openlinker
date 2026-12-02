@@ -32,7 +32,7 @@ import {
   DialogTrigger,
 } from '../../../shared/ui/dialog';
 import { Input } from '../../../shared/ui/input';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Alert } from '../../../shared/ui/alert';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useMediaQuery } from '../../../shared/ui/use-media-query';

@@ -10,7 +10,7 @@
  */
 import { useId, useState, type ReactElement } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import {
   DropdownMenu,
   DropdownMenuContent,

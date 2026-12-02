@@ -29,7 +29,7 @@
 import { useState, type ReactElement } from 'react';
 
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { StatusBadge } from '../../../shared/ui/status-badge';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
 import { ConnectionEntityLabel } from '../../connections';

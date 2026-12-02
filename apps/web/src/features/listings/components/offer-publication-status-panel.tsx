@@ -25,7 +25,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactElement, ReactNode } from 'react';
 import { useApiClient } from '../../../app/api/api-client-provider';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { useMessages } from '../../../shared/i18n';
 import { DataTable, type DataTableColumn } from '../../../shared/ui/data-table';
 import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';

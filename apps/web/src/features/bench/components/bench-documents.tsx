@@ -58,7 +58,7 @@ import { useSession } from '../../../shared/auth/use-session';
 import { usePlatform, usePlatforms } from '../../../shared/plugins';
 import { benchChipChannel } from '../lib/bench-chip-channel';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { PlatformChip } from '../../../shared/ui';
 import { isOfficeRole, toCardRole } from '../../../shared/types/card-role.types';

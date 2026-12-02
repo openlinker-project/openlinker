@@ -13,7 +13,7 @@
  */
 import type { ReactElement } from 'react';
 
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '../../../shared/ui/dialog';
 import { useOmsOnboardingCopy } from '../hooks/use-oms-onboarding-copy';
 

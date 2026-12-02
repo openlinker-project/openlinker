@@ -26,7 +26,7 @@
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 
-import { Button } from './button';
+import { Button } from '@openlinker/ui';
 import {
   buildRichTextExtensions,
   byteLength,

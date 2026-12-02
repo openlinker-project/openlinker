@@ -14,7 +14,7 @@
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { SidePanel } from '../../../shared/ui/side-panel';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { StatusBadge } from '../../../shared/ui/status-badge';
 import type { ChannelQuantityPush, InventoryMovementRow } from '../api/inventory-movements.types';
 import { useMovementPushesQuery } from '../hooks/use-movement-pushes-query';

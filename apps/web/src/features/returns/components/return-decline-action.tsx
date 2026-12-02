@@ -40,7 +40,7 @@
 import { createPortal } from 'react-dom';
 import { useState, type FormEvent, type ReactElement } from 'react';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import {
   Dialog,
   DialogContent,

@@ -1,45 +1,4 @@
-/*
- * OpenLinker — Frontend design tokens + base styles
- *
- * FE-002 refactor · Phase 1 (#237).
- * See `docs/frontend-ui-style-guide.md` for the canonical tokens, type scale,
- * spacing scale, and responsive policy.
- *
- * ── Responsive breakpoints ───────────────────────────────────────────────
- *  Mobile-first. Desktop styles nest inside min-width queries.
- *
- *   Default                → mobile  ≤ 767 px
- *   @media (min-width: 768px)  → tablet 768–1023 px
- *   @media (min-width: 1024px) → desktop ≥ 1024 px
- *
- *  CSS cannot put breakpoints in custom properties (media queries don't
- *  read `var()`), so these values are pinned. Every new media query in
- *  the codebase must use the exact numbers above.
- *
- * ── Token naming (FE-002 canonical vs pre-refactor aliases) ──────────────
- *  The style-guide canonical names are introduced alongside pre-refactor
- *  names. **Canonical names are true aliases** — they point at the same
- *  hex value as the existing pre-refactor token, so swapping `var(--a)`
- *  for `var(--b)` during Phase 3 never changes a pixel.
- *
- *  Survives the refactor (canonical, FE-002): --bg-surface-muted,
- *   --bg-surface-hover, --text-inverse, --border-focus,
- *   --status-*-strong, --accent-primary-border (rgba form).
- *
- *  Removed at end of Phase 3 (pre-refactor, sunset): --bg-muted,
- *   --text-on-primary, --status-*-fg.
- *
- *  Net-new tokens with no pre-refactor equivalent: --font-sans,
- *   --font-mono, --status-conflict-strong.
- *
- * ── Fonts ────────────────────────────────────────────────────────────────
- *  IBM Plex Sans + IBM Plex Mono are self-hosted woff2 files under
- *  `apps/web/public/fonts/` with SIL OFL `LICENSE.txt` alongside.
- *  Subsets: `latin` + `latin-ext` (ranges from @fontsource `unicode.json`).
- *  The hot-path weights (sans 400, sans 600, mono 400) are preloaded from
- *  `apps/web/index.html` to eliminate FOUT on first paint.
- *  No external CDN at runtime.
- */
+/* Self-hosted IBM Plex faces. The design tokens, breakpoints and type scale live in @openlinker/ui's tokens.css. */
 
 /* IBM Plex Sans — latin */
 @font-face {

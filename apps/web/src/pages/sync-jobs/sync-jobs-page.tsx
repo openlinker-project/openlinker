@@ -8,7 +8,7 @@ import { useTableSort } from '../../shared/ui/use-table-sort';
 import { SortField } from '../../shared/ui/sort-field';
 import { ErrorState, EmptyState } from '../../shared/ui/feedback-state';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Select } from '../../shared/ui/select';
 import { SearchableSelect } from '../../shared/ui/searchable-select';
 import { TimeDisplay } from '../../shared/ui/time-display';

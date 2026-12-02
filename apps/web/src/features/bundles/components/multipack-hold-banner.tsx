@@ -14,7 +14,7 @@ import { Link } from 'react-router-dom';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { formatPlural, interpolate, useLocale, useMessages } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { useDemoMode } from '../../system';
 import { useConfirmMultipackMutation } from '../hooks/use-confirm-multipack-mutation';
 

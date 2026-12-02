@@ -16,7 +16,7 @@ import type { ReactElement } from 'react';
 
 import { useConnectionsQuery } from '../../features/connections';
 import { OmsOnboarding, useOmsOnboardingCopy } from '../../features/oms-onboarding';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ErrorState, LoadingState } from '../../shared/ui/feedback-state';
 import { PageLayout } from '../../shared/ui/page-layout';
 import { findOmsConnections, OMS_PLATFORM_TYPE } from './oms-connection';

@@ -10,7 +10,7 @@
 import type { ReactElement } from 'react';
 import { interpolate } from '../../../shared/i18n/interpolate';
 import { useMessages } from '../../../shared/i18n/use-messages';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { useMediaQuery } from '../../../shared/ui/use-media-query';
 import type { ViewChangeKind } from '../lib/saved-view.types';
 

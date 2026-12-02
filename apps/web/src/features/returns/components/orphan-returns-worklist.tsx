@@ -63,7 +63,7 @@
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useReturnsQuery } from '../hooks/use-returns-query';

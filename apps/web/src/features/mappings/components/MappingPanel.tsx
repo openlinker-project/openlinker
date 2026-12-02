@@ -11,7 +11,7 @@
 import { useClientList } from '../../../shared/hooks/use-client-list';
 import { ClientListNoMatches, ClientListPager, ClientListSearch } from '../../../shared/ui/client-list-controls';
 import { useState, useEffect, useMemo, useRef, type ReactElement, type ReactNode } from 'react';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Combobox, type ComboboxOption, type ComboboxValue } from '../../../shared/ui/combobox';
 import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
 import type { MappingOption } from '../api/mappings.types';

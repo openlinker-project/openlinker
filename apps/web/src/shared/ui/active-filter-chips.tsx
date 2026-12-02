@@ -14,7 +14,7 @@
  */
 import { useEffect, useRef, type ReactElement, type ReactNode } from 'react';
 import { BareIconButton } from './bare-icon-button';
-import { Button } from './button';
+import { Button } from '@openlinker/ui';
 import { FILTER_COPY } from './filter.copy';
 
 export interface ActiveFilterChip {

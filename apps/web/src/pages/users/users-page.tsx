@@ -18,7 +18,7 @@ import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { EmptyState } from '../../shared/ui/feedback-state';
 import { QueryErrorState } from '../../shared/ui/query-error-state';
 import { StatusBadge, type StatusBadgeTone } from '../../shared/ui/status-badge';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Alert } from '../../shared/ui/alert';
 import { ConfirmDialog } from '../../shared/ui/confirm-dialog';
 import { ReadOnlyLock } from '../../shared/ui/read-only-lock';

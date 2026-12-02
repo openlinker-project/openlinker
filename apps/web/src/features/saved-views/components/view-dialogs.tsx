@@ -11,7 +11,7 @@ import { useId, useState, type FormEvent, type ReactElement } from 'react';
 import { interpolate } from '../../../shared/i18n/interpolate';
 import { useMessages } from '../../../shared/i18n/use-messages';
 import { usePlural } from '../../../shared/i18n/use-plural';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import {
   Dialog,

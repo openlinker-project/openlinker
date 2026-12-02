@@ -111,7 +111,7 @@
  */
 import type { ReactElement } from 'react';
 import { describeApiError } from '../../../shared/api/describe-api-error';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { EmptyValue } from '../../../shared/ui/empty-value';
 import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
 import { formatAmount } from '../../../shared/format/format-amount';

@@ -10,7 +10,7 @@
 import { useState, type ReactElement } from 'react';
 import { useMessages } from '../i18n/use-messages';
 import { interpolate } from '../i18n/interpolate';
-import { Button } from './button';
+import { Button } from '@openlinker/ui';
 import { Popover, PopoverContent, PopoverTrigger } from './popover';
 
 export type SortMenuDir = 'asc' | 'desc';

@@ -17,7 +17,7 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { usePermission } from '../../../shared/auth/use-permission';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useGiftAttentionQuery, useSkipGiftAttentionMutation } from '../hooks/use-gifts';

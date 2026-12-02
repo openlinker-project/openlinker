@@ -35,7 +35,7 @@
  * @module apps/web/src/features/price-changes/components
  */
 import type { ReactElement } from 'react';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { useBulkBatchQuery, TERMINAL_BULK_BATCH_STATUSES } from '../../listings';
 import type { PriceChangeItem } from '../api/price-changes.types';
 import { interpolate, useMessages } from '../../../shared/i18n';

@@ -21,7 +21,7 @@ import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode
 import { AnalyticsKpiCard, type AnalyticsKpiDelta } from '../../features/analytics';
 import { interpolate, useFormat, useLocale, useMessages, type Messages } from '../../shared/i18n';
 import type { ResolvedCopy } from '../../shared/i18n/copy.types';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { CommandPaletteTrigger } from '../../shared/ui/command-palette';
 import { DataTable } from '../../shared/ui/data-table';
 import { PageLayout } from '../../shared/ui/page-layout';

@@ -26,7 +26,7 @@ import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { useSession } from '../../../shared/auth/use-session';
 import { formatPlural, interpolate, useFormat, useLocale, useMessages } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { DURATION_PANEL, EASE_OUT, SNAPPY_SPRING } from '../../../shared/ui/motion-presets';
 import { SaveButton, useSaveButtonState } from '../../../shared/ui/save-button';
 import { SetupStepper } from '../../../shared/ui/setup-stepper';

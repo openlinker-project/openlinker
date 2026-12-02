@@ -13,7 +13,7 @@
  */
 import { useState, type ReactElement } from 'react';
 
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '../../../shared/ui/dialog';
 import { useShippingRouteCopy } from '../hooks/use-shipping-route-copy';

@@ -27,12 +27,30 @@
  * @see shared/hooks/use-paginated-total for the data half
  */
 import { forwardRef, type ComponentPropsWithoutRef } from 'react';
-import { Button } from './button';
-import { formatPaginatedTotal, type PaginatedTotalState } from '../hooks/use-paginated-total';
-import { useMessages } from '../i18n/use-messages';
-import { interpolate } from '../i18n/interpolate';
-import { renderRich } from '../i18n/render-rich';
-import { useFormat } from '../i18n/use-format';
+import { Button } from '../button/button';
+import { interpolate } from '../../labels/interpolate';
+import { renderRich } from '../../labels/render-rich';
+import { useUiFormat, useUiLabels, type UiLabelGroup } from '../../labels/ui-labels';
+
+/**
+ * Where the second-stage total is (see `usePaginatedTotal` in the admin app):
+ * `known` once it landed, `settling`/`pending` while it is on its way, `idle`
+ * before it was asked for and `unavailable` when asking failed.
+ */
+export type PaginatedTotalState = 'known' | 'settling' | 'pending' | 'idle' | 'unavailable';
+
+/**
+ * The total as the pager prints it: the exact number once known, else the
+ * rows already reached with a `+`, else a dash. Never `0` as a stand-in.
+ */
+export function formatPaginatedTotal(
+  total: number | null,
+  atLeast: number | null,
+  formatNumber: (value: number) => string = (value): string => new Intl.NumberFormat('en').format(value),
+): string {
+  if (total !== null) return formatNumber(total);
+  return atLeast !== null ? `${formatNumber(atLeast)}+` : '—';
+}
 
 export interface ListPaginationProps extends ComponentPropsWithoutRef<'nav'> {
   /** Zero-based index of the first row on this page. */
@@ -74,6 +92,8 @@ export interface ListPaginationProps extends ComponentPropsWithoutRef<'nav'> {
   rowsArePlaceholder?: boolean;
   /** `quiet` renders secondary, compact buttons for a pager inside a panel (default keeps the primary pair). */
   variant?: 'default' | 'quiet';
+  /** Overrides for single labels on this instance; the rest come from `UiLabelsProvider`. */
+  labels?: Partial<UiLabelGroup<'pagination'>>;
 }
 
 export const ListPagination = forwardRef<HTMLElement, ListPaginationProps>(function ListPagination(
@@ -87,6 +107,7 @@ export const ListPagination = forwardRef<HTMLElement, ListPaginationProps>(funct
     onOffsetChange,
     rowsArePlaceholder = false,
     variant = 'default',
+    labels,
     className,
     ...rest
   },
@@ -155,18 +176,18 @@ export const ListPagination = forwardRef<HTMLElement, ListPaginationProps>(funct
     total !== null && rowsArePlaceholder ? Math.min(offset + rowCount, total) : offset + rowCount;
 
   const totalUnavailable = totalState === 'unavailable';
-  const copy = useMessages('ui').pagination;
-  const { number } = useFormat();
+  const copy = useUiLabels('pagination', labels);
+  const { number } = useUiFormat();
 
   const totalNode =
     total !== null ? (
-      <span className="tabular">{formatPaginatedTotal(total, offset + rowCount)}</span>
+      <span className="tabular">{formatPaginatedTotal(total, offset + rowCount, number)}</span>
     ) : (
       <span
         className="tabular pagination__total-pending"
         title={totalUnavailable ? copy.totalFailed : copy.counting}
       >
-        {formatPaginatedTotal(total, offset + rowCount)}
+        {formatPaginatedTotal(total, offset + rowCount, number)}
         {showTotalLoader ? <span className="pagination__counting-dot" aria-hidden="true" /> : null}
       </span>
     );

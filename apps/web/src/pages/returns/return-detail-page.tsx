@@ -32,7 +32,7 @@
 import { useState, type ReactElement } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { PageLayout } from '../../shared/ui/page-layout';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback-state';
 import { KeyValueList, type KeyValueItem } from '../../shared/ui/key-value-list';
 import { StatusBadge } from '../../shared/ui/status-badge';

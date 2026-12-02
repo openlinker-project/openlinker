@@ -13,7 +13,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
 import { FormField } from '../../../shared/ui/form-field';
 import { Input } from '../../../shared/ui/input';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Alert } from '../../../shared/ui/alert';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { exceedsDescriptionCap } from '../../../shared/ui';

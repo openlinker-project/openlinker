@@ -14,7 +14,7 @@ import { describeApiError } from '../../shared/api/describe-api-error';
 import { useSession } from '../../shared/auth/use-session';
 import { useMessages } from '../../shared/i18n';
 import { Alert } from '../../shared/ui/alert';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ErrorState, LoadingState } from '../../shared/ui/feedback-state';
 import { PageLayout } from '../../shared/ui/page-layout';
 import { SettingsPageFrame } from '../../shared/ui/settings-page-frame';

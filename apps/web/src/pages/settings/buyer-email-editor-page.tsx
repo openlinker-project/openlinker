@@ -26,7 +26,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { describeApiError } from '../../shared/api/describe-api-error';
 import { SettingsPageFrame } from '../../shared/ui/settings-page-frame';
 import { Alert } from '../../shared/ui/alert';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { FormField } from '../../shared/ui/form-field';
 import { Input } from '../../shared/ui/input';
 import { Textarea } from '../../shared/ui/textarea';

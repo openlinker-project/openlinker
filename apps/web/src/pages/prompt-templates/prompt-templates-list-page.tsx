@@ -14,7 +14,7 @@ import { useMemo, useState, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useSession } from '../../shared/auth/use-session';
 import { getMessages, interpolate, useFormat, useMessages } from '../../shared/i18n';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { PageLayout } from '../../shared/ui/page-layout';
 import {
   DataTable,

@@ -19,7 +19,7 @@ import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import type { ApiError } from '../../../shared/api/api-error';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Input } from '../../../shared/ui/input';
 import { useDemoMode } from '../../system';
 import { useSkuConflict } from '../hooks/use-sku-conflict';

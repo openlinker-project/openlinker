@@ -14,7 +14,7 @@ import { Link } from 'react-router-dom';
 
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { useOmsOnboardingCopy } from '../hooks/use-oms-onboarding-copy';
 import {
   SETUP_REVIEW_ONLY,

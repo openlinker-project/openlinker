@@ -16,7 +16,7 @@
  */
 import { useCallback, useEffect, useMemo, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { interpolate } from '../../../shared/i18n';
 import { useKsefMessages } from '../messages';

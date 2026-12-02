@@ -17,7 +17,7 @@
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AccessGate } from '../../shared/ui/access-gate';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { SegmentedControl } from '../../shared/ui/segmented-control';
 import { useDemoMode } from '../../features/system/hooks/use-demo-mode';
 import { useWriteAccess } from '../../shared/auth/use-permission';

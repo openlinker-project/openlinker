@@ -27,7 +27,7 @@ import type { ReactElement } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { PageLayout } from '../../shared/ui/page-layout';
 import { Alert } from '../../shared/ui/alert';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ErrorState, EmptyState } from '../../shared/ui/feedback-state';
 import { TimeDisplay } from '../../shared/ui/time-display';
 import { KeyValueList, type KeyValueItem } from '../../shared/ui/key-value-list';

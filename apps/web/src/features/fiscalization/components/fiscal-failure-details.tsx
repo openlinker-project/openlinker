@@ -17,7 +17,7 @@
  * @module features/fiscalization/components
  */
 import { useState, type ReactElement } from 'react';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { CopyableId } from '../../../shared/ui/copyable-id';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import type { FiscalProviderFailureDetails } from '../api/fiscalization.types';

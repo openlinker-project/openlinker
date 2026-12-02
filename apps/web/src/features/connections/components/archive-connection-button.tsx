@@ -28,7 +28,7 @@ import { Link } from 'react-router-dom';
 import type { Connection } from '../api/connections.types';
 import { useArchiveConnectionMutation } from '../hooks/use-archive-connection-mutation';
 import { readCatalogReferrers } from '../lib/archive-connection-refusal';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { Alert } from '../../../shared/ui/alert';
 import { FormField } from '../../../shared/ui/form-field';

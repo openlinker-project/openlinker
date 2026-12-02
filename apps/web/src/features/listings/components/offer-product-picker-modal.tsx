@@ -61,7 +61,7 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import {
   Dialog,

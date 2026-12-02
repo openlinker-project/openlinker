@@ -17,7 +17,7 @@
 import { useState, type ReactElement } from 'react';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
 import {

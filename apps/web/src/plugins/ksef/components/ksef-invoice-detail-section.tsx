@@ -38,7 +38,7 @@ import {
 import type { RegulatoryStatus } from '../../../features/invoicing';
 import { KsefFa3View } from './ksef-fa3-view';
 import { getKsefRegulatoryStatusLabels } from '../lib/ksef-regulatory-status-labels';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { CopyableId } from '../../../shared/ui/copyable-id';
 import {
   Dialog,

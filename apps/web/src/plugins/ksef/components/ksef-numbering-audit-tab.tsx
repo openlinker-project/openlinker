@@ -20,7 +20,7 @@ import {
   type SeriesAuditEntry,
 } from '../../../features/invoicing';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { EmptyState, ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
 import { Select } from '../../../shared/ui/select';
 import { StatusBadge } from '../../../shared/ui/status-badge';

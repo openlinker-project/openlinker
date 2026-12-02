@@ -26,7 +26,7 @@ import { animate } from 'motion/react';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useReleaseCenterAccess } from '../hooks/use-release-center-access';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../shared/ui/tooltip';
 import { ProgressSegment } from '../components/progress-segment';

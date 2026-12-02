@@ -49,7 +49,7 @@ import { useMemo, useState, type FormEvent, type ReactElement } from 'react';
 import { Alert } from '../../../shared/ui/alert';
 import { isUnmappedApiError } from '../../../shared/api/api-error';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import {
   Dialog,
   DialogContent,

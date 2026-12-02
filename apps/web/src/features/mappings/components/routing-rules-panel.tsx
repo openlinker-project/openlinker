@@ -14,7 +14,7 @@
 import { useClientList } from '../../../shared/hooks/use-client-list';
 import { ClientListNoMatches, ClientListSearch } from '../../../shared/ui/client-list-controls';
 import { useCallback, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { DataTable, type DataTableColumn, type DataTableCardView } from '../../../shared/ui/data-table';
 import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
 import { Select } from '../../../shared/ui/select';

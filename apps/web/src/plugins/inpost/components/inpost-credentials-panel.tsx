@@ -17,7 +17,7 @@ import { useState, type FormEvent, type ReactElement } from 'react';
 import type { Connection } from '../../../features/connections';
 import { useUpdateConnectionCredentialsMutation } from '../../../features/connections';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { FormField } from '../../../shared/ui/form-field';
 import { Input } from '../../../shared/ui/input';
 import { useToast } from '../../../shared/ui/toast-provider';

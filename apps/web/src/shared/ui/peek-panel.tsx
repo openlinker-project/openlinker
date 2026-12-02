@@ -11,7 +11,7 @@
 import { useEffect, type ReactElement, type ReactNode } from 'react';
 import { interpolate } from '../i18n/interpolate';
 import { useMessages } from '../i18n/use-messages';
-import { Button } from './button';
+import { Button } from '@openlinker/ui';
 import { SidePanel } from './side-panel';
 
 export interface PeekPanelProps {

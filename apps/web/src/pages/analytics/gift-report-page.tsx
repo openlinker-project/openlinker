@@ -28,7 +28,7 @@ import {
 } from '../../features/gift-report';
 import { useConnectionsQuery } from '../../features/connections';
 import { interpolate, useActiveLocale, useMessages, getBcp47Locale } from '../../shared/i18n';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback-state';
 import { GuideButton, PageGuide } from '../../shared/ui/guide-drawer';
 import { PageLayout } from '../../shared/ui/page-layout';

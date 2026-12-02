@@ -17,7 +17,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { useDebouncedValue } from '../../../shared/hooks/use-debounced-value';
 import { formatPlural, interpolate, useLocale, useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Input } from '../../../shared/ui/input';
 import { toBundleChoice, variantLabel, type BundleProductChoice } from '../lib/bundle-choice';
 import { highlightMatch } from '../lib/highlight-match';

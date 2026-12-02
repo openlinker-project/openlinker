@@ -23,7 +23,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../../../shared/ui/dropdown-menu';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import {
   Dialog,
   DialogContent,

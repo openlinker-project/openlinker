@@ -29,7 +29,7 @@ import { useForm, type SubmitHandler } from 'react-hook-form';
 import { z } from 'zod/v4';
 
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
 import { FormField } from '../../../shared/ui/form-field';
 import { Input } from '../../../shared/ui/input';

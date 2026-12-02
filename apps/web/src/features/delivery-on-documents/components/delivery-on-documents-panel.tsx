@@ -20,7 +20,7 @@ import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useToast } from '../../../shared/ui/toast-provider';

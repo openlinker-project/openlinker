@@ -11,7 +11,7 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { SidePanel } from '../../../shared/ui/side-panel';
 import { StatusBadge } from '../../../shared/ui/status-badge';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Alert } from '../../../shared/ui/alert';
 import { CopyableId } from '../../../shared/ui/copyable-id';
 import { useToast } from '../../../shared/ui/toast-provider';

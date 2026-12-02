@@ -4,7 +4,7 @@ import type { AdapterSummary } from '../../features/adapters/api/adapters.types'
 import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
 import { ErrorState, LoadingState, EmptyState } from '../../shared/ui/feedback-state';
 import { StatusBadge } from '../../shared/ui/status-badge';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { PageLayout } from '../../shared/ui/page-layout';
 import { bucketCount, captureDemoEvent } from '../../features/demo';
 import { useMessages, type Messages, type ResolvedCopy } from '../../shared/i18n';

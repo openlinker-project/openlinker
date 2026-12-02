@@ -33,7 +33,7 @@
 import type { ReactElement } from 'react';
 
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import {
   DropdownMenu,
   DropdownMenuContent,

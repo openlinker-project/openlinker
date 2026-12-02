@@ -43,7 +43,7 @@ import { DashboardGlow } from './dashboard-glow';
 import { isBenchShellMounted, registerAppShell } from './shell-handover';
 import { isBenchPathname, useShellHandoverMarker } from './shell-motion';
 import { BackgroundGlowToggle } from './background-glow-toggle';
-import { Button } from '../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { MenuDrillIn, type MenuDrillDirection } from '../shared/ui/menu-drill-in';
 import { useTheme } from '../shared/theme/use-theme';
 import { LanguageMenuList, restoreFocusAfterLanguageChange } from '../features/language';

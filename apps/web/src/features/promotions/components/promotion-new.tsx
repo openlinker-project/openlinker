@@ -15,7 +15,7 @@ import { useRef, useState, type ReactElement } from 'react';
 import { flushSync } from 'react-dom';
 import { useMessages } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { PageLayout } from '../../../shared/ui/page-layout';
 import { SaveButton, useSaveButtonState } from '../../../shared/ui/save-button';
 import { StickyActionBar } from '../../../shared/ui/sticky-action-bar';

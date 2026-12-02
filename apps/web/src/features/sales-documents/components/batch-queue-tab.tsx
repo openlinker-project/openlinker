@@ -12,7 +12,7 @@
 import { useMemo, useState, type ReactElement } from 'react';
 import { interpolate, useFormat } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Chip, type ChipTone } from '../../../shared/ui/chip';
 import { EmptyState } from '../../../shared/ui/feedback-state';
 import { StatusBadge } from '../../../shared/ui/status-badge';

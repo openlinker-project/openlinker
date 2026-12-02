@@ -18,7 +18,7 @@ import { useForm } from 'react-hook-form';
 
 import { renderRich, useMessages, type Messages, type ResolvedCopy } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import {
   Dialog,
   DialogClose,

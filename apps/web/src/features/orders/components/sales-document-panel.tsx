@@ -91,7 +91,7 @@ import { formatDateTimeThisYear } from '../../../shared/format/format-date';
 import { useActiveLocale } from '../../../shared/i18n/use-locale';
 import { printBlob } from '../../../shared/lib/print-blob';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Select } from '../../../shared/ui/select';
 import { KeyValueList, type KeyValueItem } from '../../../shared/ui/key-value-list';
 import { ApiError } from '../../../shared/api/api-error';

@@ -35,7 +35,7 @@
 import type { ReactElement } from 'react';
 
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { useDemoMode } from '../../system';

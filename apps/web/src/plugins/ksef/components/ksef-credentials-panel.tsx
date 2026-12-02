@@ -18,7 +18,7 @@ import type { Connection } from '../../../features/connections';
 import { useUpdateConnectionCredentialsMutation } from '../../../features/connections';
 import { KSEF_AUTH_TYPE_VALUES } from './ksef-setup.schema';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { FormField } from '../../../shared/ui/form-field';
 import { Input } from '../../../shared/ui/input';
 import { Select } from '../../../shared/ui/select';

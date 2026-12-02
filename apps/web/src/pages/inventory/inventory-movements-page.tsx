@@ -17,13 +17,12 @@ import { AccessGate } from '../../shared/ui/access-gate';
 import { PageLayout } from '../../shared/ui/page-layout';
 import { AccessDeniedState, ErrorState } from '../../shared/ui/feedback-state';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
-import { Button } from '../../shared/ui/button';
+import { Button, ListPagination } from '@openlinker/ui';
 import { getMessages, interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
 import { Input } from '../../shared/ui/input';
 import { Select } from '../../shared/ui/select';
 import { SegmentedControl } from '../../shared/ui/segmented-control';
 import { SidePanel } from '../../shared/ui/side-panel';
-import { ListPagination } from '../../shared/ui/list-pagination';
 import { useDebouncedValue } from '../../shared/hooks/use-debounced-value';
 import { useConnectionsQuery } from '../../features/connections';
 import {

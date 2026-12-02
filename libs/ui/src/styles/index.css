@@ -1,0 +1,7 @@
+/*
+ * @openlinker/ui - every stylesheet the package ships, in cascade order.
+ * A host imports this once (`@import '@openlinker/ui/styles.css'`), or
+ * `tokens.css` alone when it only wants the design tokens.
+ */
+@import './tokens.css';
+@import './base.css';

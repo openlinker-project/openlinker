@@ -24,7 +24,7 @@
  * @module apps/web/src/features/orders/components
  */
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../shared/ui/popover';
 import { useMediaQuery } from '../../../shared/ui/use-media-query';
 import {

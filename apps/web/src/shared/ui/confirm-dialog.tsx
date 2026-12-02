@@ -1,5 +1,5 @@
 import { useRef, type ReactElement, type ReactNode } from 'react';
-import { Button } from './button';
+import { Button } from '@openlinker/ui';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from './dialog';
 import { useMessages } from '../i18n/use-messages';
 

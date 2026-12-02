@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { BulkActionBar } from './bulk-action-bar';
-import { Button } from './button';
+import { Button } from '@openlinker/ui';
 
 describe('BulkActionBar', () => {
   it('renders count and actions when count > 0', () => {

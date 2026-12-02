@@ -18,7 +18,7 @@ import {
   StructuredErrorList,
   type StructuredError,
 } from '../../../shared/ui/structured-error-list';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { DesktopOnlyBanner } from '../../../shared/ui/desktop-only-banner';
 import { StatusBadge } from '../../../shared/ui/status-badge';
 import { RichTextEditor } from '../../../shared/ui/rich-text-editor';

@@ -13,7 +13,7 @@ import type { ReactElement, RefObject } from 'react';
 
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ProductThumbnail } from '../../../shared/ui/product-thumbnail';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../shared/ui/tooltip';
 import type { PublishDestination, PublishDestinationKind } from '../lib/publish-destinations';

@@ -22,7 +22,7 @@ import { Link } from 'react-router-dom';
 
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import type { Connection } from '../../connections';
 import { SalesDocumentsPanel, deriveSalesDocumentRows } from '../../sales-documents';
 import { useOmsOnboardingCopy } from '../hooks/use-oms-onboarding-copy';

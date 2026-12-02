@@ -16,7 +16,7 @@ import type { ReactElement } from 'react';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { useAnalyticsCsvExport } from '../hooks/use-analytics-csv-export';
 import type { AnalyticsCsvExportRequest } from '../api/analytics-export.types';
 

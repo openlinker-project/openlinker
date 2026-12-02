@@ -61,7 +61,7 @@
  * @module apps/web/src/features/sales-documents/components
  */
 import { useMemo, useState, type ReactElement } from 'react';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Combobox, type ComboboxOption } from '../../../shared/ui/combobox';
 import { localizedCountries } from '../../../shared/format/format-country';
 import { useLocale, useMessages } from '../../../shared/i18n';

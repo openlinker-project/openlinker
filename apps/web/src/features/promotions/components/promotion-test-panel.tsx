@@ -15,7 +15,7 @@ import { useApiClient } from '../../../app/api/api-client-provider';
 import { useDebouncedValue } from '../../../shared/hooks/use-debounced-value';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Input } from '../../../shared/ui/input';
 import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
 import type { CustomerProjection } from '../../customers';

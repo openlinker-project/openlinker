@@ -13,7 +13,7 @@ import { interpolate, renderRich, useFormat, useMessages } from '../../../shared
 import { RichTextView } from '../../../shared/ui';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import {
   Dialog,
   DialogClose,

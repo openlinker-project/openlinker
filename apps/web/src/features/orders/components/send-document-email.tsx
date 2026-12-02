@@ -28,7 +28,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useIsAdmin } from '../../../shared/auth/use-permission';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { FilterCheck } from '../../../shared/ui/filter-check';
 import { Input } from '../../../shared/ui/input';
 import { SegmentedControl } from '../../../shared/ui/segmented-control';

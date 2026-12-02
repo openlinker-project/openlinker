@@ -52,7 +52,7 @@
  */
 import { useMemo, useState, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ActiveFilterChips, type ActiveFilterChip } from '../../../shared/ui/active-filter-chips';
 import { FilterDropdown, FilterGroup } from '../../../shared/ui/filter-dropdown';
 import { ErrorState, EmptyState } from '../../../shared/ui/feedback-state';

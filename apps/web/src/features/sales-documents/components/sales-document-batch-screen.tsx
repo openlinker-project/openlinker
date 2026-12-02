@@ -18,7 +18,7 @@ import { Link } from 'react-router-dom';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { interpolate, renderRich, useFormat, useMessages } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
 import { KeyValueList } from '../../../shared/ui/key-value-list';
 import { StatusBadge } from '../../../shared/ui/status-badge';

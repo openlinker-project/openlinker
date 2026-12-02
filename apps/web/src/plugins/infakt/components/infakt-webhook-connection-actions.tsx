@@ -16,7 +16,7 @@ import {
   activationLabel as infaktWebhookActivationLabel,
   signatureLabel as infaktWebhookSignatureLabel,
 } from './infakt-webhook-config';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { StatusBadge } from '../../../shared/ui/status-badge';
 import { interpolate } from '../../../shared/i18n';
 import { useInfaktMessages } from '../messages';

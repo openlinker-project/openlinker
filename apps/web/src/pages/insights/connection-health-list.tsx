@@ -21,7 +21,7 @@ import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/
 import { usePlatforms } from '../../shared/plugins';
 import { DataTable, type DataTableColumn, type DataTableSort } from '../../shared/ui/data-table';
 import { Input } from '../../shared/ui/input';
-import { ListPagination } from '../../shared/ui/list-pagination';
+import { ListPagination } from '@openlinker/ui';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { StatusTabs, type StatusTab } from '../../shared/ui/status-tabs';
 import { renderRich, useFormat, useMessages, usePlural } from '../../shared/i18n';

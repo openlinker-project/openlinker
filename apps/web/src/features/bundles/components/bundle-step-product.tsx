@@ -17,7 +17,7 @@ import { Link } from 'react-router-dom';
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { DescribedSelect, type DescribedSelectOption } from '../../../shared/ui/described-select';
 import { HelpHint } from '../../../shared/ui/help-hint';
 import { Input } from '../../../shared/ui/input';

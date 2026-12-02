@@ -18,7 +18,7 @@ import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 
 import { Link } from 'react-router-dom';
 
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { CheckboxCell } from '../../../shared/ui/checkbox-cell';
 import { DetailSection } from '../../../shared/ui/detail-section';
 import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';

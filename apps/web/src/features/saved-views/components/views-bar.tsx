@@ -11,7 +11,7 @@
 import { Fragment, useState, type ReactElement } from 'react';
 import { interpolate } from '../../../shared/i18n/interpolate';
 import { useMessages } from '../../../shared/i18n/use-messages';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../shared/ui/popover';
 import type { ListView, ViewScope } from '../lib/saved-view.types';
 import { ViewIcon } from './view-icons';

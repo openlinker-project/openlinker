@@ -35,7 +35,7 @@ import {
 } from './woocommerce-setup.schema';
 import { Alert } from '../../../shared/ui/alert';
 import { BackLink } from '../../../shared/ui/back-link';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { OrderSyncStartField } from './order-sync-start-field';
 import {
   ORDER_SYNC_START_DEFAULT_MODES,

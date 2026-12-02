@@ -26,7 +26,7 @@ import { PageLayout } from '../../shared/ui/page-layout';
 import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
 import { ErrorState, EmptyState } from '../../shared/ui/feedback-state';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { PeekArrow } from '../../shared/ui/capped-badges';
 import { shortenId } from '../../shared/ui/entity-label';
 import { TimeDisplay } from '../../shared/ui/time-display';

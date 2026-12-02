@@ -15,7 +15,7 @@ import {
 } from '../../features/login-page-settings';
 import { useActiveLocale, useMessages } from '../../shared/i18n';
 import { AccessGate } from '../../shared/ui/access-gate';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { AccessDeniedState, ErrorState, LoadingState } from '../../shared/ui/feedback-state';
 import { SettingsPageFrame } from '../../shared/ui/settings-page-frame';
 

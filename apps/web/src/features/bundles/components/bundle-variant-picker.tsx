@@ -30,7 +30,7 @@ import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { useDebouncedValue } from '../../../shared/hooks/use-debounced-value';
 import { formatPlural, interpolate, useFormat, useLocale, useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Input } from '../../../shared/ui/input';
 import { VariantThumbnail, type Product, type ProductVariant } from '../../products';
 import { toBundleChoice, type BundleProductChoice } from '../lib/bundle-choice';

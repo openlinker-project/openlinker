@@ -21,7 +21,7 @@ import { interpolate, useMessages } from '../../../shared/i18n';
 import { usePermission } from '../../../shared/auth/use-permission';
 import { Select } from '../../../shared/ui/select';
 import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { TimeDisplay } from '../../../shared/ui/time-display';
 import { useInventoryQuery } from '../hooks/use-inventory-query';
 import { useInventoryMovementsQuery } from '../hooks/use-inventory-movements-query';

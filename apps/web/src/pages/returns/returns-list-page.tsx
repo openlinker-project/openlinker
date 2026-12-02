@@ -35,7 +35,7 @@ import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { KeyValueList } from '../../shared/ui/key-value-list';
 import { EmptyState, ErrorState } from '../../shared/ui/feedback-state';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Chip } from '../../shared/ui/chip';
 import { ReadOnlyLock } from '../../shared/ui/read-only-lock';
 import { Select } from '../../shared/ui/select';

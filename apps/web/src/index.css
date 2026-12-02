@@ -4,11 +4,10 @@
  * Only imports, in cascade order: a later file wins over an earlier one at
  * equal specificity, so the order below is part of how the app looks.
  * Design tokens, breakpoints and the type scale are documented at the top of
- * styles/app/01-fonts.css; see also docs/frontend-ui-style-guide.md.
+ * @openlinker/ui's tokens.css; see also docs/frontend-ui-style-guide.md.
  */
 @import './styles/app/01-fonts.css';
-@import './styles/app/02-tokens.css';
-@import './styles/app/03-base.css';
+@import '@openlinker/ui/styles.css';
 @import './styles/app/04-buttons-primary-is-signal.css';
 @import './styles/app/05-environment-badge-version-hover.css';
 @import './styles/app/06-content-entrance-small-repeatable.css';

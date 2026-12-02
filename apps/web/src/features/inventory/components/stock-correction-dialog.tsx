@@ -25,7 +25,7 @@ import { useForm } from 'react-hook-form';
 import { ApiError } from '../../../shared/api/api-error';
 import { interpolate, useFormat, useMessages, type Formatters } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import {
   Dialog,
   DialogClose,

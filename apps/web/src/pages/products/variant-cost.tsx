@@ -21,7 +21,7 @@ import { z } from 'zod';
 import type { ProductVariant, VariantCost } from '../../features/products/api/products.types';
 import { useVariantCostsQuery } from '../../features/products/hooks/use-variant-costs-query';
 import { useSetVariantCostMutation } from '../../features/products/hooks/use-set-variant-cost-mutation';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Input } from '../../shared/ui/input';
 import { Select } from '../../shared/ui/select';
 import { StatusBadge } from '../../shared/ui/status-badge';

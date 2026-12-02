@@ -19,7 +19,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, messagesIn, useMessages } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '../../../shared/ui/dialog';
 import { FormField } from '../../../shared/ui/form-field';
 import { Input } from '../../../shared/ui/input';

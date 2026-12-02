@@ -24,7 +24,7 @@ import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { useShopPublishWizard } from '../../../app/plugin-bindings/use-shop-publish-wizard';
 import { interpolate, renderRich, useMessages } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../../shared/ui/dialog';
 import { EmptyState } from '../../../shared/ui/feedback-state';
 import { FormField } from '../../../shared/ui/form-field';

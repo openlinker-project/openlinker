@@ -13,7 +13,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import type { ChangelogEntry } from '../../../build-time/changelog-parser';
 import { useMessages, usePlural, interpolate } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import {
   Dialog,
   DialogClose,

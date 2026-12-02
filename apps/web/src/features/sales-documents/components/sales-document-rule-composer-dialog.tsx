@@ -62,7 +62,7 @@
  */
 import { useState, type ReactElement } from 'react';
 import { Dialog, DialogContent, DialogTitle } from '../../../shared/ui/dialog';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { Select } from '../../../shared/ui/select';
 import { Input } from '../../../shared/ui/input';
 import { Alert } from '../../../shared/ui/alert';

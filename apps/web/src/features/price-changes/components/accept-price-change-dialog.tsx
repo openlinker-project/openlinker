@@ -31,7 +31,7 @@
  */
 import { useState, type ReactElement } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '../../../shared/ui/dialog';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { formatAmount } from '../../../shared/format/format-amount';
 import { useIsAdmin } from '../../../shared/auth/use-permission';
 import type { PriceChangeItem } from '../api/price-changes.types';
