@@ -15945,7 +15945,9 @@ a.kpi-card:focus-visible {
 .filter-sections .filter-section__body { display: flex; flex-direction: column; gap: var(--space-3); }
 
 /* Fixed column widths: switching a tab, a filter or a page never resizes a
-   column. Widths come from each column's `width`. */
+   column. Widths come from each column's `width`. Below 1120px the table
+   scrolls under its sticky first and last columns rather than squeezing
+   seven columns until every cell clips. */
 .list-table--fixed .data-table { width: 100%; table-layout: fixed; min-width: 1120px; }
 .list-table--fixed .data-table td { overflow-wrap: anywhere; }
 .orders-sortbtn--active {
@@ -15967,6 +15969,10 @@ a.kpi-card:focus-visible {
 .list-table--fixed .orders-items-line,
 .list-table--fixed .orders-status-reason { max-width: 100%; }
 .list-table--fixed .orders-status-reason { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A badge longer than its column ends in an ellipsis instead of being cut
+   mid-letter by the cell's clip ("PO TERI"). */
+.list-table--fixed .data-table td :is(.status-badge, .order-destination-routing-badge) { max-width: 100%; min-width: 0; }
+.list-table--fixed .data-table td .status-badge > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .list-table--fixed thead th { vertical-align: bottom; }
 .list-table--fixed .orders-sortstack--right .orders-sortbtn { min-width: 0; }
 .list-table--fixed .orders-cell-stack--end { min-width: 0; }
@@ -44296,8 +44302,8 @@ button.followers-count:focus-visible {
 .sv-summary__chip { display: inline-flex; align-items: center; height: 1.125rem; padding: 0 0.5rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-pill); background: var(--bg-surface-muted); color: var(--text-secondary); font-size: 0.6875rem; font-weight: 500; }
 
 /* ---- sortable headers: quiet by default, accent text + growing underline when active ---- */
-.sort-stack { display: inline-flex; flex-direction: column; gap: 4px; align-items: flex-start; }
-.sort-stack--end { align-items: flex-end; }
+.sort-stack { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; max-width: 100%; }
+.sort-stack--end { justify-content: flex-end; }
 .sort-field,
 .sort-field:hover,
 .sort-field:active {
