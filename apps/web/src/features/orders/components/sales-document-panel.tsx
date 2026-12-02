@@ -63,8 +63,8 @@
  *
  * @module apps/web/src/features/orders/components
  */
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Dialog, DialogContent, DialogTitle } from '../../../shared/ui/dialog';
 
 import { useConnectionsQuery } from '../../connections';
@@ -93,14 +93,24 @@ import { ApiError } from '../../../shared/api/api-error';
 import { usePlatform } from '../../../shared/plugins';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { SendDocumentEmail } from './send-document-email';
+import { SalesDocumentCardActions } from './sales-document-card-actions';
+import { toOrderSalesDocumentCardInput } from '../lib/to-sales-document-card-input';
 import { useWriteAccess, useIsAdmin } from '../../../shared/auth/use-permission';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { formatTaxRate } from '../../../shared/format/format-tax-rate';
 import { useDemoMode } from '../../system';
 import { TimeDisplay } from '../../../shared/ui/time-display';
 import { DocumentHeadline } from '../../../shared/ui/document-headline';
-import { DocumentLifecycle } from '../../../shared/ui/document-lifecycle';
-import { resolveSalesDocumentReasonCopy } from '../../sales-documents';
+import {
+  resolveSalesDocumentCardState,
+  resolveSalesDocumentReasonCopy,
+  SalesDocumentCard,
+  type SalesDocumentCardActionId,
+  type SalesDocumentCardInput,
+} from '../../sales-documents';
+import { useSession } from '../../../shared/auth/use-session';
+import { toCardRole } from '../../../shared/types/card-role.types';
+import { PlatformChip, ProviderDetails } from '../../../shared/ui';
 import { resolveInvoiceHeadline, resolveFiscalHeadline } from '../lib/sales-document-headline';
 import { describeMatchedSalesDocumentRule } from '../lib/describe-matched-sales-document-rule';
 import { resolveAfterIssueAttentionCopy } from '../lib/after-issue-attention';
@@ -122,7 +132,6 @@ import {
   selectInvoicingCandidates,
   selectReauthInvoicingConnections,
   InvoiceConnectionLock,
-  InvoiceUnconfirmedNotice,
   RegulatoryStatusBadge,
   DocumentTypeSelect,
   DOCUMENT_TYPE_LABEL_FALLBACK,
@@ -132,7 +141,6 @@ import {
   resolveMissingTaxRateScope,
   splitShippingAcrossRates,
   minorUnitExponentFor,
-  resolveInvoiceLifecycleSteps,
   useResendToAuthorityMutation,
   type InvoiceRecord,
   type SalesDocumentBlockCopyKind,
@@ -273,28 +281,23 @@ function buildFiscalFieldItems(
   return { summary, details };
 }
 
-function DocumentFieldList({
+/** The collapsed technical details of a document, below the card. */
+function DocumentDetails({
   items,
   copy,
 }: {
-  items: DocumentFieldItems;
+  items: KeyValueItem[];
   copy: PanelCopy;
-}): ReactElement {
+}): ReactElement | null {
+  if (items.length === 0) return null;
   return (
-    <>
-      <KeyValueList items={items.summary} />
-      {items.details.length > 0 ? (
-        <details
-          className="sales-document-panel__routing-disclosure sales-document-panel__technical-details"
-          data-testid="sales-document-technical-details"
-        >
-          <summary>
-            {interpolate(copy.panel.technicalDetails, { count: items.details.length })}
-          </summary>
-          <KeyValueList items={items.details} />
-        </details>
-      ) : null}
-    </>
+    <details
+      className="sales-document-panel__routing-disclosure sales-document-panel__technical-details"
+      data-testid="sales-document-technical-details"
+    >
+      <summary>{interpolate(copy.panel.technicalDetails, { count: items.length })}</summary>
+      <KeyValueList items={items} />
+    </details>
   );
 }
 
@@ -306,6 +309,10 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
   const { showToast } = useToast();
   const connectionsQuery = useConnectionsQuery();
   const demoMode = useDemoMode();
+  const navigate = useNavigate();
+  const documentCardCopy = useMessages('sales-documents').documentCard.panel.callout;
+  // The empty state's manual-override disclosure, opened by the card's "Issue by hand".
+  const [manualOpen, setManualOpen] = useState(false);
   // #2561 — both write paths are admin-only server-side (`@Roles('admin')`);
   // the manual "pick either kind" override is gated on the same fact so a
   // non-admin session never sees a control that would 403. `useIsAdmin()` is
@@ -386,6 +393,15 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
         </p>
       </details>
     ) : null;
+  const whyText =
+    matchedRule !== null
+      ? describeMatchedSalesDocumentRule(
+          matchedRule,
+          matchedRuleConnectionName,
+          ordersCopy.matchedSalesDocumentRule,
+        )
+      : null;
+  const cardRole = toCardRole(useSession().session.user?.role);
   const invoicingConnections = selectInvoicingCandidates(allConnections);
   const reauthConnections = selectReauthInvoicingConnections(allConnections);
   const fiscalCandidates = selectFiscalizationCandidates(allConnections);
@@ -396,6 +412,10 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
   // Newest record only — mirrors the pre-#2160 `OrderReceiptPanel` (a record on
   // a second connection is unusual but not this surface's concern to reconcile).
   const fiscalRecord = fiscalRecords[0] ?? null;
+  const fiscalConnection = allConnections.find((c) => c.id === fiscalRecord?.connectionId) ?? null;
+  const fiscalPlatform = usePlatform(fiscalConnection?.platformType);
+  const ReceiptDetailsSection = fiscalPlatform?.receiptDetailsSection ?? null;
+  const shipmentUiMessages = useMessages('shipments');
 
   // ── Where the registration has got to (#2526) ──
   // Scoped to the connection the record is on, or - before any record exists -
@@ -448,6 +468,20 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
       setContendedAt(null);
     }
   }, [contendedAt, fiscalWorkOutstanding, progressUpdatedAt]);
+
+  // ── Invoicing connection resolution (verbatim from the pre-#2160 panel) ──
+  // Resolved BEFORE the early returns below: `usePlatform` is a hook, and a hook
+  // that only runs once the connections have loaded changes the hook order
+  // between the loading render and the loaded one.
+  const lock = invoice ? resolveIssuingConnection(invoice, allConnections) : null;
+  const issuableConnection = invoice
+    ? null
+    : resolveIssuableConnection(invoicingConnections, pickedConnectionId);
+  const invoicingConnection = lock ? lock.connection : issuableConnection;
+  const platform = usePlatform(invoicingConnection?.platformType);
+  const InvoiceDetailSection = platform?.invoiceDetailSection ?? null;
+  const InvoiceCorrectionFlow = platform?.invoiceCorrectionFlow ?? null;
+  const InvoiceIssueOptions = platform?.invoiceIssueOptions ?? null;
 
   // Loading skeleton while connections settle, sized to match the loaded
   // panel's header + one body row so the section never changes height when
@@ -502,17 +536,6 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
       contended ||
       fiscalProgress === 'stalled');
   const showEmptyState = !showInvoiceSlot && !showFiscalSlot;
-
-  // ── Invoicing connection resolution (verbatim from the pre-#2160 panel) ──
-  const lock = invoice ? resolveIssuingConnection(invoice, allConnections) : null;
-  const issuableConnection = invoice
-    ? null
-    : resolveIssuableConnection(invoicingConnections, pickedConnectionId);
-  const invoicingConnection = lock ? lock.connection : issuableConnection;
-  const platform = usePlatform(invoicingConnection?.platformType);
-  const InvoiceDetailSection = platform?.invoiceDetailSection ?? null;
-  const InvoiceCorrectionFlow = platform?.invoiceCorrectionFlow ?? null;
-  const InvoiceIssueOptions = platform?.invoiceIssueOptions ?? null;
 
   const showConnectionPicker = !invoice && invoicingConnections.length > 1;
   const requiresConnectionPick = showConnectionPicker && issuableConnection === null;
@@ -842,6 +865,244 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
         )
       : { state: copy.headlineNone, tone: 'idle' as const, identity: null };
 
+  // ── The one document card, and what each of its actions runs ──
+  // WHICH actions the card offers is the resolver's decision; this block only
+  // supplies the flows that live in this panel and leaves out any it cannot run
+  // right now (a read-only session, a refused gate), so nothing is drawn that
+  // would fail.
+  const invoiceCanWrite = invoiceWrite.visible && !invoiceWrite.demoReadOnly;
+  const focusEmailControl = (): void => {
+    const control = document
+      .getElementById('sales-document-email')
+      ?.querySelector<HTMLElement>('button');
+    control?.scrollIntoView?.({ block: 'center' });
+    control?.focus();
+  };
+
+  const handleResendKsef = (): void => {
+    if (!invoice || resendMutation.isPending) return;
+    announce(copy.invoice.clearance.resending);
+    resendMutation.mutate(invoice.id, {
+      onSuccess: () => {
+        announce(copy.invoice.clearance.resent);
+        showToast({
+          tone: 'success',
+          title: copy.invoice.clearance.resentTitle,
+          description: copy.invoice.clearance.resent,
+        });
+        void invoiceQuery.refetch();
+      },
+      onError: (error) => {
+        // A 501 is structural, not transient: the connection's provider never
+        // implements `RegulatoryResubmitter` (only inFakt does), so this document
+        // can never be re-sent. Say so on a visible surface, not only in the live
+        // region, or a sighted operator keeps retrying a refusal nobody told them.
+        if (error instanceof ApiError && error.status === 501) {
+          const message = copy.invoice.clearance.resendUnsupported;
+          announce(message);
+          showToast({
+            tone: 'error',
+            title: copy.invoice.clearance.resendUnsupportedTitle,
+            description: message,
+          });
+          return;
+        }
+        const message = copy.invoice.clearance.resendFailed;
+        announce(message);
+        showToast({
+          tone: 'error',
+          title: copy.invoice.clearance.resendFailedTitle,
+          description: message,
+        });
+      },
+    });
+  };
+
+  const invoiceHandlers: Partial<Record<SalesDocumentCardActionId, () => void>> = {};
+  if (invoice !== null) {
+    if (invoiceCanWrite) {
+      if (canRetryInvoice(invoice) && invoicingConnection) {
+        invoiceHandlers.retry = (): void => {
+          if (!issueMutation.isPending) handleIssue();
+        };
+      }
+      if (switchCandidates.length > 0) {
+        invoiceHandlers.issueElsewhere = (): void => setSwitchTargetId(switchCandidates[0].id);
+      }
+      if (invoice.regulatoryStatus === 'rejected') invoiceHandlers.resendKsef = handleResendKsef;
+      if (InvoiceCorrectionFlow && invoicingConnection && !(lock?.isStale ?? false)) {
+        invoiceHandlers.issueCorrection = (): void => setCorrectionOpen(true);
+      }
+      // An invoice in doubt has no provider lookup on main: the action tells the
+      // operator how to check, exactly as the notice it replaces did.
+      invoiceHandlers.checkProvider = (): void =>
+        showToast({
+          tone: 'info',
+          title: copy.invoice.inDoubt.checkTitle,
+          description: copy.invoice.inDoubt.checkBody,
+        });
+    }
+    invoiceHandlers.email = focusEmailControl;
+    invoiceHandlers.emailAgain = focusEmailControl;
+    if (isAdmin) {
+      invoiceHandlers.openConnection = (): void => void navigate(`/connections/${invoice.connectionId}/edit`);
+    }
+  }
+
+  const fiscalCanWrite = (isAdmin || demoMode) && !fiscalDemoReadOnly;
+  const fiscalHandlers: Partial<Record<SalesDocumentCardActionId, () => void>> = {};
+  if (fiscalRecord !== null) {
+    if (fiscalCanWrite && canRetryFiscalReceipt(fiscalRecord)) {
+      fiscalHandlers.retry = (): void => {
+        if (!registerMutation.isPending) handleRegister(fiscalRecord.connectionId);
+      };
+    }
+    if (fiscalCanWrite) {
+      fiscalHandlers.checkProvider = (): void => {
+        if (!reconcileMutation.isPending) handleReconcile();
+      };
+    }
+    if (isAdmin) {
+      fiscalHandlers.openConnection = (): void => void navigate(`/connections/${fiscalRecord.connectionId}/edit`);
+    }
+  }
+
+  const emptyHandlers: Partial<Record<SalesDocumentCardActionId, () => void>> = {};
+  if (showEmptyState) {
+    if (canIssueInvoiceManually && issueRefusal === null && invoicingConnection) {
+      emptyHandlers.issueNow = (): void => {
+        if (!issueMutation.isPending && !invoiceWrite.demoReadOnly) handleIssue();
+      };
+      emptyHandlers.issueAgain = emptyHandlers.issueNow;
+    } else if (canRegisterReceiptManually && !missingRateReason && defaultFiscalConnectionId) {
+      emptyHandlers.issueNow = (): void => {
+        if (!registerMutation.isPending && !fiscalDemoReadOnly) {
+          handleRegister(defaultFiscalConnectionId);
+        }
+      };
+    }
+    if (canIssueInvoiceManually || canRegisterReceiptManually) {
+      emptyHandlers.issueByHand = (): void => setManualOpen(true);
+    }
+    if (missingRateScope === 'lines') {
+      emptyHandlers.openProduct = (): void => void navigate('/products?taxRateState=missing');
+    }
+    if (isAdmin) {
+      emptyHandlers.setUpChoice = (): void => void navigate('/settings/sales-documents');
+    }
+  }
+
+  // A receipt being registered with no record yet (queued, running, or held by a
+  // peer) still has a state to show: the card says it is going to the till.
+  const receiptInFlight =
+    showFiscalSlot &&
+    (contended ||
+      fiscalWorkOutstanding ||
+      (fiscalProgress === undefined &&
+        fiscalSettled &&
+        (fiscalDisplayStatus === 'pending' || fiscalDisplayStatus === 'registering')));
+
+  const renderDocumentCard = (args: {
+    input: SalesDocumentCardInput;
+    connection: { platformType: string; name: string } | null;
+    providerName: string | null;
+    handlers: Partial<Record<SalesDocumentCardActionId, () => void>>;
+    invoiceId: string | null;
+    platformType: string | null;
+    showActions: boolean;
+    numberNode?: ReactNode;
+    issuedAtText?: string | null;
+    calloutBody?: ReactNode;
+    details?: ReactNode;
+  }): ReactElement => (
+    <SalesDocumentCard
+      variant="panel"
+      input={args.input}
+      connection={
+        args.connection ? (
+          <PlatformChip platform={args.connection.platformType} name={args.connection.name} />
+        ) : null
+      }
+      providerName={args.providerName}
+      whyText={whyText}
+      numberNode={args.numberNode}
+      issuedAtText={args.issuedAtText ?? null}
+      calloutBody={args.calloutBody}
+      actions={
+        args.showActions ? (
+          <SalesDocumentCardActions
+            state={resolveSalesDocumentCardState(args.input)}
+            invoiceId={args.invoiceId}
+            platformType={args.platformType}
+            handlers={args.handlers}
+          />
+        ) : null
+      }
+      details={args.details}
+    />
+  );
+
+  // The provider's own words, for the failed / in-doubt callouts.
+  const invoiceCalloutBody: ReactNode = ((): ReactNode => {
+    if (invoice === null) return undefined;
+    if (invoiceDisplayStatus === 'failed') {
+      if (isConnectionSettingFailureCode(invoice.failureCode)) {
+        return (
+          <span data-testid="invoice-setup-incomplete">
+            <strong>
+              {interpolate(
+                invoice.failureCode === 'connection-setting-rejected'
+                  ? copy.invoice.settingRejected.title
+                  : copy.invoice.setupIncomplete.title,
+                {
+                  connection: invoicingConnection?.name ?? copy.invoice.setupIncomplete.thisConnection,
+                },
+              )}
+            </strong>{' '}
+            {resolveFailureCopy(invoice)}{' '}
+            <Link
+              className="button button--primary button--sm"
+              to={`/connections/${invoice.connectionId}/edit`}
+            >
+              {copy.invoice.setupIncomplete.openSettings}
+            </Link>
+          </span>
+        );
+      }
+      return (
+        <span>
+          <strong>{invoiceFailureHeadline}</strong>
+          {/* The stored reason is PII-free by construction and, when the adapter
+              vouched for it, carries the provider's own code - the one fact that
+              says WHICH refusal this was. Skipped when the headline already IS
+              the reason. */}
+          {invoice.failureReason && invoice.failureReason !== invoiceFailureHeadline ? (
+            <span className="text-muted" data-testid="invoice-failure-reason">
+              {' '}
+              {interpolate(copy.invoice.inDoubt.providerResponse, { reason: invoice.failureReason })}
+            </span>
+          ) : null}
+        </span>
+      );
+    }
+    if (invoiceDisplayStatus === 'in-doubt') {
+      return (
+        <span data-testid="invoice-unconfirmed">
+          {documentCardCopy.doubtInvoice}
+          {invoice.failureReason ? (
+            <>
+              {' '}
+              <span className="text-muted" data-testid="invoice-failure-reason">
+                {interpolate(copy.invoice.inDoubt.providerResponse, { reason: invoice.failureReason })}
+              </span>
+            </>
+          ) : null}
+        </span>
+      );
+    }
+    return undefined;
+  })();
+
   return (
     /*
       `sales-document-panel` / `sales-document-status` are the literal hooks
@@ -900,12 +1161,6 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
       {/* ══════════════════════ FILLED: invoice ══════════════════════ */}
       {showInvoiceSlot ? (
         <div className="doc-slot doc-slot--filled">
-          <div className="doc-slot__head">
-            <span className="doc-slot__kind">{copy.kind.invoice}</span>
-            {/* The number itself is surfaced once, in the KV "Number" row
-                below (as a PDF link when available) — not duplicated here. */}
-          </div>
-
           {invoiceQuery.isError ? (
             <Alert tone="error">
               {copy.invoice.query.error}{' '}
@@ -931,244 +1186,108 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
             </Alert>
           ) : null}
 
-          {invoiceSettled && invoiceDisplayStatus === 'issuing' ? (
-            <p className="sales-document-panel__notice">
-              {copy.invoice.issuing.body}
-            </p>
-          ) : null}
-
-          {invoiceSettled && invoiceDisplayStatus === 'pending' ? (
-            <>
-              <div className="sales-document-panel__skeleton" style={{ width: '60%' }} aria-hidden="true" />
-              <p className="sales-document-panel__notice">
-                {copy.invoice.pending.body}
-              </p>
-            </>
-          ) : null}
-
-          {invoiceSettled && invoiceDisplayStatus === 'issued' && invoice ? (
+          {/* One card for every status of the invoice: being issued, issued,
+              waiting on or refused by KSeF, refused, in doubt. It reads the same
+              resolver the bench does, so the two never name one document two ways. */}
+          {invoiceSettled && invoice ? (
             <div className="sales-document-panel__body">
-              <DocumentLifecycle kind="invoice" steps={resolveInvoiceLifecycleSteps(invoice)} />
-              <DocumentFieldList
-                items={buildInvoiceFieldItems(invoice, showRegulatoryBadge, copy)}
-                copy={copy}
-              />
-              {/* #3549 - did the document reach the marketplace order? */}
-              <InvoiceMarketplaceUploadStatus invoiceId={invoice.id} />
-              {/* #3551 - one neutral email control for every provider. */}
-              <SendDocumentEmail
-                kind="invoice"
-                documentId={invoice.id}
-                internalOrderId={order.internalOrderId}
-                buyerEmail={parsedSnapshot.customerEmail ?? null}
-                notReadyReason={
-                  // The mailer refuses a document the authority has not settled, so
-                  // the card says why instead of offering a send that is refused.
-                  invoice.regulatoryStatus === 'submitted' ||
-                  invoice.regulatoryStatus === 'pending-submission'
-                    ? copy.email.notCleared
-                    : null
-                }
-              />
-              {InvoiceDetailSection && invoicingConnection ? (
-                <InvoiceDetailSection invoice={invoice} connection={invoicingConnection} />
+              {renderDocumentCard({
+                input: toOrderSalesDocumentCardInput({
+                  order,
+                  invoice,
+                  fiscalRegistrations: [],
+                  role: cardRole,
+                }),
+                connection: invoicingConnection,
+                providerName: platform?.displayName ?? invoicingConnection?.name ?? null,
+                handlers: invoiceHandlers,
+                invoiceId: invoice.id,
+                platformType: invoice.providerType,
+                showActions: invoiceWrite.visible,
+                numberNode: invoice.providerInvoiceNumber ? (
+                  <InvoicePdfLink
+                    invoiceNumber={invoice.providerInvoiceNumber}
+                    pdfUrl={invoice.pdfUrl}
+                  />
+                ) : undefined,
+                issuedAtText: invoice.issuedAt ? format.dateTime(invoice.issuedAt) : null,
+                calloutBody: invoiceCalloutBody,
+              })}
+
+              {invoiceDisplayStatus === 'issued' ? (
+                <>
+                  <DocumentDetails
+                    items={buildInvoiceFieldItems(invoice, showRegulatoryBadge, copy).details}
+                    copy={copy}
+                  />
+                  {/* #3549 - did the document reach the marketplace order? */}
+                  <InvoiceMarketplaceUploadStatus invoiceId={invoice.id} />
+                  {/* #3551 - one neutral email control for every provider. The card's
+                      "Send by email" moves focus here. */}
+                  <div id="sales-document-email">
+                    <SendDocumentEmail
+                      kind="invoice"
+                      documentId={invoice.id}
+                      internalOrderId={order.internalOrderId}
+                      buyerEmail={parsedSnapshot.customerEmail ?? null}
+                      notReadyReason={
+                        // The mailer refuses a document the authority has not settled, so
+                        // the card says why instead of offering a send that is refused.
+                        invoice.regulatoryStatus === 'submitted' ||
+                        invoice.regulatoryStatus === 'pending-submission'
+                          ? copy.email.notCleared
+                          : null
+                      }
+                    />
+                  </div>
+                  {InvoiceDetailSection && invoicingConnection ? (
+                    <ProviderDetails
+                      summary={interpolate(shipmentUiMessages.labelCard.details.summary, {
+                        provider: platform?.displayName ?? invoicingConnection.name,
+                      })}
+                      sourceTag={shipmentUiMessages.labelCard.details.from}
+                    >
+                      <InvoiceDetailSection invoice={invoice} connection={invoicingConnection} />
+                    </ProviderDetails>
+                  ) : null}
+                  {/* #3186 - "Why this kind?", kept beside "Why this document?". */}
+                  {whyKindDisclosure}
+                </>
               ) : null}
-              {/* #2558 — a KSeF rejection is safe to re-send: the document
-                  itself was already issued, only its transmission failed, so
-                  the fix is to correct the connection and try that transmission
-                  again, never to re-issue the document. */}
-              {invoice.regulatoryStatus === 'rejected' && invoiceWrite.visible ? (
-                <Alert
-                  tone="error"
-                  title={copy.invoice.clearance.rejectedTitle}
-                  action={
-                    <ReadOnlyLock active={invoiceWrite.demoReadOnly} message={demoReadOnlyActionMessage()}>
-                      <Button
-                        tone="secondary"
-                        className="button--sm"
-                        disabled={resendMutation.isPending || invoiceWrite.demoReadOnly}
-                        onClick={() => {
-                          announce(
-                            copy.invoice.clearance.resending,
-                          );
-                          resendMutation.mutate(invoice.id, {
-                            onSuccess: () => {
-                              announce(
-                                copy.invoice.clearance.resent,
-                              );
-                              showToast({
-                                tone: 'success',
-                                title: copy.invoice.clearance.resentTitle,
-                                description: copy.invoice.clearance.resent,
-                              });
-                              void invoiceQuery.refetch();
-                            },
-                            onError: (error) => {
-                              // A 501 is structural, not transient: the connection's
-                              // provider never implements `RegulatoryResubmitter` (only
-                              // inFakt does), so this document can never be re-sent —
-                              // retrying tells the operator to keep waiting on
-                              // something that will never work (#2520's
-                              // unsupported-vs-still-unknown distinction). Say so
-                              // instead of reusing the generic "could not be sent"
-                              // wording, which reads as a transient failure worth
-                              // retrying.
-                              //
-                              // The distinction must reach a visible surface, not only
-                              // the sr-only live region — every other mutation in this
-                              // file pairs `announce` with `showToast`, and a sighted
-                              // operator who sees nothing change after clicking Resend
-                              // will keep retrying a refusal the announcement already
-                              // explained to nobody but a screen reader.
-                              if (error instanceof ApiError && error.status === 501) {
-                                const message = copy.invoice.clearance.resendUnsupported;
-                                announce(message);
-                                showToast({
-                                  tone: 'error',
-                                  title: copy.invoice.clearance.resendUnsupportedTitle,
-                                  description: message,
-                                });
-                                return;
-                              }
-                              const message = copy.invoice.clearance.resendFailed;
-                              announce(message);
-                              showToast({
-                                tone: 'error',
-                                title: copy.invoice.clearance.resendFailedTitle,
-                                description: message,
-                              });
-                            },
-                          });
-                        }}
-                      >
-                        {copy.invoice.clearance.resend}
-                      </Button>
-                    </ReadOnlyLock>
-                  }
-                >
-                  {copy.invoice.clearance.rejectedBody}
-                </Alert>
-              ) : null}
-              {/* #2558 — a correction is a NEW linked document, never a
-                  replacement, so the affordance for it sits behind its own
-                  disclosure rather than beside the record it corrects. */}
+
+              {/* #2558 - a correction is a NEW linked document, never a replacement:
+                  the card's "Issue a correction" opens this flow. */}
               {InvoiceCorrectionFlow && invoicingConnection ? (
-                <details className="sales-document-panel__correction">
-                  <summary>{copy.invoice.action.issueCorrection}</summary>
-                  <p className="panel-copy">
-                    {copy.invoice.correction.explainer}
-                  </p>
-                  <Button
-                    tone="secondary"
-                    onClick={() => setCorrectionOpen(true)}
-                    disabled={lock?.isStale ?? false}
-                  >
-                    {copy.invoice.action.issueCorrection}
-                  </Button>
-                  <Dialog open={correctionOpen} onOpenChange={setCorrectionOpen}>
-                    {/* Wide: the correction-line grid (#3090) is a 5-column
-                        table the default 520px dialog crushes — same fix as
-                        the returns-page mount of this same flow. */}
-                    <DialogContent aria-describedby={undefined} className="dialog__content--wide">
-                      <DialogTitle>{copy.invoice.correction.dialogTitle}</DialogTitle>
-                      <InvoiceCorrectionFlow
-                        invoice={invoice}
-                        connection={invoicingConnection}
-                        onClose={() => setCorrectionOpen(false)}
-                        onCorrectionIssued={() => {
-                          setCorrectionOpen(false);
-                          void invoiceQuery.refetch();
-                        }}
-                      />
-                    </DialogContent>
-                  </Dialog>
-                </details>
+                <Dialog open={correctionOpen} onOpenChange={setCorrectionOpen}>
+                  {/* Wide: the correction-line grid (#3090) is a 5-column table the
+                      default 520px dialog crushes. */}
+                  <DialogContent aria-describedby={undefined} className="dialog__content--wide">
+                    <DialogTitle>{copy.invoice.correction.dialogTitle}</DialogTitle>
+                    <InvoiceCorrectionFlow
+                      invoice={invoice}
+                      connection={invoicingConnection}
+                      onClose={() => setCorrectionOpen(false)}
+                      onCorrectionIssued={() => {
+                        setCorrectionOpen(false);
+                        void invoiceQuery.refetch();
+                      }}
+                    />
+                  </DialogContent>
+                </Dialog>
               ) : null}
-              {lock?.isStale ? (
+
+              {invoiceDisplayStatus === 'failed' && canRetryInvoice(invoice) && invoiceWrite.visible ? (
                 <p className="sales-document-panel__notice">
-                  {copy.invoice.lock.reconnectHint}
+                  {invoice.failureCode === 'connection-setup-incomplete'
+                    ? copy.invoice.setupIncomplete.retryHint
+                    : copy.invoice.failed.retryHint}
                 </p>
               ) : null}
-            </div>
-          ) : null}
-
-          {invoiceSettled && invoiceDisplayStatus === 'failed' && invoice ? (
-            <>
-              {/* #3772 - a refusal about the connection's own settings is
-                  not the provider's verdict on the order: name the setting
-                  and take the operator to the connection that holds it. The
-                  link sits under the text rather than in the Alert's action
-                  slot, which squeezes the sentence in a panel this narrow. */}
-              {isConnectionSettingFailureCode(invoice.failureCode) ? (
-                <Alert
-                  tone="warning"
-                  title={interpolate(
-                    invoice.failureCode === 'connection-setting-rejected'
-                      ? copy.invoice.settingRejected.title
-                      : copy.invoice.setupIncomplete.title,
-                    {
-                      connection:
-                        invoicingConnection?.name ?? copy.invoice.setupIncomplete.thisConnection,
-                    },
-                  )}
-                  data-testid="invoice-setup-incomplete"
-                >
-                  <p className="panel-copy">{resolveFailureCopy(invoice)}</p>
-                  <p className="panel-copy">
-                    <Link
-                      className="button button--primary button--sm"
-                      to={`/connections/${invoice.connectionId}/edit`}
-                    >
-                      {copy.invoice.setupIncomplete.openSettings}
-                    </Link>
-                  </p>
-                </Alert>
-              ) : (
-                <div className="invoice-panel__inline-alert invoice-panel__inline-alert--error">
-                  <span className="invoice-panel__inline-alert-bar" />
-                  <span>
-                    <strong>{invoiceFailureHeadline}</strong>
-                    {/* The stored reason is PII-free by construction and, when
-                        the adapter vouched for it, carries the provider's own
-                        code - the one fact that tells an operator WHICH
-                        refusal this was. Same label as the in-doubt notice.
-                        Skipped when the headline already IS the reason, so
-                        the sentence is never shown twice whichever branch a
-                        code reaches. */}
-                    {invoice.failureReason && invoice.failureReason !== invoiceFailureHeadline ? (
-                      <span className="invoice-panel__inline-alert-detail text-muted" data-testid="invoice-failure-reason">
-                        {' '}
-                        {interpolate(copy.invoice.inDoubt.providerResponse, { reason: invoice.failureReason })}
-                      </span>
-                    ) : null}
-                  </span>
-                </div>
-              )}
-              {canRetryInvoice(invoice) && invoiceWrite.visible ? (
-                <div className="sales-document-panel__actions">
-                  <span className="text-muted" style={{ fontSize: '11.5px' }}>
-                    {invoice.failureCode === 'connection-setup-incomplete'
-                      ? copy.invoice.setupIncomplete.retryHint
-                      : copy.invoice.failed.retryHint}
-                  </span>
-                  {switchCandidates.length > 0 && switchTargetId === null ? (
-                    <Button tone="secondary" className="button--sm" onClick={() => setSwitchTargetId(switchCandidates[0].id)}>
-                      {copy.invoice.failed.switchOpen}
-                    </Button>
-                  ) : null}
-                  <span className="spacer" />
-                  <ReadOnlyLock active={invoiceWrite.demoReadOnly} message={demoReadOnlyActionMessage()}>
-                    <Button
-                      tone="secondary"
-                      onClick={handleIssue}
-                      disabled={issueMutation.isPending || invoiceWrite.demoReadOnly || !invoicingConnection}
-                    >
-                      {copy.invoice.action.retry}
-                    </Button>
-                  </ReadOnlyLock>
-                </div>
-              ) : null}
-              {canRetryInvoice(invoice) && invoiceWrite.visible && switchTargetId !== null && switchTarget ? (
+              {invoiceDisplayStatus === 'failed' &&
+              canRetryInvoice(invoice) &&
+              invoiceWrite.visible &&
+              switchTargetId !== null &&
+              switchTarget ? (
                 <div className="sales-document-panel__body">
                   <Alert tone="warning">
                     <strong>{copy.invoice.failed.switchWarnTitle}</strong>{' '}
@@ -1209,40 +1328,17 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
                   </div>
                 </div>
               ) : null}
-            </>
+              {lock?.isStale ? (
+                <p className="sales-document-panel__notice">
+                  {copy.invoice.lock.reconnectHint}
+                </p>
+              ) : null}
+            </div>
           ) : null}
 
-          {/* #3766 — the whole in-doubt state is ONE notice: it carries what the
-              lock box, the inline alert and the loose action row each said, so
-              the lock box below is not rendered for this status. */}
-          {invoiceSettled && invoiceDisplayStatus === 'in-doubt' && invoice ? (
-            <InvoiceUnconfirmedNotice
-              connectionName={lock?.connection?.name ?? lock?.connectionId ?? ''}
-              failureCode={invoice.failureCode}
-              attemptedAt={invoice.updatedAt}
-              providerResponse={invoice.failureReason}
-              onCheckProvider={() =>
-                showToast({
-                  tone: 'info',
-                  title: copy.invoice.inDoubt.checkTitle,
-                  description: copy.invoice.inDoubt.checkBody,
-                })
-              }
-            />
-          ) : null}
-
-          {/* #3186 — "Why this kind?", kept beside "Why this document?" so both
-              routing rationales sit together at the bottom of the slot. Absent
-              when no rule engine match decided this order's kind (including a
-              manually issued document). */}
-          {invoiceSettled && invoiceDisplayStatus === 'issued' && invoice ? whyKindDisclosure : null}
-
-          {/* #3766 — the connection lock is always the LAST element of the
-              slot: for a settled document it is only the "Why this document?"
-              disclosure (the headline already names the connection), and in
-              every other state it is operational context that follows the
-              status it explains. */}
-          {invoiceSettled && invoice && lock && invoiceDisplayStatus !== 'in-doubt' ? (
+          {/* #3766 - the connection lock is the LAST element of a settled slot: the
+              "Why this document?" disclosure, which also states the one-document rule. */}
+          {invoiceSettled && invoice && lock && invoiceDisplayStatus === 'issued' ? (
             <InvoiceConnectionLock
               status={invoiceDisplayStatus}
               connectionName={lock.connection?.name ?? lock.connectionId}
@@ -1256,15 +1352,6 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
       {/* ══════════════════════ FILLED: fiscal receipt ══════════════════════ */}
       {showFiscalSlot ? (
         <div className="doc-slot doc-slot--filled">
-          <div className="doc-slot__head">
-            <span className="doc-slot__kind">{copy.kind.receipt}</span>
-            {fiscalRecord?.documentReference ? (
-              <span className="doc-slot__name mono-text">
-                {fiscalRegisteringConnectionName} · {fiscalRecord.documentReference}
-              </span>
-            ) : null}
-          </div>
-
           {fiscalQuery.isError ? (
             <Alert tone="error">
               {copy.fiscalReceipt.query.error}{' '}
@@ -1278,40 +1365,19 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
             <div className="sales-document-panel__skeleton" aria-hidden="true" />
           ) : null}
 
-          {/* #2559 — "already running" (a contended write, ADR-042) is a
-              DIFFERENT fact from "I just triggered this": no elapsed counter
-              and no keep-the-page-open instruction, because closing this tab
-              cannot stop an attempt this session did not start. */}
+          {/* #2559 - "already running" (a contended write, ADR-042) is a DIFFERENT
+              fact from "I just triggered this": no elapsed counter and no
+              keep-the-page-open instruction, because closing this tab cannot stop an
+              attempt this session did not start. */}
           {contended ? (
             <Alert tone="info" title={copy.fiscalReceipt.contended.title}>
               {copy.fiscalReceipt.contended.body}
             </Alert>
           ) : null}
 
-          {!contended &&
-          (fiscalWorkOutstanding ||
-            (fiscalProgress === undefined &&
-              fiscalSettled &&
-              (fiscalDisplayStatus === 'pending' || fiscalDisplayStatus === 'registering'))) ? (
-            <>
-              <div className="sales-document-panel__skeleton" aria-hidden="true" />
-              <p className="sales-document-panel__notice">
-                {/* The work runs in the background since #2525, so this no
-                    longer asks anyone to wait with the page open. It says what
-                    is true and nothing more: it continues, and it will be here.
-                    There is deliberately no estimate - OpenLinker hands the sale
-                    over and waits for one answer, observing nothing in between. */}
-                {fiscalCurrentAttemptNumber > 1
-                  ? interpolate(fiscalCopy.pending.attempt, { n: fiscalCurrentAttemptNumber })
-                  : copy.fiscalReceipt.pending.body}
-              </p>
-              <FiscalEarlierAttempts attempts={fiscalEarlierAttempts} />
-            </>
-          ) : null}
-
-          {/* Nothing is running. Two states, two sentences, because they differ
-              on whether the provider can already have been called - and an
-              absence is not something this surface may assert on a guess. */}
+          {/* Nothing is running. Two states, two sentences, because they differ on
+              whether the provider can already have been called - and an absence is
+              not something this surface may assert on a guess. */}
           {fiscalProgress === 'stalled' ? (
             <Alert
               tone="warning"
@@ -1346,83 +1412,103 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
             </Alert>
           ) : null}
 
-          {fiscalSettled && fiscalDisplayStatus === 'registered' && fiscalRecord ? (
+          {(fiscalSettled || receiptInFlight) && (fiscalRecord !== null || receiptInFlight) ? (
             <div className="sales-document-panel__body">
-              <DocumentFieldList items={buildFiscalFieldItems(fiscalRecord, copy)} copy={copy} />
-              {fiscalRecord.artefacts && fiscalRecord.artefacts.length > 0 ? (
-                <FiscalArtefactList artefacts={fiscalRecord.artefacts} />
-              ) : (
-                <Alert tone="success">
-                  {copy.fiscalReceipt.registered.noArtefact}
-                </Alert>
-              )}
-              {/* #3186 — "Why this kind?". A fiscal receipt has no analogous
-                  "Why this document?" connection lock (unlike the invoice
-                  slot's InvoiceConnectionLock), so this is the receipt's only
-                  routing-rationale disclosure. */}
-              {/* #3551 - the mail carries OpenLinker's own summary, not the legal receipt. */}
-              <p className="sales-document-panel__notice" data-testid="receipt-email-summary-note">
-                {copy.fiscalReceipt.email.summaryNote}
-              </p>
-              <SendDocumentEmail
-                kind="fiscal-receipt"
-                documentId={fiscalRecord.id}
-                internalOrderId={order.internalOrderId}
-                buyerEmail={parsedSnapshot.customerEmail ?? null}
-              />
-              {whyKindDisclosure}
-              <FiscalEarlierAttempts attempts={fiscalEarlierAttempts} />
-              {/* #2559 — a registered receipt is final. OpenLinker never issues
-                  a fiscal correction, so this state must not imply one is
-                  possible here. */}
-              <p className="sales-document-panel__notice" data-testid="registration-final">
-                {copy.fiscalReceipt.registered.final}
-              </p>
-            </div>
-          ) : null}
+              {renderDocumentCard({
+                input: toOrderSalesDocumentCardInput({
+                  order,
+                  invoice: null,
+                  fiscalRegistrations: fiscalRecord ? [fiscalRecord] : [],
+                  role: cardRole,
+                  receiptInFlight,
+                }),
+                connection: fiscalConnection,
+                providerName: fiscalPlatform?.displayName ?? fiscalConnection?.name ?? null,
+                handlers: fiscalHandlers,
+                invoiceId: null,
+                platformType: fiscalRecord?.providerType ?? null,
+                showActions: true,
+                numberNode: fiscalRecord?.documentReference ? (
+                  <code>{fiscalRecord.documentReference}</code>
+                ) : undefined,
+                issuedAtText: fiscalRecord?.registeredAt ? format.dateTime(fiscalRecord.registeredAt) : null,
+                calloutBody: ((): ReactNode => {
+                  if (receiptInFlight) {
+                    // The work runs in the background since #2525, so this says what is
+                    // true and nothing more: it continues, and it will be here. There is
+                    // deliberately no estimate - OpenLinker hands the sale over and waits
+                    // for one answer, observing nothing in between.
+                    return fiscalCurrentAttemptNumber > 1
+                      ? interpolate(fiscalCopy.pending.attempt, { n: fiscalCurrentAttemptNumber })
+                      : copy.fiscalReceipt.pending.body;
+                  }
+                  if (fiscalRecord === null) return undefined;
+                  if (fiscalDisplayStatus === 'rejected') {
+                    // #3843: the cause and the provider's identifiers are for someone who
+                    // acts on the order; the card shows a read-only role a pointer instead.
+                    return (
+                      <span>
+                        {resolveFiscalFailureCopy(fiscalRecord)} {copy.fiscalReceipt.rejected.retrySafe}
+                        <FiscalFailureDetails details={fiscalRecord.providerFailureDetails} />
+                        <CopyFiscalFailureDetailsButton details={fiscalRecord.providerFailureDetails} />
+                      </span>
+                    );
+                  }
+                  if (fiscalDisplayStatus === 'in-doubt') {
+                    return (
+                      <span>
+                        {resolveFiscalFailureCopy(fiscalRecord)} {copy.fiscalReceipt.inDoubt.noRetry}
+                        <AccessGate require="orders:write">
+                          <FiscalFailureDetails details={fiscalRecord.providerFailureDetails} />
+                        </AccessGate>
+                      </span>
+                    );
+                  }
+                  return undefined;
+                })(),
+              })}
 
-          {fiscalSettled && fiscalDisplayStatus === 'rejected' && fiscalRecord && !fiscalNextAttemptQueued ? (
-            <>
-              {/* #3843: the cause and the provider's identifiers are for someone
-                  who acts on the order; a read-only role gets the fact alone. */}
-              <AccessGate
-                require="orders:write"
-                fallback={
-                  <Alert tone="error">
-                    {copy.fiscalReceipt.rejected.readOnly}
-                  </Alert>
-                }
-              >
-                <Alert
-                  tone="error"
-                  action={<CopyFiscalFailureDetailsButton details={fiscalRecord.providerFailureDetails} />}
-                >
-                  <p>
-                    {resolveFiscalFailureCopy(fiscalRecord)}{' '}
-                    {copy.fiscalReceipt.rejected.retrySafe}
+              {fiscalRecord !== null && fiscalDisplayStatus === 'registered' && !receiptInFlight ? (
+                <>
+                  <DocumentDetails items={buildFiscalFieldItems(fiscalRecord, copy).details} copy={copy} />
+                  {ReceiptDetailsSection && fiscalConnection ? (
+                    <ProviderDetails
+                      summary={interpolate(shipmentUiMessages.labelCard.details.summary, {
+                        provider: fiscalPlatform?.displayName ?? fiscalConnection.name,
+                      })}
+                      sourceTag={shipmentUiMessages.labelCard.details.from}
+                    >
+                      <ReceiptDetailsSection record={fiscalRecord} connection={fiscalConnection} />
+                    </ProviderDetails>
+                  ) : null}
+                  {fiscalRecord.artefacts && fiscalRecord.artefacts.length > 0 ? (
+                    <FiscalArtefactList artefacts={fiscalRecord.artefacts} />
+                  ) : (
+                    <Alert tone="success">
+                      {copy.fiscalReceipt.registered.noArtefact}
+                    </Alert>
+                  )}
+                  {/* #3551 - the mail carries OpenLinker's own summary, not the legal receipt. */}
+                  <p className="sales-document-panel__notice" data-testid="receipt-email-summary-note">
+                    {copy.fiscalReceipt.email.summaryNote}
                   </p>
-                  <FiscalFailureDetails details={fiscalRecord.providerFailureDetails} />
-                </Alert>
-              </AccessGate>
-              {/* Registering is admin-only on the API, so another role is never
-                  shown a control that would answer 403; demo mode keeps it
-                  visible but disabled, like every other write here. */}
-              {isAdmin || demoMode ? (
-                <div className="sales-document-panel__actions">
-                  <Button
-                    tone="secondary"
-                    disabled={
-                      fiscalDemoReadOnly ||
-                      registerMutation.isPending ||
-                      !canRetryFiscalReceipt(fiscalRecord)
-                    }
-                    onClick={() => handleRegister(fiscalRecord.connectionId)}
-                  >
-                    {fiscalCopy.rejected.registerAgain}
-                  </Button>
-                </div>
+                  <SendDocumentEmail
+                    kind="fiscal-receipt"
+                    documentId={fiscalRecord.id}
+                    internalOrderId={order.internalOrderId}
+                    buyerEmail={parsedSnapshot.customerEmail ?? null}
+                  />
+                  {/* #3186 - "Why this kind?". A fiscal receipt has no connection lock, so
+                      this is the receipt's only routing-rationale disclosure. */}
+                  {whyKindDisclosure}
+                </>
               ) : null}
-              {isAdmin || demoMode ? (
+
+              {fiscalRecord !== null &&
+              fiscalDisplayStatus === 'rejected' &&
+              !fiscalNextAttemptQueued &&
+              !receiptInFlight &&
+              (isAdmin || demoMode) ? (
                 <p className="sales-document-panel__notice" data-testid="fiscal-register-again-hint">
                   {interpolate(fiscalCopy.rejected.registerAgainHint, {
                     n: fiscalRecord.attempt + 2,
@@ -1430,38 +1516,14 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
                 </p>
               ) : null}
               <FiscalEarlierAttempts attempts={fiscalEarlierAttempts} />
-            </>
+            </div>
           ) : null}
-
-          {fiscalSettled && fiscalDisplayStatus === 'in-doubt' && fiscalRecord ? (
-            <>
-              <Alert tone="warning" title={copy.fiscalReceipt.inDoubt.title}>
-                <p>
-                  {resolveFiscalFailureCopy(fiscalRecord)}{' '}
-                  {copy.fiscalReceipt.inDoubt.noRetry}
-                </p>
-                <AccessGate require="orders:write">
-                  <FiscalFailureDetails details={fiscalRecord.providerFailureDetails} />
-                </AccessGate>
-              </Alert>
-              <div className="sales-document-panel__actions">
-                <Button tone="secondary" disabled={reconcileMutation.isPending} onClick={handleReconcile}>
-                  {copy.fiscalReceipt.action.lookUp}
-                </Button>
-              </div>
-            </>
-          ) : null}
-
         </div>
       ) : null}
 
       {/* ══════════════════════ EMPTY: reason + available actions ══════════════════════ */}
       {showEmptyState ? (
         <div className="doc-slot">
-          <div className="doc-slot__head">
-            <span className="doc-slot__kind">{copy.kind.none}</span>
-          </div>
-
           {invoicingConnections.length === 0 && reauthConnections.length > 0 ? (
             <Alert tone="warning" title={copy.invoice.panel.reauthTitle}>
               {copy.invoice.panel.reauthBody}{' '}
@@ -1471,27 +1533,37 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
             </Alert>
           ) : null}
 
-          {/* #2807 — routing failed to decide is the LEADING fact, rendered as
-              a primary block (not a collapsed disclosure) with the primary
-              remedy — fix routing in Settings — as the primary action. This
-              mirrors the mockup's "No document · No routing" empty state,
-              where the fix lives in Settings rather than in a per-order form. */}
-          {blockCopy ? (
-            <div className="sales-document-panel__routing-block">
-              <p className="sales-document-panel__routing-block-title">{blockCopy.title}</p>
-              <p className="panel-copy">{blockCopy.body}</p>
-              <div className="sales-document-panel__actions">
-                <Link className="button button--primary button--sm" to="/settings/sales-documents">
-                  {copy.panel.fixRouting}
-                </Link>
+          {/* #2807 - routing that failed to decide is the LEADING fact. The card
+              states it (none, blocked, batch or request) with the primary remedy as
+              its primary action; the reason-specific sentence from the persisted
+              block reason replaces the generic body when there is one. */}
+          {renderDocumentCard({
+            input: toOrderSalesDocumentCardInput({
+              order,
+              invoice: null,
+              fiscalRegistrations: [],
+              role: cardRole,
+            }),
+            connection: null,
+            providerName: null,
+            handlers: emptyHandlers,
+            invoiceId: null,
+            platformType: null,
+            showActions: true,
+            calloutBody: blockCopy ? (
+              <span>
+                <strong>{blockCopy.title}</strong> {blockCopy.body}
                 {setPrimaryTarget ? (
-                  <Link className="button button--secondary button--sm" to={`/connections/${setPrimaryTarget.id}/edit`}>
-                    {copy.invoice.panel.setPrimary}
-                  </Link>
+                  <>
+                    {' '}
+                    <Link to={`/connections/${setPrimaryTarget.id}/edit`}>
+                      {copy.invoice.panel.setPrimary}
+                    </Link>
+                  </>
                 ) : null}
-              </div>
-            </div>
-          ) : null}
+              </span>
+            ) : undefined,
+          })}
 
           {/* #2254 (epic F6) - the return path. Every remedy in this epic leaves
               the app, is applied in a system OpenLinker does not read live, and
@@ -1592,6 +1664,8 @@ export function SalesDocumentPanel({ order }: SalesDocumentPanelProps): ReactEle
             <details
               className="sales-document-panel__routing-disclosure"
               data-testid="sales-document-why-connection"
+              open={manualOpen}
+              onToggle={(event) => setManualOpen(event.currentTarget.open)}
             >
               <summary>{copy.panel.manualOverride}</summary>
 

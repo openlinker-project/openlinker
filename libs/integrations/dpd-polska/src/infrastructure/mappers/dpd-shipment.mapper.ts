@@ -189,8 +189,19 @@ export function assertCreateSucceededAndExtractWaybill(
 }
 
 /** Map an extracted waybill to the port result (waybill is the tracking number + label locator). */
-export function toGenerateLabelResult(waybill: string): GenerateLabelResult {
-  return { providerShipmentId: waybill, trackingNumber: waybill, labelPdfRef: waybill };
+export function toGenerateLabelResult(
+  waybill: string,
+  cmd?: Pick<GenerateLabelCommand, 'shippingMethod'>,
+): GenerateLabelResult {
+  return {
+    providerShipmentId: waybill,
+    trackingNumber: waybill,
+    labelPdfRef: waybill,
+    // A parcel-shop delivery is the one DPD service this adapter names; a
+    // standard courier shipment has no service code to report, so none is set
+    // rather than one invented (#4337).
+    ...(cmd?.shippingMethod === 'pickup' ? { serviceCode: DPD_SERVICE_CODE_DPD_PICKUP } : {}),
+  };
 }
 
 /** Build the label-render request for a single waybill (domestic PDF, A4, BIC3). */

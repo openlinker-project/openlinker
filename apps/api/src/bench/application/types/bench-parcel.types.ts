@@ -56,7 +56,11 @@ import type {
   FiscalRegistrationFailureMode,
   FiscalRegistrationStatus,
 } from '@openlinker/core/fiscalization';
-import type { InvoiceFailureMode, InvoiceStatus } from '@openlinker/core/invoicing';
+import type {
+  InvoiceFailureMode,
+  InvoiceStatus,
+  RegulatoryStatus,
+} from '@openlinker/core/invoicing';
 import type {
   SalesDocumentGateBlockReason,
   SalesDocumentKind,
@@ -475,6 +479,16 @@ export type BenchLabelView =
       readonly shipmentId: string;
       readonly carrier: string | null;
       readonly trackingNumber: string | null;
+      /** What the label was bought with (#4336); `null` for one that predates the columns. */
+      readonly parcel: {
+        readonly template: string | null;
+        readonly lengthMm: number | null;
+        readonly widthMm: number | null;
+        readonly heightMm: number | null;
+        readonly weightGrams: number | null;
+      } | null;
+      /** The sizes the routed carrier accepts; `[]` for a courier. */
+      readonly parcelTemplates: readonly string[];
     }
   | {
       /** Packed and unlabelled — the state Surface F exists for. */
@@ -511,6 +525,27 @@ export type BenchLabelView =
   | {
       /** No shipment for this parcel yet — the ordinary state before dispatch. */
       readonly state: 'none';
+    }
+  | {
+      /**
+       * The label has not arrived yet (#4333): auto-dispatch will buy it
+       * (`awaiting-purchase`) or is buying it now (`purchasing`). Neither is a
+       * refusal, so neither is `unavailable`.
+       */
+      readonly state: 'pending';
+      readonly phase: 'awaiting-purchase' | 'purchasing';
+      readonly carrier: string | null;
+    }
+  | {
+      /**
+       * The newest label was cancelled and nothing replaced it (#4334).
+       * `in-doubt` means the carrier did not confirm the void, so the old label
+       * may still be live: it must not be stuck on a parcel either way.
+       */
+      readonly state: 'voided';
+      readonly voidState: 'confirmed' | 'in-doubt';
+      readonly shipmentId: string;
+      readonly trackingNumber: string | null;
     };
 
 /**
@@ -547,6 +582,8 @@ export type BenchSalesDocumentView =
       readonly kind: 'invoice';
       readonly recordId: string;
       readonly connectionId: string;
+      /** The issuing integration (`InvoiceRecord.providerType`), for its presentation. */
+      readonly platformType: string | null;
       readonly status: InvoiceStatus;
       /**
        * `null` unless `failed`. An ABSENT mode on a failed row means the same as
@@ -554,6 +591,13 @@ export type BenchSalesDocumentView =
        */
       readonly failureMode: InvoiceFailureMode | null;
       readonly documentNumber: string | null;
+      /**
+       * The authority-assigned number (KSeF number); `null` until the authority
+       * assigns one. Not personal data: a document identifier, safe on every role.
+       */
+      readonly clearanceReference: string | null;
+      /** Where the authority's clearance stands (#4338). */
+      readonly regulatoryStatus: RegulatoryStatus;
       readonly completedAt: string | null;
       /**
        * Issued AND the provider can render something to put in the box - the

@@ -43,6 +43,9 @@ export const subiektPlugin: OpenLinkerPlugin = definePlugin({
     routes: [subiektSetupRoute],
   },
   platform: {
+    get documentRouteNote(): string {
+      return getSubiektGtMessages().plugin.documentRouteNote;
+    },
     displayName: 'Subiekt GT (Sfera GT bridge)',
     // The bridge is how it is reached, not what it is: the chip face says the platform.
     shortLabel: 'Subiekt GT',

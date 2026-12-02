@@ -299,6 +299,10 @@ const PACKER_GRANTED_ROUTES: readonly string[] = [
   // packer they had not printed it. Reached through the work, like its invoice
   // sibling, so it cannot be walked to another parcel's label.
   'BenchDocumentsController.downloadLabel',
+  // #4335. The same label bytes, served inline and WITHOUT the print stamp, so the
+  // bench can show the label a packer is about to stick on the box. It discloses
+  // exactly what the route above does and writes nothing.
+  'BenchDocumentsController.previewLabel',
 ];
 
 function walk(dir: string, out: string[] = []): string[] {
