@@ -20,6 +20,8 @@ export const ORDER_PROVISIONING_RESUME_SERVICE_TOKEN = Symbol('IOrderProvisionin
 export const ORDER_ROUTING_RETRY_SERVICE_TOKEN = Symbol('IOrderRoutingRetryService');
 export const ORDER_ITEM_REF_RESOLVER_SERVICE_TOKEN = Symbol('IOrderItemRefResolverService');
 export const ORDER_LIFECYCLE_RELAY_SERVICE_TOKEN = Symbol('IOrderLifecycleRelayService');
+// Stores what each connection answered to "this order shipped" (#4384).
+export const ORDER_SHIPPING_NOTICE_SERVICE_TOKEN = Symbol('IOrderShippingNoticeService');
 // Mirrors a late payment onto destination shops (#3963).
 export const PAYMENT_WRITEBACK_SERVICE_TOKEN = Symbol('IPaymentWritebackService');
 // Per-order reporting-currency stamp (#2125, ADR-040).

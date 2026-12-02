@@ -123,6 +123,7 @@ function harness(options: {
     voidVerificationById: jest.fn().mockResolvedValue(options.voided ?? true),
     markInvoicePrinted: jest.fn().mockResolvedValue(options.invoicePrinted ?? true),
     markLabelPrinted: jest.fn().mockResolvedValue(options.labelPrinted ?? true),
+    markSlipPrinted: jest.fn().mockResolvedValue(true),
     acknowledgeBuyerNote: jest.fn().mockResolvedValue(options.acknowledged ?? true),
     claimCompletion: jest.fn().mockResolvedValue(options.completed ?? true),
     undoCompletion: jest.fn().mockResolvedValue(options.undone ?? true),

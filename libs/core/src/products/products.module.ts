@@ -36,7 +36,9 @@ import {
   BUNDLE_DEFINITION_SERVICE_TOKEN,
   BUNDLE_MASTER_SYNC_SERVICE_TOKEN,
   BUNDLE_PRODUCT_CREATION_SERVICE_TOKEN,
+  PACKING_STEPS_SERVICE_TOKEN,
 } from './products.tokens';
+import { PackingStepsService } from './application/services/packing-steps.service';
 import { BundleProductCreationService } from './application/services/bundle-product-creation.service';
 import { IntegrationsModule } from '@openlinker/core/integrations';
 import { IdentifierMappingModule } from '@openlinker/core/identifier-mapping';
@@ -70,6 +72,7 @@ export {
     BundleDefinitionService,
     BundleMasterSyncService,
     BundleProductCreationService,
+    PackingStepsService,
     // Then provide token bindings using useExisting
     {
       provide: PRODUCT_REPOSITORY_TOKEN,
@@ -112,6 +115,10 @@ export {
       useExisting: BundleMasterSyncService,
     },
     {
+      provide: PACKING_STEPS_SERVICE_TOKEN,
+      useExisting: PackingStepsService,
+    },
+    {
       provide: BUNDLE_PRODUCT_CREATION_SERVICE_TOKEN,
       useExisting: BundleProductCreationService,
     },
@@ -120,6 +127,7 @@ export {
     PRODUCT_REPOSITORY_TOKEN,
     PRODUCT_VARIANT_REPOSITORY_TOKEN,
     PRODUCTS_SERVICE_TOKEN,
+    PACKING_STEPS_SERVICE_TOKEN,
     MASTER_PRODUCT_SYNC_SERVICE_TOKEN,
     AUTO_MATCH_VARIANT_OFFERS_SERVICE_TOKEN,
     TAX_RATE_JOURNAL_SERVICE_TOKEN,

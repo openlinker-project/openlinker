@@ -1338,6 +1338,17 @@
       "invoice": "invoice",
       "receipt": "fiscal receipt"
     },
+    "name": {
+      "anyOrder": "Any order",
+      "hasTaxId": "Buyer with tax ID",
+      "invoice": "invoice",
+      "noTaxId": "No tax ID",
+      "receipt": "receipt",
+      "rule": "rule “{name}”",
+      "shipsTo": "Ships to {country}",
+      "totalAtLeast": "From {amount}",
+      "totalUnder": "Under {amount}"
+    },
     "noTaxId": "has no tax ID",
     "restOfWorld": "Rest of world",
     "sentence": "Matched the {market} rule {conditions}, which registers a {kind} through {connection}.",
@@ -1563,13 +1574,12 @@
   },
   "orderDetailHeader": {
     "allIssues": "All issues ({count})",
-    "copiedId": "Copied",
-    "copyId": "Copy id",
     "items": {
       "one": "{n} item",
       "other": "{n} items"
     },
     "moreItems": "+{count} more",
+    "openLinkerId": "OpenLinker ID",
     "paidOn": "Paid on {channel}",
     "payment": {
       "awaiting": "Awaiting payment",
@@ -1579,7 +1589,8 @@
     },
     "received": "Received",
     "shipBy": "Ship by",
-    "title": "Order {number}",
+    "sourceNumber": "Sales channel order number",
+    "title": "Order <num>{number}</num>",
     "units": {
       "one": "{n} unit",
       "other": "{n} units"
@@ -1690,16 +1701,13 @@
     },
     "tabs": {
       "ariaLabel": "Order sections",
-      "documents": "Sales documents",
       "history": "History",
       "needsAttention": "Needs attention",
-      "notes": "Notes",
       "overview": "Overview",
-      "packing": "Packing",
       "returns": "Returns",
       "seeMore": "See more",
-      "shipping": "Shipping",
-      "technical": "Technical"
+      "shippingAndDocuments": "Shipping and documents",
+      "technical": "Technical data"
     },
     "title": "Order detail",
     "viewFailedOrders": "View failed orders",
@@ -2475,6 +2483,10 @@
     },
     "title": "Shipment"
   },
+  "orderShippingDocuments": {
+    "document": "Sales document",
+    "shipment": "Shipping"
+  },
   "orderTags": {
     "addTag": "+ Add tag",
     "bulk": {
@@ -2816,6 +2828,7 @@
     },
     "noDocument": "No document",
     "notIssued": "Not issued",
+    "notIssuedInvoice": "Not issued",
     "openOrder": "Open order",
     "regulatory": {
       "accepted": "Accepted",
@@ -2833,6 +2846,8 @@
     "awaitingClearance": "Awaiting clearance",
     "cleared": "Cleared",
     "inProgressElsewhere": "In progress elsewhere",
+    "invoiceRejected": "Rejected",
+    "invoiceUnconfirmed": "Unconfirmed",
     "issued": "Issued",
     "issuing": "Issuing",
     "notIssued": "Not issued",
@@ -2846,6 +2861,7 @@
   },
   "salesDocumentPanel": {
     "email": {
+      "dialogTitle": "Send by email",
       "notCleared": "Available once the invoice is cleared."
     },
     "fiscalReceipt": {
@@ -2897,7 +2913,7 @@
         "registerOnLabel": "Register on"
       },
       "pending": {
-        "body": "Registering with the provider. This continues if you leave the page, and the result will be here when you come back."
+        "body": "Registering the receipt with the provider. The page refreshes by itself."
       },
       "query": {
         "error": "Could not load the receipt status.",
@@ -3133,13 +3149,33 @@
     "track": "Track shipment (opens in new tab)",
     "trackOn": "Track shipment on {carrier} (opens in new tab)"
   },
+  "shippingNotice": {
+    "fineMirrorRejected": "The shop did not accept the shipping notice. The parcel is packed. Change the status in the shop by hand.",
+    "fineSourceRejected": "The sales channel did not accept the shipping notice. The parcel is packed and will ship. Change the status in the sales channel by hand.",
+    "leadAfter": "The shipping notice is being sent. No action needed.",
+    "leadBefore": "When the box closes, a shipping notice goes automatically to:",
+    "leadUnsupported": "This connection does not accept shipping notices. Mark the order as shipped in the sales channel by hand.",
+    "roleMirror": "status \"Shipped\" on the order copy in the shop",
+    "roleSource": "status \"Shipped\", with the tracking number if there is a label",
+    "states": {
+      "ok": "accepted ✓ {time}",
+      "pending": "sending…",
+      "rejected": "rejected",
+      "retry": "could not reach it · retries automatically",
+      "stale": "no answer recorded · status unknown",
+      "unsupported": "does not accept shipping notices"
+    },
+    "title": "Shipping notice"
+  },
   "shippingRouteOrigin": {
     "aCarrier": "a carrier",
+    "assignAction": "Assign a carrier",
     "changeAction": "Change who ships it",
     "chooseAction": "Choose a carrier",
     "default": "No carrier is set for this delivery method, so your shop ships it.",
     "rule": "Set for every {source} order on this delivery method.",
     "ruleNoSource": "Set for every order on this delivery method.",
+    "switchOnAction": "Switch the connection on",
     "yourShop": "Your shop"
   },
   "sourceChange": {

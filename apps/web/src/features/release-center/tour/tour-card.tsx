@@ -43,12 +43,24 @@ import type { TourStepInput } from './tour-context';
 import type { TourAction, TourState } from './tour-reducer';
 import { bottomReserve, chooseDock, RING_PADDING, ringBoxInDocument, type TourDock } from './tour-geometry';
 import { resolveTourStop, tourItemKey, tourItemMinor } from './tour-stop';
+import { oncePerFrame } from './once-per-frame';
 import { useTourTarget } from './use-tour-target';
 
+/**
+ * The text-size zoom (`--ui-zoom`, on every child of <body>): getBoundingClientRect reports screen pixels while the
+ * ring, the card and the page gap are laid out in zoomed CSS pixels, so every number crossing that line is divided
+ * (CSS) or multiplied (screen) by it. Without it the ring lands a zoom factor away from what it lights.
+ */
+function uiZoom(): number {
+  const value = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-zoom'));
+  return Number.isFinite(value) && value > 0 ? value : 1;
+}
+
+/** Screen pixels from the top of the viewport to where a highlighted element should start. */
 function readTopInset(): number {
   const raw = getComputedStyle(document.documentElement).getPropertyValue('--shell-topbar-height');
   const bar = Number.parseFloat(raw);
-  return (Number.isFinite(bar) ? bar : 56) + 12 + RING_PADDING;
+  return ((Number.isFinite(bar) ? bar : 56) + 12 + RING_PADDING) * uiZoom();
 }
 
 interface TourCardProps {
@@ -227,8 +239,6 @@ export function TourCard({ state, dispatch, onClose, onDismiss, onModalChange }:
     const card = cardRef.current;
     if (!card) return undefined;
     document.documentElement.classList.add('tour-active');
-    let frame = 0;
-    let dockFrame = 0;
     let scrolled = false;
     let dock: TourDock = 'bottom';
 
@@ -248,7 +258,7 @@ export function TourCard({ state, dispatch, onClose, onDismiss, onModalChange }:
       const previousDock = card.dataset.dock;
       const before = previousDock && previousDock !== dock ? card.getBoundingClientRect() : null;
       card.dataset.dock = dock;
-      card.style.setProperty('--tour-card-top', `${Math.round(topInset)}px`);
+      card.style.setProperty('--tour-card-top', `${Math.round(topInset / uiZoom())}px`);
       if (before && !prefersReducedMotion() && typeof card.animate === 'function') {
         const after = card.getBoundingClientRect();
         const dx = before.left + before.width / 2 - (after.left + after.width / 2);
@@ -274,13 +284,14 @@ export function TourCard({ state, dispatch, onClose, onDismiss, onModalChange }:
       const inChrome = Boolean(element.closest('.shell-topbar'));
       ring.dataset.chrome = inChrome ? 'true' : 'false';
       document.documentElement.classList.toggle('tour-chrome-target', inChrome);
-      ring.style.width = `${box.width}px`;
-      ring.style.height = `${box.height}px`;
-      ring.style.top = `${box.top}px`;
-      ring.style.left = `${box.left}px`;
+      const zoom = uiZoom();
+      ring.style.width = `${box.width / zoom}px`;
+      ring.style.height = `${box.height / zoom}px`;
+      ring.style.top = `${box.top / zoom}px`;
+      ring.style.left = `${box.left / zoom}px`;
       document.documentElement.style.setProperty(
         '--tour-card-space',
-        `${bottomReserve(card.getBoundingClientRect().height)}px`
+        `${bottomReserve(card.getBoundingClientRect().height) / zoom}px`
       );
       applyDock();
       if (ring.style.visibility !== 'visible') {
@@ -300,15 +311,11 @@ export function TourCard({ state, dispatch, onClose, onDismiss, onModalChange }:
         }
       }
     };
-    const schedule = (): void => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(place);
-    };
+    const placeTask = oncePerFrame(place);
+    const schedule = placeTask.schedule;
     // Only the card's side depends on what is on screen; it is cheap and the ring is untouched.
-    const scheduleDock = (): void => {
-      cancelAnimationFrame(dockFrame);
-      dockFrame = requestAnimationFrame(applyDock);
-    };
+    const dockTask = oncePerFrame(applyDock);
+    const scheduleDock = dockTask.schedule;
     // Hidden and un-tweened until the first measurement so the ring never flashes at the origin or a stale rect.
     ring.style.visibility = 'hidden';
     ring.style.transition = 'none';
@@ -333,7 +340,7 @@ export function TourCard({ state, dispatch, onClose, onDismiss, onModalChange }:
     let lastBox = '';
     const follow = (): void => {
       const rect = element.getBoundingClientRect();
-      const side = element.closest('.shell-topbar') ? null : rect.bottom < 56 ? 'above' : rect.top > window.innerHeight - 8 ? 'below' : null;
+      const side = element.closest('.shell-topbar') ? null : rect.bottom < 56 * uiZoom() ? 'above' : rect.top > window.innerHeight - 8 ? 'below' : null;
       setOffscreen((previous) => (previous === side ? previous : side));
       const box = `${rect.top}|${rect.left}|${rect.width}|${rect.height}`;
       if (box !== lastBox) {
@@ -362,8 +369,8 @@ export function TourCard({ state, dispatch, onClose, onDismiss, onModalChange }:
       document.documentElement.classList.remove('tour-active');
       document.documentElement.classList.remove('tour-chrome-target');
       document.documentElement.style.removeProperty('--tour-card-space');
-      cancelAnimationFrame(frame);
-      cancelAnimationFrame(dockFrame);
+      placeTask.cancel();
+      dockTask.cancel();
       cancelAnimationFrame(followFrame);
       setOffscreen(null);
       window.clearTimeout(settle);

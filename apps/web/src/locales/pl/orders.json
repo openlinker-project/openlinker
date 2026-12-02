@@ -625,7 +625,7 @@
       "fulfilment": "Realizacja",
       "items": "Pozycje",
       "order": "Zamówienie",
-      "shipBy": "Wyślij do",
+      "shipBy": "Termin wysyłki",
       "source": "Źródło"
     },
     "description": "Zamówienia uszeregowane według tego, jak szybko przekroczą termin wysyłki. Nadane, doręczone i anulowane zamówienia są pominięte.",
@@ -1145,7 +1145,7 @@
       "salesDocs": "Dokumenty sprzedaży",
       "search": "Szukaj",
       "searchValue": "„{query}”",
-      "shipBy": "Wyślij do",
+      "shipBy": "Termin wysyłki",
       "shopChanged": "Sklep",
       "shopChangedValue": "Zmienione",
       "source": "Źródło",
@@ -1334,7 +1334,7 @@
       "order": "Zamówienie",
       "payment": "Płatność",
       "placed": "Złożone",
-      "shipBy": "Wyślij do",
+      "shipBy": "Termin wysyłki",
       "shipment": "Przesyłka",
       "status": "Status",
       "total": "Razem"
@@ -1417,6 +1417,17 @@
     "kind": {
       "invoice": "fakturę",
       "receipt": "paragon fiskalny"
+    },
+    "name": {
+      "anyOrder": "Każde zamówienie",
+      "hasTaxId": "Kupujący z NIP",
+      "invoice": "faktura",
+      "noTaxId": "Bez NIP",
+      "receipt": "paragon",
+      "rule": "reguła „{name}”",
+      "shipsTo": "Dostawa: {country}",
+      "totalAtLeast": "Od {amount}",
+      "totalUnder": "Poniżej {amount}"
     },
     "noTaxId": "nie ma NIP",
     "restOfWorld": "Reszta świata",
@@ -1647,8 +1658,6 @@
   },
   "orderDetailHeader": {
     "allIssues": "Wszystkie problemy ({count})",
-    "copiedId": "Skopiowano",
-    "copyId": "Kopiuj id",
     "items": {
       "few": "{n} pozycje",
       "many": "{n} pozycji",
@@ -1656,6 +1665,7 @@
       "other": "{n} pozycji"
     },
     "moreItems": "jeszcze {count}",
+    "openLinkerId": "ID w OpenLinker",
     "paidOn": "Opłacone w {channel}",
     "payment": {
       "awaiting": "Czeka na płatność",
@@ -1664,8 +1674,9 @@
       "refunded": "Zwrócono pieniądze"
     },
     "received": "Otrzymane",
-    "shipBy": "Wyślij do",
-    "title": "Zamówienie {number}",
+    "shipBy": "Termin wysyłki",
+    "sourceNumber": "Numer w kanale sprzedaży",
+    "title": "Zamówienie <num>{number}</num>",
     "units": {
       "few": "{n} sztuki",
       "many": "{n} sztuk",
@@ -1784,15 +1795,12 @@
     },
     "tabs": {
       "ariaLabel": "Sekcje zamówienia",
-      "documents": "Dokumenty sprzedaży",
       "history": "Historia",
       "needsAttention": "Wymaga uwagi",
-      "notes": "Notatki",
       "overview": "Przegląd",
-      "packing": "Pakowanie",
       "returns": "Zwroty",
       "seeMore": "Więcej",
-      "shipping": "Wysyłka",
+      "shippingAndDocuments": "Wysyłka i dokumenty",
       "technical": "Dane techniczne"
     },
     "title": "Szczegóły zamówienia",
@@ -2607,6 +2615,10 @@
     },
     "title": "Przesyłka"
   },
+  "orderShippingDocuments": {
+    "document": "Dokument sprzedaży",
+    "shipment": "Wysyłka"
+  },
   "orderTags": {
     "addTag": "+ Dodaj tag",
     "bulk": {
@@ -2865,7 +2877,7 @@
       "channel": "Kanał",
       "customer": "Klient",
       "document": "Dokument",
-      "shipTo": "Wyślij do"
+      "shipTo": "Termin wysyłki"
     },
     "invoice": "Faktura",
     "itemPrice": "{quantity} × {price}",
@@ -2964,7 +2976,7 @@
       "second": "Dla tego zamówienia istnieje drugi dokument"
     },
     "fact": {
-      "clearance": "Rozliczenie",
+      "clearance": "Przyjęcie",
       "number": "Numer",
       "provider": "Dostawca",
       "providerWithType": "{name} ({type})"
@@ -2976,14 +2988,15 @@
     },
     "noDocument": "Brak dokumentu",
     "notIssued": "Niewystawiony",
+    "notIssuedInvoice": "Niewystawiona",
     "openOrder": "Otwórz zamówienie",
     "regulatory": {
-      "accepted": "Przyjęty",
-      "cleared": "W rozliczeniu",
+      "accepted": "Przyjęta",
+      "cleared": "Czeka na przyjęcie",
       "notApplicable": "Nie dotyczy",
       "pendingSubmission": "Czeka na przesłanie",
-      "rejected": "Odrzucony",
-      "submitted": "Przesłany"
+      "rejected": "Odrzucona",
+      "submitted": "Przesłana"
     },
     "setRouting": "Ustaw wybór dokumentu",
     "spokenState": "{kind}: {word}",
@@ -2991,21 +3004,24 @@
   },
   "salesDocumentHeadline": {
     "awaitingClearance": "Czeka na przyjęcie",
-    "cleared": "Przyjęty",
+    "cleared": "Przyjęta",
     "inProgressElsewhere": "W toku w innym miejscu",
-    "issued": "Wystawiony",
+    "invoiceRejected": "Odrzucona",
+    "invoiceUnconfirmed": "Niepotwierdzona",
+    "issued": "Wystawiona",
     "issuing": "Wystawianie",
-    "notIssued": "Niewystawiony",
+    "notIssued": "Niewystawiona",
     "notRegistered": "Niezarejestrowany",
     "registered": "Zarejestrowany",
     "registering": "Rejestrowanie",
     "rejected": "Odrzucony",
-    "rejectedByAuthority": "Odrzucony przy przesłaniu",
+    "rejectedByAuthority": "Odrzucona przy przyjęciu",
     "stalled": "Zatrzymany",
     "unconfirmed": "Niepotwierdzony"
   },
   "salesDocumentPanel": {
     "email": {
+      "dialogTitle": "Wyślij e-mailem",
       "notCleared": "Dostępne po przyjęciu faktury."
     },
     "fiscalReceipt": {
@@ -3059,7 +3075,7 @@
         "registerOnLabel": "Zarejestruj w"
       },
       "pending": {
-        "body": "Rejestrowanie u dostawcy. Trwa nawet po opuszczeniu strony, a wynik będzie tutaj po powrocie."
+        "body": "Paragon jest rejestrowany u dostawcy. Strona odświeży się sama."
       },
       "query": {
         "error": "Nie udało się wczytać statusu paragonu.",
@@ -3297,13 +3313,33 @@
     "track": "Śledź przesyłkę (otwiera nową kartę)",
     "trackOn": "Śledź przesyłkę w {carrier} (otwiera nową kartę)"
   },
+  "shippingNotice": {
+    "fineMirrorRejected": "Sklep nie przyjął informacji o wysyłce. Paczka jest spakowana. Zmień status ręcznie w sklepie.",
+    "fineSourceRejected": "Kanał sprzedaży nie przyjął informacji o wysyłce. Paczka jest spakowana i zostanie wysłana. Zmień status ręcznie w kanale sprzedaży.",
+    "leadAfter": "Informacja o wysyłce jest wysyłana. Nic tu nie trzeba robić.",
+    "leadBefore": "Po zamknięciu kartonu informacja o wysyłce trafi automatycznie do:",
+    "leadUnsupported": "To połączenie nie przyjmuje informacji o wysyłce. Oznacz zamówienie jako wysłane ręcznie w kanale sprzedaży.",
+    "roleMirror": "status „Wysłane” w kopii zamówienia w sklepie",
+    "roleSource": "status „Wysłane”, z numerem przesyłki, jeśli jest etykieta",
+    "states": {
+      "ok": "przyjęte ✓ {time}",
+      "pending": "wysyłanie…",
+      "rejected": "odrzucone",
+      "retry": "nie udało się połączyć · ponowienie automatyczne",
+      "stale": "brak zapisanej odpowiedzi · stan nieznany",
+      "unsupported": "nie przyjmuje informacji o wysyłce"
+    },
+    "title": "Informacja o wysyłce"
+  },
   "shippingRouteOrigin": {
     "aCarrier": "przewoźnika",
+    "assignAction": "Przypisz przewoźnika",
     "changeAction": "Zmień, kto wysyła",
     "chooseAction": "Wybierz przewoźnika",
     "default": "Dla tej metody dostawy nie ustawiono przewoźnika, więc wysyła twój sklep.",
     "rule": "Ustawione dla wszystkich zamówień z {source} z tą metodą dostawy.",
     "ruleNoSource": "Ustawione dla wszystkich zamówień z tą metodą dostawy.",
+    "switchOnAction": "Włącz połączenie",
     "yourShop": "twój sklep"
   },
   "sourceChange": {

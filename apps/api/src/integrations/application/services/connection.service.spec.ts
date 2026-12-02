@@ -1898,6 +1898,50 @@ describe('ConnectionService', () => {
       expect(connectionPort.update).toHaveBeenCalledWith('connection-123', patch);
     });
 
+    describe('configPatch (#4387)', () => {
+      it('should hand the port the keys to merge, never a whole config built from this read', async () => {
+        connectionPort.get.mockResolvedValue(mockConnection);
+        connectionPort.update.mockResolvedValue(mockConnection);
+
+        await service.update('connection-123', { configPatch: { packPolicy: { shelf: 'report' } } });
+
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', {
+          config: undefined,
+          configPatch: { packPolicy: { shelf: 'report' } },
+        });
+      });
+
+      it('should validate the merged whole config, so a stored key still counts', async () => {
+        connectionPort.get.mockResolvedValue(
+          new Connection(
+            'connection-123',
+            'prestashop',
+            'Test Connection',
+            'active',
+            { baseUrl: 'https://example.com', rateLimit: { requestsPerMinute: 0 } },
+            'cred_123',
+            new Date(),
+            new Date(),
+            undefined,
+            ['ProductMaster']
+          )
+        );
+
+        await expect(
+          service.update('connection-123', { configPatch: { packPolicy: { shelf: 'report' } } })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+
+      it('should refuse config and configPatch together and write nothing', async () => {
+        await expect(
+          service.update('connection-123', { config: {}, configPatch: { packPolicy: {} } })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.get).not.toHaveBeenCalled();
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+    });
+
     describe('unique config keys (#3391)', () => {
       const subiektMetadata = {
         adapterKey: 'subiekt.invoicing.v1',

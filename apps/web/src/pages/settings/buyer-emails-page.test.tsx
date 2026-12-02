@@ -70,6 +70,7 @@ const SHIPPED_RULE: AutomationRule = {
   moneyAckAt: null,
   createdAt: '2026-10-29T00:00:00.000Z',
   updatedAt: '2026-10-29T00:00:00.000Z',
+  lastRun: null,
 };
 
 const session = createAuthenticatedSessionAdapter(ADMIN);

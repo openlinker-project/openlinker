@@ -25,7 +25,7 @@
  * @see docs/specs/product-spec-oms-wave2-operator-experience.md §5.6
  */
 import type { AutomationRun } from '../../domain/entities/automation-run.entity';
-import type { RetryEligibility } from '../../domain/types/automation-run.types';
+import type { AutomationRunOutcome, RetryEligibility } from '../../domain/types/automation-run.types';
 import type { AutomationRunSubjectKind } from '../../domain/types/automation-run.types';
 import type { AutomationRunFilters } from '../../domain/ports/automation-run-repository.port';
 
@@ -55,6 +55,12 @@ export interface AutomationRunView extends AutomationRun {
    * about why it carries no badge.
    */
   readonly supersededByRetry: boolean;
+  /**
+   * The rules in a `blocked` collision with their names (#4418), or `null` on any
+   * other run. A name is frozen at write time; for older rows it comes from the live
+   * rule, and is `null` when that rule was deleted (the UI says "usunieta regula").
+   */
+  readonly blockedBy: readonly { readonly ruleId: string; readonly ruleName: string | null }[] | null;
 }
 
 export interface AutomationRunLogPage {
@@ -73,6 +79,14 @@ export interface AutomationRunLogPage {
 export interface IAutomationRunsReadService {
   /** This rule's most recent runs, newest first, capped at `AUTOMATION_RUN_LOG_PAGE_SIZE`. */
   listRecentByRule(ruleId: string, limit?: number): Promise<AutomationRunLogPage>;
+
+  /**
+   * The newest run of each of these rules, keyed by rule id (#4419) - one
+   * grouped read for the whole rules list. A rule with no runs is absent.
+   */
+  getLatestRunsByRule(
+    ruleIds: readonly string[],
+  ): Promise<ReadonlyMap<string, { readonly outcome: AutomationRunOutcome; readonly firedAt: Date }>>;
 
   /** Whether the bound recorder persists a firing, or only logs it. */
   isRecordingPersisted(): boolean;

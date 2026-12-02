@@ -322,6 +322,12 @@ export function PackingStatus(props: PackingStatusProps): ReactElement {
         <SetupChecklist rows={rows} testId="setup-status-list" />
       </section>
 
+      <p>
+        <Link className="button button--ghost button--sm" to="/settings/packing/rules" data-testid="packing-rules-link">
+          {COPY.status.packingRulesLink}
+        </Link>
+      </p>
+
       {shipping !== null ? (
         <ConfirmDialog
           open={stopLabelsOpen}

@@ -23,6 +23,25 @@ export function BenchOfficeNotes({ notes }: BenchOfficeNotesProps): ReactElement
   const copy = useMessages('bench').parcel.officeNotes;
   if (notes.length === 0) return null;
 
+  // One note reads as the mock's single line (author and time in the heading,
+  // the text under it); two or more keep the list, which has to order them.
+  if (notes.length === 1) {
+    const [only] = notes;
+    const time = describeBenchNoteTime(only.createdAt);
+    return (
+      <Alert
+        tone="info"
+        title={interpolate(copy.singleTitle, { author: only.authorUsername, time: time.label })}
+        className="bench-office-note"
+        data-testid="bench-office-notes"
+      >
+        <span className="bench-office-note__body" data-testid="bench-office-note">
+          {only.body}
+        </span>
+      </Alert>
+    );
+  }
+
   return (
     <Alert
       tone="info"

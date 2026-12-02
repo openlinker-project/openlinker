@@ -118,6 +118,17 @@ describe('order search text — trigram search (integration, #3527/#3528)', () =
     ]);
   });
 
+  it('matches a UUID source number typed with or without its dashes (#4340)', async () => {
+    await repository.upsert(
+      makeOrder('ol_order_uuidsource01', { orderNumber: 'b5acb490-eda4-11f1-9034-e125ebe17712' }),
+    );
+
+    for (const search of ['b5acb490-eda4-11f1', 'b5acb490eda411f1', 'e125ebe17712']) {
+      const result = await repository.findMany({ search }, { limit: 20, offset: 0 });
+      expect(result.items.map((o) => o.internalOrderId)).toEqual(['ol_order_uuidsource01']);
+    }
+  });
+
   it('does not match every order on a query inside the shared id prefix (#4229)', async () => {
     await repository.upsert(makeOrder('ol_order_prefixcase01', { orderNumber: 'PFX-1' }));
     await repository.upsert(makeOrder('ol_order_prefixcase02', { orderNumber: 'PFX-2' }));

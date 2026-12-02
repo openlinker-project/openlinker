@@ -74,6 +74,8 @@ import {
   isIrreversibleAction,
   isLegalAutomationPair,
   type AutomationMoneyAckInput,
+  type AutomationRunLogPage,
+  type AutomationRunView,
   type AutomationRunFilters,
   type AutomationRuleInput,
   type AutomationTrigger,
@@ -91,6 +93,10 @@ import {
   type IAutomationDryRunService,
 } from '../application/automation-dry-run.tokens';
 import { AUTOMATION_RETRY_SERVICE_TOKEN } from '../application/automation-retry.tokens';
+import {
+  AutomationRunReferenceService,
+  runSubjectKey,
+} from '../application/automation-run-reference.service';
 import { IAutomationRetryService } from '../application/automation-retry.service.interface';
 import type { AutomationRuleDefinitionDto } from './dto/automation-rule.dto';
 import { WriteAutomationRuleDto } from './dto/automation-rule.dto';
@@ -159,8 +165,26 @@ export class AutomationsController {
     @Inject(AUTOMATION_DRY_RUN_SERVICE_TOKEN)
     private readonly dryRun: IAutomationDryRunService,
     @Inject(AUTOMATION_RETRY_SERVICE_TOKEN)
-    private readonly retryService: IAutomationRetryService
+    private readonly retryService: IAutomationRetryService,
+    private readonly references: AutomationRunReferenceService
   ) {}
+
+  /** One run projected with its human reference (#4416). */
+  private async toRunDto(run: AutomationRunView): Promise<AutomationRunResponseDto> {
+    const references = await this.references.resolveReferences([run]);
+    return AutomationRunResponseDto.fromDomain(
+      run,
+      references.get(runSubjectKey(run.subjectKind, run.subjectId)) ?? null,
+    );
+  }
+
+  /** One page projected with the human references, in one batched read per kind. */
+  private async toRunLogDto(page: AutomationRunLogPage): Promise<AutomationRunLogResponseDto> {
+    return AutomationRunLogResponseDto.fromDomain(
+      page,
+      await this.references.resolveReferences(page.runs),
+    );
+  }
 
   @Get('vocabulary')
   @Roles('admin', 'operator')
@@ -217,13 +241,23 @@ export class AutomationsController {
 
   @Get()
   @Roles('admin', 'operator')
-  @ApiOperation({ summary: 'List the rules on one trigger, active and inactive' })
-  @ApiQuery({ name: 'trigger', required: true, enum: AutomationTriggerValues })
+  @ApiOperation({
+    summary: 'List the rules, active and inactive, each with its last run',
+    description:
+      'Without `trigger` every rule is returned (ordered by trigger, then creation) - the automations ' +
+      'index loads in one request. With it, only that trigger\'s rules. `lastRun` comes from one ' +
+      'grouped read, never one call per rule (#4419).',
+  })
+  @ApiQuery({ name: 'trigger', required: false, enum: AutomationTriggerValues })
   @ApiResponse({ status: 200, type: [AutomationRuleResponseDto] })
-  @ApiResponse({ status: 400, description: 'Missing or unrecognised trigger' })
-  async listRules(@Query('trigger') trigger: string): Promise<AutomationRuleResponseDto[]> {
-    const rules = await this.rules.listRulesByTrigger(this.assertTrigger(trigger));
-    return rules.map((rule) => AutomationRuleResponseDto.fromDomain(rule));
+  @ApiResponse({ status: 400, description: 'Unrecognised trigger' })
+  async listRules(@Query('trigger') trigger?: string): Promise<AutomationRuleResponseDto[]> {
+    const rules =
+      trigger === undefined || trigger.length === 0
+        ? await this.rules.listRules()
+        : await this.rules.listRulesByTrigger(this.assertTrigger(trigger));
+    const latest = await this.runs.getLatestRunsByRule(rules.map((rule) => rule.id));
+    return rules.map((rule) => AutomationRuleResponseDto.fromDomain(rule, latest.get(rule.id) ?? null));
   }
 
   // DECLARED BEFORE `@Get(':id')` — Nest matches in declaration order, so a
@@ -258,6 +292,14 @@ export class AutomationsController {
       'successful retry. Shares one SQL predicate with the attention count, so the count can never ' +
       'disagree with these rows.',
   })
+  @ApiQuery({
+    name: 'reference',
+    required: false,
+    type: String,
+    description:
+      'Exact order number or return number (#4416). Resolved to subject ids before the read; a ' +
+      'number that matches nothing gives an empty page, never an unfiltered one.',
+  })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'offset', required: false, type: Number })
   @ApiResponse({ status: 200, type: AutomationRunLogResponseDto })
@@ -274,6 +316,7 @@ export class AutomationsController {
     @Query('attentionOnly') attentionOnly?: string,
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
+    @Query('reference') reference?: string,
   ): Promise<AutomationRunLogResponseDto> {
     // `Number.isFinite`, not just `!== undefined`: `Number('abc')` is `NaN`, and
     // `NaN` survives BOTH clamps downstream (`Math.min(Math.max(1, NaN), n)` is
@@ -328,8 +371,20 @@ export class AutomationsController {
       ...(attentionOnly === 'true' ? { attentionOnly: true } : {}),
     };
 
-    return AutomationRunLogResponseDto.fromDomain(
-      await this.runs.listRecent(filters, parsedLimit, parsedOffset),
+    // The exact-number search (#4416): a reference that resolves to nothing must
+    // give an EMPTY page, never the unfiltered log, so it is the one narrowing
+    // filter where "could not match" is not "ignore it".
+    const subjectIds =
+      reference !== undefined && reference.trim().length > 0
+        ? await this.references.findSubjectIdsByReference(reference.trim())
+        : undefined;
+
+    return this.toRunLogDto(
+      await this.runs.listRecent(
+        subjectIds === undefined ? filters : { ...filters, subjectIds },
+        parsedLimit,
+        parsedOffset,
+      ),
     );
   }
 
@@ -355,7 +410,7 @@ export class AutomationsController {
   @ApiResponse({ status: 400, description: 'Not retryable — body carries `reason`.' })
   @ApiResponse({ status: 404, description: 'Run, or its order, not found' })
   async retryRun(@Param('runId', new ParseUUIDPipe()) runId: string): Promise<AutomationRunResponseDto> {
-    return AutomationRunResponseDto.fromDomain(await this.retryService.retry({ runId }));
+    return this.toRunDto(await this.retryService.retry({ runId }));
   }
 
   @Post('runs/:runId/dismiss')
@@ -383,7 +438,7 @@ export class AutomationsController {
     if (run === null) {
       throw automationRunNotFound(runId);
     }
-    return AutomationRunResponseDto.fromDomain(run);
+    return this.toRunDto(run);
   }
 
   @Get('runs/:runId')
@@ -397,7 +452,7 @@ export class AutomationsController {
     if (run === null) {
       throw automationRunNotFound(runId);
     }
-    return AutomationRunResponseDto.fromDomain(run);
+    return this.toRunDto(run);
   }
 
   @Get(':id')
@@ -435,7 +490,7 @@ export class AutomationsController {
     // `AutomationExceptionFilter` as every write and carries the same `ruleId`
     // field, so a read and a write cannot answer differently about one missing row.
     throw new AutomationRuleNotFoundError(id);
-    return AutomationRunLogResponseDto.fromDomain(await this.runs.listRecentByRule(id));
+    return this.toRunLogDto(await this.runs.listRecentByRule(id));
   }
 
   @Post('evaluate')

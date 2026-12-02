@@ -13,6 +13,8 @@
  */
 import { ApiProperty } from '@nestjs/swagger';
 
+import { ShipmentParcelResponseDto } from '../../../shipping/http/dto/shipment-response.dto';
+
 import {
   BenchLabelVoidStateValues,
   type BenchLabelVoidState,
@@ -52,19 +54,50 @@ export class BenchInvoiceResponseDto {
   unresolvedReason!: string | null;
 }
 
+export class BenchLabelPickupPointDto {
+  @ApiProperty() id!: string;
+
+  @ApiProperty({ description: "The shipment's own method (`paczkomat` | `pickup`), which decides the word for the point." })
+  method!: string;
+}
+
 export class BenchLabelResponseDto {
   @ApiProperty({
-    enum: ['ready', 'unavailable', 'none'],
+    enum: ['ready', 'unavailable', 'none', 'pending', 'voided'],
     description:
-      'ready: a label exists and can be printed. unavailable: the box is packed and cannot go out. none: no shipment for this parcel yet.',
+      'ready: a label exists and can be printed. unavailable: the box is packed and cannot go out. none: no shipment for this parcel yet. pending: the label has not arrived yet, auto-dispatch is buying it. voided: the newest label was cancelled and nothing replaced it.',
   })
   state!: string;
+
+  @ApiProperty({
+    nullable: true,
+    enum: ['awaiting-purchase', 'purchasing'],
+    description: 'Only for state pending: whether the purchase has started.',
+  })
+  phase!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    enum: ['confirmed', 'in-doubt'],
+    description:
+      'Only for state voided: in-doubt when the carrier did not confirm the void, so the old label may still be live.',
+  })
+  voidState!: string | null;
 
   @ApiProperty({ nullable: true })
   shipmentId!: string | null;
 
   @ApiProperty({ nullable: true })
   carrier!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    description: 'The shipping connection behind the label. Not secret; lets the chip carry its dot.',
+  })
+  carrierConnectionId!: string | null;
+
+  @ApiProperty({ nullable: true })
+  carrierPlatformType!: string | null;
 
   @ApiProperty({ nullable: true })
   trackingNumber!: string | null;
@@ -89,8 +122,29 @@ export class BenchLabelResponseDto {
   })
   carrierMessageRedacted!: boolean;
 
+  @ApiProperty({
+    type: BenchLabelPickupPointDto,
+    nullable: true,
+    description:
+      'The pickup point the label was bought or asked for (ready, pending, unavailable); null for a door delivery. Lets the card name the point, and a `target_point` refusal say which point the carrier did not accept.',
+  })
+  pickupPoint!: BenchLabelPickupPointDto | null;
+
   @ApiProperty({ nullable: true })
   failedAt!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: () => ShipmentParcelResponseDto,
+    description: 'Only for state ready: what the label was bought with. Null when it predates the stored parcel.',
+  })
+  parcel!: ShipmentParcelResponseDto | null;
+
+  @ApiProperty({
+    type: [String],
+    description: 'Only for state ready: sizes the routed carrier accepts. Empty for a courier.',
+  })
+  parcelTemplates!: string[];
 }
 
 export class BenchFiscalArtefactSummaryResponseDto {
@@ -134,6 +188,13 @@ export class BenchSalesDocumentResponseDto {
   platformType!: string | null;
 
   @ApiProperty({
+    nullable: true,
+    description:
+      "The connection's own display name, so a packer (who cannot read the connections list) sees the same chip face. Null when it could not be read.",
+  })
+  connectionName!: string | null;
+
+  @ApiProperty({
     description:
       "The status on this kind's own axis. Invoice: pending | issuing | issued | failed. Receipt: pending | registering | registered | failed.",
   })
@@ -170,6 +231,23 @@ export class BenchSalesDocumentResponseDto {
   verificationUrl!: string | null;
 
   @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'Invoices only: the authority-assigned number (the KSeF number). Null until the authority assigns one, and for a receipt. A document identifier, not personal data.',
+  })
+  clearanceReference!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    enum: ['not-applicable', 'pending-submission', 'submitted', 'cleared', 'accepted', 'rejected'],
+    description:
+      'Invoices only: where the authority clearance stands. not-applicable when no authority is involved. Null for a receipt.',
+  })
+  regulatoryStatus!: string | null;
+
+  @ApiProperty({
     type: [BenchFiscalArtefactSummaryResponseDto],
     nullable: true,
     description:
@@ -181,6 +259,16 @@ export class BenchSalesDocumentResponseDto {
 export class BenchReceiptLinkResponseDto {
   @ApiProperty({ description: "The provider's own link to the registered receipt" })
   url!: string;
+}
+
+export class BenchSlipResponseDto {
+  @ApiProperty({
+    enum: ['ready', 'none'],
+    description:
+      'The priceless packing slip (#4369): `ready` for a gift order, `none` otherwise. OpenLinker renders it ' +
+      'itself, so there is no provider state beyond this.',
+  })
+  state!: 'ready' | 'none';
 }
 
 export class BenchDocumentsResponseDto {
@@ -220,6 +308,9 @@ export class BenchDocumentsResponseDto {
 
   @ApiProperty({ type: BenchLabelResponseDto, description: 'Goes ON the box' })
   label!: BenchLabelResponseDto;
+
+  @ApiProperty({ type: BenchSlipResponseDto, description: 'Goes IN a gift box instead of the invoice' })
+  slip!: BenchSlipResponseDto;
 }
 
 export class BenchUnlabelledParcelResponseDto {

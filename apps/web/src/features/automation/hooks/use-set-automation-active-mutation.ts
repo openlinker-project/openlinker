@@ -59,6 +59,7 @@ export function useSetAutomationActiveMutation(): UseMutationResult<
       }),
     onSuccess: (_result, { rule }) => {
       void queryClient.invalidateQueries({ queryKey: automationQueryKeys.list(rule.trigger) });
+      void queryClient.invalidateQueries({ queryKey: automationQueryKeys.listAll() });
       void queryClient.invalidateQueries({ queryKey: automationQueryKeys.summary() });
     },
   });

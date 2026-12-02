@@ -9,6 +9,7 @@ import {
   expediteActionFor,
   groupBenchWork,
   matchesBenchSearch,
+  matchesInternalOrderId,
   normaliseReference,
   sectionOf,
 } from './bench-work-presentation';
@@ -147,6 +148,31 @@ describe('matchesBenchSearch (#2416, D11)', () => {
 
   it('should not crash on a parcel with no buyer name', () => {
     expect(matchesBenchSearch(work({ buyerName: null }), 'nowak')).toBe(false);
+  });
+
+  it('should match a UUID source number typed with or without its dashes (#4340)', () => {
+    const row = work({ orderReference: 'b5acb490-eda4-11f1-9034-e125ebe17712' });
+    expect(matchesBenchSearch(row, 'b5acb490-eda4')).toBe(true);
+    expect(matchesBenchSearch(row, 'b5acb490eda4')).toBe(true);
+  });
+
+  it('should match the internal OpenLinker id, whole or in part (#4340)', () => {
+    const row = work({ orderId: 'ol_order_fce2df4d853f4499b955a6bb1a212bd1' });
+    expect(matchesBenchSearch(row, 'ol_order_fce2df4d')).toBe(true);
+    expect(matchesBenchSearch(row, 'fce2df4d')).toBe(true);
+    expect(matchesBenchSearch(row, 'fce2df4d-853f-4499')).toBe(true);
+  });
+});
+
+describe('matchesInternalOrderId (#4340)', () => {
+  it('should refuse a query that only names the shared prefix or is too short', () => {
+    expect(matchesInternalOrderId('ol_order_abc123', 'ol_order_')).toBe(false);
+    expect(matchesInternalOrderId('ol_order_abc123', 'ol')).toBe(false);
+    expect(matchesInternalOrderId('ol_order_abc123', 'ab')).toBe(false);
+  });
+
+  it('should match three characters or more of the id itself', () => {
+    expect(matchesInternalOrderId('ol_order_abc123', 'c12')).toBe(true);
   });
 });
 

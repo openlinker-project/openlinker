@@ -115,6 +115,7 @@ describe('ShipmentDispatchNotificationService', () => {
       getOrderRecord: jest.fn().mockResolvedValue(makeRecord()),
       findMany: jest.fn(),
       findByIds: jest.fn(),
+      findInternalIdsByOrderNumber: jest.fn(),
       updateFulfillmentState: jest.fn(),
       markItemResolutionFailure: jest.fn(),
       getFailedSyncValueSummary: jest.fn(),
@@ -128,6 +129,7 @@ describe('ShipmentDispatchNotificationService', () => {
       listOrderIdsHeldForVariant: jest.fn(),
       markPacked: jest.fn(),
       markBuyerNoteRead: jest.fn(),
+      setGiftOrder: jest.fn(),
       clearPacked: jest.fn(),
       applyOrderEdit: jest.fn(),
       recordAmendment: jest.fn(),
@@ -217,6 +219,7 @@ describe('ShipmentDispatchNotificationService', () => {
         trackingNumber: '6800000001',
         carrier: { platformType: 'inpost' },
       },
+      recordShippingNotice: true, // the operator-dispatch path leaves a shipping notice (#4384)
     });
   });
 

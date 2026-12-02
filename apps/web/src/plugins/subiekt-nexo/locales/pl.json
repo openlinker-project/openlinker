@@ -1,5 +1,6 @@
 {
   "plugin": {
+    "documentRouteNote": "Faktura w Subiekcie nexo, Subiekt wysyła ją do KSeF",
     "setupCard": {
       "badge": "Mostek Sfera",
       "description": "Wystawiaj faktury w Subiekcie nexo przez mostek OpenLinker Sfera działający na komputerze z Windows."

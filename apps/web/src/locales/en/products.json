@@ -178,6 +178,23 @@
     "railLabel": "Publish destination",
     "title": "Where should these publish?"
   },
+  "packingSteps": {
+    "add": "Add step",
+    "down": "Move down",
+    "empty": "This product has no packing steps.",
+    "hint": "What the packer must do before the box closes. The pack bench shows the steps under the product and accepts no scan until all are ticked. Up to 9 steps.",
+    "loadFailed": "Could not load the packing steps.",
+    "remove": "Remove step",
+    "save": "Save steps",
+    "saveFailed": "Could not save the steps. Nothing changed.",
+    "saved": "Saved.",
+    "saving": "Saving…",
+    "step": "Step",
+    "title": "Packing steps",
+    "up": "Move up",
+    "variantPick": "Variant",
+    "variantTitle": "Packing steps of this variant"
+  },
   "productDetailPage": {
     "attributes": "Attributes",
     "backToProducts": "Products",
@@ -258,12 +275,17 @@
       "variantCol": "Variant",
       "vat": "VAT rate"
     },
+    "packingTab": {
+      "offBody": "Turn on packing in OpenLinker OMS (Connections) to use them.",
+      "offTitle": "Packing steps run at the pack bench"
+    },
     "retry": "Retry",
     "source": "Source",
     "tabs": {
       "content": "Content",
       "label": "Product views",
-      "overview": "Overview"
+      "overview": "Overview",
+      "packing": "Packing"
     },
     "variants": {
       "empty": "No variants found for this product.",
@@ -518,6 +540,8 @@
     "row": {
       "capReached": "Maximum {max} products per batch reached",
       "capTooltip": "Max {max} per batch",
+      "packingStepsMark": "Packing steps",
+      "packingStepsTitle": "This product has packing steps the bench shows the packer",
       "publish": "+ Publish",
       "select": "Select {name}",
       "sku": "SKU: <value>{sku}</value>",

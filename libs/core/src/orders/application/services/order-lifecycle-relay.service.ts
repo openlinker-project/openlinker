@@ -44,6 +44,8 @@ import {
   isOrderStatusWriteback,
   type OrderStatusWriteback,
 } from '../../domain/ports/capabilities/order-status-writeback.capability';
+import { ORDER_SHIPPING_NOTICE_SERVICE_TOKEN } from '../../orders.tokens';
+import { IOrderShippingNoticeService } from '../interfaces/order-shipping-notice.service.interface';
 import type { OrderLifecycleEvent } from '../../domain/types/order-lifecycle-event.types';
 import type {
   IOrderLifecycleRelayService,
@@ -64,7 +66,9 @@ export class OrderLifecycleRelayService implements IOrderLifecycleRelayService {
     @Inject(INTEGRATIONS_SERVICE_TOKEN)
     private readonly integrations: IIntegrationsService,
     @Inject(IDENTIFIER_MAPPING_SERVICE_TOKEN)
-    private readonly identifierMapping: IIdentifierMappingService
+    private readonly identifierMapping: IIdentifierMappingService,
+    @Inject(ORDER_SHIPPING_NOTICE_SERVICE_TOKEN)
+    private readonly shippingNotice: IOrderShippingNoticeService
   ) {}
 
   async relay(input: OrderLifecycleRelayInput): Promise<OrderLifecycleRelayResult> {
@@ -93,9 +97,20 @@ export class OrderLifecycleRelayService implements IOrderLifecycleRelayService {
       return { targets: [] };
     }
 
+    // Only a `dispatched` relay leaves a shipping notice (#4384).
+    const recordNotice = input.recordShippingNotice === true && input.event.type === 'dispatched';
+    if (recordNotice) {
+      await this.shippingNotice.markPending(
+        input.internalOrderId,
+        targets.map((t) => t.connectionId)
+      );
+    }
     const results: OrderLifecycleRelayTargetResult[] = [];
     for (const target of targets) {
       results.push(await this.writeToTarget(input, target.connectionId, target.externalId));
+    }
+    if (recordNotice) {
+      await this.shippingNotice.recordResults(input.internalOrderId, results);
     }
     return { targets: results };
   }

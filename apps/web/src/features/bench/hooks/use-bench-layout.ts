@@ -36,6 +36,29 @@ export const BENCH_TWO_PANE_MIN_WIDTH = 900;
 /** Matches the hero's and the doc cards' own stacking rule. */
 export const BENCH_PHONE_MAX_WIDTH = 640;
 
+/**
+ * The station's five widths (#4344): `phone` (<= 640), `tablet` (< 900),
+ * `narrow` (< 1024), `desk` and `wide` (>= 1920). Narrow, desk and wide share
+ * the floating-column station and differ only in column widths; tablet and
+ * phone move the queue into a drawer / sheet.
+ */
+export type BenchStationLayout = 'phone' | 'tablet' | 'narrow' | 'desk' | 'wide';
+
+export const BENCH_NARROW_MAX_WIDTH = 1024;
+export const BENCH_WIDE_MIN_WIDTH = 1920;
+
+export function useBenchStationLayout(): BenchStationLayout {
+  const phone = useMediaQuery(`(max-width: ${String(BENCH_PHONE_MAX_WIDTH)}px)`);
+  const tablet = useMediaQuery(`(max-width: ${String(BENCH_TWO_PANE_MIN_WIDTH - 0.02)}px)`);
+  const narrow = useMediaQuery(`(max-width: ${String(BENCH_NARROW_MAX_WIDTH - 0.02)}px)`);
+  const wide = useMediaQuery(`(min-width: ${String(BENCH_WIDE_MIN_WIDTH)}px)`);
+
+  if (phone) return 'phone';
+  if (tablet) return 'tablet';
+  if (narrow) return 'narrow';
+  return wide ? 'wide' : 'desk';
+}
+
 export function useBenchLayout(): BenchLayout {
   const compact = useMediaQuery(`(max-width: ${String(BENCH_TWO_PANE_MIN_WIDTH - 0.02)}px)`);
   const phone = useMediaQuery(`(max-width: ${String(BENCH_PHONE_MAX_WIDTH)}px)`);

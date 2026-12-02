@@ -137,9 +137,13 @@ export class ShipmentCancellationService implements IShipmentCancellationService
         this.logger.warn(
           `cancelShipment failed for shipment ${shipmentId} (provider ${shipment.providerShipmentId}): ${message}`,
         );
-        // Intentionally leave the row untouched (still `generated`) — a failed
-        // void should stay cancellable/retryable, NOT flip to a terminal state.
-        // (Contrast the dispatch seam, which persists `failed` on label-gen error.)
+        // The status stays untouched (still `generated`) - a failed void should
+        // stay cancellable/retryable, NOT flip to a terminal state. (Contrast the
+        // dispatch seam, which persists `failed` on label-gen error.) But the
+        // carrier may or may not have voided it, so that doubt is recorded: a
+        // reload must not present this label as a good one (#4334). Best effort,
+        // because the original error is the answer the caller needs.
+        await this.markVoidInDoubt(shipmentId);
         throw error;
       }
     }
@@ -147,6 +151,7 @@ export class ShipmentCancellationService implements IShipmentCancellationService
     const cancelled = await this.shipments.update(shipmentId, {
       status: SHIPMENT_STATUS.Cancelled,
       cancelledAt: new Date(),
+      voidInDoubtAt: null,
     });
     // Reflect the cancellation in the order's fulfillment rollup (#1108).
     await this.fulfillmentProjection.recompute(shipment.orderId);
@@ -164,5 +169,15 @@ export class ShipmentCancellationService implements IShipmentCancellationService
     }
 
     return { shipment: cancelled, cancelledAfterDispatch };
+  }
+
+  private async markVoidInDoubt(shipmentId: string): Promise<void> {
+    try {
+      await this.shipments.update(shipmentId, { voidInDoubtAt: new Date() });
+    } catch (error) {
+      this.logger.error(
+        `void_in_doubt_not_recorded shipmentId=${shipmentId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 }

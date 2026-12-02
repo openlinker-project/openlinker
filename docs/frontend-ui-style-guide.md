@@ -193,7 +193,7 @@ The FE-001 baseline should move away from a dark SaaS concept-shot aesthetic and
 
 Corrective direction:
 
-- use a warm-neutral light base with restrained accent usage
+- use a cool-grey light base with restrained accent usage (warm hue 80 reversed by #4341)
 - reduce panel padding and decorative empty space
 - replace roadmap or product-planning content with operator-facing queues, health lists, and activity views
 - prefer tables, compact lists, and timelines over large descriptive cards
@@ -204,7 +204,8 @@ Corrective direction:
 The current visual system supersedes the monochrome stance from #371. The flat monochrome accent surfaced as the "doesn't feel like a designed product" complaint — #775 reintroduces a brand accent and rebuilds the palette on a perceptual model.
 
 - **Signal-orange accent** — `--accent-primary` is `oklch(68% 0.18 50)` in light, `oklch(72% 0.18 50)` in dark. Used sparingly: primary buttons, active-tab underline, KPI top-rule, pulsing live dot, focus rings, stepper done state, chip-active fill. Status hues remain reserved for status meaning.
-- **OKLCH-driven palette** — both themes share a single perceptual model. Warm neutrals in light (hue 80), cool neutrals in dark (hue 270).
+- **OKLCH-driven palette** — both themes share a single perceptual model. Cool-grey neutrals in both themes (light hue 260, dark hue 270).
+- **Cool greys and toned statuses (#4341, partial reversal of #775)** — PO decision for the pack bench v7 redesign (#4340): neutrals move from warm cream (hue 80) to cool grey (hue 260), status `-soft` / `-border` tones are barely tinted and warning moves from yellow (hue 85) to a low-chroma amber (hue 70), the signal-orange accent stays. Colour is left for status and the accent. New tokens: `--bg-selected`, `--ink` / `--on-ink`, `--ring-hairline`, `--elev-1..3` (ring plus shadow used instead of a border).
 - **Live reference** — navigate to `/dev/ui` in the running app (admin tree, hidden from nav). Three tabs: Brandbook (every token), Primitives (kitchen sink), Patterns (composed cockpit examples). Use it as the canonical visual reference.
 
 ## Theme Tokens
@@ -216,11 +217,11 @@ Light theme tokens (canonical source: `apps/web/src/index.css :root`):
 ```css
 :root,
 [data-theme='light'] {
-  /* Surfaces — warm-neutral OKLCH ramp (hue 80) */
-  --bg-canvas: oklch(99% 0.003 80);
-  --bg-shell: oklch(97.5% 0.004 80);
+  /* Surfaces — cool-grey OKLCH ramp (hue 260, #4341) */
+  --bg-canvas: oklch(97.4% 0.003 260);
+  --bg-shell: oklch(96.6% 0.003 260);
   --bg-surface: #ffffff;
-  --bg-surface-elevated: oklch(99% 0.003 80);
+  --bg-surface-elevated: #ffffff;
   --bg-surface-muted: oklch(96% 0.005 80);
   --bg-surface-hover: oklch(93% 0.006 80);
   --bg-muted: oklch(96% 0.005 80);
@@ -566,6 +567,7 @@ FE-002 expanded the primitive layer in `apps/web/src/shared/ui`. Every primitive
 - `Alert density="compact"` (#3096) — the mockups' in-card banner (`.hold-banner`): 8 px radius, 13 × 15 px inset, no inset rule, a 14 px title in the tone's own ink. For a notice that sits inside a card.
 - `EntityLabel` — **name-first resolver** that takes an internal UUID + entity type and renders human name + monospace ID + copy button. Consumes `useConnectionsQuery` / `useCustomersQuery` / etc. Used on every list row and detail heading where an internal UUID would otherwise leak. `nameTitle` overrides the `title` on the rendered name — pass it whenever the caller SHORTENS what it hands to `name`, or the tooltip shows the shortened form and the full value becomes unreachable to a sighted user (#2089). `copyLabel` / `copiedLabel` mirror `CopyableId`'s and must name what Copy actually writes, which is always the `id`. The copy button also carries `title={id}` so a sighted operator can see the target on a row whose visible identity is something else — deliberately the raw id rather than a mirror of the accessible name, which would make `title` the accessible *description* of a control that already has that string as its name (#2091). `showCopy` (default `true`) suppresses the built-in copy button for a composite that pairs the label with its own copy affordance, so one id never grows two copy controls (#2027). The id-shortening rule is exported as `shortenId(id)` from `shared/ui` so such a composite reuses the exact algorithm instead of growing a second one.
 - `CopyableId` — monospace id + copy button. `copyLabel` / `copiedLabel` override the copy button's accessible name, which otherwise defaults to `Copy {id}` and is read out as a spelled-out UUID; a caller that can resolve the id to something human should pass it (`"Copy connection ID for Erli Demo"`, #1996).
+- `CopyButton` — the ONE copy-to-clipboard control (#4317); every other copy affordance is built on it and on `useCopy` (`shared/hooks/use-copy.ts`), so no file outside the hook calls `navigator.clipboard`. A flat mono chip (`--radius-sm`, `--border-default`): the value, or any node such as a link, then a hairline and a small copy cell. Only the cell copies, so a link inside the chip keeps navigating. Hover or focus warms the cell to the accent and fades the `Copy` label in as an absolutely positioned overlay over the end of the value - it must never change the chip's width, or the table around it reflows. Copying sweeps a `--status-success-soft` fill across the text, draws a tick and swaps the label to `Copied`. `compact` keeps the icon cell only (narrow cells, e.g. the orders Order column), `labelAlways` keeps the label open (the one-time MCP token reveal), `variant="icon"` is the bare cell (bench). A refused clipboard write is reported through `onFailure`, never shown as `Copied`.
 - `ConnectionCell` (`features/connections`) — the standard table cell for a connection reference: an optional leading `adornment` + resolved name + shortened, copyable id + an attention-only status note, driven by **one batched `useConnectionsQuery` for the whole page**. The identity is pluggable and per-page: a `channel` renders the cell's first line as a `ConnectionChip` where the platform is the point (Products, #3670), an `adornment` such as a `ConnectionDot` where a carrier is (Shipments), nothing where a dedicated Channel column already carries it (Listings). Never resolve a connection per row (#1996/#2027). Its `connection` prop distinguishes `undefined` (still loading) from `null` (resolved, not found) — coalesce with `?? null` at the call site or a per-row fetch is silently reinstated.
 
 - `ConnectionChip` (`features/connections`, #3670, reversed by #4232) — a connection's channel as ONE clickable chip, the only component that should render connection identity as a chip. **At rest the face shows the name the operator gave the connection** (`e-box`), because two connections of one platform look identical otherwise; a sandbox connection adds a small `SANDBOX` tag on the face so it never reads like its production twin. **The integration slides out on hover or keyboard focus** (`Shoper`, `Allegro (sandbox)`), absolutely positioned so the row never reflows. The face name is capped at 15 rem with an ellipsis and the full text stays in the native `title` (`{name} - {platform}`); the accessible name is name first (`{name}, {platform}`). With no platform label the chip is the name alone. On a device with no hover both parts render statically. A surface that already prints the connection name beside the chip passes `lead="platform"` to keep the platform on the face rather than show the name twice - use it only for that case. The Insights connection-health and system-health tables no longer do: the chip IS the name cell there, so it leads with the name like everywhere else.

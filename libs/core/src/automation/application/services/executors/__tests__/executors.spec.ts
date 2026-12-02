@@ -52,9 +52,10 @@ describe('UnavailableActionExecutorService', () => {
     expect(result.unavailableReason).toBe(result.detail);
   });
 
-  it('should name #2339 for both hold actions so an operator can find the work', () => {
-    expect(AUTOMATION_UNAVAILABLE_ACTION_REASONS['place-hold']).toContain('#2339');
-    expect(AUTOMATION_UNAVAILABLE_ACTION_REASONS['release-hold']).toContain('#2339');
+  it('should say the automation step is missing, not the holds, for both hold actions', () => {
+    expect(AUTOMATION_UNAVAILABLE_ACTION_REASONS['place-hold']).toContain('automation step');
+    expect(AUTOMATION_UNAVAILABLE_ACTION_REASONS['release-hold']).toContain('automation step');
+    expect(AUTOMATION_UNAVAILABLE_ACTION_REASONS['place-hold']).not.toContain('#2339');
   });
 });
 
@@ -101,6 +102,7 @@ describe('RelayStatusToSourceExecutorService', () => {
     );
     const result = await executor.execute(input({ action: 'relay-status-to-source' }));
     expect(result.status).toBe('nothing-to-do');
+    expect(result.reasonCode).toBe('relay-no-participant');
   });
 
   it('should carry the per-target reason so an operator can act on it', async () => {
@@ -125,6 +127,7 @@ describe('RelayStatusToSourceExecutorService', () => {
       input({ action: 'relay-status-to-source' }, { subjectKind: 'return', subjectId: 'ol_return_1' }),
     );
     expect(result.status).toBe('nothing-to-do');
+    expect(result.reasonCode).toBe('relay-not-for-return');
     expect(relay.relay).not.toHaveBeenCalled();
   });
 
@@ -132,6 +135,7 @@ describe('RelayStatusToSourceExecutorService', () => {
     const executor = new RelayStatusToSourceExecutorService(stubResolver({}));
     const result = await executor.execute(input({ action: 'relay-status-to-source' }));
     expect(result.status).toBe('failed');
+    expect(result.reasonCode).toBe('relay-unavailable');
   });
 
   it('should fail (not throw) when the relay itself throws', async () => {
@@ -141,6 +145,7 @@ describe('RelayStatusToSourceExecutorService', () => {
     );
     const result = await executor.execute(input({ action: 'relay-status-to-source' }));
     expect(result.status).toBe('failed');
+    expect(result.reasonCode).toBe('relay-failed');
     expect(result.detail).toContain('boom');
   });
 });
@@ -178,6 +183,7 @@ describe('SendEmailExecutorService', () => {
     const executor = new SendEmailExecutorService(stubResolver({}));
     const result = await executor.execute(input(EMAIL_TO_ADDRESS));
     expect(result.status).toBe('failed');
+    expect(result.reasonCode).toBe('email-no-sender');
     expect(availabilityForAction('send-email').availability).toBe('available');
     expect(result.detail).toBe(
       'No email sender is configured in this process, so no email was sent.',
@@ -217,6 +223,7 @@ describe('SendEmailExecutorService', () => {
     const result = await executor.execute(input(EMAIL_TO_BUYER));
 
     expect(result.status).toBe('failed');
+    expect(result.reasonCode).toBe('email-no-buyer-address');
     expect(result.detail).toContain('buyer email');
     expect(mailer.sendEmail).not.toHaveBeenCalled();
   });
@@ -486,6 +493,7 @@ describe('SendEmailExecutorService', () => {
       );
 
       expect(result.status).toBe('failed');
+      expect(result.reasonCode).toBe('email-order-unreadable');
     });
   });
 
@@ -494,6 +502,7 @@ describe('SendEmailExecutorService', () => {
     const executor = new SendEmailExecutorService(stubResolver({ MAILER_TOKEN: mailer }));
     const result = await executor.execute(input(EMAIL_TO_ADDRESS));
     expect(result.status).toBe('failed');
+    expect(result.reasonCode).toBe('email-failed');
     expect(result.detail).toContain('smtp down');
   });
 });

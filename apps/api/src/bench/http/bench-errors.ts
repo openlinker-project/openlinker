@@ -25,6 +25,36 @@ export function benchParcelNotFound(): HttpException {
   );
 }
 
+/** A packing-step tick was turned down; `reason` says why (#4371). */
+export function benchStepRefused(reason: string): HttpException {
+  return codedHttpError(
+    HttpStatus.CONFLICT,
+    'BENCH_STEP_REFUSED',
+    'This packing step cannot be ticked right now',
+    { reason }
+  );
+}
+
+/** A packer's hold or office note was turned down; `reason` says why (#4364, #4365). */
+export function benchShortfallRefused(reason: string): HttpException {
+  return codedHttpError(
+    HttpStatus.CONFLICT,
+    'BENCH_SHORTFALL_REFUSED',
+    'This parcel cannot be stopped or reported from the bench right now',
+    { reason }
+  );
+}
+
+/** The order is not a present, so there is no packing slip to print (#4369). */
+export function benchSlipNotAvailable(workId: string): HttpException {
+  return codedHttpError(
+    HttpStatus.NOT_FOUND,
+    'BENCH_SLIP_NOT_AVAILABLE',
+    'This order is not a gift, so it has no packing slip',
+    { workId }
+  );
+}
+
 /** The parcel's invoice exists but cannot be printed; the box goes without it. */
 export function benchInvoiceNotPrintable(workId: string): HttpException {
   return codedHttpError(

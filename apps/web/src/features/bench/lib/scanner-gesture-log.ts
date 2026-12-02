@@ -60,6 +60,12 @@ export interface PendingGesture {
   readonly gestureId: string;
   readonly value: string;
   readonly at: number;
+  /**
+   * The request carrying this id ended WITHOUT an answer (#4351): the server may or
+   * may not have recorded it. The next gesture on the same value reuses the id, so a
+   * lost answer can never turn into a second unit.
+   */
+  readonly unanswered?: true;
 }
 
 /** In-memory fallback, used whenever storage is unavailable OR refusing writes. */
@@ -142,6 +148,11 @@ function mintId(): string {
  * durable, so it can never be handed one that a crash would erase.
  */
 export function beginGesture(value: string, at: number): PendingGesture {
+  // A previous send for this value never got an answer (#4351): resend THAT id.
+  // The server dedupes a repeated id, so a recorded-but-unanswered scan is not
+  // counted twice, and an unrecorded one is counted exactly once.
+  const unanswered = read().find((entry) => entry.value === value && entry.unanswered === true);
+  if (unanswered !== undefined) return unanswered;
   const gesture: PendingGesture = { gestureId: mintId(), value, at };
   write([...read(), gesture]);
   return gesture;
@@ -158,6 +169,18 @@ export function beginGesture(value: string, at: number): PendingGesture {
  */
 export function settleGesture(gestureId: string): void {
   write(read().filter((entry) => entry.gestureId !== gestureId));
+}
+
+/**
+ * Remember that this gesture's request ended without an answer (#4351). Idempotent;
+ * an id no longer in the log is ignored.
+ */
+export function markGestureUnanswered(gestureId: string): void {
+  write(
+    read().map((entry) =>
+      entry.gestureId === gestureId ? { ...entry, unanswered: true as const } : entry
+    )
+  );
 }
 
 /** Every gesture minted and not yet settled, oldest first. */

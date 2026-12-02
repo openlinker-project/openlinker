@@ -98,3 +98,34 @@ export function describeMatchedSalesDocumentRule(
 
   return interpolate(copy.sentence, { market, conditions, kind, connection: connectionName });
 }
+
+/**
+ * The short name a rule goes by on the card: `reguła „Bez NIP → paragon”`. The API carries no rule
+ * name (a rule is `id`, `country`, `conditions`, `documentKind`, `connectionId`), so the name is
+ * spelled from what the rule actually tests and what it issues - never invented.
+ */
+export function describeMatchedSalesDocumentRuleName(
+  rule: SalesDocumentMatchedRuleView,
+  copy: MatchedRuleCopy,
+): string {
+  const parts = rule.conditions.map((condition) => {
+    if (condition.field === 'buyerHasTaxId') return condition.boolValue ? copy.name.hasTaxId : copy.name.noTaxId;
+    if (condition.field === 'orderCountry') {
+      return interpolate(copy.name.shipsTo, { country: condition.stringValue ?? '?' });
+    }
+    if (condition.field === 'orderTotalGross') {
+      const figure = [condition.amount, condition.currency].filter(Boolean).join(' ');
+      if (figure === '') return condition.op === 'gte' ? copy.totalAtLeast : copy.totalUnder;
+      return interpolate(condition.op === 'gte' ? copy.name.totalAtLeast : copy.name.totalUnder, { amount: figure });
+    }
+    return condition.field as string;
+  });
+  const scope = parts.length > 0 ? parts.join(' · ') : copy.name.anyOrder;
+  const kind =
+    rule.documentKind === 'invoice'
+      ? copy.name.invoice
+      : rule.documentKind === 'fiscal-receipt'
+        ? copy.name.receipt
+        : rule.documentKind;
+  return interpolate(copy.name.rule, { name: `${scope} → ${kind}` });
+}

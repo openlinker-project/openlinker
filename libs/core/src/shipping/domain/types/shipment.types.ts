@@ -23,6 +23,8 @@
  * @module libs/core/src/shipping/domain/types
  */
 
+import type { ShipmentCod } from './shipment-cod.types';
+import type { ShipmentParcel } from './shipment-parcel.types';
 import type { ShipmentDirection } from './shipment-direction.types';
 import type { ShipmentStatus } from './shipment-status.types';
 import type { ShippingMethod } from './shipping-method.types';
@@ -63,6 +65,10 @@ export interface CreateShipmentInput {
   /** Pickup-point id — required for point-delivery methods (`'paczkomat'`
    * locker, `'pickup'` parcel-shop/PUDO #963); absent for `'kurier'`. */
   paczkomatId?: string;
+  /** The parcel the label is bought with (#4336). */
+  parcel?: ShipmentParcel | null;
+  /** Cash on delivery the label is bought with (#4337). */
+  cod?: ShipmentCod | null;
   /** Source-side delivery-method id (`OrderShipping.methodId`) this shipment
    * was routed from. Persisted for audit/forensics (which marketplace method
    * produced the shipment) — distinct from the resolved provider
@@ -116,6 +122,14 @@ export interface UpdateShipmentInput {
   deliveredAt?: Date;
   cancelledAt?: Date;
   failedAt?: Date | null;
+  /** The parcel a re-dispatch buys the label with (#4336). */
+  parcel?: ShipmentParcel | null;
+  /** The carrier service the label was bought for (#4337); `null` when none reported. */
+  serviceCode?: string | null;
+  /** Cash on delivery the label was bought with (#4337); `null` clears it. */
+  cod?: ShipmentCod | null;
+  /** A void the carrier did not confirm (#4334); `null` clears it. */
+  voidInDoubtAt?: Date | null;
   errorMessage?: string | null;
   /**
    * Structured rejection-code discriminator (#1918) — the
