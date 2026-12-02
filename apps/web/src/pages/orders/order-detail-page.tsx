@@ -93,6 +93,7 @@ import { resolvePlatformLabel } from '../../features/mappings';
 import { usePlatforms } from '../../shared/plugins';
 import { OrderShipmentPanel } from '../../features/orders/components/order-shipment-panel';
 import { SalesDocumentPanel } from '../../features/orders/components/sales-document-panel';
+import { OrderConnectionChip } from '../../features/orders/components/order-connection-chip';
 import { UnlinkedCatalogueLinesBadge } from '../../features/orders/components/unlinked-catalogue-lines-badge';
 import { WarehouseReleaseBadge } from '../../features/orders/components/warehouse-release-badge';
 import { OrderDetailHeader, isChannelStatusStale } from '../../features/orders/components/order-detail-header';
@@ -218,6 +219,8 @@ export function OrderDetailPage(): ReactElement {
   const [retryTabConsumed, setRetryTabConsumed] = useState(false);
   const [pendingAnchor, setPendingAnchor] = useState<string | null>(null);
   const [productPeekId, setProductPeekId] = useState<string | null>(null);
+  // Where SalesDocumentPanel puts its technical key/value list: the History tab's "Technical data" section (#4380).
+  const [technicalSlot, setTechnicalSlot] = useState<HTMLDivElement | null>(null);
   const [cancelOutcome, setCancelOutcome] = useState<{
     internalOrderId: string;
     result: CancelOrderResult;
@@ -982,7 +985,7 @@ export function OrderDetailPage(): ReactElement {
             {failedDestinations.map((status) => (
               <li key={status.destinationConnectionId} className="order-detail__failed-row">
                 <div className="order-detail__failed-main">
-                  <ConnectionEntityLabel connectionId={status.destinationConnectionId} showId={false} />
+                  <OrderConnectionChip connectionId={status.destinationConnectionId} />
                   {status.error ? (
                     <span className="order-detail__failed-error mono-text">
                       {status.error.length > 160 ? `${status.error.slice(0, 160)}…` : status.error}
@@ -1154,7 +1157,7 @@ export function OrderDetailPage(): ReactElement {
           }
           document={
             <>
-              <SalesDocumentPanel order={order} />
+              <SalesDocumentPanel order={order} technicalSlot={technicalSlot} />
               {/* Beside the panel, not inside it: the panel renders from the
                   LIVE invoice query while this reads the snapshot projection the
                   orders row also reads, so the two surfaces state the fact from
@@ -1247,7 +1250,7 @@ export function OrderDetailPage(): ReactElement {
         forceOpen={technicalTargeted}
       >
         {/* The sales document's key/value list is portalled here by SalesDocumentPanel (#4380). */}
-        <div id="order-technical-document" />
+        <div ref={setTechnicalSlot} />
           <section className="detail-section">
             <h3 className="detail-section__title">
               {order.syncStatus.length > 0

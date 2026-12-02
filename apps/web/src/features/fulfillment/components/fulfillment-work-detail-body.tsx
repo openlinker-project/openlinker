@@ -488,7 +488,8 @@ function WorkOrderModules({ task }: { task: FulfillmentTask }): ReactElement {
         <OrderShipmentPanel order={order} />
       </div>
       <div id="invoicing" tabIndex={-1} className="fulfilment-work-detail__slot--invoicing">
-        <SalesDocumentPanel order={order} />
+        {/* This view has no technical-data section, so the document's key/value list is not shown here. */}
+        <SalesDocumentPanel order={order} technicalSlot={null} />
       </div>
       <DetailSection
         title={copy.sections.payment}
