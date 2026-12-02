@@ -7,7 +7,8 @@
  * reason, never a message to parse.
  *
  * The routes are static-prefixed (`:id/packing-steps`) so they cannot be mistaken
- * for a product lookup by id.
+ * for a product lookup by id. A variant route answers 404 when the variant
+ * belongs to another product: the path names a parent and the service checks it.
  *
  * @module apps/api/src/products/http
  */
@@ -16,6 +17,8 @@ import { ApiBearerAuth, ApiOperation, ApiProperty, ApiResponse, ApiTags } from '
 import {
   InvalidPackingStepsError,
   PACKING_STEPS_SERVICE_TOKEN,
+  ProductNotFoundError,
+  ProductVariantNotFoundError,
   type IPackingStepsService,
   type PackingStep,
 } from '@openlinker/core/products';
@@ -81,8 +84,11 @@ export class PackingStepsController {
   @Roles('admin', 'operator', 'viewer')
   @ApiOperation({ summary: "A variant's own packing steps (empty = it uses its product's)" })
   @ApiResponse({ status: 200, type: PackingStepsResponseDto })
-  async getVariantSteps(@Param('variantId') variantId: string): Promise<PackingStepsResponseDto> {
-    const steps = await this.packingSteps.getVariantSteps(variantId);
+  async getVariantSteps(
+    @Param('productId') productId: string,
+    @Param('variantId') variantId: string
+  ): Promise<PackingStepsResponseDto> {
+    const steps = await this.packingSteps.getVariantSteps(productId, variantId);
     if (steps === null) throw productVariantNotFound(variantId, `Variant not found: ${variantId}`);
     return { steps };
   }
@@ -95,11 +101,12 @@ export class PackingStepsController {
   })
   @ApiResponse({ status: 200, type: PackingStepsResponseDto })
   async setVariantSteps(
+    @Param('productId') productId: string,
     @Param('variantId') variantId: string,
     @Body() body: PackingStepsDto
   ): Promise<PackingStepsResponseDto> {
     return await this.write(
-      () => this.packingSteps.setVariantSteps(variantId, body.steps),
+      () => this.packingSteps.setVariantSteps(productId, variantId, body.steps),
       () => productVariantNotFound(variantId, `Variant not found: ${variantId}`)
     );
   }
@@ -119,7 +126,9 @@ export class PackingStepsController {
           { reason: error.reason }
         );
       }
-      if (error instanceof Error && /not found/i.test(error.message)) throw notFound();
+      if (error instanceof ProductNotFoundError || error instanceof ProductVariantNotFoundError) {
+        throw notFound();
+      }
       throw error;
     }
   }

@@ -28,6 +28,7 @@ export { ProductVariant } from './domain/entities/product-variant.entity';
 // Domain Exceptions
 export { MasterProductNotFoundError } from './domain/exceptions/master-product-not-found.error';
 export { ProductVariantNotFoundError } from './domain/exceptions/product-variant-not-found.error';
+export { ProductNotFoundError } from './domain/exceptions/product-not-found.error';
 export { InvalidVariantCostError } from './domain/exceptions/invalid-variant-cost.error';
 
 // Bundle definitions and the pure component expansion (#3607, ADR-083)

@@ -9,6 +9,8 @@
  */
 import { Inject, Injectable } from '@nestjs/common';
 
+import { ProductNotFoundError } from '../../domain/exceptions/product-not-found.error';
+import { ProductVariantNotFoundError } from '../../domain/exceptions/product-variant-not-found.error';
 import {
   normalizePackingSteps,
   resolvePackingSteps,
@@ -32,15 +34,16 @@ export class PackingStepsService implements IPackingStepsService {
   async setProductSteps(productId: string, steps: unknown): Promise<PackingStep[]> {
     const normalized = normalizePackingSteps(steps);
     if (!(await this.products.setPackingSteps(productId, normalized))) {
-      throw new Error(`Product not found: ${productId}`);
+      throw new ProductNotFoundError(productId);
     }
     return normalized;
   }
 
-  async setVariantSteps(variantId: string, steps: unknown): Promise<PackingStep[]> {
+  async setVariantSteps(productId: string, variantId: string, steps: unknown): Promise<PackingStep[]> {
     const normalized = normalizePackingSteps(steps);
+    if (!(await this.belongsTo(productId, variantId))) throw new ProductVariantNotFoundError(variantId);
     if (!(await this.variants.setPackingSteps(variantId, normalized))) {
-      throw new Error(`Variant not found: ${variantId}`);
+      throw new ProductVariantNotFoundError(variantId);
     }
     return normalized;
   }
@@ -49,8 +52,15 @@ export class PackingStepsService implements IPackingStepsService {
     return this.products.getPackingSteps(productId);
   }
 
-  getVariantSteps(variantId: string): Promise<PackingStep[] | null> {
-    return this.variants.getPackingSteps(variantId);
+  async getVariantSteps(productId: string, variantId: string): Promise<PackingStep[] | null> {
+    if (!(await this.belongsTo(productId, variantId))) return null;
+    return await this.variants.getPackingSteps(variantId);
+  }
+
+  /** The route names a product and a variant; a variant of another product is not found. */
+  private async belongsTo(productId: string, variantId: string): Promise<boolean> {
+    const variant = await this.variants.findById(variantId);
+    return variant !== null && variant.productId === productId;
   }
 
   async resolveForVariants(
