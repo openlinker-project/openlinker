@@ -55,8 +55,8 @@ The guide is organized around the left-navigation groups in the admin UI:
    - **[Login page](./09a-login-page.md)**
      Your own headline, form text and sign-in help (with a link) on the login page, per language, and letting people request an account.
 
-10. **[Pack Bench & Assign Packing Work](./10-pack-bench.md)**
-    The in-house fulfilment (OMS) workflow: the pack bench scanning terminal and the Assign Packing Work staffing board.
+10. **[Pack bench](./10-pack-bench.md)**
+    Packing parcels at the bench: the queue, scanning, labels and documents, what to do when something goes wrong, plus the Fulfilment board and Packing rules for supervisors.
 
 ---
 
