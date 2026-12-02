@@ -39,7 +39,8 @@ describe('ShippingNoticeList', () => {
   it.each([
     ['pending', 'sending…'],
     ['rejected', 'rejected'],
-    ['retry', 'connection needs signing in again · will retry'],
+    ['retry', 'could not reach it · will retry'],
+    ['stale', 'no answer recorded · status unknown'],
     ['unsupported', 'does not take shipping updates'],
   ] as const)('should render the %s outcome', (state, text) => {
     show([mirror(state)]);

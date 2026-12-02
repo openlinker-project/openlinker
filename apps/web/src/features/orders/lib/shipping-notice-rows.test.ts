@@ -43,14 +43,36 @@ describe('buildShippingNoticeRows', () => {
     ]);
     expect(rows[0].errorDetail).toBe('422');
   });
+
+  it('should show a pending entry older than the live window as stale, not as sending', () => {
+    const now = Date.parse('2026-11-30T10:05:00.000Z');
+    const rows = buildShippingNoticeRows({
+      sourceConnectionId: 'chan',
+      syncStatus: sync,
+      now,
+      shippingNotice: [
+        { connectionId: 'chan', role: 'source', state: 'pending', at: '2026-11-30T10:04:30.000Z' },
+        { connectionId: 'shop', role: 'mirror', state: 'pending', at: '2026-11-30T10:00:00.000Z' },
+      ],
+    });
+    expect(rows.map((r) => r.state)).toEqual(['pending', 'stale']);
+  });
 });
 
 describe('hasPendingShippingNotice', () => {
-  it('should be true only while an entry is pending', () => {
-    const entry = { connectionId: 'a', role: 'source' as const, at: 'x' };
-    expect(hasPendingShippingNotice([{ ...entry, state: 'pending' }])).toBe(true);
-    expect(hasPendingShippingNotice([{ ...entry, state: 'ok' }])).toBe(false);
-    expect(hasPendingShippingNotice(undefined)).toBe(false);
+  const now = Date.parse('2026-11-30T10:05:00.000Z');
+  const entry = { connectionId: 'a', role: 'source' as const, at: '2026-11-30T10:04:00.000Z' };
+
+  it('should be true only while an entry is pending and recent', () => {
+    expect(hasPendingShippingNotice([{ ...entry, state: 'pending' }], now)).toBe(true);
+    expect(hasPendingShippingNotice([{ ...entry, state: 'ok' }], now)).toBe(false);
+    expect(hasPendingShippingNotice(undefined, now)).toBe(false);
+  });
+
+  it('should stop polling for a pending entry whose answer was never recorded', () => {
+    const old = { ...entry, state: 'pending' as const, at: '2026-11-30T10:02:59.000Z' };
+    expect(hasPendingShippingNotice([old], now)).toBe(false);
+    expect(hasPendingShippingNotice([{ ...entry, state: 'pending', at: 'not a date' }], now)).toBe(false);
   });
 });
 

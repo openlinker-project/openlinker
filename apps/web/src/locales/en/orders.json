@@ -3149,7 +3149,8 @@
       "ok": "accepted ✓ {time}",
       "pending": "sending…",
       "rejected": "rejected",
-      "retry": "connection needs signing in again · will retry",
+      "retry": "could not reach it · will retry",
+      "stale": "no answer recorded · status unknown",
       "unsupported": "does not take shipping updates"
     },
     "title": "Shipping notice"

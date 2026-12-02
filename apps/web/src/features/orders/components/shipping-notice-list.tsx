@@ -10,9 +10,7 @@
  */
 import type { ReactElement } from 'react';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
-import { usePlatforms } from '../../../shared/plugins';
-import { ConnectionChip, readConnectionEnvironment, useConnectionsQuery } from '../../connections';
-import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../mappings';
+import { OrderConnectionChip } from './order-connection-chip';
 import type { ShippingNoticeRow } from './shipping-notice-list.types';
 
 type Tone = 'ok' | 'wait' | 'warn' | 'err' | 'off';
@@ -22,28 +20,9 @@ const STATE_TONE = {
   ok: 'ok',
   rejected: 'err',
   retry: 'warn',
+  stale: 'warn',
   unsupported: 'off',
 } as const satisfies Record<NonNullable<ShippingNoticeRow['state']>, Tone>;
-
-/** The connection as the platform-dotted chip, resolved from the one batched connections read. */
-function NoticeChip({ connectionId }: { connectionId: string }): ReactElement {
-  const connections = useConnectionsQuery();
-  const platforms = usePlatforms();
-  const connection = (connections.data ?? []).find((c) => c.id === connectionId);
-  return (
-    <ConnectionChip
-      connectionId={connectionId}
-      name={connection?.name ?? null}
-      loading={connections.isLoading}
-      channel={{
-        platformType: connection?.platformType,
-        label: connection ? resolvePlatformLabel(platforms, connection.platformType) : null,
-        shortLabel: connection ? resolvePlatformShortLabel(platforms, connection.platformType) : null,
-        environment: readConnectionEnvironment(connection?.config),
-      }}
-    />
-  );
-}
 
 export function ShippingNoticeList({
   entries,
@@ -89,7 +68,7 @@ export function ShippingNoticeList({
           return (
             <li key={row.connectionId} className="shipping-notice__row">
               <span className="shipping-notice__name">
-                <NoticeChip connectionId={row.connectionId} />
+                <OrderConnectionChip connectionId={row.connectionId} />
                 <small>{row.role === 'source' ? copy.roleSource : copy.roleMirror}</small>
               </span>
               {result ? (

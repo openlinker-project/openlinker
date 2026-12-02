@@ -3313,7 +3313,8 @@
       "ok": "przyjęte ✓ {time}",
       "pending": "wysyłamy…",
       "rejected": "odrzucone",
-      "retry": "połączenie wymaga ponownego logowania · ponowimy",
+      "retry": "nie udało się połączyć · ponowimy",
+      "stale": "brak zapisanej odpowiedzi · stan nieznany",
       "unsupported": "nie przyjmuje informacji o wysyłce"
     },
     "title": "Powiadomienie o wysyłce"

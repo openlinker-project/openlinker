@@ -11,11 +11,23 @@
  */
 import type { OrderShippingNoticeEntry, ShippingNoticeState } from '../api/orders.types';
 
+/**
+ * How long a stored `pending` counts as still being sent. The relay marks the
+ * entry pending and records the answer in two separate best-effort writes, so a
+ * worker that dies between them (or a lost second write) leaves `pending`
+ * behind for good; past this age the row says so instead of "sending", and the
+ * page stops polling for it.
+ */
+export const SHIPPING_NOTICE_PENDING_LIVE_MS = 2 * 60_000;
+
+/** A `pending` too old to still be in flight: the answer was never recorded. */
+export type ShippingNoticeRowState = ShippingNoticeState | 'stale';
+
 export interface ShippingNoticeRow {
   connectionId: string;
   role: 'source' | 'mirror';
   /** `null` until the relay has stored an outcome for this connection. */
-  state: ShippingNoticeState | null;
+  state: ShippingNoticeRowState | null;
   at?: string;
   errorDetail?: string;
 }
@@ -24,13 +36,15 @@ export function buildShippingNoticeRows(input: {
   sourceConnectionId: string;
   syncStatus: ReadonlyArray<{ destinationConnectionId: string; status: string }> | null | undefined;
   shippingNotice: readonly OrderShippingNoticeEntry[] | null | undefined;
+  now?: number;
 }): ShippingNoticeRow[] {
+  const now = input.now ?? Date.now();
   if (input.shippingNotice && input.shippingNotice.length > 0) {
     const stored = input.shippingNotice.map(
       (entry): ShippingNoticeRow => ({
         connectionId: entry.connectionId,
         role: entry.role,
-        state: entry.state,
+        state: entry.state === 'pending' && !isLivePending(entry, now) ? 'stale' : entry.state,
         at: entry.at,
         ...(entry.errorDetail ? { errorDetail: entry.errorDetail } : {}),
       })
@@ -49,11 +63,17 @@ export function buildShippingNoticeRows(input: {
   return rows;
 }
 
+function isLivePending(entry: OrderShippingNoticeEntry, now: number): boolean {
+  // An unparseable `at` is NaN, so it compares false and reads as stale.
+  return entry.state === 'pending' && now - Date.parse(entry.at) < SHIPPING_NOTICE_PENDING_LIVE_MS;
+}
+
 /** True while at least one stored outcome is still being sent (the page polls then). */
 export function hasPendingShippingNotice(
-  notices: readonly OrderShippingNoticeEntry[] | null | undefined
+  notices: readonly OrderShippingNoticeEntry[] | null | undefined,
+  now: number = Date.now()
 ): boolean {
-  return (notices ?? []).some((entry) => entry.state === 'pending');
+  return (notices ?? []).some((entry) => isLivePending(entry, now));
 }
 
 /**
