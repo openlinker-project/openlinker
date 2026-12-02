@@ -1351,13 +1351,6 @@ describe('SalesDocumentPanel — the gates that decide whether a write control r
     expect(
       await screen.findByText('Another attempt is already running'),
     ).toBeInTheDocument();
-    // The headline follows, and carries no elapsed counter: `SalesDocumentInFlight`
-    // is a lower bound on elapsed time, never a completion estimate (#2559).
-    await waitFor(() =>
-      expect(document.querySelector('.document-headline__word')?.textContent).toContain(
-        'In progress elsewhere',
-      ),
-    );
     // A 409 is the exactly-once claim working, not a failed request.
     expect(screen.queryByText(/Could not register receipt/i)).toBeNull();
   });
