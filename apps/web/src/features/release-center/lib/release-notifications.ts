@@ -13,6 +13,7 @@
  * @module features/release-center
  */
 import type {
+  ReleaseShowcaseContext,
   ReleaseShowcaseEntry,
   ReleaseStepEntry,
   ReleaseStepImportance,
@@ -254,10 +255,11 @@ export function showcaseItemKey(id: string): string {
   return `showcase-${id}`;
 }
 
-/** Visible showcases that apply to this installation. */
+/** Visible showcases that apply to this session (role, permissions, whether packing is on). */
 export function buildShowcaseInstances(
   showcases: readonly ReleaseShowcaseEntry[],
-  appVersion: string
+  appVersion: string,
+  ctx: ReleaseShowcaseContext
 ): ShowcaseInstance[] {
   const released = visibleSteps(
     showcases.filter((showcase): showcase is ReleaseShowcaseEntry & { introducedIn: string } =>
@@ -267,7 +269,7 @@ export function buildShowcaseInstances(
   );
   const standalone = showcases.filter((showcase) => !showcase.introducedIn);
   return [...released, ...standalone]
-    .filter((showcase) => showcase.appliesWhen())
+    .filter((showcase) => showcase.appliesWhen(ctx))
     .map((showcase) => ({ showcase, itemKey: showcaseItemKey(showcase.id) }));
 }
 

@@ -23,6 +23,7 @@ export function PackingRulesTile(): ReactElement {
       title={copy.title}
       description={copy.description}
       action={{ label: copy.linkLabel, to: '/settings/packing/rules' }}
+      data-tour="settings-packing"
     />
   );
 }

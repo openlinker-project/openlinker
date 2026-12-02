@@ -119,6 +119,13 @@ export interface IncomingOrder {
    */
   paymentMethod?: PaymentMethod;
   /**
+   * The buyer marked this order as a present (#4368). Only ever `true`: absent
+   * means "not asserted", never "not a gift", so a source that reports nothing
+   * cannot clear a flag an operator set. An adapter that does not read it
+   * simply omits the field.
+   */
+  isGiftOrder?: true;
+  /**
    * The buyer's checkout message to the seller (#3538). Three states, like
    * `buyerTaxId` (#2599): a string is the note verbatim, `null` means the
    * source asserted the buyer left none, absent means the adapter could not

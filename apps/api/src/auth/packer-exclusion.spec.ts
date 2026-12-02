@@ -260,9 +260,22 @@ const PACKER_GRANTED_ROUTES: readonly string[] = [
   // only that line's scans beyond what the order now asks for, then re-runs
   // the source-change reconcile; it reaches no order, customer or document.
   'BenchParcelController.confirmSourceChangeTakenOut',
+  // #4364. "I cannot find the product" as a hold. Scoped exactly as a scan is (the
+  // ADR-074 lock, an open box) and fixed to reason `stock-shortfall` server-side:
+  // a packer cannot choose another reason, release a hold or reach an order.
+  // #4371. Tick one packing step of a line. Scoped like a scan (the ADR-074 lock,
+  // an open parcel); it records only that a step was done, and reaches no order data.
+  'BenchParcelController.tickPackingStep',
+  'BenchParcelController.placeHold',
+  // #4365. The same sentence as a packer-visible order note. No free text is
+  // reachable: the server composes it from the product name.
+  'BenchParcelController.createOfficeNote',
   // #3413. Two reads, scoped exactly as listBenchWork scopes them.
   'BenchWorkController.listPackedToday',
   'BenchWorkController.getMetrics',
+  // #4340, ADR-088 D11. Says whether an unmatched scan is a tracking number. One
+  // enum answer; no shipment, order or carrier field is reachable through it.
+  'BenchScanController.classify',
 
   // #2418, Surface F. The paper for THIS parcel, and the boxes that cannot go
   // out. `getDocuments` and `downloadInvoice` take a WORK id and no invoice id,
@@ -289,6 +302,13 @@ const PACKER_GRANTED_ROUTES: readonly string[] = [
   // it reads through the sales-document projection, never a fiscalization route.
   'BenchDocumentsController.downloadReceipt',
   'BenchDocumentsController.listUnlabelled',
+  // #4369. The priceless packing slip of a GIFT order, granted because it is the
+  // paper that goes in that very box. It discloses LESS than the invoice route
+  // above: the recipient's address the label already carries, the lines of this
+  // box and the buyer's message - never a price, total, currency, phone or email
+  // (its renderer input type has no such field). Reached through the work, so it
+  // cannot be walked to another parcel; 404 for an order that is not a gift.
+  'BenchDocumentsController.downloadPackingSlip',
   // #3415. The label, and it is granted for a NARROWER reason than the invoice
   // above: the sheet goes on the outside of the box and `ShipmentResponseDto`
   // carries no recipient, so the bytes disclose less than the invoice a packer
@@ -445,6 +465,8 @@ describe('Packer exclusion (#2413)', () => {
     expect(noteKeys).toEqual(
       [
         'buyerNote',
+        // When OpenLinker last saw the note change: a timestamp, no buyer data (the mock's "13:52").
+        'buyerNoteAt',
         'buyerNoteAcknowledgedAt',
         'buyerNoteAcknowledgedByUserId',
         'hasBuyerNote',

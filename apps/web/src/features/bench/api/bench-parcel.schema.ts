@@ -78,6 +78,11 @@ export const benchParcelLineSchema = z.object({
   lengthMm: nullableNumber,
   widthMm: nullableNumber,
   heightMm: nullableNumber,
+  // #4352. Absent from an API older than packing steps.
+  packingSteps: z
+    .array(z.object({ index: z.number(), text: z.string(), tickedAt: nullableString }))
+    .nullish()
+    .transform((value) => value ?? []),
 });
 
 export const benchPackerNoteSchema = z.object({
@@ -91,6 +96,16 @@ export const benchPackerNoteSchema = z.object({
  * #3958. `.nullish()` as a whole, so an API that predates the field reads as
  * "route not known" instead of failing the parse and hiding the box.
  */
+/** #4367. `.nullish()` as a whole: an API that predates the field reads as "no channel". */
+export const benchChannelSchema = z
+  .object({
+    connectionId: z.string(),
+    name: z.string(),
+    platformType: z.string(),
+  })
+  .nullish()
+  .transform((value) => value ?? null);
+
 const benchParcelRouteSchema = z
   .object({
     processorKind: z.string(),
@@ -123,12 +138,25 @@ const benchPackingPolicySchema = z
 export const benchParcelSchema = z.object({
   workId: z.string(),
   version: z.number(),
+  orderId: z.string().optional(),
   orderReference: z.string(),
   buyerName: nullableString,
   totalAmount: nullableNumber,
   currency: nullableString,
   carrierName: nullableString,
   route: benchParcelRouteSchema,
+  channel: benchChannelSchema,
+  channels: z
+    .array(
+      z.object({
+        connectionId: z.string(),
+        role: z.enum(['source', 'mirror']),
+        state: z.string(),
+        at: z.string(),
+      })
+    )
+    .nullish()
+    .transform((value) => value ?? []),
   packingPolicy: benchPackingPolicySchema,
   dispatchByAt: nullableString,
   parcelIndex: z.number(),
@@ -146,9 +174,15 @@ export const benchParcelSchema = z.object({
     .transform((value) => value ?? null),
   closedAt: nullableString,
   packedByUserId: nullableString,
+  packedByName: nullableString,
   assignedToUserId: nullableString,
   invoicePrintedAt: nullableString,
   labelPrintedAt: nullableString,
+  slipPrintedAt: nullableString,
+  isGiftOrder: z
+    .boolean()
+    .nullish()
+    .transform((value) => value ?? false),
   completedAt: nullableString,
   lines: z.array(benchParcelLineSchema),
   // Defaulted, unlike `lines`: an API that predates the field, or null, means
@@ -161,6 +195,7 @@ export const benchParcelSchema = z.object({
   // note, or sends null, means "no note", and failing the parse would hide the
   // whole box from the packer who is holding it.
   buyerNote: nullableString,
+  buyerNoteAt: nullableString,
   hasBuyerNote: z
     .boolean()
     .nullish()
@@ -243,6 +278,7 @@ const benchSalesDocumentSchema = z.object({
   verificationUrl: benchVerificationUrlSchema,
   // Invoices only (#4338). Absent from an older API, which reads as "not reported".
   clearanceReference: nullableString.optional(),
+  connectionName: nullableString.optional(),
   regulatoryStatus: nullableString.optional(),
   artefacts: z
     .array(benchFiscalArtefactSchema)
@@ -271,10 +307,17 @@ export const benchDocumentsSchema = z.object({
   documentKind: nullableString,
   blockReason: nullableString,
   unresolvedReason: nullableString,
+  // #4369. Absent on an API older than the slip: reads as "no slip".
+  slip: z
+    .object({ state: z.string() })
+    .nullish()
+    .transform((value) => value ?? { state: 'none' }),
   label: z.object({
     state: z.string(),
     shipmentId: nullableString,
     carrier: nullableString,
+    carrierConnectionId: nullableString,
+    carrierPlatformType: nullableString,
     trackingNumber: nullableString,
     providerCode: nullableString,
     carrierMessage: nullableString,
@@ -285,6 +328,11 @@ export const benchDocumentsSchema = z.object({
       .boolean()
       .nullish()
       .transform((value) => value ?? false),
+    // #4340. Absent on an older API: the card then names the delivery method only.
+    pickupPoint: z
+      .object({ id: z.string(), method: z.string() })
+      .nullish()
+      .transform((value) => value ?? null),
     failedAt: nullableString,
     parcel: z
       .object({
@@ -452,6 +500,8 @@ export const benchActivityEntrySchema = z.object({
   kind: z.string(),
   at: z.string(),
   byUserId: nullableString,
+  // #4352: the ticked step's text for a `step-ticked` entry. Absent on older APIs.
+  detail: nullableString,
 });
 
 export function parseBenchActivityEntries(payload: unknown): readonly BenchActivityEntry[] {
@@ -469,6 +519,7 @@ export const benchPackedTodayListSchema = z.object({
         parcelTotal: z.number(),
         closedAt: z.string(),
         packedByUserId: nullableString,
+        mine: z.boolean().nullish().transform((value) => value ?? false),
       })
     )
     .nullish()
@@ -484,6 +535,7 @@ export const benchMetricsSchema = z.object({
   packedToday: z.number(),
   packedYesterday: z.number(),
   toPackAllBenches: z.number(),
+  packedTodayByViewer: z.number().nullish().transform((value) => value ?? 0),
 });
 
 export function parseBenchMetrics(payload: unknown): BenchMetrics {

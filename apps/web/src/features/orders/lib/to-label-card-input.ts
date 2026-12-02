@@ -62,6 +62,19 @@ function toRouteCase(order: OrderRouting): LabelCardRouteCase {
   return resolution.source === 'rule' ? 'shop-ships' : 'no-carrier';
 }
 
+function routedParcel(
+  profile: NonNullable<OrderRecord['deliveryResolution']>['parcelProfile'],
+): LabelCardInput['parcel'] {
+  if (profile == null) return null;
+  return {
+    template: profile.parcelTemplate,
+    lengthMm: profile.lengthMm,
+    widthMm: profile.widthMm,
+    heightMm: profile.heightMm,
+    weightGrams: profile.defaultWeightGrams,
+  };
+}
+
 export interface OrderLabelCardInputArgs {
   /** Most-recent-first, as the shipments API returns them. */
   readonly shipments: readonly Shipment[] | null;
@@ -69,6 +82,11 @@ export interface OrderLabelCardInputArgs {
   /** The carrier connection's operator-given name, when known. */
   readonly carrierName: string | null;
   readonly role: CardRole;
+  /**
+   * The pickup point the buyer chose, from the order snapshot. Before a label exists the
+   * card still says where the parcel is going, so the shipment's own point is not the only source.
+   */
+  readonly pickupPointId?: string | null;
 }
 
 export function toOrderLabelCardInput(args: OrderLabelCardInputArgs): LabelCardInput {
@@ -90,12 +108,13 @@ export function toOrderLabelCardInput(args: OrderLabelCardInputArgs): LabelCardI
     trackingNumber: active?.trackingNumber ?? null,
     carrierName: args.carrierName,
     methodLabel: order.sourceDeliveryMethodName ?? null,
-    pickupPoint: real?.paczkomatId ?? null,
+    pickupPoint: real?.paczkomatId ?? args.pickupPointId ?? null,
     routeCase: toRouteCase(order),
     fromRule: order.deliveryResolution?.source === 'rule',
     dispatchedOutsideOl,
     closed: true,
-    parcel: real?.parcel ?? null,
+    // With no label bought yet the routing rule's default parcel is the size the label will carry.
+    parcel: real?.parcel ?? routedParcel(order.deliveryResolution?.parcelProfile),
     voidOutcome: voidInDoubt ? 'in-doubt' : 'none',
     role: args.role,
   };

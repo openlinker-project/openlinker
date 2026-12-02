@@ -273,20 +273,23 @@ describe('BenchSurface (#2413)', () => {
     expect(body.className).toContain('bench-body--concealed');
   });
 
-  it('should tell the incoming packer they become the recorded packer of an open box when the bench asks them to sign in (D13)', async () => {
-    // The retired two-step handover was the only place this was said (#3653
-    // review). The sign-in overlay is now where the next packer reads it, so
-    // the line must be in the OVERLAY - not in the concealed body behind it.
+  it('should sign in on the locked bench with the login page form and no shared-account notice', async () => {
     render();
     await awaitSignedIn();
 
     await advanceIdlePeriod();
     const overlay = await screen.findByTestId('bench-locked');
 
-    expect(within(overlay).getByTestId('bench-attribution-notice')).toHaveTextContent(
-      benchIdentityCopy.signIn.attribution
+    // The login page's form: same fields, same show-password toggle, same submit.
+    expect(within(overlay).getByLabelText(benchIdentityCopy.signIn.usernameLabel)).toBeInTheDocument();
+    expect(within(overlay).getByLabelText(benchIdentityCopy.signIn.passwordLabel)).toHaveAttribute(
+      'type',
+      'password'
     );
-    expect(benchIdentityCopy.signIn.attribution).toMatch(/recorded as having packed it/);
+    expect(within(overlay).getByRole('button', { name: /show password/i })).toBeInTheDocument();
+    expect(within(overlay).getByRole('button', { name: /^sign in$/i })).toBeInTheDocument();
+    expect(within(overlay).queryByText(/recorded as its packer/i)).toBeNull();
+    expect(within(overlay).queryByRole('link', { name: /forgot/i })).toBeNull();
   });
 
   it('A3 — locking discards no progress', async () => {
@@ -374,6 +377,8 @@ describe('BenchSurface (#2413)', () => {
     await awaitSignedIn();
     // The incoming packer inherits the parcel, untouched.
     expect(screen.getByTestId('verified-count')).toHaveTextContent('0');
+    // And is told so (#4360).
+    expect(screen.getByTestId('bench-welcome-back')).toHaveTextContent(benchIdentityCopy.welcomeBack);
 
     // Second lock. Without `reset()` the hook stays fired and this never
     // happens: a bench that locks exactly once and then never again, which
@@ -490,8 +495,11 @@ describe('BenchSurface (#2413)', () => {
       await waitFor(() => expect(screen.getByTestId('bench-locked')).toBeInTheDocument());
 
       // The SAME packer signs back in, so this is a resume of their own box.
-      await user.type(screen.getByLabelText(/username/i), 'marta');
-      await user.type(screen.getByLabelText(/password/i), 'whatever-the-mock-accepts');
+      await user.type(screen.getByLabelText(benchIdentityCopy.signIn.usernameLabel), 'marta');
+      await user.type(
+        screen.getByLabelText(benchIdentityCopy.signIn.passwordLabel),
+        'whatever-the-mock-accepts'
+      );
       await user.click(screen.getByRole('button', { name: /^sign in$/i }));
 
       await waitFor(() =>

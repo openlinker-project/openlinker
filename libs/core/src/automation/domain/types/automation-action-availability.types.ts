@@ -102,12 +102,12 @@ export const AUTOMATION_ACTION_AVAILABILITY = {
   'place-hold': {
     availability: 'unavailable',
     reason:
-      'Order holds are not built yet (#2339), so an automation cannot place one. Hold the order from the order page.',
+      'Holding an order works, but an automation step that places a hold is not built yet. Hold the order by hand from the order page.',
   },
   'release-hold': {
     availability: 'unavailable',
     reason:
-      'Order holds are not built yet (#2339), so an automation cannot lift one. Lift the hold from the order page.',
+      'Releasing a hold works, but an automation step that lifts one is not built yet. Release the hold by hand from the order page.',
   },
 } as const satisfies Record<AutomationActionKind, AutomationActionAvailabilityEntry>;
 

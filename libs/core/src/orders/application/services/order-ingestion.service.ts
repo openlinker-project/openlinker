@@ -3337,6 +3337,7 @@ export class OrderIngestionService implements IOrderIngestionService {
       fulfilledBySource: incoming.fulfilledBySource,
       paymentStatus: incoming.paymentStatus,
       paymentMethod: incoming.paymentMethod,
+      ...(incoming.isGiftOrder === true && { isGiftOrder: true as const }),
       buyerNote: incoming.buyerNote,
       sourcePaymentMethod: incoming.sourcePaymentMethod,
       codToCollect: incoming.codToCollect,

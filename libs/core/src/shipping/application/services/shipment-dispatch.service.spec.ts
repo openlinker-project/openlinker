@@ -221,6 +221,7 @@ describe('ShipmentDispatchService', () => {
       getOrderRecord: jest.fn().mockResolvedValue(null),
       findMany: jest.fn(),
       findByIds: jest.fn(),
+      findInternalIdsByOrderNumber: jest.fn(),
       updateFulfillmentState: jest.fn(),
       markItemResolutionFailure: jest.fn(),
       getFailedSyncValueSummary: jest.fn(),
@@ -234,6 +235,7 @@ describe('ShipmentDispatchService', () => {
       listOrderIdsHeldForVariant: jest.fn(),
       markPacked: jest.fn(),
       markBuyerNoteRead: jest.fn(),
+      setGiftOrder: jest.fn(),
       clearPacked: jest.fn(),
       applyOrderEdit: jest.fn(),
       recordAmendment: jest.fn(),
@@ -1439,6 +1441,38 @@ describe('ShipmentDispatchService', () => {
       await service.dispatch(makeInput());
 
       expect(reconciling.generateLabel).toHaveBeenCalled();
+    });
+
+    it('should retry, not report as dispatched, a waybill-less draft an earlier attempt abandoned', async () => {
+      // The attempt reset the row to `draft`, then died before its `failed`
+      // write landed. `draft` is non-terminal, so it reads as active; returning
+      // it claimed a label that was never bought.
+      const abandoned = arrangeRetry({ status: 'draft', errorMessage: null });
+      repository.findActiveByOrderId.mockResolvedValue(abandoned);
+      const reconciling = {
+        ...adapter,
+        findShipmentByReference: jest.fn().mockResolvedValue(null),
+      };
+      reconciling.generateLabel.mockResolvedValue({
+        providerShipmentId: 'shipx-3',
+        trackingNumber: '620000000000000000000099',
+        labelPdfRef: 'ref-3',
+      });
+      integrations.getCapabilityAdapter.mockResolvedValue(reconciling);
+
+      const result = await service.dispatch(makeInput());
+
+      expect(reconciling.findShipmentByReference).toHaveBeenCalledWith({
+        reference: 'ol_shipment_c7b2',
+      });
+      expect(reconciling.generateLabel).toHaveBeenCalledWith(
+        expect.objectContaining({ shipmentId: 'ol_shipment_c7b2' }),
+      );
+      expect(repository.create).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        kind: 'dispatched',
+        shipment: expect.objectContaining({ providerShipmentId: 'shipx-3' }),
+      });
     });
 
     it('should fall through to generateLabel when the lookup throws', async () => {

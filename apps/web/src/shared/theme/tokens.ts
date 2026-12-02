@@ -58,6 +58,9 @@ export const tokens = {
   'radius-lg': 'var(--radius-lg)',
   'radius-xl': 'var(--radius-xl)',
   'radius-pill': 'var(--radius-pill)',
+  'radius-2xl': 'var(--radius-2xl)',
+  'radius-callout': 'var(--radius-callout)',
+  'radius-kbd': 'var(--radius-kbd)',
 
   // ── Shadows ─────────────────────────────────────────────────────
   'shadow-xs': 'var(--shadow-xs)',
@@ -96,6 +99,24 @@ export const tokens = {
   'bg-surface-hover': 'var(--bg-surface-hover)',
   'bg-muted': 'var(--bg-muted)',
   'bg-strong': 'var(--bg-strong)',
+  'bg-selected': 'var(--bg-selected)',
+  'ink': 'var(--ink)',
+  'on-ink': 'var(--on-ink)',
+  'elev-2': 'var(--elev-2)',
+  'elev-3': 'var(--elev-3)',
+  // v8 refinement (#4340): soft ring + shadow layers, warm selection, quiet text.
+  'ring-soft': 'var(--ring-soft)',
+  'shadow-tint-1': 'var(--shadow-tint-1)',
+  'shadow-tint-2': 'var(--shadow-tint-2)',
+  'shadow-tint-3': 'var(--shadow-tint-3)',
+  'elev-soft-1': 'var(--elev-soft-1)',
+  'elev-soft-2': 'var(--elev-soft-2)',
+  'elev-soft-3': 'var(--elev-soft-3)',
+  'bg-hover-soft': 'var(--bg-hover-soft)',
+  'bg-selected-warm': 'var(--bg-selected-warm)',
+  'border-selected-warm': 'var(--border-selected-warm)',
+  'text-quiet': 'var(--text-quiet)',
+  'highlight-top': 'var(--highlight-top)',
   'overlay-scrim': 'var(--overlay-scrim)',
 
   // ── Borders ─────────────────────────────────────────────────────

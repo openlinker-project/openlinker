@@ -1005,6 +1005,9 @@ export interface FulfillmentWorkRepositoryPort {
    */
   markLabelPrinted(workId: string, at: Date): Promise<boolean>;
 
+  /** The packing-slip sibling of `markInvoicePrinted` (#4369). Same fill-in-when-NULL claim. */
+  markSlipPrinted(workId: string, at: Date): Promise<boolean>;
+
   /**
    * Record that this parcel's buyer note was acknowledged at the bench (#3538,
    * D12). Fill-in-when-NULL on `buyerNoteAcknowledgedAt`, with the actor in the

@@ -30,7 +30,7 @@ function Glyph({ size, children }: { size: number; children: ReactNode }): React
 export type PackingGlyphName = 'back' | 'check' | 'lock' | 'box' | 'scan' | 'flag' | 'alert' | 'chevron';
 
 const PATHS: Record<PackingGlyphName, ReactNode> = {
-  back: <path d="m15 18-6-6 6-6" />,
+  back: <path d="M14.5 5.5 8 12l6.5 6.5M8.5 12H20" />,
   chevron: <path d="m9 6 6 6-6 6" />,
   check: <path d="m5 12 5 5 9-10" />,
   lock: (

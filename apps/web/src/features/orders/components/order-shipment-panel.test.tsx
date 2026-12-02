@@ -204,7 +204,7 @@ describe('OrderShipmentPanel — empty state', () => {
     expect(screen.queryByRole('button', { name: /Generate a label/i })).not.toBeInTheDocument();
   });
 
-  it('should suppress the Generate-label CTA and explain shop fulfilment for an omp_fulfilled order (#1799)', async () => {
+  it('should suppress the Generate-label CTA for an omp_fulfilled order with no carrier assigned (#1799)', async () => {
     const apiClient = createMockApiClient({
       connections: { list: vi.fn().mockResolvedValue([makeConnection()]) },
       shipments: {
@@ -225,7 +225,7 @@ describe('OrderShipmentPanel — empty state', () => {
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
-    expect(await screen.findByText(/ships this order with its own carrier/i)).toBeInTheDocument();
+    expect(await screen.findByText('No carrier', { selector: '.status-card__badge' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Generate a label/i })).not.toBeInTheDocument();
   });
 
@@ -264,7 +264,7 @@ describe('OrderShipmentPanel — empty state', () => {
     });
 
     expect(await screen.findByText('No carrier', { selector: '.status-card__badge' })).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole('button', { name: 'Choose a carrier' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Assign a carrier' }));
     const dialog = await screen.findByRole('dialog');
     expect(screen.getByText('Who ships Allegro orders')).toBeInTheDocument();
     expect(dialog).toHaveTextContent(/delivery method this order uses is first and marked/);
@@ -292,7 +292,7 @@ describe('OrderShipmentPanel — empty state', () => {
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
-    expect(await screen.findByText(/that connection is disabled/i)).toBeInTheDocument();
+    expect(await screen.findByText('Carrier off', { selector: '.status-card__badge' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Generate a label/i })).not.toBeInTheDocument();
   });
 
@@ -311,7 +311,7 @@ describe('OrderShipmentPanel — empty state', () => {
     });
 
     expect(
-      await screen.findByText('Sent outside the system', { selector: '.status-card__badge' }),
+      await screen.findByText('Shipped outside OpenLinker', { selector: '.status-card__badge' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Generate a label/i })).not.toBeInTheDocument();
   });
@@ -338,10 +338,8 @@ describe('OrderShipmentPanel — empty state', () => {
 
     renderWithProviders(<OrderShipmentPanel order={order} />, { apiClient });
 
-    // Populated state (carrier row) plus the inline route note - the reason is
-    // visible without hovering the disabled Generate-label button.
+    // The populated state (carrier row) stands: a booked shipment is shown as it is.
     expect((await screen.findAllByText('InPost')).length).toBeGreaterThan(0);
-    expect(screen.getByText(/that connection is disabled/i)).toBeInTheDocument();
   });
 
   it('captures demo_label_form_opened with entry=empty_state when the empty-state CTA is clicked (#1788)', async () => {
@@ -394,9 +392,9 @@ describe('OrderShipmentPanel — populated state', () => {
     // Carrier display name (canonical)
     expect(screen.getAllByText('InPost').length).toBeGreaterThan(0);
 
-    // Paczkomat — operator-selected caption (shipping connection is InPost
-    // own-contract, NOT Allegro Delivery)
-    expect(screen.getByText(/operator-selected/i)).toBeInTheDocument();
+    // Paczkomat — the order names the same point, so it reads as the buyer's choice
+    // (shipping connection is InPost own-contract, NOT Allegro Delivery)
+    expect(screen.getByText(/chosen by the buyer/i)).toBeInTheDocument();
   });
 
   it('should label the paczkomat as buyer-selected via Allegro when the shipping connection is Allegro', async () => {
@@ -513,7 +511,7 @@ describe('OrderShipmentPanel — label card actions (#4325)', () => {
   it.each([
     // Which actions the card offers per state is the resolver's (#4320); this
     // pins what the order page renders for each.
-    ['generated', 'prov-1', ['Print', 'Mark handed over']],
+    ['generated', 'prov-1', ['Print', 'Mark as handed over']],
     ['dispatched', 'prov-1', ['Download label']],
     ['in-transit', 'prov-1', ['Download label']],
     ['delivered', 'prov-1', ['Download label']],
@@ -549,14 +547,14 @@ describe('OrderShipmentPanel — label card actions (#4325)', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
     expect(await screen.findByRole('menuitem', { name: 'Download the label (PDF)' })).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: 'Void the label' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Cancel the label' })).toBeInTheDocument();
     expect(screen.queryByText(/take over|check with the carrier|another carrier/i)).toBeNull();
   });
 
   it('should ask first, naming what the channel is told, before marking handed over', async () => {
     mountWith({ status: 'generated', providerShipmentId: 'prov-1' });
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Mark handed over' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as handed over' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Mark the parcel as handed over?');
     expect(dialog).toHaveTextContent(/with number 6800000001/);
@@ -566,10 +564,10 @@ describe('OrderShipmentPanel — label card actions (#4325)', () => {
     mountWith({ status: 'dispatched', providerShipmentId: 'prov-1' });
 
     await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Void the label (channel already told)' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Cancel the label (sales channel already notified)' }));
     const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('Void label 6800000001?');
-    expect(dialog).toHaveTextContent(/Voiding does not undo that/);
+    expect(dialog).toHaveTextContent('Cancel label 6800000001?');
+    expect(dialog).toHaveTextContent(/Cancelling does not withdraw it/);
   });
 
   it('should offer a viewer no action at all', async () => {
@@ -608,7 +606,7 @@ describe('OrderShipmentPanel — label card actions (#4325)', () => {
     });
 
     await screen.findByTestId('label-card-panel');
-    expect(screen.getByText('Sent outside the system', { selector: '.status-card__badge' })).toBeInTheDocument();
+    expect(screen.getByText('Shipped outside OpenLinker', { selector: '.status-card__badge' })).toBeInTheDocument();
     expect(buttons().filter((n) => /Generate|Print|handed|Download|More actions/i.test(n))).toEqual([]);
   });
 
@@ -738,7 +736,7 @@ describe('OrderShipmentPanel — persisted rejection (#1800)', () => {
       sessionAdapter: createAuthenticatedSessionAdapter(viewer),
     });
 
-    expect(await screen.findByText('Operators can see the error text.')).toBeInTheDocument();
+    expect(await screen.findByText('The error text is on the order in the OpenLinker app.')).toBeInTheDocument();
     expect(
       screen.queryByText(/sender postal code is not serviceable/i),
     ).not.toBeInTheDocument();

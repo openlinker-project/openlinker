@@ -22,8 +22,8 @@ export {
 } from './hooks/use-bench-identity';
 
 // #2416 — Surface B. The page composes the list inside `BenchSurface`.
-export { BenchWorkList } from './components/bench-work-list';
-export type { BenchWorkListProps } from './components/bench-work-list';
+export { BenchQueue } from './components/bench-queue';
+export type { BenchQueueProps } from './components/bench-queue';
 
 // #2416 — Surface C. The primitive #2418/#2420 consume, and the durable
 // per-gesture id that makes a legitimate second scan a second unit (G3).
@@ -49,15 +49,18 @@ export type { BenchParcelProps } from './components/bench-parcel';
 // #3401's two-pane rebuild. The page composes the metric row above the grid
 // and the placeholder in the parcel pane while nothing is open — both are
 // facts about the WHOLE bench, so neither belongs inside the rail.
-export { BenchMetricRow } from './components/bench-metric-row';
-export { BenchParcelPlaceholder } from './components/bench-parcel-placeholder';
 
 // The mobile-first rebuild. The PAGE picks the layout, because the compact
 // bench is a different tree rather than the same one narrowed — see
 // `use-bench-layout.ts`. `BenchScanDock` is deliberately NOT exported: it is
 // only correct inside `BenchParcelView`, which owns the submit path it calls.
-export { useBenchLayout, BENCH_PHONE_MAX_WIDTH, BENCH_TWO_PANE_MIN_WIDTH } from './hooks/use-bench-layout';
-export type { BenchLayout } from './hooks/use-bench-layout';
+export {
+  useBenchLayout,
+  useBenchStationLayout,
+  BENCH_PHONE_MAX_WIDTH,
+  BENCH_TWO_PANE_MIN_WIDTH,
+} from './hooks/use-bench-layout';
+export type { BenchLayout, BenchStationLayout } from './hooks/use-bench-layout';
 
 // #2421 — Surface H and C4 are BEHAVIOUR of the parcel view, not a component a
 // caller composes, so nothing new leaves this barrel. The reachability hook,
@@ -78,3 +81,24 @@ export type { BenchParcel, BenchParcelLine } from './api/bench-parcel.types';
 // its hooks, and the mutation already invalidates the whole feature), and the
 // scanner's pure rules (the hook is the seam; a second consumer of the raw
 // thresholds would be a second scan-versus-typing rule).
+
+// #4342 - the topbar's slot content and the instance it shares with the surface.
+export { BenchTopbarStatus } from './components/bench-topbar-status';
+export { BenchReachabilityProvider } from './components/bench-reachability-provider';
+
+// #4343 - the staff way back, and the open-box fact it quotes.
+export { BenchBackButton, useBenchLeave } from './components/bench-leave-button';
+export {
+  BenchOpenBoxProvider,
+  useBenchParcelClosed,
+  useBenchQueueDrawer,
+} from './hooks/bench-open-box-context';
+
+export { BenchQueueRail } from './components/bench-queue-rail';
+
+export { BenchNoBox } from './components/bench-no-box';
+export { useBenchKeymap } from './hooks/use-bench-keymap';
+
+// The order page mounts the same Change size dialog on its label card, pointed at the shipment-scoped route.
+export { BenchChangeParcelDialog } from './components/bench-change-parcel-dialog';
+export type { BenchLabelReplaceResult } from './api/bench-parcel.types';

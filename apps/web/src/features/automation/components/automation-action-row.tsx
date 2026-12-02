@@ -1,55 +1,46 @@
 /**
- * One step (#2365, spec §5.3b)
+ * One step of the composer (#4403)
  *
- * ## Only legal actions are offered, and legality comes from the API
- *
- * The option list is `vocabulary.triggers[].legalActions` for the selected
- * trigger. The frontend holds no matrix and no copy of §5.4.
- *
- * ## Legal is not runnable, and the row says both
- *
- * A legal action may still be `unavailable` in this build — four of the six
- * are. The selected action carries its availability badge and the backend's own
- * reason, verbatim. It stays offerable because the write path accepts all six by
- * design; what it must never do is read as ready. This is #2364's rule applied
- * one screen earlier, and it is why `/automations/vocabulary` reports
- * availability at all.
- *
- * ## Inputs are REGISTERED, never written through `useFieldArray.update()`
- *
- * See the sibling condition row for the evidence: `update()` remounts the row
- * and swallows the keystroke.
+ * Numbered; the select lists the trigger's legal actions with the not-working
+ * ones suffixed; a step that cannot run says why in an error note (our own
+ * sentence, the server's reason only as fallback). Each action shows exactly
+ * the config it needs.
  *
  * @module apps/web/src/features/automation/components
  */
 import type { ReactElement } from 'react';
 import type { UseFormRegister } from 'react-hook-form';
-import { Alert } from '../../../shared/ui/alert';
+import { Link } from 'react-router-dom';
 import { Button } from '../../../shared/ui/button';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { Textarea } from '../../../shared/ui/textarea';
-import { interpolate, useMessages } from '../../../shared/i18n';
-import { describeAvailability } from '../lib/action-availability';
-import { AutomationMergeFields } from './automation-merge-fields';
+import { useMessages } from '../../../shared/i18n';
+import type { Connection } from '../../connections';
+import type { AutomationVocabulary } from '../api/automation.types';
+import { describeActionReason, isActionWorking } from '../lib/action-availability';
 import type {
   AutomationActionDraft,
   AutomationComposerValues,
 } from '../lib/automation-composer.schema';
-import type { AutomationActionVocabulary } from '../api/automation.types';
-import type { Connection } from '../../connections';
+import { AutoIcon } from './automation-icons';
+import { AutomationMergeFields } from './automation-merge-fields';
+import { AutomationMoneyWarning } from './automation-money-warning';
+import { AutomationNote } from './automation-note';
+
+const LABEL_CLASH_TRIGGERS: readonly string[] = [
+  'order.packed',
+  'order.hold.released',
+  'order.dispatch_deadline_near',
+];
 
 interface AutomationActionRowProps {
   index: number;
   draft: AutomationActionDraft;
+  trigger: string;
   /** Actions legal for the selected trigger, from the API. */
-  legalActions: string[];
-  /** Every action's declared availability, from the API. */
-  actionVocabulary: AutomationActionVocabulary[];
-  holdReasons: string[];
-  carriers: Connection[];
+  legalActions: readonly string[];
+  vocabulary: Pick<AutomationVocabulary, 'actions'>;
+  holdReasons: readonly string[];
+  carriers: readonly Connection[];
+  autoDispatchOn: boolean;
   errors: Partial<Record<keyof AutomationActionDraft, string>>;
   register: UseFormRegister<AutomationComposerValues>;
   /** Appends a merge token to this step's body. */
@@ -61,10 +52,12 @@ interface AutomationActionRowProps {
 export function AutomationActionRow({
   index,
   draft,
+  trigger,
   legalActions,
-  actionVocabulary,
+  vocabulary,
   holdReasons,
   carriers,
+  autoDispatchOn,
   errors,
   register,
   onAppendToBody,
@@ -72,163 +65,161 @@ export function AutomationActionRow({
   canRemove,
 }: AutomationActionRowProps): ReactElement {
   const messages = useMessages('automation');
-  const composerCopy = messages.composer;
-  const copy = messages.actionRow;
-  const selected = actionVocabulary.find((entry) => entry.action === draft.action);
-  const described = selected ? describeAvailability(selected.availability) : null;
+  const copy = messages.composer;
+  const works = isActionWorking(vocabulary, draft.action);
+  const reason = describeActionReason(vocabulary, draft.action);
+  const money = vocabulary.actions.find((entry) => entry.action === draft.action)?.irreversible === true;
+  const error =
+    errors.action ?? errors.carrierId ?? errors.address ?? errors.body ?? errors.holdReason ?? errors.note;
+  const reasonOptions = holdReasons.map((code) => (
+    <option key={code} value={code}>
+      {(messages.holdReasons as Record<string, string>)[code] ?? code}
+    </option>
+  ));
 
   return (
-    <div className="automation-composer__action">
-      <div className="automation-composer__action-head">
-        {/*
-          The discriminant, and the one control ALWAYS rendered on this row —
-          so a server refusal naming this step lands somewhere the operator can
-          actually see, whichever action they picked.
-        */}
-        <FormField
-          label={composerCopy.actionLabel}
-          name={`action-${index}`}
-          error={errors.action}
-        >
-          <Select {...register(`actions.${index}.action`)}>
+    <div className="auto-step">
+      <span className="auto-step__n">{index + 1}</span>
+      <div className="auto-step__body">
+        <div className="auto-step__row">
+          <select className="auto-select" aria-label={`${copy.thenLabel} ${index + 1}`} {...register(`actions.${index}.action`)}>
             {legalActions.map((action) => (
               <option key={action} value={action}>
                 {(messages.actions as Record<string, string>)[action] ?? action}
+                {isActionWorking(vocabulary, action) ? '' : copy.notWorkingSuffix}
               </option>
             ))}
-          </Select>
-        </FormField>
-        {described === null ? null : (
-          <StatusBadge tone={described.tone} withDot compact>
-            {described.label}
-          </StatusBadge>
+          </select>
+          {money ? <AutomationMoneyWarning action={draft.action} /> : null}
+          {canRemove ? (
+            <Button tone="ghost" className="auto-icon-btn" onClick={onRemove} aria-label={copy.removeStep}>
+              <AutoIcon.X size={15} />
+            </Button>
+          ) : null}
+        </div>
+        {works ? null : (
+          <AutomationNote tone="err" icon={<AutoIcon.Info size={14} />}>
+            {reason}
+          </AutomationNote>
         )}
-        {canRemove ? (
-          <Button
-            type="button"
-            tone="ghost"
-            className="button--sm automation-composer__remove"
-            onClick={onRemove}
-            aria-label={interpolate(copy.removeAriaLabel, { n: index + 1 })}
-          >
-            {composerCopy.removeAction}
-          </Button>
+
+        {draft.action === 'dispatch-shipment' ? (
+          <>
+            <p className="auto-fine">{copy.dispatchNote}</p>
+            <div className="auto-step__row">
+              <select
+                className="auto-select"
+                aria-label={copy.chooseCarrier}
+                {...register(`actions.${index}.carrierId`)}
+              >
+                <option value="">{copy.chooseCarrier}</option>
+                {carriers.map((carrier) => (
+                  <option key={carrier.id} value={carrier.id}>
+                    {carrier.name}
+                  </option>
+                ))}
+              </select>
+              <label className="auto-chk">
+                <input type="checkbox" {...register(`actions.${index}.cashOnDelivery`)} />
+                {copy.cod}
+              </label>
+            </div>
+            {autoDispatchOn && LABEL_CLASH_TRIGGERS.includes(trigger) ? (
+              <AutomationNote tone="warn" icon={<AutoIcon.Alert size={14} />}>
+                {messages.ruleCard.labelClash}{' '}
+                <Link className="auto-inline-link" to="/settings/packing">
+                  {messages.ruleCard.labelClashLink}
+                </Link>
+              </AutomationNote>
+            ) : null}
+          </>
+        ) : null}
+
+        {draft.action === 'issue-sales-document' ? <p className="auto-fine">{copy.issueNote}</p> : null}
+        {draft.action === 'relay-status-to-source' ? <p className="auto-fine">{copy.relayNote}</p> : null}
+
+        {draft.action === 'send-email' ? (
+          <div className="auto-mail">
+            <div className="auto-step__row">
+              <select
+                className="auto-select"
+                aria-label={copy.toBuyer}
+                {...register(`actions.${index}.recipientKind`)}
+              >
+                <option value="buyer">{copy.toBuyer}</option>
+                <option value="address">{copy.toFixed}</option>
+              </select>
+              {draft.recipientKind === 'address' ? (
+                <input
+                  className="auto-in"
+                  type="email"
+                  placeholder="kontakt@sklep.pl"
+                  aria-label={copy.emailAria}
+                  {...register(`actions.${index}.address`)}
+                />
+              ) : null}
+            </div>
+            <input
+              className="auto-in auto-wide"
+              placeholder={copy.subject}
+              aria-label={copy.subject}
+              {...register(`actions.${index}.subject`)}
+            />
+            <textarea
+              className="auto-in auto-wide"
+              rows={3}
+              placeholder={copy.message}
+              aria-label={copy.messageAria}
+              {...register(`actions.${index}.body`)}
+            />
+            <AutomationMergeFields onInsert={onAppendToBody} />
+          </div>
+        ) : null}
+
+        {draft.action === 'place-hold' ? (
+          <div className="auto-step__row">
+            <select
+              className="auto-select"
+              aria-label={copy.holdReasonPlaceholder}
+              {...register(`actions.${index}.holdReason`)}
+            >
+              <option value="">{copy.holdReasonPlaceholder}</option>
+              {reasonOptions}
+            </select>
+            <input
+              className="auto-in"
+              placeholder={copy.notePlaceholder}
+              aria-label={copy.notePlaceholder}
+              {...register(`actions.${index}.note`)}
+            />
+          </div>
+        ) : null}
+
+        {draft.action === 'release-hold' ? (
+          <div className="auto-step__row">
+            <select
+              className="auto-select"
+              aria-label={copy.releaseAny}
+              {...register(`actions.${index}.holdReason`)}
+            >
+              <option value="">{copy.releaseAny}</option>
+              {reasonOptions}
+            </select>
+            <input
+              className="auto-in"
+              placeholder={copy.releaseNote}
+              aria-label={copy.releaseNote}
+              {...register(`actions.${index}.note`)}
+            />
+          </div>
+        ) : null}
+
+        {error ? (
+          <small className="auto-err" role="alert">
+            {error}
+          </small>
         ) : null}
       </div>
-
-      {/* The backend's own sentence, verbatim — never paraphrased. */}
-      {selected?.reason ? <p className="muted-text">{selected.reason}</p> : null}
-
-      {draft.action === 'issue-sales-document' ? (
-        <p className="muted-text">{composerCopy.a1Note}</p>
-      ) : null}
-      {draft.action === 'relay-status-to-source' ? (
-        <p className="muted-text">{composerCopy.a3Note}</p>
-      ) : null}
-
-      {draft.action === 'dispatch-shipment' ? (
-        <>
-          <Alert tone="warning">{composerCopy.a2Warning}</Alert>
-          <FormField
-            label={composerCopy.carrierLabel}
-            name={`action-${index}-carrier`}
-            error={errors.carrierId}
-            description={composerCopy.carrierHint}
-          >
-            <Select {...register(`actions.${index}.carrierId`)}>
-              <option value="">{copy.selectCarrier}</option>
-              {carriers.map((carrier) => (
-                <option key={carrier.id} value={carrier.id}>
-                  {carrier.name}
-                </option>
-              ))}
-            </Select>
-          </FormField>
-          {carriers.length === 0 ? (
-            <p className="muted-text">{composerCopy.carrierEmpty}</p>
-          ) : null}
-          {/* Stated, never rendered as an empty picker — see the copy note. */}
-          <p className="muted-text">{composerCopy.a2NoOptions}</p>
-          <label className="ack-row">
-            <input type="checkbox" {...register(`actions.${index}.cashOnDelivery`)} />
-            <span>{composerCopy.codLabel}</span>
-          </label>
-        </>
-      ) : null}
-
-      {draft.action === 'send-email' ? (
-        <>
-          <FormField label={composerCopy.recipientLabel} name={`action-${index}-to`}>
-            <Select {...register(`actions.${index}.recipientKind`)}>
-              <option value="address">{composerCopy.recipientAddress}</option>
-              <option value="buyer">{composerCopy.recipientBuyer}</option>
-            </Select>
-          </FormField>
-          {draft.recipientKind === 'address' ? (
-            <FormField
-              label={composerCopy.addressLabel}
-              name={`action-${index}-address`}
-              error={errors.address}
-            >
-              <Input type="email" {...register(`actions.${index}.address`)} />
-            </FormField>
-          ) : null}
-          <FormField label={composerCopy.subjectLabel} name={`action-${index}-subject`}>
-            <Input {...register(`actions.${index}.subject`)} />
-          </FormField>
-          <FormField
-            label={composerCopy.bodyLabel}
-            name={`action-${index}-body`}
-            error={errors.body}
-          >
-            <Textarea rows={4} {...register(`actions.${index}.body`)} />
-          </FormField>
-          <AutomationMergeFields onInsert={onAppendToBody} />
-        </>
-      ) : null}
-
-      {draft.action === 'place-hold' || draft.action === 'release-hold' ? (
-        <>
-          <FormField
-            label={
-              draft.action === 'place-hold'
-                ? composerCopy.holdReasonLabel
-                : composerCopy.releaseWhichLabel
-            }
-            name={`action-${index}-reason`}
-            error={errors.holdReason}
-            description={
-              draft.action === 'place-hold' ? composerCopy.holdReasonHint : undefined
-            }
-          >
-            <Select {...register(`actions.${index}.holdReason`)}>
-              {/* Empty means "any hold" for A6, and "not chosen" for A5. */}
-              <option value="">
-                {draft.action === 'release-hold'
-                  ? composerCopy.releaseAnyHold
-                  : copy.selectReason}
-              </option>
-              {holdReasons.map((reason) => (
-                <option key={reason} value={reason}>
-                  {reason}
-                </option>
-              ))}
-            </Select>
-          </FormField>
-          <FormField
-            label={composerCopy.noteLabel}
-            name={`action-${index}-note`}
-            error={errors.note}
-            description={
-              draft.action === 'release-hold'
-                ? composerCopy.noteRequiredHint
-                : undefined
-            }
-          >
-            <Input {...register(`actions.${index}.note`)} />
-          </FormField>
-        </>
-      ) : null}
     </div>
   );
 }

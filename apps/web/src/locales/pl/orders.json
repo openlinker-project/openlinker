@@ -1417,6 +1417,17 @@
       "invoice": "fakturę",
       "receipt": "paragon fiskalny"
     },
+    "name": {
+      "anyOrder": "Każde zamówienie",
+      "hasTaxId": "Kupujący z NIP",
+      "invoice": "faktura",
+      "noTaxId": "Bez NIP",
+      "receipt": "paragon",
+      "rule": "reguła „{name}”",
+      "shipsTo": "Dostawa: {country}",
+      "totalAtLeast": "Od {amount}",
+      "totalUnder": "Poniżej {amount}"
+    },
     "noTaxId": "nie ma NIP",
     "restOfWorld": "Reszta świata",
     "sentence": "Pasuje do reguły {market} {conditions}, która rejestruje {kind} przez {connection}.",
@@ -1646,8 +1657,6 @@
   },
   "orderDetailHeader": {
     "allIssues": "Wszystkie problemy ({count})",
-    "copiedId": "Skopiowano",
-    "copyId": "Kopiuj id",
     "items": {
       "few": "{n} pozycje",
       "many": "{n} pozycji",
@@ -1655,6 +1664,7 @@
       "other": "{n} pozycji"
     },
     "moreItems": "jeszcze {count}",
+    "openLinkerId": "ID w OpenLinker",
     "paidOn": "Opłacone w {channel}",
     "payment": {
       "awaiting": "Czeka na płatność",
@@ -1664,7 +1674,8 @@
     },
     "received": "Otrzymane",
     "shipBy": "Termin wysyłki",
-    "title": "Zamówienie {number}",
+    "sourceNumber": "Numer w kanale sprzedaży",
+    "title": "Zamówienie <num>{number}</num>",
     "units": {
       "few": "{n} sztuki",
       "many": "{n} sztuk",
@@ -3063,7 +3074,7 @@
         "registerOnLabel": "Zarejestruj w"
       },
       "pending": {
-        "body": "Rejestrowanie u dostawcy. Trwa nawet po opuszczeniu strony, a wynik będzie tutaj po powrocie."
+        "body": "Paragon jest rejestrowany u dostawcy. Strona odświeży się sama."
       },
       "query": {
         "error": "Nie udało się wczytać statusu paragonu.",
@@ -3302,30 +3313,32 @@
     "trackOn": "Śledź przesyłkę w {carrier} (otwiera nową kartę)"
   },
   "shippingNotice": {
-    "fineMirrorRejected": "Sklep nie przyjął informacji o wysyłce. Paczka jest spakowana, biuro poprawi status w sklepie.",
-    "fineSourceRejected": "Kanał sprzedaży nie przyjął informacji o wysyłce. Paczka jest spakowana i wyjedzie, biuro poprawi status w kanale.",
-    "leadAfter": "System mówi o wysyłce. Niczego tu nie musisz robić.",
-    "leadBefore": "Gdy zamkniesz karton, system sam powie o wysyłce:",
-    "leadUnsupported": "To połączenie nie przyjmuje informacji o wysyłce z systemu. Biuro oznaczy wysyłkę w kanale samo.",
+    "fineMirrorRejected": "Sklep nie przyjął informacji o wysyłce. Paczka jest spakowana. Zmień status ręcznie w sklepie.",
+    "fineSourceRejected": "Kanał sprzedaży nie przyjął informacji o wysyłce. Paczka jest spakowana i zostanie wysłana. Zmień status ręcznie w kanale sprzedaży.",
+    "leadAfter": "Informacja o wysyłce jest wysyłana. Nic tu nie trzeba robić.",
+    "leadBefore": "Po zamknięciu kartonu informacja o wysyłce trafi automatycznie do:",
+    "leadUnsupported": "To połączenie nie przyjmuje informacji o wysyłce. Oznacz zamówienie jako wysłane ręcznie w kanale sprzedaży.",
     "roleMirror": "status „Wysłane” w kopii zamówienia w sklepie",
     "roleSource": "status „Wysłane”, z numerem przesyłki, jeśli jest etykieta",
     "states": {
       "ok": "przyjęte ✓ {time}",
-      "pending": "wysyłamy…",
+      "pending": "wysyłanie…",
       "rejected": "odrzucone",
-      "retry": "nie udało się połączyć · ponowimy",
+      "retry": "nie udało się połączyć · ponowienie automatyczne",
       "stale": "brak zapisanej odpowiedzi · stan nieznany",
       "unsupported": "nie przyjmuje informacji o wysyłce"
     },
-    "title": "Powiadomienie o wysyłce"
+    "title": "Informacja o wysyłce"
   },
   "shippingRouteOrigin": {
     "aCarrier": "przewoźnika",
+    "assignAction": "Przypisz przewoźnika",
     "changeAction": "Zmień, kto wysyła",
     "chooseAction": "Wybierz przewoźnika",
     "default": "Dla tej metody dostawy nie ustawiono przewoźnika, więc wysyła twój sklep.",
     "rule": "Ustawione dla wszystkich zamówień z {source} z tą metodą dostawy.",
     "ruleNoSource": "Ustawione dla wszystkich zamówień z tą metodą dostawy.",
+    "switchOnAction": "Włącz połączenie",
     "yourShop": "twój sklep"
   },
   "sourceChange": {

@@ -1,41 +1,66 @@
 /**
- * Automation step chain (#4387, 4.5)
+ * The step chain (#4399)
  *
- * A rule's steps as numbered chips in order. A step the backend reports as
- * `unavailable` is faded and struck through with the backend's own reason as its
- * tooltip; every step after the first unavailable one is dimmed too, because a
- * rule stops at the first failure and never reaches them.
+ * A rule's steps as numbered chips. A step that cannot run is struck through
+ * with its reason as the tooltip, and every step after it is dimmed, because a
+ * rule stops at the first failure: showing them as live would promise work that
+ * never happens. Exported for Settings -> Packing, which shows the same chain.
  *
  * @module apps/web/src/features/automation/components
  */
 import type { ReactElement } from 'react';
-
 import { useMessages } from '../../../shared/i18n';
-import type { AutomationActionAvailabilityEntry } from '../api/automation.types';
-import { AUTOMATION_ACTION_LABELS } from '../lib/automation-labels';
+import { describeActionReason, findFirstStoppingStep, isActionWorking } from '../lib/action-availability';
+import type { RuleStepView } from '../lib/automation-rule-view';
+import type { AutomationVocabulary } from '../api/automation.types';
+import { actionIcon } from './automation-icons';
+
+export interface AutomationStepChainProps {
+  steps: readonly RuleStepView[];
+  vocabulary: Pick<AutomationVocabulary, 'actions'> | undefined;
+  /** Resolves a carrier connection id to its name; omitted means the id is not shown. */
+  connectionName?: (connectionId: string) => string | null;
+}
 
 export function AutomationStepChain({
   steps,
-}: {
-  readonly steps: readonly AutomationActionAvailabilityEntry[];
-}): ReactElement {
-  const copy = useMessages('automation').stepChain;
-  const stop = steps.findIndex((step) => step.availability === 'unavailable');
+  vocabulary,
+  connectionName,
+}: AutomationStepChainProps): ReactElement {
+  const messages = useMessages('automation');
+  const stop = findFirstStoppingStep(steps, vocabulary);
+
   return (
-    <ol className="automation-chain" aria-label={copy.label}>
+    <ol className="auto-chain" aria-label={messages.ruleCard.stepsLabel}>
       {steps.map((step, index) => {
-        const off = step.availability === 'unavailable';
+        const Icon = actionIcon(step.action);
+        const works = isActionWorking(vocabulary, step.action);
         const never = stop >= 0 && index > stop;
-        const className = ['automation-chain__s', off ? 'is-off' : '', never ? 'is-never' : '']
-          .filter(Boolean)
-          .join(' ');
+        const label = (messages.actions as Record<string, string>)[step.action] ?? step.action;
+        const detail =
+          step.action === 'dispatch-shipment' && step.carrierId !== null
+            ? (connectionName?.(step.carrierId) ?? null)
+            : step.action === 'send-email'
+              ? step.recipient === 'address'
+                ? step.address
+                : messages.ruleCard.recipientBuyer
+              : null;
+        const title = !works
+          ? (describeActionReason(vocabulary, step.action) ?? undefined)
+          : never
+            ? messages.ruleCard.neverReached
+            : undefined;
         return (
           <li
-            key={`${step.action}-${index}`}
-            className={className}
-            title={off ? (step.reason ?? undefined) : never ? copy.neverReached : undefined}
+            key={index}
+            className={['auto-chain__s', works ? '' : 'is-off', never ? 'is-never' : '']
+              .filter(Boolean)
+              .join(' ')}
+            title={title}
           >
-            {AUTOMATION_ACTION_LABELS[step.action] ?? step.action}
+            <Icon size={13} />
+            {label}
+            {detail ? <em>{detail}</em> : null}
           </li>
         );
       })}

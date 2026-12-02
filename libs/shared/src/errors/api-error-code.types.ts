@@ -262,6 +262,14 @@ export const ApiErrorCodeValues = [
   'BENCH_INVOICE_NOT_PRINTABLE',
   /** The parcel's order has no receipt to open. params: `workId`. */
   'BENCH_RECEIPT_NOT_FOUND',
+  /** The order is not a gift, so it has no packing slip. params: `workId`. */
+  'BENCH_SLIP_NOT_AVAILABLE',
+  /** A packer's hold or office note was refused. params: `reason`. */
+  'BENCH_SHORTFALL_REFUSED',
+  /** A packing-step tick was refused. params: `reason`. */
+  'BENCH_STEP_REFUSED',
+  /** The packing steps broke a rule. params: `reason` (too-many | empty-text | text-too-long | not-a-list). */
+  'PACKING_STEPS_INVALID',
   /** The parcel has no label yet. params: `workId`. */
   'BENCH_LABEL_NOT_READY',
   /** The label could not be retrieved; check with dispatch. params: `workId`. */

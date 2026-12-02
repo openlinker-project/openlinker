@@ -106,6 +106,40 @@ export function hasBecomeUnpackable(
   return previous.refusal === null;
 }
 
+/** The two hand-offs that end a parcel at this bench from outside (#4354). */
+export type BenchParcelHandOff = 'reassigned' | 'done-elsewhere';
+
+/**
+ * Did the parcel change hands while this person had it open as theirs?
+ *
+ * Only a change between two reads of the SAME parcel counts. The pane is not
+ * remounted when another queue row is opened, so `previous` can be the parcel
+ * shown before; comparing across that switch announced "reassigned" to a
+ * supervisor who had merely opened a parcel that was always someone else's.
+ *
+ * "Theirs" means the open box was assigned to them, or they scanned into an
+ * unassigned one here. A supervisor watching another packer's box, which is a
+ * normal state, never raises either event.
+ */
+export function detectParcelHandOff(
+  previous: BenchParcel | undefined,
+  next: BenchParcel,
+  myUserId: string | null,
+  packingHere: boolean
+): BenchParcelHandOff | null {
+  if (previous === undefined || myUserId === null) return null;
+  if (previous.workId !== next.workId) return null;
+  if (previous.closedAt !== null) return null;
+  const wasMine =
+    previous.assignedToUserId === myUserId || (previous.assignedToUserId === null && packingHere);
+  if (!wasMine) return null;
+  if (next.assignedToUserId !== null && next.assignedToUserId !== myUserId) return 'reassigned';
+  if (next.closedAt !== null && next.packedByUserId !== null && next.packedByUserId !== myUserId) {
+    return 'done-elsewhere';
+  }
+  return null;
+}
+
 /** D2's screen, and the interrupt's own headline, from one refusal vocabulary. */
 export function describeParcelRefusal(refusal: string): {
   readonly title: string;
@@ -177,6 +211,8 @@ export function describeVerificationRefusal(
       return copy.parcelClosed;
     case 'no-such-line':
       return copy.noSuchLine;
+    case 'steps-pending':
+      return getMessages('bench').stage.steps.firstTitle;
     default:
       return copy.unknownRefusal;
   }
@@ -271,17 +307,24 @@ export function describeUndoCompletionRefusal(reason: string | null): string {
 export interface BenchCompletionPrintGaps {
   readonly invoiceUnprinted: boolean;
   readonly labelUnprinted: boolean;
+  /** A gift order's priceless slip is ready and was never printed (#4369). */
+  readonly slipUnprinted: boolean;
 }
 
 export function completionPrintGaps(
   parcel: BenchParcel,
   documents: BenchDocuments | undefined
 ): BenchCompletionPrintGaps {
+  const slipReady = documents?.slip?.state === 'ready';
   return {
+    slipUnprinted: slipReady && (parcel.slipPrintedAt ?? null) === null,
     // The card's own decision (#3647), so the confirm names an unprinted
     // invoice exactly when the panel offers "Print invoice". A receipt has no
     // print stamp, so it is never reported here as unprinted.
+    // A gift box carries the priceless slip INSTEAD of the invoice, so an unprinted
+    // invoice is never a gap there.
     invoiceUnprinted:
+      !slipReady &&
       documents !== undefined &&
       describeBenchDocumentCard(documents).kind === 'invoice-ready' &&
       parcel.invoicePrintedAt === null,

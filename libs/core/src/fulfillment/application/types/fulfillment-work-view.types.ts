@@ -142,6 +142,11 @@ export interface FulfillmentWorkView {
   /** The label sibling of `invoicePrintedAt` (pack-bench completion). Same reading. */
   readonly labelPrintedAt: Date | null;
   /**
+   * The packing-slip sibling of `labelPrintedAt` (#4369). Optional so a caller that
+   * builds a view by hand and never prints slips reads `null`; the repository always sets it.
+   */
+  readonly slipPrintedAt?: Date | null;
+  /**
    * When an operator declared this parcel finished and off the bench (pack-bench completion),
    * or `null` until that act. A DISTINCT completion instant from
    * `parcelClosedAt` — see `FulfillmentWork.completedAt`'s own docblock for

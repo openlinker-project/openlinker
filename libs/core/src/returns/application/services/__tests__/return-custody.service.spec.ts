@@ -339,6 +339,44 @@ describe('ReturnCustodyService', () => {
     });
   });
 
+  describe('disposeLine — automation (#4414)', () => {
+    function withEmit(emit: jest.Mock): ReturnCustodyService {
+      return new ReturnCustodyService(
+        repository as never,
+        returns as never,
+        integrations as never,
+        products as never,
+        lock as never,
+        inventory as never,
+        inventoryService as never,
+        { emit } as never
+      );
+    }
+
+    it('should fire return.disposed per disposition act', async () => {
+      lineState = makeLine({ quantityReceived: 3, custodyState: 'received' });
+      const emit = jest.fn(() => Promise.resolve({ firedRuleIds: [] }));
+
+      await withEmit(emit).disposeLine(LINE_ID, { quantity: 3, disposition: 'scrap' });
+
+      expect(emit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          trigger: 'return.disposed',
+          facts: expect.objectContaining({ subjectKind: 'return' }),
+        })
+      );
+    });
+
+    it('should not fail the disposition when the emission fails', async () => {
+      lineState = makeLine({ quantityReceived: 3, custodyState: 'received' });
+      const emit = jest.fn(() => Promise.reject(new Error('down')));
+
+      await expect(
+        withEmit(emit).disposeLine(LINE_ID, { quantity: 3, disposition: 'scrap' })
+      ).resolves.toBeDefined();
+    });
+  });
+
   describe('disposeLine — restock', () => {
     beforeEach(() => {
       lineState = makeLine({ quantityReceived: 3, custodyState: 'received' });

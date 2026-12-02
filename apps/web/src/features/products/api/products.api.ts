@@ -23,7 +23,14 @@ import type {
   CostWorklistPagination,
   BulkFillVariantCostInput,
   BulkFillVariantCostResult,
+  PackingStepsResult,
 } from './products.types';
+
+function packingStepsPath(productId: string, variantId?: string): string {
+  return variantId === undefined
+    ? `/products/${encodeURIComponent(productId)}/packing-steps`
+    : `/products/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}/packing-steps`;
+}
 
 export interface ProductsApi {
   list: (
@@ -50,6 +57,14 @@ export interface ProductsApi {
    * to enrich the Internal ID row with the variant's identifiers inline.
    */
   getVariant: (variantId: string) => Promise<ProductVariantSummary>;
+  /** The office's packing steps for a product, or for one variant's own override (#4363). */
+  getPackingSteps: (productId: string, variantId?: string) => Promise<PackingStepsResult>;
+  /** Replace the steps (an empty list clears them; for a variant it removes the override). */
+  setPackingSteps: (
+    productId: string,
+    steps: readonly { text: string }[],
+    variantId?: string
+  ) => Promise<PackingStepsResult>;
   /** Net unit costs of a product's variants (#3588). Admin/operator/viewer. */
   getVariantCosts: (productId: string) => Promise<VariantCost[]>;
   /** Record (both fields set) or clear (both null) a variant's cost. Admin only. */
@@ -127,6 +142,15 @@ export function createProductsApi(request: ApiRequest): ProductsApi {
       return request<VariantCost>(`/products/variants/${variantId}/cost`, {
         method: 'PATCH',
         body: JSON.stringify(input),
+      });
+    },
+    getPackingSteps(productId, variantId): Promise<PackingStepsResult> {
+      return request<PackingStepsResult>(packingStepsPath(productId, variantId));
+    },
+    setPackingSteps(productId, steps, variantId): Promise<PackingStepsResult> {
+      return request<PackingStepsResult>(packingStepsPath(productId, variantId), {
+        method: 'PUT',
+        body: JSON.stringify({ steps }),
       });
     },
     getCostCoverage(days = 30): Promise<CostCoverage> {

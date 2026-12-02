@@ -42,12 +42,8 @@ import {
 } from '@openlinker/core/fulfillment';
 import {
   INVOICE_SERVICE_TOKEN,
-  isRegulatoryDocumentReader,
-  isRegulatoryVerificationLinkReader,
-  supportsRegulatoryDocumentKind,
   type IInvoiceService,
   type InvoiceRecord,
-  type InvoicingPort,
 } from '@openlinker/core/invoicing';
 import { readAutoDispatchConfig } from '@openlinker/core/identifier-mapping';
 import { INTEGRATIONS_SERVICE_TOKEN, IIntegrationsService } from '@openlinker/core/integrations';
@@ -64,6 +60,7 @@ import {
 } from '@openlinker/core/shipping';
 import { Logger } from '@openlinker/shared/logging';
 
+import { assessInvoicePrintability } from '../../../common/invoicing/assess-invoice-printability';
 import { readOrderReference } from '../bench-order-facts';
 import {
   BENCH_WORK_REQUEST_STATUSES,
@@ -73,6 +70,7 @@ import type { IBenchDocumentsService } from '../interfaces/bench-documents.servi
 import type {
   BenchDocumentsView,
   BenchInvoiceView,
+  BenchLabelPickupPoint,
   BenchLabelView,
   BenchNoSalesDocumentView,
   BenchSalesDocumentView,
@@ -110,6 +108,12 @@ function parcelTemplatesFor(shipment: Shipment): readonly string[] {
     : [];
 }
 
+function pickupPointOf(shipment: Shipment): BenchLabelPickupPoint | null {
+  return shipment.paczkomatId === null
+    ? null
+    : { id: shipment.paczkomatId, method: shipment.shippingMethod };
+}
+
 @Injectable()
 export class BenchDocumentsService implements IBenchDocumentsService {
   private readonly logger = new Logger(BenchDocumentsService.name);
@@ -132,12 +136,19 @@ export class BenchDocumentsService implements IBenchDocumentsService {
   ) {}
 
   async getDocuments(work: FulfillmentWorkView, canSeeCarrierText: boolean): Promise<BenchDocumentsView> {
-    const [invoice, salesDocument, label] = await Promise.all([
+    const [invoice, salesDocument, label, [order]] = await Promise.all([
       this.describeInvoice(work.orderId),
       this.describeSalesDocument(work.orderId),
       this.describeLabel(work, canSeeCarrierText),
+      this.orders.findByIds([work.orderId]),
     ]);
-    return { workId: work.id, invoice, ...salesDocument, label };
+    return {
+      workId: work.id,
+      invoice,
+      ...salesDocument,
+      label,
+      slip: { state: order?.isGiftOrder === true ? 'ready' : 'none' },
+    };
   }
 
   /**
@@ -183,6 +194,7 @@ export class BenchDocumentsService implements IBenchDocumentsService {
           recordId: document.identity.recordId,
           connectionId: document.identity.connectionId,
           platformType: document.identity.providerType,
+          connectionName: await this.resolveConnectionName(document.identity.connectionId),
           status: document.status,
           failureMode: document.failureMode,
           documentNumber: document.identity.documentNumber,
@@ -202,6 +214,7 @@ export class BenchDocumentsService implements IBenchDocumentsService {
         recordId: document.identity.recordId,
         connectionId: document.identity.connectionId,
         platformType: await this.resolvePlatformType(document.identity.connectionId),
+        connectionName: await this.resolveConnectionName(document.identity.connectionId),
         status: document.status,
         failureMode: document.failureMode,
         documentReference: document.identity.documentNumber,
@@ -228,6 +241,19 @@ export class BenchDocumentsService implements IBenchDocumentsService {
         `Could not resolve connection ${connectionId} for the bench receipt; using the neutral ` +
           `presentation: ${error instanceof Error ? error.message : String(error)}`
       );
+      return null;
+    }
+  }
+
+  /**
+   * The operator's own name for the connection, so a packer (who cannot read `GET /connections`)
+   * sees the same chip face the office does. `null` when it cannot be read: a hint, never a blocker.
+   */
+  private async resolveConnectionName(connectionId: string): Promise<string | null> {
+    try {
+      const { connection } = await this.integrations.getAdapter(connectionId);
+      return connection.name;
+    } catch {
       return null;
     }
   }
@@ -280,35 +306,8 @@ export class BenchDocumentsService implements IBenchDocumentsService {
    * degrades to "not printable" rather than failing the read — a disabled
    * invoicing connection must not blank the label half of this surface too.
    */
-  private async assessPrintability(record: InvoiceRecord): Promise<InvoicePrintability> {
-    const notPrintable: InvoicePrintability = { printable: false, verificationUrl: null };
-    if (record.regulatoryStatus !== 'accepted') return notPrintable;
-    try {
-      const adapter = await this.integrations.getCapabilityAdapter<InvoicingPort>(
-        record.connectionId,
-        'Invoicing'
-      );
-      // The SAME question the print route asks, including the kind it asks for
-      // (#3648): implementing the reader is not enough, since a provider that
-      // only has a confirmation document (KSeF's UPO) would be reported ready
-      // and then refused on the press.
-      if (isRegulatoryDocumentReader(adapter) && supportsRegulatoryDocumentKind(adapter, 'rendered')) {
-        return { printable: true, verificationUrl: null };
-      }
-      // Nothing to render, but the authority may give the document a public link
-      // a person can print from. Neutral URL only - its format is the adapter's.
-      if (isRegulatoryVerificationLinkReader(adapter)) {
-        const link = await adapter.getVerificationLink(record);
-        return { printable: false, verificationUrl: link?.url ?? null };
-      }
-      return notPrintable;
-    } catch (error) {
-      this.logger.warn(
-        `Could not resolve the invoicing adapter for connection ${record.connectionId}; reporting the ` +
-          `invoice as not printable at the bench: ${error instanceof Error ? error.message : String(error)}`
-      );
-      return notPrintable;
-    }
+  private assessPrintability(record: InvoiceRecord): Promise<InvoicePrintability> {
+    return assessInvoicePrintability(this.integrations, record, this.logger);
   }
 
   /**
@@ -339,12 +338,20 @@ export class BenchDocumentsService implements IBenchDocumentsService {
           state: 'ready',
           shipmentId: reading.shipment.id,
           carrier: reading.shipment.carrier,
+          ...(await this.carrierConnection(reading.shipment.connectionId)),
           trackingNumber: reading.shipment.trackingNumber,
           parcel: reading.shipment.parcel,
           parcelTemplates: parcelTemplatesFor(reading.shipment),
+          pickupPoint: pickupPointOf(reading.shipment),
         };
       case 'purchasing':
-        return { state: 'pending', phase: 'purchasing', carrier: reading.shipment.carrier };
+        return {
+          state: 'pending',
+          phase: 'purchasing',
+          carrier: reading.shipment.carrier,
+          ...(await this.carrierConnection(reading.shipment.connectionId)),
+          pickupPoint: pickupPointOf(reading.shipment),
+        };
       case 'voided':
         return {
           state: 'voided',
@@ -358,6 +365,7 @@ export class BenchDocumentsService implements IBenchDocumentsService {
           state: 'unavailable',
           shipmentId: latest.id,
           carrier: latest.carrier,
+          ...(await this.carrierConnection(latest.connectionId)),
           providerCode: latest.providerCode,
           // Gated exactly as `ShipmentResponseDto` gates it: the raw carrier
           // rejection text may embed address fragments, and a `packer` holds no
@@ -368,9 +376,26 @@ export class BenchDocumentsService implements IBenchDocumentsService {
           // carrier gave no reason", which for a packer would otherwise be false
           // whenever a reason exists.
           carrierMessageRedacted: !canSeeCarrierText && latest.errorMessage !== null,
+          pickupPoint: pickupPointOf(latest),
           failedAt: latest.failedAt?.toISOString() ?? null,
         };
       }
+    }
+  }
+
+  /**
+   * The carrier connection behind a label, for the chip's dot (#4340). The id
+   * and platform type are not secret; a failed read yields nulls so the chip
+   * falls back to a plain name instead of failing the documents read.
+   */
+  private async carrierConnection(
+    connectionId: string
+  ): Promise<{ carrierConnectionId: string | null; carrierPlatformType: string | null }> {
+    try {
+      const { connection } = await this.integrations.getAdapter(connectionId);
+      return { carrierConnectionId: connectionId, carrierPlatformType: connection.platformType };
+    } catch {
+      return { carrierConnectionId: null, carrierPlatformType: null };
     }
   }
 

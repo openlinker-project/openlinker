@@ -77,6 +77,7 @@ describe('OrderRecordService', () => {
       clearFxStampForRestatement: jest.fn(),
       countRemainingCurrencyMismatch: jest.fn(),
       markBuyerNoteRead: jest.fn(),
+      setGiftOrder: jest.fn(),
       countEarlierOrdersForCustomer: jest.fn().mockResolvedValue(0),
     } as unknown as jest.Mocked<OrderRecordRepositoryPort>;
 
@@ -2312,6 +2313,27 @@ describe('OrderRecordService', () => {
         pagination
       );
       expect(result).toEqual({ items: [], total: 0 });
+    });
+  });
+
+  describe('setGiftOrder (#4368)', () => {
+    it('should set the flag and return the re-read record', async () => {
+      const record = { internalOrderId: 'order-1', isGiftOrder: true } as OrderRecord;
+      repository.setGiftOrder.mockResolvedValue(true);
+      repository.findById.mockResolvedValue(record);
+
+      const result = await service.setGiftOrder('order-1', true);
+
+      expect(repository.setGiftOrder).toHaveBeenCalledWith('order-1', true);
+      expect(result).toBe(record);
+    });
+
+    it('should throw when the order does not exist', async () => {
+      repository.setGiftOrder.mockResolvedValue(false);
+
+      await expect(service.setGiftOrder('missing', true)).rejects.toThrow(
+        OrderRecordNotFoundException
+      );
     });
   });
 

@@ -17,14 +17,20 @@ import { useMessages } from '../../../shared/i18n';
 import { interpolate } from '../../../shared/i18n/interpolate';
 import {
   Callout,
+  CopyCode,
   FactList,
+  EditIcon,
   LabelTagIcon,
+  PrinterIcon,
   StageRail,
   StatusCard,
   StatusCardBadge,
   type FactRow,
 } from '../../../shared/ui';
+import { LOCKER_TEMPLATE_GABARYT, isLockerTemplate } from '../lib/parcel-templates';
 import { resolveLabelCardState } from '../lib/label-card-state';
+import { describeCarrierRefusal } from '../lib/carrier-refusal-reason';
+import { isOfficeRole } from '../../../shared/types/card-role.types';
 import type {
   LabelCardInput,
   LabelCardStage,
@@ -52,7 +58,7 @@ export interface LabelCardProps {
   failure?: LabelCardFailure | null;
   /** Panel: the delivery address line. */
   addressText?: string | null;
-  /** Panel: a pickup point's own label, e.g. "Paczkomat". */
+  /** A pickup point's own label, e.g. "Paczkomat": the panel's fact row and the bench's meta line. */
   pickupLabel?: string | null;
   /** Panel: the small note after the pickup point id ("operator-selected"). */
   pickupCaption?: string | null;
@@ -64,6 +70,10 @@ export interface LabelCardProps {
   failedAtText?: string | null;
   /** Panel: the accessible name of the tracking link. */
   trackAriaLabel?: string;
+  /** Panel: the sales channel's name, spelled in the "chosen by" row ("a delivery rule: Allegro, Paczkomat"). */
+  channelName?: string | null;
+  /** Panel: when the label was voided, already formatted. */
+  cancelledAtText?: string | null;
   /** Panel: pre-formatted handover and delivery instants. */
   handedOverAt?: string | null;
   deliveredAt?: string | null;
@@ -77,7 +87,7 @@ export interface LabelCardProps {
   changeSizeDisabled?: boolean;
   /** Which wording Change size takes: a size when the carrier offers sizes, dimensions otherwise. */
   changeSizeLabel?: 'size' | 'dimensions';
-  /** Bench: an admin-only fix-it link, rendered under the state line. */
+  /** Bench: an office-only fix-it link, rendered under the state line (off, unmapped, failed). */
   adminLink?: ReactNode;
   /** Panel: the action row (#4325) and the provider details (#4326). */
   actions?: ReactNode;
@@ -97,7 +107,13 @@ function carrierOrFallback(
 }
 
 /** The panel callout's words for a stage. */
-function calloutText(state: LabelCardState, input: LabelCardInput, copy: LabelCardCopy['callout']): { title?: string; body?: string } {
+function calloutText(
+  state: LabelCardState,
+  input: LabelCardInput,
+  copy: LabelCardCopy['callout'],
+  channelName: string | null,
+  cancelledAtText: string | null,
+): { title?: string; body?: string } {
   const carrier = input.carrierName;
   switch (state.stage) {
     case 'none':
@@ -109,7 +125,12 @@ function calloutText(state: LabelCardState, input: LabelCardInput, copy: LabelCa
         body: carrierOrFallback(carrier, copy.buying, copy.buyingNoCarrier, 'carrier'),
       };
     case 'cancelled':
-      return { body: copy.cancelled };
+      return {
+        body:
+          cancelledAtText === null
+            ? copy.cancelled
+            : interpolate(copy.cancelledAt, { at: cancelledAtText }),
+      };
     case 'doubt':
       return { title: copy.doubtTitle, body: copy.doubt };
     case 'shop':
@@ -127,7 +148,9 @@ function calloutText(state: LabelCardState, input: LabelCardInput, copy: LabelCa
         body:
           input.methodLabel === null
             ? copy.unmappedNoMethod
-            : interpolate(copy.unmapped, { method: input.methodLabel }),
+            : channelName === null
+              ? interpolate(copy.unmapped, { method: input.methodLabel })
+              : interpolate(copy.unmappedChannel, { method: input.methodLabel, channel: channelName }),
       };
     case 'unknown':
       return { body: copy.unknown };
@@ -138,6 +161,30 @@ function calloutText(state: LabelCardState, input: LabelCardInput, copy: LabelCa
     case 'delivered':
       return {};
   }
+}
+
+/**
+ * A carrier's refusal usually names the field it refused ("receiver.phone <reason>"). When EVERY line of the message
+ * does, it reads as a list of field and reason; anything else is shown exactly as the carrier wrote it.
+ */
+const FIELD_LINE = /^([A-Za-z_][\w[\]]*(?:\.[\w[\]]+)+)[:\s]+(.+)$/;
+
+function CarrierMessage({ message }: { message: string }): ReactElement {
+  const parts = message
+    .split(/\r?\n|;\s+/)
+    .map((part) => part.trim())
+    .filter((part) => part !== '');
+  const parsed = parts.map((part) => FIELD_LINE.exec(part));
+  if (parts.length === 0 || parsed.some((match) => match === null)) return <>{message}</>;
+  return (
+    <ul className="callout__list">
+      {parsed.map((match, index) => (
+        <li key={index}>
+          <code>{match?.[1]}</code> {match?.[2]}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function chip(props: LabelCardProps): ReactNode {
@@ -196,7 +243,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
         <>
           {parcel.template === null ? null : (
             <>
-              {copy.facts.size} <b>{parcel.template}</b>
+              {copy.facts.size} <b>{isLockerTemplate(parcel.template) ? LOCKER_TEMPLATE_GABARYT[parcel.template] : parcel.template}</b>
             </>
           )}
           {dims}
@@ -210,7 +257,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
     value:
       facts.tracking === 'value' && input.trackingNumber !== null ? (
         <span className="fact-list__row">
-          <code>{input.trackingNumber}</code>
+          <CopyCode text={input.trackingNumber} />
           {props.trackUrl == null ? null : (
             <a
               className="status-card__link"
@@ -223,6 +270,9 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
             </a>
           )}
         </span>
+      ) : facts.tracking === 'value' ? (
+        // The label exists but the carrier has not minted its number yet (InPost ShipX does it later).
+        copy.facts.trackingNotYet
       ) : facts.tracking === 'shop-provides' ? (
         copy.facts.trackingShop
       ) : facts.tracking === 'after-label' ? (
@@ -230,7 +280,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
       ) : (
         '—'
       ),
-    muted: facts.tracking !== 'value',
+    muted: facts.tracking !== 'value' || input.trackingNumber === null,
   });
   if (props.extraFacts !== undefined) rows.push(...props.extraFacts);
   if (facts.handedOver !== null) {
@@ -250,10 +300,15 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
           ? facts.chosenBy === 'rule'
             ? copy.facts.chosenByRuleBare
             : copy.facts.chosenByDefaultBare
-          : interpolate(
-              facts.chosenBy === 'rule' ? copy.facts.chosenByRule : copy.facts.chosenByDefault,
-              { method: input.methodLabel },
-            ),
+          : facts.chosenBy === 'rule' && props.channelName != null
+            ? interpolate(copy.facts.chosenByRuleChannel, {
+                channel: props.channelName,
+                method: input.methodLabel,
+              })
+            : interpolate(
+                facts.chosenBy === 'rule' ? copy.facts.chosenByRule : copy.facts.chosenByDefault,
+                { method: input.methodLabel },
+              ),
       muted: true,
     });
   }
@@ -267,8 +322,9 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
   };
   const rail = state.rail;
   const callout = state.callout;
-  const text = calloutText(state, input, copy.callout);
+  const text = calloutText(state, input, copy.callout, props.channelName ?? null, props.cancelledAtText ?? null);
   const failure = props.failure ?? null;
+  const panelRefusal = describeCarrierRefusal(failure?.providerCode, input.pickupPoint, copy.refusal);
 
   return (
     <>
@@ -294,11 +350,23 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
               : `${copy.callout.failedTitle} · ${props.failedAtText}`
           }
         >
-          {!callout.detailVisible
-            ? copy.callout.failedHidden
-            : failure?.carrierMessage != null && failure.carrierMessage.trim() !== ''
-              ? failure.carrierMessage
-              : copy.callout.failedNoText}
+          {!callout.detailVisible ? (
+            copy.callout.failedHidden
+          ) : panelRefusal !== null ? (
+            <>
+              {isOfficeRole(input.role) ? `${panelRefusal.reason} ${panelRefusal.fix}` : panelRefusal.reason}
+              {failure?.carrierMessage != null && failure.carrierMessage.trim() !== '' ? (
+                <details className="status-card__raw">
+                  <summary>{copy.refusal.carrierSaid}</summary>
+                  <CarrierMessage message={failure.carrierMessage} />
+                </details>
+              ) : null}
+            </>
+          ) : failure?.carrierMessage != null && failure.carrierMessage.trim() !== '' ? (
+            <CarrierMessage message={failure.carrierMessage} />
+          ) : (
+            copy.callout.failedNoText
+          )}
           {callout.detailVisible && failure?.providerCode ? (
             <span className="callout__ref">
               <code>{failure.providerCode}</code>
@@ -332,7 +400,7 @@ function BenchBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
   const carrier = input.carrierName;
   const failure = props.failure ?? null;
 
-  const meta = ((): string | null => {
+  const meta = ((): ReactNode => {
     if (stage === 'shop') {
       return interpolate(carrier === null ? b.metaShopNoName : b.metaShop, {
         method: input.methodLabel ?? '',
@@ -340,16 +408,57 @@ function BenchBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
       });
     }
     if (stage === 'unmapped') return interpolate(b.metaUnmapped, { method: input.methodLabel ?? '' });
-    const parts: string[] = [];
-    if (input.methodLabel !== null) parts.push(input.methodLabel);
-    if (input.pickupPoint !== null) parts.push(input.pickupPoint);
+    const parts: ReactNode[] = [];
+    // The mockup names the point where there is one ("Paczkomat KRA01M"), in place of the method.
+    if (input.pickupPoint !== null) {
+      const word = props.pickupLabel ?? input.methodLabel;
+      parts.push(
+        <span key="point">
+          {word === null ? null : `${word} `}
+          <code>{input.pickupPoint}</code>
+        </span>,
+      );
+    } else if (input.methodLabel !== null) parts.push(input.methodLabel);
     if (input.fromRule) parts.push(b.metaChosenByRule);
-    if (input.parcel?.template != null) parts.push(interpolate(b.metaSize, { size: input.parcel.template }));
-    return parts.length === 0 ? null : parts.join(' · ');
+    if (input.parcel?.template != null) parts.push(interpolate(b.metaSize, {
+          size: isLockerTemplate(input.parcel.template)
+            ? LOCKER_TEMPLATE_GABARYT[input.parcel.template]
+            : input.parcel.template,
+        }));
+    return parts.length === 0
+      ? null
+      : parts.map((part, index) => (
+          <span key={index}>
+            {index === 0 ? null : ' · '}
+            {part}
+          </span>
+        ));
   })();
+
+  const office = isOfficeRole(input.role);
+  const refusal = describeCarrierRefusal(failure?.providerCode, input.pickupPoint, copy.refusal);
+  const carrierText =
+    failure?.carrierMessage != null && failure.carrierMessage.trim() !== '' ? failure.carrierMessage : null;
 
   const failedLines = (): ReactNode => {
     const hidden = failure?.redacted === true && failure.carrierMessage === null;
+    if (refusal !== null) {
+      // A known code says it plainly; the carrier's own words stay one click away, never the headline.
+      return (
+        <>
+          <p className="status-card__fine status-card__reason">
+            {office ? `${refusal.reason} ${refusal.fix}` : refusal.reason}
+          </p>
+          {carrierText === null ? null : (
+            <details className="status-card__raw">
+              <summary>{copy.refusal.carrierSaid}</summary>
+              <p>{carrierText}</p>
+            </details>
+          )}
+          {office ? null : <p className="status-card__fine">{b.failedFine}</p>}
+        </>
+      );
+    }
     return (
       <>
         <p className="status-card__fine">
@@ -416,7 +525,13 @@ function BenchBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
       body = (
         <>
           <BenchStateLine tone="ok">
-            <code>{input.trackingNumber ?? ''}</code>
+            {input.trackingNumber === null ? (
+              // A carrier may mint the tracking number after the label (InPost ShipX does): say so
+              // rather than leave the dot alone, and never show its own shipment id in its place.
+              <span>{b.readyNoTracking}</span>
+            ) : (
+              <code>{input.trackingNumber}</code>
+            )}
             <span className="status-card__right">
               {props.printed === true ? (
                 <span>
@@ -427,6 +542,7 @@ function BenchBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
                 </span>
               ) : (
                 <button type="button" className="status-card__link" onClick={props.onPrint}>
+                  <PrinterIcon size={14} />
                   {b.print}
                 </button>
               )}
@@ -439,6 +555,7 @@ function BenchBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
               disabled={props.changeSizeDisabled}
               onClick={props.onChangeSize}
             >
+              <EditIcon size={14} />
               {props.changeSizeLabel === 'dimensions' ? b.changeDimensions : b.changeSize}
             </button>
           ) : null}
@@ -452,21 +569,15 @@ function BenchBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
             {state.failedWhileOpen ? b.failedOpen : b.failedClosed}
           </BenchStateLine>
           {failedLines()}
+          {props.adminLink}
         </>
       );
       break;
     case 'cancelled':
     case 'doubt':
-      body = (
-        <>
-          <BenchStateLine tone="err">
-            {stage === 'cancelled' ? b.voidedConfirmed : b.voidedDoubt}
-          </BenchStateLine>
-          <p className="status-card__fine">
-            {stage === 'cancelled' ? b.voidedConfirmedFine : b.voidedDoubtFine}
-          </p>
-        </>
-      );
+      // The stage's own slot says what to do about a void label (the mock keeps this card
+      // to its meta line), and a void label is never offered for printing.
+      body = null;
       break;
     case 'outside':
     case 'unknown':

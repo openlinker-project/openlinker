@@ -325,6 +325,25 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     return entities.map((e) => this.toDomain(e));
   }
 
+  /**
+   * Exact match on the snapshot's order number, with `searchText` LIKE as the
+   * indexed pre-filter.
+   */
+  async findInternalIdsByOrderNumber(orderNumber: string, limit: number): Promise<string[]> {
+    const normalized = normalizeOrderSearchText(orderNumber);
+    if (normalized.length === 0) return [];
+    const rows = await this.repository
+      .createQueryBuilder('rec')
+      .select('rec."internalOrderId"', 'internalOrderId')
+      .where('rec."searchText" LIKE :pattern ESCAPE \'\\\'', {
+        pattern: `%${OrderRecordRepository.escapeLikePattern(normalized)}%`,
+      })
+      .andWhere(`rec."orderSnapshot"->>'orderNumber' = :orderNumber`, { orderNumber })
+      .limit(limit)
+      .getRawMany<{ internalOrderId: string }>();
+    return rows.map((row) => row.internalOrderId);
+  }
+
   async findForGiftReport(
     filters: { from: Date; to: Date; sourceConnectionId?: string; scope: 'gifts' | 'bundles' },
     page: { afterId: string | null; limit: number }
@@ -3611,6 +3630,11 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
    * first mark win and a replay affect zero rows, and both columns move in one
    * statement so the instant and the actor are never split across two callers.
    */
+  async setGiftOrder(internalOrderId: string, isGiftOrder: boolean): Promise<boolean> {
+    const result = await this.repository.update({ internalOrderId }, { isGiftOrder });
+    return (result.affected ?? 0) > 0;
+  }
+
   async markBuyerNoteRead(
     internalOrderId: string,
     readAt: Date,
@@ -5044,7 +5068,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       entity.hiddenAt ?? null,
       entity.personalDataErasedAt ?? null,
       entity.buyerDataRedactedAt ?? null,
-      readShippingNotice(entity.shippingNotice)
+      readShippingNotice(entity.shippingNotice),
+      entity.isGiftOrder ?? false
     );
   }
 

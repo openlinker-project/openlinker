@@ -5,6 +5,7 @@
  * not block anything, and a label this bench cannot do anything about must not
  * offer a control that cannot succeed.
  */
+import type { ReactElement } from 'react';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -23,7 +24,19 @@ import type {
   BenchParcelRoute,
   BenchSalesDocument,
 } from '../api/bench-parcel.types';
+import { getMessages } from '../../../shared/i18n';
+import { BenchOpenBoxProvider, useBenchStageAnswer } from '../hooks/bench-open-box-context';
 import { BenchDocumentsPanel } from './bench-documents';
+
+const benchCopy = getMessages('bench');
+
+/** A failed print is said in the stage's answer row; this stands in for the row. */
+function StageAnswerProbe(): ReactElement {
+  const [answer] = useBenchStageAnswer();
+  return (
+    <p data-testid="stage-answer">{answer === null ? '' : `${answer.title} ${answer.sub ?? ''}`}</p>
+  );
+}
 
 const PACKER = {
   id: 'user_packer',
@@ -111,7 +124,10 @@ function mount(
   return {
     apiClient,
     ...renderWithProviders(
-      <BenchDocumentsPanel workId="w-1" unitsPacked={6} closed={closed} route={parcelRoute} />,
+      <BenchOpenBoxProvider>
+        <BenchDocumentsPanel workId="w-1" unitsPacked={6} closed={closed} route={parcelRoute} />
+        <StageAnswerProbe />
+      </BenchOpenBoxProvider>,
       {
         apiClient,
         ...(plugins === undefined ? {} : { plugins }),
@@ -150,7 +166,7 @@ describe('BenchDocumentsPanel (#2418)', () => {
 
   it('should say the invoice goes INSIDE the box and put the label on its own card', async () => {
     mount();
-    expect(await screen.findByText(/Goes INSIDE the box/)).toBeInTheDocument();
+    expect(await screen.findByText(/Put the document in the box/)).toBeInTheDocument();
     expect(screen.getByTestId('label-card-bench')).toBeInTheDocument();
   });
 
@@ -162,7 +178,7 @@ describe('BenchDocumentsPanel (#2418)', () => {
 
     const card = await screen.findByTestId('sales-document-card-bench');
     expect(within(card).getByText('Keep packing - one document will not arrive')).toBeInTheDocument();
-    expect(within(card).getByText(/No VAT rate/)).toBeInTheDocument();
+    expect(within(card).getByText(/no VAT rate/)).toBeInTheDocument();
     // The label still prints — nothing is gated on the missing document.
     expect(
       within(screen.getByTestId('label-card-bench')).getByRole('button', { name: 'Print' }),
@@ -176,11 +192,11 @@ describe('BenchDocumentsPanel (#2418)', () => {
 
     const card = await screen.findByTestId('sales-document-card-bench');
     expect(within(card).getByText(/no connection issues receipts or invoices for this channel/i)).toBeInTheDocument();
-    expect(within(card).getByText(/Nobody was told/i)).toBeInTheDocument();
+    expect(within(card).getByText(/will not appear on the list to check/i)).toBeInTheDocument();
   });
 
   it.each([
-    ['trigger-model-manual', /Nobody is told automatically/i, /only on request/i],
+    ['trigger-model-manual', /Invoice on request only/i, /only when the buyer asks/i],
     ['trigger-model-batched', /comes with the next batch/i, /in batches/i],
   ])('should say why for the %s block reason', async (blockReason, state, why) => {
     mount(withDocument(null, { blockReason }));
@@ -207,8 +223,9 @@ describe('BenchDocumentsPanel (#2418)', () => {
     mount({ label: failedLabel() }, CLOSED);
 
     const card = await screen.findByTestId('label-card-bench');
-    expect(within(card).getByText('Packed, but no label')).toBeInTheDocument();
-    expect(within(card).getByText(/It cannot be retried from this bench/i)).toBeInTheDocument();
+    const cardCopy = getMessages('shipments').labelCard.bench;
+    expect(within(card).getByText(cardCopy.failedClosed)).toBeInTheDocument();
+    expect(within(card).getByText(cardCopy.failedFine)).toBeInTheDocument();
     // NO control on this arm, ever: buying a label needs the address and the
     // measurements, which are not on this screen.
     expect(within(card).queryByRole('button')).toBeNull();
@@ -218,7 +235,7 @@ describe('BenchDocumentsPanel (#2418)', () => {
     mount({ label: failedLabel() });
 
     const card = await screen.findByTestId('label-card-bench');
-    expect(within(card).getByText('The carrier did not issue a label')).toBeInTheDocument();
+    expect(within(card).getByText('The carrier rejected the label')).toBeInTheDocument();
     expect(within(card).queryByText('Packed, but no label')).toBeNull();
   });
 
@@ -286,13 +303,12 @@ describe('BenchDocumentsPanel (#2418)', () => {
     expect(within(card).queryByRole('button')).toBeNull();
   });
 
-  it('should tell the packer not to stick on a voided label', async () => {
+  it('should offer no print for a voided label (the stage says not to stick it)', async () => {
     mount({
       label: label({ state: 'voided', voidState: 'in-doubt', trackingNumber: '6201' }),
     });
 
     const card = await screen.findByTestId('label-card-bench');
-    expect(within(card).getByText(/may already be void/)).toBeInTheDocument();
     expect(within(card).queryByRole('button', { name: 'Print' })).toBeNull();
   });
 
@@ -425,8 +441,8 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
         .mockReturnValue(new Promise(() => undefined)),
     });
 
-    expect(await screen.findByText('Fetching the link. One moment.')).toBeInTheDocument();
-    expect(screen.queryByText('The system has no link to this receipt.')).toBeNull();
+    expect(await screen.findByText('Fetching the link…')).toBeInTheDocument();
+    expect(screen.queryByText('There is no link to this receipt.')).toBeNull();
     expect(screen.queryByText('Could not load the link.')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Open the receipt' })).toBeNull();
   });
@@ -442,7 +458,7 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
     act(() => {
       screen.getByRole('button', { name: 'Try again' }).click();
     });
-    expect(await screen.findByText('Fetching the link. One moment.')).toBeInTheDocument();
+    expect(await screen.findByText('Fetching the link…')).toBeInTheDocument();
     expect(screen.queryByText('Could not load the link.')).toBeNull();
   });
 
@@ -496,33 +512,33 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
   it('should show a registered receipt with nothing attached as made, with no action', async () => {
     mount(withDocument(receiptDoc({ artefacts: [] })));
 
-    expect(await screen.findByText('The system has no link to this receipt.')).toBeInTheDocument();
+    expect(await screen.findByText('There is no link to this receipt.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Open the receipt' })).toBeNull();
   });
 
   it('should show a receipt that is still being registered as on its way', async () => {
     mount(withDocument(receiptDoc({ status: 'registering', artefacts: null, documentNumber: null })));
 
-    expect(await screen.findByText('Receipt on its way · registering')).toBeInTheDocument();
+    expect(await screen.findByText('Receipt being registered')).toBeInTheDocument();
   });
 
   it('should tell a rejected receipt apart from an unconfirmed one', async () => {
     mount(withDocument(receiptDoc({ status: 'failed', failureMode: 'rejected', artefacts: null })));
-    expect(await screen.findByText('The receipt failed to register')).toBeInTheDocument();
-    expect(screen.getByText(/Mention it to the office/)).toBeInTheDocument();
+    expect(await screen.findByText('The receipt could not be registered')).toBeInTheDocument();
+    expect(screen.getByText(/does not stop the parcel/)).toBeInTheDocument();
   });
 
   it('should not claim an in-doubt receipt did not go through', async () => {
     mount(withDocument(receiptDoc({ status: 'failed', failureMode: 'in-doubt', artefacts: null })));
 
     expect(await screen.findByText('Receipt not confirmed')).toBeInTheDocument();
-    expect(screen.getByText(/does not know whether this receipt was issued/)).toBeInTheDocument();
+    expect(screen.getByText(getMessages('sales-documents').documentCard.bench.doubtReceiptFine)).toBeInTheDocument();
     expect(screen.queryByText(/failed to register/)).toBeNull();
   });
 
   it.each([
-    [{ status: 'issuing' }, /Invoice on its way/],
-    [{ status: 'failed', failureMode: 'rejected' }, /The invoice failed to issue/],
+    [{ status: 'issuing' }, /Invoice being issued/],
+    [{ status: 'failed', failureMode: 'rejected' }, /The invoice could not be issued/],
     [{ status: 'failed', failureMode: 'in-doubt' }, /Invoice not confirmed/],
   ] as const)('should show an invoice %o as %s, never as missing', async (over, title) => {
     mount(withDocument(invoiceDoc({ ...over, printable: false })));
@@ -537,7 +553,7 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
 
     const c = await card();
     expect(within(c).getByText('FV/2026/09/0412')).toBeInTheDocument();
-    expect(within(c).getByText(/Goes INSIDE the box/)).toBeInTheDocument();
+    expect(within(c).getByText(/Put the document in the box/)).toBeInTheDocument();
     expect(queryInvoicePrint()).toBeInTheDocument();
   });
 
@@ -597,10 +613,14 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
         button.click();
       });
 
-      expect(
-        await screen.findByText('This invoice has no printable version. Send the box without it.')
-      ).toBeInTheDocument();
-      expect(screen.queryByText(/did not print/i)).toBeNull();
+      await waitFor(() => {
+        expect(screen.getByTestId('stage-answer')).toHaveTextContent(
+          benchCopy.parcel.documents.printNotAvailable
+        );
+      });
+      expect(screen.getByTestId('stage-answer')).not.toHaveTextContent(
+        benchCopy.stage.answer.printFailedTitle
+      );
     });
 
     it('should still say it did not print for any other failure', async () => {
@@ -612,20 +632,24 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
         button.click();
       });
 
-      expect(await screen.findByText(/did not print/i)).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByTestId('stage-answer')).toHaveTextContent(
+          benchCopy.stage.answer.printFailedTitle
+        );
+      });
     });
   });
 
   it('should report the block reason only when there is no document of any kind', async () => {
     mount(withDocument(null, { blockReason: 'trigger-model-manual' }));
 
-    expect(await screen.findByText(/Nobody is told automatically/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Invoice on request only/i)).toBeInTheDocument();
   });
 
   it('should render a neutral card for a document kind this build does not know', async () => {
     mount(withDocument(receiptDoc({ kind: 'credit-memo' })));
 
-    expect(await screen.findByText('This screen cannot show this document')).toBeInTheDocument();
+    expect(await screen.findByText('This document cannot be shown here')).toBeInTheDocument();
     expect(screen.queryByText(/Keep packing/i)).toBeNull();
   });
 
@@ -688,7 +712,7 @@ describe('BenchDocumentsPanel - sales documents (#3647)', () => {
           }),
         });
 
-        expect(await screen.findByText('Receipt on its way · registering')).toBeInTheDocument();
+        expect(await screen.findByText('Receipt being registered')).toBeInTheDocument();
         await act(async () => {
           await vi.advanceTimersByTimeAsync(5_000);
         });
@@ -737,11 +761,11 @@ describe('BenchDocumentsPanel - label card by route (#3958)', () => {
     expect(within(card).getByRole('button', { name: 'Print' })).toBeInTheDocument();
   });
 
-  it('should say dispatch prints the label when the route buys one and none exists yet', async () => {
+  it('should say the label comes later when the route buys one and none exists yet', async () => {
     mount({ label: NO_LABEL }, { route: route() });
 
     const card = await screen.findByTestId('label-card-bench');
-    expect(within(card).getByText(/Dispatch prints the labels/)).toBeInTheDocument();
+    expect(within(card).getByText(/The label will be generated later/)).toBeInTheDocument();
     expect(within(card).queryByRole('button')).toBeNull();
   });
 
@@ -776,7 +800,7 @@ describe('BenchDocumentsPanel - label card by route (#3958)', () => {
     );
 
     const card = await screen.findByTestId('label-card-bench');
-    expect(within(card).getByText('Dispatch takes care of the label.')).toBeInTheDocument();
+    expect(within(card).getByText('The label will be generated later.')).toBeInTheDocument();
     expect(within(card).getByText(/No carrier is set for this shipping method yet/)).toBeInTheDocument();
     expect(within(card).getByText('no carrier')).toBeInTheDocument();
     // Packers get no edit action: routing is an admin's.

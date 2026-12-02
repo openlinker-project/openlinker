@@ -21,6 +21,7 @@ import {
   Callout,
   FactList,
   NoteIcon,
+  PrinterIcon,
   StageRail,
   StatusCard,
   StatusCardBadge,
@@ -61,13 +62,15 @@ export interface SalesDocumentCardProps {
   /** Panel: the KSeF number as the host renders it (a copyable id). */
   ksefNumberNode?: ReactNode;
   /** Panel: the routing rule that chose this document, in words; `null` = none. */
-  whyText?: string | null;
+  whyText?: ReactNode;
   /** Panel: pre-formatted issue / registration instant. */
   issuedAtText?: string | null;
   /** Panel: pre-formatted instant of the last send to the buyer; `null` = never. */
   mailedAtText?: string | null;
   /** Panel: the warehouse-release fact, rendered by the host (a WZ number or a badge). */
   warehouseNode?: ReactNode;
+  /** Panel: the product that has no VAT rate, named in the on-hold callout. */
+  blockedItemName?: string | null;
   /** Panel: replaces the callout body when the host knows more (provider text). */
   calloutBody?: ReactNode;
   /** Panel: the action row. */
@@ -128,6 +131,7 @@ function BenchBody(
       </span>
     ) : (
       <button type="button" className="status-card__link" onClick={props.onPrint}>
+        <PrinterIcon size={14} />
         {print}
       </button>
     );
@@ -201,7 +205,7 @@ function BenchBody(
         <>
           <Line tone="warn">{state.noun === 'receipt' ? b.doubtReceipt : b.doubtInvoice}</Line>
           <Fine>
-            {state.noun === 'receipt' ? b.doubtReceiptFine : b.doubtInvoiceFine} {b.mentionOffice}
+            {state.noun === 'receipt' ? b.doubtReceiptFine : b.doubtInvoiceFine}
           </Fine>
         </>
       );
@@ -236,6 +240,7 @@ function BenchBody(
               target="_blank"
               rel="noopener noreferrer"
             >
+              <NoteIcon size={14} />
               {b.openOnline}
             </a>
           )}
@@ -276,6 +281,7 @@ function BenchBody(
                 target="_blank"
                 rel="noopener noreferrer"
               >
+                <NoteIcon size={14} />
                 {b.openReceipt}
               </a>
             )}
@@ -390,7 +396,9 @@ function PanelCard(
           : f.toBuyer === 'held'
             ? p.facts.heldKsef
             : props.mailedAtText != null
-              ? `${p.facts.emailed} ${props.mailedAtText}`
+              ? receipt
+                ? interpolate(p.facts.emailedReceiptLink, { time: props.mailedAtText })
+                : `${p.facts.emailed} ${props.mailedAtText}`
               : p.facts.notSent,
       muted: f.toBuyer !== 'emailed' || props.mailedAtText == null,
     });
@@ -443,7 +451,13 @@ function PanelCard(
           body: receipt ? p.callout.doubtReceipt : p.callout.doubtInvoice,
         };
       case 'blocked':
-        return { title: p.callout.blockedTitle, body: p.callout.blockedBody };
+        return {
+          title: p.callout.blockedTitle,
+          body:
+            props.blockedItemName != null && props.blockedItemName !== ''
+              ? interpolate(p.callout.blockedBodyNamed, { product: props.blockedItemName })
+              : p.callout.blockedBody,
+        };
       case 'none':
         return {
           title: p.callout.noneTitle,

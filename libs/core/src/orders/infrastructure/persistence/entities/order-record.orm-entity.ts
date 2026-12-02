@@ -199,6 +199,15 @@ export class OrderRecordOrmEntity {
   buyerDataRedactedAt!: Date | null;
 
   /**
+   * This order is a present (#4368): the bench shows a gift chip and prints a
+   * packing slip without prices. Named `isGiftOrder` so it cannot be confused
+   * with the free-item "gift" line. Sole writer `setGiftOrder`; never part of
+   * the ingestion upsert, so re-ingestion cannot clear an operator's choice.
+   */
+  @Column({ type: 'boolean', default: false })
+  isGiftOrder!: boolean;
+
+  /**
    * Per-order fulfillment rollup (#1108) — denormalized projection of the
    * order's shipment lifecycle (`not-shipped | dispatched | delivered |
    * failed`), pushed from the shipping context. Indexed so the orders list can

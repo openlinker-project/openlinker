@@ -25,6 +25,7 @@ export function useCreateAutomationMutation(): UseMutationResult<
     mutationFn: (input: AutomationRuleWriteInput) => apiClient.automations.create(input),
     onSuccess: (_result, input) => {
       void queryClient.invalidateQueries({ queryKey: automationQueryKeys.list(input.trigger) });
+      void queryClient.invalidateQueries({ queryKey: automationQueryKeys.listAll() });
       void queryClient.invalidateQueries({ queryKey: automationQueryKeys.summary() });
     },
   });

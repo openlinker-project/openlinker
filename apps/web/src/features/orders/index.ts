@@ -97,6 +97,8 @@ export { ConnectionDot } from './components/connection-dot';
 export { OrderBuyerTaxIdValue } from './components/order-buyer-tax-id-value';
 export { OrderIdentityCell, formatOrderRef } from './components/order-identity-cell';
 export type { OrderIdentityCellProps } from './components/order-identity-cell';
+export { OrderNumber, formatOrderNumber } from './components/order-number';
+export type { OrderNumberProps } from './components/order-number';
 
 // #3096 — the fulfilment task detail is built from the order page's own
 // modules rather than new variations of them: the product identity a line

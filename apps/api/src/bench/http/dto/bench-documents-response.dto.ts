@@ -54,6 +54,13 @@ export class BenchInvoiceResponseDto {
   unresolvedReason!: string | null;
 }
 
+export class BenchLabelPickupPointDto {
+  @ApiProperty() id!: string;
+
+  @ApiProperty({ description: "The shipment's own method (`paczkomat` | `pickup`), which decides the word for the point." })
+  method!: string;
+}
+
 export class BenchLabelResponseDto {
   @ApiProperty({
     enum: ['ready', 'unavailable', 'none', 'pending', 'voided'],
@@ -83,6 +90,15 @@ export class BenchLabelResponseDto {
   @ApiProperty({ nullable: true })
   carrier!: string | null;
 
+  @ApiProperty({
+    nullable: true,
+    description: 'The shipping connection behind the label. Not secret; lets the chip carry its dot.',
+  })
+  carrierConnectionId!: string | null;
+
+  @ApiProperty({ nullable: true })
+  carrierPlatformType!: string | null;
+
   @ApiProperty({ nullable: true })
   trackingNumber!: string | null;
 
@@ -105,6 +121,14 @@ export class BenchLabelResponseDto {
       'Whether a reason exists that this caller may not see. Lets the surface say "hidden from your role" instead of "the carrier gave no reason", which for a packer would otherwise be false whenever a reason exists.',
   })
   carrierMessageRedacted!: boolean;
+
+  @ApiProperty({
+    type: BenchLabelPickupPointDto,
+    nullable: true,
+    description:
+      'The pickup point the label was bought or asked for (ready, pending, unavailable); null for a door delivery. Lets the card name the point, and a `target_point` refusal say which point the carrier did not accept.',
+  })
+  pickupPoint!: BenchLabelPickupPointDto | null;
 
   @ApiProperty({ nullable: true })
   failedAt!: string | null;
@@ -162,6 +186,13 @@ export class BenchSalesDocumentResponseDto {
       "Receipts only: the registering connection's platformType, for a per-integration presentation. Null for an invoice, or when the connection could not be resolved.",
   })
   platformType!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    description:
+      "The connection's own display name, so a packer (who cannot read the connections list) sees the same chip face. Null when it could not be read.",
+  })
+  connectionName!: string | null;
 
   @ApiProperty({
     description:
@@ -230,6 +261,16 @@ export class BenchReceiptLinkResponseDto {
   url!: string;
 }
 
+export class BenchSlipResponseDto {
+  @ApiProperty({
+    enum: ['ready', 'none'],
+    description:
+      'The priceless packing slip (#4369): `ready` for a gift order, `none` otherwise. OpenLinker renders it ' +
+      'itself, so there is no provider state beyond this.',
+  })
+  state!: 'ready' | 'none';
+}
+
 export class BenchDocumentsResponseDto {
   @ApiProperty() workId!: string;
 
@@ -267,6 +308,9 @@ export class BenchDocumentsResponseDto {
 
   @ApiProperty({ type: BenchLabelResponseDto, description: 'Goes ON the box' })
   label!: BenchLabelResponseDto;
+
+  @ApiProperty({ type: BenchSlipResponseDto, description: 'Goes IN a gift box instead of the invoice' })
+  slip!: BenchSlipResponseDto;
 }
 
 export class BenchUnlabelledParcelResponseDto {

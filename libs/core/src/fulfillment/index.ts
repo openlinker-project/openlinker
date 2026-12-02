@@ -231,6 +231,7 @@ export { ExclusiveAssignmentRequiresPackerError } from './domain/exceptions/excl
 // published, and that absence is decision D18 rather than an omission.
 export * from './domain/types/fulfillment-verification.types';
 export type { IFulfillmentVerificationService } from './application/interfaces/fulfillment-verification.service.interface';
+export type { IFulfillmentStepTickService } from './application/services/fulfillment-step-tick.service.interface';
 
 // ADR-054's timeout-as-rejection sweep (#2712). The SERVICE INTERFACE, its I/O
 // and the pure rules cross the barrel; `FulfillmentWorkRepositoryPort` still

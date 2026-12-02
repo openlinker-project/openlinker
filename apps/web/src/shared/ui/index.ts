@@ -126,6 +126,7 @@ export type {
 export { EntityLabel, shortenId } from './entity-label';
 export { ProductThumbnail } from './product-thumbnail';
 export { CopyableId } from './copyable-id';
+export { CopyCode } from './copy-code';
 export { CopyButton, type CopyButtonProps } from './copy-button';
 export { DensityToggle, useDensity } from './density-toggle';
 export type { Density } from './density-toggle';
@@ -183,7 +184,7 @@ export { WarningPopoverTooltip } from './warning-popover-tooltip';
 export type { WarningPopoverTooltipProps } from './warning-popover-tooltip';
 export { PopoverCard } from './popover-card';
 export type { PopoverCardProps, PopoverCardTone } from './popover-card';
-export { WarningIcon, InfoIcon, ChevronRightIcon, MoreIcon, LabelTagIcon, NoteIcon, PrinterIcon, TruckIcon } from './icons';
+export { WarningIcon, InfoIcon, ChevronRightIcon, MoreIcon, LabelTagIcon, NoteIcon, PrinterIcon, TruckIcon, EditIcon } from './icons';
 export type { IconProps } from './icons';
 export { OptionList } from './option-list';
 export type { OptionListItem, OptionListProps } from './option-list';

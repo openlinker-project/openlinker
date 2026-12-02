@@ -36,7 +36,8 @@ export function InpostShipmentDetailsSection({
   if (shipment.paczkomatId) {
     rows.push({
       key: 'point',
-      label: copy.pickupPoint,
+      // Named for what the carrier calls it: a locker, or a PaczkoPunkt shop.
+      label: shipment.shippingMethod === 'pickup' ? copy.pickupShop : copy.locker,
       value: <code>{shipment.paczkomatId}</code>,
     });
   }

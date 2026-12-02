@@ -591,9 +591,14 @@ export class OrderRecord {
      * What each connection answered to "this order shipped" (#4383), keyed by
      * connection id. Display state, not a retry gate. Sole writer
      * `recordShippingNotice`; never round-tripped through `toOrm`. Already
-     * coerced through `readShippingNotice`. Appended LAST.
+     * coerced through `readShippingNotice`.
      */
-    public readonly shippingNotice: ShippingNotice = {}
+    public readonly shippingNotice: ShippingNotice = {},
+    /**
+     * This order is a present (#4368). Sole writer `setGiftOrder`; `false`
+     * for every order that predates the column. Appended LAST.
+     */
+    public readonly isGiftOrder: boolean = false
   ) {}
 
   /**

@@ -60,6 +60,8 @@ export interface SettingsIndexRowProps {
   /** Mounted next to the row (dialogs the action opens). */
   children?: ReactNode;
   'data-testid'?: string;
+  /** `data-tour` anchor for a guided tour. */
+  'data-tour'?: string;
 }
 
 function Chevron(): ReactElement {
@@ -131,6 +133,7 @@ export function SettingsIndexRow({
   locked = false,
   children,
   'data-testid': testId,
+  'data-tour': tour,
 }: SettingsIndexRowProps): ReactElement {
   const copy = useMessages('ui').settingsIndex;
   const titleId = useId();
@@ -142,6 +145,7 @@ export function SettingsIndexRow({
       data-locked={locked || undefined}
       data-has-icon={icon ? 'true' : undefined}
       data-testid={testId}
+      data-tour={tour}
     >
       {icon ? (
         <span className="settings-row__icon" aria-hidden="true">

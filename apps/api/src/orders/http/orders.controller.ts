@@ -43,6 +43,7 @@ import {
   Get,
   Post,
   Delete,
+  Patch,
   Query,
   Param,
   Body,
@@ -200,6 +201,7 @@ import type {
   ConfirmOrderChangeResult,
 } from '../application/types/order-cancellation.types';
 import { OrderChangeResponseDto } from './dto/order-change-response.dto';
+import { SetGiftOrderDto } from './dto/set-gift-order.dto';
 import { readDiscountCorrectionLines } from '../application/services/order-edits-view';
 import {
   CancelOrderRequestDto,
@@ -1330,6 +1332,34 @@ export class OrdersController {
   }
 
   @Roles('admin', 'operator')
+  @Patch(':internalOrderId/gift')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Mark or unmark an order as a present',
+    description:
+      'Sets `isGiftOrder` (#4368). The pack bench then shows a gift chip and offers a packing slip ' +
+      'without prices instead of the invoice. Idempotent: setting the current value succeeds. ' +
+      'A source adapter may also assert it at ingestion, but never clears it.',
+  })
+  @ApiResponse({ status: 200, description: 'The order with the flag set', type: OrderRecordResponseDto })
+  @ApiResponse({ status: 404, description: 'Order not found' })
+  @ApiResponse({ status: 403, description: 'Insufficient permissions' })
+  async setGiftOrder(
+    @Param('internalOrderId') internalOrderId: string,
+    @Body() body: SetGiftOrderDto
+  ): Promise<OrderRecordResponseDto> {
+    try {
+      const record = await this.orderRecordService.setGiftOrder(internalOrderId, body.isGiftOrder);
+      return this.toDto(record);
+    } catch (error) {
+      if (error instanceof OrderRecordNotFoundException) {
+        throw orderNotFound(error.internalOrderId, error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Roles('admin', 'operator')
   @Post(':internalOrderId/source-change/recheck')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -2315,6 +2345,7 @@ export class OrdersController {
       // read the list widens who may read the start of the buyer's note: decide
       // a list audience as if it were the note's audience.
       hasBuyerNote: order.hasBuyerNote,
+      isGiftOrder: order.isGiftOrder,
       hasBundle: (order.lineExpansion?.definitions.length ?? 0) > 0,
       buyerNoteState: classifyBuyerNoteForList(order.hasBuyerNote, order.buyerNoteState),
       buyerNotePreview: buildBuyerNotePreview(order.buyerNoteState),

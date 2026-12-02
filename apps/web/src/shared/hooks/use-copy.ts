@@ -2,7 +2,7 @@
  * useCopy - the one clipboard write + "copied" confirmation timer.
  *
  * Replaces the hand-rolled copy of this logic that lived in CopyableId,
- * EntityLabel, BenchCopyButton and the MCP token dialog. `navigator.clipboard`
+ * EntityLabel, the bench copy button (now `CopyCode`) and the MCP token dialog. `navigator.clipboard`
  * is absent in an insecure context and can reject on a permission refusal, so
  * both are reported as `failed` instead of thrown.
  *

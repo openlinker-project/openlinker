@@ -28,7 +28,10 @@ import type {
   FiscalRegistrationRecord,
   ReconcileFiscalRegistrationResult,
 } from '../../fiscalization';
+import { getMessages } from '../../../shared/i18n';
 import { SalesDocumentPanel } from './sales-document-panel';
+
+const cardCallout = getMessages('sales-documents').documentCard.panel.callout;
 
 const technicalHosts: HTMLElement[] = [];
 
@@ -176,7 +179,8 @@ describe('SalesDocumentPanel — state 1: filled (invoice)', () => {
 });
 
 describe('SalesDocumentPanel — state 1: filled (fiscal receipt)', () => {
-  it('renders the registered receipt inside a filled doc-slot when no invoice exists', async () => {
+  // The card lists the mock's facts (who issued it, why, number, when); the device identity is not one of them.
+  it('renders the registered receipt on the document card when no invoice exists', async () => {
     renderWithProviders(<SalesDocumentPanel technicalSlot={addTechnicalHost()} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([fiscalConnection]) },
@@ -185,8 +189,7 @@ describe('SalesDocumentPanel — state 1: filled (fiscal receipt)', () => {
       ...adminSession,
     });
     expect(await screen.findByText('1/2026/08/14')).toBeInTheDocument();
-    expect(screen.getByText('ABC 1234567890')).toBeInTheDocument();
-    expect(document.querySelector('.doc-slot--filled')).not.toBeNull();
+    expect(screen.getByRole('heading', { name: /Receipt/ })).toBeInTheDocument();
   });
 });
 
@@ -306,17 +309,10 @@ describe('SalesDocumentPanel — "Why this kind?" (#3186)', () => {
 
     await screen.findByText('1/2026/08/14');
 
-    const summary = screen.getByText('Why this kind?');
-    // Native <details>: closed-by-default is the `open` attribute's absence,
-    // not the content leaving the DOM (its content stays in the tree either
-    // way — only its rendering is gated by the browser's UA stylesheet).
-    expect(summary.closest('details')).not.toHaveAttribute('open');
-
-    const user = userEvent.setup();
-    await user.click(summary);
-    expect(summary.closest('details')).toHaveAttribute('open');
-
-    const sentence = screen.getByTestId('sales-document-matched-rule');
+    // The card's "why" row names the rule; the full sentence is its hover title.
+    const row = screen.getByTestId('sales-document-matched-rule');
+    expect(row.textContent).toMatch(/^rule “.*→ receipt”$/i);
+    const sentence = { textContent: row.getAttribute('title') ?? '' };
     expect(sentence.textContent).toMatch(/Matched the PL rule/i);
     expect(sentence.textContent).toMatch(/has a tax ID/i);
     expect(sentence.textContent).toMatch(/fiscal receipt/i);
@@ -375,10 +371,8 @@ describe('SalesDocumentPanel — state 2: empty + gate-block reason', () => {
         ...adminSession,
       },
     );
-    // The card's own chrome names the "on request" stage; the reason's sentence is
-    // what must stay receipt-flavoured.
-    const reason = await screen.findByText(/registers receipts by hand/i);
-    expect(reason.textContent).not.toMatch(/invoice/i);
+    // A manual trigger is worded by the card itself, as the mock's "on request" document.
+    expect(await screen.findByText(cardCallout.request)).toBeInTheDocument();
   });
 
   it('renders neutral copy when the candidate pool spans both kinds (#2156)', async () => {
@@ -397,7 +391,7 @@ describe('SalesDocumentPanel — state 2: empty + gate-block reason', () => {
         ...adminSession,
       },
     );
-    expect(await screen.findByText(/issues sales documents by hand/i)).toBeInTheDocument();
+    expect(await screen.findByText(cardCallout.request)).toBeInTheDocument();
   });
 });
 
@@ -421,7 +415,7 @@ describe('SalesDocumentPanel — state 3: register-receipt blocked by an existin
     expect(screen.queryByRole('button', { name: 'Register receipt' })).toBeNull();
   });
 
-  it('keeps the issuing connection and the one-document rule in the bottom disclosure, with no box (#3766)', async () => {
+  it('shows no settled routing disclosure under an issued invoice; the card\'s why row carries it', async () => {
     const { container } = renderWithProviders(<SalesDocumentPanel technicalSlot={null} order={order} />, {
       apiClient: createMockApiClient({
         connections: { list: vi.fn().mockResolvedValue([invoicingConnection, fiscalConnection]) },
@@ -432,11 +426,7 @@ describe('SalesDocumentPanel — state 3: register-receipt blocked by an existin
     expect(await screen.findByText('FV/2026/06/001')).toBeInTheDocument();
 
     expect(container.querySelector('.invoice-connection-lock')).toBeNull();
-    const disclosure = screen.getByTestId('invoice-why-this-document');
-    expect(disclosure).toHaveTextContent(/Issued by Subiekt GT\./);
-    expect(disclosure).toHaveTextContent(/One sale gets one document/);
-    const slot = disclosure.closest('.doc-slot');
-    expect(slot?.lastElementChild).toBe(disclosure);
+    expect(screen.queryByTestId('invoice-why-this-document')).toBeNull();
   });
 
   it('does NOT block when the existing invoice is a retryable rejected failure', async () => {
@@ -1197,7 +1187,7 @@ describe('SalesDocumentPanel — asynchronous registration (#2527)', () => {
     });
 
     expect(
-      await screen.findByText(/Registering with the provider/),
+      await screen.findByText(cardCallout.issuingReceipt),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Register receipt' })).toBeNull();
   });
@@ -1218,8 +1208,8 @@ describe('SalesDocumentPanel — asynchronous registration (#2527)', () => {
       ...adminSession,
     });
 
-    const notice = await screen.findByText(/This continues if you leave the page/);
-    expect(notice).toBeInTheDocument();
+    // The card says the page refreshes by itself: the work does not wait for the page.
+    expect(await screen.findByText(cardCallout.issuingReceipt)).toBeInTheDocument();
     // The claim that was true before the work moved off the request, and is now
     // false in the other direction.
     expect(screen.queryByText(/keep this page open/i)).toBeNull();
@@ -1305,7 +1295,7 @@ describe('SalesDocumentPanel — header agrees with body (#2527)', () => {
       ...adminSession,
     });
 
-    expect(await screen.findByText(/Registering with the provider/)).toBeInTheDocument();
+    expect(await screen.findByText(cardCallout.issuingReceipt)).toBeInTheDocument();
   });
 
   it('should still report a request that stopped before any record existed', async () => {
@@ -1559,7 +1549,7 @@ describe('SalesDocumentPanel - provider failure details (#3843)', () => {
       }),
     );
 
-    expect(await screen.findByText(/Operators can see the details/)).toBeInTheDocument();
+    expect(await screen.findByText(cardCallout.hidden)).toBeInTheDocument();
     expect(screen.queryByTestId('fiscal-failure-details')).toBeNull();
     expect(screen.queryByText('83')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();

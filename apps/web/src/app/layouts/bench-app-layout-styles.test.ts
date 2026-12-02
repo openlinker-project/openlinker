@@ -16,12 +16,13 @@ import { describe, expect, it } from 'vitest';
 
 const CSS_PATH = join(__dirname, '..', '..', 'index.css');
 const NARROW_QUERY = '@media (max-width: 767px)';
+const DESKTOP_QUERY = '@media (min-width: 1024px)';
 
-/** The bodies of every `@media (max-width: 767px)` block, brace-matched. */
-function narrowMediaBlocks(css: string): string[] {
+/** The bodies of every block opened by `query`, brace-matched. */
+function mediaBlocks(css: string, query: string): string[] {
   const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const blocks: string[] = [];
-  let from = bare.indexOf(NARROW_QUERY);
+  let from = bare.indexOf(query);
   while (from !== -1) {
     const open = bare.indexOf('{', from);
     let depth = 1;
@@ -32,7 +33,7 @@ function narrowMediaBlocks(css: string): string[] {
       i += 1;
     }
     blocks.push(bare.slice(open + 1, i - 1));
-    from = bare.indexOf(NARROW_QUERY, i);
+    from = bare.indexOf(query, i);
   }
   return blocks;
 }
@@ -55,7 +56,7 @@ function declaredValues(scope: string, selector: string, property: string): stri
 }
 
 describe('bench app layout stylesheet contract (#3653)', () => {
-  const narrow = narrowMediaBlocks(readFileSync(CSS_PATH, 'utf8')).join('\n');
+  const narrow = mediaBlocks(readFileSync(CSS_PATH, 'utf8'), NARROW_QUERY).join('\n');
 
   it('should still hide the user chip name at narrow widths outside the bench', () => {
     // The premise: without the app-wide hide there is nothing to override, and
@@ -68,5 +69,33 @@ describe('bench app layout stylesheet contract (#3653)', () => {
 
     expect(display.length).toBeGreaterThan(0);
     expect(display).not.toContain('none');
+  });
+});
+
+/**
+ * The bench's top bar must sit exactly where every other page's does (#4340):
+ * same brand x, same content start, same right edge. Its bar spans the full
+ * width while the app's lives in the main column, so the shared rules offset
+ * by `--shell-bar-x` instead of the bench keeping a copy of the geometry.
+ */
+describe('bench top bar geometry contract (#4340)', () => {
+  const desktop = mediaBlocks(readFileSync(CSS_PATH, 'utf8'), DESKTOP_QUERY).join('\n');
+
+  it('should start the bar content at the page content edge for every shell', () => {
+    expect(declaredValues(desktop, '.shell .shell-topbar', 'padding-left')).toContain(
+      'calc(var(--shell-side) + 32px - var(--shell-bar-x))'
+    );
+  });
+
+  it('should measure the bench bar from the left edge, because it spans the full width', () => {
+    expect(declaredValues(desktop, '.shell.shell--no-sidebar', '--shell-bar-x')).toContain('0px');
+  });
+
+  it('should place the bench brand with the same rule as the app brand', () => {
+    const left = 'calc(var(--shell-side) - 240px - var(--shell-bar-x))';
+    expect(declaredValues(desktop, '.shell .shell-topbar > .shell-brand--wide', 'left')).toContain(left);
+    expect(
+      declaredValues(desktop, '.shell.shell--no-sidebar .shell-topbar > .shell-brand', 'left')
+    ).toContain(left);
   });
 });

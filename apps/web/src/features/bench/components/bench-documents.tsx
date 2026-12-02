@@ -48,18 +48,21 @@
  *
  * @module apps/web/src/features/bench/components
  */
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { ApiError } from '../../../shared/api/api-error';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { useSession } from '../../../shared/auth/use-session';
-import { usePlatform } from '../../../shared/plugins';
+import { usePlatform, usePlatforms } from '../../../shared/plugins';
+import { benchChipChannel } from '../lib/bench-chip-channel';
 import { Alert } from '../../../shared/ui/alert';
 import { Button } from '../../../shared/ui/button';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { PlatformChip } from '../../../shared/ui';
-import { toCardRole } from '../../../shared/types/card-role.types';
+import { isOfficeRole, toCardRole } from '../../../shared/types/card-role.types';
+import { ConnectionChip, useConnectionsQuery } from '../../connections';
 import { LabelCard } from '../../shipments';
 import { SalesDocumentCard } from '../../sales-documents';
 import { useDemoMode } from '../../system';
@@ -75,6 +78,9 @@ import { toBenchSalesDocumentCardInput } from '../lib/to-sales-document-card-inp
 import { toBenchLabelCardInput } from '../lib/to-label-card-input';
 import { printBlob } from '../lib/bench-print';
 import { describeBenchDocumentCard, type BenchDocumentCard } from '../lib/bench-sales-document';
+import { useBenchChangeSize, useBenchReplaceVoid, useBenchStageAnswer } from '../hooks/bench-open-box-context';
+import { makeAnswer } from '../lib/bench-answer';
+import { playScanSound } from '../lib/bench-scan-sound';
 import { BenchChangeParcelDialog } from './bench-change-parcel-dialog';
 
 export interface BenchDocumentsPanelProps {
@@ -94,29 +100,54 @@ export interface BenchDocumentsPanelProps {
    * mean "route not known", and the card then says only what the shipment says.
    */
   readonly route?: BenchParcelRoute | null;
+  /** The internal order id, for the office's "fix it in the order" link on a refused label (#4340). */
+  readonly orderId?: string | null;
 }
 
 export function BenchDocumentsPanel({
   workId,
   closed,
   route = null,
+  orderId = null,
 }: BenchDocumentsPanelProps): ReactElement | null {
   const benchMessages = useMessages('bench');
+  const shipmentsMessages = useMessages('shipments');
   const copy = benchMessages.parcel;
   const [labelPrinted, setLabelPrinted] = useState(false);
   const apiClient = useApiClient();
   const documents = useBenchDocumentsQuery(workId);
-  const [printError, setPrintError] = useState<string | null>(null);
+  const answerCopy = benchMessages.stage.answer;
+  const [, setStageAnswer] = useBenchStageAnswer();
+  const [, setReplaceVoid] = useBenchReplaceVoid();
+  // A print that did not happen is said in the stage's answer row, like every other answer.
+  const setPrintError = (message: string | null): void => {
+    if (message === null) return;
+    playScanSound('failed');
+    setStageAnswer(
+      message === copy.documents.printFailed
+        ? makeAnswer('warn', 'Printer', answerCopy.printFailedTitle, answerCopy.printFailedSub)
+        : makeAnswer('warn', 'Printer', message)
+    );
+  };
   // #3655 - Change size. `voidNotice` outlives the dialog and the label card:
   // after `cancelled-not-replaced` there is no card to hang it on.
   const [changeSizeOpen, setChangeSizeOpen] = useState(false);
+  const changeSize = useBenchChangeSize();
+  const seenChangeSizeRequest = useRef(changeSize.request);
+  useEffect(() => {
+    if (changeSize.request === seenChangeSizeRequest.current) return;
+    seenChangeSizeRequest.current = changeSize.request;
+    setChangeSizeOpen(true);
+  }, [changeSize.request]);
   const [replaceOutcome, setReplaceOutcome] = useState<BenchLabelReplaceResult | null>(null);
   // `bench:write` with the real demo flag, as `bench-work-list.tsx` does: a demo
   // viewer sees Change size disabled under `ReadOnlyLock` rather than not at
   // all, so the capability is advertised (#1615).
   const demoMode = useDemoMode();
   const write = useWriteAccess('bench:write', demoMode);
+  // On a closed box the stage's own label slot says it (the mock keeps the card quiet).
   const voidNotice =
+    !closed &&
     documents.data?.label.state !== 'voided' && replaceOutcome?.outcome === 'cancelled-not-replaced'
       ? replaceOutcome.voidState === 'confirmed'
         ? { title: copy.changeSize.voidTitle, body: copy.changeSize.voidBody }
@@ -139,12 +170,14 @@ export function BenchDocumentsPanel({
   const receiptLink = useBenchReceiptLinkQuery(workId, {
     enabled: receiptMade?.handover === 'link',
   });
+  const platforms = usePlatforms();
   const platform = usePlatform(receiptMade?.platformType ?? undefined);
   const [documentPrinted, setDocumentPrinted] = useState(false);
   const invoicePlatformType =
     data?.document?.kind === 'invoice' ? data.document.platformType : null;
   const invoicePlatform = usePlatform(invoicePlatformType ?? undefined);
   const ReceiptSection = platform?.benchReceiptSection ?? null;
+  const connectionsQuery = useConnectionsQuery();
 
   if (data === undefined || card === null) return null;
 
@@ -163,12 +196,24 @@ export function BenchDocumentsPanel({
     receiptLink: receiptLinkReading,
   });
   // The same neutral input the order page's label card is fed from (#4320).
+  const cardRole = toCardRole(session.user?.role);
+  const pickupPoint = label.pickupPoint ?? null;
   const baseLabelInput = toBenchLabelCardInput({
     label,
     route,
     closed,
-    role: toCardRole(session.user?.role),
+    role: cardRole,
+    pickupPoint: pickupPoint?.id ?? null,
   });
+  // The order page's own words for the point (#4340), so both cards name it alike.
+  const pickupLabel =
+    pickupPoint === null
+      ? null
+      : pickupPoint.method === 'pickup'
+        ? shipmentsMessages.shipmentsTypes.shippingMethods.pickup
+        : pickupPoint.method === 'paczkomat'
+          ? shipmentsMessages.shipmentsTypes.shippingMethods.paczkomat
+          : null;
   // Right after a Change size that voided the label and bought nothing, the
   // documents read can still say the old label is live (an in-doubt void leaves
   // the row as it was). The card must never offer to print it meanwhile.
@@ -184,7 +229,6 @@ export function BenchDocumentsPanel({
     download: (id: string) => Promise<Blob>,
     onConflict: string = copy.documents.printFailed
   ): void => {
-    setPrintError(null);
     void download(workId)
       .then((blob) => {
         if (!printBlob(blob)) setPrintError(copy.documents.printFailed);
@@ -209,7 +253,6 @@ export function BenchDocumentsPanel({
     print((id) => apiClient.bench.downloadReceipt(id));
   };
   const printLabel = (onFailure?: () => void): void => {
-    setPrintError(null);
     if (label.shipmentId === null) {
       setPrintError(copy.documents.printFailed);
       return;
@@ -231,8 +274,6 @@ export function BenchDocumentsPanel({
 
   return (
     <section className="bench-documents" data-testid="bench-documents">
-      {printError === null ? null : <Alert tone="warning">{printError}</Alert>}
-
       {/* Never a success state: the old label is void (or, in doubt, may be)
           and nothing replaced it. */}
       {voidNotice === null ? null : (
@@ -249,26 +290,73 @@ export function BenchDocumentsPanel({
           </Button>
         </Alert>
       )}
-      {replaceOutcome?.outcome === 'replaced' ? (
-        <Alert tone="success" data-testid="bench-label-replaced">
-          {replaceOutcome.keptTemplate === null
-            ? copy.changeSize.replacedNotice
-            : interpolate(copy.changeSize.replacedKeptSizeNotice, { template: replaceOutcome.keptTemplate })}
-        </Alert>
-      ) : null}
 
       {/* The mockup's `.docs`: the two papers side by side as cards, so a
           packer sees at a glance that one goes IN the box and one goes ON it.
           The grid takes 1 or 2 children — the label card is suppressed while
           the parcel is unlabelled, which has its own treatment above. */}
       <div className="bench-documents__cards">
+      {/* ── The label: on the box. One shared card (#4323) decides every state
+             from the same resolver the order page reads. ─────────────────── */}
+      <LabelCard
+        variant="bench"
+        input={labelInput}
+        failure={{
+          carrierMessage: label.carrierMessage,
+          providerCode: label.providerCode,
+          redacted: label.carrierMessageRedacted,
+        }}
+        connection={
+          labelInput.carrierName === null
+            ? null
+            : label.carrierConnectionId != null
+              ? (
+                <ConnectionChip
+                  connectionId={label.carrierConnectionId}
+                  name={labelInput.carrierName}
+                  channel={benchChipChannel(platforms, label.carrierPlatformType)}
+                  floatReveal
+                />
+              )
+              : <PlatformChip platform={label.carrierPlatformType ?? null} name={labelInput.carrierName} />
+        }
+        pickupLabel={pickupLabel}
+        adminLink={
+          orderId !== null && isOfficeRole(cardRole) ? (
+            <Link className="status-card__link" to={`/orders/${encodeURIComponent(orderId)}`}>
+              {shipmentsMessages.labelCard.bench.fixInOrder}
+            </Link>
+          ) : undefined
+        }
+        printed={labelPrinted}
+        onPrint={() => {
+          printLabel();
+        }}
+        changeSizeLabel={(label.parcelTemplates ?? []).length > 0 ? 'size' : 'dimensions'}
+        changeSizeDisabled={write.demoReadOnly}
+        onChangeSize={
+          label.shipmentId !== null && write.visible
+            ? () => {
+                setChangeSizeOpen(true);
+              }
+            : undefined
+        }
+      />
       {/* ── The sales document: an invoice or a fiscal receipt. One shared
              card (#4327), decided by the same resolver the order page reads. ── */}
       <SalesDocumentCard
         variant="bench"
         input={documentInput}
         connection={
-          receiptMade !== null && receiptMade.platformType !== null ? (
+          data.document?.connectionId != null && documentInput.providerPlatformType !== null ? (
+            <ConnectionChip
+              connectionId={data.document.connectionId}
+              name={data.document?.connectionName ?? connectionsQuery.data?.find((c) => c.id === data.document?.connectionId)?.name ?? null}
+              loading={connectionsQuery.isLoading}
+              channel={benchChipChannel(platforms, documentInput.providerPlatformType)}
+              floatReveal
+            />
+          ) : receiptMade !== null && receiptMade.platformType !== null ? (
             <PlatformChip
               platform={receiptMade.platformType}
               name={platform?.displayName ?? receiptMade.platformType}
@@ -305,35 +393,6 @@ export function BenchDocumentsPanel({
         }
       />
 
-      {/* ── The label: on the box. One shared card (#4323) decides every state
-             from the same resolver the order page reads. ─────────────────── */}
-      <LabelCard
-        variant="bench"
-        input={labelInput}
-        failure={{
-          carrierMessage: label.carrierMessage,
-          providerCode: label.providerCode,
-          redacted: label.carrierMessageRedacted,
-        }}
-        connection={
-          labelInput.carrierName === null
-            ? null
-            : <PlatformChip platform={null} name={labelInput.carrierName} />
-        }
-        printed={labelPrinted}
-        onPrint={() => {
-          printLabel();
-        }}
-        changeSizeLabel={(label.parcelTemplates ?? []).length > 0 ? 'size' : 'dimensions'}
-        changeSizeDisabled={write.demoReadOnly}
-        onChangeSize={
-          label.shipmentId !== null && write.visible
-            ? () => {
-                setChangeSizeOpen(true);
-              }
-            : undefined
-        }
-      />
       </div>
 
       {/* The mockup's printer-binding line, made from the signed-in packer's
@@ -357,6 +416,27 @@ export function BenchDocumentsPanel({
         onResolved={(result) => {
           setChangeSizeOpen(false);
           setReplaceOutcome(result);
+          setReplaceVoid(
+            result.outcome === 'cancelled-not-replaced'
+              ? result.voidState === 'confirmed'
+                ? 'confirmed'
+                : 'in-doubt'
+              : null
+          );
+          if (result.outcome === 'replaced') {
+            setStageAnswer(
+              makeAnswer(
+                'info',
+                'Label',
+                result.keptTemplate === null
+                  ? copy.changeSize.replacedNotice
+                  : interpolate(copy.changeSize.replacedKeptSizeNotice, { template: result.keptTemplate }),
+                copy.changeSize.replacedSub
+              )
+            );
+          } else {
+            playScanSound('failed');
+          }
         }}
       />
 

@@ -3,42 +3,53 @@
     "connectivity": {
       "linkDown": {
         "detail": "Ten terminal nie ma sieci. Nic, co zostało już policzone, nie przepada, a nowe skany są odrzucane, dopóki sieć nie wróci.",
-        "label": "Brak połączenia"
+        "label": "Brak sieci · skany wstrzymane",
+        "short": "Brak sieci"
       },
       "ok": {
         "detail": "Stanowisko łączy się z OpenLinker.",
-        "label": "Wszystko działa"
+        "label": "Wszystko działa",
+        "short": "Wszystko działa"
       },
       "serverUnreachable": {
-        "detail": "Sieć na tym stanowisku działa - to OpenLinker nie odpowiada. Nic, co zostało już policzone, nie przepada. Problem zniknie sam; jeśli nie, powiedz osobie, która opiekuje się OpenLinker.",
-        "label": "OpenLinker nie odpowiada"
+        "detail": "Sieć na tym stanowisku działa, ale OpenLinker nie odpowiada. Nic, co zostało już policzone, nie przepada. Jeśli problem nie ustąpi, zgłoś go osobie, która opiekuje się OpenLinker.",
+        "label": "OpenLinker nie odpowiada · skany wstrzymane",
+        "short": "Brak odpowiedzi"
       }
-    }
+    },
+    "packedTodayEveryone": "Spakowane dziś:",
+    "packedTodayEveryoneDetail": "Paczki spakowane dziś na wszystkich stanowiskach",
+    "packedTodayMine": "Spakowane dziś przez Ciebie:",
+    "packedTodayMineDetail": "Paczki spakowane dziś przez Ciebie"
   },
   "documents": {
     "labelReady": "Etykieta od {carrier} jest gotowa"
   },
   "identity": {
     "locked": {
-      "body": "Zaloguj się, aby kontynuować. Nic z otwartego zamówienia nie jest tu pokazywane - ani numer, ani kupujący, ani adres, ani zawartość paczki.",
+      "body": "Zaloguj się, aby kontynuować.",
       "progressReassurance": "Nic nie przepadło. Paczka jest dokładnie taka, jak ją zostawiono.",
       "title": "To stanowisko jest zablokowane"
     },
     "signIn": {
-      "attribution": "Osoba, która jako następna zakończy otwartą paczkę, zostanie zapisana jako ta, która ją spakowała. Zanim ją przejmiesz, sprawdź, co już zweryfikowano.",
       "body": "Użyj własnego konta. Działa na każdym stanowisku w tym magazynie.",
-      "title": "Zaloguj się na tym stanowisku"
+      "passwordLabel": "Hasło",
+      "title": "Zaloguj się na tym stanowisku",
+      "usernameLabel": "Login"
     },
-    "warning": "Wylogowanie za {seconds} s - dotknij dowolnego miejsca, aby sesja pozostała aktywna."
+    "stay": "Nie wylogowuj",
+    "warning": "Wylogowanie za {seconds} s - dotknij dowolnego miejsca, aby sesja pozostała aktywna.",
+    "welcomeBack": "Zalogowano ponownie.",
+    "welcomeBackSub": "Paczka jest taka, jak ją zostawiono."
   },
   "labelRoute": {
     "buysLabelBadge": "Etykieta przy zamknięciu",
     "buysLabelBody": "{method} - wysyłka przez {carrier}. Zamknij karton, gdy będzie spakowany.",
-    "buysLabelBodyNoCarrier": "{method} - etykietę kupuje OpenLinker. Zamknij karton, gdy będzie spakowany.",
+    "buysLabelBodyNoCarrier": "{method} - etykietę generuje OpenLinker. Zamknij karton, gdy będzie spakowany.",
     "buysLabelClosedBody": "{method} - wysyłka przez {carrier}. Etykieta pojawi się tutaj, gdy będzie gotowa.",
-    "buysLabelClosedBodyNoCarrier": "{method} - etykietę kupuje OpenLinker. Pojawi się tutaj, gdy będzie gotowa.",
-    "buysLabelClosedTitle": "OpenLinker kupi etykietę dla tego kartonu",
-    "buysLabelTitle": "OpenLinker kupi etykietę, gdy zamkniesz karton",
+    "buysLabelClosedBodyNoCarrier": "{method} - etykietę generuje OpenLinker. Pojawi się tutaj, gdy będzie gotowa.",
+    "buysLabelClosedTitle": "OpenLinker wygeneruje etykietę dla tego kartonu",
+    "buysLabelTitle": "OpenLinker wygeneruje etykietę, gdy zamkniesz karton",
     "carrierOffBadge": "Etykiety nie będzie",
     "carrierOffBody": "Zamknij karton i odłóż go na bok. Administrator może ponownie włączyć przewoźnika albo wybrać innego w ustawieniach wysyłki.",
     "carrierOffTitle": "Połączenie {carrier} jest wyłączone, więc etykiety nie będzie",
@@ -46,15 +57,23 @@
     "methodFallback": "Ta metoda dostawy",
     "noCarrierBadge": "Brak przewoźnika",
     "noCarrierBody": "Zamknij karton i odłóż go na bok. Administrator może wybrać przewoźnika w ustawieniach wysyłki.",
-    "noCarrierTitle": "{method} - nikt nie wybrał, kto wysyła te zamówienia",
+    "noCarrierTitle": "{method} - nie wybrano przewoźnika",
     "shopShipsBadge": "Bez etykiety OpenLinker",
     "shopShipsBody": "Zamknij karton i odłóż go do paczek sklepu.",
     "shopShipsTitle": "{method} - zamówienia wysyła {shop}",
     "shopShipsTitleNoShop": "{method} - zamówienia wysyła sklep"
   },
+  "leave": {
+    "back": "Wyjdź ze stanowiska",
+    "backAria": "Wyjdź ze stanowiska do panelu OpenLinker",
+    "body": "{parcel} zostaje otwarta. Zeskanowane sztuki ({verified} z {total}) są zapisane. Wrócisz do niej z kolejki.",
+    "confirm": "Wyjdź ze stanowiska",
+    "stay": "Pakuj dalej",
+    "title": "Wyjść ze stanowiska?"
+  },
   "page": {
-    "lede": "Paczki skierowane na to stanowisko, od najpilniejszej. Zestawy rozpisane są na sztuki, które naprawdę kładziesz do pudełka.",
-    "title": "Pakowanie"
+    "lede": "Paczki skierowane na to stanowisko, od najpilniejszej. Zestawy są rozpisane na sztuki, które naprawdę wkładasz do kartonu.",
+    "title": "Stanowisko pakowania"
   },
   "parcel": {
     "activity": {
@@ -70,7 +89,7 @@
       "unmuteAction": "Włącz dźwięk"
     },
     "buyerNote": {
-      "acknowledge": "Notatka przeczytana",
+      "acknowledge": "Oznacz jako przeczytane",
       "eachBoxOwn": "Każda paczka zapisuje własne przeczytanie.",
       "failed": "Nie udało się zapisać. Notatka pozostaje otwarta - naciśnij ponownie.",
       "hint": "Skanowanie działa tak czy inaczej. To zapisuje, że notatka została zobaczona przy tej paczce.",
@@ -93,42 +112,44 @@
     },
     "changeSize": {
       "cancelAction": "Zostaw obecną etykietę",
-      "confirmAction": "Anuluj ją i kup nową etykietę",
-      "confirmNotice": "Obecna etykieta zostanie anulowana i zostanie kupiona nowa.",
-      "confirmNoticeTracking": "Obecna etykieta zostanie anulowana i zostanie kupiona nowa. {tracking}",
+      "closeAction": "Zamknij",
+      "confirmAction": "Anuluj ją i wygeneruj nową",
+      "confirmNotice": "Obecna etykieta zostanie anulowana i zostanie wygenerowana nowa.",
+      "confirmNoticeTracking": "Obecna etykieta zostanie anulowana i zostanie wygenerowana nowa. {tracking}",
       "currentSize": "obecny",
-      "description": "Podaj, jaka naprawdę jest ta paczka. Nic innego w zamówieniu się nie zmienia.",
-      "failed": "Nie udało się - spróbuj ponownie.",
+      "description": "Podaj rzeczywisty rozmiar paczki. Nic innego w zamówieniu się nie zmienia.",
+      "failed": "Nie udało się. Spróbuj ponownie.",
       "heightLabel": "Wysokość (cm)",
       "lengthLabel": "Długość (cm)",
       "modeBox": "Zmierz paczkę",
       "modeLegend": "Co jest nie tak",
       "modeTemplate": "Wybierz rozmiar",
       "modeWeight": "Tylko waga",
-      "pendingAction": "Kupowanie nowej etykiety...",
+      "pendingAction": "Generowanie nowej etykiety…",
       "pickTemplate": "Najpierw wybierz rozmiar.",
-      "refusedAdapterUnresolved": "Nie możemy teraz połączyć się z przewoźnikiem, więc nie można wymienić etykiety. Obecna etykieta zostaje. Spróbuj ponownie za minutę - jeśli to się powtarza, zgłoś to w biurze.",
+      "refusedAdapterUnresolved": "Brak połączenia z przewoźnikiem, więc nie można wymienić etykiety. Obecna etykieta zostaje. Spróbuj ponownie za minutę.",
       "refusedAlreadyHandedOver": "Przewoźnik ma już tę paczkę, więc nie można wymienić jej etykiety. Obecna etykieta zostaje.",
-      "refusedCannotCancel": "Ten przewoźnik nie pozwala anulować etykiety ze stanowiska. Obecna etykieta zostaje. Zgłoś to w biurze.",
-      "refusedNoLabel": "Ta paczka nie ma jeszcze etykiety, więc nie ma czego wymieniać. Poproś biuro o jej zakup.",
+      "refusedCannotCancel": "Ten przewoźnik nie pozwala anulować etykiety ze stanowiska. Obecna etykieta zostaje.",
+      "refusedNoLabel": "Ta paczka nie ma jeszcze etykiety, więc nie ma czego wymieniać. Etykieta pojawi się tutaj, gdy zostanie wygenerowana.",
       "refusedParcelCompleted": "Ta paczka jest już oznaczona jako gotowa, więc nie można wymienić jej etykiety. Obecna etykieta zostaje.",
       "refusedParcelSizeUnknown": "Sama waga tu nie wystarczy - wybierz też rozmiar albo wpisz wymiary paczki. Obecna etykieta zostaje.",
-      "refusedRecipientUnavailable": "Brakuje adresu dostawy dla tego zamówienia, więc nie można kupić nowej etykiety. Obecna etykieta zostaje. Zgłoś to w biurze.",
-      "refusedReplaceInProgress": "Nowa etykieta dla tej paczki jest już kupowana. Poczekaj chwilę i sprawdź ponownie.",
+      "refusedRecipientUnavailable": "Brakuje adresu dostawy dla tego zamówienia, więc nie można wygenerować nowej etykiety. Obecna etykieta zostaje.",
+      "refusedReplaceInProgress": "Nowa etykieta dla tej paczki jest już generowana. Poczekaj chwilę i sprawdź ponownie.",
       "refusedUnknown": "Nie udało się, a obecna etykieta zostaje. Pokaż ten ekran kierownikowi.",
-      "replacedKeptSizeNotice": "Kupiono nową etykietę w rozmiarze {template}. Wydrukuj ją teraz.",
-      "replacedNotice": "Kupiono nową etykietę. Wydrukuj ją teraz.",
+      "replacedKeptSizeNotice": "Wygenerowano nową etykietę w rozmiarze {template}. Wydrukuj ją teraz.",
+      "replacedNotice": "Wygenerowano nową etykietę. Wydrukuj ją teraz.",
+      "replacedSub": "Nie naklejaj starej etykiety. Jest anulowana.",
       "required": "Wpisz liczbę większą od zera.",
       "retryAction": "Spróbuj ponownie",
       "templateLabel": "Rozmiar",
       "templatePlaceholder": "Wybierz rozmiar",
       "title": "Zmień rozmiar etykiety",
       "tooLarge": "To więcej, niż przyjmie przewoźnik.",
-      "voidBody": "Nie naklejaj starej etykiety na paczkę. Zgłoś to w biurze - trzeba kupić nową etykietę dla tej paczki.",
+      "voidBody": "Nie naklejaj starej etykiety na paczkę. Nowa etykieta pojawi się tutaj, gdy zostanie wygenerowana.",
       "voidDismiss": "Rozumiem",
-      "voidDoubtBody": "Przewoźnik nie potwierdził, czy anulował starą etykietę, więc jej nie używaj - nie naklejaj jej na paczkę. Zgłoś to w biurze - trzeba ją sprawdzić i kupić nową etykietę dla tej paczki.",
-      "voidDoubtTitle": "Stara etykieta może być już unieważniona, a nowej nie kupiono",
-      "voidTitle": "Stara etykieta jest unieważniona, a nowej nie kupiono",
+      "voidDoubtBody": "Przewoźnik nie potwierdził anulowania starej etykiety. Nie naklejaj jej na paczkę. Nowa etykieta pojawi się tutaj, gdy zostanie wygenerowana.",
+      "voidDoubtTitle": "Stara etykieta może być już anulowana, a nowej nie wygenerowano",
+      "voidTitle": "Stara etykieta jest anulowana, a nowej nie wygenerowano",
       "weightKgLabel": "Waga (kg)",
       "widthLabel": "Szerokość (cm)"
     },
@@ -139,13 +160,13 @@
         "one": "Jedyna sztuka się zgadza. Ostatni skan zamknął paczkę - nie trzeba było niczego naciskać.",
         "other": "Wszystkie {n} sztuki się zgadzają. Ostatni skan zamknął paczkę - nie trzeba było niczego naciskać."
       },
-      "next": "Następna paczka otworzy się tutaj sama. Zeskanuj jej pierwszy produkt, gdy będziesz przy tej paczce.",
+      "next": "Następna paczka otworzy się tutaj automatycznie. Zeskanuj jej pierwszy produkt, gdy będziesz przy tej paczce.",
       "reopenAction": "Otwórz paczkę ponownie",
       "reopenFailed": "Nie udało się. Nic się nie zmieniło - spróbuj ponownie.",
       "reopenHint": "Tylko jeśli zamknęła się przez pomyłkę. Wszystkie sztuki zostaną wyzerowane i paczkę skanujesz od początku.",
       "reopenNotClosed": "Ta paczka nie jest zamknięta, więc nie ma czego otwierać. Skanuj dalej.",
       "reopenShipped": "Ta paczka już wyszła. Nie można jej tu otworzyć ponownie, bo towaru nie ma już w budynku.",
-      "reopenUnknownRefusal": "Paczka nie została otwarta ponownie, a to stanowisko nie wie dlaczego. Pokaż ten ekran kierownikowi.",
+      "reopenUnknownRefusal": "Paczka nie została otwarta ponownie. Powód nie jest znany. Pokaż ten ekran kierownikowi.",
       "reopenedNotice": "Paczka jest znowu otwarta. Wszystkie sztuki wyzerowano - zeskanuj je ponownie.",
       "summary": "{orderReference} · Paczka {index} z {total}",
       "title": "Ta paczka jest zamknięta"
@@ -161,32 +182,35 @@
     },
     "completion": {
       "action": "Oznacz jako gotowe",
-      "cancelAction": "Jeszcze nie",
+      "cancelAction": "Anuluj",
       "confirmAction": "Oznacz jako gotowe mimo to",
       "confirmBodyBoth": "Ani etykieta, ani faktura dla tej paczki nie zostały jeszcze wydrukowane.",
       "confirmBodyInvoice": "Faktura dla tej paczki nie została jeszcze wydrukowana.",
       "confirmBodyLabel": "Etykieta dla tej paczki nie została jeszcze wydrukowana.",
+      "confirmBodyLabelSlip": "Etykieta i lista zawartości bez cen nie są jeszcze wydrukowane.",
       "confirmBodyNoneLeft": "Oba dokumenty są już wydrukowane.",
+      "confirmBodySlip": "Lista zawartości bez cen dla tej paczki nie jest jeszcze wydrukowana.",
       "confirmHint": "Wydrukuj je teraz albo kontynuuj, jeśli są już wydrukowane gdzie indziej.",
       "confirmTitle": "Zanim oznaczysz jako gotowe",
       "doneNotice": "Oznaczono jako gotowe o {time}.",
       "failed": "Nie udało się. Nic się nie zmieniło - spróbuj ponownie.",
-      "hint": "To informuje biuro, że praca nad tą paczką jest zakończona - schodzi z Twojego stanowiska.",
+      "hint": "Paczka jest skończona i schodzi z Twojego stanowiska.",
       "printFailed": "Nie udało się wydrukować. Spróbuj ponownie albo kontynuuj mimo to.",
       "printInvoiceAction": "Drukuj fakturę",
       "printLabelAction": "Drukuj etykietę",
+      "printSlipAction": "Drukuj listę zawartości bez cen",
       "refusedAlreadyCompleted": "Ta paczka była już oznaczona jako gotowa.",
       "refusedLocked": "Ta paczka jest teraz przypisana do kogoś innego, więc nie można jej tu oznaczyć jako gotowej.",
       "refusedNotClosed": "Ta paczka nie jest jeszcze zamknięta, więc nie ma czego oznaczać jako gotowe. Skanuj dalej.",
       "refusedStale": "Ktoś inny zmienił tę paczkę. Ekran pokazuje teraz najnowszy stan - spróbuj ponownie.",
-      "refusedUnknown": "Nie udało się, a to stanowisko nie wie dlaczego. Pokaż ten ekran kierownikowi.",
+      "refusedUnknown": "Nie udało się. Powód nie jest znany. Pokaż ten ekran kierownikowi.",
       "undoAction": "Cofnij oznaczenie",
       "undoFailed": "Nie udało się. Nic się nie zmieniło - spróbuj ponownie.",
-      "undoHint": "Paczka zostaje spakowana dokładnie tak jak jest - usuwane jest tylko oznaczenie \"gotowe\".",
+      "undoHint": "Paczka zostaje spakowana dokładnie tak jak jest. Usuwane jest tylko oznaczenie „gotowe”.",
       "undoRefusedLocked": "Ta paczka jest teraz przypisana do kogoś innego, więc nie można tu cofnąć oznaczenia.",
       "undoRefusedNotCompleted": "Ta paczka nigdy nie była oznaczona jako gotowa, więc nie ma czego cofać.",
       "undoRefusedStale": "Ktoś inny zmienił tę paczkę. Ekran pokazuje teraz najnowszy stan - spróbuj ponownie.",
-      "undoRefusedUnknown": "Nie udało się, a to stanowisko nie wie dlaczego. Pokaż ten ekran kierownikowi."
+      "undoRefusedUnknown": "Nie udało się. Powód nie jest znany. Pokaż ten ekran kierownikowi."
     },
     "copy": {
       "action": "Kopiuj: {what}",
@@ -197,32 +221,32 @@
     "documents": {
       "audience": {
         "issuedOnRequest": {
-          "body": "Ten sklep wystawia fakturę tylko na żądanie. Wyślij paczkę; jeśli to zamówienie potrzebuje faktury, zgłoś to w biurze.",
-          "title": "Nikt nie jest powiadamiany automatycznie."
+          "body": "Ten sklep wystawia fakturę tylko na żądanie kupującego. Pakuj bez faktury.",
+          "title": "Faktura tylko na żądanie"
         },
         "nobodyTold": {
-          "body": "To zamówienie nie jest na żadnej liście prowadzonej przez OpenLinker. Wyślij paczkę i wspomnij o tym w biurze.",
-          "title": "Nikt nie został powiadomiony."
+          "body": "Do tego zamówienia nie ma dokumentu do włożenia. Pakuj dalej.",
+          "title": "Brak dokumentu do tego zamówienia."
         },
         "onOfficeList": {
-          "body": "Jest na liście zamówień, które wyszły bez dokumentu - nie musisz tego zapisywać.",
-          "title": "Biuro widzi to zamówienie."
+          "body": "Zamówienie jest już na liście do sprawdzenia. Nie trzeba go zapisywać.",
+          "title": "To zamówienie jest na liście do sprawdzenia."
         },
         "waitingForBatch": {
-          "body": "Ten sklep wystawia dokumenty zbiorczo, a to zamówienie jest w kolejce. Wyślij paczkę; nikogo nie trzeba powiadamiać.",
+          "body": "Ten sklep wystawia dokumenty zbiorczo, a to zamówienie czeka w kolejce. Wyślij paczkę bez dokumentu.",
           "title": "Dokument przyjdzie z następną partią."
         }
       },
       "changeSizeAction": "Zmień rozmiar",
       "doesNotStop": "Nie wstrzymuje to wysyłki paczki.",
-      "insideLabel": "Wkładasz DO ŚRODKA paczki",
-      "insideLabelMissing": "Wkładane DO ŚRODKA paczki",
-      "invoiceHint": "Złóż ją raz i połóż na towarze, zanim zakleisz paczkę.",
+      "insideLabel": "Włóż do kartonu",
+      "insideLabelMissing": "Wkładane do kartonu",
+      "invoiceHint": "Złóż ją raz i połóż na towarze przed zaklejeniem kartonu.",
       "invoiceStatus": {
         "inProgressBadge": "Wystawiana",
-        "inProgressTitle": "Faktura w drodze",
+        "inProgressTitle": "Faktura w trakcie wystawiania",
         "notConfirmedBadge": "Niepotwierdzona",
-        "notConfirmedBody": "OpenLinker nie wie, czy ta faktura została wystawiona.",
+        "notConfirmedBody": "Nie wiadomo, czy ta faktura została wystawiona.",
         "notConfirmedTitle": "Faktura niepotwierdzona",
         "rejectedBadge": "Niewystawiona",
         "rejectedTitle": "Nie udało się wystawić faktury"
@@ -233,7 +257,7 @@
       },
       "labelHint": "Naklej ją płasko na największej ścianie. Niczego nią nie zasłaniaj.",
       "labelPendingBadge": "Jeszcze niegotowa",
-      "labelPendingBody": "Dział wysyłki to załatwi. Pakuj dalej - nic tu na to nie czeka.",
+      "labelPendingBody": "Etykieta zostanie wygenerowana później. Pakuj dalej.",
       "labelPendingTitle": "Etykieta nie jest jeszcze gotowa",
       "labelTitle": "Etykieta dla tej paczki",
       "link": {
@@ -241,7 +265,6 @@
         "body": "Tej faktury nie można wydrukować stąd. Otwórz ją i wydrukuj z tamtej strony.",
         "openAction": "Otwórz fakturę online"
       },
-      "mentionOffice": "Wspomnij o tym w biurze.",
       "missingBody": "Nie da się tego naprawić na stanowisku i nie wstrzymuje to wysyłki paczki.",
       "missingInvoiceBody": "Nie ma czego włożyć do paczki. Wyślij ją bez faktury.",
       "missingInvoiceTitle": "Dla tego zamówienia nie wystawiono faktury",
@@ -255,7 +278,7 @@
         "unnumbered": "Faktura wystawiona"
       },
       "nothingToPrintBadge": "Nic do wydruku",
-      "onLabel": "Naklejasz NA paczkę",
+      "onLabel": "Naklej na paczkę",
       "printFailed": "Nie udało się wydrukować. Nic się nie zmieniło - spróbuj ponownie.",
       "printInvoiceAction": "Drukuj fakturę",
       "printLabelAction": "Drukuj etykietę",
@@ -266,14 +289,14 @@
       "readyTitle": "Oba dokumenty czekają na wydruk",
       "receipt": {
         "inProgressBadge": "W trakcie rejestracji",
-        "inProgressTitle": "Paragon w drodze",
+        "inProgressTitle": "Paragon w trakcie rejestracji",
         "linkBody": "Otwórz za pomocą linku poniżej.",
         "linkFailed": "Nie udało się wczytać linku.",
-        "linkPending": "Pobieranie linku. Chwilę.",
+        "linkPending": "Pobieranie linku…",
         "madeBadge": "Paragon wystawiony",
         "noArtefactBody": "W OpenLinker nie ma linku do tego paragonu.",
         "notConfirmedBadge": "Niepotwierdzony",
-        "notConfirmedBody": "OpenLinker nie wie, czy ten paragon został wystawiony.",
+        "notConfirmedBody": "Nie wiadomo, czy ten paragon został wystawiony.",
         "notConfirmedTitle": "Paragon niepotwierdzony",
         "openAction": "Otwórz paragon",
         "printAction": "Drukuj paragon",
@@ -290,7 +313,7 @@
       "unknownDocument": {
         "badge": "Dokument",
         "slot": "Dokument do tego zamówienia",
-        "title": "Ten ekran nie może pokazać tego dokumentu"
+        "title": "Tego dokumentu nie można tu wyświetlić"
       }
     },
     "errors": {
@@ -299,11 +322,11 @@
     },
     "footer": {
       "keyboardHint": "Nie skanujesz? Naciśnij C, aby ręcznie potwierdzić następny otwarty produkt.",
-      "noCommit": "Ta paczka zamyka się sama w chwili, gdy ostatni produkt zostanie zweryfikowany. Nie trzeba tu niczego naciskać.",
+      "noCommit": "Karton zamyka się po zweryfikowaniu ostatniego produktu. Nie trzeba tu niczego naciskać.",
       "scannerReady": "Skaner podłączony · klawiatura niepotrzebna"
     },
     "header": {
-      "backAction": "Wróć do listy",
+      "backAction": "Wróć do kolejki",
       "buyerLabel": "Kupujący",
       "carrierLabel": "Przewoźnik",
       "dispatchByLabel": "Termin wysyłki",
@@ -329,13 +352,13 @@
     },
     "inFlight": {
       "recordedAnnouncement": "{name} policzono. {verified} z {required}.",
-      "sent": "Wysłano - oczekiwanie na system",
-      "sentAnnouncement": "{name} wysłano. Oczekiwanie na system.",
-      "unresolved": "{name} wysłano, ale nie ma jeszcze odpowiedzi. Skan nie jest policzony. Zeskanuj ten sam produkt ponownie - jeden skan nigdy nie jest liczony dwa razy.",
-      "unresolvedTitle": "Ten skan nie ma jeszcze odpowiedzi"
+      "sent": "Wysłano, oczekiwanie na potwierdzenie",
+      "sentAnnouncement": "{name} wysłano. Oczekiwanie na potwierdzenie.",
+      "unresolved": "{name}: nie wiadomo, czy ten skan się zapisał. Spójrz na licznik przy produkcie. Skanuj ponownie tylko wtedy, gdy licznik się nie zmienił.",
+      "unresolvedTitle": "Skan niepotwierdzony"
     },
     "interrupt": {
-      "acknowledgeAction": "Wróć do listy",
+      "acknowledgeAction": "Wróć do kolejki",
       "body": "Zmieniła się w trakcie pakowania. Przestań skanować, odłóż pojemnik z powrotem na wózek i otwórz następną paczkę.",
       "cancelledTitle": "To zamówienie właśnie zostało anulowane",
       "heldTitle": "Ta paczka właśnie została wstrzymana",
@@ -382,19 +405,24 @@
       "title": "Otwieranie paczki"
     },
     "mobile": {
-      "aim": "Trzymaj kod kreskowy w ramce",
+      "aim": "Skieruj kamerę na kod kreskowy",
       "allItemsDone": "Wszystkie produkty zeskanowane",
-      "cameraDenied": "Aparat jest zablokowany dla tej strony. Zezwól na niego w ustawieniach przeglądarki albo wpisz kod.",
-      "cameraFailed": "Aparat się nie uruchomił. Spróbuj ponownie albo wpisz kod.",
-      "cameraNoDevice": "To urządzenie nie ma aparatu. Wpisz kod.",
-      "cameraUnsupported": "Ta przeglądarka nie potrafi odczytać kodu kreskowego z aparatu. Wpisz kod - liczy się dokładnie tak samo.",
+      "cameraDenied": "Kamera jest zablokowana dla tej strony. Zezwól na nią w ustawieniach przeglądarki albo wpisz kod.",
+      "cameraFailed": "Kamera się nie uruchomiła. Spróbuj ponownie albo wpisz kod.",
+      "cameraNoDevice": "To urządzenie nie ma kamery. Wpisz kod.",
+      "cameraTitle": "Kamera",
+      "cameraUnsupported": "Ta przeglądarka nie odczyta kodu kreskowego z kamery. Wpisz kod. Wpisany kod liczy się tak samo jak skan.",
       "closeList": "Wróć do paczki",
+      "closeSheet": "Zamknij",
+      "inBox": "{packed}/{total} w kartonie",
+      "inBoxShort": "w kartonie",
       "itemOf": "Produkt {index} z {total}",
       "itemsHeading": "Produkty w tej paczce",
-      "keepScanning": "Skanuj dalej - aparat pozostanie włączony, dopóki ten produkt nie zostanie zeskanowany.",
+      "keepScanning": "Skanuj dalej. Kamera pozostanie włączona, dopóki ten produkt nie zostanie zeskanowany.",
       "lastRead": "Odczytano",
-      "scanAction": "Skanuj aparatem",
-      "scanClose": "Zamknij aparat",
+      "scanAction": "Skanuj kamerą",
+      "scanClose": "Zamknij kamerę",
+      "scanIdle": "Skanuj numer zamówienia",
       "stillToScanShort": {
         "few": "Zostały {n}",
         "many": "Zostało {n}",
@@ -405,8 +433,9 @@
       "torch": "Latarka"
     },
     "officeNotes": {
-      "title": "Notatki z biura ({count})",
-      "today": "dziś {time}",
+      "singleTitle": "Notatka do paczki · {author} · {time}",
+      "title": "Notatki do paczki ({count})",
+      "today": "{time}",
       "yesterday": "wczoraj {time}"
     },
     "preview": {
@@ -419,7 +448,7 @@
       "heldBody": "Odłóż pojemnik z powrotem na wózek. Dopóki paczka jest wstrzymana, niczego z niej nie można skanować.",
       "heldTitle": "Wstrzymana - nie pakuj tej paczki",
       "reasonLabel": "Podany powód",
-      "unknownBody": "Odłóż pojemnik z powrotem na wózek. To stanowisko nie może powiedzieć nic więcej - pokaż ten ekran kierownikowi.",
+      "unknownBody": "Odłóż pojemnik z powrotem na wózek. Pokaż ten ekran kierownikowi.",
       "unknownTitle": "Tej paczki nie wolno pakować"
     },
     "undo": {
@@ -434,10 +463,10 @@
     "unlabelled": {
       "badge": "Spakowana · bez etykiety",
       "body": {
-        "few": "Paczka jest gotowa i poprawna - wszystkie {n} sztuki się zgadzają i paczka jest zamknięta. Przewoźnik nie wydał dla niej etykiety, więc nie ma czego nakleić. Nie otwieraj jej i nie sprawdzaj ponownie.",
-        "many": "Paczka jest gotowa i poprawna - wszystkie {n} sztuk się zgadza i paczka jest zamknięta. Przewoźnik nie wydał dla niej etykiety, więc nie ma czego nakleić. Nie otwieraj jej i nie sprawdzaj ponownie.",
-        "one": "Paczka jest gotowa i poprawna - jej jedyna sztuka się zgadza i paczka jest zamknięta. Przewoźnik nie wydał dla niej etykiety, więc nie ma czego nakleić. Nie otwieraj jej i nie sprawdzaj ponownie.",
-        "other": "Paczka jest gotowa i poprawna - wszystkie {n} sztuki się zgadzają i paczka jest zamknięta. Przewoźnik nie wydał dla niej etykiety, więc nie ma czego nakleić. Nie otwieraj jej i nie sprawdzaj ponownie."
+        "few": "Paczka jest gotowa i poprawna - wszystkie {n} sztuki się zgadzają i paczka jest zamknięta. Przewoźnik odrzucił etykietę, więc nie ma czego nakleić. Nie otwieraj jej i nie sprawdzaj ponownie.",
+        "many": "Paczka jest gotowa i poprawna - wszystkie {n} sztuk się zgadza i paczka jest zamknięta. Przewoźnik odrzucił etykietę, więc nie ma czego nakleić. Nie otwieraj jej i nie sprawdzaj ponownie.",
+        "one": "Paczka jest gotowa i poprawna - jej jedyna sztuka się zgadza i paczka jest zamknięta. Przewoźnik odrzucił etykietę, więc nie ma czego nakleić. Nie otwieraj jej i nie sprawdzaj ponownie.",
+        "other": "Paczka jest gotowa i poprawna - wszystkie {n} sztuki się zgadzają i paczka jest zamknięta. Przewoźnik odrzucił etykietę, więc nie ma czego nakleić. Nie otwieraj jej i nie sprawdzaj ponownie."
       },
       "carrierCode": "Przewoźnik odrzucił ją z kodem {code}.",
       "carrierHeading": "Co podał przewoźnik",
@@ -445,22 +474,22 @@
       "carrierQuote": "„{message}”",
       "carrierReassurance": "Z paczką wszystko w porządku. Ktoś musi wybrać inny punkt odbioru albo kuriera, a wtedy etykieta się wydrukuje.",
       "carrierUnknown": "Przewoźnik nie podał powodu.",
-      "counts": "Paczki czekające tutaj: {here} · w dziale wysyłki: {inDispatch}",
-      "dispatchBody": "Jest na liście paczek czekających na etykietę w dziale wysyłki, dopóki etykieta się nie wydrukuje, więc nie zależy od tego, czy ktoś pamięta o tym stanowisku. Jeśli teraz odejdziesz, paczka zostanie na tej liście.",
-      "dispatchTitle": "Dział wysyłki też widzi tę paczkę",
+      "counts": "Czekające tutaj: {here} · na liście do etykiety: {inDispatch}",
+      "dispatchBody": "Paczka jest na liście paczek czekających na etykietę, dopóki etykieta się nie wydrukuje. Jeśli teraz odejdziesz, zostanie na tej liście.",
+      "dispatchTitle": "Ta paczka czeka na etykietę",
       "eyebrow": "Ta paczka nie może zostać wysłana",
       "invoiceStillFine": "Faktura jest w porządku i może już trafić do paczki, żeby później jej nie brakowało.",
-      "notRetryable": "Z tego stanowiska nie można spróbować ponownie. Zakup etykiety wymaga adresu i wymiarów paczki, których nie ma na tym ekranie - zajmuje się tym dział wysyłki.",
+      "notRetryable": "Z tego stanowiska nie można ponowić. Wygenerowanie etykiety wymaga adresu i wymiarów paczki, których nie ma na tym ekranie.",
       "title": "Spakowana, ale bez etykiety"
     },
     "unreachable": {
       "badge": "Brak połączenia",
-      "body": "Wszystko, co już policzono, jest bezpieczne - nic, co zeskanowano, nie przepadło. Nowe skany są odrzucane, dopóki stanowisko nie odzyska połączenia, bo skan, którego nie można zapisać, to skan, którego nie było.",
+      "body": "Wszystko, co już policzono, jest zapisane. Nowe skany są odrzucane, dopóki stanowisko nie odzyska połączenia.",
       "confirmDisabledHint": "Niedostępne, gdy stanowisko nie ma połączenia z OpenLinker.",
       "refusedBody": "Nic nie zostało zapisane. Poczekaj, aż komunikat powyżej zniknie, i zeskanuj ten produkt ponownie.",
       "refusedTitle": "Nie policzono - stanowisko nie łączy się z OpenLinker",
       "title": "To stanowisko nie łączy się z OpenLinker",
-      "whatToDo": "Przestań skanować i poczekaj. Problem zniknie sam, gdy stanowisko odzyska połączenie."
+      "whatToDo": "Przestań skanować i poczekaj, aż stanowisko odzyska połączenie."
     },
     "verify": {
       "dismissAction": "Zamknij",
@@ -471,7 +500,7 @@
       "overPackedBadge": "Nadmiarowy skan odrzucony",
       "parcelClosed": "Nic nie zostało zapisane. Ta paczka jest już zamknięta. Jeśli coś trzeba zmienić, najpierw otwórz ją ponownie.",
       "scannedLabel": "Zeskanowano",
-      "unknownRefusal": "Nic nie zostało zapisane, a to stanowisko nie wie dlaczego. Pokaż ten ekran kierownikowi.",
+      "unknownRefusal": "Nic nie zostało zapisane. Powód nie jest znany. Pokaż ten ekran kierownikowi.",
       "wrongItemBody": {
         "nothingLeft": "Nic nie zostało zapisane. W tej paczce nie ma już nic do zeskanowania, więc {scanned} nie może do niej trafić.",
         "waiting": "Nic nie zostało zapisane. Ta paczka wciąż czeka na {expected} - zeskanowano {scanned}."
@@ -479,49 +508,531 @@
       "wrongItemTitle": "Ten produkt nie należy do tej paczki"
     }
   },
+  "parcelRef": {
+    "forBuyer": "paczka ({buyer})",
+    "forBuyerObject": "paczkę ({buyer})",
+    "numbered": "paczka {ref}",
+    "numberedObject": "paczkę {ref}"
+  },
+  "queue": {
+    "buckets": {
+      "late": "Po terminie",
+      "later": "Dziś później",
+      "none": "Bez terminu",
+      "today": "Dziś do {time}",
+      "tomorrow": "Jutro"
+    },
+    "cap": "Kolejka pokazuje część paczek. Kolejne pojawią się po spakowaniu tych.",
+    "collapse": "Schowaj kolejkę (L)",
+    "deadline": {
+      "inHours": "za {h} h",
+      "inHoursMinutes": "za {h} h {m} min",
+      "inMinutes": "za {m} min",
+      "lateDays": "po terminie {d} dni",
+      "lateHours": "po terminie {h} h",
+      "lateMinutes": "po terminie {m} min",
+      "none": "bez terminu",
+      "tomorrow": "jutro"
+    },
+    "everyBench": "do spakowania na wszystkich stanowiskach",
+    "everyBenchTitle": "Wszystkie stanowiska razem",
+    "footer": {
+      "back": "Wróć do kolejki",
+      "logNote": "Lista tylko do podglądu. Paczek nie można stąd otworzyć.",
+      "logPacker": "Spakowane dziś przez Ciebie",
+      "logStaff": "Spakowane dziś na wszystkich stanowiskach",
+      "takeNext": "Weź następną paczkę",
+      "todayPacker": "Spakowane dziś przez Ciebie ({n})",
+      "todayStaff": "Spakowane dziś ({n})"
+    },
+    "hold": {
+      "cancelled": "Anulowana · odnieś produkty na miejsce",
+      "cancelledTag": "anulowana",
+      "free": "wolna",
+      "generic": "Wstrzymane",
+      "heldTag": "wstrzymana",
+      "notePacker": "Wstrzymane paczki: Twoje i wolne. Nie pakuj ich. Po zdjęciu wstrzymania wrócą do kolejki.",
+      "noteStaff": "Wstrzymane paczki wszystkich pakowaczy. Po zdjęciu wstrzymania wrócą do kolejki.",
+      "reasonDetails": {
+        "address-invalid": "Adres dostawy nie przeszedł weryfikacji, więc nie można wysłać tego zamówienia.",
+        "awaiting-amendment": "Zmiana tego zamówienia czeka na rozpatrzenie i nie została jeszcze wprowadzona.",
+        "awaiting-customer-confirmation": "Zamówienie czeka na potwierdzenie kupującego.",
+        "external": "Kanał sprzedaży wstrzymał to zamówienie i nie podał rozpoznawalnego powodu.",
+        "fraud-review": "Weryfikacja ryzyka dla tego zamówienia wciąż trwa.",
+        "operator": "Ktoś celowo wstrzymał to zamówienie. Powód znajdziesz w notatce.",
+        "payment-review": "Płatność jest weryfikowana, zanim zamówienie pójdzie dalej.",
+        "stock-shortfall": "W magazynie brakuje towaru do tego zamówienia."
+      },
+      "reasons": {
+        "address-invalid": "Błędny adres",
+        "awaiting-amendment": "Czeka na zmianę",
+        "awaiting-customer-confirmation": "Czeka na kupującego",
+        "external": "Wstrzymane przez kanał sprzedaży",
+        "fraud-review": "Weryfikacja ryzyka",
+        "operator": "Wstrzymane przez operatora",
+        "payment-review": "Weryfikacja płatności",
+        "stock-shortfall": "Brak towaru"
+      },
+      "yours": "Twoja"
+    },
+    "loadFailed": "Nie udało się wczytać paczek. Spróbuj ponownie.",
+    "loading": "Wczytywanie paczek…",
+    "noMatches": "Nic tu nie pasuje do wpisanego tekstu. Wyczyść pole, aby znowu zobaczyć wszystko.",
+    "noneEmpty": "Brak paczek do spakowania. Nowe pojawią się tu automatycznie.",
+    "noneNotRouted": "Paczki pojawią się tu po skonfigurowaniu pakowania.",
+    "person": {
+      "everyone": "Wszyscy pakowacze",
+      "everyoneHint": "każda przypisana paczka",
+      "list": "Pakowacze",
+      "none": "Nikt nie pasuje.",
+      "railCount": "do spakowania",
+      "railLate": "{n} po terminie",
+      "railOpen": "Otwórz {reference}, {buyer}, {rel}",
+      "railRest": "+{n}",
+      "railShow": "Pokaż kolejkę (L)",
+      "railTitle": "Twoje i wolne paczki",
+      "role": "Pakowacz",
+      "search": "Szukaj pakowacza",
+      "showEveryone": "Pokaż wszystkich"
+    },
+    "retry": "Spróbuj ponownie",
+    "row": {
+      "assignedTo": "Przypisana: {name}",
+      "claim": "Przejmij tę paczkę",
+      "closed": "Spakowana",
+      "done": "Gotowa",
+      "expedite": "Przenieś na początek",
+      "gift": "Prezent",
+      "locked": "Otworzyć ją może tylko przypisany pakowacz",
+      "menu": "Więcej akcji",
+      "more": {
+        "few": "+{n} inne",
+        "many": "+{n} innych",
+        "one": "+{n} inny",
+        "other": "+{n} innych"
+      },
+      "note": "Notatka kupującego",
+      "open": "Otwarta · {done}/{total}",
+      "openAria": "Otwórz paczkę {reference}: {goods}",
+      "parcel": "paczka {n} z {total}",
+      "pin": "Na początku kolejki",
+      "releaseExpedite": "Przywróć kolejność według terminu",
+      "units": "{n} szt."
+    },
+    "searchLabel": "Znajdź paczkę - wpisz numer zamówienia lub nazwisko kupującego",
+    "searchPlaceholder": "Numer zamówienia lub nazwisko",
+    "tabs": {
+      "assigned": "Przypisane",
+      "free": "Wolne",
+      "hold": "Wstrzymane",
+      "mine": "Moje",
+      "orderTitle": "Kolejność: przeniesione na początek, potem najbliższy termin."
+    },
+    "title": "Kolejka",
+    "unlabelled": {
+      "count": {
+        "few": "{n} spakowane paczki nie mają etykiety",
+        "many": "{n} spakowanych paczek nie ma etykiety",
+        "one": "1 spakowana paczka nie ma etykiety",
+        "other": "{n} spakowanej paczki nie ma etykiety"
+      },
+      "hint": "Otwórz paczkę, aby wydrukować etykietę, gdy będzie gotowa."
+    }
+  },
   "sourceChange": {
-    "countLabel": "Wyjmij",
-    "ean": "EAN {ean}",
-    "heldBody": "Sklep zmienił to zamówienie, więc zostaw karton bez zmian - biuro zdecyduje, co ma się w nim znaleźć.",
-    "sku": "SKU {sku}",
+    "eyebrow": "Sklep zmienił zamówienie w trakcie pakowania",
+    "heldBody": "Sklep zmienił to zamówienie, więc zostaw karton bez zmian - zamówienie czeka na decyzję, co ma się w nim znaleźć.",
     "takeOutBin": {
       "few": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztuki i odłóż je na półkę {bin}.",
       "many": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztuk i odłóż je na półkę {bin}.",
       "one": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztukę i odłóż ją na półkę {bin}.",
       "other": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztuki i odłóż je na półkę {bin}."
     },
-    "takeOutNote": "Karton sam wróci do pakowania.",
+    "takeOutHeading": "Wyjmij z kartonu: ",
+    "takeOutNote": "Karton wróci do pakowania automatycznie. Do tego czasu skany są wstrzymane.",
     "takeOutShelf": {
-      "few": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztuki i odłóż je na półkę.",
-      "many": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztuk i odłóż je na półkę.",
-      "one": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztukę i odłóż ją na półkę.",
-      "other": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztuki i odłóż je na półkę."
+      "few": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztuki i odnieś je na miejsce.",
+      "many": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztuk i odnieś je na miejsce.",
+      "one": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztukę i odnieś ją na miejsce.",
+      "other": "Sklep zmniejszył ilość tego produktu, więc wyjmij {n} sztuki i odnieś je na miejsce."
     },
-    "takenOutAction": "Gotowe, wyjęte",
+    "takenOutAction": "Potwierdź wyjęcie",
     "takenOutFailed": "Nie udało się tego zapisać, więc sprawdź karton i potwierdź ponownie.",
     "unnamedItem": "Ten produkt"
   },
+  "stage": {
+    "answer": {
+      "closedSub": "Jeśli coś się nie zgadza, otwórz go ponownie.",
+      "closedTitle": "Karton jest już zamknięty. Skan nic nie zmienił.",
+      "inFlightN": "zapisywane: {n}",
+      "lastOne": "Została ostatnia sztuka. Jej skan zamknie karton.",
+      "ok": "{name} · {v} z {q}",
+      "otherParcel": "To numer innej paczki: {ref}",
+      "otherParcelSub": "Skan nic nie zmienił w {current}. Żeby ją otworzyć, wróć do kolejki. To, co spakowane tutaj, zostaje zapisane.",
+      "printFailedSub": "Sprawdź drukarkę i spróbuj ponownie.",
+      "printFailedTitle": "Nie udało się wydrukować.",
+      "sameParcel": "To ta paczka. Jest już otwarta.",
+      "saving": "Zapisywanie skanu…",
+      "thisParcel": "To ta paczka. Jest już otwarta.",
+      "tooMany": "Za dużo: {name}",
+      "tooManySub": "Odłóż tę sztukę. W kartonie jest już {q} szt. Skan nie został zapisany.",
+      "unansSub": "{name}: nie wiadomo, czy ten skan się zapisał. Spójrz na licznik przy produkcie. Skanuj ponownie tylko wtedy, gdy licznik się nie zmienił.",
+      "unansTitle": "Skan niepotwierdzony",
+      "undone": "Cofnięto jedną sztukę: {name} · {v} z {q}",
+      "undoneSub": "Wyjmij ją z kartonu.",
+      "unitsLeft": "Zostało {n} szt.",
+      "unknownCommand": "Nieznany kod polecenia: {code}",
+      "unknownCommandSub": "Nic nie zostało zmienione.",
+      "wrongNone": "Nic nie zostało zapisane. W tej paczce nie ma już nic do zeskanowania, więc {scanned} nie może do niej trafić.",
+      "wrongSub": "Nic nie zostało zapisane. Ta paczka wciąż czeka na {name} - zeskanowano {scanned}.",
+      "wrongTitle": "Ten produkt nie należy do tej paczki"
+    },
+    "back": "Wróć do kolejki",
+    "banners": {
+      "lastSaved": "Ostatnia zapisana sztuka: {name} · {time}",
+      "linkDownTitle": "Brak sieci",
+      "putAside": "Przestań skanować i odkładaj kolejne sztuki obok kartonu - zeskanujesz je, gdy połączenie wróci.",
+      "serverTitle": "OpenLinker nie odpowiada",
+      "since": "Bez połączenia od {time}."
+    },
+    "blocker": {
+      "back": "Wróć do kolejki",
+      "cancelledBody": "Odnieś produkty na miejsce. Ta paczka nie zostanie wysłana.",
+      "cancelledEyebrow": "To zamówienie właśnie zostało anulowane",
+      "cancelledHeading": "Anulowana - nic do spakowania",
+      "details": "Szczegóły",
+      "detailsBody": "Skany tej paczki są teraz odrzucane. Spakowane już {done} z {total} szt. zostają w historii.",
+      "givenReason": "Podany powód: ",
+      "heldEyebrow": "Ta paczka właśnie została wstrzymana · {reason}",
+      "heldHeading": "Odstaw karton do wstrzymanych paczek",
+      "heldTail": "Nie pakuj dalej. Po zdjęciu wstrzymania paczka wróci do kolejki.",
+      "setAside": "Wróć do kolejki",
+      "unknownInstruction": "Przestań pakować i wróć do kolejki.",
+      "unknownTitle": "Tej paczki nie można już spakować"
+    },
+    "box": {
+      "confirm": "Potwierdź",
+      "confirmFor": "Potwierdź ręcznie: {name}",
+      "confirmPlus": "Potwierdź ręcznie",
+      "empty": "Brak pozycji w tym filtrze.",
+      "filterAll": "Wszystkie",
+      "filterDone": "Spakowane {n}",
+      "filterLeft": "Zostało {n}",
+      "free": "gratis",
+      "guide1": "Zestaw idzie tylko w całości: zeskanuj każdy jego składnik.",
+      "guide2": "Gratis zwykle nie ma kodu - potwierdź go ręcznie, gdy jest w kartonie.",
+      "guide3": "Brakuje składnika? Zgłoś brak i nie zamykaj kartonu.",
+      "guideTitle": "Jak pakować zestawy i gratisy",
+      "head": "Karton",
+      "history": "Historia paczki",
+      "historyUndone": "cofnięto",
+      "historyVerified": "policzono",
+      "kit": "tylko w całości",
+      "labelDoc": "Etykieta i dokument",
+      "noMatch": "Nic nie pasuje do „{q}”.",
+      "searchAria": "Szukaj w kartonie",
+      "searchN": "Szukaj w {n} pozycjach",
+      "units": "szt."
+    },
+    "closed": {
+      "backList": "Wróć do kolejki",
+      "clickToPrint": "kliknij, aby wydrukować",
+      "dispatch": "Karton zamknięty. Etykieta zostanie wygenerowana później",
+      "docInProgress": "w trakcie wystawiania",
+      "docInvoice": "Faktura",
+      "docNone": "brak",
+      "docNoneOffice": "bez dokumentu",
+      "docNotPrintable": "wystawiona, nie do druku",
+      "docOffice": "nie wstrzymuje wysyłki",
+      "docReady": "gotowy",
+      "docReceipt": "Paragon",
+      "docReceiptMade": "Paragon wystawiony",
+      "docRow": "Dokument",
+      "done": "Gotowe. Paczka zeszła ze stanowiska",
+      "eyebrow": "Karton zamknięty ostatnim skanem",
+      "eyebrowDone": "Oznaczona jako gotowa",
+      "failed": "Spakowana, ale bez etykiety",
+      "giftChip": "Prezent",
+      "giftFlagBody": "Do kartonu włóż listę zawartości bez cen. Zamówienie jest oznaczone jako prezent.",
+      "giftFlagTitle": "Prezent",
+      "giftNoDoc": "Dokument nie idzie do kartonu - to prezent.",
+      "goods": "Towar w kartonie",
+      "invoice": "Naklej etykietę i włóż fakturę",
+      "label": "Zaklej karton i naklej etykietę",
+      "labelFailed": "przewoźnik odrzucił etykietę · do ponownego wygenerowania",
+      "labelNone": "zostanie wygenerowana później",
+      "labelNoneShop": "przygotowuje sklep",
+      "labelPending": "jeszcze nie przyszła",
+      "labelReady": "Etykieta jest gotowa. Wydrukuj ją z karty „Etykieta”.",
+      "labelReadyWord": "gotowa",
+      "labelRow": "Etykieta",
+      "labelVoid": "anulowana · nie naklejaj",
+      "nextFree": "Po „Oznacz jako gotowe” dostaniesz następną wolną paczkę.",
+      "nextMine": "Po „Oznacz jako gotowe” otworzy się Twoja następna paczka.",
+      "nextOnList": "Następna w kolejce:",
+      "nextStay": "Następną paczkę wybierz z kolejki.",
+      "noStick": "Nie naklejaj starej etykiety",
+      "noStickBody": "Nie naklejaj starej etykiety na paczkę. Nowa etykieta pojawi się tutaj, gdy zostanie wygenerowana.",
+      "noStickDoubtBody": "Przewoźnik nie potwierdził anulowania starej etykiety. Nie naklejaj jej na paczkę. Nowa etykieta pojawi się tutaj, gdy zostanie wygenerowana.",
+      "noticeAccepted": "{ok} z {total} przyjęte",
+      "noticeInProgress": "w toku",
+      "noticeTitle": "Informacja o wysyłce",
+      "pending": "Karton zamknięty. Etykieta jeszcze nie przyszła",
+      "printAction": "Drukuj",
+      "printAgain": "Drukuj ponownie",
+      "printOnline": "Otwórz fakturę do druku",
+      "receiptNothing": "nic nie wkładasz do kartonu",
+      "reopenCancel": "Zostaw zamknięty",
+      "reopenConfirm": "Otwórz ponownie",
+      "reopenP1": "Wszystkie {n} szt. zostaną wyzerowane. Trzeba je zeskanować jeszcze raz.",
+      "reopenP2": "Etykieta i dokument zostają bez zmian.",
+      "reopenP3": "Kanał sprzedaży mógł już dostać informację o wysyłce. Ponowne otwarcie jej nie cofa.",
+      "reopenTitle": "Otworzyć karton ponownie?",
+      "sentToPrint": "wysłano do druku",
+      "shop": "Karton zamknięty. Etykietę przygotowuje {name}",
+      "slipNote": "z wiadomością od kupującego na dole",
+      "slipRow": "Lista zawartości bez cen",
+      "slotCarrierOffBody": "Przewoźnik jest teraz wyłączony. Etykieta zostanie wygenerowana później.",
+      "slotDispatchBody": "W tym magazynie etykiet nie drukuje się na stanowisku pakowania. Paczka czeka na etykietę.",
+      "slotDispatchTitle": "Etykieta drukowana później",
+      "slotFailedBody": "Paczka jest gotowa i poprawna. Nie ma czego nakleić - nie otwieraj kartonu. Etykieta zostanie wygenerowana później.",
+      "slotFailedTitle": "Przewoźnik odrzucił etykietę",
+      "slotNoCarrierBody": "Przewoźnik nie jest jeszcze ustawiony. Etykieta zostanie wygenerowana później.",
+      "slotShopBody": "Przygotowuje ją {name}.",
+      "slotShopTitle": "Etykieta od sklepu",
+      "sub": {
+        "one": "{n} szt. · {time}",
+        "other": "{n} szt. · {time}"
+      },
+      "subBy": {
+        "one": "{n} szt. · spakował {name} · {time}",
+        "other": "{n} szt. · spakował {name} · {time}"
+      },
+      "tasks": "Do zrobienia",
+      "titleGift": "Naklej etykietę i włóż listę zawartości bez cen",
+      "toast": "{parcel} jest gotowa.",
+      "toastUndo": "Cofnij",
+      "understood": "Rozumiem",
+      "undoDone": "Cofnij oznaczenie",
+      "unitShort": "szt.",
+      "unitsShort": "szt.",
+      "voidConfirmed": "Stara etykieta jest anulowana, a nowej nie wygenerowano",
+      "voidDoubt": "Stara etykieta może być już anulowana, a nowej nie wygenerowano",
+      "waitLabel": "Czeka na etykietę od {carrier}"
+    },
+    "confirmHand": "Potwierdź ręcznie",
+    "countLeft": "zostało {n} szt. tego samego produktu, skanuj każdą",
+    "event": {
+      "back": "Wróć do kolejki",
+      "doneElsewhere": "Ktoś inny oznaczył już tę paczkę jako gotową",
+      "doneElsewhereBody": "Nic tu nie musisz robić. Wróć do kolejki.",
+      "gone": "Tej paczki nie ma już na tym stanowisku",
+      "goneBody": "Została zamknięta, anulowana albo przeniesiona. Wróć do kolejki.",
+      "reassigned": "Ta paczka należy teraz do innego pakowacza",
+      "reassignedBody": "Kierownik przypisał ją innemu pakowaczowi. Zeskanowane sztuki są zapisane. Odstaw karton zgodnie z poleceniem kierownika i weź następną paczkę."
+    },
+    "gift": "Gratis · jeśli nie ma kodu, potwierdź ręcznie",
+    "inFlight": "zapisywane: {n}",
+    "keys": {
+      "enter": "Enter",
+      "esc": "Esc"
+    },
+    "load": {
+      "errorBody": "Nic się nie zmieniło. Spróbuj ponownie.",
+      "errorTitle": "Nie udało się otworzyć paczki",
+      "loadingBody": "Chwilę.",
+      "loadingTitle": "Otwieranie paczki",
+      "retry": "Spróbuj ponownie"
+    },
+    "next": "Dalej:",
+    "nextLeft": "zostało {n} pozycji",
+    "nextPos": "Pozycja {i} z {n}",
+    "noAccess": {
+      "body": "Stanowisko pakowania jest dostępne dla ról: pakowacz, operator, administrator. Poproś administratora o dostęp.",
+      "title": "Brak dostępu"
+    },
+    "nobox": {
+      "body": "Wybierz paczkę z kolejki albo zeskanuj numer zamówienia.",
+      "cancel": "Anuluj",
+      "emptySub": "Może jest już spakowana albo wstrzymana.",
+      "emptyTitle": "Nie ma takiej paczki do pakowania: {code}",
+      "found": "Znaleziona po numerze zamówienia {code}",
+      "idle": "Skaner gotowy · numer zamówienia",
+      "manySub": "Kolejka pokazuje tylko pasujące paczki. Wybierz właściwą.",
+      "manyTitle": "Pasuje kilka paczek do {code}",
+      "noneSub": "Zeskanuj numer zamówienia albo wybierz paczkę z kolejki.",
+      "noneTitle": "Nie rozpoznano: {code}",
+      "open": "Otwórz",
+      "openQ": "Otworzyć {parcel}?",
+      "title": "Nie masz otwartej paczki",
+      "units": "{n} szt.",
+      "waybillSub": "Paczkę do spakowania otwierasz numerem zamówienia albo z kolejki.",
+      "waybillTitle": "To numer przesyłki"
+    },
+    "notFound": {
+      "answerReportedSub": "Pakuj resztę. Brakująca sztuka czeka na decyzję.",
+      "answerReportedTitle": "Brak zgłoszony",
+      "failed": "Nie udało się. Nic się nie zmieniło - spróbuj ponownie.",
+      "hold": {
+        "cancel": "Wróć do pakowania",
+        "confirm": "Wstrzymaj paczkę",
+        "missing": "Brakuje: {product}.",
+        "p1": "Paczka trafi do wstrzymanych z powodem „Brak towaru”.",
+        "p2": "Zeskanowane {n} z {total} szt. zostają zapisane.",
+        "p3": "Odstaw karton do wstrzymanych paczek.",
+        "title": "Wstrzymać {parcel}?"
+      },
+      "link": {
+        "hold": "Nie możesz znaleźć produktu? Wstrzymaj paczkę",
+        "report": "Nie możesz znaleźć produktu? Zgłoś brak"
+      },
+      "report": {
+        "cancel": "Wróć do pakowania",
+        "confirm": "Zgłoś brak",
+        "missing": "Brakuje: {product}.",
+        "p1": "Do paczki zostanie dodana notatka o braku.",
+        "p2": "Pakujesz dalej pozostałe produkty.",
+        "p3": "Brakującej sztuki nie skanujesz. Karton zamknie się dopiero, gdy zapadnie decyzja, co z nią.",
+        "title": "Zgłosić brak?"
+      }
+    },
+    "now": "Teraz",
+    "of": "z",
+    "scan": {
+      "confirm": "Potwierdź ręcznie",
+      "label": "Kod: EAN albo numer zamówienia",
+      "offHint": "Niedostępne, gdy stanowisko nie ma połączenia z OpenLinker.",
+      "offPlaceholder": "Wpisywanie wróci po odzyskaniu połączenia",
+      "paused": "Skaner wstrzymany",
+      "placeholder": "Wpisz kod albo zeskanuj",
+      "ready": "Skaner gotowy",
+      "undo": "Cofnij",
+      "undoing": "Cofanie…",
+      "waitingConn": "Oczekiwanie na połączenie",
+      "waitingFirst": "Zeskanuj pierwszy produkt",
+      "whySeen": "Ostatni odczyt ze skanera o {time}.",
+      "whyUnseen": "Przeglądarka nie widzi skanera USB, dopóki ten czegoś nie zeskanuje. Skaner działa jak klawiatura.",
+      "works": "Skaner działa"
+    },
+    "settings": {
+      "adminLink": "Ustawienia → Zasady pakowania",
+      "and": " i ",
+      "auto": {
+        "document": "Paragon lub faktura",
+        "label": "Etykieta",
+        "slip": "Lista zawartości bez cen"
+      },
+      "autoHeading": "Drukuj automatycznie po zamknięciu kartonu",
+      "done": "Zamknij",
+      "effectDialog": "Po zamknięciu kartonu otworzy się okno druku: {names}. Zatwierdź Enterem.",
+      "effectKiosk": "Po zamknięciu kartonu od razu drukuje się: {names}.",
+      "effectNone": "Nic nie drukuje się automatycznie. Drukuj przyciskiem przy zamkniętym kartonie.",
+      "listen": "Odtwórz dźwięk",
+      "menu": "Ustawienia stanowiska",
+      "mode": {
+        "dialog": {
+          "body": "Każdy wydruk zatwierdzasz Enterem.",
+          "title": "Okno druku"
+        },
+        "kiosk": {
+          "body": "Drukuje bez okna druku. Działa tylko w Chrome uruchomionym z flagą --kiosk-printing. Strona nie może tego sprawdzić.",
+          "title": "Tryb kiosku"
+        },
+        "printnode": {
+          "body": "Prosto na drukarkę stanowiska, z potwierdzeniem.",
+          "title": "PrintNode"
+        }
+      },
+      "note": "Zapisane w tej przeglądarce. Inne stanowiska mają swoje.",
+      "printHeading": "Sposób drukowania",
+      "sharedRules": "Zasady wspólne dla magazynu ustawia administrator.",
+      "sound": {
+        "all": "Każdy skan",
+        "errors": "Tylko błędy",
+        "off": "Wyłączony"
+      },
+      "soundHeading": "Dźwięk",
+      "testAction": "Wydrukuj stronę testową",
+      "testBody": "Jeśli to czytasz na papierze, druk działa.",
+      "testFailed": "Nie udało się wysłać do druku.",
+      "testSent": "Wysłano do druku",
+      "testTitle": "Strona testowa stanowiska",
+      "title": "To stanowisko"
+    },
+    "shipBy": "wyślij do {time}",
+    "shipIn": " · {rel}",
+    "sound": {
+      "all": "wszystko",
+      "aria": "Dźwięk: {mode}",
+      "errors": "błędy",
+      "off": "wył."
+    },
+    "state": {
+      "closed": "spakowana",
+      "done": "gotowa",
+      "held": "wstrzymana",
+      "open": "otwarta"
+    },
+    "steps": {
+      "allDone": "Kroki odhaczone. Możesz skanować.",
+      "firstSub": "{name}: {steps}. Nic nie zostało zapisane.",
+      "firstTitle": "Najpierw odhacz kroki pakowania",
+      "metaDone": "kroki ✓",
+      "metaN": {
+        "few": "{n} kroki",
+        "many": "{n} kroków",
+        "one": "{n} krok",
+        "other": "{n} kroku"
+      },
+      "stepLogged": "Krok: {text}",
+      "title": "Kroki pakowania z karty produktu"
+    },
+    "tileDone": "Sztuka {n} z {q}: zeskanowana",
+    "tileDoneHint": "Z tą sztuką nic więcej nie trzeba robić.",
+    "tileNext": "Sztuka {n} z {q}: następna do zeskanowania",
+    "tileNextHint": "Zeskanuj kod produktu albo potwierdź ręcznie (C).",
+    "tileSent": "Sztuka {n} z {q}: skan wysłany, czeka na potwierdzenie",
+    "tileSentHint": "Nic nie rób. Potwierdzenie pojawi się automatycznie.",
+    "tileTodo": "Sztuka {n} z {q}: do zeskanowania",
+    "tileTodoHint": "Przyjdzie na nią kolej po wcześniejszych sztukach.",
+    "unitsAria": "{v} z {q} sztuk"
+  },
+  "station": {
+    "brand": "OpenLinker",
+    "queue": "Kolejka",
+    "showQueue": "Pokaż kolejkę (L)"
+  },
+  "tourPreview": {
+    "body": "Podgląd, bez zmian w danych.",
+    "buyerName": "Anna Nowak",
+    "product1": "Kawa ziarnista 1 kg",
+    "product2": "Młynek ręczny",
+    "product3": "Filtry papierowe 100 szt.",
+    "title": "Podgląd stanowiska"
+  },
   "work": {
     "emptyIdle": {
-      "body": "Każda paczka skierowana na to stanowisko została spakowana. Nowa praca pojawi się tu sama - nie trzeba odświeżać, a sesja może pozostać aktywna.",
+      "body": "Każda paczka skierowana na to stanowisko została spakowana. Nowe paczki pojawią się tu automatycznie, bez odświeżania.",
+      "packedToday": "Spakowane dziś na wszystkich stanowiskach: {n}.",
       "reassurance": "Praca dociera na to stanowisko normalnie.",
       "title": "Teraz nie ma nic do spakowania"
     },
     "emptyNotRouted": {
-      "body": "OpenLinker nie kieruje tu pracy pakowania, więc nic się nie pojawi, niezależnie od tego, jak długo ten ekran będzie otwarty. Na stanowisku wszystko działa, a to nie to samo co brak paczek do spakowania.",
-      "remedyBody": "Pokaż ten ekran kierownikowi. Osoba z kontem administratora włącza pakowanie w OpenLinker w sekcji Połączenia › Dodaj połączenie › OpenLinker OMS. Do tego czasu zamówienia trafiają tam, gdzie trafiały wcześniej.",
+      "body": "Na to stanowisko nie jest kierowane pakowanie, więc paczki się tu nie pojawią. Stanowisko działa poprawnie.",
+      "remedyBody": "Pokaż ten ekran kierownikowi. Pakowanie włącza się w OpenLinker w sekcji Połączenia › Dodaj połączenie › OpenLinker OMS.",
       "remedyLink": "Otwórz konfigurację pakowania",
       "remedyTitle": "Co z tym zrobić",
       "title": "Żadna praca nie może dotrzeć na to stanowisko"
     },
     "emptyNotSetUpAdmin": {
       "action": "Skonfiguruj OpenLinker OMS",
-      "body": "OpenLinker OMS nie jest skonfigurowany albo jest wyłączony, więc zamówienia nie są pakowane w OpenLinker i nic nie pojawi się na tym stanowisku. Skonfiguruj OMS, aby zacząć tu pakować.",
+      "body": "Pakowanie w OpenLinker jest wyłączone, więc na tym stanowisku nie pojawią się żadne paczki.",
+      "showSupervisor": "Pokaż ten ekran kierownikowi.",
       "title": "Pakowanie jest wyłączone"
     },
     "errors": {
       "loadTitle": "Nie udało się wczytać pracy dla tego stanowiska",
-      "retryAction": "Ponów próbę"
+      "retryAction": "Spróbuj ponownie"
     },
     "footer": {
       "honesty": "OpenLinker nie widzi Twoich półek. Tu widać, co i kiedy musi wyjść.",
@@ -544,7 +1055,7 @@
       "trendUp": "+{delta} wobec wczoraj"
     },
     "placeholder": {
-      "body": "Wybierz paczkę z listy po lewej, aby zacząć ją skanować.",
+      "body": "Wybierz paczkę z kolejki, aby zacząć ją skanować.",
       "title": "Brak otwartej paczki"
     },
     "row": {
@@ -575,7 +1086,7 @@
       },
       "lockedForOther": "Otworzyć ją może tylko przypisany pakowacz",
       "openAction": "Otwórz paczkę",
-      "releaseExpediteAction": "Przywróć kolejność wg terminu",
+      "releaseExpediteAction": "Przywróć kolejność według terminu",
       "summary": {
         "few": "Paczka {parcelIndex} z {parcelTotal} · {n} produkty, sztuki do zeskanowania: {unitsToVerify}",
         "many": "Paczka {parcelIndex} z {parcelTotal} · {n} produktów, sztuki do zeskanowania: {unitsToVerify}",
@@ -615,6 +1126,7 @@
       "bench": "Na tym stanowisku",
       "claimAction": "Przejmij tę paczkę",
       "claimFailed": "Nie udało się przejąć. Lista została odświeżona - spróbuj ponownie.",
+      "claimedRow": "Przejęto: {parcel}. Jest teraz w zakładce „Moje”.",
       "done": "Spakowane dziś",
       "doneNote": "To dziennik, a nie kolejka - niczego tu nie można otworzyć.",
       "hold": "Wstrzymane",
@@ -622,19 +1134,19 @@
       "noSectionMatches": "Nic tu nie pasuje do wpisanego tekstu.",
       "nothingLeftHere": "Nie masz tu już nic do zrobienia",
       "onHoldHeading": "Wstrzymane - nie pakuj",
-      "takeNextAction": "Weź następne zadanie",
+      "takeNextAction": "Weź następną paczkę",
       "takeNextCancelled": "To zamówienie właśnie zostało anulowane. Spróbuj ponownie.",
       "takeNextEmpty": "Teraz nie ma nic nieprzypisanego.",
-      "takeNextFailed": "Nie udało się. Lista została odświeżona - spróbuj ponownie.",
-      "takeNextHeld": "To zadanie właśnie zostało wstrzymane. Spróbuj ponownie.",
-      "takeNextLocked": "To zadanie jest już do kogoś przypisane. Wybierz inne.",
+      "takeNextHeld": "Ta paczka właśnie została wstrzymana. Spróbuj ponownie.",
+      "takeNextLocked": "Ta paczka jest już do kogoś przypisana. Wybierz inną.",
       "takeNextTaken": "Ktoś był szybszy. Spróbuj ponownie - może być więcej.",
+      "tookNext": "Wzięto następną paczkę: {parcel}. Jest teraz w zakładce „Moje”.",
       "unassigned": "Nieprzypisane - każdy może to wziąć",
       "unlabelledBadge": "Spakowane · bez etykiety",
       "waitingOnCarrier": "Spakowane - czeka na przewoźnika"
     },
     "truncated": {
-      "note": "Pracy jest więcej, niż się tu mieści. Spakuj część, a pojawi się reszta."
+      "note": "Kolejka pokazuje część paczek. Kolejne pojawią się po spakowaniu tych."
     }
   }
 }

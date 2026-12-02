@@ -204,6 +204,16 @@ export interface IReturnsService {
   getReturn(id: string): Promise<ReturnRecord | null>;
 
   /**
+   * The source-assigned return numbers of these returns, keyed by return id
+   * (#4416) - one batched header read, never a per-row `getReturn`. A return
+   * without an external id maps to `null`; an unknown id is absent.
+   */
+  getExternalReturnIds(ids: readonly string[]): Promise<Map<string, string | null>>;
+
+  /** Ids of the returns carrying exactly this source number (#4416). Blank answers `[]`. */
+  findReturnIdsByExternalReturnId(externalReturnId: string, limit?: number): Promise<string[]>;
+
+  /**
    * The operator's orphan bucket — returns OL could not attribute to an order,
    * newest first. Headers only; the triage list does not render lines.
    */

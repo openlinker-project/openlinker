@@ -6,7 +6,12 @@
   "compilerOptions": {
     "deleteOutDir": true,
     "webpack": false,
-    "tsConfigPath": "tsconfig.build.json"
+    "tsConfigPath": "tsconfig.build.json",
+    "assets": [
+      {
+        "include": "bench/application/packing-slip/fonts/*",
+        "outDir": "dist/apps/api/src"
+      }
+    ]
   }
 }
-
