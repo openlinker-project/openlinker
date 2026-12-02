@@ -288,7 +288,8 @@ export class BenchParcelController {
       "A packer's \"not on the shelf\" as an order hold (#4364). The reason is fixed server-side to " +
       '`stock-shortfall` and the note names the product; a packer cannot choose another reason or ' +
       'release a hold. Answers the parcel as it now stands (held). 409 `BENCH_SHORTFALL_REFUSED` with a ' +
-      'reason when the parcel is locked to another packer, closed, already held or the version is stale.',
+      'reason when the parcel is locked to another packer, closed, already held, the version is stale, or ' +
+      "the company's packing policy says to report a missing product instead (`policy-report-only`).",
   })
   @ApiResponse({ status: 201, type: BenchParcelResponseDto })
   @ApiResponse({ status: 404, description: 'No such parcel at this bench' })

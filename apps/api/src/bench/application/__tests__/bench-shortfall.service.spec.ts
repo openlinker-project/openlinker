@@ -3,6 +3,7 @@ import { OrderAlreadyOnHoldError, type IOrderHoldService, type IOrderNoteService
 import type { IProductsService } from '@openlinker/core/products';
 
 import type { IBenchParcelService } from '../interfaces/bench-parcel.service.interface';
+import type { BenchPackingPolicyResolver } from '../services/bench-packing-policy.resolver';
 import {
   BenchShortfallRefusedError,
   BenchShortfallService,
@@ -26,7 +27,7 @@ function work(over: Partial<FulfillmentWorkView> = {}): FulfillmentWorkView {
   } as unknown as FulfillmentWorkView;
 }
 
-function build(w: FulfillmentWorkView, placeImpl?: jest.Mock) {
+function build(w: FulfillmentWorkView, placeImpl?: jest.Mock, shelf: 'hold' | 'report' = 'hold') {
   const place = placeImpl ?? jest.fn().mockResolvedValue({});
   const create = jest.fn().mockResolvedValue({});
   const getParcel = jest.fn().mockResolvedValue({ workId: 'w1' });
@@ -37,7 +38,10 @@ function build(w: FulfillmentWorkView, placeImpl?: jest.Mock) {
     {
       getVariantsByIds: jest.fn().mockResolvedValue([{ id: 'v1', productId: 'p1', sku: 'S1' }]),
       getProductsByIds: jest.fn().mockResolvedValue([{ id: 'p1', name: 'Słuchawki' }]),
-    } as unknown as IProductsService
+    } as unknown as IProductsService,
+    {
+      resolve: jest.fn().mockResolvedValue({ doneCheck: 'printed', afterDone: 'stay', shelf, labelAtAcceptance: false }),
+    } as unknown as BenchPackingPolicyResolver
   );
   return { service, place, create, getParcel };
 }
@@ -84,6 +88,21 @@ describe('BenchShortfallService (#4364, #4365)', () => {
     const { service } = build(work(), jest.fn().mockRejectedValue(new OrderAlreadyOnHoldError('o1', 'h1')));
 
     await expect(service.placeHold(base)).rejects.toMatchObject({ reason: 'already-held' });
+  });
+
+  it('should refuse a hold when the packing policy says report', async () => {
+    const { service, place } = build(work(), undefined, 'report');
+
+    await expect(service.placeHold(base)).rejects.toMatchObject({ reason: 'policy-report-only' });
+    expect(place).not.toHaveBeenCalled();
+  });
+
+  it('should still take a report when the packing policy says hold', async () => {
+    const { service, create } = build(work(), undefined, 'hold');
+
+    await service.reportNotFound({ workId: 'w1', workLineId: 'l1', viewerId: 'u1', viewerUsername: 'Kasia' });
+
+    expect(create).toHaveBeenCalledTimes(1);
   });
 
   it('should write a packer-visible note with a server-composed sentence and no free text', async () => {

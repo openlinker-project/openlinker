@@ -13,6 +13,15 @@
  * not already held or cancelled) so the bench never promises a stop it cannot
  * record.
  *
+ * ## The company's shelf rule is enforced here, not only in the browser
+ *
+ * Where `packPolicy.shelf` is `report`, the company wants a missing product reported
+ * and the parcel kept moving, so a hold is refused (`policy-report-only`) even when a
+ * packer calls the route directly. Only that direction is refused: a report under a
+ * `hold` policy stops nothing, and the resolver degrades to the `hold` default when
+ * the connection cannot be read, so refusing reports would turn a transient read
+ * failure into a refusal the policy never asked for.
+ *
  * ## Refusals are named, never silent
  *
  * {@link BenchShortfallRefusedError} carries a closed reason; the controller maps
@@ -37,6 +46,7 @@ import {
   type IBenchParcelService,
 } from '../interfaces/bench-parcel.service.interface';
 import type { BenchParcelView } from '../types/bench-parcel.types';
+import { BenchPackingPolicyResolver } from './bench-packing-policy.resolver';
 
 export const BenchShortfallRefusalValues = [
   'not-claimable-by-viewer',
@@ -45,6 +55,7 @@ export const BenchShortfallRefusalValues = [
   'already-held',
   'no-such-line',
   'version-conflict',
+  'policy-report-only',
 ] as const;
 export type BenchShortfallRefusal = (typeof BenchShortfallRefusalValues)[number];
 
@@ -65,7 +76,8 @@ export class BenchShortfallService {
     @Inject(ORDER_NOTE_SERVICE_TOKEN)
     private readonly notes: IOrderNoteService,
     @Inject(PRODUCTS_SERVICE_TOKEN)
-    private readonly products: IProductsService
+    private readonly products: IProductsService,
+    private readonly policies: BenchPackingPolicyResolver
   ) {}
 
   /** Stops the parcel: an order hold with reason `stock-shortfall`, placed by the packer. */
@@ -77,6 +89,8 @@ export class BenchShortfallService {
   }): Promise<BenchParcelView> {
     const work = await this.loadEligible(input.workId, input.viewerId);
     if (work.version !== input.version) throw new BenchShortfallRefusedError('version-conflict');
+    const policy = await this.policies.resolve(work.id, work.assignedConnectionId);
+    if (policy.shelf === 'report') throw new BenchShortfallRefusedError('policy-report-only');
     const productName = await this.nameOf(work, input.workLineId);
 
     try {
