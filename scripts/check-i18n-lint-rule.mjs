@@ -101,7 +101,7 @@ for (const key of ['files', 'excludedFiles']) {
 }
 
 const eslint = new ESLint({ cwd: ROOT });
-const realFile = webFiles.find((f) => /^libs\/ui\/src\/components\/[^/]+\/[^/]+\.tsx$/.test(f) && !f.endsWith('.test.tsx'));
+const realFile = webFiles.find((f) => /^libs\/ui\/src\/components\/[^/]+\/[^/]+\.tsx$/.test(f) && !/\.(test|stories)\.tsx$/.test(f));
 const testFile = webFiles.find((f) => /^libs\/ui\/src\/components\/[^/]+\/[^/]+\.test\.tsx$/.test(f));
 const copyFile = webFiles.find((f) => /^libs\/ui\/src\/components\/[^/]+\/[^/]+\.copy\.ts$/.test(f));
 for (const [label, file] of [['a libs/ui component', realFile], ['a libs/ui test', testFile], ['a libs/ui copy file', copyFile]]) {
