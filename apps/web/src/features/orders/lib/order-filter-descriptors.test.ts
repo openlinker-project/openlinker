@@ -10,6 +10,7 @@ import {
   countActiveOrderFilters,
   describeOrderFilterScope,
   isCountedFilter,
+  isToFulfilPresetActive,
   parseOrderListFilterState,
   toOrderQueryFilters,
   type OrderFilterChipContext,
@@ -58,6 +59,9 @@ describe('ORDER_FILTER_DESCRIPTORS', () => {
         'packBench',
         'packed',
         'paymentNotSent',
+        // #4439 - payment status, and "hide cancelled" for the to-fulfil shortcut.
+        'paymentStatus',
+        'cancelled',
         'phase',
         'routing',
         'search',
@@ -112,6 +116,8 @@ describe('ORDER_FILTER_DESCRIPTORS', () => {
       tag: 'tag=tag-vip',
       untagged: 'untagged=true',
       paymentNotSent: 'paymentNotSent=true',
+      paymentStatus: 'paymentStatus=paid,cod',
+      cancelled: 'cancelled=false',
     };
     for (const key of NARROWING_ORDER_FILTER_KEYS) {
       const qs = qsByKey[key];
@@ -212,5 +218,38 @@ describe('describeOrderFilterScope', () => {
 
   it('should return an empty string when the view is unfiltered', () => {
     expect(describeOrderFilterScope(parse(''), ctx)).toBe('');
+  });
+});
+
+describe('payment status filter (#4439)', () => {
+  it('should parse a comma list, drop unknown values and duplicates', () => {
+    expect(parse('paymentStatus=paid,bogus,cod,paid').paymentStatus).toEqual(['paid', 'cod']);
+    expect(parse('').paymentStatus).toEqual([]);
+  });
+
+  it('should send the statuses and cancelled=false only when set', () => {
+    const on = toOrderQueryFilters(parse('paymentStatus=paid,cod&cancelled=false'), {
+      dueBefore: undefined,
+      search: '',
+    });
+    expect(on.paymentStatus).toEqual(['paid', 'cod']);
+    expect(on.cancelled).toBe(false);
+
+    const off = toOrderQueryFilters(parse(''), { dueBefore: undefined, search: '' });
+    expect(off.paymentStatus).toBeUndefined();
+    expect(off.cancelled).toBeUndefined();
+  });
+
+  it('should name the statuses in one chip', () => {
+    const chips = buildOrderFilterChips(parse('paymentStatus=paid,cod'), ctx);
+    expect(chips.find((c) => c.key === 'paymentStatus')?.valueText).toBe(
+      `${ctx.copy.orderDetailHeader.payment.paid}, ${ctx.copy.orderDetailHeader.payment.cod}`,
+    );
+  });
+
+  it('should treat the to-fulfil shortcut as active only when all three of its filters match', () => {
+    expect(isToFulfilPresetActive(parse('paymentStatus=cod,paid&packed=false&cancelled=false'))).toBe(true);
+    expect(isToFulfilPresetActive(parse('paymentStatus=paid&packed=false&cancelled=false'))).toBe(false);
+    expect(isToFulfilPresetActive(parse('paymentStatus=paid,cod&packed=false'))).toBe(false);
   });
 });

@@ -135,6 +135,7 @@ import {
 } from '@openlinker/core/sales-documents';
 import type { PriceTaxTreatment } from '../../../domain/types/order.types';
 import { isPaymentMethod } from '../../../domain/types/payment-method.types';
+import { isPaymentStatus, type PaymentStatus } from '../../../domain/types/payment-status.types';
 import {
   readPaymentWriteback,
   type PaymentWritebackEntry,
@@ -809,6 +810,16 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
           ? OrderRecordRepository.HAS_PAYMENT_NOT_SENT
           : `NOT (${OrderRecordRepository.HAS_PAYMENT_NOT_SENT})`
       );
+    }
+
+    if (filters.paymentStatus && filters.paymentStatus.length > 0) {
+      // #4439 - its own axis, ANDed with every other filter. The arms are built
+      // from the closed `PaymentStatusValues` vocabulary only (the DTO rejects
+      // anything else), so interpolating the literal is safe.
+      const arms = filters.paymentStatus
+        .filter(isPaymentStatus)
+        .map((status) => OrderRecordRepository.paymentStatusArm(status));
+      qb.andWhere(arms.length > 0 ? `(${arms.join(' OR ')})` : 'FALSE');
     }
 
     if (filters.activeHoldReason) {
@@ -2496,6 +2507,23 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
   /** #3963 - a shop still shows the order unpaid and OpenLinker gave up. */
   private static readonly HAS_PAYMENT_NOT_SENT = `rec."paymentWritebackProblem" = true`;
 
+  // #4439 - `isCashOnDeliveryOrder` in SQL: the method OR the status says COD.
+  // PrestaShop and WooCommerce report `paid` once the courier collected, so the
+  // status alone would file a collected COD order under `paid`.
+  private static readonly IS_CASH_ON_DELIVERY = `(rec."paymentStatus" = 'cod' OR rec."paymentMethod" = 'cash_on_delivery')`;
+
+  /**
+   * One arm per requested payment status (#4439). `cod` is the COD rule above,
+   * and every other status excludes COD orders, so a collected COD order is
+   * listed under `cod` only and never twice.
+   */
+  private static paymentStatusArm(status: PaymentStatus): string {
+    if (status === 'cod') {
+      return OrderRecordRepository.IS_CASH_ON_DELIVERY;
+    }
+    return `(rec."paymentStatus" = '${status}' AND NOT ${OrderRecordRepository.IS_CASH_ON_DELIVERY})`;
+  }
+
   private static readonly HAS_OMS_ATTENTION =
     AuthorityAttentionCountedReasonValues.length === 0
       ? // An empty counted set means nothing is attention-worthy, so the honest
@@ -2572,7 +2600,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
   // Top-level `paymentStatus` string (#1713). Sorts alphabetically
   // (awaiting < cod < paid < refunded), NULLs last — good enough to group by
   // payment state; a semantic ordinal isn't warranted for the current vocabulary.
-  private static readonly PAYMENT_EXPR = `rec."orderSnapshot"->>'paymentStatus'`;
+  // Reads the indexed copy of the snapshot value (#4439), not the JSONB.
+  private static readonly PAYMENT_EXPR = `rec."paymentStatus"`;
 
   /**
    * Apply result ordering (#927/#944). `dispatchBy` is the list's triage
@@ -4564,6 +4593,10 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
              OR ${BUYER_DATA_GONE_SQL}
            THEN "order_records"."searchText" ELSE EXCLUDED."searchText" END`,
     });
+    // #4439 - derived from the snapshot written above, so it belongs to the
+    // SHARED half for the same reason `searchText` does: both paths rewrite the
+    // snapshot, and a copy written on one path only would drift from it.
+    add('paymentStatus', entity.paymentStatus ?? null);
     add('recordStatus', entity.recordStatus);
     add('mappingFailureReason', entity.mappingFailureReason);
     add('dispatchByAt', entity.dispatchByAt);
@@ -5200,6 +5233,10 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     entity.recordStatus = orderRecord.recordStatus;
     entity.mappingFailureReason = orderRecord.mappingFailureReason;
     entity.dispatchByAt = orderRecord.dispatchByAt;
+    // #4439 - a copy of the CHANNEL snapshot's value, recomputed on every write
+    // like `searchText` below. An unknown value is stored as NULL.
+    const snapshotPaymentStatus: unknown = orderRecord.channelSnapshot.paymentStatus;
+    entity.paymentStatus = isPaymentStatus(snapshotPaymentStatus) ? snapshotPaymentStatus : null;
     // #3527 — recomputed on EVERY write from the snapshot this same call maps,
     // never round-tripped from a prior value: there is no separate writer to
     // forget, because the snapshot it derives from is itself rewritten whole

@@ -35,13 +35,16 @@ import {
   ORDER_FILTER_DESCRIPTORS,
   ORDER_FILTER_PARAMS,
   ORDER_TOGGLE_FILTER_VALUES,
+  TO_FULFIL_PAYMENT_STATUSES,
   activeOrderFilterKeys,
+  isToFulfilPresetActive,
   parseOrderListFilterState,
   toOrderQueryFilters,
   type NarrowingOrderFilterKey,
   type OrderListFilterState,
   type OrderToggleFilterKey,
 } from '../lib/order-filter-descriptors';
+import type { PaymentStatus } from '../api/order-snapshot.schema';
 import type { OrderLifecyclePhaseValue } from '../lib/order-lifecycle-phase.types';
 
 /** #3529 — same debounce window as `/customers` and `/products`. */
@@ -75,6 +78,13 @@ export interface UseOrderListFiltersResult {
   setFilter: (key: NarrowingOrderFilterKey, value: string | null) => void;
   /** Flip a present-only toggle. */
   toggle: (key: OrderToggleFilterKey) => void;
+  /** Add or remove one payment status from `?paymentStatus=` (#4439). */
+  togglePaymentStatus: (status: PaymentStatus) => void;
+  /**
+   * Apply or clear the "paid or cash on delivery, to fulfil" shortcut (#4439):
+   * `paymentStatus=paid,cod&packed=false&cancelled=false` in ONE URL write.
+   */
+  toggleToFulfilPreset: () => void;
   setHealth: (next: OrderHealthValue | null) => void;
   /** Select a phase; selecting the active one clears it. */
   togglePhase: (next: OrderLifecyclePhaseValue) => void;
@@ -160,6 +170,34 @@ export function useOrderListFilters(): UseOrderListFiltersResult {
     [state, write],
   );
 
+  const togglePaymentStatus = useCallback(
+    (status: PaymentStatus): void => {
+      const next = state.paymentStatus.includes(status)
+        ? state.paymentStatus.filter((value) => value !== status)
+        : [...state.paymentStatus, status];
+      setFilter('paymentStatus', next.join(',') || null);
+    },
+    [state.paymentStatus, setFilter],
+  );
+
+  const toFulfilActive = isToFulfilPresetActive(state);
+  const toggleToFulfilPreset = useCallback((): void => {
+    captureDemoEvent('demo_orders_filtered', { filter: 'to_fulfil', value: String(!toFulfilActive) });
+    write((p) => {
+      if (toFulfilActive) {
+        p.delete('paymentStatus');
+        p.delete('packed');
+        p.delete('cancelled');
+        return;
+      }
+      p.set('paymentStatus', TO_FULFIL_PAYMENT_STATUSES.join(','));
+      p.set('packed', 'false');
+      p.set('cancelled', 'false');
+      // `cancelled=false` with `phase=cancelled` is a 400 on the server.
+      if (p.get('phase') === 'cancelled') p.delete('phase');
+    });
+  }, [toFulfilActive, write]);
+
   const setHealth = useCallback(
     (next: OrderHealthValue | null): void => {
       captureDemoEvent('demo_orders_filtered', { filter: 'health', value: next ?? 'all' });
@@ -178,6 +216,8 @@ export function useOrderListFilters(): UseOrderListFiltersResult {
       write((p) => {
         if (clearing) p.delete('phase');
         else p.set('phase', next);
+        // `cancelled=false` with `phase=cancelled` is a 400 on the server.
+        if (!clearing && next === 'cancelled') p.delete('cancelled');
       });
     },
     [state.phase, write],
@@ -286,6 +326,8 @@ export function useOrderListFilters(): UseOrderListFiltersResult {
     offset,
     setOffset,
     setFilter,
+    togglePaymentStatus,
+    toggleToFulfilPreset,
     toggle,
     setHealth,
     togglePhase,
