@@ -1,4 +1,4 @@
-import { DataTable, EntityLabel, StatusBadge } from '@openlinker/web';
+import { DataTable, EntityLabel, StatusBadge } from '@openlinker/ui';
 
 /**
  * Ported from the cockpit list-page reference at /dev/ui

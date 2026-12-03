@@ -5,7 +5,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogTitle,
-} from '@openlinker/web';
+} from '@openlinker/ui';
 
 const noop = () => {};
 

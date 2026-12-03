@@ -1,4 +1,4 @@
-import { Button, DataTable, PageLayout, StatusBadge, TimeDisplay } from '@openlinker/web';
+import { Button, DataTable, PageLayout, StatusBadge, TimeDisplay } from '@openlinker/ui';
 
 interface OrderRow {
   id: string;

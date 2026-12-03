@@ -1,10 +1,10 @@
 {
   "projectId": "9811a593-63ff-4c9d-95bc-e80fe2651c8d",
   "shape": "package",
-  "pkg": "@openlinker/web",
+  "pkg": "@openlinker/ui",
   "globalName": "OpenLinkerUI",
-  "srcDir": "src/shared/ui",
-  "cssEntry": "src/index.css",
+  "srcDir": "src/components",
+  "cssEntry": ".storybook/preview.css",
   "tsconfig": "tsconfig.json",
   "extraFonts": [
     "../../.design-sync/fonts.css"

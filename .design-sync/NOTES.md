@@ -8,23 +8,25 @@ Project: **OpenLinker UI** (`9811a593-63ff-4c9d-95bc-e80fe2651c8d`).
 - **Node 22 is mandatory.** The system default here is Node 25, whose built-in
   `localStorage` shadows happy-dom and breaks `apps/web` tests. Always
   `export PATH="$HOME/.nvm/versions/node/v22.22.1/bin:$PATH"` first.
-- **There is no library build, so a `.d.ts` tree must be generated.** `apps/web` is
-  an application (`"private": true`, no `main`/`module`/`exports`), so the first
-  build reported `[ZERO_MATCH] no component exports`. Fix, re-run on a fresh clone:
+- **The source is the `@openlinker/ui` package (#4436), not `apps/web`.** Since #4436 the
+  shared components live in `libs/ui`, and `config.json` points there: `pkg` is
+  `@openlinker/ui`, `srcDir` is `src/components`, and the entry is the package barrel
+  `libs/ui/src/index.ts` (the curated #611 catalog moved with it). The package has a real
+  build, so the old hand-generated `.d.ts` step is gone:
 
   ```sh
-  cd apps/web
-  npx tsc -p tsconfig.app.json --emitDeclarationOnly --declaration --noEmit false --outDir ./types
-  printf "export * from './types/shared/ui';\n" > index.d.ts
+  pnpm --filter @openlinker/ui build   # emits libs/ui/dist with .d.ts
   ```
 
-  `findTypesRoot` probes `types/` under the package root, and the entry is
-  `<pkgDir>/index.d.ts` — both artifacts are gitignored and regenerated.
-  **Issue #2299 removes the need for this** by extracting `@openlinker/ui` as a
-  real package; when it lands, drop this step and repoint `pkg`/`--entry`.
-- **Entry is the curated catalog barrel**, not a dist file:
-  `--entry ./apps/web/src/shared/ui/index.ts`. That barrel (#611) is the repo's own
-  declared public surface, so it is the correct scope by construction.
+  **Not yet verified against the converter**: the first sync after #4436 must confirm the
+  converter finds the types under `dist/` (it used to probe `types/`). If it reports
+  `[ZERO_MATCH]`, check its types-root option before anything else.
+- **`cssEntry` is `.storybook/preview.css`.** It imports the app's full stylesheet, the same
+  CSS the Storybook design book renders with. The package stylesheet alone is not enough
+  yet: input/select/textarea defaults still live in the app (see `libs/ui/DESIGN.md`).
+- **Stories are the design book; these previews feed claude.ai.** `libs/ui/src/components/*/*.stories.tsx`
+  started as copies of these previews. When a component's API changes, update both, or
+  replace this directory with the stories once the converter can read CSF.
 - **Fonts need a CSS entry, not bare `.woff2` paths.** Listing the 14 woff2 files in
   `extraFonts` copied them but emitted no `@font-face`, so `[FONT_DANGLING]` persisted
   and every design would have rendered in fallback while looking fine. Fix:
@@ -52,8 +54,8 @@ Project: **OpenLinker UI** (`9811a593-63ff-4c9d-95bc-e80fe2651c8d`).
 - Emitted `.d.ts` files **under-report** inherited native props (Input/Textarea/Select)
   and do not expand referenced interfaces (`KeyValueList.items` is typed
   `KeyValueItem[]` with the member shape unexported). Verify against
-  `apps/web/src/shared/ui/<name>.tsx`. This is a consequence of the missing library
-  build — more evidence for #2299.
+  `libs/ui/src/components/<name>/<name>.tsx`. This was a consequence of the missing library
+  build (#2299); recheck once the package build (#4436) emits real `.d.ts` files.
 - `Combobox` takes `ariaLabel`, not `aria-label`. Avoid `React.CSSProperties`
   annotations in previews. Use `defaultValue`, not `value`, for uncontrolled inputs.
 - `Textarea rows={6}` is not honoured in the harness (content clips).
@@ -61,7 +63,7 @@ Project: **OpenLinker UI** (`9811a593-63ff-4c9d-95bc-e80fe2651c8d`).
 ## Component-specific facts
 
 - `EmptyState`, `ErrorState` and `LoadingState` all live in ONE file,
-  `apps/web/src/shared/ui/feedback-state.tsx` — a name-based file search misses them.
+  `libs/ui/src/components/feedback-state/feedback-state.tsx` — a name-based file search misses them.
   They are also **not prop-symmetric**: `ErrorState` has no `liveRegion` (hard-codes
   `role="alert"`), and `ErrorState`/`LoadingState` default their `eyebrow`, so the real
   axis is overriding it.
@@ -81,22 +83,12 @@ Project: **OpenLinker UI** (`9811a593-63ff-4c9d-95bc-e80fe2651c8d`).
 - `[RENDER_THIN]` / floor cards on unauthored components are the deliberate baseline,
   not failures.
 
-## Blocked, not broken
+## Previously blocked, now authored
 
-- **`Dialog` and `Tooltip` ship as floor cards.** `shared/ui/index.ts` re-exports only
-  the bare Radix Root (lines 54, 58); every sub-part carrying the DS CSS
-  (`DialogContent/Title/Description/Footer`, `TooltipProvider/Trigger/Content`) is
-  absent from the barrel and therefore from the bundle global — verified: `DialogContent`
-  appears 0 times in `_ds_bundle.js` vs `TabsList` twice. `<Dialog open>` alone is a
-  context provider with no portal or surface, so there is no honest render.
-  **Real call sites deep-import them** (`import { Dialog, DialogContent, DialogFooter,
-  DialogTitle } from '../../../shared/ui/dialog'`), which contradicts the catalog's own
-  "anything not re-exported here is internal" contract. Resolving that belongs to
-  **#2299** (deep imports break under an `exports` map), not to a tooling run.
-  The authored previews are parked as
-  `.design-sync/previews/{Dialog,Tooltip}.tsx.blocked-on-barrel-export` — they are
-  written against the correct sub-part API and need only a rename + rebuild once the
-  barrel is widened.
+- **`Dialog` and `Tooltip` previews are live again.** They were parked because the old
+  `shared/ui` barrel exported only the bare Radix roots. The `@openlinker/ui` barrel exports
+  every sub-part (`DialogContent`, `TooltipContent`, ...), so the parked previews were
+  renamed back to `.tsx` and import from `@openlinker/ui`. Check their cards on the next sync.
 
 ## Repo defect found during this sync (not fixed here)
 
@@ -110,8 +102,8 @@ Project: **OpenLinker UI** (`9811a593-63ff-4c9d-95bc-e80fe2651c8d`).
 
 ## Re-sync risks — what can silently go stale
 
-- **The generated `.d.ts` tree is NOT committed.** A fresh clone must re-run the `tsc`
-  command above or the build reports `[ZERO_MATCH]` and imports zero components.
+- **`libs/ui/dist` is not committed.** A fresh clone must run
+  `pnpm --filter @openlinker/ui build` first or the converter finds no types.
 - **`.design-sync/fonts.css` is a snapshot** of the `@font-face` rules scraped from
   `index.css`. If font families, weights or the `public/fonts/` filenames change, it
   goes stale silently — the build still succeeds and designs quietly fall back.
@@ -120,7 +112,6 @@ Project: **OpenLinker UI** (`9811a593-63ff-4c9d-95bc-e80fe2651c8d`).
 - **Authored previews are pinned to today's component APIs.** A prop rename upstream
   makes a preview compile-fail, which silently drops that component to a floor card —
   check the build log for `! preview build failed: <Name>`.
-- **`Dialog`/`Tooltip` stay floor cards until #2299 or a barrel widening.**
 - `TabsList` / `TabsTrigger` / `TabsContent` have standalone manifest entries with no
   previews (they are composed inside `Tabs`). They may deserve
   `componentSrcMap: {…: null}` exclusion on a future sync — deliberately left alone here

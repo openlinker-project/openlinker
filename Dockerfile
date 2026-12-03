@@ -51,6 +51,7 @@ COPY libs/integrations/subiekt-nexo/package.json ./libs/integrations/subiekt-nex
 COPY libs/integrations/woocommerce/package.json ./libs/integrations/woocommerce/
 COPY apps/worker/package.json ./apps/worker/
 COPY apps/web/package.json ./apps/web/
+COPY libs/ui/package.json ./libs/ui/
 
 # Install dependencies
 # pnpm-lock.yaml ensures consistent dependency resolution
@@ -109,6 +110,7 @@ COPY libs/integrations/subiekt-nexo/package.json ./libs/integrations/subiekt-nex
 COPY libs/integrations/woocommerce/package.json ./libs/integrations/woocommerce/
 COPY apps/worker/package.json ./apps/worker/
 COPY apps/web/package.json ./apps/web/
+COPY libs/ui/package.json ./libs/ui/
 
 # Install production dependencies only
 # Skip prepare scripts to avoid husky installation in Docker

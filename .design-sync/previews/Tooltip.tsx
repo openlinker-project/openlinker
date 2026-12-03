@@ -1,4 +1,4 @@
-import { Button, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@openlinker/web';
+import { Button, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@openlinker/ui';
 
 export const OnAction = () => (
   <TooltipProvider>
