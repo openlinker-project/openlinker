@@ -488,6 +488,13 @@ const ALLOW_LIST = new Map([
     'apps/api/test/integration/order-health-summary.int-spec.ts',
     new Set(['OrderRecordRepositoryPort']),
   ],
+  // #4440 - the payment-state filter is a jsonb + `paymentMethod` SQL predicate
+  // only the repository reaches. Like the #2944 row, no rewire target: must
+  // NOT be swept when #722 lands.
+  [
+    'apps/api/test/integration/orders/order-payment-status-filter.int-spec.ts',
+    new Set(['OrderRecordRepositoryPort']),
+  ],
   // #2703/#2704 — asserts the real raw-SQL UPDATE and the `COALESCE ... NOT IN`
   // filter arm against Postgres, which only the repository reaches.
   [

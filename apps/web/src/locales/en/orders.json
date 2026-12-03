@@ -961,6 +961,7 @@
     "anyFulfilment": "Any fulfilment",
     "anyHold": "Any hold reason",
     "anyPacking": "Any packing",
+    "anyPayment": "Any payment",
     "anyPhase": "Any stage",
     "anySla": "Any",
     "anyStatus": "All orders",
@@ -1074,6 +1075,7 @@
       "packBench": "Pack bench",
       "packBenchValue": "To pack or packing",
       "packing": "Packing",
+      "payment": "Payment",
       "phase": "Stage",
       "return": "Return",
       "routing": "Routing",
@@ -1104,6 +1106,7 @@
       "fulfilment": "Fulfilment",
       "hold": "Hold reason",
       "packing": "Packing",
+      "payment": "Payment",
       "shipBy": "Ship-by",
       "source": "Source"
     },
@@ -1148,6 +1151,7 @@
     },
     "packedNo": "Not packed yet",
     "packedYes": "Packed",
+    "paidOrCod": "Paid or cash on delivery",
     "panelHint": "Filters apply as you change them and stay in the address bar.",
     "quick": {
       "aria": "Quick filters",

@@ -11,6 +11,7 @@ import {
   describeOrderFilterScope,
   isCountedFilter,
   parseOrderListFilterState,
+  parsePaymentStatusParam,
   toOrderQueryFilters,
   type OrderFilterChipContext,
 } from './order-filter-descriptors';
@@ -58,6 +59,8 @@ describe('ORDER_FILTER_DESCRIPTORS', () => {
         'packBench',
         'packed',
         'paymentNotSent',
+        // #4440 - the payment-state filter.
+        'paymentStatus',
         'phase',
         'routing',
         'search',
@@ -112,6 +115,7 @@ describe('ORDER_FILTER_DESCRIPTORS', () => {
       tag: 'tag=tag-vip',
       untagged: 'untagged=true',
       paymentNotSent: 'paymentNotSent=true',
+      paymentStatus: 'paymentStatus=paid,cod',
     };
     for (const key of NARROWING_ORDER_FILTER_KEYS) {
       const qs = qsByKey[key];
@@ -128,6 +132,27 @@ describe('parseOrderListFilterState', () => {
     expect(parse('packed=false').packed).toBe(false);
     expect(parse('packed=true').packed).toBe(true);
     expect(parse('').packed).toBeUndefined();
+  });
+
+  it('should read paymentStatus as a canonical list when the URL carries it', () => {
+    expect(parse('paymentStatus=cod,paid').paymentStatus).toEqual(['paid', 'cod']);
+    expect(parse('paymentStatus=awaiting').paymentStatus).toEqual(['awaiting']);
+    expect(parse('').paymentStatus).toBeUndefined();
+  });
+
+  it('should drop unknown payment states and go unfiltered when none is left', () => {
+    expect(parsePaymentStatusParam('paid,bogus,paid')).toEqual(['paid']);
+    expect(parsePaymentStatusParam('bogus')).toBeUndefined();
+    expect(parsePaymentStatusParam(',')).toBeUndefined();
+  });
+
+  it('should name paid-or-COD as one choice in the chip when both are set', () => {
+    const chip = ORDER_FILTER_DESCRIPTORS.paymentStatus.chip(parse('paymentStatus=paid,cod'), ctx);
+    expect(chip?.valueText).toBe(ctx.copy.listFilters.paidOrCod);
+    expect(toOrderQueryFilters(parse('paymentStatus=paid,cod'), { dueBefore: undefined, search: '' }).paymentStatus).toEqual([
+      'paid',
+      'cod',
+    ]);
   });
 
   it('should drop an unrecognised enum value when the bookmark is stale', () => {
