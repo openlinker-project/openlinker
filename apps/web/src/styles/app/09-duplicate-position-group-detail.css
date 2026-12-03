@@ -309,26 +309,6 @@
    starts in, whether or not a select checkbox occupies column 1. A plain
    flex row here forces select + title + badges to share one non-wrapping
    line, which overlaps at narrow (~375px) mobile widths. */
-.data-table__card-head {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  column-gap: 12px;
-  row-gap: 6px;
-  width: 100%;
-}
-
-.data-table__card-select {
-  grid-column: 1;
-  grid-row: 1;
-  padding-top: 2px;
-}
-
-.data-table__card-detail {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-subtle);
-}
 
 /* DataTableSkeleton — shimmer placeholder that mirrors .data-table shape. */
 
@@ -457,50 +437,6 @@
   }
 }
 
-.product-thumbnail {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control);
-  background: var(--bg-surface-muted);
-  overflow: hidden;
-  font-family: var(--font-mono);
-  color: var(--text-muted);
-  text-transform: uppercase;
-  line-height: 1;
-  user-select: none;
-}
-
-.product-thumbnail--sm {
-  width: 1.5rem;
-  height: 1.5rem;
-  font-size: 0.6875rem;
-}
-
-.product-thumbnail--md {
-  width: 2rem;
-  height: 2rem;
-  font-size: 0.8125rem;
-}
-
-.product-thumbnail--lg {
-  width: 3.25rem;
-  height: 3.25rem;
-  font-size: 1rem;
-}
-
-.product-thumbnail--dimmed {
-  opacity: 0.72;
-}
-
-.product-thumbnail__image--empty {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .variant-photo-source {
   display: inline-flex;
   flex-wrap: wrap;
@@ -581,13 +517,6 @@
   gap: 0.5rem;
 }
 
-.product-thumbnail img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
 .product-row {
   display: inline-flex;
   align-items: center;
@@ -658,33 +587,13 @@
   z-index: 30;
 }
 
-.dialog {
-  width: min(100%, 28rem);
-  gap: 1rem;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-surface);
-  padding: 1.25rem;
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-soft);
-}
-
 /* Only render the dialog when `open` is set. Without this, base `.dialog`
    styles override the native <dialog> user-agent `display: none` and the
    modal becomes visible on page load (see #160). */
-.dialog[open] {
-  display: grid;
-}
 
-.dialog__header,
-.dialog__actions,
 .toast__content {
   display: grid;
   gap: 0.75rem;
-}
-
-.dialog__title {
-  margin: 0;
-  color: var(--text-primary);
 }
 
 .dialog__body {
@@ -692,14 +601,6 @@
 }
 
 .dialog__body p {
-  margin: 0;
-}
-
-.dialog__actions {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.dialog__subtitle {
   margin: 0;
 }
 

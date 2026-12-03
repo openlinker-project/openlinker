@@ -495,43 +495,6 @@
 
 /* ── Side sheet (category editor) ────────────────────────────────── */
 
-.dialog__content.dialog__content--side {
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: auto;
-  transform: none;
-  width: min(34rem, calc(100 * var(--ui-vw)));
-  max-width: none;
-  max-height: none;
-  height: calc(100 * var(--ui-dvh));
-  padding: 0;
-  border: 0;
-  border-left: 1px solid var(--border-subtle);
-  border-radius: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  animation: side-sheet-in var(--duration-normal) var(--ease-out);
-}
-
-@keyframes side-sheet-in {
-  from {
-    opacity: 0;
-    transform: translateX(1.5rem);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dialog__content.dialog__content--side {
-    animation: none;
-  }
-}
-
 .side-sheet__header {
   display: flex;
   align-items: flex-start;

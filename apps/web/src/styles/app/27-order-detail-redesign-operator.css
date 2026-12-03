@@ -602,10 +602,6 @@
 /* Wider than the 520px dialog default — enough room for the config table's
  * 2-column Stock/Price fields without wrapping, and for real product names
  * to have space to truncate gracefully instead of overflowing at 520px. */
-.dialog__content--publish {
-  width: min(680px, calc(94 * var(--ui-vw)));
-  max-height: min(calc(90 * var(--ui-vh)), 800px);
-}
 
 /* Product/variant name truncation in the search picker — names spilled past
  * the dialog edge and pushed the SKU/EAN column off-canvas before this. */

@@ -817,9 +817,6 @@ button.followers-count:focus-visible {
 }
 /* Shipping tab: method row, ship-to box and pickup tile per the mockup (#4286) */
 /* Shipping tab on a wide screen: the shipment or label form on the left, ship-to on the right (#4286) */
-@media (min-width: 1600px) {
-  /* the shipment or label form is the main column; ship-to is the side column, like the Overview */
-}
 /* From 1600 px: tabs made of several independent cards flow into two balanced columns (#4286) */
 @media (min-width: 1600px) {
   /* Two columns only when there is more than one card; a single card takes the full width. */

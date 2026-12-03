@@ -281,6 +281,8 @@ export function RichTextEditor({
       extensions: buildRichTextExtensions(profile, placeholderText),
       content: safeValue,
       editable: !disabled,
+      // The base ProseMirror CSS ships layered in styles/vendor/prosemirror.css; the injected copy would be unlayered and win over the app.
+      injectCSS: false,
       onUpdate: ({ editor: instance }) => {
         const html = instance.getHTML();
 

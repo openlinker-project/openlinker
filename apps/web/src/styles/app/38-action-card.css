@@ -215,51 +215,9 @@
    and `idle` stay plain ink, and every tinted state carries a second
    non-colour signal (a tick, a live dot, or the state word itself). */
 
-.document-glyph {
-  flex: none;
-  color: inherit;
-}
-
-.document-headline {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.document-headline__main {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: 1.0625rem;
-  font-weight: 600;
-  letter-spacing: var(--tracking-tight);
-  color: var(--text-primary);
-}
-
 .document-headline__main .document-glyph {
   width: 20px;
   height: 20px;
-}
-
-.document-headline__word {
-  min-width: 0;
-}
-
-.document-headline__sep {
-  color: var(--text-muted);
-  font-weight: 400;
-}
-
-.document-headline__main--idle {
-  color: var(--text-muted);
-}
-
-.document-headline__main--warning {
-  color: var(--status-warning-fg);
-}
-
-.document-headline__main--error {
-  color: var(--status-error-fg);
 }
 
 /* A finished or in-flight document is not an exception, so its glyph recedes
@@ -269,70 +227,12 @@
   color: var(--text-muted);
 }
 
-.document-headline__tick {
-  flex: none;
-  color: var(--status-success);
-}
-
-.document-headline__live {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--status-info);
-  animation: document-headline-pulse 1.6s var(--ease-out) infinite;
-}
-
-@keyframes document-headline-pulse {
-  0% {
-    opacity: 0.95;
-  }
-  70% {
-    opacity: 0.45;
-  }
-  100% {
-    opacity: 0.95;
-  }
-}
-
 /* The dot's tint already says "in flight"; the animation is decorative. */
-@media (prefers-reduced-motion: reduce) {
-  .document-headline__live {
-    animation: none;
-  }
-}
-
-.document-headline__sub {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  overflow-wrap: anywhere;
-}
 
 /* ── Document lifecycle trail (#2536) ──────────────────────────────────
    One step per persisted stage of an invoice. State is carried by the
    marker's SHAPE as well as its tint, and each step announces its state in
    words, so the trail survives without colour. */
-
-.document-lifecycle {
-  display: flex;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.document-lifecycle__step {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding-top: 20px;
-  text-align: center;
-}
 
 /* Review fix (#2536 regression): the connector used to run from THIS column's
    own left edge to its own center (`left:0; right:50%`) — it never reached
@@ -342,24 +242,6 @@
    with equal `flex:1` columns, half of THIS column's width plus half of the
    PREVIOUS column's width is exactly one full inter-marker span, so the line
    now runs center-to-center regardless of how long either label is. */
-.document-lifecycle__step::before {
-  content: '';
-  position: absolute;
-  z-index: 0;
-  top: 6px;
-  left: -50%;
-  width: 100%;
-  height: 2px;
-  background: var(--border-subtle);
-}
-
-.document-lifecycle__step:first-child::before {
-  content: none;
-}
-
-.document-lifecycle__step--done::before {
-  background: var(--status-success-border);
-}
 
 /* `left: 50%; transform: translateX(-50%)` centers regardless of the
    marker's own width — the previous `calc(50% - 6px)` silently assumed a
@@ -368,74 +250,8 @@
    the "object in circle not centered" finding — a checkmark/cross SVG's
    reported intrinsic size does not always agree with a grid track's sizing
    pass, but always agrees with flex's content-box centering. */
-.document-lifecycle__marker {
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 2px solid var(--border-strong);
-  background: var(--bg-surface);
-  color: var(--text-inverse);
-}
-
-.document-lifecycle__step--done .document-lifecycle__marker {
-  border-color: var(--status-success);
-  background: var(--status-success);
-}
-
-.document-lifecycle__step--error .document-lifecycle__marker {
-  border-color: var(--status-error);
-  background: var(--status-error);
-}
-
-.document-lifecycle__step--active .document-lifecycle__marker {
-  border-color: var(--status-info);
-  animation: document-lifecycle-pulse 1.6s var(--ease-out) infinite;
-}
-
-@keyframes document-lifecycle-pulse {
-  0% {
-    opacity: 1;
-  }
-  70% {
-    opacity: 0.45;
-  }
-  100% {
-    opacity: 1;
-  }
-}
 
 /* The marker's shape and the announced state word both survive without it. */
-@media (prefers-reduced-motion: reduce) {
-  .document-lifecycle__step--active .document-lifecycle__marker {
-    animation: none;
-  }
-}
-
-.document-lifecycle__label {
-  text-align: center;
-  font-size: 0.75rem;
-  font-weight: 500;
-}
-
-.document-lifecycle__step--todo .document-lifecycle__label {
-  color: var(--text-muted);
-}
-
-.document-lifecycle__time {
-  text-align: center;
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  color: var(--text-muted);
-}
 
 /* Pack bench (#2413, W3b-1) -------------------------------------------------
  *

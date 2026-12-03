@@ -906,9 +906,6 @@ textarea.auto-in { resize: vertical; font-family: var(--font-sans); }
 .auto-scope .auto-select { width: auto; }
 
 /* An operator-set value reads differently from an inherited one. */
-.form-field__source[data-source='setting'] {
-  color: var(--status-info-fg);
-}
 
 .field-changed {
   display: inline-flex;

@@ -465,7 +465,6 @@
 }
 
 .cost-worklist__num {
-  text-align: right;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -568,56 +567,15 @@
  * floating panel it opens. OptionList: a pick-one list for that panel.
  * SegmentedSwitch: a horizontal pick-one switch with a springing thumb.
  * Composed by features/language and features/appearance. */
-.peek-button {
-  --switch-hue: var(--accent-primary);
-  --switch-tint: color-mix(in oklab, var(--switch-hue) 13%, var(--bg-surface));
-  --switch-edge: color-mix(in oklab, var(--switch-hue) 55%, var(--border-subtle));
-  position: relative;
-  isolation: isolate;
-  display: inline-flex;
-  /* Never squeezed by a flex row (the sidebar header): the name needs room. */
-  flex: none;
-}
 
 /* The hover pill: a copy of the trigger laid over it, right edges aligned,
  * that widens leftwards while the name unrolls to the right of the flag (the
  * connection chip's reveal, Source column on /products). Out of flow, so the
  * row around the switch never reflows, and growing leftwards keeps it inside
  * the sidebar's clipped right edge and the login page's corner. */
-.peek-button__peek {
-  position: absolute;
-  z-index: 2;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  /* Its own width, not the trigger's: a positioned box otherwise shrinks to
-     its container and squeezes the flag and name. */
-  width: max-content;
-  display: inline-flex;
-  align-items: center;
-  padding: 5px 8px 5px 6px;
-  border: 1px solid var(--switch-edge);
-  border-radius: var(--radius-pill);
-  background: var(--switch-tint);
-  box-shadow: 0 4px 12px -6px color-mix(in oklab, var(--switch-hue) 45%, transparent);
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 600;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--duration-fast) var(--ease-out) 80ms;
-}
-
-.peek-button__peek > * {
-  flex: none;
-}
 
 /* `reveal="end"`: left edges aligned, so the pill widens rightwards and leaves
  * a neighbour on the left (the login top bar's theme switch) uncovered. */
-.peek-button--reveal-end .peek-button__peek {
-  right: auto;
-  left: 0;
-}
 
 /* The login top bar's language switch unrolls rightwards so it leaves the
  * theme switch beside it uncovered; on a narrower desktop screen the bar's
@@ -629,410 +587,41 @@
   }
 }
 
-.peek-button__peek .peek-button__chevron {
-  margin-left: 6px;
-  transform: rotate(var(--peek-chevron, 0deg));
-}
-
-.peek-button__reveal {
-  display: grid;
-  grid-template-columns: 0fr;
-  transition: grid-template-columns var(--duration-fast) var(--ease-standard);
-}
-
-.peek-button__reveal-clip {
-  min-width: 0;
-  overflow: hidden;
-}
-
-.peek-button__reveal-name {
-  display: block;
-  padding-left: 7px;
-  white-space: nowrap;
-  opacity: 0;
-  transform: translateX(-6px);
-  transition:
-    opacity var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
-}
-
 /* Opening is slower and eased out so the name reads as unrolling; closing (the
  * base rules) is quicker. Not while the list is open: the list names it already. */
-.peek-button:not(.is-open):has(.peek-button__trigger:is(:hover, :focus-visible))
-  .peek-button__peek {
-  opacity: 1;
-  transition: opacity 80ms var(--ease-out);
-}
-
-.peek-button:not(.is-open):has(.peek-button__trigger:is(:hover, :focus-visible))
-  .peek-button__reveal {
-  grid-template-columns: 1fr;
-  transition: grid-template-columns var(--duration-slow) var(--ease-out);
-}
-
-.peek-button:not(.is-open):has(.peek-button__trigger:is(:hover, :focus-visible))
-  .peek-button__reveal-name {
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity var(--duration-normal) var(--ease-out) 60ms,
-    transform var(--duration-slow) var(--ease-out) 40ms;
-}
-
-@media (hover: none) {
-  /* A tap opens the list straight away; a sticky hover state would leave the
-     name showing after the list closes. */
-  .peek-button__peek {
-    display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .peek-button__peek,
-  .peek-button__reveal,
-  .peek-button__reveal-name {
-    transition: none !important;
-  }
-}
-
-.peek-button__trigger {
-  font: inherit;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 8px 5px 6px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border-default);
-  background: var(--bg-surface);
-  color: var(--text-primary);
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 600;
-  box-shadow: var(--shadow-xs);
-}
-
-.peek-button__trigger:hover,
-.peek-button__trigger[aria-expanded='true'] {
-  border-color: var(--accent-primary);
-}
-
-.peek-button__trigger:focus-visible,
-.peek-button__trigger[aria-expanded='true'] {
-  outline: none;
-  box-shadow: var(--shadow-focus);
-}
-
-.peek-button__icon {
-  display: inline-grid;
-  place-items: center;
-  perspective: 120px;
-  width: 22px;
-  height: 15px;
-}
-
-.peek-button__icon-face {
-  display: block;
-}
-
-.peek-button__chevron {
-  width: 10px;
-  height: 10px;
-  color: var(--text-muted);
-}
-
-.language-flag {
-  display: block;
-  width: 22px;
-  height: 15px;
-  border-radius: var(--radius-inner);
-  box-shadow: 0 0 0 1px var(--border-default);
-  overflow: hidden;
-}
-
-.motion-popover {
-  /* In a portal on <body>, placed by the component next to its trigger and
-     centred on it (Motion adds the -50% translate), so a parent's
-     overflow: hidden cannot clip it. */
-  position: fixed;
-  width: 200px;
-  z-index: 40;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-surface);
-  padding: 6px;
-  box-shadow: var(--shadow-overlay);
-  transform-origin: 50% 100%;
-}
-
-.motion-popover--down {
-  transform-origin: 50% 0;
-}
-
-.motion-popover__head {
-  padding: 6px 8px 8px;
-  font-size: 11.5px;
-  color: var(--text-muted);
-  font-weight: 500;
-}
-
-.option-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 2px;
-  outline: none;
-}
-
-.option-list__option {
-  position: relative;
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: center;
-  height: 44px;
-  padding: 0 8px;
-  border-radius: var(--radius-control);
-  cursor: pointer;
-  font-size: 13px;
-  color: var(--text-primary);
-}
-
-.option-list__icon {
-  display: grid;
-  place-items: center;
-}
-
-.option-list__option.is-focus {
-  background: var(--bg-surface-muted);
-}
 
 /* Positioned behind the row's content and outside the grid flow, so the
    flag and name sit in the same place on every row. */
-.option-list__selected {
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius-control);
-  background: var(--accent-primary-soft);
-  box-shadow: inset 0 0 0 1.5px var(--accent-primary);
-  pointer-events: none;
-}
-
-.option-list__option > :not(.option-list__selected) {
-  position: relative;
-  z-index: 1;
-}
-
-.option-list__option[aria-selected='true'] .option-list__name {
-  font-weight: 600;
-}
-
-.option-list__name {
-  display: grid;
-  line-height: 1.25;
-}
-
-.option-list__name small {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  color: var(--text-muted);
-}
 
 /* SegmentedSwitch: icons in a track, a raised thumb springing to the chosen
  * one (motion layoutId). The names sit in a row under the icons, one under
  * each, so they never crowd the options. */
-.segmented-switch__track {
-  position: relative;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control);
-  background: var(--bg-surface-muted);
-}
-
-.segmented-switch__option,
-.segmented-switch__option:hover,
-.segmented-switch__option:active {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: auto;
-  height: 34px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: color var(--duration-normal) var(--ease-out);
-}
-
-.segmented-switch__option:hover {
-  color: var(--text-primary);
-}
-
-.segmented-switch__option:focus-visible {
-  outline: none;
-  box-shadow: var(--shadow-focus);
-}
-
-.segmented-switch__thumb {
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius-control);
-  background: var(--bg-surface);
-  box-shadow:
-    0 1px 2px rgb(15 18 26 / 0.08),
-    0 0 0 1px var(--border-default);
-}
 
 /* `slideThumb`: one thumb moved by option index with a CSS transition, so it
  * needs no measuring (see the prop). Same box as the option it sits behind:
  * track padding 3px, gap 2px between the --seg-count columns. */
-.segmented-switch__thumb--slide {
-  inset: auto;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  width: calc((100% - 6px - (var(--seg-count) - 1) * 2px) / var(--seg-count));
-  transform: translateX(calc(var(--seg-index) * (100% + 2px)));
-  transition: transform 340ms cubic-bezier(0.34, 1.35, 0.64, 1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .segmented-switch__thumb--slide {
-    transition: none;
-  }
-}
 
 /* The unchosen icons sit a little smaller; `scale` (not `transform`) so it
  * does not fight the press animation Motion runs on the transform. */
-.segmented-switch__icon {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  scale: 0.86;
-  transition: scale var(--duration-normal) var(--ease-out);
-}
-
-.segmented-switch__option[aria-checked='true'] .segmented-switch__icon {
-  scale: 1;
-  color: var(--accent-primary);
-}
-
-.segmented-switch__icon svg {
-  width: 16px;
-  height: 16px;
-}
-
-.segmented-switch__caption {
-  overflow: hidden;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 22px;
-  /* --text-muted was 4.4:1 on the dark menu, under the 4.5:1 AA floor for
-     11px text (WCAG 1.4.3); the chosen name steps up to --text-primary. */
-  color: var(--text-secondary);
-}
 
 /* Same columns as the track (3px padding + 1px border), so each name sits
  * under its own icon. */
-.segmented-switch__names {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 2px;
-  padding: 4px 4px 0;
-}
-
-.segmented-switch__name {
-  overflow: hidden;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transition: color var(--duration-normal) var(--ease-out);
-}
-
-.segmented-switch__name[data-state='active'] {
-  color: var(--text-primary);
-}
-
-.segmented-switch__name[data-state='pointed'] {
-  color: var(--text-primary);
-}
 
 /* `size="sm"`: the compact variant for a crowded popover. Same track padding
  * and gap as the default, so the sliding thumb's arithmetic still holds. */
-.segmented-switch--sm .segmented-switch__option,
-.segmented-switch--sm .segmented-switch__option:hover,
-.segmented-switch--sm .segmented-switch__option:active {
-  height: var(--control-h-xs);
-  border-radius: var(--radius-inner);
-}
-
-.segmented-switch--sm .segmented-switch__track {
-  border-radius: var(--radius-control);
-}
-
-.segmented-switch--sm .segmented-switch__thumb {
-  border-radius: var(--radius-inner);
-}
-
-.segmented-switch--sm .segmented-switch__icon svg {
-  width: 14px;
-  height: 14px;
-}
-
-.segmented-switch--sm .segmented-switch__caption {
-  font-size: 10.5px;
-  line-height: 18px;
-}
-
-.segmented-switch--sm .segmented-switch__names {
-  padding-top: 2px;
-}
 
 /* A long name may use the gap beside it rather than be cut: in a narrow menu
    the Polish "Największy" is a few px wider than its column, and its
    neighbour ("Duży") leaves the room. Centred, so it spills evenly. */
-.segmented-switch--sm .segmented-switch__name {
-  overflow: visible;
-  text-overflow: clip;
-}
 
 /* PeekButton `touchSize`: the global 44px button floor turned the pill into a
  * lumpy near-circle with a tiny icon. A proper 40px capsule with a larger icon
  * instead; a 2px invisible ring brings the tap target to 44px. */
 @media (hover: none) and (pointer: coarse) {
-  .peek-button--touch .peek-button__trigger {
-    position: relative;
-    min-width: 0;
-    min-height: 0;
-    height: 40px;
-    gap: 8px;
-    padding: 0 12px 0 11px;
-  }
 
-  .peek-button--touch .peek-button__trigger::after {
-    content: '';
-    position: absolute;
-    inset: -2px;
-  }
-
-  .peek-button--touch .peek-button__icon,
   .peek-button--touch .language-flag {
     width: 26px;
     height: 18px;
-  }
-
-  .peek-button--touch .peek-button__chevron {
-    width: 11px;
-    height: 11px;
   }
 }
 

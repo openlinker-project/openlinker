@@ -235,9 +235,6 @@
 
 /* A value the operator deliberately pushed past our advice must not read as
    an ordinary setting when the page is reopened. */
-.form-field__source[data-above-recommended='true'] {
-  color: var(--status-warning-fg);
-}
 
 /* The acknowledgement sits inside its warning, so it inherits the alert's
    ground rather than drawing a second box on top of it. */

@@ -18,7 +18,8 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const IMPORT = /^@import\s+(?:url\()?['"]([^'"]+)['"]\)?\s*;[ \t]*\r?\n?/gm;
+// `layer(name)` is kept: the import becomes an `@layer name { ... }` block, as the browser sees it.
+const IMPORT = /^@import\s+(?:url\()?['"]([^'"]+)['"]\)?(?:\s+layer\(([\w.-]+)\))?\s*;[ \t]*\r?\n?/gm;
 
 export const APP_STYLESHEET_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', 'index.css');
 
@@ -26,9 +27,10 @@ function inline(file: string, seen: Set<string>): string {
   if (seen.has(file)) throw new Error(`stylesheet import cycle at ${file}`);
   seen.add(file);
   const css = readFileSync(file, 'utf8');
-  return css.replace(IMPORT, (_line, spec: string) => {
+  return css.replace(IMPORT, (_line, spec: string, layer: string | undefined) => {
     const target = spec.startsWith('.') ? resolve(dirname(file), spec) : createRequire(file).resolve(spec);
-    return inline(target, new Set(seen));
+    const body = inline(target, new Set(seen));
+    return layer ? `@layer ${layer} {\n${body}\n}\n` : body;
   });
 }
 

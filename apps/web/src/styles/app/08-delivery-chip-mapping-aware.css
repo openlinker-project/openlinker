@@ -192,124 +192,22 @@ a.delivery-rider-banner__button:focus-visible {
   margin-top: var(--space-1);
 }
 
-.state-card {
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-surface);
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-soft);
-}
-
-.state-card__header {
-  gap: 0.4rem;
-}
-
-.state-card__message {
-  margin: 0;
-  color: var(--text-secondary);
-}
-
-.state-card--error {
-  border-color: var(--status-error-border);
-  background: var(--status-error-soft);
-}
-
 /* `AccessDeniedState` (#3096): neutral, not error-tinted - a 403 is a fact
    about the session's role, not a fault, and it offers no Retry. */
-.state-card--denied {
-  border-color: var(--border-default);
-  background: var(--bg-surface-muted);
-}
 
 /* ── DetailSection (`shared/ui/detail-section.tsx`, #3096) ─────────────────
    The card a detail page is built from: the mockups' `.detail-section` box
    model, transcribed. Spacing between cards belongs to the parent stack's
    `gap`, so the card itself carries no outer margin. */
-.detail-card {
-  min-width: 0;
-  padding: 1.25rem var(--space-5);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-surface);
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-xs);
-}
-
-.detail-card--hero {
-  padding: 1.375rem var(--space-5);
-}
-
-.detail-card--actions {
-  padding: 1.125rem var(--space-5);
-}
-
-.detail-card__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
-}
-
-.detail-card__title {
-  margin: 0;
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 1.4;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.detail-card__aside {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
 
 /* A narrow phone keeps the card but takes the mockup's mobile inset (16 x
    20 px) rather than its desktop 20 x 24: with the app's 16 px page gutter the
    wider inset leaves a 310 px measure on a 390 px screen, which the two-column
    facts grid needs more than the card needs air. */
-@media (max-width: 479.98px) {
-  .detail-card,
-  .detail-card--hero,
-  .detail-card--actions {
-    padding: var(--space-4) 1.25rem;
-  }
-}
 
 /* `Alert density="compact"` (#3096): the mockups' `.hold-banner` - an 8 px
    radius, a 13 x 15 px inset, no inset rule, and a 14 px title in the tone's
    own foreground colour. */
-.alert--compact {
-  gap: var(--space-3);
-  padding: 0.8125rem 0.9375rem;
-  border-radius: var(--radius-control);
-  box-shadow: none;
-}
-
-.alert--compact .alert__content {
-  gap: 0.1875rem;
-}
-
-.alert--compact .alert__title {
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.alert--compact .alert__description {
-  font-size: 0.8125rem;
-}
-
-.alert--compact.alert--warning .alert__title {
-  color: var(--status-warning-fg);
-}
-
-.alert--compact.alert--error .alert__title {
-  color: var(--status-error-fg);
-}
-
-.alert--compact.alert--info .alert__title {
-  color: var(--status-info-fg);
-}
 
 .definition-list {
   margin: 0;
@@ -337,7 +235,6 @@ a.delivery-rider-banner__button:focus-visible {
   color: var(--text-primary);
 }
 
-.mono-text,
 .mono {
   font-family: var(--font-mono);
   letter-spacing: -0.01em;
@@ -409,41 +306,6 @@ a.delivery-rider-banner__button:focus-visible {
  * tone-specific overrides. Wrap in `.table-shell` for the bordered
  * surface look.
  */
-.data-table {
-  width: auto;
-  min-width: 100%;
-  border-collapse: collapse;
-  font-size: 0.8125rem;
-}
-
-.data-table__container {
-  overflow-x: auto;
-  /* Containing block for absolutely-positioned descendants, so this container's
-     `overflow-x` actually CLIPS them (#2388).
-
-     An element with `overflow` only clips a descendant for which it is in the
-     containing-block chain, and a `position: static` box never is. `.sr-only`
-     is `position: absolute`, so every screen-reader label inside a row sat at
-     its static x — INSIDE the wide table — and escaped this clip entirely,
-     extending the document's own scroll area.
-
-     Measured on `/orders` at 768 px: `documentElement.scrollWidth` 947 vs
-     `clientWidth` 768, and the page really scrolled ~180 px sideways onto empty
-     space, against the style guide's "no horizontal scrolling at any
-     breakpoint". With this line the page reports 768/768 while the container
-     keeps scrolling its own columns (1151/718) — which is the one overflow the
-     guide does allow. */
-  position: relative;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-surface);
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-xs);
-}
-
-.data-table__container:focus-visible {
-  outline: none;
-  box-shadow: var(--shadow-focus);
-}
 
 /* Footer rail (bulk actions): a popover-style bar fixed to the viewport and
    positioned by JS (see data-table.tsx) — anchored to the viewport bottom,
@@ -452,16 +314,6 @@ a.delivery-rider-banner__button:focus-visible {
    box. Fixed (not sticky) because an ancestor's overflow would capture sticky.
    top/left/width are set imperatively; the inner bar keeps its floating-card
    look and drops its own positioning. */
-.data-table__footer-rail {
-  position: fixed;
-  z-index: 30;
-  /* The rail box spans the full table width and stays in the layout even when
-     the bar self-hides (count 0), so it must NOT catch pointer events itself —
-     otherwise an invisible fixed strip near the viewport bottom would swallow
-     clicks on the rows/pagination beneath it. Only the visible inner bar is a
-     click target. */
-  pointer-events: none;
-}
 .data-table__footer-rail .bulk-action-bar {
   position: static;
   margin: 0;
@@ -474,50 +326,8 @@ a.delivery-rider-banner__button:focus-visible {
 }
 
 /* Virtualized mode: the inner scroller owns both axes. */
-.data-table__container--virtual {
-  overflow: visible;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  border-radius: 0;
-}
-
-.data-table__virtual-scroller {
-  overflow: auto;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-surface);
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-xs);
-  contain: layout paint;
-}
-
-.data-table__virtual-scroller:focus-visible {
-  outline: none;
-  box-shadow: var(--shadow-focus);
-}
-
-.data-table .data-table__cell--right {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.data-table__empty-cell {
-  padding: var(--space-5) var(--space-3);
-  color: var(--text-muted);
-}
-
-.data-table__stack {
-  display: grid;
-  gap: 2px;
-}
 
 /* ── Data table radio cell (#2159) ── */
-.data-table__radio {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  cursor: pointer;
-}
 
 /* ── Row action button groups (#3066) — the `table-actions` class name was
    already used on `users-page.tsx` / `invoices-list-page.tsx` /
@@ -567,42 +377,6 @@ a.delivery-rider-banner__button:focus-visible {
   cursor: pointer;
 }
 
-.data-table__action {
-  color: var(--accent-primary);
-  font-weight: 500;
-}
-.data-table__action:hover {
-  color: var(--accent-primary-hover);
-}
-
-.data-table th,
-.data-table td {
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--border-subtle);
-  text-align: left;
-  vertical-align: middle;
-  font-size: 0.8125rem;
-  line-height: 1.4;
-}
-
-.data-table thead th {
-  padding-top: var(--space-3);
-  padding-bottom: var(--space-3);
-  border-top: 0;
-  border-bottom: 1px solid var(--border-subtle);
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 500;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  background: var(--bg-shell);
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  user-select: none;
-}
-
 .data-table tbody td {
   color: var(--text-primary);
 }
@@ -618,80 +392,12 @@ a.delivery-rider-banner__button:focus-visible {
    the row hover/expanded tints (which are transparent bg-shell mixes over the
    surface) with their opaque equivalents. The boundary itself stays inert
    until content is actually hidden beneath it — see --sticky-scrolled. */
-.data-table__sticky-col {
-  position: sticky;
-  z-index: 2;
-  background: var(--bg-surface);
-}
-.data-table thead th.data-table__sticky-col {
-  /* Corner cells are sticky on both axes; keep them above the frozen body
-     column (2) and the plain sticky header (1). */
-  z-index: 3;
-  background: var(--bg-shell);
-}
-.data-table__row--linked:hover .data-table__sticky-col,
-.data-table__row--expandable:hover .data-table__sticky-col,
-.data-table__row--activatable:hover .data-table__sticky-col {
-  background: color-mix(in oklab, var(--bg-shell) 60%, var(--bg-surface));
-}
-.data-table__row--expanded .data-table__sticky-col {
-  background: color-mix(in oklab, var(--bg-shell) 45%, var(--bg-surface));
-}
 
 /* Boundary divider: no edge at rest (the frozen columns read as ordinary
    columns), escalating to a soft signal-orange edge + a shadow cast rightward
    only once the row is scrolled and content is actually hidden beneath it. */
-.data-table__sticky-col--last {
-  box-shadow: none;
-}
-.data-table--sticky-scrolled .data-table__sticky-col--last {
-  box-shadow:
-    inset -1px 0 0 color-mix(in oklab, var(--accent-primary) 42%, transparent),
-    6px 0 12px -6px color-mix(in oklab, var(--accent-primary) 22%, transparent);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .data-table__sticky-col--last {
-    transition: box-shadow var(--duration-normal) var(--ease-out);
-  }
-}
 /* Trailing pinned columns (#4026) mirror the leading boundary: no edge at rest,
    a soft edge + leftward shadow while content scrolls beneath them. */
-.data-table--sticky-right-hidden .data-table__sticky-col--first-right {
-  box-shadow:
-    inset 1px 0 0 color-mix(in oklab, var(--accent-primary) 42%, transparent),
-    -6px 0 12px -6px color-mix(in oklab, var(--accent-primary) 22%, transparent);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .data-table__sticky-col--first-right {
-    transition: box-shadow var(--duration-normal) var(--ease-out);
-  }
-}
-
-.data-table__row--linked {
-  cursor: pointer;
-  transition: background var(--duration-fast) var(--ease-out);
-}
-
-.data-table__row--linked:hover {
-  background: color-mix(in oklab, var(--bg-shell) 60%, transparent);
-}
-
-.data-table__row--linked:hover .data-table__row-link {
-  color: var(--accent-primary);
-}
-
-.data-table__row-link {
-  color: var(--text-primary);
-  text-decoration: none;
-  font-weight: 500;
-  transition: color var(--duration-fast) var(--ease-out);
-}
-
-.data-table__row-link:focus-visible {
-  outline: none;
-  box-shadow: var(--shadow-focus);
-  border-radius: var(--radius-inner);
-}
 
 /* `rowLinkDisplay="block"`. The default row link stays plain `inline`, which is
    correct while it wraps plain text: its line box matches the row's height, so
@@ -701,243 +407,16 @@ a.delivery-rider-banner__button:focus-visible {
    middle instead of around it (#2023). An atomic inline-level box makes the ring
    one correctly-sized fragment. Opt-in per table so no existing consumer's ring
    moves. */
-.data-table__row-link--block {
-  display: inline-flex;
-  width: 100%;
-}
-
-.data-table__header--sortable {
-  cursor: pointer;
-}
-
-.data-table__header-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: transparent;
-  border: none;
-  /* The global button style adds a shadow; a header label is not a raised control. */
-  box-shadow: none;
-  height: auto;
-  padding: 0;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  cursor: pointer;
-}
-
-.data-table__header-button:hover {
-  color: var(--text-primary);
-}
-
-.data-table__header-button:focus-visible {
-  outline: none;
-  box-shadow: var(--shadow-focus);
-  border-radius: var(--radius-inner);
-}
-
-.data-table__cell--hide-below-480,
-.data-table__cell--hide-below-768,
-.data-table__cell--hide-below-1024,
-.data-table__cell--hide-below-1280 {
-  /* Visibility toggled below */
-}
-
-@media (max-width: 479.98px) {
-  .data-table__cell--hide-below-480 {
-    display: none;
-  }
-}
-
-@media (max-width: 767.98px) {
-  .data-table__cell--hide-below-768 {
-    display: none;
-  }
-}
-
-@media (max-width: 1023.98px) {
-  .data-table__cell--hide-below-1024 {
-    display: none;
-  }
-}
 
 /* For a secondary column on a wide table: between 1024 and 1280 the sidebar
    leaves ~720-980px of content, too little for seven columns (#4016). */
-@media (max-width: 1279.98px) {
-  .data-table__cell--hide-below-1280 {
-    display: none;
-  }
-}
 
 /* Mobile card view. The table is still rendered for desktop fallback /
    screen-reader parity; the cards take over below 768 px. */
 
-.data-table__cards {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.data-table__card {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-surface);
-  background: var(--bg-surface);
-}
-
-.data-table__card--linked {
-  cursor: pointer;
-}
-
-.data-table__card--linked:hover {
-  background: var(--bg-surface-muted);
-}
-
-.data-table__card-main {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  grid-column: 2;
-  grid-row: 1;
-}
-
-.data-table__card-main--link {
-  color: inherit;
-  text-decoration: none;
-}
-
-.data-table__card-main--link:focus-visible {
-  outline: 2px solid var(--accent-focus);
-  outline-offset: 2px;
-  border-radius: var(--radius-inner);
-}
-
-.data-table__card-title {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--text-primary);
-  word-break: break-word;
-}
-
-.data-table__card-subtitle {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.data-table__card-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-width: 0;
-  font-size: 12px;
-  color: var(--text-secondary);
-  grid-column: 2;
-  grid-row: 2;
-}
-
 /* Shared badge-row slot content (products cockpit + orders cockpit mobile
    cards) had no gap at all - badges/pills ran edge-to-edge with no
    breathing room (#1720 review). */
-.data-table__badge-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.data-table__cards-empty {
-  padding: 24px 14px;
-  text-align: center;
-  color: var(--text-muted);
-  border: 1px dashed var(--border-default);
-  border-radius: var(--radius-surface);
-}
 
 /* ── Expandable rows (#1620) ─────────────────────────────────────────── */
-
-.data-table__expand-cell {
-  width: 2.25rem;
-  padding-left: var(--space-2) !important;
-  padding-right: 0 !important;
-  text-align: center;
-}
-
-.data-table__expand-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.5rem;
-  height: var(--control-h-xs);
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-inner);
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: color var(--duration-fast) var(--ease-out),
-    background var(--duration-fast) var(--ease-out);
-}
-
-.data-table__expand-toggle:hover {
-  color: var(--text-primary);
-  background: color-mix(in oklab, var(--bg-shell) 70%, transparent);
-}
-
-.data-table__expand-toggle:focus-visible {
-  outline: none;
-  box-shadow: var(--shadow-focus);
-}
-
-.data-table__expand-icon {
-  font-size: 0.75rem;
-  line-height: 1;
-}
-
-.data-table__row--expandable,
-.data-table__row--activatable {
-  cursor: pointer;
-  transition: background var(--duration-fast) var(--ease-out);
-}
-
-.data-table__row--expandable:hover,
-.data-table__row--activatable:hover {
-  background: color-mix(in oklab, var(--bg-shell) 60%, transparent);
-}
-
-.data-table__row--expanded {
-  background: color-mix(in oklab, var(--bg-shell) 45%, transparent);
-}
-
-.data-table__detail-row > .data-table__detail-cell {
-  padding: 0;
-  background: var(--bg-shell);
-  border-top: 0;
-}
-
-.data-table__detail {
-  /* Pin the expanded drawer to the viewport, not the (often wider,
-     horizontally-scrolled) table: it sticks to the left edge of the scroll
-     container and takes the container's visible width (--dt-visible-width,
-     published from JS). So the detail stays fully readable and never slides
-     under the frozen columns, however far the row columns are scrolled.
-     Applies to every expandable table, not just frozen-column ones: when a
-     table has no horizontal overflow (no `stickyLeftColumns`), `sticky; left:0`
-     resolves to the same position as static and `--dt-visible-width` equals the
-     table width, so the drawer renders identically to before — a safe no-op. */
-  position: sticky;
-  left: 0;
-  width: var(--dt-visible-width, 100%);
-  box-sizing: border-box;
-  padding: var(--space-4) var(--space-4) var(--space-4) 2.75rem;
-}
 

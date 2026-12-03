@@ -1124,7 +1124,7 @@ module.exports = {
       ],
       // `pages/dev-ui` is the hidden design-system route (`/dev/ui`): its text
       // describes components to developers and is never shown to an operator.
-      excludedFiles: ['**/*.test.tsx', '**/*.stories.tsx', '**/*.copy.ts', 'apps/web/src/pages/dev-ui/**'],
+      excludedFiles: ['**/*.test.tsx', '**/*.copy.ts', 'apps/web/src/pages/dev-ui/**'],
       plugins: ['i18next'],
       rules: {
         'i18next/no-literal-string': [

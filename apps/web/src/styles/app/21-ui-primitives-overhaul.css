@@ -444,26 +444,6 @@
 }
 .orders-card-facts dd { margin: 0; font-size: 0.8125rem; color: var(--text-secondary); }
 
-.data-table__card-summary { margin-top: var(--space-3); }
-.data-table__card-actions { margin-top: var(--space-3); display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
-.data-table__card-disclosure {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: var(--space-3);
-  padding: 4px 0;
-  border: none;
-  background: none;
-  cursor: pointer;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: var(--tracking-wide);
-  color: var(--text-muted);
-}
-.data-table__card-disclosure:hover { color: var(--text-secondary); }
-.data-table__card-disclosure:focus-visible { outline: none; box-shadow: var(--shadow-focus); border-radius: var(--radius-inner); }
-.data-table__card-disclosure-chev { color: var(--accent-primary); }
-
 /* ── Orders list search + filter bar (#3507, mockup m4b-orders-filters) ──
  * One row: search (flex, capped at 40rem) · "Filters (n)" · result count on the
  * right. Built from the shared filter primitives (`.filter-*`, `.quick-filters`);
@@ -828,18 +808,6 @@
 .joined-filters__key { color: var(--text-muted); }
 .joined-filters__val { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 .joined-filters__caret { margin-top: -3px; font-size: 0.75rem; opacity: 0.7; }
-.button__count {
-  display: inline-grid;
-  place-items: center;
-  min-width: 1.125rem;
-  height: 1.125rem;
-  padding: 0 4px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-primary);
-  color: var(--text-on-primary);
-  font-family: var(--font-mono);
-  font-size: 0.625rem;
-}
 .popover__content.choice-pop { min-width: 240px; padding: 6px; }
 .popover__content.choice-pop--sort { min-width: 220px; }
 .choice-pop__opt {

@@ -337,8 +337,6 @@
  * override the defaults via more specific selectors.
  */
 @media (hover: none) and (pointer: coarse) {
-  button,
-  .button,
   .nav-link {
     min-height: 44px;
     min-width: 44px;
@@ -352,7 +350,6 @@
   }
 
   .status-pill,
-  .status-badge,
   .context-chip,
   .toolbar-chip {
     min-height: var(--control-h-sm); /* badges stay compact — not primary tap targets */
@@ -373,8 +370,7 @@
    * the same reasoning the badge carve-down above states.
    */
   .gap-mark--clickable,
-  .analytics-coverage-alert-badge__trigger,
-  .section-infotip {
+  .analytics-coverage-alert-badge__trigger {
     min-height: 0;
     min-width: 0;
   }
@@ -396,11 +392,6 @@
    * tappable on its own. The negative margin restores the original 2px left
    * gap and takes the rest back out of the line box, so nothing reflows.
    */
-  .section-infotip {
-    padding: var(--space-2);
-    margin: calc(var(--space-2) * -1);
-    margin-left: calc(2px - var(--space-2));
-  }
 
   /*
    * Inline toast/status-note actions carved down the same way (#3148
@@ -424,55 +415,10 @@
 
 /* EntityLabel ------------------------------------------------------- */
 
-.entity-label {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-}
-
-.entity-label__name {
-  font-weight: 500;
-  color: var(--text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
-}
-
 /* When EntityLabel sits inside a page title, inherit the title weight so the
    name reads as the heading, not a quieter 500. */
 .page-title .entity-label__name {
   font-weight: inherit;
-}
-
-.entity-label__name--link {
-  color: var(--accent-primary);
-  text-decoration: none;
-}
-
-.entity-label__name--link:hover {
-  text-decoration: underline;
-}
-
-.entity-label__name--loading {
-  color: var(--text-muted);
-  letter-spacing: 0.1em;
-}
-
-.entity-label__name--unknown {
-  color: var(--text-muted);
-  font-style: italic;
-  font-weight: 400;
-}
-
-.entity-label__id {
-  font-size: 11.5px;
-  color: var(--text-muted);
-  background: var(--bg-surface-muted);
-  border: 1px solid var(--border-subtle);
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-inner);
 }
 
 
@@ -483,21 +429,6 @@
  * sweeps a success fill across the text like a selection and draws a tick.
  * Every layer sits in one box so nothing reflows except the label track.
  * Tokens only. */
-.copy-pill {
-  position: relative;
-  display: inline-flex;
-  align-items: stretch;
-  max-width: 100%;
-  min-width: 0;
-  height: 1.625rem;
-  overflow: hidden;
-  vertical-align: middle;
-  white-space: nowrap;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-control);
-  transition: border-color var(--duration-fast) var(--ease-out);
-}
 
 /* Beats the later generic `.entity-label { display: inline-flex; gap }`. */
 .entity-label.copy-pill {
@@ -505,244 +436,13 @@
   gap: 0;
 }
 
-.copy-pill:hover,
-.copy-pill:focus-within {
-  border-color: var(--accent-primary-border);
-}
-
-.copy-pill[data-copied='true'] {
-  border-color: var(--status-success-border);
-}
-
-.copy-pill__fill {
-  position: absolute;
-  inset: 0;
-  background: var(--status-success-soft);
-  opacity: 0;
-  transform: scaleX(0);
-  transform-origin: left;
-  pointer-events: none;
-  transition:
-    opacity var(--duration-slow) var(--ease-out),
-    transform 0s linear var(--duration-slow);
-}
-
-.copy-pill[data-copied='true'] .copy-pill__fill {
-  opacity: 1;
-  transform: scaleX(1);
-  transition:
-    opacity var(--duration-fast) var(--ease-out),
-    transform 700ms var(--ease-out);
-}
-
-.copy-pill__content {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  padding: 0 var(--space-3) 0 var(--space-2);
-}
-
-.copy-pill__value {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 0.75rem;
-  letter-spacing: var(--tracking-wide);
-  color: var(--text-secondary);
-}
-
-.copy-pill__action {
-  /* Opt out of the global orange `button` treatment. */
-  position: relative;
-  flex-shrink: 0;
-  /* Not `align-items` on the root: `.copyable-id` centres and would win. */
-  align-self: stretch;
-  height: auto;
-  min-height: 0;
-  padding: 0 0.4375rem;
-  gap: 0;
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 500;
-  letter-spacing: var(--tracking-wide);
-  line-height: 1;
-  color: var(--text-muted);
-  background: transparent;
-  border: 0;
-  border-left: 1px solid var(--border-subtle);
-  border-radius: 0;
-  box-shadow: none;
-  cursor: pointer;
-  user-select: none;
-  transition:
-    color var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) var(--ease-out);
-}
-
-.copy-pill:hover .copy-pill__action,
-.copy-pill__action:active,
-.copy-pill:focus-within .copy-pill__action {
-  color: var(--accent-primary-soft-strong);
-  /* Half-strength: the full soft token is a heavy brown block on dark. */
-  background: color-mix(in oklab, var(--accent-primary-soft) 40%, transparent);
-  border-left-color: var(--accent-primary-border);
-  box-shadow: none;
-}
-
-.copy-pill__action:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 2px var(--accent-ring);
-}
-
-.copy-pill[data-copied='true'] .copy-pill__action,
-.copy-pill[data-copied='true'] .copy-pill__action:hover {
-  color: var(--status-success-fg);
-  background: transparent;
-  border-left-color: var(--status-success-border);
-}
-
 /* Icon swap: copy glyph blurs out, tick blurs in and draws. */
-.copy-pill__glyph {
-  display: inline-grid;
-  place-items: center;
-}
-
-.copy-pill__glyph > svg {
-  grid-area: 1 / 1;
-  transition:
-    opacity var(--duration-normal) var(--ease-out),
-    filter var(--duration-normal) var(--ease-out),
-    transform var(--duration-normal) var(--ease-out);
-}
-
-.copy-pill__icon-done {
-  opacity: 0;
-  filter: blur(3px);
-  transform: scale(0.6);
-}
-
-.copy-pill__tick-path {
-  stroke-dasharray: 16;
-  stroke-dashoffset: 16;
-}
-
-.copy-pill[data-copied='true'] .copy-pill__icon-idle {
-  opacity: 0;
-  filter: blur(3px);
-  transform: scale(0.6);
-}
-
-.copy-pill[data-copied='true'] .copy-pill__icon-done {
-  opacity: 1;
-  filter: blur(0);
-  transform: scale(1);
-}
-
-.copy-pill[data-copied='true'] .copy-pill__tick-path {
-  stroke-dashoffset: 0;
-  transition: stroke-dashoffset 320ms var(--ease-out) 90ms;
-}
 
 /* Label: an overlay that fades in over the end of the value, so opening it
  * never changes the chip's width and nothing around it reflows (absolute, out
  * of flow; the chip itself clips it). */
-.copy-pill__label {
-  position: absolute;
-  top: 0;
-  right: 100%;
-  bottom: 0;
-  /* Shrink-to-fit would collapse to the button's own width here. */
-  width: max-content;
-  display: grid;
-  align-items: center;
-  padding: 0 0.5rem 0 0.625rem;
-  pointer-events: none;
-  background-color: var(--bg-surface);
-  background-image: linear-gradient(
-    color-mix(in oklab, var(--accent-primary-soft) 40%, transparent),
-    color-mix(in oklab, var(--accent-primary-soft) 40%, transparent)
-  );
-  border-left: 1px solid var(--accent-primary-border);
-  color: var(--accent-primary-soft-strong);
-  opacity: 0;
-  transform: translateX(6px);
-  transition:
-    opacity var(--duration-normal) var(--ease-out),
-    transform var(--duration-normal) var(--ease-out);
-}
-
-.copy-pill--labelled .copy-pill__label,
-.copy-pill:hover .copy-pill__label,
-.copy-pill:focus-within .copy-pill__label {
-  opacity: 1;
-  transform: translateX(0);
-}
-
-.copy-pill[data-copied='true'] .copy-pill__label {
-  opacity: 1;
-  transform: translateX(0);
-  background-image: linear-gradient(var(--status-success-soft), var(--status-success-soft));
-  border-left-color: var(--status-success-border);
-  color: var(--status-success-fg);
-}
-
-.copy-pill__label-clip {
-  display: grid;
-  min-width: 0;
-}
-
-.copy-pill__label-idle,
-.copy-pill__label-done {
-  grid-area: 1 / 1;
-  transition:
-    opacity var(--duration-normal) var(--ease-out),
-    filter var(--duration-normal) var(--ease-out);
-}
-
-.copy-pill__label-done {
-  opacity: 0;
-  filter: blur(3px);
-}
-
-.copy-pill[data-copied='true'] .copy-pill__label-idle {
-  opacity: 0;
-  filter: blur(3px);
-}
-
-.copy-pill[data-copied='true'] .copy-pill__label-done {
-  opacity: 1;
-  filter: blur(0);
-}
 
 /* Bare icon cell (bench). */
-.copy-pill--icon {
-  width: 1.5rem;
-  height: 1.5rem;
-  margin-left: var(--space-2);
-}
-
-.copy-pill--icon .copy-pill__action {
-  flex: 1;
-  justify-content: center;
-  padding: 0;
-  border-left: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .copy-pill,
-  .copy-pill__fill,
-  .copy-pill__action,
-  .copy-pill__glyph > svg,
-  .copy-pill__label,
-  .copy-pill__label-idle,
-  .copy-pill__label-done,
-  .copy-pill[data-copied='true'] .copy-pill__fill,
-  .copy-pill[data-copied='true'] .copy-pill__tick-path {
-    transition: none;
-  }
-}
 
 /* MetricCard -------------------------------------------------------- */
 
@@ -754,115 +454,6 @@
  * `height: 100%` so cards in a grid line up vertically even when some
  * carry a description and others don't (no jagged bottom edge).
  */
-.metric-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-surface);
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-xs);
-  text-decoration: none;
-  color: inherit;
-  height: 100%;
-  min-height: 5.5rem;
-}
-
-.metric-card__label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 500;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.metric-card__icon {
-  display: inline-flex;
-  align-items: center;
-  color: var(--status-warning-strong);
-}
-
-.metric-card--error .metric-card__icon {
-  color: var(--status-error-strong);
-}
-
-.metric-card__value {
-  font-size: 1.75rem;
-  font-weight: 600;
-  letter-spacing: var(--tracking-tight);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
-  line-height: 1.05;
-}
-
-.metric-card__trend {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-}
-
-.metric-card__description {
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-}
-
-.metric-card--interactive {
-  transition:
-    transform 120ms,
-    box-shadow 120ms,
-    border-color 120ms;
-}
-
-.metric-card--interactive:hover {
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-soft-hover);
-}
-
-.metric-card--interactive:focus-visible {
-  outline: 2px solid var(--accent-focus);
-  outline-offset: 2px;
-}
-
-.metric-card--success {
-  background: var(--status-success-soft);
-  border-color: var(--status-success-border);
-}
-
-.metric-card--success .metric-card__value {
-  color: var(--status-success-strong);
-}
-
-.metric-card--warning {
-  background: var(--status-warning-soft);
-  border-color: var(--status-warning-border);
-}
-
-.metric-card--warning .metric-card__value {
-  color: var(--status-warning-strong);
-}
-
-.metric-card--error {
-  background: var(--status-error-soft);
-  border-color: var(--status-error-border);
-}
-
-.metric-card--error .metric-card__value {
-  color: var(--status-error-strong);
-}
-
-.metric-card--info {
-  background: var(--status-info-soft);
-  border-color: var(--status-info-border);
-}
-
-.metric-card--info .metric-card__value {
-  color: var(--status-info-strong);
-}
 
 /* ── KpiCard + Sparkline (#775) ─────────────────────────────────────
  * Severity-aware KPI primitive used on the Insights page. Top accent rule
@@ -870,116 +461,4 @@
  * the end of this file. The mono+caps label sits across from the
  * sparkline; the value below is large and tabular.
  */
-.kpi-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-5);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-surface);
-  color: var(--text-primary);
-  text-decoration: none;
-  box-shadow: var(--shadow-xs);
-  height: 100%;
-  min-height: 7rem;
-  transition:
-    border-color var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) var(--ease-out);
-}
-
-a.kpi-card:hover {
-  border-color: var(--border-default);
-  box-shadow: var(--shadow-sm);
-}
-
-a.kpi-card:focus-visible {
-  outline: none;
-  box-shadow: var(--shadow-focus);
-}
-
-.kpi-card__label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.kpi-card__label-text {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 500;
-  color: var(--text-muted);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-}
-
-.kpi-card__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: currentColor;
-}
-
-.kpi-card__value {
-  font-size: 2rem;
-  line-height: 1;
-  font-weight: 600;
-  letter-spacing: var(--tracking-tight);
-  font-variant-numeric: tabular-nums;
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  color: var(--text-primary);
-}
-
-.kpi-card__value-suffix {
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--text-muted);
-  letter-spacing: var(--tracking-normal);
-}
-
-.kpi-card__description {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  line-height: 1.4;
-  color: var(--text-secondary);
-}
-
-.kpi-card--error {
-  background: var(--status-error-soft);
-  border-color: var(--status-error-border);
-}
-
-.kpi-card--error .kpi-card__label-text,
-.kpi-card--error .kpi-card__value,
-.kpi-card--error .kpi-card__description {
-  color: var(--status-error-strong);
-}
-
-.kpi-card--warning {
-  background: var(--status-warning-soft);
-  border-color: var(--status-warning-border);
-}
-
-.kpi-card--warning .kpi-card__label-text,
-.kpi-card--warning .kpi-card__value,
-.kpi-card--warning .kpi-card__description {
-  color: var(--status-warning-strong);
-}
-
-.kpi-card--success {
-  background: var(--status-success-soft);
-  border-color: var(--status-success-border);
-}
-
-.kpi-card--success .kpi-card__label-text,
-.kpi-card--success .kpi-card__value,
-.kpi-card--success .kpi-card__description {
-  color: var(--status-success-strong);
-}
 

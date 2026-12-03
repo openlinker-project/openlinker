@@ -398,7 +398,6 @@
   }
 
   .workspace-grid--primary,
-  .page-header--split,
   .timeline-list li {
     grid-template-columns: 1fr;
   }
@@ -414,17 +413,6 @@
 
   /* The toast keeps its row on narrow screens: its controls are compact now, and
      stacking them under the message made a short confirmation tall. */
-  .alert {
-    flex-direction: column;
-  }
-
-  .dialog__actions {
-    grid-template-columns: 1fr;
-  }
-
-  .page-header__actions {
-    justify-items: start;
-  }
 }
 
 /* ── Guest / Login layout ──────────────────────────────────────── */

@@ -273,31 +273,8 @@
 }
 
 /* ── Pack orders in OpenLinker — onboarding wizard (#3457) ── */
-.setup-stepper__button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  border-radius: var(--radius-control);
-}
 /* The global `button` rule paints every button orange, fixes its height at 2rem
    and gives it an orange hover; a step in the list is none of that. */
-.setup-stepper--vertical .setup-stepper__button,
-.setup-stepper--vertical .setup-stepper__button:hover,
-.setup-stepper--vertical .setup-stepper__button:active {
-  height: auto;
-  min-height: 0;
-  background: none;
-  border: 0;
-  color: inherit;
-}
-.setup-stepper__button:disabled { cursor: not-allowed; opacity: 0.6; }
-.setup-stepper__button:focus-visible { box-shadow: var(--shadow-focus); outline: none; }
 
 /* The mockup's `.content` caps every state (wizard, waiting, status) at 1120px
    less its padding, so the page reads as a column rather than a full-width sheet. */
@@ -591,8 +568,6 @@
 
 /* A wizard whose step list sits beside its content (the OMS setup, per the
    mockup's `.wizard`: a 240px list and a flexible panel). */
-.setup-stepper__text { display: flex; flex-direction: column; min-width: 0; }
-.setup-stepper__meta { font-size: 0.75rem; color: var(--text-muted); min-height: 1rem; line-height: 1rem; }
 
 .wizard-layout.wizard-layout--side {
   grid-template-columns: minmax(0, 1fr);
@@ -609,31 +584,6 @@
     align-items: start;
     justify-content: stretch;
   }
-}
-
-@media (min-width: 800px) {
-  .setup-stepper--vertical { margin: 0; position: sticky; top: var(--space-6); }
-  .setup-stepper--vertical .setup-stepper__list {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 2px;
-  }
-  .setup-stepper--vertical .setup-stepper__step { display: block; }
-  .setup-stepper--vertical .setup-stepper__button {
-    width: 100%;
-    display: grid;
-    grid-template-columns: 28px minmax(0, 1fr);
-    align-items: start;
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
-    text-align: left;
-    border-radius: var(--radius-control);
-  }
-  .setup-stepper--vertical .setup-stepper__button:hover:not(:disabled) { background: var(--bg-surface-hover); }
-  .setup-stepper--vertical .setup-stepper__button:disabled:hover { background: none; }
-  .setup-stepper--vertical .setup-stepper__indicator { width: 1.75rem; height: 1.75rem; }
-  .setup-stepper--vertical .setup-stepper__label { white-space: normal; font-size: 0.9375rem; padding-top: 2px; line-height: 1.3; }
-  .setup-stepper--vertical .setup-stepper__connector { display: none; }
 }
 
 /* DEF-32: shared correction-reason field */

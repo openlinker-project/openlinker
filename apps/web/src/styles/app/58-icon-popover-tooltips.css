@@ -424,16 +424,7 @@
     animation: guided-ripple 450ms var(--ease-out) both;
   }
   /* The incoming panel enters from the side its tab lies on (--guided-dir is set from tab order). */
-  .tabs--guided > .tabs__content[data-state='active'] {
-    animation: guided-panel-in 420ms var(--ease-out) both;
-  }
   /* Its first four children follow one after another, 40 ms apart. */
-  .tabs--guided > .tabs__content[data-state='active'] > :nth-child(-n + 4) {
-    animation: guided-child-in 360ms var(--ease-out) 80ms both;
-  }
-  .tabs--guided > .tabs__content[data-state='active'] > :nth-child(2) { animation-delay: 120ms; }
-  .tabs--guided > .tabs__content[data-state='active'] > :nth-child(3) { animation-delay: 160ms; }
-  .tabs--guided > .tabs__content[data-state='active'] > :nth-child(4) { animation-delay: 200ms; }
   /* The dialog lands with a small overshoot; ordinary opens keep the shared fade. */
   .dialog__content.trigger-sync-dialog--guided {
     animation: guided-dialog-in 340ms cubic-bezier(0.34, 1.45, 0.64, 1) both;
@@ -478,27 +469,8 @@
 /* The travelling underline: a 1 px wide, 2 px high line placed and stretched with transform, so
    it never relayouts. It sits where a trigger's own underline sits (bottom -1px) and scrolls
    with the list. */
-.tabs--guided .tabs__list {
-  position: relative;
-}
-.tabs__ink {
-  position: absolute;
-  left: 0;
-  bottom: -1px;
-  width: 1px;
-  height: 2px;
-  background: var(--accent-primary);
-  transform-origin: 0 50%;
-  pointer-events: none;
-  will-change: transform;
-}
 /* While the ink travels the target's own underline waits (hidden) and its label has not yet
    switched; removing this class on landing is the hand-off, in the same commit as the ink. */
-.tabs--guided-travel .tabs__trigger[data-state='active'] {
-  border-bottom-color: transparent;
-  color: var(--text-secondary);
-  transition: color var(--duration-fast) var(--ease-out);
-}
 
 @keyframes guided-press {
   0% { transform: scale(1); }
@@ -512,14 +484,6 @@
 }
 /* Starts part-visible: the outgoing panel unmounts at once, so a panel that began at
    opacity 0 left the page blank for a beat between the two. */
-@keyframes guided-panel-in {
-  from { opacity: 0.35; transform: translateX(calc(var(--guided-dir, 0) * 24px)); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes guided-child-in {
-  from { opacity: 0.2; transform: translateY(var(--space-2)); }
-  to { opacity: 1; transform: none; }
-}
 @keyframes guided-dialog-in {
   from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)) scale(0.96); }
   to { opacity: 1; transform: translate(-50%, -50%) scale(1); }

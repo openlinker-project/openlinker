@@ -159,8 +159,6 @@
 .sys-health .sys-health__group + .sys-health__group { margin-top: var(--space-2); }
 
 /* -- ListPagination variant="quiet": a pager inside a panel ---------------- */
-.pagination--quiet { font-size: 0.8125rem; }
-.pagination--quiet .pagination__actions { gap: var(--space-2); }
 
 /* -- ClientListSearch: the list-page search box, plus a match count -------- */
 .client-list-search { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }

@@ -359,380 +359,50 @@
  * `isolation` gives the reveal a stacking context of its own to sit BEHIND the
  * face in; the raised `z-index` on the open state lifts the whole chip above
  * whatever it overlays. */
-.connection-chip {
-  --chip-hue: var(--text-muted);
-  --chip-rest-bg: var(--bg-surface-muted);
-  --chip-rest-edge: var(--border-subtle);
-  --chip-tint: color-mix(in oklab, var(--chip-hue) 13%, var(--bg-surface));
-  --chip-tint-strong: color-mix(in oklab, var(--chip-hue) 24%, var(--bg-surface));
-  --chip-edge: color-mix(in oklab, var(--chip-hue) 55%, var(--border-subtle));
-  --chip-overlap: 12px;
-  position: relative;
-  isolation: isolate;
-  display: inline-flex;
-  /* Several hosts are column flex stacks (`.orders-cell-stack`), which would
-   * otherwise stretch the chip across the whole cell. */
-  align-self: flex-start;
-  min-width: 0;
-  max-width: 100%;
-  vertical-align: middle;
-  color: var(--text-primary);
-  font-size: 0.75rem;
-  line-height: 1;
-  text-decoration: none;
-  white-space: nowrap;
-  -webkit-tap-highlight-color: transparent;
-}
-.connection-chip[data-channel='allegro']     { --chip-hue: var(--channel-allegro); }
-.connection-chip[data-channel='prestashop']  { --chip-hue: var(--channel-prestashop); }
-.connection-chip[data-channel='erli']        { --chip-hue: var(--channel-erli); }
-.connection-chip[data-channel='woocommerce'] { --chip-hue: var(--channel-woocommerce); }
-.connection-chip[data-channel='amazon']      { --chip-hue: var(--channel-amazon); }
-.connection-chip[data-channel='shopify']     { --chip-hue: var(--channel-shopify); }
-.connection-chip[data-channel='inpost']        { --chip-hue: oklch(78% 0.15 85); }
-.connection-chip[data-channel='dpd']           { --chip-hue: oklch(55% 0.2 25); }
-.connection-chip[data-channel='eparagony']     { --chip-hue: oklch(62% 0.12 200); }
-.connection-chip[data-channel='infakt']        { --chip-hue: oklch(60% 0.15 280); }
-.connection-chip[data-channel='ksef']          { --chip-hue: oklch(55% 0.13 250); }
-.connection-chip[data-channel='subiekt-gt'],
-.connection-chip[data-channel='subiekt-nexo']  { --chip-hue: oklch(58% 0.14 30); }
-
-.connection-chip__face {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: 100%;
-  height: var(--control-h-xs);
-  padding: 0 8px 0 7px;
-  border: 1px solid var(--chip-rest-edge);
-  border-radius: var(--radius-pill);
-  background: var(--chip-rest-bg);
-  transition:
-    border-color var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) var(--ease-out);
-}
-
-.connection-chip__dot {
-  width: 6px;
-  height: 6px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--chip-hue);
-  transition:
-    box-shadow var(--duration-normal) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
-}
-
-.connection-chip__platform {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  color: var(--text-secondary);
-}
-
-.connection-chip__reveal {
-  position: absolute;
-  z-index: 0;
-  top: 0;
-  left: calc(100% - var(--chip-overlap));
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: var(--control-h-xs);
-  max-width: 18rem;
-  padding: 0 8px 0 calc(var(--chip-overlap) + 7px);
-  border: 1px solid var(--chip-edge);
-  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
-  background: var(--chip-tint);
-  box-shadow: 0 4px 12px -6px color-mix(in oklab, var(--chip-hue) 45%, transparent);
-  /* Rolled up to its left edge, i.e. entirely behind the face. */
-  clip-path: inset(-12px 100% -12px 0);
-  pointer-events: none;
-  transition:
-    clip-path var(--duration-fast) var(--ease-standard),
-    background-color var(--duration-fast) var(--ease-out);
-}
-
-.connection-chip__name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: 500;
-  color: var(--text-primary);
-  opacity: 0;
-  transform: translateX(-6px);
-  transition:
-    opacity var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
-}
-
-.connection-chip__chevron {
-  width: 8px;
-  height: 8px;
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  color: var(--chip-hue);
-  opacity: 0;
-  transform: translateX(-4px);
-  transition:
-    opacity var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
-}
 
 /* ── Open: hover or keyboard focus ── */
-.connection-chip--link {
-  cursor: pointer;
-  transition: transform var(--duration-fast) var(--ease-out);
-  transform-origin: left center;
-}
-
-.connection-chip--link:hover,
-.connection-chip--link:focus-visible {
-  z-index: 3;
-}
-
-.connection-chip--link:hover .connection-chip__face,
-.connection-chip--link:focus-visible .connection-chip__face {
-  border-color: var(--chip-edge);
-  background: var(--chip-tint);
-}
-
-.connection-chip--link:hover .connection-chip__dot,
-.connection-chip--link:focus-visible .connection-chip__dot {
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--chip-hue) 28%, transparent);
-}
 
 /* Opening is slower and eased out, so the name reads as unrolling; closing
  * (the base rule) is quicker, so a pointer sweeping down a column does not
  * leave a trail of half-shut chips behind it. */
-.connection-chip--link:hover .connection-chip__reveal,
-.connection-chip--link:focus-visible .connection-chip__reveal {
-  clip-path: inset(-12px -12px -12px 0);
-  pointer-events: auto;
-  transition:
-    clip-path var(--duration-slow) var(--ease-out),
-    background-color var(--duration-fast) var(--ease-out);
-}
-
-.connection-chip--link:hover .connection-chip__name,
-.connection-chip--link:focus-visible .connection-chip__name {
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity var(--duration-normal) var(--ease-out) 60ms,
-    transform var(--duration-slow) var(--ease-out) 40ms;
-}
-
-.connection-chip--link:hover .connection-chip__chevron,
-.connection-chip--link:focus-visible .connection-chip__chevron {
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity var(--duration-normal) var(--ease-out) 120ms,
-    transform var(--duration-slow) var(--ease-out) 120ms;
-}
-
-.connection-chip--link:focus-visible {
-  outline: none;
-}
 
 /* Floating slide-out (`floatReveal`): fixed to the viewport so a clipping
  * ancestor cannot cut it, with the side chosen in script from the free room. */
 /* A transform on the chip would make it the fixed slide-out's containing block, so the
  * press dip would throw the open slide-out across the screen. */
-.connection-chip--float:active { transform: none; }
-.connection-chip--float .connection-chip__reveal {
-  position: fixed;
-  top: var(--reveal-y, 0);
-  left: var(--reveal-x, 0);
-}
-.connection-chip--float[data-side='below'] .connection-chip__reveal {
-  padding: 0 8px;
-  border-radius: var(--radius-pill);
-  clip-path: inset(0 0 100% 0);
-}
-.connection-chip--float[data-side='below']:hover .connection-chip__reveal,
-.connection-chip--float[data-side='below']:focus-visible .connection-chip__reveal {
-  clip-path: inset(-12px -12px -12px -12px);
-}
-.connection-chip--float[data-side='left'] .connection-chip__reveal {
-  padding: 0 calc(var(--chip-overlap) + 7px) 0 8px;
-  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
-  clip-path: inset(-12px 0 -12px 100%);
-}
-.connection-chip--float[data-side='left']:hover .connection-chip__reveal,
-.connection-chip--float[data-side='left']:focus-visible .connection-chip__reveal {
-  clip-path: inset(-12px 0 -12px -12px);
-}
-
-.connection-chip--link:focus-visible .connection-chip__face {
-  box-shadow: var(--shadow-focus);
-}
 
 /* ── Press ── the whole chip dips and the tint deepens, so a click is felt
  * before the route changes. Scaling the root rather than the face keeps the
  * face and the reveal moving as one piece. */
-.connection-chip--link:active {
-  transform: scale(0.96);
-  transition-duration: 60ms;
-}
-
-.connection-chip--link:active .connection-chip__face,
-.connection-chip--link:active .connection-chip__reveal {
-  background: var(--chip-tint-strong);
-}
-
-.connection-chip--link:active .connection-chip__dot {
-  transform: scale(1.35);
-}
 
 /* ── No label known: the name is the face, nothing slides out ── */
-.connection-chip--name-only .connection-chip__name {
-  opacity: 1;
-  transform: none;
-}
-
-.connection-chip--name-only .connection-chip__chevron {
-  margin-left: -2px;
-}
 
 /* A connection that did not resolve is a statement of absence, not a name. */
-.connection-chip--unknown .connection-chip__name {
-  color: var(--text-muted);
-  font-weight: 400;
-}
 
 /* ── Name first (#4232) ── the face leads with the connection name the operator
  * chose and the integration slides out. The label is capped so a long name
  * cannot widen a column; the full text stays in the accessible name (and the
  * native title where no slide-out repeats it). */
-.connection-chip--name-first .connection-chip__label,
-.connection-chip--static .connection-chip__label {
-  min-width: 0;
-  max-width: 15rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: 500;
-  color: var(--text-primary);
-}
-
-.connection-chip--name-first .connection-chip__env,
-.connection-chip--static .connection-chip__env {
-  flex: none;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-inner);
-  background: color-mix(in oklab, var(--chip-hue) 14%, transparent);
-  font-family: var(--font-mono);
-  font-size: 0.625rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
 
 /* The slide-out now carries the integration, which reads as a platform label
  * (mono, secondary) rather than as a name. */
-.connection-chip--name-first .connection-chip__reveal .connection-chip__name {
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 400;
-  color: var(--text-secondary);
-}
-
-.connection-chip--name-first.connection-chip--unknown .connection-chip__label {
-  color: var(--text-muted);
-  font-weight: 400;
-}
 
 /* Static: the face alone, never a link and never wider than at rest. */
-.connection-chip--static {
-  align-self: auto;
-  cursor: inherit;
-}
 
 /* No hover to open it: show the name statically, joined to the face, rather
  * than hide it on the one device class that could never reveal it. */
 @media (hover: none) {
-  .connection-chip__reveal {
-    position: relative;
-    left: auto;
-    margin-left: calc(var(--chip-overlap) * -1);
-    clip-path: none;
-    pointer-events: auto;
-    box-shadow: none;
-    border-color: var(--chip-rest-edge);
-    background: var(--chip-rest-bg);
-  }
-
-  .connection-chip__name,
-  .connection-chip__chevron {
-    opacity: 1;
-    transform: none;
-  }
 
   /* The floating variant is placed in script on hover, which never happens here: without this it stays
      fixed at the screen corner. A touch screen shows the name inline instead. */
-  .connection-chip--float .connection-chip__reveal,
-  .connection-chip--float[data-side='left'] .connection-chip__reveal,
-  .connection-chip--float[data-side='below'] .connection-chip__reveal {
-    position: relative;
-    top: auto;
-    left: auto;
-    border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
-    padding: 0 8px 0 calc(var(--chip-overlap) + 7px);
-  }
 
   /* Inside the narrow notification panel the extra label has no room: the name on the face is enough. */
   :is(.release-panel, .whats-new__setup) .connection-chip--float .connection-chip__reveal { display: none; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .connection-chip,
-  .connection-chip *,
-  .connection-chip--link:hover *,
-  .connection-chip--link:focus-visible * {
-    transition: none !important;
-  }
-
-  .connection-chip--link:active {
-    transform: none;
-  }
-}
-
 /* ── Patterns: entity label (thumb + name + sub-id) ──────────────── */
-.entity-label { display: inline-flex; align-items: center; gap: var(--space-2); }
-.entity-label__thumb {
-  width: 28px; height: 28px; flex: none;
-  background:
-    radial-gradient(80% 80% at 30% 20%, color-mix(in oklab, var(--accent-primary) 50%, var(--bg-surface-muted)), var(--bg-strong));
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control);
-}
-.entity-label__text { display: flex; flex-direction: column; gap: 1px; }
-.entity-label__name { font-weight: 500; color: var(--text-primary); font-size: 0.8125rem; }
-.entity-label__sub { font-family: var(--font-mono); font-size: 0.625rem; color: var(--text-muted); letter-spacing: var(--tracking-wide); }
 
 /* ── Patterns: KPI accent rule on top edge ───────────────────────── */
-.kpi-card { position: relative; }
-.kpi-card::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto auto 0;
-  width: 100%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--accent-primary) 60%, transparent), transparent);
-  opacity: 0.4;
-  pointer-events: none;
-}
 
 /* ── Code snippet block (component-author copy-paste) ────────────── */
 .ds-code {
@@ -753,33 +423,6 @@
  * Mono identifier + copy button that hides until row-hover. Pairs with
  * .data-table tbody tr:hover so dense tables stay clean.
  */
-.copyable-id {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.copyable-id__value {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: var(--tracking-wide);
-  color: var(--text-secondary);
-  /* 18ch was sized for a shortened bare UUID (13 chars) and clipped the longer
-   * `ol_<entity>_…` short forms a SECOND time, appending a meaningless ellipsis
-   * to an already-elided id (#2087). `shortenId()` emits `prefix + 7`, and the
-   * longest prefix `formatInternalId` produces for a WELL-KNOWN entity type is
-   * `ol_shopproduct_` (15, from `CoreEntityTypeValues` + `ENTITY_TYPE_ID_PREFIX`;
-   * a plugin-registered type falls through to its own lowercased name and could
-   * exceed this), so the ceiling is 22 characters. 26ch rather than 22ch because
-   * `box-sizing: border-box` (:498)
-   * makes this rule's own `padding: 1px 6px` count against `max-width` and
-   * `--tracking-wide` adds 0.02em of advance per glyph. A genuinely long raw
-   * value (a webhook URL, a tracking number) still ellipsises here as before. */
-  max-width: 26ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 /* ── ConnectionFold (#2094) ──────────────────────────────────────────
  * The tablet relocation of `ConnectionCell`'s first line. Products, Shipments

@@ -8,47 +8,38 @@
  * for its children, every time it mounts. Transform and opacity only, and no
  * transform is left behind once it ends (the keyframes set only `from`).
  */
-.page-section > *,
 :is(.status-strip, .ds-grid, .reveal-stagger) > * {
   --rise-i: 8;
 }
 
-.page-section > :nth-child(1),
 :is(.status-strip, .ds-grid, .reveal-stagger) > :nth-child(1) {
   --rise-i: 0;
 }
 
-.page-section > :nth-child(2),
 :is(.status-strip, .ds-grid, .reveal-stagger) > :nth-child(2) {
   --rise-i: 1;
 }
 
-.page-section > :nth-child(3),
 :is(.status-strip, .ds-grid, .reveal-stagger) > :nth-child(3) {
   --rise-i: 2;
 }
 
-.page-section > :nth-child(4),
 :is(.status-strip, .ds-grid, .reveal-stagger) > :nth-child(4) {
   --rise-i: 3;
 }
 
-.page-section > :nth-child(5),
 :is(.status-strip, .ds-grid, .reveal-stagger) > :nth-child(5) {
   --rise-i: 4;
 }
 
-.page-section > :nth-child(6),
 :is(.status-strip, .ds-grid, .reveal-stagger) > :nth-child(6) {
   --rise-i: 5;
 }
 
-.page-section > :nth-child(7),
 :is(.status-strip, .ds-grid, .reveal-stagger) > :nth-child(7) {
   --rise-i: 6;
 }
 
-.page-section > :nth-child(8),
 :is(.status-strip, .ds-grid, .reveal-stagger) > :nth-child(8) {
   --rise-i: 7;
 }
@@ -125,23 +116,19 @@
 
 /* Preserve section titles + muted text outside of shell context. These
    selectors used to be scoped with the removed sidebar-brand rules. */
-.section-title,
-.page-title,
-.state-card__title {
+.section-title {
   margin: 0;
   color: var(--text-primary);
 }
 
 /* A page/section title carrying an inline HelpLink (#81) — same title
    styling, plus a small gap so the "?" badge doesn't crowd the text. */
-.page-title__with-help,
 .section-title__with-help {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-.page-description,
 .panel-copy,
 .muted-text {
   margin: 0;
@@ -156,8 +143,7 @@
    neither did. */
 .panel,
 .list-card,
-.form-card,
-.empty-state {
+.form-card {
   border: 1px solid var(--border-default);
   border-radius: var(--radius-control);
   background: var(--bg-surface);
@@ -223,89 +209,14 @@
  * Distinct from `.context-chip` / `.toolbar-chip` — this one is a
  * native <button> with an active state, used in list-page filter bars.
  */
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  height: var(--control-h-xs);
-  padding: 0 0.5rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-pill);
-  background: var(--bg-surface-muted);
-  color: var(--text-secondary);
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1;
-  cursor: pointer;
-  /* `.chip` is also used on an `<a>`/`<Link>` (e.g. the top-products
-     "Publish" action) — the global `a { text-decoration: underline }` must
-     not leak through a pill styled to look like a button. */
-  text-decoration: none;
-  transition:
-    background var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
-}
-
-.chip:hover {
-  background: var(--bg-surface-hover);
-  border-color: var(--border-default);
-  color: var(--text-primary);
-}
-
-.chip:focus-visible {
-  outline: 2px solid var(--accent-focus);
-  outline-offset: 2px;
-}
 
 /* Doubled class (#2100): the five `.chip--{tone}` rules below are also
  * specificity (0,1,0) and declared LATER, so a toned chip rendered its tone in
  * both states and the only difference between on and off was font-weight — far
  * too thin for a control that silently changes the result set. */
-.chip.chip--active {
-  background: var(--accent-primary-soft);
-  border-color: color-mix(in oklab, var(--accent-primary) 35%, transparent);
-  color: var(--accent-primary-soft-strong);
-  font-weight: 600;
-}
-
-.chip--success {
-  background: var(--status-success-soft);
-  border-color: var(--status-success-border);
-  color: var(--status-success-strong);
-}
-
-.chip--warning {
-  background: var(--status-warning-soft);
-  border-color: var(--status-warning-border);
-  color: var(--status-warning-strong);
-}
-
-.chip--error {
-  background: var(--status-error-soft);
-  border-color: var(--status-error-border);
-  color: var(--status-error-strong);
-}
-
-.chip--info {
-  background: var(--status-info-soft);
-  border-color: var(--status-info-border);
-  color: var(--status-info-strong);
-}
 
 /* #2211 - the "resolved from a configured mapping" tone: a real catalogue hit
    was not involved, so it is neither a plain success nor a warning. */
-.chip--review {
-  background: var(--status-review-soft);
-  border-color: var(--status-review-border);
-  color: var(--status-review-strong);
-}
-
-.chip__count {
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  opacity: 0.85;
-}
 
 /* ── Filter primitives (#3507, mockup m4b-orders-filters) ──────────────
  * The `FilterBar` the style guide describes (§ Composition patterns), split
@@ -314,217 +225,16 @@
  * `FilterCheck` (checkbox/radio with a count), `ActiveFilterChips`
  * (`{label: value} ×` + "Clear all"), `FilterSheet` + `FilterSection` (the
  * mobile bottom sheet), and the `.quick-filters` row. Tokens only. */
-.filter-toggle { gap: var(--space-2); }
-.filter-toggle__count {
-  display: inline-block;
-  box-sizing: border-box;
-  min-width: 1.125rem;
-  height: 1.125rem;
-  padding: 0 5px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-primary);
-  color: var(--text-on-primary);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  line-height: 1.125rem;
-  text-align: center;
-}
-.filter-toggle__chev {
-  color: var(--text-muted);
-  font-size: 0.625rem;
-  transition: transform var(--duration-fast) var(--ease-out);
-}
-.filter-toggle[aria-expanded='true'] .filter-toggle__chev { transform: rotate(180deg); }
-.filter-toggle[aria-expanded='true'] {
-  background: var(--bg-surface-muted);
-  border-color: var(--border-strong);
-}
-
-.filter-panel {
-  margin-bottom: var(--space-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-surface);
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-xs);
-}
-.filter-panel__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.filter-group {
-  margin: 0;
-  padding: var(--space-4);
-  border: 0;
-  border-left: 1px solid var(--border-subtle);
-  min-width: 0;
-  display: grid;
-  gap: var(--space-3);
-  align-content: start;
-}
-.filter-group:first-child { border-left: 0; }
 /* A `<legend>` is laid out outside the fieldset's grid; floating it full-width
    puts it back into the flow so the group's `gap` applies below it. */
-.filter-group__legend {
-  float: left;
-  width: 100%;
-  padding: 0;
-  margin-bottom: var(--space-1);
-  font-family: var(--font-sans);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-.filter-group > *:not(legend) { clear: both; }
-.filter-field { display: grid; gap: 6px; min-width: 0; }
-.filter-field__label { font-size: 0.75rem; font-weight: 500; color: var(--text-secondary); }
-.filter-field .control,
-.filter-field select { width: 100%; max-width: none; }
+.filter-field .control { width: 100%; max-width: none; }
 .filter-field .segmented-control { display: flex; width: 100%; }
 .filter-field .segmented-control__option { flex: 1 1 0; padding: 0 6px; font-size: 0.75rem; white-space: nowrap; }
-.filter-range { display: grid; gap: 6px; }
-.filter-range__row {
-  display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-2);
-}
-.filter-range__label {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-.filter-checks { display: grid; gap: 2px; }
-.filter-checks--scroll { max-height: 9.5rem; overflow-y: auto; }
-.filter-check {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 28px;
-  font-size: 0.8125rem;
-  color: var(--text-primary);
-  cursor: pointer;
-}
-.filter-check input { margin: 0; flex: none; accent-color: var(--accent-primary); }
-.filter-check__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.filter-check__label--muted { color: var(--text-muted); }
-.filter-check__count {
-  margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 500;
-  color: var(--text-muted);
-}
-.filter-check--warning .filter-check__count { color: var(--status-warning-strong); }
-.filter-check--error .filter-check__count { color: var(--status-error-strong); }
-.filter-panel__footer {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  border-top: 1px solid var(--border-subtle);
-  background: var(--bg-surface-muted);
-  border-radius: 0 0 var(--radius-surface) var(--radius-surface);
-}
-.filter-panel__hint { font-size: 0.75rem; color: var(--text-muted); }
-.filter-panel__footer-end { margin-left: auto; display: flex; gap: var(--space-2); }
-@media (max-width: 1279.98px) {
-  .filter-panel__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .filter-group:nth-child(odd) { border-left: 0; }
-  .filter-group:nth-child(n + 3) { border-top: 1px solid var(--border-subtle); }
-}
-
-.active-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-2);
-}
-.filter-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  box-sizing: border-box;
-  height: var(--control-h-xs);
-  padding: 0 3px 0 var(--space-2);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-pill);
-  background: var(--bg-surface);
-  font-size: 0.75rem;
-  line-height: 1;
-  white-space: nowrap;
-}
-.filter-chip__label { color: var(--text-muted); }
-.filter-chip__value { display: inline-flex; align-items: center; color: var(--text-primary); font-weight: 500; }
 .filter-chip__value .order-tag { height: 18px; }
-
-.quick-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-}
-.quick-filters__label {
-  margin-right: var(--space-1);
-  font-family: var(--font-sans);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-.quick-filters__sep { flex: none; width: 1px; height: 16px; margin: 0 var(--space-1); background: var(--border-default); }
-.quick-filters__end { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
-
-.filter-section { border-bottom: 1px solid var(--border-subtle); }
-.filter-section > summary {
-  list-style: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 52px;
-  cursor: pointer;
-}
-.filter-section > summary::-webkit-details-marker { display: none; }
-.filter-section > summary:focus-visible { outline: none; box-shadow: var(--shadow-focus); border-radius: var(--radius-control); }
-.filter-section__title { font-size: 0.875rem; font-weight: 600; color: var(--text-primary); }
-.filter-section__summary {
-  margin-left: auto;
-  max-width: 55%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-.filter-section__summary--on { color: var(--accent-primary-soft-strong); font-weight: 500; }
-.filter-section__chev { color: var(--text-muted); transition: transform var(--duration-fast) var(--ease-out); }
-.filter-section[open] .filter-section__chev { transform: rotate(90deg); }
 .filter-section__body { display: grid; gap: var(--space-3); padding: 0 0 var(--space-4); }
-.filter-section .control,
-.filter-section select { width: 100%; max-width: none; min-height: 44px; }
+.filter-section .control { width: 100%; max-width: none; min-height: 44px; }
 .filter-section .filter-check { min-height: 44px; }
 .filter-section .segmented-control__option { min-height: 44px; }
-
-@media (max-width: 767.98px) {
-  .active-filters,
-  .quick-filters {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding-bottom: 2px;
-  }
-  .active-filters > *,
-  .quick-filters > * { flex: none; }
-  .quick-filters__end { display: none; }
-  .filter-toggle { min-height: 44px; }
-}
 
 /* ── Price changes review queue (#3147, ADR-072) ──────────────────────
  * The queue table's filter bar, grouped-row treatment, and price/action

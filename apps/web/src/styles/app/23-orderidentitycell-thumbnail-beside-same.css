@@ -251,9 +251,6 @@
  * `padding-top` tuned for ~60px would misalign the two OTHER `expandable` tables
  * (orders, products), which are out of this issue's scope; they inherit the
  * top-alignment, which is an improvement on their two-line rows too. */
-.data-table__row--expandable .data-table__expand-cell {
-  vertical-align: top;
-}
 
 /* ── ConnectionCell (#2027) ──────────────────────────────────────────
  * Two-line composition: adornment + name link on line 1, shortened id with
@@ -463,50 +460,6 @@ html[data-density='compact'] .status-badge {
 }
 
 /* Topbar density toggle — 2-option segmented control */
-.density-toggle {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  background: var(--bg-surface-muted);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-pill);
-}
-
-.density-toggle__option {
-  width: 1.75rem;
-  height: 1.25rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-pill);
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: background var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
-}
-
-.density-toggle__option:hover {
-  color: var(--text-primary);
-}
-
-.density-toggle__option.is-active {
-  background: var(--bg-surface);
-  color: var(--text-primary);
-  box-shadow: var(--shadow-xs);
-}
-
-.density-toggle__option:focus-visible {
-  outline: none;
-  box-shadow: var(--shadow-focus);
-}
-
-.density-toggle__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-}
 
 /* ── Text size ──────────────────────────────────────────────────────
  * One `zoom` per step instead of rewriting ~1700 px values: zoom scales
@@ -574,23 +527,8 @@ body > *:not([data-radix-popper-content-wrapper]),
     grid-template-columns: 1fr;
   }
 
-  .dialog__footer {
-    /* On the smallest viewports the rounded-bottom footer's negative
-       margin can clip oddly. Keep the actions stacked but flush. */
-    flex-direction: column-reverse;
-    align-items: stretch;
-  }
-
   .dialog__footer .button {
     width: 100%;
-  }
-
-  .dropdown-menu__content,
-  .popover__content {
-    /* Constrain to viewport so portals don't trigger horizontal scroll
-       on narrow phones. The Radix portal already collision-shifts but
-       this caps the worst-case width. */
-    max-width: calc(calc(100 * var(--ui-vw)) - 1rem);
   }
 
   /* Density toggle hides on the smallest viewports — density only
@@ -608,91 +546,6 @@ body > *:not([data-radix-popper-content-wrapper]),
  * the selection is empty, so screen readers can announce changes on the
  * `aria-live` region inside without re-mounting the node.
  */
-.bulk-action-bar {
-  position: sticky;
-  bottom: var(--space-4);
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  margin-top: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-surface);
-  box-shadow: var(--shadow-lg);
-  transition: opacity var(--duration-fast) var(--ease-out),
-              transform var(--duration-fast) var(--ease-out);
-}
-
-.bulk-action-bar--hidden {
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(4px);
-}
-
-.bulk-action-bar__count {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-
-.bulk-action-bar__num {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.bulk-action-bar__label {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.bulk-action-bar__hint {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.bulk-action-bar__actions {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  /* The actions wrap inside the bar instead of spilling past its edge: at text
-     size L on a 1100 px window the Orders bar carries six actions and the last
-     one (Dispatch) was cut off at the table's right edge (#4264). */
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  min-width: 0;
-}
-
-@media (max-width: 639.98px) {
-  /* Mobile: pin to viewport bottom edge. */
-  .bulk-action-bar {
-    position: fixed;
-    left: var(--space-3);
-    right: var(--space-3);
-    bottom: var(--space-3);
-    margin: 0;
-    flex-wrap: wrap;
-  }
-  .bulk-action-bar__hint {
-    flex-basis: 100%;
-    order: 3;
-  }
-  /* Four actions (Clear · Tags · Export N · Dispatch N, #3507) no longer fit
-     one 358 px row: let them wrap rather than spill past the bar's edge. */
-  .bulk-action-bar__actions {
-    margin-left: auto;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    min-width: 0;
-  }
-}
 
 /* Selected-row highlight for products list (#739) */
 .products-list__row--selected td {

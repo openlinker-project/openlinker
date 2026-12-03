@@ -865,12 +865,6 @@
   min-width: 0;
 }
 
-.form-field__source {
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;  font-weight: 400;
-  color: var(--text-muted);
-}
-
 .return-custody-form__actions {
   display: flex;
   flex-wrap: wrap;
@@ -905,8 +899,4 @@
 
 /* Rendered but refusing selection — the option stays visible with its reason
    beside it, because a missing option reads as a missing feature. */
-.segmented-control__option--disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
 
