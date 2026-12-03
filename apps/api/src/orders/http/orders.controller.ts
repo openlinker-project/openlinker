@@ -326,6 +326,7 @@ export function toOrderRecordFilters(
     giftShopRejected: query.giftShopRejected,
     omsAttentionReason: query.attentionReason,
     paymentNotSent: query.paymentNotSent,
+    paymentStatus: query.paymentStatus,
     activeHoldReason: query.hold,
     packed: query.packed,
     hasBuyerNote: query.hasBuyerNote,

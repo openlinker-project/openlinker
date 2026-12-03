@@ -435,6 +435,19 @@ export class OrderRecordOrmEntity {
   paymentMethod!: string | null;
 
   /**
+   * A copy of `orderSnapshot.paymentStatus` (#4439) - one of
+   * `PaymentStatusValues`, or `NULL` when the snapshot carries none or an
+   * unknown value. Indexed for the `?paymentStatus=` list filter and the
+   * `sort=payment` order, which would otherwise read the JSONB.
+   *
+   * Unlike `paymentMethod` it is written on BOTH paths, in the same statement
+   * as the snapshot it is derived from, so it cannot drift from it.
+   */
+  @Index('IDX_order_records_paymentStatus')
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  paymentStatus!: string | null;
+
+  /**
    * The buyer's checkout note (#3538), three states in one column like
    * `buyerTaxId`: `NULL` = not asserted or not stored, `''` = asserted none,
    * otherwise the text. Round-trip through `encodeBuyerNoteColumn` /

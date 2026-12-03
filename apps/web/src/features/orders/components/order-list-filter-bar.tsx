@@ -49,9 +49,11 @@ import {
   FULFILLMENT_FILTER_VALUES,
   SLA_FILTER_VALUES,
   buildOrderFilterChips,
+  isToFulfilPresetActive,
   type OrderFilterChipContext,
   type OrderFilterGroup,
 } from '../lib/order-filter-descriptors';
+import { PaymentStatusValues } from '../api/order-snapshot.schema';
 import { HoldReasonValues, holdReasonLabel } from '../lib/order-hold.types';
 import { ORDER_LIFECYCLE_PHASE_TONE, OrderLifecyclePhaseValues } from '../lib/order-lifecycle-phase';
 import type { OrderLifecyclePhaseValue } from '../lib/order-lifecycle-phase.types';
@@ -341,6 +343,42 @@ export function OrderListFilterBar({
       </FilterChecks>
     </>
   );
+  const paymentBody = (
+    <>
+      <FilterChecks>
+        <FilterCheck
+          label={COPY.quick.toFulfil}
+          checked={isToFulfilPresetActive(state)}
+          onChange={() => {
+            filtersApi.toggleToFulfilPreset();
+          }}
+        />
+      </FilterChecks>
+      <FilterField label={COPY.groups.payment} as="div">
+        <FilterChecks>
+          {PaymentStatusValues.map((status) => (
+            <FilterCheck
+              key={status}
+              label={orders.orderDetailHeader.payment[status]}
+              checked={state.paymentStatus.includes(status)}
+              onChange={() => {
+                filtersApi.togglePaymentStatus(status);
+              }}
+            />
+          ))}
+        </FilterChecks>
+      </FilterField>
+      <FilterChecks>
+        <FilterCheck
+          label={COPY.checks.hideCancelled}
+          checked={state.hideCancelled}
+          onChange={() => {
+            filtersApi.toggle('cancelled');
+          }}
+        />
+      </FilterChecks>
+    </>
+  );
   const exceptionsBody = (
     <>
       <FilterField label={COPY.fields.hold}>
@@ -591,6 +629,7 @@ export function OrderListFilterBar({
   const sheetSections: readonly { group: OrderFilterGroup; title: string; body: ReactElement }[] = [
     { group: ORDER_FILTER_DESCRIPTORS.sourceConnectionId.group, title: COPY.groups.source, body: sourceBody },
     { group: ORDER_FILTER_DESCRIPTORS.fulfillmentState.group, title: COPY.groups.shipment, body: shipmentBody },
+    { group: ORDER_FILTER_DESCRIPTORS.paymentStatus.group, title: COPY.groups.payment, body: paymentBody },
     { group: ORDER_FILTER_DESCRIPTORS.holdReason.group, title: COPY.groups.exceptions, body: exceptionsBody },
     { group: ORDER_FILTER_DESCRIPTORS.tag.group, title: COPY.groups.tags, body: tagsBody },
     { group: ORDER_FILTER_DESCRIPTORS.phase.group, title: COPY.groups.phase, body: stageBody },

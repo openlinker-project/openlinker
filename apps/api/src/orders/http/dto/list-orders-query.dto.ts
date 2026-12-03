@@ -16,6 +16,7 @@ import {
   IsDateString,
   IsBoolean,
   IsIn,
+  IsArray,
 } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
@@ -27,6 +28,8 @@ import {
   OrderRecordSortDirectionValues,
   SlaStateValues,
   FulfillmentRollupStateValues,
+  PaymentStatusValues,
+  type PaymentStatus,
 } from '@openlinker/core/orders';
 import { HoldReasonValues, type HoldReason } from '@openlinker/core/order-lifecycle';
 import {
@@ -368,6 +371,32 @@ export class ListOrdersQueryDto extends PaginatedReadQueryDto {
   @Transform(({ value }): unknown => (value === 'true' ? true : value === 'false' ? false : value))
   @IsBoolean()
   paymentNotSent?: boolean;
+
+  @ApiPropertyOptional({
+    enum: PaymentStatusValues,
+    isArray: true,
+    description:
+      'Payment status filter (#4439): one or more of paid | cod | awaiting | refunded, as ' +
+      '`?paymentStatus=paid,cod` or a repeated key. The values are ORed, and the filter is ANDed ' +
+      'with every other one (it is not a `health` bucket). `cod` matches an order whose payment ' +
+      'method or payment status says cash on delivery; every other value excludes such orders, so ' +
+      'a COD order the courier already collected matches `cod` only. An unknown value is a 400.',
+  })
+  @IsOptional()
+  @Transform(({ value }): unknown => {
+    if (value === undefined || value === null) return undefined;
+    // A repeated key arrives as an array, a single one as a string. A non-string
+    // element is passed through for `@IsIn` to reject rather than coerced.
+    const raw: readonly unknown[] = Array.isArray(value) ? (value as unknown[]) : [value];
+    const cleaned = raw
+      .flatMap((entry): unknown[] => (typeof entry === 'string' ? entry.split(',') : [entry]))
+      .map((entry): unknown => (typeof entry === 'string' ? entry.trim() : entry))
+      .filter((entry) => entry !== '');
+    return cleaned.length > 0 ? cleaned : undefined;
+  })
+  @IsArray()
+  @IsIn(PaymentStatusValues, { each: true })
+  paymentStatus?: PaymentStatus[];
 
   @ApiPropertyOptional({ default: 0, minimum: 0, description: 'Number of items to skip' })
   @IsOptional()
