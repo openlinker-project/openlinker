@@ -61,7 +61,8 @@ const EXPECTED_SCOPE = [
 ];
 // The only files left out: tests, copy files and the developer-only `/dev/ui`
 // route. A new entry here is a folder that operators read and nobody checks.
-const EXPECTED_EXCLUDED = ['**/*.test.tsx', '**/*.copy.ts', 'apps/web/src/pages/dev-ui/**'];
+// Stories are design-book fixtures with demo copy, never operator UI.
+const EXPECTED_EXCLUDED = ['**/*.test.tsx', '**/*.stories.tsx', '**/*.copy.ts', 'apps/web/src/pages/dev-ui/**'];
 const actualScope = globs(override.files);
 if (JSON.stringify([...actualScope].sort()) !== JSON.stringify([...EXPECTED_SCOPE].sort())) {
   fail(

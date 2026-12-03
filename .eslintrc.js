@@ -581,6 +581,15 @@ module.exports = {
       },
     },
     {
+      // Design-book stories (#4436): each export is a CSF render fixture whose
+      // return type is JSX by construction. Annotating dozens of them adds noise
+      // and catches nothing; the rule stays on for every component file.
+      files: ['libs/ui/src/**/*.stories.tsx'],
+      rules: {
+        '@typescript-eslint/explicit-function-return-type': 'off',
+      },
+    },
+    {
       // Route modules (#606): mechanical one-export files whose only function
       // is the inline `lazy: async () => { const { X } = await import('...');
       // return { Component: X }; }` arrow. Annotating each with an explicit
@@ -1124,7 +1133,7 @@ module.exports = {
       ],
       // `pages/dev-ui` is the hidden design-system route (`/dev/ui`): its text
       // describes components to developers and is never shown to an operator.
-      excludedFiles: ['**/*.test.tsx', '**/*.copy.ts', 'apps/web/src/pages/dev-ui/**'],
+      excludedFiles: ['**/*.test.tsx', '**/*.stories.tsx', '**/*.copy.ts', 'apps/web/src/pages/dev-ui/**'],
       plugins: ['i18next'],
       rules: {
         'i18next/no-literal-string': [
