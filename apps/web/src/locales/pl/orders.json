@@ -1021,6 +1021,7 @@
     "anyFulfilment": "Dowolna realizacja",
     "anyHold": "Dowolny powód wstrzymania",
     "anyPacking": "Dowolne pakowanie",
+    "anyPayment": "Dowolna płatność",
     "anyPhase": "Dowolny etap",
     "anySla": "Dowolny",
     "anyStatus": "Wszystkie zamówienia",
@@ -1138,6 +1139,7 @@
       "packBench": "Pakowanie",
       "packBenchValue": "Do spakowania lub pakowane",
       "packing": "Pakowanie",
+      "payment": "Płatność",
       "phase": "Etap",
       "return": "Zwrot",
       "routing": "Kierowanie",
@@ -1168,6 +1170,7 @@
       "fulfilment": "Realizacja",
       "hold": "Powód wstrzymania",
       "packing": "Pakowanie",
+      "payment": "Płatność",
       "shipBy": "Termin wysyłki",
       "source": "Źródło"
     },
@@ -1214,6 +1217,7 @@
     },
     "packedNo": "Jeszcze niespakowane",
     "packedYes": "Spakowane",
+    "paidOrCod": "Opłacone lub za pobraniem",
     "panelHint": "Filtry działają od razu po zmianie i zostają w pasku adresu.",
     "quick": {
       "aria": "Szybkie filtry",

@@ -41,6 +41,7 @@ import {
 } from '../api/orders.types';
 import { isHoldReason } from './order-hold.types';
 import { isOrderLifecyclePhase } from './order-lifecycle-phase';
+import { parsePaymentStatusParam } from './order-filter-descriptors';
 
 /**
  * Default ordering (#4026): most recently synced into OpenLinker first. Placed
@@ -169,6 +170,7 @@ const ORDER_VIEW_FILTERS: ListRegistry<OrderRecord>['filters'] = [
   { key: 'slaState', parse: (raw) => (SlaStateValues as readonly string[]).includes(raw) },
   { key: 'fulfillmentState', parse: (raw) => (FulfillmentRollupStateValues as readonly string[]).includes(raw) },
   { key: 'packed', parse: (raw) => raw === 'true' || raw === 'false' },
+  { key: 'paymentStatus', parse: (raw) => parsePaymentStatusParam(raw) !== undefined },
   { key: 'hold', parse: (raw) => isHoldReason(raw) },
   { key: 'invoicing', parse: (raw) => raw === 'blocked' },
   { key: 'routing', parse: (raw) => raw === 'blocked' },
