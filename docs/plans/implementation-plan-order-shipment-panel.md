@@ -207,7 +207,7 @@ Cancel + Mark Dispatched DO use `<ConfirmDialog>` because they're destructive / 
 |---|---|---|---|
 | ≥ 1024 px (desktop anchor) | 3 buttons inline, right-aligned | 3 inputs in one row (composite "Dimensions (mm)") | `120px auto` 2-col grid |
 | 768 – 1023 px (tablet) | identical to desktop | identical to desktop | identical to desktop |
-| ≤ 767 px (mobile) | `flex-wrap: wrap` — buttons wrap to multi-row if needed; **never hide**. Each button ≥ 36 px touch height (sm-size auto-grows per existing `.btn--sm` token rule) | `grid-template-columns: repeat(auto-fit, minmax(80px, 1fr))` — auto-stacks below 480 px without media queries | unchanged (value column shrinks naturally) |
+| ≤ 767 px (mobile) | `flex-wrap: wrap` — buttons wrap to multi-row if needed; **never hide**. Each button ≥ 36 px touch height (sm-size auto-grows per existing `.btn--sm` token rule) | 3 inputs in one row, same as desktop (stacked until #4450, which moved the form into a dialog and needed the height) | unchanged (value column shrinks naturally) |
 
 No "open on desktop to edit" hint — this form is small enough to stay interactive on mobile (per the style guide's "Interactive editing on mobile is out of scope" rule, which targets complex editors like category mappings; a 4-field form doesn't qualify).
 

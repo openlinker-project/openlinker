@@ -21187,7 +21187,21 @@ textarea.bulk-editor__input { resize: vertical; min-height: 66px; font-family: i
  * edge so Generate stays reachable while the fields scroll. */
 .dialog__content.generate-label-dialog {
   width: min(600px, calc(94 * var(--ui-vw)));
+  max-height: min(calc(94 * var(--ui-vh)), 900px);
   padding-bottom: 0;
+}
+
+/* Phone: the default 24/32 px dialog padding eats a third of a 390 px screen. */
+@media (max-width: 767px) {
+  .dialog__content.generate-label-dialog {
+    width: calc(100 * var(--ui-vw) - 2 * var(--space-2));
+    padding: var(--space-4) var(--space-4) 0;
+  }
+
+  /* The carrier tag beside "Recipient" wraps into a column on a phone; the method is inside the row anyway. */
+  .generate-label-dialog .provider-details__from {
+    display: none;
+  }
 }
 
 .generate-label-form {
@@ -21229,18 +21243,12 @@ textarea.bulk-editor__input { resize: vertical; min-height: 66px; font-family: i
   letter-spacing: var(--tracking-caps);
 }
 
-/* Dimensions composite — three numeric inputs in a row at desktop; stacks
- * on mobile per the responsive matrix. */
+/* Dimensions composite: three numeric inputs in a row at every width. A
+ * phone fits three short numbers, and stacking cost the dialog two rows (#4450). */
 .generate-label-form__dimensions {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
   gap: var(--space-2);
-}
-
-@media (max-width: 767px) {
-  .generate-label-form__dimensions {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* ── COD payment panel (#1435) ──────────────────────────────────────────────
@@ -21363,10 +21371,7 @@ textarea.bulk-editor__input { resize: vertical; min-height: 66px; font-family: i
  * (same neutral recap container + StatusBadge pill) but is always shown and not
  * payment-gated — insurance is a free operator choice, not a payment mode. */
 .generate-label-form__insured-panel {
-  background: var(--bg-muted);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: var(--space-3);
+  margin: 0;
 }
 
 .generate-label-form__insured-head {
@@ -21449,10 +21454,14 @@ textarea.bulk-editor__input { resize: vertical; min-height: 66px; font-family: i
   padding: var(--space-3) 0 var(--space-5);
   border-top: 1px solid var(--border-subtle);
   background: var(--bg-surface-elevated);
+  /* Paints over the sliver of scrolled fields sub-pixel rounding leaves under the pinned footer.
+   * A shadow, not a pseudo-element, because a shadow adds no scrollable height. */
+  box-shadow: 0 var(--space-3) 0 var(--bg-surface-elevated);
 }
 
 @media (max-width: 767px) {
   .generate-label-form__actions {
+    padding-bottom: var(--space-4);
     flex-direction: column-reverse;
   }
   .generate-label-form__actions > .button {

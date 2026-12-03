@@ -40,6 +40,7 @@ import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
 import { FormField } from '../../../shared/ui/form-field';
 import { Input } from '../../../shared/ui/input';
 import { KeyValueList, type KeyValueItem } from '../../../shared/ui/key-value-list';
+import { ProviderDetails } from '../../../shared/ui/provider-details';
 import { SegmentedControl } from '../../../shared/ui/segmented-control';
 import { Select } from '../../../shared/ui/select';
 import { StatusBadge } from '../../../shared/ui/status-badge';
@@ -329,6 +330,11 @@ export function GenerateLabelForm({
     [routedCarrierPlatform],
   );
   const codCurrencyValue = form.watch('codCurrency');
+  const insuredAmountValue = form.watch('insuredAmount');
+  const insuredCurrencyValue = form.watch('insuredCurrency');
+  // Once insurance has shown an error it stays expanded, so fixing it never collapses the field mid-edit.
+  const insuranceOpenRef = useRef(false);
+  if (form.formState.errors.insuredAmount) insuranceOpenRef.current = true;
   // Coerce the selection when the routed carrier doesn't accept it (e.g. a CZK
   // order routed to InPost, PLN-only): prefer the order currency, else the
   // carrier's default. Keeps the FE from submitting a currency the carrier will
@@ -584,10 +590,18 @@ export function GenerateLabelForm({
 
           <fieldset disabled={mutation.isPending} className="generate-label-form__fieldset">
             {/* Recipient — reference display, never editable. */}
-            <div className="generate-label-form__recipient">
-              <p className="generate-label-form__section-label">{copy.recipient.sectionLabel}</p>
-              <KeyValueList items={recipient} />
-            </div>
+            {/* Collapsed by default (#4450): read-only reference, and the dialog should fit without scrolling. */}
+            <ProviderDetails
+              summary={interpolate(copy.recipient.summary, {
+                who: recipientSummary(snapshot) ?? copy.recipient.noPrefill,
+              })}
+              sourceTag={snapshot.shipping?.methodName ?? ''}
+              open={recipientSummary(snapshot) === null ? true : undefined}
+            >
+              <div className="generate-label-form__recipient">
+                <KeyValueList items={recipient} />
+              </div>
+            </ProviderDetails>
 
             {/* What goes in the box. A bundle order ships its components, not the
                 bundle line, so the operator sizing the parcel sees them here. */}
@@ -835,34 +849,39 @@ export function GenerateLabelForm({
                 available (not payment-gated, unlike COD). Blank amount ⇒ no
                 insurance. Insurance-incapable carriers ignore it server-side; InPost
                 ShipX translates it to its `insurance` object. */}
-            <div className="form-field generate-label-form__insured-panel">
-              <div className="generate-label-form__insured-head">
-                <StatusBadge tone="info" withDot>
-                  {copy.insurance.badge}
-                </StatusBadge>
-              </div>
-              <p className="generate-label-form__insured-note">{copy.insurance.note}</p>
-              <div className="generate-label-form__insured">
-                <Input
-                  {...insuredAmountRegister}
-                  inputMode="decimal"
-                  placeholder="150.00"
-                  aria-label={copy.insurance.amountAria}
-                  invalid={Boolean(form.formState.errors.insuredAmount)}
+            <ProviderDetails
+              summary={interpolate(copy.insurance.summary, {
+                value: insuredAmountValue?.trim()
+                  ? `${insuredAmountValue.trim()} ${insuredCurrencyValue}`
+                  : copy.insurance.none,
+              })}
+              sourceTag={copy.insurance.optional}
+              open={insuranceOpenRef.current ? true : undefined}
+            >
+              <div className="form-field generate-label-form__insured-panel">
+                <p className="generate-label-form__insured-note">{copy.insurance.note}</p>
+                <div className="generate-label-form__insured">
+                  <Input
+                    {...insuredAmountRegister}
+                    inputMode="decimal"
+                    placeholder="150.00"
+                    aria-label={copy.insurance.amountAria}
+                    invalid={Boolean(form.formState.errors.insuredAmount)}
+                  />
+                  <Select {...insuredCurrencyRegister} aria-label={copy.insurance.currencyAria}>
+                    {INSURED_CURRENCY_VALUES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <FieldError
+                  id="insured-error"
+                  message={form.formState.errors.insuredAmount?.message}
                 />
-                <Select {...insuredCurrencyRegister} aria-label={copy.insurance.currencyAria}>
-                  {INSURED_CURRENCY_VALUES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </Select>
               </div>
-              <FieldError
-                id="insured-error"
-                message={form.formState.errors.insuredAmount?.message}
-              />
-            </div>
+            </ProviderDetails>
 
             {showSlowNotice ? (
               <div role="status" aria-live="polite" className="generate-label-form__slow-notice">
@@ -898,6 +917,14 @@ function carrierRejectionDetail(error: unknown): string | undefined {
   }
   // eslint-disable-next-line no-restricted-syntax -- the carrier's own words, shown beside describeApiError under the untranslated technical-details label
   return error.message.length > 0 ? error.message : undefined;
+}
+
+/** One line for the collapsed recipient row, or null when the order carries no address to show. */
+function recipientSummary(snapshot: ParsedOrderSnapshot): string | null {
+  const a = snapshot.shippingAddress;
+  const name = [a?.firstName, a?.lastName].filter(Boolean).join(' ').trim();
+  const parts = [name, a?.city].filter(Boolean);
+  return parts.length > 0 ? parts.join(', ') : null;
 }
 
 function buildRecipientPreview(
