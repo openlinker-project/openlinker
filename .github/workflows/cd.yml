@@ -31,13 +31,9 @@ jobs:
           - environment: demo
             # Demo server also hosts the PrestaShop / WooCommerce sandboxes.
             sync_shop_integrations: true
-            # VITE_* build args come from environment/repo variables.
-            vite_from_secrets: false
           - environment: tests-ext
             # Separate server: only the openlinker-* images, no shop sandboxes.
             sync_shop_integrations: false
-            # VITE_* build args come from `production` environment secrets.
-            vite_from_secrets: true
     steps:
       # Defence in depth for the `workflow_dispatch` path. The environment's
       # deployment-branch policy is the primary gate, but it is a repo setting -
@@ -61,9 +57,15 @@ jobs:
       # The VITE_OG_* trio badges the Open Graph share card (#2174) and must be
       # passed as build args: Vite bakes them into index.html at build time, and
       # root .dockerignore excludes `.env.*` so no env file can carry them in.
-      # Unset vars expand to empty, which is the plain production card.
-      # Values come from the job's environment (`demo` / `production` / other); a var not
-      # set on the environment falls back to the repo-level var of the same name.
+      # Unset values expand to empty, which is the plain production card.
+      # Each value is resolved for the job's environment (`demo` or `tests-ext`):
+      # the environment variable, else the repo-level variable of the same name,
+      # else a secret of that name (`tests-ext` keeps these as secrets today).
+      # Prefer variables: Vite bakes these values into the public bundle anyway,
+      # and GitHub masks every occurrence of a secret value in the job log, so a
+      # `VITE_OL_SEO_INDEXABLE=true` secret turns every later `true` into `***`.
+      # The values reach the script through `env`, never interpolated into it, so
+      # a value containing quotes or `$(...)` cannot break or inject into the shell.
       # VITE_OL_SEO_INDEXABLE (#3709): on `demo` it must be set to `true` on the
       # ENVIRONMENT (not repo vars), together with
       # VITE_OG_SITE_URL=https://app.demo.openlinker.io, so
@@ -71,29 +73,12 @@ jobs:
       # empty, which builds `noindex` without failing the run - see
       # RELEASING.md § Demo deployments for the full list to check.
       - name: Build web
-        if: ${{ !matrix.vite_from_secrets }}
-        run: |
-          docker build \
-            --build-arg VITE_API_BASE_URL=${{ vars.VITE_API_BASE_URL }} \
-            --build-arg VITE_OG_TITLE_PREFIX="${{ vars.VITE_OG_TITLE_PREFIX }}" \
-            --build-arg VITE_OG_BADGE_TEXT="${{ vars.VITE_OG_BADGE_TEXT }}" \
-            --build-arg VITE_OG_SITE_URL="${{ vars.VITE_OG_SITE_URL }}" \
-            --build-arg VITE_OL_SEO_INDEXABLE="${{ vars.VITE_OL_SEO_INDEXABLE }}" \
-            -f apps/web/Dockerfile . --tag openlinker-web
-
-      # Same build, but the VITE_* values come from environment secrets. They are
-      # passed through `env` rather than interpolated into the script, so a value
-      # containing quotes or `$(...)` cannot break or inject into the shell.
-      # Note: Vite still bakes them into the public JS bundle - secrets here only
-      # keep the values out of the repo settings UI and the job logs.
-      - name: Build web (from secrets)
-        if: ${{ matrix.vite_from_secrets }}
         env:
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
-          VITE_OG_TITLE_PREFIX: ${{ secrets.VITE_OG_TITLE_PREFIX }}
-          VITE_OG_BADGE_TEXT: ${{ secrets.VITE_OG_BADGE_TEXT }}
-          VITE_OG_SITE_URL: ${{ secrets.VITE_OG_SITE_URL }}
-          VITE_OL_SEO_INDEXABLE: ${{ secrets.VITE_OL_SEO_INDEXABLE }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || secrets.VITE_API_BASE_URL }}
+          VITE_OG_TITLE_PREFIX: ${{ vars.VITE_OG_TITLE_PREFIX || secrets.VITE_OG_TITLE_PREFIX }}
+          VITE_OG_BADGE_TEXT: ${{ vars.VITE_OG_BADGE_TEXT || secrets.VITE_OG_BADGE_TEXT }}
+          VITE_OG_SITE_URL: ${{ vars.VITE_OG_SITE_URL || secrets.VITE_OG_SITE_URL }}
+          VITE_OL_SEO_INDEXABLE: ${{ vars.VITE_OL_SEO_INDEXABLE || secrets.VITE_OL_SEO_INDEXABLE }}
         run: |
           docker build \
             --build-arg VITE_API_BASE_URL="$VITE_API_BASE_URL" \
