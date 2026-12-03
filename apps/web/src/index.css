@@ -48187,6 +48187,14 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-noaccess { display: grid; justify-items: center; align-content: start; gap: 8px; width: 100%; max-width: 1180px; margin: 80px auto; padding: 28px 32px; text-align: center; color: var(--text-secondary); }
 .bench-noaccess h1 { margin: 0; font-size: 20px; }
 .bench-noaccess p { margin: 16px 0; font-size: 16px; }
+
+/* ── Bench: packing switched off (#4444) ──
+   The not-set-up card is the station's only child, so it is centred and capped
+   like the app's other empty states instead of filling the whole column. */
+.bench-station--off { align-items: center; justify-content: center; padding: var(--space-6) var(--space-4) 10vh; overflow: auto; }
+.bench-station--off > .bench-block { width: 100%; max-width: 560px; justify-items: center; text-align: center; }
+/* The bench button reset targets <button> only; a link-button needs the same box. */
+a.bench-btn { display: inline-flex; align-items: center; text-decoration: none; }
 /* ── Bench motion (#4361) ── */
 .bench-blocker--quiet { min-height: 96px; background: transparent; box-shadow: none; }
 /* View transitions: the page root never moves; only the named parts animate.
