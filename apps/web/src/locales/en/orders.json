@@ -682,7 +682,10 @@
       "amountAria": "Declared value to insure",
       "badge": "Insurance",
       "currencyAria": "Insurance currency",
-      "note": "Declared value to insure the parcel for. Leave blank for the carrier default."
+      "none": "carrier default",
+      "note": "Declared value to insure the parcel for. Leave blank for the carrier default.",
+      "optional": "optional",
+      "summary": "Insurance: {value}"
     },
     "lockerSize": {
       "description": "Locker size template - required for a locker shipment.",
@@ -724,7 +727,8 @@
       "noPrefill": "Could not extract from order - operator must contact buyer.",
       "phone": "Phone",
       "sectionLabel": "Recipient",
-      "street": "Street"
+      "street": "Street",
+      "summary": "Recipient: {who}"
     },
     "slowNotice": "Your label is being processed. This typically takes 10-30 seconds.",
     "submit": "Generate label",

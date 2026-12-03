@@ -734,7 +734,10 @@
       "amountAria": "Deklarowana wartość do ubezpieczenia",
       "badge": "Ubezpieczenie",
       "currencyAria": "Waluta ubezpieczenia",
-      "note": "Deklarowana wartość, na jaką ubezpieczyć paczkę. Zostaw puste, aby użyć wartości domyślnej przewoźnika."
+      "none": "domyślne przewoźnika",
+      "note": "Deklarowana wartość, na jaką ubezpieczyć paczkę. Zostaw puste, aby użyć wartości domyślnej przewoźnika.",
+      "optional": "opcjonalne",
+      "summary": "Ubezpieczenie: {value}"
     },
     "lockerSize": {
       "description": "Gabaryt skrytki - wymagany dla przesyłki do automatu paczkowego.",
@@ -778,7 +781,8 @@
       "noPrefill": "Nie udało się odczytać z zamówienia - operator musi skontaktować się z kupującym.",
       "phone": "Telefon",
       "sectionLabel": "Odbiorca",
-      "street": "Ulica"
+      "street": "Ulica",
+      "summary": "Odbiorca: {who}"
     },
     "slowNotice": "Etykieta jest przetwarzana. Zwykle trwa to 10-30 sekund.",
     "submit": "Wygeneruj etykietę",
