@@ -240,8 +240,9 @@ export function GenerateLabelForm({
       // carrier accepts; the routed-carrier effect below narrows it further once
       // the routing rules resolve.
       codCurrency: clampCodCurrency(snapshot.totals?.currency, COD_CURRENCY_VALUES),
-      // Declared-value / insurance (#1542) — operator-supplied, blank ⇒ none.
-      insuredAmount: '',
+      // Declared-value / insurance (#1542): defaults to the order total (#4450) when the
+      // order is priced in a currency insurance accepts; blank ⇒ none.
+      insuredAmount: defaultInsuredAmount(snapshot),
       insuredCurrency: 'PLN',
     },
     resolver: zodResolver(schema),
@@ -917,6 +918,14 @@ function carrierRejectionDetail(error: unknown): string | undefined {
   }
   // eslint-disable-next-line no-restricted-syntax -- the carrier's own words, shown beside describeApiError under the untranslated technical-details label
   return error.message.length > 0 ? error.message : undefined;
+}
+
+/** The order total as a declared value, or '' when the order's currency cannot be insured. */
+function defaultInsuredAmount(snapshot: ParsedOrderSnapshot): string {
+  const totals = snapshot.totals;
+  if (!totals || totals.total <= 0) return '';
+  if (!(INSURED_CURRENCY_VALUES as readonly string[]).includes(totals.currency)) return '';
+  return totals.total.toFixed(2);
 }
 
 /** One line for the collapsed recipient row, or null when the order carries no address to show. */
