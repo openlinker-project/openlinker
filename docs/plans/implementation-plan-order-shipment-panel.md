@@ -174,7 +174,7 @@ useNotifyDispatchedMutation()                      // POST /shipments/:id/notify
 | Action row | `<Button>` × 3 | Status-gated per §3.4 |
 | Cancel confirmation | `<ConfirmDialog tone="danger">` | Destructive — wraps `@radix-ui/react-dialog` |
 | Mark-dispatched confirmation | `<ConfirmDialog tone="default">` | Manual override — confirm, not warn |
-| Generate-label entry | **Inline expansion within the panel** — NOT a Dialog | See "Modal vs inline" below |
+| Generate-label entry | **`Dialog`** (inline until #4450) | See "Modal vs inline" below |
 
 **Why not Tabs / DetailDrawer / Timeline-section.** Tabs would advertise multi-shipment-per-order that doesn't exist in v1. DetailDrawer is the slide-in-from-right pattern; the panel is embedded. Timeline is for activity history (which lives in the existing Activity Timeline panel below this one).
 
@@ -198,6 +198,8 @@ useNotifyDispatchedMutation()                      // POST /shipments/:id/notify
 - Clearer cancel UX (the panel toggles back to compact view; no overlay to dismiss)
 
 Cancel + Mark Dispatched DO use `<ConfirmDialog>` because they're destructive / manually override an automatic flow.
+
+**Superseded by #4450: Generate Label opens in a `Dialog`.** The form grew from four fields to a recipient card, dimensions, weight, locker code, locker size and insurance. Inline, it read as a long unbounded block under the panel with the submit far from the button that opened it, and buying a label spends money with the carrier. The recipient card inside the dialog keeps the order context the inline argument relied on. The Shipping tab no longer opens the form by itself (#4286): a modal on tab entry is an interruption, so the empty state's Generate CTA is the entry point. The `/shipments` retry deep link still opens it, since that is an explicit request.
 
 **Responsive layout (§ Responsive parity matrix).**
 
