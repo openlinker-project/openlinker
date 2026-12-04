@@ -54,7 +54,7 @@ import { useOrderQuery } from '../../features/orders/hooks/use-order-query';
 import { useRetryOrderDestinationMutation } from '../../features/orders/hooks/use-retry-order-destination-mutation';
 import type { OrderSyncStatusValue } from '../../features/orders/api/orders.types';
 import { ConnectionEntityLabel } from '../../features/connections/components/ConnectionEntityLabel';
-import { useConnectionsQuery } from '../../features/connections';
+import { readOwnShopOrdersBypassRouting, useConnectionsQuery } from '../../features/connections';
 import {
   useOrderShipmentsQuery,
   pickActiveShipment,
@@ -430,6 +430,8 @@ export function OrderDetailPage(): ReactElement {
   // stays the backstop for the one case this cannot see (a router decision with
   // neither a work nor a block yet).
   const isRoutedOrder = Boolean(order.handledInOpenLinker) || Boolean(order.fulfillmentBlockReason);
+  // #4452 - the shop an own-shop order came from, for its notice and its link.
+  const ownShopSource = connectionsQuery.data?.find((c) => c.id === order.sourceConnectionId);
 
   // #3541 - cancel action inputs. All derived from data the page already holds.
   const sessionCancelResult =
@@ -757,6 +759,16 @@ export function OrderDetailPage(): ReactElement {
         key={`fulfilment-tasks:${order.internalOrderId}`}
         internalOrderId={internalOrderId}
         hideWhenEmpty={omsRouting !== 'on'}
+        ownShopSkip={
+          order.fulfillmentRoutingSkipReason === 'own-shop-order'
+            ? {
+                connectionId: order.sourceConnectionId,
+                connectionName: ownShopSource?.name ?? null,
+                // Unknown connections read as still marked: the note asserts a change.
+                stillMarked: ownShopSource ? readOwnShopOrdersBypassRouting(ownShopSource.config) : true,
+              }
+            : null
+        }
       />
 
     </>

@@ -33,6 +33,7 @@
  * @module apps/web/src/features/fulfillment/components
  */
 import type { ReactElement } from 'react';
+import { Link } from 'react-router-dom';
 
 import { Alert } from '../../../shared/ui/alert';
 import { Button } from '../../../shared/ui/button';
@@ -56,11 +57,29 @@ export interface OrderFulfillmentTasksPanelProps {
    * "there are none".
    */
   hideWhenEmpty?: boolean;
+  /**
+   * Set when the order was deliberately not routed because it came from the
+   * operator's own shop (`own-shop-order`, #4452). The empty state then says
+   * where the order is packed instead of pointing at the shipping address and
+   * the location rules, which would send the operator after the wrong cause.
+   */
+  ownShopSkip?: OwnShopSkipNotice | null;
+}
+
+/** What the own-shop notice names (#4452). */
+export interface OwnShopSkipNotice {
+  /** The connection the order arrived through. */
+  connectionId: string;
+  /** Its name, or `null` while connections are unknown. */
+  connectionName: string | null;
+  /** Whether that connection is still marked as packed in the shop. */
+  stillMarked: boolean;
 }
 
 export function OrderFulfillmentTasksPanel({
   internalOrderId,
   hideWhenEmpty = false,
+  ownShopSkip = null,
 }: OrderFulfillmentTasksPanelProps): ReactElement | null {
   const copy = useMessages('fulfillment').orderFulfillmentTasksPanel;
   const query = useOrderFulfillmentTasksQuery(internalOrderId);
@@ -114,6 +133,29 @@ export function OrderFulfillmentTasksPanel({
     }
 
     const tasks = query.data?.works ?? [];
+    if (tasks.length === 0 && ownShopSkip) {
+      const own = copy.ownShop;
+      return (
+        <div className="own-shop-skip" data-testid="own-shop-skip-notice">
+          <Alert
+            tone="info"
+            title={
+              ownShopSkip.connectionName
+                ? interpolate(own.title, { connection: ownShopSkip.connectionName })
+                : own.titleUnnamed
+            }
+            action={
+              <Link className="button button--secondary button--sm" to={`/connections/${ownShopSkip.connectionId}`}>
+                {own.action}
+              </Link>
+            }
+          >
+            {own.body}
+          </Alert>
+          {ownShopSkip.stillMarked ? null : <p className="text-muted">{own.noLongerMarked}</p>}
+        </div>
+      );
+    }
     if (tasks.length === 0) {
       // Only reachable with routing on (or its state unknown): with routing off
       // the caller passes `hideWhenEmpty` and this section is not rendered.

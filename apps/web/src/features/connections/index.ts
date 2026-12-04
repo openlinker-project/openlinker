@@ -70,6 +70,7 @@ export { useWebhookStatusQuery } from './hooks/use-webhook-status-query';
 export { useRateLimitStatusQuery } from './hooks/use-rate-limit-status-query';
 // #2118 - which connections the operator declared as packing and shipping by themselves.
 export { readFulfilmentOwnedByDestination } from './lib/fulfilment-ownership';
+export { readOwnShopOrdersBypassRouting } from './lib/own-shop-packing';
 export { useUpdateConnectionCredentialsMutation } from './hooks/use-update-connection-credentials-mutation';
 export {
   useUpdateConnectionMutation,
