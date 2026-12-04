@@ -2,7 +2,7 @@
  * Allegro payment-method derivation (#3294)
  *
  * Maps an Allegro checkout-form `payment.type` onto the neutral `PaymentMethod`
- * union. Pure function, co-located with `AllegroOrderSourceAdapter` beside
+ * union (`null` - no payment chosen yet - is `unknown`, #4454). Pure function, co-located with `AllegroOrderSourceAdapter` beside
  * `allegro-payment-status.ts`, which answers the other question (may it ship).
  *
  * Only the three types that name a method with no ambiguity are mapped. Allegro's
@@ -22,7 +22,7 @@ import { PAYMENT_METHOD, type PaymentMethod } from '@openlinker/core/orders';
 import type { AllegroCheckoutForm } from '../../domain/types/allegro-api.types';
 
 export function deriveAllegroPaymentMethod(payment: AllegroCheckoutForm['payment']): PaymentMethod {
-  switch (payment.type) {
+  switch (payment?.type) {
     case 'ONLINE':
       return PAYMENT_METHOD.Online;
     case 'CASH_ON_DELIVERY':
