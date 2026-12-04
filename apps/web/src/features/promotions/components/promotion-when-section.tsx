@@ -12,9 +12,8 @@
 import type { ReactElement } from 'react';
 import { useMessages } from '../../../shared/i18n';
 import { ComposerSection } from '../../../shared/ui/composer-section';
-import { Input } from '../../../shared/ui/input';
-import { SegmentedControl, type SegmentedControlOption } from '../../../shared/ui/segmented-control';
-import { Select } from '../../../shared/ui/select';
+import { Input, SegmentedControl, Select } from '@openlinker/ui';
+import type { SegmentedControlOption } from '@openlinker/ui';
 import type { PromotionKind } from '../lib/promotion-form';
 import { PromotionField } from './promotion-field';
 import { PromotionProductPicker } from './promotion-product-picker';

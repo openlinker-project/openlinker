@@ -11,7 +11,7 @@
 import type { ReactElement, ReactNode } from 'react';
 
 import { formatVariantValues, narrowAttributes } from '../../../shared/lib/variant-attributes';
-import { CopyCode } from '../../../shared/ui/copy-code';
+import { CopyCode } from '@openlinker/ui';
 import { useMessages } from '../../../shared/i18n';
 import type { BenchStationLayout } from '../hooks/use-bench-layout';
 import type { BenchParcelLine } from '../api/bench-parcel.types';

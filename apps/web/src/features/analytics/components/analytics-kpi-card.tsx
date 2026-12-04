@@ -24,7 +24,8 @@
  */
 import type { ReactElement, ReactNode } from 'react';
 import { useMessages } from '../../../shared/i18n';
-import { Sparkline, type SparklineTone } from '../../../shared/ui/sparkline';
+import { Sparkline } from '@openlinker/ui';
+import type { SparklineTone } from '@openlinker/ui';
 import type { DeltaGlyphDirection, TrendTone } from '../lib/sales-analytics-view-model';
 import { AnalyticsInfotip, type AnalyticsInfotipDefinition } from './analytics-infotip';
 import { GapMark } from './gap-mark';

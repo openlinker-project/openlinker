@@ -1,0 +1,7 @@
+/* icon-with-popover-tooltip: moved verbatim from the app stylesheet, original order kept. */
+@media (prefers-reduced-motion: no-preference) {
+.icon-tip:hover svg,
+  .icon-tip[aria-expanded='true'] svg {
+    animation: icon-tip-nudge 420ms ease-out;
+  }
+}

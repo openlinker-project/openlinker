@@ -26,10 +26,8 @@ import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import { useMemo, type ReactElement } from 'react';
 import { useConnectionDiagnosticsQuery } from '../hooks/use-connection-diagnostics-query';
 import type { ConnectionDiagnosticsSource, RecentJobSummary } from '../api/connections.types';
-import { DataTable, type DataTableColumn } from '../../../shared/ui/data-table';
-import { Alert } from '../../../shared/ui/alert';
-import { LoadingState, ErrorState } from '../../../shared/ui/feedback-state';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import { Alert, DataTable, ErrorState, LoadingState, StatusBadge } from '@openlinker/ui';
+import type { DataTableColumn, StatusBadgeTone } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 
 interface ConnectionDiagnosticsPanelProps {

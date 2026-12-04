@@ -9,14 +9,7 @@
  */
 import type { ReactElement } from 'react';
 import { useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
+import { Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@openlinker/ui';
 import { SaveButton, type SaveButtonState } from '../../../shared/ui/save-button';
 import { useAnalyticsCsvExport } from '../../analytics';
 import type { GiftReportFilters } from '../api/gift-report.types';

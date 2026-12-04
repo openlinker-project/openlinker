@@ -26,7 +26,7 @@
  */
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
-import { LoadingState, ErrorState, EmptyState } from '../../../shared/ui/feedback-state';
+import { EmptyState, ErrorState, LoadingState } from '@openlinker/ui';
 import { useConnectionAsSourceQuery } from '../hooks/use-connection-as-source-query';
 import { ruleLabelFor, syncModeLabelFor, toRuleSummary } from '../lib/price-rule-labels';
 import { getMessages, interpolate, useMessages } from '../../../shared/i18n';

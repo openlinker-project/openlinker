@@ -1,14 +1,7 @@
 import { useMemo, type ReactElement } from 'react';
 import { useParams } from 'react-router-dom';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
-import { LoadingState, ErrorState, EmptyState } from '../../shared/ui/feedback-state';
-import { Button } from '../../shared/ui/button';
-import { EmptyValue } from '../../shared/ui/empty-value';
-import { EntityLabel } from '../../shared/ui/entity-label';
-import { KeyValueList, type KeyValueItem } from '../../shared/ui/key-value-list';
-import { StatusBadge, type StatusBadgeTone } from '../../shared/ui/status-badge';
-import { TimeDisplay } from '../../shared/ui/time-display';
+import { Button, DataTable, EmptyState, EmptyValue, EntityLabel, ErrorState, KeyValueList, LoadingState, PageLayout, StatusBadge, TimeDisplay } from '@openlinker/ui';
+import type { DataTableColumn, KeyValueItem, StatusBadgeTone } from '@openlinker/ui';
 import { useCustomerQuery } from '../../features/customers/hooks/use-customer-query';
 import { useOrdersQuery } from '../../features/orders/hooks/use-orders-query';
 import type { CustomerAddress } from '../../features/customers/api/customers.types';

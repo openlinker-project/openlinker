@@ -7,13 +7,7 @@ import {
 } from 'react';
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { useAuthenticatedImage } from '../../../shared/hooks/use-authenticated-image';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-} from '../../../shared/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@openlinker/ui';
 import { interpolate, useMessages } from '../../../shared/i18n';
 
 interface ProductGalleryProps {

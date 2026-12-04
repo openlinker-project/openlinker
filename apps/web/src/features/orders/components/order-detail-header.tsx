@@ -15,10 +15,8 @@ import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import { ConnectionEntityLabel } from '../../connections';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
-import { TimeDisplay } from '../../../shared/ui/time-display';
-import { CopyCode } from '../../../shared/ui/copy-code';
-import { Popover, PopoverContent, PopoverTrigger } from '../../../shared/ui/popover';
+import { CopyCode, Popover, PopoverContent, PopoverTrigger, StatusBadge, TimeDisplay } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { interpolate, renderRich, useFormat, useMessages, usePlural } from '../../../shared/i18n';
 import { formatOrderNumber } from './order-number';
 import type { OrderRecord } from '../api/orders.types';

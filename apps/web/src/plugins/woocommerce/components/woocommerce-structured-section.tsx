@@ -11,8 +11,7 @@
  * @module plugins/woocommerce/components
  */
 import type { ReactElement } from 'react';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
+import { FormField, Input } from '@openlinker/ui';
 import type { StructuredConfigSectionProps } from '../../../shared/plugins';
 import { useWoocommerceMessages } from '../messages';
 

@@ -7,7 +7,8 @@
   "include": [
     "apps/**/*.ts",
     "apps/**/*.tsx",
-    "libs/**/*.ts"
+    "libs/**/*.ts",
+    "libs/**/*.tsx"
   ],
   "exclude": [
     "**/dist/**",

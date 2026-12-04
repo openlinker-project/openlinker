@@ -25,13 +25,12 @@ import {
   type ResolvedCopy,
 } from '../../../shared/i18n';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Alert, Button, StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { useDemoMode } from '../../system';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
 import { useShopPublishStatusQuery } from '../hooks/use-shop-publish-status-query';
 import { useBulkShopPublishBatchQuery } from '../hooks/use-bulk-shop-publish-batch-query';
 import { useBulkShopPublishRetryFailedMutation } from '../hooks/use-bulk-shop-publish-retry-failed-mutation';

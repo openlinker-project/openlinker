@@ -1,3 +1,5 @@
+/* Lazy feature CSS joins the app layer so it ranks exactly like the rest of the app (see index.css). */
+@layer app {
 /* Bulk multipack creator: layout the table needs beyond the shared .bulk-pack rules.
    Kept beside the component (bundle-ux.css belongs to the visual-consistency lane). */
 .bulk-pack__all {
@@ -64,4 +66,5 @@
   }
   .bulk-pack__table td:nth-child(6)::before { display: none; }
   .bulk-pack__remove-cell { position: absolute; top: 8px; right: 8px; }
+}
 }

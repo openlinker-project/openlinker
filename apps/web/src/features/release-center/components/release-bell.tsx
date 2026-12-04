@@ -15,9 +15,7 @@
  */
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useMessages, usePlural } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
-import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '../../../shared/ui/popover';
-import { SegmentedControl } from '../../../shared/ui/segmented-control';
+import { Button, Popover, PopoverClose, PopoverContent, PopoverTrigger, SegmentedControl } from '@openlinker/ui';
 import { useReleaseActions } from '../hooks/use-release-actions';
 import { notificationStatusOf } from '../lib/release-notifications';
 import { useReleaseCenterView } from './release-center-provider';

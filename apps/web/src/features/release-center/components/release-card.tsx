@@ -10,15 +10,7 @@
  */
 import { useId, useState, type ReactElement } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '../../../shared/ui/dropdown-menu';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, StatusBadge } from '@openlinker/ui';
 import { useReleaseActions } from '../hooks/use-release-actions';
 import { useReleaseCenterAccess } from '../hooks/use-release-center-access';
 import { requestReleaseTour, requestWhatsNew } from '../lib/release-center-requests';

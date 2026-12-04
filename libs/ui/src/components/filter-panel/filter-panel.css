@@ -1,0 +1,71 @@
+/* filter-panel: moved verbatim from the app stylesheet, original order kept. */
+.filter-panel {
+  margin-bottom: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-xs);
+}
+.filter-panel__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.filter-group {
+  margin: 0;
+  padding: var(--space-4);
+  border: 0;
+  border-left: 1px solid var(--border-subtle);
+  min-width: 0;
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+.filter-group:first-child { border-left: 0; }
+.filter-group__legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  margin-bottom: var(--space-1);
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.filter-group > *:not(legend) { clear: both; }
+.filter-field { display: grid; gap: 6px; min-width: 0; }
+.filter-field__label { font-size: 0.75rem; font-weight: 500; color: var(--text-secondary); }
+.filter-field select { width: 100%; max-width: none; }
+.filter-range { display: grid; gap: 6px; }
+.filter-range__row {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+.filter-range__label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.filter-panel__footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface-muted);
+  border-radius: 0 0 var(--radius-surface) var(--radius-surface);
+}
+.filter-panel__hint { font-size: 0.75rem; color: var(--text-muted); }
+.filter-panel__footer-end { margin-left: auto; display: flex; gap: var(--space-2); }
+@media (max-width: 1279.98px) {
+.filter-panel__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1279.98px) {
+.filter-group:nth-child(odd) { border-left: 0; }
+}
+@media (max-width: 1279.98px) {
+.filter-group:nth-child(n + 3) { border-top: 1px solid var(--border-subtle); }
+}

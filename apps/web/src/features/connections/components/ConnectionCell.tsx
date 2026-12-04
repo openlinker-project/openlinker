@@ -17,9 +17,7 @@
  */
 import { interpolate, useMessages } from '../../../shared/i18n';
 import type { ReactElement, ReactNode } from 'react';
-import { CopyableId } from '../../../shared/ui/copyable-id';
-import { EmptyValue } from '../../../shared/ui/empty-value';
-import { shortenId } from '../../../shared/ui/entity-label';
+import { CopyableId, EmptyValue, shortenId } from '@openlinker/ui';
 import type { ConnectionStatus } from '../api/connections.types';
 import { useConnectionQuery } from '../hooks/use-connection-query';
 import { isSystemConnectionId } from '../lib/connection-link-target';

@@ -1,0 +1,323 @@
+/* ── Icon popover tooltips (#4228) ──────────────────────────────────────── */
+/* An icon button that explains itself: `IconWithOnHoverPopoverTooltip` and its
+   Warning variant, on top of `PopoverOnHover`. */
+.icon-tip.button--bare.button--bare {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.icon-tip--warning.button--bare.button--bare {
+  color: var(--status-warning-strong);
+}
+.icon-tip--error.button--bare.button--bare {
+  color: var(--status-error-fg);
+}
+.icon-tip--info.button--bare.button--bare {
+  color: var(--accent-primary);
+}
+.icon-tip--warning.button--bare.button--bare:hover,
+.icon-tip--warning.button--bare.button--bare[aria-expanded='true'] {
+  background: var(--status-warning-soft);
+  color: var(--status-warning-strong);
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Once, when the card is chosen: the mark says "there is something to read here"
+     without opening a panel over the confirm button. */
+  .order-sync-start__option:has(.order-sync-start__card--checked) .icon-tip svg {
+    animation: icon-tip-nudge 600ms ease-out 120ms;
+  }
+}
+@keyframes icon-tip-nudge {
+  0% { transform: rotate(0); }
+  25% { transform: rotate(-9deg); }
+  55% { transform: rotate(7deg); }
+  100% { transform: rotate(0); }
+}
+
+.motion-popover.popover-on-hover {
+  padding: 0;
+  max-width: calc(100vw - 16px);
+  /* Above the elevated dialog tier (101): the mark usually sits INSIDE a dialog,
+     and a panel behind its own dialog cannot be read. */
+  z-index: 120;
+}
+.motion-popover.popover-on-hover--warning {
+  border-color: var(--status-warning-border);
+}
+.popover-on-hover__body {
+  margin: -6px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+.motion-popover.popover-on-hover {
+  overflow: hidden;
+}
+
+/* ── Popover card (#4228) ── */
+
+/* Notification centre accessibility (audit): a solid focus ring instead of the 30% halo, which is not
+   3:1 against the panel; the action link darkened toward the text colour so 12px bold text clears 4.5:1
+   in the light theme (the same mix lightens it in the dark theme); and outlines that survive forced
+   colours, where box-shadow rings and the tour ring are dropped. */
+.release-panel :focus-visible,
+.tour-card :focus-visible,
+.bell-nudge :focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.msg .msg__action,
+.bell-nudge .msg__action {
+  color: color-mix(in srgb, var(--accent-primary) 62%, var(--text-primary));
+}
+@media (forced-colors: active) {
+  .release-panel :focus-visible,
+  .tour-card :focus-visible,
+  .bell-nudge :focus-visible { outline: 2px solid Highlight; }
+  .tour-ring { outline: 2px solid Highlight; box-shadow: none; }
+}
+
+/* What's new: the setup rail is the same ReleaseCard as the bell, so it reads as the same kind of object.
+   One surface holds the rows; hairlines (not outlines) separate them. */
+.whats-new__setup {
+  gap: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+.whats-new__setup-title { padding: 14px 20px 6px; }
+.whats-new__setup .release-card,
+.whats-new__setup .release-card:last-child { margin: 0; box-shadow: none; }
+.whats-new__setup .release-card + .release-card { margin-top: 0; }
+.whats-new__setup .release-card:last-child { border-bottom: 0; }
+
+/* Pointer back to the tour target when the operator has scrolled it off screen: a pill on the edge it
+   left through, with a chevron toward it. Clicking scrolls the target to the middle of the screen. */
+.tour-pointer {
+  position: fixed;
+  left: 50%;
+  z-index: 62;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: auto;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary);
+  color: var(--text-on-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-overlay);
+  transform: translateX(-50%);
+  animation: tour-pointer-in 180ms var(--ease-out) both;
+}
+.tour-pointer[data-side='above'] { top: calc(var(--shell-topbar-height, 52px) + 12px); }
+.tour-pointer[data-side='below'] { bottom: calc(var(--tour-card-space, 0px) + 16px); }
+.tour-pointer[data-side='above'] svg { transform: rotate(180deg); }
+.tour-pointer:hover { background: var(--accent-primary-hover); }
+@keyframes tour-pointer-in { from { opacity: 0; transform: translateX(-50%) translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .tour-pointer { animation: none; } }
+@media (forced-colors: active) { .tour-pointer { border: 1px solid ButtonText; } }
+
+/* While a tour target is being looked for: a quiet loader line, and the controls wait. */
+.tour-card__searching { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.8125rem; color: var(--text-muted); }
+.tour-card__spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--border-default);
+  border-top-color: var(--accent-primary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tour-card__spinner { animation: tour-spin 700ms linear infinite; }
+}
+@keyframes tour-spin { to { transform: rotate(360deg); } }
+.tour-card__footer[inert], .tour-card__choices[inert] { opacity: 0.5; }
+
+/* Progress capsules (shared): the tour rail, the bell card and the What's new rail draw the same segment.
+   Kind is the shape (solid = required, striped = optional, blue = a guide to look at); state is the fill. */
+.pseg-strip, .tour-card__segs, .tour-card__stops { display: flex; gap: 1px; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.tour-card__stops { flex: 1; }
+.pseg-strip__gap { flex: 0 0 8px; }
+.pseg {
+  --pseg-base: color-mix(in srgb, var(--text-muted) 34%, var(--bg-surface));
+  --pseg-fill: var(--accent-primary);
+  position: relative;
+  display: block;
+  flex: 1;
+  min-width: 0;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: var(--pseg-base);
+  transition: background-color 240ms var(--ease-out), transform 120ms var(--ease-out);
+}
+.pseg[data-kind='showcase'] {
+  --pseg-base: color-mix(in srgb, var(--status-info) 24%, var(--bg-surface));
+  --pseg-fill: var(--status-info);
+}
+.pseg[data-kind='optional'] {
+  --pseg-base: color-mix(in srgb, var(--text-muted) 30%, var(--bg-surface));
+  background-image: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--bg-surface) 55%, transparent) 3px 5px);
+}
+.pseg[data-state='done'] { background-color: var(--pseg-fill); }
+.pseg[data-state='current'] { background-color: var(--pseg-fill); transform: scaleY(1.5); z-index: 1; }
+/* Finished is a full colour; what is still to do stays a quiet grey, so the two never read alike. */
+.pseg[data-state='done'][data-kind='optional'],
+.pseg[data-state='current'][data-kind='optional'] { background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgb(255 255 255 / 0.34) 3px 5px); }
+.pseg[data-state='skipped'] { background-color: color-mix(in srgb, var(--text-muted) 14%, var(--bg-surface)); background-image: none; }
+/* What is still to do is a solid mid-grey; what is finished takes the kind's full colour. Optional keeps its stripes. */
+.pseg[data-state='todo'] { background-color: color-mix(in srgb, var(--text-muted) 40%, var(--bg-surface)); }
+.pseg[data-state='todo'][data-kind='showcase'] { background-color: color-mix(in srgb, var(--status-info) 30%, color-mix(in srgb, var(--text-muted) 30%, var(--bg-surface))); }
+.pseg[data-state='todo'][data-kind='optional'] {
+  background-image: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--bg-surface) 60%, transparent) 3px 5px);
+}
+.pseg--button { cursor: pointer; }
+/* The touch-target rule makes every button 44px tall; a segment is 8px and takes its hit area from the pseudo-element. */
+.pseg.pseg--button { min-height: 0; min-width: 0; height: 8px; }
+.pseg--button::before { content: ''; position: absolute; inset: -14px -2px; }
+@media (hover: hover) { .pseg--button:hover { transform: scaleY(1.7); } }
+.pseg--button:active { transform: scaleY(1.2); }
+.pseg--button:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.pseg--button[aria-disabled='true'] { cursor: default; }
+.pseg--button[aria-disabled='true']:hover, .pseg--button[aria-disabled='true']:active { transform: none; }
+/* Round only the two outer ends of a strip; joins stay flush. */
+.pseg-strip > .pseg:first-child { border-top-left-radius: var(--radius-inner); border-bottom-left-radius: var(--radius-inner); }
+.pseg-strip > .pseg:last-child { border-top-right-radius: var(--radius-inner); border-bottom-right-radius: var(--radius-inner); }
+.pseg-strip > .pseg-strip__gap + .pseg { border-top-left-radius: var(--radius-inner); border-bottom-left-radius: var(--radius-inner); }
+.pseg-strip > .pseg:has(+ .pseg-strip__gap) { border-top-right-radius: var(--radius-inner); border-bottom-right-radius: var(--radius-inner); }
+.tour-card__rail > .tour-card__release:first-child .tour-card__segs > .tour-card__seg:first-child .pseg,
+.tour-card__rail > .tour-card__release:first-child .tour-card__segs > .tour-card__seg:first-child .tour-card__stops .pseg:first-child { border-top-left-radius: var(--radius-inner); border-bottom-left-radius: var(--radius-inner); }
+.tour-card__rail > .tour-card__release:last-child .tour-card__segs > .tour-card__seg:last-child .pseg,
+.tour-card__rail > .tour-card__release:last-child .tour-card__segs > .tour-card__seg:last-child .tour-card__stops .pseg:last-child { border-top-right-radius: var(--radius-inner); border-bottom-right-radius: var(--radius-inner); }
+.tour-card__rail .pseg { margin-block: 5px; }
+.pseg-tally { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; padding: 0; list-style: none; font-size: 0.75rem; color: var(--text-muted); }
+.pseg-tally__item { display: inline-flex; align-items: center; gap: 6px; }
+.pseg-tally__mark .pseg { display: block; width: 16px; flex: none; border-radius: var(--radius-inner); }
+.release-progress__note { margin: 0; font-size: 0.75rem; color: var(--text-muted); }
+@media (prefers-reduced-motion: reduce) { .pseg { transition: none; } }
+@media (forced-colors: active) {
+  .pseg { forced-color-adjust: none; border: 1px solid ButtonText; }
+  .pseg[data-state='done'], .pseg[data-state='current'] { background-color: Highlight; }
+}
+
+.release-step__body { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.release-step__chips .connection-chip { max-width: 100%; }
+
+/* Phone: a tour card that takes half the screen hides what it points at, so it is tighter. */
+@media (max-width: 480px) {
+  .tour-card { gap: 8px; padding-block: 10px 12px; }
+  .tour-card__title { font-size: 1rem; }
+  .tour-card__body, .tour-card__hint, .tour-card__live { font-size: 0.8125rem; line-height: 1.4; }
+  .tour-card .tour-choice { min-height: 40px; padding-block: 6px; }
+  .tour-card__rail .pseg { margin-block: 3px; }
+}
+
+/* The fold button is for phones and small tablets: it drops the text and the choices and leaves the steps and the buttons. */
+.tour-card__fold { display: none; }
+@media (max-width: 768px) {
+  .tour-card__fold {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--text-secondary);
+  }
+  .tour-card .tour-card__fold { box-shadow: none; background: transparent; border: 0; }
+  .tour-card__fold svg { transition: transform 220ms var(--ease-out); }
+  .tour-card[data-collapsed='true'] .tour-card__fold svg { transform: rotate(180deg); }
+  .tour-card[data-collapsed='true'] .tour-card__text,
+  .tour-card[data-collapsed='true'] .tour-card__choices,
+  .tour-card[data-collapsed='true'] .tour-card__live,
+  .tour-card[data-collapsed='true'] .tour-card__reason { display: none; }
+}
+/* Unfolding brings the text and choices back with a short rise; display:none to block restarts the animation each time. */
+@keyframes tour-unfold { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (max-width: 768px) and (prefers-reduced-motion: no-preference) {
+  .tour-card[data-collapsed='false'] .tour-card__text,
+  .tour-card[data-collapsed='false'] .tour-card__choices { animation: tour-unfold 280ms var(--ease-out) both; }
+  .tour-card[data-collapsed='false'] .tour-card__choices { animation-delay: 50ms; }
+}
+@media (prefers-reduced-motion: reduce) { .tour-card__fold svg { transition: none; } }
+
+/* Phone: the step list uses the width it has instead of an indent plus a clipped edge. */
+@media (max-width: 480px) {
+  :is(.release-panel, .whats-new__setup) .release-card { padding: 14px 12px 14px 14px; }
+  :is(.release-panel, .whats-new__setup) .release-card > :not(.release-card__top):not(.release-card__actions) { margin-left: 0; }
+  .release-step__actions { flex-wrap: wrap; }
+}
+
+.release-panel .msg--clickable { cursor: pointer; }
+@media (max-width: 768px) {
+  /* Fold and close are thumb targets; the glyph stays small, the hit area does not. */
+  .tour-card .tour-card__fold,
+  .tour-card .tour-card__close { width: 44px; height: 44px; margin-block: -6px; }
+  .tour-card__top-end { gap: 4px; }
+}
+
+/* The grab handle is for phones: swipe it down to fold the card, up to open it, tap to toggle. */
+.tour-card__handle { display: none; }
+@media (max-width: 768px) {
+  .tour-card__handle {
+    display: grid;
+    place-items: center;
+    height: 22px;
+    margin-block: -6px 0;
+    touch-action: none;
+    cursor: grab;
+  }
+  .tour-card__grip { width: 36px; height: 4px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--text-muted) 55%, transparent); }
+}
+
+/* Order peek on a phone: the header, the actions and the fact grid are laid out for a narrow column
+   instead of squeezed from the desktop drawer. */
+.peek-panel .peek-panel__copy { min-height: 28px; height: 28px; padding: 0 6px; box-shadow: none; }
+.peek-panel .peek-panel__copy:focus:not(:focus-visible) { box-shadow: none; }
+.peek-panel .sales-doc-trigger { min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+@media (hover: none) {
+  /* The integration label would sit on top of the environment tag in these narrow cells. */
+  .peek-panel .connection-chip__reveal { display: none; }
+}
+@media (max-width: 480px) {
+  .peek-panel .side-panel__title-row--with-close { flex-wrap: wrap; row-gap: var(--space-2); }
+  .peek-panel .side-panel__title-row--with-close .side-panel__title-main { order: 1; flex: 1 1 0; min-width: 0; }
+  .peek-panel .side-panel__close { order: 2; flex: none; align-self: flex-start; }
+  .peek-panel .side-panel__aside {
+    order: 3;
+    flex: 1 0 100%;
+    display: flex;
+    justify-items: normal;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .peek-panel .peek-panel__total { font-size: 1.125rem; }
+  .peek-panel .side-panel__body { padding: var(--space-3) var(--space-4); }
+  .peek-panel__body { gap: var(--space-3); }
+  .peek-panel__actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+  .peek-panel__actions > :first-child { grid-column: 1 / -1; justify-content: center; }
+  .peek-panel__actions > .button { justify-content: center; min-height: 44px; }
+  .peek-panel__state-row { grid-template-columns: 4.25rem minmax(0, 1fr); gap: var(--space-2); }
+  .peek-glance { gap: var(--space-3) var(--space-4); }
+  .peek-glance dd { overflow-wrap: anywhere; }
+}
+
+/* Optional steps and guides fold under one row; its count and the strip above stay visible. The panel is still the only scroller. */
+.release-card__chevron { display: inline-grid; transition: transform 240ms var(--ease-out); }
+.release-card__chevron[data-open='true'] { transform: rotate(180deg); }
+.release-card__fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 280ms var(--ease-out); }
+.release-card__fold[data-open='true'] { grid-template-rows: 1fr; }
+/* overflow:hidden, not clip: where clip is unsupported the folded content would still extend the scroll area. The inline padding/margin pair keeps focus rings from being cut. */
+.release-card__fold-inner { min-height: 0; overflow: hidden; display: grid; gap: 12px; padding: 0 8px; margin-inline: -8px; }
+.release-card__fold[data-open='false'] .release-card__fold-inner { visibility: hidden; transition: visibility 0s linear 280ms; }
+:is(.release-panel, .whats-new__setup) .release-card .release-card__toggle:not(.release-card__toggle--static) { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .release-card__fold, .release-card__chevron { transition: none; } }
+

@@ -14,7 +14,7 @@
  */
 import type { ReactElement } from 'react';
 import { HelpLink } from '../../shared/ui/help-link';
-import { SettingsPageFrame } from '../../shared/ui/settings-page-frame';
+import { SettingsPageFrame } from '@openlinker/ui';
 import { useMessages } from '../../shared/i18n';
 import { WhoDecidesPanel, WHO_DECIDES_PAGE_COPY } from '../../features/fulfillment-authority';
 

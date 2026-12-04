@@ -28,14 +28,9 @@ import {
   type Messages,
   type ResolvedCopy,
 } from '../../shared/i18n';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
-import { LoadingState, ErrorState, EmptyState } from '../../shared/ui/feedback-state';
-import { Button } from '../../shared/ui/button';
-import { Chip } from '../../shared/ui/chip';
+import { Button, Chip, DataTable, EmptyState, ErrorState, LoadingState, PageLayout, StatusBadge, TimeDisplay } from '@openlinker/ui';
+import type { DataTableColumn } from '@openlinker/ui';
 import { SearchableSelect } from '../../shared/ui/searchable-select';
-import { StatusBadge } from '../../shared/ui/status-badge';
-import { TimeDisplay } from '../../shared/ui/time-display';
 import { useOrdersQuery } from '../../features/orders/hooks/use-orders-query';
 import { useOrderSlaSummaryQuery } from '../../features/orders/hooks/use-order-sla-summary-query';
 import { useConnectionsQuery } from '../../features/connections/hooks/use-connections-query';

@@ -111,9 +111,7 @@
  */
 import type { ReactElement } from 'react';
 import { describeApiError } from '../../../shared/api/describe-api-error';
-import { Button } from '../../../shared/ui/button';
-import { EmptyValue } from '../../../shared/ui/empty-value';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
+import { Button, EmptyValue, ErrorState, LoadingState } from '@openlinker/ui';
 import { formatAmount } from '../../../shared/format/format-amount';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
 import { useNumberFormat } from '../../../shared/i18n/use-number-format';

@@ -166,6 +166,42 @@ module.exports = {
       },
     },
     {
+      // @openlinker/ui (#4436): the design system the app is built from. Same
+      // browser/JSX setup and the same syntax restrictions as the app's own
+      // code, and it may not reach back into the app - the dependency points
+      // from apps/web to the package, never the other way.
+      files: ['libs/ui/**/*.{ts,tsx}'],
+      env: {
+        browser: true,
+      },
+      parserOptions: {
+        ecmaFeatures: {
+          jsx: true,
+        },
+      },
+      rules: {
+        '@typescript-eslint/no-redundant-type-constituents': 'off',
+        '@typescript-eslint/no-unsafe-argument': 'off',
+        '@typescript-eslint/no-unsafe-assignment': 'off',
+        '@typescript-eslint/no-unsafe-call': 'off',
+        '@typescript-eslint/no-unsafe-member-access': 'off',
+        '@typescript-eslint/no-unsafe-return': 'off',
+        '@typescript-eslint/require-await': 'off',
+        'no-restricted-syntax': ['error', ...WEB_RESTRICTED_SYNTAX],
+        'no-restricted-imports': [
+          'error',
+          {
+            patterns: [
+              {
+                group: ['**/apps/web/**', '@openlinker/web', '@openlinker/web/*'],
+                message: '@openlinker/ui must not import from the app. Take what the component needs as a prop, or move the helper into the package.',
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
       // Layer boundary: shared/ must not import from higher layers.
       // Exception: shared/auth/ is exempt from the fetch restriction (see override below).
       files: ['apps/web/src/shared/**/*.{ts,tsx}'],
@@ -542,6 +578,15 @@ module.exports = {
             ],
           },
         ],
+      },
+    },
+    {
+      // Design-book stories (#4436): each export is a CSF render fixture whose
+      // return type is JSX by construction. Annotating dozens of them adds noise
+      // and catches nothing; the rule stays on for every component file.
+      files: ['libs/ui/src/**/*.stories.tsx'],
+      rules: {
+        '@typescript-eslint/explicit-function-return-type': 'off',
       },
     },
     {
@@ -1084,10 +1129,11 @@ module.exports = {
         'apps/web/src/pages/**/*.tsx',
         'apps/web/src/plugins/**/*.tsx',
         'apps/web/src/shared/**/*.tsx',
+        'libs/ui/src/**/*.tsx',
       ],
       // `pages/dev-ui` is the hidden design-system route (`/dev/ui`): its text
       // describes components to developers and is never shown to an operator.
-      excludedFiles: ['**/*.test.tsx', '**/*.copy.ts', 'apps/web/src/pages/dev-ui/**'],
+      excludedFiles: ['**/*.test.tsx', '**/*.stories.tsx', '**/*.copy.ts', 'apps/web/src/pages/dev-ui/**'],
       plugins: ['i18next'],
       rules: {
         'i18next/no-literal-string': [

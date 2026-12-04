@@ -54,6 +54,10 @@ Decide now, not at review time, whether the change needs to tell operators somet
 
 If the answer is unclear, put the question under Assumptions instead of guessing.
 
+### Step 3c — Design system (Frontend only)
+
+Check Storybook (`pnpm --filter @openlinker/ui storybook`) and `libs/ui/src/index.ts` for components the work can reuse, and name them in Proposed Solution. If the issue needs a new or changed shared component, say so explicitly: it is built in `libs/ui` (`@openlinker/ui`) with a story for every state, not inside the page. A one-page element stays in the feature.
+
 ### Step 4 — Write the issue
 
 Use the format below. Be specific. Reference actual file paths. Do not repeat architecture docs — reference them.
@@ -93,6 +97,7 @@ Use the format below. Be specific. Reference actual file paths. Do not repeat ar
 
 - [ ] [Specific, testable criterion]
 - [ ] [Specific, testable criterion]
+- [ ] New or changed shared components live in `libs/ui` with a story for every state, checked in Storybook; `/design-sync` run after merge (omit when no shared component changes)
 - [ ] Notification or guide from Operator communication exists, and `pnpm check:release-center-catalog` passes (omit when Not needed)
 - [ ] Tests added or updated for non-trivial logic
 - [ ] No architecture boundary violations (CORE ↔ Integration)

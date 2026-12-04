@@ -2,17 +2,15 @@ import type { ReactElement } from 'react';
 import { useParams } from 'react-router-dom';
 import { useConnectionQuery } from '../../features/connections/hooks/use-connection-query';
 import { EditConnectionForm } from '../../features/connections/components/EditConnectionForm';
-import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback-state';
-import { PageLayout } from '../../shared/ui/page-layout';
+import { EmptyState, ErrorState, LoadingState, PageLayout, StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { useMessages } from '../../shared/i18n';
 import { usePermission } from '../../shared/auth/use-permission';
 import { describeApiError } from '../../shared/api/describe-api-error';
-import { StatusBadge } from '../../shared/ui/status-badge';
 import { usePlatforms } from '../../shared/plugins';
 import { resolvePlatformLabel } from '../../features/mappings';
 import { readConnectionEnvironment } from '../../features/connections/lib/connection-environment';
 import { describeConnectionStatus } from '../oms/oms-connection';
-import type { StatusBadgeTone } from '../../shared/ui/status-badge';
 import type { ConnectionStatus } from '../../features/connections/api/connections.types';
 
 const STATUS_TONE: Record<ConnectionStatus, StatusBadgeTone> = {

@@ -24,10 +24,7 @@ import {
   type NumberingRoute,
   type NumberingSeries,
 } from '../../../features/invoicing';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
+import { Alert, Button, Input, Select } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { interpolate, useFormat, type Formatters } from '../../../shared/i18n';
 import { useKsefMessages } from '../messages';

@@ -23,8 +23,8 @@
  * @see {@link DataTable} for the real table whose shape this mirrors
  */
 import type { ReactElement } from 'react';
-import type { DataTableHideBreakpoint } from './data-table';
-import { useMediaQuery } from './use-media-query';
+import { useMediaQuery } from '@openlinker/ui';
+import type { DataTableHideBreakpoint } from '@openlinker/ui';
 import { useMessages } from '../i18n/use-messages';
 
 /**

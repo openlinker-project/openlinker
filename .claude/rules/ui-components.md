@@ -1,17 +1,25 @@
 ---
 paths:
+  - "libs/ui/src/**"
   - "apps/web/src/shared/ui/**"
 ---
 
 # UI Component Rules
 
-These rules apply when creating or modifying shared UI components in `apps/web/src/shared/ui/`.
+These rules apply when creating or modifying shared UI components. Since #4436 they live in the design-system package `libs/ui` (`@openlinker/ui`), one folder per component: `libs/ui/src/components/<name>/` with `<name>.tsx`, `<name>.css`, `<name>.stories.tsx` and `<name>.test.tsx`. `apps/web/src/shared/ui/` keeps only app-specific components (`AccessGate`, `ReadOnlyLock`, `QueryErrorState`, banners, `ToastProvider`, file upload, category pickers) and an `index.ts` that re-exports the package. Scaffold a new one with `/component`.
+
+## Design-system checklist (every shared component change)
+
+- **Story:** every new state or variant gets a story in `<name>.stories.tsx`; check it in Storybook (`pnpm --filter @openlinker/ui storybook`, port 6006) and its a11y panel.
+- **CSS:** the component's own rules in `<name>.css`, imported into `libs/ui/src/styles/index.css` with `layer(ol.components)`; its BEM blocks registered in `libs/ui/src/styles/block-owners.json`. Page overrides stay in the app (`apps/web/src/styles/app/*.css`, layer `app`). `scripts/check-component-css-layers.mjs` enforces this.
+- **Text:** content via `children`/props; mechanics text via `useUiLabels` with the group in `libs/ui/src/labels/default-ui-labels.ts` and the same keys in `locales/{en,pl}/ui.json`.
+- **claude.ai:** after the change merges, the claude.ai design project is stale until the user runs `/design-sync`. Say so in the PR and in your final message.
 
 ## Design System Foundation
 
-This project uses **no external styled UI library** (no Tailwind, shadcn, MUI, Mantine, Chakra) — primitives are thin wrappers over native HTML elements, styled with vanilla CSS and OKLCH-driven design tokens defined in `apps/web/src/index.css`. Headless libraries (Radix, TanStack Table, TanStack Virtual) are permitted when wrapped by a project primitive.
+This project uses **no external styled UI library** (no Tailwind, shadcn, MUI, Mantine, Chakra) — primitives are thin wrappers over native HTML elements, styled with vanilla CSS and OKLCH-driven design tokens defined in `libs/ui/src/styles/tokens.css`. Headless libraries (Radix, TanStack Table, TanStack Virtual) are permitted when wrapped by a project primitive.
 
-The visual identity is **signal-orange accent + warm-neutral light + cool-neutral dark**, both themes first-class. Reference and live preview: navigate to `/dev/ui` (hidden route, admin tree). The three tabs there are the canonical source of truth:
+The visual identity is **signal-orange accent + warm-neutral light + cool-neutral dark**, both themes first-class. The design book is Storybook in `libs/ui` (every component, every state). The older `/dev/ui` route (hidden, admin tree) still shows tokens and composed patterns:
 
 - **Brandbook** — every token, type ramp, spacing/radius/shadow/motion scale rendered live.
 - **Primitives** — kitchen sink for every component with all variants and states.
@@ -71,7 +79,7 @@ const classes = ['base-class', condition ? 'modifier' : '', className]
 
 ### Use CSS Custom Properties (Design Tokens)
 
-Never hardcode colors, spacing, or typography. Always reference tokens from `index.css`. Use `var(--token-name)` in CSS, or `tokens['token-name']` in TS (typed via `TokenName`):
+Never hardcode colors, spacing, or typography. Always reference tokens from `libs/ui/src/styles/tokens.css`. Use `var(--token-name)` in CSS, or `tokens['token-name']` in TS (typed via `TokenName`):
 
 ```css
 /* Good */
@@ -101,7 +109,7 @@ border-radius: 10px;
 - **Spacing scale:** `--space-1`–`--space-8` (4px grid)
 - **Radii:** `--radius-xs` (4px), `--radius-sm` (6px), `--radius-md` (8px), `--radius-lg` (10px), `--radius-xl` (14px), `--radius-pill` (9999px)
 
-Drift check: `scripts/check-design-tokens.mjs` runs under `pnpm lint` and fails if a token in `tokens.ts` is missing from `index.css`. Add to `index.css` first, then `tokens.ts`.
+Drift check: `scripts/check-design-tokens.mjs` runs under `pnpm lint` and fails if a token in `tokens.ts` is missing from the stylesheet. Add to `libs/ui/src/styles/tokens.css` first, then `tokens.ts`.
 
 ### Spacing Scale (4px Increments)
 
@@ -125,7 +133,7 @@ Use BEM-like flat convention matching existing patterns:
 .component-name__child { }
 ```
 
-Add new styles in `apps/web/src/index.css` in the appropriate section. Use bounded section comments (`/* ── Component (#775) ── */`) so reviewers can chunk large diffs.
+A shared component's styles go in its own `libs/ui/src/components/<name>/<name>.css` (see the checklist above). Page and feature styles go in the matching `apps/web/src/styles/app/*.css` file, which `index.css` imports in order inside the `app` layer.
 
 ### Native Checkbox / Radio Convention
 
@@ -220,7 +228,7 @@ describe('Button', () => {
 
 ## Existing Component Inventory
 
-Before creating a new component, check if one already exists in `shared/ui/index.ts`:
+Before creating a new component, check `libs/ui/src/index.ts` and Storybook (the app-only ones are in `apps/web/src/shared/ui/index.ts`):
 
 - **Controls:** `Button` (tones × sizes × icon × `.button__shortcut` slot), `Input`, `Textarea`, `Select`, `Combobox`, `Chip`, `FileUpload`, `SegmentedControl` (text options, forms), `SegmentedSwitch` (icon options with a springing thumb; `labels` always/hover/none)
 - **Form composition:** `FormField`, `FieldError`, `FormErrorSummary`

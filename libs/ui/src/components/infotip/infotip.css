@@ -1,0 +1,74 @@
+/* infotip: moved verbatim from the app stylesheet, original order kept. */
+@media (hover: none) and (pointer: coarse) {
+.section-infotip {
+    min-height: 0;
+    min-width: 0;
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+.section-infotip {
+    padding: var(--space-2);
+    margin: calc(var(--space-2) * -1);
+    margin-left: calc(2px - var(--space-2));
+  }
+}
+.section-infotip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  margin-left: 2px;
+  background: none;
+  border: 0;
+  cursor: help;
+  font-size: 0.8125rem;
+  line-height: 1;
+  color: var(--text-muted);
+}
+.section-infotip:hover {
+  color: var(--text-secondary);
+}
+.section-infotip:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--radius-inner);
+}
+.infotip-popover {
+  max-width: min(22rem, calc(70 * var(--ui-vw)));
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  text-transform: none;
+  letter-spacing: var(--tracking-normal);
+}
+.infotip-def {
+  display: block;
+}
+.infotip-def + .infotip-def {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+.infotip-def__term {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.infotip-def__formula {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--text-primary);
+  background: var(--bg-shell);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  padding: 3px 6px;
+  width: max-content;
+  max-width: 100%;
+}
+.infotip-def__caveat {
+  display: block;
+  margin-top: 6px;
+  color: var(--text-muted);
+}

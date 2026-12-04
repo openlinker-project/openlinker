@@ -16,7 +16,8 @@
  */
 import type { ReactElement } from 'react';
 
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import {
   PROCESSOR_KIND_LABEL,
   type ProcessorKind,

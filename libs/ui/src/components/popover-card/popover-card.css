@@ -1,0 +1,86 @@
+/* popover-card: moved verbatim from the app stylesheet, original order kept. */
+.popover-card {
+  display: grid;
+}
+.popover-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) 0;
+}
+.popover-card__tile {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-hover);
+  color: var(--text-secondary);
+}
+.popover-card__tile svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.popover-card--warning .popover-card__tile {
+  background: var(--status-warning-soft);
+  color: var(--status-warning-strong);
+}
+.popover-card--error .popover-card__tile {
+  background: var(--status-error-soft);
+  color: var(--status-error-fg);
+}
+.popover-card--info .popover-card__tile {
+  background: var(--accent-primary-soft);
+  color: var(--accent-primary);
+}
+.popover-card__title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+.popover-card__summary {
+  margin: var(--space-3) 0 0;
+  padding: 0 var(--space-4);
+  color: var(--text-primary);
+}
+.popover-card__list {
+  margin: var(--space-3) 0 0;
+  padding: 0 var(--space-4);
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+}
+.popover-card__list li {
+  position: relative;
+  padding-left: var(--space-4);
+}
+.popover-card__list li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.6em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+.popover-card--warning .popover-card__list li::before {
+  background: var(--status-warning);
+}
+.popover-card--info .popover-card__list li::before {
+  background: var(--accent-primary);
+}
+.popover-card__footer {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface-hover);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+.popover-card:not(:has(.popover-card__footer)) {
+  padding-bottom: var(--space-4);
+}

@@ -12,7 +12,7 @@
  */
 import type { ReactElement } from 'react';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
-import { Infotip } from '../../../shared/ui/infotip';
+import { Infotip } from '@openlinker/ui';
 import type { BuyerDataEraseMode } from '../api/buyer-data.types';
 import type { BuyerDataPlan } from '../hooks/use-buyer-data-plan';
 import type { Connection } from '../../connections';

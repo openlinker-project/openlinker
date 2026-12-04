@@ -22,10 +22,7 @@
  * @module plugins/ksef/components
  */
 import type { ReactElement } from 'react';
-import { Alert } from '../../../shared/ui/alert';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
+import { Alert, FormField, Input, Select } from '@openlinker/ui';
 import type { StructuredConfigSectionProps } from '../../../shared/plugins';
 import {
   KSEF_ENVIRONMENT_VALUES,

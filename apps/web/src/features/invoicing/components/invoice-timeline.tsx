@@ -31,7 +31,7 @@
  */
 import type { ReactElement } from 'react';
 import { useMessages } from '../../../shared/i18n';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { TimeDisplay } from '@openlinker/ui';
 import { deriveInvoiceDisplayStatus } from '../lib/derive-invoice-display';
 import type { InvoiceRecord } from '../api/invoicing.types';
 

@@ -1,0 +1,519 @@
+/* data-table: moved verbatim from the app stylesheet, original order kept. */
+.data-table {
+  width: auto;
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+.data-table__container {
+  overflow-x: auto;
+  /* Containing block for absolutely-positioned descendants, so this container's
+     `overflow-x` actually CLIPS them (#2388).
+
+     An element with `overflow` only clips a descendant for which it is in the
+     containing-block chain, and a `position: static` box never is. `.sr-only`
+     is `position: absolute`, so every screen-reader label inside a row sat at
+     its static x — INSIDE the wide table — and escaped this clip entirely,
+     extending the document's own scroll area.
+
+     Measured on `/orders` at 768 px: `documentElement.scrollWidth` 947 vs
+     `clientWidth` 768, and the page really scrolled ~180 px sideways onto empty
+     space, against the style guide's "no horizontal scrolling at any
+     breakpoint". With this line the page reports 768/768 while the container
+     keeps scrolling its own columns (1151/718) — which is the one overflow the
+     guide does allow. */
+  position: relative;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-xs);
+}
+.data-table__container:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+.data-table__footer-rail {
+  position: fixed;
+  z-index: 30;
+  /* The rail box spans the full table width and stays in the layout even when
+     the bar self-hides (count 0), so it must NOT catch pointer events itself —
+     otherwise an invisible fixed strip near the viewport bottom would swallow
+     clicks on the rows/pagination beneath it. Only the visible inner bar is a
+     click target. */
+  pointer-events: none;
+}
+.data-table__container--virtual {
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+.data-table__virtual-scroller {
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-xs);
+  contain: layout paint;
+}
+.data-table__virtual-scroller:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+.data-table .data-table__cell--right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.data-table__empty-cell {
+  padding: var(--space-5) var(--space-3);
+  color: var(--text-muted);
+}
+.data-table__stack {
+  display: grid;
+  gap: 2px;
+}
+.data-table__radio {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+.data-table__action {
+  color: var(--accent-primary);
+  font-weight: 500;
+}
+.data-table__action:hover {
+  color: var(--accent-primary-hover);
+}
+.data-table th,
+.data-table td {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+  text-align: left;
+  vertical-align: middle;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.data-table thead th {
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-top: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  background: var(--bg-shell);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  user-select: none;
+}
+.data-table__sticky-col {
+  position: sticky;
+  z-index: 2;
+  background: var(--bg-surface);
+}
+.data-table thead th.data-table__sticky-col {
+  /* Corner cells are sticky on both axes; keep them above the frozen body
+     column (2) and the plain sticky header (1). */
+  z-index: 3;
+  background: var(--bg-shell);
+}
+.data-table__row--linked:hover .data-table__sticky-col,
+.data-table__row--expandable:hover .data-table__sticky-col,
+.data-table__row--activatable:hover .data-table__sticky-col {
+  background: color-mix(in oklab, var(--bg-shell) 60%, var(--bg-surface));
+}
+.data-table__row--expanded .data-table__sticky-col {
+  background: color-mix(in oklab, var(--bg-shell) 45%, var(--bg-surface));
+}
+.data-table__sticky-col--last {
+  box-shadow: none;
+}
+.data-table--sticky-scrolled .data-table__sticky-col--last {
+  box-shadow:
+    inset -1px 0 0 color-mix(in oklab, var(--accent-primary) 42%, transparent),
+    6px 0 12px -6px color-mix(in oklab, var(--accent-primary) 22%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+.data-table__sticky-col--last {
+    transition: box-shadow var(--duration-normal) var(--ease-out);
+  }
+}
+.data-table--sticky-right-hidden .data-table__sticky-col--first-right {
+  box-shadow:
+    inset 1px 0 0 color-mix(in oklab, var(--accent-primary) 42%, transparent),
+    -6px 0 12px -6px color-mix(in oklab, var(--accent-primary) 22%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+.data-table__sticky-col--first-right {
+    transition: box-shadow var(--duration-normal) var(--ease-out);
+  }
+}
+.data-table__row--linked {
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+.data-table__row--linked:hover {
+  background: color-mix(in oklab, var(--bg-shell) 60%, transparent);
+}
+.data-table__row--linked:hover .data-table__row-link {
+  color: var(--accent-primary);
+}
+.data-table__row-link {
+  color: var(--text-primary);
+  text-decoration: none;
+  font-weight: 500;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+.data-table__row-link:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--radius-inner);
+}
+.data-table__row-link--block {
+  display: inline-flex;
+  width: 100%;
+}
+.data-table__header--sortable {
+  cursor: pointer;
+}
+.data-table__header-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  /* The global button style adds a shadow; a header label is not a raised control. */
+  box-shadow: none;
+  height: auto;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.data-table__header-button:hover {
+  color: var(--text-primary);
+}
+.data-table__header-button:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--radius-inner);
+}
+.data-table__cell--hide-below-480,
+.data-table__cell--hide-below-768,
+.data-table__cell--hide-below-1024,
+.data-table__cell--hide-below-1280 {
+  /* Visibility toggled below */
+}
+@media (max-width: 479.98px) {
+.data-table__cell--hide-below-480 {
+    display: none;
+  }
+}
+@media (max-width: 767.98px) {
+.data-table__cell--hide-below-768 {
+    display: none;
+  }
+}
+@media (max-width: 1023.98px) {
+.data-table__cell--hide-below-1024 {
+    display: none;
+  }
+}
+@media (max-width: 1279.98px) {
+.data-table__cell--hide-below-1280 {
+    display: none;
+  }
+}
+.data-table__cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.data-table__card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+}
+.data-table__card--linked {
+  cursor: pointer;
+}
+.data-table__card--linked:hover {
+  background: var(--bg-surface-muted);
+}
+.data-table__card-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  grid-column: 2;
+  grid-row: 1;
+}
+.data-table__card-main--link {
+  color: inherit;
+  text-decoration: none;
+}
+.data-table__card-main--link:focus-visible {
+  outline: 2px solid var(--accent-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-inner);
+}
+.data-table__card-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+.data-table__card-subtitle {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.data-table__card-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+  grid-column: 2;
+  grid-row: 2;
+}
+.data-table__badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.data-table__cards-empty {
+  padding: 24px 14px;
+  text-align: center;
+  color: var(--text-muted);
+  border: 1px dashed var(--border-default);
+  border-radius: var(--radius-surface);
+}
+.data-table__expand-cell {
+  width: 2.25rem;
+  padding-left: var(--space-2) !important;
+  padding-right: 0 !important;
+  text-align: center;
+}
+.data-table__expand-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: var(--control-h-xs);
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-inner);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out);
+}
+.data-table__expand-toggle:hover {
+  color: var(--text-primary);
+  background: color-mix(in oklab, var(--bg-shell) 70%, transparent);
+}
+.data-table__expand-toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+.data-table__expand-icon {
+  font-size: 0.75rem;
+  line-height: 1;
+}
+.data-table__row--expandable,
+.data-table__row--activatable {
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+.data-table__row--expandable:hover,
+.data-table__row--activatable:hover {
+  background: color-mix(in oklab, var(--bg-shell) 60%, transparent);
+}
+.data-table__row--expanded {
+  background: color-mix(in oklab, var(--bg-shell) 45%, transparent);
+}
+.data-table__detail-row > .data-table__detail-cell {
+  padding: 0;
+  background: var(--bg-shell);
+  border-top: 0;
+}
+.data-table__detail {
+  /* Pin the expanded drawer to the viewport, not the (often wider,
+     horizontally-scrolled) table: it sticks to the left edge of the scroll
+     container and takes the container's visible width (--dt-visible-width,
+     published from JS). So the detail stays fully readable and never slides
+     under the frozen columns, however far the row columns are scrolled.
+     Applies to every expandable table, not just frozen-column ones: when a
+     table has no horizontal overflow (no `stickyLeftColumns`), `sticky; left:0`
+     resolves to the same position as static and `--dt-visible-width` equals the
+     table width, so the drawer renders identically to before — a safe no-op. */
+  position: sticky;
+  left: 0;
+  width: var(--dt-visible-width, 100%);
+  box-sizing: border-box;
+  padding: var(--space-4) var(--space-4) var(--space-4) 2.75rem;
+}
+.data-table__card-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: 12px;
+  row-gap: 6px;
+  width: 100%;
+}
+.data-table__card-select {
+  grid-column: 1;
+  grid-row: 1;
+  padding-top: 2px;
+}
+.data-table__card-detail {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+.data-table__footnote {
+  margin: var(--space-2) 0 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+.data-table__card-summary { margin-top: var(--space-3); }
+.data-table__card-actions { margin-top: var(--space-3); display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.data-table__card-disclosure {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--space-3);
+  padding: 4px 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: var(--tracking-wide);
+  color: var(--text-muted);
+}
+.data-table__card-disclosure:hover { color: var(--text-secondary); }
+.data-table__card-disclosure:focus-visible { outline: none; box-shadow: var(--shadow-focus); border-radius: var(--radius-inner); }
+.data-table__card-disclosure-chev { color: var(--accent-primary); }
+.data-table__row--expandable .data-table__expand-cell {
+  vertical-align: top;
+}
+@media (max-width: 599.98px) {
+.data-table--stackable {
+    display: block;
+    width: 100%;
+  }
+}
+@media (max-width: 599.98px) {
+.data-table--stackable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+@media (max-width: 599.98px) {
+.data-table--stackable tr {
+    display: block;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-control);
+    background: var(--bg-surface);
+    padding: var(--space-3) var(--space-4);
+  }
+}
+@media (max-width: 599.98px) {
+.data-table--stackable td {
+    display: block;
+    border: none;
+    padding: 0;
+    height: auto;
+  }
+}
+@media (max-width: 599.98px) {
+.data-table--stackable td[data-label] {
+    margin-top: var(--space-3);
+  }
+}
+@media (max-width: 599.98px) {
+.data-table--stackable td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: var(--space-1);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+}
+@media (max-width: 599.98px) {
+.data-table--stackable td:first-child {
+    margin-top: 0;
+    font-weight: 600;
+  }
+}
+@media (max-width: 599.98px) {
+.data-table--stackable td:first-child[data-label]::before {
+    content: none;
+  }
+}
+@media (max-width: 599.98px) {
+.data-table--stackable td.data-table__cell--actions {
+    margin-top: var(--space-3);
+  }
+}
+@media (max-width: 599.98px) {
+.data-table--stackable select {
+    width: 100%;
+    max-width: none;
+  }
+}
+.data-table__header-button:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 3px; box-shadow: none; }
+.data-table__header-button::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent-primary);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.data-table__header--sortable[aria-sort='ascending'] .data-table__header-button::after,
+.data-table__header--sortable[aria-sort='descending'] .data-table__header-button::after { transform: scaleX(1); }
+.data-table__header-button { position: relative; }
+.data-table__header-button::after { transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease; }
+.data-table__header--sortable[aria-sort='none'] .data-table__header-button::after { opacity: 0.35; }
+.data-table__header--sortable[aria-sort='none'] .data-table__header-button:hover::after { transform: scaleX(1); }
+.data-table__header--sortable[aria-sort='ascending'] .data-table__header-button,
+.data-table__header--sortable[aria-sort='descending'] .data-table__header-button { color: var(--accent-primary-soft-strong); }
+@media (prefers-reduced-motion: reduce) {
+.data-table__header-button::after { transition: none; }
+}

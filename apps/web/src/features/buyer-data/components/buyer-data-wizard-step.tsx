@@ -13,7 +13,7 @@
  */
 import type { ReactElement } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { SegmentedControl } from '../../../shared/ui/segmented-control';
+import { SegmentedControl } from '@openlinker/ui';
 import { useOperationalSettingsQuery } from '../../settings';
 import type { BuyerDataWizardChoice, BuyerDataWizardValue } from '../api/buyer-data.types';
 import { useBuyerDataSummary } from '../hooks/use-buyer-data-summary';

@@ -511,14 +511,15 @@ Required implementation rules:
 - add or extend shared primitives before introducing page-specific one-off styling
 - narrow-viewport table-to-cards (#1784): where a dense mapping/config table must stay usable on small screens, opt the table into `.data-table--stackable` and add a `data-label` to each `<td>`. At `<= 640px` a scoped block collapses each row into a card (source cell as the heading; remaining cells stack under their `data-label`). Prefer this over a "desktop-only" banner — the mapping page dropped `DesktopOnlyBanner` for it. The rule is scoped to the modifier so the app-wide `DataTable` is untouched.
 
-Recommended CSS structure for `apps/web/src/index.css`:
+Where CSS lives and how it ranks (#4436):
 
-- tokens
-- base element defaults
-- layout primitives
-- shared component primitives
-- state modifiers
-- responsive overrides
+- A shared component's CSS lives next to it in `@openlinker/ui`: `libs/ui/src/components/<name>/<name>.css`. `libs/ui/src/styles/block-owners.json` says which component owns each BEM block.
+- Page and feature CSS lives in the app: `apps/web/src/styles/app/*.css`, imported in order by `apps/web/src/index.css`.
+- The cascade order is stated once, as layers: `@layer ol.tokens, ol.base, ol.components, app;`. App CSS always wins over the package, whatever the specificity, so restyle a component in its page context (`.orders-page .button`) without raising specificity.
+- CSS imported from a component file instead of `index.css` must wrap itself in `@layer app { ... }`. Unlayered CSS beats every layer.
+- `scripts/check-component-css-layers.mjs` (in `pnpm lint`) enforces the layer order, the imports, the lazy-CSS wrapper, and that no app rule styles a package component on its own.
+
+The layering rules and the known gaps are in `libs/ui/DESIGN.md`.
 
 Markup conventions:
 

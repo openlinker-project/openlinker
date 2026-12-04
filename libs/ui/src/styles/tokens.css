@@ -1,0 +1,512 @@
+/*
+ * OpenLinker design tokens
+ *
+ * FE-002 refactor · Phase 1 (#237).
+ * See `docs/frontend-ui-style-guide.md` for the canonical tokens, type scale,
+ * spacing scale, and responsive policy.
+ *
+ * ── Responsive breakpoints ───────────────────────────────────────────────
+ *  Mobile-first. Desktop styles nest inside min-width queries.
+ *
+ *   Default                → mobile  ≤ 767 px
+ *   @media (min-width: 768px)  → tablet 768–1023 px
+ *   @media (min-width: 1024px) → desktop ≥ 1024 px
+ *
+ *  CSS cannot put breakpoints in custom properties (media queries don't
+ *  read `var()`), so these values are pinned. Every new media query in
+ *  the codebase must use the exact numbers above.
+ *
+ * ── Token naming (FE-002 canonical vs pre-refactor aliases) ──────────────
+ *  The style-guide canonical names are introduced alongside pre-refactor
+ *  names. **Canonical names are true aliases** — they point at the same
+ *  hex value as the existing pre-refactor token, so swapping `var(--a)`
+ *  for `var(--b)` during Phase 3 never changes a pixel.
+ *
+ *  Survives the refactor (canonical, FE-002): --bg-surface-muted,
+ *   --bg-surface-hover, --text-inverse, --border-focus,
+ *   --status-*-strong, --accent-primary-border (rgba form).
+ *
+ *  Removed at end of Phase 3 (pre-refactor, sunset): --bg-muted,
+ *   --text-on-primary, --status-*-fg.
+ *
+ *  Net-new tokens with no pre-refactor equivalent: --font-sans,
+ *   --font-mono, --status-conflict-strong.
+ *
+ * ── Fonts ────────────────────────────────────────────────────────────────
+ *  IBM Plex Sans + IBM Plex Mono are self-hosted woff2 files under
+ *  `apps/web/public/fonts/` with SIL OFL `LICENSE.txt` alongside.
+ *  Subsets: `latin` + `latin-ext` (ranges from @fontsource `unicode.json`).
+ *  The hot-path weights (sans 400, sans 600, mono 400) are preloaded from
+ *  `apps/web/index.html` to eliminate FOUT on first paint.
+ *  No external CDN at runtime.
+ */
+
+:root {
+  /* ── Typography ───────────────────────────────────────────────────── */
+  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    'Liberation Mono', monospace;
+
+  /* ── Surfaces ──────────────────────────────────────────────────────
+   * Cool-grey OKLCH ramp (hue 260; was warm hue 80 from #775, reversed by
+   * #4341 for the pack bench v7). Canvas is the page background;
+   * surface is the elevated card; shell sits between for sidebars and
+   * sticky bars. `bg-strong` is a deeper neutral for inset hovers and
+   * pressed states. `bg-surface-muted` / `bg-surface-hover` are kept
+   * as aliases for the FE-002 vocabulary that the rest of the CSS
+   * already uses.
+   */
+  --bg-canvas: oklch(97.4% 0.003 260);
+  --bg-shell: oklch(96.6% 0.003 260);
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #ffffff;
+  --bg-muted: oklch(96.4% 0.003 260);
+  --bg-surface-muted: oklch(96.4% 0.003 260);
+  --bg-surface-hover: oklch(95.2% 0.004 260);
+  --bg-strong: oklch(93% 0.005 260);
+
+  /* ── Borders ──────────────────────────────────────────────────────── */
+  --border-subtle: oklch(93.5% 0.004 260);
+  --border-default: oklch(89.5% 0.005 260);
+  --border-strong: oklch(78% 0.007 260);
+  --border-focus: oklch(68% 0.18 50);
+
+  /* ── Text ─────────────────────────────────────────────────────────── */
+  --text-primary: oklch(21% 0.01 260);
+  --text-secondary: oklch(40% 0.012 260);
+  --text-muted: oklch(52.5% 0.01 260);
+  --text-disabled: oklch(70% 0.005 260);
+  --text-on-primary: oklch(18% 0.012 50); /* text on accent button */
+  --text-inverse: oklch(97% 0.004 260);
+  --text-link: oklch(50% 0.14 250);
+
+  /* ── Accent ───────────────────────────────────────────────────────
+   * Signal-orange brand accent (#775). Reverses the monochrome stance
+   * of #371 — the prior monochrome accent flattened the cockpit. The
+   * accent is used sparingly: primary buttons, active-tab underline,
+   * KPI top-rule, pulsing live dot, focus rings. Status hues remain
+   * reserved for status meaning.
+   *
+   * `--accent-primary` is the brand colour; `--text-on-primary` above
+   * is the legible text colour to pair with it on primary buttons.
+   */
+  --accent-primary: oklch(68% 0.18 50);
+  --accent-primary-hover: oklch(62% 0.19 50);
+  --accent-primary-active: oklch(56% 0.20 50);
+  --accent-primary-soft: oklch(97% 0.025 55);
+  --accent-primary-soft-strong: oklch(40% 0.16 50);
+  --accent-primary-border: oklch(85% 0.10 55);
+  --accent-focus: oklch(68% 0.18 50);
+  --accent-ring: oklch(68% 0.18 50 / 0.30);
+
+  /* ── Status: success ──────────────────────────────────────────────── */
+  --status-success: oklch(54% 0.14 150);
+  --status-success-soft: oklch(96.8% 0.03 150);
+  --status-success-border: oklch(88% 0.04 150);
+  --status-success-fg: oklch(40% 0.11 150);
+  --status-success-strong: oklch(40% 0.11 150);
+
+  /* ── Status: warning ──────────────────────────────────────────────── */
+  --status-warning: oklch(64% 0.15 70);
+  --status-warning-soft: oklch(97.4% 0.025 75);
+  --status-warning-border: oklch(88% 0.05 75);
+  --status-warning-fg: oklch(46% 0.1 70);
+  --status-warning-strong: oklch(46% 0.1 70);
+
+  /* ── Status: error ────────────────────────────────────────────────── */
+  --status-error: oklch(58% 0.20 25);
+  --status-error-soft: oklch(97% 0.022 25);
+  --status-error-border: oklch(88% 0.05 25);
+  --status-error-fg: oklch(45% 0.17 25);
+  --status-error-strong: oklch(45% 0.17 25);
+
+  /* ── Status: info ─────────────────────────────────────────────────── */
+  --status-info: oklch(56% 0.14 245);
+  --status-info-soft: oklch(97.2% 0.018 250);
+  --status-info-border: oklch(88% 0.035 250);
+  --status-info-fg: oklch(42% 0.12 250);
+  --status-info-strong: oklch(42% 0.12 250);
+
+  /* ── v7 additions (#4341) ─────────────────────────────────────────
+   * Selection is a neutral fill, separation is a ring + shadow instead
+   * of a border (pack bench v7). `--ink` / `--on-ink` are the inverted
+   * pair used by solid dark controls. */
+  --bg-selected: oklch(94.6% 0.006 260);
+  --ink: oklch(21% 0.01 260);
+  --on-ink: #ffffff;
+  --elev-2: var(--ring-hairline), 0 2px 6px rgb(15 18 26 / 0.05), 0 12px 32px -12px rgb(15 18 26 / 0.16);
+  --elev-3: var(--ring-hairline), 0 8px 16px rgb(15 18 26 / 0.08), 0 24px 48px rgb(15 18 26 / 0.14);
+
+  /* ── v8 refinement (#4340) ───────────────────────────────────────
+   * The pack bench, the order's shipping tab, packing rules and
+   * automations: a hairline ring plus two soft offset shadows instead
+   * of a hard border, a warm selection fill with a thin ring, a quieter
+   * secondary text. Read by the v8 block at the end of this file. */
+  --ring-soft: oklch(21% 0.01 260 / 0.06);
+  --shadow-tint-1: oklch(21% 0.02 260 / 0.04);
+  --shadow-tint-2: oklch(21% 0.02 260 / 0.07);
+  --shadow-tint-3: oklch(21% 0.02 260 / 0.1);
+  --bg-hover-soft: oklch(21% 0.01 260 / 0.035);
+  --bg-selected-warm: oklch(95.6% 0.012 62);
+  --border-selected-warm: oklch(86% 0.06 58);
+  --text-quiet: oklch(56% 0.009 260);
+  --highlight-top: oklch(100% 0 0 / 0.18);
+  --elev-soft-1: 0 0 0 1px var(--ring-soft), 0 1px 2px var(--shadow-tint-1);
+  --elev-soft-2: 0 0 0 1px var(--ring-soft), 0 1px 2px var(--shadow-tint-1), 0 8px 24px -8px var(--shadow-tint-2);
+  --elev-soft-3: 0 0 0 1px var(--ring-soft), 0 2px 4px var(--shadow-tint-1), 0 18px 44px -12px var(--shadow-tint-3);
+
+  /* ── Viz: categorical series (#1739) ──────────────────────────────────
+   * Small categorical palette for proportion visuals (routing-split bar).
+   * NOT status hues — a series colour distinguishes entities (carriers,
+   * connections), never encodes health. `--viz-cat-muted` is the neutral
+   * "default / unassigned" bucket. */
+  --viz-cat-1: oklch(75% 0.13 85);
+  --viz-cat-2: oklch(60% 0.15 20);
+  --viz-cat-3: oklch(58% 0.12 245);
+  --viz-cat-4: oklch(60% 0.13 150);
+  --viz-cat-muted: oklch(82% 0.008 80);
+
+  /* ── Channel brand hues (#1752) ──────────────────────────────────────
+   * Per-marketplace dot/pill identity colours, previously copy-pasted as raw
+   * oklch literals across the orders, coverage, channel-pill, product-detail,
+   * and variant-drawer rulesets. Brand identity, NOT status — a channel hue
+   * distinguishes the platform, never encodes health. Single definition
+   * (identical in light/dark), mirroring the viz categorical set. */
+  --channel-allegro: oklch(70% 0.18 35);
+  --channel-prestashop: oklch(60% 0.18 250);
+  --channel-erli: oklch(66% 0.17 320);
+  --channel-woocommerce: oklch(64% 0.16 150);
+  --channel-amazon: oklch(72% 0.16 75);
+  --channel-shopify: oklch(64% 0.16 150);
+
+  /* ── Status: review / manual ──────────────────────────────────────── */
+  --status-review: oklch(58% 0.16 290);
+  --status-review-soft: oklch(96% 0.04 290);
+  --status-review-border: oklch(85% 0.08 290);
+  --status-review-fg: oklch(42% 0.14 290);
+  --status-review-strong: oklch(42% 0.14 290);
+
+  /* ── Status: conflict ─────────────────────────────────────────────── */
+  --status-conflict: oklch(64% 0.16 45);
+  --status-conflict-soft: oklch(96% 0.05 45);
+  --status-conflict-border: oklch(85% 0.10 45);
+  --status-conflict-strong: oklch(40% 0.14 45);
+
+  /* ── Status: disabled ─────────────────────────────────────────────── */
+  --status-disabled: oklch(55% 0.008 80);
+  --status-disabled-soft: oklch(95% 0.005 80);
+  --status-disabled-border: oklch(85% 0.008 80);
+  --status-disabled-fg: oklch(38% 0.010 80);
+  --status-disabled-strong: oklch(38% 0.010 80);
+
+  /* ── Tags (#3533) ─────────────────────────────────────────────────────
+   * A closed vocabulary of eight dot colours for the order-tag picker
+   * (`OrderTagPicker`) and the Settings tag manager. NOT status hues — a
+   * tag colour paints a small dot on a neutral pill (the `.channel-pill`
+   * precedent) and a tag always carries its name; colour is never the
+   * only signal. `[data-tag-color]` resolves one of these onto `--tag-c`,
+   * which `.order-tag__dot` reads. Single closed set, no per-tag custom
+   * hex — this is what "the design system's token set" means in #3532's
+   * AC. */
+  --tag-grey: oklch(62% 0.01 270);
+  --tag-blue: oklch(58% 0.15 255);
+  --tag-teal: oklch(60% 0.10 195);
+  --tag-green: oklch(60% 0.14 150);
+  --tag-amber: oklch(74% 0.15 80);
+  --tag-orange: oklch(66% 0.16 50);
+  --tag-pink: oklch(64% 0.17 350);
+  --tag-violet: oklch(58% 0.17 300);
+
+  /* ── Elevation ────────────────────────────────────────────────────── */
+  --shadow-soft: 0 1px 2px rgb(15 18 26 / 0.04), 0 6px 16px rgb(15 18 26 / 0.06);
+  --shadow-soft-hover: 0 2px 4px rgb(15 18 26 / 0.04), 0 12px 28px rgb(15 18 26 / 0.10);
+  --shadow-overlay: 0 24px 48px rgb(15 18 26 / 0.16), 0 8px 16px rgb(15 18 26 / 0.08);
+  --overlay-scrim: rgb(15 18 26 / 0.55);
+
+  --shadow-xs: 0 1px 2px rgb(15 18 26 / 0.04);
+  /* Hairline ring + soft lift: the resting edge of the status cards (#4322). */
+  --ring-hairline: 0 0 0 1px rgb(15 18 26 / 0.07);
+  --elev-1: var(--ring-hairline), 0 1px 2px rgb(15 18 26 / 0.05);
+  --shadow-sm: 0 1px 2px rgb(15 18 26 / 0.04), 0 1px 3px rgb(15 18 26 / 0.06);
+  --shadow-md: 0 2px 4px rgb(15 18 26 / 0.04), 0 6px 16px rgb(15 18 26 / 0.08);
+  --shadow-lg: 0 6px 12px rgb(15 18 26 / 0.06), 0 16px 32px rgb(15 18 26 / 0.10);
+  --shadow-focus: 0 0 0 3px var(--accent-ring);
+  --shadow-inset-top: inset 0 1px 0 rgb(255 255 255 / 0.6);
+
+  /* Primary button hover — accent-driven (#775). Kept as a named token
+     because existing CSS references it. The cascade through
+     `--accent-primary-hover` would also work, but the explicit token
+     makes the contract auditable in `tokens.ts`. */
+  --button-primary-bg-hover: oklch(62% 0.19 50);
+
+  /* ── Spacing scale (strict 4px grid) ─────────────────────────────── */
+  /* ── Layout heights (#2227) ────────────────────────────────────────
+   * The two pinned strips at the top of the shell, named once instead of
+   * repeated as a literal `52px` in `.shell-topbar` and `.demo-banner`. Height,
+   * not padding, so the value stays true: the banner carries a matching
+   * `min-height`.
+   */
+  --shell-topbar-height: 52px;
+  /* The widest the app's layout block gets on an ultrawide screen: from the
+     left edge of the floating sidebar box to the right edge of the page
+     content. In REAL screen pixels: the text-size zoom scales every CSS px, so
+     the value is divided by it, and the block stays 2560 screen px at every
+     size. The one knob for "how wide"; the content cap, the sidebar column
+     and the top bar's padding are all derived from it. */
+  --layout-max-width: calc(2560px / var(--ui-zoom, 1));
+  /* The floating layout switches on at the same width: the
+     `@media (min-width: 2560px)` block below must follow this value by hand.
+     (Panels become a centred modal earlier, from 1920px - WIDE_QUERY in
+     shared/ui/side-panel.tsx.) */
+  --demo-banner-height: 48px;
+
+  --space-1: 0.25rem; /* 4px */
+  --space-2: 0.5rem; /* 8px */
+  --space-3: 0.75rem; /* 12px */
+  --space-4: 1rem; /* 16px */
+  --space-5: 1.5rem; /* 24px */
+  --space-6: 2rem; /* 32px */
+  --space-7: 3rem; /* 48px */
+  --space-8: 4rem; /* 64px */
+
+  /* ── Radius scale ─────────────────────────────────────────────────
+     Named by ROLE so a new rule picks by what the element is, never by
+     how round it should look. Four core roles serve the app:
+       inner   - small parts inside a control: checkbox, kbd, swatch, a
+                 chart mark, a focus ring hugging inline text
+       control - anything you click or type into, and any box nested inside
+                 a card: button, input, select, chip, status badge, tab,
+                 menu item, callout, inline note
+       surface - a standalone container: card, panel, table, popover,
+                 dialog, drawer, toast, sheet
+       pill    - only shapes that are round by nature: toggle track,
+                 progress bar, count bubble
+     The pack bench and automations (#4340) are drawn on a softer, larger
+     scale and get their own roles below. 0, 50% (circles), inherit and
+     1px stay legal. `scripts/check-css-radius.mjs` refuses any other
+     value, so the scale cannot drift back. */
+  --radius-inner: var(--radius-4);
+  --radius-control: var(--radius-6);
+  --radius-surface: var(--radius-10);
+  --radius-pill: 9999px;
+
+  /* Roles the pack bench and automations (#4340) need on top of the four
+     above. Each one names exactly one size, so a value here is a decision
+     about a kind of element, not a free number. */
+  --radius-kbd: var(--radius-5); /* keyboard-shortcut caps */
+  --radius-control-lg: var(--radius-8); /* large selects and icon buttons */
+  --radius-callout: var(--radius-12); /* toasts, rule cards, attention callouts */
+  --radius-panel: var(--radius-14); /* side panels, suggestion and empty-state panels */
+  --radius-dialog: var(--radius-16); /* dialogs and blocking overlays */
+  --radius-2xl: var(--radius-18); /* the floating bench card, phone-width stage */
+  --radius-stage: var(--radius-20); /* the packing stage and the lock card */
+
+  /* The size scale behind the roles. Write a role, not one of these: the
+     raw steps exist so every radius already in the product has an exact
+     token. The odd steps (2, 3, 7, 9) carry existing hairline bars and
+     nested segmented controls; check-css-radius.mjs caps how often a raw
+     step may appear, so new code reaches for a role instead. */
+  --radius-2: 2px;
+  --radius-3: 3px;
+  --radius-4: 4px;
+  --radius-5: 5px;
+  --radius-6: 6px;
+  --radius-7: 7px;
+  --radius-8: 8px;
+  --radius-9: 9px;
+  --radius-10: 10px;
+  --radius-12: 12px;
+  --radius-14: 14px;
+  --radius-16: 16px;
+  --radius-18: 18px;
+  --radius-20: 20px;
+
+  /* ── Control heights ──────────────────────────────────────────────
+     One height ladder for buttons, inputs and selects, on the 4 px grid, so
+     a button sits level with the field beside it at every size. */
+  --control-h-xs: 1.5rem; /* 24px */
+  --control-h-sm: 1.75rem; /* 28px */
+  --control-h: 2rem; /* 32px */
+  --control-h-lg: 2.5rem; /* 40px */
+
+  /* ── Motion ─────────────────────────────────────────────────────────
+     Public tokens (they are in the catalog). They fit none of the kinds the
+     design-system exporter partitions custom properties by (colour, space,
+     radius, type, …), so each declares `@kind other` rather than leaving the
+     classification to be guessed (#2436). */
+  --duration-fast: 120ms; /* @kind other */
+  --duration-normal: 180ms; /* @kind other */
+  --duration-slow: 280ms; /* @kind other */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); /* @kind other */
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1); /* @kind other */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1); /* @kind other */
+  --ease-spring: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1); /* @kind other */
+
+  /* ── Tracking (letter-spacing) ────────────────────────────────────── */
+  --tracking-tight: -0.012em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.02em;
+  --tracking-caps: 0.08em;
+
+  color-scheme: light;
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  font-weight: 400;
+  color: var(--text-primary);
+  background: var(--bg-canvas);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'cv11', 'ss01';
+}
+
+/* ── Dark mode ──────────────────────────────────────────────────────
+ * Activated via `data-theme="dark"` on <html> (see ThemeProvider and
+ * the FOUC guard in index.html). Only colour tokens are remapped —
+ * spacing, radii, shadows, and typography stay identical across themes.
+ * Status tones keep the same semantic names but shift to dark-friendly
+ * tints so soft backgrounds don't wash out on dark surfaces.
+ */
+html[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Primary button hover — accent-driven (#775). */
+  --button-primary-bg-hover: oklch(78% 0.18 50);
+
+  /* Surfaces — cool graphite ramp (#775). Hue 270 carries a faint
+     cool cast that keeps the dark palette from looking dead-neutral.
+     Elevation step sizes match the previous graphite ramp so existing
+     components carry over. */
+  --bg-canvas: oklch(17% 0.008 270);
+  --bg-shell: oklch(15.5% 0.008 270);
+  --bg-surface: oklch(21% 0.009 270);
+  --bg-surface-elevated: oklch(23.5% 0.01 270);
+  --bg-muted: oklch(24% 0.01 270);
+  --bg-surface-muted: oklch(24% 0.01 270);
+  --bg-surface-hover: oklch(26% 0.011 270);
+  --bg-strong: oklch(28% 0.011 270);
+
+  /* Borders */
+  --border-subtle: oklch(28% 0.01 270);
+  --border-default: oklch(33% 0.012 270);
+  --border-strong: oklch(45% 0.014 270);
+  --border-focus: oklch(72% 0.18 50);
+
+  /* Text */
+  --text-primary: oklch(95% 0.005 270);
+  --text-secondary: oklch(78% 0.01 270);
+  --text-muted: oklch(66% 0.012 270);
+  --text-disabled: oklch(42% 0.012 270);
+  --text-on-primary: oklch(16% 0.012 50); /* text on accent button — same black bias as light */
+  --text-inverse: oklch(17% 0.008 270);
+  --text-link: oklch(76% 0.14 245);
+
+  /* Accent — see :root for the rationale (#775). */
+  --accent-primary: oklch(72% 0.18 50);
+  --accent-primary-hover: oklch(78% 0.18 50);
+  --accent-primary-active: oklch(84% 0.16 50);
+  --accent-primary-soft: oklch(26% 0.05 50);
+  --accent-primary-soft-strong: oklch(86% 0.14 60);
+  --accent-primary-border: oklch(40% 0.14 55);
+  --accent-focus: oklch(72% 0.18 50);
+  --accent-ring: oklch(72% 0.18 50 / 0.40);
+
+  /* Status — success */
+  --status-success: oklch(70% 0.15 150);
+  --status-success-soft: oklch(25% 0.04 150);
+  --status-success-border: oklch(36% 0.05 150);
+  --status-success-fg: oklch(86% 0.12 150);
+  --status-success-strong: oklch(86% 0.12 150);
+
+  /* Status — warning */
+  --status-warning: oklch(76% 0.15 75);
+  --status-warning-soft: oklch(25% 0.035 75);
+  --status-warning-border: oklch(36% 0.05 75);
+  --status-warning-fg: oklch(86% 0.1 75);
+  --status-warning-strong: oklch(86% 0.1 75);
+
+  /* Status — error */
+  --status-error: oklch(70% 0.18 25);
+  --status-error-soft: oklch(26% 0.05 25);
+  --status-error-border: oklch(38% 0.06 25);
+  --status-error-fg: oklch(86% 0.12 25);
+  --status-error-strong: oklch(86% 0.12 25);
+
+  /* Status — info */
+  --status-info: oklch(72% 0.14 245);
+  --status-info-soft: oklch(25% 0.04 245);
+  --status-info-border: oklch(36% 0.05 245);
+  --status-info-fg: oklch(86% 0.1 245);
+  --status-info-strong: oklch(86% 0.1 245);
+
+  /* v7 additions (#4341) - see :root. */
+  --bg-selected: oklch(27% 0.012 270);
+  --ink: oklch(95% 0.005 270);
+  --on-ink: oklch(17% 0.008 270);
+  --elev-2: var(--ring-hairline), 0 8px 24px rgb(0 0 0 / 0.4);
+  --elev-3: var(--ring-hairline), 0 24px 48px rgb(0 0 0 / 0.55);
+
+  /* v8 refinement (#4340) - see :root. */
+  --ring-soft: oklch(100% 0 0 / 0.07);
+  --shadow-tint-1: oklch(0% 0 0 / 0.2);
+  --shadow-tint-2: oklch(0% 0 0 / 0.28);
+  --shadow-tint-3: oklch(0% 0 0 / 0.38);
+  --bg-hover-soft: oklch(100% 0 0 / 0.04);
+  --bg-selected-warm: oklch(26% 0.022 55);
+  --border-selected-warm: oklch(45% 0.09 55);
+  --text-quiet: oklch(66% 0.012 270);
+
+  /* Viz — categorical series (#1739) */
+  --viz-cat-1: oklch(70% 0.12 85);
+  --viz-cat-2: oklch(62% 0.14 20);
+  --viz-cat-3: oklch(62% 0.11 245);
+  --viz-cat-4: oklch(62% 0.12 150);
+  --viz-cat-muted: oklch(42% 0.008 80);
+
+  /* Status — review */
+  --status-review: oklch(74% 0.14 290);
+  --status-review-soft: oklch(28% 0.06 290);
+  --status-review-border: oklch(38% 0.10 290);
+  --status-review-fg: oklch(88% 0.12 290);
+  --status-review-strong: oklch(88% 0.12 290);
+
+  /* Status — conflict */
+  --status-conflict: oklch(72% 0.16 45);
+  --status-conflict-soft: oklch(28% 0.08 45);
+  --status-conflict-border: oklch(40% 0.12 45);
+  --status-conflict-strong: oklch(88% 0.14 45);
+
+  /* Status — disabled */
+  --status-disabled: oklch(65% 0.010 270);
+  --status-disabled-soft: oklch(24% 0.010 270);
+  --status-disabled-border: oklch(34% 0.012 270);
+  --status-disabled-fg: oklch(82% 0.010 270);
+  --status-disabled-strong: oklch(82% 0.010 270);
+
+  /* Tags (#3533) — lighter/brighter variants for dark surfaces. */
+  --tag-grey: oklch(70% 0.01 270);
+  --tag-blue: oklch(70% 0.14 255);
+  --tag-teal: oklch(72% 0.10 195);
+  --tag-green: oklch(72% 0.14 150);
+  --tag-amber: oklch(80% 0.14 80);
+  --tag-orange: oklch(74% 0.15 50);
+  --tag-pink: oklch(74% 0.15 350);
+  --tag-violet: oklch(72% 0.15 300);
+
+  /* Elevation */
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.40), 0 8px 24px rgb(0 0 0 / 0.40);
+  --shadow-soft-hover: 0 2px 4px rgb(0 0 0 / 0.42), 0 12px 32px rgb(0 0 0 / 0.42);
+  --shadow-overlay: 0 24px 48px rgb(0 0 0 / 0.60), 0 8px 16px rgb(0 0 0 / 0.40);
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.40);
+  --ring-hairline: 0 0 0 1px rgb(255 255 255 / 0.07);
+  --elev-1: var(--ring-hairline);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.40), 0 1px 3px rgb(0 0 0 / 0.32);
+  --shadow-md: 0 2px 4px rgb(0 0 0 / 0.40), 0 6px 16px rgb(0 0 0 / 0.36);
+  --shadow-lg: 0 6px 12px rgb(0 0 0 / 0.42), 0 16px 32px rgb(0 0 0 / 0.40);
+  --shadow-focus: 0 0 0 3px var(--accent-ring);
+  --shadow-inset-top: inset 0 1px 0 rgb(255 255 255 / 0.04);
+  --overlay-scrim: rgb(0 0 0 / 0.72);
+}
+

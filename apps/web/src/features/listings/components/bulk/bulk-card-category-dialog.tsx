@@ -22,13 +22,7 @@
 import type { ReactElement } from 'react';
 import { interpolate, renderRich, useMessages } from '../../../../shared/i18n';
 import { Button } from '../../../../shared/ui';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../../shared/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@openlinker/ui';
 import { useCategoryPathQuery } from '../../../mappings';
 import type { EanMatchCardRef } from '../../api/listings.types';
 

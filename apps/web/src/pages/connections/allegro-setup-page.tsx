@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { AllegroSetupForm } from '../../features/allegro/components/AllegroSetupForm';
-import { PageLayout } from '../../shared/ui/page-layout';
+import { PageLayout } from '@openlinker/ui';
 import { interpolate, useMessages } from '../../shared/i18n';
 import { usePlatform } from '../../shared/plugins';
 

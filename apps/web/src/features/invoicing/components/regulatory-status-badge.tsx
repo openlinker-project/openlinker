@@ -19,7 +19,8 @@
  * @module apps/web/src/features/invoicing/components
  */
 import type { ReactElement } from 'react';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { getMessages, useMessages } from '../../../shared/i18n';
 import type { RegulatoryStatus } from '../api/invoicing.types';
 

@@ -10,7 +10,7 @@ import type { ReactElement } from 'react';
 import { useSalesDocumentRows } from '../hooks/use-sales-document-rows';
 import { detectSalesDocumentConflict } from '../lib/detect-sales-document-conflict';
 import { usePlural, useMessages } from '../../../shared/i18n';
-import { SettingsIndexRow } from '../../../shared/ui/settings-index-row';
+import { SettingsIndexRow } from '@openlinker/ui';
 
 function SalesDocumentsLive(): ReactElement {
   const { connectionsQuery, rows } = useSalesDocumentRows();

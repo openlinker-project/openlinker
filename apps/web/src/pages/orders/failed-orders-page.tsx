@@ -17,17 +17,12 @@ import {
   type Messages,
   type ResolvedCopy,
 } from '../../shared/i18n';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
+import { Button, DataTable, EmptyState, ErrorState, LoadingState, PageLayout, Select, StatusBadge, TimeDisplay } from '@openlinker/ui';
+import type { DataTableColumn } from '@openlinker/ui';
 import { useTableSort } from '../../shared/ui/use-table-sort';
-import { LoadingState, ErrorState, EmptyState } from '../../shared/ui/feedback-state';
-import { Button } from '../../shared/ui/button';
-import { Select } from '../../shared/ui/select';
-import { StatusBadge } from '../../shared/ui/status-badge';
 import { useOrdersQuery } from '../../features/orders/hooks/use-orders-query';
 import { useConnectionsQuery } from '../../features/connections/hooks/use-connections-query';
 import { ConnectionEntityLabel } from '../../features/connections/components/ConnectionEntityLabel';
-import { TimeDisplay } from '../../shared/ui/time-display';
 import type { OrderRecord } from '../../features/orders/api/orders.types';
 import { describeApiError } from '../../shared/api/describe-api-error';
 

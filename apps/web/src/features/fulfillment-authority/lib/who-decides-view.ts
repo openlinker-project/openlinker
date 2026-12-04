@@ -21,7 +21,7 @@ import type {
   AuthorityRowBadge,
   AuthorityState,
 } from '../api/who-decides.types';
-import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
+import type { StatusBadgeTone } from '@openlinker/ui';
 
 /**
  * The badge a row renders, and its tone.

@@ -1,3 +1,5 @@
+/* Joins the app layer: imported from main.tsx after index.css, so it ranks after the rest of the app, as before. */
+@layer app {
 /*
  * Bundle UX layer. Loaded after index.css so it wins over the legacy pm, bf and bpick rules.
  * One marked section per area; add rules inside your own section only.
@@ -1977,4 +1979,5 @@ html[data-theme='dark'] {
 div.bulk-review__name .t > small {
   font-family: inherit; font-size: 0.75rem; letter-spacing: 0; text-transform: none; color: var(--text-muted);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
 }

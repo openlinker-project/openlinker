@@ -1,0 +1,301 @@
+/* ── Diagnostics: Sync jobs (#4016) ──────────────────────────────────────
+   Labelled filters grouped on the left, a two-line job type, a clamped last
+   error with an in-place toggle, and a one-line poison-entries row when there
+   is nothing dead-lettered. */
+.sync-jobs-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-shell);
+}
+
+.sync-jobs-filters__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 11rem;
+  max-width: 14rem;
+  min-width: 0;
+}
+.sync-jobs-filters__field--wide { max-width: 18rem; }
+
+.sync-jobs-filters__field label {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.sync-jobs-filters__field .control { width: 100%; }
+
+/* A filter holding a value is tinted, so the operator can see at a glance
+   which ones are narrowing the list. */
+.sync-jobs-filters .control--active {
+  border-color: var(--accent-primary-border);
+  background-color: color-mix(in oklab, var(--accent-primary) 8%, var(--bg-surface));
+}
+
+@media (max-width: 767.98px) {
+  .sync-jobs-filters__field,
+  .sync-jobs-filters__field--wide {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+
+/* Floors so a mid-width window scrolls the table sideways instead of
+   squeezing the job type and the error into a few characters. */
+.sync-jobs-table th { white-space: nowrap; }
+.sync-job-type__action { white-space: nowrap; }
+
+@media (max-width: 1279.98px) {
+  .sync-jobs-table th,
+  .sync-jobs-table td {
+    padding-inline: var(--space-3);
+  }
+}
+
+.sync-job-type {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--font-mono);
+}
+.sync-job-type__action {
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+/* A named type leads with its operator-facing name in the body face; the
+   code under it stays monospace. */
+.sync-job-type--named .sync-job-type__action {
+  font-family: var(--font-sans);
+  white-space: normal;
+}
+
+.sync-job-type__scope {
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+}
+
+.sync-job-error {
+  min-width: 8.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.sync-job-error__text {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--status-error-fg);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.sync-job-error__text--open {
+  display: block;
+  white-space: pre-wrap;
+  -webkit-line-clamp: unset;
+}
+.sync-job-error__toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.75rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.sync-job-error__toggle:hover { color: var(--text-primary); }
+.sync-job-error__toggle:focus-visible {
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-focus);
+  outline: none;
+}
+
+.poison-entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+.poison-entries__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.poison-entries__intro {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  max-width: 72ch;
+}
+.poison-entries__title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.poison-entries__hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+.poison-entries__none {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--status-success-fg);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.poison-entries__none svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ── Insights: System health (#4016) ─────────────────────────────────────
+   Same visual language as Connection health: a summary sentence and strip,
+   then rows of dot, name and a status word on the right. A failure message
+   sits under the name and wraps instead of being squeezed beside a badge. */
+.sys-health__head {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.sys-health__checked {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.sys-health {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.sys-health__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.sys-health__group-title {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-block: 1px solid var(--border-subtle);
+  background: var(--bg-surface-muted);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.sys-health__note { margin: 0; padding: var(--space-1) 0 var(--space-2); font-size: 0.75rem; color: var(--text-muted); }
+.sys-health__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sys-health__name-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.sys-health__name {
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.sys-health__message {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.sys-health__row--error .sys-health__message { color: var(--status-error-fg); }
+
+.sys-health__status {
+  color: var(--status-success-fg);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  line-height: 20px;
+}
+.sys-health__row--warning .sys-health__status { color: var(--status-warning-fg); }
+.sys-health__row--error .sys-health__status { color: var(--status-error-fg); }
+
+/* ── Bundle offer: set contents on Review and in the editor (#3520) ── */
+.bundle-comp { display: grid; gap: var(--space-2); }
+.bundle-comp__list { list-style: none; margin: 0; padding: 0; display: grid; border: 1px solid var(--border-subtle); border-radius: var(--radius-surface); background: var(--bg-surface); overflow: hidden; }
+.bundle-comp__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.bundle-comp__item:has(.bundle-comp__problem) { background: var(--status-error-soft); }
+.bundle-comp__item:last-child { border-bottom: none; }
+.bundle-comp__name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bundle-comp__meta { color: var(--text-muted); font-size: 12px; }
+.bundle-comp__problem { color: var(--status-error-text, var(--text-primary)); font-size: 12px; line-height: 1.4; }
+.bundle-comp__pack { margin: 0 0 var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--status-info-soft, var(--bg-subtle)); font-size: 12px; line-height: 1.4; }
+.bundle-comp__stock { color: var(--text-muted); font-size: 12px; }
+.bundle-comp__stock.is-limit { color: var(--status-warning-text, var(--text-primary)); font-weight: 600; }
+.bundle-comp-panel { overflow: hidden; }
+.bundle-comp__link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: 12px;
+  color: var(--accent-text, var(--text-primary));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.bundle-comp__category {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  font-size: 12.5px;
+}
+.bundle-row__marker { display: inline-flex; align-items: center; gap: 6px; }
+.bundle-stock { display: grid; gap: 1px; justify-items: end; }
+.bundle-stock small { color: var(--text-muted); font-size: 11px; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bundle-comp-panel { padding: var(--space-3) var(--space-4) var(--space-4) calc(var(--space-4) + 36px); background: var(--bg-shell); border-top: 1px solid var(--border-subtle); }
+

@@ -17,7 +17,7 @@ import { Link } from 'react-router-dom';
 
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { AccessGate } from '../../../shared/ui/access-gate';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
+import { ErrorState, LoadingState } from '@openlinker/ui';
 import {
   AutomationStepChain,
   hasLabelClash,
