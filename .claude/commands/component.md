@@ -27,7 +27,7 @@ A shared component is one more than one page uses and that needs nothing app-spe
 | `{kebab-name}.tsx` | the component |
 | `{kebab-name}.css` | its styles, and only its styles |
 | `{kebab-name}.stories.tsx` | every state and variant, for the design book |
-| `.design-sync/previews/{PascalName}.tsx` | the claude.ai preview: the same states as the stories, as named exports that import from `@openlinker/ui` (copy the shape of `.design-sync/previews/Chip.tsx`). Without it the component reaches claude.ai as a grey card with no preview |
+| `.design-sync/previews/{PascalName}.tsx` | the claude.ai preview: the same states as the stories, as named exports that import from `@openlinker/ui` (copy the shape of `.design-sync/previews/Chip.tsx`). Name the file after the exported component, because the sync matches previews to exports by name. Each export must be a function, not a JSX element, or the harness finds nothing to mount. A component that portals to `<body>` (dialog, popover, panel) also needs a `cardMode: "single"` override with a viewport in `.design-sync/config.json`, or it renders outside its card. Without a preview the component reaches claude.ai as a grey card |
 | `{kebab-name}.test.tsx` | behaviour tests |
 
 ## Component: `{kebab-name}.tsx`

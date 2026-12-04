@@ -18,20 +18,22 @@ tokens without the components.
 
 ## On claude.ai
 
+The design-system owner is @piotrswierzy (see `.github/CODEOWNERS`).
 The package is published to a claude.ai Design System artifact, "OpenLinker UI"; its link is in
 `.design-sync/artifact.json`. That artifact is a copy. Its README opens with the commit it was
 built from (`.design-sync/build-readme.mjs`).
 
 - **Making it visible.** A new artifact is private to the person who synced it. Its owner opens it
-  and uses **Share** to give the organization, or a group, access. On a Team or Enterprise plan an
-  admin must also turn on **Design systems** in Org settings > Artifacts. Once shared, it appears
+  and uses **Share** to give the organization, or a group, access. An admin must also allow
+  **Design systems** in Organization settings > Artifacts. It is on by default on Team plans and
+  off by default on Enterprise. Once shared, it appears
   in the design system menu when anyone in the organization makes a design or a slide deck.
-- **Using it.** Pick "OpenLinker UI" in the design system menu, or paste the link into a chat. A
-  link pasted into a Project's knowledge is plain text: Claude does not open it on its own.
+- **Using it.** Pick "OpenLinker UI" in the design system menu, or paste the link into a chat.
+  You can use it there, but you cannot change its components there.
 - **Updating it.** Change the code here, merge it, then run `/design-sync` in Claude Code. It
   sends only what changed, to the same link. Only the user runs it; agents only remind them.
-  Running it needs the Editor role on the artifact.
-- **Never edit the artifact page.** The next sync overwrites it. A change belongs here, in a pull
+  Running it needs the owner or the Editor role on the artifact.
+- **The artifact page is read-only after a sync.** A change belongs here, in a pull
   request.
 
 ## Changes from outside engineering
@@ -42,13 +44,18 @@ this package with stories and a claude.ai preview. Five rules keep that safe:
 
 1. **Draft pull requests only.** An engineer marks it ready after reading it.
 2. **Review by a code owner.** `.github/CODEOWNERS` requests review on `libs/ui/` and `.design-sync/` from the
-   design-system owner. Nobody merges their own pull request, and an agent never merges.
-3. **The checks must pass.** CI runs lint, type-check, the tests and `pnpm check:invariants`
-   (layers, tokens, i18n). A red check is not waived for a small change.
-4. **Show it.** The pull request links the stories it changed (Storybook) and states what an
-   operator will see differently.
-5. **Sync after merge, not before.** `/design-sync` runs from `main`, so the artifact never shows
-   unmerged work.
+   design-system owner. An agent never merges. Today the repo allows a maintainer to merge their
+   own pull request and does not require code-owner review (`GOVERNANCE.md`), so this rule is
+   followed by people, not enforced by GitHub.
+3. **The checks must pass.** CI skips its heavy jobs while a pull request is a draft. They run
+   once an engineer marks it ready: lint (which includes `pnpm check:invariants`: layers,
+   tokens, i18n), type-check and the tests. A red check is not waived for a small change.
+4. **Show it.** The pull request links the stories it changed (Storybook, the component
+   catalogue: `pnpm --filter @openlinker/ui storybook`) and states what an operator will see
+   differently.
+5. **Sync after merge, not before.** Run `/design-sync` from an up-to-date `main`, so the
+   artifact never shows unmerged work. The stamp names the branch and marks anything else
+   "(not main)", so a sync from elsewhere shows.
 
 Branch protection (required review, no force-push) is a repository setting; see `GOVERNANCE.md`
 for what is on today.

@@ -2,8 +2,8 @@
 
 Repo-specific gotchas for future syncs. Read this before re-running.
 Target: the **Design System artifact "OpenLinker UI"** (`.design-sync/artifact.json`), first
-synced 2026-12-03. The old claude.ai/design project (`projectId` in config.json) is not
-reachable any more and was not moved; this artifact replaces it.
+synced 2026-12-03. The old claude.ai/design project (`projectId`, still in config.json but
+unused) is not reachable any more and was not moved; this artifact replaces it.
 
 ## Setup this repo needs (not the converter's defaults)
 
