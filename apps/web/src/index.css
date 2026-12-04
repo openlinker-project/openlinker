@@ -48774,3 +48774,133 @@ html[data-density='compact'] .shell--bench .bench-station .bench-closed__hero { 
   .shell--bench .bench-tiles__row .bench-tile.on { animation: none; }
   .shell--bench .bench-btn, :is(.shell--bench, .order-detail__tab--bare) .card-actions__btn, :is(.auto-page, .side-panel.auto-composer) .button.auto-btn, .packing-rules :is(.packing-rules__quiet-button, .packing-opt), .dialog__content.auto-confirm .auto-confirm__foot .button { transition: none !important; }
 }
+
+/* ── Catalogue picker (#4457) ── which shop feeds product data to a
+   marketplace connection. One grouped list rather than a grid of cards:
+   rows of uneven text length stay aligned, and the radio sits on the right
+   like the publish-destination rail, so a single choice reads the same way
+   across the app. */
+.catalogue-picker__search {
+  margin-bottom: var(--space-3);
+}
+.catalogue-picker__list {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  max-height: min(22rem, 45vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--bg-surface);
+}
+.catalogue-picker__option {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.catalogue-picker__option + .catalogue-picker__option {
+  border-top: 1px solid var(--border-subtle);
+}
+.catalogue-picker__option:hover {
+  background: var(--bg-surface-hover);
+}
+.catalogue-picker__option--selected,
+.catalogue-picker__option--selected:hover {
+  background: var(--accent-primary-soft);
+  box-shadow: inset 3px 0 0 var(--accent-primary);
+}
+.catalogue-picker__option:has(:focus-visible) {
+  box-shadow: inset 0 0 0 2px var(--accent-ring), inset 3px 0 0 var(--accent-primary);
+}
+.catalogue-picker__tile {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.catalogue-picker__option--selected .catalogue-picker__tile {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--text-on-primary);
+}
+.catalogue-picker__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.catalogue-picker__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.catalogue-picker__platform {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.catalogue-picker__usage {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+/* Beats the global `input[type='radio']` reset (width 0.875rem, border 0). */
+input[type='radio'].catalogue-picker__radio {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  cursor: pointer;
+}
+input[type='radio'].catalogue-picker__radio:checked {
+  border-color: var(--accent-primary);
+  background: radial-gradient(circle, var(--accent-primary) 0 4px, var(--bg-surface) 4.5px);
+}
+input[type='radio'].catalogue-picker__radio:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.catalogue-picker__empty {
+  margin: 0;
+  padding: var(--space-4);
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+.catalogue-picker__note {
+  margin: var(--space-3) 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+/* A phone has no room for the names on one line; wrap to two instead of
+   cutting them to a few letters. */
+@media (max-width: 640px) {
+  .catalogue-picker__usage {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .catalogue-picker__option { transition: none; }
+}
