@@ -71,7 +71,7 @@ export function OwnShopPackingSection({
       });
       showToast({
         tone: 'success',
-        title: interpolate(copy.savedToast, { connection: connection.name }),
+        description: interpolate(copy.savedToast, { connection: connection.name }),
       });
     } catch {
       // update.error renders below
