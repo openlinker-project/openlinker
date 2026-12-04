@@ -29,6 +29,11 @@ reachable any more and was not moved; this artifact replaces it.
   0 KB of styles. The script inlines the same stylesheet (layers kept) and drops `@font-face`
   (app-root `/fonts/` urls; `fonts.css` ships them). The package stylesheet alone is not
   enough yet: input/select/textarea defaults still live in the app (see `libs/ui/DESIGN.md`).
+- **The README header is stamped, written by `.design-sync/build-readme.mjs`** (last step of
+  `buildCmd`). It prepends the commit, branch and build date, plus a "published copy, do not edit
+  here" line, to `conventions.md` and writes `libs/ui/dist/design-sync-readme.md`, which
+  `readmeHeader` points at. Edit `conventions.md`, never the generated file. A sync from an
+  uncommitted tree says so in the stamp.
 - **Most previews are ported from the stories.** 61 were generated from
   `libs/ui/src/components/*/*.stories.tsx` by a one-off converter (CSF `render` -> named
   export, `../../index` -> `@openlinker/ui`); the file header says so. When a story changes,
@@ -145,8 +150,8 @@ reachable any more and was not moved; this artifact replaces it.
 ## Re-sync risks — what can silently go stale
 
 - **`libs/ui/dist` is not committed.** A fresh clone must run `buildCmd`
-  (`pnpm --filter @openlinker/ui build && node .design-sync/build-css.mjs`) first, or the
-  converter finds no types and no stylesheet.
+  (see `buildCmd` in `config.json`) first, or the converter finds no types, no stylesheet
+  and no README header.
 - Minor copy: `EntityLabel`/`KeyValueList` previews show EUR amounts; PLN fits better.
 - **`.design-sync/fonts.css` is a snapshot** of the `@font-face` rules scraped from
   `index.css`. If font families, weights or the `public/fonts/` filenames change, it

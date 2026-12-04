@@ -100,8 +100,8 @@
       "viewport": "720x520"
     }
   },
-  "readmeHeader": ".design-sync/conventions.md",
-  "buildCmd": "pnpm --filter @openlinker/ui build && node .design-sync/build-css.mjs",
+  "readmeHeader": "libs/ui/dist/design-sync-readme.md",
+  "buildCmd": "pnpm --filter @openlinker/ui build && node .design-sync/build-css.mjs && node .design-sync/build-readme.mjs",
   "componentSrcMap": {
     "MetricCardToneValues": null,
     "SegmentedSwitchSizeValues": null
