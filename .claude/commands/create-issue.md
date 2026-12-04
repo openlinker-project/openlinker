@@ -97,7 +97,7 @@ Use the format below. Be specific. Reference actual file paths. Do not repeat ar
 
 - [ ] [Specific, testable criterion]
 - [ ] [Specific, testable criterion]
-- [ ] New or changed shared components live in `libs/ui` with a story for every state, checked in Storybook; `/design-sync` run after merge (omit when no shared component changes)
+- [ ] New or changed shared components live in `libs/ui` with a story for every state, checked in Storybook, and a matching claude.ai preview in `.design-sync/previews/<Name>.tsx`; `/design-sync` run after merge (omit when no shared component changes)
 - [ ] Notification or guide from Operator communication exists, and `pnpm check:release-center-catalog` passes (omit when Not needed)
 - [ ] Tests added or updated for non-trivial logic
 - [ ] No architecture boundary violations (CORE ↔ Integration)

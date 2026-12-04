@@ -26,7 +26,8 @@ A shared component is one more than one page uses and that needs nothing app-spe
 |---|---|
 | `{kebab-name}.tsx` | the component |
 | `{kebab-name}.css` | its styles, and only its styles |
-| `{kebab-name}.stories.tsx` | every state and variant, for the design book and claude.ai |
+| `{kebab-name}.stories.tsx` | every state and variant, for the design book |
+| `.design-sync/previews/{PascalName}.tsx` | the claude.ai preview: the same states as the stories, as named exports that import from `@openlinker/ui` (copy the shape of `.design-sync/previews/Chip.tsx`). Without it the component reaches claude.ai as a grey card with no preview |
 | `{kebab-name}.test.tsx` | behaviour tests |
 
 ## Component: `{kebab-name}.tsx`
@@ -173,4 +174,4 @@ Then open the stories in Storybook and look at every one.
 
 ## After merge: claude.ai
 
-The claude.ai design project ("OpenLinker UI") is built from this package. A new or changed component reaches it only through `/design-sync`, which the **user** runs. Remind them in the PR description and in your final message; do not try to run it yourself.
+The claude.ai design system ("OpenLinker UI", link in `.design-sync/artifact.json`) is built from this package. A new or changed component reaches it only through `/design-sync`, which the **user** runs. Check that `.design-sync/previews/{PascalName}.tsx` exists and shows the same states as the stories; a preview that throws or needs a provider the config does not give is the most common reason a card comes out blank (see `.design-sync/NOTES.md`). Remind them in the PR description and in your final message; do not try to run it yourself.

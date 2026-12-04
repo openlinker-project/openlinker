@@ -13,7 +13,8 @@ These rules apply when creating or modifying shared UI components. Since #4436 t
 - **Story:** every new state or variant gets a story in `<name>.stories.tsx`; check it in Storybook (`pnpm --filter @openlinker/ui storybook`, port 6006) and its a11y panel.
 - **CSS:** the component's own rules in `<name>.css`, imported into `libs/ui/src/styles/index.css` with `layer(ol.components)`; its BEM blocks registered in `libs/ui/src/styles/block-owners.json`. Page overrides stay in the app (`apps/web/src/styles/app/*.css`, layer `app`). `scripts/check-component-css-layers.mjs` enforces this.
 - **Text:** content via `children`/props; mechanics text via `useUiLabels` with the group in `libs/ui/src/labels/default-ui-labels.ts` and the same keys in `locales/{en,pl}/ui.json`.
-- **claude.ai:** after the change merges, the claude.ai design project is stale until the user runs `/design-sync`. Say so in the PR and in your final message.
+- **claude.ai preview:** every exported component has `.design-sync/previews/<Name>.tsx` with the same states as its stories, as named exports importing from `@openlinker/ui`. A changed component updates its preview. Without one, the component shows on claude.ai as a grey card.
+- **claude.ai sync:** after the change merges, the claude.ai design system is stale until the user runs `/design-sync`. Say so in the PR and in your final message.
 
 ## Design System Foundation
 
