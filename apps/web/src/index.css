@@ -19522,6 +19522,20 @@ input.bulk-dispatch__num--wide {
   text-decoration: underline;
 }
 
+/* ── A created offer that still carries a note (#4456) ──
+   e.g. a parameter the destination could not take. Warning ink, not the red
+   of a failure: the offer exists, the note says what did not reach it. */
+.bulk-batch__note {
+  display: block;
+  max-width: 320px;
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--status-warning-fg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ── Bulk batch record failure detail (#806) ──────────────────────── */
 .bulk-batch__err-cell {
   display: inline-flex;
@@ -20220,6 +20234,7 @@ button.bulk-chip:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--acce
 }
 /* Missing category ("Not set") - warning-toned with a small triangle marker. */
 .bulk-editor__cat-missing { color: var(--status-warning-fg); font-weight: 600; }
+.bulk-editor__cat-unsynced { margin-left: var(--space-2); color: var(--text-secondary); font-size: 12px; }
 .bulk-editor__warn-tri { color: var(--status-warning-fg); font-size: 10px; cursor: default; }
 /* Small info glyph that reveals help text in a tooltip (e.g. Publish immediately). */
 .bulk-editor__infotip { color: var(--text-muted); cursor: help; font-size: 13px; vertical-align: middle; }

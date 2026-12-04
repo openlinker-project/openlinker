@@ -542,6 +542,12 @@ export interface CategoryParameterLike {
   name: string;
   type: 'string' | 'integer' | 'float' | 'dictionary';
   required: boolean;
+  /**
+   * Present when the parameter only applies once another one holds a value
+   * (#4456). A validator that asks "is every required parameter filled?" skips
+   * these, the same way the host's own required-parameter rule does.
+   */
+  dependsOn?: unknown;
   dictionary?: readonly { id: string; value: string }[];
   restrictions: {
     min?: number;

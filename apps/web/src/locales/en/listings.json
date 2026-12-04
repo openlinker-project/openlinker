@@ -423,6 +423,17 @@
       }
     },
     "erli": {
+      "missingCategoryParameters": {
+        "listDetail": "Erli accepts the category only with these filled in. Select one to go to its field.",
+        "listTitle": {
+          "one": "Erli needs {n} category parameter before this offer can be bought:",
+          "other": "Erli needs {n} category parameters before this offer can be bought:"
+        },
+        "notCheckedDetail": "Erli accepts the category only when they are filled in. The list appears in the editor once the category's parameters have loaded.",
+        "notCheckedTitle": "Erli needs the required parameters of this category before the offer can be bought.",
+        "notLoadedDetail": "So OpenLinker cannot say which ones are missing. Reload the parameters, or pick the category again.",
+        "notLoadedTitle": "Erli needs the required parameters of this category, but the parameter list could not be loaded."
+      },
       "missingImage": {
         "detail": "Erli needs at least one. Add one in the images section.",
         "title": "This offer has no image."
@@ -699,6 +710,7 @@
       "manualLabel": "{platform} category ID",
       "manualPlaceholder": "e.g. 12345",
       "notSet": "Not set",
+      "pathNotSynced": "path not synced yet",
       "requiredAria": "Category is required",
       "requiredTooltip": "Category is required. Choose one with the change button.",
       "setAction": "set category ↱",
@@ -1565,6 +1577,7 @@
   },
   "erliOfferValidation": {
     "blockers": {
+      "missingCategoryParameters": "missing category parameters",
       "noImage": "no image"
     }
   },
