@@ -2088,6 +2088,16 @@ export class ConnectionService implements IConnectionService {
     await this.validateCredentialsShape(metadata.adapterKey, mergedCredentials);
     await this.credentials.update(ref, { credentialsJson: mergedCredentials });
     this.logger.log(`Rotated credentials for connection ${connectionId}`);
+    // #4446 - a rotation is the operator's statement that the auth problem is
+    // fixed. Only the runner's `needs_reauth` flag is cleared: `disabled` is an
+    // operator decision. The new credentials are not tested here; a wrong one
+    // fails the next job and the runner flags the connection again.
+    if (connection.status === 'needs_reauth') {
+      await this.connectionPort.update(connectionId, { status: 'active' });
+      this.logger.log(
+        `Cleared needs_reauth for connection ${connectionId} after credential rotation`
+      );
+    }
   }
 
   /**
