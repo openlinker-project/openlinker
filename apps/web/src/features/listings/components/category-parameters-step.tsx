@@ -31,10 +31,12 @@ import { Controller, useFormContext, useWatch } from 'react-hook-form';
 
 import { Combobox, type ComboboxOption, type ComboboxValue } from '../../../shared/ui/combobox';
 import { FormField } from '../../../shared/ui/form-field';
+import { ErrorPopoverTooltip } from '../../../shared/ui/error-popover-tooltip';
 import {
   interpolate,
   useFormat,
   useMessages,
+  usePlural,
   type Messages,
   type ResolvedCopy,
 } from '../../../shared/i18n';
@@ -50,6 +52,8 @@ import {
   visibleDictionaryEntries,
 } from './category-parameter-visibility';
 import { dictionaryEntryFormValue } from './category-parameters-to-offer-parameters';
+import { isEanParameterName } from './auto-prefill-parameters';
+import { hasParameterValue } from '../lib/missing-product-parameters';
 
 const NATIVE_SELECT_THRESHOLD = 50;
 
@@ -82,6 +86,15 @@ interface CategoryParametersStepProps {
    * prop-rename PR.
    */
   extraHints?: Record<string, string>;
+  /**
+   * Mark every required parameter that still has no value (#4456): the field
+   * turns invalid with the reason on an error tip, and the Required heading
+   * counts them. Live - a mark clears as soon as the field gets a value.
+   * `exemptIds` are never marked (rule-filled, or written by the adapter); the
+   * EAN slot is never marked either, it is filled from the offer's EAN.
+   * Absent = no marks.
+   */
+  markMissing?: { exemptIds: ReadonlySet<string>; reason: string };
 }
 
 export function CategoryParametersStep({
@@ -89,6 +102,7 @@ export function CategoryParametersStep({
   formNamespace,
   prefilledIds,
   extraHints,
+  markMissing,
 }: CategoryParametersStepProps): ReactElement {
   const { control, setValue, getValues, formState } = useFormContext();
   const copy = useMessages('listings').categoryParametersStep;
@@ -150,12 +164,43 @@ export function CategoryParametersStep({
 
   const required = visibleParameters.filter((p) => p.required);
   const optional = visibleParameters.filter((p) => !p.required);
+  const plural = usePlural();
+  const missingIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (!markMissing) return ids;
+    for (const p of required) {
+      if (p.dependsOn || markMissing.exemptIds.has(p.id) || isEanParameterName(p.name)) continue;
+      if (!hasParameterValue(formValues[p.id])) ids.add(p.id);
+    }
+    return ids;
+  }, [markMissing, required, formValues]);
 
   return (
     <div className="category-parameters-step">
       {required.length > 0 && (
         <fieldset className="category-parameters-step__group">
-          <legend className="category-parameters-step__group-legend">{copy.required}</legend>
+          <legend className="category-parameters-step__group-legend">
+            {copy.required}
+            <span className="category-parameters-step__missing" aria-live="polite">
+              {missingIds.size > 0 && markMissing ? (
+                <ErrorPopoverTooltip
+                  count={missingIds.size}
+                  label={plural(missingIds.size, copy.missingCount)}
+                  title={markMissing.reason}
+                  width={300}
+                  align="start"
+                >
+                  <ul className="category-parameters-step__missing-list">
+                    {required
+                      .filter((p) => missingIds.has(p.id))
+                      .map((p) => (
+                        <li key={p.id}>{p.name}</li>
+                      ))}
+                  </ul>
+                </ErrorPopoverTooltip>
+              ) : null}
+            </span>
+          </legend>
           {required.map((param) => (
             <ParameterField
               key={param.id}
@@ -165,6 +210,7 @@ export function CategoryParametersStep({
               allParameters={parameters}
               prefilled={liveprefilledIds.has(param.id)}
               extraHint={liveExtraHints[param.id]}
+              missingReason={missingIds.has(param.id) ? markMissing?.reason : undefined}
             />
           ))}
         </fieldset>
@@ -204,6 +250,8 @@ interface ParameterFieldProps {
   prefilled: boolean;
   /** Soft hint message appended to the field description (#412). */
   extraHint?: string;
+  /** Set when this required field is still empty: why it stops the offer (#4456). */
+  missingReason?: string;
 }
 
 function ParameterField({
@@ -213,6 +261,7 @@ function ParameterField({
   allParameters,
   prefilled,
   extraHint,
+  missingReason,
 }: ParameterFieldProps): ReactElement {
   const { control, formState } = useFormContext();
   const copy = useMessages('listings').categoryParametersStep;
@@ -226,7 +275,9 @@ function ParameterField({
     namespaceErrors && typeof namespaceErrors === 'object'
       ? (namespaceErrors as Record<string, { message?: string } | undefined>)[parameter.id]
       : undefined;
-  const error = fieldError?.message;
+  // A server/validation error wins; otherwise an empty required field reads
+  // "required" so it is marked invalid where it sits, not only on Review.
+  const error = fieldError?.message ?? (missingReason ? copy.missingRequired : undefined);
 
   const description = describeFilter(parameter, parentValues, allParameters, copy, format.number);
   const autoFillHint = prefilled ? copy.autoFilled : undefined;
@@ -248,7 +299,9 @@ function ParameterField({
       <Controller
         control={control}
         name={fieldName}
-        render={({ field }): ReactElement => renderControl(parameter, parentValues, allParameters, field, copy)}
+        render={({ field }): ReactElement =>
+          renderControl(parameter, parentValues, allParameters, field, copy, Boolean(error))
+        }
       />
     </FormField>
   );
@@ -268,14 +321,17 @@ function renderControl(
   allParameters: readonly CategoryParameter[],
   field: ControllerField,
   copy: StepCopy,
+  // The control sits inside a `Controller`, which `FormField` cannot clone its
+  // `aria-invalid` onto - so the invalid state is passed down explicitly.
+  invalid = false,
 ): ReactElement {
   if (parameter.type === 'dictionary') {
-    return renderDictionary(parameter, parentValues, allParameters, field, copy);
+    return renderDictionary(parameter, parentValues, allParameters, field, copy, invalid);
   }
   if (parameter.restrictions.range) {
-    return renderRange(parameter, field, copy);
+    return renderRange(parameter, field, copy, invalid);
   }
-  return renderScalar(parameter, field);
+  return renderScalar(parameter, field, invalid);
 }
 
 function renderDictionary(
@@ -284,6 +340,7 @@ function renderDictionary(
   allParameters: readonly CategoryParameter[],
   field: ControllerField,
   copy: StepCopy,
+  invalid: boolean,
 ): ReactElement {
   const entries = visibleDictionaryEntries(parameter, parentValues, allParameters);
   const useCombobox =
@@ -301,7 +358,7 @@ function renderDictionary(
         value={toComboboxValue(parameter, field.value as FormParameterValue)}
         onChange={(next): void => field.onChange(fromComboboxValue(parameter, next))}
         placeholder={interpolate(copy.pickPlaceholder, { name: parameter.name.toLowerCase() })}
-        invalid={false}
+        invalid={invalid}
       />
     );
   }
@@ -315,6 +372,7 @@ function renderDictionary(
       onChange={(e): void => field.onChange(e.target.value === '' ? undefined : e.target.value)}
       onBlur={field.onBlur}
       aria-label={parameter.name}
+      aria-invalid={invalid || undefined}
     >
       <option value="">{copy.selectPlaceholder}</option>
       {entries.map((entry) => (
@@ -326,7 +384,11 @@ function renderDictionary(
   );
 }
 
-function renderScalar(parameter: CategoryParameter, field: ControllerField): ReactElement {
+function renderScalar(
+  parameter: CategoryParameter,
+  field: ControllerField,
+  invalid: boolean,
+): ReactElement {
   const isNumeric = parameter.type === 'integer' || parameter.type === 'float';
   return (
     <input
@@ -336,6 +398,7 @@ function renderScalar(parameter: CategoryParameter, field: ControllerField): Rea
       onChange={(e): void => field.onChange(e.target.value)}
       onBlur={field.onBlur}
       aria-label={parameter.name}
+      aria-invalid={invalid || undefined}
       step={parameter.type === 'float' ? scaleStep(parameter.restrictions.precision) : undefined}
       min={parameter.restrictions.min}
       max={parameter.restrictions.max}
@@ -349,6 +412,7 @@ function renderRange(
   parameter: CategoryParameter,
   field: ControllerField,
   copy: StepCopy,
+  invalid: boolean,
 ): ReactElement {
   const v = (field.value && typeof field.value === 'object' && !Array.isArray(field.value)
     ? field.value
@@ -369,6 +433,7 @@ function renderRange(
         onChange={(e): void => update({ ...v, from: e.target.value })}
         onBlur={field.onBlur}
         aria-label={interpolate(copy.rangeFrom, { name: parameter.name })}
+        aria-invalid={invalid || undefined}
         step={step}
         min={parameter.restrictions.min}
         max={parameter.restrictions.max}
@@ -383,6 +448,7 @@ function renderRange(
         onChange={(e): void => update({ ...v, to: e.target.value })}
         onBlur={field.onBlur}
         aria-label={interpolate(copy.rangeTo, { name: parameter.name })}
+        aria-invalid={invalid || undefined}
         step={step}
         min={parameter.restrictions.min}
         max={parameter.restrictions.max}

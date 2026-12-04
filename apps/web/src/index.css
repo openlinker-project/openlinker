@@ -11732,6 +11732,28 @@ a.kpi-card:focus-visible {
   padding: 0;
   margin-bottom: 0.25rem;
 }
+/* The count of required fields still empty (#4456), beside the heading. Its
+   tip lists them by name and says why they stop the offer. */
+.category-parameters-step__missing {
+  display: inline-flex;
+  margin-left: var(--space-2);
+  vertical-align: middle;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.category-parameters-step__missing-list {
+  margin: 0;
+  padding-left: 1.1em;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .category-parameters-step input,
+  .category-parameters-step select,
+  .category-parameters-step .combobox__trigger {
+    transition: border-color 150ms ease-out;
+  }
+}
 
 .category-parameters-step__group--optional {
   margin-top: 0.5rem;
@@ -20165,6 +20187,29 @@ input.bulk-dispatch__num--wide {
   white-space: nowrap;
 }
 .bulk-chip__dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+/* ── Review blocker marks (#4456 follow-up) ── */
+/* A blocked row's status: an error mark and a warning mark, each with its
+   count, each opening the causes as a list with a Fix action. */
+.blocker-icons { display: inline-flex; align-items: center; gap: var(--space-1); }
+.review-blockers { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.review-blockers__item {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2);
+  padding: 6px 8px;
+  border-radius: var(--radius-md);
+}
+.review-blockers__item + .review-blockers__item { border-top: 1px solid var(--border-subtle); }
+.review-blockers__icon { display: inline-grid; place-items: center; margin-top: 2px; }
+.review-blockers__item--error .review-blockers__icon { color: var(--status-error-fg); }
+.review-blockers__item--warning .review-blockers__icon { color: var(--status-warning-strong); }
+.review-blockers__text { min-width: 0; display: grid; gap: 2px; }
+.review-blockers__title { margin: 0; color: var(--text-primary); font-weight: 600; font-size: 13px; line-height: 1.35; }
+.review-blockers__items,
+.review-blockers__detail { margin: 0; color: var(--text-secondary); font-size: 12px; line-height: 1.4; }
+.review-blockers__items { font-weight: 500; color: var(--text-primary); }
+.review-blockers__fix.button--sm { align-self: center; color: var(--accent-primary); font-weight: 600; }
 .bulk-chip--success { background: var(--status-success-soft); border-color: var(--status-success-border); color: var(--status-success-fg); }
 .bulk-chip--success .bulk-chip__dot { background: var(--status-success); }
 .bulk-chip--error { background: var(--status-error-soft); border-color: var(--status-error-border); color: var(--status-error-fg); }
@@ -20235,6 +20280,15 @@ button.bulk-chip:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--acce
 /* Missing category ("Not set") - warning-toned with a small triangle marker. */
 .bulk-editor__cat-missing { color: var(--status-warning-fg); font-weight: 600; }
 .bulk-editor__cat-unsynced { margin-left: var(--space-2); color: var(--text-secondary); font-size: 12px; }
+.bulk-editor__img-missing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+  color: var(--status-error-fg);
+  font-size: 12px;
+  font-weight: 600;
+}
 .bulk-editor__warn-tri { color: var(--status-warning-fg); font-size: 10px; cursor: default; }
 /* Small info glyph that reveals help text in a tooltip (e.g. Publish immediately). */
 .bulk-editor__infotip { color: var(--text-muted); cursor: help; font-size: 13px; vertical-align: middle; }
@@ -45933,6 +45987,29 @@ button.followers-count:focus-visible {
   background: var(--status-warning-soft);
   color: var(--status-warning-strong);
 }
+.icon-tip--error.button--bare.button--bare:hover,
+.icon-tip--error.button--bare.button--bare[aria-expanded='true'] {
+  background: var(--status-error-soft);
+  color: var(--status-error-strong);
+}
+/* Icon + count (#4456 follow-up): the trigger grows to fit the number, so a
+   Review row can say "2 errors" in the space of one chip. */
+.icon-tip--count.button--bare.button--bare {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-width: 1.5rem;
+  padding: 0 6px;
+  gap: 3px;
+  border-radius: var(--radius-pill);
+}
+.icon-tip__count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
 @media (prefers-reduced-motion: no-preference) {
   .icon-tip:hover svg,
   .icon-tip[aria-expanded='true'] svg {
@@ -45962,6 +46039,9 @@ button.followers-count:focus-visible {
 }
 .motion-popover.popover-on-hover--warning {
   border-color: var(--status-warning-border);
+}
+.motion-popover.popover-on-hover--error {
+  border-color: var(--status-error-border);
 }
 .popover-on-hover__body {
   margin: -6px;

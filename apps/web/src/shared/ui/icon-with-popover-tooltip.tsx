@@ -29,6 +29,11 @@ export interface IconWithOnHoverPopoverTooltipProps {
   placement?: PopoverPlacement;
   align?: PopoverAlign;
   className?: string;
+  /**
+   * A number shown after the glyph (how many errors, how many warnings). Say it
+   * in `label` too: the visible digit alone is not read out as a count.
+   */
+  count?: number;
   children: ReactNode;
 }
 
@@ -41,9 +46,16 @@ export function IconWithOnHoverPopoverTooltip({
   placement,
   align,
   className,
+  count,
   children,
 }: IconWithOnHoverPopoverTooltipProps): ReactElement {
-  const classes = ['button--bare', 'icon-tip', `icon-tip--${tone}`, className]
+  const classes = [
+    'button--bare',
+    'icon-tip',
+    `icon-tip--${tone}`,
+    count === undefined ? '' : 'icon-tip--count',
+    className,
+  ]
     .filter(Boolean)
     .join(' ');
   return (
@@ -57,6 +69,11 @@ export function IconWithOnHoverPopoverTooltip({
       trigger={(triggerProps) => (
         <button type="button" className={classes} aria-label={label} {...triggerProps}>
           {icon}
+          {count === undefined ? null : (
+            <span className="icon-tip__count" aria-hidden="true">
+              {count}
+            </span>
+          )}
         </button>
       )}
     >

@@ -7,6 +7,7 @@ import { IconWithOnHoverPopoverTooltip } from './icon-with-popover-tooltip';
 import { InfoIcon } from './icons';
 import { PopoverOnHover } from './popover-on-hover';
 import { WarningPopoverTooltip } from './warning-popover-tooltip';
+import { ErrorPopoverTooltip } from './error-popover-tooltip';
 
 afterEach(cleanup);
 
@@ -116,5 +117,25 @@ describe('WarningPopoverTooltip', () => {
     expect(button).toHaveClass('icon-tip--warning');
     fireEvent.focus(button);
     expect(await screen.findByText('careful')).toBeInTheDocument();
+  });
+});
+
+describe('ErrorPopoverTooltip', () => {
+  it('is an icon tooltip in the error tone that shows its count', async () => {
+    render(
+      <ErrorPopoverTooltip label="2 errors" count={2}>
+        what is wrong
+      </ErrorPopoverTooltip>,
+    );
+    const button = screen.getByRole('button', { name: '2 errors' });
+    expect(button).toHaveClass('icon-tip--error', 'icon-tip--count');
+    expect(button).toHaveTextContent('2');
+    fireEvent.focus(button);
+    expect(await screen.findByText('what is wrong')).toBeInTheDocument();
+  });
+
+  it('has no count when none is given', () => {
+    render(<ErrorPopoverTooltip label="Blocked">why</ErrorPopoverTooltip>);
+    expect(screen.getByRole('button', { name: 'Blocked' })).not.toHaveClass('icon-tip--count');
   });
 });

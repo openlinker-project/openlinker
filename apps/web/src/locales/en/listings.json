@@ -788,6 +788,8 @@
       "inheritHint": "Everything inherits from base. Override only the parameters that differ for this variant.",
       "loadFailed": "Could not load category parameters. You can still save - it may be rejected in the background if required parameters are missing.",
       "loading": "Loading category parameters…",
+      "missingReason": "{platform} needs these values before the offer can be bought.",
+      "missingReasonCategory": "{platform} needs these for the category \"{category}\" before the offer can be bought.",
       "noneRequired": "No category parameters required for this category.",
       "ownCategoryHint": "Resolved from this variant's own category.",
       "prefilled": "Filled from the variant's attributes - save to keep it.",
@@ -1129,6 +1131,7 @@
       "collapseVariants": "Collapse {name} variants",
       "edit": "Edit",
       "expandVariants": "Expand {name} variants",
+      "fix": "Fix",
       "includeAllVariants": "Include all {name} variants",
       "includeVariant": "Include {label}",
       "loading": "Loading...",
@@ -1142,6 +1145,20 @@
         "other": "{n} variants"
       },
       "zoomImage": "Zoom image of {name}"
+    },
+    "status": {
+      "errorsLabel": {
+        "one": "{n} error stops this offer",
+        "other": "{n} errors stop this offer"
+      },
+      "errorsTitle": "What stops this offer",
+      "fix": "Fix",
+      "fixAria": "Fix: {cause} - {variant}",
+      "warningsLabel": {
+        "one": "{n} thing to check",
+        "other": "{n} things to check"
+      },
+      "warningsTitle": "Worth a look before you publish"
     },
     "sticky": {
       "missingLabel": "To fix",
@@ -1441,6 +1458,11 @@
   "categoryParametersStep": {
     "autoFilled": "Auto-filled from variant data",
     "filteredByParent": "Filtered by parent: {visible} of {total} options available",
+    "missingCount": {
+      "one": "{n} missing",
+      "other": "{n} missing"
+    },
+    "missingRequired": "Required to publish",
     "optional": "Optional",
     "pickPlaceholder": "Pick {name}",
     "rangeFrom": "{name} from",

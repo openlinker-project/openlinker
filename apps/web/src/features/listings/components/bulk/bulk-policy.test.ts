@@ -1240,3 +1240,37 @@ describe('computeBlockers for a bundle (#3520)', () => {
     expect(bundleStock(preview(null), variant)).toBe(50);
   });
 });
+
+import { variantMissingParameterNames } from './bulk-policy';
+import { erliOfferValidation } from '../erli/erli-offer-validation';
+
+describe('variantMissingParameterNames (#4456)', () => {
+  const schema = [
+    { id: '11323', name: 'Stan', type: 'dictionary', required: true, restrictions: {} },
+    { id: '1', name: 'Marka', type: 'string', required: true, restrictions: {} },
+    { id: '2', name: 'Kod producenta', type: 'string', required: true, restrictions: {} },
+  ];
+  const namesFor = erliOfferValidation.missingParameterNames;
+
+  it('names what the platform blocker counts, from the variant submit category', () => {
+    const variant = makeVariant('v1', {
+      override: { overrides: { parameters: [{ id: '1', values: ['Silver Monkey'] }] } },
+    });
+    const names = variantMissingParameterNames(
+      makeWizardRow([variant]),
+      variant,
+      { schemaByCategory: new Map([['cat-1', schema]]) },
+      namesFor,
+    );
+    expect(names).toEqual(['Kod producenta']);
+  });
+
+  it('names nothing when the platform declares no names or the schema is not loaded', () => {
+    const variant = makeVariant('v1');
+    const row = makeWizardRow([variant]);
+    expect(variantMissingParameterNames(row, variant, {}, namesFor)).toBeUndefined();
+    expect(
+      variantMissingParameterNames(row, variant, { schemaByCategory: new Map([['cat-1', schema]]) }, undefined),
+    ).toBeUndefined();
+  });
+});
