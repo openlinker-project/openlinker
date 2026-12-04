@@ -319,6 +319,80 @@ describe('ConnectionService', () => {
       expect(credentials.create).not.toHaveBeenCalled();
     });
 
+    describe('master catalogue default (#4457)', () => {
+      const allegro: ConnectionCreateInput = {
+        name: 'Allegro',
+        platformType: 'allegro',
+        config: { environment: 'sandbox' },
+        credentialsRef: 'db:allegro-ref',
+      };
+      const shop = (id: string): Connection =>
+        new Connection(id, 'prestashop', id, 'active', {}, 'db:x', new Date(), new Date(), undefined, [
+          'ProductMaster',
+        ]);
+
+      beforeEach(() => {
+        integrationsService.resolveAdapterMetadata.mockResolvedValue({
+          adapterKey: 'allegro.publicapi.v1',
+          platformType: 'allegro',
+          supportedCapabilities: ['OrderSource', 'OfferManager'],
+        } as never);
+        connectionPort.create.mockResolvedValue(mockConnection);
+      });
+
+      it('should link the only active catalogue when the key is absent', async () => {
+        connectionPort.list.mockResolvedValue([shop('11111111-1111-4111-8111-111111111111')]);
+
+        await service.create(allegro);
+
+        expect(connectionPort.list).toHaveBeenCalledWith({ status: 'active' });
+        expect(connectionPort.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            config: { environment: 'sandbox', masterCatalogConnectionId: '11111111-1111-4111-8111-111111111111' },
+          })
+        );
+      });
+
+      it('should leave the key unset when two catalogues compete', async () => {
+        connectionPort.list.mockResolvedValue([shop('11111111-1111-4111-8111-111111111111'), shop('22222222-2222-4222-8222-222222222222')]);
+
+        await service.create(allegro);
+
+        expect(connectionPort.create).toHaveBeenCalledWith(
+          expect.objectContaining({ config: { environment: 'sandbox' } })
+        );
+      });
+
+      it('should keep a catalogue the caller already chose', async () => {
+        connectionPort.list.mockResolvedValue([shop('11111111-1111-4111-8111-111111111111')]);
+
+        await service.create({
+          ...allegro,
+          config: { environment: 'sandbox', masterCatalogConnectionId: '22222222-2222-4222-8222-222222222222' },
+        });
+
+        expect(connectionPort.list).not.toHaveBeenCalledWith({ status: 'active' });
+        expect(connectionPort.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            config: { environment: 'sandbox', masterCatalogConnectionId: '22222222-2222-4222-8222-222222222222' },
+          })
+        );
+      });
+
+      it('should not link a connection that does not publish', async () => {
+        integrationsService.resolveAdapterMetadata.mockResolvedValue({
+          adapterKey: 'allegro.publicapi.v1',
+          platformType: 'allegro',
+          supportedCapabilities: ['OrderSource'],
+        } as never);
+        connectionPort.list.mockResolvedValue([shop('11111111-1111-4111-8111-111111111111')]);
+
+        await service.create(allegro);
+
+        expect(connectionPort.list).not.toHaveBeenCalled();
+      });
+    });
+
     it('should reject raw-key credentialsRef without db: prefix', async () => {
       await expect(service.create({ ...payload, credentialsRef: 'RAW_KEY_XYZ' })).rejects.toThrow(
         /must start with "db:"/
