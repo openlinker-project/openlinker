@@ -16,6 +16,7 @@
       "failed": "Nie udało się zsynchronizować zamówienia z <connection></connection>",
       "pending": "Zamówienie w kolejce do <connection></connection>",
       "skipped_cancelled": "Pominięto zamówienie (anulowane w źródle) dla <connection></connection>",
+      "skipped_unmapped": "Nie dotyczy <connection></connection> - nie ma tam produktów z tego zamówienia",
       "synced": "Zamówienie zsynchronizowane z <connection></connection>",
       "syncing": "Synchronizacja zamówienia z <connection></connection>",
       "unknown": "Zamówienie {status} <connection></connection>",
@@ -1724,6 +1725,13 @@
       },
       "showAll": "Pokaż wszystkie"
     },
+    "notApplicableDestinations": {
+      "few": "{n} kanały docelowe nie dotyczą tego zamówienia",
+      "many": "{n} kanałów docelowych nie dotyczy tego zamówienia",
+      "one": "{n} kanał docelowy nie dotyczy tego zamówienia",
+      "other": "{n} kanału docelowego nie dotyczy tego zamówienia"
+    },
+    "notApplicableReason": "Żaden produkt z tego zamówienia nie istnieje w tym sklepie, więc OpenLinker nie tworzy tam kopii. To nie jest błąd. Gdy opublikujesz te produkty w tym sklepie, następna synchronizacja utworzy zamówienie sama.",
     "notFound": "Nie znaleziono zamówienia",
     "parseWarnings": {
       "label": {
@@ -1786,6 +1794,7 @@
         "failed": "błąd",
         "pending": "oczekuje",
         "skipped_cancelled": "pominięte (anulowane)",
+        "skipped_unmapped": "nie dotyczy",
         "synced": "zsynchronizowane",
         "syncing": "synchronizacja"
       },
@@ -2362,6 +2371,7 @@
       "attention": "Wymaga uwagi",
       "healthy": "Zsynchronizowane",
       "noDestinations": "Brak kanałów docelowych",
+      "notApplicable": "Nie dotyczy",
       "pending": "W toku"
     },
     "sla": {
@@ -2371,6 +2381,7 @@
     },
     "syncCell": {
       "failed": "Nieudane: {failed} z {total}",
+      "notApplicable": "Nie dotyczy",
       "synced": "Zsynchronizowane: {synced} z {total}",
       "syncedSkipped": "Zsynchronizowane: {synced} z {total} (pominięte: {skipped})"
     },

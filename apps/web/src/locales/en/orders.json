@@ -16,6 +16,7 @@
       "failed": "Order failed to sync to <connection></connection>",
       "pending": "Order queued for <connection></connection>",
       "skipped_cancelled": "Order skipped (cancelled at source) for <connection></connection>",
+      "skipped_unmapped": "Not applicable to <connection></connection> - none of this order's products are there",
       "synced": "Order synced to <connection></connection>",
       "syncing": "Order syncing to <connection></connection>",
       "unknown": "Order {status} <connection></connection>",
@@ -1632,6 +1633,11 @@
       },
       "showAll": "Show all"
     },
+    "notApplicableDestinations": {
+      "one": "{n} destination does not apply to this order",
+      "other": "{n} destinations do not apply to this order"
+    },
+    "notApplicableReason": "None of this order's products exist in this shop, so OpenLinker does not create a copy there. This is not an error. Once you publish these products to this shop, the next sync creates the order by itself.",
     "notFound": "Order not found",
     "parseWarnings": {
       "label": {
@@ -1692,6 +1698,7 @@
         "failed": "failed",
         "pending": "pending",
         "skipped_cancelled": "skipped (cancelled)",
+        "skipped_unmapped": "not applicable",
         "synced": "synced",
         "syncing": "syncing"
       },
@@ -2236,6 +2243,7 @@
       "attention": "Needs attention",
       "healthy": "Synced",
       "noDestinations": "No destinations",
+      "notApplicable": "Not applicable",
       "pending": "In progress"
     },
     "sla": {
@@ -2245,6 +2253,7 @@
     },
     "syncCell": {
       "failed": "{failed} of {total} failed",
+      "notApplicable": "Not applicable",
       "synced": "{synced} of {total} synced",
       "syncedSkipped": "{synced} of {total} synced ({skipped} skipped)"
     },

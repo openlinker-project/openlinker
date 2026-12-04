@@ -24,7 +24,9 @@ export interface OrderSyncStatus {
   /**
    * Sync status. `'skipped_cancelled'` is terminal — the source cancelled the
    * order before the destination create ran, so provisioning was withheld
-   * (#2284); the reason rides in `error`.
+   * (#2284); the reason rides in `error`. `'skipped_unmapped'` is not
+   * terminal: the destination knew none of the order's lines, so no create was
+   * attempted, and the next sync checks again (#4455).
    */
   status: OrderSyncStatusFilter;
   /** Timestamp when sync completed (for synced status) */

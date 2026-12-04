@@ -31,6 +31,13 @@ import type { AuthorityAttentionReason } from '@openlinker/core/fulfillment-auth
  * Health partitioning is deliberately unchanged: a cancelled-and-skipped order
  * falls into the residual `awaiting_dispatch` bucket. A dedicated bucket needs
  * the SQL twin plus the FE KPI cards and is out of scope for #2284.
+ *
+ * `'skipped_unmapped'` (#4455) is NOT terminal: the destination has no mapping
+ * for any of the order's lines, so it cannot create the order and none was
+ * attempted. Every later sync re-checks coverage, so mapping the products later
+ * turns the next run into an ordinary create with no manual step. Like
+ * `'skipped_cancelled'` it is never a failure and never retried by the operator
+ * action (`OrderDestinationRetryService` retries only `'failed'`).
  */
 export const OrderSyncStatusFilterValues = [
   'pending',
@@ -38,6 +45,7 @@ export const OrderSyncStatusFilterValues = [
   'synced',
   'failed',
   'skipped_cancelled',
+  'skipped_unmapped',
 ] as const;
 
 /**

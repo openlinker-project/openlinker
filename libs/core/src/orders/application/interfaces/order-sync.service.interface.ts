@@ -104,6 +104,13 @@ export interface OrderSyncRequest {
  * collapsed into `'skipped_cancelled'` (which asserts the order is over) nor
  * into `'failed'` (which asserts something broke and invites a retry loop
  * against a condition retrying cannot change).
+ *
+ * `status: 'skipped_unmapped'` (#4455) is a FIFTH arm: the destination has no
+ * mapping for any of the order's lines, so `createOrder` was not called there.
+ * Not a failure (nothing an operator can retry would change it) and not
+ * terminal (mapping the products later makes the next run create the order).
+ * An order with SOME lines known to the destination never takes this arm; it is
+ * dispatched and fails explicitly, so a partial order is never created.
  */
 export type OrderSyncResult =
   | {
@@ -151,6 +158,12 @@ export type OrderSyncResult =
       /** The hold that withheld provisioning, for the operator-facing reason. */
       holdId: string;
       holdReason: HoldReason;
+    }
+  | {
+      destinationConnectionId: string;
+      status: 'skipped_unmapped';
+      /** How many of the order's lines the destination has no mapping for (all of them). */
+      unmappedLineCount: number;
     };
 
 /**
