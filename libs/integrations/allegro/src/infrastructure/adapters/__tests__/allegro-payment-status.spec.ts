@@ -43,6 +43,26 @@ describe('deriveAllegroPaymentStatus', () => {
     expect(deriveAllegroPaymentStatus(form(payment, 'READY_FOR_PROCESSING'))).toBe('paid');
   });
 
+  describe('payment not chosen yet (#4454)', () => {
+    it('should return awaiting when payment is null on a BOUGHT checkout', () => {
+      expect(deriveAllegroPaymentStatus(form(null, 'BOUGHT'))).toBe('awaiting');
+    });
+
+    it('should not report a null-payment checkout as settled', () => {
+      expect(isAllegroCheckoutSettled(form(null, 'BOUGHT'))).toBe(false);
+    });
+
+    it('should return awaiting for a null payment even beside a stated total', () => {
+      expect(
+        deriveAllegroPaymentStatus({
+          payment: null,
+          status: 'BOUGHT',
+          summary: { totalToPay: { amount: '10.00', currency: 'PLN' } },
+        })
+      ).toBe('awaiting');
+    });
+  });
+
   describe('partial payment (#3963)', () => {
     const withTotal = (paid: string, total: string): AllegroCheckoutPaymentFacts => ({
       payment: { type: 'ONLINE', finishedAt: '2026-05-31T10:00:00Z', paidAmount: { amount: paid, currency: 'PLN' } },
