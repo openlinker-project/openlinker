@@ -772,6 +772,7 @@
       "manualLabel": "ID kategorii w serwisie {platform}",
       "manualPlaceholder": "np. 12345",
       "notSet": "Nieustawiona",
+      "pathNotSynced": "ścieżka nie jest jeszcze zsynchronizowana",
       "requiredAria": "Kategoria jest wymagana",
       "requiredTooltip": "Kategoria jest wymagana. Wybierz ją przyciskiem zmiany.",
       "setAction": "ustaw kategorię ↱",

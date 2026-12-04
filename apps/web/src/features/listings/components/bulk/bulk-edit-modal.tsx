@@ -695,6 +695,12 @@ function BulkEditModalForm({
   // makes the host fetch the schema for Review.
   const readsCategoryParameters =
     canBrowseCategories || platform?.offerValidation?.needsCategoryParameterSchema === true;
+  // A destination that borrows another platform's tree (Erli takes Allegro ids,
+  // #1045) has no tree of its own, but the taxonomy read model serves the
+  // borrowed one for its connection - so the operator can pick from it instead
+  // of typing an id. Choosing stays optional there: the category still resolves
+  // from the mappings at submit when left blank.
+  const canPickCategory = canBrowseCategories || platform?.categoryIdSource !== undefined;
   // The same neutral + platform merge the Review step reads (#4003), so a
   // blocker the row chip names is never nameless in here.
   const platformBlockers = platform?.offerValidation?.blockers;
@@ -1313,13 +1319,15 @@ function BulkEditModalForm({
 
   const effectiveCategoryId = baseValues.categoryId || row.resolvedCategoryId || '';
 
-  // For a browsable destination with a resolved category but NO locally-captured
-  // breadcrumb (the pre-resolved / EAN-auto-match case), resolve the id -> path
-  // via the marketplace `CategoryPathReader`. Manual picks already carry
-  // `categoryPathNames` (captured on select, no flicker), so we skip the fetch
-  // there by passing an empty id (which disables the query).
+  // For a resolved category with NO locally-captured breadcrumb (the
+  // pre-resolved / EAN-auto-match / typed-id case), resolve the id -> path from
+  // the taxonomy read model. That works for a borrowing destination too (the
+  // Review table's category cell reads the same path), so it is not gated on
+  // browsing. Manual picks already carry `categoryPathNames` (captured on
+  // select, no flicker), so we skip the fetch there by passing an empty id
+  // (which disables the query).
   const hasCapturedPath = Boolean(categoryPathNames && categoryPathNames.length > 0);
-  const shouldResolvePath = canBrowseCategories && !hasCapturedPath;
+  const shouldResolvePath = !hasCapturedPath;
   const categoryPathQuery = useCategoryPathQuery(
     connectionId,
     shouldResolvePath ? effectiveCategoryId : '',
@@ -1339,7 +1347,12 @@ function BulkEditModalForm({
         </Fragment>
       ))
     ) : effectiveCategoryId ? (
-      <span className="mono-text">{effectiveCategoryId}</span>
+      <>
+        <span className="mono-text">{effectiveCategoryId}</span>
+        {categoryPathQuery.isSuccess ? (
+          <span className="bulk-editor__cat-unsynced">{copy.category.pathNotSynced}</span>
+        ) : null}
+      </>
     ) : (
       <span className="bulk-editor__cat-missing">{copy.category.notSet}</span>
     );
@@ -1392,7 +1405,7 @@ function BulkEditModalForm({
       </DialogDescription>
 
       <div className="bulk-editor__cat-chip" data-focus-field="category">
-        {canBrowseCategories ? (
+        {canPickCategory ? (
           <Button
             tone="ghost"
             type="button"
@@ -1405,7 +1418,7 @@ function BulkEditModalForm({
           </Button>
         ) : null}
         <span className="eyebrow">{copy.category.eyebrow}</span>
-        {canBrowseCategories ? (
+        {canPickCategory ? (
           <button
             type="button"
             className="bulk-editor__cat-crumb crumb"
@@ -1652,7 +1665,7 @@ function BulkEditModalForm({
         </ReadOnlyLock>
       </div>
 
-      {canBrowseCategories ? (
+      {canPickCategory ? (
         <BulkCategoryChooseModal
           open={catModalOpen}
           onOpenChange={setCatModalOpen}

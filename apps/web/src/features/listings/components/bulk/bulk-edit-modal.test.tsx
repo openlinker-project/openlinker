@@ -987,6 +987,55 @@ describe('BulkEditModal', () => {
     expect(screen.getByText('Category parameters')).toBeInTheDocument();
   });
 
+  // #4456: Erli has no tree of its own, but the taxonomy read model serves the
+  // borrowed Allegro tree for its connection - so the band names the category by
+  // its path and offers the same picker, instead of a bare id.
+  it('names an Erli category by its borrowed path and offers the picker (#4456)', async () => {
+    const getCategoryPath = vi.fn().mockResolvedValue([
+      { id: '4', name: 'Elektronika' },
+      { id: '252023', name: 'Powerbanki' },
+    ]);
+    const client = erliApiClient();
+    client.mappings.getCategoryPath = getCategoryPath;
+    renderWithProviders(
+      <BulkEditModal
+        open
+        onOpenChange={() => undefined}
+        row={{ ...makeRow(), resolvedCategoryId: '252023' }}
+        connection={erliConnection}
+        canBrowseCategories={false}
+        currency="PLN"
+        defaults={DEFAULTS}
+        onSave={() => undefined}
+      />,
+      { apiClient: client },
+    );
+
+    expect(await screen.findByText('Powerbanki')).toBeInTheDocument();
+    expect(getCategoryPath).toHaveBeenCalledWith('conn_erli', '252023');
+    expect(screen.getByRole('button', { name: 'Change category' })).toBeInTheDocument();
+  });
+
+  it('says the path is not synced instead of leaving a bare id unexplained (#4456)', async () => {
+    const client = erliApiClient();
+    client.mappings.getCategoryPath = vi.fn().mockResolvedValue([]);
+    renderWithProviders(
+      <BulkEditModal
+        open
+        onOpenChange={() => undefined}
+        row={{ ...makeRow(), resolvedCategoryId: '252023' }}
+        connection={erliConnection}
+        canBrowseCategories={false}
+        currency="PLN"
+        defaults={DEFAULTS}
+        onSave={() => undefined}
+      />,
+      { apiClient: client },
+    );
+
+    expect(await screen.findByText('path not synced yet')).toBeInTheDocument();
+  });
+
   describe('multi-variant editor (#1741)', () => {
     it('renders the variant rail labelled by distinguishing attribute and a per-variant EAN field', () => {
       renderWithProviders(

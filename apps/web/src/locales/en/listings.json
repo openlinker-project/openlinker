@@ -710,6 +710,7 @@
       "manualLabel": "{platform} category ID",
       "manualPlaceholder": "e.g. 12345",
       "notSet": "Not set",
+      "pathNotSynced": "path not synced yet",
       "requiredAria": "Category is required",
       "requiredTooltip": "Category is required. Choose one with the change button.",
       "setAction": "set category ↱",
