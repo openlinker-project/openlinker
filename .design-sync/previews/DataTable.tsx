@@ -8,10 +8,10 @@ import { DataTable, EntityLabel, StatusBadge } from '@openlinker/ui';
  */
 
 const ORDERS = [
-  { id: '1', createdAt: '2026-05-17 14:22', internalId: 'ol_order_9f3a', externalId: '#10482', channel: 'Allegro · Main', buyer: 'K. Nowak', total: '€84.20', status: 'success', statusLabel: 'Paid' },
-  { id: '2', createdAt: '2026-05-17 13:58', internalId: 'ol_order_7c11', externalId: '#10481', channel: 'Erli', buyer: 'M. Kowalczyk', total: '€132.00', status: 'warning', statusLabel: 'Awaiting stock' },
-  { id: '3', createdAt: '2026-05-17 13:04', internalId: 'ol_order_2b8d', externalId: '#10480', channel: 'Allegro · Main', buyer: 'A. Zieliński', total: '€19.99', status: 'error', statusLabel: 'Failed' },
-  { id: '4', createdAt: '2026-05-17 12:41', internalId: 'ol_order_5e60', externalId: '#10479', channel: 'WooCommerce', buyer: 'P. Wójcik', total: '€248.50', status: 'success', statusLabel: 'Paid' },
+  { id: '1', createdAt: '2026-05-17 14:22', internalId: 'ol_order_9f3a', externalId: '#10482', channel: 'Allegro · Main', buyer: 'K. Nowak', total: '84.20 PLN', status: 'success', statusLabel: 'Paid' },
+  { id: '2', createdAt: '2026-05-17 13:58', internalId: 'ol_order_7c11', externalId: '#10481', channel: 'Erli', buyer: 'M. Kowalczyk', total: '132.00 PLN', status: 'warning', statusLabel: 'Low stock' },
+  { id: '3', createdAt: '2026-05-17 13:04', internalId: 'ol_order_2b8d', externalId: '#10480', channel: 'Allegro · Main', buyer: 'A. Zieliński', total: '19.99 PLN', status: 'error', statusLabel: 'Failed' },
+  { id: '4', createdAt: '2026-05-17 12:41', internalId: 'ol_order_5e60', externalId: '#10479', channel: 'WooCommerce', buyer: 'P. Wójcik', total: '248.50 PLN', status: 'success', statusLabel: 'Paid' },
 ];
 
 const mono = { fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums' as const };

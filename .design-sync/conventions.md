@@ -7,18 +7,22 @@ heavy gradients, no glow.
 ## Setup
 
 No provider is required for styling — the components read CSS custom properties from
-`styles.css`, which the design already loads. Two cases do need a wrapper:
+`components/bundle.css`, which the design already loads. Two cases do need a wrapper:
 
 - **Router.** `BackLink`, `DataTable`, `EntityLabel`, `KpiCard` and `MetricCard` call
   `useNavigate()`. Render them inside a react-router context, or they throw
   `useNavigate() may be used only in the context of a <Router>`.
-- **Toasts.** If you use `useToast`, mount its provider at the app root.
+- **Tooltips.** `Tooltip` (and `SettingsIndexRow`, which uses it) must sit inside
+  `TooltipProvider`, or it throws ``Tooltip` must be used within `TooltipProvider``.
+  Mount one at the app root.
 
 ```jsx
 <MemoryRouter>
+  <TooltipProvider>
   <PageLayout eyebrow="Orders" title="Recent orders" actions={<Button tone="primary">Export</Button>}>
     <DataTable caption="Recent orders" columns={columns} rows={rows} rowKey={(r) => r.id} />
   </PageLayout>
+  </TooltipProvider>
 </MemoryRouter>
 ```
 
@@ -36,7 +40,7 @@ token exists.
 | Borders | `--border-subtle`, `--border-default`, `--border-strong`, `--border-focus` | dividers, control outlines |
 | Accent | `--accent-primary`, `--accent-primary-hover`, `--accent-primary-active`, `--accent-primary-soft`, `--accent-primary-border`, `--accent-ring`, `--accent-focus` | the brand signal-orange |
 | Status | `--status-{success,warning,error,info,review,conflict}` plus `-soft`, `-strong`, `-border` variants | status meaning only |
-| Radius | `--radius-xs`, `-sm`, `-md`, `-lg`, `-xl`, `-pill` | corners |
+| Radius | by role: `--radius-control`, `--radius-surface`, `--radius-panel`, `--radius-dialog`, `--radius-pill`, `--radius-inner`, `--radius-callout`, `--radius-kbd`, `--radius-stage` | corners: pick the role, not a size |
 | Type | `--font-sans` (IBM Plex Sans), `--font-mono` (IBM Plex Mono) | body vs identifiers |
 | Focus | `--shadow-focus` | focus rings — see below |
 
@@ -78,7 +82,8 @@ are reserved for status meaning — never decoration.
 
 ## Where the truth lives
 
-Read these before styling: `styles.css` and its `@import` closure (every token,
-resolved), and each component's `<Name>.prompt.md` and `<Name>.d.ts` for its real API.
-The `.d.ts` is authoritative for props; where it looks thin, the component still accepts
-the underlying native element's props.
+Read these before styling: `tokens.css` and `tokens.json` (every token, resolved),
+`components/bundle.css` (every component class), each component's
+`components/<Name>/README.md`, and `components/index.d.ts` for the real API. The types
+are authoritative for props; where they look thin, the component still accepts the
+underlying native element's props.
