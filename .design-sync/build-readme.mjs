@@ -27,6 +27,7 @@ function git(...args) {
   }
 }
 
+const { version } = JSON.parse(readFileSync(resolve(root, 'libs/ui/package.json'), 'utf8'));
 const commit = git('rev-parse', '--short=12', 'HEAD') || 'unknown';
 // A CI checkout is usually a detached HEAD, where git answers the literal 'HEAD'. Fall
 // back to the CI's own ref name, and drop the branch rather than print a false one.
@@ -40,7 +41,7 @@ const builtAt = `${new Date().toISOString().slice(0, 10)} UTC`;
 const HEADER_CAP = 31_900;
 
 const stamp = [
-  `> **Published copy. Do not edit here.** Built from commit \`${commit}\`${dirty ? ' (with uncommitted changes)' : ''}${branch ? ` on branch \`${branch}\`${branch === 'main' ? '' : ' (not main)'}` : ''}, ${builtAt}.`,
+  `> **Published copy. Do not edit here.** Built from \`@openlinker/ui@${version}\`, commit \`${commit}\`${dirty ? ' (with uncommitted changes)' : ''}${branch ? ` on branch \`${branch}\`${branch === 'main' ? '' : ' (not main)'}` : ''}, ${builtAt}.`,
   '> The source is the `@openlinker/ui` package (`libs/ui`) in the OpenLinker repository. Change a component there, through a pull request, then re-run `/design-sync`. An edit made on this page is overwritten by the next sync.',
   '',
 ].join('\n');
@@ -49,7 +50,9 @@ const conventions = readFileSync(resolve(root, '.design-sync/conventions.md'), '
 
 const readme = `${stamp}\n${conventions}`;
 if (readme.length > HEADER_CAP) {
-  throw new Error(`design-sync readme is ${readme.length} chars, over the ${HEADER_CAP} cap: shorten conventions.md`);
+  throw new Error(
+    `design-sync readme is ${readme.length} chars, over the ${HEADER_CAP} cap: shorten conventions.md`
+  );
 }
 
 mkdirSync(dirname(out), { recursive: true });

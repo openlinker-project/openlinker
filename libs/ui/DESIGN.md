@@ -31,7 +31,7 @@ built from (`.design-sync/build-readme.mjs`).
 - **Using it.** Pick "OpenLinker UI" in the design system menu, or paste the link into a chat.
   You can use it there, but you cannot change its components there.
 - **Updating it.** Change the code here, merge it, then run `/design-sync` in Claude Code. It
-  sends only what changed, to the same link. Only the user runs it; agents only remind them.
+  sends only what changed, to the same link. A person runs it. An agent never runs it, it only reminds you.
   Running it needs the owner or the Editor role on the artifact.
 - **The artifact page is read-only after a sync.** A change belongs here, in a pull
   request.
@@ -55,10 +55,10 @@ this package with stories and a claude.ai preview. Five rules keep that safe:
    differently.
 5. **Sync after merge, not before.** Run `/design-sync` from an up-to-date `main`, so the
    artifact never shows unmerged work. The stamp names the branch and marks anything else
-   "(not main)", so a sync from elsewhere shows.
-
-Branch protection (required review, no force-push) is a repository setting; see `GOVERNANCE.md`
-for what is on today.
+   "(not main)". It also flags uncommitted changes. So a sync from anywhere else shows. The sync
+   does not run in CI yet, so after a merge that touches `libs/ui`, the owner compares the
+   commit in the artifact's stamp with `git rev-parse --short=12 origin/main` and re-runs it
+   when they differ.
 
 ## The layers
 

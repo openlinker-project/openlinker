@@ -13,8 +13,8 @@ edit this page: the next sync overwrites it.
 No provider is required for styling: the components read CSS custom properties from
 `components/bundle.css`, which the design already loads. Two cases do need a wrapper:
 
-- **Router.** `BackLink`, `DataTable`, `EntityLabel`, `KpiCard` and `MetricCard` call
-  `useNavigate()`. Render them inside a react-router context, or they throw
+- **Router.** `BackLink`, `DataTable`, `EntityLabel`, `KpiCard`, `MetricCard` and
+  `SettingsIndexRow` use react-router. Render them inside a react-router context, or they throw
   `useNavigate() may be used only in the context of a <Router>`.
 - **Tooltips.** `Tooltip` (and `SettingsIndexRow`, which uses it) must sit inside
   `TooltipProvider`, or it throws ``Tooltip` must be used within `TooltipProvider``.
@@ -51,6 +51,20 @@ token exists.
 **Use the accent sparingly.** `--accent-primary` is reserved for primary buttons, the
 active-tab underline, the KPI top-rule, a live pulsing dot, and focus rings. Status hues
 are reserved for status meaning, never decoration.
+
+## Voice and content
+
+Write like an operator tool, not a marketing page. Short, concrete, sentence case.
+Name the object and the state ("3 orders failed to sync"), say what to do next, and
+never blame the user. Use the plain hyphen, never an em-dash. Show a missing value with
+`AbsentValue`, not a dash you type yourself.
+
+## Iconography
+
+Line icons at text size, inheriting `currentColor`. An icon supports a label; an
+icon-only control (`BareIconButton`) still needs an accessible name. Channel logos use
+the `--channel-*` tokens, category tags the `--tag-*` tokens, charts the `--viz-cat-*`
+tokens.
 
 ## Non-negotiable house rules
 

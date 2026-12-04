@@ -1,4 +1,4 @@
-# design-sync notes — OpenLinker UI
+# design-sync notes, OpenLinker UI
 
 Repo-specific gotchas for future syncs. Read this before re-running.
 Target: the **Design System artifact "OpenLinker UI"** (`.design-sync/artifact.json`), first
@@ -44,13 +44,13 @@ unused) is not reachable any more and was not moved; this artifact replaces it.
   `.design-sync/fonts.css` (committed) holds the real rules with urls repointed at
   `../apps/web/public/fonts/…`, and `extraFonts` points at that one file.
 - **`cfg.provider` is `MemoryRouter` > `TooltipProvider`.** Without `TooltipProvider`,
-  `Tooltip` and `SettingsIndexRow` throw. **`MemoryRouter` because:** Six catalog components use router hooks
-  (`back-link`, `data-table`, `entity-label`, `kpi-card`, `metric-card`, `theme-toggle`);
+  `Tooltip` and `SettingsIndexRow` throw. **`MemoryRouter` because:** Six catalog components use react-router
+  (`back-link`, `data-table`, `entity-label`, `kpi-card`, `metric-card`, `settings-index-row`);
   without it they render blank with
   `useNavigate() may be used only in the context of a <Router>`.
   `react-router-dom` is in `extraEntries` so the name exists on the bundle global.
 
-## Preview authoring — house rules learned the hard way
+## Preview authoring, house rules learned the hard way
 
 - **Every export must be a component FUNCTION**, never a JSX element. The harness
   collects `typeof === 'function'` + uppercase name, then mounts via `createElement`.
@@ -61,7 +61,7 @@ unused) is not reachable any more and was not moved; this artifact replaces it.
   a misleading card teaches the wrong API. Batch D correctly verified
   `.kpi-card--{success,warning,error}` and `.metric-card--{…,info}` before sweeping.
 - **Curate from `/dev/ui`** (`apps/web/src/pages/dev-ui/sections/{brandbook,primitives,patterns}-section.tsx`)
-  — the repo's own live design system, with real operator copy and real fixtures. It is
+ , the repo's own live design system, with real operator copy and real fixtures. It is
   also the visual regression reference for any CSS change.
 - Emitted `.d.ts` files **under-report** inherited native props (Input/Textarea/Select)
   and do not expand referenced interfaces (`KeyValueList.items` is typed
@@ -75,13 +75,13 @@ unused) is not reachable any more and was not moved; this artifact replaces it.
 ## Component-specific facts
 
 - `EmptyState`, `ErrorState` and `LoadingState` all live in ONE file,
-  `libs/ui/src/components/feedback-state/feedback-state.tsx` — a name-based file search misses them.
+  `libs/ui/src/components/feedback-state/feedback-state.tsx`, a name-based file search misses them.
   They are also **not prop-symmetric**: `ErrorState` has no `liveRegion` (hard-codes
   `role="alert"`), and `ErrorState`/`LoadingState` default their `eyebrow`, so the real
   axis is overriding it.
 - `Alert.children` is **required**; `title` is the optional half. A title-only story is
   not a legal use.
-- `BulkActionBar` renders invisibly at `count === 0` — `.bulk-action-bar--hidden`
+- `BulkActionBar` renders invisibly at `count === 0`, `.bulk-action-bar--hidden`
   (`opacity: 0` + `aria-hidden`). Its blank card was correct behaviour, NOT a config
   bug. Pass a real selection.
 - `StructuredErrorList` returns `null` on an empty array, so no empty story exists. Its
@@ -90,7 +90,7 @@ unused) is not reachable any more and was not moved; this artifact replaces it.
   with 4 labelled rows was **silently clipped** with no warning on the sheet. A fifth
   state would need ~160px.
 
-## Known render warns (triaged — a warn NOT listed here is new)
+## Known render warns (triaged, a warn NOT listed here is new)
 
 - `[RENDER_THIN]` on the 9 `*Icon`s, `SettingsGlyph`, `DocumentKindGlyph`, `Sparkline`,
   `QrCode`, `WarningPopoverTooltip`: small text-less SVGs, correct.
@@ -147,7 +147,7 @@ unused) is not reachable any more and was not moved; this artifact replaces it.
   unaffected (bare-element base selectors). Fix would be `input.control--invalid`.
   The preview passes both `invalid` and `aria-invalid` to mirror real rendering.
 
-## Re-sync risks — what can silently go stale
+## Re-sync risks, what can silently go stale
 
 - **`libs/ui/dist` is not committed.** A fresh clone must run `buildCmd`
   (see `buildCmd` in `config.json`) first, or the converter finds no types, no stylesheet
@@ -155,15 +155,15 @@ unused) is not reachable any more and was not moved; this artifact replaces it.
 - Minor copy: `EntityLabel`/`KeyValueList` previews show EUR amounts; PLN fits better.
 - **`.design-sync/fonts.css` is a snapshot** of the `@font-face` rules scraped from
   `index.css`. If font families, weights or the `public/fonts/` filenames change, it
-  goes stale silently — the build still succeeds and designs quietly fall back.
+  goes stale silently, the build still succeeds and designs quietly fall back.
   Regenerate it from `ds-bundle/fonts/fonts.css`, repointing urls to
   `../apps/web/public/fonts/`.
 - **Authored previews are pinned to today's component APIs.** A prop rename upstream
-  makes a preview compile-fail, which silently drops that component to a floor card —
+  makes a preview compile-fail, which silently drops that component to a floor card -
   check the build log for `! preview build failed: <Name>`.
 - `TabsList` / `TabsTrigger` / `TabsContent` have standalone manifest entries with no
   previews (they are composed inside `Tabs`). They may deserve
-  `componentSrcMap: {…: null}` exclusion on a future sync — deliberately left alone here
+  `componentSrcMap: {…: null}` exclusion on a future sync, deliberately left alone here
   rather than shrinking the published surface as a side effect.
 - The catalog's non-component exports (`FORMAT`, `MASTER`, `Length`, `Id`,
   `DESCRIPTION`, `Density`, …) were NOT excluded; the converter classified them out on
