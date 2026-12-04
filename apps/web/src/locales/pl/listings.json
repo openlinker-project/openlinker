@@ -463,6 +463,19 @@
       }
     },
     "erli": {
+      "missingCategoryParameters": {
+        "listDetail": "Erli przyjmuje kategorię tylko z tymi polami. Wybierz parametr, żeby przejść do jego pola.",
+        "listTitle": {
+          "few": "Erli potrzebuje {n} parametrów kategorii, zanim oferta będzie do kupienia:",
+          "many": "Erli potrzebuje {n} parametrów kategorii, zanim oferta będzie do kupienia:",
+          "one": "Erli potrzebuje {n} parametru kategorii, zanim oferta będzie do kupienia:",
+          "other": "Erli potrzebuje {n} parametru kategorii, zanim oferta będzie do kupienia:"
+        },
+        "notCheckedDetail": "Erli przyjmuje kategorię tylko wtedy, gdy są uzupełnione. Lista pojawi się w edytorze, gdy wczytają się parametry kategorii.",
+        "notCheckedTitle": "Erli potrzebuje wymaganych parametrów tej kategorii, zanim oferta będzie do kupienia.",
+        "notLoadedDetail": "Dlatego OpenLinker nie wie, których brakuje. Wczytaj parametry ponownie albo wybierz kategorię jeszcze raz.",
+        "notLoadedTitle": "Erli wymaga parametrów tej kategorii, ale nie udało się wczytać ich listy."
+      },
       "missingImage": {
         "detail": "Erli wymaga co najmniej jednego. Dodaj je w sekcji zdjęć.",
         "title": "Ta oferta nie ma zdjęcia."
@@ -1729,6 +1742,7 @@
   },
   "erliOfferValidation": {
     "blockers": {
+      "missingCategoryParameters": "brak parametrów kategorii",
       "noImage": "brak zdjęcia"
     }
   },

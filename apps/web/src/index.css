@@ -19522,6 +19522,20 @@ input.bulk-dispatch__num--wide {
   text-decoration: underline;
 }
 
+/* ── A created offer that still carries a note (#4456) ──
+   e.g. a parameter the destination could not take. Warning ink, not the red
+   of a failure: the offer exists, the note says what did not reach it. */
+.bulk-batch__note {
+  display: block;
+  max-width: 320px;
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--status-warning-fg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ── Bulk batch record failure detail (#806) ──────────────────────── */
 .bulk-batch__err-cell {
   display: inline-flex;

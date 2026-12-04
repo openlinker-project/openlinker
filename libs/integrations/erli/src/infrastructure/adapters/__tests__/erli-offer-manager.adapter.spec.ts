@@ -12,6 +12,7 @@
  * @module libs/integrations/erli/src/infrastructure/adapters/__tests__
  */
 import {
+  isAdapterSuppliedParametersReader,
   isCategoryBrowser,
   isCategoryParametersReader,
   isOfferReader,
@@ -560,22 +561,65 @@ describe('ErliOfferManagerAdapter', () => {
         ]);
       });
 
-      it('should drop a rangeValue-only parameter (no values/valuesIds) in v1 and debug-log it', async () => {
-        const debugSpy = jest.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
+      it('should send a numeric rangeValue as an Erli range attribute (#4456)', async () => {
+        await adapter.createOffer(
+          createCmd({
+            parameters: [{ id: '12345', rangeValue: { from: '1,5', to: '10' }, section: 'offer' }],
+          }),
+        );
+
+        const body = httpClient.post.mock.calls[0][1] as Record<string, unknown>;
+        expect(body.externalAttributes).toEqual(
+          expect.arrayContaining([
+            { source: 'allegro', id: '12345', type: 'range', values: { from: 1.5, to: 10 } },
+          ]),
+        );
+      });
+
+      it('should report a parameter it cannot send on the create result, not drop it silently (#4456)', async () => {
+        const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
         try {
-          await adapter.createOffer(
+          const result = await adapter.createOffer(
             createCmd({
-              parameters: [{ id: '12345', rangeValue: { from: '1', to: '10' }, section: 'offer' }],
+              parameters: [
+                { id: '12345', rangeValue: { from: 'abc', to: '10' }, section: 'offer' },
+                { id: '67890', values: [], section: 'product' },
+              ],
             }),
           );
 
           const body = httpClient.post.mock.calls[0][1] as Record<string, unknown>;
-          expect(body).not.toHaveProperty('externalAttributes');
-          // The dropped param id is surfaced so it isn't silently lost (#985 R3).
-          expect(debugSpy).toHaveBeenCalledWith(expect.stringContaining('12345'));
+          expect(body.externalAttributes).toEqual(
+            expect.not.arrayContaining([expect.objectContaining({ id: '12345' })]),
+          );
+          expect(result.status).toBe('draft');
+          expect(result.validationErrors).toEqual([
+            expect.objectContaining({ field: 'parameters.12345', code: 'PARAMETER_NOT_SENT' }),
+            expect.objectContaining({ field: 'parameters.67890', code: 'PARAMETER_NOT_SENT' }),
+          ]);
+          expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('12345'));
         } finally {
-          debugSpy.mockRestore();
+          warnSpy.mockRestore();
         }
+      });
+
+      it('should carry no validationErrors when every parameter was sent', async () => {
+        const result = await adapter.createOffer(
+          createCmd({ parameters: [{ id: '1', valuesIds: ['1_1'], section: 'product' }] }),
+        );
+
+        expect(result).toEqual({ externalOfferId: VALID_ID, status: 'draft' });
+      });
+    });
+
+    describe('adapter-supplied "Stan" (#4456)', () => {
+      it('should declare "Stan" (11323) as supplied when the command carries a condition', () => {
+        expect(isAdapterSuppliedParametersReader(adapter)).toBe(true);
+        expect(adapter.getAdapterSuppliedParameterIds({ condition: 'new' })).toEqual(['11323']);
+      });
+
+      it('should declare nothing when there is no condition to derive "Stan" from', () => {
+        expect(adapter.getAdapterSuppliedParameterIds({})).toEqual([]);
       });
     });
 
@@ -1229,6 +1273,107 @@ describe('ErliOfferManagerAdapter', () => {
   describe('getOfferStatus (#989)', () => {
     it('should be detectable as an OfferStatusReader', () => {
       expect(isOfferStatusReader(adapter)).toBe(true);
+    });
+
+    describe('category problem names the missing Erli attributes (#4456)', () => {
+      const productWithCategoryProblem = {
+        status: 'inactive',
+        buyableProblems: ['category'],
+        categories: [
+          [
+            { id: 1, name: 'Dom i Ogród' },
+            { id: 1000, name: 'Zestawy halloweenowe' },
+          ],
+        ],
+        attributes: [{ id: 99, name: 'Stan' }],
+      };
+
+      it('should name the required attributes the product is missing', async () => {
+        httpClient.get.mockResolvedValueOnce({ status: 200, data: productWithCategoryProblem });
+        httpClient.post.mockResolvedValueOnce({
+          status: 200,
+          // The swagger documents an array of arrays; the adapter reads both shapes.
+          data: [
+            [
+              { id: 99, name: 'Stan', required: true },
+              { id: 9034, name: 'Kod produktu', required: true },
+              { id: 10897, name: 'Marka', required: true },
+              { id: 7529, name: 'Waga (z opakowaniem)' },
+            ],
+          ],
+        });
+
+        const result = await adapter.getOfferStatus(VALID_ID);
+
+        expect(httpClient.post).toHaveBeenCalledWith('dictionaries/attributes/_search', {
+          categoryId: 1000,
+        });
+        expect(result.validationErrors).toEqual([
+          expect.objectContaining({
+            code: 'category',
+            summary: 'Missing category attributes: Kod produktu, Marka',
+            message: expect.stringContaining('"Zestawy halloweenowe"'),
+          }),
+        ]);
+      });
+
+      it('should keep the generic sentence when Erli placed the product in no category of its own', async () => {
+        httpClient.get.mockResolvedValueOnce({
+          status: 200,
+          data: { status: 'inactive', buyableProblems: ['category'] },
+        });
+
+        const result = await adapter.getOfferStatus(VALID_ID);
+
+        expect(httpClient.post).not.toHaveBeenCalled();
+        expect(result.validationErrors).toEqual([
+          expect.objectContaining({ code: 'category', summary: 'Category not accepted' }),
+        ]);
+      });
+
+      it('should keep the generic sentence when the attribute lookup fails, never failing the status read', async () => {
+        httpClient.get.mockResolvedValueOnce({ status: 200, data: productWithCategoryProblem });
+        httpClient.post.mockRejectedValueOnce(new ErliApiException('boom', 500, 'conn-1'));
+
+        const result = await adapter.getOfferStatus(VALID_ID);
+
+        expect(result.publicationStatus).toBe('inactive');
+        expect(result.validationErrors).toEqual([
+          expect.objectContaining({ code: 'category', summary: 'Category not accepted' }),
+        ]);
+      });
+
+      it('should not look anything up when Erli reports no category problem', async () => {
+        httpClient.get.mockResolvedValueOnce({
+          status: 200,
+          data: { ...productWithCategoryProblem, buyableProblems: ['delivery'] },
+        });
+
+        await adapter.getOfferStatus(VALID_ID);
+
+        expect(httpClient.post).not.toHaveBeenCalled();
+      });
+
+      it('should read the attribute list from the cache when one is wired', async () => {
+        const cache = {
+          get: jest.fn().mockResolvedValue([{ id: 10897, name: 'Marka', required: true }]),
+          set: jest.fn(),
+          delete: jest.fn(),
+        } as unknown as CachePort;
+        const cached = new ErliOfferManagerAdapter(
+          'conn-1',
+          ERLI_ADAPTER_KEY,
+          httpClient,
+          { period: 2, unit: 'day' },
+          cache,
+        );
+        httpClient.get.mockResolvedValueOnce({ status: 200, data: productWithCategoryProblem });
+
+        const result = await cached.getOfferStatus(VALID_ID);
+
+        expect(httpClient.post).not.toHaveBeenCalled();
+        expect(result.validationErrors[0]?.summary).toBe('Missing category attributes: Marka');
+      });
     });
 
     it.each([
