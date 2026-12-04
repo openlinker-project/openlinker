@@ -206,6 +206,10 @@
     "title": "Akcje"
   },
   "connectionCapabilitiesPanel": {
+    "catalogueElsewhere": {
+      "body": "OpenLinker nie pobiera z {connection} produktów, cen ani opisów.",
+      "title": "Katalog produktów pochodzi z innego źródła"
+    },
     "count": "Włączone: {enabled} z {total}",
     "disabledToast": "Wyłączono {capability}.",
     "enabledToast": "Włączono {capability}.",
@@ -1397,6 +1401,22 @@
     "dateInvalid": "Podaj poprawną datę",
     "dateRequired": "Wybierz pierwszy dzień importu",
     "dateTooOld": "Wybierz dzień z ostatnich 5 lat"
+  },
+  "ownShopPacking": {
+    "badgeNew": "Nowe",
+    "errorTitle": "Nie udało się zapisać",
+    "eyebrow": "Realizacja zamówień",
+    "inOpenLinker": {
+      "body": "To kanał sprzedaży. Jego zamówienia trafiają na stanowisko pakowania. Domyślnie, także dla istniejących połączeń.",
+      "title": "W OpenLinker"
+    },
+    "inShop": {
+      "body": "To mój własny sklep i tam pakuję jego zamówienia. OpenLinker nie wysyła ich na stanowisko pakowania, żeby paczka nie wyszła dwa razy.",
+      "title": "W panelu tego sklepu"
+    },
+    "note": "Dotyczy zamówień, które wpłyną od teraz.",
+    "savedToast": "Zapisano, gdzie pakujesz zamówienia z {connection}.",
+    "title": "Gdzie pakujesz zamówienia z tego sklepu?"
   },
   "paymentWriteback": {
     "description": "Określa, czy OpenLinker oznacza zamówienie jako opłacone w tym sklepie po zapłacie kupującego. Nie zmienia pakowania ani wysyłki.",

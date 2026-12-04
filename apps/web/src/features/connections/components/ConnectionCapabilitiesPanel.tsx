@@ -388,6 +388,22 @@ export function ConnectionCapabilitiesPanel({
         </Alert>
       ) : null}
 
+      {/* #4452 - unticking the catalogue role on a shop that brings in orders
+       * is a choice, not a fault: say what it changed, in the panel where it
+       * happened. Keyed on ENABLED here, unlike the notes above: it states the
+       * current state, not what enabling would do. */}
+      {supported.includes('ProductMaster') &&
+      !enabled.has('ProductMaster') &&
+      enabled.has('OrderSource') ? (
+        <Alert
+          tone="info"
+          data-testid="capability-catalogue-elsewhere"
+          title={copy.catalogueElsewhere.title}
+        >
+          {interpolate(copy.catalogueElsewhere.body, { connection: connection.name })}
+        </Alert>
+      ) : null}
+
       {/* A connection saved before the master/publisher exclusion (#3985) can
        * still hold both. Saves are not refused for it, so say so once. */}
       {hasMasterPublisherConflict(Array.from(enabled)) ? (

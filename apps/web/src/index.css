@@ -48774,3 +48774,71 @@ html[data-density='compact'] .shell--bench .bench-station .bench-closed__hero { 
   .shell--bench .bench-tiles__row .bench-tile.on { animation: none; }
   .shell--bench .bench-btn, :is(.shell--bench, .order-detail__tab--bare) .card-actions__btn, :is(.auto-page, .side-panel.auto-composer) .button.auto-btn, .packing-rules :is(.packing-rules__quiet-button, .packing-opt), .dialog__content.auto-confirm .auto-confirm__foot .button { transition: none !important; }
 }
+
+/* ── Own-shop packing question (#4452) ── */
+/* Expands under the capability toggles only while it has an effect. Height via
+   grid rows, so the page grows smoothly instead of jumping; the negative margin
+   cancels the tab panel's 16px gap while collapsed. No overshoot: operator UI. */
+.own-shop-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-top: -16px;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition:
+    grid-template-rows 220ms cubic-bezier(0.4, 0, 1, 1),
+    margin-top 220ms cubic-bezier(0.4, 0, 1, 1),
+    opacity 140ms ease-in,
+    transform 220ms ease-in;
+}
+.own-shop-reveal--open {
+  grid-template-rows: 1fr;
+  margin-top: 0;
+  opacity: 1;
+  transform: none;
+  transition:
+    grid-template-rows 380ms var(--ease-out),
+    margin-top 380ms var(--ease-out),
+    opacity 260ms ease-out 60ms,
+    transform 380ms var(--ease-out);
+}
+.own-shop-reveal__clip { min-height: 0; overflow: hidden; padding: 4px; margin: -4px; }
+.own-shop-reveal--open .own-shop-reveal__panel { animation: own-shop-ring 1200ms ease-out 200ms both; }
+.own-shop-reveal--open .own-shop-choice__option { animation: own-shop-rise 420ms var(--ease-out) both; }
+.own-shop-reveal--open .own-shop-choice__option:nth-child(1) { animation-delay: 120ms; }
+.own-shop-reveal--open .own-shop-choice__option:nth-child(2) { animation-delay: 190ms; }
+.own-shop-reveal__note { margin: 0; }
+@keyframes own-shop-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes own-shop-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--accent-primary) 45%, transparent); }
+  100% { box-shadow: 0 0 0 6px transparent; }
+}
+.own-shop-choice {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  margin-bottom: var(--space-3);
+}
+.own-shop-choice__option {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  cursor: pointer;
+}
+.own-shop-choice__option--on { border-color: var(--accent-primary); box-shadow: inset 0 0 0 1px var(--accent-primary); }
+.own-shop-choice__option input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent-primary); }
+.own-shop-choice__option:has(input:focus-visible) { box-shadow: var(--shadow-focus); }
+.own-shop-choice__option:has(input:disabled) { cursor: default; }
+.own-shop-choice__body { display: grid; gap: var(--space-1); }
+.own-shop-choice__title { font-weight: 600; }
+.own-shop-choice__hint { color: var(--text-secondary); font-size: 0.8125rem; line-height: 1.5; }
+.own-shop-skip { display: grid; gap: var(--space-2); }
+@media (prefers-reduced-motion: reduce) {
+  .own-shop-reveal, .own-shop-reveal--open { transition: none; transform: none; }
+  .own-shop-reveal--open .own-shop-reveal__panel, .own-shop-reveal--open .own-shop-choice__option { animation: none; }
+}

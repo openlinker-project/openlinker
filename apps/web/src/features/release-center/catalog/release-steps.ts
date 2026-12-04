@@ -23,8 +23,9 @@ function changedConfigKey(variables: unknown, before: unknown, key: string): boo
 
 function readConfigValue(source: unknown, key: string): unknown {
   if (typeof source !== 'object' || source === null) return undefined;
-  const config = (source as { input?: { config?: unknown }; config?: unknown }).input?.config
-    ?? (source as { config?: unknown }).config;
+  // A save may send the whole `config` or only `configPatch` (#4387); both say what was set.
+  const input = (source as { input?: { config?: unknown; configPatch?: unknown } }).input;
+  const config = input?.config ?? input?.configPatch ?? (source as { config?: unknown }).config;
   if (typeof config !== 'object' || config === null) return undefined;
   return key.split('.').reduce<unknown>((value, part) => {
     if (typeof value !== 'object' || value === null) return undefined;
@@ -90,6 +91,30 @@ export const RELEASE_STEPS: readonly ReleaseStepEntry[] = [
       mutationKey: CONNECTION_UPDATE_KEY,
       when: (variables, before) =>
         changedConfigKey(variables, before, 'shipping.notifyMarketplaceOnLabelPurchase'),
+    },
+  },
+  {
+    // #4452: the own-shop routing rule stopped inferring "my own shop" from the
+    // catalogue role, so an install that relied on it now routes those orders
+    // until the operator answers. Optional: the step context cannot tell
+    // whether OpenLinker routes orders on this installation.
+    id: 'own-shop-packing',
+    viewable: false,
+    scope: 'connection',
+    introducedIn: '0.23.0',
+    importance: () => 'optional',
+    requires: 'connections:write',
+    routePattern: 'connections/:connectionId',
+    routeParams: (ctx) => ({ connectionId: ctx.connection?.id ?? '' }),
+    target: 'own-shop-packing',
+    appliesWhen: (ctx) =>
+      ctx.connection !== null &&
+      ctx.connection.capabilities.includes('ProductMaster') &&
+      ctx.connection.capabilities.includes('OrderSource'),
+    completeOn: {
+      mutationKey: CONNECTION_UPDATE_KEY,
+      when: (variables, before) =>
+        changedConfigKey(variables, before, 'ownShopOrdersBypassRouting'),
     },
   },
 ];
