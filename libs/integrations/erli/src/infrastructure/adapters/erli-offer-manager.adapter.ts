@@ -268,6 +268,12 @@ export const ERLI_CATEGORY_ATTRIBUTES_CACHE_TTL_SEC = 24 * 60 * 60;
  */
 export const ERLI_PARAMETER_NOT_SENT_CODE = 'PARAMETER_NOT_SENT';
 
+/**
+ * Names of the borrowed Allegro EAN/GTIN parameter (#4456), the same spellings
+ * the web editor hides because it fills that slot from the offer's own EAN.
+ */
+const ERLI_EAN_PARAMETER_NAMES: ReadonlySet<string> = new Set(['ean (gtin)', 'ean', 'gtin', 'kod ean']);
+
 export class ErliOfferManagerAdapter
   implements
     OfferManagerPort,
@@ -623,7 +629,7 @@ export class ErliOfferManagerAdapter
     const path = product.categories?.[0];
     const leaf = path?.[path.length - 1];
     if (leaf?.id === undefined) {
-      return null;
+      return this.findMissingBorrowedParameters(product);
     }
     let definitions: ErliCategoryAttributeDefinition[];
     try {
@@ -641,6 +647,57 @@ export class ErliOfferManagerAdapter
       .filter((d) => d.required === true && d.id !== undefined && !present.has(String(d.id)))
       .map((d) => d.name ?? String(d.id));
     return names.length > 0 ? { categoryName: leaf.name, names } : null;
+  }
+
+  /**
+   * The usual case (#4456): Erli placed the product in none of its own
+   * categories, so it has no attribute list to compare against. What it does
+   * echo back is what OpenLinker sent - the borrowed Allegro category and the
+   * Allegro parameters - so the missing ones are the category's required
+   * parameters that are not among them. These are the names the operator sees
+   * in OpenLinker's own editor, which is where they get filled in.
+   *
+   * Needs the Allegro catalogue (`fetchCategoryParameters`, only wired when the
+   * connection carries Allegro credentials); without it, `null`.
+   */
+  private async findMissingBorrowedParameters(
+    product: ErliProductResource,
+  ): Promise<{ categoryName: string | undefined; names: string[] } | null> {
+    const allegroCategory = product.externalCategories?.find((c) => c.source === 'allegro');
+    const crumbs = allegroCategory?.breadcrumb ?? [];
+    const categoryId = crumbs[crumbs.length - 1]?.id;
+    if (categoryId === undefined || this.fetchCategoryParameters === undefined) {
+      return null;
+    }
+    let schema: CategoryParameter[];
+    try {
+      schema = await this.fetchCategoryParameters({ categoryId: String(categoryId) });
+    } catch (error) {
+      this.logger.debug(
+        `Allegro category parameter lookup failed (generic copy kept) [connectionId=${this.connectionId}, categoryId=${categoryId}]: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      return null;
+    }
+    const sent = new Set(
+      (product.externalAttributes ?? [])
+        .filter((a) => a.source === 'allegro')
+        .map((a) => String(a.id)),
+    );
+    // The EAN reaches Erli through the product's own `ean` field, so the EAN/GTIN
+    // parameter is not missing when the product carries one.
+    const hasEan = typeof product.ean === 'string' && product.ean.trim() !== '';
+    const names = schema
+      .filter(
+        (p) =>
+          p.required &&
+          p.dependsOn === undefined &&
+          !sent.has(p.id) &&
+          !(hasEan && ERLI_EAN_PARAMETER_NAMES.has(p.name.trim().toLowerCase())),
+      )
+      .map((p) => p.name);
+    return names.length > 0 ? { categoryName: undefined, names } : null;
   }
 
   /**
@@ -1544,11 +1601,14 @@ function describeMissingCategoryAttributes(
   missing: { categoryName: string | undefined; names: string[] },
 ): CreateOfferValidationError {
   const list = missing.names.join(', ');
-  const where = missing.categoryName ? ` "${missing.categoryName}"` : '';
+  const message =
+    missing.categoryName !== undefined
+      ? `Erli needs these attributes for its category "${missing.categoryName}" before the offer can be bought: ${list}.`
+      : `Erli did not accept the category: the offer was sent without these required category parameters: ${list}.`;
   return {
     ...error,
     summary: `Missing category attributes: ${list}`,
-    message: `Erli needs these attributes for its category${where} before the offer can be bought: ${list}. Fill them in as the product's category parameters (or map the source attributes for this connection) and publish again.`,
+    message: `${message} Fill them in as the product's category parameters (or map the source attributes for this connection) and publish again.`,
   };
 }
 

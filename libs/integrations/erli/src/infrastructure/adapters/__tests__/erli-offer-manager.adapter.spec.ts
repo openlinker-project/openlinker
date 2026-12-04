@@ -1354,6 +1354,56 @@ describe('ErliOfferManagerAdapter', () => {
         expect(httpClient.post).not.toHaveBeenCalled();
       });
 
+      // The usual case, seen live on the Erli sandbox: Erli placed the product in
+      // none of its own categories, and echoes back only what was sent.
+      it('should name the borrowed Allegro parameters that were never sent when Erli placed no category', async () => {
+        const catalogClient = {
+          fetchCategories: jest.fn(),
+          fetchCategoryParameters: jest.fn().mockResolvedValue([
+            { id: '11323', name: 'Stan', required: true, section: 'offer' },
+            { id: '248811', name: 'Marka', required: true, section: 'product' },
+            { id: '224017', name: 'Kod producenta', required: true, section: 'product' },
+            { id: '225693', name: 'EAN (GTIN)', required: true, section: 'product' },
+            { id: '999', name: 'Rozmiar', required: true, section: 'product', dependsOn: { parameterId: '1' } },
+            { id: '17448', name: 'Waga', required: false, section: 'product' },
+          ]),
+        } as unknown as jest.Mocked<AllegroCategoryCatalogClient>;
+        const wired = new ErliOfferManagerAdapter(
+          'conn-1',
+          ERLI_ADAPTER_KEY,
+          httpClient,
+          { period: 2, unit: 'day' },
+          undefined,
+          catalogClient,
+        );
+        httpClient.get.mockResolvedValueOnce({
+          status: 200,
+          data: {
+            status: 'active',
+            buyableProblems: ['category'],
+            categories: [],
+            ean: '5901234123457',
+            externalCategories: [{ source: 'allegro', breadcrumb: [{ id: '5556' }] }],
+            externalAttributes: [
+              { source: 'allegro', id: '11323' },
+              { source: 'shop', id: 'Kolor' },
+            ],
+          },
+        });
+
+        const result = await wired.getOfferStatus(VALID_ID);
+
+        expect(catalogClient.fetchCategoryParameters).toHaveBeenCalledWith('5556');
+        expect(httpClient.post).not.toHaveBeenCalled();
+        expect(result.validationErrors).toEqual([
+          expect.objectContaining({
+            code: 'category',
+            summary: 'Missing category attributes: Marka, Kod producenta',
+            message: expect.stringContaining('sent without these required category parameters'),
+          }),
+        ]);
+      });
+
       it('should read the attribute list from the cache when one is wired', async () => {
         const cache = {
           get: jest.fn().mockResolvedValue([{ id: 10897, name: 'Marka', required: true }]),

@@ -21,6 +21,7 @@
  * @module features/listings/components/erli
  */
 import { formatPlural, getLocale, getMessages } from '../../../../shared/i18n';
+import { isEanParameterName } from '../auto-prefill-parameters';
 import type {
   CategoryParameterLike,
   OfferBlockerCopy,
@@ -62,6 +63,9 @@ export function missingErliCategoryParameters(
       p.required &&
       p.dependsOn === undefined &&
       !ERLI_ADAPTER_SUPPLIED_PARAMETER_IDS.has(p.id) &&
+      // The EAN/GTIN slot is filled from the offer's own EAN at submit (#1741)
+      // and has no field of its own in the editor.
+      !isEanParameterName(p.name) &&
       !hasValue(byId.get(p.id)),
   );
 }

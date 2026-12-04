@@ -940,14 +940,14 @@ describe('BulkEditModal', () => {
     expect(screen.getByTestId('category-parameters-step')).toBeInTheDocument();
   });
 
-  it('hides the category-parameter step for a borrows destination even with required params (#1367)', () => {
+  it('hides the category-parameter step for a destination that neither browses nor reads its schema (#1367)', () => {
     mockCategoryParameters = [{ id: '11323', name: 'Stan', type: 'dictionary', required: true }];
     renderWithProviders(
       <BulkEditModal
         open
         onOpenChange={() => undefined}
         row={{ ...makeRow(), resolvedCategoryId: 'cat-1' }}
-        connection={connection}
+        connection={{ ...connection, platformType: 'unknown-marketplace' }}
         canBrowseCategories={false}
         currency="PLN"
         defaults={DEFAULTS}
@@ -956,7 +956,35 @@ describe('BulkEditModal', () => {
     );
 
     expect(screen.queryByText('Category parameters')).not.toBeInTheDocument();
+  });
+
+  // #4456: Erli borrows Allegro ids and has no tree to browse, but its Review
+  // blocks a row on the category's required parameters, so the editor must show
+  // the fields the blocker names - next to the manual category id.
+  it('shows the category-parameter step for Erli, which reads the schema without browsing (#4456)', () => {
+    mockCategoryParameters = [
+      { id: '248811', name: 'Marka', type: 'string', required: true, section: 'product', restrictions: {} },
+    ];
+    renderWithProviders(
+      <BulkEditModal
+        open
+        onOpenChange={() => undefined}
+        row={{
+          ...makeRow(),
+          resolvedCategoryId: 'cat-1',
+          override: { overrides: { categoryId: 'cat-1' } },
+        }}
+        connection={erliConnection}
+        canBrowseCategories={false}
+        currency="PLN"
+        defaults={DEFAULTS}
+        onSave={() => undefined}
+      />,
+      { apiClient: erliApiClient() },
+    );
+
     expect(screen.getByLabelText('Allegro category ID')).toBeInTheDocument();
+    expect(screen.getByText('Category parameters')).toBeInTheDocument();
   });
 
   describe('multi-variant editor (#1741)', () => {

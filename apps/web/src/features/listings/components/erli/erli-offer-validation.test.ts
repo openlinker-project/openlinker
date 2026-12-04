@@ -110,9 +110,10 @@ describe('erliOfferValidation', () => {
 });
 
 describe('missingErliCategoryParameters', () => {
-  it('skips "Stan", optional and conditional parameters', () => {
+  it('skips "Stan", the EAN slot, optional and conditional parameters', () => {
+    const ean = param('225693', 'EAN (GTIN)');
     expect(
-      missingErliCategoryParameters([STAN, MARKA, WAGA, CONDITIONAL], []).map((p) => p.name),
+      missingErliCategoryParameters([STAN, ean, MARKA, WAGA, CONDITIONAL], []).map((p) => p.name),
     ).toEqual(['Marka']);
   });
 

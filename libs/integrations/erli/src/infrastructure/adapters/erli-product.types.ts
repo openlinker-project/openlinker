@@ -362,6 +362,14 @@ export interface ErliProductResource {
    */
   attributes?: ErliProductAttribute[];
   /**
+   * What OpenLinker sent, echoed back (#4456). When Erli placed the product in
+   * none of its own categories (`categories` empty - the usual case), these are
+   * the only way to tell which of the borrowed Allegro category's required
+   * parameters never reached Erli. Read defensively, like the fields above.
+   */
+  externalCategories?: ErliExternalCategory[];
+  externalAttributes?: Pick<ErliExternalAttribute, 'source' | 'id'>[];
+  /**
    * Per-offer handling (dispatch) time (#1776). Read DEFENSIVELY off
    * `GET /products/{externalId}`: the create body sets it, but whether the read
    * echoes it back is not guaranteed on every Erli deployment. When present it
