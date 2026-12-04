@@ -309,7 +309,7 @@ export function PrimitivesSection(): ReactElement {
 
       <Group
         title="DetailSection"
-        description="One card on a detail page: --border-default, --radius-lg, --shadow-xs, 20 × 24 px inset, 12 px / 700 muted title. Tones: hero (22 × 24) and actions (18 × 24). No outer margin — the stack's gap spaces cards."
+        description="One card on a detail page: --border-default, --radius-surface, --shadow-xs, 20 × 24 px inset, 12 px / 700 muted title. Tones: hero (22 × 24) and actions (18 × 24). No outer margin — the stack's gap spaces cards."
       >
         <div className="ds-stack" style={{ gap: '1.375rem' }}>
           <DetailSection tone="hero">

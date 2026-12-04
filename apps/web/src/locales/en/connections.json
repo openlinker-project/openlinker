@@ -614,6 +614,8 @@
       "allPlatforms": "All platforms",
       "allStatuses": "All statuses",
       "platform": "Filter by platform",
+      "searchLabel": "Search connections",
+      "searchPlaceholder": "Name, platform or ID",
       "status": "Filter by status"
     },
     "loading": {
@@ -1585,6 +1587,7 @@
       "notFound": "The linked source isn't one of this connection's current sources, so there was nothing to show you below.",
       "ownMode": "Use a different sync mode for this source",
       "ownRule": "Use a different rule for this source",
+      "showMore": "Show {count} more sources",
       "title": "Give one source its own settings",
       "usingDefault": "(using the default {parts})"
     },

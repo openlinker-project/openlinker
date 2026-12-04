@@ -289,6 +289,7 @@
       "errors": "Błędy",
       "noErrors": "Nie zapisano szczegółów błędu.",
       "offer": "Oferta",
+      "showMoreErrors": "Pokaż więcej błędów ({count})",
       "status": "Status",
       "title": "Szczegóły błędu rekordu",
       "updated": "Zmieniono"
@@ -1225,6 +1226,7 @@
       "noVariants": "brak wariantów",
       "perVariant": "dla wariantu",
       "productFallback": "produkt",
+      "showMoreVariants": "Pokaż więcej wariantów ({count})",
       "variantCount": {
         "few": "{n} warianty",
         "many": "{n} wariantów",
@@ -2561,6 +2563,7 @@
         "one": "w toku: {n}",
         "other": "w toku: {n}"
       },
+      "showMore": "Pokaż więcej ({count})",
       "title": "Publikacja zbiorcza"
     },
     "single": {

@@ -240,6 +240,13 @@
     "current": "Język: {name}",
     "label": "Język"
   },
+  "overflowList": {
+    "more": "+{count} więcej",
+    "moreAria": "Pokaż wszystkie ({total})",
+    "noMatches": "Brak wyników",
+    "search": "Szukaj…",
+    "showing": "{shown} z {total}"
+  },
   "pagination": {
     "countUnavailable": "(liczba niedostępna)",
     "counting": "Liczenie wszystkich wyników",

@@ -72,6 +72,8 @@ export interface ListPaginationProps extends ComponentPropsWithoutRef<'nav'> {
    * and the page, and must be shown rather than clamped away.
    */
   rowsArePlaceholder?: boolean;
+  /** `quiet` renders secondary, compact buttons for a pager inside a panel (default keeps the primary pair). */
+  variant?: 'default' | 'quiet';
 }
 
 export const ListPagination = forwardRef<HTMLElement, ListPaginationProps>(function ListPagination(
@@ -84,6 +86,7 @@ export const ListPagination = forwardRef<HTMLElement, ListPaginationProps>(funct
     showTotalLoader,
     onOffsetChange,
     rowsArePlaceholder = false,
+    variant = 'default',
     className,
     ...rest
   },
@@ -172,7 +175,9 @@ export const ListPagination = forwardRef<HTMLElement, ListPaginationProps>(funct
     <nav
       ref={ref}
       aria-label={copy.label}
-      className={['pagination', className].filter(Boolean).join(' ')}
+      className={['pagination', variant === 'quiet' ? 'pagination--quiet' : '', className]
+        .filter(Boolean)
+        .join(' ')}
       {...rest}
     >
       {/*
@@ -188,7 +193,7 @@ export const ListPagination = forwardRef<HTMLElement, ListPaginationProps>(funct
             {renderRich(
               interpolate(copy.showing, { start: number(offset + 1), end: number(rangeEnd) }),
               // One sentence per key: the total sits inside it, styled on its own.
-              { total: () => totalNode },
+              { total: () => totalNode }
             )}
             {/*
                 A FAILED count gets visible, machine-readable text - not just a
@@ -207,6 +212,8 @@ export const ListPagination = forwardRef<HTMLElement, ListPaginationProps>(funct
       </span>
       <div className="pagination__actions">
         <Button
+          tone={variant === 'quiet' ? 'secondary' : 'primary'}
+          className={variant === 'quiet' ? 'button--sm' : undefined}
           disabled={!hasPrev}
           onClick={() => {
             onOffsetChange(Math.max(0, offset - limit));
@@ -215,6 +222,8 @@ export const ListPagination = forwardRef<HTMLElement, ListPaginationProps>(funct
           {copy.previous}
         </Button>
         <Button
+          tone={variant === 'quiet' ? 'secondary' : 'primary'}
+          className={variant === 'quiet' ? 'button--sm' : undefined}
           disabled={!hasNext}
           onClick={() => {
             onOffsetChange(offset + limit);

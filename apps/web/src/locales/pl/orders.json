@@ -60,7 +60,8 @@
       "sourceDeleted": "Produkt usunięty w źródle - to zamówienie wskazuje produkt, który usunięto w systemie głównym.",
       "sourceDeletedRemedy": "Nie można go zrealizować, dopóki produkt nie wróci albo pozycja nie zostanie anulowana.",
       "title": "Zamówienie otrzymane"
-    }
+    },
+    "showEarlier": "Pokaż wcześniejsze zdarzenia ({count})"
   },
   "afterIssueAttention": {
     "cancelled": {

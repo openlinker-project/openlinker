@@ -224,6 +224,13 @@
     "current": "Language: {name}",
     "label": "Language"
   },
+  "overflowList": {
+    "more": "+{count} more",
+    "moreAria": "Show all {total}",
+    "noMatches": "No matches",
+    "search": "Search…",
+    "showing": "{shown} of {total}"
+  },
   "pagination": {
     "countUnavailable": "(count unavailable)",
     "counting": "Counting the full result set",
