@@ -31,6 +31,7 @@ import { Alert } from '../../../shared/ui/alert';
 import { LoadingState, ErrorState } from '../../../shared/ui/feedback-state';
 import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
 import { describeApiError } from '../../../shared/api/describe-api-error';
+import { jobTypeLabel } from '../../sync-jobs';
 
 interface ConnectionDiagnosticsPanelProps {
   connectionId: string;
@@ -49,6 +50,13 @@ function toJobStatusTone(status: string): StatusBadgeTone {
     default:
       return 'neutral';
   }
+}
+
+/** Each distinct message once, in first-seen order, with how often it occurred. */
+function groupErrors(errors: string[]): { message: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const error of errors) counts.set(error, (counts.get(error) ?? 0) + 1);
+  return [...counts].map(([message, count]) => ({ message, count }));
 }
 
 export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosticsPanelProps): ReactElement {
@@ -71,7 +79,8 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
       {
         id: 'jobType',
         header: copy.columns.jobType,
-        cell: (row) => <span className="mono-text">{row.jobType}</span>,
+        // The readable name, with the code kept as a tooltip for support tickets (#4451).
+        cell: (row) => <span title={row.jobType}>{jobTypeLabel(row.jobType)}</span>,
       },
       {
         id: 'status',
@@ -151,12 +160,29 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
 
           {diagnosticsQuery.data.recentErrors.length > 0 ? (
             <div className="diagnostics-errors">
-              <p className="eyebrow">{copy.recentErrors}</p>
+              <p className="diagnostics-errors__title">{copy.recentErrors}</p>
+              {/* The same failure usually repeats; show each message once with a
+                  count, and keep the full list one click away (#4451). */}
               <ul className="error-list">
-                {diagnosticsQuery.data.recentErrors.map((error, index) => (
-                  <li key={`${index}-${error.slice(0, 20)}`} className="mono-text">{error}</li>
+                {groupErrors(diagnosticsQuery.data.recentErrors).map(({ message, count }) => (
+                  <li key={message}>
+                    <span className="diagnostics-errors__message">{message}</span>
+                    {count > 1 ? (
+                      <span className="diagnostics-errors__count">
+                        {interpolate(copy.repeated, { count })}
+                      </span>
+                    ) : null}
+                  </li>
                 ))}
               </ul>
+              <details className="diagnostics-errors__raw">
+                <summary>{copy.showRaw}</summary>
+                <ul className="error-list">
+                  {diagnosticsQuery.data.recentErrors.map((error, index) => (
+                    <li key={`${index}-${error.slice(0, 20)}`} className="mono-text">{error}</li>
+                  ))}
+                </ul>
+              </details>
             </div>
           ) : null}
 

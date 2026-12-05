@@ -12,6 +12,9 @@ import { ConnectionDiagnosticsPanel } from '../../features/connections/component
 import { CatalogTrustPanel } from '../../features/connections/components/catalog-trust-panel';
 import { OrderSyncPanel } from '../../features/connections/components/order-sync-panel';
 import { ConnectionSyncStatusPanel } from '../../features/connections/components/connection-sync-status-panel';
+import { ConnectionSyncSummary } from '../../features/connections/components/connection-sync-summary';
+import { useConnectionSyncStatusQuery } from '../../features/connections/hooks/use-connection-sync-status-query';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../shared/ui/dropdown-menu';
 import { RouterReadinessPanel } from '../../features/connections/components/router-readiness-panel';
 import {
   CarrierCreatedNotice,
@@ -31,7 +34,6 @@ import {
 import type { Connection, ConnectionStatus } from '../../features/connections/api/connections.types';
 import { hasMissingCredentials } from '../../features/connections/api/connections.types';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback-state';
-import { EntityLabel } from '../../shared/ui/entity-label';
 import { KeyValueList } from '../../shared/ui/key-value-list';
 import { PageLayout } from '../../shared/ui/page-layout';
 import { useGuidedTabTravel } from '../../features/connections/hooks/use-guided-tab-travel';
@@ -305,6 +307,23 @@ function ProductCatalogLinkBanner({
   );
 }
 
+/** The shop's own address, if the connection stores one, for the header link. */
+function shopUrlOf(connection: Connection): string | undefined {
+  for (const key of ['shopUrl', 'baseUrl', 'siteUrl', 'storefrontBaseUrl']) {
+    const value = connection.config[key];
+    if (typeof value === 'string' && /^https?:\/\//.test(value)) return value;
+  }
+  return undefined;
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
 function ConnectionStatusBadge({ connection }: { connection: Connection }): ReactElement {
   const view = describeConnectionStatus(connection, toStatusTone(connection.status));
   return <StatusBadge tone={view.tone}>{view.label}</StatusBadge>;
@@ -409,6 +428,9 @@ export function ConnectionDetailPage(): ReactElement {
   };
 
   const connection = connectionQuery.data;
+  // Same query the health panel and the summary read, so the dot costs no request.
+  const syncStatus = useConnectionSyncStatusQuery(connectionId, { enabled: connection !== undefined });
+  const healthAttention = (syncStatus.data?.deadInWindow ?? 0) > 0 || syncStatus.data?.alerting === true;
   // The OMS connection is a by-product of the packing setup: no credentials, no
   // adapter choice, no config to edit. It is managed from /settings/packing.
   const isOms = connection?.platformType === OMS_PLATFORM_TYPE;
@@ -427,18 +449,36 @@ export function ConnectionDetailPage(): ReactElement {
 
   return (
     <PageLayout
-      eyebrow={copy.eyebrow}
       title={
         connection ? (
-          <EntityLabel id={connection.id} name={connection.name} />
+          <span className="connection-title">
+            <span>{connection.name}</span>
+            <ConnectionStatusBadge connection={connection} />
+          </span>
         ) : (
           interpolate(copy.fallbackTitle, { id: connectionId })
         )
       }
       description={
-        isOms
-          ? copy.descriptionOms
-          : copy.description
+        connection ? (
+          <span className="connection-meta">
+            <span title={connection.platformType}>{resolvePlatformLabel(platforms, connection)}</span>
+            {shopUrlOf(connection) ? (
+              <a href={shopUrlOf(connection)} target="_blank" rel="noreferrer">
+                {hostOf(shopUrlOf(connection) ?? '')}
+              </a>
+            ) : null}
+            <span>
+              {renderRich(copy.created, {
+                date: () => <TimeDisplay iso={connection.createdAt} format="date" />,
+              })}
+            </span>
+          </span>
+        ) : isOms ? (
+          copy.descriptionOms
+        ) : (
+          copy.description
+        )
       }
       backTo={backTo}
       actions={
@@ -457,45 +497,38 @@ export function ConnectionDetailPage(): ReactElement {
             <Link className="button button--secondary" to={`/connections/${connectionId}/mappings`}>
               {copy.actions.mappings}
             </Link>
-            {connection.enabledCapabilities.includes('ProductMaster') ? (
-              <Link className="button button--secondary" to={`/connections/${connectionId}/mappings/categories`}>
-                {copy.actions.categoryMappings}
-              </Link>
-            ) : null}
-            {/* Wider than the destination predicate: the page also carries a
-                SOURCE connection's read-only pricing rollup, so a
-                ProductMaster-only connection must be able to reach it from
-                here too (#3167 review). One definition, in
-                features/connections/lib. */}
-            {hasPricingSyncPage(connection) ? (
-              <Link
-                className="button button--secondary"
-                to={`/connections/${connectionId}/pricing-sync`}
-              >
-                {copy.actions.pricingSync}
-              </Link>
+            {connection.enabledCapabilities.includes('ProductMaster') || hasPricingSyncPage(connection) ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" className="button button--secondary">
+                    {copy.actions.more}
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {connection.enabledCapabilities.includes('ProductMaster') ? (
+                    <DropdownMenuItem asChild>
+                      <Link to={`/connections/${connectionId}/mappings/categories`}>
+                        {copy.actions.categoryMappings}
+                      </Link>
+                    </DropdownMenuItem>
+                  ) : null}
+                  {/* Wider than the destination predicate: the page also carries a
+                      SOURCE connection's read-only pricing rollup, so a
+                      ProductMaster-only connection must be able to reach it from
+                      here too (#3167 review). One definition, in
+                      features/connections/lib. */}
+                  {hasPricingSyncPage(connection) ? (
+                    <DropdownMenuItem asChild>
+                      <Link to={`/connections/${connectionId}/pricing-sync`}>
+                        {copy.actions.pricingSync}
+                      </Link>
+                    </DropdownMenuItem>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
             ) : null}
           </div>
           )
-        ) : undefined
-      }
-      summary={
-        connection ? (
-          <>
-            <div className="toolbar__group">
-              <span className="toolbar-chip" title={connection.platformType}>
-                {resolvePlatformLabel(platforms, connection)}
-              </span>
-              <ConnectionStatusBadge connection={connection} />
-            </div>
-            <div className="toolbar__group">
-              <span className="muted-text">
-                {renderRich(copy.created, {
-                  date: () => <TimeDisplay iso={connection.createdAt} format="date" />,
-                })}
-              </span>
-            </div>
-          </>
         ) : undefined
       }
     >
@@ -529,6 +562,9 @@ export function ConnectionDetailPage(): ReactElement {
       {connection && isCarrier && !isOms && justCreated ? (
         <CarrierCreatedNotice connection={connection} />
       ) : null}
+      {connection && !isOms ? (
+        <ConnectionSyncSummary connection={connection} onOpenActions={() => handleTabChange('actions')} />
+      ) : null}
       {connection ? (
         <ProductCatalogLinkBanner
           connection={connection}
@@ -542,7 +578,7 @@ export function ConnectionDetailPage(): ReactElement {
           value={activeTab}
           onValueChange={handleTabChange}
           className={
-            guided ? (travel.ink ? 'tabs--guided tabs--guided-travel' : 'tabs--guided') : undefined
+            guided ? (travel.ink ? 'tabs--guided tabs--guided-travel' : 'tabs--guided') : 'tabs--fade'
           }
           style={guided ? ({ '--guided-dir': travel.direction } as CSSProperties) : undefined}
         >
@@ -551,7 +587,12 @@ export function ConnectionDetailPage(): ReactElement {
             {isOrderSource && !isOms ? (
               <TabsTrigger value="orders">{copy.tabs.orders}</TabsTrigger>
             ) : null}
-            <TabsTrigger value="health">{copy.tabs.health}</TabsTrigger>
+            <TabsTrigger value="health">
+              {copy.tabs.health}
+              {healthAttention ? (
+                <span className="tabs__dot" role="img" aria-label={copy.tabs.healthAttention} />
+              ) : null}
+            </TabsTrigger>
             {isOms ? null : <TabsTrigger value="actions">{copy.tabs.actions}</TabsTrigger>}
             {isOms ? null : <TabsTrigger value="config">{copy.tabs.config}</TabsTrigger>}
             {supportsGifts ? <TabsTrigger value="gifts">{copy.tabs.gifts}</TabsTrigger> : null}

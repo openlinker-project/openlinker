@@ -159,6 +159,7 @@
       "title": "Archive connection"
     },
     "archived": "This connection is archived.",
+    "dangerTitle": "Disable and archive",
     "disable": {
       "action": "Disable",
       "cancel": "Keep active",
@@ -277,6 +278,7 @@
       "categoryMappings": "Category mappings",
       "edit": "Edit connection",
       "mappings": "Mappings",
+      "more": "More",
       "pricingSync": "Pricing & sync"
     },
     "archivedBanner": {
@@ -339,12 +341,38 @@
       "updateCredentials": "Update credentials"
     },
     "reauthenticate": "Re-authenticate",
+    "summary": {
+      "catalog": {
+        "name": "Catalogue",
+        "sub": "last reconciliation"
+      },
+      "jobs": {
+        "name": "Jobs",
+        "sub": "last successful job"
+      },
+      "never": "Not yet",
+      "orders": {
+        "name": "Orders",
+        "sub": "last import"
+      },
+      "paused": "Paused",
+      "title": "Data exchange with the shop",
+      "webhooks": {
+        "action": "Turn on",
+        "name": "Webhooks",
+        "off": "Off",
+        "offSub": "changes arrive on the next poll",
+        "on": "On",
+        "onSub": "changes arrive straight away"
+      }
+    },
     "tabs": {
       "actions": "Actions",
       "config": "Config",
       "gifts": "Gifts on documents",
       "health": "Health",
-      "orders": "Sync",
+      "healthAttention": "Some jobs failed",
+      "orders": "Orders",
       "overview": "Overview"
     }
   },
@@ -373,7 +401,9 @@
     "never": "Never",
     "recentErrors": "Recent errors",
     "recentJobs": "Recent sync jobs",
+    "repeated": "repeated {count} times",
     "retry": "Retry",
+    "showRaw": "Show the full error text",
     "sourceLabels": {
       "fiscalRegistrations": "fiscal receipts",
       "invoices": "invoices",
@@ -877,6 +907,13 @@
       "stockPricing": "Stock and pricing"
     },
     "someNeedAttention": "Some fields need attention. See the list at the top of the form.",
+    "unsaved": {
+      "none": "No unsaved changes",
+      "some": {
+        "one": "{n} unsaved change",
+        "other": "{n} unsaved changes"
+      }
+    },
     "updatedDescription": "Connection settings have been saved.",
     "updatedTitle": "Connection updated",
     "warningsTitle": "Saved, with something to check"

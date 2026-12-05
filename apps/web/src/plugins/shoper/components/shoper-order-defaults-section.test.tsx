@@ -32,6 +32,7 @@ function givenOptions(overrides: Record<string, unknown> = {}): void {
   useMappingOptionsMock.mockReturnValue({
     isLoading: false,
     errors: {},
+    refetch: vi.fn(),
     options: {
       prestashopCarriers: [
         { value: '8', label: 'InPost Paczkomaty' },
@@ -140,20 +141,41 @@ describe('ShoperOrderDefaultsSection', () => {
     expect(screen.getByRole('option', { name: /Saved id 77/ })).toBeTruthy();
   });
 
-  it('should say so, not show an empty list, when the shop cannot be read', () => {
-    givenOptions();
+  it('should say why the fields are locked, open the fold and keep the saved value readable when the shop cannot be read', () => {
+    const refetch = vi.fn();
     useMappingOptionsMock.mockReturnValue({
       isLoading: false,
       errors: { prestashopCarriers: new Error('boom') },
+      refetch,
       options: {
         prestashopCarriers: [],
         prestashopPaymentModules: [],
         prestashopOrderStatuses: [],
       },
     });
-    renderWithProviders(<Harness />);
+    renderWithProviders(<Harness defaults={{ shoperShippingId: '8' }} />);
 
-    // Both delivery-method fields read the carriers list.
-    expect(screen.getAllByText('Could not load the list from Shoper')).toHaveLength(2);
+    expect(screen.getByText('The lists could not be loaded from Shoper')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /order defaults/i }).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('option', { name: /Saved id 8/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it('should stay collapsed with a set-count summary when the lists load', () => {
+    givenOptions();
+    renderWithProviders(<Harness defaults={{ shoperPaymentId: '1' }} />);
+
+    const head = screen.getByRole('button', { name: /order defaults/i });
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    expect(head.textContent).toContain('1 of 6 set');
+  });
+
+  it('should open the fold and explain the lock when the raw JSON is unparseable', () => {
+    givenOptions();
+    renderWithProviders(<Harness configIsParseable={false} />);
+
+    expect(screen.getByRole('button', { name: /order defaults/i }).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText(/locked by an error in the JSON configuration/)).toBeTruthy();
   });
 });
