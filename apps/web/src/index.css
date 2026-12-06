@@ -4656,6 +4656,7 @@ body.side-panel-sheet-open .dashboard-glow {
 .connection-summary .connection-summary__link { display: inline; height: auto; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--accent-primary); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .connection-summary .connection-summary__link:focus-visible { outline: none; box-shadow: var(--shadow-focus); border-radius: 2px; }
 @media (max-width: 640px) {
+  .connection-summary { grid-template-columns: minmax(0, 1fr); }
   .connection-summary__cell { border-left: 0; border-top: 1px solid var(--border-subtle); }
   .connection-summary__cell:first-child { border-top: 0; }
 }
