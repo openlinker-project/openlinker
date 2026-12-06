@@ -852,6 +852,8 @@
       "inheritHint": "Wszystko dziedziczy z bazy. Nadpisuj tylko parametry, które różnią się dla tego wariantu.",
       "loadFailed": "Nie udało się wczytać parametrów kategorii. Nadal możesz zapisać - oferta może zostać odrzucona w tle, jeśli brakuje wymaganych parametrów.",
       "loading": "Wczytywanie parametrów kategorii…",
+      "missingReason": "{platform} potrzebuje tych wartości, zanim oferta będzie do kupienia.",
+      "missingReasonCategory": "{platform} wymaga ich w kategorii „{category}”, zanim oferta będzie do kupienia.",
       "noneRequired": "Ta kategoria nie wymaga parametrów.",
       "ownCategoryHint": "Ustalone z własnej kategorii tego wariantu.",
       "prefilled": "Wypełniono z atrybutów wariantu - zapisz, aby zachować.",
@@ -1231,6 +1233,7 @@
       "collapseVariants": "Zwiń warianty {name}",
       "edit": "Edytuj",
       "expandVariants": "Rozwiń warianty {name}",
+      "fix": "Popraw",
       "includeAllVariants": "Uwzględnij wszystkie warianty {name}",
       "includeVariant": "Uwzględnij {label}",
       "loading": "Wczytywanie…",
@@ -1246,6 +1249,24 @@
         "other": "{n} wariantu"
       },
       "zoomImage": "Powiększ zdjęcie {name}"
+    },
+    "status": {
+      "errorsLabel": {
+        "few": "{n} błędy blokują tę ofertę",
+        "many": "{n} błędów blokuje tę ofertę",
+        "one": "{n} błąd blokuje tę ofertę",
+        "other": "{n} błędu blokuje tę ofertę"
+      },
+      "errorsTitle": "Co blokuje tę ofertę",
+      "fix": "Popraw",
+      "fixAria": "Popraw: {cause} - {variant}",
+      "warningsLabel": {
+        "few": "{n} rzeczy do sprawdzenia",
+        "many": "{n} rzeczy do sprawdzenia",
+        "one": "{n} rzecz do sprawdzenia",
+        "other": "{n} rzeczy do sprawdzenia"
+      },
+      "warningsTitle": "Warto sprawdzić przed publikacją"
     },
     "sticky": {
       "missingLabel": "Do poprawy",
@@ -1593,6 +1614,13 @@
   "categoryParametersStep": {
     "autoFilled": "Wypełniono automatycznie z danych wariantu",
     "filteredByParent": "Filtrowane według nadrzędnego: dostępne {visible} z {total} opcji",
+    "missingCount": {
+      "few": "{n} brakujące pola",
+      "many": "{n} brakujących pól",
+      "one": "{n} brakujące pole",
+      "other": "{n} brakującego pola"
+    },
+    "missingRequired": "Wymagane do publikacji",
     "optional": "Opcjonalne",
     "pickPlaceholder": "Wybierz: {name}",
     "rangeFrom": "{name} od",

@@ -38,7 +38,7 @@ export const ERLI_MISSING_CATEGORY_PARAMETERS_BLOCKER = 'erli:missing-category-p
  * (`AdapterSuppliedParametersReader`), so it is never missing - asking the
  * operator for it would block on a value the publish always carries.
  */
-const ERLI_ADAPTER_SUPPLIED_PARAMETER_IDS: ReadonlySet<string> = new Set(['11323']);
+const ERLI_ADAPTER_SUPPLIED_PARAMETER_IDS: readonly string[] = ['11323'];
 
 function hasValue(supplied: SuppliedParameterLike | undefined): boolean {
   if (supplied === undefined) return false;
@@ -62,7 +62,7 @@ export function missingErliCategoryParameters(
     (p) =>
       p.required &&
       p.dependsOn === undefined &&
-      !ERLI_ADAPTER_SUPPLIED_PARAMETER_IDS.has(p.id) &&
+      !ERLI_ADAPTER_SUPPLIED_PARAMETER_IDS.includes(p.id) &&
       // The EAN/GTIN slot is filled from the offer's own EAN at submit (#1741)
       // and has no field of its own in the editor.
       !isEanParameterName(p.name) &&
@@ -137,4 +137,7 @@ export const erliOfferValidation: OfferValidationContribution = {
   // The required-parameter rule above reads the category schema, so the host
   // has to fetch it for an Erli batch too (#4456).
   needsCategoryParameterSchema: true,
+  adapterSuppliedParameterIds: ERLI_ADAPTER_SUPPLIED_PARAMETER_IDS,
+  missingParameterNames: (schema, supplied) =>
+    missingErliCategoryParameters(schema, supplied).map((p) => p.name),
 };
