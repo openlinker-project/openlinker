@@ -17,6 +17,7 @@ import type {
   SalesDocumentRoutingTrace,
 } from '@openlinker/core/sales-documents';
 
+import { SALES_DOCUMENT_RULE_REEVALUATION_SERVICE_TOKEN } from '@openlinker/core/orders';
 import { SalesDocumentRulesController } from './sales-document-rules.controller';
 import { SalesDocumentCapabilityGuardService } from '../sales-document-capability-guard.service';
 import type { DryRunSalesDocumentRuleDto } from './dto/dry-run-sales-document-rule.dto';
@@ -60,6 +61,7 @@ describe('SalesDocumentRulesController - dry-run (#3191)', () => {
           provide: SalesDocumentCapabilityGuardService,
           useValue: capabilityGuard,
         },
+        { provide: SALES_DOCUMENT_RULE_REEVALUATION_SERVICE_TOKEN, useValue: {} },
       ],
     }).compile();
 

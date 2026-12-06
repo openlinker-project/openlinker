@@ -20,6 +20,8 @@ import { SalesDocumentCountryAcknowledgment } from '../../domain/entities/sales-
 import { SalesDocumentRuleConflictException } from '../../domain/exceptions/sales-document-rule-conflict.exception';
 import { SalesDocumentInvalidConditionException } from '../../domain/exceptions/sales-document-invalid-condition.exception';
 import { SalesDocumentCountryAlreadyConfiguredException } from '../../domain/exceptions/sales-document-country-already-configured.exception';
+import { SalesDocumentRuleOverlapException } from '../../domain/exceptions/sales-document-rule-overlap.exception';
+import { SalesDocumentRuleNotFoundException } from '../../domain/exceptions/sales-document-rule-not-found.exception';
 import { computeSalesDocumentConditionsHash } from '../../domain/types/sales-document-condition.types';
 import type { SalesDocumentRuleInput } from '../../domain/types/sales-document-rule-write.types';
 import type { SalesDocumentOrderFacts } from '../../domain/types/sales-document-order-facts.types';
@@ -36,6 +38,7 @@ function makeRuleRepo(): jest.Mocked<SalesDocumentRuleRepositoryPort> {
     findByIds: jest.fn(),
     findByCountryAndConditionsHash: jest.fn(),
     create: jest.fn(),
+    update: jest.fn(),
     delete: jest.fn(),
     countRulesByCountry: jest.fn(),
   };
@@ -131,6 +134,181 @@ describe('SalesDocumentRulesService (#2170, #2186)', () => {
       thresholdRepo,
       acknowledgmentRepo
     );
+  });
+
+  describe('rule lifecycle (#4488)', () => {
+    function rule(
+      id: string,
+      status: 'draft' | 'active',
+      connectionId = 'conn-a',
+      conditions: SalesDocumentRule['conditions'] = [{ field: 'buyerHasTaxId', op: 'eq', value: false }]
+    ): SalesDocumentRule {
+      return new SalesDocumentRule(
+        id,
+        'PL',
+        conditions,
+        computeSalesDocumentConditionsHash(conditions),
+        'fiscal-receipt',
+        connectionId,
+        new Date('2020-01-01'),
+        null,
+        null,
+        new Date(),
+        new Date(),
+        status
+      );
+    }
+
+    beforeEach(() => {
+      ruleRepo.findByCountryAndConditionsHash.mockResolvedValue([]);
+      ruleRepo.update.mockImplementation((id, write) =>
+        Promise.resolve(rule(id, write.status, write.connectionId, write.conditions))
+      );
+    });
+
+    it('should save a colliding rule as a draft without meeting the conflict guard', async () => {
+      ruleRepo.findByCountryAndConditionsHash.mockResolvedValue([existingRule()]);
+      ruleRepo.create.mockResolvedValue(rule('new', 'draft'));
+
+      await service.createRule(baseInput({ status: 'draft' }));
+
+      expect(ruleRepo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'draft' }));
+      expect(ruleRepo.findByCountryAndConditionsHash).not.toHaveBeenCalled();
+    });
+
+    it('should create an active rule when no status is given', async () => {
+      ruleRepo.create.mockResolvedValue(rule('new', 'active'));
+      await service.createRule(baseInput());
+      expect(ruleRepo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'active' }));
+    });
+
+    it('should refuse to enable a draft while it collides, naming the active rival', async () => {
+      ruleRepo.findById.mockResolvedValue(rule('draft-1', 'draft', 'conn-b'));
+      ruleRepo.findByCountry.mockResolvedValue([rule('draft-1', 'draft', 'conn-b'), rule('active-1', 'active')]);
+
+      const error = await service.enableRule('draft-1').catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(SalesDocumentRuleOverlapException);
+      expect((error as SalesDocumentRuleOverlapException).overlapsWith).toEqual(['active-1']);
+      expect(ruleRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('should enable a draft once nothing active collides', async () => {
+      ruleRepo.findById.mockResolvedValue(rule('draft-1', 'draft', 'conn-b'));
+      ruleRepo.findByCountry.mockResolvedValue([
+        rule('draft-1', 'draft', 'conn-b'),
+        rule('other-draft', 'draft'),
+      ]);
+
+      const enabled = await service.enableRule('draft-1');
+
+      expect(enabled.status).toBe('active');
+      expect(ruleRepo.update).toHaveBeenCalledWith('draft-1', expect.objectContaining({ status: 'active' }));
+    });
+
+    it('should disable an active rule back to draft', async () => {
+      ruleRepo.findById.mockResolvedValue(rule('active-1', 'active'));
+
+      const disabled = await service.disableRule('active-1');
+
+      expect(disabled.status).toBe('draft');
+      expect(ruleRepo.update).toHaveBeenCalledWith('active-1', expect.objectContaining({ status: 'draft' }));
+    });
+
+    it('should re-check collisions on an edit of an active rule, ignoring the rule itself', async () => {
+      ruleRepo.findById.mockResolvedValue(rule('active-1', 'active'));
+      ruleRepo.findByCountry.mockResolvedValue([rule('active-1', 'active'), rule('active-2', 'active', 'conn-c', [])]);
+
+      await expect(
+        service.updateRule('active-1', { connectionId: 'conn-z' })
+      ).rejects.toBeInstanceOf(SalesDocumentRuleOverlapException);
+
+      ruleRepo.findByCountry.mockResolvedValue([rule('active-1', 'active')]);
+      await expect(service.updateRule('active-1', { connectionId: 'conn-z' })).resolves.toMatchObject({
+        connectionId: 'conn-z',
+      });
+    });
+
+    it('should let a draft be edited into a colliding shape', async () => {
+      ruleRepo.findById.mockResolvedValue(rule('draft-1', 'draft'));
+      ruleRepo.findByCountry.mockResolvedValue([rule('active-2', 'active', 'conn-c', [])]);
+
+      await expect(service.updateRule('draft-1', { conditions: [] })).resolves.toBeDefined();
+      expect(ruleRepo.findByCountry).not.toHaveBeenCalled();
+    });
+
+    it('should recompute the hash and validate conditions on an edit', async () => {
+      ruleRepo.findById.mockResolvedValue(rule('draft-1', 'draft'));
+      await expect(
+        service.updateRule('draft-1', { conditions: [{ field: 'nope' }] as never })
+      ).rejects.toBeInstanceOf(SalesDocumentInvalidConditionException);
+
+      await service.updateRule('draft-1', { conditions: [] });
+      expect(ruleRepo.update).toHaveBeenLastCalledWith(
+        'draft-1',
+        expect.objectContaining({ conditionsHash: computeSalesDocumentConditionsHash([]) })
+      );
+    });
+
+    it('should 404 an edit of an unknown rule', async () => {
+      ruleRepo.findById.mockResolvedValue(null);
+      await expect(service.updateRule('nope', {})).rejects.toBeInstanceOf(
+        SalesDocumentRuleNotFoundException
+      );
+    });
+
+    it('should report overlapsWith for drafts and active rules, never against a draft', async () => {
+      const draft = rule('draft-1', 'draft', 'conn-b');
+      const active = rule('active-1', 'active');
+      const otherDraft = rule('draft-2', 'draft', 'conn-c');
+      ruleRepo.findByCountries.mockResolvedValue([draft, active, otherDraft]);
+
+      const overlaps = await service.findOverlapsWith([draft, active]);
+
+      expect(overlaps.get('draft-1')).toEqual(['active-1']);
+      expect(overlaps.get('active-1')).toEqual([]);
+    });
+
+    it('should not report a draft as a rival in the overlap check', async () => {
+      ruleRepo.findByCountry.mockResolvedValue([rule('draft-1', 'draft')]);
+
+      const verdict = await service.detectRuleOverlap({
+        country: 'PL',
+        conditions: [{ field: 'buyerHasTaxId', op: 'eq', value: false }],
+        effectiveFrom: new Date('2020-01-01'),
+        effectiveTo: null,
+      });
+
+      expect(verdict.overlapping).toEqual([]);
+    });
+
+    it('should fold a preview candidate into the batched resolve, replacing the rule it edits', async () => {
+      ruleRepo.findByCountries.mockResolvedValue([rule('active-1', 'active')]);
+      countryDefaultRepo.findByCountries.mockResolvedValue([]);
+      const order: SalesDocumentOrderFacts = {
+        country: 'PL',
+        totalGross: 10,
+        currency: 'PLN',
+        buyerHasTaxId: false,
+      };
+
+      const [decision] = await service.resolveRoutingBatch([order], new Date('2026-01-01'), {
+        country: 'pl',
+        conditions: [{ field: 'buyerHasTaxId', op: 'eq', value: false }],
+        documentKind: 'invoice',
+        connectionId: 'conn-new',
+        effectiveFrom: new Date('2020-01-01'),
+        effectiveTo: null,
+        excludeRuleId: 'active-1',
+      });
+
+      expect(decision).toEqual({
+        kind: 'route',
+        documentKind: 'invoice',
+        connectionId: 'conn-new',
+        ruleId: SALES_DOCUMENT_DRY_RUN_CANDIDATE_RULE_ID,
+      });
+    });
   });
 
   describe('createRule — conflict guard', () => {

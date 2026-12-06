@@ -39,7 +39,7 @@
  *
  * @module apps/worker/src/sync/handlers
  */
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-call -- test constructs the service with 66 interchangeable dummy handlers */
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-call -- test constructs the service with 67 interchangeable dummy handlers */
 import type { SyncJobHandler } from '@openlinker/core/sync';
 import { JobTypeValues, SyncJobLaneValues } from '@openlinker/core/sync';
 import { SyncJobHandlerRegistry } from '../sync-job-handler.registry';
@@ -50,13 +50,13 @@ describe('HandlerRegistrationService (ADR-050 lane partition, #2278)', () => {
 
   beforeEach(() => {
     registry = new SyncJobHandlerRegistry();
-    // The constructor takes the registry followed by 66 handler instances.
+    // The constructor takes the registry followed by 67 handler instances.
     // The dummies are DISTINCT objects so that "these two job types share one
     // handler instance" (#2594) is a real assertion rather than a tautology;
     // the partition under test keys on jobType, so they are otherwise
     // interchangeable.
     const handlers = Array.from(
-      { length: 66 },
+      { length: 67 },
       () => ({ execute: jest.fn() }) as unknown as SyncJobHandler
     );
     const service = new (HandlerRegistrationService as any)(registry, ...handlers);
@@ -167,7 +167,9 @@ describe('HandlerRegistrationService (ADR-050 lane partition, #2278)', () => {
     // nobody waits on, which must never take a `realtime` slot from a buyer's order.
     // `fulfillment.work.statusPoll` is the forty-first: a cron-paced read of a
     // polling holder's accepted work.
-    expect(registry.getJobTypesByLane('bulk')).toHaveLength(41);
+    // #4488's `invoicing.salesDocumentRules.reevaluate` is the forty-second:
+    // a re-decision of orders already waiting, whose documents are `fiscal` jobs.
+    expect(registry.getJobTypesByLane('bulk')).toHaveLength(42);
     expect(registry.getJobTypesByLane('fiscal')).toHaveLength(5);
     // #4179's `marketplace.notifications.drain` is the eighth: like the orders
     // poll it shortens, one cron-paced read that enqueues `realtime` children.

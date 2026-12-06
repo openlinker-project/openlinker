@@ -53,6 +53,8 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       taxTreatment: 'inclusive',
       buyerHasTaxId: undefined,
       sourceConnectionId: null,
+      // #4488: no placement time, so the record's own creation stands in.
+      placedAt: order.createdAt,
     });
   });
 
@@ -259,7 +261,11 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       const facts = toSalesDocumentOrderFacts(makeOrder({ shippingAddress, paymentMethod: 'unknown' }), 'conn-a');
       expect(facts).not.toHaveProperty('paymentMethod');
       expect(facts).not.toHaveProperty('buyerWantsInvoice');
-      expect(facts).not.toHaveProperty('placedAt');
+    });
+
+    it('falls back to the order creation time when the source reported no placement (#4488)', () => {
+      const order = makeOrder({ shippingAddress });
+      expect(toSalesDocumentOrderFacts(order, 'conn-a')?.placedAt).toBe(order.createdAt);
     });
 
     it('keeps a positive "does not want an invoice"', () => {

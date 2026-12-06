@@ -11,6 +11,18 @@
  */
 import type { SalesDocumentCondition, SalesDocumentThresholdComparisonOp } from './sales-document-condition.types';
 
+/**
+ * A rule's lifecycle (#4488). A `draft` never routes and never collides - it is
+ * how an operator saves a rule that would collide today and enables it once the
+ * rival is gone. Existing rows became `active` in the migration that added it.
+ */
+export const SalesDocumentRuleStatusValues = ['draft', 'active'] as const;
+export type SalesDocumentRuleStatus = (typeof SalesDocumentRuleStatusValues)[number];
+
+export function isSalesDocumentRuleStatus(value: unknown): value is SalesDocumentRuleStatus {
+  return typeof value === 'string' && (SalesDocumentRuleStatusValues as readonly string[]).includes(value);
+}
+
 export interface SalesDocumentRuleInput {
   readonly country: string;
   readonly conditions: readonly SalesDocumentCondition[];
@@ -19,6 +31,33 @@ export interface SalesDocumentRuleInput {
   readonly effectiveFrom: Date;
   readonly effectiveTo: Date | null;
   readonly provenance: string | null;
+  /** Absent means `active`, the pre-#4488 behaviour. */
+  readonly status?: SalesDocumentRuleStatus;
+}
+
+/**
+ * An edit of a saved rule (#4488). Every field is optional; an absent field
+ * keeps the stored value. `country` is deliberately not editable - a rule that
+ * moves market is a different rule.
+ */
+export interface SalesDocumentRuleUpdateInput {
+  readonly conditions?: readonly SalesDocumentCondition[];
+  readonly documentKind?: string;
+  readonly connectionId?: string;
+  readonly effectiveFrom?: Date;
+  readonly effectiveTo?: Date | null;
+  readonly status?: SalesDocumentRuleStatus;
+}
+
+/** The persisted fields an edit writes, after the service validated and normalised them. */
+export interface SalesDocumentRuleWrite {
+  readonly conditions: readonly SalesDocumentCondition[];
+  readonly conditionsHash: string;
+  readonly documentKind: string;
+  readonly connectionId: string;
+  readonly effectiveFrom: Date;
+  readonly effectiveTo: Date | null;
+  readonly status: SalesDocumentRuleStatus;
 }
 
 export interface SalesDocumentCountryDefaultInput {
@@ -57,11 +96,7 @@ export interface SalesDocumentRuleOverlapCheckInput {
   /**
    * Set when editing, so a rule is never reported as colliding with itself.
    *
-   * No production caller supplies it today: the composer is create-only and
-   * there is no `updateRule`. It ships ahead of that consumer on purpose -
-   * the same dialog's `onOpenRule` is the edit flow's entry point, and a
-   * self-collision on the first edit is the defect this field exists to
-   * prevent rather than one to discover later.
+   * The composer's edit flow (#4488, `PATCH rules/:id`) supplies it.
    */
   readonly excludeRuleId?: string;
 }

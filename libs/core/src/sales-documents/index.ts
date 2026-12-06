@@ -68,6 +68,7 @@ export { SalesDocumentCountryDefault } from './domain/entities/sales-document-co
 export { SalesDocumentThreshold } from './domain/entities/sales-document-threshold.entity';
 export { SalesDocumentCountryAcknowledgment } from './domain/entities/sales-document-country-acknowledgment.entity';
 export { SalesDocumentRuleConflictException } from './domain/exceptions/sales-document-rule-conflict.exception';
+export { SalesDocumentRuleOverlapException } from './domain/exceptions/sales-document-rule-overlap.exception';
 export { SalesDocumentThresholdNotFoundException } from './domain/exceptions/sales-document-threshold-not-found.exception';
 export { SalesDocumentInvalidConditionException } from './domain/exceptions/sales-document-invalid-condition.exception';
 export { SalesDocumentCountryAlreadyConfiguredException } from './domain/exceptions/sales-document-country-already-configured.exception';

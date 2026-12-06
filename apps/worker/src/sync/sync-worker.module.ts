@@ -110,6 +110,7 @@ import { MarketplaceSourceFulfillmentStatusSyncHandler } from './handlers/market
 import { FulfillmentWorkTimeoutSweepHandler } from './handlers/fulfillment-work-timeout-sweep.handler';
 import { FulfillmentRoutingReapSweepHandler } from './handlers/fulfillment-routing-reap-sweep.handler';
 import { SalesDocumentBatchRunHandler } from './handlers/sales-document-batch-run.handler';
+import { SalesDocumentRulesReevaluateHandler } from './handlers/sales-document-rules-reevaluate.handler';
 import { SalesDocumentBatchTickHandler } from './handlers/sales-document-batch-tick.handler';
 import { PaymentStatusRefreshHandler } from './handlers/payment-status-refresh.handler';
 import { AnalyticsCurrencyRecalculateHandler } from './handlers/analytics-currency-recalculate.handler';
@@ -233,6 +234,7 @@ import { HandlerRegistrationService } from './handlers/handler-registration.serv
     FulfillmentWorkStatusPollHandler,
     SalesDocumentBatchTickHandler,
     SalesDocumentBatchRunHandler,
+    SalesDocumentRulesReevaluateHandler,
     InventorySaleDecrementHandler,
     FulfillmentWorkRerouteSweepHandler,
     InventorySaleDecrementReconcileSweepHandler,

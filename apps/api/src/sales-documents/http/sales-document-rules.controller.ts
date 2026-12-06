@@ -24,6 +24,7 @@ import {
   HttpStatus,
   Inject,
   Param,
+  Patch,
   Post,
   Put,
   Query,
@@ -38,10 +39,22 @@ import {
   SalesDocumentInvalidConditionException,
   SalesDocumentRuleConflictException,
   SalesDocumentRuleNotFoundException,
+  SalesDocumentRuleOverlapException,
+  type SalesDocumentRule,
   SalesDocumentThresholdNotFoundException,
   toSalesDocumentSourceConnectionId,
 } from '@openlinker/core/sales-documents';
+import {
+  SALES_DOCUMENT_RULE_REEVALUATION_SERVICE_TOKEN,
+  type ISalesDocumentRuleReevaluationService,
+} from '@openlinker/core/orders';
+import { Logger } from '@openlinker/shared/logging';
 import { CreateSalesDocumentRuleDto } from './dto/create-sales-document-rule.dto';
+import { UpdateSalesDocumentRuleDto } from './dto/update-sales-document-rule.dto';
+import {
+  PreviewSalesDocumentRuleDto,
+  SalesDocumentRulePreviewResponseDto,
+} from './dto/preview-sales-document-rule.dto';
 import {
   CheckSalesDocumentRuleOverlapDto,
   SalesDocumentRuleOverlapResponseDto,
@@ -63,10 +76,14 @@ import { codedHttpError } from '../../common/errors/coded-http.exception';
 @ApiTags('sales-documents')
 @Controller('sales-documents')
 export class SalesDocumentRulesController {
+  private readonly logger = new Logger(SalesDocumentRulesController.name);
+
   constructor(
     @Inject(SALES_DOCUMENT_RULES_SERVICE_TOKEN)
     private readonly service: ISalesDocumentRulesService,
     private readonly capabilityGuard: SalesDocumentCapabilityGuardService,
+    @Inject(SALES_DOCUMENT_RULE_REEVALUATION_SERVICE_TOKEN)
+    private readonly reevaluation: ISalesDocumentRuleReevaluationService,
   ) {}
 
   @Get('rules')
@@ -76,7 +93,10 @@ export class SalesDocumentRulesController {
   async listRules(@Query('country') country: string | undefined): Promise<SalesDocumentRuleResponseDto[]> {
     this.assertValidCountryParam(country);
     const rules = await this.service.listRules(country);
-    return rules.map((rule) => SalesDocumentRuleResponseDto.fromDomain(rule));
+    const overlaps = await this.service.findOverlapsWith(rules);
+    return rules.map((rule) =>
+      SalesDocumentRuleResponseDto.fromDomain(rule, overlaps.get(rule.id) ?? []),
+    );
   }
 
   @Post('rules')
@@ -95,11 +115,125 @@ export class SalesDocumentRulesController {
         effectiveFrom: new Date(dto.effectiveFrom),
         effectiveTo: dto.effectiveTo ? new Date(dto.effectiveTo) : null,
         provenance: dto.provenance ?? null,
+        status: dto.status,
       });
-      return SalesDocumentRuleResponseDto.fromDomain(rule);
+      return this.respondAfterWrite(rule);
     } catch (error) {
       throw this.toHttpException(error);
     }
+  }
+
+  @Patch('rules/:id')
+  @ApiOperation({
+    summary: 'Edit a sales-document rule (#4488)',
+    description:
+      'Absent fields keep their stored value. A rule that is, or becomes, active passes the same ' +
+      'collision gate as enable; an active rule is then re-evaluated against waiting orders.',
+  })
+  @ApiParam({ name: 'id', type: String })
+  @ApiResponse({ status: 200, type: SalesDocumentRuleResponseDto })
+  @ApiResponse({ status: 404, description: 'Rule not found' })
+  @ApiResponse({ status: 409, description: 'An active result would collide; body carries overlapsWith' })
+  async updateRule(
+    @Param('id') id: string,
+    @Body() dto: UpdateSalesDocumentRuleDto,
+  ): Promise<SalesDocumentRuleResponseDto> {
+    try {
+      if (dto.connectionId !== undefined || dto.documentKind !== undefined) {
+        const existing = await this.service.getRule(id);
+        await this.capabilityGuard.assertConnectionSupportsKind(
+          dto.connectionId ?? existing.connectionId,
+          dto.documentKind ?? existing.documentKind,
+        );
+      }
+      const rule = await this.service.updateRule(id, {
+        conditions: dto.conditions?.map((c) => SalesDocumentConditionDto.toDomain(c)),
+        documentKind: dto.documentKind,
+        connectionId: dto.connectionId,
+        effectiveFrom: dto.effectiveFrom !== undefined ? new Date(dto.effectiveFrom) : undefined,
+        effectiveTo:
+          dto.effectiveTo === undefined ? undefined : dto.effectiveTo ? new Date(dto.effectiveTo) : null,
+        status: dto.status,
+      });
+      return this.respondAfterWrite(rule);
+    } catch (error) {
+      throw this.toHttpException(error);
+    }
+  }
+
+  @Post('rules/:id/enable')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Make a draft rule route (#4488); re-evaluates waiting orders' })
+  @ApiParam({ name: 'id', type: String })
+  @ApiResponse({ status: 200, type: SalesDocumentRuleResponseDto })
+  @ApiResponse({ status: 404, description: 'Rule not found' })
+  @ApiResponse({ status: 409, description: 'Would collide with active rules; body carries overlapsWith' })
+  async enableRule(@Param('id') id: string): Promise<SalesDocumentRuleResponseDto> {
+    try {
+      return await this.respondAfterWrite(await this.service.enableRule(id));
+    } catch (error) {
+      throw this.toHttpException(error);
+    }
+  }
+
+  @Post('rules/:id/disable')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Return a rule to draft (#4488): it stops routing and stops colliding' })
+  @ApiParam({ name: 'id', type: String })
+  @ApiResponse({ status: 200, type: SalesDocumentRuleResponseDto })
+  @ApiResponse({ status: 404, description: 'Rule not found' })
+  async disableRule(@Param('id') id: string): Promise<SalesDocumentRuleResponseDto> {
+    try {
+      return await this.respondAfterWrite(await this.service.disableRule(id));
+    } catch (error) {
+      throw this.toHttpException(error);
+    }
+  }
+
+  @Post('rules/preview')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'How many orders still waiting for a document (last 30 days) this draft would route (#4488)',
+    description:
+      'A READ despite the verb - it persists nothing. Answers the same selection the re-evaluation ' +
+      'job processes once the rule is active. Counting stops at a cap (`capped: true`).',
+  })
+  @ApiResponse({ status: 200, type: SalesDocumentRulePreviewResponseDto })
+  @ApiResponse({ status: 400, description: 'A condition in the draft is malformed' })
+  async previewRule(@Body() dto: PreviewSalesDocumentRuleDto): Promise<SalesDocumentRulePreviewResponseDto> {
+    this.assertValidCountryParam(dto.country);
+    try {
+      const preview = await this.reevaluation.previewRule({
+        country: dto.country,
+        conditions: dto.conditions.map((c) => SalesDocumentConditionDto.toDomain(c)),
+        documentKind: dto.documentKind,
+        connectionId: dto.connectionId,
+        effectiveFrom: new Date(dto.effectiveFrom),
+        effectiveTo: dto.effectiveTo ? new Date(dto.effectiveTo) : null,
+        excludeRuleId: dto.excludeRuleId,
+      });
+      return SalesDocumentRulePreviewResponseDto.fromDomain(preview);
+    } catch (error) {
+      throw this.toHttpException(error);
+    }
+  }
+
+  /**
+   * The response for a rule just written: its collisions, and - when it is
+   * active - the re-evaluation of the orders already waiting that it now
+   * covers. The enqueue is best-effort: the rule is saved, so a queue failure
+   * must not answer 500 for a write that happened; those orders are re-decided
+   * on their next transition instead.
+   */
+  private async respondAfterWrite(rule: SalesDocumentRule): Promise<SalesDocumentRuleResponseDto> {
+    try {
+      await this.reevaluation.requestRuleReevaluation(rule);
+    } catch (error) {
+      const name = error instanceof Error ? error.name : 'UnknownError';
+      this.logger.warn(`Could not enqueue re-evaluation for rule ${rule.id}: error=${name}`);
+    }
+    const overlaps = await this.service.findOverlapsWith([rule]);
+    return SalesDocumentRuleResponseDto.fromDomain(rule, overlaps.get(rule.id) ?? []);
   }
 
   @Post('rules/overlap-check')
@@ -300,6 +434,17 @@ export class SalesDocumentRulesController {
   }
 
   private toHttpException(error: unknown): Error {
+    if (error instanceof SalesDocumentRuleOverlapException) {
+      // `overlapsWith` is a list, which params (flat primitives) cannot carry,
+      // so it rides as a top-level body field beside the envelope.
+      return codedHttpError(
+        HttpStatus.CONFLICT,
+        'SALES_DOCUMENT_RULE_OVERLAP',
+        error.message,
+        { ruleId: error.ruleId, overlapCount: error.overlapsWith.length },
+        { overlapsWith: [...error.overlapsWith] },
+      );
+    }
     if (error instanceof SalesDocumentRuleConflictException) {
       return codedHttpError(HttpStatus.CONFLICT, 'SALES_DOCUMENT_RULE_CONFLICT', error.message, {
         ruleId: error.conflictingRuleId,

@@ -2,8 +2,8 @@
  * AutoIssueTriggerService unit tests (OL #1120, #2156, #2173). Mocks
  * `ConnectionPort` + `ISyncJobsService` + `IIntegrationsService` +
  * `IInvoiceService` + `ISalesDocumentRulesService`; asserts cross-capability
- * connection discovery, routing resolution via `resolveSalesDocumentRouting`,
- * the #2173 rule-engine-first precedence with its exact fallback rules,
+ * connection discovery, routing resolution via the rule engine (the
+ * primary-connection fallback retired by #4488),
  * per-kind dispatch (invoice / fiscal-receipt), the deeper
  * `getSupportedDocumentTypes()` capability check, deterministic-key
  * idempotency, plain-object payload (#12), and PII-safe per-connection
@@ -54,6 +54,16 @@ function makeOrder(overrides: Partial<Order> = {}): Order {
       taxTreatment: 'inclusive',
     },
     billingAddress: {
+      firstName: 'Jan',
+      lastName: 'Kowalski',
+      address1: 'ul. Testowa 1',
+      city: 'Poznań',
+      postalCode: '60-001',
+      country: 'PL',
+    },
+    // #4488: the rule engine is the only router, and it needs a delivery
+    // country - so every fixture carries one by default.
+    shippingAddress: {
       firstName: 'Jan',
       lastName: 'Kowalski',
       address1: 'ul. Testowa 1',
@@ -171,17 +181,34 @@ describe('AutoIssueTriggerService', () => {
     // block. Default = no document, so the block paths are reachable; the
     // suppression + read-failure cases override it per test.
     invoices = { getLatestInvoiceForOrder: jest.fn().mockResolvedValue(null) };
-    // #2173: default = "no configuration at all for this order's country",
-    // which is what makes every PRE-#2173 test in this file exercise the
-    // fallback single-primary resolver unchanged. Most of them also build
-    // their order via `makeOrder()`, which carries no `shippingAddress` at
-    // all, so `toSalesDocumentOrderFacts` returns `null` and this mock is
-    // never even called for them — the regression guarantee is structural,
-    // not just a default-return-value coincidence.
+    // #4488: the rule engine is the only router (the primary-connection
+    // fallback is retired). The default stands in for an install whose `'*'`
+    // Rest of world default names the ONE connection declaring a single
+    // document kind, so the dispatch-focused tests below keep exercising
+    // dispatch; with zero or several such connections it answers
+    // "no configuration", which now holds the order.
     salesDocumentRules = {
-      resolveRouting: jest
-        .fn()
-        .mockResolvedValue({ kind: 'unresolved', reason: 'no-configuration-for-country' }),
+      resolveRouting: jest.fn().mockImplementation(async (): Promise<SalesDocumentDecision> => {
+        const listed = connectionPort.list.mock.results.at(-1)?.value as
+          | Promise<Connection[]>
+          | undefined;
+        const routable = ((await listed) ?? []).flatMap((connection) => {
+          if (
+            !connection.enabledCapabilities.includes('Invoicing') &&
+            !connection.enabledCapabilities.includes('Fiscalization')
+          ) {
+            return [];
+          }
+          const kind = (connection.config as { salesDocument?: { documentKind?: unknown } })
+            ?.salesDocument?.documentKind;
+          return kind === 'invoice' || kind === 'fiscal-receipt'
+            ? [{ connectionId: connection.id, documentKind: kind }]
+            : [];
+        });
+        return routable.length === 1
+          ? { kind: 'route', documentKind: routable[0].documentKind, connectionId: routable[0].connectionId }
+          : { kind: 'unresolved', reason: 'no-configuration-for-country' };
+      }),
     };
     // Default: fiscalization is not wired into this process (mirrors
     // `InvoiceService.resolveFiscalRegistrationService`'s own spec default)
@@ -1110,57 +1137,55 @@ describe('AutoIssueTriggerService', () => {
   });
 
   // #2047/#2155: one sale is one document. The gate resolves EXACTLY ONE
-  // (documentKind, connectionId) pair via resolveSalesDocumentRouting instead
-  // of fanning out — and across BOTH kinds, since the routing pool is
-  // cross-kind (ADR-041 decision 3a: invoice XOR receipt, never both).
-  describe('single-connection resolution (#2047/#2155/#2156)', () => {
-    function primary(id: string): Connection {
-      return makeConnection('auto-on-paid', {
-        id,
-        config: {
-          invoicing: { triggerModel: 'auto-on-paid', isPrimary: true },
-          salesDocument: { documentKind: 'invoice' },
-        },
+  // (documentKind, connectionId) pair - since #4488 from the rule engine alone,
+  // across BOTH kinds (ADR-041 decision 3a: invoice XOR receipt, never both).
+  describe('single-connection resolution (#2047/#2155/#2156/#4488)', () => {
+    it('should hold the order when no rule or default routes it, even with a connection marked primary (#4488)', async () => {
+      connectionPort.list.mockResolvedValue([
+        makeConnection('auto-on-paid', { id: 'conn-a' }),
+        makeConnection('auto-on-paid', {
+          id: 'conn-b',
+          config: {
+            invoicing: { triggerModel: 'auto-on-paid', isPrimary: true },
+            salesDocument: { documentKind: 'invoice' },
+          },
+        }),
+      ]);
+
+      const outcome = await service.onOrderTransition(
+        makeOrder({ paymentStatus: 'paid' }),
+        'src-1',
+        'evt-1',
+      );
+
+      expect(syncJobs.schedule).not.toHaveBeenCalled();
+      expect(outcome).toMatchObject({
+        kind: 'blocked',
+        block: { reason: 'unresolved-routing', unresolvedReason: 'no-configuration-for-country' },
       });
-    }
-
-    it('should enqueue zero jobs and log an error when two connections exist and none is primary', async () => {
-      connectionPort.list.mockResolvedValue([
-        makeConnection('auto-on-paid', { id: 'conn-a' }),
-        makeConnection('auto-on-paid', { id: 'conn-b' }),
-      ]);
-
-      await service.onOrderTransition(makeOrder({ paymentStatus: 'paid' }), 'src-1', 'evt-1');
-
-      expect(syncJobs.schedule).not.toHaveBeenCalled();
-      expect(errorSpy).toHaveBeenCalledTimes(1);
-      const logged = errorSpy.mock.calls[0][0];
-      expect(logged).toContain('ambiguous-connection-no-primary');
-      expect(logged).toContain('conn-a');
-      expect(logged).toContain('conn-b');
-      expect(logged).toContain('order-1');
     });
 
-    it('should enqueue exactly one job on the primary when two connections exist and one is primary', async () => {
+    it('should hold an order with no delivery country instead of picking the primary (#4488)', async () => {
       connectionPort.list.mockResolvedValue([
-        makeConnection('auto-on-paid', { id: 'conn-a' }),
-        primary('conn-b'),
+        makeConnection('auto-on-paid', {
+          id: 'conn-b',
+          config: {
+            invoicing: { triggerModel: 'auto-on-paid', isPrimary: true },
+            salesDocument: { documentKind: 'invoice' },
+          },
+        }),
       ]);
 
-      await service.onOrderTransition(makeOrder({ paymentStatus: 'paid' }), 'src-1');
+      const outcome = await service.onOrderTransition(
+        makeOrder({ paymentStatus: 'paid', shippingAddress: undefined }),
+        'src-1',
+      );
 
-      expect(syncJobs.schedule).toHaveBeenCalledTimes(1);
-      expect(syncJobs.schedule.mock.calls[0][0].connectionId).toBe('conn-b');
-      expect(errorSpy).not.toHaveBeenCalled();
-    });
-
-    it('should enqueue zero jobs and log an error when more than one connection is primary', async () => {
-      connectionPort.list.mockResolvedValue([primary('conn-a'), primary('conn-b')]);
-
-      await service.onOrderTransition(makeOrder({ paymentStatus: 'paid' }), 'src-1');
-
+      expect(salesDocumentRules.resolveRouting).not.toHaveBeenCalled();
       expect(syncJobs.schedule).not.toHaveBeenCalled();
-      expect(errorSpy.mock.calls[0][0]).toContain('ambiguous-connection-no-primary');
+      expect(outcome).toMatchObject({
+        block: { unresolvedReason: 'no-configuration-for-country' },
+      });
     });
 
     it('should keep issuing on the lone connection even when it is not marked primary', async () => {
@@ -1171,40 +1196,6 @@ describe('AutoIssueTriggerService', () => {
       expect(syncJobs.schedule).toHaveBeenCalledTimes(1);
       expect(syncJobs.schedule.mock.calls[0][0].connectionId).toBe('only');
       expect(errorSpy).not.toHaveBeenCalled();
-    });
-
-    it('should ignore a non-boolean isPrimary value when resolving the winner', async () => {
-      connectionPort.list.mockResolvedValue([
-        makeConnection('auto-on-paid', {
-          id: 'conn-a',
-          // The stored jsonb is untrusted: `isPrimary` is documented as a boolean
-          // but nothing stops a hand-edited config from holding a string.
-          config: {
-            invoicing: { triggerModel: 'auto-on-paid', isPrimary: 'yes' },
-            salesDocument: { documentKind: 'invoice' },
-          } as unknown as Connection['config'],
-        }),
-        makeConnection('auto-on-paid', { id: 'conn-b' }),
-      ]);
-
-      await service.onOrderTransition(makeOrder({ paymentStatus: 'paid' }), 'src-1');
-
-      expect(syncJobs.schedule).not.toHaveBeenCalled();
-      expect(errorSpy.mock.calls[0][0]).toContain('ambiguous-connection-no-primary');
-    });
-
-    it('an invoice candidate and a fiscal-receipt candidate compete in the SAME cross-kind pool', async () => {
-      connectionPort.list.mockResolvedValue([
-        makeConnection('auto-on-paid', { id: 'conn-inv' }),
-        makeFiscalConnection('auto-on-paid', { id: 'conn-fiscal' }),
-      ]);
-
-      await service.onOrderTransition(makeOrder({ paymentStatus: 'paid' }), 'src-1');
-
-      // Two candidates, neither primary ⇒ unresolved, exactly like two
-      // same-kind candidates would be.
-      expect(syncJobs.schedule).not.toHaveBeenCalled();
-      expect(errorSpy.mock.calls[0][0]).toContain('ambiguous-connection-no-primary');
     });
 
     it('should not log an ambiguity error when no connection has Invoicing or Fiscalization', async () => {
@@ -1219,8 +1210,7 @@ describe('AutoIssueTriggerService', () => {
     });
 
     // Selection resolves the winner BEFORE the trigger model is read, so a
-    // primary on a `manual` connection turns auto-issue off for the whole
-    // install. That is a legitimate operator choice, but it must not be
+    // rule naming a `manual` connection turns auto-issue off for those orders. That is a legitimate operator choice, but it must not be
     // indistinguishable from "the trigger never fired".
     it('should warn once when the chosen winner is manual while sibling candidates exist', async () => {
       const connections = [
@@ -1234,6 +1224,11 @@ describe('AutoIssueTriggerService', () => {
         makeConnection('auto-on-paid', { id: 'conn-sibling' }),
       ];
       connectionPort.list.mockResolvedValue(connections);
+      salesDocumentRules.resolveRouting.mockResolvedValue({
+        kind: 'route',
+        documentKind: 'invoice',
+        connectionId: 'conn-primary',
+      });
 
       await service.onOrderTransition(makeOrder({ paymentStatus: 'paid' }), 'src-1');
       await service.onOrderTransition(makeOrder({ paymentStatus: 'paid' }), 'src-1');
@@ -1269,8 +1264,12 @@ describe('AutoIssueTriggerService', () => {
       ]);
     }
 
-    it('should report the routing-unresolved bridge value with its own reason when no primary singles a connection out', async () => {
+    it('should report the routing-unresolved bridge value with its own reason when routing is ambiguous', async () => {
       twoCandidates();
+      salesDocumentRules.resolveRouting.mockResolvedValue({
+        kind: 'unresolved',
+        reason: 'ambiguous-connection-no-primary',
+      });
 
       const outcome = await service.onOrderTransition(
         makeOrder({ paymentStatus: 'paid' }),
@@ -1279,38 +1278,16 @@ describe('AutoIssueTriggerService', () => {
       );
 
       // ADR-041 §107: ambiguity is a ROUTING-vocabulary fact, so the gate records
-      // the bridge value and carries the routing reason alongside it.
+      // the bridge value and carries the routing reason alongside it. #4488:
+      // `isPrimary` is not read, so the params carry no primary count.
       expect(outcome).toEqual({
         kind: 'blocked',
         block: {
           reason: 'unresolved-routing',
           unresolvedReason: 'ambiguous-connection-no-primary',
-          detail: '2 invoicing connections, none marked primary',
-          params: { eligibleCount: 2, primaryCount: 0, poolKind: 'invoice' },
-        },
-      });
-    });
-
-    it('should distinguish more-than-one-primary from none in the detail', async () => {
-      const primaryConn = (id: string): Connection =>
-        makeConnection('auto-on-paid', {
-          id,
-          config: {
-            invoicing: { triggerModel: 'auto-on-paid', isPrimary: true },
-            salesDocument: { documentKind: 'invoice' },
-          },
-        });
-      connectionPort.list.mockResolvedValue([primaryConn('conn-a'), primaryConn('conn-b')]);
-
-      const outcome = await service.onOrderTransition(
-        makeOrder({ paymentStatus: 'paid' }),
-        'src-1',
-      );
-
-      expect(outcome).toMatchObject({
-        block: {
-          detail: '2 invoicing connections, more than one marked primary',
-          params: { eligibleCount: 2, primaryCount: 2, poolKind: 'invoice' },
+          detail:
+            '2 invoicing connections, an invoice and a receipt default with no rule to choose',
+          params: { eligibleCount: 2, poolKind: 'invoice' },
         },
       });
     });
@@ -1532,6 +1509,10 @@ describe('AutoIssueTriggerService', () => {
         makeConnection('auto-on-paid', { id: 'conn-b' }),
       ]);
       invoices.getLatestInvoiceForOrder.mockResolvedValue(record('failed', 'rejected'));
+      salesDocumentRules.resolveRouting.mockResolvedValue({
+        kind: 'unresolved',
+        reason: 'ambiguous-connection-no-primary',
+      });
 
       const outcome = await service.onOrderTransition(
         makeOrder({ paymentStatus: 'paid' }),
@@ -1540,7 +1521,7 @@ describe('AutoIssueTriggerService', () => {
 
       // The provider is known to have created nothing, so clearing here would
       // strip the routing block from an order whose only remaining signal is a
-      // failure that says nothing about the missing primary that caused it.
+      // failure that says nothing about the ambiguity that caused it.
       expect(outcome).toMatchObject({
         kind: 'blocked',
         block: { unresolvedReason: 'ambiguous-connection-no-primary' },
@@ -1764,10 +1745,15 @@ describe('AutoIssueTriggerService', () => {
 
   describe('selected-connection isolation + PII-safe catch (F9/D11)', () => {
     it('a connection whose composition throws InvalidBuyerProfileError is skipped, and nothing escapes', async () => {
-      // No address ⇒ InvalidBuyerProfileError from the mapper.
+      // No buyer name ⇒ InvalidBuyerProfileError from the mapper. #4488: the
+      // delivery address (country only) stays so the rule engine can route.
       connectionPort.list.mockResolvedValue([makeConnection('auto-on-paid', { id: 'bad' })]);
       const badOrder = makeOrder({ paymentStatus: 'paid' });
-      const noAddr = { ...badOrder, billingAddress: undefined, shippingAddress: undefined };
+      const noAddr = {
+        ...badOrder,
+        billingAddress: undefined,
+        shippingAddress: { address1: 'x', city: 'y', postalCode: '1', country: 'PL' },
+      } as Order;
       // #2100: the method now RESOLVES to an outcome. `InvalidBuyerProfileError` is
       // deterministic — it will throw identically on every future transition — so
       // the outcome is `indeterminate`, which tells the caller to leave any
@@ -1834,12 +1820,14 @@ describe('AutoIssueTriggerService', () => {
 
     it('does NOT call the rule engine when the order carries no delivery address at all', async () => {
       connectionPort.list.mockResolvedValue([makeConnection('auto-on-paid')]);
-      // Plain makeOrder() carries only a billingAddress.
-      await service.onOrderTransition(makeOrder({ paymentStatus: 'paid' }), 'src-1');
+      await service.onOrderTransition(
+        makeOrder({ paymentStatus: 'paid', shippingAddress: undefined }),
+        'src-1',
+      );
 
       expect(salesDocumentRules.resolveRouting).not.toHaveBeenCalled();
-      // Falls back to the operator-configured resolver and still issues.
-      expect(syncJobs.schedule).toHaveBeenCalledTimes(1);
+      // #4488: no fallback to a connection - the order is held.
+      expect(syncJobs.schedule).not.toHaveBeenCalled();
     });
 
     it('routes to the rule engine\'s decision, even when the winning connection has no config.salesDocument.documentKind set', async () => {
@@ -1868,7 +1856,7 @@ describe('AutoIssueTriggerService', () => {
       expect(syncJobs.schedule.mock.calls[0][0].jobType).toBe('invoicing.issue');
     });
 
-    it('falls back to the single-primary resolver when the rule engine reports no-configuration-for-country', async () => {
+    it('holds the order when the rule engine reports no-configuration-for-country (#4488)', async () => {
       salesDocumentRules.resolveRouting.mockResolvedValue({
         kind: 'unresolved',
         reason: 'no-configuration-for-country',
@@ -1881,8 +1869,7 @@ describe('AutoIssueTriggerService', () => {
       );
 
       expect(salesDocumentRules.resolveRouting).toHaveBeenCalledTimes(1);
-      expect(syncJobs.schedule).toHaveBeenCalledTimes(1);
-      expect(syncJobs.schedule.mock.calls[0][0].connectionId).toBe('legacy-conn');
+      expect(syncJobs.schedule).not.toHaveBeenCalled();
     });
 
     it('never falls back on a DIFFERENT unresolved reason — surfaces it via SalesDocumentBlockOutcome instead', async () => {
@@ -2174,7 +2161,10 @@ describe('AutoIssueTriggerService', () => {
       it('does not consult the rules for an order with no delivery country', async () => {
         connectionPort.list.mockResolvedValue([]);
 
-        const outcome = await service.onOrderTransition(makeOrder({ paymentStatus: 'paid' }), 'src-1');
+        const outcome = await service.onOrderTransition(
+          makeOrder({ paymentStatus: 'paid', shippingAddress: undefined }),
+          'src-1',
+        );
 
         expect(salesDocumentRules.resolveRouting).not.toHaveBeenCalled();
         expect(outcome).toMatchObject({ kind: 'none' });
@@ -2243,7 +2233,7 @@ describe('AutoIssueTriggerService', () => {
       expect(syncJobs.schedule.mock.calls[1][0].jobType).toBe('fiscalization.register');
     });
 
-    it('falls through to the operator-configured resolver, expands to two candidate rows, and reports ambiguous when neither is primary', async () => {
+    it('holds a dual-role connection on no-configuration-for-country rather than picking one of its kinds (#4488)', async () => {
       salesDocumentRules.resolveRouting.mockResolvedValue({
         kind: 'unresolved',
         reason: 'no-configuration-for-country',
@@ -2255,15 +2245,12 @@ describe('AutoIssueTriggerService', () => {
         'src-1',
       );
 
-      // One connection expands into TWO candidate rows (site 4's flatMap) —
-      // neither is primary, so the fallback resolver is ambiguous rather than
-      // picking one of the connection's own two kinds silently.
       expect(syncJobs.schedule).not.toHaveBeenCalled();
       expect(outcome).toEqual({
         kind: 'blocked',
         block: expect.objectContaining({
           reason: 'unresolved-routing',
-          unresolvedReason: 'ambiguous-connection-no-primary',
+          unresolvedReason: 'no-configuration-for-country',
         }) as unknown,
       });
     });

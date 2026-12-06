@@ -11,12 +11,16 @@ import type {
   SalesDocumentCountryDefaultInput,
   SalesDocumentRuleInput,
   SalesDocumentRuleOverlapCheckInput,
+  SalesDocumentRuleUpdateInput,
 } from '../../domain/types/sales-document-rule-write.types';
 import type { SalesDocumentDecision } from '../../domain/types/sales-document-decision.types';
 import type { SalesDocumentOrderFacts } from '../../domain/types/sales-document-order-facts.types';
 import type { SalesDocumentCountrySummary } from '../../domain/types/sales-document-country-summary.types';
 import type { SalesDocumentRuleOverlapVerdict } from '../../domain/domain-services/detect-sales-document-rule-overlap';
-import type { SalesDocumentDryRunCandidate } from '../../domain/types/sales-document-dry-run.types';
+import type {
+  SalesDocumentDryRunCandidate,
+  SalesDocumentRulePreviewCandidate,
+} from '../../domain/types/sales-document-dry-run.types';
 import type { SalesDocumentRoutingTrace } from '../../domain/types/sales-document-routing-trace.types';
 
 export interface ISalesDocumentRulesService {
@@ -34,6 +38,33 @@ export interface ISalesDocumentRulesService {
    * real configuration and an acknowledgment can never coexist.
    */
   createRule(input: SalesDocumentRuleInput): Promise<SalesDocumentRule>;
+
+  /** One rule by id; throws `SalesDocumentRuleNotFoundException` when absent (#4488). */
+  getRule(id: string): Promise<SalesDocumentRule>;
+
+  /**
+   * Edit a saved rule (#4488). Absent fields keep their stored value. A rule
+   * that is (or becomes) `active` passes the same gate {@link enableRule}
+   * does, so an edit can never leave two active rules colliding.
+   */
+  updateRule(id: string, input: SalesDocumentRuleUpdateInput): Promise<SalesDocumentRule>;
+
+  /**
+   * Make a draft route (#4488). Throws `SalesDocumentRuleOverlapException`
+   * naming every active rule it would collide with; enabling an active rule
+   * is a no-op that returns it unchanged.
+   */
+  enableRule(id: string): Promise<SalesDocumentRule>;
+
+  /** Back to draft (#4488): the rule stops routing and stops colliding. */
+  disableRule(id: string): Promise<SalesDocumentRule>;
+
+  /**
+   * For each rule, the ids of the ACTIVE rules it can match an order with
+   * (#4488). A draft is reported too ("would collide if enabled"); a rule is
+   * never reported against itself.
+   */
+  findOverlapsWith(rules: readonly SalesDocumentRule[]): Promise<Map<string, string[]>>;
 
   /**
    * Would this draft rule match the same order as one already saved (#3190)?
@@ -97,9 +128,15 @@ export interface ISalesDocumentRulesService {
    * batch is evaluated against one instant - pass it explicitly in tests.
    * Returns `[]` for an empty input.
    */
+  /**
+   * `candidate` (#4488) folds an unsaved rule into its country's rules under
+   * {@link SALES_DOCUMENT_DRY_RUN_CANDIDATE_RULE_ID}, so a decision routed by
+   * it carries that id - the preview counts those.
+   */
   resolveRoutingBatch(
     orders: readonly SalesDocumentOrderFacts[],
-    now?: Date
+    now?: Date,
+    candidate?: SalesDocumentRulePreviewCandidate
   ): Promise<SalesDocumentDecision[]>;
 
   /**

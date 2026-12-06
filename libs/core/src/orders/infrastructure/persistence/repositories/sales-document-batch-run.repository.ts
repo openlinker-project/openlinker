@@ -257,6 +257,63 @@ export class SalesDocumentBatchRunRepository implements SalesDocumentBatchRunRep
     return rows.map((row) => row.internalOrderId);
   }
 
+  async listAwaitingSalesDocument(filter: {
+    placedFrom: Date;
+    countries?: readonly string[];
+    after?: { placedAt: Date; orderId: string };
+    limit: number;
+  }): Promise<Array<{ orderId: string; placedAt: Date }>> {
+    const placedAt = 'COALESCE(rec."placedAt", rec."createdAt")';
+    const query = this.orders
+      .createQueryBuilder('rec')
+      .select('rec.internalOrderId', 'orderId')
+      .addSelect(placedAt, 'placedAt')
+      .where('rec.recordStatus = :ready', { ready: 'ready' })
+      .andWhere('rec.cancelledAt IS NULL')
+      .andWhere(`${placedAt} >= :placedFrom`, { placedFrom: filter.placedFrom })
+      // A failed attempt left no document; anything else is one, or one in flight.
+      .andWhere(
+        `NOT EXISTS (SELECT 1 FROM "invoice_records" ir
+           WHERE ir."orderId" = rec."internalOrderId" AND ir."status" <> 'failed')`,
+      )
+      .andWhere(
+        `NOT EXISTS (SELECT 1 FROM "fiscal_registration_records" fr
+           WHERE fr."orderId" = rec."internalOrderId" AND fr."status" <> 'failed')`,
+      );
+    if (filter.countries !== undefined) {
+      query.andWhere('UPPER(rec.shippingCountry) IN (:...countries)', {
+        countries: filter.countries.length > 0 ? [...filter.countries] : [''],
+      });
+    }
+    if (filter.after !== undefined) {
+      query.andWhere(`(${placedAt}, rec."internalOrderId") > (:afterAt, :afterId)`, {
+        afterAt: filter.after.placedAt,
+        afterId: filter.after.orderId,
+      });
+    }
+    const rows: Array<{ orderId: string; placedAt: Date | string }> = await query
+      .orderBy(placedAt, 'ASC')
+      .addOrderBy('rec.internalOrderId', 'ASC')
+      .limit(filter.limit)
+      .getRawMany();
+    return rows.map((row) => ({ orderId: row.orderId, placedAt: new Date(row.placedAt) }));
+  }
+
+  async listByUnresolvedReason(
+    reason: string,
+    page: { afterOrderId?: string; limit: number },
+  ): Promise<string[]> {
+    const query = this.orders
+      .createQueryBuilder('rec')
+      .select(['rec.internalOrderId'])
+      .where('rec.salesDocumentUnresolvedReason = :reason', { reason });
+    if (page.afterOrderId !== undefined) {
+      query.andWhere('rec.internalOrderId > :after', { after: page.afterOrderId });
+    }
+    const rows = await query.orderBy('rec.internalOrderId', 'ASC').take(page.limit).getMany();
+    return rows.map((row) => row.internalOrderId);
+  }
+
   async findOrderLabels(orderIds: readonly string[]): Promise<Map<string, OrderLabel>> {
     if (orderIds.length === 0) return new Map();
     const rows = await this.orders

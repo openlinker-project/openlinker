@@ -50,6 +50,56 @@ function baseInput(overrides: Partial<SalesDocumentRuleEngineInput> = {}): Sales
 }
 
 describe('evaluateSalesDocumentRules (#2170)', () => {
+  describe('rule lifecycle (#4488)', () => {
+    it('should never route a draft, and fall to the default instead', () => {
+      const input = baseInput({
+        countryRules: [rule({ status: 'draft' })],
+        countryDefaults: [{ documentKind: 'invoice', connectionId: 'conn-default' }],
+      });
+      expect(evaluateSalesDocumentRules(input)).toEqual({
+        kind: 'route',
+        documentKind: 'invoice',
+        connectionId: 'conn-default',
+      });
+    });
+
+    it('should not let a draft collide with an active rule', () => {
+      const input = baseInput({
+        countryRules: [rule({ id: 'active' }), rule({ id: 'draft', status: 'draft', connectionId: 'other' })],
+      });
+      expect(evaluateSalesDocumentRules(input)).toMatchObject({ kind: 'route', ruleId: 'active' });
+    });
+
+    it('should treat a country with only drafts as unconfigured and use Rest of world', () => {
+      const input = baseInput({
+        countryRules: [rule({ status: 'draft' })],
+        restOfWorldDefaults: [{ documentKind: 'invoice', connectionId: 'conn-world' }],
+      });
+      expect(evaluateSalesDocumentRules(input)).toMatchObject({ connectionId: 'conn-world' });
+    });
+
+    it('should compare a rule date with the order placement, not with now', () => {
+      const dated = rule({ effectiveFrom: new Date('2027-05-01T00:00:00.000Z') });
+      const before = baseInput({
+        countryRules: [dated],
+        order: order({ placedAt: new Date('2027-04-30T12:00:00.000Z') }),
+      });
+      const after = baseInput({
+        countryRules: [dated],
+        order: order({ placedAt: new Date('2027-05-02T12:00:00.000Z') }),
+      });
+      expect(evaluateSalesDocumentRules(before)).toMatchObject({ kind: 'unresolved' });
+      expect(evaluateSalesDocumentRules(after)).toMatchObject({ kind: 'route', ruleId: 'rule-1' });
+    });
+
+    it('should fall back to now when the order carries no placement time', () => {
+      const future = rule({ effectiveFrom: new Date('2027-07-01T00:00:00.000Z') });
+      expect(evaluateSalesDocumentRules(baseInput({ countryRules: [future] }))).toMatchObject({
+        kind: 'unresolved',
+      });
+    });
+  });
+
   describe('tier 1 — rule match', () => {
     it('should route to the single matching rule for the order country', () => {
       const input = baseInput({ countryRules: [rule()] });

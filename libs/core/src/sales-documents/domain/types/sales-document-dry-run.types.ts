@@ -41,3 +41,16 @@ export interface SalesDocumentDryRunCandidate {
   readonly documentKind: string;
   readonly connectionId: string;
 }
+
+/**
+ * A rule draft folded into a batched resolve (#4488) - the composer's
+ * "will also cover N orders without a document" preview. Unlike a dry run it
+ * carries its dates, because the preview answers for real orders placed on
+ * real days. `excludeRuleId` names the saved rule the draft is an edit of, so
+ * the preview does not count the old and the new version as a collision.
+ */
+export interface SalesDocumentRulePreviewCandidate extends SalesDocumentDryRunCandidate {
+  readonly effectiveFrom: Date;
+  readonly effectiveTo: Date | null;
+  readonly excludeRuleId?: string;
+}

@@ -113,6 +113,8 @@ export interface SalesDocumentRuleFact {
   readonly connectionId: string;
   readonly effectiveFrom: Date;
   readonly effectiveTo: Date | null;
+  /** #4488: absent means `active`; a `draft` is skipped by the engine entirely. */
+  readonly status?: 'draft' | 'active';
 }
 
 /** One country (or `*`) default, reduced to what the evaluator needs. */

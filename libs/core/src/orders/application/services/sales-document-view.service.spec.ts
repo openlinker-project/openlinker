@@ -425,7 +425,8 @@ describe('SalesDocumentViewService', () => {
     expect(facts.sourceConnectionId).toBeNull();
     expect(facts).not.toHaveProperty('paymentMethod');
     expect(facts).not.toHaveProperty('buyerWantsInvoice');
-    expect(facts).not.toHaveProperty('placedAt');
+    // #4488: placement falls back to the record's creation, never absent.
+    expect(facts.placedAt).toBeInstanceOf(Date);
   });
 
   it('should prefer totalTaxTreatment over taxTreatment in the routing facts (#2829/#2832)', async () => {
@@ -465,7 +466,7 @@ describe('SalesDocumentViewService', () => {
     orderRecords.findByIds.mockResolvedValue([orderRecord()]);
     connections.list.mockResolvedValue([connection()]);
     rules.resolveRoutingBatch.mockResolvedValue([
-      { kind: 'unresolved', reason: 'no-configuration-for-country' },
+      { kind: 'route', documentKind: 'invoice', connectionId: 'conn-1' },
     ]);
 
     const views = await service.getForOrders(['ol_order_1']);

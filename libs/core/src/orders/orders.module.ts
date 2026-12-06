@@ -16,6 +16,7 @@ import { OrderRecordService } from './application/services/order-record.service'
 import { SalesDocumentViewService } from './application/services/sales-document-view.service';
 import { OrderDocumentEmailService } from './application/services/order-document-email.service';
 import { SalesDocumentBatchService } from './application/services/sales-document-batch.service';
+import { SalesDocumentRuleReevaluationService } from './application/services/sales-document-rule-reevaluation.service';
 import { SalesDocumentBatchRunRepository } from './infrastructure/persistence/repositories/sales-document-batch-run.repository';
 import {
   SalesDocumentBatchRunItemOrmEntity,
@@ -118,6 +119,7 @@ import {
   BUYER_EMAIL_NOTIFICATION_SERVICE_TOKEN,
   SALES_DOCUMENT_BATCH_RUN_REPOSITORY_TOKEN,
   SALES_DOCUMENT_BATCH_SERVICE_TOKEN,
+  SALES_DOCUMENT_RULE_REEVALUATION_SERVICE_TOKEN,
   TAX_COVERAGE_DETECTION_SERVICE_TOKEN,
   DISPLAY_CURRENCY_CONVERSION_SERVICE_TOKEN,
   ORDER_CANCELLATION_SIGNAL_REPOSITORY_TOKEN,
@@ -433,6 +435,11 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
       provide: SALES_DOCUMENT_BATCH_SERVICE_TOKEN,
       useExisting: SalesDocumentBatchService,
     },
+    SalesDocumentRuleReevaluationService,
+    {
+      provide: SALES_DOCUMENT_RULE_REEVALUATION_SERVICE_TOKEN,
+      useExisting: SalesDocumentRuleReevaluationService,
+    },
     {
       provide: TAX_COVERAGE_DETECTION_SERVICE_TOKEN,
       useExisting: TaxCoverageDetectionService,
@@ -559,6 +566,9 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     // Batch issuing (#3583): the worker's run handler and the API's batch
     // controller both drive a connection's queue through this seam.
     SALES_DOCUMENT_BATCH_SERVICE_TOKEN,
+    // Rule re-evaluation (#4488): the worker's job handler and batch tick, and
+    // the API's rules controller (enqueue + composer preview).
+    SALES_DOCUMENT_RULE_REEVALUATION_SERVICE_TOKEN,
     // Exported so the `/analytics/coverage` endpoint (#2466) can inject the
     // tax A/B/C detector seam (#2465).
     TAX_COVERAGE_DETECTION_SERVICE_TOKEN,
