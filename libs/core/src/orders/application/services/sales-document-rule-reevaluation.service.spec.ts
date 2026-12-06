@@ -71,8 +71,14 @@ function rule(overrides: Partial<SalesDocumentRule> = {}): SalesDocumentRule {
 }
 
 describe('SalesDocumentRuleReevaluationService', () => {
-  let queue: { listAwaitingSalesDocument: jest.Mock; listByUnresolvedReason: jest.Mock };
-  let orderRecordRepository: { findByIds: jest.Mock };
+  let queue: {
+    listAwaitingSalesDocument: jest.Mock<
+      Promise<Array<{ orderId: string; placedAt: Date }>>,
+      Parameters<SalesDocumentBatchRunRepositoryPort['listAwaitingSalesDocument']>
+    >;
+    listByUnresolvedReason: jest.Mock;
+  };
+  let orderRecordRepository: { findByIds: jest.Mock<Promise<OrderRecord[]>, [string[]]> };
   let orderRecords: { markSalesDocumentBlock: jest.Mock };
   let rules: { getRule: jest.Mock; resolveRoutingBatch: jest.Mock };
   let autoIssueTrigger: { onOrderTransition: jest.Mock };
@@ -89,20 +95,23 @@ describe('SalesDocumentRuleReevaluationService', () => {
   /** The engine answers `routedIds` as routed by `ruleId`, everything else held. */
   function routes(ruleId: string, routedIds: string[]): void {
     rules.resolveRoutingBatch.mockImplementation(
-      async (facts: unknown[]): Promise<SalesDocumentDecision[]> =>
-        facts.map((_, index): SalesDocumentDecision => {
-          const id = orderRecordRepository.findByIds.mock.calls.at(-1)?.[0]?.[index] as string;
-          return routedIds.includes(id)
-            ? { kind: 'route', documentKind: 'invoice', connectionId: 'conn-inv', ruleId }
-            : { kind: 'unresolved', reason: 'no-matching-rule' };
-        }),
+      (facts: unknown[]): Promise<SalesDocumentDecision[]> => {
+        const ids = orderRecordRepository.findByIds.mock.calls.at(-1)?.[0] ?? [];
+        return Promise.resolve(
+          facts.map((_, index): SalesDocumentDecision =>
+            routedIds.includes(ids[index])
+              ? { kind: 'route', documentKind: 'invoice', connectionId: 'conn-inv', ruleId }
+              : { kind: 'unresolved', reason: 'no-matching-rule' },
+          ),
+        );
+      },
     );
   }
 
   beforeEach(() => {
     queue = { listAwaitingSalesDocument: jest.fn(), listByUnresolvedReason: jest.fn() };
     orderRecordRepository = {
-      findByIds: jest.fn(async (ids: string[]) => ids.map((id) => record(id))),
+      findByIds: jest.fn((ids: string[]) => Promise.resolve(ids.map((id) => record(id)))),
     };
     orderRecords = { markSalesDocumentBlock: jest.fn().mockResolvedValue(undefined) };
     rules = { getRule: jest.fn().mockResolvedValue(rule()), resolveRoutingBatch: jest.fn() };
@@ -160,7 +169,7 @@ describe('SalesDocumentRuleReevaluationService', () => {
 
       expect(result).toEqual({ examined: 3, matched: 1, indeterminate: 0 });
       expect(autoIssueTrigger.onOrderTransition).toHaveBeenCalledTimes(1);
-      expect(autoIssueTrigger.onOrderTransition.mock.calls[0][0]).toEqual({ id: 'o2' });
+      expect(autoIssueTrigger.onOrderTransition).toHaveBeenCalledWith({ id: 'o2' }, 'conn-source', undefined, null, null);
       expect(orderRecords.markSalesDocumentBlock).toHaveBeenCalledWith(
         'o2',
         { reason: 'trigger-model-manual' },
@@ -231,13 +240,15 @@ describe('SalesDocumentRuleReevaluationService', () => {
     it('should stop at the cap and say so', async () => {
       const page = Array.from({ length: 200 }, (_, i) => ({ orderId: `o${String(i)}`, placedAt: NOW }));
       queue.listAwaitingSalesDocument.mockResolvedValue(page);
-      rules.resolveRoutingBatch.mockImplementation(async (facts: unknown[]) =>
-        facts.map(() => ({
-          kind: 'route',
-          documentKind: 'invoice',
-          connectionId: 'conn-inv',
-          ruleId: SALES_DOCUMENT_DRY_RUN_CANDIDATE_RULE_ID,
-        })),
+      rules.resolveRoutingBatch.mockImplementation((facts: unknown[]) =>
+        Promise.resolve(
+          facts.map(() => ({
+            kind: 'route',
+            documentKind: 'invoice',
+            connectionId: 'conn-inv',
+            ruleId: SALES_DOCUMENT_DRY_RUN_CANDIDATE_RULE_ID,
+          })),
+        ),
       );
 
       const preview = await service.previewRule(candidate, NOW);

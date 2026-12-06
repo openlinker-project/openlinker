@@ -190,7 +190,7 @@ describe('SalesDocumentRuleRepository', () => {
       };
       const ormRepository = {
         findOne: jest.fn().mockResolvedValue({ ...stored }),
-        save: jest.fn(async (entity: unknown) => entity),
+        save: jest.fn((entity: unknown) => Promise.resolve(entity)),
       };
       const repository = new SalesDocumentRuleRepository(ormRepository as never);
 

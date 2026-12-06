@@ -100,15 +100,15 @@ export class RetirePrimarySalesDocumentConnection1966500000001 implements Migrat
   name = 'RetirePrimarySalesDocumentConnection1966500000001';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
-    const existing: unknown[] = await queryRunner.query(
+    const existing = (await queryRunner.query(
       `SELECT 1 FROM "sales_document_country_defaults" WHERE "country" = '*' LIMIT 1`,
-    );
+    )) as unknown[];
     if (existing.length > 0) {
       return;
     }
-    const rows: PrimaryRetirementConnectionRow[] = await queryRunner.query(
+    const rows = (await queryRunner.query(
       `SELECT "id", "status", "config", "enabledCapabilities" FROM "connections"`,
-    );
+    )) as PrimaryRetirementConnectionRow[];
     const pick = pickRestOfWorldDefaultFromPrimary(rows);
     if (pick === null) {
       return;

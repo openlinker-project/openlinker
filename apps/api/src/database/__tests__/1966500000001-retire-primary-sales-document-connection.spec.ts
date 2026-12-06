@@ -75,12 +75,14 @@ describe('pickRestOfWorldDefaultFromPrimary', () => {
 
 describe('RetirePrimarySalesDocumentConnection1966500000001', () => {
   function runner(existingRestOfWorld: boolean, connections: PrimaryRetirementConnectionRow[]): {
-    query: jest.Mock;
+    query: jest.Mock<Promise<unknown[]>, [string, unknown[]?]>;
   } {
-    const query = jest.fn(async (sql: string) => {
-      if (sql.includes('FROM "sales_document_country_defaults"')) return existingRestOfWorld ? [{}] : [];
-      if (sql.includes('FROM "connections"')) return connections;
-      return [];
+    const query = jest.fn((sql: string, _params?: unknown[]): Promise<unknown[]> => {
+      if (sql.includes('FROM "sales_document_country_defaults"')) {
+        return Promise.resolve(existingRestOfWorld ? [{}] : []);
+      }
+      if (sql.includes('FROM "connections"')) return Promise.resolve(connections);
+      return Promise.resolve([]);
     });
     return { query };
   }

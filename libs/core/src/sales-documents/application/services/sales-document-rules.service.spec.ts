@@ -161,8 +161,8 @@ describe('SalesDocumentRulesService (#2170, #2186)', () => {
 
     beforeEach(() => {
       ruleRepo.findByCountryAndConditionsHash.mockResolvedValue([]);
-      ruleRepo.update.mockImplementation(async (id, write) =>
-        rule(id, write.status, write.connectionId, write.conditions)
+      ruleRepo.update.mockImplementation((id, write) =>
+        Promise.resolve(rule(id, write.status, write.connectionId, write.conditions))
       );
     });
 
