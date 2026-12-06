@@ -14,6 +14,7 @@ import type { OrderLifecyclePhaseValue } from '../lib/order-lifecycle-phase.type
 import type { HoldReason, ProvisioningResume } from '../lib/order-hold.types';
 import type { PaymentMethod } from './order-snapshot.schema';
 import type { OrderEditsView } from './order-edit.types';
+import type { SalesDocumentRoutingTrace } from '../../sales-documents';
 
 // Re-exported so a consumer of the orders transport types can name a hold's
 // reason and the release outcome without also reaching into `lib/`.
@@ -382,6 +383,11 @@ export interface SalesDocumentView {
    * so a payload from an older API reads as "nothing to flag".
    */
   readonly afterIssueAttention?: SalesDocumentAfterIssueAttention | null;
+  /**
+   * How routing reached `documentKind` (#4437 S4): which tier answered and every rule's condition
+   * results. Optional so a payload from an API without it reads as "no trace to show".
+   */
+  readonly trace?: SalesDocumentRoutingTrace | null;
 }
 
 /** Mirror of the backend's `SalesDocumentAfterIssueAttentionValues` (DEF-26). */

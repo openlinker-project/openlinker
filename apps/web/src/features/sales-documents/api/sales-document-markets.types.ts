@@ -55,6 +55,11 @@ export interface SalesDocumentMarketRow {
   receiptDefaultConnectionId: string | null;
   acknowledgedNoDocumentAt: string | null;
   outcome: SalesDocumentMarketOutcome;
+  /**
+   * Orders of the last 30 days still waiting for a document (#4437 S4). Optional: absent on an API
+   * without it, and the screens then show no count rather than a zero.
+   */
+  waitingCount?: number;
 }
 
 export interface SalesDocumentMarketsResponse {

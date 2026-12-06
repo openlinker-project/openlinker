@@ -3,6 +3,10 @@
  *
  * @module apps/web/src/features/sales-documents/api
  */
+import type {
+  PreviewSalesDocumentRuleInput,
+  SalesDocumentOrderCheckParams,
+} from './sales-document-channel.types';
 import type { CheckSalesDocumentRuleOverlapInput } from './sales-document-rules.types';
 
 export const salesDocumentRulesQueryKeys = {
@@ -26,4 +30,10 @@ export const salesDocumentRulesQueryKeys = {
    */
   overlapCheck: (draft: CheckSalesDocumentRuleOverlapInput) =>
     ['sales-document-rules', 'overlap-check', draft] as const,
+  /** #4437 S3 - keyed on the draft object for the same reason as `overlapCheck`. */
+  rulePreview: (draft: PreviewSalesDocumentRuleInput) =>
+    ['sales-document-rules', 'rule-preview', draft] as const,
+  /** #4437 S4 - under `all` so a rule save also refreshes the order check. */
+  orderCheck: (params: SalesDocumentOrderCheckParams) =>
+    ['sales-document-rules', 'order-check', params] as const,
 };

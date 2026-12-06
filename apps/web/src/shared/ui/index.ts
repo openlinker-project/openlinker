@@ -182,9 +182,11 @@ export type {
 } from './icon-with-popover-tooltip';
 export { WarningPopoverTooltip } from './warning-popover-tooltip';
 export type { WarningPopoverTooltipProps } from './warning-popover-tooltip';
+export { ActionIcon } from './action-icon';
+export type { ActionIconProps, ActionIconTone } from './action-icon';
 export { PopoverCard } from './popover-card';
 export type { PopoverCardProps, PopoverCardTone } from './popover-card';
-export { WarningIcon, InfoIcon, ChevronRightIcon, MoreIcon, LabelTagIcon, NoteIcon, PrinterIcon, TruckIcon, EditIcon } from './icons';
+export { WarningIcon, InfoIcon, TestRunIcon, TrashIcon, EnableIcon, RestOfWorldIcon, ChevronRightIcon, MoreIcon, LabelTagIcon, NoteIcon, PrinterIcon, TruckIcon, EditIcon } from './icons';
 export type { IconProps } from './icons';
 export { OptionList } from './option-list';
 export type { OptionListItem, OptionListProps } from './option-list';

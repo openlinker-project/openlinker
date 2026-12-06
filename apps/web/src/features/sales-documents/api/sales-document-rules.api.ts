@@ -4,6 +4,14 @@
  * @module apps/web/src/features/sales-documents/api
  */
 import { ApiError } from '../../../shared/api/api-error';
+import type {
+  PreviewSalesDocumentRuleInput,
+  SalesDocumentChannelRule,
+  SalesDocumentOrderCheckPage,
+  SalesDocumentOrderCheckParams,
+  SalesDocumentRulePreview,
+  UpdateSalesDocumentRuleInput,
+} from './sales-document-channel.types';
 import type { SalesDocumentMarketsResponse } from './sales-document-markets.types';
 import type {
   AdoptSalesDocumentTemplateInput,
@@ -58,6 +66,26 @@ export interface SalesDocumentRulesApi {
    * resolved through the same evaluator every real order resolves through.
    */
   listMarkets: () => Promise<SalesDocumentMarketsResponse>;
+  /** PATCH /sales-documents/rules/:id (#4437 S3). */
+  updateRule: (id: string, input: UpdateSalesDocumentRuleInput) => Promise<SalesDocumentChannelRule>;
+  /** POST /sales-documents/rules/:id/enable (#4437 S3); 409 with `collidingRuleIds` on a clash. */
+  enableRule: (id: string) => Promise<SalesDocumentChannelRule>;
+  /** POST /sales-documents/rules/:id/disable (#4437 S3); the rule becomes a draft. */
+  disableRule: (id: string) => Promise<SalesDocumentChannelRule>;
+  /** POST /sales-documents/rules/preview (#4437 S3) - a READ: persists nothing. */
+  previewRule: (input: PreviewSalesDocumentRuleInput) => Promise<SalesDocumentRulePreview>;
+  /** GET /sales-documents/order-check (#4437 S4). */
+  orderCheck: (params: SalesDocumentOrderCheckParams) => Promise<SalesDocumentOrderCheckPage>;
+}
+
+function toOrderCheckQuery(params: SalesDocumentOrderCheckParams): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === '' || value === false) continue;
+    search.set(key, String(value));
+  }
+  const query = search.toString();
+  return query ? `?${query}` : '';
 }
 
 interface ApiRequest {
@@ -144,6 +172,31 @@ export function createSalesDocumentRulesApi(request: ApiRequest): SalesDocumentR
     },
     listMarkets(): Promise<SalesDocumentMarketsResponse> {
       return request<SalesDocumentMarketsResponse>('/sales-documents/markets');
+    },
+    updateRule(id, input): Promise<SalesDocumentChannelRule> {
+      return request<SalesDocumentChannelRule>(`/sales-documents/rules/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      });
+    },
+    enableRule(id): Promise<SalesDocumentChannelRule> {
+      return request<SalesDocumentChannelRule>(`/sales-documents/rules/${encodeURIComponent(id)}/enable`, {
+        method: 'POST',
+      });
+    },
+    disableRule(id): Promise<SalesDocumentChannelRule> {
+      return request<SalesDocumentChannelRule>(`/sales-documents/rules/${encodeURIComponent(id)}/disable`, {
+        method: 'POST',
+      });
+    },
+    previewRule(input): Promise<SalesDocumentRulePreview> {
+      return request<SalesDocumentRulePreview>('/sales-documents/rules/preview', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      });
+    },
+    orderCheck(params): Promise<SalesDocumentOrderCheckPage> {
+      return request<SalesDocumentOrderCheckPage>(`/sales-documents/order-check${toOrderCheckQuery(params)}`);
     },
   };
 }
