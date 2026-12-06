@@ -58,6 +58,7 @@ import { releaseCenterSettingsRoute } from './release-center-settings.route';
 import { loginPageSettingsRoute } from './login-page-settings.route';
 import { salesDocumentsRoute } from './sales-documents.route';
 import { salesDocumentBatchRoute } from './sales-document-batch.route';
+import { salesDocumentsChannelRoutes } from './sales-documents-channel.route';
 import { sourcingRulesRoute } from './sourcing-rules.route';
 import { omsOnboardingRoute } from './oms-onboarding.route';
 import { packingRulesRoute } from './packing-rules.route';
@@ -117,6 +118,7 @@ export function buildCoreChildren(omsRoutingUiEnabled: boolean): RouteObject[] {
     loginPageSettingsRoute,
     salesDocumentsRoute,
     salesDocumentBatchRoute,
+    ...salesDocumentsChannelRoutes,
     ...(omsRoutingUiEnabled ? [sourcingRulesRoute] : []),
     omsOnboardingRoute,
     packingRulesRoute,
