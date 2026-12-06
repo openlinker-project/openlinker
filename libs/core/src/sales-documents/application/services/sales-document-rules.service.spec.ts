@@ -368,7 +368,7 @@ describe('SalesDocumentRulesService (#2170, #2186)', () => {
       ruleRepo.findByCountry.mockResolvedValue([]);
       countryDefaultRepo.findByCountry.mockResolvedValue([]);
 
-      const decision = await service.dryRunRule(candidate(), sampleOrder());
+      const { decision } = await service.dryRunRule(candidate(), sampleOrder());
 
       expect(decision).toEqual({
         kind: 'route',
@@ -384,7 +384,7 @@ describe('SalesDocumentRulesService (#2170, #2186)', () => {
 
       // Candidate is scoped to PL, sample order delivers to DE — once saved
       // this candidate would never be considered for a DE order either.
-      const decision = await service.dryRunRule(candidate({ country: 'PL' }), sampleOrder({ country: 'DE' }));
+      const { decision } = await service.dryRunRule(candidate({ country: 'PL' }), sampleOrder({ country: 'DE' }));
 
       expect(decision).toEqual({ kind: 'unresolved', reason: 'no-configuration-for-country' });
     });
@@ -393,7 +393,7 @@ describe('SalesDocumentRulesService (#2170, #2186)', () => {
       ruleRepo.findByCountry.mockResolvedValue([]);
       countryDefaultRepo.findByCountry.mockResolvedValue([]);
 
-      const decision = await service.dryRunRule(
+      const { decision } = await service.dryRunRule(
         candidate({ country: '*', conditions: [{ field: 'buyerHasTaxId', op: 'eq', value: true }] }),
         sampleOrder({ country: 'DE', buyerHasTaxId: true }),
       );
@@ -414,7 +414,7 @@ describe('SalesDocumentRulesService (#2170, #2186)', () => {
 
       // A candidate that could never match this sample order (wrong tax-id
       // assertion) leaves the already-saved PL rule free to win on its own.
-      const decision = await service.dryRunRule(
+      const { decision } = await service.dryRunRule(
         candidate({ conditions: [{ field: 'orderCountry', op: 'eq', value: 'DE' }] }),
         sampleOrder({ buyerHasTaxId: false }),
       );

@@ -25,7 +25,7 @@
  *          facts. Any decision OTHER than `unresolved`/
  *          `'no-configuration-for-country'` is used AS-IS (including a
  *          `route`, an `aggregate`, or a different `unresolved` reason such as
- *          `'threshold-currency-mismatch'` — surfaced via the SAME
+ *          `'net-priced-order'` — surfaced via the SAME
  *          `SalesDocumentBlockOutcome` reporting seam below, never silently
  *          dropped).
  *       c. Only when the engine reports `'no-configuration-for-country'` (the
@@ -656,7 +656,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
    *     (`ISalesDocumentRulesService.resolveRouting`, #2170). ANY decision
    *     other than `unresolved`/`'no-configuration-for-country'` is returned
    *     AS-IS — a `route`, an `aggregate`, or a different `unresolved` reason
-   *     (e.g. `'threshold-currency-mismatch'`) all flow into the SAME
+   *     (e.g. `'net-priced-order'`) all flow into the SAME
    *     dispatch switch in `onOrderTransition`, which is what makes the
    *     "surface it, never silently fall back" rule automatic rather than a
    *     second thing to remember.

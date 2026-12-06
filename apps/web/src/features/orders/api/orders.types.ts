@@ -280,10 +280,19 @@ export interface SalesDocumentOtherRecord {
  * by `scripts/check-sales-document-condition-field-mirror.mjs`.
  */
 export interface SalesDocumentMatchedRuleCondition {
-  readonly field: 'buyerHasTaxId' | 'orderCountry' | 'orderTotalGross';
-  readonly op: 'eq' | 'gte' | 'lt';
+  readonly field:
+    | 'buyerHasTaxId'
+    | 'orderCountry'
+    | 'orderTotalGross'
+    | 'sourceConnection'
+    | 'paymentMethod'
+    | 'buyerWantsInvoice'
+    | 'orderCurrency';
+  readonly op: 'eq' | 'gte' | 'lt' | 'in' | 'notIn';
   readonly boolValue?: boolean;
   readonly stringValue?: string;
+  /** The set on a `sourceConnection` / `paymentMethod` condition (#4437). */
+  readonly values?: readonly string[];
   /**
    * Decimal string (`'450.00'`) on an `orderTotalGross` condition (#3189).
    * Never a number: it round-trips through jsonb and is shown back verbatim.

@@ -17,6 +17,7 @@ import type { SalesDocumentOrderFacts } from '../../domain/types/sales-document-
 import type { SalesDocumentCountrySummary } from '../../domain/types/sales-document-country-summary.types';
 import type { SalesDocumentRuleOverlapVerdict } from '../../domain/domain-services/detect-sales-document-rule-overlap';
 import type { SalesDocumentDryRunCandidate } from '../../domain/types/sales-document-dry-run.types';
+import type { SalesDocumentRoutingTrace } from '../../domain/types/sales-document-routing-trace.types';
 
 export interface ISalesDocumentRulesService {
   listRules(country: string): Promise<SalesDocumentRule[]>;
@@ -143,10 +144,12 @@ export interface ISalesDocumentRulesService {
    * `SALES_DOCUMENT_DRY_RUN_CANDIDATE_RULE_ID` so a caller can tell "the
    * candidate itself matched" apart from "an already-saved rule matched".
    * `now` defaults to the system clock — pass it explicitly in tests.
+   *
+   * Returns the full trace (#4437); the decision is `trace.decision`.
    */
   dryRunRule(
     candidate: SalesDocumentDryRunCandidate,
     sampleOrder: SalesDocumentOrderFacts,
     now?: Date,
-  ): Promise<SalesDocumentDecision>;
+  ): Promise<SalesDocumentRoutingTrace>;
 }

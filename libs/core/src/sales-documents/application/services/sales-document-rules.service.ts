@@ -53,7 +53,11 @@ import {
   SALES_DOCUMENT_DRY_RUN_CANDIDATE_RULE_ID,
   type SalesDocumentDryRunCandidate,
 } from '../../domain/types/sales-document-dry-run.types';
-import { evaluateSalesDocumentRules } from '../../domain/domain-services/evaluate-sales-document-rules';
+import {
+  evaluateSalesDocumentRules,
+  traceSalesDocumentRules,
+} from '../../domain/domain-services/evaluate-sales-document-rules';
+import type { SalesDocumentRoutingTrace } from '../../domain/types/sales-document-routing-trace.types';
 import {
   detectSalesDocumentRuleOverlap,
   salesDocumentRuleWindowsOverlap,
@@ -345,7 +349,7 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
     rawCandidate: SalesDocumentDryRunCandidate,
     rawSampleOrder: SalesDocumentOrderFacts,
     now: Date = new Date(),
-  ): Promise<SalesDocumentDecision> {
+  ): Promise<SalesDocumentRoutingTrace> {
     // Same defense-in-depth guard `createRule` runs, on the same raw
     // (pre-normalisation) conditions, for the same reason: a condition this
     // build cannot narrow through `isSalesDocumentCondition` must be refused
@@ -392,7 +396,7 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
         ? [...restOfWorldRules, candidateRule]
         : restOfWorldRules;
 
-    return evaluateSalesDocumentRules({
+    return traceSalesDocumentRules({
       order,
       countryRules: candidateCountryRules,
       countryDefaults,

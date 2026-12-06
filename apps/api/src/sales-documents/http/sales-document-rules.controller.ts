@@ -39,6 +39,7 @@ import {
   SalesDocumentRuleConflictException,
   SalesDocumentRuleNotFoundException,
   SalesDocumentThresholdNotFoundException,
+  toSalesDocumentSourceConnectionId,
 } from '@openlinker/core/sales-documents';
 import { CreateSalesDocumentRuleDto } from './dto/create-sales-document-rule.dto';
 import {
@@ -147,7 +148,7 @@ export class SalesDocumentRulesController {
   @ApiResponse({ status: 400, description: 'A condition in the candidate is malformed' })
   async dryRunRule(@Body() dto: DryRunSalesDocumentRuleDto): Promise<SalesDocumentDryRunResultDto> {
     try {
-      const decision = await this.service.dryRunRule(
+      const trace = await this.service.dryRunRule(
         {
           country: dto.country,
           conditions: dto.conditions.map((c) => SalesDocumentConditionDto.toDomain(c)),
@@ -160,9 +161,12 @@ export class SalesDocumentRulesController {
           currency: dto.sampleOrder.currency,
           taxTreatment: dto.sampleOrder.taxTreatment,
           buyerHasTaxId: dto.sampleOrder.buyerHasTaxId,
+          sourceConnectionId: toSalesDocumentSourceConnectionId(dto.sampleOrder.sourceConnectionId),
+          paymentMethod: dto.sampleOrder.paymentMethod,
+          buyerWantsInvoice: dto.sampleOrder.buyerWantsInvoice,
         },
       );
-      return SalesDocumentDryRunResultDto.fromDecision(decision);
+      return SalesDocumentDryRunResultDto.fromTrace(trace);
     } catch (error) {
       throw this.toHttpException(error);
     }

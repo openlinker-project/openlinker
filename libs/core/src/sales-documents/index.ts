@@ -51,6 +51,7 @@ export * from './domain/types/sales-document-condition.types';
 export * from './domain/types/sales-document-order-facts.types';
 export * from './domain/types/sales-document-rule-write.types';
 export * from './domain/types/sales-document-dry-run.types';
+export * from './domain/types/sales-document-routing-trace.types';
 export * from './domain/types/sales-document-country-summary.types';
 export * from './domain/types/sales-document-market-discovery.types';
 export * from './domain/types/sales-document-view.types';

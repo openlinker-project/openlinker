@@ -20,8 +20,78 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
   SALES_DOCUMENT_DRY_RUN_CANDIDATE_RULE_ID,
+  SalesDocumentConditionFieldValues,
+  SalesDocumentConditionNoteValues,
+  SalesDocumentConditionResultValues,
+  SalesDocumentTraceScopeValues,
+  SalesDocumentTraceTierValues,
+  type SalesDocumentConditionField,
+  type SalesDocumentConditionNote,
+  type SalesDocumentConditionResult,
   type SalesDocumentDecision,
+  type SalesDocumentRoutingTrace,
+  type SalesDocumentTraceScope,
+  type SalesDocumentTraceTier,
 } from '@openlinker/core/sales-documents';
+
+/** One condition read against the sample order (#4437). */
+export class SalesDocumentConditionTraceDto {
+  @ApiProperty()
+  index!: number;
+
+  @ApiProperty({ enum: SalesDocumentConditionFieldValues })
+  field!: SalesDocumentConditionField;
+
+  @ApiProperty({ enum: SalesDocumentConditionResultValues, description: '`unknown` = the order does not carry the fact; never matches.' })
+  result!: SalesDocumentConditionResult;
+
+  @ApiProperty({ required: false, enum: SalesDocumentConditionNoteValues })
+  note?: SalesDocumentConditionNote;
+}
+
+/** One consulted rule, condition by condition (#4437). */
+export class SalesDocumentRuleTraceDto {
+  @ApiProperty()
+  ruleId!: string;
+
+  @ApiProperty({ enum: SalesDocumentTraceScopeValues })
+  scope!: SalesDocumentTraceScope;
+
+  @ApiProperty()
+  inForce!: boolean;
+
+  @ApiProperty()
+  matched!: boolean;
+
+  @ApiProperty({ type: [SalesDocumentConditionTraceDto] })
+  conditions!: SalesDocumentConditionTraceDto[];
+}
+
+/** Why the sample order got its answer (#4437). */
+export class SalesDocumentRoutingTraceDto {
+  @ApiProperty({ enum: SalesDocumentTraceTierValues })
+  tier!: SalesDocumentTraceTier;
+
+  @ApiProperty({ description: '`Rest of world` was not consulted because the country carries settings.' })
+  restOfWorldSkipped!: boolean;
+
+  @ApiProperty({ type: [SalesDocumentRuleTraceDto] })
+  rules!: SalesDocumentRuleTraceDto[];
+
+  static fromDomain(trace: SalesDocumentRoutingTrace): SalesDocumentRoutingTraceDto {
+    const dto = new SalesDocumentRoutingTraceDto();
+    dto.tier = trace.tier;
+    dto.restOfWorldSkipped = trace.restOfWorldSkipped;
+    dto.rules = trace.rules.map((rule) => ({
+      ruleId: rule.ruleId,
+      scope: rule.scope,
+      inForce: rule.inForce,
+      matched: rule.matched,
+      conditions: rule.conditions.map((condition) => ({ ...condition })),
+    }));
+    return dto;
+  }
+}
 
 const SALES_DOCUMENT_DRY_RUN_DECIDED_BY_VALUES = ['candidate', 'saved-rule', 'country-default'] as const;
 export type SalesDocumentDryRunDecidedBy = (typeof SALES_DOCUMENT_DRY_RUN_DECIDED_BY_VALUES)[number];
@@ -48,6 +118,15 @@ export class SalesDocumentDryRunResultDto {
       'matched and the tier-2 country default decided - never implied to be a saved rule.',
   })
   decidedBy?: SalesDocumentDryRunDecidedBy;
+
+  @ApiProperty({ required: false, type: SalesDocumentRoutingTraceDto, description: 'Present when built from a trace (#4437).' })
+  trace?: SalesDocumentRoutingTraceDto;
+
+  static fromTrace(trace: SalesDocumentRoutingTrace): SalesDocumentDryRunResultDto {
+    const dto = SalesDocumentDryRunResultDto.fromDecision(trace.decision);
+    dto.trace = SalesDocumentRoutingTraceDto.fromDomain(trace);
+    return dto;
+  }
 
   static fromDecision(decision: SalesDocumentDecision): SalesDocumentDryRunResultDto {
     const dto = new SalesDocumentDryRunResultDto();

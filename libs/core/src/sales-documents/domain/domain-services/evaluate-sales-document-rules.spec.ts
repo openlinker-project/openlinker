@@ -202,14 +202,29 @@ describe('evaluateSalesDocumentRules (#2170)', () => {
       conditions: [{ field: 'orderTotalGross', op: 'lt', amount: '450.00', currency: 'PLN' }],
     });
 
-    it('should resolve unresolved/threshold-currency-mismatch when the order currency differs from the threshold currency', () => {
+    // #4437: an amount in another currency is a plain non-match, so the order
+    // falls through instead of being held.
+    it('should fall to the country default when the order currency differs from the amount currency', () => {
       const input = baseInput({
         order: order({ currency: 'EUR' }),
+        countryRules: [amountRule],
+        countryDefaults: [{ documentKind: 'invoice', connectionId: 'conn-default' }],
+      });
+      expect(evaluateSalesDocumentRules(input)).toEqual({
+        kind: 'route',
+        documentKind: 'invoice',
+        connectionId: 'conn-default',
+      });
+    });
+
+    it('should not hold an EUR net-priced order on a PLN amount rule it could never match', () => {
+      const input = baseInput({
+        order: order({ currency: 'EUR', taxTreatment: 'exclusive' }),
         countryRules: [amountRule],
       });
       expect(evaluateSalesDocumentRules(input)).toEqual({
         kind: 'unresolved',
-        reason: 'threshold-currency-mismatch',
+        reason: 'no-matching-rule',
       });
     });
 
@@ -293,19 +308,38 @@ describe('evaluateSalesDocumentRules (#2170)', () => {
       });
     });
 
-    it('should still resolve the data problem when NOTHING in the scope matches cleanly', () => {
+    it('should still resolve the net-priced problem when NOTHING in the scope matches cleanly', () => {
       const brokenRule = rule({
         id: 'broken',
         conditions: [{ field: 'orderTotalGross', op: 'lt', amount: '450.00', currency: 'PLN' }],
       });
       const nonMatching = rule({ id: 'other', conditions: [{ field: 'buyerHasTaxId', op: 'eq', value: true }] });
       const input = baseInput({
-        order: order({ currency: 'EUR' }),
+        order: order({ taxTreatment: 'exclusive' }),
         countryRules: [nonMatching, brokenRule],
       });
       expect(evaluateSalesDocumentRules(input)).toEqual({
         kind: 'unresolved',
-        reason: 'threshold-currency-mismatch',
+        reason: 'net-priced-order',
+      });
+    });
+
+    it('should not hold a net-priced order on a rule another condition already rules out', () => {
+      const ruledOut = rule({
+        conditions: [
+          { field: 'buyerHasTaxId', op: 'eq', value: true },
+          { field: 'orderTotalGross', op: 'lt', amount: '450.00', currency: 'PLN' },
+        ],
+      });
+      const input = baseInput({
+        order: order({ taxTreatment: 'exclusive', buyerHasTaxId: false }),
+        countryRules: [ruledOut],
+        countryDefaults: [{ documentKind: 'fiscal-receipt', connectionId: 'conn-default' }],
+      });
+      expect(evaluateSalesDocumentRules(input)).toEqual({
+        kind: 'route',
+        documentKind: 'fiscal-receipt',
+        connectionId: 'conn-default',
       });
     });
   });

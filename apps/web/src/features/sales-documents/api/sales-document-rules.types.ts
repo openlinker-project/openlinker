@@ -22,6 +22,10 @@ export const SALES_DOCUMENT_CONDITION_FIELD_VALUES = [
   'buyerHasTaxId',
   'orderCountry',
   'orderTotalGross',
+  'sourceConnection',
+  'paymentMethod',
+  'buyerWantsInvoice',
+  'orderCurrency',
 ] as const;
 export type SalesDocumentConditionField = (typeof SALES_DOCUMENT_CONDITION_FIELD_VALUES)[number];
 
@@ -32,9 +36,11 @@ export type SalesDocumentThresholdComparisonOp =
 /** Mirrors the backend's `SalesDocumentConditionDto` wire shape. */
 export interface SalesDocumentConditionInput {
   field: SalesDocumentConditionField;
-  op: 'eq' | SalesDocumentThresholdComparisonOp;
+  op: 'eq' | SalesDocumentThresholdComparisonOp | 'in' | 'notIn';
   boolValue?: boolean;
   stringValue?: string;
+  /** The set on a `sourceConnection` / `paymentMethod` condition (#4437). */
+  values?: string[];
   /**
    * Decimal string (`'450.00'`) on an `orderTotalGross` condition (#3189).
    * Never a number: it round-trips through jsonb and is shown back verbatim.

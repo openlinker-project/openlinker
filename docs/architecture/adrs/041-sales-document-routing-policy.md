@@ -29,6 +29,8 @@ Defence in depth, if a value ever must cross: the allow/deny import shapes in `d
 **5. Rule shape, for when the engine arrives (deferred - see below).**
 
 > **Superseded in part (#3189).** The `thresholdRef` indirection described in the third paragraph below is retired: a threshold condition now carries an inline `amount` + `currency`, and the amount is compared while the currency is compared and never converted. Everything else in this decision stands. See *Amendment (#3189, 2026-09-11)* at the end of this document for what forced it and what was given up.
+>
+> **Amended (#4437).** Four condition fields are added and a currency mismatch on an amount no longer holds the order. See *Amendment (#4437, 2026-12-06)* at the end of this document.
 
 Rules are **operator-authored** (the #1841 `AttributeMappingRule` precedent), never OL-derived: matching on buyer type, country and threshold is the shape of a legal determination, which stays with the seller.
 
@@ -299,6 +301,25 @@ Decision 5 above specifies the threshold as a **`thresholdRef`** — "a named am
 **On this ADR's status.** The amendment is settled, not provisional: decision 5's rule engine is shipped (#2170/#2173), so the `thresholdRef` it retires is a live model this change edits rather than a proposal it revises. It does **not** move the parent's status — ADR-041 stays `Proposed` because decision 1's router and decision 8's aggregation mechanics are still unbuilt, which is what that status is about; a settled amendment to one decision does not make the rest of the document accepted.
 
 **Unchanged by this amendment:** the gross-amount evaluation and the `exclusive`-resolves-`unresolved` rule, the currency-mismatch rule, and decision 6's treatment of two matches as a conflict rather than a tie-break.
+
+## Amendment (#4437, 2026-12-06): four new condition fields, three-state evaluation, and a currency mismatch that falls through
+
+**New fields.** The closed vocabulary of decision 5 grows by four, still AND-only and still neutral:
+
+- `sourceConnection` with `in` / `notIn` over a set of connection ids - the channel the order arrived from;
+- `paymentMethod` with `in` over `online` / `bank_transfer` / `cash_on_delivery` (never `unknown`);
+- `buyerWantsInvoice` with `eq` - whether the buyer asked for an invoice at checkout, reported only by a source that states it explicitly;
+- `orderCurrency` with `eq`.
+
+A set is sorted and de-duplicated before it is hashed, so two authorings of one set share one `conditionsHash`; the pre-#4437 fields hash byte-identically (a golden test pins it).
+
+**Three-state evaluation.** Every condition reads `yes`, `no` or `unknown`, and a rule matches only when all read `yes`. An absent fact is `unknown` and never matches - including `sourceConnection notIn`: "any channel but X" is a claim about a channel, and an order with no real source (manual, system-created) is not evidence for it. This is the rule `buyerHasTaxId` already followed, stated for every field.
+
+**A currency mismatch falls through.** An amount condition priced in another currency now reads `no`, so the order falls to the next rule or the default, instead of being held as `threshold-currency-mismatch`. The amount is still compared and never converted; what changes is that a rule which can never match an order is no longer a reason to stop it. The reason value stays in the vocabulary so historic rows keep rendering. A net-priced total still reads `unknown`, and it still holds the order when a rule would otherwise have matched - but a rule another condition already ruled out no longer holds anything.
+
+**The trace.** `traceSalesDocumentRules` returns the decision together with the ladder tier that produced it, whether `Rest of world` was skipped, and every consulted rule's condition-by-condition reading. `evaluateSalesDocumentRules` is `trace(...).decision`, so an explanation cannot disagree with the answer it explains.
+
+**Overlap.** The save-time detector (#3190) reduces the new fields as sets: `in` against `in` is disjoint when the intersection is empty, `in` against `notIn` when nothing is left after the subtraction, and `notIn` against `notIn` always overlaps, because the set of connections is open. `orderCurrency` and an amount's currency both pin the order currency, so a mismatch between them is the existing `currency` reason. New disjoint reasons: `source-connection`, `payment-method`, `buyer-wants-invoice`.
 
 
 ## References

@@ -28,6 +28,7 @@
  */
 import type {
   SalesDocumentCondition,
+  SalesDocumentPaymentMethod,
   SalesDocumentThresholdComparisonOp,
 } from './sales-document-condition.types';
 
@@ -67,6 +68,41 @@ export interface SalesDocumentOrderFacts {
    * contract — never defaulted to `false`.
    */
   readonly buyerHasTaxId: boolean | undefined;
+  /**
+   * The connection the order arrived from (#4437). Absent or `null` means
+   * unknown - a manual or system-created order has no real source - and an
+   * unknown source never satisfies a `sourceConnection` condition, not even
+   * `notIn`. Build it with {@link toSalesDocumentSourceConnectionId}.
+   */
+  readonly sourceConnectionId?: string | null;
+  /** How the buyer pays (#4437). Absent means unknown; the orders context's `'unknown'` maps to absent. */
+  readonly paymentMethod?: SalesDocumentPaymentMethod;
+  /**
+   * Whether the buyer asked for an invoice at checkout (#4437). Three states
+   * like `buyerHasTaxId`: absent = the source did not say, never `false`.
+   */
+  readonly buyerWantsInvoice?: boolean;
+  /** When the buyer placed the order (#4437); absent when the source did not report it. */
+  readonly placedAt?: Date;
+}
+
+/**
+ * The all-zero placeholder a system-created job or order carries instead of a
+ * real connection id. Held to the other copies by
+ * `scripts/check-system-connection-id-mirror.mjs`.
+ */
+const SYSTEM_CONNECTION_ID = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * The `sourceConnectionId` fact for an order: the id itself, or `null` when
+ * the order has no real source (absent, blank, or the system placeholder).
+ * One rule for both facts builders, so a channel condition cannot match a
+ * system order through one of them and not the other.
+ */
+export function toSalesDocumentSourceConnectionId(id: string | null | undefined): string | null {
+  if (id === null || id === undefined) return null;
+  const trimmed = id.trim();
+  return trimmed.length === 0 || trimmed === SYSTEM_CONNECTION_ID ? null : trimmed;
 }
 
 /** One rule, reduced to what the evaluator needs (mirrors `SalesDocumentRoutingCandidate`'s reduction style). */

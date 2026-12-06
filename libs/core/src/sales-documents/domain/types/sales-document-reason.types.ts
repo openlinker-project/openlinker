@@ -67,6 +67,10 @@ export const SalesDocumentUnresolvedReasonValues = [
    * Never silently converted — the existing FX stamp (ADR-040) is
    * analytics-only and explicitly forbidden as a fiscal-document rate source,
    * so a currency mismatch here is exactly as terminal as `net-priced-order`.
+   *
+   * NO LONGER PRODUCED since #4437: a mismatch now reads as a plain non-match
+   * and the order falls through to the next rule or the default. Kept so rows
+   * persisted before that change still render.
    */
   'threshold-currency-mismatch',
   /**
