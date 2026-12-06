@@ -2755,12 +2755,15 @@
     "total": "Razem"
   },
   "packedControl": {
+    "changeWhere": "Zmień, gdzie pakujesz",
     "clearing": "Usuwanie…",
     "markPacked": "Oznacz jako spakowane",
     "marking": "Oznaczanie…",
     "notPacked": "Jeszcze niespakowane.",
     "packedAt": "Spakowano <time></time>",
     "packedAtBy": "Spakowano <time></time>, <user></user>",
+    "packedInShop": "To zamówienie pakujesz w panelu {connection}.",
+    "packedInShopUnnamed": "To zamówienie pakujesz w panelu sklepu.",
     "title": "Pakowanie",
     "toasts": {
       "cleared": "Usunięto oznaczenie spakowania.",

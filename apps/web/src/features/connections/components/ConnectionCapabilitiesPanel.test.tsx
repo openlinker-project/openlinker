@@ -26,6 +26,31 @@ describe('ConnectionCapabilitiesPanel', () => {
     expect(screen.getByText(/1 of 2 enabled/)).toBeInTheDocument();
   });
 
+  it('says the catalogue comes from elsewhere when a shop that brings in orders has the catalogue role off (#4452)', () => {
+    const connection: Connection = {
+      ...sampleConnection,
+      name: 'My Shoper',
+      supportedCapabilities: ['ProductMaster', 'OrderSource'],
+      enabledCapabilities: ['OrderSource'],
+    };
+    renderWithProviders(<ConnectionCapabilitiesPanel connection={connection} />);
+
+    expect(screen.getByTestId('capability-catalogue-elsewhere')).toHaveTextContent(
+      'Off: products, prices and descriptions do not come from My Shoper.'
+    );
+  });
+
+  it('does not say the catalogue comes from elsewhere while the catalogue role is on (#4452)', () => {
+    const connection: Connection = {
+      ...sampleConnection,
+      supportedCapabilities: ['ProductMaster', 'OrderSource'],
+      enabledCapabilities: ['ProductMaster', 'OrderSource'],
+    };
+    renderWithProviders(<ConnectionCapabilitiesPanel connection={connection} />);
+
+    expect(screen.queryByTestId('capability-catalogue-elsewhere')).not.toBeInTheDocument();
+  });
+
   it('disables ProductPublisher while ProductMaster is on and explains why (#3985)', () => {
     const connection: Connection = {
       ...sampleConnection,
