@@ -192,13 +192,16 @@ function evaluateScope(
   }
   // A rule that would have matched but for a net-priced total holds the order
   // rather than letting it fall to the default: the default would be a guess
-  // about a figure this engine cannot read. A rule another condition already
-  // ruled out says nothing either way, so it does not hold anything.
+  // about a figure this engine cannot read. Every OTHER condition must be a
+  // plain `yes`: an `unknown` never matches, so that rule would not have
+  // matched with a gross total either and has no claim to hold the order.
   const netPricedHold = traces.some(
     (trace) =>
       trace.inForce &&
       trace.conditions.some((condition) => condition.note === 'net-priced') &&
-      trace.conditions.every((condition) => condition.result !== 'no'),
+      trace.conditions.every(
+        (condition) => condition.result === 'yes' || condition.note === 'net-priced',
+      ),
   );
   if (netPricedHold) {
     return { kind: 'net-priced' };

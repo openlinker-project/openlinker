@@ -342,6 +342,29 @@ describe('evaluateSalesDocumentRules (#2170)', () => {
         connectionId: 'conn-default',
       });
     });
+
+    // An `unknown` never matches, so a rule with one would not have matched a
+    // gross total either: it must not hold the order (review of #4487).
+    it('should not hold a net-priced order on a rule whose other condition is unknown', () => {
+      const b2cRule = rule({
+        conditions: [
+          { field: 'buyerHasTaxId', op: 'eq', value: false },
+          { field: 'orderTotalGross', op: 'lt', amount: '450.00', currency: 'PLN' },
+        ],
+      });
+      for (const taxTreatment of ['exclusive', undefined] as const) {
+        const input = baseInput({
+          order: order({ taxTreatment, buyerHasTaxId: undefined }),
+          countryRules: [b2cRule],
+          countryDefaults: [{ documentKind: 'invoice', connectionId: 'conn-default' }],
+        });
+        expect(evaluateSalesDocumentRules(input)).toEqual({
+          kind: 'route',
+          documentKind: 'invoice',
+          connectionId: 'conn-default',
+        });
+      }
+    });
   });
 
   // #2173 (ADR-041 decision 5's own blocked prerequisite): the `Order`
