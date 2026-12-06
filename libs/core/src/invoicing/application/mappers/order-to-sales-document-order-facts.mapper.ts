@@ -58,10 +58,13 @@ import {
 /**
  * Build the rule-engine's order-facts projection from `order`, or `null` when
  * the order carries no delivery-address country to route on.
+ *
+ * `sourceConnectionId` is required (pass `null` when there is no source) so a
+ * caller cannot forget it and silently disable every channel rule.
  */
 export function toSalesDocumentOrderFacts(
   order: Order,
-  sourceConnectionId?: string | null,
+  sourceConnectionId: string | null,
 ): SalesDocumentOrderFacts | null {
   const country = order.shippingAddress?.country;
   if (country === undefined || country.trim().length === 0) {

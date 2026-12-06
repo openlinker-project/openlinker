@@ -44,7 +44,7 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       },
     });
 
-    const facts = toSalesDocumentOrderFacts(order);
+    const facts = toSalesDocumentOrderFacts(order, null);
 
     expect(facts).toEqual({
       country: 'PL',
@@ -66,7 +66,7 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       },
     });
 
-    expect(toSalesDocumentOrderFacts(order)).toBeNull();
+    expect(toSalesDocumentOrderFacts(order, null)).toBeNull();
   });
 
   it('should return null when the shipping address country is a blank string', () => {
@@ -79,7 +79,7 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       },
     });
 
-    expect(toSalesDocumentOrderFacts(order)).toBeNull();
+    expect(toSalesDocumentOrderFacts(order, null)).toBeNull();
   });
 
   it('should leave buyerHasTaxId undefined when no address asserted a tax id, even for a company buyer (#2599)', () => {
@@ -93,7 +93,7 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       },
     });
 
-    const facts = toSalesDocumentOrderFacts(order);
+    const facts = toSalesDocumentOrderFacts(order, null);
 
     expect(facts?.buyerHasTaxId).toBeUndefined();
   });
@@ -115,7 +115,7 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       },
     });
 
-    expect(toSalesDocumentOrderFacts(order)?.buyerHasTaxId).toBe(true);
+    expect(toSalesDocumentOrderFacts(order, null)?.buyerHasTaxId).toBe(true);
   });
 
   it('should report buyerHasTaxId false only when the source asserted the buyer has none (#2599)', () => {
@@ -129,7 +129,7 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       },
     });
 
-    expect(toSalesDocumentOrderFacts(order)?.buyerHasTaxId).toBe(false);
+    expect(toSalesDocumentOrderFacts(order, null)?.buyerHasTaxId).toBe(false);
   });
 
   it('should carry taxTreatment verbatim, including absent (never re-derived)', () => {
@@ -150,7 +150,7 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       },
     });
 
-    const facts = toSalesDocumentOrderFacts(order);
+    const facts = toSalesDocumentOrderFacts(order, null);
 
     expect(facts?.taxTreatment).toBeUndefined();
     expect(facts?.currency).toBe('EUR');
@@ -178,7 +178,7 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       },
     });
 
-    const facts = toSalesDocumentOrderFacts(order);
+    const facts = toSalesDocumentOrderFacts(order, null);
 
     expect(facts?.taxTreatment).toBe('inclusive');
     expect(facts?.totalGross).toBe(99.99);
@@ -202,7 +202,7 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       },
     });
 
-    expect(toSalesDocumentOrderFacts(order)?.taxTreatment).toBe('exclusive');
+    expect(toSalesDocumentOrderFacts(order, null)?.taxTreatment).toBe('exclusive');
   });
 
   it('should honour totalTaxTreatment even when it disagrees downward from taxTreatment', () => {
@@ -230,7 +230,7 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       },
     });
 
-    expect(toSalesDocumentOrderFacts(order)?.taxTreatment).toBe('exclusive');
+    expect(toSalesDocumentOrderFacts(order, null)?.taxTreatment).toBe('exclusive');
   });
 
   describe('#4437 facts', () => {
@@ -263,10 +263,10 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
     });
 
     it('keeps a positive "does not want an invoice"', () => {
-      expect(toSalesDocumentOrderFacts(makeOrder({ shippingAddress, buyerWantsInvoice: false }))?.buyerWantsInvoice).toBe(false);
+      expect(toSalesDocumentOrderFacts(makeOrder({ shippingAddress, buyerWantsInvoice: false }), null)?.buyerWantsInvoice).toBe(false);
     });
 
-    it.each([undefined, null, '', '   ', '00000000-0000-0000-0000-000000000000'])(
+    it.each([null, '', '   ', '00000000-0000-0000-0000-000000000000'])(
       'reads source %p as unknown',
       (source) => {
         expect(toSalesDocumentOrderFacts(makeOrder({ shippingAddress }), source)?.sourceConnectionId).toBeNull();
