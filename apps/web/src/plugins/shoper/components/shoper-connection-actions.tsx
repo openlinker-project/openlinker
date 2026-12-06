@@ -40,20 +40,24 @@ export function ShoperConnectionActions({
     typeof connection.config === 'object' &&
     connection.config !== null &&
     (connection.config as Record<string, unknown>).webhooksConfigured === true;
-  // Mirrors the provisioner's own refusal: webhooks need a capability that
-  // consumes them. The backend refuses either way; this keeps the button honest.
-  // The backend refuses webhook setup without a saved callback URL, in English
-  // and with no way to the fix. Name the cause and link straight to the field.
   const callbackUrl = (connection.config as Record<string, unknown>).openlinkerCallbackBaseUrl;
   const savedCallback =
     typeof callbackUrl === 'string' && callbackUrl.trim() !== ''
       ? callbackUrl.trim().replace(/\/+$/, '')
       : null;
+  // A route, not prose: the same in every language.
+  const endpointLine = savedCallback
+    ? `POST ${savedCallback}/webhooks/shoper/${connection.id}`
+    : null;
+  // The backend refuses webhook setup without a saved callback URL, in English
+  // and with no way to the fix. Name the cause and link straight to the field.
   const goToCallbackField = {
     label: copy.toast.failed.goToField,
     onClick: () =>
       void navigate(`/connections/${connection.id}/edit`, { state: SHOPER_CALLBACK_FOCUS_STATE }),
   };
+  // Mirrors the provisioner's own refusal: webhooks need a capability that
+  // consumes them. The backend refuses either way; this keeps the button honest.
   const webhookCapabilityEnabled =
     connection.enabledCapabilities.includes('OrderSource') ||
     connection.enabledCapabilities.includes('ProductMaster');
@@ -101,7 +105,7 @@ export function ShoperConnectionActions({
         {/* Where the shop will call, or what is missing for it to (#4451). */}
         {savedCallback ? (
           <p className="shoper-actions__endpoint">
-            {copy.endpoint} <code>{`POST ${savedCallback}/webhooks/shoper/${connection.id}`}</code>
+            {copy.endpoint} <code>{endpointLine}</code>
           </p>
         ) : (
           <p className="shoper-actions__endpoint shoper-actions__endpoint--missing">
