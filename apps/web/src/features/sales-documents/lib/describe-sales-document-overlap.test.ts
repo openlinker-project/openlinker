@@ -54,6 +54,14 @@ describe('describeSalesDocumentOverlapClear', () => {
     expect(sentence).toContain('compared rather than converted');
   });
 
+  it.each([
+    ['source-connection', 'no sales channel satisfies both'],
+    ['payment-method', 'different payment methods'],
+    ['buyer-wants-invoice', 'asked for an invoice'],
+  ])('explains the %s reason', (reason, why) => {
+    expect(describeSalesDocumentOverlapClear(reason, rival, 'rule-1')).toContain(why);
+  });
+
   it('still names the rival for a reason this build does not recognise', () => {
     const sentence = describeSalesDocumentOverlapClear('something-new', rival, 'rule-1');
 

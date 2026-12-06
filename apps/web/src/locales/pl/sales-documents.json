@@ -630,10 +630,13 @@
     "clear": {
       "amountRange": "Ta reguła nie może pasować do tego samego zamówienia co {rule} - żadna suma zamówienia nie spełnia obu.",
       "buyerTaxId": "Ta reguła nie może pasować do tego samego zamówienia co {rule} - jedna wymaga klienta z NIP, a druga klienta bez NIP.",
+      "buyerWantsInvoice": "Ta reguła nie może pasować do tego samego zamówienia co {rule} - jedna wymaga kupującego, który poprosił o fakturę, a druga takiego, który nie poprosił.",
       "currency": "Ta reguła nie może pasować do tego samego zamówienia co {rule} - ich waluty się różnią, a kwota jest porównywana, nie przeliczana.",
       "effectiveWindow": "Ta reguła nie może pasować do tego samego zamówienia co {rule} - ich okresy obowiązywania nigdy się nie pokrywają.",
       "generic": "Ta reguła nie może pasować do tego samego zamówienia co {rule}.",
-      "orderCountry": "Ta reguła nie może pasować do tego samego zamówienia co {rule} - dotyczą różnych krajów dostawy."
+      "orderCountry": "Ta reguła nie może pasować do tego samego zamówienia co {rule} - dotyczą różnych krajów dostawy.",
+      "paymentMethod": "Ta reguła nie może pasować do tego samego zamówienia co {rule} - dotyczą różnych metod płatności.",
+      "sourceConnection": "Ta reguła nie może pasować do tego samego zamówienia co {rule} - żaden kanał sprzedaży nie spełnia obu."
     },
     "conflictRival": "{rule} może pasować do tego samego zamówienia co ta reguła.",
     "consequence": "Gdy pasują dwie reguły, zamówienie jest wstrzymywane, zamiast żeby jedna wygrała. Zawęź jedną z nich.",

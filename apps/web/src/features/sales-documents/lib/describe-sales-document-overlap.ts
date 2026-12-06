@@ -67,6 +67,9 @@ const DISJOINT_REASON_KEYS = {
   'buyer-tax-id': 'buyerTaxId',
   'order-country': 'orderCountry',
   'effective-window': 'effectiveWindow',
+  'source-connection': 'sourceConnection',
+  'payment-method': 'paymentMethod',
+  'buyer-wants-invoice': 'buyerWantsInvoice',
 } as const;
 
 /** The positive statement: this rule provably cannot collide with that one. */

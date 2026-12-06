@@ -590,10 +590,13 @@
     "clear": {
       "amountRange": "This rule cannot match the same order as {rule} - no order total satisfies both.",
       "buyerTaxId": "This rule cannot match the same order as {rule} - one wants a customer with a tax ID and the other a customer without one.",
+      "buyerWantsInvoice": "This rule cannot match the same order as {rule} - one wants a buyer who asked for an invoice and the other a buyer who did not.",
       "currency": "This rule cannot match the same order as {rule} - their currencies differ, and an amount is compared rather than converted.",
       "effectiveWindow": "This rule cannot match the same order as {rule} - their effective periods never coincide.",
       "generic": "This rule cannot match the same order as {rule}.",
-      "orderCountry": "This rule cannot match the same order as {rule} - they are scoped to different delivery countries."
+      "orderCountry": "This rule cannot match the same order as {rule} - they are scoped to different delivery countries.",
+      "paymentMethod": "This rule cannot match the same order as {rule} - they name different payment methods.",
+      "sourceConnection": "This rule cannot match the same order as {rule} - no sales channel satisfies both."
     },
     "conflictRival": "{rule} can match the same order as this one.",
     "consequence": "Two matching rules hold the order instead of one winning. Narrow one of them.",
