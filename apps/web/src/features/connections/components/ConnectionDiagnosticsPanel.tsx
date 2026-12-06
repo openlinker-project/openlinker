@@ -28,9 +28,11 @@ import { useConnectionDiagnosticsQuery } from '../hooks/use-connection-diagnosti
 import type { ConnectionDiagnosticsSource, RecentJobSummary } from '../api/connections.types';
 import { DataTable, type DataTableColumn } from '../../../shared/ui/data-table';
 import { Alert } from '../../../shared/ui/alert';
+import { MetricCard } from '../../../shared/ui/metric-card';
 import { LoadingState, ErrorState } from '../../../shared/ui/feedback-state';
 import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
 import { describeApiError } from '../../../shared/api/describe-api-error';
+import { jobTypeLabel } from '../../sync-jobs';
 
 interface ConnectionDiagnosticsPanelProps {
   connectionId: string;
@@ -49,6 +51,13 @@ function toJobStatusTone(status: string): StatusBadgeTone {
     default:
       return 'neutral';
   }
+}
+
+/** Each distinct message once, in first-seen order, with how often it occurred. */
+function groupErrors(errors: string[]): { message: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const error of errors) counts.set(error, (counts.get(error) ?? 0) + 1);
+  return [...counts].map(([message, count]) => ({ message, count }));
 }
 
 export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosticsPanelProps): ReactElement {
@@ -71,7 +80,8 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
       {
         id: 'jobType',
         header: copy.columns.jobType,
-        cell: (row) => <span className="mono-text">{row.jobType}</span>,
+        // The readable name, with the code kept as a tooltip for support tickets (#4451).
+        cell: (row) => <span title={row.jobType}>{jobTypeLabel(row.jobType)}</span>,
       },
       {
         id: 'status',
@@ -87,7 +97,13 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
       {
         id: 'updatedAt',
         header: copy.columns.updated,
-        cell: (row) => (row.updatedAt === null ? copy.never : format.dateTime(row.updatedAt)),
+        // Today's jobs need only the hour; the date is noise until it differs (#4451).
+        cell: (row) =>
+          row.updatedAt === null
+            ? copy.never
+            : new Date(row.updatedAt).toDateString() === new Date().toDateString()
+              ? format.time(row.updatedAt)
+              : format.dateTime(row.updatedAt),
       },
     ],
     [copy, format],
@@ -134,29 +150,44 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
             </Alert>
           ) : null}
 
-          <dl className="definition-list">
-            <div>
-              <dt>{copy.lastSucceeded}</dt>
-              <dd>
-                {formatActivityDate(diagnosticsQuery.data.lastSucceededAt, hasUnreadableSources)}
-              </dd>
-            </div>
-            <div>
-              <dt>{copy.lastFailed}</dt>
-              <dd>
-                {formatActivityDate(diagnosticsQuery.data.lastFailedAt, hasUnreadableSources)}
-              </dd>
-            </div>
-          </dl>
+          <div className="diagnostics-tiles">
+            <MetricCard
+              label={copy.lastSucceeded}
+              value={formatActivityDate(diagnosticsQuery.data.lastSucceededAt, hasUnreadableSources)}
+              tone={diagnosticsQuery.data.lastSucceededAt ? 'success' : 'neutral'}
+            />
+            <MetricCard
+              label={copy.lastFailed}
+              value={formatActivityDate(diagnosticsQuery.data.lastFailedAt, hasUnreadableSources)}
+              tone={diagnosticsQuery.data.lastFailedAt ? 'error' : 'neutral'}
+            />
+          </div>
 
           {diagnosticsQuery.data.recentErrors.length > 0 ? (
             <div className="diagnostics-errors">
-              <p className="eyebrow">{copy.recentErrors}</p>
+              <p className="diagnostics-errors__title">{copy.recentErrors}</p>
+              {/* The same failure usually repeats; show each message once with a
+                  count, and keep the full list one click away (#4451). */}
               <ul className="error-list">
-                {diagnosticsQuery.data.recentErrors.map((error, index) => (
-                  <li key={`${index}-${error.slice(0, 20)}`} className="mono-text">{error}</li>
+                {groupErrors(diagnosticsQuery.data.recentErrors).map(({ message, count }) => (
+                  <li key={message}>
+                    <span className="diagnostics-errors__message">{message}</span>
+                    {count > 1 ? (
+                      <span className="diagnostics-errors__count">
+                        {interpolate(copy.repeated, { count })}
+                      </span>
+                    ) : null}
+                  </li>
                 ))}
               </ul>
+              <details className="diagnostics-errors__raw">
+                <summary>{copy.showRaw}</summary>
+                <ul className="error-list">
+                  {diagnosticsQuery.data.recentErrors.map((error, index) => (
+                    <li key={`${index}-${error.slice(0, 20)}`} className="mono-text">{error}</li>
+                  ))}
+                </ul>
+              </details>
             </div>
           ) : null}
 

@@ -50,6 +50,33 @@ describe('ConnectionDiagnosticsPanel', () => {
     expect(screen.getByText('Never')).toBeInTheDocument(); // lastFailedAt is null
   });
 
+  it('shows a repeated error once with a count and keeps the full text behind a disclosure (#4451)', async () => {
+    const apiClient = createMockApiClient({
+      connections: {
+        getDiagnostics: vi.fn().mockResolvedValue({
+          ...diagnostics,
+          recentErrors: ['HTTP 401 Unauthorized', 'HTTP 401 Unauthorized', 'Timeout'],
+          recentJobs: [
+            {
+              id: 'job_1',
+              jobType: 'marketplace.orders.poll',
+              status: 'dead',
+              attempts: 3,
+              lastError: null,
+              createdAt: '2026-01-15T10:00:00.000Z',
+              updatedAt: '2026-01-15T10:00:00.000Z',
+            },
+          ],
+        }),
+      },
+    });
+    renderWithProviders(<ConnectionDiagnosticsPanel connectionId="conn_1" />, { apiClient });
+
+    expect(await screen.findByText('repeated 2 times')).toBeInTheDocument();
+    expect(screen.getByText('Show the full error text')).toBeInTheDocument();
+    expect(screen.getByTitle('marketplace.orders.poll')).not.toHaveTextContent('marketplace.orders.poll');
+  });
+
   // #3179 — a null timestamp means two different things, and only one of them
   // is a claim about the operator's data.
   describe('unreadable sources', () => {

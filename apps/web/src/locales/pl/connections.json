@@ -159,6 +159,7 @@
       "title": "Archiwizuj połączenie"
     },
     "archived": "To połączenie jest zarchiwizowane.",
+    "dangerTitle": "Wyłączenie i archiwizacja",
     "disable": {
       "action": "Wyłącz",
       "cancel": "Zostaw aktywne",
@@ -279,6 +280,7 @@
       "categoryMappings": "Mapowania kategorii",
       "edit": "Edytuj połączenie",
       "mappings": "Mapowania",
+      "more": "Więcej",
       "pricingSync": "Ceny i synchronizacja"
     },
     "archivedBanner": {
@@ -324,10 +326,12 @@
       "credentialsServer": "Ustawione na serwerze",
       "credentialsStored": "Zapisane w OpenLinker",
       "defaultAdapter": "adapter domyślny",
+      "details": "Dane połączenia",
       "eyebrow": "Podsumowanie połączenia",
       "lastUpdated": "Ostatnia zmiana",
       "name": "Nazwa",
-      "platform": "Platforma"
+      "platform": "Platforma",
+      "shop": "Adres sklepu"
     },
     "packingSettings": "Ustawienia pakowania",
     "pausedBanner": {
@@ -341,12 +345,38 @@
       "updateCredentials": "Zaktualizuj dane uwierzytelniające"
     },
     "reauthenticate": "Uwierzytelnij ponownie",
+    "summary": {
+      "catalog": {
+        "name": "Katalog",
+        "sub": "ostatnie uzgodnienie"
+      },
+      "jobs": {
+        "name": "Zadania",
+        "sub": "ostatnie udane zadanie"
+      },
+      "never": "Jeszcze nie",
+      "orders": {
+        "name": "Zamówienia",
+        "sub": "ostatni import"
+      },
+      "paused": "Wstrzymane",
+      "title": "Wymiana danych ze sklepem",
+      "webhooks": {
+        "action": "Włącz",
+        "name": "Webhooki",
+        "off": "Wyłączone",
+        "offSub": "zmiany docierają przy kolejnym odpytaniu",
+        "on": "Włączone",
+        "onSub": "zmiany docierają od razu"
+      }
+    },
     "tabs": {
       "actions": "Akcje",
       "config": "Konfiguracja",
       "gifts": "Gratisy na dokumentach",
       "health": "Kondycja",
-      "orders": "Synchronizacja",
+      "healthAttention": "Są nieudane zadania",
+      "orders": "Zamówienia",
       "overview": "Przegląd"
     }
   },
@@ -375,7 +405,9 @@
     "never": "Nigdy",
     "recentErrors": "Ostatnie błędy",
     "recentJobs": "Ostatnie zadania synchronizacji",
+    "repeated": "powtórzone {count} razy",
     "retry": "Ponów",
+    "showRaw": "Pokaż pełną treść błędów",
     "sourceLabels": {
       "fiscalRegistrations": "paragonów fiskalnych",
       "invoices": "faktur",
@@ -903,6 +935,15 @@
       "stockPricing": "Stany i ceny"
     },
     "someNeedAttention": "Niektóre pola wymagają uwagi. Zobacz listę na górze formularza.",
+    "unsaved": {
+      "none": "Brak niezapisanych zmian",
+      "some": {
+        "few": "{n} niezapisane zmiany",
+        "many": "{n} niezapisanych zmian",
+        "one": "{n} niezapisana zmiana",
+        "other": "{n} niezapisanej zmiany"
+      }
+    },
     "updatedDescription": "Ustawienia połączenia zostały zapisane.",
     "updatedTitle": "Połączenie zaktualizowane",
     "warningsTitle": "Zapisano, ale coś wymaga sprawdzenia"

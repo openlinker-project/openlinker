@@ -10,6 +10,8 @@
     "configuring": "Konfigurowanie...",
     "currentlyConfigured": "Obecnie skonfigurowane ✓",
     "description": "Rejestruje webhook w Shoper, aby nowe i zmienione zamówienia oraz produkty od razu trafiały do OpenLinker. Wymaga adresu URL zwrotnego OL oraz włączonej możliwości Źródło zamówień lub Główny katalog produktów; uruchom ponownie po włączeniu jednej z nich.",
+    "endpoint": "Shoper wyśle zdarzenia na",
+    "missingCallback": "Brakuje adresu URL zwrotnego OL, więc webhooków nie da się jeszcze skonfigurować.",
     "reconfigure": "Skonfiguruj ponownie",
     "title": "Skonfiguruj webhooki",
     "toast": {
@@ -18,6 +20,8 @@
         "title": "Webhooki skonfigurowane"
       },
       "failed": {
+        "goToField": "Przejdź do pola",
+        "missingCallback": "W połączeniu nie ma zapisanego adresu URL zwrotnego OL. Uzupełnij go w ustawieniach połączenia i zapisz zmiany.",
         "notAccepted": "Shoper nie przyjął rejestracji webhooka.",
         "title": "Nie udało się zarejestrować webhooka"
       }
@@ -34,6 +38,7 @@
     }
   },
   "shoperOrderDefaultsSection": {
+    "description": "Shoper wymaga tych wartości przy każdym zamówieniu, które OpenLinker tworzy w sklepie. Używamy ich, gdy zamówienie nie ma własnego mapowania.",
     "fields": {
       "shoperCancelledStatusId": {
         "description": "Status, który otrzymuje zamówienie, gdy OpenLinker anuluje je w sklepie. Brak ustawienia: pierwszy aktywny status typu anulowanie.",
@@ -60,22 +65,55 @@
         "label": "Domyślny status zamówienia"
       }
     },
-    "loadFailed": "Nie udało się wczytać listy z Shoper",
-    "loading": "Wczytywanie z Shoper…",
+    "groups": {
+      "newOrders": "Nowe zamówienia",
+      "shipping": "Wysyłka i zmiana statusu"
+    },
+    "lists": {
+      "failed": {
+        "body": "Pola pokazują zapisane wartości i nie da się ich zmienić, dopóki listy się nie wczytają.",
+        "title": "Nie udało się pobrać list ze sklepu Shoper"
+      },
+      "json": {
+        "body": "Popraw składnię w sekcji Zaawansowane. Do tego czasu nie wiemy, które wartości są zapisane.",
+        "title": "Pola są zablokowane przez błąd w konfiguracji JSON"
+      },
+      "loaded": "Listy metod i statusów pobraliśmy ze sklepu.",
+      "loading": "Pobieramy metody dostawy, płatności i statusy ze sklepu Shoper.",
+      "refresh": "Odśwież listy",
+      "retry": "Spróbuj ponownie"
+    },
+    "needsAttention": "Wymaga uwagi",
     "notReceivingOrders": {
       "body": "Domyślne ustawienia dostawy, płatności i statusu są potrzebne tylko wtedy, gdy ten sklep przyjmuje zamówienia. Włącz możliwość Obsługa zamówień, aby je ustawić.",
       "title": "Domyślne ustawienia zamówień"
     },
     "notSet": "Nie ustawiono",
-    "storedId": "Zapisane ID {id} (brak na liście sklepu)"
+    "storedId": "Zapisane ID {id} (brak na liście sklepu)",
+    "summary": "Ustawione {n} z {total}",
+    "title": "Domyślne ustawienia zamówień"
   },
   "shoperSetupRoute": {
     "crumb": "Połącz Shoper"
   },
   "shoperStructuredSection": {
     "callbackUrl": {
-      "description": "Publiczny adres URL OpenLinker, pod którym Shoper może się z nim połączyć. Shoper wywołuje go, gdy zmienia się zamówienie lub produkt. Wstępnie wypełniony adresem API używanym przez tę aplikację; musi być dostępny z internetu. Wymagany do akcji „Skonfiguruj webhooki”.",
-      "label": "Adres URL zwrotny OL"
+      "copyEndpoint": "Kopiuj adres webhooka",
+      "description": "Adres API OpenLinker dostępny z internetu, np. https://api.twoja-domena.pl. To nie jest adres, który widzisz w pasku przeglądarki. Bez niego nie skonfigurujesz webhooków.",
+      "endpoint": "Shoper wyśle zdarzenia na",
+      "endpointNone": "Uzupełnij adres, aby zobaczyć pełny adres webhooka.",
+      "fieldLabel": "Adres API OpenLinker",
+      "foldDescription": "Uzupełnia się sam podczas konfiguracji webhooków. Zmień go tylko wtedy, gdy Shoper ma wysyłać zdarzenia na inny adres API.",
+      "label": "Adres URL zwrotny OL",
+      "needsAttention": "Wymaga uwagi",
+      "notes": {
+        "app": "To adres aplikacji w przeglądarce. Shoper musi wysyłać zdarzenia do API, np. {api}.",
+        "empty": "Pusty adres usunie klucz z konfiguracji, a konfiguracja webhooków przestanie działać.",
+        "saved": "Zapisany w połączeniu.",
+        "seeded": "Domyślny adres API tej aplikacji. Zapiszemy go razem z formularzem.",
+        "unsaved": "Niezapisana zmiana. Zapisz formularz, aby ją zachować."
+      },
+      "unsaved": "niezapisany"
     },
     "noWebhookCapability": {
       "body": "Webhooki dostarczają zamówienia, gdy w tym połączeniu włączono Źródło zamówień, a zmiany produktów, gdy włączono Główny katalog produktów. Najpierw włącz jedną z tych możliwości, a potem skonfiguruj webhooki.",

@@ -272,24 +272,6 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
           </div>
         ) : null}
 
-        {write.visible && !isDisabled ? (
-          <div className="action-list__item">
-            <div>
-              <strong>{copy.disable.title}</strong>
-              <p className="muted-text">{copy.disable.help}</p>
-            </div>
-            <ReadOnlyLock active={write.demoReadOnly} message={demoReadOnlyActionMessage()}>
-              <Button
-                tone="danger"
-                onClick={() => setIsDisableDialogOpen(true)}
-                disabled={disableConnection.isPending || write.demoReadOnly}
-              >
-                {disableConnection.isPending ? copy.disable.disabling : copy.disable.action}
-              </Button>
-            </ReadOnlyLock>
-          </div>
-        ) : null}
-
         {write.visible && isDisabled && !hasMissingCredentials(connection) ? (
           <div className="action-list__item">
             <div>
@@ -301,26 +283,53 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
             <EnableConnectionButton connection={connection} />
           </div>
         ) : null}
-
-        {write.visible && isDisabled && !canArchive(connection) ? (
-          <div className="action-list__item">
-            <div>
-              <strong>{copy.archive.title}</strong>
-              <p className="muted-text">{copy.archive.notArchivable}</p>
-            </div>
-          </div>
-        ) : null}
-
-        {write.visible && canArchive(connection) ? (
-          <div className="action-list__item">
-            <div>
-              <strong>{copy.archive.title}</strong>
-              <p className="muted-text">{copy.archive.help}</p>
-            </div>
-            <ArchiveConnectionButton connection={connection} />
-          </div>
-        ) : null}
       </div>
+
+      {/* Destructive actions sit apart, so nothing irreversible shares a row
+          with everyday work (#4451). */}
+      {write.visible ? (
+        <div className="action-danger">
+          <h4 className="action-danger__title">{copy.dangerTitle}</h4>
+          <div className="action-list">
+            {write.visible && !isDisabled ? (
+              <div className="action-list__item">
+                <div>
+                  <strong>{copy.disable.title}</strong>
+                  <p className="muted-text">{copy.disable.help}</p>
+                </div>
+                <ReadOnlyLock active={write.demoReadOnly} message={demoReadOnlyActionMessage()}>
+                  <Button
+                    tone="danger"
+                    onClick={() => setIsDisableDialogOpen(true)}
+                    disabled={disableConnection.isPending || write.demoReadOnly}
+                  >
+                    {disableConnection.isPending ? copy.disable.disabling : copy.disable.action}
+                  </Button>
+                </ReadOnlyLock>
+              </div>
+            ) : null}
+
+            {write.visible && isDisabled && !canArchive(connection) ? (
+              <div className="action-list__item">
+                <div>
+                  <strong>{copy.archive.title}</strong>
+                  <p className="muted-text">{copy.archive.notArchivable}</p>
+                </div>
+              </div>
+            ) : null}
+
+            {write.visible && canArchive(connection) ? (
+              <div className="action-list__item">
+                <div>
+                  <strong>{copy.archive.title}</strong>
+                  <p className="muted-text">{copy.archive.help}</p>
+                </div>
+                <ArchiveConnectionButton connection={connection} />
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       <TriggerSyncDialog
         connection={connection}

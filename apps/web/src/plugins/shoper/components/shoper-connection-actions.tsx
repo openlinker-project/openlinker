@@ -11,6 +11,7 @@
  * @module plugins/shoper/components
  */
 import type { ReactElement } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../../shared/ui/button';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
@@ -19,6 +20,7 @@ import { useShoperMessages } from '../messages';
 import { useConfigureWebhooksMutation } from '../../../features/connections';
 import type { Connection } from '../../../features/connections';
 import { describeApiError } from '../../../shared/api/describe-api-error';
+import { SHOPER_CALLBACK_FOCUS_STATE } from '../callback-focus';
 
 interface ShoperConnectionActionsProps {
   connection: Connection;
@@ -32,11 +34,28 @@ export function ShoperConnectionActions({
   const configureWebhooks = useConfigureWebhooksMutation();
   const { showToast } = useToast();
   const copy = useShoperMessages().shoperConnectionActions;
+  const navigate = useNavigate();
 
   const webhooksConfigured =
     typeof connection.config === 'object' &&
     connection.config !== null &&
     (connection.config as Record<string, unknown>).webhooksConfigured === true;
+  const callbackUrl = (connection.config as Record<string, unknown>).openlinkerCallbackBaseUrl;
+  const savedCallback =
+    typeof callbackUrl === 'string' && callbackUrl.trim() !== ''
+      ? callbackUrl.trim().replace(/\/+$/, '')
+      : null;
+  // A route, not prose: the same in every language.
+  const endpointLine = savedCallback
+    ? `POST ${savedCallback}/webhooks/shoper/${connection.id}`
+    : null;
+  // The backend refuses webhook setup without a saved callback URL, in English
+  // and with no way to the fix. Name the cause and link straight to the field.
+  const goToCallbackField = {
+    label: copy.toast.failed.goToField,
+    onClick: () =>
+      void navigate(`/connections/${connection.id}/edit`, { state: SHOPER_CALLBACK_FOCUS_STATE }),
+  };
   // Mirrors the provisioner's own refusal: webhooks need a capability that
   // consumes them. The backend refuses either way; this keeps the button honest.
   const webhookCapabilityEnabled =
@@ -60,10 +79,17 @@ export function ShoperConnectionActions({
         });
       }
     } catch (error) {
+      // Keyed on the server's own reason (it carries no error code), so a
+      // disabled connection or a shop error keeps its own message.
+      // eslint-disable-next-line no-restricted-syntax -- the message is matched, never rendered: the API sends no code for this refusal
+      const refusedForCallback = error instanceof Error && /callback url/i.test(error.message);
       showToast({
         tone: 'error',
         title: copy.toast.failed.title,
-        description: describeApiError(error, 'shoper'),
+        description: refusedForCallback
+          ? copy.toast.failed.missingCallback
+          : describeApiError(error, 'shoper'),
+        action: refusedForCallback ? goToCallbackField : undefined,
       });
     }
   }
@@ -76,6 +102,19 @@ export function ShoperConnectionActions({
           {copy.description}
           {webhooksConfigured ? ` ${copy.currentlyConfigured}` : ''}
         </p>
+        {/* Where the shop will call, or what is missing for it to (#4451). */}
+        {savedCallback ? (
+          <p className="shoper-actions__endpoint">
+            {copy.endpoint} <code>{endpointLine}</code>
+          </p>
+        ) : (
+          <p className="shoper-actions__endpoint shoper-actions__endpoint--missing">
+            {copy.missingCallback}{' '}
+            <Link to={`/connections/${connection.id}/edit`} state={SHOPER_CALLBACK_FOCUS_STATE}>
+              {copy.toast.failed.goToField}
+            </Link>
+          </p>
+        )}
       </div>
       <ReadOnlyLock active={readOnly} message={demoReadOnlyActionMessage()}>
         <Button

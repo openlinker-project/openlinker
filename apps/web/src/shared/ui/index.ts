@@ -218,6 +218,8 @@ export { StageRail } from './stage-rail';
 export type { StageRailProps, StageRailStep } from './stage-rail';
 export { FactList } from './fact-list';
 export type { FactListProps, FactRow } from './fact-list';
+export { Fold } from './fold';
+export type { FoldProps } from './fold';
 export { Callout } from './callout';
 export type { CalloutProps } from './callout';
 export { CardActions } from './card-actions';

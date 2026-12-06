@@ -860,6 +860,11 @@ export interface PlatformContribution {
   /** Edit-connection: default value for the OL callback URL field. */
   getCallbackUrlDefault?: () => string | undefined;
   /**
+   * Edit-connection: the config key `getCallbackUrlDefault` fills (#4451).
+   * Omitted means `openlinkerCallbackBaseUrl`; Erli stores it as `callbackBaseUrl`.
+   */
+  callbackUrlConfigKey?: 'openlinkerCallbackBaseUrl' | 'callbackBaseUrl';
+  /**
    * Edit-connection: name of this plugin's settings in the page contents
    * (#4133). Already resolved in the operator's language, from the plugin's
    * own namespace (use a getter, like `setupCard.description`). Omitted, the

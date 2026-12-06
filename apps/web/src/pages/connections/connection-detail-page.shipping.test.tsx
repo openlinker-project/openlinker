@@ -120,7 +120,7 @@ async function renderDetail(
     </Routes>,
     { apiClient, route: `/connections/${connection.id}${search}`, sessionAdapter: adminSession }
   );
-  await screen.findByRole('heading', { name: 'Overview' });
+  await screen.findByRole('heading', { name: 'Connection details' });
 }
 
 describe('ConnectionDetailPage - carrier "Ships for" card', () => {
