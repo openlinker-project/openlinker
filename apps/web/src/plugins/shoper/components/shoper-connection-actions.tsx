@@ -101,7 +101,7 @@ export function ShoperConnectionActions({
         {/* Where the shop will call, or what is missing for it to (#4451). */}
         {savedCallback ? (
           <p className="shoper-actions__endpoint">
-            {copy.endpoint} <code>POST {savedCallback}/webhooks/shoper/{connection.id}</code>
+            {copy.endpoint} <code>{`POST ${savedCallback}/webhooks/shoper/${connection.id}`}</code>
           </p>
         ) : (
           <p className="shoper-actions__endpoint shoper-actions__endpoint--missing">
