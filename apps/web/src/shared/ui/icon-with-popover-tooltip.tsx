@@ -12,7 +12,7 @@
  * @module shared/ui
  */
 import type { ReactElement, ReactNode } from 'react';
-import { PopoverOnHover } from './popover-on-hover';
+import { PopoverOnHover, type PopoverOnHoverPanelApi } from './popover-on-hover';
 import type { PopoverAlign, PopoverPlacement } from './motion-popover';
 
 export type IconTooltipTone = 'warning' | 'error' | 'info' | 'neutral';
@@ -34,7 +34,8 @@ export interface IconWithOnHoverPopoverTooltipProps {
    * in `label` too: the visible digit alone is not read out as a count.
    */
   count?: number;
-  children: ReactNode;
+  /** The panel content, or a function of the panel's api for content with actions. */
+  children: ReactNode | ((panel: PopoverOnHoverPanelApi) => ReactNode);
 }
 
 export function IconWithOnHoverPopoverTooltip({

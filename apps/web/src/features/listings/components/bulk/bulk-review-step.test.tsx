@@ -218,7 +218,7 @@ describe('BulkReviewStep', () => {
         {...baseProps()}
       />,
     );
-    const mark = screen.getByRole('button', { name: '2 errors stop this offer' });
+    const mark = screen.getByRole('button', { name: /^2 errors stop this offer: / });
     expect(mark).toHaveTextContent('2');
     expect(screen.queryByText('need attention', { selector: '.bulk-chip' })).not.toBeInTheDocument();
   });
@@ -227,12 +227,12 @@ describe('BulkReviewStep', () => {
     renderWithProviders(
       <BulkReviewStep rows={[makeRow('prod_1', [variantRow('v1', ['no-match'])])]} {...baseProps()} />,
     );
-    fireEvent.focus(screen.getByRole('button', { name: '1 error stops this offer' }));
+    fireEvent.focus(screen.getByRole('button', { name: /^1 error stops this offer: No catalog match$/i }));
     // The cause is a sentence in the panel, never the raw id, and its Fix names
     // the human variant label (#1741 review), not the ol_variant id.
     expect(await screen.findByText(/isn't in the Test Marketplace catalog/)).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /^Fix: .* - Rozmiar: v1$/ }),
+      screen.getByRole('button', { name: /^Fix: No catalog match - Rozmiar: v1\. / }),
     ).toBeInTheDocument();
     expect(screen.queryByText('Category not set')).not.toBeInTheDocument();
   });

@@ -174,7 +174,11 @@ export type {
   PopoverAlign,
 } from './motion-popover';
 export { PopoverOnHover } from './popover-on-hover';
-export type { PopoverOnHoverProps, PopoverOnHoverTriggerProps } from './popover-on-hover';
+export type {
+  PopoverOnHoverPanelApi,
+  PopoverOnHoverProps,
+  PopoverOnHoverTriggerProps,
+} from './popover-on-hover';
 export { IconWithOnHoverPopoverTooltip } from './icon-with-popover-tooltip';
 export type {
   IconWithOnHoverPopoverTooltipProps,

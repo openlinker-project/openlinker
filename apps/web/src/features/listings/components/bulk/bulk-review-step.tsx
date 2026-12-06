@@ -1557,10 +1557,24 @@ function BlockerIcons({
   customFix?: (blocker: string) => (() => void) | undefined;
 }): ReactElement {
   const copy = useMessages('listings').bulkReviewStep.status;
+  const chipCopy = useMessages('listings').bulkReviewStep.chips;
   const plural = usePlural();
+  // The mark's name says the count AND the causes, so a screen reader hears
+  // what blocks the row without opening the panel.
+  const markLabel = (ids: readonly string[], counted: string): string =>
+    interpolate(copy.markLabel, {
+      summary: counted,
+      causes: ids.map((b) => chipFor(b, chips).label).join(', '),
+    });
   const errors = blockers.filter((b) => isErrorBlocker(chipFor(b, chips)));
   const warnings = blockers.filter((b) => !isErrorBlocker(chipFor(b, chips)));
-  const list = (ids: readonly string[], tone: 'error' | 'warning'): ReactElement => (
+  // `close` shuts the panel before Fix opens the editor; otherwise the panel,
+  // still under the pointer, would stay open above the dialog.
+  const list = (
+    ids: readonly string[],
+    tone: 'error' | 'warning',
+    close: () => void,
+  ): ReactElement => (
     <ul className="review-blockers">
       {ids.map((b) => {
         const descriptor = chipFor(b, chips);
@@ -1586,8 +1600,15 @@ function BlockerIcons({
                 tone="ghost"
                 type="button"
                 className="button--sm review-blockers__fix"
-                aria-label={interpolate(copy.fixAria, { cause: cause.title, variant: label })}
-                onClick={fix}
+                aria-label={interpolate(chipCopy.fixLabel, {
+                  chip: descriptor.label,
+                  variant: label,
+                  cause: cause.title,
+                })}
+                onClick={() => {
+                  close();
+                  fix();
+                }}
               >
                 {copy.fix}
               </Button>
@@ -1602,23 +1623,27 @@ function BlockerIcons({
       {errors.length > 0 ? (
         <ErrorPopoverTooltip
           count={errors.length}
-          label={plural(errors.length, copy.errorsLabel)}
+          label={markLabel(errors, plural(errors.length, copy.errorsLabel))}
           title={copy.errorsTitle}
           width={340}
           align="start"
+          // Up: the row sits above the sticky action bar, and a panel opened
+          // downward from a low row would land behind it or off screen.
+          placement="up"
         >
-          {list(errors, 'error')}
+          {({ close }) => list(errors, 'error', close)}
         </ErrorPopoverTooltip>
       ) : null}
       {warnings.length > 0 ? (
         <WarningPopoverTooltip
           count={warnings.length}
-          label={plural(warnings.length, copy.warningsLabel)}
+          label={markLabel(warnings, plural(warnings.length, copy.warningsLabel))}
           title={copy.warningsTitle}
           width={340}
           align="start"
+          placement="up"
         >
-          {list(warnings, 'warning')}
+          {({ close }) => list(warnings, 'warning', close)}
         </WarningPopoverTooltip>
       ) : null}
     </span>

@@ -56,9 +56,20 @@ export interface PopoverOnHoverTriggerProps
   ref: Ref<never>;
 }
 
+/** What the panel's content can do to the panel itself. */
+export interface PopoverOnHoverPanelApi {
+  /**
+   * Close the panel. For content that starts something else - an action that
+   * opens a dialog would otherwise leave this panel open above that dialog,
+   * since the pointer never leaves it.
+   */
+  close: () => void;
+}
+
 export interface PopoverOnHoverProps {
   trigger: (props: PopoverOnHoverTriggerProps) => ReactElement;
-  children: ReactNode;
+  /** The panel content, or a function of the panel's api for content with actions. */
+  children: ReactNode | ((panel: PopoverOnHoverPanelApi) => ReactNode);
   /** Small muted heading above the content. */
   title?: ReactNode;
   /** Names the panel for assistive technology; the panel holds structured text, not a tooltip. */
@@ -186,7 +197,7 @@ export function PopoverOnHover({
           onPointerEnter={clearTimer}
           onPointerLeave={() => later(hide, closeDelayMs)}
         >
-          {children}
+          {typeof children === 'function' ? children({ close: hide }) : children}
         </div>
       </MotionPopover>
     </>

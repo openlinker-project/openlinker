@@ -1259,7 +1259,7 @@
       },
       "errorsTitle": "Co blokuje tę ofertę",
       "fix": "Popraw",
-      "fixAria": "Popraw: {cause} - {variant}",
+      "markLabel": "{summary}: {causes}",
       "warningsLabel": {
         "few": "{n} rzeczy do sprawdzenia",
         "many": "{n} rzeczy do sprawdzenia",

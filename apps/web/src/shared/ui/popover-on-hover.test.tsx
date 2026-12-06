@@ -139,3 +139,20 @@ describe('ErrorPopoverTooltip', () => {
     expect(screen.getByRole('button', { name: 'Blocked' })).not.toHaveClass('icon-tip--count');
   });
 });
+
+describe('PopoverOnHover panel api', () => {
+  it('lets the content close the panel, for an action that opens something else', async () => {
+    render(
+      <WarningPopoverTooltip label="Read this">
+        {({ close }) => (
+          <button type="button" onClick={close}>
+            Go
+          </button>
+        )}
+      </WarningPopoverTooltip>,
+    );
+    fireEvent.focus(screen.getByRole('button', { name: 'Read this' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Go' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Go' })).not.toBeInTheDocument());
+  });
+});
