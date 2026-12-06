@@ -1289,6 +1289,16 @@ export function createMockApiClient(
         since: '2026-01-01T00:00:00.000Z',
         markets: [],
       }),
+      // #4437. Nothing waiting and no orders is the honest empty state a test opts out of.
+      updateRule: vi.fn().mockResolvedValue(null),
+      enableRule: vi.fn().mockResolvedValue(null),
+      disableRule: vi.fn().mockResolvedValue(null),
+      previewRule: vi.fn().mockResolvedValue({ count: 0, capped: false, sample: [] }),
+      orderCheck: vi.fn().mockResolvedValue({
+        items: [],
+        summary: { waiting: 0, issued: 0, outcomes: [] },
+        nextCursor: null,
+      }),
       ...overrides.salesDocumentRules,
     } as ApiClient['salesDocumentRules'],
     // #3908. Empty by default: no suggestions and no observed orders is the

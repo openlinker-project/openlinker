@@ -36,14 +36,14 @@ export { buildShippingNoticeRows } from './lib/shipping-notice-rows';
 export type { ShippingNoticeRow } from './lib/shipping-notice-rows';
 // #2254 — the invoice panel needs the parsed lines to decide WHICH remedy a
 // missing rate calls for; the reason alone cannot say.
-export { parseOrderSnapshot } from './api/order-snapshot.schema';
+export { parseOrderSnapshot, PaymentMethodValues } from './api/order-snapshot.schema';
 // #2534 - the runtime arrays back the reason-to-copy map's own coverage test in
 // `features/sales-documents`; the types alone cannot be enumerated at runtime.
 export {
   SalesDocumentGateBlockReasonValues,
   SalesDocumentUnresolvedReasonValues,
 } from './api/orders.types';
-export type { ParsedOrderItem, ParsedOrderTotals } from './api/order-snapshot.schema';
+export type { ParsedOrderItem, ParsedOrderTotals, PaymentMethod } from './api/order-snapshot.schema';
 export type {
   OrderRecord,
   // #3557 - the retry-routing result, read by the fulfilment feature's routing panel.
