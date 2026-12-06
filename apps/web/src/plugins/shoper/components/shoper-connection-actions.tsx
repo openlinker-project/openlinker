@@ -72,6 +72,7 @@ export function ShoperConnectionActions({
     } catch (error) {
       // Keyed on the server's own reason (it carries no error code), so a
       // disabled connection or a shop error keeps its own message.
+      // eslint-disable-next-line no-restricted-syntax -- the message is matched, never rendered: the API sends no code for this refusal
       const refusedForCallback = error instanceof Error && /callback url/i.test(error.message);
       showToast({
         tone: 'error',

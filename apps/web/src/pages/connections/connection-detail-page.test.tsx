@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -99,7 +99,8 @@ describe('ConnectionDetailPage', () => {
 
   it('renders the page layout', () => {
     renderWithProviders(<ConnectionDetailPage />);
-    expect(screen.getByText(/Integration detail/)).toBeInTheDocument();
+    // No eyebrow since #4451; before the connection loads the description stands in.
+    expect(screen.getByText(/Connection overview, configuration/)).toBeInTheDocument();
   });
 
   it('shows empty state when connectionId is not provided', async () => {
@@ -174,8 +175,10 @@ describe('ConnectionDetailPage', () => {
     expect(configTab).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('Connection config')).toBeInTheDocument();
     expect(screen.queryByText('No configuration values set.')).toBeNull();
-    expect(screen.getByText(/demo-shop\.example\.com/)).toBeInTheDocument();
-    expect(screen.getByText(/shop-42/)).toBeInTheDocument();
+    // The header also links the shop host (#4451), so read the Config panel itself.
+    const configPanel = screen.getByRole('tabpanel');
+    expect(within(configPanel).getByText(/demo-shop\.example\.com/)).toBeInTheDocument();
+    expect(within(configPanel).getByText(/shop-42/)).toBeInTheDocument();
     // Read-only: no editable inputs or save affordance anywhere in the tab.
     expect(screen.queryByRole('button', { name: /save/i })).toBeNull();
     expect(document.querySelector('input')).toBeNull();
