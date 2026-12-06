@@ -2073,7 +2073,7 @@
   },
   "unresolvedReasons": {
     "ambiguous-connection-no-primary": {
-      "detail": "More than one setup could issue this document and nothing chooses between them: either this country has both an invoice default and a receipt default, or several providers can issue and none is marked to go first. Keep one of them, or add a rule that decides.",
+      "detail": "This country has both an invoice default and a receipt default, and no rule chooses between them. Keep one default, or add a rule that decides.",
       "short": "Two setups apply"
     },
     "conflicting-rules-equal-priority": {

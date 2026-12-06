@@ -2169,7 +2169,7 @@
   },
   "unresolvedReasons": {
     "ambiguous-connection-no-primary": {
-      "detail": "Ten dokument może wystawić więcej niż jedna konfiguracja i nic nie rozstrzyga między nimi: albo ten kraj ma ustawienie domyślne zarówno dla faktury, jak i dla paragonu, albo kilku dostawców może wystawiać i żaden nie jest oznaczony jako pierwszy. Zostaw jedno z nich albo dodaj regułę, która rozstrzyga.",
+      "detail": "Ten kraj ma dokument domyślny zarówno dla faktury, jak i dla paragonu, a żadna reguła nie wybiera między nimi. Zostaw jeden dokument domyślny albo dodaj regułę, która rozstrzyga.",
       "short": "Pasują dwie konfiguracje"
     },
     "conflicting-rules-equal-priority": {
