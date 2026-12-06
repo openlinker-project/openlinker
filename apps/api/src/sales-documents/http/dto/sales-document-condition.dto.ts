@@ -33,6 +33,7 @@ import {
   isCurrencyCode,
   isDecimalAmountString,
   isSalesDocumentCondition,
+  toSalesDocumentSourceConnectionId,
 } from '@openlinker/core/sales-documents';
 
 const CONDITION_OP_VALUES = [
@@ -96,6 +97,15 @@ export class SalesDocumentConditionDto {
   values?: string[];
 
   static toDomain(dto: SalesDocumentConditionDto): SalesDocumentCondition {
+    // Refused rather than coerced to `eq`: a stored op that differs from the
+    // one the operator sent is a rule that silently means something else.
+    if ((dto.field === 'buyerWantsInvoice' || dto.field === 'orderCurrency') && dto.op !== 'eq') {
+      throw conditionInvalid(
+        `Condition field "${dto.field}" requires "op" to be "eq", got "${dto.op}"`,
+        dto.field,
+        'op',
+      );
+    }
     if (dto.field === 'buyerWantsInvoice') {
       if (typeof dto.boolValue !== 'boolean') {
         throw conditionInvalid(
@@ -117,10 +127,25 @@ export class SalesDocumentConditionDto {
       }
       return { field: 'orderCurrency', op: 'eq', value: currency };
     }
+    let values = dto.values;
+    if (dto.field === 'sourceConnection' && values !== undefined) {
+      // Facts are trimmed and the system placeholder reads as "no source", so
+      // an untrimmed, blank or placeholder value could never match an order -
+      // and in `notIn` would exclude nothing. Normalised with the facts' own rule.
+      const ids = values.map((value) => toSalesDocumentSourceConnectionId(value));
+      if (ids.some((id) => id === null)) {
+        throw conditionInvalid(
+          `Condition field "sourceConnection" requires real connection ids in "values" (no blank or system id)`,
+          'sourceConnection',
+          'values',
+        );
+      }
+      values = [...new Set(ids as string[])];
+    }
     if (dto.field === 'sourceConnection' || dto.field === 'paymentMethod') {
       // Narrowed through the core guard, so "authorable over HTTP" and
       // "evaluable by the engine" cannot diverge.
-      const candidate = { field: dto.field, op: dto.op, values: dto.values };
+      const candidate = { field: dto.field, op: dto.op, values };
       if (!isSalesDocumentCondition(candidate)) {
         const expected =
           dto.field === 'sourceConnection'

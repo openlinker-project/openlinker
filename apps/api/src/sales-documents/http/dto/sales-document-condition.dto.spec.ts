@@ -31,6 +31,14 @@ describe('SalesDocumentConditionDto (#4437)', () => {
     });
   });
 
+  it('trims and de-duplicates connection ids', () => {
+    expect(
+      SalesDocumentConditionDto.toDomain(
+        dto({ field: 'sourceConnection', op: 'in', values: [' conn-a ', 'conn-a', 'conn-b'] }),
+      ),
+    ).toEqual({ field: 'sourceConnection', op: 'in', values: ['conn-a', 'conn-b'] });
+  });
+
   it.each<Partial<SalesDocumentConditionDto>>([
     { field: 'sourceConnection', op: 'in' },
     { field: 'sourceConnection', op: 'eq', values: ['conn-a'] },
@@ -38,6 +46,10 @@ describe('SalesDocumentConditionDto (#4437)', () => {
     { field: 'paymentMethod', op: 'notIn', values: ['online'] },
     { field: 'buyerWantsInvoice', op: 'eq' },
     { field: 'orderCurrency', op: 'eq', stringValue: 'EURO' },
+    { field: 'sourceConnection', op: 'in', values: ['conn-a', '   '] },
+    { field: 'sourceConnection', op: 'notIn', values: ['00000000-0000-0000-0000-000000000000'] },
+    { field: 'buyerWantsInvoice', op: 'in', boolValue: true },
+    { field: 'orderCurrency', op: 'gte', stringValue: 'EUR' },
   ])('refuses %p with a coded 400', (raw) => {
     expect(() => SalesDocumentConditionDto.toDomain(dto(raw))).toThrow(
       expect.objectContaining({ status: 400 }) as unknown as Error,
