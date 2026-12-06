@@ -12,35 +12,40 @@
  * differently from the gate would be telling an operator something the system
  * will not do, so the two read one function rather than two copies of a rule.
  *
- * The precedence itself is #2173's, carried over unchanged:
+ * The precedence (#2173, with the primary connection retired by #4488):
  *
  *  1. Any rule-engine decision OTHER than `unresolved`/
  *     `'no-configuration-for-country'` is returned AS-IS - a `route`, an
  *     `aggregate`, or a different `unresolved` reason all flow onward, so
  *     "surface it, never silently fall back" stays automatic.
- *  2. Only `'no-configuration-for-country'` - or no rule-engine answer at all,
- *     which is what a caller passes when the order carries no country to
- *     evaluate - falls back to the pre-#2170 `operator-configured`
- *     single-primary model.
- *  3. `null` means "nothing to route with at all": no candidate carries a
- *     configured `documentKind`. That short-circuit is deliberate and not the
- *     same as `unresolved` - see `resolveSalesDocumentRouting`'s own note on
- *     its zero-candidate branch being a defensive fallback rather than the
- *     common path.
+ *  2. `null` means "nothing to route with at all": no candidate carries a
+ *     configured `documentKind`, which is what an install that never set up
+ *     sales documents looks like.
+ *  3. Otherwise the order is HELD as `'no-configuration-for-country'`. The
+ *     engine already consulted the `'*'` (Rest of world) default before
+ *     answering that, so there is nothing left to try. Before #4488 this step
+ *     fell back to the `config.invoicing.isPrimary` connection; that key is no
+ *     longer read, and the migration that retired it turned each install's
+ *     primary into a `'*'` default so existing installs keep issuing. An order
+ *     with no country to evaluate (no rule-engine answer at all) is held the
+ *     same way rather than guessed at.
  *
  * @module libs/core/src/sales-documents/domain/domain-services
  * @see docs/architecture/adrs/041-sales-document-routing-policy.md
  */
 import type { SalesDocumentDecision } from '../types/sales-document-decision.types';
 import type { SalesDocumentRoutingCandidate } from './resolve-sales-document-routing';
-import { resolveSalesDocumentRoutingFromCandidates } from './resolve-sales-document-routing';
+
+const NO_CONFIGURATION_FOR_COUNTRY: SalesDocumentDecision = {
+  kind: 'unresolved',
+  reason: 'no-configuration-for-country',
+};
 
 export interface ChooseSalesDocumentDecisionInput {
   /**
    * What the country-agnostic rule engine answered, or `null` when it was not
    * consulted at all (the order carries no country to evaluate against).
-   * `null` and `'no-configuration-for-country'` are treated identically here,
-   * which is exactly how the gate has always treated them.
+   * `null` and `'no-configuration-for-country'` are treated identically here.
    */
   readonly ruleDecision: SalesDocumentDecision | null;
   /** Every connection that could receive this order's originating document. */
@@ -53,7 +58,8 @@ export function isNoConfigurationForCountry(decision: SalesDocumentDecision): bo
 }
 
 /**
- * Count candidates the fallback resolver could route to.
+ * Count candidates that declare a document kind - zero means sales documents
+ * were never set up on this install.
  *
  * Deliberately `documentKind !== null` rather than
  * `resolve-sales-document-routing`'s own `isEligibleCandidate` (which also
@@ -84,5 +90,5 @@ export function chooseSalesDocumentDecision(
     return null;
   }
 
-  return resolveSalesDocumentRoutingFromCandidates(candidates);
+  return ruleDecision ?? NO_CONFIGURATION_FOR_COUNTRY;
 }

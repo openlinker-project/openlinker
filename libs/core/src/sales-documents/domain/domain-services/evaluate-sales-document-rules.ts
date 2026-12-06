@@ -73,7 +73,12 @@ export interface SalesDocumentRuleEngineInput {
   readonly restOfWorldRules: readonly SalesDocumentRuleFact[];
   /** Country defaults for `★ Rest of world`. */
   readonly restOfWorldDefaults: readonly SalesDocumentCountryDefaultFact[];
-  /** Evaluation instant for effective-date filtering — never read from the system clock inside this function. */
+  /**
+   * Fallback instant for effective-date filtering, used only when the order
+   * carries no `placedAt` - never read from the system clock inside this
+   * function. Since #4488 a rule's dates are compared with when the ORDER was
+   * placed, so a re-evaluated order answers as it would have when it arrived.
+   */
   readonly now: Date;
 }
 
@@ -87,10 +92,15 @@ type ScopeResult =
   | { kind: 'ambiguous-defaults' }
   | { kind: 'net-priced' };
 
-function isEffective(rule: SalesDocumentRuleFact, now: Date): boolean {
-  if (rule.effectiveFrom.getTime() > now.getTime()) return false;
-  if (rule.effectiveTo !== null && rule.effectiveTo.getTime() < now.getTime()) return false;
+function isEffective(rule: SalesDocumentRuleFact, at: Date): boolean {
+  if (rule.effectiveFrom.getTime() > at.getTime()) return false;
+  if (rule.effectiveTo !== null && rule.effectiveTo.getTime() < at.getTime()) return false;
   return true;
+}
+
+/** #4488: a draft never routes, never collides, and is never traced. */
+function activeOnly(rules: readonly SalesDocumentRuleFact[]): SalesDocumentRuleFact[] {
+  return rules.filter((rule) => rule.status !== 'draft');
 }
 
 type ConditionReading = Omit<SalesDocumentConditionTrace, 'index' | 'field'>;
@@ -251,8 +261,10 @@ function heldTier(decision: SalesDocumentDecision): SalesDocumentTraceTier {
  * per-condition reading. See the module doc comment for the ladder.
  */
 export function traceSalesDocumentRules(input: SalesDocumentRuleEngineInput): SalesDocumentRoutingTrace {
-  const { order, countryRules, countryDefaults, restOfWorldRules, restOfWorldDefaults, now } =
-    input;
+  const { order, countryDefaults, restOfWorldDefaults } = input;
+  const countryRules = activeOnly(input.countryRules);
+  const restOfWorldRules = activeOnly(input.restOfWorldRules);
+  const now = order.placedAt ?? input.now;
 
   const countryTraces = countryRules.map((rule) => traceRule(rule, 'country', order, now));
   const countryConfigured = countryRules.length > 0 || countryDefaults.length > 0;

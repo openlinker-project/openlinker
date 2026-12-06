@@ -81,6 +81,8 @@ export function toSalesDocumentOrderFacts(
       ? { paymentMethod: order.paymentMethod }
       : {}),
     ...(order.buyerWantsInvoice !== undefined ? { buyerWantsInvoice: order.buyerWantsInvoice } : {}),
-    ...(order.placedAt !== undefined ? { placedAt: order.placedAt } : {}),
+    // #4488: a rule's dates are compared with this instant; the record's own
+    // creation stands in when the source reported no placement time.
+    placedAt: order.placedAt ?? order.createdAt,
   };
 }

@@ -469,7 +469,8 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
         return expandSalesDocumentRoutingCandidates({
           connectionId: connection.id,
           documentKind: routing.documentKind,
-          isPrimary: routing.isPrimary,
+          // #4488: routing no longer reads `config.invoicing.isPrimary`.
+          isPrimary: false,
           enabledCapabilities: connection.enabledCapabilities,
           selfRoutesDocumentKind: false,
         });
@@ -533,7 +534,8 @@ function toOrderFacts(record: OrderRecord): SalesDocumentOrderFacts | null {
     sourceConnectionId: toSalesDocumentSourceConnectionId(record.sourceConnectionId),
     ...(record.paymentMethodOrUnknown !== 'unknown' ? { paymentMethod: record.paymentMethodOrUnknown } : {}),
     ...(record.buyerWantsInvoice !== null ? { buyerWantsInvoice: record.buyerWantsInvoice } : {}),
-    ...(record.placedAt !== null ? { placedAt: record.placedAt } : {}),
+    // #4488: same fallback as the gate's facts builder.
+    placedAt: record.placedAt ?? record.createdAt,
   };
 }
 
