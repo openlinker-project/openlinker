@@ -299,6 +299,14 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
     rawOrders: readonly SalesDocumentOrderFacts[],
     now: Date = new Date()
   ): Promise<SalesDocumentDecision[]> {
+    return (await this.traceRoutingBatch(rawOrders, now)).map((trace) => trace.decision);
+  }
+
+  /** {@link resolveRoutingBatch} with the trace kept (#4437): same reads, same evaluation. */
+  async traceRoutingBatch(
+    rawOrders: readonly SalesDocumentOrderFacts[],
+    now: Date = new Date()
+  ): Promise<SalesDocumentRoutingTrace[]> {
     if (rawOrders.length === 0) {
       return [];
     }
@@ -328,7 +336,7 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
     const restOfWorldDefaults = defaultsByCountry.get(SALES_DOCUMENT_REST_OF_WORLD_COUNTRY) ?? [];
 
     return orders.map((order) =>
-      evaluateSalesDocumentRules({
+      traceSalesDocumentRules({
         order,
         countryRules: rulesByCountry.get(order.country) ?? [],
         countryDefaults: defaultsByCountry.get(order.country) ?? [],

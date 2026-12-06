@@ -3609,7 +3609,7 @@ describe('OrderRecordRepository', () => {
   });
 
   describe('countOrdersByRoutingCountrySince (#2518, ADR-066)', () => {
-    function stubQueryBuilder(rows: { country: string; order_count: string }[]): {
+    function stubQueryBuilder(rows: { country: string; order_count: string; waiting_count?: string }[]): {
       select: jest.Mock;
       addSelect: jest.Mock;
       where: jest.Mock;
@@ -3635,8 +3635,8 @@ describe('OrderRecordRepository', () => {
 
     it('should issue ONE grouped query, never one per country', async () => {
       stubQueryBuilder([
-        { country: 'PL', order_count: '47' },
-        { country: 'DE', order_count: '12' },
+        { country: 'PL', order_count: '47', waiting_count: '0' },
+        { country: 'DE', order_count: '12', waiting_count: '0' },
       ]);
 
       const result = await repository.countOrdersByRoutingCountrySince(
@@ -3645,8 +3645,8 @@ describe('OrderRecordRepository', () => {
 
       expect(ormRepository.createQueryBuilder).toHaveBeenCalledTimes(1);
       expect(result).toEqual([
-        { country: 'PL', orderCount: 47 },
-        { country: 'DE', orderCount: 12 },
+        { country: 'PL', orderCount: 47, waitingCount: 0 },
+        { country: 'DE', orderCount: 12, waitingCount: 0 },
       ]);
     });
 
@@ -3710,6 +3710,148 @@ describe('OrderRecordRepository', () => {
 
       expect(market.orderCount).toBe(47);
       expect(typeof market.orderCount).toBe('number');
+    });
+
+    it('should count waiting orders per market with the order-check waiting scope (#4489)', async () => {
+      const parts = stubQueryBuilder([{ country: 'PL', order_count: '47', waiting_count: '5' }]);
+
+      const [market] = await repository.countOrdersByRoutingCountrySince(new Date());
+
+      expect(market.waitingCount).toBe(5);
+      const waitingSelect = parts.addSelect.mock.calls.find(([, alias]) => alias === 'waiting_count');
+      expect(waitingSelect?.[0]).toContain('"invoice_records"');
+      expect(waitingSelect?.[0]).toContain('"fiscal_registration_records"');
+      expect(waitingSelect?.[0]).toContain('"cancelledAt" IS NULL');
+      expect(waitingSelect?.[0]).toContain('"hiddenAt" IS NULL');
+    });
+  });
+
+  describe('sales-document order check (#4489)', () => {
+    function stubQueryBuilder(): {
+      where: jest.Mock;
+      andWhere: jest.Mock;
+      select: jest.Mock;
+      addSelect: jest.Mock;
+      orderBy: jest.Mock;
+      addOrderBy: jest.Mock;
+      limit: jest.Mock;
+      getMany: jest.Mock;
+      getRawOne: jest.Mock;
+    } {
+      const parts = {
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        select: jest.fn().mockReturnThis(),
+        addSelect: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        getMany: jest.fn().mockResolvedValue([]),
+        getRawOne: jest.fn().mockResolvedValue({ waiting: '3', issued: '2' }),
+      };
+      (ormRepository.createQueryBuilder as jest.Mock).mockReturnValue(parts);
+      return parts;
+    }
+
+    const since = new Date('2026-11-07T00:00:00.000Z');
+
+    function clauses(parts: { andWhere: jest.Mock }): string[] {
+      return parts.andWhere.mock.calls.map(([sql]) => sql as string);
+    }
+
+    it('should default to the waiting tab and order newest first by the keyset columns', async () => {
+      const parts = stubQueryBuilder();
+
+      await repository.findSalesDocumentOrderCheckPage({ filters: {}, since, limit: 21 });
+
+      expect(parts.where).toHaveBeenCalledWith(expect.stringContaining('COALESCE(rec."placedAt", rec."createdAt") >= :since'), { since });
+      expect(clauses(parts)).toContainEqual(expect.stringMatching(/^\(NOT \(EXISTS .*"cancelledAt" IS NULL\)$/s));
+      expect(parts.orderBy).toHaveBeenCalledWith('COALESCE(rec."placedAt", rec."createdAt")', 'DESC');
+      expect(parts.addOrderBy).toHaveBeenCalledWith('rec."internalOrderId"', 'DESC');
+      expect(parts.limit).toHaveBeenCalledWith(21);
+    });
+
+    it('should narrow to orders with a record on the issued tab', async () => {
+      const parts = stubQueryBuilder();
+
+      await repository.findSalesDocumentOrderCheckPage({ filters: { tab: 'issued' }, since, limit: 5 });
+
+      expect(clauses(parts)).toContainEqual(expect.stringMatching(/^\(EXISTS \(SELECT 1 FROM "invoice_records"/));
+      expect(clauses(parts).some((sql) => sql.startsWith('(NOT'))).toBe(false);
+    });
+
+    it('should resume strictly after the cursor row', async () => {
+      const parts = stubQueryBuilder();
+      const at = new Date('2026-12-01T10:00:00.000Z');
+
+      await repository.findSalesDocumentOrderCheckPage({ filters: {}, since, limit: 5, cursor: { at, id: 'ol_order_9' } });
+
+      expect(parts.andWhere).toHaveBeenCalledWith(expect.stringContaining('rec."internalOrderId" < :cursorId'), {
+        cursorAt: at,
+        cursorId: 'ol_order_9',
+      });
+    });
+
+    it('should apply every filter as its own predicate', async () => {
+      const parts = stubQueryBuilder();
+
+      await repository.findSalesDocumentOrderCheckPage({
+        filters: {
+          tab: 'all',
+          country: ' pl ',
+          connectionId: 'conn-1',
+          q: 'Kowalski',
+          tax: 'no',
+          wants: 'unknown',
+          amountFrom: 100,
+          amountBelow: 450,
+          currency: 'pln',
+          payment: 'cash_on_delivery',
+        },
+        since,
+        limit: 5,
+      });
+
+      const calls = parts.andWhere.mock.calls;
+      expect(calls).toContainEqual([expect.stringContaining('{shippingAddress,country}'), { country: 'PL' }]);
+      expect(calls).toContainEqual(['rec."sourceConnectionId" = :sourceConnectionId', { sourceConnectionId: 'conn-1' }]);
+      expect(calls).toContainEqual([expect.stringContaining('rec."searchText" LIKE :orderCheckSearch'), { orderCheckSearch: '%kowalski%' }]);
+      expect(calls).toContainEqual([`rec."buyerTaxId" = ''`]);
+      expect(calls).toContainEqual(['rec."buyerWantsInvoice" IS NULL']);
+      expect(calls).toContainEqual(['rec."totalAmount" >= :amountFrom', { amountFrom: 100 }]);
+      expect(calls).toContainEqual(['rec."totalAmount" < :amountBelow', { amountBelow: 450 }]);
+      expect(calls).toContainEqual(['rec."currency" = :currency', { currency: 'PLN' }]);
+      expect(calls).toContainEqual(['rec."paymentMethod" = :paymentMethod', { paymentMethod: 'cash_on_delivery' }]);
+    });
+
+    it('should read an unknown fact as NULL and an unknown source as the system placeholder', async () => {
+      const parts = stubQueryBuilder();
+
+      await repository.findSalesDocumentOrderCheckPage({
+        filters: { tax: 'unknown', wants: 'yes', payment: 'unknown', sourceUnknown: true },
+        since,
+        limit: 5,
+      });
+
+      const calls = parts.andWhere.mock.calls;
+      expect(calls).toContainEqual(['rec."buyerTaxId" IS NULL']);
+      expect(calls).toContainEqual(['rec."buyerWantsInvoice" = true']);
+      expect(calls).toContainEqual([`(rec."paymentMethod" IS NULL OR rec."paymentMethod" = 'unknown')`]);
+      expect(calls).toContainEqual([
+        'rec."sourceConnectionId" = :systemSourceConnectionId',
+        { systemSourceConnectionId: '00000000-0000-0000-0000-000000000000' },
+      ]);
+    });
+
+    it('should count waiting and issued in one query with the tab ignored', async () => {
+      const parts = stubQueryBuilder();
+
+      const counts = await repository.countSalesDocumentOrderCheck({ tab: 'issued', currency: 'EUR' }, since);
+
+      expect(counts).toEqual({ waiting: 3, issued: 2 });
+      expect(ormRepository.createQueryBuilder).toHaveBeenCalledTimes(1);
+      expect(parts.select).toHaveBeenCalledWith(expect.stringContaining('FILTER (WHERE (NOT'), 'waiting');
+      expect(clauses(parts).some((sql) => sql.startsWith('(EXISTS'))).toBe(false);
     });
   });
 });

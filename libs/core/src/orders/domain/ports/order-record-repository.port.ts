@@ -62,6 +62,10 @@ import type { FxRestatementRemainingSummary } from '../types/order-fx-restatemen
 import type { PaymentWritebackEntry } from '../types/payment-writeback.types';
 import type { ShippingNoticeEntry } from '../types/shipping-notice.types';
 import type {
+  SalesDocumentOrderCheckCursor,
+  SalesDocumentOrderCheckFilters,
+} from '../types/sales-document-order-check.types';
+import type {
   OrderSearchTextReindexRow,
   OrderSearchTextRewrite,
 } from '../types/order-search-text-reindex.types';
@@ -168,7 +172,29 @@ export interface OrderRecordRepositoryPort {
    * arrive from, not a health or revenue figure, matching the reasoning on
    * {@link findEarliestOrderDateByConnection}.
    */
-  countOrdersByRoutingCountrySince(since: Date): Promise<{ country: string; orderCount: number }[]>;
+  countOrdersByRoutingCountrySince(
+    since: Date
+  ): Promise<{ country: string; orderCount: number; waitingCount: number }[]>;
+
+  /**
+   * One keyset page of the sales-document order check (#4489), newest first by
+   * `COALESCE(placedAt, createdAt)` then `internalOrderId`. Scope: placed on or
+   * after `since`, evaluable (delivery country, total, currency), not hidden.
+   * `tab` defaults to `waiting` = no invoice / fiscal record and not
+   * cancelled; `issued` = any record. Returns at most `limit` records.
+   */
+  findSalesDocumentOrderCheckPage(input: {
+    filters: SalesDocumentOrderCheckFilters;
+    since: Date;
+    limit: number;
+    cursor?: SalesDocumentOrderCheckCursor;
+  }): Promise<OrderRecord[]>;
+
+  /** Waiting and issued counts for the same filters with `tab` ignored (#4489). One query. */
+  countSalesDocumentOrderCheck(
+    filters: SalesDocumentOrderCheckFilters,
+    since: Date
+  ): Promise<{ waiting: number; issued: number }>;
 
   /**
    * Per-delivery-country facts for ONE source connection over a window (#3907,

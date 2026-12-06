@@ -1836,9 +1836,9 @@ describe('OrderRecordService', () => {
 
     it('returns configured and unconfigured markets alike, most orders first', async () => {
       repository.countOrdersByRoutingCountrySince.mockResolvedValue([
-        { country: 'PL', orderCount: 47 },
-        { country: 'DE', orderCount: 12 },
-        { country: 'CZ', orderCount: 6 },
+        { country: 'PL', orderCount: 47, waitingCount: 5 },
+        { country: 'DE', orderCount: 12, waitingCount: 0 },
+        { country: 'CZ', orderCount: 6, waitingCount: 2 },
       ]);
 
       const result = await service.discoverSalesDocumentMarkets(new Date());
@@ -1846,9 +1846,9 @@ describe('OrderRecordService', () => {
       // No `configured` / `hasTemplate` flag: classification is the caller's
       // job, so this read cannot become a second source of truth for it.
       expect(result.markets).toEqual([
-        { country: 'PL', orderCount: 47 },
-        { country: 'DE', orderCount: 12 },
-        { country: 'CZ', orderCount: 6 },
+        { country: 'PL', orderCount: 47, waitingCount: 5 },
+        { country: 'DE', orderCount: 12, waitingCount: 0 },
+        { country: 'CZ', orderCount: 6, waitingCount: 2 },
       ]);
     });
 
@@ -1863,8 +1863,8 @@ describe('OrderRecordService', () => {
 
     it('issues ONE read, never one per country', async () => {
       repository.countOrdersByRoutingCountrySince.mockResolvedValue([
-        { country: 'PL', orderCount: 47 },
-        { country: 'DE', orderCount: 12 },
+        { country: 'PL', orderCount: 47, waitingCount: 5 },
+        { country: 'DE', orderCount: 12, waitingCount: 0 },
       ]);
 
       await service.discoverSalesDocumentMarkets(new Date());

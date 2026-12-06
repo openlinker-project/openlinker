@@ -297,6 +297,21 @@ describe('SalesDocumentRulesService (#2170, #2186)', () => {
       expect(thresholdRepo.findAll).not.toHaveBeenCalled();
     });
 
+    it('should keep each order trace, whose decision is the batch decision (#4489)', async () => {
+      ruleRepo.findByCountries.mockResolvedValue([]);
+      countryDefaultRepo.findByCountries.mockResolvedValue([]);
+
+      const batch = [facts('PL'), facts('DE')];
+      const [traces, decisions] = await Promise.all([
+        service.traceRoutingBatch(batch),
+        service.resolveRoutingBatch(batch),
+      ]);
+
+      expect(traces).toHaveLength(2);
+      expect(traces.map((trace) => trace.decision)).toEqual(decisions);
+      expect(traces[0]).toEqual(expect.objectContaining({ tier: 'held-none', rules: [] }));
+    });
+
     it('should load the distinct countries plus Rest of world', async () => {
       ruleRepo.findByCountries.mockResolvedValue([]);
       countryDefaultRepo.findByCountries.mockResolvedValue([]);
