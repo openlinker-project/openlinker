@@ -28,6 +28,7 @@ import { useConnectionDiagnosticsQuery } from '../hooks/use-connection-diagnosti
 import type { ConnectionDiagnosticsSource, RecentJobSummary } from '../api/connections.types';
 import { DataTable, type DataTableColumn } from '../../../shared/ui/data-table';
 import { Alert } from '../../../shared/ui/alert';
+import { MetricCard } from '../../../shared/ui/metric-card';
 import { LoadingState, ErrorState } from '../../../shared/ui/feedback-state';
 import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
 import { describeApiError } from '../../../shared/api/describe-api-error';
@@ -96,7 +97,13 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
       {
         id: 'updatedAt',
         header: copy.columns.updated,
-        cell: (row) => (row.updatedAt === null ? copy.never : format.dateTime(row.updatedAt)),
+        // Today's jobs need only the hour; the date is noise until it differs (#4451).
+        cell: (row) =>
+          row.updatedAt === null
+            ? copy.never
+            : new Date(row.updatedAt).toDateString() === new Date().toDateString()
+              ? format.time(row.updatedAt)
+              : format.dateTime(row.updatedAt),
       },
     ],
     [copy, format],
@@ -143,20 +150,18 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
             </Alert>
           ) : null}
 
-          <dl className="definition-list">
-            <div>
-              <dt>{copy.lastSucceeded}</dt>
-              <dd>
-                {formatActivityDate(diagnosticsQuery.data.lastSucceededAt, hasUnreadableSources)}
-              </dd>
-            </div>
-            <div>
-              <dt>{copy.lastFailed}</dt>
-              <dd>
-                {formatActivityDate(diagnosticsQuery.data.lastFailedAt, hasUnreadableSources)}
-              </dd>
-            </div>
-          </dl>
+          <div className="diagnostics-tiles">
+            <MetricCard
+              label={copy.lastSucceeded}
+              value={formatActivityDate(diagnosticsQuery.data.lastSucceededAt, hasUnreadableSources)}
+              tone={diagnosticsQuery.data.lastSucceededAt ? 'success' : 'neutral'}
+            />
+            <MetricCard
+              label={copy.lastFailed}
+              value={formatActivityDate(diagnosticsQuery.data.lastFailedAt, hasUnreadableSources)}
+              tone={diagnosticsQuery.data.lastFailedAt ? 'error' : 'neutral'}
+            />
+          </div>
 
           {diagnosticsQuery.data.recentErrors.length > 0 ? (
             <div className="diagnostics-errors">

@@ -10,6 +10,8 @@
     "configuring": "Konfigurowanie...",
     "currentlyConfigured": "Obecnie skonfigurowane ✓",
     "description": "Rejestruje webhook w Shoper, aby nowe i zmienione zamówienia oraz produkty od razu trafiały do OpenLinker. Wymaga adresu URL zwrotnego OL oraz włączonej możliwości Źródło zamówień lub Główny katalog produktów; uruchom ponownie po włączeniu jednej z nich.",
+    "endpoint": "Shoper wyśle zdarzenia na",
+    "missingCallback": "Brakuje adresu URL zwrotnego OL, więc webhooków nie da się jeszcze skonfigurować.",
     "reconfigure": "Skonfiguruj ponownie",
     "title": "Skonfiguruj webhooki",
     "toast": {

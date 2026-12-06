@@ -11,7 +11,7 @@
  * @module plugins/shoper/components
  */
 import type { ReactElement } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../../shared/ui/button';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
@@ -44,6 +44,11 @@ export function ShoperConnectionActions({
   // consumes them. The backend refuses either way; this keeps the button honest.
   // The backend refuses webhook setup without a saved callback URL, in English
   // and with no way to the fix. Name the cause and link straight to the field.
+  const callbackUrl = (connection.config as Record<string, unknown>).openlinkerCallbackBaseUrl;
+  const savedCallback =
+    typeof callbackUrl === 'string' && callbackUrl.trim() !== ''
+      ? callbackUrl.trim().replace(/\/+$/, '')
+      : null;
   const goToCallbackField = {
     label: copy.toast.failed.goToField,
     onClick: () =>
@@ -93,6 +98,19 @@ export function ShoperConnectionActions({
           {copy.description}
           {webhooksConfigured ? ` ${copy.currentlyConfigured}` : ''}
         </p>
+        {/* Where the shop will call, or what is missing for it to (#4451). */}
+        {savedCallback ? (
+          <p className="shoper-actions__endpoint">
+            {copy.endpoint} <code>POST {savedCallback}/webhooks/shoper/{connection.id}</code>
+          </p>
+        ) : (
+          <p className="shoper-actions__endpoint shoper-actions__endpoint--missing">
+            {copy.missingCallback}{' '}
+            <Link to={`/connections/${connection.id}/edit`} state={SHOPER_CALLBACK_FOCUS_STATE}>
+              {copy.toast.failed.goToField}
+            </Link>
+          </p>
+        )}
       </div>
       <ReadOnlyLock active={readOnly} message={demoReadOnlyActionMessage()}>
         <Button

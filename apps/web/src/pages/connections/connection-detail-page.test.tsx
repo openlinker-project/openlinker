@@ -79,7 +79,7 @@ async function renderDetailPage(
     { apiClient, route: `/connections/${connection.id}` },
   );
   // Wait for the main connection query to settle so banner logic can render.
-  await screen.findByRole('heading', { name: 'Overview' });
+  await screen.findByRole('heading', { name: 'Connection details' });
 }
 
 // Note: renderWithProviders uses MemoryRouter. The page reads connectionId via
@@ -124,7 +124,7 @@ describe('ConnectionDetailPage', () => {
       { apiClient, route: `/connections/${sampleConnection.id}` },
     );
 
-    await screen.findByRole('heading', { name: 'Overview' });
+    await screen.findByRole('heading', { name: 'Connection details' });
     expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -167,7 +167,7 @@ describe('ConnectionDetailPage', () => {
       { apiClient, route: `/connections/${sampleConnection.id}`, sessionAdapter: viewerSessionAdapter },
     );
 
-    await screen.findByRole('heading', { name: 'Overview' });
+    await screen.findByRole('heading', { name: 'Connection details' });
     const configTab = screen.getByRole('tab', { name: 'Config' });
     expect(configTab).not.toHaveAttribute('aria-disabled', 'true');
 
@@ -282,7 +282,7 @@ describe('ConnectionDetailPage', () => {
         </Routes>,
         { apiClient, route: `/connections/${connection.id}` },
       );
-      await screen.findByRole('heading', { name: 'Overview' });
+      await screen.findByRole('heading', { name: 'Connection details' });
 
       // Neither auto-resolved nor ambiguous banner should flash during loading.
       expect(screen.queryByText('Product catalogue auto-linked')).toBeNull();
@@ -303,7 +303,7 @@ describe('ConnectionDetailPage', () => {
         </Routes>,
         { apiClient, route: `/connections/${connection.id}` },
       );
-      await screen.findByRole('heading', { name: 'Overview' });
+      await screen.findByRole('heading', { name: 'Connection details' });
 
       // Give the query a tick to fail.
       await waitFor(() => {
@@ -361,7 +361,7 @@ describe('ConnectionDetailPage', () => {
         { apiClient, sessionAdapter: viewerSession, route: `/connections/${sampleConnection.id}` },
       );
 
-      await screen.findByRole('heading', { name: 'Overview' });
+      await screen.findByRole('heading', { name: 'Connection details' });
       await user.click(screen.getByRole('tab', { name: 'Health' }));
 
       expect(screen.getByRole('tab', { name: 'Health' })).toHaveAttribute('aria-selected', 'true');
@@ -526,7 +526,7 @@ describe('ConnectionDetailPage', () => {
 
     it('says an archived connection is archived and offers Restore', async () => {
       renderAsAdmin(makeAllegro({ status: 'archived', credentialsStored: false }));
-      await screen.findByRole('heading', { name: 'Overview' });
+      await screen.findByRole('heading', { name: 'Connection details' });
 
       expect(await screen.findByText('This connection is archived')).toBeInTheDocument();
       expect((await screen.findAllByRole('button', { name: 'Restore' })).length).toBeGreaterThan(0);
@@ -540,7 +540,7 @@ describe('ConnectionDetailPage', () => {
         credentialsStored: false,
       });
       renderAsAdmin(connection);
-      await screen.findByRole('heading', { name: 'Overview' });
+      await screen.findByRole('heading', { name: 'Connection details' });
 
       expect(await screen.findByText('Credentials needed')).toBeInTheDocument();
       const link = await screen.findByRole('link', { name: 'Re-authenticate' });
@@ -557,7 +557,7 @@ describe('ConnectionDetailPage', () => {
         credentialsStored: false,
       };
       renderAsAdmin(connection);
-      await screen.findByRole('heading', { name: 'Overview' });
+      await screen.findByRole('heading', { name: 'Connection details' });
 
       const link = await screen.findByRole('link', { name: 'Enter credentials' });
       expect(link.getAttribute('href')).toBe(`/connections/${connection.id}/edit`);
@@ -579,7 +579,7 @@ describe('ConnectionDetailPage', () => {
           sessionAdapter: createAuthenticatedSessionAdapter(),
         },
       );
-      await screen.findByRole('heading', { name: 'Overview' });
+      await screen.findByRole('heading', { name: 'Connection details' });
 
       expect(await screen.findByText('Syncing is paused')).toBeInTheDocument();
       expect(
@@ -601,7 +601,7 @@ describe('ConnectionDetailPage', () => {
           sessionAdapter: viewerSessionAdapter,
         },
       );
-      await screen.findByRole('heading', { name: 'Overview' });
+      await screen.findByRole('heading', { name: 'Connection details' });
 
       // The explanation is still worth showing; only the write control is gated.
       expect(await screen.findByText('Syncing is paused')).toBeInTheDocument();

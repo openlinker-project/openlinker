@@ -609,63 +609,78 @@ export function ConnectionDetailPage(): ReactElement {
           </TabsList>
 
           <TabsContent value="overview">
-            <div className="panel panel--dense">
-              <div className="panel__header">
-                <div>
-                  <p className="eyebrow">{copy.overview.eyebrow}</p>
-                  <h3 className="section-title">{copy.tabs.overview}</h3>
-                </div>
-                <ConnectionStatusBadge connection={connection} />
+            {/* Roles first, where the decisions are; the facts sit beside them (#4451). */}
+            <div className="connection-overview">
+              <div className="connection-overview__main">
+                <ConnectionCapabilitiesPanel connection={connection} readOnly={isOms} />
               </div>
+              <div className="connection-overview__side">
+                <div className="panel panel--dense">
+                  <div className="panel__header">
+                    <h3 className="section-title">{copy.overview.details}</h3>
+                  </div>
 
-              <KeyValueList
-                items={[
-                  { id: 'name', label: copy.overview.name, value: connection.name },
-                  {
-                    id: 'platform',
-                    label: copy.overview.platform,
-                    // Both, not one: the product name is what an operator
-                    // reads, and the raw slug is what they paste into a
-                    // support ticket or an API call. Replacing the slug
-                    // outright would take that away.
-                    value: (
-                      <>
-                        {resolvePlatformLabel(platforms, connection)}{' '}
-                        <span className="muted-text mono-text">{connection.platformType}</span>
-                      </>
-                    ),
-                  },
-                  ...(isOms ? [] : [
-                  {
-                    id: 'credentials',
-                    label: copy.overview.credentials,
-                    value: hasMissingCredentials(connection)
-                      ? copy.overview.credentialsNotSet
-                      : connection.credentialsBacked
-                        ? copy.overview.credentialsStored
-                        : copy.overview.credentialsServer,
-                  },
-                  {
-                    id: 'adapter',
-                    label: copy.overview.adapter,
-                    value: connection.adapterKey ?? copy.overview.defaultAdapter,
-                    mono: true,
-                  },
-                  ]),
-                  { id: 'id', label: copy.overview.connectionId, value: connection.id, mono: true },
-                  {
-                    id: 'updatedAt',
-                    label: copy.overview.lastUpdated,
-                    value: <TimeDisplay iso={connection.updatedAt} />,
-                  },
-                ]}
-              />
+                  <KeyValueList
+                    items={[
+                      { id: 'name', label: copy.overview.name, value: connection.name },
+                      {
+                        id: 'platform',
+                        label: copy.overview.platform,
+                        // Both, not one: the product name is what an operator
+                        // reads, and the raw slug is what they paste into a
+                        // support ticket or an API call. Replacing the slug
+                        // outright would take that away.
+                        value: (
+                          <>
+                            {resolvePlatformLabel(platforms, connection)}{' '}
+                            <span className="muted-text mono-text">{connection.platformType}</span>
+                          </>
+                        ),
+                      },
+                      ...(isOms ? [] : [
+                      {
+                        id: 'credentials',
+                        label: copy.overview.credentials,
+                        value: hasMissingCredentials(connection)
+                          ? copy.overview.credentialsNotSet
+                          : connection.credentialsBacked
+                            ? copy.overview.credentialsStored
+                            : copy.overview.credentialsServer,
+                      },
+                      {
+                        id: 'adapter',
+                        label: copy.overview.adapter,
+                        value: connection.adapterKey ?? copy.overview.defaultAdapter,
+                        mono: true,
+                      },
+                      ]),
+                      ...(shopUrlOf(connection)
+                        ? [
+                            {
+                              id: 'shop',
+                              label: copy.overview.shop,
+                              value: (
+                                <a href={shopUrlOf(connection)} target="_blank" rel="noreferrer">
+                                  {hostOf(shopUrlOf(connection) ?? '')}
+                                </a>
+                              ),
+                            },
+                          ]
+                        : []),
+                      { id: 'id', label: copy.overview.connectionId, value: connection.id, mono: true },
+                      {
+                        id: 'updatedAt',
+                        label: copy.overview.lastUpdated,
+                        value: <TimeDisplay iso={connection.updatedAt} />,
+                      },
+                    ]}
+                  />
+                </div>
+
+                {isCarrier && !isOms ? <CarrierShipsForCard connection={connection} /> : null}
+                {isOrderSource && !isOms ? <OrderSourceShippingCard connection={connection} /> : null}
+              </div>
             </div>
-
-            {isCarrier && !isOms ? <CarrierShipsForCard connection={connection} /> : null}
-            {isOrderSource && !isOms ? <OrderSourceShippingCard connection={connection} /> : null}
-
-            <ConnectionCapabilitiesPanel connection={connection} readOnly={isOms} />
           </TabsContent>
 
           {/* How orders come in: where the import started, how it is doing, and moving

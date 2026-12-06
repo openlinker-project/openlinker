@@ -71,4 +71,19 @@ describe('ShoperConnectionActions', () => {
     expect(toast.description).not.toMatch(/no saved OL callback URL/);
     expect(toast.action).toBeUndefined();
   });
+
+  it('should show where Shoper will send events once the callback URL is saved (#4451)', () => {
+    render(
+      <ShoperConnectionActions
+        connection={connection(['OrderSource'], { openlinkerCallbackBaseUrl: 'https://api.shop.example/' })}
+      />,
+    );
+    expect(screen.getByText('POST https://api.shop.example/webhooks/shoper/c1')).toBeInTheDocument();
+  });
+
+  it('should say the callback URL is missing and link to the field', () => {
+    render(<ShoperConnectionActions connection={connection(['OrderSource'])} />);
+    expect(screen.getByText(/OL callback URL is missing/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to the field' })).toHaveAttribute('href', '/connections/c1/edit');
+  });
 });

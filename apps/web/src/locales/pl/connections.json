@@ -326,10 +326,12 @@
       "credentialsServer": "Ustawione na serwerze",
       "credentialsStored": "Zapisane w OpenLinker",
       "defaultAdapter": "adapter domyślny",
+      "details": "Dane połączenia",
       "eyebrow": "Podsumowanie połączenia",
       "lastUpdated": "Ostatnia zmiana",
       "name": "Nazwa",
-      "platform": "Platforma"
+      "platform": "Platforma",
+      "shop": "Adres sklepu"
     },
     "packingSettings": "Ustawienia pakowania",
     "pausedBanner": {

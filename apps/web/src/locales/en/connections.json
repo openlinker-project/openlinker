@@ -324,10 +324,12 @@
       "credentialsServer": "Set on the server",
       "credentialsStored": "Stored in OpenLinker",
       "defaultAdapter": "default adapter",
+      "details": "Connection details",
       "eyebrow": "Connection summary",
       "lastUpdated": "Last updated",
       "name": "Name",
-      "platform": "Platform"
+      "platform": "Platform",
+      "shop": "Shop address"
     },
     "packingSettings": "Packing settings",
     "pausedBanner": {

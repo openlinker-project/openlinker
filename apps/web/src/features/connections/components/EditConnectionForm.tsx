@@ -993,19 +993,6 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
                 />
               </FormField>
             )}
-
-            <FormField
-              label={copy.fields.adapterKey.label}
-              name="adapterKey"
-              error={form.formState.errors.adapterKey?.message}
-              description={copy.fields.adapterKey.description}
-            >
-              <Input
-                {...form.register('adapterKey')}
-                placeholder={ADAPTER_KEY_EXAMPLE}
-                invalid={Boolean(form.formState.errors.adapterKey)}
-              />
-            </FormField>
           </div>
         </>
       ),
@@ -1200,6 +1187,21 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
     label: copy.sections.advanced,
     children: (
       <>
+        {/* Rarely changed and easy to misread as broken, so it lives with the
+            raw config rather than among the everyday fields (#4451). */}
+        <FormField
+          label={copy.fields.adapterKey.label}
+          name="adapterKey"
+          error={form.formState.errors.adapterKey?.message}
+          description={copy.fields.adapterKey.description}
+        >
+          <Input
+            {...form.register('adapterKey')}
+            placeholder={ADAPTER_KEY_EXAMPLE}
+            invalid={Boolean(form.formState.errors.adapterKey)}
+          />
+        </FormField>
+
         <div className="config-panel__toggle">
           <Button
             tone="secondary"

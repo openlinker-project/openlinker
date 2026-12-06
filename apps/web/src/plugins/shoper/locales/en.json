@@ -10,6 +10,8 @@
     "configuring": "Configuring...",
     "currentlyConfigured": "Currently configured ✓",
     "description": "Registers a webhook in Shoper so new and changed orders and products reach OpenLinker right away. Needs the OL callback URL and the Order source or Product master capability; run it again after enabling one of them.",
+    "endpoint": "Shoper will send events to",
+    "missingCallback": "The OL callback URL is missing, so webhooks cannot be set up yet.",
     "reconfigure": "Re-configure webhooks",
     "title": "Configure webhooks",
     "toast": {
