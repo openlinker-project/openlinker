@@ -1827,6 +1827,8 @@ describe('AutoIssueTriggerService', () => {
         currency: 'PLN',
         taxTreatment: 'inclusive',
         buyerHasTaxId: undefined,
+        // #4437: the order's own source connection reaches the facts.
+        sourceConnectionId: 'src-1',
       });
     });
 

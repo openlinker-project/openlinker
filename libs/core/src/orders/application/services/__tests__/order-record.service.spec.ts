@@ -547,6 +547,27 @@ describe('OrderRecordService', () => {
       expect(callArg.fulfillmentBlock).toBeNull();
     });
 
+    it.each([
+      [true, true],
+      [false, false],
+      [undefined, null],
+    ])('should persist buyerWantsInvoice %p as %p, leaving the slots before it at their defaults (#4437)', async (value, expected) => {
+      const order = createMockOrder();
+      if (value !== undefined) order.buyerWantsInvoice = value;
+
+      repository.upsertWithLineItems.mockResolvedValue({} as OrderRecord);
+
+      await service.persistOrder(order, 'source-connection-123', 'event-456');
+
+      const [callArg] = repository.upsertWithLineItems.mock.calls[0];
+      expect(callArg.buyerWantsInvoice).toBe(expected);
+      expect('buyerWantsInvoice' in callArg.orderSnapshot).toBe(value !== undefined);
+      expect(callArg.isGiftOrder).toBe(false);
+      expect(callArg.shippingNotice).toEqual({});
+      expect(callArg.paymentWriteback).toEqual({});
+      expect(callArg.hiddenAt).toBeNull();
+    });
+
     it('should leave the payment method absent when the source reported none (#3294)', async () => {
       const order = createMockOrder();
       expect(order.paymentMethod).toBeUndefined();

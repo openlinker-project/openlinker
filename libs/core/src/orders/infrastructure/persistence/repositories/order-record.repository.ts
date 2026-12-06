@@ -4608,6 +4608,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       // Ready-path only, so an `awaiting_mapping` re-ingestion cannot null a
       // value a previous ready-path write settled.
       add('paymentMethod', entity.paymentMethod ?? null);
+      // #4437, ready-path only for the same reason as `paymentMethod`.
+      add('buyerWantsInvoice', entity.buyerWantsInvoice ?? null);
       // #3538, ready-path only for the same reason as `paymentMethod`. The text
       // is already PII-gated by the caller (null under hash-only mode) while
       // `hasBuyerNote` is always written. `buyerNoteReadAt` /
@@ -4778,6 +4780,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     // `awaiting_mapping` re-ingestion, which would write `null` over a value a
     // previous ready-path ingestion had settled.
     entity.paymentMethod = orderRecord.paymentMethod;
+    // #4437 - same single-writer reason as `paymentMethod`.
+    entity.buyerWantsInvoice = orderRecord.buyerWantsInvoice;
     // #3538 - the buyer-note columns and the derived country / order-count
     // scalars, stamped here and not in the shared `toOrm` for the same reason.
     entity.buyerNote = orderRecord.buyerNote;
@@ -5069,7 +5073,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       entity.personalDataErasedAt ?? null,
       entity.buyerDataRedactedAt ?? null,
       readShippingNotice(entity.shippingNotice),
-      entity.isGiftOrder ?? false
+      entity.isGiftOrder ?? false,
+      typeof entity.buyerWantsInvoice === 'boolean' ? entity.buyerWantsInvoice : null
     );
   }
 

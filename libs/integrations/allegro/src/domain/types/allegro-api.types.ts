@@ -183,6 +183,12 @@ export interface AllegroCheckoutForm {
    * invoice) checkout — never guess a value from anything else on the order.
    */
   invoice?: {
+    /**
+     * Whether the buyer asked for an invoice at checkout (#4437). The one
+     * explicit statement of that fact Allegro makes; read verbatim, never
+     * inferred from the address or the company ids.
+     */
+    required?: boolean;
     address?: {
       company?: {
         name?: string;

@@ -98,6 +98,8 @@ export function mapErliOrderToIncomingOrder(order: ErliOrder): IncomingOrder {
     totals,
     shippingAddress: mapAddress(order.user.deliveryAddress),
     billingAddress: mapAddress(order.user.invoiceAddress, { isInvoiceAddress: true }),
+    // No `buyerWantsInvoice` (#4437): Erli sends no explicit invoice flag, and an
+    // invoice address alone is not that statement, so the fact stays unknown.
     shipping: mapShipping(order.delivery),
     pickupPoint: mapPickupPoint(order.delivery.pickupPlace),
     paymentStatus,

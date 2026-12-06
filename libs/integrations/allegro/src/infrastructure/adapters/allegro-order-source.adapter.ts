@@ -1187,6 +1187,10 @@ export class AllegroOrderSourceAdapter
         // How the buyer pays (#3294), from the same `payment.type` the status
         // is derived from - mapped only where unambiguous, otherwise `unknown`.
         paymentMethod: deriveAllegroPaymentMethod(checkoutForm.payment),
+        // Whether the buyer asked for an invoice (#4437), only when Allegro says so.
+        ...(typeof checkoutForm.invoice?.required === 'boolean' && {
+          buyerWantsInvoice: checkoutForm.invoice.required,
+        }),
         // The buyer's checkout message (#3538). Allegro always returns the full
         // checkout form, so an absent or blank `messageToSeller` is a positive
         // "the buyer left none" (`null`), not an unread field.

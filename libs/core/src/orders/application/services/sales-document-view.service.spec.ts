@@ -386,6 +386,48 @@ describe('SalesDocumentViewService', () => {
     },
   );
 
+  it('should carry the #4437 facts into the routing facts, matching the gate mapper', async () => {
+    const placedAt = new Date('2026-07-31T08:00:00.000Z');
+    orderRecords.findByIds.mockResolvedValue([
+      orderRecord({ paymentMethod: 'bank_transfer', buyerWantsInvoice: true, placedAt }),
+    ]);
+    rules.resolveRoutingBatch.mockResolvedValue([
+      { kind: 'unresolved', reason: 'no-configuration-for-country' },
+    ]);
+
+    await service.getForOrders(['ol_order_1']);
+
+    expect(rules.resolveRoutingBatch).toHaveBeenCalledWith([
+      expect.objectContaining({
+        sourceConnectionId: 'conn-source',
+        paymentMethod: 'bank_transfer',
+        buyerWantsInvoice: true,
+        placedAt,
+      }),
+    ]);
+  });
+
+  it('should leave unknown #4437 facts absent and a system source as null', async () => {
+    orderRecords.findByIds.mockResolvedValue([
+      orderRecord({
+        sourceConnectionId: '00000000-0000-0000-0000-000000000000',
+        paymentMethod: 'unknown',
+        buyerWantsInvoice: null,
+      }),
+    ]);
+    rules.resolveRoutingBatch.mockResolvedValue([
+      { kind: 'unresolved', reason: 'no-configuration-for-country' },
+    ]);
+
+    await service.getForOrders(['ol_order_1']);
+
+    const [[[facts]]] = rules.resolveRoutingBatch.mock.calls as [[[Record<string, unknown>]]];
+    expect(facts.sourceConnectionId).toBeNull();
+    expect(facts).not.toHaveProperty('paymentMethod');
+    expect(facts).not.toHaveProperty('buyerWantsInvoice');
+    expect(facts).not.toHaveProperty('placedAt');
+  });
+
   it('should prefer totalTaxTreatment over taxTreatment in the routing facts (#2829/#2832)', async () => {
     // Must match `toSalesDocumentOrderFacts`'s `totalTaxTreatment ?? taxTreatment`
     // fallback exactly: a PrestaShop order (line prices net, total gross)

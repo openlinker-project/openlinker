@@ -5,6 +5,8 @@
  */
 import { toSalesDocumentOrderFacts } from './order-to-sales-document-order-facts.mapper';
 import type { Order } from '@openlinker/core/orders';
+import { PaymentMethodValues } from '@openlinker/core/orders';
+import { SalesDocumentPaymentMethodValues } from '@openlinker/core/sales-documents';
 
 function makeOrder(overrides: Partial<Order> = {}): Order {
   return {
@@ -50,6 +52,7 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       currency: 'PLN',
       taxTreatment: 'inclusive',
       buyerHasTaxId: undefined,
+      sourceConnectionId: null,
     });
   });
 
@@ -228,5 +231,53 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
     });
 
     expect(toSalesDocumentOrderFacts(order)?.taxTreatment).toBe('exclusive');
+  });
+
+  describe('#4437 facts', () => {
+    const shippingAddress = { address1: 'a', city: 'c', postalCode: 'p', country: 'PL' };
+
+    it('fills source, payment, wants-invoice and placed date when known', () => {
+      const placedAt = new Date('2026-11-30T10:00:00Z');
+      const facts = toSalesDocumentOrderFacts(
+        makeOrder({
+          shippingAddress,
+          paymentMethod: 'cash_on_delivery',
+          buyerWantsInvoice: true,
+          placedAt,
+        }),
+        'conn-allegro',
+      );
+      expect(facts).toMatchObject({
+        sourceConnectionId: 'conn-allegro',
+        paymentMethod: 'cash_on_delivery',
+        buyerWantsInvoice: true,
+        placedAt,
+      });
+    });
+
+    it('leaves every unknown fact absent, never false', () => {
+      const facts = toSalesDocumentOrderFacts(makeOrder({ shippingAddress, paymentMethod: 'unknown' }), 'conn-a');
+      expect(facts).not.toHaveProperty('paymentMethod');
+      expect(facts).not.toHaveProperty('buyerWantsInvoice');
+      expect(facts).not.toHaveProperty('placedAt');
+    });
+
+    it('keeps a positive "does not want an invoice"', () => {
+      expect(toSalesDocumentOrderFacts(makeOrder({ shippingAddress, buyerWantsInvoice: false }))?.buyerWantsInvoice).toBe(false);
+    });
+
+    it.each([undefined, null, '', '   ', '00000000-0000-0000-0000-000000000000'])(
+      'reads source %p as unknown',
+      (source) => {
+        expect(toSalesDocumentOrderFacts(makeOrder({ shippingAddress }), source)?.sourceConnectionId).toBeNull();
+      },
+    );
+
+    // The routing vocabulary is declared apart from the orders one; this is what keeps them in step.
+    it('names every payment method the orders context knows, except unknown', () => {
+      expect([...SalesDocumentPaymentMethodValues].sort()).toEqual(
+        PaymentMethodValues.filter((value) => value !== 'unknown').sort(),
+      );
+    });
   });
 });

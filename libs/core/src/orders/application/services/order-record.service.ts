@@ -287,6 +287,8 @@ export class OrderRecordService implements IOrderRecordService {
       // How the buyer pays (#3294) - present-only like paymentStatus, and NOT
       // PII (a closed four-value vocabulary), so it is kept in both PII modes.
       ...(order.paymentMethod !== undefined && { paymentMethod: order.paymentMethod }),
+      // Whether the buyer asked for an invoice (#4437) - present-only, not PII.
+      ...(order.buyerWantsInvoice !== undefined && { buyerWantsInvoice: order.buyerWantsInvoice }),
       // Marketplace-sourced COD collect amount (#1435) — present-only, like
       // paymentStatus. Read back by `OrderRecord.codToCollect` for the dispatch
       // COD gate; absent for prepaid orders and sources that don't expose it.
@@ -483,7 +485,22 @@ export class OrderRecordService implements IOrderRecordService {
       null,
       shippingCountry,
       billingCountry,
-      buyerOrderCount
+      buyerOrderCount,
+      // buyerNoteChangedAt .. isGiftOrder: each owned by its own writer, left
+      // at the constructor default only because the new argument sits past them.
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      // Whether the buyer asked for an invoice (#4437), ready path only like paymentMethod.
+      order.buyerWantsInvoice ?? null
     );
 
     // #1985: persist the order record AND its order_line_items rows in one
@@ -598,6 +615,9 @@ export class OrderRecordService implements IOrderRecordService {
       ...(incoming.paymentStatus !== undefined && { paymentStatus: incoming.paymentStatus }),
       // How the buyer pays (#3294) - see persistOrder.
       ...(incoming.paymentMethod !== undefined && { paymentMethod: incoming.paymentMethod }),
+      ...(incoming.buyerWantsInvoice !== undefined && {
+        buyerWantsInvoice: incoming.buyerWantsInvoice,
+      }),
       // Marketplace-sourced COD collect amount (#1435) — see persistOrder.
       ...(incoming.codToCollect !== undefined && { codToCollect: incoming.codToCollect }),
       ...(incoming.dispatchTime !== undefined && { dispatchTime: incoming.dispatchTime }),

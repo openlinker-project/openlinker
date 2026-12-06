@@ -138,6 +138,13 @@ export function orderFromReadySnapshot(
   if (paymentMethod !== null && paymentMethod !== undefined) {
     order.paymentMethod = paymentMethod;
   }
+  // #4437: the auto-issue gate rehydrates through here too, so dropping the
+  // fact would make a `buyerWantsInvoice` rule silently stop matching.
+  const buyerWantsInvoice =
+    typeof snapshot.buyerWantsInvoice === 'boolean' ? snapshot.buyerWantsInvoice : record.buyerWantsInvoice;
+  if (buyerWantsInvoice !== null && buyerWantsInvoice !== undefined) {
+    order.buyerWantsInvoice = buyerWantsInvoice;
+  }
   // #3583: a batch run rebuilds each queued order from its snapshot and asks
   // the auto-issue gate again, which issues a batched order only when it is
   // paid. Dropping the status made every queued order read as "not paid yet",

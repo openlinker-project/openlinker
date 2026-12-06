@@ -559,7 +559,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
       // no delivery country. Accepted because the rules are the only place
       // that can say this order should still get a document, and skipping the
       // read would bring back the silent decline ADR-041 §54 forbids.
-      return this.reportWhenNothingCanIssue(order, sourceEventId);
+      return this.reportWhenNothingCanIssue(order, sourceConnectionId, sourceEventId);
     }
 
     // `selfRoutesDocumentKind` is hardcoded `false`: per #2158's own doc
@@ -588,7 +588,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
 
     const eligibleCount = candidates.filter((candidate) => candidate.documentKind !== null).length;
 
-    const decision = await this.resolveSalesDocumentDecision(order, candidates);
+    const decision = await this.resolveSalesDocumentDecision(order, sourceConnectionId, candidates);
     if (decision === null) {
       // Connections that CAN issue exist - the zero-connections arm above
       // already returned - but not one of them declares
@@ -671,9 +671,10 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
    */
   private async resolveSalesDocumentDecision(
     order: Order,
+    sourceConnectionId: string,
     candidates: readonly SalesDocumentRoutingCandidate[],
   ): Promise<SalesDocumentDecision | null> {
-    const orderFacts = toSalesDocumentOrderFacts(order);
+    const orderFacts = toSalesDocumentOrderFacts(order, sourceConnectionId);
     const ruleDecision =
       orderFacts === null ? null : await this.salesDocumentRules.resolveRouting(orderFacts);
 
@@ -850,9 +851,10 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
    */
   private async reportWhenNothingCanIssue(
     order: Order,
+    sourceConnectionId: string,
     sourceEventId?: string,
   ): Promise<SalesDocumentBlockOutcome> {
-    const orderFacts = toSalesDocumentOrderFacts(order);
+    const orderFacts = toSalesDocumentOrderFacts(order, sourceConnectionId);
     if (orderFacts === null) {
       return { kind: 'none' };
     }

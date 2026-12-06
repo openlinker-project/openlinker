@@ -2735,6 +2735,40 @@ describe('OrderRecordRepository', () => {
       expect(read?.paymentMethodOrUnknown).toBe(expected ?? 'unknown');
     });
 
+    it('pins buyerWantsInvoice into the ready-path statement and coerces it on read (#4437)', async () => {
+      const base = new OrderRecord(
+        'order-123',
+        'customer-456',
+        'source-connection-123',
+        'event-456',
+        { id: 'order-123', orderNumber: 'ORD-001', status: 'pending' },
+        [],
+        'ready',
+        new Date('2025-01-01T10:00:00Z'),
+        new Date('2025-01-01T10:00:00Z'),
+        [],
+      );
+      const domainEntity = Object.assign(Object.create(OrderRecord.prototype) as OrderRecord, base, {
+        buyerWantsInvoice: false,
+      });
+      const savedOrm = createOrmEntity();
+      transactionalManager.query.mockResolvedValue([savedOrm]);
+      transactionalManager.delete.mockResolvedValue(undefined);
+
+      await repository.upsertWithLineItems(domainEntity, []);
+
+      const [sql, params] = transactionalManager.query.mock.calls[0] as [string, unknown[]];
+      expect(sql).toContain('"buyerWantsInvoice"');
+      expect(params).toContain(false);
+
+      for (const [stored, expected] of [[true, true], [false, false], [null, null]] as const) {
+        const entity = createOrmEntity();
+        entity.buyerWantsInvoice = stored;
+        ormRepository.findOne.mockResolvedValue(entity);
+        expect((await repository.findById('order-123'))?.buyerWantsInvoice).toBe(expected);
+      }
+    });
+
     it('decodes the round-tripped column back to the three domain states', async () => {
       const withColumn = (stored: string | null): OrderRecordOrmEntity => {
         const entity = createOrmEntity();

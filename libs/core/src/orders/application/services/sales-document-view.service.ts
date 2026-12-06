@@ -59,6 +59,7 @@ import {
   chooseSalesDocumentDecision,
   expandSalesDocumentRoutingCandidates,
   readSalesDocumentRouting,
+  toSalesDocumentSourceConnectionId,
 } from '@openlinker/core/sales-documents';
 import type {
   SalesDocumentDecision,
@@ -529,6 +530,10 @@ function toOrderFacts(record: OrderRecord): SalesDocumentOrderFacts | null {
     currency: record.currency,
     ...(isTaxTreatment(totalTaxTreatment) ? { taxTreatment: totalTaxTreatment } : {}),
     buyerHasTaxId: buyerHasTaxId(record.buyerTaxIdState),
+    sourceConnectionId: toSalesDocumentSourceConnectionId(record.sourceConnectionId),
+    ...(record.paymentMethodOrUnknown !== 'unknown' ? { paymentMethod: record.paymentMethodOrUnknown } : {}),
+    ...(record.buyerWantsInvoice !== null ? { buyerWantsInvoice: record.buyerWantsInvoice } : {}),
+    ...(record.placedAt !== null ? { placedAt: record.placedAt } : {}),
   };
 }
 

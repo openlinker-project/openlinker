@@ -35,6 +35,10 @@
  *   honest about not knowing. Still no heuristic inference - no company-name
  *   guessing, no VAT-looking free-text scraping - and the value itself is not
  *   validated here.
+ * - `sourceConnectionId` / `paymentMethod` / `buyerWantsInvoice` / `placedAt`
+ *   (#4437) - the order's own facts, each left absent when unknown. A system
+ *   placeholder source reads as unknown, and a `'unknown'` payment method as
+ *   absent, so neither can satisfy a rule condition.
  *
  * @module libs/core/src/invoicing/application/mappers
  * @see docs/architecture/adrs/041-sales-document-routing-policy.md
@@ -46,13 +50,19 @@
 // is type-only and erases, so it may come from either.
 import type { Order } from '@openlinker/core/orders';
 import { buyerHasTaxId, readBuyerTaxId } from '@openlinker/core/orders/types';
-import type { SalesDocumentOrderFacts } from '@openlinker/core/sales-documents';
+import {
+  toSalesDocumentSourceConnectionId,
+  type SalesDocumentOrderFacts,
+} from '@openlinker/core/sales-documents';
 
 /**
  * Build the rule-engine's order-facts projection from `order`, or `null` when
  * the order carries no delivery-address country to route on.
  */
-export function toSalesDocumentOrderFacts(order: Order): SalesDocumentOrderFacts | null {
+export function toSalesDocumentOrderFacts(
+  order: Order,
+  sourceConnectionId?: string | null,
+): SalesDocumentOrderFacts | null {
   const country = order.shippingAddress?.country;
   if (country === undefined || country.trim().length === 0) {
     return null;
@@ -66,5 +76,11 @@ export function toSalesDocumentOrderFacts(order: Order): SalesDocumentOrderFacts
     // Stays `undefined` when the source asserted nothing — see the module doc
     // comment. Never defaulted to `false`.
     buyerHasTaxId: buyerHasTaxId(readBuyerTaxId(order)),
+    sourceConnectionId: toSalesDocumentSourceConnectionId(sourceConnectionId),
+    ...(order.paymentMethod !== undefined && order.paymentMethod !== 'unknown'
+      ? { paymentMethod: order.paymentMethod }
+      : {}),
+    ...(order.buyerWantsInvoice !== undefined ? { buyerWantsInvoice: order.buyerWantsInvoice } : {}),
+    ...(order.placedAt !== undefined ? { placedAt: order.placedAt } : {}),
   };
 }
