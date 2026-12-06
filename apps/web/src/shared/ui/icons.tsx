@@ -62,6 +62,49 @@ export function InfoIcon(props: IconProps): ReactElement {
   );
 }
 
+/** A play mark in a circle: check this against real orders, nothing is issued. */
+export function TestRunIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph {...props}>
+      <circle cx="8" cy="8" r="6" />
+      <path d="M6.8 5.6 10.4 8l-3.6 2.4z" />
+    </Glyph>
+  );
+}
+
+/** A bin: remove for good. */
+export function TrashIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph {...props}>
+      <path d="M2.8 4.3h10.4" />
+      <path d="M6.3 4.3V2.8h3.4v1.5" />
+      <path d="M4 4.3l.7 8.9h6.6l.7-8.9" />
+      <path d="M6.7 6.9v3.8M9.3 6.9v3.8" />
+    </Glyph>
+  );
+}
+
+/** A power mark: switch something on. */
+export function EnableIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph {...props}>
+      <path d="M8 2.2v5" />
+      <path d="M4.6 4.2a5 5 0 1 0 6.8 0" />
+    </Glyph>
+  );
+}
+
+/** A globe: every country that has no settings of its own. */
+export function RestOfWorldIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph {...props}>
+      <circle cx="8" cy="8" r="6" />
+      <path d="M2 8h12" />
+      <path d="M8 2c1.7 1.7 2.5 3.7 2.5 6S9.7 12.3 8 14C6.3 12.3 5.5 10.3 5.5 8S6.3 3.7 8 2z" />
+    </Glyph>
+  );
+}
+
 /** A right-pointing chevron: a disclosure that opens downward when rotated. */
 export function ChevronRightIcon(props: IconProps): ReactElement {
   return (
