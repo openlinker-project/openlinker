@@ -490,6 +490,17 @@ export type {
   RequestSalesDocumentBatchRunResult,
 } from './application/interfaces/sales-document-batch.service.interface';
 export { batchedDocumentKinds, documentKindsIssuedBy } from './domain/batched-document-kinds';
+// Rule re-evaluation and the composer preview (#4488).
+export {
+  SALES_DOCUMENT_REEVALUATION_WINDOW_DAYS,
+  SALES_DOCUMENT_REEVALUATION_PAGE_SIZE,
+  SALES_DOCUMENT_RULE_PREVIEW_CAP,
+  SALES_DOCUMENT_RULE_PREVIEW_SAMPLE_SIZE,
+  type ISalesDocumentRuleReevaluationService,
+  type SalesDocumentRulePreview,
+  type SalesDocumentRuleReevaluationResult,
+  type RequeueRetiredUnresolvedResult,
+} from './application/interfaces/sales-document-rule-reevaluation.service.interface';
 export {
   SalesDocumentBatchRun,
   SalesDocumentBatchRunItem,

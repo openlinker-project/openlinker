@@ -26,3 +26,13 @@ export interface SalesDocumentBatchRunPayloadV1 {
   readonly slotAt?: string;
   readonly startedByUserId?: string;
 }
+
+/**
+ * `invoicing.salesDocumentRules.reevaluate` (#4488): the rule whose waiting
+ * orders are re-decided. The rule is re-read when the job runs, so an edit made
+ * meanwhile is what applies.
+ */
+export interface SalesDocumentRulesReevaluatePayloadV1 {
+  readonly schemaVersion: 1;
+  readonly ruleId: string;
+}

@@ -69,6 +69,26 @@ export interface SalesDocumentBatchRunRepositoryPort {
    */
   listUntargetedBatched(page: { afterOrderId?: string; limit: number }): Promise<string[]>;
 
+  /**
+   * Orders still waiting for a sales document (#4488): ready, not cancelled,
+   * placed (or, without a placement time, created) at or after `placedFrom`,
+   * with no invoice or fiscal registration other than a failed one. Optionally
+   * narrowed to delivery countries. Keyset-paged on `(placedAt ?? createdAt, id)`
+   * so a page boundary never skips or repeats a row.
+   */
+  listAwaitingSalesDocument(filter: {
+    placedFrom: Date;
+    countries?: readonly string[];
+    after?: { placedAt: Date; orderId: string };
+    limit: number;
+  }): Promise<Array<{ orderId: string; placedAt: Date }>>;
+
+  /** Orders persisted with `salesDocumentUnresolvedReason = reason`, keyset-paged by id (#4488). */
+  listByUnresolvedReason(
+    reason: string,
+    page: { afterOrderId?: string; limit: number },
+  ): Promise<string[]>;
+
   /** Queued orders per document kind. */
   countQueue(connectionId: string): Promise<Record<string, number>>;
 

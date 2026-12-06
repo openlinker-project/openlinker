@@ -39,6 +39,17 @@
  * orders whose batched block predates the queue's target columns, so they land
  * in a queue instead of being visible nowhere (`requeueUntargetedBatched`).
  *
+ * ## Holds under a retired routing reason
+ *
+ * The same way, each tick re-decides a bounded slice of orders held under an
+ * unresolved reason the engine no longer produces (`threshold-currency-mismatch`,
+ * #4437/#4488). A paid held order has no transition left to re-decide it, so
+ * without this it would stay held for ever. The reason leaves every row it
+ * re-decides, so the backlog drains to empty after deploy and the pass becomes
+ * one empty indexed read - the repo's frontier-as-query backfill pattern
+ * (`requeueUntargetedBatched`), not a migration, because re-deciding an order
+ * needs the gate and its adapters.
+ *
  * @module apps/worker/src/sync/handlers
  */
 import { Inject, Injectable } from '@nestjs/common';
@@ -49,9 +60,11 @@ import {
 } from '@openlinker/core/identifier-mapping';
 import {
   SALES_DOCUMENT_BATCH_SERVICE_TOKEN,
+  SALES_DOCUMENT_RULE_REEVALUATION_SERVICE_TOKEN,
   batchedDocumentKinds,
   buildScheduledBatchRunKey,
   type ISalesDocumentBatchService,
+  type ISalesDocumentRuleReevaluationService,
 } from '@openlinker/core/orders';
 import {
   findDueBatchSlots,
@@ -108,6 +121,8 @@ export class SalesDocumentBatchTickHandler implements SyncJobHandler {
     private readonly jobEnqueue: JobEnqueuePort,
     @Inject(SALES_DOCUMENT_BATCH_SERVICE_TOKEN)
     private readonly batches: ISalesDocumentBatchService,
+    @Inject(SALES_DOCUMENT_RULE_REEVALUATION_SERVICE_TOKEN)
+    private readonly reevaluation: ISalesDocumentRuleReevaluationService,
   ) {}
 
   async execute(_job: SyncJob): Promise<SyncJobHandlerResult> {
@@ -162,6 +177,14 @@ export class SalesDocumentBatchTickHandler implements SyncJobHandler {
       // Best-effort: a failure here must not cost the slots above their runs.
       const name = error instanceof Error ? error.name : 'UnknownError';
       this.logger.warn(`salesDocument.batch.tick: untargeted requeue failed: error=${name}`);
+    }
+
+    try {
+      await this.reevaluation.requeueRetiredUnresolvedReasons();
+    } catch (error) {
+      // Best-effort, like the requeue above.
+      const name = error instanceof Error ? error.name : 'UnknownError';
+      this.logger.warn(`salesDocument.batch.tick: retired-reason requeue failed: error=${name}`);
     }
 
     if (enqueued > 0 || failed > 0) {

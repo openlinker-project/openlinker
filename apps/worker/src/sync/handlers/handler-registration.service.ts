@@ -78,6 +78,7 @@ import { MarketplaceSourceFulfillmentStatusSyncHandler } from './marketplace-sou
 import { FulfillmentWorkTimeoutSweepHandler } from './fulfillment-work-timeout-sweep.handler';
 import { FulfillmentRoutingReapSweepHandler } from './fulfillment-routing-reap-sweep.handler';
 import { SalesDocumentBatchRunHandler } from './sales-document-batch-run.handler';
+import { SalesDocumentRulesReevaluateHandler } from './sales-document-rules-reevaluate.handler';
 import { SalesDocumentBatchTickHandler } from './sales-document-batch-tick.handler';
 import { InventorySaleDecrementHandler } from './inventory-sale-decrement.handler';
 import { InventorySaleDecrementReconcileSweepHandler } from './inventory-sale-decrement-reconcile-sweep.handler';
@@ -150,6 +151,7 @@ export class HandlerRegistrationService implements OnModuleInit {
     private readonly fulfillmentWorkTimeoutSweepHandler: FulfillmentWorkTimeoutSweepHandler,
     private readonly salesDocumentBatchTickHandler: SalesDocumentBatchTickHandler,
     private readonly salesDocumentBatchRunHandler: SalesDocumentBatchRunHandler,
+    private readonly salesDocumentRulesReevaluateHandler: SalesDocumentRulesReevaluateHandler,
     private readonly fulfillmentWorkRelaySweepHandler: FulfillmentWorkRelaySweepHandler,
     private readonly fulfillmentWorkStatusPollHandler: FulfillmentWorkStatusPollHandler,
     private readonly inventorySaleDecrementHandler: InventorySaleDecrementHandler,
@@ -617,6 +619,13 @@ export class HandlerRegistrationService implements OnModuleInit {
     this.handlerRegistry.register(
       'salesDocument.batch.run',
       this.salesDocumentBatchRunHandler,
+      'bulk'
+    );
+    // Rule re-evaluation (#4488): `bulk`, like the batch run - local reads and
+    // enqueues of the ordinary issuance jobs, which stay on `fiscal`.
+    this.handlerRegistry.register(
+      'invoicing.salesDocumentRules.reevaluate',
+      this.salesDocumentRulesReevaluateHandler,
       'bulk'
     );
     // Register KSeF regulatory-status reconciliation handler (#1121)

@@ -519,7 +519,7 @@ function toDocumentKind(decision: SalesDocumentDecision | null): SalesDocumentKi
  * while the gate itself resolves it as gross, and the two must agree - see
  * the country-address comment above, whose argument binds identically here.
  */
-function toOrderFacts(record: OrderRecord): SalesDocumentOrderFacts | null {
+export function toOrderFacts(record: OrderRecord): SalesDocumentOrderFacts | null {
   const country = readDeliveryCountry(record.orderSnapshot);
   if (country === null || record.totalAmount === null || record.currency === null) {
     return null;
