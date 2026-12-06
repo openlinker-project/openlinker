@@ -4697,7 +4697,9 @@ body.side-panel-sheet-open .dashboard-glow {
 .action-danger__title { margin: 0 0 var(--space-2); font-size: 0.875rem; font-weight: 600; color: var(--status-error-strong, var(--text-primary)); }
 
 /* Overview (#4451): roles as switches beside their description; details in a side column. */
-.capability-list__item--switch { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-4); }
+/* Doubled class: the base .capability-list__item rule sits later in the file. */
+.capability-list__item.capability-list__item--switch { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.capability-list__item--switch .capability-list__help { padding-left: 0; }
 .capability-list__text { display: grid; gap: 2px; min-width: 0; }
 .capability-list__item--switch .capability-list__label { cursor: default; flex-wrap: wrap; }
 .capability-list__item--switch .ol-switch { flex: none; }
