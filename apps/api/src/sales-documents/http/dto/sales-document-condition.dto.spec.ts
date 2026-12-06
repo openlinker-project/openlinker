@@ -11,12 +11,12 @@ function dto(fields: Partial<SalesDocumentConditionDto>): SalesDocumentCondition
 
 describe('SalesDocumentConditionDto (#4437)', () => {
   it('round-trips each new field', () => {
-    const conditions = [
+    const conditions: Partial<SalesDocumentConditionDto>[] = [
       { field: 'sourceConnection', op: 'notIn', values: ['conn-a', 'conn-b'] },
       { field: 'paymentMethod', op: 'in', values: ['cash_on_delivery'] },
       { field: 'buyerWantsInvoice', op: 'eq', boolValue: true },
       { field: 'orderCurrency', op: 'eq', stringValue: 'EUR' },
-    ] as const;
+    ];
     for (const raw of conditions) {
       const domain = SalesDocumentConditionDto.toDomain(dto(raw));
       expect(SalesDocumentConditionDto.toDomain(SalesDocumentConditionDto.fromDomain(domain))).toEqual(domain);
