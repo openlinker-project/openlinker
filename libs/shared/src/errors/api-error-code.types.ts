@@ -708,6 +708,8 @@ export const ApiErrorCodeValues = [
   'DELIVERY_LINE_SUGGESTION_NOT_FOUND',
   /** A submitted rule condition lacks a valid value. params: `field`, `property`. */
   'SALES_DOCUMENT_CONDITION_INVALID',
+  /** A `sourceConnection` condition names a connection that does not exist (#4437). params: `connectionIds` (comma-separated). */
+  'SALES_DOCUMENT_SOURCE_CONNECTION_UNKNOWN',
   /** A rule condition is malformed. params: `conditionIndex`. */
   'SALES_DOCUMENT_CONDITION_MALFORMED',
   /** A rule with identical conditions already routes this country in an overlapping period. params: `ruleId`, `connectionId`. */

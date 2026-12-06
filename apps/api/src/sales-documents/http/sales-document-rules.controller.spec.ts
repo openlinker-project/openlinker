@@ -24,7 +24,7 @@ import type { SalesDocumentCapabilityGuardService } from '../sales-document-capa
 
 describe('SalesDocumentRulesController', () => {
   let service: jest.Mocked<ISalesDocumentRulesService>;
-  let capabilityGuard: jest.Mocked<Pick<SalesDocumentCapabilityGuardService, 'assertConnectionSupportsKind'>>;
+  let capabilityGuard: jest.Mocked<Pick<SalesDocumentCapabilityGuardService, 'assertConnectionSupportsKind' | 'assertSourceConnectionsExist'>>;
   let controller: SalesDocumentRulesController;
 
   const ruleFixture = {
@@ -55,7 +55,10 @@ describe('SalesDocumentRulesController', () => {
       acknowledgeNoDocument: jest.fn(),
       clearAcknowledgment: jest.fn(),
     } as unknown as jest.Mocked<ISalesDocumentRulesService>;
-    capabilityGuard = { assertConnectionSupportsKind: jest.fn().mockResolvedValue(undefined) };
+    capabilityGuard = {
+      assertConnectionSupportsKind: jest.fn().mockResolvedValue(undefined),
+      assertSourceConnectionsExist: jest.fn().mockResolvedValue(undefined),
+    };
     controller = new SalesDocumentRulesController(
       service,
       capabilityGuard as unknown as SalesDocumentCapabilityGuardService,
@@ -122,6 +125,22 @@ describe('SalesDocumentRulesController', () => {
           conditions: [{ field: 'buyerHasTaxId', op: 'eq', value: true }],
         }),
       );
+    });
+
+    it('should refuse a rule whose sourceConnection condition names an unknown connection before creating it', async () => {
+      capabilityGuard.assertSourceConnectionsExist.mockRejectedValue(new BadRequestException('unknown'));
+
+      await expect(
+        controller.createRule({
+          ...dto,
+          conditions: [{ field: 'sourceConnection', op: 'in', values: ['ghost'] }],
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(capabilityGuard.assertSourceConnectionsExist).toHaveBeenCalledWith([
+        { field: 'sourceConnection', op: 'in', values: ['ghost'] },
+      ]);
+      expect(service.createRule).not.toHaveBeenCalled();
     });
 
     it('should map a conflict from the service to 409', async () => {

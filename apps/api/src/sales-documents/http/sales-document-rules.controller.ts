@@ -82,14 +82,16 @@ export class SalesDocumentRulesController {
   @Post('rules')
   @ApiOperation({ summary: 'Create a sales-document rule' })
   @ApiResponse({ status: 201, type: SalesDocumentRuleResponseDto })
-  @ApiResponse({ status: 400, description: 'Unknown threshold ref, or connection lacks the required capability' })
+  @ApiResponse({ status: 400, description: 'Unknown threshold ref, connection lacks the required capability, or a sourceConnection condition names an unknown connection' })
   @ApiResponse({ status: 409, description: 'Conflicts with an existing rule (same conditions, different connection, overlapping period)' })
   async createRule(@Body() dto: CreateSalesDocumentRuleDto): Promise<SalesDocumentRuleResponseDto> {
     await this.capabilityGuard.assertConnectionSupportsKind(dto.connectionId, dto.documentKind);
+    const conditions = dto.conditions.map((c) => SalesDocumentConditionDto.toDomain(c));
+    await this.capabilityGuard.assertSourceConnectionsExist(conditions);
     try {
       const rule = await this.service.createRule({
         country: dto.country,
-        conditions: dto.conditions.map((c) => SalesDocumentConditionDto.toDomain(c)),
+        conditions,
         documentKind: dto.documentKind,
         connectionId: dto.connectionId,
         effectiveFrom: new Date(dto.effectiveFrom),
