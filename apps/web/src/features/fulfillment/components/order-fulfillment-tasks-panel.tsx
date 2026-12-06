@@ -33,7 +33,6 @@
  * @module apps/web/src/features/fulfillment/components
  */
 import type { ReactElement } from 'react';
-import { Link } from 'react-router-dom';
 
 import { Alert } from '../../../shared/ui/alert';
 import { Button } from '../../../shared/ui/button';
@@ -62,14 +61,13 @@ export interface OrderFulfillmentTasksPanelProps {
    * operator's own shop (`own-shop-order`, #4452). The empty state then says
    * where the order is packed instead of pointing at the shipping address and
    * the location rules, which would send the operator after the wrong cause.
+   * One quiet line: the Packing panel above carries the answer and its link.
    */
   ownShopSkip?: OwnShopSkipNotice | null;
 }
 
 /** What the own-shop notice names (#4452). */
 export interface OwnShopSkipNotice {
-  /** The connection the order arrived through. */
-  connectionId: string;
   /** Its name, or `null` while connections are unknown. */
   connectionName: string | null;
   /** Whether that connection is still marked as packed in the shop. */
@@ -137,21 +135,11 @@ export function OrderFulfillmentTasksPanel({
       const own = copy.ownShop;
       return (
         <div className="own-shop-skip" data-testid="own-shop-skip-notice">
-          <Alert
-            tone="info"
-            title={
-              ownShopSkip.connectionName
-                ? interpolate(own.title, { connection: ownShopSkip.connectionName })
-                : own.titleUnnamed
-            }
-            action={
-              <Link className="button button--secondary button--sm" to={`/connections/${ownShopSkip.connectionId}`}>
-                {own.action}
-              </Link>
-            }
-          >
-            {own.body}
-          </Alert>
+          <p className="text-muted">
+            {ownShopSkip.connectionName
+              ? interpolate(own.empty, { connection: ownShopSkip.connectionName })
+              : own.emptyUnnamed}
+          </p>
           {ownShopSkip.stillMarked ? null : <p className="text-muted">{own.noLongerMarked}</p>}
         </div>
       );

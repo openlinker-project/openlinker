@@ -36,7 +36,7 @@ describe('ConnectionCapabilitiesPanel', () => {
     renderWithProviders(<ConnectionCapabilitiesPanel connection={connection} />);
 
     expect(screen.getByTestId('capability-catalogue-elsewhere')).toHaveTextContent(
-      'OpenLinker does not pull products, prices or descriptions from My Shoper.'
+      'Off: products, prices and descriptions do not come from My Shoper.'
     );
   });
 

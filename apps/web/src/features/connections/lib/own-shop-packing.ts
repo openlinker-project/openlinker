@@ -20,6 +20,9 @@ export function readOwnShopOrdersBypassRouting(
   return config?.[OWN_SHOP_ORDERS_BYPASS_ROUTING_KEY] === true;
 }
 
+/** The question's anchor, which the order page links to (`/connections/:id#…`). */
+export const OWN_SHOP_PACKING_ANCHOR = 'own-shop-packing';
+
 /** Whether the operator has answered at all (the key is a boolean). */
 export function hasOwnShopPackingAnswer(
   config: Record<string, unknown> | null | undefined

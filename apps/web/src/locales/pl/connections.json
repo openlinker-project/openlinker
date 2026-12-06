@@ -206,10 +206,7 @@
     "title": "Akcje"
   },
   "connectionCapabilitiesPanel": {
-    "catalogueElsewhere": {
-      "body": "OpenLinker nie pobiera z {connection} produktów, cen ani opisów.",
-      "title": "Katalog produktów pochodzi z innego źródła"
-    },
+    "catalogueElsewhereHelp": "Wyłączone: produkty, ceny i opisy nie pochodzą z {connection}.",
     "count": "Włączone: {enabled} z {total}",
     "disabledToast": "Wyłączono {capability}.",
     "enabledToast": "Włączono {capability}.",
@@ -1403,19 +1400,18 @@
     "dateTooOld": "Wybierz dzień z ostatnich 5 lat"
   },
   "ownShopPacking": {
-    "badgeNew": "Nowe",
     "errorTitle": "Nie udało się zapisać",
-    "eyebrow": "Realizacja zamówień",
     "inOpenLinker": {
-      "body": "To kanał sprzedaży. Jego zamówienia trafiają na stanowisko pakowania. Domyślnie, także dla istniejących połączeń.",
-      "title": "W OpenLinker"
+      "hint": "Zamówienia trafiają na stanowisko pakowania.",
+      "title": "Pakuję w OpenLinker"
     },
     "inShop": {
-      "body": "To mój własny sklep i tam pakuję jego zamówienia. OpenLinker nie wysyła ich na stanowisko pakowania, żeby paczka nie wyszła dwa razy.",
-      "title": "W panelu tego sklepu"
+      "hint": "OpenLinker nie wysyła ich na stanowisko pakowania, żeby paczka nie wyszła dwa razy.",
+      "title": "Pakuję w panelu sklepu"
     },
     "note": "Dotyczy zamówień, które wpłyną od teraz.",
-    "savedToast": "Zapisano, gdzie pakujesz zamówienia z {connection}.",
+    "saved": "Zapisano",
+    "saving": "Zapisywanie…",
     "title": "Gdzie pakujesz zamówienia z tego sklepu?"
   },
   "paymentWriteback": {

@@ -6,31 +6,32 @@
  * The answer is `config.ownShopOrdersBypassRouting`, read by core's own-shop
  * routing rule.
  *
- * Shown only while the question has an effect: the connection has
- * `ProductMaster` and `OrderSource` enabled and OpenLinker routes orders. The
- * section stays mounted and expands or collapses, so unticking the catalogue
- * role does not make the page jump; while collapsed it is `inert`, so no
- * hidden radio can take focus.
+ * Rendered under the "Order source" capability row, because it is a setting
+ * of that role: it unfolds beneath the checkboxes that make it matter
+ * (`ProductMaster` and `OrderSource` enabled, OpenLinker routing orders). It
+ * stays mounted and expands or collapses, so the list does not jump; while
+ * collapsed it is `inert`, so no hidden radio can take focus.
  *
  * Saves on change through `configPatch` (#4387), which merges this one key and
  * keeps every other config key, the same way the capability toggles beside it
- * save at once.
+ * save at once. The outcome is said beside the control, not in a toast that
+ * would cover it.
  *
  * @module features/connections/components
  */
-import { useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useLocation } from 'react-router-dom';
 
-import { interpolate, useMessages } from '../../../shared/i18n';
+import { useMessages } from '../../../shared/i18n';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { Alert } from '../../../shared/ui/alert';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { useToast } from '../../../shared/ui/toast-provider';
 import { useDemoMode } from '../../system';
 import type { Connection } from '../api/connections.types';
 import { useUpdateConnectionMutation } from '../hooks/use-update-connection-mutation';
 import {
   OWN_SHOP_ORDERS_BYPASS_ROUTING_KEY,
+  OWN_SHOP_PACKING_ANCHOR,
   hasOwnShopPackingAnswer,
   isOwnShopPackingQuestionOpen,
   readOwnShopOrdersBypassRouting,
@@ -48,31 +49,39 @@ export function OwnShopPackingSection({
 }: OwnShopPackingSectionProps): ReactElement | null {
   const copy = useMessages('connections').ownShopPacking;
   const update = useUpdateConnectionMutation();
-  const { showToast } = useToast();
   const write = useWriteAccess('connections:write', useDemoMode());
   const [pendingValue, setPendingValue] = useState<boolean | null>(null);
+  const [saved, setSaved] = useState(false);
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const { hash } = useLocation();
+  const open = isOwnShopPackingQuestionOpen(connection.enabledCapabilities, omsRoutingOn);
 
-  // A connection that can never be a catalogue shop never gets the section.
+  // The order page's "Change where you pack" link lands here.
+  useEffect(() => {
+    if (open && hash === `#${OWN_SHOP_PACKING_ANCHOR}`) {
+      fieldRef.current?.scrollIntoView({ block: 'center' });
+    }
+  }, [open, hash]);
+
+  // A connection that can never be a catalogue shop never gets the question.
   const supported = connection.supportedCapabilities;
   if (!supported.includes('ProductMaster') || !supported.includes('OrderSource')) return null;
 
-  const open = isOwnShopPackingQuestionOpen(connection.enabledCapabilities, omsRoutingOn);
   const stored = readOwnShopOrdersBypassRouting(connection.config);
   const selected = pendingValue ?? stored;
   const disabled = !write.canWrite || update.isPending;
+  const legendId = `own-shop-packing-${connection.id}`;
 
   async function choose(value: boolean): Promise<void> {
     if (value === stored && hasOwnShopPackingAnswer(connection.config)) return;
     setPendingValue(value);
+    setSaved(false);
     try {
       await update.mutateAsync({
         connectionId: connection.id,
         input: { configPatch: { [OWN_SHOP_ORDERS_BYPASS_ROUTING_KEY]: value } },
       });
-      showToast({
-        tone: 'success',
-        description: interpolate(copy.savedToast, { connection: connection.name }),
-      });
+      setSaved(true);
     } catch {
       // update.error renders below
     } finally {
@@ -80,10 +89,11 @@ export function OwnShopPackingSection({
     }
   }
 
-  const options: { value: boolean; title: string; body: string }[] = [
-    { value: false, title: copy.inOpenLinker.title, body: copy.inOpenLinker.body },
-    { value: true, title: copy.inShop.title, body: copy.inShop.body },
+  const options: { value: boolean; title: string; hint: string }[] = [
+    { value: false, title: copy.inOpenLinker.title, hint: copy.inOpenLinker.hint },
+    { value: true, title: copy.inShop.title, hint: copy.inShop.hint },
   ];
+  const selectedHint = options.find((option) => option.value === selected)?.hint;
 
   return (
     <div
@@ -94,30 +104,16 @@ export function OwnShopPackingSection({
       data-open={open}
     >
       <div className="own-shop-reveal__clip">
-        <div className="panel panel--dense own-shop-reveal__panel" data-tour="own-shop-packing">
-          <div className="panel__header">
-            <div>
-              <p className="eyebrow">{copy.eyebrow}</p>
-              <h3 className="section-title" id={`own-shop-packing-${connection.id}`}>
-                {copy.title}
-              </h3>
-            </div>
-            {hasOwnShopPackingAnswer(connection.config) ? null : (
-              <StatusBadge tone="info">{copy.badgeNew}</StatusBadge>
-            )}
-          </div>
-
-          {update.error ? (
-            <Alert tone="error" title={copy.errorTitle}>
-              {describeApiError(update.error, 'connections')}
-            </Alert>
-          ) : null}
-
-          <div
-            className="own-shop-choice"
-            role="radiogroup"
-            aria-labelledby={`own-shop-packing-${connection.id}`}
-          >
+        <div
+          ref={fieldRef}
+          className="own-shop-field"
+          data-tour="own-shop-packing"
+          id={OWN_SHOP_PACKING_ANCHOR}
+        >
+          <p className="own-shop-field__legend" id={legendId}>
+            {copy.title}
+          </p>
+          <div className="own-shop-choice" role="radiogroup" aria-labelledby={legendId}>
             {options.map((option) => (
               <label
                 key={String(option.value)}
@@ -126,19 +122,26 @@ export function OwnShopPackingSection({
               >
                 <input
                   type="radio"
-                  name={`own-shop-packing-${connection.id}`}
+                  name={legendId}
                   checked={selected === option.value}
                   disabled={disabled}
                   onChange={() => void choose(option.value)}
                 />
-                <span className="own-shop-choice__body">
-                  <span className="own-shop-choice__title">{option.title}</span>
-                  <span className="own-shop-choice__hint">{option.body}</span>
-                </span>
+                {option.title}
               </label>
             ))}
           </div>
-          <p className="muted-text own-shop-reveal__note">{copy.note}</p>
+          <p className="own-shop-field__hint muted-text">
+            {selectedHint} {copy.note}{' '}
+            <span className="own-shop-field__status" role="status">
+              {update.isPending ? copy.saving : saved ? copy.saved : ''}
+            </span>
+          </p>
+          {update.error ? (
+            <Alert tone="error" title={copy.errorTitle}>
+              {describeApiError(update.error, 'connections')}
+            </Alert>
+          ) : null}
         </div>
       </div>
     </div>

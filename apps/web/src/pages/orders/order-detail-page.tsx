@@ -54,7 +54,11 @@ import { useOrderQuery } from '../../features/orders/hooks/use-order-query';
 import { useRetryOrderDestinationMutation } from '../../features/orders/hooks/use-retry-order-destination-mutation';
 import type { OrderSyncStatusValue } from '../../features/orders/api/orders.types';
 import { ConnectionEntityLabel } from '../../features/connections/components/ConnectionEntityLabel';
-import { readOwnShopOrdersBypassRouting, useConnectionsQuery } from '../../features/connections';
+import {
+  OWN_SHOP_PACKING_ANCHOR,
+  readOwnShopOrdersBypassRouting,
+  useConnectionsQuery,
+} from '../../features/connections';
 import {
   useOrderShipmentsQuery,
   pickActiveShipment,
@@ -712,6 +716,14 @@ export function OrderDetailPage(): ReactElement {
                 internalOrderId={internalOrderId}
                 packedAt={order.packedAt}
                 packedByUserId={order.packedByUserId}
+                packedInShop={
+                  order.fulfillmentRoutingSkipReason === 'own-shop-order' && !order.packedAt
+                    ? {
+                        connectionName: ownShopSource?.name ?? null,
+                        changeHref: `/connections/${order.sourceConnectionId}#${OWN_SHOP_PACKING_ANCHOR}`,
+                      }
+                    : null
+                }
               />
             )}
           </div>
@@ -762,7 +774,6 @@ export function OrderDetailPage(): ReactElement {
         ownShopSkip={
           order.fulfillmentRoutingSkipReason === 'own-shop-order'
             ? {
-                connectionId: order.sourceConnectionId,
                 connectionName: ownShopSource?.name ?? null,
                 // Unknown connections read as still marked: the note asserts a change.
                 stillMarked: ownShopSource ? readOwnShopOrdersBypassRouting(ownShopSource.config) : true,

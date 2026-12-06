@@ -12,7 +12,7 @@
  *   1. not marked as packed in the shop -> routed (`handledInOpenLinker`,
  *      no skip reason), and the connection page asks the question;
  *   2. marked as packed in the shop -> `own-shop-order`, no fulfilment work,
- *      and the order page says where it is packed.
+ *      and the order page says where it is packed, with the way to change it.
  *
  * Before #4452 the first test fails on the skip reason and the second on the
  * missing notice; screenshots of every screen are attached either way, which is
@@ -188,7 +188,7 @@ test.describe('order ingestion: own-shop routing answer (#4452)', () => {
 
     await page.goto(`/orders/${order.internalOrderId}`);
     await expect(page.locator('#fulfilment-tasks')).toBeVisible({ timeout: 30_000 });
-    await shot(page, testInfo, '1-order-not-marked', page.locator('#fulfilment-tasks'), 'start');
+    await shot(page, testInfo, '1-order-not-marked', page.locator('#packing'), 'start');
 
     await page.goto(`/connections/${store!.id}`);
     await shot(page, testInfo, '2-connection-question', await connectionTarget(page), 'start');
@@ -202,7 +202,7 @@ test.describe('order ingestion: own-shop routing answer (#4452)', () => {
       `the order reaches the pack bench (block reason: ${settled.fulfillmentBlockReason ?? 'none'})`
     ).toBeTruthy();
     await expect(page.getByTestId('own-shop-packing-section')).toHaveAttribute('data-open', 'true');
-    await expect(page.getByRole('radio', { name: /In OpenLinker/ })).toBeChecked();
+    await expect(page.getByRole('radio', { name: /I pack in OpenLinker/ })).toBeChecked();
   });
 
   test('skips an order from a shop marked as packed in the shop, and says so on the order', async ({
@@ -214,7 +214,7 @@ test.describe('order ingestion: own-shop routing answer (#4452)', () => {
   }, testInfo) => {
     await page.goto(`/connections/${store!.id}`);
     const target = await connectionTarget(page);
-    const inShop = page.getByRole('radio', { name: /In this shop's panel/ });
+    const inShop = page.getByRole('radio', { name: /I pack in the shop's panel/ });
     if (await inShop.isVisible().catch(() => false)) {
       // Choose it the way an operator does, so the screen is what is under test.
       await inShop.check();
@@ -243,15 +243,18 @@ test.describe('order ingestion: own-shop routing answer (#4452)', () => {
 
     await page.goto(`/orders/${order.internalOrderId}`);
     await expect(page.locator('#fulfilment-tasks')).toBeVisible({ timeout: 30_000 });
-    await shot(page, testInfo, '4-order-marked', page.locator('#fulfilment-tasks'), 'start');
+    await shot(page, testInfo, '4-order-marked', page.locator('#packing'), 'start');
 
     expect(settled.fulfillmentRoutingSkipReason).toBe('own-shop-order');
     expect(settled.handledInOpenLinker ?? null).toBeNull();
-    const notice = page.getByTestId('own-shop-skip-notice');
-    await expect(notice).toContainText('This shop is marked as your own.');
-    await expect(notice.getByRole('link', { name: "Change the shop's role" })).toHaveAttribute(
+    await expect(page.getByTestId('own-shop-skip-notice')).toContainText(
+      'you pack this order in the'
+    );
+    const packing = page.getByTestId('packed-in-shop');
+    await expect(packing).toContainText('You pack this order in the');
+    await expect(packing.getByRole('link', { name: 'Change where you pack' })).toHaveAttribute(
       'href',
-      `/connections/${store!.id}`
+      `/connections/${store!.id}#own-shop-packing`
     );
   });
 });

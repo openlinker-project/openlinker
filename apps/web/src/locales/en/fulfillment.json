@@ -177,11 +177,9 @@
     "loading": "Loading fulfilment tasks…",
     "noOrder": "No order to look fulfilment tasks up for.",
     "ownShop": {
-      "action": "Change the shop's role",
-      "body": "This shop is marked as your own. OpenLinker does not send its orders to the pack bench, so a parcel never ships twice.",
-      "noLongerMarked": "The shop is no longer marked as your own. Later orders reach the pack bench; this one stays as it is.",
-      "title": "You pack it in the {connection} panel",
-      "titleUnnamed": "You pack it in the shop's panel"
+      "empty": "No fulfilment tasks: you pack this order in the {connection} panel.",
+      "emptyUnnamed": "No fulfilment tasks: you pack this order in the shop's panel.",
+      "noLongerMarked": "You now pack this shop's orders in OpenLinker. Later orders reach the pack bench; this one stays as it is."
     },
     "retry": "Retry",
     "showing": "Showing {shown} of {total} fulfilment tasks for this order.",

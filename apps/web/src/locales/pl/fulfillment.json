@@ -181,11 +181,9 @@
     "loading": "Wczytywanie zadań realizacji…",
     "noOrder": "Brak zamówienia, dla którego można wyszukać zadania realizacji.",
     "ownShop": {
-      "action": "Zmień rolę sklepu",
-      "body": "Ten sklep jest oznaczony jako Twój własny. OpenLinker nie wysyła jego zamówień na stanowisko pakowania, żeby paczka nie wyszła dwa razy.",
-      "noLongerMarked": "Sklep nie jest już oznaczony jako własny. Kolejne zamówienia trafią na stanowisko pakowania; to zostaje bez zmian.",
-      "title": "Pakujesz je w panelu {connection}",
-      "titleUnnamed": "Pakujesz je w panelu sklepu"
+      "empty": "Brak zadań realizacji: to zamówienie pakujesz w panelu {connection}.",
+      "emptyUnnamed": "Brak zadań realizacji: to zamówienie pakujesz w panelu sklepu.",
+      "noLongerMarked": "Zamówienia z tego sklepu pakujesz teraz w OpenLinker. Kolejne trafią na stanowisko pakowania; to zostaje bez zmian."
     },
     "retry": "Ponów",
     "showing": "Wyświetlono {shown} z {total} zadań realizacji tego zamówienia.",

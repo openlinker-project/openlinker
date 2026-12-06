@@ -7,7 +7,6 @@ import { ConnectionActionsPanel } from '../../features/connections/components/Co
 import { EnableConnectionButton } from '../../features/connections/components/EnableConnectionButton';
 import { RestoreConnectionButton } from '../../features/connections/components/restore-connection-button';
 import { ConnectionCapabilitiesPanel } from '../../features/connections/components/ConnectionCapabilitiesPanel';
-import { OwnShopPackingSection } from '../../features/connections/components/own-shop-packing-section';
 import { useOmsRoutingState } from '../../features/fulfillment-authority';
 import { ConnectionConfigPanel } from '../../features/connections/components/ConnectionConfigPanel';
 import { ConnectionDiagnosticsPanel } from '../../features/connections/components/ConnectionDiagnosticsPanel';
@@ -628,10 +627,11 @@ export function ConnectionDetailPage(): ReactElement {
             {isCarrier && !isOms ? <CarrierShipsForCard connection={connection} /> : null}
             {isOrderSource && !isOms ? <OrderSourceShippingCard connection={connection} /> : null}
 
-            <ConnectionCapabilitiesPanel connection={connection} readOnly={isOms} />
-            {isOms ? null : (
-              <OwnShopPackingSection connection={connection} omsRoutingOn={omsRouting === 'on'} />
-            )}
+            <ConnectionCapabilitiesPanel
+              connection={connection}
+              readOnly={isOms}
+              omsRoutingOn={omsRouting === 'on'}
+            />
           </TabsContent>
 
           {/* How orders come in: where the import started, how it is doing, and moving

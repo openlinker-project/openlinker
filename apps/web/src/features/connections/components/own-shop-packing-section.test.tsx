@@ -26,8 +26,8 @@ describe('OwnShopPackingSection (#4452)', () => {
     const section = screen.getByTestId('own-shop-packing-section');
     expect(section).toHaveAttribute('data-open', 'true');
     expect(section).not.toHaveAttribute('inert');
-    expect(screen.getByRole('radio', { name: /In OpenLinker/ })).toBeChecked();
-    expect(screen.getByText('New')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /I pack in OpenLinker/ })).toBeChecked();
+    expect(screen.getByText(/Orders go to the pack bench\./)).toBeInTheDocument();
   });
 
   it.each([
@@ -59,7 +59,7 @@ describe('OwnShopPackingSection (#4452)', () => {
     expect(screen.queryByTestId('own-shop-packing-section')).not.toBeInTheDocument();
   });
 
-  it('reflects a stored answer and drops the New badge', () => {
+  it('reflects a stored answer and explains it', () => {
     renderWithProviders(
       <OwnShopPackingSection
         connection={shop({ config: { ownShopOrdersBypassRouting: true } })}
@@ -67,8 +67,8 @@ describe('OwnShopPackingSection (#4452)', () => {
       />
     );
 
-    expect(screen.getByRole('radio', { name: /In this shop's panel/ })).toBeChecked();
-    expect(screen.queryByText('New')).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /I pack in the shop's panel/ })).toBeChecked();
+    expect(screen.getByText(/so a parcel never ships twice/)).toBeInTheDocument();
   });
 
   it('saves only its own key through configPatch', async () => {
@@ -80,7 +80,7 @@ describe('OwnShopPackingSection (#4452)', () => {
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
-    const inShop = screen.getByRole('radio', { name: /In this shop's panel/ });
+    const inShop = screen.getByRole('radio', { name: /I pack in the shop's panel/ });
     await waitFor(() => expect(inShop).toBeEnabled());
     fireEvent.click(inShop);
 
@@ -89,6 +89,8 @@ describe('OwnShopPackingSection (#4452)', () => {
         configPatch: { ownShopOrdersBypassRouting: true },
       })
     );
+    // Said beside the control, not in a toast that would cover it.
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved');
   });
 
   it('saves the default when the operator confirms it for the first time', async () => {
@@ -100,7 +102,7 @@ describe('OwnShopPackingSection (#4452)', () => {
       sessionAdapter: createAuthenticatedSessionAdapter(),
     });
 
-    fireEvent.click(screen.getByRole('radio', { name: /In OpenLinker/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /I pack in OpenLinker/ }));
 
     // The radio is already checked, so the click fires no change event; the
     // label click is what an operator does, and it must not write a no-op.

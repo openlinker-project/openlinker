@@ -206,10 +206,7 @@
     "title": "Actions"
   },
   "connectionCapabilitiesPanel": {
-    "catalogueElsewhere": {
-      "body": "OpenLinker does not pull products, prices or descriptions from {connection}.",
-      "title": "The product catalogue comes from another source"
-    },
+    "catalogueElsewhereHelp": "Off: products, prices and descriptions do not come from {connection}.",
     "count": "{enabled} of {total} enabled",
     "disabledToast": "{capability} disabled.",
     "enabledToast": "{capability} enabled.",
@@ -1375,19 +1372,18 @@
     "dateTooOld": "Choose a day within the last 5 years"
   },
   "ownShopPacking": {
-    "badgeNew": "New",
     "errorTitle": "Unable to save",
-    "eyebrow": "Order fulfilment",
     "inOpenLinker": {
-      "body": "This is a sales channel. Its orders go to the pack bench. The default, existing connections included.",
-      "title": "In OpenLinker"
+      "hint": "Orders go to the pack bench.",
+      "title": "I pack in OpenLinker"
     },
     "inShop": {
-      "body": "This is my own shop and I pack its orders there. OpenLinker does not send them to the pack bench, so a parcel never ships twice.",
-      "title": "In this shop's panel"
+      "hint": "OpenLinker keeps them off the pack bench, so a parcel never ships twice.",
+      "title": "I pack in the shop's panel"
     },
     "note": "Applies to orders that arrive from now on.",
-    "savedToast": "Saved where you pack orders from {connection}.",
+    "saved": "Saved",
+    "saving": "Saving…",
     "title": "Where do you pack orders from this shop?"
   },
   "paymentWriteback": {
