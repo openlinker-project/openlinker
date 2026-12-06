@@ -712,6 +712,8 @@ export const ApiErrorCodeValues = [
   'SALES_DOCUMENT_CONDITION_MALFORMED',
   /** A rule with identical conditions already routes this country in an overlapping period. params: `ruleId`, `connectionId`. */
   'SALES_DOCUMENT_RULE_CONFLICT',
+  /** Enabling or editing would leave two active rules able to match one order (#4488). params: `ruleId`, `overlapCount`; body field `overlapsWith` lists the rival rule ids. */
+  'SALES_DOCUMENT_RULE_OVERLAP',
   /** The country already has a rule or default, so it cannot be acknowledged as unconfigured. params: `country`. */
   'SALES_DOCUMENT_COUNTRY_ALREADY_CONFIGURED',
   /** No sales-document threshold is registered for the ref. params: `thresholdRef`. */

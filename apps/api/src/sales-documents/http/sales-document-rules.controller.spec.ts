@@ -17,8 +17,10 @@ import {
   SalesDocumentInvalidConditionException,
   SalesDocumentRuleConflictException,
   SalesDocumentRuleNotFoundException,
+  SalesDocumentRuleOverlapException,
   SalesDocumentThresholdNotFoundException,
 } from '@openlinker/core/sales-documents';
+import type { ISalesDocumentRuleReevaluationService } from '@openlinker/core/orders';
 import { SalesDocumentRulesController } from './sales-document-rules.controller';
 import type { SalesDocumentCapabilityGuardService } from '../sales-document-capability-guard.service';
 
@@ -26,6 +28,9 @@ describe('SalesDocumentRulesController', () => {
   let service: jest.Mocked<ISalesDocumentRulesService>;
   let capabilityGuard: jest.Mocked<Pick<SalesDocumentCapabilityGuardService, 'assertConnectionSupportsKind'>>;
   let controller: SalesDocumentRulesController;
+  let reevaluation: jest.Mocked<
+    Pick<ISalesDocumentRuleReevaluationService, 'previewRule' | 'requestRuleReevaluation'>
+  >;
 
   const ruleFixture = {
     id: 'rule-1',
@@ -39,6 +44,7 @@ describe('SalesDocumentRulesController', () => {
     provenance: null,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    status: 'active' as const,
   };
 
   beforeEach(() => {
@@ -54,12 +60,113 @@ describe('SalesDocumentRulesController', () => {
       listConfiguredCountries: jest.fn(),
       acknowledgeNoDocument: jest.fn(),
       clearAcknowledgment: jest.fn(),
+      getRule: jest.fn(),
+      updateRule: jest.fn(),
+      enableRule: jest.fn(),
+      disableRule: jest.fn(),
+      findOverlapsWith: jest.fn().mockResolvedValue(new Map()),
     } as unknown as jest.Mocked<ISalesDocumentRulesService>;
+    reevaluation = {
+      previewRule: jest.fn(),
+      requestRuleReevaluation: jest.fn().mockResolvedValue(undefined),
+    };
     capabilityGuard = { assertConnectionSupportsKind: jest.fn().mockResolvedValue(undefined) };
     controller = new SalesDocumentRulesController(
       service,
       capabilityGuard as unknown as SalesDocumentCapabilityGuardService,
+      reevaluation as unknown as ISalesDocumentRuleReevaluationService,
     );
+  });
+
+  describe('rule lifecycle (#4488)', () => {
+    it('should list each rule with the active rules it collides with', async () => {
+      service.listRules.mockResolvedValue([ruleFixture]);
+      service.findOverlapsWith.mockResolvedValue(new Map([['rule-1', ['rule-2']]]));
+
+      const [dto] = await controller.listRules('PL');
+
+      expect(dto).toMatchObject({ status: 'active', overlapsWith: ['rule-2'] });
+    });
+
+    it('should enable a draft and enqueue the re-evaluation of waiting orders', async () => {
+      service.enableRule.mockResolvedValue(ruleFixture);
+
+      const dto = await controller.enableRule('rule-1');
+
+      expect(dto.status).toBe('active');
+      expect(reevaluation.requestRuleReevaluation).toHaveBeenCalledWith(ruleFixture);
+    });
+
+    it('should answer 409 with overlapsWith while enabling would collide', async () => {
+      service.enableRule.mockRejectedValue(new SalesDocumentRuleOverlapException('rule-1', ['rule-2', 'rule-3']));
+
+      const error = await controller.enableRule('rule-1').catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'SALES_DOCUMENT_RULE_OVERLAP',
+        overlapsWith: ['rule-2', 'rule-3'],
+        params: { ruleId: 'rule-1', overlapCount: 2 },
+      });
+      expect(reevaluation.requestRuleReevaluation).not.toHaveBeenCalled();
+    });
+
+    it('should disable a rule back to draft', async () => {
+      service.disableRule.mockResolvedValue({ ...ruleFixture, status: 'draft' });
+
+      await expect(controller.disableRule('rule-1')).resolves.toMatchObject({ status: 'draft' });
+    });
+
+    it('should 404 an edit of an unknown rule', async () => {
+      service.updateRule.mockRejectedValue(new SalesDocumentRuleNotFoundException('nope'));
+
+      await expect(controller.updateRule('nope', { status: 'draft' })).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+
+    it('should check the capability of a changed connection, then edit', async () => {
+      service.getRule.mockResolvedValue(ruleFixture);
+      service.updateRule.mockResolvedValue({ ...ruleFixture, connectionId: 'conn-2' });
+
+      await controller.updateRule('rule-1', { connectionId: 'conn-2', effectiveTo: null });
+
+      expect(capabilityGuard.assertConnectionSupportsKind).toHaveBeenCalledWith('conn-2', 'invoice');
+      expect(service.updateRule).toHaveBeenCalledWith(
+        'rule-1',
+        expect.objectContaining({ connectionId: 'conn-2', effectiveTo: null, conditions: undefined }),
+      );
+    });
+
+    it('should keep the saved rule when the re-evaluation cannot be enqueued', async () => {
+      service.enableRule.mockResolvedValue(ruleFixture);
+      reevaluation.requestRuleReevaluation.mockRejectedValue(new Error('queue down'));
+
+      await expect(controller.enableRule('rule-1')).resolves.toMatchObject({ id: 'rule-1' });
+    });
+
+    it('should preview how many waiting orders a draft would route', async () => {
+      reevaluation.previewRule.mockResolvedValue({ count: 51, capped: false, sample: ['o1'] });
+
+      const dto = await controller.previewRule({
+        country: 'PL',
+        conditions: [{ field: 'buyerHasTaxId', op: 'eq', boolValue: true }],
+        documentKind: 'invoice',
+        connectionId: 'conn-1',
+        effectiveFrom: '2026-01-01',
+        effectiveTo: null,
+      });
+
+      expect(dto).toEqual({ count: 51, capped: false, sample: ['o1'] });
+      expect(reevaluation.previewRule).toHaveBeenCalledWith(
+        expect.objectContaining({
+          country: 'PL',
+          effectiveFrom: new Date('2026-01-01'),
+          effectiveTo: null,
+          conditions: [{ field: 'buyerHasTaxId', op: 'eq', value: true }],
+        }),
+      );
+    });
   });
 
   describe('listRules', () => {
