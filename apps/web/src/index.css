@@ -49150,9 +49150,9 @@ button.sd-olist__row { cursor: pointer; transition: background-color 160ms var(-
 
 /* round 3: many connections, a page per channel */
 .sd-conn { max-width: 100%; }
-.sd-conn b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-/* a long name keeps more of itself than the platform beside it */
-.sd-conn > span:last-child:not(.sd-logo) { flex-shrink: 4; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the platform label gives way first; a name too long for the row truncates (title holds it) */
+.sd-conn b { flex-shrink: 0; max-width: calc(100% - 32px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sd-conn > span:last-child:not(.sd-logo) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sd-head__ctl { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
 .sd-h1-ch { display: flex; align-items: center; gap: 12px; }
 .sd-scope { position: relative; display: grid; gap: 4px; }
