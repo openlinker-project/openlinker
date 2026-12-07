@@ -40,8 +40,7 @@ import {
   type SalesDocumentDefaultValue,
 } from './sales-document-default-row';
 import { ChevronGlyph, PauseGlyph } from './sales-document-glyphs';
-import { SalesDocumentsScreen, useSalesDocumentsToast } from './sales-documents-screen';
-import { SalesDocumentsSubNav } from './sales-documents-sub-nav';
+import { SalesDocumentsFrame, useSalesDocumentsToast } from './sales-documents-frame';
 
 const WORLD = SALES_DOCUMENT_REST_OF_WORLD_COUNTRY;
 
@@ -90,7 +89,7 @@ export function SalesDocumentsCountriesScreen(): ReactElement {
   const locale = useActiveLocale();
   const navigate = useNavigate();
   const canWrite = useWriteAccess('connections:write', useDemoMode()).canWrite;
-  const [toast, say] = useSalesDocumentsToast();
+  const { toast, say } = useSalesDocumentsToast();
   const connections = useSalesDocumentConnections();
   const marketsQ = useSalesDocumentMarketsQuery();
   const worldQ = useSalesDocumentCountryDefaultsQuery(WORLD);
@@ -190,9 +189,10 @@ export function SalesDocumentsCountriesScreen(): ReactElement {
   const loading = marketsQ.isLoading || worldQ.isLoading || connections.query.isLoading;
   const failed = marketsQ.isError || worldQ.isError || connections.query.isError;
   return (
-    <SalesDocumentsScreen
+    <SalesDocumentsFrame
       title={copy.common.pageTitle}
       lead={c.lead}
+      withHelp
       controls={
         canWrite ? (
           <CountryPicker
@@ -203,9 +203,9 @@ export function SalesDocumentsCountriesScreen(): ReactElement {
           />
         ) : null
       }
-      nav={<SalesDocumentsSubNav current="countries" />}
+      subNav="countries"
       toast={toast}
-      pageClassName="sd-kraje"
+      className="sd-kraje"
     >
       {loading ? (
         <LoadingState
@@ -264,6 +264,6 @@ export function SalesDocumentsCountriesScreen(): ReactElement {
           </section>
         </>
       )}
-    </SalesDocumentsScreen>
+    </SalesDocumentsFrame>
   );
 }

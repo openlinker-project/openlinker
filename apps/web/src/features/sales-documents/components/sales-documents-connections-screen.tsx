@@ -18,7 +18,7 @@ import { useApiClient } from '../../../app/api/api-client-provider';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { interpolate, renderRich, useFormat, useMessages, usePlural } from '../../../shared/i18n';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
+import { EmptyState, ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
 import { useDemoMode } from '../../system';
 import type { SalesDocumentIssueMode } from '../api/sales-document-channel.types';
 import { salesDocumentRulesQueryKeys } from '../api/sales-document-rules.query-keys';
@@ -35,8 +35,7 @@ import { ConnectionName } from './connection-name';
 import { DocumentKindChip } from './document-kind-chip';
 import { LockGlyph } from './sales-document-glyphs';
 import { SalesDocumentTag } from './sales-document-tag';
-import { SalesDocumentsScreen, useSalesDocumentsToast } from './sales-documents-screen';
-import { SalesDocumentsSubNav } from './sales-documents-sub-nav';
+import { SalesDocumentsFrame, useSalesDocumentsToast } from './sales-documents-frame';
 import { Seg } from './seg';
 
 const MODES: readonly SalesDocumentIssueMode[] = ['auto', 'manual', 'batch'];
@@ -59,7 +58,9 @@ function BatchHint({ connectionId }: { connectionId: string }): ReactElement {
     .sort()[0];
   return (
     <>
-      {next ? `${interpolate(copy.hint.batch, { when: format.dateTime(next) })} ` : null}
+      {next
+        ? interpolate(copy.hint.batch, { when: format.dateTime(next) })
+        : copy.hint.batchUnscheduled}{' '}
       <Link className="sd-namebtn" to={salesDocumentsPaths.connectionBatches(connectionId)}>
         {copy.scheduleLink}
       </Link>
@@ -70,10 +71,11 @@ function BatchHint({ connectionId }: { connectionId: string }): ReactElement {
 export function SalesDocumentsConnectionsScreen(): ReactElement {
   const copy = useMessages('sales-documents').perChannel;
   const cc = copy.connections;
+  const empty = useMessages('sales-documents').salesDocumentsPanel.empty;
   const plural = usePlural();
   const apiClient = useApiClient();
   const canWrite = useWriteAccess('connections:write', useDemoMode()).canWrite;
-  const [toast, say] = useSalesDocumentsToast();
+  const { toast, say } = useSalesDocumentsToast();
   const connections = useSalesDocumentConnections();
   const marketsQ = useSalesDocumentMarketsQuery();
   const { updateField } = useUpdateSalesDocumentMutation();
@@ -142,11 +144,10 @@ export function SalesDocumentsConnectionsScreen(): ReactElement {
   const loading = connections.query.isLoading || marketsQ.isLoading;
   const failed = connections.query.isError || marketsQ.isError;
   return (
-    <SalesDocumentsScreen
+    <SalesDocumentsFrame
       title={copy.common.pageTitle}
       lead={cc.lead}
-      help={false}
-      nav={<SalesDocumentsSubNav current="connections" />}
+      subNav="connections"
       toast={toast}
     >
       {loading ? (
@@ -156,6 +157,8 @@ export function SalesDocumentsConnectionsScreen(): ReactElement {
         />
       ) : failed ? (
         <ErrorState title={copy.market.state.errorTitle} message={copy.market.state.errorBody} />
+      ) : connections.providers.length === 0 ? (
+        <EmptyState title={empty.title} message={empty.message} />
       ) : (
         <>
           <section className="sd-card sd-card--flush">
@@ -235,6 +238,6 @@ export function SalesDocumentsConnectionsScreen(): ReactElement {
           </p>
         </>
       )}
-    </SalesDocumentsScreen>
+    </SalesDocumentsFrame>
   );
 }
