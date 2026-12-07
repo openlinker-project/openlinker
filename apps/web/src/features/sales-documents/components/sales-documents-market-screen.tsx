@@ -80,12 +80,12 @@ import { SalesDocumentTag } from './sales-document-tag';
 import { SalesDocumentTemplateCard } from './sales-document-template-card';
 import { SalesDocumentsSubNav } from './sales-documents-sub-nav';
 import { ScopeSwitch } from './scope-switch';
+import { useSalesDocumentsToast } from './sales-documents-frame';
 import { SalesDocumentsLoadError } from './sales-documents-load-error';
 
 const DEFAULT_COUNTRY = 'PL';
 const GROUPS_FIRST_PAGE = 6;
 const GROUPS_NEXT_PAGE = 10;
-const TOAST_MS = 3200;
 const FRESH_MS = 1500;
 const RULE_FILTER_VALUES = ['all', 'active', 'drafts', 'overlap'] as const;
 type RuleFilter = (typeof RULE_FILTER_VALUES)[number];
@@ -103,12 +103,6 @@ const toValue = (d: SalesDocumentCountryDefault): SalesDocumentDefaultValue => (
 export interface SalesDocumentsMarketScreenProps {
   /** One channel's page; `null` is every channel. */
   scope: string | null;
-}
-
-interface Toast {
-  text: string;
-  n: number;
-  warn?: boolean;
 }
 
 export function SalesDocumentsMarketScreen({
@@ -144,20 +138,11 @@ export function SalesDocumentsMarketScreen({
   const upsertDefault = useUpsertSalesDocumentCountryDefaultMutation();
   const deleteDefault = useDeleteSalesDocumentCountryDefaultMutation();
   const adopt = useAdoptSalesDocumentTemplateMutation();
-  const [toast, setToast] = useState<Toast | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   const [glimit, setGlimit] = useState(GROUPS_FIRST_PAGE);
   const [templateGone, setTemplateGone] = useState(false);
 
-  const say = useCallback(
-    (text: string, warn = false): void => setToast((t) => ({ text, warn, n: (t?.n ?? 0) + 1 })),
-    []
-  );
-  useEffect(() => {
-    if (!toast) return undefined;
-    const timer = window.setTimeout(() => setToast(null), TOAST_MS);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
+  const { say, toast } = useSalesDocumentsToast();
   useEffect(() => {
     if (!fresh) return undefined;
     const timer = window.setTimeout(() => setFresh(null), FRESH_MS);
