@@ -30,8 +30,9 @@
  * configured (`orders-list-cell`, `order-detail-panel`) re-seed it in their own `beforeAll`, and the
  * project runs one worker, so the two never interleave.
  *
- * Nothing here touches the rest of the world (`*`): it is one row for the whole install, and
- * setting it would move the FI/SE/NO markets the market seed asserts as unconfigured.
+ * The rest of the world (`*`) is cleared, never set: setting it would move the FI/SE/NO markets
+ * the market seed asserts as unconfigured, and HU's order must be held there. Since #4488 a
+ * migration writes the old primary connection into it, so an install carried over has one.
  *
  * Idempotent: fixed ids, every row deleted before it is written.
  *
@@ -303,7 +304,7 @@ function orderSnapshot(order: SeedOrder): string {
     lastName: rest.join(' ') || 'Buyer',
     address1: 'Hlavná 1',
     city: 'Bratislava',
-    postcode: '81101',
+    postalCode: '81101',
     countryIso2: order.country,
     country: order.country,
   };
@@ -353,11 +354,11 @@ export async function seedSalesDocumentChannelFixture(): Promise<void> {
       orderIds,
     ]);
     await client.query(`DELETE FROM sales_document_rules WHERE country = ANY($1::text[])`, [
-      countries,
+      [...countries, '*'],
     ]);
     await client.query(
       `DELETE FROM sales_document_country_defaults WHERE country = ANY($1::text[])`,
-      [countries]
+      [[...countries, '*']]
     );
     await client.query(
       `DELETE FROM sales_document_country_acknowledgments WHERE country = ANY($1::text[])`,

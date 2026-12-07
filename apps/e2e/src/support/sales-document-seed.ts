@@ -117,6 +117,10 @@ export async function seedSalesDocumentStates(): Promise<void> {
       `DELETE FROM sales_document_country_defaults WHERE country = ANY($1::text[])`,
       [COUNTRY_DEFAULT_COUNTRIES],
     );
+    // `noRouting` (CZ) must fall through to an unset rest of the world. Since #4488 a migration
+    // writes the old primary connection there, so an install carried over from before it has one.
+    await client.query(`DELETE FROM sales_document_rules WHERE country = '*'`);
+    await client.query(`DELETE FROM sales_document_country_defaults WHERE country = '*'`);
     await client.query(`DELETE FROM connections WHERE id = ANY($1::uuid[])`, [
       Object.values(SEED_CONNECTION_IDS),
     ]);
