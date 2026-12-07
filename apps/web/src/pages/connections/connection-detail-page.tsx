@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type CSSProperties, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useConnectionQuery } from '../../features/connections/hooks/use-connection-query';
 import { hasPricingSyncPage } from '../../features/connections/lib/pricing-destination';
@@ -42,6 +42,8 @@ import { TimeDisplay } from '../../shared/ui/time-display';
 import { isOmsRoutingUiEnabled } from '../../shared/config/oms-routing-ui';
 import { StatusBadge, type StatusBadgeTone } from '../../shared/ui/status-badge';
 import { Alert } from '../../shared/ui/alert';
+import { Button } from '../../shared/ui/button';
+import { CataloguePickerDialog } from '../../features/connections/components/catalogue-picker-dialog';
 import { readCatalogueMode } from '../../features/connections/lib/catalogue-mode';
 import { usePlatform, usePlatforms } from '../../shared/plugins';
 import { resolvePlatformLabel } from '../../features/mappings';
@@ -226,6 +228,8 @@ function isTabValue(value: string | null): value is TabValue {
 }
 
 interface ProductCatalogLinkBannerProps {
+  /** Every connection, to show which ones already read from each catalogue. */
+  allConnections: Connection[];
   connection: Connection;
   candidates: Connection[];
   isLoading: boolean;
@@ -233,6 +237,7 @@ interface ProductCatalogLinkBannerProps {
 }
 
 function ProductCatalogLinkBanner({
+  allConnections,
   connection,
   candidates,
   isLoading,
@@ -277,18 +282,6 @@ function ProductCatalogLinkBanner({
   if (isLoading) return null;
   if (hasError) return null;
 
-  if (candidates.length === 1) {
-    return (
-      <Alert tone="info" title={copy.autoLinkedTitle}>
-        {renderRich(
-          copy.autoLinkedBody,
-          { strong: (text) => <strong>{text}</strong>, link: editLink },
-          { name: candidates[0].name },
-        )}
-      </Alert>
-    );
-  }
-
   if (candidates.length === 0) {
     return (
       <Alert tone="warning" title={copy.notLinkedTitle}>
@@ -300,9 +293,60 @@ function ProductCatalogLinkBanner({
   }
 
   return (
-    <Alert tone="warning" title={copy.notLinkedTitle}>
-      {renderRich(copy.ambiguousBody, { link: editLink })}
-    </Alert>
+    <CatalogueChoiceAlert
+      connection={connection}
+      candidates={candidates}
+      allConnections={allConnections}
+    />
+  );
+}
+
+interface CatalogueChoiceAlertProps {
+  connection: Connection;
+  candidates: Connection[];
+  allConnections: Connection[];
+}
+
+/**
+ * #4457: the key is unset, so every offer this connection creates fails. Say
+ * that plainly and let the operator pick the catalogue in place. A picker,
+ * not a one-click "use X": an install can run several marketplace
+ * connections and several catalogues at once, and which one feeds which is
+ * the operator's call. The only candidate is preselected, never saved unasked.
+ */
+function CatalogueChoiceAlert({
+  connection,
+  candidates,
+  allConnections,
+}: CatalogueChoiceAlertProps): ReactElement {
+  const copy = useMessages('connections').connectionDetailPage.catalogBanner;
+  const demoMode = useDemoMode();
+  const write = useWriteAccess('connections:write', demoMode);
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <Alert
+        tone="warning"
+        title={copy.unlinkedTitle}
+        action={write.canWrite ? <Button onClick={() => setOpen(true)}>{copy.choose}</Button> : undefined}
+      >
+        {candidates.length === 1
+          ? renderRich(
+              copy.singleCandidateBody,
+              { strong: (text) => <strong>{text}</strong> },
+              { name: candidates[0].name },
+            )
+          : copy.multipleCandidatesBody}
+      </Alert>
+      <CataloguePickerDialog
+        open={open}
+        onOpenChange={setOpen}
+        connection={connection}
+        candidates={candidates}
+        allConnections={allConnections}
+      />
+    </>
   );
 }
 
@@ -534,6 +578,7 @@ export function ConnectionDetailPage(): ReactElement {
       ) : null}
       {connection ? (
         <ProductCatalogLinkBanner
+          allConnections={productMasterConnectionsQuery.data ?? []}
           connection={connection}
           candidates={productMasterConnections.filter((c) => c.id !== connection.id)}
           isLoading={productMasterConnectionsQuery.isLoading}

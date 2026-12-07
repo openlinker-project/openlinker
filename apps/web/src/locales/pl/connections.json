@@ -288,13 +288,24 @@
     },
     "backLabel": "Połączenia",
     "catalogBanner": {
-      "ambiguousBody": "Istnieje kilka połączeń z katalogiem produktów - wybierz jedno wprost, w przeciwnym razie synchronizacja kodów kreskowych zostanie pominięta. <link>Edytuj połączenie</link>.",
-      "autoLinkedBody": "Łączenie po kodach kreskowych użyje <strong>{name}</strong> (jedynego połączenia z katalogiem produktów). <link>Edytuj połączenie</link>, aby ustawić to na stałe.",
-      "autoLinkedTitle": "Katalog produktów połączony automatycznie",
+      "cancel": "Anuluj",
+      "choose": "Wybierz katalog",
+      "dialogDescription": "Oferty w <strong>{name}</strong> dostaną nazwy, opisy, zdjęcia i ceny z wybranego sklepu.",
+      "dialogNote": "Zmienisz to później w edycji połączenia.",
+      "dialogOptionsLabel": "Sklepy z katalogiem produktów",
+      "dialogTitle": "Skąd brać dane produktów?",
       "disabledBody": "Łączenie po kodach kreskowych jest wyłączone dla tego połączenia. <link>Edytuj połączenie</link>, aby wybrać katalog.",
       "disabledTitle": "Łączenie po kodach kreskowych wyłączone",
+      "multipleCandidatesBody": "Bez katalogu każda tworzona oferta kończy się błędem. Masz kilka sklepów z katalogiem, wybierz, z którego brać dane produktów.",
       "noCandidatesBody": "Brak aktywnych połączeń z katalogiem produktów do powiązania. Najpierw <link>dodaj połączenie ze sklepem</link>.",
-      "notLinkedTitle": "Katalog produktów nie jest połączony"
+      "notLinkedTitle": "Katalog produktów nie jest połączony",
+      "save": "Zapisz katalog",
+      "searchEmpty": "Żaden sklep nie pasuje do „{query}”.",
+      "searchLabel": "Szukaj sklepu",
+      "singleCandidateBody": "Bez katalogu każda tworzona oferta kończy się błędem. Jedyny sklep z katalogiem to <strong>{name}</strong>.",
+      "unlinkedTitle": "Oferty nie powstaną: brak katalogu produktów",
+      "unused": "Żadne połączenie jeszcze z niego nie korzysta",
+      "usedBy": "Korzysta z niego: {names}"
     },
     "created": "Utworzono <date></date>",
     "credentialsBanner": {

@@ -286,13 +286,24 @@
     },
     "backLabel": "Connections",
     "catalogBanner": {
-      "ambiguousBody": "Multiple product catalogue connections exist - pick one explicitly or barcode sync will be skipped. <link>Edit connection</link>.",
-      "autoLinkedBody": "Barcode linking will use <strong>{name}</strong> (the only product catalogue connection). <link>Edit connection</link> to pin this explicitly.",
-      "autoLinkedTitle": "Product catalogue auto-linked",
+      "cancel": "Cancel",
+      "choose": "Choose catalogue",
+      "dialogDescription": "Offers on <strong>{name}</strong> get names, descriptions, images and prices from the shop you choose.",
+      "dialogNote": "You can change this later in the connection settings.",
+      "dialogOptionsLabel": "Shops with a product catalogue",
+      "dialogTitle": "Where should product data come from?",
       "disabledBody": "Barcode linking is turned off for this connection. <link>Edit connection</link> to select a catalogue.",
       "disabledTitle": "Barcode linking disabled",
+      "multipleCandidatesBody": "Without a catalogue every offer you create fails. You have several shops with a catalogue; choose which one supplies product data.",
       "noCandidatesBody": "No active product catalogue connections to link to. <link>Add a shop connection</link> first.",
-      "notLinkedTitle": "Product catalogue not linked"
+      "notLinkedTitle": "Product catalogue not linked",
+      "save": "Save catalogue",
+      "searchEmpty": "No shop matches “{query}”.",
+      "searchLabel": "Search shops",
+      "singleCandidateBody": "Without a catalogue every offer you create fails. The only shop with a catalogue is <strong>{name}</strong>.",
+      "unlinkedTitle": "Offers will fail: no product catalogue",
+      "unused": "Not used by any connection yet",
+      "usedBy": "Used by: {names}"
     },
     "created": "Created <date></date>",
     "credentialsBanner": {
