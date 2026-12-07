@@ -33,6 +33,10 @@ const raw = (body: unknown): Buffer => Buffer.from(JSON.stringify(body));
 describe('FurgonetkaInboundWebhookDecoderAdapter', () => {
   const decoder = new FurgonetkaInboundWebhookDecoderAdapter();
 
+  it('should acknowledge with exactly the body Furgonetka verifies against', () => {
+    expect(decoder.acknowledgement()).toEqual({ status: 'ok' });
+  });
+
   it('should accept a delivery whose control matches the token', () => {
     expect(decoder.verify({ rawBody: raw(delivery()), headers: {}, secret: TOKEN })).toEqual({ ok: true });
   });
