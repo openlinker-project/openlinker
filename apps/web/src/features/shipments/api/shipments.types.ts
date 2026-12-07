@@ -264,6 +264,11 @@ export const KNOWN_CARRIER_VALUES = [
   'poczta-polska',
   'ups',
   'packeta',
+  'gls',
+  'fedex',
+  'ambro-express',
+  'meest',
+  'novapost',
 ] as const;
 export type KnownCarrier = (typeof KNOWN_CARRIER_VALUES)[number];
 

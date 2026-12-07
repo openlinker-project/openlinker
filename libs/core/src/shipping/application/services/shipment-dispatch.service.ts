@@ -601,6 +601,11 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
         // leaves the column null rather than guessing one.
         serviceCode: result.serviceCode ?? null,
         cod: cod ?? null,
+        // The carrier-of-record when the adapter knows it at label time (#4496):
+        // a broker names its subcarrier here, so the tracking link and the
+        // marketplace waybill need not wait for a poll. Write-once, like the
+        // poll backfill: a carrier already on the row is never overwritten.
+        ...(shipment.carrier === null && result.carrier ? { carrier: result.carrier } : {}),
       });
       // Project the order's fulfillment rollup (#1108) — best-effort, never throws.
       await this.fulfillmentProjection.recompute(input.orderId);
