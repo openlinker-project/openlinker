@@ -732,7 +732,6 @@
     "heading": "Wygeneruj etykietę",
     "insurance": {
       "amountAria": "Deklarowana wartość do ubezpieczenia",
-      "badge": "Ubezpieczenie",
       "currencyAria": "Waluta ubezpieczenia",
       "none": "domyślne przewoźnika",
       "note": "Deklarowana wartość, na jaką ubezpieczyć paczkę. Zostaw puste, aby użyć wartości domyślnej przewoźnika.",

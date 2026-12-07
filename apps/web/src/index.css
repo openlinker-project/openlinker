@@ -21402,17 +21402,11 @@ textarea.bulk-editor__input { resize: vertical; min-height: 66px; font-family: i
 }
 
 /* ── Declared-value / insurance panel (#1542) ───────────────────────────────
- * Operator-supplied insured value. Mirrors the COD manual-input panel visually
- * (same neutral recap container + StatusBadge pill) but is always shown and not
- * payment-gated — insurance is a free operator choice, not a payment mode. */
+ * Operator-supplied insured value, the body of the collapsed "Insurance" row
+ * (#4450). Always shown and not payment-gated: insurance is a free operator
+ * choice, not a payment mode. */
 .generate-label-form__insured-panel {
   margin: 0;
-}
-
-.generate-label-form__insured-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
 }
 
 .generate-label-form__insured-note {

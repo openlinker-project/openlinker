@@ -382,7 +382,7 @@ export function GenerateLabelForm({
     return null;
   }
 
-  // Focus first input on mount (a11y — focus enters the inline expansion).
+  // Focus first input on mount (a11y - focus enters the dialog's first field).
   const firstInputRef = useRef<HTMLInputElement | null>(null);
   const dimsBaseId = useId();
   useEffect(() => {

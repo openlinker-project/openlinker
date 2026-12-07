@@ -904,7 +904,7 @@ describe('OrderShipmentPanel — deep-link auto-open (#1826)', () => {
     );
 
     await screen.findByTestId('label-card-panel');
-    expect(screen.queryByText('Recipient')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByDisplayValue('POZ08A')).toBeNull();
   });
 
@@ -925,7 +925,7 @@ describe('OrderShipmentPanel — deep-link auto-open (#1826)', () => {
     expect(
       await screen.findByText('That shipment is no longer on this order.'),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Recipient')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('should not pre-fill the pickup-point id when the failed attempt used a different connection (#1905)', async () => {
@@ -959,7 +959,7 @@ describe('OrderShipmentPanel — deep-link auto-open (#1826)', () => {
 
     // The form still opens (the retry itself is eligible) — only the pre-fill
     // is withheld.
-    await screen.findByText('Recipient');
+    await screen.findByRole('dialog', { name: 'Generate label' });
     expect(screen.queryByDisplayValue('PL11033')).toBeNull();
   });
 

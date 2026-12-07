@@ -680,7 +680,6 @@
     "heading": "Generate label",
     "insurance": {
       "amountAria": "Declared value to insure",
-      "badge": "Insurance",
       "currencyAria": "Insurance currency",
       "none": "carrier default",
       "note": "Declared value to insure the parcel for. Leave blank for the carrier default.",
