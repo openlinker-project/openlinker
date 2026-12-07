@@ -8,6 +8,7 @@
  * @module apps/web/src/features/bench/lib
  */
 import type { CardRole } from '../../../shared/types/card-role.types';
+import { resolveShipmentCarrierName } from '../../shipments';
 import type {
   LabelCardInput,
   LabelCardParcel,
@@ -62,6 +63,8 @@ export interface BenchLabelCardInputArgs {
   readonly role: CardRole;
   readonly parcel?: LabelCardParcel | null;
   readonly pickupPoint?: string | null;
+  /** The label's shipping connection is a broker (#4501): name the real carrier first. */
+  readonly carrierBroker?: boolean;
 }
 
 export function toBenchLabelCardInput(args: BenchLabelCardInputArgs): LabelCardInput {
@@ -71,7 +74,14 @@ export function toBenchLabelCardInput(args: BenchLabelCardInputArgs): LabelCardI
     surface: 'bench',
     status: toStatus(label.state),
     trackingNumber: label.trackingNumber,
-    carrierName: names.carrierName ?? label.carrier,
+    carrierName:
+      args.carrierBroker === true && label.carrier !== null
+        ? resolveShipmentCarrierName({
+            carrier: label.carrier,
+            connectionName: names.carrierName,
+            broker: true,
+          })
+        : (names.carrierName ?? label.carrier),
     methodLabel: names.methodLabel,
     pickupPoint: args.pickupPoint ?? null,
     routeCase: names.routeCase,
