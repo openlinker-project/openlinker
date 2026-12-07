@@ -58,6 +58,7 @@ import {
   resolveLabelDownloadError,
   type GenerateLabelInput,
   LOCKER_TEMPLATE_GABARYT,
+  SHIPPING_METHOD_LABEL,
 } from '../../shipments';
 import {
   COD_CURRENCY_VALUES,
@@ -147,7 +148,7 @@ export function GenerateLabelForm({
   // Point-kind label (#1433) — `pop` ⇒ PaczkoPunkt, `apm` or absent ⇒
   // Paczkomat (mirrors the order-delivery panel mapping; the pickup field only
   // renders for the paczkomat flow, so absent defaults to Paczkomat here).
-  const pickupFieldLabel = snapshot.pickupPoint?.pointType === 'pop' ? 'PaczkoPunkt' : 'Paczkomat';
+  const lockerPointLabel = snapshot.pickupPoint?.pointType === 'pop' ? 'PaczkoPunkt' : 'Paczkomat';
   // Clear courier signal: the method is known-courier, or — until the snapshot
   // carries the method (#952) — the order has a full street address but no
   // pickup point. Suppresses the locker retry hint on courier orders that will
@@ -322,6 +323,11 @@ export function GenerateLabelForm({
   // sourced panel.
   const orderCurrency = snapshot.totals?.currency;
   const routedCarrierPlatform = useRoutedCarrierPlatform(order.deliveryResolution);
+  // A broker (#4501) ships the pickup flow through the carrier it routes to, so
+  // the point is not an InPost locker: name it neutrally and drop the locker size.
+  const brokerRoute = usePlatform(routedCarrierPlatform)?.isShippingBroker === true;
+  const pickupFieldLabel = brokerRoute ? SHIPPING_METHOD_LABEL.pickup : lockerPointLabel;
+  const showLockerSize = shippingMethod === 'paczkomat' && !brokerRoute;
   const allowedCodCurrencies = useMemo(
     () => codCurrenciesForPlatform(routedCarrierPlatform),
     [routedCarrierPlatform],
@@ -429,7 +435,7 @@ export function GenerateLabelForm({
           width: values.width,
           height: values.height,
           weightGrams: values.weightGrams,
-          template: shippingMethod === 'paczkomat' ? values.lockerTemplate : undefined,
+          template: showLockerSize ? values.lockerTemplate : undefined,
         },
         paczkomatId: values.paczkomatId,
         cod,
@@ -719,7 +725,7 @@ export function GenerateLabelForm({
             and wired to its description + error via aria-describedby /
             aria-errormessage; driven imperatively via `setValue`, with a hidden
             registered input keeping the field tracked by RHF. */}
-        {shippingMethod === 'paczkomat' ? (
+        {showLockerSize ? (
           <div className="form-field">
             <span className="form-field__label">{copy.lockerSize.label}</span>
             <p className="form-field__description" id="lockerTemplate-description">

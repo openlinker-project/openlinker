@@ -178,6 +178,7 @@ export function BenchDocumentsPanel({
   const invoicePlatform = usePlatform(invoicePlatformType ?? undefined);
   const ReceiptSection = platform?.benchReceiptSection ?? null;
   const connectionsQuery = useConnectionsQuery();
+  const labelPlatform = usePlatform(data?.label.carrierPlatformType ?? undefined);
 
   if (data === undefined || card === null) return null;
 
@@ -204,6 +205,7 @@ export function BenchDocumentsPanel({
     closed,
     role: cardRole,
     pickupPoint: pickupPoint?.id ?? null,
+    carrierBroker: labelPlatform?.isShippingBroker === true,
   });
   // The order page's own words for the point (#4340), so both cards name it alike.
   const pickupLabel =

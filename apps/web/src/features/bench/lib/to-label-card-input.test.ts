@@ -52,6 +52,27 @@ describe('toBenchLabelCardInput', () => {
     expect(stage(state, route())).toBe(expected);
   });
 
+  it('should name the real carrier first when the label came through a broker', () => {
+    const input = toBenchLabelCardInput({
+      label: label('ready', { carrier: 'dpd' }),
+      route: route({ processorName: 'Broker main' }),
+      closed: false,
+      role: 'packer',
+      carrierBroker: true,
+    });
+    expect(input.carrierName).toBe('DPD via Broker main');
+  });
+
+  it('should keep the connection name when the label did not come through a broker', () => {
+    const input = toBenchLabelCardInput({
+      label: label('ready', { carrier: 'dpd' }),
+      route: route({ processorName: 'My DPD' }),
+      closed: false,
+      role: 'packer',
+    });
+    expect(input.carrierName).toBe('My DPD');
+  });
+
   it('should map a state it does not know to unknown, never to none', () => {
     expect(stage('brand-new', route())).toBe('unknown');
   });

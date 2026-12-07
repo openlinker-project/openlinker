@@ -26,6 +26,7 @@ import { captureDemoEvent } from '../../demo';
 import {
   buildCarrierTrackingUrl,
   getCarrierDisplayName,
+  resolveShipmentCarrierName,
   LabelCard,
   pickActiveShipment,
   resolveLabelCardState,
@@ -335,7 +336,12 @@ export function OrderShipmentPanel({
   const labelInput = toOrderLabelCardInput({
     shipments: shipmentsQuery.data?.items ?? null,
     order,
-    carrierName: labelConnection?.name ?? getCarrierDisplayName(activeShipment?.carrier ?? null),
+    // A broker names the real carrier first (#4501); a pre-label route has no carrier yet.
+    carrierName: resolveShipmentCarrierName({
+      carrier: activeShipment?.carrier ?? null,
+      connectionName: labelConnection?.name ?? null,
+      broker: shippingPlatform?.isShippingBroker === true,
+    }),
     role: toCardRole(session.user?.role),
     pickupPointId: parsedSnapshot.pickupPoint?.id ?? null,
   });
