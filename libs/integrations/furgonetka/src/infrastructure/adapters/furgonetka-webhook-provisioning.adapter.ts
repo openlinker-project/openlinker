@@ -99,7 +99,16 @@ export class FurgonetkaWebhookProvisioningAdapter implements WebhookProvisioning
     const { secret } = await this.webhookSecretService.rotate(FURGONETKA_PLATFORM_TYPE, connectionId, actorUserId);
     const url = `${base.replace(/\/+$/, '')}/webhooks/${FURGONETKA_PLATFORM_TYPE}/${connectionId}`;
     const webhook = { webhookUrl: url, webhookToken: secret, webhookFormat: 'json' };
-    await this.verify(client, webhook);
+    // The secret must rotate before the check, since the test delivery is signed
+    // with the new one. So a failed re-install has already broken the webhook
+    // that worked before: say so, and that the status poll is covering tracking.
+    const brokenPrevious =
+      config.webhooksConfigured === true
+        ? ' The webhook set up before no longer works: OpenLinker already switched to a new secret, ' +
+          'so every delivery signed with the old one is refused. Until a re-install succeeds, ' +
+          'the status poll keeps tracking up to date.'
+        : '';
+    await this.verify(client, webhook, brokenPrevious);
     // Replacing the account setting is idempotent.
     await client.post(
       FURGONETKA_NOTIFICATION_SETTINGS_PATH,
@@ -129,6 +138,7 @@ export class FurgonetkaWebhookProvisioningAdapter implements WebhookProvisioning
   private async verify(
     client: { put<T>(path: string, body: unknown, options?: { idempotent?: boolean }): Promise<T>; get<T>(path: string): Promise<T> },
     webhook: Record<string, string>,
+    brokenPrevious: string,
   ): Promise<void> {
     const path = `${FURGONETKA_WEBHOOK_CHECK_COMMAND_PATH}/${randomUUID()}`;
     await client.put(path, webhook, { idempotent: true });
@@ -143,10 +153,13 @@ export class FurgonetkaWebhookProvisioningAdapter implements WebhookProvisioning
         throw new BadRequestException(
           `Furgonetka could not reach the webhook URL ${webhook.webhookUrl}` +
             (reason ? `: ${reason}` : '') +
-            '. The URL must be public and answer HTTP 200.',
+            '. The URL must be public and answer HTTP 200.' +
+            brokenPrevious,
         );
       }
     }
-    throw new BadRequestException('Furgonetka did not finish verifying the webhook URL in time. Try again.');
+    throw new BadRequestException(
+      'Furgonetka did not finish verifying the webhook URL in time. Try again.' + brokenPrevious,
+    );
   }
 }

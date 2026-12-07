@@ -98,6 +98,34 @@ describe('FurgonetkaWebhookProvisioningAdapter', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('should tell the operator a failed re-install broke the webhook that worked before', async () => {
+    const { adapter, fetchMock } = setup({
+      environment: 'sandbox',
+      openlinkerCallbackBaseUrl: 'https://ol.example.com',
+      webhooksConfigured: true,
+    });
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ status: 'error' }), { status: 200 }));
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ status: 'error' }), { status: 200 }));
+
+    const error = await adapter.install('c1').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).message).toContain('no longer works');
+    expect((error as BadRequestException).message).toContain('status poll');
+  });
+
+  it('should not claim a previous webhook broke on a first install', async () => {
+    const { adapter, fetchMock } = setup({ environment: 'sandbox', openlinkerCallbackBaseUrl: 'https://ol.example.com' });
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ status: 'error' }), { status: 200 }));
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ status: 'error' }), { status: 200 }));
+
+    const error = await adapter.install('c1').catch((e: unknown) => e);
+
+    expect((error as BadRequestException).message).not.toContain('no longer works');
+  });
+
   it('should refuse without a callback URL and rotate nothing', async () => {
     const { adapter, secrets } = setup({ environment: 'sandbox' });
     await expect(adapter.install('c1')).rejects.toBeInstanceOf(BadRequestException);
