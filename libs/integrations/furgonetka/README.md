@@ -62,6 +62,8 @@ Cancelling an ordered package makes Furgonetka put a `waiting` copy in the cart;
   (`OL_FURGONETKA_SHIPMENT_STATUS_SYNC_SCHEDULER_ENABLED`, `..._INTERVAL_CRON`, `..._PAGE_LIMIT`).
 - Webhook at `/webhooks/furgonetka/<connectionId>`, verified by the `control` md5. *Install webhooks* needs
   `openlinkerCallbackBaseUrl` in the connection config. Furgonetka holds one webhook per account, so a
-  second connection on the same account takes it over. The sandbox answered 405 to writes on
-  `/account/settings/notification/webhook` (2026-12-07), so install is unverified; when it fails, the
-  status poll still records every status change, only later.
+  second connection on the same account takes it over. Install first runs Furgonetka's check-command
+  (Furgonetka POSTs a test delivery to the URL, which must be public and answer 200), then saves the
+  notification settings. Saving replaces the account's notification settings: the webhook is switched on
+  for every tracking state, and the e-mail on cancellation stays on. Without a webhook the status poll
+  still records every status change, only later.

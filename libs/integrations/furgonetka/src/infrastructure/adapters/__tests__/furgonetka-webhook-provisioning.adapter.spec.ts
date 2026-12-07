@@ -23,7 +23,13 @@ interface Setup {
 }
 
 function setup(config: Record<string, unknown>): Setup {
-  const fetchMock = jest.fn().mockResolvedValue(new Response(null, { status: 204 }));
+  const json = (body: unknown): Response =>
+    new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const fetchMock = jest
+    .fn()
+    .mockResolvedValueOnce(json({ status: 'in_progress' }))
+    .mockResolvedValueOnce(json({ status: 'successful' }))
+    .mockResolvedValue(new Response(null, { status: 204 }));
   const connectionPort = {
     get: jest.fn().mockResolvedValue(connection(config)),
     update: jest.fn().mockResolvedValue(undefined),
@@ -44,6 +50,7 @@ function setup(config: Record<string, unknown>): Setup {
     credentials as unknown as CredentialsResolverPort,
     { forConnection: () => fetchMock } as unknown as HttpTransportFactoryPort,
     {},
+    0,
   );
   return { adapter, fetchMock, connectionPort, secrets };
 }
@@ -58,17 +65,37 @@ describe('FurgonetkaWebhookProvisioningAdapter', () => {
     await expect(adapter.install('c1', 'u1')).resolves.toEqual({ webhooksConfigured: true, testPingTriggered: false });
 
     expect(secrets.rotate).toHaveBeenCalledWith('furgonetka', 'c1', 'u1');
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('https://api.sandbox.furgonetka.pl/account/settings/notification/webhook');
-    expect(init.method).toBe('PUT');
-    expect(JSON.parse(String(init.body))).toEqual({
-      url: 'https://ol.example.com/webhooks/furgonetka/c1',
-      format: 'json',
-      token: 's3cret',
-    });
+    const webhook = {
+      webhookUrl: 'https://ol.example.com/webhooks/furgonetka/c1',
+      webhookToken: 's3cret',
+      webhookFormat: 'json',
+    };
+    const [checkUrl, checkInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(checkUrl).toMatch(
+      /^https:\/\/api\.sandbox\.furgonetka\.pl\/account\/settings\/notification\/webhook\/check-command\/[0-9a-f-]{36}$/,
+    );
+    expect(checkInit.method).toBe('PUT');
+    expect(JSON.parse(String(checkInit.body))).toEqual(webhook);
+    const [saveUrl, saveInit] = fetchMock.mock.calls[2] as [string, RequestInit];
+    expect(saveUrl).toBe('https://api.sandbox.furgonetka.pl/account/settings/notification');
+    expect(saveInit.method).toBe('POST');
+    const saved = JSON.parse(String(saveInit.body)) as Record<string, unknown>;
+    expect(saved).toMatchObject(webhook);
+    expect(saved.trackingNotifications).toContainEqual({ state: 'delivered', webhook: true });
+    expect(saved.orderNotifications).toEqual([{ state: 'canceled', webhook: false, email: true }]);
     expect(connectionPort.update).toHaveBeenCalledWith('c1', {
       config: expect.objectContaining({ webhooksConfigured: true }),
     });
+  });
+
+  it('should refuse to save a webhook Furgonetka could not verify', async () => {
+    const { adapter, fetchMock } = setup({ environment: 'sandbox', openlinkerCallbackBaseUrl: 'https://ol.example.com' });
+    fetchMock.mockReset();
+    fetchMock
+      .mockResolvedValueOnce(new Response(JSON.stringify({ status: 'in_progress' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ status: 'error', errors: [{ message: 'HTTP 404' }] }), { status: 200 }));
+    await expect(adapter.install('c1')).rejects.toBeInstanceOf(BadRequestException);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('should refuse without a callback URL and rotate nothing', async () => {

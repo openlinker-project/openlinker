@@ -2,25 +2,35 @@
  * Furgonetka Webhook Provisioning Adapter
  *
  * `install(connectionId)` rotates the connection's webhook secret and points
- * the Furgonetka account's tracking webhook at OpenLinker:
- * `PUT /account/settings/notification/webhook` with
- * `{ url, format: 'json', token }`, where the url is
- * `${openlinkerCallbackBaseUrl}/webhooks/furgonetka/<connectionId>` and the
- * token is the secret Furgonetka mixes into each delivery's `control` md5.
+ * the Furgonetka account's tracking webhook at OpenLinker. Furgonetka saves a
+ * webhook only after verifying it, so the install is two calls (measured on
+ * the sandbox 2026-12-03/07):
+ *
+ * 1. `PUT /account/settings/notification/webhook/check-command/{uuid}` with
+ *    `{ webhookUrl, webhookToken, webhookFormat }`, polled until `successful`.
+ *    Furgonetka POSTs a test delivery to the url and needs a 200 back.
+ * 2. `POST /account/settings/notification` with the same three fields plus
+ *    `orderNotifications` and `trackingNotifications`. Without step 1 this
+ *    answers 400 "Zweryfikuj dane Webhook'a".
+ *
+ * The url is `${openlinkerCallbackBaseUrl}/webhooks/furgonetka/<connectionId>`;
+ * the token is the secret Furgonetka mixes into each delivery's `control` md5.
+ * Reading back: `GET /account/settings/notification/webhook` -> `{url, format, token}`.
+ *
+ * The POST replaces the account's notification settings and there is no read
+ * of the full set (`GET /account/settings/notification` answers 405), so the
+ * install keeps Furgonetka's e-mail on cancellation switched on and enables the
+ * webhook for every tracking state the endpoint accepts.
  *
  * One webhook per Furgonetka account: installing again replaces it, and two
  * OpenLinker connections on one account would take the webhook from each
  * other (the status poll still covers the one that lost it).
  *
- * Unverified: the sandbox reads the setting (`GET` answers
- * `{url, format, token}`) but answered 405 to PUT, POST and PATCH on that path
- * (2026-12-07), so the write may need a different route or be panel-only. The
- * shape follows the read.
- *
  * The secret travels only in the request body; it is never logged.
  *
  * @module libs/integrations/furgonetka/src/infrastructure/adapters
  */
+import { randomUUID } from 'crypto';
 import { BadRequestException } from '@nestjs/common';
 import { Logger } from '@openlinker/shared/logging';
 import type { HttpTransportFactoryPort } from '@openlinker/shared/http';
@@ -35,7 +45,28 @@ import type {
 import { FURGONETKA_PLATFORM_TYPE } from '../../furgonetka.constants';
 import { buildFurgonetkaClient, type FurgonetkaClientRuntime } from '../http/furgonetka-client.builder';
 
-export const FURGONETKA_WEBHOOK_SETTINGS_PATH = '/account/settings/notification/webhook';
+export const FURGONETKA_WEBHOOK_CHECK_COMMAND_PATH = '/account/settings/notification/webhook/check-command';
+export const FURGONETKA_NOTIFICATION_SETTINGS_PATH = '/account/settings/notification';
+
+/** Tracking states the notification endpoint accepts (sandbox, 2026-12-07). */
+export const FURGONETKA_WEBHOOK_TRACKING_STATES = [
+  'collected',
+  'collect-problem',
+  'transit',
+  'delivery',
+  'delivery-problem',
+  'delivered',
+  'returned',
+  'canceled',
+] as const;
+
+const CHECK_COMMAND_POLLS = 15;
+const CHECK_COMMAND_POLL_MS = 2_000;
+
+interface FurgonetkaCheckCommand {
+  readonly status?: string;
+  readonly errors?: ReadonlyArray<{ readonly message?: string }>;
+}
 
 export class FurgonetkaWebhookProvisioningAdapter implements WebhookProvisioningPort {
   private readonly logger = new Logger(FurgonetkaWebhookProvisioningAdapter.name);
@@ -46,6 +77,7 @@ export class FurgonetkaWebhookProvisioningAdapter implements WebhookProvisioning
     private readonly credentialsResolver: CredentialsResolverPort,
     private readonly http: HttpTransportFactoryPort,
     private readonly runtime: FurgonetkaClientRuntime,
+    private readonly checkPollMs: number = CHECK_COMMAND_POLL_MS,
   ) {}
 
   async install(connectionId: string, actorUserId?: string): Promise<WebhookProvisioningResult> {
@@ -66,8 +98,18 @@ export class FurgonetkaWebhookProvisioningAdapter implements WebhookProvisioning
     );
     const { secret } = await this.webhookSecretService.rotate(FURGONETKA_PLATFORM_TYPE, connectionId, actorUserId);
     const url = `${base.replace(/\/+$/, '')}/webhooks/${FURGONETKA_PLATFORM_TYPE}/${connectionId}`;
+    const webhook = { webhookUrl: url, webhookToken: secret, webhookFormat: 'json' };
+    await this.verify(client, webhook);
     // Replacing the account setting is idempotent.
-    await client.put(FURGONETKA_WEBHOOK_SETTINGS_PATH, { url, format: 'json', token: secret }, { idempotent: true });
+    await client.post(
+      FURGONETKA_NOTIFICATION_SETTINGS_PATH,
+      {
+        ...webhook,
+        orderNotifications: [{ state: 'canceled', webhook: false, email: true }],
+        trackingNotifications: FURGONETKA_WEBHOOK_TRACKING_STATES.map((state) => ({ state, webhook: true })),
+      },
+      { idempotent: true },
+    );
 
     let warning: string | undefined;
     try {
@@ -81,5 +123,30 @@ export class FurgonetkaWebhookProvisioningAdapter implements WebhookProvisioning
     }
     this.logger.log(`Furgonetka tracking webhook set for connection ${connectionId}`);
     return { webhooksConfigured: true, testPingTriggered: false, ...(warning ? { warning } : {}) };
+  }
+
+  /** Furgonetka test-delivers to the url and refuses to save an unverified one. */
+  private async verify(
+    client: { put<T>(path: string, body: unknown, options?: { idempotent?: boolean }): Promise<T>; get<T>(path: string): Promise<T> },
+    webhook: Record<string, string>,
+  ): Promise<void> {
+    const path = `${FURGONETKA_WEBHOOK_CHECK_COMMAND_PATH}/${randomUUID()}`;
+    await client.put(path, webhook, { idempotent: true });
+    for (let attempt = 0; attempt < CHECK_COMMAND_POLLS; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, this.checkPollMs));
+      const command = await client.get<FurgonetkaCheckCommand>(path);
+      if (command.status === 'successful') {
+        return;
+      }
+      if (command.status === 'error' || command.status === 'cancelled') {
+        const reason = (command.errors ?? []).map((e) => e.message).filter(Boolean).join('; ');
+        throw new BadRequestException(
+          `Furgonetka could not reach the webhook URL ${webhook.webhookUrl}` +
+            (reason ? `: ${reason}` : '') +
+            '. The URL must be public and answer HTTP 200.',
+        );
+      }
+    }
+    throw new BadRequestException('Furgonetka did not finish verifying the webhook URL in time. Try again.');
   }
 }
