@@ -40,7 +40,6 @@ import {
   resolveDispatchedShipment,
   resolveOrderDeliveryMethodId,
   resolveShippingTestOrder,
-  shippingOrderShortageReason,
 } from '../../src/support/shipments';
 import type { Poller } from '../../src/support/poller';
 import { shot } from '../../src/support/shot';
@@ -186,7 +185,10 @@ test.describe('dhl - sandbox carrier', () => {
     bookedAtDhl.add(shipment.providerShipmentId!);
 
     const [data] = await sandbox!.getLabelsData([shipment.providerShipmentId!]);
-    expect(data?.product).toBe('SP');
+    // getLabelsData reports `product` AH even for an SP booking (verified on a
+    // shipment created with product SP), so the point and the label header are
+    // what prove a service-point delivery.
+    expect(data?.labelHeader).toBe('DHL PUNKT ODBIORU');
     expect(data?.servicePointAccountNumber, 'DHL booked the chosen point').toBe(point.providerId);
 
     await expectPdfLabel(api, poll, shipment.id);
@@ -200,10 +202,23 @@ test.describe('dhl - sandbox carrier', () => {
     page,
   }, testInfo) => {
     test.skip(!connectionId, 'needs the connection');
-    cod = await dispatch(api, env, 'address', {
-      cod: { amount: COD_AMOUNT, currency: 'PLN' },
-      insuredValue: { amount: INSURED_AMOUNT, currency: 'PLN' },
-    });
+    // Look before claiming: resolving consumes orders, and a stack whose orders
+    // are all prepaid would otherwise starve the tests that follow.
+    const page0 = await api.orders.list({ limit: 50 });
+    test.skip(
+      !page0.items.some((o) => o.recordStatus === 'ready' && isUnpaid(o)),
+      'no ready order that is not prepaid; OL would strip the COD'
+    );
+    cod = await dispatch(
+      api,
+      env,
+      'address',
+      {
+        cod: { amount: COD_AMOUNT, currency: 'PLN' },
+        insuredValue: { amount: INSURED_AMOUNT, currency: 'PLN' },
+      },
+      isUnpaid
+    );
     const { shipment } = cod;
     bookedAtDhl.add(shipment.providerShipmentId!);
     await openShippingTab(page, cod.order.internalOrderId);
@@ -212,11 +227,7 @@ test.describe('dhl - sandbox carrier', () => {
     const [data] = await sandbox!.getLabelsData([shipment.providerShipmentId!]);
     expect(data?.insurance).toBe(true);
     expect(Number(data?.insuranceValue)).toBe(Number(INSURED_AMOUNT));
-    // OL strips COD from a prepaid order (`resolveEffectiveCod`); that is not a DHL fault.
-    test.skip(
-      !data?.collectOnDelivery,
-      `order ${cod.order.internalOrderId} is prepaid, so OL dropped the COD`
-    );
+    expect(data?.collectOnDelivery, 'DHL holds the COD').toBe(true);
     expect(Number(data?.collectOnDeliveryValue)).toBe(Number(COD_AMOUNT));
   });
 
@@ -242,8 +253,19 @@ test.describe('dhl - sandbox carrier', () => {
     api,
     page,
   }, testInfo) => {
-    const ids = [courier, pickup, cod].flatMap((d) => (d ? [d.shipment.id] : []));
-    test.skip(ids.length === 0, 'needs at least one label');
+    const booked = [courier, pickup, cod].flatMap((d) => (d ? [d.shipment] : []));
+    test.skip(booked.length === 0, 'needs at least one label');
+    // DHL's protocol covers one shipment date and the adapter refuses a mixed
+    // selection; after DHL's daily cutoff a courier booking moves to the next
+    // allowed day while a service-point booking may not, so group by the date
+    // DHL actually recorded and print the largest same-day group.
+    const data = await sandbox!.getLabelsData(booked.map((s) => s.providerShipmentId!));
+    const byDate = new Map<string, string[]>();
+    for (const shipment of booked) {
+      const date = data.find((d) => d.shipmentId === shipment.providerShipmentId)?.shipmentDate ?? '';
+      byDate.set(date, [...(byDate.get(date) ?? []), shipment.id]);
+    }
+    const ids = [...byDate.values()].sort((a, b) => b.length - a.length)[0];
     const protocol = await api.shipments.generateProtocol(ids);
     expect(protocol.ok, `protocol HTTP ${protocol.status}`).toBe(true);
     expect(protocol.contentType ?? '').toContain('pdf');
@@ -272,7 +294,7 @@ test.describe('dhl - sandbox carrier', () => {
   test('adopts a shipment DHL already holds under the OL reference', async ({ api, env }) => {
     test.skip(!connectionId, 'needs the connection');
     const order = await resolveOrderFromActiveSource(api, env);
-    test.skip(!order, shippingOrderShortageReason());
+    test.skip(!order, NO_ORDER_REASON);
     const deliveryMethodId = resolveOrderDeliveryMethodId(order!);
     await ensureCarrierRouting(api, order!.sourceConnectionId, deliveryMethodId, connectionId);
 
@@ -310,7 +332,7 @@ test.describe('dhl - sandbox carrier', () => {
   test('refuses an invalid postcode before calling DHL', async ({ api, env }) => {
     test.skip(!connectionId, 'needs the connection');
     const order = await resolveOrderFromActiveSource(api, env);
-    test.skip(!order, shippingOrderShortageReason());
+    test.skip(!order, NO_ORDER_REASON);
     const deliveryMethodId = resolveOrderDeliveryMethodId(order!);
     await ensureCarrierRouting(api, order!.sourceConnectionId, deliveryMethodId, connectionId);
 
@@ -351,10 +373,11 @@ test.describe('dhl - sandbox carrier', () => {
     api: ApiClient,
     env: Pick<E2eEnv, 'orderId'>,
     intent: 'address' | 'pickup_point',
-    extra: Pick<GenerateLabelInput, 'paczkomatId' | 'cod' | 'insuredValue'> = {}
+    extra: Pick<GenerateLabelInput, 'paczkomatId' | 'cod' | 'insuredValue'> = {},
+    accept: (order: OrderRecord) => boolean = (): boolean => true
   ): Promise<Dispatched> {
-    const order = await resolveOrderFromActiveSource(api, env);
-    test.skip(!order, shippingOrderShortageReason());
+    const order = await resolveOrderFromActiveSource(api, env, accept);
+    test.skip(!order, NO_ORDER_REASON);
     const deliveryMethodId = resolveOrderDeliveryMethodId(order!);
     await ensureCarrierRouting(api, order!.sourceConnectionId, deliveryMethodId, connectionId);
     const input: GenerateLabelInput =
@@ -450,17 +473,51 @@ async function expectPdfLabel(api: ApiClient, poll: Poller, shipmentId: string):
  * disabled source (409), and a stack may keep marketplace sources disabled so
  * a test run cannot spend their live tokens.
  */
+const NO_ORDER_REASON =
+  'no ready order with an active source connection and no active shipment (cancel stale shipments or add orders)';
+
+/** Orders this spec has dispatched against, so no two tests share one. */
+const claimedOrders = new Set<string>();
+
+/**
+ * Pick a `ready` order for a DHL dispatch, filtering BEFORE claiming.
+ *
+ * The shared `resolveShippingTestOrder` claims every candidate it returns, so
+ * rejecting one afterwards (inactive source, prepaid order for the COD case)
+ * burns it, and on a stack with a mixed pool the last tests of the run starve.
+ * The source must be active because routing rules are written against it.
+ */
 async function resolveOrderFromActiveSource(
   api: ApiClient,
-  env: Pick<E2eEnv, 'orderId'>
+  env: Pick<E2eEnv, 'orderId'>,
+  accept: (order: OrderRecord) => boolean = (): boolean => true
 ): Promise<OrderRecord | null> {
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    const order = await resolveShippingTestOrder(api, env);
-    if (!order) return null;
-    const source = await api.connections.getById(order.sourceConnectionId);
-    if (source.status === 'active') return order;
+  if (env.orderId) {
+    return resolveShippingTestOrder(api, env);
+  }
+  const sourceActive = new Map<string, boolean>();
+  const page = await api.orders.list({ limit: 50 });
+  for (const order of page.items) {
+    if (order.recordStatus !== 'ready' || claimedOrders.has(order.internalOrderId)) continue;
+    if (!accept(order)) continue;
+    if (!sourceActive.has(order.sourceConnectionId)) {
+      const source = await api.connections.getById(order.sourceConnectionId);
+      sourceActive.set(order.sourceConnectionId, source.status === 'active');
+    }
+    if (!sourceActive.get(order.sourceConnectionId)) continue;
+    if ((await api.shipments.active(order.internalOrderId).catch(() => order)) !== null) continue;
+    claimedOrders.add(order.internalOrderId);
+    return order;
   }
   return null;
+}
+
+/**
+ * OL strips COD from a prepaid order (`resolveEffectiveCod`), so a COD dispatch
+ * only proves anything on an order that is not `paid`.
+ */
+function isUnpaid(order: OrderRecord): boolean {
+  return (order.orderSnapshot as { paymentStatus?: unknown }).paymentStatus !== 'paid';
 }
 
 async function openShippingTab(page: Page, internalOrderId: string): Promise<void> {

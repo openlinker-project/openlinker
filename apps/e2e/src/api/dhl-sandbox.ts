@@ -38,6 +38,8 @@ export interface DhlSandboxLabelData {
   readonly reference: string | null;
   readonly shipmentDate: string | null;
   readonly product: string | null;
+  /** Label header DHL prints; `DHL PUNKT ODBIORU` marks a service-point shipment. */
+  readonly labelHeader: string | null;
   readonly servicePointAccountNumber: string | null;
   readonly collectOnDelivery: boolean;
   readonly collectOnDeliveryValue: string | null;
@@ -171,6 +173,7 @@ export class DhlSandbox {
         reference: tag(item, 'reference'),
         shipmentDate: tag(block(item, 'shipmentTime'), 'shipmentDate'),
         product: tag(service, 'product'),
+        labelHeader: tag(item, 'labelHeader'),
         servicePointAccountNumber: tag(servicepoint, 'servicePointAccountNumber'),
         collectOnDelivery: tag(service, 'collectOnDelivery') === 'true',
         collectOnDeliveryValue: tag(service, 'collectOnDeliveryValue'),
@@ -215,17 +218,29 @@ export class DhlSandbox {
       el('weight', 1) +
       el('quantity', 1) +
       el('nonStandard', false);
-    const item =
+    const item = (shipmentDate: string): string =>
       `<shipper>${shipper}</shipper>` +
       `<receiver>${receiver}</receiver>` +
       `<pieceList><item>${piece}</item></pieceList>` +
       `<payment>${el('paymentMethod', 'BANK_TRANSFER') + el('payerType', 'SHIPPER') + el('accountNumber', this.env.accountNumber)}</payment>` +
       `<service>${el('product', 'AH')}</service>` +
-      el('shipmentDate', dhlShipmentDate()) +
+      el('shipmentDate', shipmentDate) +
       el('content', 'Towar') +
       el('reference', input.reference) +
       el('skipRestrictionCheck', false);
-    const xml = await this.call('createShipments', `<shipments><item>${item}</item></shipments>`);
+    const create = (date: string): Promise<string> =>
+      this.call('createShipments', `<shipments><item>${item(date)}</item></shipments>`);
+    let xml: string;
+    try {
+      xml = await create(dhlShipmentDate());
+    } catch (error) {
+      // After DHL's daily cutoff today is no longer bookable; fault 106 lists
+      // the dates that are, so retry once with the first of them, exactly as
+      // the adapter does.
+      const allowed = /dostępne terminy to: (\d{4}-\d{2}-\d{2})/.exec(String(error))?.[1];
+      if (!allowed) throw error;
+      xml = await create(allowed);
+    }
     const shipmentId = tag(xml, 'shipmentId');
     if (!shipmentId) {
       throw new Error(`DHL sandbox createShipments returned no shipmentId: ${xml.slice(0, 500)}`);
