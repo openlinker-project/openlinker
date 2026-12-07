@@ -546,6 +546,7 @@ export {
 export type {
   SalesDocumentFactFilter,
   SalesDocumentOrderCheckCursor,
+  SalesDocumentOrderCheckRow,
   SalesDocumentOrderCheckFilters,
   SalesDocumentOrderCheckIssuedRef,
   SalesDocumentOrderCheckItem,

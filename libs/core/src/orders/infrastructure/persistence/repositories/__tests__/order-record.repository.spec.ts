@@ -3737,7 +3737,7 @@ describe('OrderRecordRepository', () => {
       orderBy: jest.Mock;
       addOrderBy: jest.Mock;
       limit: jest.Mock;
-      getMany: jest.Mock;
+      getRawAndEntities: jest.Mock;
       getRawOne: jest.Mock;
     } {
       const parts = {
@@ -3748,7 +3748,7 @@ describe('OrderRecordRepository', () => {
         orderBy: jest.fn().mockReturnThis(),
         addOrderBy: jest.fn().mockReturnThis(),
         limit: jest.fn().mockReturnThis(),
-        getMany: jest.fn().mockResolvedValue([]),
+        getRawAndEntities: jest.fn().mockResolvedValue({ entities: [], raw: [] }),
         getRawOne: jest.fn().mockResolvedValue({ waiting: '3', issued: '2' }),
       };
       (ormRepository.createQueryBuilder as jest.Mock).mockReturnValue(parts);
@@ -3782,16 +3782,43 @@ describe('OrderRecordRepository', () => {
       expect(clauses(parts).some((sql) => sql.startsWith('(NOT'))).toBe(false);
     });
 
-    it('should resume strictly after the cursor row', async () => {
+    it('should resume strictly after the cursor row, compared at full microsecond precision', async () => {
       const parts = stubQueryBuilder();
-      const at = new Date('2026-12-01T10:00:00.000Z');
+      // Many rows can share one millisecond (one transaction's `now()`); the
+      // cursor carries the exact instant, so none of them is skipped.
+      const at = '2026-12-01T10:00:00.123456Z';
 
       await repository.findSalesDocumentOrderCheckPage({ filters: {}, since, limit: 5, cursor: { at, id: 'ol_order_9' } });
 
-      expect(parts.andWhere).toHaveBeenCalledWith(expect.stringContaining('rec."internalOrderId" < :cursorId'), {
-        cursorAt: at,
-        cursorId: 'ol_order_9',
+      expect(parts.andWhere).toHaveBeenCalledWith(
+        '(COALESCE(rec."placedAt", rec."createdAt"), rec."internalOrderId") < (CAST(:cursorAt AS timestamptz), :cursorId)',
+        { cursorAt: at, cursorId: 'ol_order_9' },
+      );
+    });
+
+    it('should return each row with its exact keyset instant for the next cursor', async () => {
+      const parts = stubQueryBuilder();
+      const entity = { internalOrderId: 'ol_order_1' };
+      parts.getRawAndEntities.mockResolvedValue({
+        entities: [entity],
+        raw: [{ order_check_at: '2026-12-01T10:00:00.123456Z' }],
       });
+      jest.spyOn(repository as unknown as { toDomain: (e: unknown) => unknown }, 'toDomain').mockImplementation((e) => e);
+
+      const rows = await repository.findSalesDocumentOrderCheckPage({ filters: {}, since, limit: 5 });
+
+      expect(parts.addSelect).toHaveBeenCalledWith(expect.stringContaining('.US"Z"'), 'order_check_at');
+      expect(rows).toEqual([{ record: entity, cursorAt: '2026-12-01T10:00:00.123456Z' }]);
+    });
+
+    it('should count an order whose only record was rejected as waiting, and an in-doubt one as not', async () => {
+      const parts = stubQueryBuilder();
+
+      await repository.findSalesDocumentOrderCheckPage({ filters: {}, since, limit: 5 });
+
+      const waiting = clauses(parts).find((sql) => sql.startsWith('(NOT'));
+      expect(waiting).toContain(`ir."status" <> 'failed' OR ir."failureMode" IS DISTINCT FROM 'rejected'`);
+      expect(waiting).toContain(`fr."status" <> 'failed' OR fr."failureMode" IS DISTINCT FROM 'rejected'`);
     });
 
     it('should apply every filter as its own predicate', async () => {

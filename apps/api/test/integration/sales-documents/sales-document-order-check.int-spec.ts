@@ -84,14 +84,18 @@ describe('GET /sales-documents/order-check (#4489)', () => {
     }
   }
 
-  async function issueInvoice(orderId: string): Promise<void> {
+  async function issueInvoice(
+    orderId: string,
+    failure?: 'rejected' | 'in-doubt',
+  ): Promise<void> {
     await harness.getDataSource().getRepository(InvoiceRecordOrmEntity).insert({
       connectionId: sourceId,
       orderId,
       providerType: 'ksef',
       documentType: 'VAT',
-      status: 'issued',
-      documentNumber: `FA/${orderId}`,
+      status: failure === undefined ? 'issued' : 'failed',
+      failureMode: failure ?? null,
+      documentNumber: failure === undefined ? `FA/${orderId}` : null,
     } as Partial<InvoiceRecordOrmEntity>);
   }
 
@@ -188,5 +192,49 @@ describe('GET /sales-documents/order-check (#4489)', () => {
       (market) => market.country === 'PL',
     );
     expect(pl).toEqual(expect.objectContaining({ orderCount: 3, waitingCount: 1 }));
+  });
+
+  it('should page rows sharing one millisecond (and one microsecond) without repeating or skipping', async () => {
+    const ids5 = ['o-a', 'o-b', 'o-c', 'o-d', 'o-e'];
+    await seed(ids5.map((id) => ({ id })));
+    // No placedAt, one createdAt with microseconds for three rows and the same
+    // millisecond for the other two - what one transaction's now() writes.
+    const base = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 23);
+    const ds = harness.getDataSource();
+    await ds.query(`UPDATE "order_records" SET "placedAt" = NULL, "createdAt" = $1 WHERE "internalOrderId" IN ('o-a', 'o-b', 'o-c')`, [
+      `${base}456Z`,
+    ]);
+    await ds.query(`UPDATE "order_records" SET "placedAt" = NULL, "createdAt" = $1 WHERE "internalOrderId" = 'o-d'`, [`${base}999Z`]);
+    await ds.query(`UPDATE "order_records" SET "placedAt" = NULL, "createdAt" = $1 WHERE "internalOrderId" = 'o-e'`, [`${base}001Z`]);
+
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    for (let guard = 0; guard < 10; guard += 1) {
+      const page: CheckPage = await check(`?limit=2${cursor === null ? '' : `&cursor=${cursor}`}`);
+      seen.push(...page.items.map((item) => item.orderId));
+      cursor = page.nextCursor;
+      if (cursor === null) break;
+    }
+
+    expect(seen).toEqual(['o-d', 'o-c', 'o-b', 'o-a', 'o-e']);
+  });
+
+  it('should count an order whose only invoice was rejected as waiting, and an in-doubt one as issued', async () => {
+    await seed([{ id: 'o-rejected' }, { id: 'o-in-doubt' }]);
+    await issueInvoice('o-rejected', 'rejected');
+    await issueInvoice('o-in-doubt', 'in-doubt');
+
+    const waiting = await check('');
+    expect(ids(waiting)).toEqual(['o-rejected']);
+    expect(waiting.summary).toEqual(expect.objectContaining({ waiting: 1, issued: 1 }));
+    expect(ids(await check('?tab=issued'))).toEqual(['o-in-doubt']);
+  });
+
+  it('should answer 400, not 500, for a connectionId that is not a UUID', async () => {
+    await harness
+      .getHttp()
+      .get('/v1/sales-documents/order-check?connectionId=abc')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(400);
   });
 });

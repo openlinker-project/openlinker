@@ -2,10 +2,10 @@
  * Sales-document rules re-evaluate handler (#4488)
  *
  * Handles `invoicing.salesDocumentRules.reevaluate`: re-decides the orders
- * still waiting for a document that the named rule now covers, through
- * `ISalesDocumentRuleReevaluationService.reevaluateRule` - the same gate
- * ingestion calls, so only a connection whose trigger model issues on its own
- * issues anything.
+ * still waiting for a document that a rule or default write may have changed -
+ * by rule (`reevaluateRule`) or by country (`reevaluateCountry`) - through the
+ * same gate ingestion calls, so only a connection whose trigger model issues
+ * on its own issues anything.
  *
  * Outcomes (ADR-007): an unreadable payload is a terminal `business_failure`
  * (retrying reads the same payload); everything else is `ok` - a rule deleted
@@ -42,20 +42,26 @@ export class SalesDocumentRulesReevaluateHandler implements SyncJobHandler {
   ) {}
 
   async execute(job: SyncJob): Promise<SyncJobHandlerResult> {
-    const ruleId = readRuleId(job.payload);
-    if (ruleId === null) {
+    const target = readTarget(job.payload);
+    if (target === null) {
       this.logger.error(
         `invoicing.salesDocumentRules.reevaluate ${job.id}: unreadable payload, nothing re-evaluated`,
       );
       return { outcome: 'business_failure' };
     }
-    await this.reevaluation.reevaluateRule(ruleId);
+    if (target.kind === 'rule') {
+      await this.reevaluation.reevaluateRule(target.value);
+    } else {
+      await this.reevaluation.reevaluateCountry(target.value);
+    }
     return { outcome: 'ok' };
   }
 }
 
-function readRuleId(payload: unknown): string | null {
+function readTarget(payload: unknown): { kind: 'rule' | 'country'; value: string } | null {
   if (typeof payload !== 'object' || payload === null) return null;
-  const ruleId = (payload as { ruleId?: unknown }).ruleId;
-  return typeof ruleId === 'string' && ruleId.length > 0 ? ruleId : null;
+  const { ruleId, country } = payload as { ruleId?: unknown; country?: unknown };
+  if (typeof ruleId === 'string' && ruleId.length > 0) return { kind: 'rule', value: ruleId };
+  if (typeof country === 'string' && country.trim().length > 0) return { kind: 'country', value: country };
+  return null;
 }

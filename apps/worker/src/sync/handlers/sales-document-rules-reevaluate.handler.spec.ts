@@ -6,12 +6,13 @@ import type { SyncJob } from '@openlinker/core/sync';
 import { SalesDocumentRulesReevaluateHandler } from './sales-document-rules-reevaluate.handler';
 
 describe('SalesDocumentRulesReevaluateHandler', () => {
-  let reevaluation: { reevaluateRule: jest.Mock };
+  let reevaluation: { reevaluateRule: jest.Mock; reevaluateCountry: jest.Mock };
   let handler: SalesDocumentRulesReevaluateHandler;
 
   beforeEach(() => {
     reevaluation = {
-      reevaluateRule: jest.fn().mockResolvedValue({ examined: 3, matched: 1, indeterminate: 0 }),
+      reevaluateRule: jest.fn().mockResolvedValue({ examined: 3, matched: 1, redecided: 0, indeterminate: 0 }),
+      reevaluateCountry: jest.fn().mockResolvedValue({ examined: 3, matched: 0, redecided: 2, indeterminate: 0 }),
     };
     handler = new SalesDocumentRulesReevaluateHandler(
       reevaluation as unknown as ISalesDocumentRuleReevaluationService,
@@ -25,6 +26,17 @@ describe('SalesDocumentRulesReevaluateHandler', () => {
     } as unknown as SyncJob);
 
     expect(reevaluation.reevaluateRule).toHaveBeenCalledWith('rule-1');
+    expect(result).toEqual({ outcome: 'ok' });
+  });
+
+  it('should run a country pass when the payload names a country', async () => {
+    const result = await handler.execute({
+      id: 'job-1',
+      payload: { schemaVersion: 1, country: '*' },
+    } as unknown as SyncJob);
+
+    expect(reevaluation.reevaluateCountry).toHaveBeenCalledWith('*');
+    expect(reevaluation.reevaluateRule).not.toHaveBeenCalled();
     expect(result).toEqual({ outcome: 'ok' });
   });
 
