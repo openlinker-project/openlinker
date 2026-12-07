@@ -4,6 +4,9 @@ Repo-specific gotchas for future syncs. Read this before re-running.
 Target: the **Design System artifact "OpenLinker UI"** (`.design-sync/artifact.json`), first
 synced 2026-12-03. The old claude.ai/design project (`projectId`, still in config.json but
 unused) is not reachable any more and was not moved; this artifact replaces it.
+Re-created 2026-12-07 in the BlockyDevs organization: the first artifact (GxgNBhnaLP4gsJ9pCwp1UX)
+lived in a personal organization and answers "not found" from any other account. An artifact
+belongs to the organization it was made in, so sync from an account in the team's organization.
 
 ## Setup this repo needs (not the converter's defaults)
 
