@@ -66,7 +66,8 @@ function makeState(overrides: Partial<ContentState> = {}): ContentState {
 
 // Below 1024px editors render read-only. Mock useMediaQuery so Save/Publish
 // are reachable in jsdom without wiring a full matchMedia polyfill.
-vi.mock('../../../shared/ui/use-media-query', () => ({
+vi.mock('@openlinker/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@openlinker/ui')>()),
   useMediaQuery: (): boolean => true,
 }));
 

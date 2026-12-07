@@ -84,7 +84,7 @@ export function ProductGallery({ images, name, productId }: ProductGalleryProps)
       {/* Dialog gives the lightbox focus trap, initial focus, focus
           restoration to the trigger button, background scroll-lock, and a
           portal — for free, matching the a11y bar every other modal in this
-          app meets (shared/ui/dialog.tsx wraps Radix Dialog). The trigger
+          app meets (@openlinker/ui's Dialog wraps Radix Dialog). The trigger
           button is a real DialogTrigger (not a manual onClick) so Radix can
           track it and return focus to it on close. */}
       <Dialog open={isLightboxOpen} onOpenChange={setLightboxOpen}>

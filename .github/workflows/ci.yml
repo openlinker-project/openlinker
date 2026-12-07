@@ -212,10 +212,10 @@ jobs:
       - name: Run tests
         run: pnpm test:ci
 
-  # apps/web runs on its own runner, in parallel with `test` (#3271).
+  # apps/web and libs/ui run on their own runner, in parallel with `test` (#3271).
   #
-  # It is the only vitest package and the only one with NO workspace
-  # dependencies, and it was the reason the combined job kept going red. Beside
+  # They are the vitest packages, full of React Testing Library suites, and
+  # apps/web was the reason the combined job kept going red. Beside
   # three jest packages under `--workspace-concurrency=4` it was starved to
   # 352-371 s against the 162 s it takes with the box to itself, and RTL tests
   # assert on elapsed behaviour - two consecutive runs failed on two DIFFERENT
@@ -223,8 +223,9 @@ jobs:
   #
   # Splitting costs no extra runner time, it saves it: the two jobs together do
   # less work than the one did, because neither side is starving the other. It
-  # also skips the libs build entirely, since apps/web imports no @openlinker
-  # package (#591), and it needs no mtime normalisation - that fixes jest's
+  # also skips the libs build entirely: apps/web's only workspace dependency
+  # is @openlinker/ui, which it consumes from source (#591), and it needs no
+  # mtime normalisation - that fixes jest's
   # transform cache, and vitest keeps its own in node_modules/.vite.
   test-web:
     name: Test (web)

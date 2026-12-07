@@ -191,7 +191,7 @@ a.sales-channels__offer:hover { color: var(--text-link); text-decoration: underl
   outline-offset: 1px;
 }
 
-/* Lightbox now renders through shared/ui/dialog.tsx's Dialog/DialogContent
+/* Lightbox now renders through @openlinker/ui's Dialog/DialogContent
    (Radix) — these two modifiers strip the default `.dialog__content` card
    chrome (background/border/shadow/radius) back to a transparent frame for
    the `.lightbox` markup below, but deliberately keep `.dialog__content`'s
