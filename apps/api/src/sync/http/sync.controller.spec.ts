@@ -52,6 +52,7 @@ describe('SyncController', () => {
     findAndLockDueJobs: jest.fn(),
     findAndLockDueJobsForLane: jest.fn(),
     findById: jest.fn(),
+    claimQueuedPeers: jest.fn(),
     findByIdempotencyKey: jest.fn(),
     findMany: jest.fn(),
     markSucceeded: jest.fn(),
@@ -68,7 +69,8 @@ describe('SyncController', () => {
     requeueWithoutPenalty: jest.fn(),
     findLastSucceededByConnectionAndJobType: jest.fn(),
     findLatestByConnectionsAndJobTypes: jest.fn(),
-    getConnectionBacklogStats: jest.fn(),
+    getOrderImportStats: jest.fn(),
+      getConnectionBacklogStats: jest.fn(),
   };
 
   const mockRetryService = {

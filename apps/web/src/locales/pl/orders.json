@@ -503,6 +503,8 @@
       "title": "To więcej niż wartość zamówienia"
     },
     "description": "Zapisz zwrot pieniędzy, który wykonałeś dla kupującego. OpenLinker nie przesyła pieniędzy.",
+    "descriptionAmazon": "Potwierdzenie przesyła zwrot do Amazon, które go przetwarza i zwraca pieniądze kupującemu.",
+    "descriptionShopify": "Potwierdzenie wysyła zwrot do Shopify, które zwraca pieniądze kupującemu.",
     "recorded": "Zwrot pieniędzy zapisany.",
     "title": "Potwierdź zwrot pieniędzy"
   },
@@ -531,7 +533,7 @@
       "awaitingLabel": "Czeka na etykietę",
       "noMethod": "Brak metody dostawy",
       "resolved": "Z etykietą",
-      "shopFulfilled": "Poza OpenLinker"
+      "shopFulfilled": "Poza OpenLinkerem"
     },
     "rider": {
       "disabled": "Przewoźnik wyłączony",
@@ -622,7 +624,7 @@
       "fulfilment": "Realizacja",
       "items": "Pozycje",
       "order": "Zamówienie",
-      "shipBy": "Wyślij do",
+      "shipBy": "Termin wysyłki",
       "source": "Źródło"
     },
     "description": "Zamówienia uszeregowane według tego, jak szybko przekroczą termin wysyłki. Nadane, doręczone i anulowane zamówienia są pominięte.",
@@ -738,14 +740,20 @@
       "description": "Gabaryt skrytki - wymagany dla przesyłki do automatu paczkowego.",
       "label": "Gabaryt skrytki",
       "options": {
-        "large": "duża",
-        "medium": "średnia",
-        "small": "mała"
+        "large": "Duża",
+        "medium": "Średnia",
+        "small": "Mała"
       }
     },
     "missing": {
       "hint": "Otwórz to zamówienie na platformie źródłowej, popraw dane kupującego, a potem pobierz zamówienie ponownie.",
       "title": "Brakuje danych odbiorcy - nie można wygenerować etykiety:"
+    },
+    "packPieces": {
+      "few": "{n} szt.",
+      "many": "{n} szt.",
+      "one": "{n} szt.",
+      "other": "{n} szt."
     },
     "pickup": {
       "buyerSelected": "Wybrane przez kupującego - tylko do odczytu.",
@@ -791,7 +799,8 @@
       "weight": "Waga musi być dodatnią liczbą całkowitą",
       "width": "Szerokość musi być dodatnią liczbą całkowitą"
     },
-    "weight": "Waga (g)"
+    "weight": "Waga (g)",
+    "weightFromRule": "Waga z reguły dostawy - sprawdź przed zakupem etykiety."
   },
   "handledInOpenLinker": {
     "assignedUnknown": "Przypisane",
@@ -833,7 +842,7 @@
         "label": "Pakowanie"
       },
       "to-pack": {
-        "hint": "Czeka na spakowanie w OpenLinker",
+        "hint": "Czeka na spakowanie w OpenLinkerze",
         "label": "Do spakowania"
       }
     }
@@ -856,6 +865,11 @@
     "noShippingDestination": "Brak celu wysyłki",
     "sync": "Synchro.",
     "total": "Razem"
+  },
+  "hiddenBadge": {
+    "label": "Ukryte",
+    "title": "Ukryte przez zasady danych kupujących. Zamówienie zostaje w OpenLinkerze.",
+    "titleErased": "Ukryte przez zasady danych kupujących. Dane osobowe kupującego zostały usunięte."
   },
   "holds": {
     "onHold": "Wstrzymane - {reason}",
@@ -1093,6 +1107,7 @@
     },
     "checks": {
       "buyerNote": "Z notatką kupującego",
+      "hidden": "Ukryte zamówienia",
       "omsStopped": "Zatrzymane przez OpenLinker",
       "openReturn": "Otwarty zwrot",
       "packBench": "Na stanowisku pakowania",
@@ -1115,6 +1130,8 @@
       "dueValue": "≤ 24 godz. lub po terminie",
       "fulfilment": "Realizacja",
       "health": "Status",
+      "hidden": "Widoczność",
+      "hiddenValue": "Tylko ukryte",
       "hold": "Wstrzym.",
       "oms": "OpenLinker",
       "open": "Otwarty",
@@ -1127,7 +1144,7 @@
       "salesDocs": "Dokumenty sprzedaży",
       "search": "Szukaj",
       "searchValue": "„{query}”",
-      "shipBy": "Wyślij do",
+      "shipBy": "Termin wysyłki",
       "shopChanged": "Sklep",
       "shopChangedValue": "Zmienione",
       "source": "Źródło",
@@ -1235,8 +1252,8 @@
     "scopeItem": "{label} {value}",
     "search": {
       "label": "Szukaj zamówień",
-      "placeholderNoPii": "Szukaj po numerze zamówienia, SKU lub numerze przesyłki…",
-      "placeholderWithPii": "Szukaj po numerze zamówienia, kupującym, e-mailu, SKU lub numerze przesyłki…"
+      "placeholderNoPii": "Szukaj po numerze zamówienia, SKU, numerze przesyłki lub ID OpenLinker…",
+      "placeholderWithPii": "Szukaj po numerze zamówienia, kupującym, e-mailu, SKU, numerze przesyłki lub ID OpenLinker…"
     },
     "sectionAny": "Dowolne",
     "sectionNone": "Brak",
@@ -1316,7 +1333,7 @@
       "order": "Zamówienie",
       "payment": "Płatność",
       "placed": "Złożone",
-      "shipBy": "Wyślij do",
+      "shipBy": "Termin wysyłki",
       "shipment": "Przesyłka",
       "status": "Status",
       "total": "Razem"
@@ -1399,6 +1416,17 @@
     "kind": {
       "invoice": "fakturę",
       "receipt": "paragon fiskalny"
+    },
+    "name": {
+      "anyOrder": "Każde zamówienie",
+      "hasTaxId": "Kupujący z NIP",
+      "invoice": "faktura",
+      "noTaxId": "Bez NIP",
+      "receipt": "paragon",
+      "rule": "reguła „{name}”",
+      "shipsTo": "Dostawa: {country}",
+      "totalAtLeast": "Od {amount}",
+      "totalUnder": "Poniżej {amount}"
     },
     "noTaxId": "nie ma NIP",
     "restOfWorld": "Reszta świata",
@@ -1628,25 +1656,26 @@
     "title": "Dostawa"
   },
   "orderDetailHeader": {
+    "allIssues": "Wszystkie problemy ({count})",
     "items": {
       "few": "{n} pozycje",
       "many": "{n} pozycji",
       "one": "{n} pozycja",
       "other": "{n} pozycji"
     },
-    "moreItems": "+{count} więcej",
-    "noDestination": "brak kanału docelowego",
+    "moreItems": "jeszcze {count}",
+    "openLinkerId": "ID w OpenLinker",
+    "paidOn": "Opłacone w {channel}",
     "payment": {
       "awaiting": "Czeka na płatność",
       "cod": "Za pobraniem",
       "paid": "Opłacone",
       "refunded": "Zwrócono pieniądze"
     },
-    "placed": "Złożone",
     "received": "Otrzymane",
-    "routeDestination": "kanał docelowy",
-    "routeSource": "źródło",
-    "title": "Zamówienie {number}",
+    "shipBy": "Termin wysyłki",
+    "sourceNumber": "Numer w kanale sprzedaży",
+    "title": "Zamówienie <num>{number}</num>",
     "units": {
       "few": "{n} sztuki",
       "many": "{n} sztuk",
@@ -1665,9 +1694,36 @@
       "one": "{n} kanał docelowy z błędem",
       "other": "{n} kanału docelowego z błędem"
     },
+    "generateLabel": "Wygeneruj etykietę",
     "loadErrorTitle": "Nie udało się wczytać zamówienia",
     "loadingMessage": "Pobieranie szczegółów zamówienia…",
     "loadingTitle": "Wczytywanie zamówienia",
+    "nextStep": {
+      "also": "Dodatkowo:",
+      "documentBlocked": "Dokument sprzedaży wymaga uwagi",
+      "failedDestinations": {
+        "few": "{n} miejsca docelowe nie przyjęły zamówienia",
+        "many": "{n} miejsc docelowych nie przyjęło zamówienia",
+        "one": "{n} miejsce docelowe nie przyjęło zamówienia",
+        "other": "{n} miejsca docelowego nie przyjęło zamówienia"
+      },
+      "hideAll": "Ukryj",
+      "label": "Następny krok",
+      "onHold": "Wstrzymane: {reason}",
+      "open": "Otwórz: {tab}",
+      "readyToShip": "Gotowe do wysyłki",
+      "shipByOverdue": "Minął termin wysyłki",
+      "shipmentFailed": "Przesyłka się nie udała",
+      "short": {
+        "document-blocked": "Dokument wymaga uwagi",
+        "failed-destinations": "Miejsce docelowe nie przyjęło",
+        "on-hold": "Wstrzymane",
+        "ready-to-ship": "Gotowe do wysyłki",
+        "ship-by-overdue": "Minął termin wysyłki",
+        "shipment-failed": "Przesyłka nieudana"
+      },
+      "showAll": "Pokaż wszystkie"
+    },
     "notFound": "Nie znaleziono zamówienia",
     "parseWarnings": {
       "label": {
@@ -1679,12 +1735,27 @@
       "title": "Niektórych pól nie udało się odczytać - zobacz surowe dane"
     },
     "pricingTitle": "Ceny i podatek",
+    "progress": {
+      "delivered": "Dostarczone",
+      "label": "Postęp zamówienia",
+      "packed": "Spakowane",
+      "paid": "Opłacone",
+      "placed": "Złożone",
+      "sent": "Wysłane do sklepów",
+      "sentCount": "{done} z {total} wysłano",
+      "shipped": "Wysłane"
+    },
     "rawSnapshotTitle": "Surowe dane zamówienia",
     "retry": "Spróbuj ponownie",
     "retryFailedTitle": "Ponowienie nie powiodło się",
     "retryQueuedDescription": "Synchronizacja z kanałem docelowym z błędem jest w kolejce.",
     "retryQueuedTitle": "Ponowienie w kolejce",
     "retrying": "Ponawianie…",
+    "routedNote": "To zamówienie obsługuje routing OMS, więc nie jest kopiowane do miejsc docelowych i nie można go tu ponowić.",
+    "shipTo": {
+      "pickupPoint": "Punkt odbioru",
+      "title": "Dostawa do"
+    },
     "summary": {
       "buyerTaxId": "NIP kupującego",
       "orderNumber": "Nr zamówienia",
@@ -1696,6 +1767,14 @@
       "status": "Status",
       "statusAtChannel": "Status w {channel}",
       "statusAtUnknownChannel": "Status w kanale",
+      "statusValues": {
+        "cancelled": "Anulowane",
+        "delivered": "Dostarczone",
+        "pending": "Oczekuje",
+        "processing": "W realizacji",
+        "refunded": "Zwrócone",
+        "shipped": "Wysłane"
+      },
       "title": "Podsumowanie",
       "updatedOl": "Zaktualizowane (OL)"
     },
@@ -1712,6 +1791,16 @@
       },
       "title": "Status synchronizacji",
       "titleWithCount": "Status synchronizacji ({count})"
+    },
+    "tabs": {
+      "ariaLabel": "Sekcje zamówienia",
+      "history": "Historia",
+      "needsAttention": "Wymaga uwagi",
+      "overview": "Przegląd",
+      "returns": "Zwroty",
+      "seeMore": "Więcej",
+      "shippingAndDocuments": "Wysyłka i dokumenty",
+      "technical": "Dane techniczne"
     },
     "title": "Szczegóły zamówienia",
     "viewFailedOrders": "Pokaż nieudane zamówienia",
@@ -1911,7 +2000,7 @@
   },
   "orderEditAction": {
     "amendingTitle": "Zmiana tego zamówienia już czeka na kanał.",
-    "button": "Edytuj zamów."
+    "button": "Edytuj zamówienie"
   },
   "orderEditDialog": {
     "ack": {
@@ -2306,10 +2395,13 @@
         "one": "Dodaj koszt dla {n} wariantu",
         "other": "Dodaj koszt dla {n} wariantu"
       },
+      "addCostFor": "Dodaj koszt dla: {names}",
       "currencyMismatchTitle": "Koszt jest w innej walucie niż zamówienie, więc nie jest uwzględniany w marży.",
       "enteredAfterSaleTitle": "Zamówione przed wpisaniem kosztu",
       "footnoteFrozen": "Koszt jest pobierany z produktu w chwili otrzymania zamówienia i później się nie zmienia.",
       "footnoteNextOrder": "Dodanie kosztu teraz nie zmieni tego zamówienia; będzie liczony od następnego.",
+      "fromComponents": "liczony ze składników",
+      "marginFromComponents": "nie liczona dla zestawu",
       "marginNotAvailable": "marża niedostępna",
       "noVariant": "brak wariantu",
       "notAvailable": "koszt niedostępny",
@@ -2318,7 +2410,9 @@
     },
     "emptyMessage": "Dane zamówienia nie zawierają szczegółów pozycji.",
     "emptyTitle": "Brak pozycji",
+    "idPrefix": "ID:",
     "jumpToNextFlagged": "Przejdź do następnej oznaczonej",
+    "offerPrefix": "Oferta:",
     "onlyFlagged": "Tylko oznaczone",
     "qtyWas": "było {quantity}",
     "taxRate": {
@@ -2434,7 +2528,7 @@
       "refunded": "Zwrócono"
     },
     "taxRateConflict": {
-      "hint": "Faktura użyła stawki ze sklepu; kanał podał inną.",
+      "hint": "Faktura ma stawkę ze sklepu, a kanał podał inną.",
       "label": "Konflikt stawki"
     },
     "unlinkedLines": {
@@ -2519,6 +2613,10 @@
       "unmapped": "Ta metoda dostawy nie jest jeszcze zmapowana na przewoźnika. Zmapuj ją na {carrier}, a OpenLinker wygeneruje etykietę dla tego i kolejnych zamówień z tą metodą."
     },
     "title": "Przesyłka"
+  },
+  "orderShippingDocuments": {
+    "document": "Dokument sprzedaży",
+    "shipment": "Wysyłka"
   },
   "orderTags": {
     "addTag": "+ Dodaj tag",
@@ -2642,7 +2740,7 @@
     "removeTag": "Usuń tag {name}"
   },
   "orderTagsSettingsTile": {
-    "description": "Zmieniaj kolory, nazwy i usuwaj tagi zamówień w obszarze roboczym. Do {limit}, tworzone z wyboru tagów w dowolnym zamówieniu.",
+    "description": "Zmieniaj kolory i nazwy tagów zamówień albo je usuwaj. Możesz mieć do {limit} tagów. Nowe tworzysz w wyborze tagów w zamówieniu.",
     "eyebrow": "Zamówienia",
     "manageTags": "Zarządzaj tagami",
     "title": "Tagi zamówień"
@@ -2778,7 +2876,7 @@
       "channel": "Kanał",
       "customer": "Klient",
       "document": "Dokument",
-      "shipTo": "Wyślij do"
+      "shipTo": "Termin wysyłki"
     },
     "invoice": "Faktura",
     "itemPrice": "{quantity} × {price}",
@@ -2809,6 +2907,8 @@
     "orderTotal": "Wartość zamówienia: {total} {currency}",
     "pending": "Zapisywanie…",
     "preamble": "OpenLinker nie przesyła pieniędzy. Potwierdź, że zwrócono pieniądze kupującemu, a OpenLinker zapisze to przy tym zwrocie i tym zamówieniu.",
+    "preambleAmazon": "OpenLinker przesyła ten zwrot do Amazon, które go przetwarza i zwraca pieniądze kupującemu. Przyjęcie zwrotu przez Amazon do przetwarzania nie oznacza jeszcze, że pieniądze dotarły do kupującego. Sprawdź kwotę przed potwierdzeniem, bo stąd nie da się tego cofnąć.",
+    "preambleShopify": "OpenLinker wysyła ten zwrot do Shopify, które zwraca pieniądze kupującemu. Sprawdź kwotę przed potwierdzeniem, bo stąd nie da się tego cofnąć.",
     "reasonLabel": "Powód",
     "submit": "Potwierdź zwrot pieniędzy"
   },
@@ -2818,6 +2918,11 @@
     "other": "Inny powód",
     "withdrawal": "Kupujący zmienił zdanie",
     "wrongItem": "Wysłano niewłaściwy towar"
+  },
+  "refundStateBadge": {
+    "full": "Zwrócone",
+    "partial": "Częściowo zwrócone",
+    "title": "{label}: {amount}"
   },
   "salesDocumentBlockDetail": {
     "candidates": "Połączenia, które mogą go wystawić: {n}.",
@@ -2870,7 +2975,7 @@
       "second": "Dla tego zamówienia istnieje drugi dokument"
     },
     "fact": {
-      "clearance": "Rozliczenie",
+      "clearance": "Przyjęcie",
       "number": "Numer",
       "provider": "Dostawca",
       "providerWithType": "{name} ({type})"
@@ -2882,14 +2987,15 @@
     },
     "noDocument": "Brak dokumentu",
     "notIssued": "Niewystawiony",
+    "notIssuedInvoice": "Niewystawiona",
     "openOrder": "Otwórz zamówienie",
     "regulatory": {
-      "accepted": "Przyjęty",
-      "cleared": "W rozliczeniu",
+      "accepted": "Przyjęta",
+      "cleared": "Czeka na przyjęcie",
       "notApplicable": "Nie dotyczy",
       "pendingSubmission": "Czeka na przesłanie",
-      "rejected": "Odrzucony",
-      "submitted": "Przesłany"
+      "rejected": "Odrzucona",
+      "submitted": "Przesłana"
     },
     "setRouting": "Ustaw wybór dokumentu",
     "spokenState": "{kind}: {word}",
@@ -2897,21 +3003,24 @@
   },
   "salesDocumentHeadline": {
     "awaitingClearance": "Czeka na przyjęcie",
-    "cleared": "Przyjęty",
+    "cleared": "Przyjęta",
     "inProgressElsewhere": "W toku w innym miejscu",
-    "issued": "Wystawiony",
+    "invoiceRejected": "Odrzucona",
+    "invoiceUnconfirmed": "Niepotwierdzona",
+    "issued": "Wystawiona",
     "issuing": "Wystawianie",
-    "notIssued": "Niewystawiony",
+    "notIssued": "Niewystawiona",
     "notRegistered": "Niezarejestrowany",
     "registered": "Zarejestrowany",
     "registering": "Rejestrowanie",
     "rejected": "Odrzucony",
-    "rejectedByAuthority": "Odrzucony przy przesłaniu",
+    "rejectedByAuthority": "Odrzucona przy przyjęciu",
     "stalled": "Zatrzymany",
     "unconfirmed": "Niepotwierdzony"
   },
   "salesDocumentPanel": {
     "email": {
+      "dialogTitle": "Wyślij e-mailem",
       "notCleared": "Dostępne po przyjęciu faktury."
     },
     "fiscalReceipt": {
@@ -2965,7 +3074,7 @@
         "registerOnLabel": "Zarejestruj w"
       },
       "pending": {
-        "body": "Rejestrowanie u dostawcy. Trwa nawet po opuszczeniu strony, a wynik będzie tutaj po powrocie."
+        "body": "Paragon jest rejestrowany u dostawcy. Strona odświeży się sama."
       },
       "query": {
         "error": "Nie udało się wczytać statusu paragonu.",
@@ -3122,6 +3231,18 @@
       "whyThisKind": "Dlaczego ten rodzaj?"
     }
   },
+  "savedViews": {
+    "channelDestination": "Cel",
+    "channelSource": "Źródło",
+    "customerCity": "Miasto",
+    "customerName": "Imię i nazwisko",
+    "customerNote": "Uwaga kupującego",
+    "document": "Dokument",
+    "orderFields": "Numer, pozycja, kanał, ponów",
+    "shipmentCarrier": "Przewoźnik",
+    "shipmentState": "Status i termin wysyłki",
+    "statusFields": "Stan, znaczniki, powód"
+  },
   "sendDocumentEmail": {
     "language": "Język e-maila",
     "lastSentVia": "{when} · {via}",
@@ -3172,7 +3293,7 @@
       "cancel": "Anuluj",
       "confirm": "Oznacz jako nadane",
       "confirming": "Powiadamianie…",
-      "description": "Wysyła powiadomienie do marketplace źródłowego i aktualizuje stan realizacji w kanale docelowym. Używaj tylko wtedy, gdy automatyczne nadanie się zatrzymało - zwykle dzieje się to automatycznie dzięki synchronizacji statusu przewoźnika.",
+      "description": "Informuje marketplace, że paczka została wysłana, i aktualizuje stan realizacji. Użyj po oddaniu paczki przewoźnikowi albo gdy automatyczna aktualizacja utknęła.",
       "title": "Ręcznie oznaczyć jako nadane?"
     }
   },
@@ -3191,13 +3312,33 @@
     "track": "Śledź przesyłkę (otwiera nową kartę)",
     "trackOn": "Śledź przesyłkę w {carrier} (otwiera nową kartę)"
   },
+  "shippingNotice": {
+    "fineMirrorRejected": "Sklep nie przyjął informacji o wysyłce. Paczka jest spakowana. Zmień status ręcznie w sklepie.",
+    "fineSourceRejected": "Kanał sprzedaży nie przyjął informacji o wysyłce. Paczka jest spakowana i zostanie wysłana. Zmień status ręcznie w kanale sprzedaży.",
+    "leadAfter": "Informacja o wysyłce jest wysyłana. Nic tu nie trzeba robić.",
+    "leadBefore": "Po zamknięciu kartonu informacja o wysyłce trafi automatycznie do:",
+    "leadUnsupported": "To połączenie nie przyjmuje informacji o wysyłce. Oznacz zamówienie jako wysłane ręcznie w kanale sprzedaży.",
+    "roleMirror": "status „Wysłane” w kopii zamówienia w sklepie",
+    "roleSource": "status „Wysłane”, z numerem przesyłki, jeśli jest etykieta",
+    "states": {
+      "ok": "przyjęte ✓ {time}",
+      "pending": "wysyłanie…",
+      "rejected": "odrzucone",
+      "retry": "nie udało się połączyć · ponowienie automatyczne",
+      "stale": "brak zapisanej odpowiedzi · stan nieznany",
+      "unsupported": "nie przyjmuje informacji o wysyłce"
+    },
+    "title": "Informacja o wysyłce"
+  },
   "shippingRouteOrigin": {
     "aCarrier": "przewoźnika",
+    "assignAction": "Przypisz przewoźnika",
     "changeAction": "Zmień, kto wysyła",
     "chooseAction": "Wybierz przewoźnika",
     "default": "Dla tej metody dostawy nie ustawiono przewoźnika, więc wysyła twój sklep.",
     "rule": "Ustawione dla wszystkich zamówień z {source} z tą metodą dostawy.",
     "ruleNoSource": "Ustawione dla wszystkich zamówień z tą metodą dostawy.",
+    "switchOnAction": "Włącz połączenie",
     "yourShop": "twój sklep"
   },
   "sourceChange": {

@@ -21,6 +21,8 @@ function productFilterKey(filters?: ProductFilters): readonly unknown[] {
 
 export const productsQueryKeys = {
   all: ['products'] as const,
+  packingSteps: (productId: string, variantId?: string) =>
+    ['products', 'packing-steps', productId, variantId ?? 'product'] as const,
   list: (filters?: ProductFilters, pagination?: ProductPagination, sort?: ProductListSort) =>
     [
       'products',

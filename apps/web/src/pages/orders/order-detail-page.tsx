@@ -11,17 +11,40 @@
  * @module apps/web/src/pages/orders
  */
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
-import { useWriteAccess } from '../../shared/auth/use-permission';
+import { useIsPackerSession, useWriteAccess } from '../../shared/auth/use-permission';
 import { useDemoMode } from '../../features/system';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
 import { PageLayout } from '../../shared/ui/page-layout';
 import { Alert } from '../../shared/ui/alert';
 import { StockAtRiskCallout } from '../../features/orders/components/stock-at-risk-callout';
 import { LoadingState, ErrorState } from '../../shared/ui/feedback-state';
 import { Button } from '../../shared/ui/button';
+import { Tabs, TabsContent } from '../../shared/ui/tabs';
+import { OrderNextStepCard } from '../../features/orders/components/order-next-step-card';
+import { deriveOrderIssues } from '../../features/orders/lib/order-next-step';
+import { hasLiveOlCarrierRoute } from '../../features/orders/lib/delivery-outcome';
+import { ProductPeekById } from '../products/product-peek-by-id';
+import { OrderProgressLine } from '../../features/orders/components/order-progress-line';
+import { OrderHeaderMenu } from '../../features/orders/components/order-header-menu';
+import { holdReasonLabel } from '../../features/orders/lib/order-hold.types';
+import { OrderDetailTabList, type OrderDetailTabEntry } from '../../features/orders/components/order-detail-tab-list';
+import {
+  DEFAULT_ORDER_DETAIL_TAB,
+  resolveOrderDetailTab,
+  tabForAnchor,
+  type OrderDetailTabId,
+} from '../../features/orders/lib/order-detail-tabs';
 import { KeyValueList, type KeyValueItem } from '../../shared/ui/key-value-list';
+import { ShippingNoticeList } from '../../features/orders/components/shipping-notice-list';
+import {
+  buildShippingNoticeRows,
+  isPastShippingNoticeClose,
+  shouldShowShippingNotice,
+} from '../../features/orders/lib/shipping-notice-rows';
+import { OrderShippingDocumentsTab } from '../../features/orders/components/order-shipping-documents-tab';
+import { OrderTechnicalSection } from '../../features/orders/components/order-technical-section';
 import { RawPayloadPanel } from '../../shared/ui/raw-payload-panel';
 import { StatusBadge, type StatusBadgeTone } from '../../shared/ui/status-badge';
 import { TimeDisplay } from '../../shared/ui/time-display';
@@ -69,13 +92,18 @@ import { OrderBuyerNote } from '../../features/orders/components/order-buyer-not
 import { resolvePlatformLabel } from '../../features/mappings';
 import { usePlatforms } from '../../shared/plugins';
 import { OrderShipmentPanel } from '../../features/orders/components/order-shipment-panel';
+import { BenchChangeParcelDialog } from '../../features/bench';
+import { SHIPMENT_LOCKER_TEMPLATE_VALUES } from '../../features/shipments';
 import { SalesDocumentPanel } from '../../features/orders/components/sales-document-panel';
+import { OrderConnectionChip } from '../../features/orders/components/order-connection-chip';
 import { UnlinkedCatalogueLinesBadge } from '../../features/orders/components/unlinked-catalogue-lines-badge';
 import { WarehouseReleaseBadge } from '../../features/orders/components/warehouse-release-badge';
 import { OrderDetailHeader, isChannelStatusStale } from '../../features/orders/components/order-detail-header';
 import { DestinationRoutingCallout } from '../../features/orders/components/destination-routing-callout';
 import { OrderHealthSummary } from '../../features/orders/components/order-health-summary';
 import { MultipackHoldBanner } from '../../features/bundles';
+import { orderStatusLabel } from '../../features/orders/lib/order-status-label';
+import { displayConnectionName } from '../../shared/lib/display-connection-name';
 import { OrderPricingPanel } from '../../features/orders/components/order-pricing-panel';
 import { OrderPaymentPanel } from '../../features/orders/components/order-payment-panel';
 import { OrderDeliveryPanel } from '../../features/orders/components/order-delivery-panel';
@@ -183,9 +211,18 @@ export function OrderDetailPage(): ReactElement {
   // does not persist (per-participant outcomes, voided labels, why a correction
   // could not be drafted) and is gone after a reload, by design. Tagged with its
   // order so a navigation never shows it on another.
+  // A packer works on the pack bench; the order routes refuse them anyway (#4286).
+  const isPacker = useIsPackerSession();
   const demoMode = useDemoMode();
   const canAddGift = useWriteAccess('gifts:write', demoMode).canWrite;
   const [giftDialogOpen, setGiftDialogOpen] = useState(false);
+  const [issuesOpen, setIssuesOpen] = useState(false);
+  // The retryShipmentId link picks the Shipping tab once; after any tab change the operator's choice wins.
+  const [retryTabConsumed, setRetryTabConsumed] = useState(false);
+  const [pendingAnchor, setPendingAnchor] = useState<string | null>(null);
+  const [productPeekId, setProductPeekId] = useState<string | null>(null);
+  // Where SalesDocumentPanel puts its technical key/value list: the History tab's "Technical data" section (#4380).
+  const [technicalSlot, setTechnicalSlot] = useState<HTMLDivElement | null>(null);
   const [cancelOutcome, setCancelOutcome] = useState<{
     internalOrderId: string;
     result: CancelOrderResult;
@@ -237,10 +274,58 @@ export function OrderDetailPage(): ReactElement {
   // render with it) — the app has no other hash-scroll, and the panels mount
   // asynchronously, so a native browser jump on first paint would miss.
   const hasOrder = query.data !== undefined;
+  // The selected tab is URL state (`?tab=`); a legacy anchor or a
+  // `retryShipmentId` link picks the tab that holds its target (#4286).
+  const resolvedTab: OrderDetailTabId = resolveOrderDetailTab({
+    tabParam: searchParams.get('tab'),
+    hash: location.hash,
+    hasRetryShipmentId: retryShipmentId !== undefined && !retryTabConsumed,
+  });
+  const activeTab: OrderDetailTabId = resolvedTab;
+  // "Technical data" is closed unless the URL points at something inside it: the failed-destinations "view raw" link or the legacy `?tab=technical` (#4379).
+  const technicalTargeted =
+    searchParams.get('tab') === 'technical' || location.hash === `#${RAW_SNAPSHOT_ANCHOR_ID}`;
+  const tabForTarget = (anchorId: string): OrderDetailTabId | null => tabForAnchor(anchorId);
+  const handleTabChange = useCallback(
+    (value: string): void => {
+      setRetryTabConsumed(true);
+      const next = new URLSearchParams(searchParams);
+      if (value === DEFAULT_ORDER_DETAIL_TAB) next.delete('tab');
+      else next.set('tab', value);
+      setSearchParams(next, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
+  // Scroll to an anchor, opening the tab that holds it first: panels stay
+  // mounted but a hidden one cannot be scrolled to.
+  const goToAnchor = useCallback(
+    (targetId: string): void => {
+      const tab = tabForTarget(targetId);
+      if (tab && tab !== activeTab) handleTabChange(tab);
+      setPendingAnchor(targetId);
+    },
+    [activeTab, handleTabChange],
+  );
+  // Scroll after the target tab has rendered, not on a fixed frame delay.
+  useEffect(() => {
+    if (!pendingAnchor) return;
+    const id = requestAnimationFrame(() => {
+      document.getElementById(pendingAnchor)?.scrollIntoView({ block: 'start' });
+      setPendingAnchor(null);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [pendingAnchor, activeTab]);
   useEffect(() => {
     if (!hasOrder) return;
     const targetId = location.hash.replace(/^#/, '');
     if (!targetId) return;
+    const anchorTab = tabForTarget(targetId);
+    // A `?tab=` already in the URL wins at resolve time, so an in-page anchor
+    // link (e.g. "view raw") must switch the tab itself before it can scroll.
+    if (anchorTab && anchorTab !== activeTab) {
+      handleTabChange(anchorTab);
+      return;
+    }
     const raf = requestAnimationFrame(() => {
       const target = document.getElementById(targetId);
       if (!target) return;
@@ -253,7 +338,7 @@ export function OrderDetailPage(): ReactElement {
       target.scrollIntoView({ behavior, block: 'start' });
     });
     return () => { cancelAnimationFrame(raf); };
-  }, [hasOrder, location.hash]);
+  }, [hasOrder, location.hash, activeTab, handleTabChange]);
 
   const pendingDestinationId =
     retry.isPending && retry.variables ? retry.variables.destinationConnectionId : null;
@@ -282,6 +367,10 @@ export function OrderDetailPage(): ReactElement {
     },
     [retry, internalOrderId, showToast, copy]
   );
+
+  if (isPacker) {
+    return <Navigate to="/bench" replace />;
+  }
 
   if (query.isLoading) {
     return (
@@ -336,6 +425,11 @@ export function OrderDetailPage(): ReactElement {
   const documentEmailEvents = mapDocumentEmailsToEvents(documentEmailsQuery.data ?? []);
   const buyerEmailEvents = mapBuyerEmailsToEvents(buyerEmailsQuery.data ?? []);
   const failedDestinations = order.syncStatus.filter((s) => s.status === 'failed');
+  // Mirrors the backend refusal (#3990): a live work object or a persisted routing
+  // block means routing owns the order, so a destination retry is a 409. The 409
+  // stays the backstop for the one case this cannot see (a router decision with
+  // neither a work nor a block yet).
+  const isRoutedOrder = Boolean(order.handledInOpenLinker) || Boolean(order.fulfillmentBlockReason);
 
   // #3541 - cancel action inputs. All derived from data the page already holds.
   const sessionCancelResult =
@@ -352,7 +446,7 @@ export function OrderDetailPage(): ReactElement {
     : null;
   const cancelUnitCount = snapshot.items.reduce((sum, item) => sum + item.quantity, 0);
   const cancelSourceConnection = connectionsQuery.data?.find((c) => c.id === order.sourceConnectionId);
-  const cancelSourceName = cancelSourceConnection?.name ?? null;
+  const cancelSourceName = cancelSourceConnection ? displayConnectionName(cancelSourceConnection.name) : null;
   const handleOrderCancelResult = (result: CancelOrderResult): void => {
     setCancelOutcome({ internalOrderId: order.internalOrderId, result });
     // The cancel voids labels, cancels fulfilment work and opens a credit
@@ -402,7 +496,7 @@ export function OrderDetailPage(): ReactElement {
   };
   const scrollToRemedy = (target: OrderEditRemedyTarget): void => {
     const id = target === 'packing' ? 'packing' : target === 'shipment' ? 'shipment' : 'invoicing';
-    document.getElementById(id)?.scrollIntoView({ block: 'start' });
+    goToAnchor(id);
   };
 
   const connections = connectionsQuery.data ?? [];
@@ -502,9 +596,13 @@ export function OrderDetailPage(): ReactElement {
                 label: sourceName
                   ? interpolate(summary.statusAtChannel, { channel: sourceName })
                   : summary.statusAtUnknownChannel,
-                value: <span className="text-muted">{snapshot.status}</span>,
+                value: <span className="text-muted">{orderStatusLabel(snapshot.status, summary.statusValues)}</span>,
               }
-            : { id: 'status', label: summary.status, value: snapshot.status },
+            : {
+                id: 'status',
+                label: summary.status,
+                value: orderStatusLabel(snapshot.status, summary.statusValues),
+              },
         ]
       : []),
     {
@@ -559,6 +657,225 @@ export function OrderDetailPage(): ReactElement {
     },
   ];
 
+
+  // Cancelled in OpenLinker or at the source: the channel snapshot can lag behind an OpenLinker cancel.
+  const isCancelledOrder =
+    snapshot.status === 'cancelled' ||
+    order.lifecyclePhase === 'cancelled';
+  const issues = deriveOrderIssues({
+    cancelled: isCancelledOrder,
+    failedDestinationCount: failedDestinations.length,
+    activeHoldLabel: order.activeHold ? holdReasonLabel(order.activeHold.reason) : null,
+    // A manual-trigger block is the configured workflow, not a problem, and an
+    // existing document supersedes the block (same reading as the orders list).
+    documentBlocked:
+      order.salesDocumentBlockReason != null &&
+      order.salesDocumentBlockReason !== 'trigger-model-manual' &&
+      order.salesDocument?.document == null,
+    shipByOverdue: shipByView?.level === 'overdue',
+    fulfillment,
+    recordReady: order.recordStatus === 'ready',
+    awaitingPayment: snapshot.paymentStatus === 'awaiting',
+    shipmentsLoaded: !shipmentsQuery.isLoading && !shipmentsQuery.isError,
+    canGenerateLabel: hasLiveOlCarrierRoute(order.deliveryResolution),
+  });
+  const nextStep = issues[0] ?? null;
+  const issueTabs = new Set(
+    issues
+      .filter((i) => i.tone !== 'info')
+      .map((i) => i.tab),
+  );
+  const tabLabels: Record<OrderDetailTabId, string> = {
+    overview: copy.tabs.overview,
+    shipping: copy.tabs.shippingAndDocuments,
+    returns: copy.tabs.returns,
+    history: copy.tabs.history,
+  };
+
+  // Packing and hold always live on Overview (#4378).
+  const packingPanels = (
+    <>
+          {/* Packing is a fact about EVERY order, so this sits in the always
+              rendered left stack rather than inside the capability-gated
+              shipment panel — an order with no shipping-capable connection
+              still gets packed. */}
+          {/* #2118 - hidden for an order routed to a destination the operator
+              declared as packing and shipping by itself. Display-only: the
+              packed endpoint still accepts a write, so that system can still
+              report the order as packed. */}
+          {/* #3544 - the anchor an edit refusal's "Mark as not packed" remedy scrolls to. */}
+          <div id="packing" tabIndex={-1}>
+            {isFulfilmentOwnedByDestination(order.syncStatus, fulfilmentOwnedIds) ? null : (
+              <OrderPackedControl
+                internalOrderId={internalOrderId}
+                packedAt={order.packedAt}
+                packedByUserId={order.packedByUserId}
+              />
+            )}
+          </div>
+
+          {/* #2342 — the list DISPLAYS a hold, the detail page ACTS on it
+              (#2081 rule 3). Beside the packed control for the same reason it
+              sits in the always-rendered stack: a hold is a fact about every
+              order, whatever capabilities its connections declare. */}
+          <OrderHoldPanel
+            // Remount per order. `resumeFailure` is session-local state inside
+            // the panel and was cleared only by a release; navigating to a
+            // CACHED next order re-renders without remounting (the page
+            // early-returns a skeleton on `isLoading` only), so the "did not
+            // start moving again" alert leaked onto an order that was never
+            // held — a false claim about someone else's order.
+            key={order.internalOrderId}
+            internalOrderId={internalOrderId}
+            activeHold={order.activeHold}
+            holdHistory={order.holdHistory}
+          />
+
+      {/* #2411 — work-grain holds. Full width and BELOW the grid: a routed
+          order can carry several fulfilment tasks, each with its own lines and
+          holds, which is more than a rail column can hold without wrapping into
+          nonsense on a tablet. Keyed per order so the panel's dialog state
+          cannot leak onto a cached next order (the OrderHoldPanel precedent).
+          With routing on, an order with no fulfilment tasks SAYS so — what a
+          reader needs when an order was not routed. With routing off (or its
+          state not known) the section appears only for an order that has tasks
+          from when routing was on (#3505); it is never hidden outright, since
+          those tasks still carry actions. */}
+      {/* The key is namespaced: `OrderReturnsPanel` below is keyed on the same
+          order id, and two siblings sharing a key let React duplicate this
+          panel's DOM once it can render nothing (`hideWhenEmpty`). */}
+      {/* #3557 - the routing decision (stuck / resolved / healthy). Read only.
+          Not even queried unless routing is on. Namespaced key, as above. */}
+      <RoutingDecisionPanel
+        key={`routing-decision:${order.internalOrderId}`}
+        internalOrderId={order.internalOrderId}
+        orderBlockReason={order.fulfillmentBlockReason}
+        enabled={omsRouting === 'on'}
+      />
+
+      <OrderFulfillmentTasksPanel
+        key={`fulfilment-tasks:${order.internalOrderId}`}
+        internalOrderId={internalOrderId}
+        hideWhenEmpty={omsRouting !== 'on'}
+      />
+
+    </>
+  );
+
+  const shippingNoticeRows = buildShippingNoticeRows({
+    sourceConnectionId: order.sourceConnectionId,
+    syncStatus: order.syncStatus,
+    shippingNotice: order.shippingNotice,
+  });
+  // Attention dot only, no counts (#4378): one number cannot count two different things.
+  const tabEntries: OrderDetailTabEntry[] = [
+    { id: 'overview', label: copy.tabs.overview, flag: issueTabs.has('overview') },
+    { id: 'shipping', label: copy.tabs.shippingAndDocuments, flag: issueTabs.has('shipping') },
+    { id: 'returns', label: copy.tabs.returns },
+    { id: 'history', label: copy.tabs.history, flag: issueTabs.has('history') },
+  ];
+
+  const canGenerateLabel =
+    fulfillment === 'not-shipped' &&
+    !isCancelledOrder &&
+    hasShippingCapability &&
+    hasLiveOlCarrierRoute(order.deliveryResolution);
+  const headerActions = (
+    <>
+    <OrderConfirmRefundAction
+      internalOrderId={order.internalOrderId}
+      currency={snapshot.totals?.currency ?? null}
+      sourceConnectionId={order.sourceConnectionId}
+      orderTotal={
+        snapshot.totals
+          ? snapshot.totals.total.toFixed(minorUnitExponentFor(snapshot.totals.currency))
+          : null
+      }
+      visible={snapshot.status === 'cancelled' || hasConfirmedCancel}
+    />
+    <OrderEditAction
+      // Remount per order so an open dialog never carries over to a cached next order.
+      key={`edit:${order.internalOrderId}`}
+      internalOrderId={order.internalOrderId}
+      orderNumber={snapshot.orderNumber ?? null}
+      sourceName={cancelSourceName}
+      snapshot={snapshot}
+      edits={order.edits}
+      packed={order.packedAt !== null && order.packedAt !== undefined}
+      shipped={order.fulfillmentState === 'dispatched'}
+      acceptedWork={hasAcceptedFulfilmentWork(fulfilmentTasksQuery.data?.works ?? [])}
+      terminal={isOrderCancelTerminal({
+        snapshotStatus: snapshot.status,
+        lifecyclePhase: order.lifecyclePhase,
+        fulfillmentState: order.fulfillmentState,
+      })}
+      amending={order.lifecyclePhase === 'amending'}
+      onSaved={handleOrderEdited}
+      onGoTo={scrollToRemedy}
+    />
+    {canGenerateLabel ? (
+      <Button
+        tone="secondary"
+        className="button--sm"
+        disabled={Boolean(order.activeHold)}
+        title={order.activeHold ? copy.nextStep.onHold.replace('{reason}', holdReasonLabel(order.activeHold.reason)) : undefined}
+        onClick={() => {
+          handleTabChange('shipping');
+        }}
+      >
+        {copy.generateLabel}
+      </Button>
+    ) : null}
+    <OrderHeaderMenu label={copy.tabs.seeMore}>
+    <GiftsGuide variant="detail" />
+    <OrderAddGiftAction
+      key={`gift:${order.internalOrderId}`}
+      internalOrderId={order.internalOrderId}
+      orderLabel={snapshot.orderNumber ?? order.internalOrderId}
+      currency={snapshot.totals?.currency}
+      terminal={isOrderCancelTerminal({
+        snapshotStatus: snapshot.status,
+        lifecyclePhase: order.lifecyclePhase,
+        fulfillmentState: order.fulfillmentState,
+      })}
+      parcelClosed={
+        (order.packedAt !== null && order.packedAt !== undefined) ||
+        order.fulfillmentState === 'dispatched' ||
+        (shipmentsQuery.data?.items ?? []).some(
+          (shipment) => shipment.status === 'generated' || shipment.status === 'dispatched',
+        )
+      }
+      hasSalesDocument={order.salesDocument?.document != null}
+      documentConnectionId={order.salesDocument?.document?.identity.connectionId ?? null}
+      notReady={order.recordStatus !== 'ready'}
+      open={giftDialogOpen}
+      onOpenChange={setGiftDialogOpen}
+    />
+    <OrderCancelAction
+      // Remount per order so an open dialog never carries over to a cached next order.
+      key={order.internalOrderId}
+      internalOrderId={order.internalOrderId}
+      orderNumber={snapshot.orderNumber ?? null}
+      sourceName={cancelSourceName}
+      unitCount={cancelUnitCount}
+      totalLabel={cancelTotalLabel}
+      invoiced={snapshot.invoice?.status === 'issued'}
+      acceptedWork={hasAcceptedFulfilmentWork(fulfilmentTasksQuery.data?.works ?? [])}
+      terminal={isOrderCancelTerminal({
+        snapshotStatus: snapshot.status,
+        lifecyclePhase: order.lifecyclePhase,
+        fulfillmentState: order.fulfillmentState,
+      })}
+      amending={order.lifecyclePhase === 'amending'}
+      onResult={handleOrderCancelResult}
+      onGoToShipment={() => {
+        goToAnchor('shipment');
+      }}
+    />
+    </OrderHeaderMenu>
+    </>
+  );
+
   return (
     <PageLayout
       // Close the loop back to wherever the operator came from (#1905): a
@@ -570,104 +887,47 @@ export function OrderDetailPage(): ReactElement {
       }
       eyebrow={copy.eyebrow}
       title={copy.title}
-      actions={
-        <>
-        <GiftsGuide variant="detail" />
-        <OrderConfirmRefundAction
-          internalOrderId={order.internalOrderId}
-          currency={snapshot.totals?.currency ?? null}
-          orderTotal={
-            snapshot.totals
-              ? snapshot.totals.total.toFixed(minorUnitExponentFor(snapshot.totals.currency))
-              : null
-          }
-          visible={snapshot.status === 'cancelled' || hasConfirmedCancel}
-        />
-        <OrderEditAction
-          // Remount per order so an open dialog never carries over to a cached next order.
-          key={`edit:${order.internalOrderId}`}
-          internalOrderId={order.internalOrderId}
-          orderNumber={snapshot.orderNumber ?? null}
-          sourceName={cancelSourceName}
-          snapshot={snapshot}
-          edits={order.edits}
-          packed={order.packedAt !== null && order.packedAt !== undefined}
-          shipped={order.fulfillmentState === 'dispatched'}
-          acceptedWork={hasAcceptedFulfilmentWork(fulfilmentTasksQuery.data?.works ?? [])}
-          terminal={isOrderCancelTerminal({
-            snapshotStatus: snapshot.status,
-            lifecyclePhase: order.lifecyclePhase,
-            fulfillmentState: order.fulfillmentState,
-          })}
-          amending={order.lifecyclePhase === 'amending'}
-          onSaved={handleOrderEdited}
-          onGoTo={scrollToRemedy}
-        />
-        <OrderAddGiftAction
-          key={`gift:${order.internalOrderId}`}
-          internalOrderId={order.internalOrderId}
-          orderLabel={snapshot.orderNumber ?? order.internalOrderId}
-          currency={snapshot.totals?.currency}
-          terminal={isOrderCancelTerminal({
-            snapshotStatus: snapshot.status,
-            lifecyclePhase: order.lifecyclePhase,
-            fulfillmentState: order.fulfillmentState,
-          })}
-          parcelClosed={
-            (order.packedAt !== null && order.packedAt !== undefined) ||
-            order.fulfillmentState === 'dispatched' ||
-            (shipmentsQuery.data?.items ?? []).some(
-              (shipment) => shipment.status === 'generated' || shipment.status === 'dispatched',
-            )
-          }
-          hasSalesDocument={order.salesDocument?.document != null}
-          documentConnectionId={order.salesDocument?.document?.identity.connectionId ?? null}
-          notReady={order.recordStatus !== 'ready'}
-          open={giftDialogOpen}
-          onOpenChange={setGiftDialogOpen}
-        />
-        <OrderCancelAction
-          // Remount per order so an open dialog never carries over to a cached next order.
-          key={order.internalOrderId}
-          internalOrderId={order.internalOrderId}
-          orderNumber={snapshot.orderNumber ?? null}
-          sourceName={cancelSourceName}
-          unitCount={cancelUnitCount}
-          totalLabel={cancelTotalLabel}
-          invoiced={snapshot.invoice?.status === 'issued'}
-          acceptedWork={hasAcceptedFulfilmentWork(fulfilmentTasksQuery.data?.works ?? [])}
-          terminal={isOrderCancelTerminal({
-            snapshotStatus: snapshot.status,
-            lifecyclePhase: order.lifecyclePhase,
-            fulfillmentState: order.fulfillmentState,
-          })}
-          amending={order.lifecyclePhase === 'amending'}
-          onResult={handleOrderCancelResult}
-          onGoToShipment={() => {
-            document.getElementById('shipment')?.scrollIntoView({ block: 'start' });
-          }}
-        />
-        </>
-      }
     >
       <OrderDetailHeader
         order={order}
         snapshot={snapshot}
         tags={<OrderTagsHeaderRow internalOrderId={internalOrderId} />}
+        actions={headerActions}
+        accent={nextStep ? nextStep.tone : 'ok'}
+        issuesCount={issues.length}
+        onShowIssues={() => { setIssuesOpen(true); }}
+        buyerName={
+          [snapshot.shippingAddress?.firstName, snapshot.shippingAddress?.lastName]
+            .filter(Boolean)
+            .join(' ') || null
+        }
+        channelName={cancelSourceName}
+        onOpenProduct={setProductPeekId}
+        statusPill={
+          nextStep && nextStep.tone !== 'info'
+            ? { tone: nextStep.tone === 'error' ? 'error' : 'warning', label: copy.nextStep.short[nextStep.kind] }
+            : null
+        }
+        deliveryFact={[carrier, snapshot.pickupPoint?.name].filter(Boolean).join(', ') || null}
+        shipByFact={
+          shipByView && order.dispatchByAt
+            ? { iso: order.dispatchByAt, tone: SHIP_BY_TONE[shipByView.level] }
+            : null
+        }
+        footer={
+          issues.length > 0 ? (
+            <OrderNextStepCard
+              steps={issues}
+              tabLabels={tabLabels}
+              onOpenTab={handleTabChange}
+              expanded={issuesOpen}
+              onToggleExpanded={() => { setIssuesOpen((v) => !v); }}
+            />
+          ) : null
+        }
       />
 
       <PinnedOrderNoteBanner internalOrderId={internalOrderId} />
-
-      <OrderHealthSummary
-        syncStatus={order.syncStatus}
-        fulfillment={fulfillment}
-        totals={snapshot.totals}
-        itemCount={snapshot.items.length}
-        failedDestinationId={failedDestinations[0]?.destinationConnectionId ?? null}
-        fulfillmentPending={connectionsQuery.isLoading || shipmentsQuery.isLoading}
-        destinationRoutingBlockReason={order.destinationRoutingBlockReason}
-        handledInOpenLinker={order.handledInOpenLinker}
-      />
 
       <OrderCancelResultNotice
         key={order.internalOrderId}
@@ -727,7 +987,7 @@ export function OrderDetailPage(): ReactElement {
             {failedDestinations.map((status) => (
               <li key={status.destinationConnectionId} className="order-detail__failed-row">
                 <div className="order-detail__failed-main">
-                  <ConnectionEntityLabel connectionId={status.destinationConnectionId} showId={false} />
+                  <OrderConnectionChip connectionId={status.destinationConnectionId} />
                   {status.error ? (
                     <span className="order-detail__failed-error mono-text">
                       {status.error.length > 160 ? `${status.error.slice(0, 160)}…` : status.error}
@@ -737,14 +997,18 @@ export function OrderDetailPage(): ReactElement {
                     {copy.viewRaw} <span aria-hidden="true">▸</span>
                   </a>
                 </div>
-                <Button
-                  tone="primary"
-                  className="button--sm"
-                  onClick={() => handleRetry(status.destinationConnectionId)}
-                  disabled={pendingDestinationId === status.destinationConnectionId}
-                >
-                  {pendingDestinationId === status.destinationConnectionId ? copy.retrying : copy.retry}
-                </Button>
+                {isRoutedOrder ? (
+                  <span className="order-detail__failed-error">{copy.routedNote}</span>
+                ) : (
+                  <Button
+                    tone="primary"
+                    className="button--sm"
+                    onClick={() => handleRetry(status.destinationConnectionId)}
+                    disabled={pendingDestinationId === status.destinationConnectionId}
+                  >
+                    {pendingDestinationId === status.destinationConnectionId ? copy.retrying : copy.retry}
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
@@ -795,7 +1059,38 @@ export function OrderDetailPage(): ReactElement {
         onAddGift={canAddGift ? () => setGiftDialogOpen(true) : undefined}
       />
 
-      {snapshot.items.length > 0 || snapshot.totals ? (
+      <Tabs value={activeTab} onValueChange={handleTabChange}>
+        <OrderDetailTabList
+          ariaLabel={copy.tabs.ariaLabel}
+          attentionLabel={copy.tabs.needsAttention}
+          tabs={tabEntries}
+        />
+
+      <TabsContent value="overview" forceMount className="order-detail__tab">
+        <OrderProgressLine
+          input={{
+            placedAt: snapshot.placedAt ?? null,
+            paid: snapshot.paymentStatus === 'paid',
+            syncedCount: order.syncStatus.filter((x) => x.status === 'synced').length,
+            syncTotal: order.syncStatus.length,
+            packedAt: order.packedAt ?? null,
+            dispatched: fulfillment === 'dispatched' || fulfillment === 'delivered',
+            delivered: fulfillment === 'delivered',
+          }}
+        />
+        <div className="order-detail__flat">
+        <OrderHealthSummary
+          syncStatus={order.syncStatus}
+          fulfillment={fulfillment}
+          totals={snapshot.totals}
+          itemCount={snapshot.items.length}
+          failedDestinationId={failedDestinations[0]?.destinationConnectionId ?? null}
+          fulfillmentPending={connectionsQuery.isLoading || shipmentsQuery.isLoading}
+          destinationRoutingBlockReason={order.destinationRoutingBlockReason}
+          handledInOpenLinker={order.handledInOpenLinker}
+        />
+        </div>
+        {snapshot.items.length > 0 || snapshot.totals ? (
         <section className="detail-section">
           <h3 className="detail-section__title">{copy.pricingTitle}</h3>
           <OrderPricingPanel
@@ -806,61 +1101,18 @@ export function OrderDetailPage(): ReactElement {
             channelName={cancelSourceName}
             bundleLines={order.bundleLines}
             documentConnectionId={order.salesDocument?.document?.identity.connectionId ?? null}
+            onOpenProduct={setProductPeekId}
+            documentNumber={order.salesDocument?.document?.identity.documentNumber ?? null}
           />
         </section>
       ) : null}
-
-      {/* Detail grid: left = summary + sync status, right = delivery + shipment + customer */}
-      <div className="order-detail__primary-grid order-detail__primary-grid--split">
-        <div className="order-detail__stack">
+        <div className="order-detail__overview-grid" data-tour="order-detail">
+          <div className="order-detail__overview-main">
+          
           <section className="detail-section">
             <h3 className="detail-section__title">{summary.title}</h3>
             <KeyValueList items={summaryItems} />
           </section>
-
-          {/* Packing is a fact about EVERY order, so this sits in the always
-              rendered left stack rather than inside the capability-gated
-              shipment panel — an order with no shipping-capable connection
-              still gets packed. */}
-          {/* #2118 - hidden for an order routed to a destination the operator
-              declared as packing and shipping by itself. Display-only: the
-              packed endpoint still accepts a write, so that system can still
-              report the order as packed. */}
-          {/* #3544 - the anchor an edit refusal's "Mark as not packed" remedy scrolls to. */}
-          <div id="packing" tabIndex={-1}>
-            {isFulfilmentOwnedByDestination(order.syncStatus, fulfilmentOwnedIds) ? null : (
-              <OrderPackedControl
-                internalOrderId={internalOrderId}
-                packedAt={order.packedAt}
-                packedByUserId={order.packedByUserId}
-              />
-            )}
-          </div>
-
-          {/* #2342 — the list DISPLAYS a hold, the detail page ACTS on it
-              (#2081 rule 3). Beside the packed control for the same reason it
-              sits in the always-rendered stack: a hold is a fact about every
-              order, whatever capabilities its connections declare. */}
-          <OrderHoldPanel
-            // Remount per order. `resumeFailure` is session-local state inside
-            // the panel and was cleared only by a release; navigating to a
-            // CACHED next order re-renders without remounting (the page
-            // early-returns a skeleton on `isLoading` only), so the "did not
-            // start moving again" alert leaked onto an order that was never
-            // held — a false claim about someone else's order.
-            key={order.internalOrderId}
-            internalOrderId={internalOrderId}
-            activeHold={order.activeHold}
-            holdHistory={order.holdHistory}
-          />
-
-          {/* #3531/#3533 — beside Hold and Packing: notes are a fact about
-              every order, independent of which integration it came through. */}
-          <OrderNotesPanel
-            key={order.internalOrderId}
-            internalOrderId={internalOrderId}
-            channelNames={orderChannelNames}
-          />
 
           {/* #3963 - did a payment that arrived after the shops got the order reach them? */}
           <OrderPaymentPanel
@@ -869,43 +1121,9 @@ export function OrderDetailPage(): ReactElement {
             sourceName={cancelSourceName}
             amountLabel={cancelTotalLabel}
           />
-
-          <section className="detail-section">
-            <h3 className="detail-section__title">
-              {order.syncStatus.length > 0
-                ? interpolate(copy.syncStatus.titleWithCount, {
-                    count: format.number(order.syncStatus.length),
-                  })
-                : copy.syncStatus.title}
-            </h3>
-            {order.syncStatus.length > 0 ? (
-              <ul className="order-sync-list">
-                {order.syncStatus.map((status) => (
-                  <li key={status.destinationConnectionId} className="order-sync-row">
-                    <ConnectionEntityLabel connectionId={status.destinationConnectionId} showId={false} />
-                    <StatusBadge tone={SYNC_STATUS_TONES[status.status]} compact>
-                      {syncStatusLabel(status.status)}
-                    </StatusBadge>
-                    <span className="order-sync-row__ext">
-                      {status.externalOrderId ? (
-                        <span className="mono-text">#{status.externalOrderId}</span>
-                      ) : (
-                        <span className="text-muted">{copy.syncStatus.noDestinationOrderId}</span>
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-muted">{copy.syncStatus.noDestinations}</p>
-            )}
-            <p className="order-sync-list__note text-muted">
-              {copy.syncStatus.note}
-            </p>
-          </section>
-        </div>
-
-        <div className="order-detail__stack">
+          {packingPanels}
+          </div>
+          <div className="order-detail__overview-side">
           <OrderDeliveryPanel
             shippingAddress={snapshot.shippingAddress}
             shipping={snapshot.shipping}
@@ -923,62 +1141,67 @@ export function OrderDetailPage(): ReactElement {
             edits={order.edits}
             channelName={cancelSourceName}
           />
-          {/* Anchor wrappers (#1713) for the orders-list deep-link CTAs
-              (`/orders/{id}#shipment`, `/orders/{id}#invoicing`). Page-level
-              divs so the target exists even while a panel is capability-gated
-              (renders null) or still loading. */}
-          <div id="shipment" tabIndex={-1}>
-            <OrderShipmentPanel order={order} autoOpenForShipmentId={retryShipmentId} />
-          </div>
-          {/* #2160: one unified "Sales document" slot replaces the two
-              independent OrderInvoicePanel / OrderReceiptPanel siblings.
-              `id="invoicing"` is kept (not renamed to e.g. "sales-document")
-              because it is the actual deep-link target the orders-list page's
-              "Issue invoice" CTA already points at
-              (`/orders/{id}#invoicing`, orders-list-page.tsx). */}
-          <div id="invoicing" tabIndex={-1}>
-            <SalesDocumentPanel order={order} />
-            {/* Beside the panel, not inside it: the panel renders from the
-                LIVE invoice query while this reads the snapshot projection the
-                orders row also reads, so the two surfaces state the fact from
-                one source and cannot drift. It renders nothing unless a
-                document really went out with unmatched lines. */}
-            <UnlinkedCatalogueLinesBadge invoice={snapshot.invoice} />
-            <WarehouseReleaseBadge invoice={snapshot.invoice} />
-          </div>
+
           <OrderCustomerCard customerId={order.customerId} sourceConnectionId={order.sourceConnectionId} />
-          <OrderBuyerEmailsPanel internalOrderId={order.internalOrderId} />
+          </div>
         </div>
-      </div>
+      </TabsContent>
 
-      {/* #2411 — work-grain holds. Full width and BELOW the grid: a routed
-          order can carry several fulfilment tasks, each with its own lines and
-          holds, which is more than a rail column can hold without wrapping into
-          nonsense on a tablet. Keyed per order so the panel's dialog state
-          cannot leak onto a cached next order (the OrderHoldPanel precedent).
-          With routing on, an order with no fulfilment tasks SAYS so — what a
-          reader needs when an order was not routed. With routing off (or its
-          state not known) the section appears only for an order that has tasks
-          from when routing was on (#3505); it is never hidden outright, since
-          those tasks still carry actions. */}
-      {/* The key is namespaced: `OrderReturnsPanel` below is keyed on the same
-          order id, and two siblings sharing a key let React duplicate this
-          panel's DOM once it can render nothing (`hideWhenEmpty`). */}
-      {/* #3557 - the routing decision (stuck / resolved / healthy). Read only.
-          Not even queried unless routing is on. Namespaced key, as above. */}
-      <RoutingDecisionPanel
-        key={`routing-decision:${order.internalOrderId}`}
-        internalOrderId={order.internalOrderId}
-        orderBlockReason={order.fulfillmentBlockReason}
-        enabled={omsRouting === 'on'}
-      />
+      <TabsContent value="shipping" forceMount className="order-detail__tab order-detail__tab--bare">
+        <OrderShippingDocumentsTab
+          shipment={
+            <OrderShipmentPanel
+              order={order}
+              renderChangeSize={({ shipment, open, onOpenChange, onResolved }) => (
+                <BenchChangeParcelDialog
+                  shipmentId={shipment.id}
+                  open={open}
+                  onOpenChange={onOpenChange}
+                  templates={
+                    shipment.shippingMethod === 'paczkomat' || shipment.shippingMethod === 'pickup'
+                      ? SHIPMENT_LOCKER_TEMPLATE_VALUES
+                      : []
+                  }
+                  currentTemplate={shipment.parcel?.template ?? null}
+                  currentTracking={shipment.trackingNumber}
+                  onResolved={onResolved}
+                />
+              )}
+              autoOpenForShipmentId={retryShipmentId}
+              // A held order's Generate button is disabled, so its form must not open by itself either.
+              defaultFormOpen={!isCancelledOrder && !order.activeHold}
+            />
+          }
+          document={
+            <>
+              <SalesDocumentPanel order={order} technicalSlot={technicalSlot} />
+              {/* Beside the panel, not inside it: the panel renders from the
+                  LIVE invoice query while this reads the snapshot projection the
+                  orders row also reads, so the two surfaces state the fact from
+                  one source and cannot drift. It renders nothing unless a
+                  document really went out with unmatched lines. */}
+              <UnlinkedCatalogueLinesBadge invoice={snapshot.invoice} />
+              <WarehouseReleaseBadge invoice={snapshot.invoice} />
+            </>
+          }
+          notice={
+            shippingNoticeRows.length > 0 &&
+            shouldShowShippingNotice({
+              hasStoredOutcome: (order.shippingNotice?.length ?? 0) > 0,
+              pastClose: isPastShippingNoticeClose(order) || isCancelledOrder,
+              fulfilmentOwnedByDestination: isFulfilmentOwnedByDestination(
+                order.syncStatus,
+                fulfilmentOwnedIds,
+              ),
+            }) ? (
+              <ShippingNoticeList entries={shippingNoticeRows} showErrorDetail />
+            ) : null
+          }
+          buyerEmails={<OrderBuyerEmailsPanel internalOrderId={order.internalOrderId} />}
+        />
+      </TabsContent>
 
-      <OrderFulfillmentTasksPanel
-        key={`fulfilment-tasks:${order.internalOrderId}`}
-        internalOrderId={internalOrderId}
-        hideWhenEmpty={omsRouting !== 'on'}
-      />
-
+      <TabsContent value="returns" forceMount className="order-detail__tab">
       {/* #2640 — returns spec § 5.4's third surface. Rendered UNCONDITIONALLY
           and keyed per order: an absent panel would read as "this order cannot
           have returns", which is a fourth wrong answer beside the three the
@@ -988,18 +1211,18 @@ export function OrderDetailPage(): ReactElement {
         internalOrderId={internalOrderId}
       />
 
-      {snapshot.parseWarnings.length > 0 ? (
-        <p className="order-detail__parse-warning-row">
-          <a
-            href={`#${RAW_SNAPSHOT_ANCHOR_ID}`}
-            className="order-detail__parse-warning"
-            title={copy.parseWarnings.title}
-          >
-            <span aria-hidden="true">⚠</span>{' '}
-            {plural(snapshot.parseWarnings.length, copy.parseWarnings.label)}
-          </a>
-        </p>
-      ) : null}
+      </TabsContent>
+
+      <TabsContent value="history" forceMount className="order-detail__tab">
+          {/* #3531/#3533 — beside Hold and Packing: notes are a fact about
+              every order, independent of which integration it came through. */}
+          <div id="order-notes" tabIndex={-1}>
+            <OrderNotesPanel
+              key={order.internalOrderId}
+              internalOrderId={internalOrderId}
+              channelNames={orderChannelNames}
+            />
+          </div>
 
       <section className="detail-section">
         <h3 className="detail-section__title">{copy.activityTitle}</h3>
@@ -1039,9 +1262,73 @@ export function OrderDetailPage(): ReactElement {
         />
       </section>
 
+      <OrderTechnicalSection
+        title={copy.tabs.technical}
+        forceOpen={technicalTargeted}
+      >
+        {/* The sales document's key/value list is portalled here by SalesDocumentPanel (#4380). */}
+        <div ref={setTechnicalSlot} />
+          <section className="detail-section">
+            <h3 className="detail-section__title">
+              {order.syncStatus.length > 0
+                ? interpolate(copy.syncStatus.titleWithCount, {
+                    count: format.number(order.syncStatus.length),
+                  })
+                : copy.syncStatus.title}
+            </h3>
+            {order.syncStatus.length > 0 ? (
+              <ul className="order-sync-list">
+                {order.syncStatus.map((status) => (
+                  <li key={status.destinationConnectionId} className="order-sync-row">
+                    <ConnectionEntityLabel connectionId={status.destinationConnectionId} showId={false} />
+                    <StatusBadge tone={SYNC_STATUS_TONES[status.status]} compact>
+                      {syncStatusLabel(status.status)}
+                    </StatusBadge>
+                    <span className="order-sync-row__ext">
+                      {status.externalOrderId ? (
+                        <span className="mono-text">#{status.externalOrderId}</span>
+                      ) : (
+                        <span className="text-muted">{copy.syncStatus.noDestinationOrderId}</span>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-muted">{copy.syncStatus.noDestinations}</p>
+            )}
+            <p className="order-sync-list__note text-muted">
+              {copy.syncStatus.note}
+            </p>
+          </section>
+
+      {snapshot.parseWarnings.length > 0 ? (
+        <p className="order-detail__parse-warning-row">
+          <a
+            href={`#${RAW_SNAPSHOT_ANCHOR_ID}`}
+            className="order-detail__parse-warning"
+            title={copy.parseWarnings.title}
+          >
+            <span aria-hidden="true">⚠</span>{' '}
+            {plural(snapshot.parseWarnings.length, copy.parseWarnings.label)}
+          </a>
+        </p>
+      ) : null}
+
       <section className="detail-section" id={RAW_SNAPSHOT_ANCHOR_ID}>
         <RawPayloadPanel title={copy.rawSnapshotTitle} payload={order.orderSnapshot} />
       </section>
+      </OrderTechnicalSection>
+
+      </TabsContent>
+
+      </Tabs>
+      <ProductPeekById
+        productId={productPeekId}
+        onClose={() => {
+          setProductPeekId(null);
+        }}
+      />
     </PageLayout>
   );
 }

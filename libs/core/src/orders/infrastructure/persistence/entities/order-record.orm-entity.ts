@@ -22,6 +22,13 @@ export interface OrderSyncStatusJson {
   externalOrderId?: string;
   externalOrderNumber?: string;
   error?: string;
+  deliveryFingerprint?: string;
+  deliveryUpdate?: {
+    outcome: string;
+    reason?: string;
+    detail?: string;
+    at: string;
+  };
 }
 
 /**
@@ -90,7 +97,7 @@ export interface SyncAttemptJson {
 @Index(
   'IDX_order_records_sales_document_batch_queue',
   ['salesDocumentBlockConnectionId', 'internalOrderId'],
-  { where: `"salesDocumentBlockReason" = 'trigger-model-batched'` },
+  { where: `"salesDocumentBlockReason" = 'trigger-model-batched'` }
 )
 export class OrderRecordOrmEntity {
   @PrimaryColumn({ type: 'text' })
@@ -180,6 +187,25 @@ export class OrderRecordOrmEntity {
   @Column({ type: 'timestamptz', nullable: true })
   @Index()
   dispatchByAt!: Date | null;
+
+  /**
+   * When the buyer's personal data was removed from this order because its
+   * source's retention period passed (#4178, `buyerDataRetentionDays` on the
+   * adapter manifest). `NULL` = not removed. Sole writer
+   * `OrderRecordRepository.redactBuyerData`; never part of the ingestion upsert,
+   * which reads it to keep a re-imported order redacted.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  buyerDataRedactedAt!: Date | null;
+
+  /**
+   * This order is a present (#4368): the bench shows a gift chip and prints a
+   * packing slip without prices. Named `isGiftOrder` so it cannot be confused
+   * with the free-item "gift" line. Sole writer `setGiftOrder`; never part of
+   * the ingestion upsert, so re-ingestion cannot clear an operator's choice.
+   */
+  @Column({ type: 'boolean', default: false })
+  isGiftOrder!: boolean;
 
   /**
    * Per-order fulfillment rollup (#1108) — denormalized projection of the
@@ -451,6 +477,23 @@ export class OrderRecordOrmEntity {
   buyerNoteChangedAt!: Date | null;
 
   /**
+   * When the buyer data retention rule hid this order from the default lists
+   * (#4289). Sole writer `hideForBuyerDataRetention`; excluded from `toOrm` and
+   * from the ingestion upsert, so a re-poll can never un-hide an order.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  hiddenAt!: Date | null;
+
+  /**
+   * When the buyer's personal data was erased from this order (#4289). Sole
+   * writer `erasePersonalDataForRetention`. Excluded from `toOrm`, and the
+   * ingestion upsert reads it to keep the erased state rather than restore the
+   * source's copy.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  personalDataErasedAt!: Date | null;
+
+  /**
    * Shipping / billing address country (#3538, D7), ISO-3166 alpha-2, `NULL`
    * when the address is absent. Country is not PII and survives redaction.
    * Ready-path only.
@@ -677,6 +720,15 @@ export class OrderRecordOrmEntity {
    */
   @Column({ type: 'jsonb', nullable: true })
   paymentWriteback!: Record<string, unknown> | null;
+
+  /**
+   * What each connection answered to "this order shipped" (#4383), keyed by
+   * connection id. Display state only. Sole writer `recordShippingNotice` (a
+   * single-key `jsonb_set`); deliberately NOT round-tripped through `toOrm`, so
+   * a re-ingestion can never overwrite it.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  shippingNotice!: Record<string, unknown> | null;
 
   /**
    * Denormalised "a shop still shows this order unpaid and OpenLinker gave up"

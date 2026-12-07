@@ -130,6 +130,7 @@ describe('FulfillmentStatusSyncService', () => {
       getOrderRecord: jest.fn(),
       findMany: jest.fn(),
       findByIds: jest.fn(),
+      findInternalIdsByOrderNumber: jest.fn(),
       updateFulfillmentState: jest.fn(),
       markItemResolutionFailure: jest.fn(),
       getFailedSyncValueSummary: jest.fn(),
@@ -143,6 +144,7 @@ describe('FulfillmentStatusSyncService', () => {
       listOrderIdsHeldForVariant: jest.fn(),
       markPacked: jest.fn(),
       markBuyerNoteRead: jest.fn(),
+      setGiftOrder: jest.fn(),
       clearPacked: jest.fn(),
       applyOrderEdit: jest.fn(),
       recordAmendment: jest.fn(),
@@ -163,6 +165,7 @@ describe('FulfillmentStatusSyncService', () => {
       notifyShippedIfPending: jest.fn(),
       freezeLineExpansion: jest.fn(),
       countOpenOrdersByBundleVersion: jest.fn(),
+      countOrdersForSkusSince: jest.fn(),
     };
 
     routing = {

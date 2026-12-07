@@ -234,6 +234,8 @@ module.exports = {
       //     return page's pre-fill for the shared `CorrectionLineGrid` (#3090)
       //   - `IssueInvoiceOptions` — `InvoiceIssueOptionsProps.value` (DEF-20), the
       //     per-issue options a provider plugin collects and the host sends.
+      //   - `Shipment` — `shipmentDetailsSection` slot props (#4326), the carrier-specific
+      //     facts a shipping plugin renders on the order's label card.
       // Each is a deliberate pinhole. Hoisting all of them into `shared/types/`
       // would invert the dependency direction and inflate `shared/` with
       // feature-private surface — keeping the exemption narrow + explicit
@@ -247,9 +249,9 @@ module.exports = {
               {
                 group: ['**/features/**', '**/pages/**', '**/app/**'],
                 importNamePattern:
-                  '^(?!Connection$|EditConnectionFormValues$|GroupRoleGate$|ApiRequest$|PluginApiNamespaces$|CreateOfferRequest$|InvoiceRecord$|CorrectionSuggestedLine$|IssueInvoiceOptions$).+',
+                  '^(?!Connection$|EditConnectionFormValues$|GroupRoleGate$|ApiRequest$|PluginApiNamespaces$|CreateOfferRequest$|InvoiceRecord$|CorrectionSuggestedLine$|IssueInvoiceOptions$|Shipment$).+',
                 message:
-                  'shared/plugins/ may only type-import a narrow set of contract surface types (Connection, EditConnectionFormValues, GroupRoleGate, ApiRequest, PluginApiNamespaces, CreateOfferRequest, InvoiceRecord, CorrectionSuggestedLine, IssueInvoiceOptions) from features/app. All other feature/app imports remain banned.',
+                  'shared/plugins/ may only type-import a narrow set of contract surface types (Connection, EditConnectionFormValues, GroupRoleGate, ApiRequest, PluginApiNamespaces, CreateOfferRequest, InvoiceRecord, CorrectionSuggestedLine, IssueInvoiceOptions, Shipment) from features/app. All other feature/app imports remain banned.',
               },
             ],
           },
@@ -325,6 +327,11 @@ module.exports = {
                   '**/bench/components/**',
                   '**/bench/lib/**',
                   '**/bench/types/**',
+                  '**/buyer-data/api/**',
+                  '**/buyer-data/hooks/**',
+                  '**/buyer-data/components/**',
+                  '**/buyer-data/lib/**',
+                  '**/buyer-data/types/**',
                   '**/login-page-settings/api/**',
                   '**/login-page-settings/hooks/**',
                   '**/login-page-settings/components/**',
@@ -628,6 +635,11 @@ module.exports = {
                   '**/bench/components/**',
                   '**/bench/lib/**',
                   '**/bench/types/**',
+                  '**/buyer-data/api/**',
+                  '**/buyer-data/hooks/**',
+                  '**/buyer-data/components/**',
+                  '**/buyer-data/lib/**',
+                  '**/buyer-data/types/**',
                   '**/login-page-settings/api/**',
                   '**/login-page-settings/hooks/**',
                   '**/login-page-settings/components/**',
@@ -830,6 +842,8 @@ module.exports = {
         'libs/integrations/subiekt-nexo/**/*.ts',
         'libs/integrations/woocommerce/**/*.ts',
         'libs/integrations/shoper/**/*.ts',
+        'libs/integrations/amazon/**/*.ts',
+        'libs/integrations/shopify/**/*.ts',
         // #2390 / ADR-055: `libs/oms` ships no HTTP client by design — the
         // OL-OMS answers from OpenLinker's own tables. Banned here (and
         // scanned by scripts/check-outbound-http.mjs) so that stays enforced.
@@ -926,6 +940,42 @@ module.exports = {
       excludedFiles: ['**/*.test.{ts,tsx}', '**/test/**'],
       rules: {
         'no-restricted-syntax': ['error', ...WEB_RESTRICTED_SYNTAX, ...API_ERROR_MESSAGE_SYNTAX],
+      },
+    },
+
+    {
+      // #4146 / ADR-086: the release center keeps no state in browser storage.
+      // The server owns it (GET /release-state); a rejected cursor write is
+      // remembered in module memory only.
+      files: ['apps/web/src/features/release-center/**/*.{ts,tsx}'],
+      excludedFiles: ['**/*.test.{ts,tsx}'],
+      rules: {
+        'no-restricted-properties': [
+          'error',
+          ...['window', 'globalThis'].flatMap((object) =>
+            ['localStorage', 'sessionStorage'].map((property) => ({
+              object,
+              property,
+              message: 'The release center must not use browser storage (ADR-086); state comes from GET /release-state.',
+            }))
+          ),
+        ],
+        'no-restricted-globals': [
+          'error',
+          { name: 'localStorage', message: 'The release center must not use browser storage (ADR-086).' },
+          { name: 'sessionStorage', message: 'The release center must not use browser storage (ADR-086).' },
+        ],
+      },
+    },
+
+    {
+      // #4244 / ADR-086 amendment: message notifications have no server-side source yet, so their content is
+      // kept per signed-in user in this browser. Exactly this one file may touch localStorage; every other
+      // file of the release center still may not.
+      files: ['apps/web/src/features/release-center/lib/notification-store.ts'],
+      rules: {
+        'no-restricted-properties': 'off',
+        'no-restricted-globals': 'off',
       },
     },
 

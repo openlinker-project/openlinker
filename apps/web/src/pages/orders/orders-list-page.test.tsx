@@ -8,7 +8,7 @@
  * snapshot, the all-clear empty state, and the inline per-row Retry. Preserves
  * the canonical async states (loading / error / empty / data).
  */
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
@@ -25,6 +25,16 @@ import type {
   SalesDocumentView,
 } from '../../features/orders/api/orders.types';
 import type { Connection } from '../../features/connections';
+
+/**
+ * Lets the engine's first write of the default view to the address land. A click
+ * made in the same tick as the first paint hits a node that re-render replaced.
+ */
+async function settleSavedViews(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+}
 
 /** Base `SalesDocumentView` fixture (#2552) — override per scenario. */
 function baseSalesDocumentView(over: Partial<SalesDocumentView> = {}): SalesDocumentView {
@@ -162,6 +172,9 @@ async function pickAttention(
 }
 
 describe('OrdersListPage', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
   beforeEach(() => {
     captureDemoEvent.mockClear();
   });
@@ -211,6 +224,8 @@ describe('OrdersListPage', () => {
   });
 
   it('captures demo_orders_filtered with filter=health when a health segment is clicked (#1788)', async () => {
+    // The health tabs belong to the pre-views list; the views build replaces them.
+    vi.stubEnv('VITE_OL_ORDERS_SAVED_VIEWS_ENABLED', 'false');
     const user = userEvent.setup();
     const mockApi = createMockApiClient({
       orders: { list: vi.fn().mockResolvedValue(paginated([syncedOrder])) },
@@ -428,6 +443,8 @@ describe('OrdersListPage', () => {
   });
 
   it('should render status segments with counts from the summary endpoint (#929)', async () => {
+    // The health tabs belong to the pre-views list; the views build replaces them.
+    vi.stubEnv('VITE_OL_ORDERS_SAVED_VIEWS_ENABLED', 'false');
     const statusSummary = vi.fn().mockResolvedValue({
       total: 11,
       sourceDeleted: 0,
@@ -454,6 +471,8 @@ describe('OrdersListPage', () => {
   });
 
   it('should filter the list by health when a status segment is clicked (#929)', async () => {
+    // The health tabs belong to the pre-views list; the views build replaces them.
+    vi.stubEnv('VITE_OL_ORDERS_SAVED_VIEWS_ENABLED', 'false');
     const user = userEvent.setup();
     const list = vi.fn().mockResolvedValue(paginated([syncedOrder]));
     const mockApi = createMockApiClient({
@@ -652,11 +671,13 @@ describe('OrdersListPage', () => {
 
     await screen.findByText('ALG-882414');
     const chip = container.querySelector('.connection-chip[data-channel="allegro"]');
-    expect(chip?.querySelector('.connection-chip__platform')?.textContent).toBe('Allegro');
-    // #3670: the chip IS the link to the source connection, and its name
-    // slides out of it rather than sitting beside it as a second link.
+    // #4232: the face leads with the name the operator chose and the
+    // integration slides out of the chip on hover or focus.
+    expect(chip?.querySelector('.connection-chip__face')?.textContent).toBe(sampleConnection.name);
+    expect(chip?.querySelector('.connection-chip__reveal')?.textContent).toBe('Allegro');
+    // #3670: the chip IS the link to the source connection, never a pill
+    // beside a separate name link.
     expect(chip).toHaveAttribute('href', `/connections/${sampleConnection.id}`);
-    expect(chip?.querySelector('.connection-chip__reveal')?.textContent).toBe(sampleConnection.name);
   });
 
   it.each([
@@ -680,7 +701,7 @@ describe('OrdersListPage', () => {
       const { container } = renderWithProviders(<OrdersListPage />, { apiClient: mockApi });
 
       await screen.findByText('ALG-882414');
-      const pill = container.querySelector(`.connection-chip[data-channel="${platformType}"] .connection-chip__platform`);
+      const pill = container.querySelector(`.connection-chip[data-channel="${platformType}"] .connection-chip__reveal`);
       expect(pill?.textContent).toBe(expectedLabel);
     }
   );
@@ -853,7 +874,8 @@ describe('OrdersListPage', () => {
     await screen.findByText('ALG-882414');
     // Total's first-click default direction is descending (biggest first).
     // The sort button's accessible name now carries its sorted state (#1713).
-    await user.click(screen.getByRole('button', { name: /^Total,/ }));
+    await settleSavedViews();
+    await user.click(await screen.findByRole('button', { name: /^Total,/ }));
 
     await vi.waitFor(() => {
       const called = list.mock.calls.some(([filters]) => {
@@ -876,7 +898,10 @@ describe('OrdersListPage', () => {
     renderWithProviders(<OrdersListPage />, { apiClient: mockApi, route: '/orders?offset=20' });
 
     await screen.findByText('ALG-882414');
-    await user.click(screen.getByRole('button', { name: /^Payment/ }));
+    // The first paint is followed by the saved-views engine writing the default view to the address.
+    await settleSavedViews();
+    // Dropping the offset on load refetches page one, so the table is briefly replaced.
+    await user.click(await screen.findByRole('button', { name: /^Payment/ }));
 
     await vi.waitFor(() => {
       const called = list.mock.calls.some(([filters, pagination]) => {
@@ -2266,7 +2291,7 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
     const stack = container.querySelector('.orders-cell-stack') as HTMLElement;
     const fold = stack.querySelector('.orders-order-channel') as HTMLElement;
     expect(fold).not.toBeNull();
-    expect(fold.querySelector('.connection-chip[data-channel="erli"] .connection-chip__platform')?.textContent).toBe('Erli');
+    expect(fold.querySelector('.connection-chip[data-channel="erli"] .connection-chip__reveal')?.textContent).toBe('Erli');
     expect(within(fold).getByText('→ WooCommerce')).toBeInTheDocument();
     // The fold is a SIBLING of the identity cell, not inside its body.
     expect(fold.closest('.order-cell')).toBeNull();
@@ -2281,10 +2306,11 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
     // Two `erli` pills render on the desktop row — the order cell's fold and the
     // Channel column. Exclude the fold to assert the column's own lookup.
     const columnPill = Array.from(
-      container.querySelectorAll('.connection-chip[data-channel="erli"] .connection-chip__platform')
+      container.querySelectorAll('.connection-chip[data-channel="erli"] .connection-chip__reveal')
     ).find((pill) => pill.closest('.orders-order-channel') === null);
     expect(columnPill?.textContent).toBe('Erli');
-    expect(columnPill?.closest('.connection-chip')?.parentElement?.textContent).toContain('→ WooCommerce');
+    // The chip and the destination are separate fields of the stacked column since saved views.
+    expect(columnPill?.closest('td')?.textContent).toContain('→ WooCommerce');
   });
 
   it('resolves the mobile-card subtitle channel label from the registry', async () => {
@@ -2296,7 +2322,7 @@ describe('OrdersListPage — shared Order identity cell (#2091)', () => {
 
       await screen.findAllByText('ALG-882414');
       const subtitle = container.querySelector('.orders-card-sub') as HTMLElement;
-      expect(subtitle.querySelector('.connection-chip[data-channel="erli"] .connection-chip__platform')?.textContent).toBe(
+      expect(subtitle.querySelector('.connection-chip[data-channel="erli"] .connection-chip__reveal')?.textContent).toBe(
         'Erli'
       );
       expect(within(subtitle).getByText('→ WooCommerce')).toBeInTheDocument();

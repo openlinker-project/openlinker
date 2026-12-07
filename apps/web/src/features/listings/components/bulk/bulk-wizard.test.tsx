@@ -19,7 +19,7 @@ import {
   createMockApiClient,
   findToastTitle,
 } from '../../../../test/test-utils';
-import { BulkWizard, mergeResolveOutcomes, seedRows } from './bulk-wizard';
+import { BulkWizard, countWillCreate, mergeResolveOutcomes, seedRows } from './bulk-wizard';
 import type {
   BulkResolveCompletion,
   BulkResolveOutcome,
@@ -341,6 +341,27 @@ describe('seedRows (#1754 pre-selected variants)', () => {
     expect(rows[0].primaryVariant?.id).toBe('v2');
   });
 
+  it('seeds the editor from a failed batch\'s saved request (#4037)', () => {
+    const prefill = new Map([
+      [
+        'v2',
+        {
+          overrides: {
+            title: 'Edited title',
+            categoryId: 'cat-9',
+            parameters: [{ id: 'p1', valuesIds: ['a'], section: 'offer' as const }],
+          },
+          formParameters: { p1: 'a' },
+        },
+      ],
+    ]);
+    const rows = seedRows([makeProduct('p1', ['v1', 'v2'])], new Set(['v2']), prefill);
+    expect(rows[0].override.overrides).toMatchObject({ title: 'Edited title', categoryId: 'cat-9' });
+    expect(rows[0].editFormValues).toEqual({ parameters: { p1: 'a' } });
+    expect(rows[0].variants[1].override.overrides?.title).toBe('Edited title');
+    expect(rows[0].variants[0].override).toEqual({});
+  });
+
   it('leaves out a variant deleted at the master', () => {
     const product = makeProduct('p1', ['base', 'red', 'green']);
     (product.variants![0] as { isStale: boolean }).isStale = true;
@@ -454,6 +475,7 @@ describe('BulkWizard — destinationResolvesCategoryAtSubmit (#2211)', () => {
       connections: { list: vi.fn().mockResolvedValue([connection(capabilities)]) },
       listings: {
         checkPublishedVariants: vi.fn().mockResolvedValue({ publishedVariantIds: [] }),
+        previewBundleOffers: vi.fn().mockResolvedValue({ entries: [] }),
         bulkCreate,
       },
     });
@@ -627,4 +649,32 @@ describe('BulkWizard — destinationResolvesCategoryAtSubmit (#2211)', () => {
     const cta = await screen.findAllByRole('button', { name: 'Create offers (0)' });
     expect(cta[0]).toBeDisabled();
   }, 15000);
+});
+
+describe('countWillCreate (confirmation counts)', () => {
+  const variant = (variantId: string, over: Partial<BulkVariantRow> = {}): BulkVariantRow =>
+    ({ variantId, included: true, blockers: [], ...over }) as unknown as BulkVariantRow;
+  const row = (productId: string, variants: BulkVariantRow[]): BulkWizardRow =>
+    ({ productId, variants }) as unknown as BulkWizardRow;
+  const pack = { components: [{ quantity: 3 }] };
+  const set = { components: [{ quantity: 1 }, { quantity: 1 }] };
+  const bundles = new Map([
+    ['pack1', pack],
+    ['set1', set],
+    ['set2', set],
+  ]) as unknown as Parameters<typeof countWillCreate>[3];
+
+  it('should count only rows that will really be created', () => {
+    const rows = [
+      row('p1', [variant('pack1')]),
+      row('p2', [variant('set1')]), // already listed
+      row('p3', [variant('set2', { blockers: ['no-match'] })]), // blocked
+      row('p4', [variant('plain', { included: false })]), // switched off
+    ];
+    expect(countWillCreate(rows, {}, new Set(['set1']), bundles)).toEqual({
+      products: 1,
+      sets: 0,
+      packs: 1,
+    });
+  });
 });

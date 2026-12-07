@@ -177,6 +177,23 @@
     "railLabel": "Publish destination",
     "title": "Where should these publish?"
   },
+  "packingSteps": {
+    "add": "Add step",
+    "down": "Move down",
+    "empty": "This product has no packing steps.",
+    "hint": "What the packer must do before the box closes. The pack bench shows the steps under the product and accepts no scan until all are ticked. Up to 9 steps.",
+    "loadFailed": "Could not load the packing steps.",
+    "remove": "Remove step",
+    "save": "Save steps",
+    "saveFailed": "Could not save the steps. Nothing changed.",
+    "saved": "Saved.",
+    "saving": "Saving…",
+    "step": "Step",
+    "title": "Packing steps",
+    "up": "Move up",
+    "variantPick": "Variant",
+    "variantTitle": "Packing steps of this variant"
+  },
   "productDetailPage": {
     "attributes": "Attributes",
     "backToProducts": "Products",
@@ -256,12 +273,17 @@
       "variantCol": "Variant",
       "vat": "VAT rate"
     },
+    "packingTab": {
+      "offBody": "Turn on packing in OpenLinker OMS (Connections) to use them.",
+      "offTitle": "Packing steps run at the pack bench"
+    },
     "retry": "Retry",
     "source": "Source",
     "tabs": {
       "content": "Content",
       "label": "Product views",
-      "overview": "Overview"
+      "overview": "Overview",
+      "packing": "Packing"
     },
     "variants": {
       "empty": "No variants found for this product.",
@@ -349,6 +371,8 @@
   "productsListPage": {
     "availabilityUnknownLink": "Who decides what",
     "bulk": {
+      "bundleDisabledMixed": "A set can only be made from single-variant products that are not sets themselves.",
+      "bundleDisabledTooMany": "A set can have at most {max} components ({n} selected).",
       "clear": "Clear",
       "hint": "Max {max} per batch · {remaining} more available",
       "hintAtCap": "Max {max} per batch",
@@ -512,6 +536,8 @@
     "row": {
       "capReached": "Maximum {max} products per batch reached",
       "capTooltip": "Max {max} per batch",
+      "packingStepsMark": "Packing steps",
+      "packingStepsTitle": "This product has packing steps the bench shows the packer",
       "publish": "+ Publish",
       "select": "Select {name}",
       "sku": "SKU: <value>{sku}</value>",
@@ -520,6 +546,15 @@
       "variantsBadge": {
         "one": "{n} variant",
         "other": "{n} variants"
+      }
+    },
+    "savedViews": {
+      "money": "Price, updated, created",
+      "moneyUpdated": "Last update",
+      "productFields": "Name, SKU",
+      "sourceFields": "Connection, status",
+      "views": {
+        "noTaxRate": "No tax rate"
       }
     },
     "sortOptions": {
@@ -531,6 +566,11 @@
       "updatedAt": "Updated"
     },
     "stock": {
+      "bundleNone": "none",
+      "bundleSets": {
+        "one": "{n} set",
+        "other": "{n} sets"
+      },
       "master": "master {n}",
       "notKnown": "Not known",
       "notKnownTitle": "OpenLinker doesn't know. Not zero.",

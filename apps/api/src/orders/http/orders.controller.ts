@@ -43,6 +43,7 @@ import {
   Get,
   Post,
   Delete,
+  Patch,
   Query,
   Param,
   Body,
@@ -68,6 +69,7 @@ import {
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { codedErrorBody, codedHttpError } from '../../common/errors/coded-http.exception';
 import { orderCancellationNotFound, orderNotFound } from './orders-errors';
+import { toShippingNoticeDtos } from './shipping-notice.mapper';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../auth/auth.types';
 import {
@@ -80,6 +82,7 @@ import {
   NoBuyerNoteException,
   OrderDestinationNotFoundException,
   OrderDestinationNotRetryableException,
+  OrderDestinationHandledByRoutingException,
   MissingSourceExternalIdException,
   IOrderDestinationRetryService,
   ORDER_HOLD_SERVICE_TOKEN,
@@ -104,7 +107,8 @@ import {
   RefundLockUnavailableException,
   TestFixturesDisabledException,
   classifyBuyerNoteForList,
-  buildBuyerNotePreview} from '@openlinker/core/orders';
+  buildBuyerNotePreview,
+} from '@openlinker/core/orders';
 import type {
   OrderRecord,
   OrderRecordFilters,
@@ -117,13 +121,13 @@ import {
   ISalesDocumentViewService,
   SALES_DOCUMENT_VIEW_SERVICE_TOKEN,
   PAYMENT_WRITEBACK_SERVICE_TOKEN,
+  ORDER_REFUND_SERVICE_TOKEN,
+  deriveOrderRefundState,
+  type IOrderRefundService,
   isPaymentWritebackProblem,
   type IPaymentWritebackService,
 } from '@openlinker/core/orders';
-import {
-  INVOICE_SERVICE_TOKEN,
-  IInvoiceService,
-} from '@openlinker/core/invoicing';
+import { INVOICE_SERVICE_TOKEN, IInvoiceService } from '@openlinker/core/invoicing';
 import { Logger } from '@openlinker/shared/logging';
 import type { KnownApiErrorCode } from '@openlinker/shared/errors';
 import type { InvoiceRecord } from '@openlinker/core/invoicing';
@@ -197,10 +201,13 @@ import type {
   ConfirmOrderChangeResult,
 } from '../application/types/order-cancellation.types';
 import { OrderChangeResponseDto } from './dto/order-change-response.dto';
+import { SetGiftOrderDto } from './dto/set-gift-order.dto';
 import { readDiscountCorrectionLines } from '../application/services/order-edits-view';
-import { CancelOrderRequestDto, ConfirmOrderChangeRequestDto } from './dto/cancel-order-request.dto';
-import type {
-  CancelCorrectionProposalLineDto} from './dto/cancel-order-response.dto';
+import {
+  CancelOrderRequestDto,
+  ConfirmOrderChangeRequestDto,
+} from './dto/cancel-order-request.dto';
+import type { CancelCorrectionProposalLineDto } from './dto/cancel-order-response.dto';
 import {
   CancelOrderResponseDto,
   ConfirmOrderChangeResponseDto,
@@ -250,9 +257,7 @@ import { RetryOrderRoutingResponseDto } from './dto/retry-order-routing-response
 import { PlaceOrderHoldRequestDto } from './dto/place-order-hold-request.dto';
 import { MarkPreRolloutEraResponseDto } from './dto/mark-pre-rollout-era-response.dto';
 import { ReleaseOrderHoldRequestDto } from './dto/release-order-hold-request.dto';
-import type {
-  OrderHoldDto,
-  ProvisioningResumeDto} from './dto/order-hold-response.dto';
+import type { OrderHoldDto, ProvisioningResumeDto } from './dto/order-hold-response.dto';
 import {
   PlaceOrderHoldResponseDto,
   ReleaseOrderHoldResponseDto,
@@ -324,6 +329,7 @@ export function toOrderRecordFilters(
     activeHoldReason: query.hold,
     packed: query.packed,
     hasBuyerNote: query.hasBuyerNote,
+    hidden: query.hidden,
     search: query.search,
     tagId: query.tag,
     untagged: query.untagged,
@@ -355,10 +361,10 @@ function assertCancelledPhaseAgree(
     'ORDER_FILTERS_CONTRADICTORY',
     phaseIsCancelled
       ? '?phase=cancelled contradicts ?cancelled=false: the cancelled phase IS the cancelled ' +
-        'set, so this pair can never match a row. Omit ?cancelled, or pass ?cancelled=true.'
+          'set, so this pair can never match a row. Omit ?cancelled, or pass ?cancelled=true.'
       : `?phase=${phase} contradicts ?cancelled=true: only ?phase=cancelled can match a ` +
-        'cancelled order, so this pair can never match a row. Omit ?cancelled, or pass ' +
-        '?cancelled=false.',
+          'cancelled order, so this pair can never match a row. Omit ?cancelled, or pass ' +
+          '?cancelled=false.',
     { phase, cancelled }
   );
 }
@@ -423,9 +429,8 @@ export async function enrichCrossContextFilters(
   if (query.giftNotAdded !== undefined && promotionLog !== undefined) {
     enriched.giftNotAdded = query.giftNotAdded;
     try {
-      enriched.giftNotAddedOrderIds = await promotionLog.findOrderIdsNeedingAttention(
-        GIFT_NOT_ADDED_ID_LIMIT
-      );
+      enriched.giftNotAddedOrderIds =
+        await promotionLog.findOrderIdsNeedingAttention(GIFT_NOT_ADDED_ID_LIMIT);
     } catch (error) {
       logger.error(
         'Failed to resolve gift-not-added order ids for the ?giftNotAdded= filter',
@@ -537,7 +542,10 @@ export class OrdersController {
     private readonly parcelClosureNotifier: IFulfillmentParcelClosureNotifier,
     // #3963 - Retry and Mark as handled for a payment that did not reach a shop.
     @Inject(PAYMENT_WRITEBACK_SERVICE_TOKEN)
-    private readonly paymentWriteback: IPaymentWritebackService
+    private readonly paymentWriteback: IPaymentWritebackService,
+    // #4130 - the refund-derived order state, read from the refund records.
+    @Inject(ORDER_REFUND_SERVICE_TOKEN)
+    private readonly orderRefunds: IOrderRefundService
   ) {}
 
   @Roles('admin', 'operator', 'viewer')
@@ -674,9 +682,17 @@ export class OrdersController {
       items.map((order) => order.internalOrderId)
     );
 
+    // Batch the refund summaries for the whole page (#4130): one grouped query,
+    // never a per-row read. Derived on read so the poll that rewrites
+    // `paymentStatus` cannot overwrite it.
+    const refundSummaries = await this.loadRefundSummariesForPage(
+      items.map((order) => order.internalOrderId)
+    );
+
     return {
       items: items.map((order) => {
         const dto = this.toDto(order, amendingOrderIds.has(order.internalOrderId));
+        this.applyRefundState(dto, order, refundSummaries);
         const invoice = invoiceByOrderId.get(order.internalOrderId);
         if (invoice) {
           dto.orderSnapshot = { ...dto.orderSnapshot, invoice: this.toInvoiceProjection(invoice) };
@@ -722,7 +738,7 @@ export class OrdersController {
       'that cannot stop early - #2843 measured that count at 142 ms of a 149 ms request against ' +
       'a million orders (#2944). Takes no limit/offset: the answer depends on the filters alone, ' +
       'which is what makes it cacheable per filter combination. `sort` and `dir` are accepted ' +
-      'and ignored - a count cannot be ordered, but they travel inside this list\'s filter ' +
+      "and ignored - a count cannot be ordered, but they travel inside this list's filter " +
       'object, so refusing them would 400 every client that reuses one query builder.',
   })
   @ApiResponse({ status: 200, description: 'Row count', type: PaginatedTotalResponseDto })
@@ -765,7 +781,7 @@ export class OrdersController {
   async statusSummary(
     @Query() query: OrderHealthSummaryQueryDto
   ): Promise<OrderHealthSummaryResponseDto> {
-    const { sourceConnectionId, customerId, createdFrom, createdTo } = query;
+    const { sourceConnectionId, customerId, createdFrom, createdTo, hidden } = query;
     // #4025 - the open-return count reads the same id list the ?openReturn=
     // filter resolves. A failure must not fail the whole summary the list page
     // renders above its rows, and must not report 0 either: the two counts
@@ -786,9 +802,8 @@ export class OrdersController {
     let giftNotAddedOrderIds: string[] = [];
     let giftNotAddedKnown = true;
     try {
-      giftNotAddedOrderIds = await this.promotionLog.findOrderIdsNeedingAttention(
-        GIFT_NOT_ADDED_ID_LIMIT
-      );
+      giftNotAddedOrderIds =
+        await this.promotionLog.findOrderIdsNeedingAttention(GIFT_NOT_ADDED_ID_LIMIT);
     } catch (error) {
       giftNotAddedKnown = false;
       this.logger.error(
@@ -802,6 +817,7 @@ export class OrdersController {
       customerId,
       createdFrom: createdFrom ? new Date(createdFrom) : undefined,
       createdTo: createdTo ? new Date(createdTo) : undefined,
+      hidden,
       openReturnOrderIds,
     });
     const { openReturn, attention, giftNotAdded, ...rest } = summary;
@@ -831,16 +847,15 @@ export class OrdersController {
     type: OrderSlaSummaryResponseDto,
   })
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
-  async slaSummary(
-    @Query() query: OrderSlaSummaryQueryDto
-  ): Promise<OrderSlaSummaryResponseDto> {
-    const { sourceConnectionId, customerId, createdFrom, createdTo, cancelled } = query;
+  async slaSummary(@Query() query: OrderSlaSummaryQueryDto): Promise<OrderSlaSummaryResponseDto> {
+    const { sourceConnectionId, customerId, createdFrom, createdTo, cancelled, hidden } = query;
     return this.orderRecordRepository.countBySla({
       sourceConnectionId,
       customerId,
       createdFrom: createdFrom ? new Date(createdFrom) : undefined,
       createdTo: createdTo ? new Date(createdTo) : undefined,
       cancelled,
+      hidden,
     });
   }
 
@@ -861,7 +876,7 @@ export class OrdersController {
   async lifecycleSummary(
     @Query() query: OrderHealthSummaryQueryDto
   ): Promise<OrderLifecyclePhaseSummaryResponseDto> {
-    const { sourceConnectionId, customerId, createdFrom, createdTo } = query;
+    const { sourceConnectionId, customerId, createdFrom, createdTo, hidden } = query;
     // Deliberately no `cancelled` scope: cancellation is this partition's TOP
     // arm, so scoping by it would re-scope the axis the partition expresses.
     return this.orderRecordRepository.countByLifecyclePhase({
@@ -869,6 +884,7 @@ export class OrdersController {
       customerId,
       createdFrom: createdFrom ? new Date(createdFrom) : undefined,
       createdTo: createdTo ? new Date(createdTo) : undefined,
+      hidden,
     });
   }
 
@@ -880,7 +896,8 @@ export class OrdersController {
   @ApiResponse({ status: 404, description: 'Order not found' })
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async getOrder(
-    @Param('internalOrderId') internalOrderId: string
+    @Param('internalOrderId') internalOrderId: string,
+    @CurrentUser() user?: AuthenticatedUser
   ): Promise<OrderRecordResponseDto> {
     const order = await this.orderRecordRepository.findById(internalOrderId);
     if (!order) {
@@ -906,9 +923,18 @@ export class OrdersController {
     // not stored; `null` = the source asserted none; a string = the note.
     // `hasBuyerNote` and the read marker are the only note facts the list needs.
     dto.buyerNote = order.buyerNoteState;
+    // Shipping notice (#4385) - DETAIL ONLY. The platform error text is for admins:
+    // an absent user (never the case behind the guard) reads as not-admin.
+    dto.shippingNotice = toShippingNoticeDtos(
+      order.shippingNotice,
+      order.sourceConnectionId,
+      user?.role === 'admin'
+    );
     dto.buyerNoteReadAt = order.buyerNoteReadAt ? order.buyerNoteReadAt.toISOString() : null;
     dto.buyerNoteReadByUserId = order.buyerNoteReadByUserId;
-    dto.buyerNoteChangedAt = order.buyerNoteChangedAt ? order.buyerNoteChangedAt.toISOString() : null;
+    dto.buyerNoteChangedAt = order.buyerNoteChangedAt
+      ? order.buyerNoteChangedAt.toISOString()
+      : null;
     // B-10: the acknowledgements are a supplementary read from another context;
     // a failure there must not turn the whole order detail into a 500. `null`
     // means "could not load", distinct from `[]` (loaded, none acknowledged).
@@ -933,11 +959,12 @@ export class OrdersController {
     // sub-tree off the snapshot. The list endpoint now shares the same projection
     // via a batch read (`getLatestInvoicesForOrders`, one query per page — #1713);
     // this detail read joins the single record for one order.
-    const invoiceRecord = await this.invoiceService.getLatestInvoiceForOrder(
-      order.internalOrderId
-    );
+    const invoiceRecord = await this.invoiceService.getLatestInvoiceForOrder(order.internalOrderId);
     if (invoiceRecord) {
-      dto.orderSnapshot = { ...dto.orderSnapshot, invoice: this.toInvoiceProjection(invoiceRecord) };
+      dto.orderSnapshot = {
+        ...dto.orderSnapshot,
+        invoice: this.toInvoiceProjection(invoiceRecord),
+      };
     }
     // Delivery-routing-resolution + rider projection (#1791/#1792): a
     // single-order counterpart to the list read's batched resolution below.
@@ -958,6 +985,11 @@ export class OrdersController {
     // `/orders`. Best-effort: a shortfall projection failing must not take the
     // whole order detail down with it, and the episodes are re-readable.
     dto.reservationShortfalls = await this.loadReservationShortfalls(order.internalOrderId);
+    this.applyRefundState(
+      dto,
+      order,
+      await this.loadRefundSummariesForPage([order.internalOrderId])
+    );
     // Hold projection (#2341). DETAIL ONLY — one query per order, which on the
     // paged list would be N. `activeHold` is derived from the same read rather
     // than a second `getOpenHold` call, so the two answers cannot disagree.
@@ -1020,9 +1052,13 @@ export class OrdersController {
       'issues, registers, routes and configures nothing. The same shape is carried on every row of ' +
       'GET /orders, so the detail panel needs this endpoint only when it is opened directly - with ' +
       'one exception: `matchedRule` is resolved HERE only and is always `null` on the list, so a ' +
-      'client must read this endpoint before concluding no rule decided an order\'s kind.',
+      "client must read this endpoint before concluding no rule decided an order's kind.",
   })
-  @ApiResponse({ status: 200, description: 'Sales-document projection', type: SalesDocumentViewResponseDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Sales-document projection',
+    type: SalesDocumentViewResponseDto,
+  })
   @ApiResponse({ status: 404, description: 'Order not found' })
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async getOrderSalesDocument(
@@ -1050,14 +1086,18 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Ask the SOURCE marketplace what it says about this order',
     description:
-      "What the marketplace itself reports, as opposed to what OpenLinker recorded (#3365). " +
+      'What the marketplace itself reports, as opposed to what OpenLinker recorded (#3365). ' +
       'OpenLinker relays a dispatch mark and, where it has one, a waybill INTO the marketplace ' +
       'through a relay that reads nothing back (ADR-027), so this is the only way to confirm the ' +
       'write landed. Read-only: it resolves the source adapter and issues one GET, writes nothing, ' +
       'and never changes the order. An unreachable source, a source with no readback, and an order ' +
       'carrying no external id are three DIFFERENT states on the response, never a 5xx.',
   })
-  @ApiResponse({ status: 200, description: "The source's answer", type: SourceFulfillmentResponseDto })
+  @ApiResponse({
+    status: 200,
+    description: "The source's answer",
+    type: SourceFulfillmentResponseDto,
+  })
   @ApiResponse({ status: 404, description: 'Order not found' })
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async getSourceFulfillment(
@@ -1122,7 +1162,11 @@ export class OrdersController {
     type: RetryOrderDestinationResponseDto,
   })
   @ApiResponse({ status: 404, description: 'Order or destination row not found' })
-  @ApiResponse({ status: 409, description: 'Destination is not in a retryable state' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Destination is not in a retryable state, or the order is handled by OMS routing (ORDER_HANDLED_BY_ROUTING)',
+  })
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async retryDestination(
     @Param('internalOrderId') internalOrderId: string,
@@ -1150,18 +1194,34 @@ export class OrdersController {
         });
       }
       if (error instanceof OrderDestinationNotRetryableException) {
-        throw codedHttpError(HttpStatus.CONFLICT, 'ORDER_DESTINATION_NOT_RETRYABLE', error.message, {
+        throw codedHttpError(
+          HttpStatus.CONFLICT,
+          'ORDER_DESTINATION_NOT_RETRYABLE',
+          error.message,
+          {
+            orderId: error.internalOrderId,
+            connectionId: error.destinationConnectionId,
+            status: error.currentStatus,
+          }
+        );
+      }
+      if (error instanceof OrderDestinationHandledByRoutingException) {
+        throw codedHttpError(HttpStatus.CONFLICT, 'ORDER_HANDLED_BY_ROUTING', error.message, {
           orderId: error.internalOrderId,
           connectionId: error.destinationConnectionId,
-          status: error.currentStatus,
         });
       }
       if (error instanceof MissingSourceExternalIdException) {
         throw new InternalServerErrorException(
-          codedErrorBody(HttpStatus.INTERNAL_SERVER_ERROR, 'ORDER_SOURCE_ID_MISSING', error.message, {
-            orderId: error.internalOrderId,
-            connectionId: error.sourceConnectionId,
-          })
+          codedErrorBody(
+            HttpStatus.INTERNAL_SERVER_ERROR,
+            'ORDER_SOURCE_ID_MISSING',
+            error.message,
+            {
+              orderId: error.internalOrderId,
+              connectionId: error.sourceConnectionId,
+            }
+          )
         );
       }
       throw error;
@@ -1233,9 +1293,16 @@ export class OrdersController {
       'Idempotent and fill-once - a repeat call returns the EXISTING marker rather than re-stamping, so the first reader is never overwritten. ' +
       'It is a display fact: it gates nothing and does not change the note. This is the order-level marker; the per-parcel acknowledgement at the pack bench is separate.',
   })
-  @ApiResponse({ status: 200, description: 'Order with the read marker set', type: OrderRecordResponseDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Order with the read marker set',
+    type: OrderRecordResponseDto,
+  })
   @ApiResponse({ status: 404, description: 'Order not found' })
-  @ApiResponse({ status: 409, description: 'NO_BUYER_NOTE - the order carries no buyer note to read' })
+  @ApiResponse({
+    status: 409,
+    description: 'NO_BUYER_NOTE - the order carries no buyer note to read',
+  })
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   async markBuyerNoteRead(
     @Param('internalOrderId') internalOrderId: string,
@@ -1259,6 +1326,34 @@ export class OrdersController {
           error: 'NO_BUYER_NOTE',
           message: error.message,
         });
+      }
+      throw error;
+    }
+  }
+
+  @Roles('admin', 'operator')
+  @Patch(':internalOrderId/gift')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Mark or unmark an order as a present',
+    description:
+      'Sets `isGiftOrder` (#4368). The pack bench then shows a gift chip and offers a packing slip ' +
+      'without prices instead of the invoice. Idempotent: setting the current value succeeds. ' +
+      'A source adapter may also assert it at ingestion, but never clears it.',
+  })
+  @ApiResponse({ status: 200, description: 'The order with the flag set', type: OrderRecordResponseDto })
+  @ApiResponse({ status: 404, description: 'Order not found' })
+  @ApiResponse({ status: 403, description: 'Insufficient permissions' })
+  async setGiftOrder(
+    @Param('internalOrderId') internalOrderId: string,
+    @Body() body: SetGiftOrderDto
+  ): Promise<OrderRecordResponseDto> {
+    try {
+      const record = await this.orderRecordService.setGiftOrder(internalOrderId, body.isGiftOrder);
+      return this.toDto(record);
+    } catch (error) {
+      if (error instanceof OrderRecordNotFoundException) {
+        throw orderNotFound(error.internalOrderId, error.message);
       }
       throw error;
     }
@@ -1408,6 +1503,41 @@ export class OrdersController {
       );
       return new Map();
     }
+  }
+
+  /**
+   * Best-effort, like the other batched projections: a failed read renders no
+   * refund state and makes no "not refunded" claim.
+   */
+  private async loadRefundSummariesForPage(
+    internalOrderIds: string[]
+  ): Promise<Awaited<ReturnType<IOrderRefundService['getRefundSummariesForOrders']>>> {
+    if (internalOrderIds.length === 0) {
+      return new Map();
+    }
+    try {
+      return await this.orderRefunds.getRefundSummariesForOrders(internalOrderIds);
+    } catch (error) {
+      this.logger.error(
+        `Failed to project refund state for a page of ${String(internalOrderIds.length)} order(s)`,
+        (error as Error).stack
+      );
+      return new Map();
+    }
+  }
+
+  private applyRefundState(
+    dto: OrderRecordResponseDto,
+    order: OrderRecord,
+    summaries: Awaited<ReturnType<IOrderRefundService['getRefundSummariesForOrders']>>
+  ): void {
+    const view = deriveOrderRefundState(order, summaries.get(order.internalOrderId) ?? null);
+    // `none` stays absent: no field means nothing was refunded or the read
+    // failed, never a positive claim either way.
+    if (view.state === 'none') {
+      return;
+    }
+    dto.refundState = view;
   }
 
   private async loadReservationShortfallsForPage(
@@ -1659,7 +1789,7 @@ export class OrdersController {
   @Post(':internalOrderId/cancel')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Cancel an order at the operator\'s request',
+    summary: "Cancel an order at the operator's request",
     description:
       'An ADR-044 proposal: OpenLinker asks the SOURCE sales channel to cancel, and cancels locally only ' +
       'when the channel accepts (or has no cancel verb to refuse with). Outstanding shipping labels are ' +
@@ -1728,9 +1858,13 @@ export class OrdersController {
       'from the change id, and a provider failure leaves the proposal open so it can be retried - and the ' +
       'refund intent a discount on a paid order opens (`order.discount_refund`): confirming means the seller ' +
       'refunded the buyer on the channel and records the refund (OpenLinker executes none), refused above ' +
-      'the order\'s refund ceiling unless the body sets `acknowledgeAboveCeiling`.',
+      "the order's refund ceiling unless the body sets `acknowledgeAboveCeiling`.",
   })
-  @ApiResponse({ status: 200, description: 'Change confirmed', type: ConfirmOrderChangeResponseDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Change confirmed',
+    type: ConfirmOrderChangeResponseDto,
+  })
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
   @ApiResponse({ status: 404, description: 'Order not found, or no such change on this order' })
   @ApiResponse({
@@ -1805,7 +1939,11 @@ export class OrdersController {
       'called against real order data — it silently excludes the order from Net Sales figures via ' +
       'the pre-rollout tax-rate-era rule.',
   })
-  @ApiResponse({ status: 200, description: 'Stamp applied (or already present)', type: MarkPreRolloutEraResponseDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Stamp applied (or already present)',
+    type: MarkPreRolloutEraResponseDto,
+  })
   @ApiResponse({ status: 403, description: 'Insufficient permissions, or TEST_FIXTURES_DISABLED' })
   @ApiResponse({ status: 404, description: 'Order not found' })
   async markPreRolloutEra(
@@ -1876,9 +2014,7 @@ export class OrdersController {
     };
   }
 
-  private toProvisioningResumeDto(
-    result: OrderProvisioningResumeResult
-  ): ProvisioningResumeDto {
+  private toProvisioningResumeDto(result: OrderProvisioningResumeResult): ProvisioningResumeDto {
     return {
       status: result.status,
       jobId: result.status === 'enqueued' ? result.jobId : null,
@@ -2137,7 +2273,9 @@ export class OrdersController {
         quantity: component.quantity,
         perUnit: component.perUnit,
         ...(component.giftSlot === true && { giftSlot: true }),
-        ...(component.giftDocumentForm !== undefined && { giftDocumentForm: component.giftDocumentForm }),
+        ...(component.giftDocumentForm !== undefined && {
+          giftDocumentForm: component.giftDocumentForm,
+        }),
       })),
     }));
   }
@@ -2171,15 +2309,17 @@ export class OrdersController {
       // coerced the jsonb through core's guard, so an unrecognised value is
       // absent here rather than unrenderable downstream.
       // #3963 - on the shared toDto: the list marker and the detail panel read it.
-      paymentWriteback: Object.entries(order.paymentWriteback).map(([destinationConnectionId, entry]) => ({
-        destinationConnectionId,
-        state: entry.state,
-        at: entry.at,
-        attempts: entry.attempts,
-        reason: entry.reason ?? null,
-        detail: entry.detail ?? null,
-        problem: isPaymentWritebackProblem(entry),
-      })),
+      paymentWriteback: Object.entries(order.paymentWriteback).map(
+        ([destinationConnectionId, entry]) => ({
+          destinationConnectionId,
+          state: entry.state,
+          at: entry.at,
+          attempts: entry.attempts,
+          reason: entry.reason ?? null,
+          detail: entry.detail ?? null,
+          problem: isPaymentWritebackProblem(entry),
+        })
+      ),
       omsAttention: order.omsAttention.map((entry) => ({
         producer: entry.producer,
         reason: entry.reason,
@@ -2191,6 +2331,10 @@ export class OrdersController {
       updatedAt: order.updatedAt instanceof Date ? order.updatedAt.toISOString() : order.updatedAt,
       dispatchByAt: order.dispatchByAt ? order.dispatchByAt.toISOString() : null,
       cancelledAt: order.cancelledAt ? order.cancelledAt.toISOString() : null,
+      hiddenAt: order.hiddenAt ? order.hiddenAt.toISOString() : null,
+      personalDataErasedAt: order.personalDataErasedAt
+        ? order.personalDataErasedAt.toISOString()
+        : null,
       // Operator packed fact (#2287). Projected on the SHARED toDto, so it
       // reaches the list and the detail response from one place.
       packedAt: order.packedAt ? order.packedAt.toISOString() : null,
@@ -2201,6 +2345,7 @@ export class OrdersController {
       // read the list widens who may read the start of the buyer's note: decide
       // a list audience as if it were the note's audience.
       hasBuyerNote: order.hasBuyerNote,
+      isGiftOrder: order.isGiftOrder,
       hasBundle: (order.lineExpansion?.definitions.length ?? 0) > 0,
       buyerNoteState: classifyBuyerNoteForList(order.hasBuyerNote, order.buyerNoteState),
       buyerNotePreview: buildBuyerNotePreview(order.buyerNoteState),
@@ -2275,7 +2420,8 @@ export class OrdersController {
    * action. No regime/provider vocabulary crosses here.
    */
   private toInvoiceProjection(record: InvoiceRecord): OrderInvoiceProjectionDto {
-    const confirmationDocumentAvailable = record.status === 'issued' && record.regulatoryStatus === 'accepted';
+    const confirmationDocumentAvailable =
+      record.status === 'issued' && record.regulatoryStatus === 'accepted';
     return {
       invoiceId: record.id,
       documentType: record.documentType,
@@ -2385,6 +2531,14 @@ export class OrdersController {
       externalOrderId: s.externalOrderId ?? null,
       externalOrderNumber: s.externalOrderNumber ?? null,
       error: s.error ?? null,
+      deliveryUpdate: s.deliveryUpdate
+        ? {
+            outcome: s.deliveryUpdate.outcome,
+            reason: s.deliveryUpdate.reason ?? null,
+            detail: s.deliveryUpdate.detail ?? null,
+            at: s.deliveryUpdate.at.toISOString(),
+          }
+        : null,
     };
   }
 
@@ -2400,10 +2554,16 @@ export class OrdersController {
   }
 }
 
-function toSourceChangeResult(result: SourceAmendmentReconcileResult): SourceChangeResultResponseDto {
+function toSourceChangeResult(
+  result: SourceAmendmentReconcileResult
+): SourceChangeResultResponseDto {
   return {
     outcome: result.outcome,
     cause: result.cause,
-    lines: result.lines.map((line) => ({ orderLineId: line.orderLineId, from: line.from, to: line.to })),
+    lines: result.lines.map((line) => ({
+      orderLineId: line.orderLineId,
+      from: line.from,
+      to: line.to,
+    })),
   };
 }

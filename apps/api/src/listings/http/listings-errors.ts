@@ -19,6 +19,7 @@ import {
   InvalidOverrideKeyException,
   type MasterCatalogConnectionNotConfiguredException,
   MasterStockNotSyncedException,
+  ShopPublishMasterPublisherConflictException,
 } from '@openlinker/core/listings';
 import { codedHttpError } from '../../common/errors/coded-http.exception';
 
@@ -61,6 +62,16 @@ export function categoryNotFound(categoryId: string, connectionId: string): Http
     HttpStatus.NOT_FOUND,
     'MARKETPLACE_CATEGORY_NOT_FOUND',
     `Category ${categoryId} not found on connection ${connectionId}`,
+    { categoryId, connectionId }
+  );
+}
+
+/** The marketplace failed to answer for a category's parameters (upstream error, not a missing category). */
+export function categoryParametersUnavailable(categoryId: string, connectionId: string): HttpException {
+  return codedHttpError(
+    HttpStatus.BAD_GATEWAY,
+    'MARKETPLACE_CATEGORY_PARAMETERS_UNAVAILABLE',
+    `Category ${categoryId} parameters could not be read on connection ${connectionId}`,
     { categoryId, connectionId }
   );
 }
@@ -118,6 +129,22 @@ export function bulkSubmissionRefusal(error: unknown): HttpException | null {
       'BULK_OFFER_CEILING_EXCEEDED',
       error.message,
       { expandedCount: error.expandedCount, ceiling: error.ceiling }
+    );
+  }
+  return null;
+}
+
+/**
+ * The refusal to publish to a legacy connection that is both a catalogue source
+ * and a publish target (#4123), or `null` when `error` is not that.
+ */
+export function shopPublishMasterPublisherConflict(error: unknown): HttpException | null {
+  if (error instanceof ShopPublishMasterPublisherConflictException) {
+    return codedHttpError(
+      HttpStatus.CONFLICT,
+      'SHOP_PUBLISH_MASTER_PUBLISHER_CONFLICT',
+      error.message,
+      { connectionId: error.connectionId }
     );
   }
   return null;

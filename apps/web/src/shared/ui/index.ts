@@ -37,6 +37,8 @@ export type { BareIconButtonProps, BareIconButtonSize } from './bare-icon-button
 export { Input } from './input';
 export { Textarea } from './textarea';
 export { Select } from './select';
+export { Switch } from './switch';
+export type { SwitchProps } from './switch';
 export { Combobox } from './combobox';
 export type { ComboboxOption, ComboboxValue } from './combobox';
 export { SegmentedControl } from './segmented-control';
@@ -124,8 +126,12 @@ export type {
 export { EntityLabel, shortenId } from './entity-label';
 export { ProductThumbnail } from './product-thumbnail';
 export { CopyableId } from './copyable-id';
+export { CopyCode } from './copy-code';
+export { CopyButton, type CopyButtonProps } from './copy-button';
 export { DensityToggle, useDensity } from './density-toggle';
 export type { Density } from './density-toggle';
+export { FontSizeToggle, useFontSize } from './font-size-toggle';
+export type { FontSize } from './font-size-toggle';
 
 // ── Bulk-selection (#739, #1109) ────────────────────────────────────
 export { BulkActionBar } from './bulk-action-bar';
@@ -161,15 +167,62 @@ export { MotionProvider } from './motion-provider';
 export { PeekButton } from './peek-button';
 export type { PeekButtonProps } from './peek-button';
 export { MotionPopover, useAnchoredPopover, anchoredPosition } from './motion-popover';
-export type { MotionPopoverProps, AnchoredPopover, PopoverPlacement } from './motion-popover';
+export type {
+  MotionPopoverProps,
+  AnchoredPopover,
+  PopoverPlacement,
+  PopoverAlign,
+} from './motion-popover';
+export { PopoverOnHover } from './popover-on-hover';
+export type { PopoverOnHoverProps, PopoverOnHoverTriggerProps } from './popover-on-hover';
+export { IconWithOnHoverPopoverTooltip } from './icon-with-popover-tooltip';
+export type {
+  IconWithOnHoverPopoverTooltipProps,
+  IconTooltipTone,
+} from './icon-with-popover-tooltip';
+export { WarningPopoverTooltip } from './warning-popover-tooltip';
+export type { WarningPopoverTooltipProps } from './warning-popover-tooltip';
+export { PopoverCard } from './popover-card';
+export type { PopoverCardProps, PopoverCardTone } from './popover-card';
+export { WarningIcon, InfoIcon, ChevronRightIcon, MoreIcon, LabelTagIcon, NoteIcon, PrinterIcon, TruckIcon, EditIcon } from './icons';
+export type { IconProps } from './icons';
 export { OptionList } from './option-list';
 export type { OptionListItem, OptionListProps } from './option-list';
 export { DescribedSelect } from './described-select';
 export type { DescribedSelectOption, DescribedSelectProps } from './described-select';
-export { SegmentedSwitch } from './segmented-switch';
+export { SegmentedSwitch, SegmentedSwitchSizeValues } from './segmented-switch';
 export type {
   SegmentedSwitchLabels,
   SegmentedSwitchOption,
   SegmentedSwitchProps,
+  SegmentedSwitchSize,
 } from './segmented-switch';
 export { SNAPPY_SPRING, THUMB_SPRING, ENTRANCE_GROUP, ENTRANCE_ITEM } from './motion-presets';
+
+export { SettingsPageTemplate } from './settings-page-template';
+export type { SettingsPageSection, SettingsPageTemplateProps } from './settings-page-template';
+export { SettingsIndexList, SettingsIndexRow } from './settings-index-row';
+export { SettingsFactsBar } from './settings-facts-bar';
+export type { SettingsFact } from './settings-facts-bar';
+export { SettingsGlyph } from './settings-glyph';
+export type { SettingsGlyphName } from './settings-glyph';
+export type { SettingsIndexRowProps, SettingsRowAction } from './settings-index-row';
+export { SettingsPageFrame } from './settings-page-frame';
+export type { SettingsPageFrameProps } from './settings-page-frame';
+
+// Status cards (#4322): the shell, rail, facts, callout, actions and provider
+// details the label card and the sales document card are built from.
+export { StatusCard, StatusCardBadge } from './status-card';
+export type { StatusCardBadgeProps, StatusCardProps, StatusCardTone } from './status-card';
+export { StageRail } from './stage-rail';
+export type { StageRailProps, StageRailStep } from './stage-rail';
+export { FactList } from './fact-list';
+export type { FactListProps, FactRow } from './fact-list';
+export { Callout } from './callout';
+export type { CalloutProps } from './callout';
+export { CardActions } from './card-actions';
+export type { CardAction, CardActionsProps, CardOverflowAction } from './card-actions';
+export { ProviderDetails } from './provider-details';
+export type { ProviderDetailsProps } from './provider-details';
+export { PlatformChip } from './platform-chip';
+export type { PlatformChipProps } from './platform-chip';

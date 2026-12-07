@@ -201,6 +201,23 @@
     "railLabel": "Kanał docelowy publikacji",
     "title": "Gdzie opublikować?"
   },
+  "packingSteps": {
+    "add": "Dodaj krok",
+    "down": "Przenieś niżej",
+    "empty": "Ten produkt nie ma kroków pakowania.",
+    "hint": "Co pakowacz ma zrobić przed zamknięciem kartonu. Stanowisko pakowania pokazuje kroki pod produktem i nie przyjmie skanu, dopóki wszystkie nie będą odhaczone. Najwyżej 9 kroków.",
+    "loadFailed": "Nie udało się wczytać kroków pakowania.",
+    "remove": "Usuń krok",
+    "save": "Zapisz kroki",
+    "saveFailed": "Nie udało się zapisać kroków. Nic się nie zmieniło.",
+    "saved": "Zapisano.",
+    "saving": "Zapisywanie…",
+    "step": "Krok",
+    "title": "Kroki pakowania",
+    "up": "Przenieś wyżej",
+    "variantPick": "Wariant",
+    "variantTitle": "Kroki pakowania tego wariantu"
+  },
   "productDetailPage": {
     "attributes": "Atrybuty",
     "backToProducts": "Produkty",
@@ -288,12 +305,17 @@
       "variantCol": "Wariant",
       "vat": "Stawka VAT"
     },
+    "packingTab": {
+      "offBody": "Włącz pakowanie w OpenLinker OMS (Połączenia), żeby z nich korzystać.",
+      "offTitle": "Kroki pakowania działają na stanowisku pakowania"
+    },
     "retry": "Ponów",
     "source": "Źródło",
     "tabs": {
       "content": "Treść",
       "label": "Widoki produktu",
-      "overview": "Przegląd"
+      "overview": "Przegląd",
+      "packing": "Pakowanie"
     },
     "variants": {
       "empty": "Nie znaleziono wariantów tego produktu.",
@@ -383,6 +405,8 @@
   "productsListPage": {
     "availabilityUnknownLink": "Kto o czym decyduje",
     "bulk": {
+      "bundleDisabledMixed": "Zestaw można złożyć tylko z produktów z jednym wariantem, które same nie są zestawami.",
+      "bundleDisabledTooMany": "Zestaw może mieć maks. {max} składników (zaznaczono {n}).",
       "clear": "Wyczyść",
       "hint": "Maks. {max} na partię · dostępne jeszcze {remaining}",
       "hintAtCap": "Maks. {max} na partię",
@@ -404,7 +428,7 @@
       "unselectAll": "Odznacz wszystkie widoczne produkty"
     },
     "costPrices": "Ceny zakupu",
-    "description": "Centrum katalogu - wyszukiwanie, kondycja stanów i pokrycie ofertami w każdym kanale. Zaznacz do {max} produktów, aby zbiorczo utworzyć oferty.",
+    "description": "Wyszukuj produkty, sprawdzaj stany i oferty w każdym kanale. Zaznacz do {max} produktów, aby utworzyć dla nich oferty naraz.",
     "empty": {
       "filtered": "Żaden produkt nie pasuje do bieżących filtrów.",
       "manageConnections": "Zarządzaj połączeniami",
@@ -554,6 +578,8 @@
     "row": {
       "capReached": "Osiągnięto maksimum {max} produktów na partię",
       "capTooltip": "Maks. {max} na partię",
+      "packingStepsMark": "Kroki pakowania",
+      "packingStepsTitle": "Ten produkt ma kroki pakowania, które stanowisko pokazuje pakowaczowi",
       "publish": "+ Opublikuj",
       "select": "Zaznacz {name}",
       "sku": "SKU: <value>{sku}</value>",
@@ -566,6 +592,15 @@
         "other": "{n} wariantu"
       }
     },
+    "savedViews": {
+      "money": "Cena, aktualizacja, utworzenie",
+      "moneyUpdated": "Ostatnia aktualizacja",
+      "productFields": "Nazwa, SKU",
+      "sourceFields": "Połączenie, status",
+      "views": {
+        "noTaxRate": "Bez stawki VAT"
+      }
+    },
     "sortOptions": {
       "createdAt": "Utworzono",
       "name": "Nazwa",
@@ -575,6 +610,13 @@
       "updatedAt": "Zmieniono"
     },
     "stock": {
+      "bundleNone": "brak",
+      "bundleSets": {
+        "few": "{n} zestawy",
+        "many": "{n} zestawów",
+        "one": "{n} zestaw",
+        "other": "{n} zestawu"
+      },
       "master": "główny {n}",
       "notKnown": "Nieznany",
       "notKnownTitle": "OpenLinker nie zna tej wartości. To nie jest zero.",

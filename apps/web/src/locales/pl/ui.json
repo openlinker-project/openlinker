@@ -153,7 +153,9 @@
   },
   "density": {
     "compact": "Widok zwarty",
+    "compactShort": "Zwarty",
     "cozy": "Widok wygodny",
+    "cozyShort": "Wygodny",
     "group": "Gęstość wierszy"
   },
   "desktopOnly": {
@@ -204,6 +206,13 @@
     "uploading": "Przesyłanie…",
     "wrongType": "Typ pliku „{type}” nie jest akceptowany. Dozwolone: {accept}."
   },
+  "fontSize": {
+    "default": "Domyślny",
+    "extraLarge": "Największy",
+    "group": "Rozmiar tekstu",
+    "large": "Duży",
+    "small": "Mały"
+  },
   "formErrorSummary": {
     "title": "Popraw zaznaczone pola."
   },
@@ -215,6 +224,12 @@
     "footClose": "zamyka.",
     "footOpen": "na tej stronie, aby otworzyć przewodnik,",
     "footPress": "Naciśnij"
+  },
+  "helpLink": {
+    "connectionRateLimit": "Pomoc: limit zapytań połączenia",
+    "connectionStockAndPricing": "Pomoc: stan i cena w kanale",
+    "salesDocumentsRouting": "Pomoc: jak działa wybór dokumentu sprzedaży",
+    "whoDecides": "Pomoc: kto o czym decyduje przy realizacji"
   },
   "inlineDisclosure": {
     "change": "Zmień"
@@ -293,6 +308,18 @@
   },
   "richTextView": {
     "empty": "Brak opisu"
+  },
+  "settingsIndex": {
+    "loading": "Wczytywanie…",
+    "lockedHint": "Tylko administratorzy mogą to otworzyć. Poproś administratora, jeśli potrzebujesz zmiany.",
+    "lockedLabel": "Tylko administratorzy",
+    "unavailable": "Niedostępne"
+  },
+  "settingsTemplate": {
+    "newBadge": "Nowe",
+    "onThisPage": "Na tej stronie",
+    "readOnly": "Masz dostęp tylko do odczytu. Zmiany zapisuje administrator.",
+    "sections": "Sekcje strony"
   },
   "setupStepper": {
     "label": "Postęp konfiguracji",

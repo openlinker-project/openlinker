@@ -21,9 +21,8 @@ describe('describeAutomationWriteError', () => {
     );
 
     expect(refusal.isDuplicate).toBe(true);
-    // Actionable, not a restatement: it names what goes wrong (both would run)
-    // and what to change.
-    expect(refusal.message).toBe(AUTOMATION_COMPOSER_COPY.duplicateRule);
+    // Actionable: it says what to change.
+    expect(refusal.message).toBe(AUTOMATION_COMPOSER_COPY.duplicateUnnamed);
   });
 
   it('should point an invalid-action refusal at the action row it names', () => {

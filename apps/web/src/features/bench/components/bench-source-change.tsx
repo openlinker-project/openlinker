@@ -12,9 +12,9 @@
  */
 import type { ReactElement } from 'react';
 
-import { Button } from '../../../shared/ui/button';
 import type { BenchParcelLine, BenchParcelSourceChange } from '../api/bench-parcel.types';
-import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
+import { useMessages, usePlural } from '../../../shared/i18n';
+import { BenchPhoto } from './bench-photo';
 
 export interface BenchSourceChangeProps {
   readonly sourceChange: BenchParcelSourceChange;
@@ -42,47 +42,51 @@ export function BenchSourceChange({
   if (entries.length === 0) return null;
 
   return (
-    <div className="bench-source-change__stack">
-      {entries.map(({ entry, line }) => (
-        <section
-          key={entry.workLineId}
-          className="bench-source-change"
-          role="alert"
-          data-testid="bench-source-change"
-        >
-          <div className="bench-source-change__count">
-            <span className="bench-source-change__count-label">{copy.countLabel}</span>
-            <span className="bench-source-change__count-value">{entry.units}</span>
-          </div>
-          <div className="bench-source-change__body">
-            <h3 className="bench-source-change__title">{line?.name ?? copy.unnamedItem}</h3>
-            {line?.sku || line?.ean ? (
-              <p className="bench-source-change__ids mono-text">
-                {line.sku ? <span>{interpolate(copy.sku, { sku: line.sku })}</span> : null}
-                {line.ean ? <span>{interpolate(copy.ean, { ean: line.ean })}</span> : null}
-              </p>
-            ) : null}
-            <p className="bench-source-change__text">{line?.binCode
-                ? plural(entry.units, copy.takeOutBin, { bin: line.binCode })
-                : plural(entry.units, copy.takeOutShelf)}</p>
-          </div>
-          <footer className="bench-source-change__foot">
-            {onTakenOut === undefined ? null : (
-              <Button
-                tone="primary"
-                className="bench-source-change__action"
-                disabled={pending}
-                onClick={() => {
-                  onTakenOut(entry.workLineId);
-                }}
-              >
-                {copy.takenOutAction}
-              </Button>
-            )}
-            <span className="bench-source-change__note">{copy.takeOutNote}</span>
-          </footer>
-        </section>
-      ))}
-    </div>
+    <>
+      {entries.map(({ entry, line }) => {
+        const name = line?.name ?? copy.unnamedItem;
+        return (
+          <section
+            key={entry.workLineId}
+            className="bench-stage bench-block bench-block--take"
+            role="alertdialog"
+            aria-labelledby={`bench-take-${entry.workLineId}`}
+            data-testid="bench-source-change"
+          >
+            <p className="bench-eyebrow">{copy.eyebrow}</p>
+            <div className="bench-now">
+              <span className="bench-take">
+                <BenchPhoto imageUrl={line?.imageUrl ?? null} name={name} size={200} />
+                <span className="bench-take__minus">{`\u2212${String(entry.units)}`}</span>
+              </span>
+              <div className="bench-now__info">
+                <h2 id={`bench-take-${entry.workLineId}`} className="bench-now__name">
+                  {copy.takeOutHeading}
+                  {name}
+                </h2>
+                <p className="bench-now__lead">
+                  {line?.binCode
+                    ? plural(entry.units, copy.takeOutBin, { bin: line.binCode })
+                    : plural(entry.units, copy.takeOutShelf)}
+                </p>
+                {onTakenOut === undefined ? null : (
+                  <button
+                    type="button"
+                    className="bench-btn bench-btn--primary bench-btn--lg"
+                    disabled={pending}
+                    onClick={() => {
+                      onTakenOut(entry.workLineId);
+                    }}
+                  >
+                    {copy.takenOutAction}
+                  </button>
+                )}
+                <p className="bench-fine">{copy.takeOutNote}</p>
+              </div>
+            </div>
+          </section>
+        );
+      })}
+    </>
   );
 }

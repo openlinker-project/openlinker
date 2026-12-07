@@ -31,6 +31,7 @@ import { Alert } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { ErrorState, LoadingState } from '../../shared/ui/feedback-state';
 import { PageLayout } from '../../shared/ui/page-layout';
+import { SettingsPageFrame } from '../../shared/ui/settings-page-frame';
 import { RangeNumberInput } from '../../shared/ui/range-number-input';
 import { Select } from '../../shared/ui/select';
 import { useToast } from '../../shared/ui/toast-provider';
@@ -146,6 +147,7 @@ export function OperationalSettingsPage(): ReactElement {
   const { isReady, session } = useSession();
   const isAdmin = isReady && session.status === 'authenticated' && session.user?.role === 'admin';
   const copy = useMessages('settings').operationalSettingsPage;
+  const tpl = useMessages('settings').template.syncPacing;
   const plural = usePlural();
   const format = useFormat();
 
@@ -361,12 +363,21 @@ export function OperationalSettingsPage(): ReactElement {
         : copy.saveStatus.ready;
 
   return (
-    <PageLayout
+    <SettingsPageFrame
+      wide
       eyebrow={copy.eyebrow}
       title={copy.title}
+      short={tpl.short}
       description={copy.description}
-      summary={
-        <nav className="pacing-nav" aria-label={copy.sectionsNavLabel}>
+      sections={[
+        {
+          id: 'pacing',
+          label: tpl.short,
+          title: tpl.title,
+          hint: tpl.hint,
+          children: (
+            <>
+            <nav className="pacing-nav" aria-label={copy.sectionsNavLabel}>
           {SECTION_LINKS.map((link) => (
             <a
               key={link.id}
@@ -382,8 +393,6 @@ export function OperationalSettingsPage(): ReactElement {
             </a>
           ))}
         </nav>
-      }
-    >
       {query.isPending ? (
         <LoadingState title={copy.loading.title} message={copy.loading.message} />
       ) : query.error ? (
@@ -550,11 +559,15 @@ export function OperationalSettingsPage(): ReactElement {
                 />
               </div>
 
-              {/* The API's own sentence. A cap restated here would have to be
-                  kept in step with every adapter, and would be wrong first. */}
+              {/* The API reports THAT an adapter caps the page size; the words
+                  are ours, so they follow the operator's language. The "100"
+                  in the copy restates the WooCommerce adapter's cap (also in
+                  the API's own note, operational-settings-response.dto.ts);
+                  a second capping adapter needs a code plus params from the
+                  API instead of this fixed sentence. */}
               {view.adapterClampNote !== undefined &&
               view.adapterClampNote.trim().length > 0 ? (
-                <p className="pacing-card__note">{view.adapterClampNote}</p>
+                <p className="pacing-card__note">{copy.catalogue.pageSize.adapterClampNote}</p>
               ) : null}
             </section>
 
@@ -727,6 +740,7 @@ export function OperationalSettingsPage(): ReactElement {
             <InventoryMovementRetentionSection view={view} retention={historyRetention} />
 
             <StockStalenessSection view={view} />
+
           </div>
 
           <SyncPacingRail
@@ -834,6 +848,10 @@ export function OperationalSettingsPage(): ReactElement {
           />
         </div>
       ) : null}
-    </PageLayout>
+            </>
+          ),
+        },
+      ]}
+    />
   );
 }

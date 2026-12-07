@@ -13,11 +13,13 @@
  * @see {@link ProductOrmEntity} for the database entity
  * @see {@link ProductRepositoryPort} for the port interface
  */
+import type { PackingStep } from '../../../domain/types/packing-step.types';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { SelectQueryBuilder } from 'typeorm';
 import { In, Repository } from 'typeorm';
 import { CORE_ENTITY_TYPE } from '@openlinker/core/identifier-mapping';
+import { foldSqlExpr, toSearchTerms } from './product-search';
 import { ProductOrmEntity } from '../entities/product.orm-entity';
 import type { ProductRepositoryPort } from '../../../domain/ports/product-repository.port';
 import type { Product } from '../../../domain/entities/product.entity';
@@ -92,6 +94,34 @@ export class ProductRepository implements ProductRepositoryPort {
     private readonly repository: Repository<ProductOrmEntity>
   ) {}
 
+  async setPackingSteps(productId: string, steps: readonly PackingStep[]): Promise<boolean> {
+    const result = await this.repository.update(
+      { id: productId },
+      { packingSteps: steps.map((step) => ({ text: step.text })) }
+    );
+    return (result.affected ?? 0) > 0;
+  }
+
+  async findIdsWithPackingSteps(productIds: readonly string[]): Promise<Set<string>> {
+    if (productIds.length === 0) return new Set();
+    const rows = await this.repository
+      .createQueryBuilder('product')
+      .select('product.id', 'id')
+      .where('product.id IN (:...ids)', { ids: [...productIds] })
+      .andWhere(
+        `(jsonb_array_length(product."packingSteps") > 0 OR EXISTS (
+           SELECT 1 FROM product_variants variant
+           WHERE variant."productId" = product.id AND jsonb_array_length(variant."packingSteps") > 0))`
+      )
+      .getRawMany<{ id: string }>();
+    return new Set(rows.map((row) => row.id));
+  }
+
+  async getPackingSteps(productId: string): Promise<PackingStep[] | null> {
+    const row = await this.repository.findOne({ where: { id: productId }, select: ['id', 'packingSteps'] });
+    return row === null ? null : (row.packingSteps ?? []).map((step) => ({ text: step.text }));
+  }
+
   async findById(id: string): Promise<Product | null> {
     const entity = await this.repository.findOne({
       where: { id },
@@ -130,9 +160,17 @@ export class ProductRepository implements ProductRepositoryPort {
     const qb = this.repository.createQueryBuilder('product');
 
     if (filters.search) {
-      const escapedSearch = filters.search.replace(/[%_]/g, '\\$&');
-      qb.andWhere('(product.name ILIKE :search OR product.sku ILIKE :search)', {
-        search: `%${escapedSearch}%`,
+      // Every term must match the product name/sku or ANY variant sku/ean/gtin
+      // (EXISTS, so no join fan-out and the count stays row-per-product).
+      // Diacritics and case are folded on both sides (see product-search.ts).
+      toSearchTerms(filters.search).forEach((term, i) => {
+        const p = `search${i}`;
+        qb.andWhere(
+          `(${foldSqlExpr('product.name')} ILIKE :${p} OR ${foldSqlExpr('product.sku')} ILIKE :${p}` +
+            ` OR EXISTS (SELECT 1 FROM product_variants psv WHERE psv."productId" = product.id AND (` +
+            `${foldSqlExpr('psv.sku')} ILIKE :${p} OR psv.ean ILIKE :${p} OR psv.gtin ILIKE :${p})))`,
+          { [p]: `%${term}%` }
+        );
       });
     }
 

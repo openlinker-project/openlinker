@@ -31,6 +31,9 @@ export { useOrdersQuery } from './hooks/use-orders-query';
 // task's own order (`task.orderId`) through this SAME hook rather than a
 // second one, so there is exactly one read of "one order by id" in the app.
 export { useOrderQuery } from './hooks/use-order-query';
+export { ShippingNoticeList } from './components/shipping-notice-list';
+export { buildShippingNoticeRows } from './lib/shipping-notice-rows';
+export type { ShippingNoticeRow } from './lib/shipping-notice-rows';
 // #2254 — the invoice panel needs the parsed lines to decide WHICH remedy a
 // missing rate calls for; the reason alone cannot say.
 export { parseOrderSnapshot } from './api/order-snapshot.schema';
@@ -94,6 +97,8 @@ export { ConnectionDot } from './components/connection-dot';
 export { OrderBuyerTaxIdValue } from './components/order-buyer-tax-id-value';
 export { OrderIdentityCell, formatOrderRef } from './components/order-identity-cell';
 export type { OrderIdentityCellProps } from './components/order-identity-cell';
+export { OrderNumber, formatOrderNumber } from './components/order-number';
+export type { OrderNumberProps } from './components/order-number';
 
 // #3096 — the fulfilment task detail is built from the order page's own
 // modules rather than new variations of them: the product identity a line
@@ -113,6 +118,7 @@ export { OrderTotalsPanel } from './components/order-totals-panel';
 // stay domain-agnostic (frontend-architecture.md § Dependency Rules).
 export { RefundConfirmationForm } from './components/refund-confirmation-form';
 export type { RefundConfirmationSubmission } from './components/refund-confirmation-form';
+export { useRefundSendTarget, type RefundSendTarget } from './lib/refund-send-target';
 export { REFUND_REASON_VALUES, describeRefundReason, isRefundReason } from './lib/refund-reason';
 export type { RefundReason } from './lib/refund-reason';
 

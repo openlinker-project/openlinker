@@ -18,6 +18,7 @@ export {
   SyncJobQueuePort,
   EnqueueJobRequest,
   EnqueueJobOptions,
+  EnqueueJobOutcome,
 } from './application/ports/sync-job-queue.port';
 export { SyncLockPort, SyncLockToken } from './application/ports/sync-lock.port';
 export { shipmentDispatchLockKey } from './application/services/order-scoped-lock-keys';
@@ -70,6 +71,13 @@ export {
 export type {
   ConnectionBacklogStatus,
   ConnectionBacklogStats,
+  ActiveOrderImport,
+  OrderImportStats,
+  OrderStartStatus,
+  OrderImportFailureCode,
+  OrderImportFailureReason,
+  OrderImportFailureCodeValues,
+  OrderImportStatus,
   ConnectionSyncStatus,
 } from './domain/types/connection-sync-status.types';
 export {
@@ -88,9 +96,20 @@ export {
 } from './domain/domain-services/connection-backlog.domain-service';
 export type { IConnectionSyncStatusService } from './application/services/connection-sync-status.service.interface';
 export type { SyncJobLane } from './domain/types/sync-job-lane.types';
-export { SyncJobLaneValues, resolveJobScope } from './domain/types/sync-job-lane.types';
+export {
+  SyncJobLaneValues,
+  resolveJobScope,
+  isHookScope,
+  hookScopeClass,
+  HOOK_INVENTORY_SCOPE_SUFFIX,
+  HOOK_SYNC_SCOPE_SUFFIX_BY_JOB_TYPE,
+  HOOK_SCOPE_SUFFIX,
+  HOOK_SYNC_JOB_TYPES,
+} from './domain/types/sync-job-lane.types';
 export {
   MarketplaceOrdersPollPayloadV1,
+  MarketplaceNotificationsDrainPayloadV1,
+  MarketplaceOrdersImportPayloadV1,
   MarketplaceOrderSyncPayloadV1,
   MarketplaceOrderFxStampPayloadV1,
   MarketplaceOrderFxStampSweepPayloadV1,
@@ -162,6 +181,7 @@ export type {
   SalesDocumentBatchTickPayloadV1,
 } from './domain/types/sales-document-batch-job-payloads.types';
 export type { FulfillmentWorkRelaySweepPayloadV1 } from './domain/types/fulfillment-job-payloads.types';
+export type { FulfillmentWorkStatusPollPayloadV1 } from './domain/types/fulfillment-job-payloads.types';
 export type { FulfillmentWorkRerouteSweepPayloadV1 } from './domain/types/fulfillment-job-payloads.types';
 export type { FulfillmentRoutingReapSweepPayloadV1 } from './domain/types/fulfillment-job-payloads.types';
 export type { InventorySaleDecrementReconcileSweepPayloadV1 } from './domain/types/fulfillment-job-payloads.types';
@@ -187,6 +207,7 @@ export { ContendedWriteError } from './domain/exceptions/contended-write.error';
 
 // Infrastructure exports (for testing/mocking)
 export { RedisStreamsJobEnqueueService } from './infrastructure/adapters/redis-streams-job-enqueue.service';
+export type { IRetryClassifierRegistry } from './infrastructure/adapters/retry-classifier-registry.service.interface';
 export { RetryClassifierRegistryService } from './infrastructure/adapters/retry-classifier-registry.service';
 export { AuthFailureClassifierRegistryService } from './infrastructure/adapters/auth-failure-classifier-registry.service';
 export { SchedulerTaskRegistryService } from './infrastructure/adapters/scheduler-task-registry.service';
@@ -205,6 +226,34 @@ export {
   masterSweepRemainingCountCursorKey,
   masterSweepLockKey,
 } from './domain/types/master-sweep-cursor.types';
+
+// Order feed seed marker key (#4228)
+export {
+  ORDER_FEED_SEEDED_AT_SUFFIX,
+  orderFeedSeededAtCursorKey,
+} from './domain/types/order-feed-seed-cursor.types';
+
+// Order sync start intent (#4228)
+export type {
+  OrderSyncStart,
+  OrderSyncStartMode,
+  OrderSyncStartOrder,
+  OrderSyncStartedRecord,
+} from './domain/types/order-sync-start.types';
+export {
+  DEFAULT_ORDER_SYNC_START_MODES,
+  ORDER_SYNC_START_CURSOR_KEY,
+  ORDER_SYNC_STARTED_CURSOR_KEY,
+  parseOrderSyncStarted,
+  serializeOrderSyncStarted,
+  ORDER_SYNC_START_MAX_AGE_YEARS,
+  OrderSyncStartModeValues,
+  OrderSyncStartOrderValues,
+  describeInvalidOrderSyncStartDate,
+  parseOrderSyncStart,
+  resolveOrderSyncStartModes,
+  serializeOrderSyncStart,
+} from './domain/types/order-sync-start.types';
 
 // Cursor overview + guarded rewind (#4023)
 export type {
@@ -247,6 +296,12 @@ export type { ISyncCursorsService } from './application/services/sync-cursors.se
 export { InboundRoutingPolicyService } from './application/services/inbound-routing-policy.service';
 export { buildInboundJobIdempotencyKey } from './application/services/inbound-job-idempotency-key';
 export type { IInboundRoutingPolicyService } from './application/interfaces/inbound-routing-policy.service.interface';
+export { InboundQueueDrainService } from './application/services/inbound-queue-drain.service';
+export type { IInboundQueueDrainService } from './application/interfaces/inbound-queue-drain.service.interface';
+export type {
+  InboundQueueDrainInput,
+  InboundQueueDrainResult,
+} from './application/types/inbound-queue-drain.types';
 export type {
   RoutingOutcome,
   InboundRouteResolution,
@@ -260,3 +315,8 @@ export * from './sync.tokens';
 // sub-path (#594). Plugins must not import them from here.
 // `ConnectionCursorOrmEntity` has no external consumer and is intentionally not
 // promoted to the sub-barrel — add it if/when a test fixture needs it.
+
+export {
+  generateOrdersImportNonce,
+  buildOrdersImportRequest,
+} from './domain/types/orders-import-run.types';

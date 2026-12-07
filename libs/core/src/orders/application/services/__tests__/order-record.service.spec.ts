@@ -53,6 +53,7 @@ describe('OrderRecordService', () => {
   beforeEach(async () => {
     process.env.OL_PII_HASH_SALT = 'test-salt-for-hashing';
     repository = {
+      isBuyerDataRedacted: jest.fn().mockResolvedValue(false),
       findById: jest.fn(),
       findByIds: jest.fn(),
       findEarliestOrderDateByConnection: jest.fn(),
@@ -76,6 +77,7 @@ describe('OrderRecordService', () => {
       clearFxStampForRestatement: jest.fn(),
       countRemainingCurrencyMismatch: jest.fn(),
       markBuyerNoteRead: jest.fn(),
+      setGiftOrder: jest.fn(),
       countEarlierOrdersForCustomer: jest.fn().mockResolvedValue(0),
     } as unknown as jest.Mocked<OrderRecordRepositoryPort>;
 
@@ -280,6 +282,21 @@ describe('OrderRecordService', () => {
       expect(callArg.orderSnapshot.shippingAddress).toEqual(order.shippingAddress);
       expect(callArg.orderSnapshot.billingAddress).toEqual(order.billingAddress);
       expect(callArg.recordStatus).toBe('ready');
+    });
+
+    it('should keep a re-imported order redacted once its buyer data was removed (#4178)', async () => {
+      const order = createMockOrder();
+      repository.isBuyerDataRedacted.mockResolvedValueOnce(true);
+      repository.upsertWithLineItems.mockResolvedValue({} as OrderRecord);
+
+      await service.persistOrder(order, 'source-connection-123', 'event-456');
+
+      expect(repository.isBuyerDataRedacted).toHaveBeenCalledWith(order.id);
+      const [callArg] = repository.upsertWithLineItems.mock.calls[0];
+      expect(callArg.orderSnapshot.shippingAddress).toEqual(
+        expect.objectContaining({ address1: '[REDACTED]', city: '[REDACTED]' }),
+      );
+      expect(callArg.orderSnapshot).not.toHaveProperty('customerEmail');
     });
 
     it('should keep cost out of the order snapshot and forward the candidates to the line derivation (#3588)', async () => {
@@ -1144,11 +1161,26 @@ describe('OrderRecordService', () => {
       order.status = 'cancelled';
       const refetched = { cancelledAt: new Date() } as unknown as OrderRecord;
       repository.upsertWithLineItems.mockResolvedValue({ cancelledAt: null } as unknown as OrderRecord);
+      repository.markCancelled.mockResolvedValue(true);
       repository.findById.mockResolvedValue(refetched);
 
       const result = await service.persistOrder(order, 'source-connection-123', 'event-456');
 
       expect(result).toBe(refetched);
+    });
+
+    it('re-reads the record when markCancelled reports no transition (already stamped), because upsert never carries cancelledAt', async () => {
+      const order = createMockOrder();
+      order.status = 'cancelled';
+      const saved = { cancelledAt: null } as unknown as OrderRecord;
+      const stamped = { cancelledAt: new Date('2026-08-01T00:00:00Z') } as unknown as OrderRecord;
+      repository.upsertWithLineItems.mockResolvedValue(saved);
+      repository.markCancelled.mockResolvedValue(false);
+      repository.findById.mockResolvedValue(stamped);
+
+      const result = await service.persistOrder(order, 'source-connection-123', 'event-456');
+
+      expect(result).toBe(stamped);
     });
 
     it('does not call markCancelled or re-fetch for a non-cancelled order', async () => {
@@ -2281,6 +2313,27 @@ describe('OrderRecordService', () => {
         pagination
       );
       expect(result).toEqual({ items: [], total: 0 });
+    });
+  });
+
+  describe('setGiftOrder (#4368)', () => {
+    it('should set the flag and return the re-read record', async () => {
+      const record = { internalOrderId: 'order-1', isGiftOrder: true } as OrderRecord;
+      repository.setGiftOrder.mockResolvedValue(true);
+      repository.findById.mockResolvedValue(record);
+
+      const result = await service.setGiftOrder('order-1', true);
+
+      expect(repository.setGiftOrder).toHaveBeenCalledWith('order-1', true);
+      expect(result).toBe(record);
+    });
+
+    it('should throw when the order does not exist', async () => {
+      repository.setGiftOrder.mockResolvedValue(false);
+
+      await expect(service.setGiftOrder('missing', true)).rejects.toThrow(
+        OrderRecordNotFoundException
+      );
     });
   });
 

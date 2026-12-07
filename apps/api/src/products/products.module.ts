@@ -18,6 +18,7 @@ import { ProductCostReadsService } from './application/services/product-cost-rea
 import { PRODUCT_COST_READS_SERVICE_TOKEN } from './application/services/product-cost-reads.service.interface';
 import { ProductImageProxyService } from './application/services/product-image-proxy.service';
 import { ProductCostController } from './http/product-cost.controller';
+import { PackingStepsController } from './http/packing-steps.controller';
 import { ProductsController, VariantsController } from './http/products.controller';
 import { BundleProductCreationController } from './http/bundle-product-creation.controller';
 import { BundleDefinitionsController } from './http/bundle-definitions.controller';
@@ -43,6 +44,7 @@ import { BundleDefinitionsController } from './http/bundle-definitions.controlle
   // `:productId/variant-costs` routes must win over `variants/:variantId` / `:id`.
   controllers: [
     ProductCostController,
+    PackingStepsController,
     ProductsController,
     VariantsController,
     BundleDefinitionsController,

@@ -13,12 +13,14 @@
  *
  * @module apps/web/src/features/listings/components/bulk
  */
+import { displayConnectionName } from '../../../../shared/lib/display-connection-name';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { interpolate, renderRich, useFormat, useMessages, usePlural } from '../../../../shared/i18n';
 import { Alert, Button, ConfirmDialog, PageLayout, SetupStepper } from '../../../../shared/ui';
 import { GuideButton } from '../../../../shared/ui/guide-drawer';
 import { BundleGuide } from '../../../bundles/components/bundle-guide';
+import { useBundleProbeQuery } from '../../../bundles/hooks/use-bundle-queries';
 import { useToast } from '../../../../shared/ui/toast-provider';
 import {
   usePlatforms,
@@ -44,6 +46,7 @@ import type {
 import { usePublishedVariantsQuery } from '../../hooks/use-published-variants-query';
 import { publishDestinationKind } from '../../lib/publish-destinations';
 import { DuplicateGuardModal } from '../duplicate-guard-modal';
+import type { RecoveryPrefillEntry } from '../../lib/batch-recovery';
 import type {
   BulkOfferCreateRequest,
   BulkPerProductOverride,
@@ -64,6 +67,7 @@ import {
 } from './bulk-shop-review-step';
 import { ShopPublishTracker } from '../shop-publish-tracker';
 import { BulkConfirmModal } from './bulk-confirm-modal';
+import { bundleKindOf } from './bundle-kind';
 import { BulkWizardLeaveGuard } from './bulk-wizard-leave-guard';
 import { gatingBlockers, resolveBlockerChips, type ChipDescriptor } from './bulk-blockers';
 import { describeBulkSubmitOutcome } from './bulk-submit-summary';
@@ -73,6 +77,8 @@ import {
   effectivePricingPolicy,
   effectiveStockPolicy,
   effectiveVariantEan,
+  hasExplicitNoBarcode,
+  variantProductCardIdOf,
   productCategoryIdOf,
   submitCategoryIdOf,
   nonDerivedCategoryIdOf,
@@ -115,6 +121,12 @@ interface BulkWizardProps {
    * informational - nothing in the submit path consumes it.
    */
   resumedFromBatchId?: string;
+  /**
+   * The failed variants' saved requests, keyed by variant id (#4037). Seeds the
+   * resumed wizard with the title, category, parameters and EAN choices the
+   * operator had already entered, instead of the auto-resolved defaults.
+   */
+  recoveryPrefill?: ReadonlyMap<string, RecoveryPrefillEntry>;
 }
 
 const WIZARD_STEPS: { id: BulkWizardStep }[] = [
@@ -142,6 +154,7 @@ export function BulkWizard({
   preselectedConnectionId,
   preSelectedVariantIds,
   resumedFromBatchId,
+  recoveryPrefill,
 }: BulkWizardProps): ReactElement {
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -169,7 +182,7 @@ export function BulkWizard({
   const canGenerateDescription = write.canWrite;
   const [step, setStep] = useState<BulkWizardStep>('config');
   const [config, setConfig] = useState<BulkWizardConfig | null>(null);
-  const [rows, setRows] = useState<BulkWizardRow[]>(() => seedRows(products, preSelectedVariantIds));
+  const [rows, setRows] = useState<BulkWizardRow[]>(() => seedRows(products, preSelectedVariantIds, recoveryPrefill));
   const [confirmOpen, setConfirmOpen] = useState(false);
   // Whether the operator changed anything the wizard would lose on leaving
   // (#3851). Set by the three row-editing callbacks rather than diffed against
@@ -202,7 +215,7 @@ export function BulkWizard({
     if (!activeConnection) return;
     const previousTitle = document.title;
     document.title = interpolate(isShop ? copy.documentTitle.shop : copy.documentTitle.marketplace, {
-      connection: activeConnection.name,
+      connection: displayConnectionName(activeConnection.name),
     });
     return () => {
       document.title = previousTitle;
@@ -235,9 +248,9 @@ export function BulkWizard({
   useEffect(() => {
     setRows((prev) => {
       const byId = new Map(prev.map((r) => [r.productId, r]));
-      return dedupedProducts.map((p) => byId.get(p.id) ?? seedRow(p, preSelectedVariantIds));
+      return dedupedProducts.map((p) => byId.get(p.id) ?? seedRow(p, preSelectedVariantIds, recoveryPrefill));
     });
-  }, [productsSignature, dedupedProducts, preSelectedVariantIds]);
+  }, [productsSignature, dedupedProducts, preSelectedVariantIds, recoveryPrefill]);
 
   // Distinct submit categories of every INCLUDED variant (#810 / #1741 / #2243).
   // This used to be card-LESS rows only, because the schema was read for one
@@ -335,6 +348,16 @@ export function BulkWizard({
   const bundlePreview = useBundleOfferPreview(config?.connectionId, bundleItems);
   const bundleGuideCopy = useMessages('bundles');
   const hasBundles = bundlePreview.bundles.size > 0;
+  // Step 1 is before the composition check runs, so the header would call a set
+  // "1 product - 1 variant" and the operator cannot tell the handoff carried one.
+  // A lookup by variant id answers which of the chosen variants are bundles.
+  const includedVariantIds = useMemo(
+    () => rows.flatMap((row) => row.variants.filter((v) => v.included).map((v) => v.variantId)),
+    [rows],
+  );
+  const setProbe = useBundleProbeQuery(isShop ? [] : includedVariantIds);
+  const setCount = setProbe.data?.length ?? 0;
+
 
   const platformValidate = useMemo<
     ((input: OfferRowValidationInput) => string[]) | undefined
@@ -782,7 +805,10 @@ export function BulkWizard({
           description: describeBulkSubmitOutcome(selectedCount, result),
         });
         leaveGuardReleasedRef.current = true;
-        void navigate(`/listings/bulk-batches/${result.batchId}`);
+        // The skip counts live only in the toast otherwise; the progress page repeats them.
+        void navigate(`/listings/bulk-batches/${result.batchId}`, {
+          state: { skippedAlreadyListedCount: result.skippedAlreadyListedCount },
+        });
       } catch {
         // Surfaced via mutation.error in the modal.
       } finally {
@@ -881,8 +907,38 @@ export function BulkWizard({
     return n;
   }, [rows, alreadyListedSet, isShop, blockerChips]);
 
+  // The sets among them, so the confirmation can name what it skips rather than
+  // saying only "N already on the marketplace" (#3520).
+  const alreadyListedBundleCount = useMemo(() => {
+    if (alreadyListedSet.size === 0 || isShop) return 0;
+    let n = 0;
+    for (const row of rows) {
+      for (const variant of row.variants) {
+        if (
+          variant.included &&
+          alreadyListedSet.has(variant.variantId) &&
+          bundlePreview.bundles.has(variant.variantId)
+        ) {
+          n += 1;
+        }
+      }
+    }
+    return n;
+  }, [rows, alreadyListedSet, isShop, bundlePreview.bundles]);
+
+  // What the confirmation describes: only rows that will really be created.
+  // Excluded, blocked and already-listed rows are skipped at submit, so counting
+  // them made a one-offer batch read as "3 products, including 2 sets".
+  const willCreate = useMemo(
+    () =>
+      countWillCreate(rows, blockerChips, alreadyListedSet, bundlePreview.bundles, isShop),
+    [rows, blockerChips, alreadyListedSet, bundlePreview.bundles, isShop],
+  );
+
   const dupGuardKind = isShop ? 'shop' : 'marketplace';
-  const dupGuardDestinationName = activeConnection?.name ?? marketplaceName;
+  const dupGuardDestinationName = activeConnection
+    ? displayConnectionName(activeConnection.name)
+    : marketplaceName;
 
   // Marketplace publish gate: a duplicate opens the soft confirm first, which on
   // confirm hands off to the existing submit-confirm modal.
@@ -934,7 +990,7 @@ export function BulkWizard({
   const pageTitle =
     step !== 'config' && activeConnection !== null
       ? interpolate(isShop ? copy.title.shopTo : copy.title.marketplaceOn, {
-          connection: activeConnection.name,
+          connection: displayConnectionName(activeConnection.name),
         })
       : baseTitle;
   const productCount = plural(rows.length, copy.description.productCount);
@@ -950,10 +1006,19 @@ export function BulkWizard({
         ) : undefined
       }
       description={
-        interpolate(isShop ? copy.description.shop : copy.description.marketplace, {
-          products: productCount,
-          variants: variantCount,
-        })
+        setCount > 0 && setCount === counts.totalVariants
+          ? interpolate(copy.description.marketplaceSets, {
+              sets: plural(setCount, copy.description.setCount),
+            })
+          : interpolate(isShop ? copy.description.shop : copy.description.marketplace, {
+              products: productCount,
+              variants: variantCount,
+            }) +
+            (setCount > 0
+              ? ` ${interpolate(copy.description.includingSets, {
+                  sets: plural(setCount, copy.description.setCount),
+                })}`
+              : '')
       }
     >
       <div className="bulk-wizard">
@@ -1102,11 +1167,13 @@ export function BulkWizard({
             open={confirmOpen}
             onOpenChange={setConfirmOpen}
             offerCount={counts.includedReady - readyButAlreadyListedCount}
-            productCount={counts.productsWithIncluded}
+            productCount={willCreate.products}
             excludedCount={counts.excluded}
             blockedCount={counts.includedNeedsAttention}
             alreadyListedCount={readyButAlreadyListedCount}
+            alreadyListedBundleCount={alreadyListedBundleCount}
             mixedPublishWarning={counts.mixedPublish}
+            bundleSummary={{ sets: willCreate.sets, packs: willCreate.packs }}
             connectionName={resolveConnectionName(config.connectionId)}
             marketplaceName={marketplaceName}
             initialPublishImmediately={config.publishImmediately}
@@ -1126,7 +1193,7 @@ export function BulkWizard({
           description={
             activeConnection
               ? interpolate(copy.changeDestination.descriptionNamed, {
-                  connection: activeConnection.name,
+                  connection: displayConnectionName(activeConnection.name),
                 })
               : copy.changeDestination.description
           }
@@ -1274,7 +1341,9 @@ function toWireOverride(override: BulkPerProductOverride): BulkPerProductOverrid
     wire.publishImmediately = override.publishImmediately;
   }
   if (override.price !== undefined) wire.price = override.price;
-  if (override.overrides !== undefined) wire.overrides = override.overrides;
+  if (override.overrides !== undefined) {
+    wire.overrides = override.overrides;
+  }
   return wire;
 }
 
@@ -1296,6 +1365,7 @@ function buildVariantOverride(
     isSingleVariant &&
     variant.override.stock === undefined &&
     (stockPolicy.mode === 'use-master' || stockPolicy.mode === 'cap');
+  const noBarcode = hasExplicitNoBarcode(variant);
   return toWireOverride({
     ...variant.override,
     stock: stock.value ?? undefined,
@@ -1308,9 +1378,12 @@ function buildVariantOverride(
       // categoryId is grouping-determining + product-level; the BE strips it
       // from the per-variant map. Keep the resolved card so a self-linking
       // sibling still points at its own catalog product (#824).
-      productCardId:
-        variant.override.overrides?.productCardId ?? variant.resolvedProductCardId ?? undefined,
-      ...(effectiveVariantEan(variant) ? { ean: effectiveVariantEan(variant)! } : {}),
+      productCardId: variantProductCardIdOf(variant) ?? undefined,
+      ...(noBarcode
+        ? { ean: '' }
+        : effectiveVariantEan(variant)
+          ? { ean: effectiveVariantEan(variant)! }
+          : {}),
     },
   });
 }
@@ -1323,6 +1396,37 @@ interface BatchCounts {
   noVariants: number;
   productsWithIncluded: number;
   mixedPublish: boolean;
+}
+
+/**
+ * The products, sets and multipacks that a submit would actually create offers
+ * for: included, free of gating blockers and not already listed on the target.
+ */
+export function countWillCreate(
+  rows: readonly BulkWizardRow[],
+  chips: Record<string, ChipDescriptor>,
+  alreadyListed: ReadonlySet<string>,
+  bundles: ReadonlyMap<string, BundleOfferPreviewOk>,
+  isShop = false,
+): { products: number; sets: number; packs: number } {
+  let products = 0;
+  let sets = 0;
+  let packs = 0;
+  for (const row of rows) {
+    let any = false;
+    for (const v of row.variants) {
+      if (!v.included || gatingBlockers(v.blockers, chips).length > 0) continue;
+      if (!isShop && alreadyListed.has(v.variantId)) continue;
+      any = true;
+      const bundle = bundles.get(v.variantId);
+      if (bundle) {
+        if (bundleKindOf(bundle) === 'pack') packs += 1;
+        else sets += 1;
+      }
+    }
+    if (any) products += 1;
+  }
+  return { products, sets, packs };
 }
 
 function countBatch(rows: BulkWizardRow[], chips: Record<string, ChipDescriptor>): BatchCounts {
@@ -1419,8 +1523,11 @@ export function mergeResolveOutcomes(
 export function seedRows(
   products: Product[],
   preSelectedVariantIds?: ReadonlySet<string>,
+  recoveryPrefill?: ReadonlyMap<string, RecoveryPrefillEntry>,
 ): BulkWizardRow[] {
-  return dedupById(products).map((product) => seedRow(product, preSelectedVariantIds));
+  return dedupById(products).map((product) =>
+    seedRow(product, preSelectedVariantIds, recoveryPrefill),
+  );
 }
 
 function seedVariantRow(
@@ -1449,7 +1556,33 @@ function seedVariantRow(
   };
 }
 
-function seedRow(product: Product, preSelectedVariantIds?: ReadonlySet<string>): BulkWizardRow {
+/**
+ * The product-tier override a recovered product opens with. A simple product has
+ * no per-variant scope - its barcode, card and images live on the base - so it
+ * takes the whole saved request; a family takes only the shared fields.
+ */
+function recoveredBaseOverride(
+  base: RecoveryPrefillEntry,
+  isSimpleProduct: boolean,
+): BulkPerProductOverride {
+  const o = base.overrides;
+  if (isSimpleProduct) return { overrides: { ...o } };
+  return {
+    overrides: {
+      ...(o.title !== undefined ? { title: o.title } : {}),
+      ...(o.description !== undefined ? { description: o.description } : {}),
+      ...(o.categoryId ? { categoryId: o.categoryId } : {}),
+      ...(o.parameters ? { parameters: o.parameters } : {}),
+      ...(o.platformParams ? { platformParams: o.platformParams } : {}),
+    },
+  };
+}
+
+function seedRow(
+  product: Product,
+  preSelectedVariantIds?: ReadonlySet<string>,
+  recoveryPrefill?: ReadonlyMap<string, RecoveryPrefillEntry>,
+): BulkWizardRow {
   // A variant deleted at the master (#1599 `isStale`) is never listed - the
   // submit drops it too - so seeding it would count it, block the batch on it
   // and show it in the editor as a variant the operator cannot list.
@@ -1470,11 +1603,22 @@ function seedRow(product: Product, preSelectedVariantIds?: ReadonlySet<string>):
   // first INCLUDED variant so a variant-scoped product represents a checked one.
   const primaryVariant: ProductVariant | null =
     variants.find(isIncluded) ?? variants[0] ?? null;
+  const seededVariants = variants.map((v) => {
+    const seeded = seedVariantRow(v, product, isIncluded(v));
+    const prefill = recoveryPrefill?.get(v.id);
+    return prefill ? { ...seeded, override: { overrides: prefill.overrides } } : seeded;
+  });
+  // The product-tier override carries what the editor shows as the shared
+  // base (title, category, parameters); the first recovered variant speaks for
+  // the product, since a family shares one category (#4037).
+  const base = variants
+    .map((v) => recoveryPrefill?.get(v.id))
+    .find((entry): entry is RecoveryPrefillEntry => entry !== undefined);
   return {
     productId: product.id,
     product,
     primaryVariant,
-    variants: variants.map((v) => seedVariantRow(v, product, isIncluded(v))),
+    variants: seededVariants,
     blockers: primaryVariant ? [] : ['no-variant'],
     resolvedCategoryId: null,
     resolvedProductCardId: null,
@@ -1483,6 +1627,7 @@ function seedRow(product: Product, preSelectedVariantIds?: ReadonlySet<string>):
     masterStock: null,
     masterCurrency: null,
     categoryCandidates: [],
-    override: {},
+    override: base ? recoveredBaseOverride(base, variants.length === 1) : {},
+    ...(base ? { editFormValues: { parameters: base.formParameters } } : {}),
   };
 }

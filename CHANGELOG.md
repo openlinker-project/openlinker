@@ -12,6 +12,86 @@ From `0.2.0` onward this file is generated automatically by
 Commits. The `0.1.0` entry below is the hand-curated baseline of what shipped
 before automated releases began.
 
+## [0.22.0](https://github.com/openlinker-project/openlinker/compare/v0.21.0...v0.22.0) (2026-12-02)
+
+
+### Features
+
+* **packing:** packing rules page and the bench pack policy ([#4426](https://github.com/openlinker-project/openlinker/issues/4426)) ([d80925e](https://github.com/openlinker-project/openlinker/commit/d80925efd5872635c3862f8ea19460c13a8cf335))
+* **web,api:** order page shipping and documents tab with a per-connection shipping notice ([#4424](https://github.com/openlinker-project/openlinker/issues/4424)) ([0d3dfd3](https://github.com/openlinker-project/openlinker/commit/0d3dfd35c76cc49b256fa4fdd870c06a4afa011a))
+* **web,api:** pack bench and automations redesigned, with the visual update follow-ups ([#4425](https://github.com/openlinker-project/openlinker/issues/4425)) ([9d24630](https://github.com/openlinker-project/openlinker/commit/9d246309946f91152d4b64a9aabe4f4e88012575))
+* **web,api:** shared label and sales document cards for the bench and the order page ([#4423](https://github.com/openlinker-project/openlinker/issues/4423)) ([aeeaf86](https://github.com/openlinker-project/openlinker/commit/aeeaf86d665436e91e8ef2cf9aba9beca31a813f))
+* **web:** one shared CopyButton for copy-to-clipboard controls ([#4318](https://github.com/openlinker-project/openlinker/issues/4318)) ([d6ee111](https://github.com/openlinker-project/openlinker/commit/d6ee11134bdf53d322fe8941ad0cfbd4b9605784)), closes [#4317](https://github.com/openlinker-project/openlinker/issues/4317)
+* **web:** subtle brand glow and a floating shell in the signed-in app ([#4306](https://github.com/openlinker-project/openlinker/issues/4306)) ([863ce5f](https://github.com/openlinker-project/openlinker/commit/863ce5fedeeb612b058e586b17bd848437ad9cb7))
+
+
+### Bug Fixes
+
+* **release-center:** the bell panel and the tour ring follow the text-size zoom ([#4315](https://github.com/openlinker-project/openlinker/issues/4315)) ([c299806](https://github.com/openlinker-project/openlinker/commit/c29980671fc2bcf8d689e2dc1aadb6c7d9537c0f)), closes [#4309](https://github.com/openlinker-project/openlinker/issues/4309)
+* **web:** Polish translation - fix misleading copy and translate remaining strings ([#4308](https://github.com/openlinker-project/openlinker/issues/4308)) ([7bdc558](https://github.com/openlinker-project/openlinker/commit/7bdc5586dc7b784033a6953539157310df6849b6))
+* **web:** stop the order card from clipping the "See more" menu ([#4316](https://github.com/openlinker-project/openlinker/issues/4316)) ([9833b2a](https://github.com/openlinker-project/openlinker/commit/9833b2af0f8333ad4c37bdc80b84d7214c7ed212)), closes [#4314](https://github.com/openlinker-project/openlinker/issues/4314)
+
+## [0.21.0](https://github.com/openlinker-project/openlinker/compare/v0.20.0...v0.21.0) (2026-11-26)
+
+
+### Features
+
+* **bundles:** Subiekt GT sets and multipacks with a clearer creation flow ([#4267](https://github.com/openlinker-project/openlinker/issues/4267)) ([d7f4661](https://github.com/openlinker-project/openlinker/commit/d7f466117869a97e92462a354c561ae325eee74c))
+* **connections:** catalogue mode fieldset on the connection edit page ([#4285](https://github.com/openlinker-project/openlinker/issues/4285)) ([708d236](https://github.com/openlinker-project/openlinker/commit/708d236a387b1f0feb0f2a1277369d47dc9c28d2))
+* **integrations:** Amazon Selling Partner API integration ([#4176](https://github.com/openlinker-project/openlinker/issues/4176)) ([#4262](https://github.com/openlinker-project/openlinker/issues/4262)) ([28d81b4](https://github.com/openlinker-project/openlinker/commit/28d81b48aefdef4008b16d1fd386458d5b243cbe))
+* **orders:** catalogue-less mode for marketplace order sources ([#4283](https://github.com/openlinker-project/openlinker/issues/4283)) ([d153d60](https://github.com/openlinker-project/openlinker/commit/d153d60acf00ef2ffea45dd8c2fc337a8c4df2f9))
+* **orders:** choose where order sync starts for Shopify, Shoper and Subiekt ([#4287](https://github.com/openlinker-project/openlinker/issues/4287)) ([aefa5a1](https://github.com/openlinker-project/openlinker/commit/aefa5a1a32b62d19b95e49d591b231a96425fbc8))
+* **orders:** choose where order sync starts, and change it later ([#4252](https://github.com/openlinker-project/openlinker/issues/4252)) ([60cfbbb](https://github.com/openlinker-project/openlinker/commit/60cfbbb7616670afbabd493cd5a0a2413ffaf100))
+* **orders:** hide old orders and erase buyer data by retention rules ([#4290](https://github.com/openlinker-project/openlinker/issues/4290)) ([ff596ed](https://github.com/openlinker-project/openlinker/commit/ff596ed06b9fec2db50c147fd9d8f60ae8aa3b84))
+* **orders:** order detail page tabs with ?tab= URL state ([#4288](https://github.com/openlinker-project/openlinker/issues/4288)) ([a0f7164](https://github.com/openlinker-project/openlinker/commit/a0f71644f4e3fa7b26d0c0b23c562b271e230d54))
+* **release-center:** release center with guides, message notifications and update settings ([#4155](https://github.com/openlinker-project/openlinker/issues/4155)) ([75bc68c](https://github.com/openlinker-project/openlinker/commit/75bc68c32ede13fecabc9733055a8428ffead9f0))
+* **saved-views:** saved views for list tables ([#4251](https://github.com/openlinker-project/openlinker/issues/4251)) ([115c728](https://github.com/openlinker-project/openlinker/commit/115c72878440ef5bed22fa080d2c2c30e84efa18))
+* **web:** dev inspector that marks every text falling back to English ([#4093](https://github.com/openlinker-project/openlinker/issues/4093)) ([b2048f2](https://github.com/openlinker-project/openlinker/commit/b2048f2a92ce0d467acd6244604e0d086478e4bd))
+* **web:** text size switch in the user menu ([#4264](https://github.com/openlinker-project/openlinker/issues/4264)) ([ebee8ca](https://github.com/openlinker-project/openlinker/commit/ebee8ca1118720aacdbc6390f7dc43797af5622f))
+* **web:** translate the OpenLinker OMS setup page ([#4094](https://github.com/openlinker-project/openlinker/issues/4094)) ([fbcdd26](https://github.com/openlinker-project/openlinker/commit/fbcdd26969b98093aaf377f47262627bb63853ec))
+
+
+### Bug Fixes
+
+* **listings:** keep a cleared variant barcode in the offer wizard ([#4112](https://github.com/openlinker-project/openlinker/issues/4112)) ([76e01c3](https://github.com/openlinker-project/openlinker/commit/76e01c37f888ab2d407a1ce201c583d42ac78e42))
+* **listings:** send a dictionary pick on a custom-values parameter as valuesIds ([#4038](https://github.com/openlinker-project/openlinker/issues/4038)) ([#4099](https://github.com/openlinker-project/openlinker/issues/4099)) ([5c9cba3](https://github.com/openlinker-project/openlinker/commit/5c9cba396124329cff0b64454ecfd4fca2e29bf0))
+* **listings:** show an account-level marketplace refusal once per batch ([#4006](https://github.com/openlinker-project/openlinker/issues/4006)) ([98c0875](https://github.com/openlinker-project/openlinker/commit/98c08752d06a816d9273554309acd89f252584c6))
+* **web:** give the SidePanel modal a definite height on wide screens ([#4270](https://github.com/openlinker-project/openlinker/issues/4270)) ([9a43f8c](https://github.com/openlinker-project/openlinker/commit/9a43f8c3a9f69c3296ed168519cfcaf32992a54e)), closes [#4269](https://github.com/openlinker-project/openlinker/issues/4269)
+* **web:** keep the Polish failed-jobs badge inside the Connection health table ([#4272](https://github.com/openlinker-project/openlinker/issues/4272)) ([343c95e](https://github.com/openlinker-project/openlinker/commit/343c95e4d0cea4c95f5f5c89895c075cbb6f3b0c))
+
+## [0.20.0](https://github.com/openlinker-project/openlinker/compare/v0.19.0...v0.20.0) (2026-11-19)
+
+
+### Features
+
+* **connections:** refuse ProductMaster and ProductPublisher on one connection ([#4123](https://github.com/openlinker-project/openlinker/issues/4123)) ([56c6cd1](https://github.com/openlinker-project/openlinker/commit/56c6cd16a9197dd0db52e0a4aad94798bcd896bd))
+* **integrations:** Shopify integration ([#4091](https://github.com/openlinker-project/openlinker/issues/4091)) ([#4100](https://github.com/openlinker-project/openlinker/issues/4100)) ([99754c5](https://github.com/openlinker-project/openlinker/commit/99754c58d670f34eef938fe7def4571c34ebeaea))
+* **orders:** find an order by its OpenLinker id in the list search ([#4231](https://github.com/openlinker-project/openlinker/issues/4231)) ([60842f8](https://github.com/openlinker-project/openlinker/commit/60842f841d3f3d79edb5612b2e98c9d77ca14d88))
+* **shipping:** a label the carrier is still preparing is pending, and order shipments refresh without a reload ([#4106](https://github.com/openlinker-project/openlinker/issues/4106)) ([6710de1](https://github.com/openlinker-project/openlinker/commit/6710de182c32f5533df8c4c459744e0418fcbf17))
+* **web:** animate the account menu like the language and theme switches ([#4102](https://github.com/openlinker-project/openlinker/issues/4102)) ([dfec576](https://github.com/openlinker-project/openlinker/commit/dfec576c56d85f65aea15601dc151dc504a09f4b)), closes [#4101](https://github.com/openlinker-project/openlinker/issues/4101)
+* **web:** reveal the environment badge version on hover and focus ([#4240](https://github.com/openlinker-project/openlinker/issues/4240)) ([130e6cc](https://github.com/openlinker-project/openlinker/commit/130e6ccae7d643734899dabf47c87c012737b66c))
+* **web:** show connection name on the ConnectionChip face, integration on hover ([#4235](https://github.com/openlinker-project/openlinker/issues/4235)) ([c260ebc](https://github.com/openlinker-project/openlinker/commit/c260ebcfb94b2c137cc27d0d2d190d2f9324be6f))
+* **web:** toggle for notifying the shop or marketplace on label purchase ([#4175](https://github.com/openlinker-project/openlinker/issues/4175)) ([ba57a6b](https://github.com/openlinker-project/openlinker/commit/ba57a6be0042726534bfc69460ca93d1654ac288)), closes [#4097](https://github.com/openlinker-project/openlinker/issues/4097)
+
+
+### Bug Fixes
+
+* **allegro:** Allegro Delivery creates and downloads a label ([#4105](https://github.com/openlinker-project/openlinker/issues/4105)) ([1118261](https://github.com/openlinker-project/openlinker/commit/1118261cde1c86236deea4d2cc31ce290475fe30))
+* **core:** record an order for an unlisted offer as awaiting_mapping without retrying ([#4120](https://github.com/openlinker-project/openlinker/issues/4120)) ([1b0767b](https://github.com/openlinker-project/openlinker/commit/1b0767bcbe17690db1784baf40fec6e5bf85501b))
+* **core:** refuse a destination retry on an order OMS routing owns ([#4119](https://github.com/openlinker-project/openlinker/issues/4119)) ([0778c14](https://github.com/openlinker-project/openlinker/commit/0778c14127d047278a26fe73092a2ec31515452a))
+* **core:** retry an order destination that refused us transiently ([#4115](https://github.com/openlinker-project/openlinker/issues/4115)) ([4d641ca](https://github.com/openlinker-project/openlinker/commit/4d641caf067423a982a650a109e913d4603eff8d))
+* **inventory:** retry a sale decrement whose request provably never left ([#4122](https://github.com/openlinker-project/openlinker/issues/4122)) ([5873ba7](https://github.com/openlinker-project/openlinker/commit/5873ba7ef4ea0c9aa8e84df6ba20c8d8fb349ba7))
+* **listings:** block a card-linked variant whose category was changed ([#4114](https://github.com/openlinker-project/openlinker/issues/4114)) ([f8860cc](https://github.com/openlinker-project/openlinker/commit/f8860cc5a6b1bed38ae03998c67d0b0d0c50a811))
+* **listings:** prefill the resumed wizard from the failed records' saved requests ([#4116](https://github.com/openlinker-project/openlinker/issues/4116)) ([5866dab](https://github.com/openlinker-project/openlinker/commit/5866dab0b61b5bbba5e8b44239b039cdc612ce3e))
+* **listings:** price each sibling offer from its own variant price ([#4108](https://github.com/openlinker-project/openlinker/issues/4108)) ([1a213b9](https://github.com/openlinker-project/openlinker/commit/1a213b93a5908af4e600e99d1688e6b81c66da48))
+* **orders:** do not route an order before it is paid ([#4033](https://github.com/openlinker-project/openlinker/issues/4033)) ([#4113](https://github.com/openlinker-project/openlinker/issues/4113)) ([f20c98d](https://github.com/openlinker-project/openlinker/commit/f20c98d806673e08f7e7b60e4257e55541f48b4f))
+* **orders:** list an order bought and cancelled within one poll window ([#4118](https://github.com/openlinker-project/openlinker/issues/4118)) ([25fbe74](https://github.com/openlinker-project/openlinker/commit/25fbe7469dae40b3a7675e7d88301a9009ed6df8))
+* **prestashop:** import orders with the mapped payment module, not only its label ([#4111](https://github.com/openlinker-project/openlinker/issues/4111)) ([107197c](https://github.com/openlinker-project/openlinker/commit/107197cd54b2b64dc713031f24b59ab183e65ef7))
+* **prestashop:** sanitize buyer names to isName rules before provisioning ([#4109](https://github.com/openlinker-project/openlinker/issues/4109)) ([f76cf8e](https://github.com/openlinker-project/openlinker/commit/f76cf8e29799d4c86e160581235c5c1faef0c15c)), closes [#3989](https://github.com/openlinker-project/openlinker/issues/3989)
+* **sync:** keep a product webhook burst from delaying orders of the same shop ([#4124](https://github.com/openlinker-project/openlinker/issues/4124)) ([8d75d15](https://github.com/openlinker-project/openlinker/commit/8d75d15ed5066deb67ba09e4134b31cbfca87c17))
+* **worker:** end an automatic label purchase on a carrier refusal or failed preflight ([#4121](https://github.com/openlinker-project/openlinker/issues/4121)) ([75cb479](https://github.com/openlinker-project/openlinker/commit/75cb479552ba1df4ec0f8d968390f9517bad751a))
+* **worker:** resolve the orders poll default cursor key from the connection's plugin ([#4110](https://github.com/openlinker-project/openlinker/issues/4110)) ([37bb8b2](https://github.com/openlinker-project/openlinker/commit/37bb8b2f48800cb7f3f08f00b61aefd354091de7))
+
 ## [0.19.0](https://github.com/openlinker-project/openlinker/compare/v0.18.0...v0.19.0) (2026-11-10)
 
 

@@ -93,6 +93,11 @@ export const NEUTRAL_BLOCKER_CHIPS: Record<string, ChipDescriptor> = {
   'no-ean': chip('noEan', { tone: 'error', fixable: true, field: 'ean' }),
   'invalid-barcode': chip('invalidBarcode', { tone: 'error', fixable: true, field: 'ean' }),
   'no-match': chip('noMatch', { tone: 'error', fixable: true, field: 'category' }),
+  'bundle-card-no-category': chip('bundleCardNoCategory', {
+    tone: 'error',
+    fixable: true,
+    field: 'category',
+  }),
   'multi-match': chip('multiMatch', { tone: 'warning', fixable: true, field: 'category' }),
   'unknown-category-result': chip('unknownCategoryResult', {
     tone: 'error',
@@ -108,6 +113,15 @@ export const NEUTRAL_BLOCKER_CHIPS: Record<string, ChipDescriptor> = {
     tone: 'warning',
     fixable: true,
     advisory: true,
+    field: 'category',
+  }),
+  // #4035 - the barcode is a catalogue product in a category other than the one
+  // the operator chose. Gating, unlike the advisory chip above: a card-linked
+  // offer skips the product-parameter checks, so an unflagged row reads READY and
+  // the marketplace refuses it as a category/product mismatch.
+  'card-category-mismatch': chip('cardCategoryMismatch', {
+    tone: 'error',
+    fixable: true,
     field: 'category',
   }),
   'no-master-price': chip('noMasterPrice', { tone: 'error', fixable: true, field: 'price' }),
@@ -267,6 +281,11 @@ export function describeBlocker(blocker: string, ctx: BlockerCopyContext): Block
         title: interpolate(copy.multiMatch.title, params),
         detail: copy.multiMatch.detail,
       };
+    case 'bundle-card-no-category':
+      return {
+        title: copy.bundleCardNoCategory.title,
+        detail: copy.bundleCardNoCategory.detail,
+      };
     case 'unknown-category-result':
       return {
         title: interpolate(copy.unknownCategoryResult.title, params),
@@ -276,6 +295,11 @@ export function describeBlocker(blocker: string, ctx: BlockerCopyContext): Block
       return {
         title: interpolate(copy.cardCategoryDiffers.title, params),
         detail: copy.cardCategoryDiffers.detail,
+      };
+    case 'card-category-mismatch':
+      return {
+        title: interpolate(copy.cardCategoryMismatch.title, params),
+        detail: copy.cardCategoryMismatch.detail,
       };
     case 'no-master-price':
       return { title: copy.noMasterPrice.title, detail: copy.noMasterPrice.detail };
@@ -384,7 +408,8 @@ export function isCategoryBlocker(blocker: string): boolean {
     blocker === 'multi-match' ||
     blocker === 'no-ean' ||
     blocker === 'invalid-barcode' ||
-    blocker === 'unknown-category-result'
+    blocker === 'unknown-category-result' ||
+    blocker === 'bundle-card-no-category'
   );
 }
 

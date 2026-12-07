@@ -64,6 +64,9 @@
  * @module apps/api/src/bench/application/services
  * @implements {IBenchWorkService}
  */
+import { BenchChannelResolver } from './bench-channel.resolver';
+import { BenchOrderHoldOverlay } from './bench-order-hold.overlay';
+import type { BenchChannelView } from '../types/bench-channel.types';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   FULFILLMENT_WORKLIST_MAX_LIMIT,
@@ -165,7 +168,11 @@ export class BenchWorkService implements IBenchWorkService {
     // #3415 — the rail leads with what is IN the box, so it needs the
     // catalogue. Read in ONE batch per page (see `project`), never per row.
     @Inject(PRODUCTS_SERVICE_TOKEN)
-    private readonly products: IProductsService
+    private readonly products: IProductsService,
+    // #4367 - the channel chip, read once per page.
+    private readonly channels: BenchChannelResolver,
+    // A packer's hold is an ORDER hold; see the overlay's note.
+    private readonly orderHolds: BenchOrderHoldOverlay
   ) {}
 
   async listBenchWork(viewerId: string, supervises: boolean): Promise<BenchWorkListView> {
@@ -176,12 +183,29 @@ export class BenchWorkService implements IBenchWorkService {
     // ever arrive" are different states with different remedies (story B3), and
     // an empty array cannot tell them apart.
     if (executors.length === 0) {
-      const notReady: BenchRoutingReadiness = { ready: false, reason: 'no-packing-connection' };
+      const notReady: BenchRoutingReadiness = {
+        ready: false,
+        reason: await this.executors.diagnoseNoExecutor(),
+      };
       return { works: [], executorName: null, routing: notReady, total: 0 };
     }
 
-    const { works, total } = await this.collectWorks(executors.map((c) => c.id));
-    const projected = await this.project(works, viewerId);
+    // An executor exists but nothing claims sourcing: no parcel will ever be routed here, which is
+    // the not-set-up state too (and the only read that can tell a packer, who cannot read the
+    // who-decides status).
+    if (await this.executors.isRoutingOff()) {
+      return {
+        works: [],
+        executorName: null,
+        routing: { ready: false, reason: 'routing-off' },
+        total: 0,
+      };
+    }
+
+    const collected = await this.collectWorks(executors.map((c) => c.id));
+    const total = collected.total;
+    const works = await this.orderHolds.overlay(collected.works);
+    const projected = await this.project(works, viewerId, supervises);
 
     // A packer sees their own work and the unassigned pool — never a row
     // locked to somebody else (pack-bench completion, ADR-071). They cannot act on it anyway
@@ -246,7 +270,11 @@ export class BenchWorkService implements IBenchWorkService {
     return { outcome: 'claimed', parcel: result.parcel };
   }
 
-  async listPackedToday(dayStart: Date, dayEnd: Date): Promise<BenchPackedTodayListView> {
+  async listPackedToday(
+    dayStart: Date,
+    dayEnd: Date,
+    viewerId?: string
+  ): Promise<BenchPackedTodayListView> {
     const executors = await this.executors.listPackingExecutors();
     if (executors.length === 0) return { works: [], total: 0 };
 
@@ -289,16 +317,17 @@ export class BenchWorkService implements IBenchWorkService {
           parcelTotal: parcels.length > 0 ? parcels.length : 1,
           closedAt: w.parcelClosedAt.toISOString(),
           packedByUserId: w.packedByUserId,
+          mine: viewerId !== undefined && w.packedByUserId === viewerId,
         };
       });
 
     return { works: rows, total: page.total };
   }
 
-  async getMetrics(now: Date): Promise<BenchMetricsView> {
+  async getMetrics(now: Date, viewerId?: string): Promise<BenchMetricsView> {
     const executors = await this.executors.listPackingExecutors();
     if (executors.length === 0) {
-      return { packedToday: 0, packedYesterday: 0, toPackAllBenches: 0 };
+      return { packedToday: 0, packedYesterday: 0, toPackAllBenches: 0, packedTodayByViewer: 0 };
     }
     const connectionIds = executors.map((c) => c.id);
 
@@ -311,7 +340,7 @@ export class BenchWorkService implements IBenchWorkService {
     // `BenchMetricsView.packedYesterday`'s docblock for why.
     const yesterdayCutoff = new Date(yesterdayStart.getTime() + elapsedMs);
 
-    const [packedToday, packedYesterday, toPackAllBenches] = await Promise.all([
+    const [packedToday, packedYesterday, toPackAllBenches, packedByViewer] = await Promise.all([
       this.worklist.list({
         assignedConnectionId: connectionIds,
         parcelClosedAfter: todayStart,
@@ -335,12 +364,23 @@ export class BenchWorkService implements IBenchWorkService {
         parcelClosed: false,
         limit: 1,
       }),
+      // One count for the caller (#4372), by the same window: correct past any page cap.
+      viewerId === undefined
+        ? Promise.resolve({ total: 0 })
+        : this.worklist.list({
+            assignedConnectionId: connectionIds,
+            parcelClosedAfter: todayStart,
+            parcelClosedBefore: now,
+            packedByUserId: viewerId,
+            limit: 1,
+          }),
     ]);
 
     return {
       packedToday: packedToday.total,
       packedYesterday: packedYesterday.total,
       toPackAllBenches: toPackAllBenches.total,
+      packedTodayByViewer: packedByViewer.total,
     };
   }
 
@@ -400,7 +440,8 @@ export class BenchWorkService implements IBenchWorkService {
   /** Join the orders, count the siblings, sort by urgency. */
   private async project(
     works: readonly FulfillmentWorkView[],
-    viewerId: string
+    viewerId: string,
+    supervises = false
   ): Promise<BenchWorkView[]> {
     if (works.length === 0) return [];
 
@@ -423,6 +464,8 @@ export class BenchWorkService implements IBenchWorkService {
     const variantById = new Map(variants.map((variant) => [variant.id, variant]));
     const productById = new Map(products.map((product) => [product.id, product]));
     const orderById = new Map(orders.map((order) => [order.internalOrderId, order]));
+    // ONE read for the whole page (#4367), never per row.
+    const channelById = await this.channels.resolveMany(orders.map((order) => order.sourceConnectionId));
 
     return works
       .map((work) =>
@@ -431,8 +474,10 @@ export class BenchWorkService implements IBenchWorkService {
           orderById.get(work.orderId),
           siblingIds.get(work.orderId),
           viewerId,
+          supervises,
           variantById,
-          productById
+          productById,
+          channelById
         )
       )
       .sort((a, b) =>
@@ -456,6 +501,7 @@ export class BenchWorkService implements IBenchWorkService {
     order: OrderRecord | undefined,
     siblings: readonly string[] | undefined,
     viewerId: string,
+    supervises: boolean,
     variantById: ReadonlyMap<
       string,
       {
@@ -470,7 +516,8 @@ export class BenchWorkService implements IBenchWorkService {
     productById: ReadonlyMap<
       string,
       { readonly id: string; readonly name: string; readonly images: readonly string[] | null }
-    >
+    >,
+    channelById: ReadonlyMap<string, BenchChannelView>
   ): BenchWorkView {
     const hold = work.activeHolds[0];
     // Story D2's shared rule — the SAME function `BenchParcelService` refuses
@@ -497,6 +544,11 @@ export class BenchWorkService implements IBenchWorkService {
     return {
       workId: work.id,
       version: work.version,
+      // Another packer's id reaches staff only (#4373); a packer's row always carries null.
+      assignedToUserId: supervises ? work.assignedToUserId : null,
+      channel:
+        order === undefined ? null : (channelById.get(order.sourceConnectionId) ?? null),
+      isGiftOrder: order?.isGiftOrder ?? false,
       orderId: work.orderId,
       orderReference: readOrderReference(order) ?? work.orderId,
       buyerName: readBuyerName(order),

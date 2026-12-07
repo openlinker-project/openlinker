@@ -22,6 +22,14 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { FulfillmentProcessorKindValues, type FulfillmentProcessorKind } from '@openlinker/core/mappings';
 import {
+  PackAfterDoneValues,
+  PackDoneCheckValues,
+  PackShelfValues,
+  type PackAfterDone,
+  type PackDoneCheck,
+  type PackShelf,
+} from '@openlinker/oms';
+import {
   ParcelReopenRefusalValues,
   ParcelUndoRefusalValues,
   ParcelVerificationRefusalValues,
@@ -64,6 +72,13 @@ export class BenchSourceChangeResponseDto {
     description: 'What the packer must take back out of the box. Empty when nothing has to come out.',
   })
   takeOut!: BenchSourceChangeTakeOutResponseDto[];
+}
+
+export class BenchPackingStepResponseDto {
+  @ApiProperty() index!: number;
+  @ApiProperty() text!: string;
+  @ApiProperty({ nullable: true, description: 'When a packer ticked this step at THIS parcel; null until then' })
+  tickedAt!: string | null;
 }
 
 export class BenchParcelLineResponseDto {
@@ -130,6 +145,14 @@ export class BenchParcelLineResponseDto {
   @ApiProperty({ nullable: true, description: 'Operator-authored bin/shelf code' })
   binCode!: string | null;
 
+  @ApiProperty({
+    type: [BenchPackingStepResponseDto],
+    description:
+      'Packing steps from the product card (#4371), variant overriding product. A scan of this line is ' +
+      'refused `steps-pending` until every one is ticked. Empty when the product has none.',
+  })
+  packingSteps!: BenchPackingStepResponseDto[];
+
   @ApiProperty({ nullable: true, description: 'Display-only physical master data, in grams' })
   weightGrams!: number | null;
 
@@ -148,6 +171,22 @@ export class BenchPackerNoteResponseDto {
   @ApiProperty() body!: string;
   @ApiProperty() authorUsername!: string;
   @ApiProperty() createdAt!: string;
+}
+
+/** The sales channel the order came from (#4367): its source connection. */
+export class BenchShippingNoticeEntryResponseDto {
+  @ApiProperty() connectionId!: string;
+  @ApiProperty({ enum: ['source', 'mirror'] }) role!: 'source' | 'mirror';
+  @ApiProperty({ description: 'pending | ok | rejected | retry | unsupported' }) state!: string;
+  @ApiProperty({ description: 'When this entry last changed (ISO 8601)' }) at!: string;
+}
+
+export class BenchChannelResponseDto {
+  @ApiProperty() connectionId!: string;
+  @ApiProperty({ description: "The connection's operator-given name, e.g. the shop's name" })
+  name!: string;
+  @ApiProperty({ description: "The connection's platform, for the chip's logo" })
+  platformType!: string;
 }
 
 /**
@@ -192,11 +231,37 @@ export class BenchParcelRouteResponseDto {
   methodLabel!: string | null;
 }
 
+/**
+ * The company's packing rules (#4394, ADR-045 amendment). The three values plus
+ * one boolean; deliberately no connection id and none of the autoDispatch size,
+ * weight or box, which a packer has no business reading.
+ */
+export class BenchPackingPolicyResponseDto {
+  @ApiProperty({ enum: PackDoneCheckValues, description: 'What is checked before "Mark as done".' })
+  doneCheck!: PackDoneCheck;
+
+  @ApiProperty({ enum: PackAfterDoneValues, description: 'What the bench opens after "Mark as done".' })
+  afterDone!: PackAfterDone;
+
+  @ApiProperty({ enum: PackShelfValues, description: 'What a packer does when a product cannot be found.' })
+  shelf!: PackShelf;
+
+  @ApiProperty({
+    description:
+      'True when the label is bought as soon as the order is accepted (autoDispatch.enabled on the ' +
+      'OMS connection), so the packer finds it already bought rather than buying it.',
+  })
+  labelAtAcceptance!: boolean;
+}
+
 export class BenchParcelResponseDto {
   @ApiProperty() workId!: string;
 
   @ApiProperty({ description: 'Optimistic token. Required on a reopen.' })
   version!: number;
+
+  @ApiProperty({ description: 'The internal order id (`ol_order_...`)' })
+  orderId!: string;
 
   @ApiProperty({ description: "The source's own order reference, or the internal id" })
   orderReference!: string;
@@ -239,6 +304,37 @@ export class BenchParcelResponseDto {
   })
   route!: BenchParcelRouteResponseDto | null;
 
+  @ApiProperty({
+    type: BenchChannelResponseDto,
+    nullable: true,
+    description:
+      'The sales channel this order came from (#4367). Null when the source connection is gone.',
+  })
+  channel!: BenchChannelResponseDto | null;
+
+  @ApiProperty({
+    type: [BenchShippingNoticeEntryResponseDto],
+    description:
+      'What each connection answered when OpenLinker told it the order shipped (#4383), the source channel ' +
+      'first. Empty until something was relayed. No platform error text: a packer cannot act on it.',
+  })
+  channels!: BenchShippingNoticeEntryResponseDto[];
+
+  @ApiProperty({
+    description:
+      'The order is a present (#4368): the bench shows a gift chip and a packing slip without prices. ' +
+      'Not the free-item gift line.',
+  })
+  isGiftOrder!: boolean;
+
+  @ApiProperty({
+    type: BenchPackingPolicyResponseDto,
+    description:
+      "The company's packing rules for this box's OMS connection (#4394). The defaults when the " +
+      'connection could not be read. The bench keeps what it read when the parcel opened.',
+  })
+  packingPolicy!: BenchPackingPolicyResponseDto;
+
   @ApiProperty({ nullable: true, description: 'The dispatch deadline' })
   dispatchByAt!: string | null;
 
@@ -275,6 +371,9 @@ export class BenchParcelResponseDto {
   })
   packedByUserId!: string | null;
 
+  @ApiProperty({ nullable: true, description: "The packer's display name (#4372), or null when unknown" })
+  packedByName!: string | null;
+
   @ApiProperty({
     nullable: true,
     description:
@@ -295,6 +394,12 @@ export class BenchParcelResponseDto {
     description: 'The label sibling of invoicePrintedAt. Same reading.',
   })
   labelPrintedAt!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    description: 'When the packing slip was first fetched for printing (#4369). Same reading as labelPrintedAt.',
+  })
+  slipPrintedAt!: string | null;
 
   @ApiProperty({
     nullable: true,
@@ -323,6 +428,14 @@ export class BenchParcelResponseDto {
       'the deployment stores no note text (`OL_STORE_PII=false`). The order\'s note, shown on every parcel of a split order.',
   })
   buyerNote!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      "When OpenLinker last saw the buyer's note change - the time it reached OpenLinker, not when the buyer typed it. null when never recorded.",
+  })
+  buyerNoteAt!: string | null;
 
   @ApiProperty({
     description:
@@ -464,7 +577,7 @@ export class BenchActivityEntryResponseDto {
   })
   name!: string | null;
 
-  @ApiProperty({ enum: ['verified', 'undone'] })
+  @ApiProperty({ enum: ['verified', 'undone', 'step-ticked'] })
   kind!: string;
 
   @ApiProperty({ description: "The instant THIS entry reports" })
@@ -472,6 +585,9 @@ export class BenchActivityEntryResponseDto {
 
   @ApiProperty({ nullable: true })
   byUserId!: string | null;
+
+  @ApiProperty({ nullable: true, description: 'step-ticked only (#4371): the ticked step text' })
+  detail!: string | null;
 }
 
 export class BenchPresenceViewerResponseDto {

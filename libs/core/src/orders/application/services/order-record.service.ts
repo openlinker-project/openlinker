@@ -49,6 +49,7 @@ import type { DestinationRoutingBlock } from '../../domain/types/destination-rou
 import { IAutomationTriggerEmissionService } from '@openlinker/core/automation';
 import { AUTOMATION_TRIGGER_EMISSION_SERVICE_TOKEN } from '@openlinker/core/automation';
 import { redactAddress } from '../../domain/order-address-redaction';
+import { MIN_BUYER_DATA_RETENTION_DAYS } from '../../domain/types/order-buyer-data-retention.types';
 import type { OrderAmendmentChange } from '../../domain/order-amendment-diff';
 import { SALES_DOCUMENT_MARKET_DISCOVERY_WINDOW_DAYS } from '@openlinker/core/sales-documents';
 import type {
@@ -161,6 +162,33 @@ export class OrderRecordService implements IOrderRecordService {
   }
 
   /**
+   * The PII mode for one order write. An order whose buyer data was already
+   * removed because its source's retention period passed (#4178) is written as
+   * under `OL_STORE_PII=false`, so a re-import never restores what was removed.
+   *
+   * The lookup is skipped for an order placed within the last day: removal
+   * needs the order's anchor (ship-by, else placement, else first sight) to be
+   * older than a retention period, and no source may declare one shorter than
+   * a day (`MIN_BUYER_DATA_RETENTION_DAYS`), so such an order cannot have been
+   * redacted. That keeps the extra read off the common path of a fresh order.
+   */
+  private async resolvePiiConfig(
+    internalOrderId: string,
+    placedAt: Date | string | undefined,
+  ): Promise<ReturnType<typeof getPiiConfig>> {
+    const piiConfig = getPiiConfig();
+    if (!piiConfig.storePii) {
+      return piiConfig;
+    }
+    const placedMs = placedAt === undefined ? Number.NaN : new Date(placedAt).getTime();
+    if (!Number.isNaN(placedMs) && Date.now() - placedMs < MIN_BUYER_DATA_RETENTION_DAYS * MILLISECONDS_PER_DAY) {
+      return piiConfig;
+    }
+    const redacted = await this.repository.isBuyerDataRedacted(internalOrderId);
+    return redacted ? { ...piiConfig, storePii: false } : piiConfig;
+  }
+
+  /**
    * Persist order record with PII-aware snapshot
    *
    * Creates a snapshot of the order that respects OL_STORE_PII configuration.
@@ -171,6 +199,10 @@ export class OrderRecordService implements IOrderRecordService {
    * @param sourceConnectionId - Source connection ID (where order originated)
    * @param sourceEventId - Optional source event ID
    */
+  countOrdersForSkusSince(skus: readonly string[], since: Date): Promise<number> {
+    return this.repository.countOrdersMatchingSearchSince(skus, since);
+  }
+
   async persistOrder(
     order: Order,
     sourceConnectionId: string,
@@ -178,7 +210,7 @@ export class OrderRecordService implements IOrderRecordService {
     sourceExternalUrl: string | null = null,
     lineCostCandidates: ReadonlyMap<string, LineCostCandidate> = new Map()
   ): Promise<OrderRecord> {
-    const piiConfig = getPiiConfig();
+    const piiConfig = await this.resolvePiiConfig(order.id, order.placedAt);
     const now = new Date();
 
     // Create PII-aware order snapshot
@@ -459,6 +491,11 @@ export class OrderRecordService implements IOrderRecordService {
     // re-ingested order with a changed item list never leaves stale rows.
     const lineItems = deriveOrderLineItems(order, sourceConnectionId, lineCostCandidates);
     const saved = await this.repository.upsertWithLineItems(orderRecord, lineItems);
+    // #4368 - a source may only ASSERT a present, never clear one: the column's sole
+    // writer is otherwise the operator's PATCH, which a re-ingestion must not undo.
+    if (order.isGiftOrder === true) {
+      await this.repository.setGiftOrder(saved.internalOrderId, true);
+    }
     // #2282 (ADR-057): the write path freezes source attribution, so a
     // divergence between what we asked to persist and what came back means a
     // cross-source re-ingestion was refused. Warn rather than throw.
@@ -521,7 +558,7 @@ export class OrderRecordService implements IOrderRecordService {
     sourceConnectionId: string,
     sourceEventId: string | null
   ): Promise<OrderRecord> {
-    const piiConfig = getPiiConfig();
+    const piiConfig = await this.resolvePiiConfig(internalOrderId, incoming.placedAt);
     const now = new Date();
 
     const snapshot: Record<string, unknown> = {
@@ -722,7 +759,8 @@ export class OrderRecordService implements IOrderRecordService {
    * re-read here would be immediately stale. The caller owns the single
    * refresh.
    *
-   * @returns whether a cancellation instant was written
+   * @returns whether the returned record is now behind the row (a refresh is
+   * owed): true whenever the order is cancelled, false otherwise
    */
   private async recordCancellationIfNeeded(
     internalOrderId: string,
@@ -732,6 +770,11 @@ export class OrderRecordService implements IOrderRecordService {
     if (!isCancelled) {
       return false;
     }
+    // The boolean from the repository says whether THIS call made the transition
+    // (the public `markCancelled` relies on it to relay a cancellation once). Here
+    // the answer owed to the caller is different: `upsert()`'s record never
+    // carries `cancelledAt`, so it is behind the row on EVERY cancelled
+    // ingestion, including a re-poll of an order that was already stamped.
     await this.repository.markCancelled(internalOrderId, cancelledAt);
     return true;
   }
@@ -790,6 +833,12 @@ export class OrderRecordService implements IOrderRecordService {
 
   async findByIds(internalOrderIds: string[]): Promise<OrderRecord[]> {
     return this.repository.findByIds(internalOrderIds);
+  }
+
+  async findInternalIdsByOrderNumber(orderNumber: string, limit = 50): Promise<string[]> {
+    const trimmed = orderNumber.trim();
+    if (trimmed.length === 0) return [];
+    return this.repository.findInternalIdsByOrderNumber(trimmed, limit);
   }
 
   async updateFulfillmentState(
@@ -898,8 +947,8 @@ export class OrderRecordService implements IOrderRecordService {
    * pass-through to the repository's first-write-wins absolute-set — see
    * {@link OrderRecordRepositoryPort.markCancelled}.
    */
-  async markCancelled(internalOrderId: string, cancelledAt: Date): Promise<void> {
-    await this.repository.markCancelled(internalOrderId, cancelledAt);
+  async markCancelled(internalOrderId: string, cancelledAt: Date): Promise<boolean> {
+    return this.repository.markCancelled(internalOrderId, cancelledAt);
   }
 
   async recordEarlyCancellationSignal(
@@ -1213,6 +1262,18 @@ export class OrderRecordService implements IOrderRecordService {
    * record is returned untouched for the first, `OrderRecordNotFoundException`
    * thrown for the second.
    */
+  async setGiftOrder(internalOrderId: string, isGiftOrder: boolean): Promise<OrderRecord> {
+    const found = await this.repository.setGiftOrder(internalOrderId, isGiftOrder);
+    if (!found) {
+      throw new OrderRecordNotFoundException(internalOrderId);
+    }
+    const record = await this.repository.findById(internalOrderId);
+    if (!record) {
+      throw new OrderRecordNotFoundException(internalOrderId);
+    }
+    return record;
+  }
+
   async markBuyerNoteRead(internalOrderId: string, readByUserId: string): Promise<OrderRecord> {
     const current = await this.repository.findById(internalOrderId);
     if (!current) {

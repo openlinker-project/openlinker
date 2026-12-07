@@ -158,8 +158,18 @@ const lazyRoutes = collectLazyRoutes([
  *
  * The gifts branch (#3935) and the batch screen (#3584) were counted on separate
  * branches; where they meet the registered tree holds 85 lazy routes.
+ *
+ * #3974 adds the Shopify plugin's guided setup route (`connections/new/shopify`)
+ * and its OAuth callback (`integrations/shopify/connect/callback`), from 85 to 87.
+ *
+ * The release center adds `whats-new` and `settings/release-center`, from 87 to 89, and the bulk multipack creator (`products/bundles/bulk`) takes it to 90.
+ *
+ * #4289 adds the buyer data rules page (`settings/buyer-data`), from 90 to 91.
+ *
+ * The Amazon plugin adds its guided setup route (`connections/new/amazon`), from 91 to 92.
+ * The packing rules page (`settings/packing/rules`, #4387) is lazy and takes it from 92 to 93.
  */
-const EXPECTED_LAZY_ROUTE_COUNT = 85;
+const EXPECTED_LAZY_ROUTE_COUNT = 93;
 
 describe('route lazy contract', () => {
   it(`the registered route tree contains exactly ${EXPECTED_LAZY_ROUTE_COUNT} lazy routes`, () => {
@@ -184,6 +194,6 @@ describe('route lazy contract', () => {
         ('Component' in result && result.Component !== undefined) ||
         ('element' in result && result.element !== undefined);
       expect(hasComponentOrElement).toBe(true);
-    },
+    }
   );
 });

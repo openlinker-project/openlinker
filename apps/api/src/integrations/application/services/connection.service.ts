@@ -35,10 +35,15 @@ import {
   stockLocationOverrideInvalid,
 } from './connection-errors';
 import { codedHttpError } from '../../../common/errors/coded-http.exception';
-import type { ConnectionCreateInput } from '../interfaces/connection.service.types';
+import { hasMasterAndPublisher, masterPublisherConflictError, publisherRole } from './connection-capability-rules';
+import type {
+  ConnectionCreateInput,
+  ConnectionUpdateInput,
+  OrderImportRequest,
+  OrderSyncRestartResult,
+} from '../interfaces/connection.service.types';
 import type {
   Connection,
-  ConnectionUpdate,
   ConnectionFilters,
   ConnectionReferrer,
 } from '@openlinker/core/identifier-mapping';
@@ -48,6 +53,9 @@ import {
   ConnectionNotFoundException,
   FULFILMENT_OWNED_BY_DESTINATION_CONFIG_KEY,
   isPresentButInvalidFulfilmentOwnedByDestination,
+  CATALOGUE_MODE_CONFIG_KEY,
+  CatalogueModeValues,
+  isPresentButInvalidCatalogueMode,
   describeInvalidPaymentWritebackConfig,
   PaymentWritebackModeValues,
   ConnectionInUseException,
@@ -57,6 +65,7 @@ import {
   isBuyerEmailTemplate,
   isSingleEmailAddress,
   readBuyerEmailsConfig,
+  findBuyerDataRetentionConfigIssue,
 } from '@openlinker/core/identifier-mapping';
 import type {
   AdapterMetadata,
@@ -80,14 +89,33 @@ import {
   CONNECTION_CREDENTIALS_SHAPE_VALIDATOR_REGISTRY_TOKEN,
   ConnectionCredentialsRewriterRegistryService,
   CONNECTION_CREDENTIALS_REWRITER_REGISTRY_TOKEN,
+  ConnectionArchiveHookRegistryService,
+  CONNECTION_ARCHIVE_HOOK_REGISTRY_TOKEN,
   InvalidConnectionConfigException,
   InvalidCredentialsShapeException,
   ConnectionCredentialsRewriteException,
   resolveRequiresCredentials,
   resolveArchivable,
 } from '@openlinker/core/integrations';
-import type { SyncJobRequest } from '@openlinker/core/sync';
-import { JobEnqueuePort, JOB_ENQUEUE_TOKEN } from '@openlinker/core/sync';
+import {
+  SYNC_LOCK_TOKEN,
+  type OrderSyncStart,
+  type SyncJobRequest,
+  type SyncLockPort,
+  buildOrdersImportRequest,
+  generateOrdersImportNonce,
+} from '@openlinker/core/sync';
+import {
+  JobEnqueuePort,
+  JOB_ENQUEUE_TOKEN,
+  ISyncCursorsService,
+  SYNC_CURSORS_SERVICE_TOKEN,
+  ORDER_SYNC_START_CURSOR_KEY,
+  OrderSyncStartModeValues,
+  describeInvalidOrderSyncStartDate,
+  resolveOrderSyncStartModes,
+  serializeOrderSyncStart,
+} from '@openlinker/core/sync';
 import { parseAuthorityConfig } from '@openlinker/core/fulfillment-authority';
 import { describeInvalidTriggerModels } from '@openlinker/core/invoicing';
 import { describeInvalidBatchSchedules } from '@openlinker/core/sales-documents';
@@ -127,7 +155,10 @@ export const ROUTING_REQUIRES_ACTIVE_LOCATION_ERROR_CODE: KnownApiErrorCode =
 
 @Injectable()
 export class ConnectionService implements IConnectionService {
+  /** Long enough for a restart's three writes, short enough that a crash frees the poll quickly. */
+  private static readonly RESTART_LOCK_TTL_MS = 30_000;
   private readonly logger = new Logger(ConnectionService.name);
+  private readonly legacyMasterPublisherWarned = new Set<string>();
 
   constructor(
     @Inject(CONNECTION_PORT_TOKEN)
@@ -155,8 +186,72 @@ export class ConnectionService implements IConnectionService {
     @Inject(DESTINATION_TAXONOMY_SERVICE_TOKEN)
     private readonly destinationTaxonomy: IDestinationTaxonomyService,
     @Inject(LOCATION_SERVICE_TOKEN)
-    private readonly locations: ILocationService
+    private readonly locations: ILocationService,
+    @Inject(CONNECTION_ARCHIVE_HOOK_REGISTRY_TOKEN)
+    private readonly connectionArchiveHookRegistry: ConnectionArchiveHookRegistryService,
+    // #4228: where the one-shot order-sync start choice is stored.
+    @Inject(SYNC_CURSORS_SERVICE_TOKEN)
+    private readonly syncCursors: ISyncCursorsService,
+    // #4228: the order poll's own lock, taken by a restart so it cannot race a
+    // poll that is reading the cursor it is about to delete.
+    @Inject(SYNC_LOCK_TOKEN)
+    private readonly lock: SyncLockPort
   ) {}
+
+  /**
+   * Refuse an order-sync start choice the connection cannot honour (#4228).
+   * Always a 400: a choice silently dropped would import the wrong history for
+   * a shop that may already hold thousands of orders. The supported modes come
+   * from the adapter's STATIC declaration, because an OAuth connection has no
+   * credentials, and so no adapter instance, until the callback.
+   */
+  private assertOrderSyncStart(
+    start: OrderSyncStart,
+    declaredModes: AdapterMetadata['orderSyncStartModes'],
+    enabledCapabilities: readonly string[],
+    windowImport: boolean
+  ): void {
+    const field = 'orderSyncStart';
+    if (!OrderSyncStartModeValues.includes(start.mode)) {
+      throw connectionConfigInvalid(
+        `${field}.mode`,
+        'one-of',
+        `${field}.mode must be one of ${OrderSyncStartModeValues.join(', ')}`,
+        { allowed: allowedValues(OrderSyncStartModeValues) }
+      );
+    }
+    if (!enabledCapabilities.includes('OrderSource')) {
+      throw connectionConfigInvalid(
+        field,
+        'required-with',
+        `${field} needs the OrderSource capability: this connection does not import orders`,
+        { with: 'OrderSource' }
+      );
+    }
+    const modes = resolveOrderSyncStartModes(declaredModes);
+    if (!modes.includes(start.mode)) {
+      throw connectionConfigInvalid(
+        `${field}.mode`,
+        'one-of',
+        `${field}.mode "${start.mode}" is not supported by this adapter. Supported: ${modes.join(', ')}`,
+        { allowed: allowedValues(modes) }
+      );
+    }
+    if (start.mode !== 'now' && start.order === 'newest-first' && !windowImport) {
+      throw connectionConfigInvalid(
+        `${field}.order`,
+        'one-of',
+        `${field}.order "newest-first" is not supported by this adapter. Supported: oldest-first`,
+        { allowed: allowedValues(['oldest-first']) }
+      );
+    }
+    if (start.mode === 'from') {
+      const problem = describeInvalidOrderSyncStartDate(start.from, new Date());
+      if (problem !== null) {
+        throw connectionConfigInvalid(`${field}.from`, 'range', problem);
+      }
+    }
+  }
 
   /**
    * Refuse to switch fulfilment routing ON while no active inventory location
@@ -326,6 +421,53 @@ export class ConnectionService implements IConnectionService {
   }
 
   /**
+   * A connection saved before the #3985 rule can still hold both capabilities;
+   * updates deliberately allow it, so make it findable in the logs (once per
+   * process per connection, to keep a hot read path quiet).
+   */
+  private warnOnLegacyMasterPublisher(connection: Connection): void {
+    const caps = connection.enabledCapabilities ?? [];
+    if (!caps.includes('ProductMaster') || !caps.includes('ProductPublisher')) return;
+    if (this.legacyMasterPublisherWarned.has(connection.id)) return;
+    this.legacyMasterPublisherWarned.add(connection.id);
+    this.logger.warn(
+      `Connection ${connection.id} (${connection.name}) holds ProductMaster and ProductPublisher, ` +
+        'which is no longer allowed; drop one'
+    );
+  }
+
+  /**
+   * Master/publisher exclusion (#3985): one connection must not be both a
+   * `ProductMaster` and a destination OpenLinker publishes products to.
+   * Whatever OpenLinker publishes there is read back by the same connection's
+   * master sync as a brand-new master product, minting a duplicate that then
+   * competes for order-line resolution. The rule is stated in capability
+   * terms, never by platform.
+   *
+   * Two roles publish: `ProductPublisher` (a shop), and an `OfferManager` whose
+   * adapter advertises `OfferCreator`, i.e. one that creates new listings on a
+   * marketplace that can also be read as a catalogue (Amazon, #4182). An
+   * `OfferManager` without `OfferCreator` only writes stock and price to
+   * listings that already exist (WooCommerce write-back), creates nothing, and
+   * is not caught.
+   *
+   * Fires only on the TRANSITION into the combination: a connection that
+   * already holds both (created before this rule) keeps saving unrelated
+   * patches, and is cured by dropping either capability. `previouslyEnabled`
+   * is the persisted set on update and `null` on create.
+   */
+  private assertNotMasterAndPublisher(
+    enabledCapabilities: string[],
+    previouslyEnabled: string[] | null,
+    supportedCapabilities: readonly string[]
+  ): void {
+    if (!hasMasterAndPublisher(enabledCapabilities, supportedCapabilities)) return;
+    if (previouslyEnabled !== null && hasMasterAndPublisher(previouslyEnabled, supportedCapabilities)) return;
+    const publisher = publisherRole(enabledCapabilities, supportedCapabilities);
+    throw masterPublisherConflictError(publisher ?? 'ProductPublisher');
+  }
+
+  /**
    * Advisory shared-rate-limit-bucket detection (#1594). Some invoicing
    * providers (e.g. KSeF) bucket their per-hour request ceilings by the seller's
    * tax id: two OL connections configured against the SAME seller tax id on the
@@ -433,7 +575,11 @@ export class ConnectionService implements IConnectionService {
     const rateLimit = config.rateLimit;
     if (rateLimit === undefined || rateLimit === null) return;
     if (typeof rateLimit !== 'object' || Array.isArray(rateLimit)) {
-      throw connectionConfigInvalid('config.rateLimit', 'object', 'config.rateLimit must be an object');
+      throw connectionConfigInvalid(
+        'config.rateLimit',
+        'object',
+        'config.rateLimit must be an object'
+      );
     }
 
     const { requestsPerMinute, maxConcurrent } = rateLimit as Record<string, unknown>;
@@ -506,6 +652,26 @@ export class ConnectionService implements IConnectionService {
   }
 
   /**
+   * Refuse an unrecognised `config.catalogueMode` (#4280).
+   *
+   * Neutral like `validateRateLimitConfig`: the key is read by core's order
+   * ingestion for every marketplace, so no per-plugin shape validator needs to
+   * know it. A mistyped value (`"None"`, `true`) reads back as the default
+   * `'linked'`, i.e. it would silently fail to turn the mode on, so it is refused
+   * rather than coerced. Absent and `null` (what the form writes for a cleared
+   * value, #2016) are accepted.
+   */
+  private validateCatalogueModeConfig(config: Record<string, unknown>): void {
+    if (!isPresentButInvalidCatalogueMode(config)) return;
+    throw connectionConfigInvalid(
+      `config.${CATALOGUE_MODE_CONFIG_KEY}`,
+      'one-of',
+      `config.${CATALOGUE_MODE_CONFIG_KEY} must be one of: ${CatalogueModeValues.join(', ')}`,
+      { allowed: allowedValues(CatalogueModeValues) }
+    );
+  }
+
+  /**
    * Core-owned bounds check for the four platform-neutral stock, pricing and
    * price-sync keys (#2610, widened by #3142/ADR-072): `config.stockSafetyBuffer`,
    * `config.stockZeroThreshold`, `config.pricingRule` and `config.priceSyncMode`.
@@ -558,6 +724,19 @@ export class ConnectionService implements IConnectionService {
 
     this.validatePricingRuleConfig(config.pricingRule);
     this.validatePriceSyncModeConfig(config.priceSyncMode);
+  }
+
+  /**
+   * Core-owned shape check for `config.buyerDataRetention` (#4289): the
+   * per-connection override of the global buyer data retention defaults. The
+   * rules live in `findBuyerDataRetentionConfigIssue` beside the reader, so the
+   * write path and the sweep agree on what a usable value is. Absent or `null`
+   * stays absent - it means "inherit the global defaults".
+   */
+  private validateBuyerDataRetentionConfig(config: Record<string, unknown>): void {
+    const issue = findBuyerDataRetentionConfigIssue(config);
+    if (issue === null) return;
+    throw connectionConfigInvalid(issue.field, issue.rule, issue.message, issue.bounds);
   }
 
   /**
@@ -1099,6 +1278,175 @@ export class ConnectionService implements IConnectionService {
     return provisioner.install(connectionId, actorUserId);
   }
 
+  /**
+   * Restart a connection's order sync from a new start (#4228): store the new
+   * intent, drop the order cursor and its seed marker, and let the next poll seed
+   * from it. Orders already imported stay; the restart only decides what the next
+   * poll reads. `from`/`all` can re-read orders already stored, which is
+   * idempotent, and `now` leaves a gap between the old cursor and now.
+   *
+   * Runs under the order poll's lock, and writes the intent BEFORE it deletes the
+   * cursors: if the write fails nothing was reset, and a poll can never see a
+   * cursor-less connection with no intent (which reads as a legacy connection
+   * and imports the whole history).
+   *
+   * @throws ORDER_SYNC_BUSY (409) while a poll holds the lock.
+   */
+  async restartOrderSync(
+    connectionId: string,
+    start: OrderSyncStart
+  ): Promise<OrderSyncRestartResult> {
+    const connection = await this.get(connectionId);
+    const metadata = await this.integrationsService.resolveAdapterMetadata({
+      platformType: connection.platformType,
+      adapterKey: connection.adapterKey,
+    });
+    this.assertOrderSyncStart(
+      start,
+      metadata.orderSyncStartModes,
+      connection.enabledCapabilities,
+      metadata.orderWindowImport === true
+    );
+    const lockKey = `marketplace:orders:poll:${connectionId}`;
+    const token = await this.lock.acquire(lockKey, ConnectionService.RESTART_LOCK_TTL_MS);
+    if (!token) {
+      throw codedHttpError(
+        HttpStatus.CONFLICT,
+        'ORDER_SYNC_BUSY',
+        'The order poll of this connection is running; retry in a moment',
+        { connectionId }
+      );
+    }
+    try {
+      // "New orders only" on a feed that already has a position is what the feed is doing:
+      // it reads on from its last check. Resetting it to the shop's head would skip every
+      // order placed since that check, so there is nothing to reset.
+      if (start.mode === 'now' && (await this.syncCursors.hasOrderFeedCursor(connectionId))) {
+        this.logger.log(
+          `Order sync for connection ${connectionId} already imports new orders from its last check; nothing to reset`
+        );
+        return { applied: false, reason: 'already-following-feed' };
+      }
+      await this.storeOrderSyncStart(connection, start);
+      const removed = await this.syncCursors.deleteOrderFeedCursors(connectionId);
+      this.logger.log(
+        `Restarted order sync for connection ${connectionId} (mode: ${start.mode}); removed cursors: ${removed.join(', ') || 'none'}`
+      );
+      return { applied: true };
+    } finally {
+      await this.lock.release(lockKey, token);
+    }
+  }
+
+  /**
+   * Import orders for a chosen range on demand (#4228): enqueues the first page
+   * of a `marketplace.orders.import` chain, which the worker then walks. The run
+   * id is minted here with a per-request nonce, so asking for the same range
+   * twice is two runs and never a silently swallowed one.
+   *
+   * @throws 400 ORDER_SOURCE_NOT_ENABLED / ORDER_IMPORT_UNSUPPORTED /
+   * ORDER_IMPORT_RANGE_INVALID, 409 CONNECTION_DISABLED when the connection is not active.
+   */
+  async startOrderImport(
+    connectionId: string,
+    request: OrderImportRequest
+  ): Promise<{ runId: string }> {
+    const connection = await this.get(connectionId);
+    if (connection.status !== 'active') {
+      throw codedHttpError(
+        HttpStatus.CONFLICT,
+        'CONNECTION_DISABLED',
+        'The connection must be active to import orders',
+        { connectionId }
+      );
+    }
+    if (!connection.enabledCapabilities.includes('OrderSource')) {
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'ORDER_SOURCE_NOT_ENABLED',
+        'This connection does not import orders',
+        { connectionId }
+      );
+    }
+    const metadata = await this.integrationsService.resolveAdapterMetadata({
+      platformType: connection.platformType,
+      adapterKey: connection.adapterKey,
+    });
+    if (metadata.orderWindowImport !== true) {
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'ORDER_IMPORT_UNSUPPORTED',
+        `Adapter ${metadata.adapterKey} cannot import orders by date or in a chosen order`,
+        { adapterKey: metadata.adapterKey }
+      );
+    }
+    const from = request.from?.trim() || undefined;
+    const to = request.to?.trim() || undefined;
+    const fromMs = from === undefined ? null : Date.parse(from);
+    const toMs = to === undefined ? null : Date.parse(to);
+    if (Number.isNaN(fromMs) || Number.isNaN(toMs)) {
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'ORDER_IMPORT_RANGE_INVALID',
+        'from and to must be ISO dates',
+        { reason: 'unparseable' }
+      );
+    }
+    if (fromMs !== null && toMs !== null && toMs < fromMs) {
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'ORDER_IMPORT_RANGE_INVALID',
+        'to must not be before from',
+        { reason: 'to-before-from' }
+      );
+    }
+    // The same bounds as the start date at create: an unbounded range would let
+    // one request walk a source's whole history from a typo.
+    for (const [field, value] of [
+      ['from', from],
+      ['to', to],
+    ] as const) {
+      if (value === undefined) continue;
+      const problem = describeInvalidOrderSyncStartDate(value, new Date());
+      if (problem !== null) {
+        throw codedHttpError(
+          HttpStatus.BAD_REQUEST,
+          'ORDER_IMPORT_RANGE_INVALID',
+          `${field}: ${problem}`,
+          { reason: problem.includes('future') ? 'in-future' : 'too-old', field }
+        );
+      }
+    }
+    const runId = `manual:${connectionId}:${generateOrdersImportNonce()}`;
+    const first = buildOrdersImportRequest(connectionId, {
+      schemaVersion: 1,
+      runId,
+      ...(from !== undefined ? { from } : {}),
+      ...(to !== undefined ? { to } : {}),
+      direction: request.direction,
+      cursor: null,
+      page: 1,
+    });
+    const { isExisting } = await this.jobEnqueue.enqueueJob({
+      jobType: first.type,
+      connectionId,
+      payload: first.payload,
+      idempotencyKey: first.options.dedupeKey,
+    });
+    if (isExisting) {
+      throw codedHttpError(
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        'ORDER_IMPORT_NOT_QUEUED',
+        'The order import was not queued; retry',
+        { connectionId }
+      );
+    }
+    this.logger.log(
+      `Started order import ${runId} for connection ${connectionId} (direction: ${request.direction}, from: ${from ?? '-'}, to: ${to ?? '-'})`
+    );
+    return { runId };
+  }
+
   async testConnection(connectionId: string): Promise<ConnectionTestResult> {
     // Disabled connections are intentionally still testable: operators use the
     // probe to diagnose *why* a connection was disabled (expired credentials,
@@ -1126,8 +1474,46 @@ export class ConnectionService implements IConnectionService {
     return result;
   }
 
+  /**
+   * Persist the operator's start choice as a one-shot intent cursor, consumed by
+   * the connection's first order poll (#4228). Deliberately not best-effort: the
+   * connection exists and would start "from now", which is not what was asked, so
+   * the operator is told instead of being left to find out from the order list.
+   */
+  private async storeOrderSyncStart(connection: Connection, start: OrderSyncStart): Promise<void> {
+    try {
+      await this.syncCursors.advanceCursor(
+        connection.id,
+        ORDER_SYNC_START_CURSOR_KEY,
+        serializeOrderSyncStart(start)
+      );
+    } catch (error) {
+      this.logger.error(
+        `Could not store the order sync start for connection ${connection.id}: ${(error as Error).message}`
+      );
+      throw codedHttpError(
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        'ORDER_SYNC_START_NOT_SAVED',
+        `The order sync start of connection ${connection.id} could not be saved, so its order sync start was not changed`,
+        { connectionId: connection.id }
+      );
+    }
+  }
+
+  private async storeOrderSyncStartForNewOrderSource(
+    connection: Connection,
+    start: OrderSyncStart | undefined
+  ): Promise<void> {
+    const hasIntent =
+      (await this.syncCursors.getCursor(connection.id, ORDER_SYNC_START_CURSOR_KEY)) !== null;
+    if (hasIntent || (await this.syncCursors.hasOrderFeedCursor(connection.id))) {
+      return;
+    }
+    await this.storeOrderSyncStart(connection, start ?? { mode: 'now' });
+  }
+
   async create(payload: ConnectionCreateInput): Promise<Connection> {
-    const { credentials, credentialsRef, ...rest } = payload;
+    const { credentials, credentialsRef, orderSyncStart, ...rest } = payload;
 
     // Supplying BOTH is contradictory input at every setting, including for a
     // credential-less adapter (#2405): the `if (credentials)` branch below
@@ -1199,7 +1585,14 @@ export class ConnectionService implements IConnectionService {
           : metadata.supportedCapabilities.includes('InventoryMaster')
             ? metadata.supportedCapabilities.filter((c) => c !== 'OfferManager')
             : [...metadata.supportedCapabilities];
-      const enabledCapabilities = rest.enabledCapabilities ?? defaultCapabilities;
+      // #3985: the publisher role is opt-in on a shop that is also a master,
+      // so the omitted-capabilities default never trips the exclusion.
+      const nonConflictingDefault =
+        defaultCapabilities.includes('ProductMaster') &&
+        defaultCapabilities.includes('ProductPublisher')
+          ? defaultCapabilities.filter((c) => c !== 'ProductPublisher')
+          : defaultCapabilities;
+      const enabledCapabilities = rest.enabledCapabilities ?? nonConflictingDefault;
 
       const invalid = enabledCapabilities.filter(
         (c) => !metadata.supportedCapabilities.includes(c)
@@ -1208,6 +1601,16 @@ export class ConnectionService implements IConnectionService {
         throw capabilitiesUnsupported(metadata.adapterKey, invalid);
       }
       this.assertNoWriteBackAuthorityConflict(enabledCapabilities);
+      this.assertNotMasterAndPublisher(enabledCapabilities, null, metadata.supportedCapabilities);
+      // #4228 - before credentials are persisted, like the config checks below.
+      if (orderSyncStart !== undefined) {
+        this.assertOrderSyncStart(
+          orderSyncStart,
+          metadata.orderSyncStartModes,
+          enabledCapabilities,
+          metadata.orderWindowImport === true
+        );
+      }
 
       // #509 / #587 — validate the platform-specific config shape on create
       // (was platformType-keyed static record; now adapterKey-keyed registry
@@ -1218,8 +1621,10 @@ export class ConnectionService implements IConnectionService {
       if (rest.config !== undefined) {
         this.validateRateLimitConfig(rest.config);
         this.validateStockAndPricingConfig(rest.config);
+        this.validateBuyerDataRetentionConfig(rest.config);
         this.validateFulfilmentOwnedByDestinationConfig(rest.config);
         this.validatePaymentWritebackConfig(rest.config);
+        this.validateCatalogueModeConfig(rest.config);
         this.validateAutoDispatchConfig(rest.config);
         await this.validateDeliveryOnDocumentsConfig(rest.config);
         this.validateGiftOnDocumentsConfig(rest.config);
@@ -1288,6 +1693,13 @@ export class ConnectionService implements IConnectionService {
       }
 
       this.logger.log(`Connection created successfully: ${connection.id} (${connection.name})`);
+      // The intent row is also what tells the first poll this connection was
+      // created AFTER the feature: an absent row means a legacy connection that
+      // keeps reading its history. So every order-importing connection gets one,
+      // defaulting to "now".
+      if (orderSyncStart !== undefined || connection.enabledCapabilities.includes('OrderSource')) {
+        await this.storeOrderSyncStart(connection, orderSyncStart ?? { mode: 'now' });
+      }
       await this.enqueueInitialCatalogSync(connection);
       await this.enqueueInitialTaxonomySync(connection);
       return connection;
@@ -1439,6 +1851,7 @@ export class ConnectionService implements IConnectionService {
       this.logger.debug(
         `Connection retrieved: ${connection.id} (${connection.name}, status: ${connection.status})`
       );
+      this.warnOnLegacyMasterPublisher(connection);
       return connection;
     } catch (error) {
       if (error instanceof ConnectionNotFoundException) {
@@ -1450,13 +1863,26 @@ export class ConnectionService implements IConnectionService {
     }
   }
 
-  async update(connectionId: string, patch: ConnectionUpdate): Promise<Connection> {
+  async update(connectionId: string, input: ConnectionUpdateInput): Promise<Connection> {
+    const { orderSyncStart, configPatch, ...patch } = input;
     try {
+      if (configPatch !== undefined && patch.config !== undefined) {
+        throw codedHttpError(
+          HttpStatus.BAD_REQUEST,
+          'CONNECTION_CONFIG_INPUT_AMBIGUOUS',
+          'Send either config (the whole config) or configPatch (keys to merge), not both'
+        );
+      }
       this.logger.log(
         `Updating connection: ${connectionId}${patch.status ? ` (status: ${patch.status})` : ''}`
       );
 
       const existing = await this.connectionPort.get(connectionId);
+      // #4387 - a merge is validated as the whole config it produces, so every
+      // check below sees the same shape a full replacement would give it.
+      if (configPatch !== undefined) {
+        patch.config = { ...existing.config, ...configPatch };
+      }
 
       // #3657 — `archived` is reachable only through archive(), which also
       // removes the credential; a plain PATCH must not produce an archived row
@@ -1496,7 +1922,9 @@ export class ConnectionService implements IConnectionService {
       // consume the result, so a name-only patch (`patch = { name }`) stays
       // free of an extra call.
       const needsAdapterMetadata =
-        patch.enabledCapabilities !== undefined || patch.config !== undefined;
+        patch.enabledCapabilities !== undefined ||
+        patch.config !== undefined ||
+        orderSyncStart !== undefined;
       const metadata = needsAdapterMetadata
         ? await this.integrationsService.resolveAdapterMetadata({
             platformType: existing.platformType,
@@ -1512,6 +1940,20 @@ export class ConnectionService implements IConnectionService {
           throw capabilitiesUnsupported(metadata.adapterKey, invalid);
         }
         this.assertNoWriteBackAuthorityConflict(patch.enabledCapabilities);
+        this.assertNotMasterAndPublisher(
+          patch.enabledCapabilities,
+          existing.enabledCapabilities,
+          metadata.supportedCapabilities
+        );
+      }
+
+      if (orderSyncStart !== undefined && metadata) {
+        this.assertOrderSyncStart(
+          orderSyncStart,
+          metadata.orderSyncStartModes,
+          patch.enabledCapabilities ?? existing.enabledCapabilities,
+          metadata.orderWindowImport === true
+        );
       }
 
       // #437 / #587 — close the DTO bypass on `Connection.config`. The
@@ -1525,8 +1967,10 @@ export class ConnectionService implements IConnectionService {
       if (patch.config !== undefined && metadata) {
         this.validateRateLimitConfig(patch.config);
         this.validateStockAndPricingConfig(patch.config);
+        this.validateBuyerDataRetentionConfig(patch.config);
         this.validateFulfilmentOwnedByDestinationConfig(patch.config);
         this.validatePaymentWritebackConfig(patch.config);
+        this.validateCatalogueModeConfig(patch.config);
         this.validateAutoDispatchConfig(patch.config);
         await this.validateDeliveryOnDocumentsConfig(patch.config);
         this.validateGiftOnDocumentsConfig(patch.config);
@@ -1538,17 +1982,21 @@ export class ConnectionService implements IConnectionService {
         this.validateSalesDocumentBatchConfig(patch.config);
         await this.validateStockLocationOverride(patch.config, existing.config);
         await this.validateConfigShape(metadata.adapterKey, patch.config, existing.config);
-        // #2407 — inside this branch, which is correct ONLY because
-        // `ConnectionRepository.update` REPLACES `config` wholesale rather than
-        // merging it (connection.repository.ts:109-111): a patch omitting
-        // `config` therefore cannot move the A2 claim. If that write ever
-        // starts merging, this placement becomes a hole.
+        // #2407 — inside this branch, which is correct ONLY because a patch
+        // omitting both `config` and `configPatch` cannot move the A2 claim. A
+        // `configPatch` reaches here as the merged whole config (#4387), so the
+        // claim is checked against what the merge will store.
         await this.assertRouterEnablementPreconditions(patch.config, existing.config);
         // #3391 — exclude this connection's own row from the collision check.
         await this.assertUniqueConfigKeys(metadata, patch.config, connectionId);
       }
 
-      const connection = await this.connectionPort.update(connectionId, patch);
+      // The merge itself happens under the row lock in the repository, so a
+      // peer's save of another key between our read and this write survives.
+      const connection = await this.connectionPort.update(
+        connectionId,
+        configPatch !== undefined ? { ...patch, config: undefined, configPatch } : patch
+      );
       this.logger.log(
         `Connection updated successfully: ${connection.id} (status: ${connection.status})`
       );
@@ -1572,6 +2020,17 @@ export class ConnectionService implements IConnectionService {
         connection.enabledCapabilities.includes('ProductMaster');
       if (becameActive || productMasterEnabled) {
         await this.enqueueInitialCatalogSync(connection);
+      }
+
+      // #4228 - OrderSource switched on for a connection created without it:
+      // create wrote no intent then, and with none the first poll reads the whole
+      // history (the legacy reading). Compared against the PERSISTED capabilities,
+      // and never over an existing feed position, marker or intent.
+      const orderSourceEnabled =
+        !existing.enabledCapabilities.includes('OrderSource') &&
+        connection.enabledCapabilities.includes('OrderSource');
+      if (orderSourceEnabled) {
+        await this.storeOrderSyncStartForNewOrderSource(connection, orderSyncStart);
       }
 
       return connection;
@@ -1727,8 +2186,28 @@ export class ConnectionService implements IConnectionService {
       credentialsRef: '',
     });
     this.httpTransportFactory.evict(connectionId);
+    await this.runArchiveHook(metadata.adapterKey, connection);
     this.logger.log(`Connection archived: ${connection.id} (${connection.name})`);
     return connection;
+  }
+
+  /**
+   * Plugin-held state derived from the deleted credential (a minted token in
+   * the shared cache, #3974) is the plugin's to drop. Best effort: the archive
+   * has already happened, so a failing hook is logged, never surfaced.
+   */
+  private async runArchiveHook(adapterKey: string, connection: Connection): Promise<void> {
+    const hook = this.connectionArchiveHookRegistry.get(adapterKey);
+    if (!hook) return;
+    try {
+      await hook.onArchived(connection);
+    } catch (error) {
+      this.logger.warn(
+        `Archive cleanup for connection ${connection.id} (${adapterKey}) failed: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
   }
 
   /**

@@ -114,12 +114,24 @@ export interface OpenShortfallEpisodeInput {
   readonly openedAt: Date;
 }
 
+/** A newly opened shortfall episode, as reported to a run's caller (#4415). */
+export interface OpenedShortfallEpisode {
+  readonly orderRecordId: string;
+  readonly openedAt: Date;
+}
+
 /** One run's report. Every field is an observable an operator can act on. */
 export interface DetectShortfallsResult {
   /** Positions read by the detection half. */
   readonly positionsExamined: number;
   /** Episodes actually created (a conflict on a still-open episode is not one). */
   readonly episodesOpened: number;
+  /**
+   * The episodes opened this run, one entry per NEW episode (#4415). A
+   * re-observed episode keeps its id and is not listed, so a consumer reacting
+   * to this (the automation emission) fires once per episode.
+   */
+  readonly openedEpisodes: readonly OpenedShortfallEpisode[];
   /**
    * Open episodes re-observed — i.e. a conflict on the partial unique index.
    *

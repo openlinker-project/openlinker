@@ -359,6 +359,166 @@
       "other": "{name} nie ma na liście połączeń, więc {n} reguły, które je wskazują, nie mogą kierować. Odśwież stronę - jeśli to nie zniknie, skieruj je do działającego dostawcy."
     }
   },
+  "documentCard": {
+    "actions": {
+      "checkProvider": "Sprawdź u dostawcy",
+      "downloadUpo": "Pobierz UPO",
+      "downloadXml": "Pobierz XML",
+      "email": "Wyślij e-mailem",
+      "emailAgain": "Wyślij ponownie",
+      "failed": "Nie udało się pobrać dokumentu. Spróbuj ponownie.",
+      "issueAgain": "Wystaw ponownie",
+      "issueByHand": "Wystaw ręcznie",
+      "issueCorrection": "Wystaw korektę",
+      "issueElsewhere": "Wystaw w innym połączeniu",
+      "issueNow": "Wystaw teraz",
+      "issueNowInvoice": "Wystaw fakturę teraz",
+      "more": "Więcej akcji",
+      "openConnection": "Otwórz ustawienia połączenia",
+      "openOnline": "Otwórz online",
+      "openProduct": "Otwórz produkt",
+      "openReceipt": "Otwórz paragon",
+      "print": "Drukuj",
+      "resendKsef": "Wyślij ponownie do {registry}",
+      "retry": "Spróbuj ponownie",
+      "setUpChoice": "Ustaw dokumenty sprzedaży",
+      "view": "Pobierz PDF",
+      "viewReceipt": "Otwórz podgląd"
+    },
+    "bench": {
+      "batchState": "Dokument przyjdzie z następną partią.",
+      "batchWhy": "Ten sklep wystawia dokumenty zbiorczo, a to zamówienie czeka w kolejce. Wyślij paczkę bez dokumentu.",
+      "blockedFine": "Nie wstrzymuje to wysyłki i nie da się tego naprawić na stanowisku. Zamówienie jest już na liście do sprawdzenia.",
+      "blockedWhy": "jedna z pozycji nie ma stawki VAT, więc dokument jest wstrzymany.",
+      "doubtInvoice": "Faktura niepotwierdzona",
+      "doubtInvoiceFine": "Nie wiadomo, czy faktura została wystawiona.",
+      "doubtReceipt": "Paragon niepotwierdzony",
+      "doubtReceiptFine": "Nie wiadomo, czy paragon został wystawiony.",
+      "gift": "Nie wkładaj do kartonu - to prezent.",
+      "inside": "Włóż dokument do kartonu. Złóż go raz i połóż na towarze przed zaklejeniem.",
+      "invoice": "Faktura",
+      "issuingInvoice": "Faktura w trakcie wystawiania w {provider}",
+      "issuingInvoiceNoName": "Faktura w trakcie wystawiania",
+      "issuingReceipt": "Paragon w trakcie rejestracji",
+      "keepPacking": "Pakuj dalej - jeden dokument nie dotrze",
+      "ksefNumber": "Numer {registry}",
+      "ksefRejected": "{registry} odrzucił fakturę",
+      "linkFail": "Nie udało się wczytać linku.",
+      "linkFine": "Tej faktury nie można wydrukować stąd. Otwórz ją i wydrukuj z tamtej strony.",
+      "linkState": "Wydrukuj ze strony online",
+      "linkWait": "Pobieranie linku…",
+      "noLink": "Brak linku do tego paragonu.",
+      "noneNobody": "To zamówienie nie trafi na listę do sprawdzenia. Wyślij paczkę bez dokumentu.",
+      "noneWhy": "żadne połączenie nie wystawia paragonów ani faktur dla tego kanału.",
+      "notPrintableFine": "Ta faktura nie ma wersji do druku. Wyślij paczkę bez niej.",
+      "notPrintableState": "Wystawiona, nie do druku",
+      "notPrinted": "nie wydrukowano",
+      "openOnline": "Otwórz fakturę online",
+      "openReceipt": "Otwórz paragon",
+      "print": "Drukuj",
+      "printAgain": "Drukuj ponownie",
+      "printReceipt": "Drukuj paragon",
+      "printed": "wydrukowano",
+      "receiptIssued": "Paragon wystawiony",
+      "receiptLinkLead": "Otwórz za pomocą linku poniżej.",
+      "rejectedFine": "Nie wstrzymuje to wysyłki paczki.",
+      "rejectedInvoice": "Nie udało się wystawić faktury",
+      "rejectedReceipt": "Nie udało się zarejestrować paragonu",
+      "rejectedStaff": "Ponowić można ze szczegółów zamówienia.",
+      "requestState": "Faktura tylko na żądanie",
+      "requestWhy": "Ten sklep wystawia fakturę tylko na żądanie kupującego. Wyślij paczkę.",
+      "setUp": "Ustaw dokumenty sprzedaży",
+      "tryAgain": "Spróbuj ponownie",
+      "unknownFine": "Dokument do tego zamówienia istnieje, ale nie można go tu wyświetlić. Wyślij paczkę bez niego.",
+      "unknownState": "Tego dokumentu nie można tu wyświetlić",
+      "waitingKsef": "czeka na {registry}",
+      "waitingKsefFine": "Można ją wydrukować, gdy {registry} ją przyjmie.",
+      "whyLabel": "Dlaczego: "
+    },
+    "noConnection": "nie ustawiono",
+    "panel": {
+      "badge": {
+        "batch": "Czeka na partię",
+        "blocked": "Wstrzymano",
+        "doubt": "Bez potwierdzenia",
+        "issued": "Wystawiono",
+        "issuedKsef": "Przyjęto w {registry}",
+        "issuedReceipt": "Zarejestrowano",
+        "issuing": "Wystawianie",
+        "issuingReceipt": "Rejestrowanie",
+        "ksefRejected": "Odrzucono w {registry}",
+        "link": "Wystawiono",
+        "none": "Nie wystawiono",
+        "notPrintable": "Wystawiono",
+        "rejected": "Odrzucono",
+        "request": "Na żądanie",
+        "unknown": "Nieznany dokument",
+        "waiting": "Czeka na przyjęcie"
+      },
+      "callout": {
+        "batch": "Ten sklep wystawia dokumenty partią, według harmonogramu połączenia. To zamówienie jest w kolejce.",
+        "blockedBody": "Pozycja w tym zamówieniu nie ma stawki VAT w katalogu sklepu, więc dokument czeka. Uzupełnij stawkę w sklepie.",
+        "blockedBodyNamed": "„{product}” nie ma stawki VAT w katalogu sklepu, więc dokument czeka. Uzupełnij stawkę w sklepie.",
+        "blockedTitle": "Brak stawki VAT",
+        "doubtInvoice": "Faktura mogła powstać. Sprawdź u dostawcy, zanim wystawisz drugą, żeby nie było dwóch dokumentów.",
+        "doubtReceipt": "Paragon mógł powstać. Sprawdź u dostawcy, zanim zarejestrujesz drugi, żeby nie było dwóch dokumentów.",
+        "doubtTitle": "{provider} nie odpowiedział na czas",
+        "hidden": "Szczegóły są w zamówieniu w panelu OpenLinker.",
+        "issuingInvoice": "Faktura powstaje w {provider}. Strona odświeży się sama.",
+        "issuingInvoiceNoName": "Faktura powstaje. Strona odświeży się sama.",
+        "issuingReceipt": "Paragon jest rejestrowany u dostawcy. Strona odświeży się sama.",
+        "ksefRejectedFix": "Popraw NIP w zamówieniu i wyślij ponownie.",
+        "ksefRejectedTitle": "{registry} odrzucił fakturę",
+        "none": "Żadne połączenie nie wystawia dokumentów dla zamówień z tego kanału.",
+        "noneAdmin": "Może to ustawić administrator.",
+        "noneTitle": "Dla tego zamówienia nie powstanie dokument",
+        "receiptFinal": "Zarejestrowanego paragonu nie można skorygować. Zwrot obsłuż w sekcji Zwroty.",
+        "rejectedFine": "Dokument nie powstał. Spróbuj ponownie.",
+        "rejectedTitleInvoice": "{provider} nie wystawił faktury",
+        "rejectedTitleReceipt": "{provider} nie wystawił paragonu",
+        "request": "Faktura powstaje tylko na prośbę kupującego. Gdy poprosi, wystaw ją ręcznie.",
+        "unknown": "Dokument istnieje, ale nie można go tu wyświetlić.",
+        "waitingKsef": "{provider} czeka na przyjęcie w {registry}, zwykle kilka minut. Wysyłka e-mailem do kupującego będzie możliwa po przyjęciu."
+      },
+      "facts": {
+        "afterKsef": "wysyłka po przyjęciu w {registry}",
+        "directKsef": "prosto do {registry}",
+        "emailed": "wysłano e-mailem",
+        "emailedReceiptLink": "link do e-paragonu w e-mailu, {time}",
+        "heldKsef": "wstrzymane, dopóki {registry} nie przyjmie faktury",
+        "issuedBy": "Wystawca",
+        "issuedInvoice": "Wystawiono",
+        "ksefAwaiting": "nada go {registry} po przyjęciu",
+        "ksefNumber": "Numer {registry}",
+        "noRule": "żadna reguła nie pasuje do tego zamówienia",
+        "notSent": "nie wysłano",
+        "number": "Numer",
+        "registered": "Zarejestrowany",
+        "toBuyer": "Do kupującego",
+        "viaKsef": "{provider} wysyła do {registry}",
+        "warehouse": "Wydanie z magazynu",
+        "warehouseNot": "Nie wydano z magazynu",
+        "why": "Dlaczego ten dokument"
+      },
+      "rail": {
+        "accepted": "Przyjęta",
+        "issued": "Wystawiona",
+        "label": "Etapy",
+        "rejected": "Odrzucona",
+        "sentToKsef": "Wysłana do {registry}"
+      },
+      "title": {
+        "invoice": "Faktura",
+        "none": "Dokument sprzedaży",
+        "receipt": "Paragon"
+      }
+    },
+    "title": {
+      "invoice": "Faktura do tego zamówienia",
+      "none": "Dokument do tego zamówienia",
+      "receipt": "Paragon do tego zamówienia"
+    }
+  },
   "documentKind": {
     "both": "Oba",
     "fiscalReceipt": "Paragon fiskalny",
@@ -486,10 +646,10 @@
     }
   },
   "recordWord": {
-    "atClearance": "W rozliczeniu",
-    "clearanceRejected": "Odrzucony przy rozliczeniu",
+    "atClearance": "Czeka na przyjęcie",
+    "clearanceRejected": "Odrzucona przy przyjęciu",
     "failed": "Błąd",
-    "issued": "Wystawiony",
+    "issued": "Wystawiona",
     "issuing": "Wystawianie",
     "needsReview": "Do sprawdzenia",
     "queued": "W kolejce",
@@ -577,7 +737,7 @@
     }
   },
   "salesDocumentListCell": {
-    "clearance": "Rozliczenie",
+    "clearance": "Przyjęcie",
     "dupeMany": {
       "few": "Dla tego zamówienia istnieją {n} dokumenty",
       "many": "Dla tego zamówienia istnieje {n} dokumentów",
@@ -592,12 +752,12 @@
     "provider": "Dostawca",
     "providerWithType": "{name} ({type})",
     "regulatory": {
-      "accepted": "Przyjęty",
-      "cleared": "W rozliczeniu",
+      "accepted": "Przyjęta",
+      "cleared": "Czeka na przyjęcie",
       "not-applicable": "Nie dotyczy",
       "pending-submission": "Czeka na przesłanie",
-      "rejected": "Odrzucony",
-      "submitted": "Przesłany"
+      "rejected": "Odrzucona",
+      "submitted": "Przesłana"
     },
     "spokenState": "{kind}: {word}",
     "spokenWithDupe": "{state}. {dupe}",
@@ -808,7 +968,7 @@
       "allConnections": "Wszystkie połączenia",
       "allKinds": "Wszystkie rodzaje",
       "allStatuses": "Wszystkie statusy",
-      "allTaxIds": "Wszystkie NIP kupujących",
+      "allTaxIds": "Wszystkie NIP-y kupujących",
       "connection": "Filtruj według połączenia",
       "issuedFrom": "Wystawione od",
       "issuedTo": "Wystawione do",
@@ -823,7 +983,7 @@
     "loadError": "Nie udało się wczytać dokumentów sprzedaży",
     "loading": "Wczytywanie dokumentów sprzedaży…",
     "manageInvoices": "Zarządzaj fakturami",
-    "manageRouting": "Zarządzaj kierowaniem",
+    "manageRouting": "Kierowanie dokumentów",
     "next": "Dalej",
     "previous": "Wstecz",
     "retry": "Ponów",
@@ -836,7 +996,16 @@
       "registered": "Zarejestrowany",
       "registering": "Rejestrowanie"
     },
-    "title": "Dokumenty sprzedaży"
+    "title": "Dokumenty sprzedaży",
+    "views": {
+      "lockedDescription": "Identyfikator zamówienia",
+      "systemViews": {
+        "all": "Wszystkie dokumenty",
+        "failed": "Nieudane",
+        "fiscalReceipts": "Paragony fiskalne",
+        "invoices": "Faktury"
+      }
+    }
   },
   "salesDocumentsPanel": {
     "capability": {
@@ -911,10 +1080,16 @@
   "salesDocumentsTile": {
     "adminOnly": "Tylko administratorzy",
     "conflict": "Sprzeczna konfiguracja połączenia głównego - wymaga uwagi.",
+    "connectionCount": {
+      "few": "{n} połączenia",
+      "many": "{n} połączeń",
+      "one": "{n} połączenie",
+      "other": "{n} połączenia"
+    },
     "connections": "Połączenia",
     "description": "Które połączenie wystawia faktury lub paragony fiskalne i które wystawia jako pierwsze.",
     "eyebrow": "Fiskalne",
-    "manage": "Zarządzaj kierowaniem",
+    "manage": "Kierowanie dokumentów",
     "title": "Kierowanie dokumentów sprzedaży"
   },
   "taxIdCoverage": {

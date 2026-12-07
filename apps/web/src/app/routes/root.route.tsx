@@ -31,6 +31,7 @@ import { insightsRoute } from './insights.route';
 import { inventoryLocationsRoute } from './inventory-locations.route';
 import { inventoryMovementsRoute } from './inventory-movements.route';
 import { orderTagsSettingsRoute } from './order-tags-settings.route';
+import { buyerDataRoute } from './buyer-data.route';
 import { buyerEmailsRoute, buyerEmailEditorRoute } from './buyer-emails.route';
 import { listingsRoute } from './listings.route';
 import { aiProviderSettingsRoute } from './ai-provider-settings.route';
@@ -53,12 +54,15 @@ import { promotionsRoute } from './promotions.route';
 import { returnsRoute } from './returns.route';
 import { assignPackingWorkLegacyRedirectRoute, fulfillmentRoute } from './fulfillment.route';
 import { operationalSettingsRoute } from './operational-settings.route';
+import { releaseCenterSettingsRoute } from './release-center-settings.route';
 import { loginPageSettingsRoute } from './login-page-settings.route';
 import { salesDocumentsRoute } from './sales-documents.route';
 import { salesDocumentBatchRoute } from './sales-document-batch.route';
 import { sourcingRulesRoute } from './sourcing-rules.route';
 import { omsOnboardingRoute } from './oms-onboarding.route';
+import { packingRulesRoute } from './packing-rules.route';
 import { whoDecidesRoute } from './who-decides.route';
+import { whatsNewRoute } from './whats-new.route';
 import { settingsRoute } from './settings.route';
 import { shipmentsRoute } from './shipments.route';
 import { usersRoute } from './users.route';
@@ -95,6 +99,7 @@ export function buildCoreChildren(omsRoutingUiEnabled: boolean): RouteObject[] {
     ...(omsRoutingUiEnabled ? [inventoryLocationsRoute] : []),
     orderTagsSettingsRoute,
     buyerEmailsRoute,
+    buyerDataRoute,
     buyerEmailEditorRoute,
     adaptersRoute,
     newConnectionRoute,
@@ -108,12 +113,15 @@ export function buildCoreChildren(omsRoutingUiEnabled: boolean): RouteObject[] {
     webhookDeliveriesRoute,
     settingsRoute,
     operationalSettingsRoute,
+    releaseCenterSettingsRoute,
     loginPageSettingsRoute,
     salesDocumentsRoute,
     salesDocumentBatchRoute,
     ...(omsRoutingUiEnabled ? [sourcingRulesRoute] : []),
     omsOnboardingRoute,
+    packingRulesRoute,
     whoDecidesRoute,
+    whatsNewRoute,
     promptTemplatesListRoute,
     promptTemplateDetailRoute,
     promptTemplatesLegacyListRedirectRoute,

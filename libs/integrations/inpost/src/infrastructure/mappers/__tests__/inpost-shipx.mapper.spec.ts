@@ -334,6 +334,20 @@ describe('inpost-shipx.mapper', () => {
         labelPdfRef: 'shipx:label:1234',
       });
     });
+
+    it('should carry the service ShipX reports, and leave it out when it reports none (#4337)', () => {
+      expect(
+        toGenerateLabelResult({
+          id: 1,
+          status: 'created',
+          tracking_number: null,
+          service: 'inpost_locker_standard',
+        }).serviceCode,
+      ).toBe('inpost_locker_standard');
+      expect(
+        toGenerateLabelResult({ id: 1, status: 'created', tracking_number: null }),
+      ).not.toHaveProperty('serviceCode');
+    });
   });
 
   describe('toPickupPoint', () => {

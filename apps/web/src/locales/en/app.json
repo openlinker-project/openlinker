@@ -22,6 +22,7 @@
     "bulkListing": "Bulk listing",
     "bundleEdit": "Bundle",
     "bundleNew": "New bundle",
+    "buyerData": "Buyer data",
     "buyerEmail": "Buyer email",
     "buyerEmails": "Buyer emails",
     "connection": "Connection",
@@ -54,6 +55,7 @@
     "orderTags": "Order tags",
     "orders": "Orders",
     "packBench": "Pack bench",
+    "packingRules": "Packing rules",
     "product": "Product",
     "products": "Products",
     "promotion": "Promotion",
@@ -62,9 +64,10 @@
     "promptTemplate": "Prompt template",
     "promptTemplates": "Prompt templates",
     "providerSettings": "Provider settings",
+    "releaseCenter": "Update news",
     "return": "Return",
     "returns": "Returns",
-    "runLog": "Run log",
+    "runLog": "Automation log",
     "salesDocumentBatch": "Batch issuing",
     "salesDocuments": "Sales documents",
     "salesDocumentsRouting": "Sales documents routing",
@@ -76,6 +79,7 @@
     "users": "Users",
     "webhook": "Webhook",
     "webhooks": "Webhooks",
+    "whatsNew": "News and notifications",
     "whoDecides": "Who decides what"
   },
   "palette": {
@@ -97,11 +101,6 @@
     "settings": "Settings"
   },
   "shell": {
-    "alerts": "Alerts",
-    "alertsNew": {
-      "one": "({n} new)",
-      "other": "({n} new)"
-    },
     "breadcrumb": "Breadcrumb",
     "closeMenu": "Close menu",
     "loggedOut": "You have been logged out.",
@@ -114,7 +113,13 @@
   },
   "userMenu": {
     "accountMenu": "Account menu for {username}",
+    "appearance": "Appearance",
+    "back": "Back",
+    "backgroundGlow": "Background glow",
+    "backgroundGlowOff": "Off",
+    "backgroundGlowOn": "On",
     "density": "Density",
+    "fontSize": "Text size",
     "language": "Language",
     "signOut": "Sign out",
     "theme": "Theme"

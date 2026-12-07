@@ -34,11 +34,14 @@ import { FulfillmentDispatchRelayService } from './application/services/fulfillm
 import { OrderCancellationEffectsService } from './application/services/order-cancellation-effects.service';
 import { OrderSourceAmendmentEffectsService } from './application/services/order-source-amendment-effects.service';
 import { OrderLifecycleRelayService } from './application/services/order-lifecycle-relay.service';
+import { OrderShippingNoticeService } from './application/services/order-shipping-notice.service';
 import { PaymentWritebackService } from './application/services/payment-writeback.service';
 import { OrderRecordRepository } from './infrastructure/persistence/repositories/order-record.repository';
 import { OrderLineItemRepository } from './infrastructure/persistence/repositories/order-line-item.repository';
 import { OrderRecordOrmEntity } from './infrastructure/persistence/entities/order-record.orm-entity';
 import { OrderRefundService } from './application/services/order-refund.service';
+import { OrderRefundObservationService } from './application/services/order-refund-observation.service';
+import { OrderRefundRelayService } from './application/services/order-refund-relay.service';
 import { RefundRecordRepository } from './infrastructure/persistence/repositories/refund-record.repository';
 import { RefundRecordOrmEntity } from './infrastructure/persistence/entities/refund-record.orm-entity';
 import { OrderLineItemOrmEntity } from './infrastructure/persistence/entities/order-line-item.orm-entity';
@@ -62,6 +65,9 @@ import { OrderExportRepository } from './infrastructure/persistence/repositories
 import { OrderExportRunOrmEntity } from './infrastructure/persistence/entities/order-export-run.orm-entity';
 import { OrderExportService } from './application/services/order-export.service';
 import { OrderSearchTextReindexService } from './application/services/order-search-text-reindex.service';
+import { BuyerDataRetentionService } from './application/services/buyer-data-retention.service';
+import { OperationalSettingsModule } from '@openlinker/core/operational-settings';
+import { OrderBuyerDataRetentionService } from './application/services/order-buyer-data-retention.service';
 import { TaxRateBackfillService } from './application/services/tax-rate-backfill.service';
 import { OrderTestFixtureService } from './application/services/order-test-fixture.service';
 import { MarginAnalyticsService } from './application/services/margin-analytics.service';
@@ -86,11 +92,14 @@ import {
   INVOICE_MARKETPLACE_UPLOAD_SERVICE_TOKEN,
   ORDER_ITEM_REF_RESOLVER_SERVICE_TOKEN,
   ORDER_LIFECYCLE_RELAY_SERVICE_TOKEN,
+  ORDER_SHIPPING_NOTICE_SERVICE_TOKEN,
   PAYMENT_WRITEBACK_SERVICE_TOKEN,
   ORDER_CANCELLATION_EFFECTS_SERVICE_TOKEN,
   ORDER_SOURCE_AMENDMENT_EFFECTS_SERVICE_TOKEN,
   ORDER_REFUND_RECORD_REPOSITORY_TOKEN,
   ORDER_REFUND_SERVICE_TOKEN,
+  ORDER_REFUND_OBSERVATION_SERVICE_TOKEN,
+  ORDER_REFUND_RELAY_SERVICE_TOKEN,
   ORDER_FX_READ_SERVICE_TOKEN,
   ORDER_LINE_ITEM_REPOSITORY_TOKEN,
   TAX_RATE_BACKFILL_SERVICE_TOKEN,
@@ -121,6 +130,8 @@ import {
   ORDER_EXPORT_REPOSITORY_TOKEN,
   ORDER_EXPORT_SERVICE_TOKEN,
   ORDER_SEARCH_TEXT_REINDEX_SERVICE_TOKEN,
+  BUYER_DATA_RETENTION_SERVICE_TOKEN,
+  ORDER_BUYER_DATA_RETENTION_SERVICE_TOKEN,
 } from './orders.tokens';
 import { OrderHoldsModule } from './order-holds.module';
 import { OrderChangesModule } from './order-changes.module';
@@ -182,6 +193,7 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     MappingsModule, // Required for MAPPING_CONFIG_SERVICE_TOKEN and FULFILLMENT_ROUTING_SERVICE_TOKEN
     InventoryModule, // Required for RESERVATION_SERVICE_TOKEN (#2344)
     CustomersModule, // Required for CUSTOMER_IDENTITY_RESOLVER_SERVICE_TOKEN
+    OperationalSettingsModule, // Required for the buyer data retention rule defaults (#4289)
     // One-way edge (F3): OrderIngestionService injects AUTO_ISSUE_TRIGGER_SERVICE_TOKEN.
     // InvoicingModule does NOT import OrdersModule — its trigger service consumes
     // an orders runtime value (PAYMENT_STATUS) via a dependency-free leaf import,
@@ -235,12 +247,15 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     OrderProvisioningResumeService,
     OrderLifecycleRelayService,
     PaymentWritebackService,
+    OrderShippingNoticeService,
     OrderCancellationEffectsService,
     OrderSourceAmendmentEffectsService,
     FulfillmentDispatchRelayService,
     OrderRecordRepository,
     OrderFxReadService,
     OrderRefundService,
+    OrderRefundObservationService,
+    OrderRefundRelayService,
     RefundRecordRepository,
     OrderLineItemRepository,
     TaxRateBackfillService,
@@ -263,6 +278,7 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     OrderExportRepository,
     OrderExportService,
     OrderSearchTextReindexService,
+    OrderBuyerDataRetentionService,
     // Then provide token bindings using useExisting
     {
       provide: ORDER_SYNC_SERVICE_TOKEN,
@@ -329,6 +345,10 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
       useExisting: OrderLifecycleRelayService,
     },
     {
+      provide: ORDER_SHIPPING_NOTICE_SERVICE_TOKEN,
+      useExisting: OrderShippingNoticeService,
+    },
+    {
       provide: PAYMENT_WRITEBACK_SERVICE_TOKEN,
       useExisting: PaymentWritebackService,
     },
@@ -355,6 +375,14 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     {
       provide: ORDER_REFUND_SERVICE_TOKEN,
       useExisting: OrderRefundService,
+    },
+    {
+      provide: ORDER_REFUND_OBSERVATION_SERVICE_TOKEN,
+      useExisting: OrderRefundObservationService,
+    },
+    {
+      provide: ORDER_REFUND_RELAY_SERVICE_TOKEN,
+      useExisting: OrderRefundRelayService,
     },
     {
       provide: ORDER_FX_READ_SERVICE_TOKEN,
@@ -471,6 +499,15 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
       provide: ORDER_SEARCH_TEXT_REINDEX_SERVICE_TOKEN,
       useExisting: OrderSearchTextReindexService,
     },
+    BuyerDataRetentionService,
+    {
+      provide: BUYER_DATA_RETENTION_SERVICE_TOKEN,
+      useExisting: BuyerDataRetentionService,
+    },
+    {
+      provide: ORDER_BUYER_DATA_RETENTION_SERVICE_TOKEN,
+      useExisting: OrderBuyerDataRetentionService,
+    },
   ],
   exports: [
     OrderRecordService, // Export service class for direct injection
@@ -491,6 +528,7 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     // resolve it by token (#3549).
     INVOICE_MARKETPLACE_UPLOAD_SERVICE_TOKEN,
     ORDER_LIFECYCLE_RELAY_SERVICE_TOKEN,
+    ORDER_SHIPPING_NOTICE_SERVICE_TOKEN,
     // Exported for the worker's writeback handler and the API's retry routes (#3963).
     PAYMENT_WRITEBACK_SERVICE_TOKEN,
     ORDER_CANCELLATION_EFFECTS_SERVICE_TOKEN,
@@ -498,6 +536,7 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     ORDER_SOURCE_AMENDMENT_EFFECTS_SERVICE_TOKEN,
     FULFILLMENT_DISPATCH_RELAY_SERVICE_TOKEN,
     ORDER_REFUND_SERVICE_TOKEN,
+    ORDER_REFUND_OBSERVATION_SERVICE_TOKEN,
     ORDER_FX_READ_SERVICE_TOKEN,
     // Exported so the worker's `orders.taxRate.backfill` handler can inject
     // the backfill seam (#2440).
@@ -550,6 +589,10 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     // Exported so the worker's `maintenance` role can run the PII-mode
     // `searchText` reindex pass (#3507 G03-14).
     ORDER_SEARCH_TEXT_REINDEX_SERVICE_TOKEN,
+    // Exported so the API's preview endpoint and the worker's `maintenance`
+    // role can run the buyer data retention trial and sweep (#4289).
+    BUYER_DATA_RETENTION_SERVICE_TOKEN,
+    ORDER_BUYER_DATA_RETENTION_SERVICE_TOKEN,
   ],
 })
 export class OrdersModule {}

@@ -17,6 +17,8 @@
 
 /** One parcel on the bench's list. */
 /** One product line as the rail shows it (#3415). */
+import type { BenchChannel } from './bench-parcel.types';
+
 export interface BenchWorkItem {
   /**
    * `null` when the variant is not in the catalogue - a real answer a packer
@@ -39,6 +41,10 @@ export interface BenchWork {
   parcelIndex: number;
   parcelTotal: number;
   lineCount: number;
+  /** The sales channel the order came from (#4367); `null` when its connection is gone. */
+  channel?: BenchChannel | null;
+  /** The order is a present (#4368). Not the free-item `giftUnits`. */
+  isGiftOrder?: boolean;
   /**
    * What is in the box (#3415) - what the rail leads with.
    *
@@ -65,6 +71,11 @@ export interface BenchWork {
   assignmentState: string;
   /** May THIS packer claim (open, verify) this parcel? See `assignmentState`. */
   claimable: boolean;
+  /**
+   * Who the parcel is assigned to, for staff only (#4373). Absent until the API
+   * carries it; a packer is never sent another packer's row at all.
+   */
+  assignedToUserId?: string | null;
   /**
    * When an operator declared this parcel finished and off the bench
    * (pack-bench completion), or `null` until that act.
@@ -97,4 +108,13 @@ export interface BenchWorkList {
   routing: BenchRoutingReadiness;
   /** May exceed `works.length` — the surface says so rather than truncating silently. */
   total: number;
+}
+
+/** What an unmatched scan is (#4340, ADR-088 D11). */
+export type BenchScanKind = 'waybill' | 'product' | 'unknown';
+
+/** What an unmatched scan is; `productName` is the catalogue's name for a `product` scan, else null. */
+export interface BenchScanClassification {
+  kind: BenchScanKind;
+  productName: string | null;
 }

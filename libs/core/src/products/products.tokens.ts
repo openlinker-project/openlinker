@@ -12,6 +12,7 @@
 export const PRODUCT_REPOSITORY_TOKEN = Symbol('ProductRepositoryPort');
 export const PRODUCT_VARIANT_REPOSITORY_TOKEN = Symbol('ProductVariantRepositoryPort');
 export const PRODUCTS_SERVICE_TOKEN = Symbol('IProductsService');
+export const PACKING_STEPS_SERVICE_TOKEN = Symbol('IPackingStepsService');
 export const MASTER_PRODUCT_SYNC_SERVICE_TOKEN = Symbol('IMasterProductSyncService');
 export const AUTO_MATCH_VARIANT_OFFERS_SERVICE_TOKEN = Symbol('IAutoMatchVariantOffersService');
 export const TAX_RATE_JOURNAL_REPOSITORY_TOKEN = Symbol('TaxRateJournalRepositoryPort');

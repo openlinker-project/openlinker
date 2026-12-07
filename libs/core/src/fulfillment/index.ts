@@ -231,6 +231,7 @@ export { ExclusiveAssignmentRequiresPackerError } from './domain/exceptions/excl
 // published, and that absence is decision D18 rather than an omission.
 export * from './domain/types/fulfillment-verification.types';
 export type { IFulfillmentVerificationService } from './application/interfaces/fulfillment-verification.service.interface';
+export type { IFulfillmentStepTickService } from './application/services/fulfillment-step-tick.service.interface';
 
 // ADR-054's timeout-as-rejection sweep (#2712). The SERVICE INTERFACE, its I/O
 // and the pure rules cross the barrel; `FulfillmentWorkRepositoryPort` still
@@ -254,6 +255,12 @@ export * from './application/types/routing-decision-reaper.types';
 export * from './domain/types/fulfillment-relay-reconcile.types';
 export type { IFulfillmentRelayReconcileService } from './application/interfaces/fulfillment-relay-reconcile.service.interface';
 export * from './application/types/fulfillment-relay-reconcile-sweep.types';
+
+// The status poll of a POLLING holder: the pure snapshot-to-events rule and
+// the page seam the worker drives.
+export * from './domain/types/fulfillment-status-poll.types';
+export type { IFulfillmentStatusPollService } from './application/interfaces/fulfillment-status-poll.service.interface';
+export * from './application/types/fulfillment-status-poll.types';
 
 // The sale-decrement reconcile read (#3629). The enqueue is the worker's:
 // `fulfillment` may not import `@openlinker/core/sync`.

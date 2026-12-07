@@ -1,5 +1,6 @@
 {
   "plugin": {
+    "documentRouteNote": "Invoice in Subiekt GT, Subiekt sends it to KSeF",
     "setupCard": {
       "badge": "Sfera GT bridge",
       "description": "Connect Subiekt GT through the OpenLinker bridge on your Windows machine: read the product catalogue and stock levels, receive orders, and issue invoices and receipts with their warehouse release."

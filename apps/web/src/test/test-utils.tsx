@@ -194,6 +194,30 @@ export function createMockApiClient(
       list: vi.fn().mockResolvedValue([]),
       ...overrides.adapters,
     } as ApiClient['adapters'],
+    buyerData: {
+      preview: vi.fn().mockResolvedValue({
+        toHide: 120,
+        toErase: 40,
+        alreadyHiddenDueForErase: 0,
+        total: 1000,
+        totalOrders: 1500,
+        skippedProtected: 3,
+        skippedByReason: { openReturn: 2, hold: 1, invoicePending: 0 },
+        samples: [{ orderRef: 'OL-91240', placedAt: '2024-12-01T10:00:00.000Z', maskedBuyer: 'J. K.' }],
+      }),
+      ageHistogram: vi.fn().mockResolvedValue({
+        bucketUnit: 'month',
+        buckets: Array.from({ length: 36 }, (_, ageMonths) => ({
+          ageMonths,
+          visible: Math.max(0, 60 - ageMonths),
+          hidden: 0,
+          erased: 0,
+        })),
+        totalOrders: 1500,
+        oldestPlacedAt: '2023-12-01T10:00:00.000Z',
+      }),
+      ...overrides.buyerData,
+    },
     buyerEmails: {
       listForOrder: vi.fn().mockResolvedValue([]),
       sendTest: vi.fn().mockResolvedValue(undefined),
@@ -770,6 +794,21 @@ export function createMockApiClient(
         .fn()
         .mockRejectedValue(new ApiError('Adapter does not support live offer reading', 422, null)),
       updateOfferFields: vi.fn().mockResolvedValue({ jobId: 'job-1' }),
+      // #3962 - a live product with nothing held: the product page's sales
+      // channels section renders nothing and the products banner stays away.
+      previewBundleOffers: vi.fn().mockResolvedValue({ entries: [] }),
+      getProductSaleStatus: vi.fn().mockResolvedValue({
+        productId: '',
+        deletedAtSource: false,
+        deletedAt: null,
+        staleVariantIds: [],
+        staleSkus: [],
+        ordersSinceDeletion: null,
+        checkedAt: null,
+        rows: [],
+      }),
+      getSaleHoldAttentionCount: vi.fn().mockResolvedValue({ productsStillOnSale: 0 }),
+      releaseSaleHolds: vi.fn().mockResolvedValue({ released: [], failed: [] }),
       // ADR-046: the frontend holds no default format, so a component that
       // mounts a description editor renders a disabled placeholder until this
       // read resolves. Defaulting it permissively here keeps every existing
@@ -897,6 +936,14 @@ export function createMockApiClient(
       revoke: vi.fn().mockResolvedValue(undefined),
       ...overrides.mcpTokens,
     } as ApiClient['mcpTokens'],
+    savedViews: {
+      list: vi.fn().mockResolvedValue([]),
+      create: vi.fn(),
+      update: vi.fn(),
+      remove: vi.fn().mockResolvedValue(undefined),
+      setDefault: vi.fn().mockResolvedValue(undefined),
+      ...overrides.savedViews,
+    } as ApiClient['savedViews'],
     posthogSettings: {
       get: vi.fn().mockResolvedValue({
         enabled: false,
@@ -1055,6 +1102,7 @@ export function createMockApiClient(
     // `vi.fn<BenchApi['x']>()` parameter is what turns a future drift into a
     // compile error rather than a payload that merely looks plausible.
     bench: {
+      classifyScan: vi.fn<BenchApi['classifyScan']>().mockResolvedValue({ kind: 'unknown', productName: null }),
       listWork: vi.fn<BenchApi['listWork']>().mockResolvedValue({
         works: [],
         executorName: null,
@@ -1117,14 +1165,33 @@ export function createMockApiClient(
       downloadReceipt: vi
         .fn<BenchApi['downloadReceipt']>()
         .mockRejectedValue(new Error('bench.downloadReceipt not stubbed')),
+      placeBenchHold: vi
+        .fn<BenchApi['placeBenchHold']>()
+        .mockRejectedValue(new Error('bench.placeBenchHold not stubbed')),
+      reportProductNotFound: vi
+        .fn<BenchApi['reportProductNotFound']>()
+        .mockRejectedValue(new Error('bench.reportProductNotFound not stubbed')),
+      tickPackingStep: vi
+        .fn<BenchApi['tickPackingStep']>()
+        .mockRejectedValue(new Error('bench.tickPackingStep not stubbed')),
+      downloadPackingSlip: vi
+        .fn<BenchApi['downloadPackingSlip']>()
+        .mockRejectedValue(new Error('bench.downloadPackingSlip not stubbed')),
       // #3340 — the ONLY print call that stamps `labelPrintedAt`. Reachable
       // through the work, never the shipment id.
       downloadLabel: vi
         .fn<BenchApi['downloadLabel']>()
         .mockRejectedValue(new Error('bench.downloadLabel not stubbed')),
+      // #4335 — looks at the label without marking it printed.
+      downloadLabelPreview: vi
+        .fn<BenchApi['downloadLabelPreview']>()
+        .mockRejectedValue(new Error('bench.downloadLabelPreview not stubbed')),
       replaceLabel: vi
         .fn<BenchApi['replaceLabel']>()
         .mockRejectedValue(new Error('bench.replaceLabel not stubbed')),
+      replaceShipmentLabel: vi
+        .fn<BenchApi['replaceShipmentLabel']>()
+        .mockRejectedValue(new Error('bench.replaceShipmentLabel not stubbed')),
       listUnlabelledParcels: vi
         .fn<BenchApi['listUnlabelledParcels']>()
         .mockResolvedValue({ parcels: [], total: 0, truncated: false }),
@@ -1271,6 +1338,13 @@ export function createMockApiClient(
       getGiftBundleReport: vi.fn().mockResolvedValue({ bundles: [], demand: [] }),
       ...overrides.giftReport,
     } as ApiClient['giftReport'],
+    releaseState: {
+      getState: vi.fn().mockResolvedValue({ enabled: false, cursor: null, user: [], installation: [] }),
+      updateCursor: vi.fn(),
+      updateItems: vi.fn().mockResolvedValue([]),
+      updateSteps: vi.fn().mockResolvedValue([]),
+      ...overrides.releaseState,
+    } as ApiClient['releaseState'],
     returnGifts: {
       getReturnGifts: vi.fn().mockResolvedValue({ gifts: [], currency: null, refundDeductionGross: 0 }),
       decideReturnGift: vi.fn(),

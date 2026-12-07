@@ -170,7 +170,14 @@ export class OfferBuilderService implements IOfferBuilderService {
     // own barcode at BOTH catalog sites (category-resolution-by-barcode below and
     // the `variantBarcode` self-link), so a corrected/rescued EAN actually links
     // the card and groups instead of reaching the builder as null.
-    const effectiveBarcode = input.overrides?.ean ?? variant.ean ?? variant.gtin ?? null;
+    // An empty override is the operator's explicit "no barcode" (#4036): it must
+    // not fall back to the master barcode, or the offer is still category-matched
+    // and card-linked by a barcode the operator removed.
+    const overrideEan = input.overrides?.ean;
+    const explicitlyNoBarcode = overrideEan !== undefined && overrideEan.trim() === '';
+    const effectiveBarcode = explicitlyNoBarcode
+      ? null
+      : (overrideEan ?? variant.ean ?? variant.gtin ?? null);
 
     const categoryId = await this.resolveCategory(
       input,
@@ -187,7 +194,7 @@ export class OfferBuilderService implements IOfferBuilderService {
       });
     }
 
-    const price = this.resolvePrice(input, product, connection.config, issues);
+    const price = this.resolvePrice(input, product, variant, connection.config, issues);
 
     // Gate 1 — category / price. Throw before projection: projection needs a
     // resolved category, and surfacing all field problems at once is the
@@ -331,7 +338,8 @@ export class OfferBuilderService implements IOfferBuilderService {
       // through so the adapter links it (and inherits its required product
       // parameters) instead of re-resolving — kept off `overrides` so the
       // adapter sees it as a top-level hint alongside `variantBarcode`.
-      productCardId: input.overrides?.productCardId ?? null,
+      // A catalogue card belongs to a barcode, so none survives an explicit clear.
+      productCardId: explicitlyNoBarcode ? null : (input.overrides?.productCardId ?? null),
     };
 
     // #2249 (ADR-063) — propagate the shop's rate onto the offer, in the same
@@ -379,6 +387,18 @@ export class OfferBuilderService implements IOfferBuilderService {
     });
     if (productSet) {
       command.productSet = productSet;
+      // A bundle made in OpenLinker has no photos of its own, and an offer
+      // without any is refused by the marketplace: list it with the pictures of
+      // its components unless the operator or the master supplied some.
+      if (!command.overrides?.imageUrls?.length) {
+        const fromComponents = productSet
+          .flatMap((entry) => entry.imageUrls ?? [])
+          .filter((url) => typeof url === 'string' && url.trim() !== '')
+          .slice(0, 8);
+        if (fromComponents.length > 0) {
+          command.overrides = { ...command.overrides, imageUrls: fromComponents };
+        }
+      }
     }
 
     this.logger.debug(
@@ -810,7 +830,9 @@ export class OfferBuilderService implements IOfferBuilderService {
    * Resolve `command.price`. An explicit `input.price` always wins (per-item
    * operator/UI-resolved price, e.g. the bulk wizard's client-side pricing
    * policy) and is used verbatim — no rule applies to it. Otherwise falls back
-   * to the master catalog price, run through the connection's pricing-resolution
+   * to the variant's own master price (siblings of a multi-variant product can
+   * differ, #4039), then to the product price when the variant carries none,
+   * run through the connection's pricing-resolution
    * rule (#1843, `pricing-rule.types.ts`) — markup/margin formula + rounding.
    * A connection with no configured rule is untouched (`applyPricingRule`
    * returns the master price unchanged), preserving the pre-#1843 passthrough.
@@ -818,13 +840,14 @@ export class OfferBuilderService implements IOfferBuilderService {
   private resolvePrice(
     input: BuildCreateOfferCommandInput,
     product: { price: number | null; currency: string | null },
+    variant: { price?: number },
     connectionConfig: Parameters<typeof readPricingRule>[0],
     issues: OfferBuilderValidationIssue[]
   ): { amount: number; currency: string } | null {
     if (input.price) {
       return input.price;
     }
-    const amount = product.price;
+    const amount = variant.price ?? product.price;
     const currency = product.currency;
     if (typeof amount !== 'number') {
       issues.push({

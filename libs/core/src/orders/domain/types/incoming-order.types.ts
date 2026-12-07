@@ -42,6 +42,16 @@ export interface IncomingOrder {
   externalUrl?: string;
 
   /**
+   * Internal OpenLinker order id this order was CREATED FROM, when the source
+   * platform recorded it at creation (OpenLinker stamps it on every order it
+   * pushes into a destination). Its presence proves the order is an echo of
+   * one OpenLinker itself created, which the destination-echo guard otherwise
+   * infers from an external-id mapping - a mapping that does not exist yet
+   * while the creating sync is still in flight (#4091 echo race).
+   */
+  createdFromInternalOrderId?: string;
+
+  /**
    * Status as provided/mapped by adapter.
    */
   status: string;
@@ -108,6 +118,13 @@ export interface IncomingOrder {
    * guess. Orthogonal to `paymentStatus`.
    */
   paymentMethod?: PaymentMethod;
+  /**
+   * The buyer marked this order as a present (#4368). Only ever `true`: absent
+   * means "not asserted", never "not a gift", so a source that reports nothing
+   * cannot clear a flag an operator set. An adapter that does not read it
+   * simply omits the field.
+   */
+  isGiftOrder?: true;
   /**
    * The buyer's checkout message to the seller (#3538). Three states, like
    * `buyerTaxId` (#2599): a string is the note verbatim, `null` means the

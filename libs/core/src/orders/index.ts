@@ -32,6 +32,23 @@ export {
 // asked on the create-skip path only, best-effort.
 export type { OrderContactRefresher } from './domain/ports/capabilities/order-contact-refresher.capability';
 export { isOrderContactRefresher } from './domain/ports/capabilities/order-contact-refresher.capability';
+// Delivery-point edit of an order the destination already holds (#4195): asked
+// on the create-skip path when the source changed the locker or shipping method.
+export type { OrderDeliveryUpdater } from './domain/ports/capabilities/order-delivery-updater.capability';
+export { isOrderDeliveryUpdater } from './domain/ports/capabilities/order-delivery-updater.capability';
+export type {
+  OrderDeliveryRefusalReason,
+  OrderDeliveryUpdateOutcome,
+  OrderDeliveryUpdateReport,
+  OrderDeliveryUpdateResult,
+} from './domain/types/order-delivery-update.types';
+export {
+  OrderDeliveryRefusalReasonValues,
+  OrderDeliveryUpdateOutcomeValues,
+  computeDeliveryFingerprint,
+  isOrderDeliveryRefusalReason,
+  isOrderDeliveryUpdateOutcome,
+} from './domain/types/order-delivery-update.types';
 // Read-back counterpart to OrderFulfillmentUpdater (#834): branch-1
 // shipment-status projection from the OMP's view.
 export type { FulfillmentStatusReader } from './domain/ports/capabilities/fulfillment-status-reader.capability';
@@ -89,6 +106,20 @@ export {
   unavailableSourceFulfillmentReadback,
   unsupportedSourceFulfillmentReadback,
 } from './domain/types/source-fulfillment-readback.types';
+export type { OrderFeedBootstrap } from './domain/ports/capabilities/order-feed-bootstrap.capability';
+export { isOrderFeedBootstrap } from './domain/ports/capabilities/order-feed-bootstrap.capability';
+export type { OrderFeedDateBootstrap } from './domain/ports/capabilities/order-feed-date-bootstrap.capability';
+export { isOrderFeedDateBootstrap } from './domain/ports/capabilities/order-feed-date-bootstrap.capability';
+export type {
+  OrderImportDirection,
+  OrderWindowInput,
+  OrderWindowPage,
+  OrderWindowReader,
+} from './domain/ports/capabilities/order-window-reader.capability';
+export {
+  OrderImportDirectionValues,
+  isOrderWindowReader,
+} from './domain/ports/capabilities/order-window-reader.capability';
 export type { ReturnSourceReader } from './domain/ports/capabilities/return-source-reader.capability';
 export { isReturnSourceReader } from './domain/ports/capabilities/return-source-reader.capability';
 // The one return WRITE (#2333, ADR-060/ADR-044) — a capability of its own, NOT a
@@ -193,6 +224,17 @@ export type {
   PaymentWritebackDestinationInput,
   DecidePaymentWritebackInput,
 } from './domain/types/payment-writeback.types';
+export {
+  ShippingNoticeStateValues,
+  SHIPPING_NOTICE_DETAIL_MAX_LENGTH,
+  readShippingNotice,
+  truncateShippingNoticeDetail,
+} from './domain/types/shipping-notice.types';
+export type {
+  ShippingNotice,
+  ShippingNoticeEntry,
+  ShippingNoticeState,
+} from './domain/types/shipping-notice.types';
 export {
   decideBuyerEmail,
   BUYER_EMAIL_SUPPRESSION_MESSAGE,
@@ -367,6 +409,11 @@ export type {
   EvaluateRefundCeilingInput,
 } from './domain/types/refund-ceiling.types';
 
+// Refund-derived order state (#4130) - derived on read, never stored, so the
+// poll that rewrites `paymentStatus` cannot overwrite it.
+export { deriveOrderRefundState, OrderRefundStateValues } from './domain/types/refund-state.types';
+export type { OrderRefundState, OrderRefundStateView } from './domain/types/refund-state.types';
+
 // Refund EXECUTION (#2371, ADR-056) — the command/result a `RefundExecutor`
 // speaks. Declared here rather than in `returns` because the vocabulary is
 // orders' own and a refund is not inherently about a return.
@@ -404,6 +451,7 @@ export {
   IOrderIngestionService,
   OrderIngestionOptions,
   OrderIngestionResult,
+  OrderImportPageResult,
 } from './application/interfaces/order-ingestion.service.interface';
 
 // #2408: the fulfilment-router resolution seam moved OUT of this context and
@@ -539,6 +587,7 @@ export type {
   OrderLifecycleRelayResult,
   OrderLifecycleRelayTargetResult,
 } from './application/interfaces/order-lifecycle-relay.service.interface';
+export type { IOrderShippingNoticeService } from './application/interfaces/order-shipping-notice.service.interface';
 export type {
   IPaymentWritebackService,
   PlanPaymentWritebackInput,
@@ -554,6 +603,26 @@ export type {
 export { FULFILLMENT_DISPATCH_RELAY_ORIGIN } from './application/services/fulfillment-dispatch-relay.service';
 export type { IOrderRefundService } from './application/interfaces/order-refund.service.interface';
 export { OrderRefundService } from './application/services/order-refund.service';
+export type {
+  IOrderRefundObservationService,
+  RefundObservationResult,
+} from './application/interfaces/order-refund-observation.service.interface';
+export {
+  OrderRefundObservationService,
+  buildObservedRefundIdempotencyKey,
+} from './application/services/order-refund-observation.service';
+export type {
+  IOrderRefundRelayService,
+  RefundRelayResult,
+} from './application/interfaces/order-refund-relay.service.interface';
+export { OrderRefundRelayService } from './application/services/order-refund-relay.service';
+export type { SourceRefundObservation } from './domain/types/source-refund-observation.types';
+export type { RefundSourceReader } from './domain/ports/capabilities/refund-source-reader.capability';
+export { isRefundSourceReader } from './domain/ports/capabilities/refund-source-reader.capability';
+export {
+  isRefundObservationEnabled,
+  REFUND_OBSERVATION_ENV_VAR,
+} from './domain/types/refund-observation-flag.types';
 export type {
   ITaxRateBackfillService,
   TaxRateBackfillPageInput,
@@ -701,11 +770,34 @@ export type { OrderExportColumnId, OrderExportCellValue } from './domain/order-e
 export { buildOrderExportCsv } from './domain/order-export-csv';
 // `searchText` re-derivation under the current PII mode (#3507 G03-14).
 export type { IOrderSearchTextReindexService } from './application/services/order-search-text-reindex.service.interface';
+export type { IOrderBuyerDataRetentionService } from './application/services/order-buyer-data-retention.service.interface';
+export type {
+  OrderBuyerDataRetentionRunResult,
+  OrderBuyerDataRetentionConnectionResult,
+} from './domain/types/order-buyer-data-retention.types';
+export { redactOrderSnapshotBuyerData } from './domain/order-buyer-data-redaction';
 export type {
   OrderSearchTextReindexRow,
   OrderSearchTextRewrite,
   OrderSearchTextReindexRunResult,
 } from './domain/types/order-search-text-reindex.types';
+// Buyer data retention (#4289).
+export type { IBuyerDataRetentionService } from './application/services/buyer-data-retention.service.interface';
+export type {
+  BuyerDataAgeBucket,
+  BuyerDataAgeHistogram,
+  BuyerDataSkippedByReason,
+  BuyerDataRetentionCounts,
+  BuyerDataRetentionPreview,
+  BuyerDataRetentionPreviewInput,
+  BuyerDataRetentionRunResult,
+  BuyerDataRetentionSample,
+} from './domain/types/buyer-data-retention.types';
+export {
+  BUYER_PLACEHOLDER_PREFIX,
+  buildBuyerPlaceholder,
+  eraseBuyerPersonalDataFromSnapshot,
+} from './domain/buyer-data-retention';
 export * from './orders.tokens';
 export type {
   OrderLabelVoiderPort,
@@ -723,10 +815,12 @@ export {
 
 // Domain exceptions
 export { OrderRecordNotFoundException } from './domain/exceptions/order-record-not-found.exception';
+export { OrderSyncStartUnavailableError } from './domain/exceptions/order-sync-start-unavailable.error';
 export { NoBuyerNoteException } from './domain/exceptions/no-buyer-note.exception';
 export { MissingOrderItemMappingError } from './domain/exceptions/missing-order-item-mapping.error';
 export { OrderDestinationNotFoundException } from './domain/exceptions/order-destination-not-found.exception';
 export { OrderDestinationNotRetryableException } from './domain/exceptions/order-destination-not-retryable.exception';
+export { OrderDestinationHandledByRoutingException } from './domain/exceptions/order-destination-handled-by-routing.exception';
 export { MissingSourceExternalIdException } from './domain/exceptions/missing-source-external-id.exception';
 export { OrderCreateContendedException } from './domain/exceptions/order-create-contended.exception';
 export { OrderSnapshotUnavailableError } from './domain/exceptions/order-snapshot-unavailable.error';

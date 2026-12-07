@@ -36,6 +36,17 @@ export const OrderSyncStatusValues = [
 ] as const;
 export type OrderSyncStatusValue = (typeof OrderSyncStatusValues)[number];
 
+/**
+ * Last attempt to carry a changed delivery point to a destination copy (#4195).
+ * Mirrors `OrderDeliveryUpdateResponseDto`; `reason` is set for `refused` only.
+ */
+export interface OrderDeliveryUpdate {
+  outcome: 'updated' | 'unchanged' | 'refused' | 'unsupported' | 'failed';
+  reason: 'cancelled' | 'fulfilled' | 'closed' | 'not-found' | null;
+  detail: string | null;
+  at: string;
+}
+
 export interface OrderSyncStatus {
   destinationConnectionId: string;
   status: OrderSyncStatusValue;
@@ -43,6 +54,7 @@ export interface OrderSyncStatus {
   externalOrderId: string | null;
   externalOrderNumber: string | null;
   error: string | null;
+  deliveryUpdate?: OrderDeliveryUpdate | null;
 }
 
 /**
@@ -730,6 +742,10 @@ export interface OrderRecord {
    * degradation on a pre-#3538 payload.
    */
   hasBuyerNote?: boolean;
+  /** When the buyer data retention rule hid the order (#4289). `null`/absent = visible. */
+  hiddenAt?: string | null;
+  /** When the buyer's personal data was erased from the order (#4289). `null`/absent = still stored. */
+  personalDataErasedAt?: string | null;
   /** The order froze a bundle definition at ingestion (#3935). */
   hasBundle?: boolean;
   /**
@@ -824,6 +840,12 @@ export interface OrderRecord {
    */
   paymentWriteback?: OrderPaymentWritebackEntry[] | null;
   /**
+   * What each connection answered when OpenLinker told it the order shipped
+   * (#4385). Detail read only; the source channel comes first. Absent on the
+   * list read; `[]` means nothing was relayed yet.
+   */
+  shippingNotice?: OrderShippingNoticeEntry[];
+  /**
    * The reason of this order's OPEN hold, or null when it is not held (#2340).
    * Present on EVERY row — list and detail — because the column is already
    * loaded, which is what lets the list badge it for free.
@@ -850,6 +872,12 @@ export interface OrderRecord {
    * since the batched read is best-effort and degrades to absent on failure.
    */
   openReturn?: OrderOpenReturn;
+  /**
+   * Refund state derived on read from the refund records (#4130). Absent means
+   * nothing was refunded or the read failed, never "not refunded". Separate
+   * from `paymentStatus`, which the next poll rewrites.
+   */
+  refundState?: OrderRefundState;
   /**
    * Tag ids assigned to this order (#3532, D34). Absent means "not
    * projected on this read"; an empty array is a positive "no tags".
@@ -920,6 +948,13 @@ export interface OrderHandledInOpenLinker {
    */
   assignment?: 'single' | 'mixed';
   assignedToUserId?: string | null;
+}
+
+/** Refund state derived by the API from the order's refund records (#4130). */
+export interface OrderRefundState {
+  state: 'none' | 'partial' | 'full' | 'unknown';
+  refundedAmount: string | null;
+  currency: string | null;
 }
 
 /** The open-return badge payload (#2998) — count plus a stage hint. */
@@ -1249,6 +1284,12 @@ export interface OrderFilters {
    */
   hasBuyerNote?: boolean;
   /**
+   * Buyer data retention (#4289), `?hidden=`. `true` shows ONLY orders the
+   * retention rule hid; `false` or omitted excludes them, which is the default
+   * list, search and count. Hidden orders are never deleted.
+   */
+  hidden?: boolean;
+  /**
    * "With a gift" filter (#3940), `?withGift=`: orders carrying a gift line,
    * whoever decided it (the channel, a cart rule, a promotion, an operator).
    */
@@ -1293,6 +1334,12 @@ export interface OrderHealthSummaryFilters {
    * never-shipped order otherwise counts as `overdue`.
    */
   cancelled?: boolean;
+  /**
+   * Buyer data retention (#4289): `true` counts only the orders the retention rule
+   * hid, so the KPI cards agree with `/orders?hidden=true`. Omitted or `false`
+   * excludes them, like the default list.
+   */
+  hidden?: boolean;
 }
 
 export interface OrderPagination {
@@ -1674,6 +1721,18 @@ export const PaymentWritebackStateValues = [
   'handled',
 ] as const;
 export type PaymentWritebackState = (typeof PaymentWritebackStateValues)[number];
+
+export const ShippingNoticeStateValues = ['pending', 'ok', 'rejected', 'retry', 'unsupported'] as const;
+export type ShippingNoticeState = (typeof ShippingNoticeStateValues)[number];
+
+export interface OrderShippingNoticeEntry {
+  connectionId: string;
+  role: 'source' | 'mirror';
+  state: ShippingNoticeState;
+  at: string;
+  /** Platform error text; the server sends it to admins only. */
+  errorDetail?: string;
+}
 
 export interface OrderPaymentWritebackEntry {
   destinationConnectionId: string;

@@ -24,12 +24,19 @@ import {
 } from '../../features/inventory';
 import { ApiError } from '../../shared/api/api-error';
 import { useConnectionsQuery, type Connection } from '../../features/connections';
-import { usePermission, useWriteAccess } from '../../shared/auth/use-permission';
+import { useIsAdmin, usePermission, useWriteAccess } from '../../shared/auth/use-permission';
 import { useDemoMode } from '../../features/system';
 import { useBundleProbeQuery } from '../../features/bundles/hooks/use-bundle-queries';
 import { BundleGuide, BundleGuideButton } from '../../features/bundles/components/bundle-guide';
 import { useBundleUsedInManyQuery } from '../../features/bundles/hooks/use-bundle-queries';
 import { BundleProductView } from '../../features/bundles/components/bundle-product-view';
+import { SalesChannelsSection } from '../../features/listings';
+import {
+  PackingStepsSection,
+  PackingStepsVariantOverride,
+} from '../../features/products/components/packing-steps-section';
+import { useOmsRoutingState } from '../../features/fulfillment-authority';
+import { Alert } from '../../shared/ui/alert';
 import { ProductOverview, ConnectionChips } from './product-overview';
 import { VariantStockTable, VariantDetailPanel } from './variant-stock-table';
 import { MarketplacePickerModal } from './marketplace-picker-modal';
@@ -57,12 +64,61 @@ type HeadlineStock =
 const VIEW_PARAM = 'view';
 const VIEW_OVERVIEW = 'overview';
 const VIEW_CONTENT = 'content';
+const VIEW_PACKING = 'packing';
 
 function deriveAvailableTone(totalAvailable: number, shortCount: number): KpiCardTone {
   if (totalAvailable <= 0) return 'error';
   if (shortCount > 0) return 'warning';
   if (totalAvailable <= DEFAULT_LOW_STOCK_THRESHOLD) return 'warning';
   return 'success';
+}
+
+/**
+ * Packing steps run at the pack bench, which exists only once fulfilment routing is on. With it
+ * off the tab says so and points at the setup (the bench's own not-set-up wording); `unknown`
+ * renders nothing so the editor never flashes, and `unreadable` shows the editor, as the nav does.
+ */
+function PackingTab({
+  productId,
+  variants,
+  canWrite,
+}: {
+  readonly productId: string;
+  readonly variants: readonly { readonly id: string; readonly label: string }[];
+  readonly canWrite: boolean;
+}): ReactElement | null {
+  const copy = useMessages('products').productDetailPage.packingTab;
+  const benchCopy = useMessages('bench').work.emptyNotSetUpAdmin;
+  const isAdmin = useIsAdmin();
+  const routing = useOmsRoutingState();
+  if (routing === 'unknown') return null;
+  if (routing === 'off') {
+    return (
+      <Alert
+        tone="info"
+        title={copy.offTitle}
+        data-testid="product-packing-off"
+        action={
+          isAdmin ? (
+            <Link className="button button--secondary" to="/settings/packing">
+              {benchCopy.action}
+            </Link>
+          ) : undefined
+        }
+      >
+        {copy.offBody}
+        {isAdmin ? null : <> {benchCopy.showSupervisor}</>}
+      </Alert>
+    );
+  }
+  return (
+    <>
+      <PackingStepsSection productId={productId} canWrite={canWrite} />
+      {variants.length > 1 ? (
+        <PackingStepsVariantOverride productId={productId} variants={variants} canWrite={canWrite} />
+      ) : null}
+    </>
+  );
 }
 
 export function ProductDetailPage(): ReactElement {
@@ -81,7 +137,9 @@ export function ProductDetailPage(): ReactElement {
   const [historyVariantId, setHistoryVariantId] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
 
-  const activeView = searchParams.get(VIEW_PARAM) === VIEW_CONTENT ? VIEW_CONTENT : VIEW_OVERVIEW;
+  const requestedView = searchParams.get(VIEW_PARAM);
+  const activeView =
+    requestedView === VIEW_CONTENT || requestedView === VIEW_PACKING ? requestedView : VIEW_OVERVIEW;
   const setActiveView = useCallback(
     (value: string): void => {
       const next = new URLSearchParams(searchParams);
@@ -95,7 +153,7 @@ export function ProductDetailPage(): ReactElement {
     [searchParams, setSearchParams]
   );
 
-  const [, setListingsCounts] = useState<Record<string, number>>({});
+  const [listingsCounts, setListingsCounts] = useState<Record<string, number>>({});
   const handleListingsCount = useCallback((variantId: string, count: number) => {
     setListingsCounts((prev) =>
       prev[variantId] === count ? prev : { ...prev, [variantId]: count }
@@ -106,12 +164,14 @@ export function ProductDetailPage(): ReactElement {
   // by the OfferCreator capability — never a literal platformType. The CTA is
   // gated on `listings:write` (demo viewers see it and hit the gated confirm).
   const navigate = useNavigate();
+  const bundleHasOffer = Object.values(listingsCounts).some((count) => count > 0);
   const connectionsQuery = useConnectionsQuery();
   const demoMode = useDemoMode();
   const write = useWriteAccess('listings:write', demoMode);
   const canAdjustStock = usePermission('inventory:write');
   const bundleCopy = useMessages('bundles');
   const bundleWrite = useWriteAccess('bundles:write', demoMode);
+  const packingWrite = useWriteAccess('products:write', demoMode);
   // A lookup that answers an empty list for a plain product, so an ordinary
   // product page never prints a 404. Only the first variant is asked, so a
   // multi-variant product whose later variant is the bundle still offers the action.
@@ -431,7 +491,7 @@ export function ProductDetailPage(): ReactElement {
           <span className="page-header__actions--row">
             <BundleGuideButton />
             <Link
-              className="button button--secondary button--sm"
+              className={`button button--sm${bundleHasOffer ? ' button--secondary' : ' button--primary'}`}
               to={`/listings/bulk-create/wizard?${new URLSearchParams({ productIds: product.id, variantIds: variants[0]?.id ?? '' }).toString()}`}
               data-testid="bundle-view-list-offer"
             >
@@ -439,7 +499,7 @@ export function ProductDetailPage(): ReactElement {
             </Link>
             {bundleWrite.canWrite ? (
               <Link
-                className="button button--sm"
+                className={`button button--sm${bundleHasOffer ? '' : ' button--secondary'}`}
                 to={`/products/bundles/${encodeURIComponent(variants[0]?.id ?? '')}`}
                 data-testid="bundle-view-edit"
               >
@@ -473,11 +533,15 @@ export function ProductDetailPage(): ReactElement {
                 className="button button--primary button--sm"
                 role="button"
                 aria-disabled="true"
+                aria-describedby="product-detail-make-bundle-reason"
                 tabIndex={0}
                 title={bundleCopy.form.viewOnlyReason}
                 data-testid="product-detail-make-bundle"
               >
                 {bundleCopy.list.makeBundle}
+                <span id="product-detail-make-bundle-reason" className="sr-only">
+                  {bundleCopy.form.viewOnlyReason}
+                </span>
               </span>
             )}
           </span>
@@ -488,12 +552,25 @@ export function ProductDetailPage(): ReactElement {
         <TabsList aria-label={copy.tabs.label}>
           <TabsTrigger value={VIEW_OVERVIEW}>{copy.tabs.overview}</TabsTrigger>
           <TabsTrigger value={VIEW_CONTENT}>{copy.tabs.content}</TabsTrigger>
+          {isBundle ? null : <TabsTrigger value={VIEW_PACKING}>{copy.tabs.packing}</TabsTrigger>}
         </TabsList>
 
         <TabsContent value={VIEW_OVERVIEW}>
           {isBundle && variants[0] ? (
             <BundleProductView bundleVariantId={variants[0].id} productId={product.id} />
           ) : (
+            <>
+            <SalesChannelsSection
+              productId={product.id}
+              variants={variants.map((v) => ({
+                id: v.id,
+                sku: v.sku ?? null,
+                attributes: v.attributes ?? null,
+                isStale: v.isStale,
+              }))}
+              sourceName={sourceName ?? copy.kpis.theMaster}
+              canWrite={write.canWrite}
+            />
             <ProductOverview
               product={product}
               variants={variants}
@@ -547,12 +624,23 @@ export function ProductDetailPage(): ReactElement {
               moreOpen={moreOpen}
               onMoreOpenChange={setMoreOpen}
             />
+            </>
           )}
         </TabsContent>
 
         <TabsContent value={VIEW_CONTENT}>
           <ContentEditor productId={product.id} />
         </TabsContent>
+
+        {isBundle ? null : (
+          <TabsContent value={VIEW_PACKING}>
+            <PackingTab
+              productId={product.id}
+              variants={variants.map((v) => ({ id: v.id, label: v.sku ?? v.id }))}
+              canWrite={packingWrite.canWrite}
+            />
+          </TabsContent>
+        )}
       </Tabs>
 
       <MarketplacePickerModal

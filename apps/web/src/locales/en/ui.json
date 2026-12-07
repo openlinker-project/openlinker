@@ -137,7 +137,9 @@
   },
   "density": {
     "compact": "Compact density",
+    "compactShort": "Compact",
     "cozy": "Cozy density",
+    "cozyShort": "Cozy",
     "group": "Row density"
   },
   "desktopOnly": {
@@ -188,6 +190,13 @@
     "uploading": "Uploading…",
     "wrongType": "File type \"{type}\" is not accepted. Allowed: {accept}."
   },
+  "fontSize": {
+    "default": "Default",
+    "extraLarge": "Largest",
+    "group": "Text size",
+    "large": "Large",
+    "small": "Small"
+  },
   "formErrorSummary": {
     "title": "Please correct the highlighted fields."
   },
@@ -199,6 +208,12 @@
     "footClose": "closes it.",
     "footOpen": "on this page to open the guide,",
     "footPress": "Press"
+  },
+  "helpLink": {
+    "connectionRateLimit": "Help: connection rate limiting",
+    "connectionStockAndPricing": "Help: stock and pricing controls",
+    "salesDocumentsRouting": "Help: how sales document routing works",
+    "whoDecides": "Help: who decides what"
   },
   "inlineDisclosure": {
     "change": "Change"
@@ -271,6 +286,18 @@
   },
   "richTextView": {
     "empty": "No description"
+  },
+  "settingsIndex": {
+    "loading": "Loading…",
+    "lockedHint": "Only administrators can open this. Ask an administrator if you need a change.",
+    "lockedLabel": "Administrators only",
+    "unavailable": "Unavailable"
+  },
+  "settingsTemplate": {
+    "newBadge": "New",
+    "onThisPage": "On this page",
+    "readOnly": "You have read-only access. An administrator saves changes.",
+    "sections": "Page sections"
   },
   "setupStepper": {
     "label": "Setup progress",

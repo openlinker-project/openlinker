@@ -27,6 +27,7 @@ import {
   InvalidProtocolBatchException,
   LabelDocumentNotSupportedException,
   LabelNotAvailableException,
+  LabelNotReadyException,
   Shipment,
   ShipmentCancellationNotSupportedException,
   ShipmentNotCancellableException,
@@ -138,6 +139,7 @@ describe('ShipmentController', () => {
       findMany: jest.fn(),
       // Default: batch order lookup resolves nothing → context degrades to null.
       findByIds: jest.fn().mockResolvedValue([]),
+      findInternalIdsByOrderNumber: jest.fn(),
       updateFulfillmentState: jest.fn(),
       markItemResolutionFailure: jest.fn(),
       getFailedSyncValueSummary: jest.fn(),
@@ -151,6 +153,7 @@ describe('ShipmentController', () => {
       listOrderIdsHeldForVariant: jest.fn(),
       markPacked: jest.fn(),
       markBuyerNoteRead: jest.fn(),
+      setGiftOrder: jest.fn(),
       clearPacked: jest.fn(),
       applyOrderEdit: jest.fn(),
       recordAmendment: jest.fn(),
@@ -171,6 +174,7 @@ describe('ShipmentController', () => {
       notifyShippedIfPending: jest.fn(),
       freezeLineExpansion: jest.fn(),
       countOpenOrdersByBundleVersion: jest.fn(),
+      countOrdersForSkusSince: jest.fn(),
     };
     controller = new ShipmentController(
       query,
@@ -959,6 +963,21 @@ describe('ShipmentController', () => {
       await expect(
         controller.downloadLabel('ol_shipment_1', ADMIN_USER, res),
       ).rejects.toBeInstanceOf(UnprocessableEntityException);
+    });
+
+    it('should map LabelNotReadyException to a 409 SHIPMENT_LABEL_NOT_READY carrying the retry hint', async () => {
+      labelService.fetchLabel.mockRejectedValue(new LabelNotReadyException('1234', 2000));
+      const { res } = makeRes();
+
+      const error: unknown = await controller
+        .downloadLabel('ol_shipment_1', ADMIN_USER, res)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'SHIPMENT_LABEL_NOT_READY',
+        params: { retryAfterMs: 2000 },
+      });
     });
 
     it('should map LabelDocumentNotSupportedException to 422', async () => {

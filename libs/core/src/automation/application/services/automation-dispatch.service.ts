@@ -91,6 +91,7 @@ export class AutomationDispatchService implements IAutomationDispatchService {
           stepIndex,
           action: action.action,
           status: 'skipped',
+          reasonCode: 'skipped-after-failure',
           detail: 'The automation stopped after the step that failed.',
         });
         continue;
@@ -124,6 +125,7 @@ export class AutomationDispatchService implements IAutomationDispatchService {
         stepIndex,
         action: action.action,
         status: 'failed',
+        reasonCode: 'unknown-action',
         detail: `This version of OpenLinker does not know the action "${action.action}".`,
         // #2387: the dispatcher's OWN failure arms must carry attribution too.
         // A test scoped to the executors would otherwise go green while these
@@ -157,6 +159,7 @@ export class AutomationDispatchService implements IAutomationDispatchService {
         stepIndex,
         action: action.action,
         status: 'failed',
+        reasonCode: 'unexpected-error',
         detail: `The step failed unexpectedly: ${message}`,
         // The thrown message verbatim. Attributed to OpenLinker rather than to
         // a marketplace: an executor throwing is a defect on our side, and the

@@ -38,8 +38,13 @@ import type { Messages, ResolvedCopy } from '../../../shared/i18n';
 /** The validation messages, read from `automation.composerSchema`. */
 export type AutomationComposerSchemaCopy = ResolvedCopy<Messages['automation']['composerSchema']>;
 
-/** Shape only — see the module docblock. */
-const AMOUNT_SHAPE = /^\d+(\.\d{1,2})?$/;
+/**
+ * Shape only — see the module docblock. A decimal comma is accepted because a
+ * Polish operator types "199,99"; `toConditionInput` sends it as "199.99".
+ */
+const AMOUNT_SHAPE = /^\d+([.,]\d{1,2})?$/;
+const COUNTRY_SHAPE = /^[A-Za-z]{2}$/;
+const EMAIL_SHAPE = /^\S+@\S+\.\S+$/;
 
 export function createAutomationConditionDraftSchema(copy: AutomationComposerSchemaCopy) {
   return z
@@ -78,6 +83,13 @@ export function createAutomationConditionDraftSchema(copy: AutomationComposerSch
         path: ['value'],
         message: copy.valueRequired,
       });
+    } else if (draft.field === 'orderCountry' && !COUNTRY_SHAPE.test(draft.value.trim())) {
+      ctx.issues.push({
+        code: 'custom',
+        input: draft.value,
+        path: ['value'],
+        message: copy.countryShape,
+      });
     }
   });
 }
@@ -108,8 +120,13 @@ export function createAutomationActionDraftSchema(copy: AutomationComposerSchema
         require('carrierId', draft.carrierId, copy.carrierRequired);
         return;
       case 'send-email':
-        if (draft.recipientKind === 'address') {
-          require('address', draft.address, copy.addressRequired);
+        if (draft.recipientKind === 'address' && !EMAIL_SHAPE.test(draft.address.trim())) {
+          ctx.issues.push({
+            code: 'custom',
+            input: draft.address,
+            path: ['address'],
+            message: copy.addressRequired,
+          });
         }
         // `subject` is deliberately NOT required: the narrower accepts an empty
         // string, and a subject-less email is a real (if odd) choice. `body` is
@@ -140,9 +157,13 @@ export function createAutomationActionDraftSchema(copy: AutomationComposerSchema
  * with `useMemo(() => createAutomationComposerSchema(copy), [copy])` and the
  * messages follow the active language.
  */
-export function createAutomationComposerSchema(copy: AutomationComposerSchemaCopy) {
-  return z.object({
-    name: z.string().trim().min(1, copy.nameRequired).max(200),
+export function createAutomationComposerSchema(
+  copy: AutomationComposerSchemaCopy,
+  options: { requiresHours?: boolean } = {},
+) {
+  return z
+    .object({
+    name: z.string().trim().min(1, copy.nameRequired).max(200, copy.nameTooLong),
     trigger: z.string().min(1, copy.triggerRequired),
     triggerConfigValue: z.string(),
     conditions: z.array(createAutomationConditionDraftSchema(copy)),
@@ -151,7 +172,20 @@ export function createAutomationComposerSchema(copy: AutomationComposerSchemaCop
     moneyAcknowledged: z.boolean(),
     effectiveFrom: z.string().min(1, copy.effectiveFromRequired),
     effectiveTo: z.string(),
-  });
+    })
+    .check((ctx) => {
+      // Only a clock event carries hours; the trigger decides, not the value.
+      if (options.requiresHours !== true) return;
+      const hours = Number(ctx.value.triggerConfigValue);
+      if (!Number.isInteger(hours) || hours < 1) {
+        ctx.issues.push({
+          code: 'custom',
+          input: ctx.value.triggerConfigValue,
+          path: ['triggerConfigValue'],
+          message: copy.hoursRequired,
+        });
+      }
+    });
 }
 
 export type AutomationComposerValues = z.infer<ReturnType<typeof createAutomationComposerSchema>>;
@@ -184,7 +218,7 @@ export function toConditionInput(draft: AutomationConditionDraft): Record<string
     return {
       field: 'orderTotalGross',
       op: draft.op,
-      amount: draft.amount.trim(),
+      amount: draft.amount.trim().replace(',', '.'),
       currency: draft.currency.trim().toUpperCase(),
     };
   }

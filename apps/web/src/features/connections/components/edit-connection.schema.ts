@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { BuyerDataOverride } from '../../buyer-data';
 import type {
   ConnectionConfigContribution,
   PluginEditConnectionFields,
@@ -7,7 +8,12 @@ import type { UpdateConnectionInput } from '../api/connections.types';
 import { POLISH_VOIVODESHIP_VALUES } from '../types/polish-voivodeship.types';
 import { INVOICE_TRIGGER_MODEL_VALUES } from '../types/invoice-trigger-model.types';
 import { writeTriggerModelForKind } from '../lib/resolve-trigger-model-for-kind';
+import { CatalogueModeValues, type CatalogueMode } from '../lib/catalogue-mode';
 import { schemaMessage } from '../lib/schema-message';
+import {
+  NOTIFY_ON_LABEL_PURCHASE_CONFIG_KEY,
+  SHIPPING_CONFIG_KEY,
+} from '../lib/label-purchase-notification';
 
 const msg = schemaMessage('editConnectionSchema');
 
@@ -111,6 +117,8 @@ const inpostAddressSchema = z.object({
 });
 
 const inpostSenderAddressSchema = z.object({
+  // Allegro Delivery only; InPost never sets it, so its saves are unchanged.
+  company: z.string().trim().max(200).optional(),
   name: z.string().trim().max(200).optional(),
   email: z.union([z.string().trim().email(msg('emailInvalid')), z.literal('')]).optional(),
   phone: z.string().trim().max(30).optional(),
@@ -307,6 +315,9 @@ export const editConnectionSchema = z
     masterCatalogConnectionId: z
       .union([z.string().uuid(msg('productCatalogInvalid')), z.literal('')])
       .optional(),
+    // #4281: `config.catalogueMode` (#4280). Defaults to `linked`, which is what a
+    // missing key means, so the form never reports a spurious change.
+    catalogueMode: z.enum(CatalogueModeValues).optional(),
     // PrestaShop-only structured field surfacing `config.defaultCarrierId`
     // (#517). Stored as a string on the form so the same `<Select>`
     // primitive can serve both this field and the per-method mapping
@@ -420,6 +431,10 @@ export const editConnectionSchema = z
     paymentWriteback: z
       .object({ mode: z.enum(['mark-paid', 'leave']), paidStateId: z.string() })
       .optional(),
+    // "Tell the shop when a label is bought" (#4097) — carrier connections.
+    notifyOnLabelPurchase: z.boolean().optional(),
+    // Per-connection buyer data rules (#4289) - `null` inherits the general rules.
+    buyerDataRetention: z.custom<BuyerDataOverride | null>().optional(),
   });
 
 /**
@@ -485,6 +500,8 @@ export type StructuredConfigPatch = {
   /** Erli webhook callback URL — `config.callbackBaseUrl` (#1454 follow-up). */
   callbackBaseUrl?: string;
   masterCatalogConnectionId?: string;
+  /** `config.catalogueMode` (#4281). `linked` is written as an explicit `null`. */
+  catalogueMode?: CatalogueMode;
   /**
    * PrestaShop fallback carrier id (#517). Empty string clears the key;
    * a non-empty value is coerced to a positive integer. Values that fail
@@ -603,6 +620,18 @@ export type StructuredConfigPatch = {
    * default paid state).
    */
   paymentWriteback?: { mode: 'mark-paid' | 'leave'; paidStateId: string };
+  /**
+   * "Tell the shop when a label is bought" (#4097) — nested
+   * `config.shipping.notifyMarketplaceOnLabelPurchase`. Written as an explicit
+   * boolean; other keys in the `shipping` namespace are kept.
+   */
+  notifyOnLabelPurchase?: boolean;
+  /**
+   * Per-connection buyer data rules (#4289) - flat `config.buyerDataRetention`.
+   * `null` inherits the general rules and is written as an explicit `null`, never
+   * a deleted key (see `rateLimit`).
+   */
+  buyerDataRetention?: BuyerDataOverride | null;
 };
 
 /**
@@ -727,6 +756,13 @@ export function mergeStructuredIntoConfig(
   // value verbatim instead of deleting on empty.
   if (structured.masterCatalogConnectionId !== undefined) {
     next.masterCatalogConnectionId = structured.masterCatalogConnectionId;
+  }
+  // #4281: the default is written as an explicit `null`, never by deleting the
+  // key (#2016). The submit merge is a shallow spread over the freshly fetched
+  // config, so a deleted key would let a stale `'none'` survive; every reader
+  // (core `readCatalogueMode`, the service validator) treats `null` as absent.
+  if (structured.catalogueMode !== undefined) {
+    next.catalogueMode = structured.catalogueMode === 'none' ? 'none' : null;
   }
   if (structured.defaultCarrierId !== undefined) {
     if (structured.defaultCarrierId.length === 0) {
@@ -990,6 +1026,25 @@ export function mergeStructuredIntoConfig(
       paidStateId: stateId.length === 0 ? null : stateId,
     };
   }
+  // "Tell the shop when a label is bought" (#4097). The flag lives inside the
+  // `shipping` namespace, which the shallow spread above would replace whole,
+  // so the namespace's other keys are carried over by hand. A namespace that
+  // is not a plain object reads as off in core and is replaced. Off is an
+  // explicit `false`, never a delete (see `rateLimit`).
+  if (structured.notifyOnLabelPurchase !== undefined) {
+    const existing = base[SHIPPING_CONFIG_KEY];
+    const namespace =
+      typeof existing === 'object' && existing !== null && !Array.isArray(existing)
+        ? (existing as Record<string, unknown>)
+        : {};
+    next[SHIPPING_CONFIG_KEY] = {
+      ...namespace,
+      [NOTIFY_ON_LABEL_PURCHASE_CONFIG_KEY]: structured.notifyOnLabelPurchase === true,
+    };
+  }
+  if (structured.buyerDataRetention !== undefined) {
+    next.buyerDataRetention = structured.buyerDataRetention;
+  }
   // Platform-owned assembly pass (#1330): plugin field names on the patch are
   // assembled by the platform contribution with the same partial-patch
   // semantics as the host clauses above.
@@ -1045,6 +1100,7 @@ function pruneEmptyInpostSenderAddress(
   values: InpostSenderAddressFormValues,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
+  if (values.company && values.company.length > 0) out.company = values.company;
   if (values.name && values.name.length > 0) out.name = values.name;
   if (values.email && values.email.length > 0) out.email = values.email;
   if (values.phone && values.phone.length > 0) out.phone = values.phone;

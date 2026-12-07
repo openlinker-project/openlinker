@@ -28,6 +28,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ForwardedRef,
   type KeyboardEvent,
   type ReactElement,
@@ -46,6 +47,9 @@ export interface SegmentedSwitchOption<T extends string> {
 
 export type SegmentedSwitchLabels = 'always' | 'hover' | 'none';
 
+export const SegmentedSwitchSizeValues = ['md', 'sm'] as const;
+export type SegmentedSwitchSize = (typeof SegmentedSwitchSizeValues)[number];
+
 export interface SegmentedSwitchProps<T extends string> {
   options: readonly SegmentedSwitchOption<T>[];
   value: T;
@@ -53,10 +57,22 @@ export interface SegmentedSwitchProps<T extends string> {
   labels?: SegmentedSwitchLabels;
   /** Options come in one after another (inside a freshly opened popover). */
   animateIn?: boolean;
+  /**
+   * Slide the thumb by option index with a CSS transition instead of Motion's
+   * shared-layout animation. The layout animation measures boxes with
+   * getBoundingClientRect, which is wrong inside a CSS-zoomed ancestor (the
+   * text-size switch changes the zoom itself), so that switch opts out.
+   */
+  slideThumb?: boolean;
   /** Focus the chosen option on mount. */
   autoFocus?: boolean;
   /** Escape or Tab: close the popover the switch lives in. */
   onDismiss?: () => void;
+  /**
+   * `sm` is the compact variant for a crowded popover (the account menu's
+   * appearance panel): a shorter track, a smaller icon and caption.
+   */
+  size?: SegmentedSwitchSize;
   'aria-label'?: string;
   'aria-labelledby'?: string;
   /** Id of the radio group (for a trigger's `aria-controls`). */
@@ -78,8 +94,8 @@ const CAPTION_VARIANTS = {
   shown: { opacity: 1, y: 0, filter: 'blur(0px)' },
 } as const;
 
-// Caption row (22px) plus the gap above it.
-const CAPTION_HEIGHT = 26;
+// Caption row (22px, 18px in `sm`) plus the gap above it.
+const CAPTION_HEIGHT: Record<SegmentedSwitchSize, number> = { md: 26, sm: 20 };
 
 function SegmentedSwitchInner<T extends string>(
   {
@@ -88,10 +104,12 @@ function SegmentedSwitchInner<T extends string>(
     onChange,
     labels = 'always',
     animateIn = false,
+    slideThumb = false,
     autoFocus = false,
     onDismiss,
     id,
     className,
+    size = 'md',
     ...aria
   }: SegmentedSwitchProps<T>,
   ref: ForwardedRef<HTMLDivElement>
@@ -185,7 +203,9 @@ function SegmentedSwitchInner<T extends string>(
   return (
     <div
       ref={ref}
-      className={['segmented-switch', className].filter(Boolean).join(' ')}
+      className={['segmented-switch', size === 'sm' ? 'segmented-switch--sm' : '', className]
+        .filter(Boolean)
+        .join(' ')}
       onPointerLeave={() => setPointing(null)}
       onFocus={(event) => setKeyboard(event.target.matches(':focus-visible'))}
       onBlur={() => setKeyboard(false)}
@@ -200,6 +220,15 @@ function SegmentedSwitchInner<T extends string>(
         variants={ENTRANCE_GROUP}
         {...aria}
       >
+        {slideThumb ? (
+          <span
+            className="segmented-switch__thumb segmented-switch__thumb--slide"
+            aria-hidden="true"
+            style={
+              { '--seg-index': activeIndex, '--seg-count': options.length } as CSSProperties
+            }
+          />
+        ) : null}
         {options.map((option, index) => {
           const selected = option.value === value;
           return (
@@ -220,7 +249,7 @@ function SegmentedSwitchInner<T extends string>(
               onPointerEnter={() => setPointing(index)}
               onClick={() => onChange(option.value)}
             >
-              {selected ? (
+              {selected && !slideThumb ? (
                 <motion.span
                   className="segmented-switch__thumb"
                   layoutId={`${groupId}-thumb`}
@@ -253,7 +282,7 @@ function SegmentedSwitchInner<T extends string>(
                   key="caption"
                   className="segmented-switch__caption"
                   initial={{ height: 0 }}
-                  animate={{ height: CAPTION_HEIGHT }}
+                  animate={{ height: CAPTION_HEIGHT[size] }}
                   exit={{ height: 0 }}
                   transition={SNAPPY_SPRING}
                 >
