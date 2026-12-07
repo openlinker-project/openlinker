@@ -2803,6 +2803,58 @@ describe('ConnectionService', () => {
       });
     });
 
+    describe('needs_reauth recovery (#4446)', () => {
+      const connectionWithStatus = (status: Connection['status']): Connection =>
+        new Connection(
+          'connection-123',
+          'prestashop',
+          'Test Connection',
+          status,
+          {},
+          'db:cred-ref-1',
+          new Date(),
+          new Date(),
+          undefined,
+          ['ProductMaster']
+        );
+
+      it('should set a needs_reauth connection back to active when credentials are rotated', async () => {
+        connectionPort.get.mockResolvedValue(connectionWithStatus('needs_reauth'));
+
+        await service.updateCredentials('connection-123', { webserviceApiKey: 'NEW' });
+
+        expect(credentials.update).toHaveBeenCalled();
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', { status: 'active' });
+      });
+
+      it('should leave a disabled connection disabled when credentials are rotated', async () => {
+        connectionPort.get.mockResolvedValue(connectionWithStatus('disabled'));
+
+        await service.updateCredentials('connection-123', { webserviceApiKey: 'NEW' });
+
+        expect(credentials.update).toHaveBeenCalled();
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+
+      it('should not write the status when the connection is already active', async () => {
+        connectionPort.get.mockResolvedValue(connectionWithStatus('active'));
+
+        await service.updateCredentials('connection-123', { webserviceApiKey: 'NEW' });
+
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+
+      it('should leave the status unchanged when shape validation fails', async () => {
+        connectionPort.get.mockResolvedValue(connectionWithStatus('needs_reauth'));
+
+        await expect(
+          service.updateCredentials('connection-123', { webserviceApiKey: '' })
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(credentials.update).not.toHaveBeenCalled();
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+    });
+
     it('should reject rotation on non-db-backed connection', async () => {
       const legacy = new Connection(
         'connection-123',
