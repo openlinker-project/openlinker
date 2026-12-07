@@ -1596,7 +1596,8 @@
           "other": "zamówienia czekają na dokument"
         },
         "sub": "{from}, {scope}",
-        "thisChannel": "z tego kanału"
+        "thisChannel": "z tego kanału",
+        "unknown": "Zamówienia czekające na dokument"
       }
     },
     "order": {

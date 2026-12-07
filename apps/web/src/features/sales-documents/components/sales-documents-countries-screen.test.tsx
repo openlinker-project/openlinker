@@ -93,6 +93,11 @@ describe('SalesDocumentsCountriesScreen', () => {
     expect(screen.getByText(/Loading the rules/)).toBeTruthy();
   });
 
+  it('should animate the page in like every per-channel screen', () => {
+    render();
+    expect(document.querySelector('.sd-view > main.sd-page')).not.toBeNull();
+  });
+
   it('should show an error state when the markets fail to load', async () => {
     render(api({ failMarkets: true }));
     expect(await screen.findByText('Sales documents could not be loaded')).toBeTruthy();

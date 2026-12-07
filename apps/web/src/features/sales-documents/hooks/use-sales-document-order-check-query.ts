@@ -23,7 +23,8 @@ import type {
 import { salesDocumentRulesQueryKeys } from '../api/sales-document-rules.query-keys';
 
 export function useSalesDocumentOrderCheckQuery(
-  params: SalesDocumentOrderCheckParams
+  params: SalesDocumentOrderCheckParams,
+  enabled = true
 ): UseQueryResult<SalesDocumentOrderCheckPage> {
   const apiClient = useApiClient();
 
@@ -31,6 +32,7 @@ export function useSalesDocumentOrderCheckQuery(
     queryKey: salesDocumentRulesQueryKeys.orderCheck(params),
     queryFn: () => apiClient.salesDocumentRules.orderCheck(params),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 

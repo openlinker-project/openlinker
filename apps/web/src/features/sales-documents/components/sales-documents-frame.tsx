@@ -81,28 +81,30 @@ export function SalesDocumentsFrame({
       defaultOpen={guide.defaultOpen}
     >
       <div className="sd-root">
-        <main className={['sd-page', className].filter(Boolean).join(' ')}>
-          <p className="sd-back">
-            <Link to={back?.to ?? '/settings'} className="sd-backbtn">
-              <BackGlyph size={14} />
-              {back?.label ?? common.settings}
-            </Link>
-          </p>
-          <header className="sd-head">
-            <div>
-              <h1 className={titleClassName}>{title}</h1>
-              <p>{lead}</p>
-            </div>
-            {controls || withHelp ? (
-              <div className="sd-head__ctl">
-                {controls}
-                {withHelp ? <GuideButton label={common.help} /> : null}
+        <div className="sd-view">
+          <main className={['sd-page', className].filter(Boolean).join(' ')}>
+            <p className="sd-back">
+              <Link to={back?.to ?? '/settings'} className="sd-backbtn">
+                <BackGlyph size={14} />
+                {back?.label ?? common.settings}
+              </Link>
+            </p>
+            <header className="sd-head">
+              <div>
+                <h1 className={titleClassName}>{title}</h1>
+                <p>{lead}</p>
               </div>
-            ) : null}
-          </header>
-          {subNav ? <SalesDocumentsSubNav current={subNav} /> : null}
-          {children}
-        </main>
+              {controls || withHelp ? (
+                <div className="sd-head__ctl">
+                  {controls}
+                  {withHelp ? <GuideButton label={common.help} /> : null}
+                </div>
+              ) : null}
+            </header>
+            {subNav ? <SalesDocumentsSubNav current={subNav} /> : null}
+            {children}
+          </main>
+        </div>
         <div role="status" aria-live="polite">
           {toast ? (
             <div

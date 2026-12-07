@@ -280,6 +280,40 @@ describe('SalesDocumentsMarketScreen', () => {
     expect(screen.queryByRole('dialog', { name: 'New rule' })).not.toBeInTheDocument();
   });
 
+  it('should count the waiting orders of the channel itself on its page', async () => {
+    const orderCheck = vi.fn().mockResolvedValue({
+      items: [],
+      summary: { waiting: 3, issued: 0, outcomes: [], outcomesCapped: false },
+      nextCursor: null,
+      windowDays: 30,
+      since: '2026-11-01T00:00:00.000Z',
+    });
+    setup({ route: '/settings/sales-documents/channels/allegro', overrides: { orderCheck } });
+    expect(await screen.findByText('orders wait for a document')).toBeInTheDocument();
+    expect(screen.getByText('3')).toBeInTheDocument();
+    expect(orderCheck).toHaveBeenCalledWith({ country: 'PL', connectionId: 'allegro', tab: 'waiting' });
+  });
+
+  it('should say neutrally that orders wait while the channel count loads', async () => {
+    const orderCheck = vi.fn(() => new Promise(() => undefined));
+    setup({ route: '/settings/sales-documents/channels/allegro', overrides: { orderCheck } });
+    expect(await screen.findByText('Orders waiting for a document')).toBeInTheDocument();
+  });
+
+  it('should animate the page in, keyed on the channel and the country', async () => {
+    setup();
+    await screen.findByRole('table', { name: 'What an order gets' });
+    expect(document.querySelector('.sd-view > main.sd-page')).not.toBeNull();
+  });
+
+  it('should remember the country for the rules tab of the other places', async () => {
+    window.sessionStorage.clear();
+    setup({ route: '/settings/sales-documents?country=DE' });
+    await screen.findByRole('table', { name: 'What an order gets' });
+    expect(window.sessionStorage.getItem('ol.salesDocuments.marketCountry')).toBe('DE');
+    window.sessionStorage.clear();
+  });
+
   it('should open the composer from the URL for an administrator', async () => {
     setup({ route: `/settings/sales-documents?rule=${RULE_COD_DRAFT.id}` });
     expect(await screen.findByRole('dialog', { name: 'Rule draft' })).toBeInTheDocument();

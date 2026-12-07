@@ -1512,7 +1512,8 @@
           "other": "orders wait for a document"
         },
         "sub": "{from}, {scope}",
-        "thisChannel": "from this channel"
+        "thisChannel": "from this channel",
+        "unknown": "Orders waiting for a document"
       }
     },
     "order": {
