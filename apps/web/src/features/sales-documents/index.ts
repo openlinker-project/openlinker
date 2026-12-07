@@ -119,6 +119,8 @@ export type { ScopeSwitchChannel, ScopeSwitchProps } from './components/scope-sw
 export { SalesDocumentsSubNav, SALES_DOCUMENTS_SUB_NAV_VALUES } from './components/sales-documents-sub-nav';
 export type { SalesDocumentsSubNavId, SalesDocumentsSubNavProps } from './components/sales-documents-sub-nav';
 export { SalesDocumentsPlaceholder } from './components/sales-documents-placeholder';
+export { SalesDocumentsMarketScreen } from './components/sales-documents-market-screen';
+export type { SalesDocumentsMarketScreenProps } from './components/sales-documents-market-screen';
 export * from './components/sales-document-glyphs';
 export { connectionMark } from './lib/connection-mark';
 export type { ConnectionMark, SalesDocumentConnectionRef } from './lib/connection-mark';

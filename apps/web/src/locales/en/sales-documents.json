@@ -1472,6 +1472,12 @@
         "title": "Rules",
         "titleChannel": "Rules of this channel"
       },
+      "state": {
+        "errorBody": "The rules and connections could not be loaded. Refresh the page or try again in a moment.",
+        "errorTitle": "Sales documents could not be loaded",
+        "loadingBody": "Loading the rules, the default documents and the connections.",
+        "loadingTitle": "Sales documents"
+      },
       "view": "View",
       "waiting": {
         "allChannels": "from every channel",

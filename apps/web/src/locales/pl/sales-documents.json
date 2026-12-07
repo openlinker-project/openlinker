@@ -1550,6 +1550,12 @@
         "title": "Reguły",
         "titleChannel": "Reguły tego kanału"
       },
+      "state": {
+        "errorBody": "Nie udało się wczytać reguł i połączeń. Odśwież stronę albo spróbuj za chwilę.",
+        "errorTitle": "Nie udało się wczytać dokumentów sprzedaży",
+        "loadingBody": "Wczytuję reguły, dokumenty domyślne i połączenia.",
+        "loadingTitle": "Dokumenty sprzedaży"
+      },
       "view": "Widok",
       "waiting": {
         "allChannels": "ze wszystkich kanałów",
