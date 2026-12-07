@@ -99,6 +99,15 @@ export class FurgonetkaInboundWebhookDecoderAdapter implements InboundWebhookDec
     return { ok: provided.length === expected.length && timingSafeEqual(provided, expected) };
   }
 
+  /**
+   * Furgonetka verifies the webhook URL, and treats a delivery as received,
+   * only on 200 with exactly this body: `{}`, `{"received":true}` and a 202
+   * with this body all leave the check at `error` (sandbox, 2026-12-07).
+   */
+  acknowledgement(): Record<string, unknown> {
+    return { status: 'ok' };
+  }
+
   extractEnvelope(rawBody: Buffer): DecodeResult {
     const body = parse(rawBody);
     if (!body) {
