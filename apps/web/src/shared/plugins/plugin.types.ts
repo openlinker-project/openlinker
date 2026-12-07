@@ -936,6 +936,14 @@ export interface PlatformContribution {
    */
   pickupPointResolvesAsync?: boolean;
   /**
+   * `true` when the platform is a shipping BROKER (#4501): one connection
+   * buys labels from several carriers. A shipment then names its real carrier
+   * (`shipment.carrier`), and surfaces show that carrier first with the
+   * connection as secondary text ("DPD via ..."), instead of the connection
+   * name alone. Omit for a single-carrier platform.
+   */
+  isShippingBroker?: boolean;
+  /**
    * Content feature: optional platform-specific structured-error extractor
    * for content-publish failures (#613). Given an unknown error thrown by
    * the publish mutation, return a `StructuredError[]` for inline rendering

@@ -346,6 +346,58 @@ describe('AllegroOrderSourceAdapter', () => {
       });
     });
 
+    it.each([
+      ['ups', 'UPS'],
+      ['gls', 'GLS'],
+      ['fedex', 'FEDEX'],
+      ['poczta-polska', 'POCZTA_POLSKA'],
+      ['orlen', 'ORLEN'],
+      ['allegro-one-box', 'ALLEGRO'],
+      ['ambro-express', 'AMBRO_EXPRESS'],
+      ['packeta', 'PACKETA'],
+    ])(
+      'dispatched: a broker shipment with carrier %s reaches Allegro as %s, not OTHER (#4496)',
+      async (carrier, carrierId) => {
+        await adapter.write({
+          type: 'dispatched',
+          externalOrderId: 'cf-1',
+          trackingNumber: '680',
+          carrier: { platformType: 'furgonetka', carrier },
+        });
+        expect(httpClient.post).toHaveBeenCalledWith('/order/checkout-forms/cf-1/shipments', {
+          carrierId,
+          waybill: '680',
+        });
+      },
+    );
+
+    it('dispatched: names a known carrier Allegro has no id for instead of the broker (#4496)', async () => {
+      await adapter.write({
+        type: 'dispatched',
+        externalOrderId: 'cf-1',
+        trackingNumber: '680',
+        carrier: { platformType: 'furgonetka', carrier: 'meest' },
+      });
+      expect(httpClient.post).toHaveBeenCalledWith('/order/checkout-forms/cf-1/shipments', {
+        carrierId: 'OTHER',
+        waybill: '680',
+        carrierName: 'Meest',
+      });
+    });
+
+    it('dispatched: falls back to the platformType map when the carrier is unmapped (#4496)', async () => {
+      await adapter.write({
+        type: 'dispatched',
+        externalOrderId: 'cf-1',
+        trackingNumber: '680',
+        carrier: { platformType: 'inpost', carrier: 'some-new-carrier' },
+      });
+      expect(httpClient.post).toHaveBeenCalledWith('/order/checkout-forms/cf-1/shipments', {
+        carrierId: 'INPOST',
+        waybill: '680',
+      });
+    });
+
     it('dispatched: treats a 409 on fulfillment as already-sent (applied) and still attaches the waybill', async () => {
       httpClient.put.mockRejectedValueOnce(new AllegroApiException('conflict', 409));
       const result = await adapter.write({

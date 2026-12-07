@@ -282,6 +282,7 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
           input,
           resolution.processorConnectionId,
           cod,
+          resolution.providerServiceId,
         );
         return { kind: 'dispatched', shipment };
       }
@@ -368,6 +369,7 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
     input: ShipmentDispatchInput,
     processorConnectionId: string | null,
     cod: CodToCollect | undefined,
+    providerServiceId: string | null,
   ): Promise<Shipment> {
     if (!processorConnectionId) {
       // A label-generating rule always carries a processor connection (it can't
@@ -578,6 +580,8 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
         shippingMethod,
         paczkomatId: input.paczkomatId,
         deliveryMethodId: this.resolveProviderDeliveryMethodId(input),
+        // The routed rule's broker service (#4497); own-contract carriers ignore it.
+        providerServiceId: providerServiceId ?? undefined,
         recipient: input.recipient,
         parcel: input.parcel,
         // Declared-value / insurance (#1542) — caller-supplied pass-through,
@@ -601,6 +605,11 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
         // leaves the column null rather than guessing one.
         serviceCode: result.serviceCode ?? null,
         cod: cod ?? null,
+        // The carrier-of-record when the adapter knows it at label time (#4496):
+        // a broker names its subcarrier here, so the tracking link and the
+        // marketplace waybill need not wait for a poll. Write-once, like the
+        // poll backfill: a carrier already on the row is never overwritten.
+        ...(shipment.carrier === null && result.carrier ? { carrier: result.carrier } : {}),
       });
       // Project the order's fulfillment rollup (#1108) — best-effort, never throws.
       await this.fulfillmentProjection.recompute(input.orderId);

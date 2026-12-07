@@ -56,14 +56,34 @@ export interface ErliOrderStatusBody {
 /**
  * One entry in the `POST /shipping/external` array body (#992). `vendor` (the
  * carrier) and `orderId` are required; `trackingNumber` rides when OL holds a
- * waybill. `vendor` is the neutral carrier-hint platformType passed verbatim
- * (e.g. `inpost`, `dpd`).
+ * waybill. `vendor` is the hint's carrier-of-record mapped through
+ * {@link ERLI_VENDOR_BY_CANONICAL_CARRIER} when known, else the neutral
+ * carrier-hint platformType passed verbatim (e.g. `inpost`, `dpd`).
  */
 export interface ErliExternalShipmentBody {
   vendor: string;
   orderId: string;
   trackingNumber?: string;
 }
+
+/**
+ * OL canonical carrier-of-record (`KnownCarrier`, kebab) → Erli
+ * `POST /shipping/external` `vendor` token (#4496). Tokens are the
+ * `CreateExternalParcel` vendor enum in Erli's sandbox swagger
+ * (`docs/architecture/adrs/erli-sandbox-swagger.json`). A carrier with no Erli
+ * token is absent, so the platformType keeps being sent as before.
+ */
+export const ERLI_VENDOR_BY_CANONICAL_CARRIER: Readonly<Record<string, string>> = {
+  inpost: 'inpost',
+  dpd: 'dpd',
+  dhl: 'dhl',
+  ups: 'ups',
+  gls: 'gls',
+  fedex: 'fedex',
+  orlen: 'orlen',
+  'poczta-polska': 'pocztaPolska',
+  'ambro-express': 'ambroExpress',
+};
 
 /** Builds the Erli order-status writeback path (`/orders/{id}/status`). */
 export function erliOrderStatusPath(externalOrderId: string): string {
