@@ -733,12 +733,24 @@ export interface RoutingRule {
   sourceDeliveryMethodId: string;
   processorKind: string;
   processorConnectionId: string;
+  /** Carrier service a broker connection should buy for this rule (#4497); null = the connection default. */
+  providerServiceId?: string | null;
+}
+
+/** `GET /connections/:id/shipping-services` entry: a carrier service a broker connection can buy. */
+export interface ShippingServiceOption {
+  id: string;
+  name: string;
+  carrier: string;
+  methods: string[];
 }
 
 export interface RoutingRuleInput {
   sourceDeliveryMethodId: string;
   processorKind: string;
   processorConnectionId: string;
+  /** Omitting it on a full-replace PUT clears it, so callers re-sending existing rules must carry it over. */
+  providerServiceId?: string | null;
 }
 
 /**

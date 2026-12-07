@@ -44,6 +44,7 @@ import type {
   Connection,
   ConnectionFilters,
   CreateConnectionInput,
+  ShippingServiceOption,
   ConnectionSyncStatus,
   UpdateConnectionInput,
   InstallWebhooksResult,
@@ -557,6 +558,11 @@ export class ApiClient {
         { method: 'POST' },
       ),
     /** Auto-provision webhook config on the external platform for this connection (#168, #583). */
+    /** `POST /connections/:id/test`: the adapter's own reachability check. */
+    test: (connectionId: string): Promise<{ success: boolean; message: string }> =>
+      this.request<{ success: boolean; message: string }>(`/connections/${connectionId}/test`, {
+        method: 'POST',
+      }),
     installWebhooks: (connectionId: string): Promise<InstallWebhooksResult> =>
       this.request<InstallWebhooksResult>(`/connections/${connectionId}/webhooks/install`, {
         method: 'POST',
@@ -1121,6 +1127,12 @@ export class ApiClient {
      */
     getDestinationOrderStatuses: (connectionId: string): Promise<unknown[]> =>
       this.request<unknown[]>(`/connections/${connectionId}/mappings/options/destination/order-statuses`),
+  };
+
+  // ── Broker carrier services (#4497) ─────────────────────────────────────
+  shippingServices = {
+    list: (connectionId: string): Promise<{ services: ShippingServiceOption[] }> =>
+      this.request<{ services: ShippingServiceOption[] }>(`/connections/${connectionId}/shipping-services`),
   };
 
   // ── Routing rules ───────────────────────────────────────────────────────
