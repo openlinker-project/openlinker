@@ -939,11 +939,11 @@
         "batchDaily": "It issues once a day at {time}.",
         "batchShort": "It issues in scheduled batches.",
         "batchUnscheduled": "No batch schedule is set yet.",
+        "manual": "It waits in the order until someone clicks Issue.",
+        "mixed": "Invoices: {invoice}, receipts: {receipt}. Pick a mode to set one for both.",
         "slotOn": "{date} at {time}",
         "slotToday": "today at {time}",
-        "slotTomorrow": "tomorrow at {time}",
-        "manual": "It waits in the order until someone clicks Issue.",
-        "mixed": "Invoices: {invoice}, receipts: {receipt}. Pick a mode to set one for both."
+        "slotTomorrow": "tomorrow at {time}"
       },
       "howHeading": "When it issues",
       "howLabel": "When {name} issues",

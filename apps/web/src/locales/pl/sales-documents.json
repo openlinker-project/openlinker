@@ -995,11 +995,11 @@
         "batchDaily": "Wystawia raz dziennie o {time}.",
         "batchShort": "Wystawia w zaplanowanych partiach.",
         "batchUnscheduled": "Harmonogram partii nie jest jeszcze ustawiony.",
+        "manual": "Czeka w zamówieniu, aż ktoś kliknie Wystaw.",
+        "mixed": "Faktury: {invoice}, paragony: {receipt}. Wybierz tryb, by ustawić jeden dla obu.",
         "slotOn": "{date} o {time}",
         "slotToday": "dziś o {time}",
-        "slotTomorrow": "jutro o {time}",
-        "manual": "Czeka w zamówieniu, aż ktoś kliknie Wystaw.",
-        "mixed": "Faktury: {invoice}, paragony: {receipt}. Wybierz tryb, by ustawić jeden dla obu."
+        "slotTomorrow": "jutro o {time}"
       },
       "howHeading": "Kiedy wystawia",
       "howLabel": "Kiedy wystawia {name}",
