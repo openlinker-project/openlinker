@@ -13,6 +13,8 @@
  *
  * @module apps/web/src/features/listings/components
  */
+import { useClientList } from '../../../shared/hooks/use-client-list';
+import { ClientListSearch, ClientListShowMore } from '../../../shared/ui/client-list-controls';
 import type { ReactElement } from 'react';
 import {
   interpolate,
@@ -210,6 +212,7 @@ function BulkTracker({ batchId }: { batchId: string }): ReactElement {
   const { showToast } = useToast();
   const demoMode = useDemoMode();
   const write = useWriteAccess('listings:write', demoMode);
+  const recordList = useClientList(query.data?.records ?? [], (r) => `${r.internalVariantId} ${r.externalProductId ?? ''} ${r.status}`, 50);
 
   if (query.isLoading) {
     return (
@@ -321,7 +324,8 @@ function BulkTracker({ batchId }: { batchId: string }): ReactElement {
           </ReadOnlyLock>
         ) : null}
         <div className="shop-publish-batch__rows">
-          {batch.records.map((record) => (
+          <ClientListSearch list={recordList} total={batch.records.length} />
+          {recordList.visibleItems.map((record) => (
             <div key={record.id} className="shop-publish-batch__row">
               <span className="mono-text" title={record.internalVariantId}>
                 {record.internalVariantId}
@@ -347,6 +351,7 @@ function BulkTracker({ batchId }: { batchId: string }): ReactElement {
               </StatusBadge>
             </div>
           ))}
+          <ClientListShowMore list={recordList} label={interpolate(copy.bulk.showMore, { count: recordList.filtered.length - recordList.visibleCount })} />
         </div>
       </div>
     </section>

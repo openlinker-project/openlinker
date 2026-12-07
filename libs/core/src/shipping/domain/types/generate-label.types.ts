@@ -65,6 +65,11 @@ export interface GenerateLabelCommand {
    * don't support insurance ignore it; insurance-capable adapters (InPost ShipX
    * #1542) translate it to their provider's wire format. */
   insuredValue?: ShipmentInsuredValue;
+  /** Broker service the label should be bought for (#4497) - an id from the
+   * processor's `ShippingServiceCatalogReader` catalog, taken from the matched
+   * routing rule. Absent when the rule names none; own-contract carriers ignore
+   * it, and a broker that needs one fails its preflight readably. */
+  providerServiceId?: string;
 }
 
 export interface GenerateLabelResult {
@@ -86,4 +91,14 @@ export interface GenerateLabelResult {
    * none, which leaves the shipment's `serviceCode` null (#4337).
    */
   serviceCode?: string;
+  /**
+   * The carrier-of-record the label was bought with, in the canonical kebab
+   * vocabulary (`KnownCarrier` in `tracking-snapshot.types.ts`, open `string` at this boundary like
+   * `TrackingSnapshot.carrier`). A broker (one connection, many carriers) knows
+   * it at label time, so persisting it here lets the tracking link and the
+   * marketplace waybill name the real carrier without waiting for a status poll
+   * (#4496). Omitted by an adapter that does not know it; own-contract carriers
+   * may set it to their own name or leave it unset.
+   */
+  carrier?: string;
 }

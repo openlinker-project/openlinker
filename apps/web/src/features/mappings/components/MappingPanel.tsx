@@ -8,6 +8,8 @@
  * @module apps/web/src/features/mappings/components
  */
 
+import { useClientList } from '../../../shared/hooks/use-client-list';
+import { ClientListNoMatches, ClientListPager, ClientListSearch } from '../../../shared/ui/client-list-controls';
 import { useState, useEffect, useMemo, useRef, type ReactElement, type ReactNode } from 'react';
 import { Button } from '../../../shared/ui/button';
 import { Combobox, type ComboboxOption, type ComboboxValue } from '../../../shared/ui/combobox';
@@ -318,6 +320,13 @@ export function MappingPanel({
     [targetOptions, dynamicOptionSuffix],
   );
 
+  // Declared before the early returns so the hook order stays stable.
+  const rowList = useClientList(localRows, (r) => {
+    const o = sourceOptionByValue.get(r.sourceValue);
+    const t = targetOptionByValue.get(r.targetValue);
+    return `${o?.label ?? ''} ${r.sourceValue} ${t?.label ?? ''} ${r.targetValue}`;
+  }, 50);
+
   if (dataError) {
     return (
       <ErrorState
@@ -396,6 +405,9 @@ export function MappingPanel({
           {emptyStateMessage ?? copy.defaultEmpty}
         </p>
       ) : localRows.length === 0 ? null : (
+        <>
+        <ClientListSearch list={rowList} total={localRows.length} />
+        <ClientListNoMatches list={rowList} />
         <table className="data-table data-table--stackable" aria-label={interpolate(copy.tableLabel, { title })}>
           <thead>
             <tr>
@@ -405,7 +417,7 @@ export function MappingPanel({
             </tr>
           </thead>
           <tbody>
-            {localRows.map((row) => {
+            {rowList.pageItems.map((row) => {
               const sourceOption = sourceOptionByValue.get(row.sourceValue) ?? null;
               const targetOption = targetOptionByValue.get(row.targetValue) ?? null;
               return (
@@ -444,6 +456,8 @@ export function MappingPanel({
             })}
           </tbody>
         </table>
+        <ClientListPager list={rowList} />
+        </>
       )}
 
       {/* Deep-link pre-focus hint (#1794) */}

@@ -33,6 +33,7 @@ const ruleResolution = (
   source: 'rule',
   processorAvailable: true,
   parcelProfile: null,
+  providerServiceId: null,
   ...over,
 });
 
@@ -42,6 +43,7 @@ const defaultResolution: FulfillmentRoutingResolution = {
   source: 'default',
   processorAvailable: true,
   parcelProfile: null,
+  providerServiceId: null,
 };
 
 describe('toBenchParcelRoute', () => {

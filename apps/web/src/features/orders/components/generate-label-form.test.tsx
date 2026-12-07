@@ -362,6 +362,32 @@ describe('GenerateLabelForm — happy path', () => {
     );
   });
 
+  it('should prefill the insured value with the order total when the order is in PLN (#4450)', async () => {
+    const base = makeOrder();
+    const order = makeOrder({
+      orderSnapshot: {
+        ...(base.orderSnapshot as Record<string, unknown>),
+        totals: { subtotal: 249.95, tax: 0, shipping: 10, total: 259.95, currency: 'PLN' },
+      },
+    });
+    renderWithProviders(<GenerateLabelForm order={order} onSuccess={vi.fn()} onCancel={vi.fn()} />);
+
+    expect(screen.getByLabelText(/Declared value to insure/i)).toHaveValue('259.95');
+  });
+
+  it('should leave the insured value blank when the order is in a currency insurance does not take (#4450)', async () => {
+    const base = makeOrder();
+    const order = makeOrder({
+      orderSnapshot: {
+        ...(base.orderSnapshot as Record<string, unknown>),
+        totals: { subtotal: 100, tax: 0, shipping: 0, total: 100, currency: 'EUR' },
+      },
+    });
+    renderWithProviders(<GenerateLabelForm order={order} onSuccess={vi.fn()} onCancel={vi.fn()} />);
+
+    expect(screen.getByLabelText(/Declared value to insure/i)).toHaveValue('');
+  });
+
   it('should omit the insured value when the amount is left blank (#1542)', async () => {
     const generateLabel = vi.fn().mockResolvedValue({ kind: 'dispatched', shipment: null });
     const apiClient = createMockApiClient({ shipments: { generateLabel } });

@@ -39,6 +39,8 @@ import { useOfferPublicationStatusQuery } from '../hooks/use-offer-publication-s
 import { OfferPublicationStatusBadge } from './offer-publication-status-badge';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 
+const COLLAPSE_AFTER = 5;
+
 interface OfferPublicationStatusPanelProps {
   productId: string;
   /** Gate the fetch until the surface is visible (e.g. drawer expanded). */
@@ -159,7 +161,7 @@ export function OfferPublicationStatusPanel({
     },
   ];
 
-  return (
+  const table = (
     <DataTable
       className="peek-table offer-publication-status"
       caption={copy.caption}
@@ -167,6 +169,21 @@ export function OfferPublicationStatusPanel({
       rows={offers}
       rowKey={(offer) => `${offer.connectionId}:${offer.externalOfferId}`}
     />
+  );
+
+  // A product mapped to dozens of offers must not push the page down: the
+  // table sits in an accordion once it passes a handful of rows.
+  if (offers.length <= COLLAPSE_AFTER) {
+    return table;
+  }
+  return (
+    <details className="overflow-accordion">
+      <summary className="overflow-accordion__summary">
+        <span>{copy.caption}</span>
+        <span className="overflow-accordion__count">{offers.length}</span>
+      </summary>
+      {table}
+    </details>
   );
 }
 

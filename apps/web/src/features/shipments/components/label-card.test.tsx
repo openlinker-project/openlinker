@@ -53,6 +53,19 @@ describe('LabelCard, panel variant', () => {
     expect(within(card).getByText(/19 × 38 × 64 cm/)).toBeInTheDocument();
   });
 
+  it('should name a broker\'s real carrier beside the chip instead of the delivery method', () => {
+    render(
+      <LabelCard
+        variant="panel"
+        input={input({ methodLabel: 'InPost Kurier', pickupPoint: null })}
+        connection={<span>Furgonetka</span>}
+        carrierDetail="DPD"
+      />,
+    );
+    const carrierRow = screen.getByText('Furgonetka').parentElement;
+    expect(carrierRow?.textContent).toBe('FurgonetkaDPD');
+  });
+
   it('should show the carrier text on a failed label to the office and hide it from a viewer', () => {
     const failure = { carrierMessage: 'Phone invalid', providerCode: 'receiver.phone', redacted: false };
     const { rerender } = render(

@@ -1,8 +1,9 @@
 /**
  * Generate Label Form (#769)
  *
- * Inline expansion (NOT a modal) within `<OrderShipmentPanel>` for the AC-2
- * Generate-label flow. Pre-fills recipient + delivery-method-id + paczkomat-id
+ * Modal dialog opened from `<OrderShipmentPanel>` for the AC-2
+ * Generate-label flow (#4450: the form outgrew an inline expansion).
+ * Pre-fills recipient + delivery-method-id + paczkomat-id
  * from `ParsedOrderSnapshot` (AC-3 — Allegro buyer-selected pickup point
  * pre-filled); operator types parcel dimensions + weight.
  *
@@ -33,11 +34,13 @@ import { usePlatform } from '../../../shared/plugins';
 import { Alert } from '../../../shared/ui/alert';
 import { Button } from '../../../shared/ui/button';
 import { CopyableId } from '../../../shared/ui/copyable-id';
+import { Dialog, DialogContent, DialogTitle } from '../../../shared/ui/dialog';
 import { FieldError } from '../../../shared/ui/field-error';
 import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
 import { FormField } from '../../../shared/ui/form-field';
 import { Input } from '../../../shared/ui/input';
 import { KeyValueList, type KeyValueItem } from '../../../shared/ui/key-value-list';
+import { ProviderDetails } from '../../../shared/ui/provider-details';
 import { SegmentedControl } from '../../../shared/ui/segmented-control';
 import { Select } from '../../../shared/ui/select';
 import { StatusBadge } from '../../../shared/ui/status-badge';
@@ -58,6 +61,7 @@ import {
   resolveLabelDownloadError,
   type GenerateLabelInput,
   LOCKER_TEMPLATE_GABARYT,
+  SHIPPING_METHOD_LABEL,
 } from '../../shipments';
 import {
   COD_CURRENCY_VALUES,
@@ -147,7 +151,7 @@ export function GenerateLabelForm({
   // Point-kind label (#1433) — `pop` ⇒ PaczkoPunkt, `apm` or absent ⇒
   // Paczkomat (mirrors the order-delivery panel mapping; the pickup field only
   // renders for the paczkomat flow, so absent defaults to Paczkomat here).
-  const pickupFieldLabel = snapshot.pickupPoint?.pointType === 'pop' ? 'PaczkoPunkt' : 'Paczkomat';
+  const lockerPointLabel = snapshot.pickupPoint?.pointType === 'pop' ? 'PaczkoPunkt' : 'Paczkomat';
   // Clear courier signal: the method is known-courier, or — until the snapshot
   // carries the method (#952) — the order has a full street address but no
   // pickup point. Suppresses the locker retry hint on courier orders that will
@@ -237,8 +241,9 @@ export function GenerateLabelForm({
       // carrier accepts; the routed-carrier effect below narrows it further once
       // the routing rules resolve.
       codCurrency: clampCodCurrency(snapshot.totals?.currency, COD_CURRENCY_VALUES),
-      // Declared-value / insurance (#1542) — operator-supplied, blank ⇒ none.
-      insuredAmount: '',
+      // Declared-value / insurance (#1542): defaults to the order total (#4450) when the
+      // order is priced in a currency insurance accepts; blank ⇒ none.
+      insuredAmount: defaultInsuredAmount(snapshot),
       insuredCurrency: 'PLN',
     },
     resolver: zodResolver(schema),
@@ -322,11 +327,21 @@ export function GenerateLabelForm({
   // sourced panel.
   const orderCurrency = snapshot.totals?.currency;
   const routedCarrierPlatform = useRoutedCarrierPlatform(order.deliveryResolution);
+  // A broker (#4501) ships the pickup flow through the carrier it routes to, so
+  // the point is not an InPost locker: name it neutrally and drop the locker size.
+  const brokerRoute = usePlatform(routedCarrierPlatform)?.isShippingBroker === true;
+  const pickupFieldLabel = brokerRoute ? SHIPPING_METHOD_LABEL.pickup : lockerPointLabel;
+  const showLockerSize = shippingMethod === 'paczkomat' && !brokerRoute;
   const allowedCodCurrencies = useMemo(
     () => codCurrenciesForPlatform(routedCarrierPlatform),
     [routedCarrierPlatform],
   );
   const codCurrencyValue = form.watch('codCurrency');
+  const insuredAmountValue = form.watch('insuredAmount');
+  const insuredCurrencyValue = form.watch('insuredCurrency');
+  // Once insurance has shown an error it stays expanded, so fixing it never collapses the field mid-edit.
+  const insuranceOpenRef = useRef(false);
+  if (form.formState.errors.insuredAmount) insuranceOpenRef.current = true;
   // Coerce the selection when the routed carrier doesn't accept it (e.g. a CZK
   // order routed to InPost, PLN-only): prefer the order currency, else the
   // carrier's default. Keeps the FE from submitting a currency the carrier will
@@ -373,7 +388,7 @@ export function GenerateLabelForm({
     return null;
   }
 
-  // Focus first input on mount (a11y — focus enters the inline expansion).
+  // Focus first input on mount (a11y - focus enters the dialog's first field).
   const firstInputRef = useRef<HTMLInputElement | null>(null);
   const dimsBaseId = useId();
   useEffect(() => {
@@ -429,7 +444,7 @@ export function GenerateLabelForm({
           width: values.width,
           height: values.height,
           weightGrams: values.weightGrams,
-          template: shippingMethod === 'paczkomat' ? values.lockerTemplate : undefined,
+          template: showLockerSize ? values.lockerTemplate : undefined,
         },
         paczkomatId: values.paczkomatId,
         cod,
@@ -494,385 +509,405 @@ export function GenerateLabelForm({
   const carrierDetail = carrierRejectionDetail(mutation.error);
 
   return (
-    <form
-      onSubmit={(e) => {
-        void form.handleSubmit(onSubmit)(e);
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        // A pending submit is a carrier purchase in flight; closing would hide its outcome.
+        if (!open && !mutation.isPending) onCancel();
       }}
-      noValidate
-      className="generate-label-form"
-      aria-labelledby="generate-label-form-heading"
     >
-      <h4 id="generate-label-form-heading" className="generate-label-form__heading">
-        {copy.heading}
-      </h4>
-
-      {/* AC-3 retry hint (#839) — Allegro-source order whose pickup-point
-          hasn't arrived yet. Non-blocking: operator can still proceed with
-          the kurier fallback, or refetch to see if Allegro has caught up. */}
-      {pickupRemovedInOpenLinker && !isLikelyCourier ? (
-        <Alert tone="info" className="generate-label-form__pickup-removed">
-          <strong>{copy.pickupRemoved.title}</strong>
-          <p>{copy.pickupRemoved.body}</p>
-        </Alert>
-      ) : null}
-
-      {showPickupRetryHint ? (
-        <Alert tone="info" className="generate-label-form__pickup-retry">
-          <strong>{copy.pickupRetry.title}</strong>
-          <p>
-            {interpolate(copy.pickupRetry.body, { provider: sourcePlatform?.displayName ?? '' })}
-          </p>
-          <Button
-            type="button"
-            tone="secondary"
-            className="button--sm"
-            onClick={() => {
-              void handlePickupRetry();
-            }}
-            disabled={pickupRetryInFlight}
-          >
-            {pickupRetryInFlight ? copy.pickupRetry.retrying : copy.pickupRetry.retry}
-          </Button>
-        </Alert>
-      ) : null}
-
-      {/* Pre-flight gate (tech-review BLOCKING fix) — missing snapshot fields
-          block submission so the operator can't fire a doomed BE call. */}
-      {missingFields.length > 0 ? (
-        <Alert tone="warning" className="generate-label-form__missing">
-          <strong>{copy.missing.title}</strong>
-          <ul className="generate-label-form__missing-list">
-            {missingFields.map((field) => (
-              <li key={field.id}>{missingFieldMessage(field.id, ordersCopy.dispatchInput)}</li>
-            ))}
-          </ul>
-          <p className="generate-label-form__missing-hint">{copy.missing.hint}</p>
-        </Alert>
-      ) : null}
-
-      {/* API error at top (#1806) — the generic carrier message always
-          renders; a structured per-field breakdown (e.g. ShipX
-          `details.fieldErrors`) is appended underneath when the mutation
-          error carries one, so the operator knows exactly what to fix.
-          A carrier support reference (`traceId`, e.g. DPD's undiagnosable
-          `NOT_PROCESSED`, #1800) renders last when present, so the operator
-          can quote it to carrier support without a log dive. */}
-      {mutation.error ? (
-        <Alert tone="error" className="generate-label-form__error">
-          <p className="generate-label-form__error-message">
-            {describeApiError(mutation.error, 'orders')}
-          </p>
-          {carrierDetail ? (
-            <p className="generate-label-form__error-detail">{interpolate(technicalDetails, { details: carrierDetail })}</p>
-          ) : null}
-          <StructuredErrorList errors={extractShippingFieldErrors(mutation.error)} />
-          <ShippingTraceReference traceId={extractShippingTraceId(mutation.error)} />
-        </Alert>
-      ) : null}
-
-      {/* Validation summary after first submit */}
-      {form.formState.submitCount > 0 && validationMessages.length > 0 ? (
-        <FormErrorSummary errors={validationMessages} />
-      ) : null}
-
-      <fieldset disabled={mutation.isPending} className="generate-label-form__fieldset">
-        {/* Recipient — reference display, never editable. */}
-        <div className="generate-label-form__recipient">
-          <p className="generate-label-form__section-label">{copy.recipient.sectionLabel}</p>
-          <KeyValueList items={recipient} />
-        </div>
-
-        {/* What goes in the box. A bundle order ships its components, not the
-            bundle line, so the operator sizing the parcel sees them here. */}
-        {packComponents.length > 0 ? (
-          <div className="ux-pack-list" data-testid="label-pack-list">
-            <p className="generate-label-form__section-label">{bundleCopy.order.packTitle}</p>
-            {(order.bundleLines ?? []).map((bundle) => {
-              const soldLine = snapshot.items.find((item) => item.id === bundle.lineId);
-              return (
-                <div key={bundle.lineId} className="ux-pack-list__group">
-                  {soldLine ? (
-                    <p className="ux-pack-list__bundle">
-                      {interpolate(bundleCopy.order.packBundle, {
-                        name: soldLine.name ?? bundle.bundleVariantId,
-                        qty: soldLine.quantity,
-                      })}
-                    </p>
-                  ) : null}
-                  <ul>
-                    {bundle.components.map((component) => (
-                      <li key={component.lineId}>
-                        <span>{component.name ?? component.sku ?? component.variantId}</span>
-                        <strong>{plural(component.quantity, ordersCopy.generateLabelForm.packPieces)}</strong>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })}
-            <p className="ux-pack-list__hint">{bundleCopy.order.packHint}</p>
-          </div>
-        ) : null}
-
-        {/* Dimensions composite (3 inputs in one labeled row). FormField only
-            accepts a single control child, so render the composite directly
-            against the same `.form-field` / `.form-field__label` markup the
-            primitive uses. */}
-        <div className="form-field">
-          <label className="form-field__label" htmlFor={`${dimsBaseId}-length`}>
-            {copy.dimensions.label}
-          </label>
-          <p className="form-field__description">{copy.dimensions.description}</p>
-          <div className="generate-label-form__dimensions">
-            <Input
-              {...lengthRegister}
-              id={`${dimsBaseId}-length`}
-              type="number"
-              inputMode="numeric"
-              min={1}
-              placeholder={copy.dimensions.lengthPlaceholder}
-              aria-label={copy.dimensions.lengthAria}
-              ref={(el) => {
-                lengthRegister.ref(el);
-                firstInputRef.current = el;
-              }}
-              invalid={Boolean(form.formState.errors.length)}
-            />
-            <Input
-              {...widthRegister}
-              id={`${dimsBaseId}-width`}
-              type="number"
-              inputMode="numeric"
-              min={1}
-              placeholder={copy.dimensions.widthPlaceholder}
-              aria-label={copy.dimensions.widthAria}
-              invalid={Boolean(form.formState.errors.width)}
-            />
-            <Input
-              {...heightRegister}
-              id={`${dimsBaseId}-height`}
-              type="number"
-              inputMode="numeric"
-              min={1}
-              placeholder={copy.dimensions.heightPlaceholder}
-              aria-label={copy.dimensions.heightAria}
-              invalid={Boolean(form.formState.errors.height)}
-            />
-          </div>
-          <FieldError
-            id={`${dimsBaseId}-error`}
-            message={
-              form.formState.errors.length?.message ??
-              form.formState.errors.width?.message ??
-              form.formState.errors.height?.message
-            }
-          />
-        </div>
-
-        <FormField
-          label={copy.weight}
-          name="weightGrams"
-          error={form.formState.errors.weightGrams?.message}
+      <DialogContent className="generate-label-dialog" aria-describedby={undefined}>
+        <form
+          onSubmit={(e) => {
+            void form.handleSubmit(onSubmit)(e);
+          }}
+          noValidate
+          className="generate-label-form"
         >
-          <Input
-            {...weightRegister}
-            type="number"
-            inputMode="numeric"
-            min={1}
-            invalid={Boolean(form.formState.errors.weightGrams)}
-          />
-        </FormField>
-        {routedParcel?.weightGrams !== undefined && !form.formState.dirtyFields.weightGrams ? (
-          <p className="form-field__description" data-testid="label-weight-from-rule">
-            {copy.weightFromRule}
-          </p>
-        ) : null}
+          <DialogTitle>{copy.heading}</DialogTitle>
 
-        {shippingMethod === 'paczkomat' ? (
-          <FormField
-            label={pickupFieldLabel}
-            name="paczkomatId"
-            description={
-              paczkomatIsBuyerSelected
-                ? sourcePlatform?.displayName
-                  ? interpolate(copy.pickup.buyerSelectedVia, {
-                      provider: sourcePlatform.displayName,
-                    })
-                  : copy.pickup.buyerSelected
-                : interpolate(copy.pickup.typeCode, { pointKind: pickupFieldLabel })
-            }
-            error={form.formState.errors.paczkomatId?.message}
-          >
-            <Input
-              {...paczkomatRegister}
-              readOnly={paczkomatIsBuyerSelected}
-              aria-readonly={paczkomatIsBuyerSelected ? 'true' : undefined}
-              placeholder={paczkomatIsBuyerSelected ? undefined : 'POZ08A'}
-            />
-          </FormField>
-        ) : null}
+          {/* AC-3 retry hint (#839) — Allegro-source order whose pickup-point
+              hasn't arrived yet. Non-blocking: operator can still proceed with
+              the kurier fallback, or refetch to see if Allegro has caught up. */}
+          {pickupRemovedInOpenLinker && !isLikelyCourier ? (
+            <Alert tone="info" className="generate-label-form__pickup-removed">
+              <strong>{copy.pickupRemoved.title}</strong>
+              <p>{copy.pickupRemoved.body}</p>
+            </Alert>
+          ) : null}
 
-        {/* Locker size (#1425) — the shared SegmentedControl replacing the
-            Select. Multi-child, so it renders the `.form-field` markup directly
-            (like the dimensions composite) rather than through FormField, which
-            clones a single control child. The group is labelled by aria-label
-            and wired to its description + error via aria-describedby /
-            aria-errormessage; driven imperatively via `setValue`, with a hidden
-            registered input keeping the field tracked by RHF. */}
-        {shippingMethod === 'paczkomat' ? (
-          <div className="form-field">
-            <span className="form-field__label">{copy.lockerSize.label}</span>
-            <p className="form-field__description" id="lockerTemplate-description">
-              {copy.lockerSize.description}
-            </p>
-            <SegmentedControl
-              aria-label={copy.lockerSize.label}
-              aria-describedby="lockerTemplate-description"
-              aria-invalid={form.formState.errors.lockerTemplate ? true : undefined}
-              aria-errormessage={
-                form.formState.errors.lockerTemplate ? 'lockerTemplate-error' : undefined
-              }
-              value={lockerTemplate ?? 'medium'}
-              onChange={(t) => form.setValue('lockerTemplate', t, { shouldValidate: true })}
-              options={LOCKER_TEMPLATE_VALUES.map((t) => ({
-                value: t,
-                label: copy.lockerSize.options[t],
-                hint: LOCKER_TEMPLATE_GABARYT[t],
-              }))}
-            />
-            <input type="hidden" {...lockerTemplateRegister} />
-            <FieldError
-              id="lockerTemplate-error"
-              message={form.formState.errors.lockerTemplate?.message}
-            />
-          </div>
-        ) : null}
+          {showPickupRetryHint ? (
+            <Alert tone="info" className="generate-label-form__pickup-retry">
+              <strong>{copy.pickupRetry.title}</strong>
+              <p>
+                {interpolate(copy.pickupRetry.body, { provider: sourcePlatform?.displayName ?? '' })}
+              </p>
+              <Button
+                type="button"
+                tone="secondary"
+                className="button--sm"
+                onClick={() => {
+                  void handlePickupRetry();
+                }}
+                disabled={pickupRetryInFlight}
+              >
+                {pickupRetryInFlight ? copy.pickupRetry.retrying : copy.pickupRetry.retry}
+              </Button>
+            </Alert>
+          ) : null}
 
-        {/* Cash on delivery (#1435) — payment-status-driven. Explicitly prepaid
-            (and dispatch-blocked) orders render nothing. A marketplace COD order
-            shows the read-only sourced amount ("from the order"); a COD order with
-            no sourced amount, or a source that doesn't report payment
-            (PrestaShop / DPD / legacy), shows a manual input (the operator-typed
-            path, #966). */}
-        {codAllowed ? (
-          <div className="form-field generate-label-form__cod-panel">
-            <div className="generate-label-form__cod-head">
-              <StatusBadge tone="warning" withDot>
-                {copy.cod.badge}
-              </StatusBadge>
-              {showSourcedCod ? (
-                <span className="generate-label-form__cod-source">{copy.cod.fromOrder}</span>
+          {/* Pre-flight gate (tech-review BLOCKING fix) — missing snapshot fields
+              block submission so the operator can't fire a doomed BE call. */}
+          {missingFields.length > 0 ? (
+            <Alert tone="warning" className="generate-label-form__missing">
+              <strong>{copy.missing.title}</strong>
+              <ul className="generate-label-form__missing-list">
+                {missingFields.map((field) => (
+                  <li key={field.id}>{missingFieldMessage(field.id, ordersCopy.dispatchInput)}</li>
+                ))}
+              </ul>
+              <p className="generate-label-form__missing-hint">{copy.missing.hint}</p>
+            </Alert>
+          ) : null}
+
+          {/* API error at top (#1806) — the generic carrier message always
+              renders; a structured per-field breakdown (e.g. ShipX
+              `details.fieldErrors`) is appended underneath when the mutation
+              error carries one, so the operator knows exactly what to fix.
+              A carrier support reference (`traceId`, e.g. DPD's undiagnosable
+              `NOT_PROCESSED`, #1800) renders last when present, so the operator
+              can quote it to carrier support without a log dive. */}
+          {mutation.error ? (
+            <Alert tone="error" className="generate-label-form__error">
+              <p className="generate-label-form__error-message">
+                {describeApiError(mutation.error, 'orders')}
+              </p>
+              {carrierDetail ? (
+                <p className="generate-label-form__error-detail">{interpolate(technicalDetails, { details: carrierDetail })}</p>
               ) : null}
+              <StructuredErrorList errors={extractShippingFieldErrors(mutation.error)} />
+              <ShippingTraceReference traceId={extractShippingTraceId(mutation.error)} />
+            </Alert>
+          ) : null}
+
+          {/* Validation summary after first submit */}
+          {form.formState.submitCount > 0 && validationMessages.length > 0 ? (
+            <FormErrorSummary errors={validationMessages} />
+          ) : null}
+
+          <fieldset disabled={mutation.isPending} className="generate-label-form__fieldset">
+            {/* Recipient — reference display, never editable. */}
+            {/* Collapsed by default (#4450): read-only reference, and the dialog should fit without scrolling. */}
+            <ProviderDetails
+              summary={interpolate(copy.recipient.summary, {
+                who: recipientSummary(snapshot) ?? copy.recipient.noPrefill,
+              })}
+              sourceTag={snapshot.shipping?.methodName ?? ''}
+              open={recipientSummary(snapshot) === null ? true : undefined}
+            >
+              <div className="generate-label-form__recipient">
+                <KeyValueList items={recipient} />
+              </div>
+            </ProviderDetails>
+
+            {/* What goes in the box. A bundle order ships its components, not the
+                bundle line, so the operator sizing the parcel sees them here. */}
+            {packComponents.length > 0 ? (
+              <div className="ux-pack-list" data-testid="label-pack-list">
+                <p className="generate-label-form__section-label">{bundleCopy.order.packTitle}</p>
+                {(order.bundleLines ?? []).map((bundle) => {
+                  const soldLine = snapshot.items.find((item) => item.id === bundle.lineId);
+                  return (
+                    <div key={bundle.lineId} className="ux-pack-list__group">
+                      {soldLine ? (
+                        <p className="ux-pack-list__bundle">
+                          {interpolate(bundleCopy.order.packBundle, {
+                            name: soldLine.name ?? bundle.bundleVariantId,
+                            qty: soldLine.quantity,
+                          })}
+                        </p>
+                      ) : null}
+                      <ul>
+                        {bundle.components.map((component) => (
+                          <li key={component.lineId}>
+                            <span>{component.name ?? component.sku ?? component.variantId}</span>
+                            <strong>{plural(component.quantity, ordersCopy.generateLabelForm.packPieces)}</strong>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })}
+                <p className="ux-pack-list__hint">{bundleCopy.order.packHint}</p>
+              </div>
+            ) : null}
+
+            {/* Dimensions composite (3 inputs in one labeled row). FormField only
+                accepts a single control child, so render the composite directly
+                against the same `.form-field` / `.form-field__label` markup the
+                primitive uses. */}
+            <div className="form-field">
+              <label className="form-field__label" htmlFor={`${dimsBaseId}-length`}>
+                {copy.dimensions.label}
+              </label>
+              <p className="form-field__description">{copy.dimensions.description}</p>
+              <div className="generate-label-form__dimensions">
+                <Input
+                  {...lengthRegister}
+                  id={`${dimsBaseId}-length`}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  placeholder={copy.dimensions.lengthPlaceholder}
+                  aria-label={copy.dimensions.lengthAria}
+                  ref={(el) => {
+                    lengthRegister.ref(el);
+                    firstInputRef.current = el;
+                  }}
+                  invalid={Boolean(form.formState.errors.length)}
+                />
+                <Input
+                  {...widthRegister}
+                  id={`${dimsBaseId}-width`}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  placeholder={copy.dimensions.widthPlaceholder}
+                  aria-label={copy.dimensions.widthAria}
+                  invalid={Boolean(form.formState.errors.width)}
+                />
+                <Input
+                  {...heightRegister}
+                  id={`${dimsBaseId}-height`}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  placeholder={copy.dimensions.heightPlaceholder}
+                  aria-label={copy.dimensions.heightAria}
+                  invalid={Boolean(form.formState.errors.height)}
+                />
+              </div>
+              <FieldError
+                id={`${dimsBaseId}-error`}
+                message={
+                  form.formState.errors.length?.message ??
+                  form.formState.errors.width?.message ??
+                  form.formState.errors.height?.message
+                }
+              />
             </div>
 
-            {showSourcedCod && sourcedCod ? (
-              <>
-                <p className="generate-label-form__cod-amount tabular">
-                  {interpolate(copy.cod.sourcedAmount, {
-                    amount: sourcedCod.amount,
-                    currency: sourcedCod.currency,
-                  })}
+            <FormField
+              label={copy.weight}
+              name="weightGrams"
+              error={form.formState.errors.weightGrams?.message}
+            >
+              <Input
+                {...weightRegister}
+                type="number"
+                inputMode="numeric"
+                min={1}
+                invalid={Boolean(form.formState.errors.weightGrams)}
+              />
+            </FormField>
+            {routedParcel?.weightGrams !== undefined && !form.formState.dirtyFields.weightGrams ? (
+              <p className="form-field__description" data-testid="label-weight-from-rule">
+                {copy.weightFromRule}
+              </p>
+            ) : null}
+
+            {shippingMethod === 'paczkomat' ? (
+              <FormField
+                label={pickupFieldLabel}
+                name="paczkomatId"
+                description={
+                  paczkomatIsBuyerSelected
+                    ? sourcePlatform?.displayName
+                      ? interpolate(copy.pickup.buyerSelectedVia, {
+                          provider: sourcePlatform.displayName,
+                        })
+                      : copy.pickup.buyerSelected
+                    : interpolate(copy.pickup.typeCode, { pointKind: pickupFieldLabel })
+                }
+                error={form.formState.errors.paczkomatId?.message}
+              >
+                <Input
+                  {...paczkomatRegister}
+                  readOnly={paczkomatIsBuyerSelected}
+                  aria-readonly={paczkomatIsBuyerSelected ? 'true' : undefined}
+                  placeholder={paczkomatIsBuyerSelected ? undefined : 'POZ08A'}
+                />
+              </FormField>
+            ) : null}
+
+            {/* Locker size (#1425) — the shared SegmentedControl replacing the
+                Select. Multi-child, so it renders the `.form-field` markup directly
+                (like the dimensions composite) rather than through FormField, which
+                clones a single control child. The group is labelled by aria-label
+                and wired to its description + error via aria-describedby /
+                aria-errormessage; driven imperatively via `setValue`, with a hidden
+                registered input keeping the field tracked by RHF. */}
+            {showLockerSize ? (
+              <div className="form-field">
+                <span className="form-field__label">{copy.lockerSize.label}</span>
+                <p className="form-field__description" id="lockerTemplate-description">
+                  {copy.lockerSize.description}
                 </p>
-                <p className="generate-label-form__cod-note">{copy.cod.sourcedNote}</p>
-              </>
-            ) : (
-              <>
-                <p className="generate-label-form__cod-note">
-                  {isCodOrder ? copy.cod.manualCodOrder : copy.cod.manualOptional}
-                </p>
-                {/* Amount + currency as one control (#1569). The currency
-                    defaults from the order and is scoped to the routed carrier:
-                    a borderless select when the carrier takes several
-                    currencies, a static suffix when it takes just one. */}
-                <div className="generate-label-form__money">
-                  <Input
-                    {...codAmountRegister}
-                    className="generate-label-form__money-amount"
-                    inputMode="decimal"
-                    placeholder="129.90"
-                    aria-label={
-                      allowedCodCurrencies.length > 1
-                        ? copy.cod.amountAria
-                        : interpolate(copy.cod.amountAriaIn, {
-                            currency: allowedCodCurrencies[0] ?? '',
-                          })
-                    }
-                    invalid={Boolean(form.formState.errors.codAmount)}
-                  />
-                  {allowedCodCurrencies.length > 1 ? (
-                    <Select
-                      {...codCurrencyRegister}
-                      className="generate-label-form__money-ccy"
-                      aria-label={copy.cod.currencyAria}
-                    >
-                      {allowedCodCurrencies.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </Select>
-                  ) : (
-                    <span className="generate-label-form__money-ccy--static" aria-hidden="true">
-                      {allowedCodCurrencies[0]}
-                    </span>
-                  )}
+                <SegmentedControl
+                  aria-label={copy.lockerSize.label}
+                  aria-describedby="lockerTemplate-description"
+                  aria-invalid={form.formState.errors.lockerTemplate ? true : undefined}
+                  aria-errormessage={
+                    form.formState.errors.lockerTemplate ? 'lockerTemplate-error' : undefined
+                  }
+                  value={lockerTemplate ?? 'medium'}
+                  onChange={(t) => form.setValue('lockerTemplate', t, { shouldValidate: true })}
+                  options={LOCKER_TEMPLATE_VALUES.map((t) => ({
+                    value: t,
+                    label: copy.lockerSize.options[t],
+                    hint: LOCKER_TEMPLATE_GABARYT[t],
+                  }))}
+                />
+                <input type="hidden" {...lockerTemplateRegister} />
+                <FieldError
+                  id="lockerTemplate-error"
+                  message={form.formState.errors.lockerTemplate?.message}
+                />
+              </div>
+            ) : null}
+
+            {/* Cash on delivery (#1435) — payment-status-driven. Explicitly prepaid
+                (and dispatch-blocked) orders render nothing. A marketplace COD order
+                shows the read-only sourced amount ("from the order"); a COD order with
+                no sourced amount, or a source that doesn't report payment
+                (PrestaShop / DPD / legacy), shows a manual input (the operator-typed
+                path, #966). */}
+            {codAllowed ? (
+              <div className="form-field generate-label-form__cod-panel">
+                <div className="generate-label-form__cod-head">
+                  <StatusBadge tone="warning" withDot>
+                    {copy.cod.badge}
+                  </StatusBadge>
+                  {showSourcedCod ? (
+                    <span className="generate-label-form__cod-source">{copy.cod.fromOrder}</span>
+                  ) : null}
                 </div>
-                <FieldError id="cod-error" message={form.formState.errors.codAmount?.message} />
-                {renderCodCaption()}
-              </>
-            )}
-          </div>
-        ) : null}
 
-        {/* Declared value / insurance (#1542) — operator-supplied, always
-            available (not payment-gated, unlike COD). Blank amount ⇒ no
-            insurance. Insurance-incapable carriers ignore it server-side; InPost
-            ShipX translates it to its `insurance` object. */}
-        <div className="form-field generate-label-form__insured-panel">
-          <div className="generate-label-form__insured-head">
-            <StatusBadge tone="info" withDot>
-              {copy.insurance.badge}
-            </StatusBadge>
-          </div>
-          <p className="generate-label-form__insured-note">{copy.insurance.note}</p>
-          <div className="generate-label-form__insured">
-            <Input
-              {...insuredAmountRegister}
-              inputMode="decimal"
-              placeholder="150.00"
-              aria-label={copy.insurance.amountAria}
-              invalid={Boolean(form.formState.errors.insuredAmount)}
-            />
-            <Select {...insuredCurrencyRegister} aria-label={copy.insurance.currencyAria}>
-              {INSURED_CURRENCY_VALUES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <FieldError
-            id="insured-error"
-            message={form.formState.errors.insuredAmount?.message}
-          />
-        </div>
+                {showSourcedCod && sourcedCod ? (
+                  <>
+                    <p className="generate-label-form__cod-amount tabular">
+                      {interpolate(copy.cod.sourcedAmount, {
+                        amount: sourcedCod.amount,
+                        currency: sourcedCod.currency,
+                      })}
+                    </p>
+                    <p className="generate-label-form__cod-note">{copy.cod.sourcedNote}</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="generate-label-form__cod-note">
+                      {isCodOrder ? copy.cod.manualCodOrder : copy.cod.manualOptional}
+                    </p>
+                    {/* Amount + currency as one control (#1569). The currency
+                        defaults from the order and is scoped to the routed carrier:
+                        a borderless select when the carrier takes several
+                        currencies, a static suffix when it takes just one. */}
+                    <div className="generate-label-form__money">
+                      <Input
+                        {...codAmountRegister}
+                        className="generate-label-form__money-amount"
+                        inputMode="decimal"
+                        placeholder="129.90"
+                        aria-label={
+                          allowedCodCurrencies.length > 1
+                            ? copy.cod.amountAria
+                            : interpolate(copy.cod.amountAriaIn, {
+                                currency: allowedCodCurrencies[0] ?? '',
+                              })
+                        }
+                        invalid={Boolean(form.formState.errors.codAmount)}
+                      />
+                      {allowedCodCurrencies.length > 1 ? (
+                        <Select
+                          {...codCurrencyRegister}
+                          className="generate-label-form__money-ccy"
+                          aria-label={copy.cod.currencyAria}
+                        >
+                          {allowedCodCurrencies.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </Select>
+                      ) : (
+                        <span className="generate-label-form__money-ccy--static" aria-hidden="true">
+                          {allowedCodCurrencies[0]}
+                        </span>
+                      )}
+                    </div>
+                    <FieldError id="cod-error" message={form.formState.errors.codAmount?.message} />
+                    {renderCodCaption()}
+                  </>
+                )}
+              </div>
+            ) : null}
 
-        {showSlowNotice ? (
-          <div role="status" aria-live="polite" className="generate-label-form__slow-notice">
-            {copy.slowNotice}
-          </div>
-        ) : null}
-      </fieldset>
+            {/* Declared value / insurance (#1542) — operator-supplied, always
+                available (not payment-gated, unlike COD). Blank amount ⇒ no
+                insurance. Insurance-incapable carriers ignore it server-side; InPost
+                ShipX translates it to its `insurance` object. */}
+            <ProviderDetails
+              summary={interpolate(copy.insurance.summary, {
+                value: insuredAmountValue?.trim()
+                  ? `${insuredAmountValue.trim()} ${insuredCurrencyValue}`
+                  : copy.insurance.none,
+              })}
+              sourceTag={copy.insurance.optional}
+              open={insuranceOpenRef.current ? true : undefined}
+            >
+              <div className="form-field generate-label-form__insured-panel">
+                <p className="generate-label-form__insured-note">{copy.insurance.note}</p>
+                <div className="generate-label-form__insured">
+                  <Input
+                    {...insuredAmountRegister}
+                    inputMode="decimal"
+                    placeholder="150.00"
+                    aria-label={copy.insurance.amountAria}
+                    invalid={Boolean(form.formState.errors.insuredAmount)}
+                  />
+                  <Select {...insuredCurrencyRegister} aria-label={copy.insurance.currencyAria}>
+                    {INSURED_CURRENCY_VALUES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <FieldError
+                  id="insured-error"
+                  message={form.formState.errors.insuredAmount?.message}
+                />
+              </div>
+            </ProviderDetails>
 
-      <div className="generate-label-form__actions">
-        <Button type="button" tone="ghost" onClick={onCancel} disabled={mutation.isPending}>
-          {copy.cancel}
-        </Button>
-        <Button type="submit" tone="primary" disabled={submitDisabled}>
-          {mutation.isPending ? copy.submitting : copy.submit}
-        </Button>
-      </div>
-    </form>
+            {showSlowNotice ? (
+              <div role="status" aria-live="polite" className="generate-label-form__slow-notice">
+                {copy.slowNotice}
+              </div>
+            ) : null}
+          </fieldset>
+
+          <div className="generate-label-form__actions">
+            <Button type="button" tone="ghost" onClick={onCancel} disabled={mutation.isPending}>
+              {copy.cancel}
+            </Button>
+            <Button type="submit" tone="primary" disabled={submitDisabled}>
+              {mutation.isPending ? copy.submitting : copy.submit}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -889,6 +924,22 @@ function carrierRejectionDetail(error: unknown): string | undefined {
   }
   // eslint-disable-next-line no-restricted-syntax -- the carrier's own words, shown beside describeApiError under the untranslated technical-details label
   return error.message.length > 0 ? error.message : undefined;
+}
+
+/** The order total as a declared value, or '' when the order's currency cannot be insured. */
+function defaultInsuredAmount(snapshot: ParsedOrderSnapshot): string {
+  const totals = snapshot.totals;
+  if (!totals || totals.total <= 0) return '';
+  if (!(INSURED_CURRENCY_VALUES as readonly string[]).includes(totals.currency)) return '';
+  return totals.total.toFixed(2);
+}
+
+/** One line for the collapsed recipient row, or null when the order carries no address to show. */
+function recipientSummary(snapshot: ParsedOrderSnapshot): string | null {
+  const a = snapshot.shippingAddress;
+  const name = [a?.firstName, a?.lastName].filter(Boolean).join(' ').trim();
+  const parts = [name, a?.city].filter(Boolean);
+  return parts.length > 0 ? parts.join(', ') : null;
 }
 
 function buildRecipientPreview(

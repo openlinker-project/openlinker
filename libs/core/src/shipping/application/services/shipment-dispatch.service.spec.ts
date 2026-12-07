@@ -124,6 +124,7 @@ function resolution(
     source: overrides.source ?? 'rule',
     processorAvailable: overrides.processorAvailable ?? true,
     parcelProfile: null,
+    providerServiceId: overrides.providerServiceId ?? null,
   };
 }
 
@@ -352,6 +353,55 @@ describe('ShipmentDispatchService', () => {
         expect.anything(),
         expect.objectContaining({ serviceCode: null }),
       );
+    });
+  });
+
+  describe('the carrier-of-record is stored at label time (#4496)', () => {
+    it('should persist the carrier the label result reports without waiting for a poll', async () => {
+      arrangeOlManagedCarrierHappyPath();
+      adapter.generateLabel.mockResolvedValue({
+        providerShipmentId: 'broker-1',
+        trackingNumber: '1Z999',
+        labelPdfRef: 'broker:label:1',
+        carrier: 'ups',
+      });
+
+      await service.dispatch(makeInput());
+
+      expect(repository.update).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ status: 'generated', carrier: 'ups' }),
+      );
+    });
+
+    it('should not write a carrier when the label result reports none', async () => {
+      arrangeOlManagedCarrierHappyPath();
+
+      await service.dispatch(makeInput());
+
+      const generatedPatch = repository.update.mock.calls
+        .map(([, patch]) => patch)
+        .find((patch) => patch.status === 'generated');
+      expect(generatedPatch).toBeDefined();
+      expect(generatedPatch).not.toHaveProperty('carrier');
+    });
+
+    it('should never overwrite a carrier already on the row', async () => {
+      arrangeOlManagedCarrierHappyPath();
+      repository.create.mockResolvedValue(makeShipment({ status: 'draft', carrier: 'dpd' }));
+      adapter.generateLabel.mockResolvedValue({
+        providerShipmentId: 'broker-1',
+        trackingNumber: null,
+        labelPdfRef: 'broker:label:1',
+        carrier: 'ups',
+      });
+
+      await service.dispatch(makeInput());
+
+      const generatedPatch = repository.update.mock.calls
+        .map(([, patch]) => patch)
+        .find((patch) => patch.status === 'generated');
+      expect(generatedPatch).not.toHaveProperty('carrier');
     });
   });
 
@@ -718,6 +768,42 @@ describe('ShipmentDispatchService', () => {
         }),
       );
       expect(result).toEqual({ kind: 'dispatched', shipment: generated });
+    });
+
+    it('should pass the routed rule providerServiceId to generateLabel (#4497)', async () => {
+      routing.resolve.mockResolvedValue(resolution({ providerServiceId: 'svc-dpd-classic' }));
+      repository.findActiveByOrderId.mockResolvedValue(null);
+      repository.create.mockResolvedValue(makeShipment({ status: 'draft' }));
+      adapter.generateLabel.mockResolvedValue({
+        providerShipmentId: 'fg-1',
+        trackingNumber: null,
+        labelPdfRef: 'fg-1',
+      });
+      repository.update.mockResolvedValue(makeShipment({ status: 'generated' }));
+
+      await service.dispatch(makeInput());
+
+      expect(adapter.generateLabel).toHaveBeenCalledWith(
+        expect.objectContaining({ providerServiceId: 'svc-dpd-classic' }),
+      );
+    });
+
+    it('should leave providerServiceId unset when the routed rule names no service (#4497)', async () => {
+      routing.resolve.mockResolvedValue(resolution());
+      repository.findActiveByOrderId.mockResolvedValue(null);
+      repository.create.mockResolvedValue(makeShipment({ status: 'draft' }));
+      adapter.generateLabel.mockResolvedValue({
+        providerShipmentId: 'shipx-1',
+        trackingNumber: null,
+        labelPdfRef: 'shipx-1',
+      });
+      repository.update.mockResolvedValue(makeShipment({ status: 'generated' }));
+
+      await service.dispatch(makeInput());
+
+      expect(adapter.generateLabel).toHaveBeenCalledWith(
+        expect.objectContaining({ providerServiceId: undefined }),
+      );
     });
 
     /** Shared happy-path routing + repo mocks for the COD gate tests (#1435). */

@@ -21,10 +21,10 @@
  * would put the same parcel on OpenLinker's pack bench as well, so the operator
  * could pack and ship it twice.
  *
- * Capability-driven, never `platformType`: a PrestaShop or WooCommerce connection
- * is usually both a product master and an `OrderSource`, but the thing that
- * makes an order "from the operator's own shop" is that its source connection
- * owns the catalogue, whatever the platform is.
+ * Never `platformType`: a PrestaShop, WooCommerce or Shoper connection is
+ * often both a product master and an `OrderSource`, and only the operator knows
+ * whether it is the shop they pack in or one more sales channel (#4452), so the
+ * own-shop rule reads their per-connection answer, whatever the platform is.
  *
  * @module libs/core/src/orders/domain/types
  */
@@ -46,7 +46,7 @@ import type { OrderSyncStatus } from './order-sync.types';
  * nothing to explain.
  */
 export const FulfillmentRoutingSkipReasonValues = [
-  /** The order was placed in the operator's own shop (a product master), #3487. */
+  /** The order was placed in the operator's own shop: a product master the operator marked as packed in the shop (#3487, #4452). */
   'own-shop-order',
   /** An ADR-012 rule routes its delivery method to another system (`omp_fulfilled`), #3488. */
   'shipped-by-other-system',
@@ -69,48 +69,68 @@ export const isFulfillmentRoutingSkipReason = (
   typeof value === 'string' &&
   (FulfillmentRoutingSkipReasonValues as readonly string[]).includes(value);
 
-/** The capability that marks a connection as the operator's own shop. */
+/**
+ * The capability a connection must hold to be the operator's own shop: the
+ * shop whose catalogue OpenLinker mirrors. Necessary, never sufficient (#4452).
+ */
 const OWN_SHOP_CAPABILITY: CoreCapability = 'ProductMaster';
+
+/**
+ * The connection config key carrying the operator's answer to "where do you
+ * pack orders from this shop?" (#4452). `true` means in the shop's own panel.
+ */
+export const OWN_SHOP_ORDERS_BYPASS_ROUTING_KEY = 'ownShopOrdersBypassRouting';
 
 /** The slice of a connection this rule reads. */
 export interface RoutingEligibilityConnection {
   readonly id: string;
   readonly enabledCapabilities: readonly string[];
+  readonly config?: unknown;
 }
 
 /**
- * Whether the order was ingested through a connection that is a product master.
+ * Whether the operator said they pack this connection's orders in the shop
+ * itself (#4452). Only the literal boolean `true` counts: absent, `false`, a
+ * string, a number or a config that is not an object all read as `false`, so a
+ * malformed value routes the order rather than silently skipping it.
+ */
+export function readOwnShopOrdersBypassRouting(config: unknown): boolean {
+  if (typeof config !== 'object' || config === null) return false;
+  return (config as Record<string, unknown>)[OWN_SHOP_ORDERS_BYPASS_ROUTING_KEY] === true;
+}
+
+/**
+ * Whether the order was ingested through the operator's own shop (#3487,
+ * narrowed by #4452).
+ *
+ * Own shop = the source connection has `ProductMaster` enabled AND the operator
+ * answered that they pack its orders in that shop. `ProductMaster` alone used
+ * to decide it, which skipped every order of a sales channel that also happens
+ * to be the catalogue. The answer is the decision; `ProductMaster` stays a
+ * precondition because the question is only shown for a catalogue shop, so an
+ * answer the operator can no longer see must not keep skipping orders.
+ *
+ * Default (no answer, every connection that predates #4452): route. That is the
+ * safe direction for the bug this fixes; the release step `own-shop-packing`
+ * asks the operator of a genuinely own shop to answer once after the update.
  *
  * Resolved from the connection the order ARRIVED through, never from its lines:
- * a marketplace order whose products happen to come from the shop is still a
- * marketplace order and is routed.
- *
- * Reads `enabledCapabilities`, not the adapter's advertised list — an operator
- * who has switched `ProductMaster` off on a connection has said it is not the
- * catalogue. The connection's status is deliberately NOT consulted: an order that
- * did arrive through the shop is a shop order even while that connection is
- * disabled, and routing it would be the double shipment this rule prevents.
- *
- * A source connection absent from `connections` is not a product master, so the
- * order keeps today's routing behaviour.
- *
- * **The boundary of this rule (#3490 review):** it covers every shop order for
- * which OpenLinker owns the catalogue, not every shop order. A PrestaShop or
- * WooCommerce connection used as an `OrderSource` with `ProductMaster` NOT
- * enabled (the catalogue lives in another shop) still runs its own order flow
- * and lowers its own stock, yet is routed here — and #3489's `source-is-owner`
- * skip does not catch it either, because that compares the line OWNER's
- * connection to the order's source and the owner resolves to the other master.
- * `enabledCapabilities` is also stamped at create and never retro-filled, so a
- * connection that predates `ProductMaster` in its manifest falls into the same
- * gap. `ProductMaster` is a deliberate proxy; widening it needs its own decision.
+ * a marketplace order whose products come from the shop is still a marketplace
+ * order and is routed. The connection's status is deliberately NOT consulted:
+ * an order that arrived through the shop is a shop order even while that
+ * connection is disabled. A source connection absent from `connections` is not
+ * an own shop.
  */
-export function isOrderFromOwnProductMaster(
+export function isOrderFromOwnShop(
   connections: readonly RoutingEligibilityConnection[],
   sourceConnectionId: string
 ): boolean {
   const source = connections.find((connection) => connection.id === sourceConnectionId);
-  return source?.enabledCapabilities.includes(OWN_SHOP_CAPABILITY) ?? false;
+  if (!source) return false;
+  return (
+    source.enabledCapabilities.includes(OWN_SHOP_CAPABILITY) &&
+    readOwnShopOrdersBypassRouting(source.config)
+  );
 }
 
 /** The slice of an ADR-012 routing resolution {@link isOrderShippedElsewhere} reads. */

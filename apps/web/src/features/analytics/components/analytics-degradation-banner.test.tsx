@@ -28,7 +28,7 @@ describe('AnalyticsDegradationBanner', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('should render an alert for a stalled connection with a link to its sync detail', () => {
+  it('should name a single stalled connection in the title and link to its sync detail', () => {
     renderWithProviders(
       <AnalyticsDegradationBanner connections={[makeEntry({ connectionId: 'conn-42' })]} />
     );
@@ -40,17 +40,32 @@ describe('AnalyticsDegradationBanner', () => {
     );
   });
 
-  it('should render one alert per degraded connection', () => {
+  it('should summarise several degraded connections in ONE alert that links to sync progress', () => {
     renderWithProviders(
       <AnalyticsDegradationBanner
         connections={[
-          makeEntry({ connectionId: 'conn-a', status: 'stalled' }),
-          makeEntry({ connectionId: 'conn-b', status: 'disconnected' }),
+          makeEntry({ connectionId: 'conn-a', connectionName: 'Shop A', status: 'stalled' }),
+          makeEntry({ connectionId: 'conn-b', connectionName: 'Shop B', status: 'disconnected' }),
           makeEntry({ connectionId: 'conn-c', status: 'fresh' }),
         ]}
       />
     );
 
-    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    const alert = screen.getByRole('alert');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(alert).toHaveTextContent('2 connections are not syncing');
+    expect(alert).toHaveTextContent('Shop A and Shop B');
+    expect(screen.getByRole('link', { name: 'View sync progress' })).toHaveAttribute('href', '/cursors');
+  });
+
+  it('should name only the first three and count the rest when many are degraded', () => {
+    const many = Array.from({ length: 5 }, (_, i) =>
+      makeEntry({ connectionId: `conn-${i}`, connectionName: `Shop ${i}`, status: 'stalled' })
+    );
+    renderWithProviders(<AnalyticsDegradationBanner connections={many} />);
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Shop 0, Shop 1, Shop 2 and 2 more');
+    expect(alert).not.toHaveTextContent('Shop 3');
   });
 });

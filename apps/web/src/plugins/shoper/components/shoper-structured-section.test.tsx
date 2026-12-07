@@ -9,7 +9,7 @@
  */
 /* eslint-disable @typescript-eslint/no-explicit-any -- test harness wraps RHF with a flexible form type */
 import type { ReactElement } from 'react';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { useForm } from 'react-hook-form';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders, sampleConnection } from '../../../test/test-utils';
@@ -20,6 +20,7 @@ vi.mock('../../../features/mappings', () => ({
   useMappingOptions: () => ({
     isLoading: false,
     errors: {},
+    refetch: () => undefined,
     options: {
       prestashopCarriers: [],
       prestashopPaymentModules: [],
@@ -28,10 +29,18 @@ vi.mock('../../../features/mappings', () => ({
   }),
 }));
 
-function Harness({ caps }: { caps: string[] }): ReactElement {
+function Harness({
+  caps,
+  value = 'https://api.shop.example',
+  config = { openlinkerCallbackBaseUrl: 'https://api.shop.example' },
+}: {
+  caps: string[];
+  value?: string;
+  config?: Record<string, unknown>;
+}): ReactElement {
   const form = useForm<any>({
     defaultValues: {
-      openlinkerCallbackBaseUrl: '',
+      openlinkerCallbackBaseUrl: value,
       shoperShippingId: '',
       shoperPaymentId: '',
       shoperStatusId: '',
@@ -39,7 +48,9 @@ function Harness({ caps }: { caps: string[] }): ReactElement {
   });
   return (
     <ShoperStructuredSection
-      connection={{ ...sampleConnection, platformType: 'shoper', enabledCapabilities: caps } as Connection}
+      connection={
+        { ...sampleConnection, id: 'shoper_1', platformType: 'shoper', enabledCapabilities: caps, config } as Connection
+      }
       form={form}
       configIsParseable
       syncStructuredToJson={vi.fn()}
@@ -53,7 +64,7 @@ describe('ShoperStructuredSection', () => {
   it('should render the callback URL and, for a shop that receives orders, the defaults', () => {
     renderWithProviders(<Harness caps={['OrderSource', 'OrderProcessorManager']} />);
 
-    expect(screen.getByLabelText('OL callback URL')).toBeTruthy();
+    expect(screen.getByLabelText('OpenLinker API address')).toBeTruthy();
     expect(screen.getByLabelText(/default delivery method/i)).toBeTruthy();
     expect(screen.getByLabelText(/default payment method/i)).toBeTruthy();
     expect(screen.getByLabelText(/default order status/i)).toBeTruthy();
@@ -71,5 +82,30 @@ describe('ShoperStructuredSection', () => {
     renderWithProviders(<Harness caps={['InventoryMaster']} />);
 
     expect(screen.getByText('Nothing here uses webhooks')).toBeTruthy();
+  });
+
+  it('should keep the callback URL folded and show the saved host when it is saved (#4451)', () => {
+    renderWithProviders(<Harness caps={['OrderSource']} />);
+
+    const head = screen.getByRole('button', { name: /OL callback URL/ });
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    expect(head.textContent).toContain('api.shop.example');
+  });
+
+  it('should open the callback fold by itself when the address is empty', () => {
+    renderWithProviders(<Harness caps={['OrderSource']} value="" config={{}} />);
+
+    expect(screen.getByRole('button', { name: /OL callback URL/ }).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText(/empty address removes the key/)).toBeTruthy();
+  });
+
+  it('should mark a pre-filled default as unsaved and show the webhook endpoint', () => {
+    renderWithProviders(<Harness caps={['OrderSource']} value="https://api.ol.example" config={{}} />);
+
+    const head = screen.getByRole('button', { name: /OL callback URL/ });
+    expect(head.textContent).toContain('unsaved');
+    fireEvent.click(head);
+    expect(screen.getByText(/It will be saved with the form/)).toBeTruthy();
+    expect(screen.getByText('POST https://api.ol.example/webhooks/shoper/shoper_1')).toBeTruthy();
   });
 });

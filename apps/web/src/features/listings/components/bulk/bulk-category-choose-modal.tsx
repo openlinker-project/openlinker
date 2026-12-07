@@ -16,11 +16,12 @@
  * is the full breadcrumb (ancestors + leaf) captured at selection time, used
  * to render the chip breadcrumb without a second round-trip.
  *
- * Only mounted for a browsable destination (`canBrowseCategories === true` at
- * the base scope; `variantGrouping === 'catalog-implicit'` at the variant
- * scope). The borrowed-taxonomy path (Erli) keeps its inline "Allegro
- * category ID" text input in the base form instead, and has no variant-scope
- * picker yet (#1045 follow-up).
+ * Mounted at the base scope for a browsable destination and for one that
+ * borrows another platform's tree (`canPickCategory` in the bulk edit modal -
+ * Erli picks from the borrowed Allegro tree the taxonomy read model serves for
+ * its connection, #4456). At the variant scope only for
+ * `variantGrouping === 'catalog-implicit'`; the borrowed-taxonomy path has no
+ * variant-scope picker yet (#1045 follow-up).
  *
  * @module apps/web/src/features/listings/components/bulk
  */

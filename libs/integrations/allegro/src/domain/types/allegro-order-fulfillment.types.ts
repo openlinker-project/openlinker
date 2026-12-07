@@ -50,6 +50,38 @@ export const ALLEGRO_CARRIER_BY_PLATFORM_TYPE: Readonly<Record<string, string>> 
 };
 
 /**
+ * Static map: OL canonical carrier-of-record (`KnownCarrier`, kebab) →
+ * Allegro `carrierId` (#4496). Consulted before
+ * {@link ALLEGRO_CARRIER_BY_PLATFORM_TYPE}, because a broker connection's
+ * platformType names the broker while the hint's `carrier` names the courier.
+ * Ids are from Allegro's public `GET /order/carriers` list.
+ */
+export const ALLEGRO_CARRIER_BY_CANONICAL_CARRIER: Readonly<Record<string, string>> = {
+  inpost: 'INPOST',
+  dpd: 'DPD',
+  dhl: 'DHL',
+  ups: 'UPS',
+  gls: 'GLS',
+  fedex: 'FEDEX',
+  'poczta-polska': 'POCZTA_POLSKA',
+  orlen: 'ORLEN',
+  'allegro-one-box': 'ALLEGRO',
+  'allegro-one-punkt': 'ALLEGRO',
+  'allegro-one-kurier': 'ALLEGRO',
+  'ambro-express': 'AMBRO_EXPRESS',
+  packeta: 'PACKETA',
+};
+
+/**
+ * Human carrier names for canonical carriers Allegro has no id for, sent as
+ * `carrierName` next to `OTHER` so the buyer sees the courier, not a slug.
+ */
+export const ALLEGRO_OTHER_CARRIER_NAME_BY_CANONICAL_CARRIER: Readonly<Record<string, string>> = {
+  meest: 'Meest',
+  novapost: 'Nova Post',
+};
+
+/**
  * Allegro fulfilment statuses that mean the parcel has LEFT the seller (#3365).
  *
  * Two vocabularies are listed together on purpose. The write path sends the

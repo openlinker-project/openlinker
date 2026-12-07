@@ -99,6 +99,12 @@ export interface SyncAttemptJson {
   ['salesDocumentBlockConnectionId', 'internalOrderId'],
   { where: `"salesDocumentBlockReason" = 'trigger-model-batched'` }
 )
+// Payment-state filter (#4440): an EXPRESSION index the migration creates over
+// the snapshot `paymentStatus` with cash on delivery folded in. TypeORM cannot
+// declare an expression, so this is `synchronize: false`: it only stops
+// `migration:generate` from dropping the real index, and the `synchronize`-built
+// test schema does not get one (slower there, never wrong).
+@Index('IDX_order_records_payment_state', { synchronize: false })
 export class OrderRecordOrmEntity {
   @PrimaryColumn({ type: 'text' })
   internalOrderId!: string;

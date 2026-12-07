@@ -15,6 +15,7 @@
 import type {
   ReleaseShowcaseContext,
   ReleaseShowcaseEntry,
+  ReleaseStepContext,
   ReleaseStepEntry,
   ReleaseStepImportance,
 } from '../catalog/release-step.types';
@@ -137,12 +138,13 @@ export function buildStepInstances(
     capabilities: readonly string[];
     config: Readonly<Record<string, unknown>>;
   }[],
-  unassignedCarrierMethods: (connectionId: string) => number | null
+  unassignedCarrierMethods: (connectionId: string) => number | null,
+  omsRouting: ReleaseStepContext['omsRouting']
 ): StepInstance[] {
   const out: StepInstance[] = [];
   for (const step of visibleSteps(steps, appVersion)) {
     if (step.scope === 'installation') {
-      const ctx = { connection: null, unassignedCarrierMethods: null };
+      const ctx = { connection: null, unassignedCarrierMethods: null, omsRouting };
       if (!step.appliesWhen(ctx)) continue;
       out.push({
         step,
@@ -162,6 +164,7 @@ export function buildStepInstances(
           config: connection.config,
         },
         unassignedCarrierMethods: unassignedCarrierMethods(connection.id),
+        omsRouting,
       };
       if (!step.appliesWhen(ctx)) continue;
       out.push({

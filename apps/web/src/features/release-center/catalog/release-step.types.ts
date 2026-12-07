@@ -27,6 +27,8 @@ export interface ReleaseStepContext {
   connection: ReleaseStepConnection | null;
   /** Delivery methods of this channel that carry a carrier name and still go through the shop; null when not known (no cheap read exists, so every caller passes null today). */
   unassignedCarrierMethods: number | null;
+  /** `useOmsRoutingState`'s answer; `unknown` and `unreadable` are neither on nor off, so a rule should act only on a settled `on` / `off`. */
+  omsRouting: OmsRoutingState;
 }
 
 export interface ReleaseStepCompletion {

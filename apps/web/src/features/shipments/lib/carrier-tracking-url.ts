@@ -35,6 +35,12 @@ const CARRIER_TRACKING_URLS: Record<string, (waybill: string) => string> = {
   'poczta-polska': (n) => `https://emonitoring.poczta-polska.pl/?numer=${encodeURIComponent(n)}`,
   ups: (n) => `https://www.ups.com/track?tracknum=${encodeURIComponent(n)}`,
   packeta: (n) => `https://tracking.packeta.com/?id=${encodeURIComponent(n)}`,
+  gls: (n) => `https://gls-group.com/PL/pl/sledzenie-paczek?match=${encodeURIComponent(n)}`,
+  fedex: (n) => `https://www.fedex.com/fedextrack/?trknbr=${encodeURIComponent(n)}`,
+  'ambro-express': (n) =>
+    `https://www.ambroexpress.pl/sledzenie-przesylki?numer=${encodeURIComponent(n)}`,
+  meest: (n) => `https://t.meest-group.com/?q=${encodeURIComponent(n)}`,
+  novapost: (n) => `https://novaposhta.ua/en/tracking/?cargo_number=${encodeURIComponent(n)}`,
 } satisfies Record<(typeof KNOWN_CARRIER_VALUES)[number], (waybill: string) => string>;
 
 /**
@@ -64,6 +70,11 @@ const CARRIER_DISPLAY_NAMES: Record<string, string> = {
   'poczta-polska': 'Poczta Polska',
   ups: 'UPS',
   packeta: 'Packeta',
+  gls: 'GLS',
+  fedex: 'FedEx',
+  'ambro-express': 'Ambro Express',
+  meest: 'Meest',
+  novapost: 'Nova Post',
 };
 
 export function getCarrierDisplayName(carrier: string | null): string | null {

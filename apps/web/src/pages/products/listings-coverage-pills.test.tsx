@@ -87,3 +87,18 @@ describe('ListingsCoveragePills', () => {
     expect(container.querySelector('.coverage-pill')).toBeNull();
   });
 });
+
+describe('ListingsCoveragePills overflow', () => {
+  afterEach(cleanup);
+
+  it('shows three pills and folds the rest behind a +N more trigger', () => {
+    const connections = Array.from({ length: 6 }, (_, i) =>
+      makeConnection({ id: `conn_${i}`, name: `Shop ${i}` }),
+    );
+    const { container } = renderWithProviders(
+      <ListingsCoveragePills coverage={[]} variantCount={2} connections={connections} />,
+    );
+    expect(container.querySelectorAll('.coverage-pill')).toHaveLength(3);
+    expect(container.querySelector('.overflow-chips__more')).not.toBeNull();
+  });
+});

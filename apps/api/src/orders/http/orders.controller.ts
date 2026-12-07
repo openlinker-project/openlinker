@@ -326,6 +326,7 @@ export function toOrderRecordFilters(
     giftShopRejected: query.giftShopRejected,
     omsAttentionReason: query.attentionReason,
     paymentNotSent: query.paymentNotSent,
+    paymentStatus: query.paymentStatus,
     activeHoldReason: query.hold,
     packed: query.packed,
     hasBuyerNote: query.hasBuyerNote,
@@ -1154,7 +1155,7 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Retry a failed destination sync for an order',
     description:
-      'Re-enqueues the source-side `marketplace.order.sync` job with a fresh idempotency key. Only destinations whose current status is `failed` can be retried — `pending` / `syncing` / `synced` rows are rejected with 409. The destination row is flipped to `pending` immediately so the operator sees the retry queued.',
+      'Re-enqueues the source-side `marketplace.order.sync` job with a fresh idempotency key. Only destinations whose current status is `failed` or `skipped_unmapped` (re-check after publishing the products, #4455) can be retried - `pending` / `syncing` / `synced` / `skipped_cancelled` rows are rejected with 409. The destination row is flipped to `pending` immediately so the operator sees the retry queued.',
   })
   @ApiResponse({
     status: 202,

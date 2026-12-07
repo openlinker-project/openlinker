@@ -166,7 +166,7 @@ The canonical OL-owned order-lifecycle state machine (authoritative
 `updateOrderStatus` / `cancelOrder` / `processReturn` / `getOrders`) is
 **deferred** — see [#1032](https://github.com/openlinker-project/openlinker/issues/1032).
 
-### `ShippingProviderManagerPort` (shipping) — 4
+### `ShippingProviderManagerPort` (shipping) — 5
 
 | Sub-capability | What it does | Method(s) | Guard |
 |---|---|---|---|
@@ -174,6 +174,7 @@ The canonical OL-owned order-lifecycle state machine (authoritative
 | `DispatchProtocolReader` | Generate a handover / dispatch protocol for a batch of shipments. | `generateProtocol` | `isDispatchProtocolReader` |
 | `PickupPointFinder` | Search the carrier's pickup points / lockers (e.g. Paczkomat). | `findPickupPoints` | `isPickupPointFinder` |
 | `ShipmentCanceller` | Cancel / void a registered shipment. | `cancelShipment` | `isShipmentCanceller` |
+| `ShippingServiceCatalogReader` | List the carrier services a broker connection can buy labels for, so a routing rule can name one (`providerServiceId`, #4497). Own-contract carriers do not implement it. | `listShippingServices` | `isShippingServiceCatalogReader` |
 
 ### `InvoicingPort` (invoicing) — 13
 
