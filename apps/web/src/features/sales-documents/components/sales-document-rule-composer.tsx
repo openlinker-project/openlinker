@@ -341,7 +341,11 @@ export function SalesDocumentRuleComposer({
           <header className="sd-drawer__head">
             <div>
               <h2 id="sd-comp-t" tabIndex={-1}>
-                {editing?.status === 'draft' ? c.titleDraft : c.titleNew}
+                {editing
+                  ? editing.status === 'draft'
+                    ? c.titleDraft
+                    : copy.market.ruleRow.edit.labelActive
+                  : c.titleNew}
               </h2>
               <p>{country === '*' ? copy.restOfWorld : phrase.name}</p>
             </div>
