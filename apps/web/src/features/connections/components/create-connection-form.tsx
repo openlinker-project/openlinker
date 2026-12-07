@@ -51,7 +51,6 @@ const DEFAULT_VALUES: CreateConnectionFormValues = {
 const CREDENTIALS_REF_EXAMPLE = 'db:cred_123';
 const CREDENTIALS_JSON_EXAMPLE = '{ "bridgeToken": "dev-bridge-key-2026" }';
 const CAPABILITIES_EXAMPLE = 'Invoicing';
-const ADAPTER_KEY_EXAMPLE = 'prestashop.webservice.v1';
 
 export function CreateConnectionForm(): ReactElement {
   const copy = useMessages('connections').createConnectionForm;
@@ -266,7 +265,7 @@ export function CreateConnectionForm(): ReactElement {
             >
               <Input
                 {...form.register('adapterKey')}
-                placeholder={ADAPTER_KEY_EXAMPLE}
+                placeholder={selectedAdapter?.adapterKey}
                 invalid={Boolean(form.formState.errors.adapterKey)}
               />
             </FormField>

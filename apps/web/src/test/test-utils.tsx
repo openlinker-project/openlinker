@@ -24,6 +24,8 @@ import { IN_TREE_MOCK_API_NAMESPACES, type PluginMockApiNamespacesFactory } from
 interface RenderWithProvidersOptions extends Omit<RenderOptions, 'wrapper'> {
   apiClient?: ApiClient;
   route?: string;
+  /** Location state for `route`, as a `<Link state>` would carry it. */
+  routeState?: unknown;
   sessionAdapter?: SessionAdapter;
   /**
    * Override the in-tree plugin manifest visible to `usePlatform()` /
@@ -1620,6 +1622,7 @@ export function renderWithProviders(
   const {
     apiClient = createMockApiClient(),
     route = '/',
+    routeState,
     sessionAdapter = createNoopSessionAdapter(),
     plugins = inTreePlugins,
     dataRouter = false,
@@ -1629,7 +1632,7 @@ export function renderWithProviders(
   // reach it through context rather than through a route element captured once.
   const router = dataRouter
     ? createMemoryRouter([{ path: '*', element: <DataRouterChildrenSlot /> }], {
-        initialEntries: [route],
+        initialEntries: [routeState === undefined ? route : { pathname: route, state: routeState }],
       })
     : null;
   const queryClient = new QueryClient({
@@ -1670,7 +1673,9 @@ export function renderWithProviders(
           <RouterProvider router={router} />
         </DataRouterChildrenContext.Provider>
       ) : (
-        <MemoryRouter initialEntries={[route]}>{withProviders(children)}</MemoryRouter>
+        <MemoryRouter initialEntries={[routeState === undefined ? route : { pathname: route, state: routeState }]}>
+          {withProviders(children)}
+        </MemoryRouter>
       ),
     ...renderOptions,
   });

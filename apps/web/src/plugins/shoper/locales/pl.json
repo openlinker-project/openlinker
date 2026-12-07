@@ -1,5 +1,6 @@
 {
   "plugin": {
+    "reauthAction": "Wklej nowy token",
     "setupCard": {
       "badge": "Token API",
       "description": "Połącz sklep Shoper za pomocą jego tokenu API."
@@ -35,6 +36,41 @@
       "shoperPaymentId": "ID metody płatności musi być dodatnią liczbą całkowitą.",
       "shoperShippingId": "ID metody dostawy musi być dodatnią liczbą całkowitą.",
       "shoperStatusId": "ID statusu zamówienia musi być dodatnią liczbą całkowitą."
+    }
+  },
+  "shoperCredentialsPanel": {
+    "blank": "Token nie może składać się z samych spacji.",
+    "cancel": "Anuluj",
+    "description": "Przechowywany bezpiecznie na serwerze. Nie wyświetlamy go po zapisaniu.",
+    "envBacked": "Ustawiony w zmiennej środowiskowej serwera (nie można go tu zmienić)",
+    "hide": "Ukryj",
+    "hideAria": "Ukryj token",
+    "hint": "Zapisujemy tylko token. Pozostałe ustawienia się nie zmieniają.",
+    "how": "Gdzie znajdę token?",
+    "howSteps": {
+      "step1": "W panelu administracyjnym Shoper otwórz Integracje, a potem Dodaj integrację.",
+      "step2": "Nadaj dostęp do produktów, wariantów, stanów, kategorii, stawek VAT, magazynów, zamówień, przesyłek, statusów, klientów, webhooków, dostaw i płatności.",
+      "step3": "Skopiuj token API i wklej go powyżej. Stary token możesz potem usunąć w Shoper."
+    },
+    "label": "Token API",
+    "newLabel": "Nowy token API",
+    "notes": {
+      "missing": "To połączenie nie ma tokenu. Wpisz go, aby móc je włączyć.",
+      "rejected": "Shoper odrzucił zapisany token. Wymień go, aby wznowić synchronizację."
+    },
+    "placeholder": "Wklej token wydany w panelu Shoper",
+    "save": "Zapisz token",
+    "saving": "Zapisywanie...",
+    "show": "Pokaż",
+    "showAria": "Pokaż token",
+    "summary": {
+      "missing": "Brak",
+      "rejected": "Odrzucony",
+      "saved": "Zapisany"
+    },
+    "toast": {
+      "description": "Shoper będzie używać nowego tokenu od najbliższej synchronizacji.",
+      "title": "Token API zapisany"
     }
   },
   "shoperOrderDefaultsSection": {

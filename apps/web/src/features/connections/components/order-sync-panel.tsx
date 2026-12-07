@@ -42,6 +42,7 @@ import { ORDER_SYNC_START_DEFAULT_MODES } from '../lib/order-sync-start';
 import { computeRipple, GUIDED_PRESS_MS, type RippleGeometry } from '../lib/guided-jump';
 import { prefersMotion } from '../../../shared/ui/prefers-motion';
 import { deriveOrderImportVerdict, type OrderImportVerdict } from '../lib/order-import-verdict';
+import { CREDENTIALS_FOCUS_STATE } from '../lib/credentials-focus';
 import { OrderImportHealth } from './order-import-health';
 import { OrderSyncRestartDialog } from './order-sync-restart-dialog';
 
@@ -303,7 +304,9 @@ export function OrderSyncPanel({ connection }: OrderSyncPanelProps): ReactElemen
               {pausedStatus === 'needs_reauth' ? (
                 <>
                   {' '}
-                  <Link to={reauthTo}>{copy.paused.needs_reauth.link}</Link>
+                  <Link to={reauthTo} state={CREDENTIALS_FOCUS_STATE}>
+                    {copy.paused.needs_reauth.link}
+                  </Link>
                 </>
               ) : null}
             </p>

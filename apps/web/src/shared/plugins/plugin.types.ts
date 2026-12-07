@@ -857,6 +857,14 @@ export interface PlatformContribution {
    * link, device-code) can opt into the same UX.
    */
   requiresExternalAuthRedirect?: boolean;
+  /**
+   * Connection-detail: label of the button that sends an operator to enter a
+   * credential again when the connection needs re-authentication and the
+   * platform has no external redirect (#4447), e.g. "Paste a new token".
+   * Already resolved in the operator's language (use a getter, like
+   * `setupCard.description`). Omitted, the generic "Update credentials" is used.
+   */
+  reauthActionLabel?: string;
   /** Edit-connection: default value for the OL callback URL field. */
   getCallbackUrlDefault?: () => string | undefined;
   /**

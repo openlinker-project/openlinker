@@ -1,6 +1,7 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router-dom';
+import type { ReactElement } from 'react';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Connection } from '../../features/connections/api/connections.types';
 import {
@@ -499,6 +500,26 @@ describe('ConnectionDetailPage', () => {
       expect(await screen.findByText('Re-authentication required')).toBeInTheDocument();
       const link = screen.getByRole('link', { name: /re-authenticate/i });
       expect(link).toHaveAttribute('href', `/connections/new/allegro?reauth=${ALLEGRO_UUID}`);
+    });
+
+    it('sends a token platform to the edit page under its own label, with the credentials panel requested (#4447)', async () => {
+      const connection = { ...sampleConnection, platformType: 'shoper', status: 'needs_reauth' as const };
+      function EditProbe(): ReactElement {
+        return <output data-testid="edit-state">{JSON.stringify(useLocation().state)}</output>;
+      }
+      renderWithProviders(
+        <Routes>
+          <Route path="/connections/:connectionId" element={<ConnectionDetailPage />} />
+          <Route path="/connections/:connectionId/edit" element={<EditProbe />} />
+        </Routes>,
+        { apiClient: apiClientForBanner(connection, []), route: `/connections/${connection.id}` },
+      );
+      await screen.findByRole('heading', { name: 'Connection details' });
+
+      const link = await screen.findByRole('link', { name: 'Paste a new token' });
+      expect(link).toHaveAttribute('href', `/connections/${connection.id}/edit`);
+      await userEvent.click(link);
+      expect(await screen.findByTestId('edit-state')).toHaveTextContent('{"focusField":"credentials"}');
     });
 
     it('does NOT show the re-auth banner when the connection is active', async () => {
