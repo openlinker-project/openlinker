@@ -217,7 +217,7 @@ describe('ConnectionDetailPage - order source "Shipping" card', () => {
     });
     await renderDetail(allegro, apiClient);
 
-    expect(await screen.findByRole('heading', { name: 'Shipping' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Who ships the orders' })).toBeInTheDocument();
     expect(
       await screen.findByText(
         (_content, el) =>
@@ -245,7 +245,7 @@ describe('ConnectionDetailPage - order source "Shipping" card', () => {
         'This sales channel cannot list its delivery methods, so there is nothing to route here.'
       )
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Shipping' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Who ships the orders' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Change who ships what' })).toBeNull();
   });
 });

@@ -212,7 +212,7 @@
     "disabledToast": "{capability} disabled.",
     "enabledToast": "{capability} enabled.",
     "errorTitle": "Unable to update capabilities",
-    "eyebrow": "Capabilities",
+    "hint": "A role decides what OpenLinker reads from this connection and what it sends to it.",
     "legacyMasterPublisher": {
       "body": "This connection is both a catalog source and a publish target, so its published products can come back as duplicates. Publishing to it is refused until Product master is switched off.",
       "title": "Catalog and publishing on one connection"
@@ -240,7 +240,7 @@
       },
       "title": "Enabling a role does not route anything to it"
     },
-    "title": "Enabled roles",
+    "title": "Connection roles",
     "updatedTitle": "Capabilities updated"
   },
   "connectionCell": {
@@ -333,7 +333,7 @@
       "credentialsNotSet": "Not set",
       "credentialsServer": "Set on the server",
       "credentialsStored": "Stored in OpenLinker",
-      "defaultAdapter": "default adapter",
+      "defaultAdapter": "Default for {platform}",
       "details": "Connection details",
       "lastUpdated": "Last updated",
       "name": "Name",
@@ -1775,17 +1775,15 @@
       "one": "<count>{labelled} of {n}</count> delivery methods get an OpenLinker label",
       "other": "<count>{labelled} of {n}</count> delivery methods get an OpenLinker label"
     },
-    "shippingEyebrow": "Who ships it",
     "shippingLoading": "Loading delivery methods...",
     "shippingNoMethods": "This sales channel has no delivery methods yet.",
     "shippingRestByShop": {
       "one": "{n} delivery method is shipped by your shop, the way it was before OpenLinker.",
       "other": "{n} delivery methods are shipped by your shop, the way they were before OpenLinker."
     },
-    "shippingTitle": "Shipping",
+    "shippingTitle": "Who ships the orders",
     "shippingUnlisted": "This sales channel cannot list its delivery methods, so there is nothing to route here.",
     "shipsForEmpty": "No delivery method goes to {carrier} yet.",
-    "shipsForEyebrow": "Delivery methods",
     "shipsForIntro": "The delivery methods {carrier} buys the labels for, per sales channel.",
     "shipsForNoSources": "No sales channel is connected yet. Connect one first, then choose which of its delivery methods this carrier ships.",
     "shipsForTitle": "Ships for",

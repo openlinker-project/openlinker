@@ -220,13 +220,10 @@ export function ConnectionCapabilitiesPanel({
   }
 
   return (
-    <div className="panel panel--dense">
-      <div className="panel__header">
-        <div>
-          <p className="eyebrow">{copy.eyebrow}</p>
-          <h3 className="section-title">{copy.title}</h3>
-        </div>
-        <span className="panel__meta" data-testid="capability-count">
+    <section className="connection-card">
+      <header className="connection-card__head">
+        <h3>{copy.title}</h3>
+        <span className="connection-card__count" data-testid="capability-count">
           {/* Counter reflects the well-known core caps only — both sides
            * were narrowed via `isCoreCapability` above. If a connection
            * ever stores plugin-registered capabilities, those are
@@ -237,7 +234,7 @@ export function ConnectionCapabilitiesPanel({
             total: format.number(supported.length),
           })}
         </span>
-      </div>
+      </header>
 
       {updateMutation.error ? (
         <Alert tone="error" title={copy.errorTitle}>
@@ -245,16 +242,20 @@ export function ConnectionCapabilitiesPanel({
         </Alert>
       ) : null}
 
-      {/* The hint describes what happens when capabilities CHANGE, so it is
-       * only actionable for a session that can change them. A read-only
-       * session (a public-demo viewer holds `connections:read` alone) would
-       * otherwise be told to reconnect an agent it cannot have, over a control
-       * it cannot operate — hence a content gate, not a `ReadOnlyLock`. */}
-      {backsMcpTools ? (
-        <AccessGate require="connections:write">
-          <Alert tone="info">{mcpConnectionChangeHint}</Alert>
-        </AccessGate>
-      ) : null}
+      <p className="connection-card__hint">
+        {copy.hint}
+        {/* The MCP sentence describes what happens when roles CHANGE, so it is
+         * only actionable for a session that can change them. A read-only
+         * session (a public-demo viewer holds `connections:read` alone) would
+         * otherwise be told to reconnect an agent it cannot have, over a control
+         * it cannot operate — hence a content gate, not a `ReadOnlyLock`. */}
+        {backsMcpTools ? (
+          <AccessGate require="connections:write">
+            {' '}
+            {mcpConnectionChangeHint}
+          </AccessGate>
+        ) : null}
+      </p>
 
       {supported.length === 0 ? (
         <p className="muted-text">{copy.none}</p>
@@ -281,7 +282,7 @@ export function ConnectionCapabilitiesPanel({
                     beside a technical name (#4451). */}
                 <div className="capability-list__text">
                   <span id={`${id}-label`} className="capability-list__label">
-                    <CapabilityName capability={capability} />
+                    <CapabilityName capability={capability} showCode={false} />
                   </span>
                   <p
                     className="capability-list__help muted-text"
@@ -410,6 +411,6 @@ export function ConnectionCapabilitiesPanel({
           {copy.noneEnabled.body}
         </Alert>
       ) : null}
-    </div>
+    </section>
   );
 }

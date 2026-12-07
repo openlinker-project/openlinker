@@ -208,11 +208,11 @@
   },
   "connectionCapabilitiesPanel": {
     "catalogueElsewhereHelp": "Wyłączone: produkty, ceny i opisy nie pochodzą z {connection}.",
-    "count": "Włączone: {enabled} z {total}",
+    "count": "Włączone {enabled} z {total}",
     "disabledToast": "Wyłączono {capability}.",
     "enabledToast": "Włączono {capability}.",
     "errorTitle": "Nie udało się zaktualizować możliwości",
-    "eyebrow": "Możliwości",
+    "hint": "Rola decyduje, co OpenLinker pobiera z tego połączenia i co do niego wysyła.",
     "legacyMasterPublisher": {
       "body": "To połączenie jest jednocześnie źródłem katalogu i miejscem publikacji, więc opublikowane produkty mogą wracać jako duplikaty. Publikowanie na to połączenie jest odrzucane, dopóki nie wyłączysz roli Źródło produktów.",
       "title": "Katalog i publikowanie na jednym połączeniu"
@@ -240,7 +240,7 @@
       },
       "title": "Włączenie roli niczego do niej nie kieruje"
     },
-    "title": "Włączone role",
+    "title": "Role połączenia",
     "updatedTitle": "Zaktualizowano możliwości"
   },
   "connectionCell": {
@@ -335,7 +335,7 @@
       "credentialsNotSet": "Nie ustawiono",
       "credentialsServer": "Ustawione na serwerze",
       "credentialsStored": "Zapisane w OpenLinker",
-      "defaultAdapter": "adapter domyślny",
+      "defaultAdapter": "Domyślny dla {platform}",
       "details": "Dane połączenia",
       "lastUpdated": "Ostatnia zmiana",
       "name": "Nazwa",
@@ -1813,7 +1813,6 @@
       "one": "<count>{labelled} z {n}</count> metody dostawy dostaje etykietę z OpenLinker",
       "other": "<count>{labelled} z {n}</count> metody dostawy dostaje etykietę z OpenLinker"
     },
-    "shippingEyebrow": "Kto wysyła",
     "shippingLoading": "Wczytywanie metod dostawy...",
     "shippingNoMethods": "Ten kanał sprzedaży nie ma jeszcze metod dostawy.",
     "shippingRestByShop": {
@@ -1822,10 +1821,9 @@
       "one": "{n} metodę dostawy wysyła twój sklep, tak jak przed OpenLinker.",
       "other": "{n} metody dostawy wysyła twój sklep, tak jak przed OpenLinker."
     },
-    "shippingTitle": "Wysyłka",
+    "shippingTitle": "Kto wysyła zamówienia",
     "shippingUnlisted": "Ten kanał sprzedaży nie udostępnia listy metod dostawy, więc nie ma tu czego przypisać.",
     "shipsForEmpty": "Żadna metoda dostawy nie trafia jeszcze do {carrier}.",
-    "shipsForEyebrow": "Metody dostawy",
     "shipsForIntro": "Metody dostawy, dla których etykiety są kupowane u {carrier}, według kanału sprzedaży.",
     "shipsForNoSources": "Nie połączono jeszcze żadnego kanału sprzedaży. Najpierw połącz kanał, a potem wybierz, które jego metody dostawy wysyła ten przewoźnik.",
     "shipsForTitle": "Wysyła dla",

@@ -32,7 +32,6 @@ import {
 import { useDemoMode } from '../../system';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { usePlatforms } from '../../../shared/plugins';
-import { Button } from '../../../shared/ui/button';
 import type { Connection } from '../api/connections.types';
 import { useConnectionsQuery } from '../hooks/use-connections-query';
 import { useConnectionShippingCopy } from '../hooks/use-connection-shipping-copy';
@@ -179,21 +178,10 @@ export function OrderSourceShippingCard({
   const unlisted = Boolean(errors.allegroDeliveryMethods);
 
   return (
-    <section className="panel panel--dense" aria-labelledby="order-source-shipping-title">
-      <div className="panel__header">
-        <div>
-          <p className="eyebrow">{copy.shippingEyebrow}</p>
-          <h3 className="section-title" id="order-source-shipping-title">
-            {copy.shippingTitle}
-          </h3>
-        </div>
-        {/* The one action sits with the title, where the other connection cards keep theirs. */}
-        {write.visible && !unlisted && methods.length > 0 ? (
-          <Button tone="secondary" className="button--sm" onClick={() => setOpen(true)}>
-            {copy.shippingChange}
-          </Button>
-        ) : null}
-      </div>
+    <section className="connection-card" aria-labelledby="order-source-shipping-title">
+      <header className="connection-card__head">
+        <h3 id="order-source-shipping-title">{copy.shippingTitle}</h3>
+      </header>
       {pairing.status === 'ready' ? <MappingPairingBar pairing={pairing} /> : null}
       <div className="source-shipping">
         {unlisted ? (
@@ -202,6 +190,12 @@ export function OrderSourceShippingCard({
           <OrderSourceShippingSummary connection={connection} />
         )}
       </div>
+      {/* The action closes the card, as a link-weight button: the card's job is to say who ships. */}
+      {write.visible && !unlisted && methods.length > 0 ? (
+        <button type="button" className="connection-card__action" onClick={() => setOpen(true)}>
+          {copy.shippingChange}
+        </button>
+      ) : null}
       <RoutingDialog
         open={open}
         onOpenChange={setOpen}

@@ -102,16 +102,11 @@ export function CarrierShipsForCard({ connection }: CarrierShipsForCardProps): R
     sources.every((s) => rulesRoutedTo(rulesBySource.get(s.id), connection.id).length === 0);
 
   return (
-    <section className="panel panel--dense" aria-labelledby="carrier-ships-for-title">
-      <div className="panel__header">
-        <div>
-          <p className="eyebrow">{copy.shipsForEyebrow}</p>
-          <h3 className="section-title" id="carrier-ships-for-title">
-            {copy.shipsForTitle}
-          </h3>
-        </div>
-      </div>
-      <p className="muted-text">{copy.shipsForIntro(connection.name)}</p>
+    <section className="connection-card" aria-labelledby="carrier-ships-for-title">
+      <header className="connection-card__head">
+        <h3 id="carrier-ships-for-title">{copy.shipsForTitle}</h3>
+      </header>
+      <p className="connection-card__hint">{copy.shipsForIntro(connection.name)}</p>
       {unused ? (
         <Alert tone="info" title={copy.shipsForUnusedTitle(connection.name)}>
           {copy.shipsForUnusedBody}
