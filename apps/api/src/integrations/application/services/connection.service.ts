@@ -2092,6 +2092,9 @@ export class ConnectionService implements IConnectionService {
     // fixed. Only the runner's `needs_reauth` flag is cleared: `disabled` is an
     // operator decision. The new credentials are not tested here; a wrong one
     // fails the next job and the runner flags the connection again.
+    // OAuth re-auth calls update(status: 'active') after this, so its
+    // becameActive bootstrap no longer fires on reconnect; harmless, as the
+    // taxonomy/catalog bootstrap keys are run-once per connection.
     if (connection.status === 'needs_reauth') {
       await this.connectionPort.update(connectionId, { status: 'active' });
       this.logger.log(
