@@ -1,6 +1,7 @@
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router-dom';
+import type { ReactElement } from 'react';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Connection } from '../../features/connections/api/connections.types';
 import {
@@ -79,7 +80,7 @@ async function renderDetailPage(
     { apiClient, route: `/connections/${connection.id}` },
   );
   // Wait for the main connection query to settle so banner logic can render.
-  await screen.findByRole('heading', { name: 'Overview' });
+  await screen.findByRole('heading', { name: 'Connection details' });
 }
 
 // Note: renderWithProviders uses MemoryRouter. The page reads connectionId via
@@ -99,7 +100,8 @@ describe('ConnectionDetailPage', () => {
 
   it('renders the page layout', () => {
     renderWithProviders(<ConnectionDetailPage />);
-    expect(screen.getByText(/Integration detail/)).toBeInTheDocument();
+    // No eyebrow since #4451; before the connection loads the description stands in.
+    expect(screen.getByText(/Connection overview, configuration/)).toBeInTheDocument();
   });
 
   it('shows empty state when connectionId is not provided', async () => {
@@ -123,7 +125,7 @@ describe('ConnectionDetailPage', () => {
       { apiClient, route: `/connections/${sampleConnection.id}` },
     );
 
-    await screen.findByRole('heading', { name: 'Overview' });
+    await screen.findByRole('heading', { name: 'Connection details' });
     expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -166,7 +168,7 @@ describe('ConnectionDetailPage', () => {
       { apiClient, route: `/connections/${sampleConnection.id}`, sessionAdapter: viewerSessionAdapter },
     );
 
-    await screen.findByRole('heading', { name: 'Overview' });
+    await screen.findByRole('heading', { name: 'Connection details' });
     const configTab = screen.getByRole('tab', { name: 'Config' });
     expect(configTab).not.toHaveAttribute('aria-disabled', 'true');
 
@@ -174,8 +176,10 @@ describe('ConnectionDetailPage', () => {
     expect(configTab).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('Connection config')).toBeInTheDocument();
     expect(screen.queryByText('No configuration values set.')).toBeNull();
-    expect(screen.getByText(/demo-shop\.example\.com/)).toBeInTheDocument();
-    expect(screen.getByText(/shop-42/)).toBeInTheDocument();
+    // The header also links the shop host (#4451), so read the Config panel itself.
+    const configPanel = screen.getByRole('tabpanel');
+    expect(within(configPanel).getByText(/demo-shop\.example\.com/)).toBeInTheDocument();
+    expect(within(configPanel).getByText(/shop-42/)).toBeInTheDocument();
     // Read-only: no editable inputs or save affordance anywhere in the tab.
     expect(screen.queryByRole('button', { name: /save/i })).toBeNull();
     expect(document.querySelector('input')).toBeNull();
@@ -200,7 +204,7 @@ describe('ConnectionDetailPage', () => {
       const apiClient = apiClientForBanner(sampleConnection, [candidatePrestashop]);
       await renderDetailPage(sampleConnection, apiClient);
 
-      expect(screen.queryByText('Product catalogue auto-linked')).toBeNull();
+      expect(screen.queryByText('Offers will fail: no product catalogue')).toBeNull();
       expect(screen.queryByText('Product catalogue not linked')).toBeNull();
       expect(screen.queryByText('Barcode linking disabled')).toBeNull();
     });
@@ -212,7 +216,7 @@ describe('ConnectionDetailPage', () => {
       const apiClient = apiClientForBanner(connection, [candidatePrestashop]);
       await renderDetailPage(connection, apiClient);
 
-      expect(screen.queryByText('Product catalogue auto-linked')).toBeNull();
+      expect(screen.queryByText('Offers will fail: no product catalogue')).toBeNull();
       expect(screen.queryByText('Product catalogue not linked')).toBeNull();
       expect(screen.queryByText('Barcode linking disabled')).toBeNull();
     });
@@ -225,32 +229,93 @@ describe('ConnectionDetailPage', () => {
       await renderDetailPage(connection, apiClient);
 
       expect(await screen.findByText('Barcode linking disabled')).toBeInTheDocument();
-      expect(screen.queryByText('Product catalogue auto-linked')).toBeNull();
+      expect(screen.queryByText('Offers will fail: no product catalogue')).toBeNull();
     });
 
-    it('renders the auto-linked info banner when exactly one ProductMaster candidate exists', async () => {
-      const connection = makeAllegro();
-      const apiClient = apiClientForBanner(connection, [candidatePrestashop]);
-      await renderDetailPage(connection, apiClient);
+    const renderAsAdmin = (
+      connection: Connection,
+      apiClient: ReturnType<typeof createMockApiClient>,
+    ): ReturnType<typeof renderWithProviders> =>
+      renderWithProviders(
+        <Routes>
+          <Route path="/connections/:connectionId" element={<ConnectionDetailPage />} />
+        </Routes>,
+        {
+          apiClient,
+          route: `/connections/${connection.id}`,
+          sessionAdapter: createAuthenticatedSessionAdapter(),
+        },
+      );
 
-      const banner = await screen.findByText('Product catalogue auto-linked');
-      expect(banner).toBeInTheDocument();
-      // Candidate name is surfaced in the banner body.
-      expect(screen.getByText(candidatePrestashop.name)).toBeInTheDocument();
-      // Linked-state banners should NOT appear simultaneously.
-      expect(screen.queryByText('Product catalogue not linked')).toBeNull();
+    it('warns that offers will fail and saves the only candidate from the picker (#4457)', async () => {
+      const connection = makeAllegro();
+      const update = vi.fn().mockResolvedValue(connection);
+      const apiClient = apiClientForBanner(connection, [candidatePrestashop], {
+        connections: { update },
+      });
+      renderAsAdmin(connection, apiClient);
+
+      // The key is unset, so the banner must not claim the catalogue is linked.
+      expect(await screen.findByText('Offers will fail: no product catalogue')).toBeInTheDocument();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Choose catalogue' }));
+
+      // The only candidate is preselected, but nothing is saved until the operator confirms.
+      expect(await screen.findByRole('radio', { name: new RegExp(candidatePrestashop.name) })).toBeChecked();
+      expect(update).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: 'Save catalogue' }));
+      await waitFor(() =>
+        expect(update).toHaveBeenCalledWith(connection.id, {
+          config: { ...connection.config, masterCatalogConnectionId: candidatePrestashop.id },
+        }),
+      );
     });
 
-    it('renders the ambiguous warning when 2+ candidates exist', async () => {
+    it('lets the operator pick one of several catalogues (#4457)', async () => {
       const connection = makeAllegro();
-      const apiClient = apiClientForBanner(connection, [candidatePrestashop, secondPrestashop]);
-      await renderDetailPage(connection, apiClient);
+      const update = vi.fn().mockResolvedValue(connection);
+      const apiClient = apiClientForBanner(connection, [candidatePrestashop, secondPrestashop], {
+        connections: { update },
+      });
+      renderAsAdmin(connection, apiClient);
 
-      expect(await screen.findByText('Product catalogue not linked')).toBeInTheDocument();
-      expect(
-        screen.getByText(/Multiple product catalogue connections exist/i),
-      ).toBeInTheDocument();
-      expect(screen.queryByText('Product catalogue auto-linked')).toBeNull();
+      expect(await screen.findByText(/You have several shops with a catalogue/)).toBeInTheDocument();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Choose catalogue' }));
+
+      // Nothing is preselected when there is a real choice to make.
+      const save = await screen.findByRole('button', { name: 'Save catalogue' });
+      expect(save).toBeDisabled();
+      await user.click(screen.getByRole('radio', { name: new RegExp(secondPrestashop.name) }));
+      await user.click(save);
+      await waitFor(() =>
+        expect(update).toHaveBeenCalledWith(connection.id, {
+          config: { ...connection.config, masterCatalogConnectionId: secondPrestashop.id },
+        }),
+      );
+    });
+
+    it('offers a search when there are many catalogues to choose from (#4457)', async () => {
+      const connection = makeAllegro();
+      const many = Array.from({ length: 8 }, (_, i) => ({
+        ...candidatePrestashop,
+        id: `00000000-0000-4000-8000-00000000000${i}`,
+        name: i === 5 ? 'Warehouse North' : `Shop ${i}`,
+      }));
+      renderAsAdmin(connection, apiClientForBanner(connection, many));
+
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole('button', { name: 'Choose catalogue' }));
+      expect(await screen.findAllByRole('radio')).toHaveLength(8);
+
+      await user.type(screen.getByRole('searchbox', { name: 'Search shops' }), 'north');
+      expect(screen.getAllByRole('radio')).toHaveLength(1);
+      expect(screen.getByRole('radio', { name: /Warehouse North/ })).toBeInTheDocument();
+
+      await user.clear(screen.getByRole('searchbox', { name: 'Search shops' }));
+      await user.type(screen.getByRole('searchbox', { name: 'Search shops' }), 'nothing like this');
+      expect(screen.queryAllByRole('radio')).toHaveLength(0);
+      expect(screen.getByText(/No shop matches/)).toBeInTheDocument();
     });
 
     it('renders the no-candidates warning with a "create PrestaShop" CTA when 0 candidates exist', async () => {
@@ -279,10 +344,10 @@ describe('ConnectionDetailPage', () => {
         </Routes>,
         { apiClient, route: `/connections/${connection.id}` },
       );
-      await screen.findByRole('heading', { name: 'Overview' });
+      await screen.findByRole('heading', { name: 'Connection details' });
 
       // Neither auto-resolved nor ambiguous banner should flash during loading.
-      expect(screen.queryByText('Product catalogue auto-linked')).toBeNull();
+      expect(screen.queryByText('Offers will fail: no product catalogue')).toBeNull();
       expect(screen.queryByText('Product catalogue not linked')).toBeNull();
     });
 
@@ -300,13 +365,13 @@ describe('ConnectionDetailPage', () => {
         </Routes>,
         { apiClient, route: `/connections/${connection.id}` },
       );
-      await screen.findByRole('heading', { name: 'Overview' });
+      await screen.findByRole('heading', { name: 'Connection details' });
 
       // Give the query a tick to fail.
       await waitFor(() => {
         expect((apiClient.connections.list as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(0);
       });
-      expect(screen.queryByText('Product catalogue auto-linked')).toBeNull();
+      expect(screen.queryByText('Offers will fail: no product catalogue')).toBeNull();
       expect(screen.queryByText('Product catalogue not linked')).toBeNull();
     });
 
@@ -322,7 +387,7 @@ describe('ConnectionDetailPage', () => {
 
       // After filtering self, candidates = 0 → no-candidates warning, not auto-linked.
       expect(await screen.findByText('Product catalogue not linked')).toBeInTheDocument();
-      expect(screen.queryByText('Product catalogue auto-linked')).toBeNull();
+      expect(screen.queryByText('Offers will fail: no product catalogue')).toBeNull();
     });
   });
 
@@ -358,7 +423,7 @@ describe('ConnectionDetailPage', () => {
         { apiClient, sessionAdapter: viewerSession, route: `/connections/${sampleConnection.id}` },
       );
 
-      await screen.findByRole('heading', { name: 'Overview' });
+      await screen.findByRole('heading', { name: 'Connection details' });
       await user.click(screen.getByRole('tab', { name: 'Health' }));
 
       expect(screen.getByRole('tab', { name: 'Health' })).toHaveAttribute('aria-selected', 'true');
@@ -373,8 +438,8 @@ describe('ConnectionDetailPage', () => {
     });
   });
 
-  describe('order sync panel on the Sync tab (#4228)', () => {
-    async function openTab(connection: Connection, tab: 'Sync' | 'Health' | 'Actions'): Promise<void> {
+  describe('order sync panel on the Orders tab (#4228)', () => {
+    async function openTab(connection: Connection, tab: 'Orders' | 'Health' | 'Actions'): Promise<void> {
       const user = userEvent.setup();
       const apiClient = createMockApiClient({
         connections: {
@@ -414,8 +479,8 @@ describe('ConnectionDetailPage', () => {
     const orderSource = (): Connection =>
       makeAllegro({ enabledCapabilities: ['OfferManager', 'OrderSource'] });
 
-    it('should show the order import, with its change control, on the Sync tab', async () => {
-      await openTab(orderSource(), 'Sync');
+    it('should show the order import, with its change control, on the Orders tab', async () => {
+      await openTab(orderSource(), 'Orders');
 
       expect(await screen.findByRole('heading', { name: 'Order import' })).toBeInTheDocument();
       expect(await screen.findByText('Unknown')).toBeInTheDocument();
@@ -426,7 +491,7 @@ describe('ConnectionDetailPage', () => {
       expect(screen.queryByRole('heading', { name: 'Order import' })).not.toBeInTheDocument();
     });
 
-    it('should not offer a Sync tab for a connection that is not an order source', async () => {
+    it('should not offer an Orders tab for a connection that is not an order source', async () => {
       const connection = makeAllegro();
       await renderDetailPage(
         connection,
@@ -436,7 +501,7 @@ describe('ConnectionDetailPage', () => {
       );
 
       expect(screen.getByRole('tab', { name: 'Health' })).toBeInTheDocument();
-      expect(screen.queryByRole('tab', { name: 'Sync' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: 'Orders' })).not.toBeInTheDocument();
     });
   });
 
@@ -498,6 +563,26 @@ describe('ConnectionDetailPage', () => {
       expect(link).toHaveAttribute('href', `/connections/new/allegro?reauth=${ALLEGRO_UUID}`);
     });
 
+    it('sends a token platform to the edit page under its own label, with the credentials panel requested (#4447)', async () => {
+      const connection = { ...sampleConnection, platformType: 'shoper', status: 'needs_reauth' as const };
+      function EditProbe(): ReactElement {
+        return <output data-testid="edit-state">{JSON.stringify(useLocation().state)}</output>;
+      }
+      renderWithProviders(
+        <Routes>
+          <Route path="/connections/:connectionId" element={<ConnectionDetailPage />} />
+          <Route path="/connections/:connectionId/edit" element={<EditProbe />} />
+        </Routes>,
+        { apiClient: apiClientForBanner(connection, []), route: `/connections/${connection.id}` },
+      );
+      await screen.findByRole('heading', { name: 'Connection details' });
+
+      const link = await screen.findByRole('link', { name: 'Paste a new token' });
+      expect(link).toHaveAttribute('href', `/connections/${connection.id}/edit`);
+      await userEvent.click(link);
+      expect(await screen.findByTestId('edit-state')).toHaveTextContent('{"focusField":"credentials"}');
+    });
+
     it('does NOT show the re-auth banner when the connection is active', async () => {
       const connection = makeAllegro({ status: 'active' });
       const apiClient = apiClientForBanner(connection, []);
@@ -523,7 +608,7 @@ describe('ConnectionDetailPage', () => {
 
     it('says an archived connection is archived and offers Restore', async () => {
       renderAsAdmin(makeAllegro({ status: 'archived', credentialsStored: false }));
-      await screen.findByRole('heading', { name: 'Overview' });
+      await screen.findByRole('heading', { name: 'Connection details' });
 
       expect(await screen.findByText('This connection is archived')).toBeInTheDocument();
       expect((await screen.findAllByRole('button', { name: 'Restore' })).length).toBeGreaterThan(0);
@@ -537,7 +622,7 @@ describe('ConnectionDetailPage', () => {
         credentialsStored: false,
       });
       renderAsAdmin(connection);
-      await screen.findByRole('heading', { name: 'Overview' });
+      await screen.findByRole('heading', { name: 'Connection details' });
 
       expect(await screen.findByText('Credentials needed')).toBeInTheDocument();
       const link = await screen.findByRole('link', { name: 'Re-authenticate' });
@@ -554,7 +639,7 @@ describe('ConnectionDetailPage', () => {
         credentialsStored: false,
       };
       renderAsAdmin(connection);
-      await screen.findByRole('heading', { name: 'Overview' });
+      await screen.findByRole('heading', { name: 'Connection details' });
 
       const link = await screen.findByRole('link', { name: 'Enter credentials' });
       expect(link.getAttribute('href')).toBe(`/connections/${connection.id}/edit`);
@@ -576,7 +661,7 @@ describe('ConnectionDetailPage', () => {
           sessionAdapter: createAuthenticatedSessionAdapter(),
         },
       );
-      await screen.findByRole('heading', { name: 'Overview' });
+      await screen.findByRole('heading', { name: 'Connection details' });
 
       expect(await screen.findByText('Syncing is paused')).toBeInTheDocument();
       expect(
@@ -598,7 +683,7 @@ describe('ConnectionDetailPage', () => {
           sessionAdapter: viewerSessionAdapter,
         },
       );
-      await screen.findByRole('heading', { name: 'Overview' });
+      await screen.findByRole('heading', { name: 'Connection details' });
 
       // The explanation is still worth showing; only the write control is gated.
       expect(await screen.findByText('Syncing is paused')).toBeInTheDocument();

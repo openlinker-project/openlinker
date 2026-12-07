@@ -22,7 +22,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { OrderFulfillmentTasksPanel } from './order-fulfillment-tasks-panel';
+import { OrderFulfillmentTasksPanel, type OwnShopSkipNotice } from './order-fulfillment-tasks-panel';
 import {
   createAuthenticatedSessionAdapter,
   createMockApiClient,
@@ -95,6 +95,7 @@ function renderPanel(
     applyAction?: ReturnType<typeof vi.fn>;
     listByOrder?: ReturnType<typeof vi.fn>;
     hideWhenEmpty?: boolean;
+    ownShopSkip?: OwnShopSkipNotice | null;
   } = {}
 ): ReturnType<typeof renderWithProviders> & {
   applyAction: ReturnType<typeof vi.fn>;
@@ -111,7 +112,11 @@ function renderPanel(
   });
 
   const utils = renderWithProviders(
-    <OrderFulfillmentTasksPanel internalOrderId={ORDER_ID} hideWhenEmpty={opts.hideWhenEmpty} />,
+    <OrderFulfillmentTasksPanel
+      internalOrderId={ORDER_ID}
+      hideWhenEmpty={opts.hideWhenEmpty}
+      ownShopSkip={opts.ownShopSkip}
+    />,
     {
       apiClient: api,
       sessionAdapter: createAuthenticatedSessionAdapter(opts.user ?? OPERATOR),
@@ -130,6 +135,44 @@ function enabledControlNames(): string[] {
 }
 
 afterEach(cleanup);
+
+describe('OrderFulfillmentTasksPanel - an order from the operator\'s own shop (#4452)', () => {
+  const skip: OwnShopSkipNotice = { connectionName: 'My Shoper', stillMarked: true };
+
+  it('should say where the order is packed instead of pointing at the address and the location rules', async () => {
+    renderPanel([], { ownShopSkip: skip });
+
+    const notice = await screen.findByTestId('own-shop-skip-notice');
+    expect(notice).toHaveTextContent(
+      'No fulfilment tasks: you pack this order in the My Shoper panel.'
+    );
+    expect(screen.queryByText(/check the order's shipping address/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/You now pack this shop's orders in OpenLinker/)).not.toBeInTheDocument();
+  });
+
+  it('should note that later orders reach the bench once the shop is no longer marked', async () => {
+    renderPanel([], { ownShopSkip: { ...skip, stillMarked: false } });
+
+    expect(
+      await screen.findByText(/You now pack this shop's orders in OpenLinker/)
+    ).toBeInTheDocument();
+  });
+
+  it('should name no shop while connections are unknown', async () => {
+    renderPanel([], { ownShopSkip: { ...skip, connectionName: null } });
+
+    expect(await screen.findByTestId('own-shop-skip-notice')).toHaveTextContent(
+      "you pack this order in the shop's panel"
+    );
+  });
+
+  it('should list the tasks, not the notice, when the order has tasks after all', async () => {
+    renderPanel([task()], { ownShopSkip: skip });
+
+    await waitFor(() => expect(screen.queryByText(/Loading/)).not.toBeInTheDocument());
+    expect(screen.queryByTestId('own-shop-skip-notice')).not.toBeInTheDocument();
+  });
+});
 
 describe('OrderFulfillmentTasksPanel (#2411)', () => {
   describe('heldness comes from activeHolds, not status', () => {

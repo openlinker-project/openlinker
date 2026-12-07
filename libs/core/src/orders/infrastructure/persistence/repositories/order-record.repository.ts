@@ -811,6 +811,14 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       );
     }
 
+    if (filters.paymentStatus && filters.paymentStatus.length > 0) {
+      // #4440 - its own axis, ANDed with the rest. A NULL state (the source
+      // reported none) never satisfies IN, which is the intended reading.
+      qb.andWhere(`(${OrderRecordRepository.PAYMENT_STATE_EXPR}) IN (:...paymentStatus)`, {
+        paymentStatus: [...filters.paymentStatus],
+      });
+    }
+
     if (filters.activeHoldReason) {
       // #2342 — the hold REASON axis, ANDed with the others. It reads the same
       // #2340 projection column the lifecycle `CASE`'s `held` arm tests, which
@@ -2573,6 +2581,16 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
   // (awaiting < cod < paid < refunded), NULLs last — good enough to group by
   // payment state; a semantic ordinal isn't warranted for the current vocabulary.
   private static readonly PAYMENT_EXPR = `rec."orderSnapshot"->>'paymentStatus'`;
+  // Effective payment state for the `paymentStatus` filter (#4440): the
+  // snapshot status, with cash on delivery folded in by the same rule as
+  // `isCashOnDeliveryOrder` (status `cod` OR method `cash_on_delivery`). Served
+  // by the expression index `IDX_order_records_payment_state`, which only
+  // matches a query expression of the SAME shape: change this and the
+  // migration's index together, or the count falls back to a seq scan.
+  private static readonly PAYMENT_STATE_EXPR =
+    `CASE WHEN rec."paymentMethod" = 'cash_on_delivery' ` +
+    `OR (rec."orderSnapshot"->>'paymentStatus') = 'cod' ` +
+    `THEN 'cod' ELSE (rec."orderSnapshot"->>'paymentStatus') END`;
 
   /**
    * Apply result ordering (#927/#944). `dispatchBy` is the list's triage

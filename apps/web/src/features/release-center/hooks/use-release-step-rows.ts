@@ -18,6 +18,7 @@ import {
 } from '../lib/release-dialog-content';
 import { visibleSteps } from '../lib/visible-steps';
 import { useReleaseCenterAccess } from './use-release-center-access';
+import { useReleaseOmsRouting } from './use-release-oms-routing';
 import { useReleaseStateQuery } from './use-release-state-query';
 
 export function useReleaseStepRows(introducedAfter: string | null = null): ReleaseStepRow[] {
@@ -27,6 +28,7 @@ export function useReleaseStepRows(introducedAfter: string | null = null): Relea
     (step) => step.scope === 'connection'
   );
   const connections = useConnectionsQuery(undefined, { enabled: canRead && needsConnections }).data;
+  const omsRouting = useReleaseOmsRouting();
 
   return useMemo(() => {
     const named: NamedStepConnection[] = (connections ?? [])
@@ -38,6 +40,6 @@ export function useReleaseStepRows(introducedAfter: string | null = null): Relea
       capabilities: c.enabledCapabilities,
       config: c.config,
     }));
-    return buildStepRows(RELEASE_STEPS, named, state, APP_VERSION, introducedAfter);
-  }, [connections, state, introducedAfter]);
+    return buildStepRows(RELEASE_STEPS, named, state, APP_VERSION, omsRouting, introducedAfter);
+  }, [connections, state, omsRouting, introducedAfter]);
 }

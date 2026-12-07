@@ -211,28 +211,42 @@ describe('BulkReviewStep', () => {
     expect(onSetProductIncluded).toHaveBeenCalledWith('prod_1', false);
   });
 
-  it('renders a fix chip as a button with the variant identity in its accessible name', () => {
+  it('shows a blocked row as an error mark with its count, not a row of chips (#4456)', () => {
     renderWithProviders(
-      <BulkReviewStep rows={[makeRow('prod_1', [variantRow('v1', ['no-ean'])])]} {...baseProps()} />,
+      <BulkReviewStep
+        rows={[makeRow('prod_1', [variantRow('v1', ['no-ean', 'no-master-price'])])]}
+        {...baseProps()}
+      />,
     );
-    // Single-variant product renders flat; its blocker chip is a fix button.
-    // The accessible name carries the human variant label (distinguishing attr),
-    // never the raw ol_variant id (#1741 review).
-    expect(screen.getByRole('button', { name: /Fix: No barcode - Rozmiar: v1/ })).toBeInTheDocument();
+    const mark = screen.getByRole('button', { name: /^2 errors stop this offer: / });
+    expect(mark).toHaveTextContent('2');
+    expect(screen.queryByText('need attention', { selector: '.bulk-chip' })).not.toBeInTheDocument();
   });
 
-  it('carries the cause sentence on the chip so one chip can explain itself (#2240)', () => {
+  it('lists every cause behind the mark, with a Fix that names the variant (#4456)', async () => {
     renderWithProviders(
       <BulkReviewStep rows={[makeRow('prod_1', [variantRow('v1', ['no-match'])])]} {...baseProps()} />,
     );
-    // One chip per cause in the table - the sentence rides in the title/accessible
-    // name rather than in a second, always-present "category not set" chip.
-    const chip = screen.getByRole('button', { name: /Fix: No catalog match - Rozmiar: v1/ });
-    expect(chip).toHaveAttribute(
-      'title',
-      expect.stringContaining("isn't in the Test Marketplace catalog"),
-    );
+    fireEvent.focus(screen.getByRole('button', { name: /^1 error stops this offer: No catalog match$/i }));
+    // The cause is a sentence in the panel, never the raw id, and its Fix names
+    // the human variant label (#1741 review), not the ol_variant id.
+    expect(await screen.findByText(/isn't in the Test Marketplace catalog/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /^Fix: No catalog match - Rozmiar: v1\. / }),
+    ).toBeInTheDocument();
     expect(screen.queryByText('Category not set')).not.toBeInTheDocument();
+  });
+
+  it('labels the row action Fix while the row is blocked, Edit once it is ready (#4456)', () => {
+    const { unmount } = renderWithProviders(
+      <BulkReviewStep rows={[makeRow('prod_1', [variantRow('v1', ['no-ean'])])]} {...baseProps()} />,
+    );
+    expect(screen.getByRole('button', { name: 'Fix' })).toBeInTheDocument();
+    unmount();
+    renderWithProviders(
+      <BulkReviewStep rows={[makeRow('prod_1', [variantRow('v1')])]} {...baseProps()} />,
+    );
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
   });
 
   it('LOCKS the submit while a batch-level precondition is unmet (#2240 review)', () => {

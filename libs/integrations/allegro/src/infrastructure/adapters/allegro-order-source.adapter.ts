@@ -89,7 +89,9 @@ import type {
   AllegroOrderShipmentsResponse,
 } from '../../domain/types/allegro-order-fulfillment.types';
 import {
+  ALLEGRO_CARRIER_BY_CANONICAL_CARRIER,
   ALLEGRO_CARRIER_BY_PLATFORM_TYPE,
+  ALLEGRO_OTHER_CARRIER_NAME_BY_CANONICAL_CARRIER,
   ALLEGRO_FULFILLMENT_STATUS_SENT,
   ALLEGRO_FULFILLMENT_STATUS_CANCELLED,
   ALLEGRO_FULFILLMENT_DISPATCHED_STATUSES,
@@ -454,17 +456,27 @@ export class AllegroOrderSourceAdapter
     return null;
   }
 
-  /** Map the neutral carrier hint → Allegro's fixed carrier vocab (OTHER+name fallback). */
+  /**
+   * Map the neutral carrier hint → Allegro's fixed carrier vocab (OTHER+name
+   * fallback). The real carrier-of-record wins over the connection's
+   * platformType, which for a broker names the broker (#4496).
+   */
   private resolveCarrier(carrier?: DispatchCarrierHint): {
     carrierId: string;
     carrierName?: string;
   } {
+    const realCarrier = carrier?.carrier;
     const platformType = carrier?.platformType;
-    const known = platformType ? ALLEGRO_CARRIER_BY_PLATFORM_TYPE[platformType] : undefined;
+    const known =
+      (realCarrier ? ALLEGRO_CARRIER_BY_CANONICAL_CARRIER[realCarrier] : undefined) ??
+      (platformType ? ALLEGRO_CARRIER_BY_PLATFORM_TYPE[platformType] : undefined);
     if (known) {
       return { carrierId: known };
     }
-    return { carrierId: ALLEGRO_OTHER_CARRIER_ID, carrierName: platformType ?? 'Carrier' };
+    const carrierName = realCarrier
+      ? ALLEGRO_OTHER_CARRIER_NAME_BY_CANONICAL_CARRIER[realCarrier] ?? realCarrier
+      : platformType ?? 'Carrier';
+    return { carrierId: ALLEGRO_OTHER_CARRIER_ID, carrierName };
   }
 
   private isAlreadySentOrStale(error: unknown): boolean {
@@ -1193,7 +1205,7 @@ export class AllegroOrderSourceAdapter
         buyerNote: readSourceBuyerNote(checkoutForm.messageToSeller) ?? null,
         // Allegro's own payment type (#3474) - the key of the operator's
         // payment mapping. Opaque to core; omitted when Allegro sent none.
-        ...(checkoutForm.payment.type ? { sourcePaymentMethod: checkoutForm.payment.type } : {}),
+        ...(checkoutForm.payment?.type ? { sourcePaymentMethod: checkoutForm.payment.type } : {}),
         codToCollect,
         dispatchTime: this.resolveDispatchTime(checkoutForm),
         placedAt,

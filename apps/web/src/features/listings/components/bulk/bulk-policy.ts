@@ -861,6 +861,29 @@ export function operatorPickedCategory(row: BulkWizardRow, variant: BulkVariantR
 }
 
 /**
+ * The names a platform's missing-parameter blocker counts for one variant
+ * (#4456), read from the same schema and the same merged values the blocker
+ * itself was decided on - so the Review popover lists exactly what blocks the
+ * row. `undefined` when the platform names nothing or the schema is not loaded.
+ */
+export function variantMissingParameterNames(
+  row: BulkWizardRow,
+  variant: BulkVariantRow,
+  context: PreflightContext,
+  namesFor: ((schema: readonly CategoryParameterLike[], supplied: readonly SuppliedParameterLike[]) => readonly string[]) | undefined,
+): readonly string[] | undefined {
+  if (!namesFor) return undefined;
+  const categoryId = submitCategoryIdOf(row, variant);
+  const schema = categoryId ? context.schemaByCategory?.get(categoryId) : undefined;
+  if (!schema) return undefined;
+  const supplied = effectiveSuppliedParameters(
+    variant.override.overrides?.parameters,
+    projectedFor(context, variant.variantId, categoryId),
+  );
+  return namesFor(schema, supplied ?? []);
+}
+
+/**
  * The projected parameters a variant may be credited with (#3995): only when
  * the preview ran for the category the variant will actually submit under.
  * A preview for a stale category answers a different question - a rule scoped

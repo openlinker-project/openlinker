@@ -114,6 +114,25 @@ describe('BulkBatchProgressTable', () => {
     expect(screen.queryByRole('button', { name: /Failure details/ })).not.toBeInTheDocument();
   });
 
+  it('shows a created offer\'s note, e.g. a parameter not sent (#4456)', () => {
+    const message = 'Parameter 12345 was not sent to Erli: it has no value Erli can take.';
+    renderWithProviders(
+      <BulkBatchProgressTable
+        records={[
+          rec({
+            status: 'draft',
+            externalOfferId: 'ERLI-7',
+            errors: [{ field: 'parameters.12345', code: 'PARAMETER_NOT_SENT', message }],
+          }),
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('ERLI-7')).toBeInTheDocument();
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Failure details/ })).not.toBeInTheDocument();
+  });
+
   it('marks an already-existing (reused) offer as a success and links to it (#1096)', () => {
     renderWithProviders(
       <BulkBatchProgressTable

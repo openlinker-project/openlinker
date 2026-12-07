@@ -63,6 +63,7 @@ export const erliPlugin: OpenLinkerPlugin = definePlugin({
       },
     },
     getCallbackUrlDefault: publicApiBaseUrl,
+    callbackUrlConfigKey: 'callbackBaseUrl',
     StructuredConfigSection: ErliStructuredSection,
     CredentialsPanel: ErliCredentialsPanel,
     ConnectionActions: ErliConnectionActions,

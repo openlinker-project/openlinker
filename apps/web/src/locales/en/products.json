@@ -162,6 +162,7 @@
     "openConnection": "Open connection for {platform} {externalId}"
   },
   "listingsCoveragePills": {
+    "accordionTitle": "Listings by connection",
     "pillTitle": {
       "one": "{label}: {listed} of {n} variant listed",
       "other": "{label}: {listed} of {n} variants listed"
@@ -261,6 +262,7 @@
       "moreSummary": "stock correction, cost, history",
       "moreTitle": "More about stock and variants",
       "noSource": "No source",
+      "offersAccordionTitle": "Offers by connection",
       "photoCount": {
         "one": "{n} photo",
         "other": "{n} photos"
@@ -341,6 +343,8 @@
     },
     "noVariants": "No variants found for this product.",
     "reservedShort": "/ res {n}",
+    "showAllVariants": "Show all {n} variants",
+    "showFewerVariants": "Show first {n} variants",
     "stockError": "Unable to load stock",
     "variantsError": {
       "notFound": "Product not found",
@@ -627,12 +631,14 @@
       "other": "{n} gaps"
     },
     "listings": {
+      "accordionTitle": "Offers",
       "empty": "No marketplace listings reference this variant yet.",
       "heading": "Listings",
       "headingWithCount": "Listings ({n})",
       "legend": "Sends = what OpenLinker publishes. Qty = what the offer shows now, read live when you open this row. Last check = the offer status sync, which goes through 100 offers an hour.",
       "loadError": "Couldn’t load listings.",
-      "loading": "Loading listings…"
+      "loading": "Loading listings…",
+      "truncated": "Showing the first {shown} of {total} offers."
     },
     "meta": {
       "ean": "EAN {ean}",
@@ -673,6 +679,8 @@
       "plain": "Sends {n}",
       "withBuffer": "Sends {n} ({buffer} kept as buffer)"
     },
+    "showAllVariants": "Show all {n} variants",
+    "showFewerVariants": "Show first {n} variants",
     "table": {
       "caption": "Product variants, stock levels, and marketplace listings",
       "columns": {

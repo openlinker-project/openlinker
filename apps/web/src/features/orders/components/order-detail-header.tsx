@@ -65,6 +65,7 @@ const HEALTH_TONE: Record<OrderHealthLevel, StatusBadgeTone> = {
   attention: 'error',
   pending: 'warning',
   healthy: 'success',
+  not_applicable: 'neutral',
   unknown: 'neutral',
 };
 

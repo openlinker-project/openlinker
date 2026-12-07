@@ -17,7 +17,7 @@ import {
   ExpandedOfferCeilingExceededException,
   InvalidEanException,
   InvalidOverrideKeyException,
-  type MasterCatalogConnectionNotConfiguredException,
+  MasterCatalogConnectionNotConfiguredException,
   MasterStockNotSyncedException,
   ShopPublishMasterPublisherConflictException,
 } from '@openlinker/core/listings';
@@ -122,6 +122,11 @@ export function bulkSubmissionRefusal(error: unknown): HttpException | null {
       field: error.field,
       key: error.key,
     });
+  }
+  // #4457: refused before the batch row exists, so a connection with no
+  // catalogue cannot produce a batch in which every child fails.
+  if (error instanceof MasterCatalogConnectionNotConfiguredException) {
+    return masterCatalogConnectionNotConfigured(error, HttpStatus.UNPROCESSABLE_ENTITY);
   }
   if (error instanceof ExpandedOfferCeilingExceededException) {
     return codedHttpError(

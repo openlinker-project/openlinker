@@ -11,6 +11,7 @@
  */
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
+import { OverflowChips } from '../../../shared/ui/overflow-list';
 import { StatusBadge } from '../../../shared/ui/status-badge';
 import { usePlatforms } from '../../../shared/plugins';
 import { resolvePlatformLabel } from '../../mappings';
@@ -62,22 +63,26 @@ export function ProductSourceSection({
       {rest.length > 0 ? (
         <div className="product-source__more">
           <span className="product-source__more-label">{copy.alsoMappedOn}</span>
-          <div className="id-chip-row">
-            {rest.map((mapping) => (
-              <Link
-                key={`${mapping.platformType}-${mapping.connectionId}-${mapping.externalId}`}
-                className="id-chip id-chip--link"
-                to={`/connections/${mapping.connectionId}`}
-                title={interpolate(copy.openConnection, {
-                  platform: mapping.platformType,
-                  externalId: mapping.externalId,
-                })}
-              >
-                <span className="id-chip__platform">{mapping.platformType}</span>
-                <span>{mapping.externalId}</span>
-              </Link>
-            ))}
-          </div>
+          <OverflowChips
+            className="id-chip-row"
+            items={rest.map((mapping) => ({
+              key: `${mapping.platformType}-${mapping.connectionId}-${mapping.externalId}`,
+              searchText: `${mapping.platformType} ${mapping.externalId}`,
+              node: (
+                <Link
+                  className="id-chip id-chip--link"
+                  to={`/connections/${mapping.connectionId}`}
+                  title={interpolate(copy.openConnection, {
+                    platform: mapping.platformType,
+                    externalId: mapping.externalId,
+                  })}
+                >
+                  <span className="id-chip__platform">{mapping.platformType}</span>
+                  <span>{mapping.externalId}</span>
+                </Link>
+              ),
+            }))}
+          />
         </div>
       ) : null}
     </div>

@@ -26,6 +26,7 @@ import { captureDemoEvent } from '../../demo';
 import {
   buildCarrierTrackingUrl,
   getCarrierDisplayName,
+  resolveShipmentCarrierName,
   LabelCard,
   pickActiveShipment,
   resolveLabelCardState,
@@ -86,7 +87,7 @@ interface OrderShipmentPanelProps {
    * Deep-link recovery target (#1826): when set, matches one of this order's
    * shipments, AND that shipment is currently retry-eligible (permission +
    * status + pre-waybill + payment + live route — see `retryBlock` below),
-   * auto-expands `<GenerateLabelForm>` and offers that shipment's
+   * auto-opens the `<GenerateLabelForm>` dialog and offers that shipment's
    * `paczkomatId` as the locker pre-fill — the only field from a failed
    * shipment that's actually persisted (parcel dimensions and weight never
    * are, so they stay operator-typed same as any fresh attempt). When the
@@ -97,15 +98,18 @@ interface OrderShipmentPanelProps {
    * `/shipments` list's `?retryShipmentId=` query param via `OrderDetailPage`.
    */
   autoOpenForShipmentId?: string;
-  /** Open the label form straight away when there is nothing shipped yet (the Shipping tab, #4286). */
-  defaultFormOpen?: boolean;
+  /**
+   * Bumped by the page's header Generate label button (#4450): each new value opens the
+   * form dialog, behind the same permission, route and payment gates as the panel's own button.
+   */
+  openFormSignal?: number;
 }
 
 export function OrderShipmentPanel({
   order,
   renderChangeSize,
   autoOpenForShipmentId,
-  defaultFormOpen = false,
+  openFormSignal,
 }: OrderShipmentPanelProps): ReactElement | null {
   const ordersCopy = useMessages('orders');
   const routeOrigin = ordersCopy.shippingRouteOrigin;
@@ -115,8 +119,7 @@ export function OrderShipmentPanel({
   const shortDateTime = (iso: string): string => formatDateTimeThisYear(iso, locale);
   const shipmentMessages = useMessages('shipments');
   const shipmentsQuery = useOrderShipmentsQuery(order.internalOrderId);
-  const [manualOpen, setManualOpen] = useState(false);
-  const [autoDismissed, setAutoDismissed] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
   const [changeSizeOpen, setChangeSizeOpen] = useState(false);
   const canWrite = usePermission('shipments:write');
 
@@ -146,29 +149,12 @@ export function OrderShipmentPanel({
   // (the Delivery panel's rider, or a "fulfilled by the shop" note here).
   const olCarrierRoute = hasLiveOlCarrierRoute(order.deliveryResolution);
 
-  // The Shipping tab opens the label form straight away, but only where the plain
-  // "No shipment yet" empty state would otherwise show: a live own-carrier route, nothing
-  // shipped or dispatched outside OpenLinker, and permission to write. Shop-fulfilled,
-  // takeover and dispatched-elsewhere orders keep their own notices (#4286). It also
-  // honours the payment gate the Generate button applies (#928): a form must never
-  // open behind a button that refuses the identical action. An active hold is the
-  // caller's to withhold through `defaultFormOpen`, since the panel is not given it.
-  const earlyActiveShipment = pickActiveShipment(shipmentsQuery.data?.items ?? null);
-  const autoOpenAllowed =
-    defaultFormOpen &&
-    olCarrierRoute &&
-    canWrite &&
-    !paymentBlocksDispatch &&
-    shipmentsQuery.isSuccess &&
-    !earlyActiveShipment &&
-    order.fulfillmentState !== 'dispatched' &&
-    order.fulfillmentState !== 'delivered';
-  const formOpen = manualOpen || (autoOpenAllowed && !autoDismissed);
-  const setFormOpen = (open: boolean): void => {
-    setManualOpen(open);
-    // Closing the form must hold even when it opened by default.
-    if (!open) setAutoDismissed(true);
-  };
+  const handledOpenFormSignal = useRef(openFormSignal);
+  useEffect(() => {
+    if (openFormSignal === handledOpenFormSignal.current) return;
+    handledOpenFormSignal.current = openFormSignal;
+    if (canWrite && olCarrierRoute && !paymentBlocksDispatch) setFormOpen(true);
+  }, [openFormSignal, canWrite, olCarrierRoute, paymentBlocksDispatch]);
 
   // Resolve the deep-link target by id (not `pickActiveShipment`'s "most
   // relevant row" precedence) — the operator's retry always targets the
@@ -335,7 +321,12 @@ export function OrderShipmentPanel({
   const labelInput = toOrderLabelCardInput({
     shipments: shipmentsQuery.data?.items ?? null,
     order,
-    carrierName: labelConnection?.name ?? getCarrierDisplayName(activeShipment?.carrier ?? null),
+    // A broker names the real carrier first (#4501); a pre-label route has no carrier yet.
+    carrierName: resolveShipmentCarrierName({
+      carrier: activeShipment?.carrier ?? null,
+      connectionName: labelConnection?.name ?? null,
+      broker: shippingPlatform?.isShippingBroker === true,
+    }),
     role: toCardRole(session.user?.role),
     pickupPointId: parsedSnapshot.pickupPoint?.id ?? null,
   });
@@ -386,6 +377,11 @@ export function OrderShipmentPanel({
         <LabelCard
           variant="panel"
           input={labelInput}
+          carrierDetail={
+            shippingPlatform?.isShippingBroker === true
+              ? getCarrierDisplayName(activeShipment?.carrier ?? null)
+              : null
+          }
           connection={
             labelConnection === undefined ? (
               labelInput.carrierName === null ? null : (
@@ -539,7 +535,7 @@ export function OrderShipmentPanel({
         </Alert>
       ) : null}
 
-      {/* Inline expansion (NOT a modal) — see plan §3.3 "Modal vs inline". */}
+      {/* A dialog, not an inline expansion (#4450); see plan §3.3 "Modal vs inline". */}
       {formOpen ? (
         <GenerateLabelForm
           order={order}

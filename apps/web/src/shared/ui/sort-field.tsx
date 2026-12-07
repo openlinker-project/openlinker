@@ -7,8 +7,10 @@
  * descending. Transform and opacity only, so the motion costs no layout.
  * `prefers-reduced-motion` switches all of it off in index.css.
  *
- * `SortStack` lays several fields out one above another, for a stacked column
- * whose cell shows more than one sortable field.
+ * `SortStack` groups several fields for a stacked column whose cell shows more
+ * than one sortable field. They flow in a row and wrap, rather than standing one
+ * per line: a four-field money column stacked vertically made every list
+ * header about 140px tall.
  *
  * @module shared/ui
  */

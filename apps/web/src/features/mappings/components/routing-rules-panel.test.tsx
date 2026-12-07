@@ -21,6 +21,8 @@ import type {
   RoutingRule,
 } from '../api/mappings.types';
 import type { Connection } from '../../connections';
+import type { ShippingServiceOption } from '../../shipments';
+import { ApiError } from '../../../shared/api/api-error';
 import { getMessages } from '../../../shared/i18n';
 
 const DELIVERY_METHODS: MappingOption[] = [
@@ -480,5 +482,128 @@ describe('RoutingRulesPanel embedded in a host (#3958)', () => {
     const selects = await screen.findAllByRole('combobox', { name: /Fulfilment processor for/i });
     expect(selects[0]).toHaveAccessibleName(/Kurier24/);
     expect(screen.getByText('This order')).toBeInTheDocument();
+  });
+});
+
+describe('RoutingRulesPanel carrier service (#4501)', () => {
+  const BROKER: Connection = {
+    ...sampleConnection,
+    id: 'conn_broker',
+    name: 'Broker main',
+    supportedCapabilities: ['ShippingProviderManager'],
+  };
+  const SERVICES: ShippingServiceOption[] = [
+    { id: 'dpd', name: 'DPD Classic', carrier: 'dpd', methods: ['kurier'] },
+    { id: 'ups', name: 'Standard', carrier: 'ups', methods: ['kurier'] },
+  ];
+  const BROKER_RULE: RoutingRule = {
+    id: 'r1',
+    sourceConnectionId: 'conn_1',
+    sourceDeliveryMethodId: 'm1',
+    processorKind: 'ol_managed_carrier',
+    processorConnectionId: 'conn_broker',
+    providerServiceId: 'dpd',
+  };
+
+  function brokerClient(
+    mocks: RoutingMocks & { services?: ReturnType<typeof vi.fn> } = {},
+  ): ReturnType<typeof createMockApiClient> {
+    return createMockApiClient({
+      mappings: {
+        getRoutingRules: vi.fn().mockResolvedValue(mocks.rules ?? []),
+        getRoutingCandidates: vi.fn().mockResolvedValue([
+          ...CANDIDATES,
+          { processorKind: 'ol_managed_carrier', processorConnectionId: 'conn_broker' },
+        ]),
+        replaceRoutingRules: (mocks.replace ??
+          vi.fn().mockResolvedValue([])) as MappingsApi['replaceRoutingRules'],
+      },
+      connections: { list: vi.fn().mockResolvedValue([...CONNECTIONS, BROKER]) },
+      shipments: {
+        listShippingServices: (mocks.services ??
+          vi.fn().mockResolvedValue(SERVICES)) as ReturnType<
+          typeof createMockApiClient
+        >['shipments']['listShippingServices'],
+      },
+    });
+  }
+
+  afterEach(cleanup);
+
+  it('should offer the catalog when the rule routes to a shipping connection', async () => {
+    renderPanel(brokerClient({ rules: [BROKER_RULE] }));
+    const picker = await screen.findByRole('combobox', { name: 'Carrier service for InPost Paczkomat' });
+    expect(picker).toHaveValue('dpd');
+    const labels = within(picker).getAllByRole('option').map((o) => o.textContent);
+    expect(labels).toEqual(['Connection default service', 'DPD Classic', 'UPS · Standard']);
+  });
+
+  it('should show no picker when the connection has no catalog', async () => {
+    const services = vi.fn().mockRejectedValue(new ApiError('no catalog', 422, { statusCode: 422 }));
+    renderPanel(brokerClient({ rules: [BROKER_RULE], services }));
+    await screen.findByRole('combobox', { name: /Fulfilment processor for InPost Paczkomat/i });
+    await waitFor(() => {
+      expect(services).toHaveBeenCalled();
+    });
+    expect(screen.queryByRole('combobox', { name: /Carrier service for/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/could not be loaded/)).not.toBeInTheDocument();
+  });
+
+  it('should show no picker for a connection that does not ship labels', async () => {
+    const services = vi.fn().mockResolvedValue(SERVICES);
+    renderPanel(brokerClient({ services }));
+    const select = await screen.findByRole('combobox', { name: /Fulfilment processor for InPost Paczkomat/i });
+    fireEvent.change(select, { target: { value: 'source_brokered::conn_allegro' } });
+    expect(screen.queryByRole('combobox', { name: /Carrier service for/ })).not.toBeInTheDocument();
+    expect(services).not.toHaveBeenCalled();
+  });
+
+  it('should send the stored service back when another rule changes', async () => {
+    const replace = vi.fn().mockResolvedValue([]);
+    renderPanel(brokerClient({ rules: [BROKER_RULE], replace }));
+    const other = await screen.findByRole('combobox', { name: /Fulfilment processor for Kurier24/i });
+    fireEvent.change(other, { target: { value: 'ol_managed_carrier::conn_inpost' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save assignment' }));
+
+    await waitFor(() => {
+      expect(replace).toHaveBeenCalledWith('conn_1', {
+        items: [
+          expect.objectContaining({ sourceDeliveryMethodId: 'm1', providerServiceId: 'dpd' }),
+          expect.not.objectContaining({ providerServiceId: expect.anything() }),
+        ],
+      });
+    });
+  });
+
+  it('should save a newly chosen service', async () => {
+    const replace = vi.fn().mockResolvedValue([]);
+    renderPanel(brokerClient({ rules: [BROKER_RULE], replace }));
+    const picker = await screen.findByRole('combobox', { name: 'Carrier service for InPost Paczkomat' });
+    fireEvent.change(picker, { target: { value: 'ups' } });
+    expect(await screen.findByText('Unsaved changes')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save assignment' }));
+
+    await waitFor(() => {
+      expect(replace).toHaveBeenCalledWith('conn_1', {
+        items: [expect.objectContaining({ sourceDeliveryMethodId: 'm1', providerServiceId: 'ups' })],
+      });
+    });
+  });
+
+  it('should clear the stored service when the rule moves to another processor', async () => {
+    const replace = vi.fn().mockResolvedValue([]);
+    renderPanel(brokerClient({ rules: [BROKER_RULE], replace }));
+    const select = await screen.findByRole('combobox', { name: /Fulfilment processor for InPost Paczkomat/i });
+    await waitFor(() => {
+      expect(select).toHaveValue('ol_managed_carrier::conn_broker');
+    });
+    fireEvent.change(select, { target: { value: 'ol_managed_carrier::conn_inpost' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save assignment' }));
+
+    await waitFor(() => {
+      expect(replace).toHaveBeenCalledWith('conn_1', {
+        items: [expect.objectContaining({ processorConnectionId: 'conn_inpost', providerServiceId: null })],
+      });
+    });
   });
 });
