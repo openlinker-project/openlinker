@@ -303,7 +303,7 @@
       "searchLabel": "Szukaj sklepu",
       "singleCandidateBody": "Bez katalogu każda tworzona oferta kończy się błędem. Jedyny sklep z katalogiem to <strong>{name}</strong>.",
       "unlinkedTitle": "Oferty nie powstaną: brak katalogu produktów",
-      "unused": "Jeszcze nikt z niego nie korzysta",
+      "unused": "Żadne połączenie jeszcze z niego nie korzysta",
       "usedBy": "Korzysta z niego: {names}"
     },
     "created": "Utworzono <date></date>",

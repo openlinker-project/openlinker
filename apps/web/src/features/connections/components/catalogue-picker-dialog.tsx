@@ -186,7 +186,9 @@ export function CataloguePickerDialog({
         </fieldset>
 
         <p className="catalogue-picker__note">{copy.dialogNote}</p>
-        {update.error ? <Alert tone="error">{describeApiError(update.error)}</Alert> : null}
+        {update.error ? (
+          <Alert tone="error">{describeApiError(update.error, 'connections')}</Alert>
+        ) : null}
 
         <DialogFooter>
           <Button tone="ghost" onClick={() => onOpenChange(false)}>

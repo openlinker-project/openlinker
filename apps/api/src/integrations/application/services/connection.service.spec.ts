@@ -379,6 +379,30 @@ describe('ConnectionService', () => {
         );
       });
 
+      it('should not link a connection that declares it has no catalogue', async () => {
+        connectionPort.list.mockResolvedValue([shop('11111111-1111-4111-8111-111111111111')]);
+
+        await service.create({
+          ...allegro,
+          config: { environment: 'sandbox', catalogueMode: 'none' },
+        });
+
+        expect(connectionPort.list).not.toHaveBeenCalledWith({ status: 'active' });
+        expect(connectionPort.create).toHaveBeenCalledWith(
+          expect.objectContaining({ config: { environment: 'sandbox', catalogueMode: 'none' } })
+        );
+      });
+
+      it('should create the connection unlinked when the catalogue lookup fails', async () => {
+        connectionPort.list.mockRejectedValue(new Error('db down'));
+
+        await service.create(allegro);
+
+        expect(connectionPort.create).toHaveBeenCalledWith(
+          expect.objectContaining({ config: { environment: 'sandbox' } })
+        );
+      });
+
       it('should not link a connection that does not publish', async () => {
         integrationsService.resolveAdapterMetadata.mockResolvedValue({
           adapterKey: 'allegro.publicapi.v1',
