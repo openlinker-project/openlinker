@@ -4794,6 +4794,14 @@ body.side-panel-sheet-open .dashboard-glow {
 .shoper-actions__endpoint code { font-family: var(--font-mono); color: var(--text-secondary); }
 .shoper-actions__endpoint--missing { color: var(--status-warning-strong); }
 
+/* ── Shoper credentials panel (#4447): token fold, rejected note, "where is the token" steps ── */
+.shoper-credentials { padding-top: var(--space-3); min-width: 0; }
+.shoper-credentials__note { margin: 0; font-size: 0.8125rem; font-weight: 600; line-height: 1.5; color: var(--status-warning-strong); }
+.shoper-credentials__how { font-size: 0.8125rem; color: var(--text-secondary); }
+.shoper-credentials__how > summary { width: fit-content; cursor: pointer; color: var(--text-link); font-weight: 500; border-radius: var(--radius-sm); }
+.shoper-credentials__how > summary:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.shoper-credentials__how > ol { margin: var(--space-2) 0 0; padding-left: var(--space-5); display: grid; gap: var(--space-1); line-height: 1.5; }
+
 /* Shoper callback URL fold (#4451): header summary, save-state line, endpoint preview. */
 .shoper-callback__summary { display: inline-flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
 .shoper-callback__summary code { font-family: var(--font-mono); font-size: 0.8125rem; color: var(--text-secondary); overflow-wrap: anywhere; }

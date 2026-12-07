@@ -123,6 +123,20 @@ describe('EditConnectionForm', () => {
     expect(screen.queryByDisplayValue('db:')).not.toBeInTheDocument();
   });
 
+  it("shows this platform's default adapter as the adapter key placeholder, not PrestaShop's (#4447)", async () => {
+    const list = vi.fn().mockResolvedValue([
+      { adapterKey: 'prestashop.webservice.v1', platformType: 'prestashop', isDefault: true, supportedCapabilities: [] },
+      { adapterKey: 'shoper.restapi.v1', platformType: 'shoper', isDefault: true, supportedCapabilities: [] },
+    ]);
+    renderAsAdmin(<EditConnectionForm connection={{ ...sampleConnection, platformType: 'shoper' }} />, {
+      apiClient: createMockApiClient({ adapters: { list } }),
+    });
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Adapter key')).toHaveAttribute('placeholder', 'shoper.restapi.v1')
+    );
+  });
+
   it('submits the update with changed values', async () => {
     const updateFn = vi.fn().mockResolvedValue(sampleConnection);
     const apiClient = createMockApiClient({

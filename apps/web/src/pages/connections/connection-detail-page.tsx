@@ -35,6 +35,7 @@ import {
 } from '../../features/connections/lib/oms-setup-return';
 import type { Connection, ConnectionStatus } from '../../features/connections/api/connections.types';
 import { hasMissingCredentials } from '../../features/connections/api/connections.types';
+import { CREDENTIALS_FOCUS_STATE } from '../../features/connections/lib/credentials-focus';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback-state';
 import { KeyValueList } from '../../shared/ui/key-value-list';
 import { PageLayout } from '../../shared/ui/page-layout';
@@ -84,7 +85,9 @@ function toStatusTone(status: ConnectionStatus): StatusBadgeTone {
  * credential rejection (the scheduler has paused syncing against it). For OAuth
  * platforms it links to the setup wizard in re-auth mode (`?reauth={id}`),
  * which rotates credentials in place and clears the flag. Non-OAuth platforms
- * fall back to editing the connection's credentials.
+ * fall back to editing the connection's credentials: the link opens the
+ * plugin's credentials panel with the caret in it (#4447), under the plugin's
+ * own label when it gives one ("Paste a new token").
  */
 function ReauthRequiredBanner({ connection }: { connection: Connection }): ReactElement | null {
   const platform = usePlatform(connection.platformType);
@@ -109,8 +112,12 @@ function ReauthRequiredBanner({ connection }: { connection: Connection }): React
             {copy.reauthenticate}
           </Link>
         ) : (
-          <Link className="button button--primary" to={`/connections/${connection.id}/edit`}>
-            {copy.reauthBanner.updateCredentials}
+          <Link
+            className="button button--primary"
+            to={`/connections/${connection.id}/edit`}
+            state={CREDENTIALS_FOCUS_STATE}
+          >
+            {platform?.reauthActionLabel ?? copy.reauthBanner.updateCredentials}
           </Link>
         )
       }
@@ -188,7 +195,11 @@ function CredentialsMissingBanner({ connection }: { connection: Connection }): R
               {copy.reauthenticate}
             </Link>
           ) : (
-            <Link className="button button--primary" to={`/connections/${connection.id}/edit`}>
+            <Link
+              className="button button--primary"
+              to={`/connections/${connection.id}/edit`}
+              state={CREDENTIALS_FOCUS_STATE}
+            >
               {copy.credentialsBanner.enter}
             </Link>
           )

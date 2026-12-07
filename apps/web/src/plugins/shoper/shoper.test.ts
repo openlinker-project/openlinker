@@ -28,6 +28,11 @@ describe('shoperPlugin', () => {
     expect(shoperPlugin.platform?.setupCard?.to).toBe('/connections/new/shoper');
   });
 
+  it('contributes the API-token panel and its re-authentication label (#4447)', () => {
+    expect(shoperPlugin.platform?.CredentialsPanel).toBeDefined();
+    expect(shoperPlugin.platform?.reauthActionLabel).toBe('Paste a new token');
+  });
+
   it('is registered in the live plugin registry', () => {
     expect(plugins).toContain(shoperPlugin);
   });

@@ -1,5 +1,6 @@
 {
   "plugin": {
+    "reauthAction": "Paste a new token",
     "setupCard": {
       "badge": "API token",
       "description": "Connect your Shoper shop with its API token."
@@ -35,6 +36,41 @@
       "shoperPaymentId": "The payment method id must be a positive whole number.",
       "shoperShippingId": "The delivery method id must be a positive whole number.",
       "shoperStatusId": "The order status id must be a positive whole number."
+    }
+  },
+  "shoperCredentialsPanel": {
+    "blank": "The token cannot be only spaces.",
+    "cancel": "Cancel",
+    "description": "Stored securely on the server and never shown after saving.",
+    "envBacked": "Set in a server environment variable (not editable here)",
+    "hide": "Hide",
+    "hideAria": "Hide the token",
+    "hint": "Only the token is saved. Other settings stay as they are.",
+    "how": "Where do I find the token?",
+    "howSteps": {
+      "step1": "In the Shoper admin panel, open Integrations, then Add integration.",
+      "step2": "Grant access to products, variants, stock, categories, tax rates, warehouses, orders, shipments, statuses, customers, webhooks, deliveries and payments.",
+      "step3": "Copy the API token and paste it above. You can delete the old token in Shoper afterwards."
+    },
+    "label": "API token",
+    "newLabel": "New API token",
+    "notes": {
+      "missing": "This connection has no token. Enter one to be able to enable it.",
+      "rejected": "Shoper rejected the saved token. Replace it to resume syncing."
+    },
+    "placeholder": "Paste the token issued in the Shoper admin panel",
+    "save": "Save token",
+    "saving": "Saving...",
+    "show": "Show",
+    "showAria": "Show the token",
+    "summary": {
+      "missing": "Missing",
+      "rejected": "Rejected",
+      "saved": "Saved"
+    },
+    "toast": {
+      "description": "Shoper will use the new token from the next sync.",
+      "title": "API token saved"
     }
   },
   "shoperOrderDefaultsSection": {

@@ -63,6 +63,7 @@ import { useSession } from '../../../shared/auth/use-session';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { useDemoMode } from '../../system';
 import { resolvePlatformLabel } from '../../mappings';
+import { findPlatformAdapter, useAdaptersQuery } from '../../adapters';
 import {
   usePlatform,
   usePlatforms,
@@ -79,9 +80,6 @@ import { isStockLocationOverrideValidationError } from '../lib/stock-location-ov
 import { collectFormErrorMessages } from '../lib/collect-form-error-messages';
 import { isOmsRoutingUiEnabled } from '../../../shared/config/oms-routing-ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
-
-// A technical example, not prose: the same in every language.
-const ADAPTER_KEY_EXAMPLE = 'prestashop.webservice.v1';
 
 interface EditConnectionFormProps {
   connection: Connection;
@@ -478,6 +476,14 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
     setEmptySlots((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
   }, []);
   const plugin = usePlatform(connection.platformType);
+  // The placeholder names THIS platform's default adapter, the one the backend
+  // uses when the field is empty. A fixed example named PrestaShop's on every
+  // platform, which read as a misconfigured connection (#4447).
+  const adaptersQuery = useAdaptersQuery();
+  const defaultAdapterKey = findPlatformAdapter(
+    adaptersQuery.data,
+    connection.platformType
+  )?.adapterKey;
   const platforms = usePlatforms();
   // #1330 — the platform's non-render structured-config half: Zod schema
   // fragment, read-side hydration, write-side assembly. Memoized on the plugin
@@ -1206,7 +1212,7 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
         >
           <Input
             {...form.register('adapterKey')}
-            placeholder={ADAPTER_KEY_EXAMPLE}
+            placeholder={defaultAdapterKey}
             invalid={Boolean(form.formState.errors.adapterKey)}
           />
         </FormField>
