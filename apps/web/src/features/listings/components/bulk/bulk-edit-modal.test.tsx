@@ -11,11 +11,13 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { renderWithProviders, createMockApiClient } from '../../../../test/test-utils';
 import { BulkEditModal } from './bulk-edit-modal';
 import type * as CategoryParametersStepModule from '../category-parameters-step';
 import type { BulkVariantRow, BulkWizardRow } from './bulk-wizard.types';
 import type { EanMatchCandidate } from '../../api/listings.types';
+import type { BundleOfferPreviewOk } from '../../hooks/use-bundle-offer-preview';
 import type { Product, ProductVariant } from '../../../products';
 import type { Connection } from '../../../connections';
 
@@ -126,6 +128,8 @@ function makeVariantRow(variant: ProductVariant, opts: { candidates?: EanMatchCa
     resolvedCategoryId: null,
     resolvedProductCardId: null,
     resolutionMethod: null,
+    overriddenCard: null,
+    mappingAgrees: false,
     categoryCandidates: opts.candidates ?? [],
     override: {},
   };
@@ -524,7 +528,7 @@ describe('BulkEditModal', () => {
     expect(baseOverride.overrides?.productCardId).toBe('card-B');
   });
 
-  it('renders a manual category-id input instead of the tree picker when the destination cannot browse', () => {
+  it('renders a manual category-id input named after the destination when it cannot browse', () => {
     renderWithProviders(
       <BulkEditModal
         open
@@ -538,7 +542,29 @@ describe('BulkEditModal', () => {
       />,
     );
 
+    // The label names the platform whose category IDs the field takes - here
+    // the destination's own, since the Allegro fixture declares no other source.
     expect(screen.getByLabelText('Allegro category ID')).toBeInTheDocument();
+  });
+
+  it('names the borrowed taxonomy in the manual category label, not the destination (#1045)', () => {
+    // Erli takes Allegro category IDs (its plugin declares categoryIdSource), so
+    // the operator must be told to look up an Allegro ID, not an Erli one.
+    renderWithProviders(
+      <BulkEditModal
+        open
+        onOpenChange={() => undefined}
+        row={makeRow()}
+        connection={erliConnection}
+        canBrowseCategories={false}
+        currency="PLN"
+        defaults={DEFAULTS}
+        onSave={() => undefined}
+      />,
+    );
+
+    expect(screen.getByLabelText('Allegro category ID')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Erli category ID')).not.toBeInTheDocument();
   });
 
   it('omits a blank category from the saved base override so the backend resolves it at submit (#1096)', async () => {
@@ -561,6 +587,57 @@ describe('BulkEditModal', () => {
     await waitFor(() => { expect(onSave).toHaveBeenCalledTimes(1); });
     const baseOverride = onSave.mock.calls[0][1] as { overrides?: { categoryId?: string } };
     expect(baseOverride.overrides?.categoryId).toBeUndefined();
+  });
+
+  describe('simple-product stock (#3851)', () => {
+    function renderSimple(row: BulkWizardRow, onSave = vi.fn()): ReturnType<typeof vi.fn> {
+      renderWithProviders(
+        <BulkEditModal
+          open
+          onOpenChange={() => undefined}
+          row={row}
+          connection={connection}
+          canBrowseCategories={false}
+          currency="PLN"
+          defaults={DEFAULTS}
+          onSave={onSave}
+        />,
+      );
+      return onSave;
+    }
+
+    it('does not turn an untouched pre-filled stock into an override', async () => {
+      // The field is pre-filled with 0 when OpenLinker has no stock. Saving it
+      // untouched used to list the offer at 0 past the stock-unknown blocker.
+      const onSave = renderSimple({ ...makeRow(), masterStock: null });
+      expect(
+        screen.getByText('No stock synced from the master catalog yet. Enter the stock to list this offer now.'),
+      ).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save all' }));
+
+      await waitFor(() => { expect(onSave).toHaveBeenCalledTimes(1); });
+      expect((onSave.mock.calls[0][1] as { stock?: number }).stock).toBeUndefined();
+    });
+
+    it('emits a stock the operator typed', async () => {
+      const onSave = renderSimple({ ...makeRow(), masterStock: null });
+
+      fireEvent.change(screen.getByLabelText('Stock'), { target: { value: '7' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save all' }));
+
+      await waitFor(() => { expect(onSave).toHaveBeenCalledTimes(1); });
+      expect((onSave.mock.calls[0][1] as { stock?: number }).stock).toBe(7);
+    });
+
+    it('keeps a stock override from an earlier save', async () => {
+      const onSave = renderSimple({ ...makeRow(), override: { stock: 3 } });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save all' }));
+
+      await waitFor(() => { expect(onSave).toHaveBeenCalledTimes(1); });
+      expect((onSave.mock.calls[0][1] as { stock?: number }).stock).toBe(3);
+    });
   });
 
   it('opens the zoom lightbox when an editor image thumbnail is clicked (#1741)', () => {
@@ -906,6 +983,78 @@ describe('BulkEditModal', () => {
       expect(screen.getByLabelText('EAN for Rozmiar: M')).toHaveValue('5900531001130');
     });
 
+    // #3851: the chip used to read the resolve-time blockers alone, so it stayed
+    // on screen after the operator picked a category, until Save recomputed them.
+    it('drops the category not set chip as soon as a product category is entered', () => {
+      const row = makeMultiRow();
+      const blockedRow: BulkWizardRow = {
+        ...row,
+        variants: row.variants.map((v) =>
+          v.variantId === 'var_m' ? { ...v, blockers: ['no-match'] } : v,
+        ),
+      };
+      renderWithProviders(
+        <BulkEditModal
+          open
+          onOpenChange={() => undefined}
+          row={blockedRow}
+          connection={connection}
+          canBrowseCategories={false}
+          currency="PLN"
+          defaults={DEFAULTS}
+          focusVariantId="var_m"
+          onSave={() => undefined}
+        />,
+      );
+      expect(screen.getByText('Category not set')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('radio', { name: /Shared base/ }));
+      fireEvent.change(screen.getByLabelText('Allegro category ID'), {
+        target: { value: '12345' },
+      });
+      fireEvent.click(screen.getByRole('radio', { name: /Rozmiar: M/ }));
+
+      expect(screen.queryByText('Category not set')).not.toBeInTheDocument();
+      // The cause is still true - only its consequence went away.
+      expect(screen.getByText('No catalog match')).toBeInTheDocument();
+    });
+
+    // #4003: a plugin blocker used to fall to the nameless "needs attention".
+    it('should name a plugin blocker in the variant panel when the row carries one', () => {
+      const row = makeMultiRow();
+      const blockedRow: BulkWizardRow = {
+        ...row,
+        variants: row.variants.map((v) =>
+          v.variantId === 'var_m'
+            ? { ...v, blockers: ['allegro:needs-product-parameters', 'acme:unknown-check'] }
+            : v,
+        ),
+      };
+      renderWithProviders(
+        <BulkEditModal
+          open
+          onOpenChange={() => undefined}
+          row={blockedRow}
+          connection={connection}
+          canBrowseCategories={false}
+          currency="PLN"
+          defaults={DEFAULTS}
+          focusVariantId="var_m"
+          onSave={() => undefined}
+        />,
+      );
+
+      expect(screen.getByText('add product params')).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          'Allegro needs product parameters to create a product card for this variant.',
+        ),
+      ).toBeInTheDocument();
+      // An id no descriptor knows still says which check it is.
+      expect(screen.getByText('Needs attention: acme:unknown-check')).toBeInTheDocument();
+      expect(screen.queryByText('Needs attention')).not.toBeInTheDocument();
+    });
+
     it('shows the variant category without expanding the disclosure (#2240)', () => {
       renderWithProviders(
         <BulkEditModal
@@ -1129,6 +1278,201 @@ describe('BulkEditModal', () => {
       );
       expect(screen.getByText('Show optional fields (1)')).toBeInTheDocument();
       expect(screen.getByLabelText('Zalezny for Rozmiar: M')).toBeInTheDocument();
+    });
+
+    // #4038 - the bulk editor reuses the shared combobox converter, so a
+    // dictionary pick on a custom-values parameter must reach the save as the
+    // entry id in `valuesIds`, never as the id sent for free text.
+    it('saves a dictionary pick on a custom-values parameter as valuesIds (#4038)', async () => {
+      const onSave = vi.fn();
+      const user = userEvent.setup();
+      mockCategoryParameters = [
+        {
+          id: '201017',
+          name: 'Materiał dominujący',
+          type: 'dictionary',
+          required: true,
+          restrictions: { customValuesEnabled: true },
+          section: 'product',
+          dictionary: [
+            { id: '201017_2317', value: 'bawełna' },
+            { id: '201017_2318', value: 'len' },
+          ],
+        },
+      ];
+      renderWithProviders(
+        <BulkEditModal
+          open
+          onOpenChange={() => undefined}
+          row={{ ...makeMultiRow(), override: { overrides: { categoryId: 'cat_men' } } }}
+          connection={connection}
+          canBrowseCategories={true}
+          currency="PLN"
+          defaults={DEFAULTS}
+          focusVariantId="var_m"
+          onSave={onSave}
+        />,
+      );
+
+      await user.click(
+        await screen.findByRole('combobox', { name: 'Materiał dominujący for Rozmiar: M' }),
+      );
+      await user.click(within(screen.getByRole('listbox')).getByText('bawełna'));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save all' }));
+      await waitFor(() => { expect(onSave).toHaveBeenCalledTimes(1); });
+
+      expect(savedVariantParams(onSave, 'var_m')).toContainEqual(
+        expect.objectContaining({ id: '201017', valuesIds: ['201017_2317'] }),
+      );
+    });
+
+    describe('attribute prefill (#3851)', () => {
+      // `S` deliberately has no entry: a value with no exact match stays empty.
+      const sizeParam = {
+        id: 'p_rozmiar',
+        name: 'Rozmiar',
+        type: 'dictionary',
+        required: true,
+        restrictions: {},
+        section: 'product',
+        dictionary: [{ id: 'r_m', value: 'm' }],
+      };
+
+      function rowInBaseCategory(): BulkWizardRow {
+        return { ...makeMultiRow(), override: { overrides: { categoryId: 'cat_men' } } };
+      }
+
+      it('fills a sibling parameter from its matching attribute and leaves a no-match sibling empty', async () => {
+        const onSave = vi.fn();
+        mockCategoryParameters = [sizeParam];
+        renderWithProviders(
+          <BulkEditModal
+            open
+            onOpenChange={() => undefined}
+            row={rowInBaseCategory()}
+            connection={connection}
+            canBrowseCategories={true}
+            currency="PLN"
+            defaults={DEFAULTS}
+            focusVariantId="var_m"
+            onSave={onSave}
+          />,
+        );
+
+        await waitFor(() => {
+          expect(screen.getByLabelText('Rozmiar for Rozmiar: M')).toHaveValue('r_m');
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Save all' }));
+        await waitFor(() => { expect(onSave).toHaveBeenCalledTimes(1); });
+
+        expect(savedVariantParams(onSave, 'var_m')).toContainEqual(
+          expect.objectContaining({ id: 'p_rozmiar', valuesIds: ['r_m'] }),
+        );
+        expect(savedVariantParams(onSave, 'var_s').map((p) => p.id)).not.toContain('p_rozmiar');
+        // Per-variant only - the shared base never carries a sibling's attribute.
+        const baseOverride = onSave.mock.calls[0][1] as {
+          overrides?: { parameters?: Array<{ id: string }> };
+        };
+        expect((baseOverride.overrides?.parameters ?? []).map((p) => p.id)).not.toContain(
+          'p_rozmiar',
+        );
+      });
+
+      it('never overwrites a value the shared base already carries', async () => {
+        mockCategoryParameters = [sizeParam];
+        renderWithProviders(
+          <BulkEditModal
+            open
+            onOpenChange={() => undefined}
+            row={{ ...rowInBaseCategory(), editFormValues: { parameters: { p_rozmiar: 'r_m' } } }}
+            connection={connection}
+            canBrowseCategories={true}
+            currency="PLN"
+            defaults={DEFAULTS}
+            focusVariantId="var_m"
+            onSave={() => undefined}
+          />,
+        );
+
+        // Inherited from the base, not turned into a per-variant override.
+        await waitFor(() => {
+          expect(screen.getByLabelText('Rozmiar for Rozmiar: M')).toBeInTheDocument();
+        });
+        expect(screen.queryByText(/reset to base/)).not.toBeInTheDocument();
+      });
+
+      it('does not count its own prefill as an unsaved edit', async () => {
+        const onOpenChange = vi.fn();
+        mockCategoryParameters = [sizeParam];
+        renderWithProviders(
+          <BulkEditModal
+            open
+            onOpenChange={onOpenChange}
+            row={rowInBaseCategory()}
+            connection={connection}
+            canBrowseCategories={true}
+            currency="PLN"
+            defaults={DEFAULTS}
+            focusVariantId="var_m"
+            onSave={() => undefined}
+          />,
+        );
+        await waitFor(() => {
+          expect(screen.getByLabelText('Rozmiar for Rozmiar: M')).toHaveValue('r_m');
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Close editor' }));
+
+        expect(onOpenChange).toHaveBeenCalledWith(false);
+        expect(screen.queryByText('Discard changes?')).not.toBeInTheDocument();
+      });
+
+      describe('prefill hint', () => {
+        const HINT = "Filled from the variant's attributes - save to keep it.";
+
+        function renderFocused(row: BulkWizardRow): void {
+          renderWithProviders(
+            <BulkEditModal
+              open
+              onOpenChange={() => undefined}
+              row={row}
+              connection={connection}
+              canBrowseCategories={true}
+              currency="PLN"
+              defaults={DEFAULTS}
+              focusVariantId="var_m"
+              onSave={() => undefined}
+            />,
+          );
+        }
+
+        it('shows the hint beside a prefilled value and drops it once the operator edits it', async () => {
+          mockCategoryParameters = [
+            { ...sizeParam, dictionary: [...sizeParam.dictionary, { id: 'r_l', value: 'l' }] },
+          ];
+          renderFocused(rowInBaseCategory());
+          const select = await screen.findByLabelText('Rozmiar for Rozmiar: M');
+          await waitFor(() => { expect(select).toHaveValue('r_m'); });
+          expect(screen.getByText(HINT)).toBeInTheDocument();
+
+          fireEvent.change(select, { target: { value: 'r_l' } });
+
+          await waitFor(() => { expect(screen.queryByText(HINT)).not.toBeInTheDocument(); });
+        });
+
+        it('does not show the hint for a value the shared base carries', async () => {
+          mockCategoryParameters = [sizeParam];
+          renderFocused({
+            ...rowInBaseCategory(),
+            editFormValues: { parameters: { p_rozmiar: 'r_m' } },
+          });
+          await screen.findByLabelText('Rozmiar for Rozmiar: M');
+
+          expect(screen.queryByText(HINT)).not.toBeInTheDocument();
+        });
+      });
     });
 
     describe('grouping-param per-variant override (#1741)', () => {
@@ -2117,5 +2461,81 @@ describe('BulkEditModal', () => {
       };
       expect(baseOverride.overrides?.platformParams?.deliveryPriceList).toBe('Kurier');
     });
+  });
+});
+
+describe('BulkEditModal for a bundle (#3520)', () => {
+  const bundle: BundleOfferPreviewOk = {
+    variantId: 'var_1',
+    status: 'ok',
+    suggestedCategoryId: '74035',
+    availableSets: 4,
+    limitingComponentVariantId: 'c1',
+    components: [
+      {
+        variantId: 'c1',
+        productId: 'p-c1',
+        name: 'Kawa 250 g',
+        sku: 'KAW-250',
+        quantity: 1,
+        giftSlot: false,
+        imageUrl: null,
+        mode: 'own-offer',
+        externalOfferId: '778',
+        cardCategoryId: '74035',
+        problems: [],
+      },
+      {
+        variantId: 'c2',
+        productId: 'p-c2',
+        name: 'Kubek 350 ml',
+        sku: 'KUB-350',
+        quantity: 1,
+        giftSlot: false,
+        imageUrl: null,
+        mode: 'new-product',
+        problems: [],
+      },
+    ],
+  };
+
+  function renderBundle(): void {
+    renderWithProviders(
+      <BulkEditModal
+        open
+        onOpenChange={() => undefined}
+        row={makeRow()}
+        connection={connection}
+        canBrowseCategories={true}
+        currency="PLN"
+        defaults={DEFAULTS}
+        onSave={vi.fn()}
+        bundles={new Map([['var_1', bundle]])}
+      />,
+    );
+  }
+
+  it('should say the product is a set instead of a simple product', () => {
+    renderBundle();
+    expect(screen.getByText('Set · 2 products')).toBeInTheDocument();
+    expect(screen.queryByText('Simple product · no variants')).not.toBeInTheDocument();
+  });
+
+  it('should list the components on the marketplace with their modes', () => {
+    renderBundle();
+    expect(screen.getByText('Set contents on Allegro')).toBeInTheDocument();
+    expect(screen.getByText('Kubek 350 ml')).toBeInTheDocument();
+    expect(screen.getByText('your offer 778')).toBeInTheDocument();
+    expect(screen.getByText('new product')).toBeInTheDocument();
+  });
+
+  it('should explain that a set needs no barcode of its own', () => {
+    renderBundle();
+    expect(screen.getByText(/A set does not need its own barcode/)).toBeInTheDocument();
+  });
+
+  it('should not ask for single-product category parameters', () => {
+    renderBundle();
+    expect(screen.queryByTestId('category-parameters-step')).not.toBeInTheDocument();
   });
 });

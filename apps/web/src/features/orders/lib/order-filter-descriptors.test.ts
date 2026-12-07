@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { getMessages } from '../../../shared/i18n';
 import type { OrderTag } from '../api/orders.types';
 import {
   NARROWING_ORDER_FILTER_KEYS,
@@ -27,6 +28,7 @@ const ctx: OrderFilterChipContext = {
   connectionName: (id) => (id === 'conn-1' ? 'Allegro – Sklep główny' : undefined),
   tagById: (id) => (id === VIP.id ? VIP : undefined),
   formatDay: (ymd) => ymd,
+  copy: getMessages('orders'),
 };
 
 const parse = (qs: string) => parseOrderListFilterState(new URLSearchParams(qs));
@@ -40,16 +42,22 @@ describe('ORDER_FILTER_DESCRIPTORS', () => {
     expect([...ORDER_FILTER_PARAMS].sort()).toEqual(
       [
         'attention',
+        // #3961 - the "Changed by the shop" filter.
+        'attentionReason',
         'createdFrom',
         'createdTo',
         'due',
         'fulfillmentState',
         'health',
+        'hasBuyerNote',
+        // #4289 - buyer data retention: show only hidden orders.
+        'hidden',
         'hold',
         'invoicing',
         'openReturn',
         'packBench',
         'packed',
+        'paymentNotSent',
         'phase',
         'routing',
         'search',
@@ -59,6 +67,10 @@ describe('ORDER_FILTER_DESCRIPTORS', () => {
         'taxRate',
         'untagged',
         'waiting',
+        'withGift',
+        'withBundle',
+        'giftNotAdded',
+        'giftShopRejected',
       ].sort(),
     );
   });
@@ -88,10 +100,18 @@ describe('ORDER_FILTER_DESCRIPTORS', () => {
       waitingInOpenLinker: 'waiting=true',
       onPackBench: 'packBench=true',
       attention: 'attention=true',
+      attentionReason: 'attentionReason=source-change-unapplied',
       taxRateConflict: 'taxRate=conflict',
       openReturn: 'openReturn=true',
+      hasBuyerNote: 'hasBuyerNote=true',
+      hidden: 'hidden=true',
+      withGift: 'withGift=true',
+      withBundle: 'withBundle=true',
+      giftNotAdded: 'giftNotAdded=true',
+      giftShopRejected: 'giftShopRejected=true',
       tag: 'tag=tag-vip',
       untagged: 'untagged=true',
+      paymentNotSent: 'paymentNotSent=true',
     };
     for (const key of NARROWING_ORDER_FILTER_KEYS) {
       const qs = qsByKey[key];
@@ -131,7 +151,7 @@ describe('toOrderQueryFilters', () => {
   });
 
   it('should send present-only toggles as true or omit them when off', () => {
-    const on = toOrderQueryFilters(parse('invoicing=blocked&routing=blocked&waiting=true&packBench=true&taxRate=conflict&attention=true&openReturn=true'), {
+    const on = toOrderQueryFilters(parse('invoicing=blocked&routing=blocked&waiting=true&packBench=true&taxRate=conflict&attention=true&openReturn=true&hasBuyerNote=true&withGift=true'), {
       dueBefore: undefined,
       search: '',
     });
@@ -143,6 +163,8 @@ describe('toOrderQueryFilters', () => {
       taxRateConflict: true,
       attention: true,
       openReturn: true,
+      hasBuyerNote: true,
+      withGift: true,
     });
     const off = toOrderQueryFilters(parse(''), { dueBefore: undefined, search: '' });
     expect(off.salesDocumentBlocked).toBeUndefined();
@@ -159,7 +181,7 @@ describe('buildOrderFilterChips', () => {
     expect(chips).toHaveLength(1);
     expect(chips[0]).toMatchObject({
       label: 'Created',
-      valueText: '2026-09-01 – 2026-09-25',
+      valueText: '2026-09-01 - 2026-09-25',
       clears: ['createdFrom', 'createdTo'],
     });
   });

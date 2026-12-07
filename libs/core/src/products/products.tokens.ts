@@ -12,6 +12,7 @@
 export const PRODUCT_REPOSITORY_TOKEN = Symbol('ProductRepositoryPort');
 export const PRODUCT_VARIANT_REPOSITORY_TOKEN = Symbol('ProductVariantRepositoryPort');
 export const PRODUCTS_SERVICE_TOKEN = Symbol('IProductsService');
+export const PACKING_STEPS_SERVICE_TOKEN = Symbol('IPackingStepsService');
 export const MASTER_PRODUCT_SYNC_SERVICE_TOKEN = Symbol('IMasterProductSyncService');
 export const AUTO_MATCH_VARIANT_OFFERS_SERVICE_TOKEN = Symbol('IAutoMatchVariantOffersService');
 export const TAX_RATE_JOURNAL_REPOSITORY_TOKEN = Symbol('TaxRateJournalRepositoryPort');
@@ -21,3 +22,8 @@ export const TAX_RATE_JOURNAL_SERVICE_TOKEN = Symbol('ITaxRateJournalService');
 // products -> listings module import.
 export const PRICE_CHANGE_OBSERVER_TOKEN = Symbol('PriceChangeObserverPort');
 
+// Bundle definitions (#3607, ADR-083).
+export const BUNDLE_DEFINITION_REPOSITORY_TOKEN = Symbol('BundleDefinitionRepositoryPort');
+export const BUNDLE_DEFINITION_SERVICE_TOKEN = Symbol('IBundleDefinitionService');
+export const BUNDLE_MASTER_SYNC_SERVICE_TOKEN = Symbol('IBundleMasterSyncService');
+export const BUNDLE_PRODUCT_CREATION_SERVICE_TOKEN = Symbol('IBundleProductCreationService');

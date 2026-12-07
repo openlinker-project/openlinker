@@ -236,6 +236,37 @@ describe('OrderHoldService', () => {
       expect(repository.releaseHeld).not.toHaveBeenCalled();
     });
 
+    it('should release as the system with no releasing user when given the cancel note (4b)', async () => {
+      repository.findById.mockResolvedValue(hold({ placedByService: null, placedByUserId: 'user-9' }));
+      repository.releaseHeld.mockResolvedValue(
+        hold({ releasedAt: new Date(), releasedByUserId: null, releaseNote: 'order cancelled' })
+      );
+
+      const result = await service.release({
+        holdId: 'hold-1',
+        note: 'order cancelled',
+        releasedBy: { kind: 'system', cause: 'order-cancelled' },
+      });
+
+      expect(repository.releaseHeld).toHaveBeenCalledWith(
+        expect.objectContaining({ releaseNote: 'order cancelled', releasedByUserId: null })
+      );
+      expect(result.fact.type).toBe('released');
+    });
+
+    it('should refuse a system release without the cancel note (4b)', async () => {
+      repository.findById.mockResolvedValue(hold());
+
+      await expect(
+        service.release({
+          holdId: 'hold-1',
+          note: 'because',
+          releasedBy: { kind: 'system', cause: 'order-cancelled' },
+        })
+      ).rejects.toBeInstanceOf(HoldReleaseNotPermittedError);
+      expect(repository.releaseHeld).not.toHaveBeenCalled();
+    });
+
     it('should allow a user to release a service-placed hold when a note is supplied', async () => {
       repository.findById.mockResolvedValue(hold());
       repository.releaseHeld.mockResolvedValue(
@@ -395,6 +426,89 @@ describe('OrderHoldService', () => {
           placedBy: { kind: 'service', service: 'inventory-automation' },
         })
       ).resolves.toMatchObject({ fact: { type: 'held' } });
+    });
+  });
+
+  describe('automation emission (#4412)', () => {
+    let emission: { emit: jest.Mock };
+    let records: { findById: jest.Mock };
+    let withAutomation: OrderHoldService;
+    const RECORD = {
+      internalOrderId: 'ol_order_1',
+      sourceConnectionId: 'conn-1',
+      orderSnapshot: {},
+      totalAmount: null,
+      currency: null,
+    };
+
+    beforeEach(() => {
+      emission = { emit: jest.fn().mockResolvedValue(undefined) };
+      records = { findById: jest.fn().mockResolvedValue(RECORD) };
+      withAutomation = new OrderHoldService(
+        repository,
+        projection,
+        locks,
+        emission as never,
+        records as never
+      );
+    });
+
+    it('should emit order.hold.placed once, with the hold reason in the facts', async () => {
+      repository.placeIfNoneOpen.mockResolvedValue(hold());
+
+      await withAutomation.place({
+        internalOrderId: 'ol_order_1',
+        reason: 'stock-shortfall',
+        placedBy: { kind: 'user', userId: 'u' },
+      });
+
+      expect(emission.emit).toHaveBeenCalledTimes(1);
+      const call = (emission.emit.mock.calls[0] as [{ trigger: string; facts: { holdReason: string; subjectId: string } }])[0];
+      expect(call.trigger).toBe('order.hold.placed');
+      expect(call.facts.holdReason).toBe('stock-shortfall');
+      expect(call.facts.subjectId).toBe('ol_order_1');
+    });
+
+    it('should emit order.hold.released after a release', async () => {
+      repository.findById.mockResolvedValue(hold());
+      repository.releaseHeld.mockResolvedValue(
+        hold({ releasedAt: new Date('2026-02-01T00:00:00.000Z') })
+      );
+
+      await withAutomation.release({
+        holdId: 'hold-1',
+        releasedBy: { kind: 'service', service: 'inventory-automation' },
+      });
+
+      expect(emission.emit).toHaveBeenCalledTimes(1);
+      expect((emission.emit.mock.calls[0] as [{ trigger: string }])[0].trigger).toBe(
+        'order.hold.released'
+      );
+    });
+
+    it('should not fail the hold when the emission throws', async () => {
+      repository.placeIfNoneOpen.mockResolvedValue(hold());
+      emission.emit.mockRejectedValue(new Error('rules unreadable'));
+
+      await expect(
+        withAutomation.place({
+          internalOrderId: 'ol_order_1',
+          reason: 'operator',
+          placedBy: { kind: 'user', userId: 'u' },
+        })
+      ).resolves.toBeDefined();
+    });
+
+    it('should emit nothing when the placement itself is refused', async () => {
+      repository.placeIfNoneOpen.mockRejectedValue(new Error('already'));
+      await expect(
+        withAutomation.place({
+          internalOrderId: 'ol_order_1',
+          reason: 'operator',
+          placedBy: { kind: 'user', userId: 'u' },
+        })
+      ).rejects.toThrow('already');
+      expect(emission.emit).not.toHaveBeenCalled();
     });
   });
 });

@@ -1,0 +1,544 @@
+{
+  "cancelError": {
+    "carrierRefused": {
+      "message": "Przewoźnik nie pozwala już anulować tej przesyłki, zwykle dlatego, że paczka została potwierdzona. Anuluj paczkę w panelu przewoźnika albo przez obsługę klienta przewoźnika.",
+      "title": "Przewoźnik nie anulował tej przesyłki"
+    },
+    "failed": {
+      "message": "Anulowanie mogło nie dotrzeć do przewoźnika. Sprawdź status przesyłki, zanim spróbujesz ponownie.",
+      "title": "Nie udało się anulować przesyłki"
+    },
+    "noLongerActive": {
+      "message": "Przesyłka jest już zakończona albo anulowana. Zamknij to okno, aby zobaczyć jej aktualny status.",
+      "title": "Tej przesyłki nie można już anulować"
+    },
+    "notSupported": {
+      "message": "OpenLinker nie może anulować przesyłek tego przewoźnika. Anuluj paczkę w panelu przewoźnika.",
+      "title": "Ten przewoźnik nie obsługuje anulowania"
+    }
+  },
+  "cancelShipment": {
+    "alsoOutstanding": "Ta przesyłka była już oznaczona jako nadana, więc kanał sprzedaży otrzymał informację, że paczka jest w drodze. OpenLinker nie może tego cofnąć - po anulowaniu powiadom kanał samodzielnie.",
+    "effect": "Etykieta zostanie unieważniona u przewoźnika {carrier}. Tej operacji nie można cofnąć - aby ponownie wysłać to zamówienie, trzeba wygenerować nową etykietę."
+  },
+  "labelCard": {
+    "actions": {
+      "assignCarrier": "Przypisz przewoźnika",
+      "changePickup": "Zmień punkt odbioru",
+      "changeSize": "Zmień rozmiar",
+      "download": "Pobierz etykietę (PDF)",
+      "downloadShort": "Pobierz etykietę",
+      "downloading": "Pobieranie…",
+      "generate": "Wygeneruj etykietę",
+      "generateNew": "Wygeneruj nową",
+      "handedConfirm": {
+        "buyerMail": "Kupujący może dostać e-mail o wysyłce.",
+        "cancel": "Zostaw bez zmian",
+        "channelTold": "Kanał sprzedaży dostanie informację o wysyłce z numerem {tracking}.",
+        "channelToldNamed": "{channel} dostanie informację o wysyłce z numerem {tracking}.",
+        "confirm": "Oznacz jako nadaną",
+        "confirming": "Oznaczanie…",
+        "onlyIfTaken": "Zrób to tylko, jeśli kurier faktycznie zabrał paczkę.",
+        "title": "Oznaczyć paczkę jako nadaną?"
+      },
+      "markHandedOver": "Oznacz jako nadaną",
+      "more": "Więcej akcji",
+      "print": "Drukuj",
+      "printFailed": "Nie udało się wysłać etykiety do drukarki. Sprawdź drukarkę i spróbuj ponownie.",
+      "regenerate": "Wygeneruj ponownie",
+      "switchOn": "Włącz połączenie",
+      "void": "Anuluj etykietę",
+      "voidConfirm": {
+        "carrierVoids": "{carrier} anuluje tę etykietę. Nie da się jej już użyć.",
+        "carrierVoidsNoName": "Przewoźnik anuluje tę etykietę. Nie da się jej już użyć.",
+        "channelKnows": "{channel} ma już informację o wysyłce. Anulowanie jej nie cofa.",
+        "channelKnowsNoName": "Kanał sprzedaży ma już informację o wysyłce. Anulowanie jej nie cofa.",
+        "confirm": "Anuluj etykietę",
+        "confirming": "Anulowanie…",
+        "keep": "Zostaw etykietę",
+        "refund": "Zwrot opłaty zależy od przewoźnika.",
+        "title": "Anulować etykietę {tracking}?",
+        "titleNoNumber": "Anulować tę etykietę?"
+      },
+      "voidSent": "Anuluj etykietę (kanał sprzedaży już powiadomiony)"
+    },
+    "badge": {
+      "buying": "Generowanie",
+      "cancelled": "Anulowana",
+      "delivered": "Doręczona",
+      "dispatched": "Nadana",
+      "doubt": "Anulowanie niepotwierdzone",
+      "failed": "Błąd etykiety",
+      "generated": "Etykieta gotowa",
+      "inTransit": "W drodze",
+      "none": "Brak przesyłki",
+      "off": "Przewoźnik wyłączony",
+      "outside": "Nadana poza OpenLinker",
+      "pending": "Czeka na etykietę",
+      "shop": "Wysyła sklep",
+      "unknown": "Nieznany stan",
+      "unmapped": "Brak przewoźnika"
+    },
+    "bench": {
+      "adminChooseCarrier": "Wybierz przewoźnika",
+      "adminOpenShipping": "Otwórz ustawienia wysyłki",
+      "changeDimensions": "Zmień wymiary",
+      "changeSize": "Zmień rozmiar",
+      "failedClosed": "Spakowana, ale bez etykiety",
+      "failedCode": "Przewoźnik odrzucił ją z kodem {code}.",
+      "failedFine": "Z paczką wszystko w porządku. Etykietę trzeba wygenerować ponownie, ale nie z tego stanowiska.",
+      "failedHidden": "Przewoźnik podał powód, ale nie jest on pokazywany na stanowisku.",
+      "failedOpen": "Przewoźnik odrzucił etykietę",
+      "failedQuote": "Co podał przewoźnik: „{message}”.",
+      "failedUnknown": "Przewoźnik nie podał powodu.",
+      "fixInOrder": "Popraw w zamówieniu",
+      "metaChosenByRule": "wybrane regułą wysyłki",
+      "metaShop": "{method} · zamówienia z tej metody wysyła {shop}",
+      "metaShopNoName": "{method} · zamówienia z tej metody wysyła sklep",
+      "metaSize": "rozmiar {size}",
+      "metaUnmapped": "{method} · przewoźnik dla tej metody nie jest jeszcze ustawiony",
+      "noCarrierChip": "brak przewoźnika",
+      "none": "Etykieta zostanie wygenerowana później. Pakuj i zamknij karton jak zwykle.",
+      "offFine": "Pakuj i zamknij karton jak zwykle.",
+      "offState": "{carrier} jest teraz wyłączony. Etykieta zostanie wygenerowana później.",
+      "offStateNoName": "Przewoźnik jest teraz wyłączony. Etykieta zostanie wygenerowana później.",
+      "pendingAwaiting": "Etykieta jeszcze nie przyszła. Pakuj dalej, pojawi się tutaj.",
+      "pendingPurchasing": "Etykieta od {carrier} jeszcze nie przyszła…",
+      "pendingPurchasingNoCarrier": "Etykieta jeszcze nie przyszła…",
+      "print": "Drukuj",
+      "printAgain": "Drukuj ponownie",
+      "printed": "wydrukowano",
+      "readyNoTracking": "Etykieta gotowa · przewoźnik jeszcze nie podał numeru przesyłki",
+      "shopState": "Etykietę do tej paczki przygotowuje {shop}. Pakuj i zamknij karton jak zwykle.",
+      "shopStateNoName": "Etykietę do tej paczki przygotowuje sklep. Pakuj i zamknij karton jak zwykle.",
+      "title": "Etykieta",
+      "unknownFine": "Wyślij paczkę.",
+      "unknownState": "Tej etykiety nie można tu wyświetlić",
+      "unmappedFine": "Dla tej metody wysyłki nie ma jeszcze ustawionego przewoźnika. Pakuj i zamknij karton jak zwykle.",
+      "unmappedState": "Etykieta zostanie wygenerowana później.",
+      "voidedConfirmed": "Stara etykieta jest anulowana, a nowej nie wygenerowano",
+      "voidedConfirmedFine": "Nie naklejaj starej etykiety na paczkę. Nowa etykieta pojawi się tutaj, gdy zostanie wygenerowana.",
+      "voidedDoubt": "Stara etykieta może być już anulowana, a nowej nie wygenerowano",
+      "voidedDoubtFine": "Przewoźnik nie potwierdził anulowania starej etykiety. Nie naklejaj jej na paczkę. Nowa etykieta pojawi się tutaj, gdy zostanie wygenerowana."
+    },
+    "callout": {
+      "buying": "Generowanie etykiety w {carrier}. Strona odświeży się sama.",
+      "buyingNoCarrier": "Generowanie etykiety. Strona odświeży się sama.",
+      "cancelled": "Etykietę anulowano. U przewoźnika ta przesyłka już nie istnieje.",
+      "cancelledAt": "Etykietę anulowano {at}. U przewoźnika ta przesyłka już nie istnieje.",
+      "doubt": "Nie używaj starej etykiety. Sprawdź w panelu przewoźnika, czy ją anulował, zanim wygenerujesz nową.",
+      "doubtTitle": "Przewoźnik nie potwierdził anulowania",
+      "failedHidden": "Treść błędu jest w zamówieniu w panelu OpenLinker.",
+      "failedNoText": "Przewoźnik nie podał powodu.",
+      "failedTitle": "Przewoźnik odrzucił etykietę",
+      "none": "Etykiety jeszcze nie ma. Wygeneruj ją tutaj.",
+      "off": "Po zamknięciu kartonu etykieta nie wygeneruje się automatycznie. Włącz połączenie przewoźnika.",
+      "offTitle": "{carrier} jest wyłączony",
+      "offTitleNoName": "Przewoźnik jest wyłączony",
+      "outside": "Przesyłkę nadano poza OpenLinker. Numer przyszedł z kanału sprzedaży, etykiety tu nie ma.",
+      "pending": "Etykieta jeszcze nie przyszła. Strona odświeży się sama.",
+      "shop": "Tę metodę wysyłki obsługuje {shop}. OpenLinker nie generuje dla niej etykiety.",
+      "shopNoName": "Tę metodę wysyłki obsługuje sklep. OpenLinker nie generuje dla niej etykiety.",
+      "unknown": "Nie można tu wyświetlić stanu tej przesyłki.",
+      "unmapped": "Metoda „{method}” nie jest przypisana do żadnego przewoźnika.",
+      "unmappedChannel": "Metoda „{method}” z {channel} nie jest przypisana do żadnego przewoźnika.",
+      "unmappedNoMethod": "Ta metoda wysyłki nie jest przypisana do żadnego przewoźnika.",
+      "unmappedTitle": "Ta metoda wysyłki nie ma przewoźnika"
+    },
+    "details": {
+      "from": "z integracji",
+      "summary": "Szczegóły od {provider}"
+    },
+    "facts": {
+      "address": "Adres dostawy",
+      "addressUnknown": "niedostępny na tym ekranie",
+      "carrier": "Przewoźnik",
+      "chosenBy": "Wybrano przez",
+      "chosenByBuyer": "wybrany przez kupującego",
+      "chosenByDefault": "domyślną trasę ({method})",
+      "chosenByDefaultBare": "domyślną trasę",
+      "chosenByRule": "regułę wysyłki ({method})",
+      "chosenByRuleBare": "regułę wysyłki",
+      "chosenByRuleChannel": "regułę wysyłki ({channel}, {method})",
+      "delivered": "Doręczona",
+      "handedOver": "Nadana",
+      "notAssigned": "nie przypisano",
+      "parcel": "Paczka",
+      "pickupPoint": "Punkt odbioru",
+      "size": "Rozmiar",
+      "track": "Śledź",
+      "tracking": "Numer przesyłki",
+      "trackingAfterLabel": "pojawi się z etykietą",
+      "trackingNotYet": "przewoźnik jeszcze go nie podał",
+      "trackingShop": "poda go sklep"
+    },
+    "preview": {
+      "alt": "Etykieta {carrier} {tracking}",
+      "loading": "Oczekiwanie na etykietę",
+      "pdfSheet": "Etykieta PDF od przewoźnika"
+    },
+    "rail": {
+      "cancelled": "Anulowana",
+      "created": "Utworzona",
+      "delivered": "Doręczona",
+      "doubt": "Anulowanie niepotwierdzone",
+      "failed": "Błąd etykiety",
+      "handedOver": "Nadana",
+      "inTransit": "W drodze",
+      "label": "Etapy",
+      "labelled": "Z etykietą"
+    },
+    "refusal": {
+      "carrierSaid": "Co podał przewoźnik",
+      "pickupPointMissing": "Punkt odbioru {id} nie istnieje u przewoźnika.",
+      "pickupPointMissingFix": "Zmień punkt odbioru w zamówieniu i wygeneruj etykietę ponownie.",
+      "pickupPointMissingNoId": "Punkt odbioru nie istnieje u przewoźnika."
+    },
+    "title": "Etykieta"
+  },
+  "labelDownloadError": {
+    "credentialsRejected": {
+      "description": "To problem z połączeniem, którego ponowienie nie rozwiąże. Poproś administratora o ponowne połączenie tego przewoźnika.",
+      "title": "Zapisane dane dostępowe przewoźnika zostały odrzucone"
+    },
+    "network": {
+      "description": "Sprawdź połączenie i spróbuj ponownie.",
+      "title": "Nie udało się połączyć z OpenLinker"
+    },
+    "noLabelYet": {
+      "description": "Dla tej przesyłki nie wygenerowano jeszcze etykiety. Najpierw ją wygeneruj.",
+      "title": "Brak etykiety do pobrania"
+    },
+    "notFound": {
+      "description": "Mogła zostać usunięta albo link jest nieaktualny. Odśwież zamówienie, aby zobaczyć jego bieżącą przesyłkę.",
+      "title": "Żadna przesyłka nie ma tego ID"
+    },
+    "notReady": {
+      "description": "Etykieta została wygenerowana - przewoźnik potrzebuje chwili na przygotowanie pliku. Pobierz ją ponownie za minutę.",
+      "title": "Przewoźnik jeszcze przygotowuje etykietę"
+    },
+    "notSupported": {
+      "description": "Etykieta jest dostępna bezpośrednio u przewoźnika - ponawianie tutaj nigdy nie da pliku.",
+      "title": "Ten przewoźnik nie udostępnia etykiety do pobrania"
+    },
+    "providerRejected": {
+      "messageWithRef": "{message} (nr ref.: {code})",
+      "title": "Przewoźnik odrzucił żądanie"
+    },
+    "unknown": {
+      "description": "Spróbuj ponownie za chwilę. Jeśli problem się powtarza, skontaktuj się z pomocą techniczną, podając ID zamówienia.",
+      "title": "Coś poszło nie tak"
+    }
+  },
+  "processor": {
+    "kinds": {
+      "carrier": "Przewoźnik",
+      "omp": "Realizuje marketplace",
+      "pending": "Oczekuje"
+    }
+  },
+  "shipmentRetryability": {
+    "labels": {
+      "auth": "Problem z uwierzytelnieniem połączenia",
+      "permanent": "Wymaga poprawki przed ponowieniem",
+      "transient": "Przejściowy - można bezpiecznie ponowić",
+      "unknown": "Przyczyna niesklasyfikowana"
+    }
+  },
+  "shipmentRowDetail": {
+    "actions": {
+      "cancel": "Anuluj",
+      "downloadLabel": "Pobierz etykietę",
+      "downloading": "Pobieranie…",
+      "generateLabel": "Wygeneruj etykietę",
+      "markDispatched": "Oznacz jako nadane",
+      "regenerateLabel": "Wygeneruj ponownie",
+      "reviewConnection": "Sprawdź ustawienia połączenia",
+      "trackParcel": "Śledź paczkę"
+    },
+    "cancelDialog": {
+      "cancelLabel": "Zostaw",
+      "cancelling": "Anulowanie…",
+      "confirm": "Anuluj przesyłkę",
+      "title": "Anulować tę przesyłkę?"
+    },
+    "carrierFallback": "przewoźnika",
+    "copiedOrderId": "Skopiowano wewnętrzne ID zamówienia {id}",
+    "copyOrderId": "Kopiuj wewnętrzne ID zamówienia {id}",
+    "fields": {
+      "carrierRejection": "Odrzucenie przez przewoźnika",
+      "failed": "Niepowodzenie",
+      "method": "Metoda",
+      "order": "Zamówienie",
+      "paczkomat": "Paczkomat",
+      "provider": "Dostawca",
+      "rejectionCode": "Kod odrzucenia",
+      "requestedAs": "Zamówiono jako",
+      "shipmentFailed": "Przesyłka nieudana",
+      "tracking": "Numer przesyłki"
+    },
+    "noActionsReadOnly": "Brak uprawnień do działań na tej przesyłce.",
+    "noActionsYet": "Dla tej przesyłki nie ma jeszcze dostępnych działań - sprawdź ponownie, gdy synchronizacja statusu przewoźnika nadrobi zaległości.",
+    "notifyDialog": {
+      "cancelLabel": "Anuluj",
+      "confirm": "Oznacz jako nadane",
+      "description": "Informuje marketplace, że paczka została wysłana, i aktualizuje stan realizacji. Użyj po oddaniu paczki przewoźnikowi albo gdy automatyczna aktualizacja utknęła.",
+      "notifying": "Powiadamianie…",
+      "title": "Ręcznie oznaczyć jako nadane?"
+    },
+    "ompNoTracking": "Realizuje kanał docelowy - brak jeszcze numeru przesyłki.",
+    "postWaybill": {
+      "readOnly": "Ta paczka ma już aktywny list przewozowy, więc nie można jej tu ponownie nadać.",
+      "readOnlyWithWaybill": "Ta paczka ma już aktywny list przewozowy ({waybill}), więc nie można jej tu ponownie nadać.",
+      "writable": "Ta paczka ma już aktywny list przewozowy, więc nie można jej tu ponownie nadać - ponowne wygenerowanie oznaczałoby zakup drugiej etykiety. Najpierw unieważnij istniejący list przewozowy u przewoźnika {carrier}, a potem wygeneruj nowy.",
+      "writableWithWaybill": "Ta paczka ma już aktywny list przewozowy ({waybill}), więc nie można jej tu ponownie nadać - ponowne wygenerowanie oznaczałoby zakup drugiej etykiety. Najpierw unieważnij istniejący list przewozowy u przewoźnika {carrier}, a potem wygeneruj nowy."
+    },
+    "undeliveredFallback": "Przewoźnik zgłosił tę paczkę jako niedoręczoną lub zwróconą - sprawdź śledzenie przesyłki."
+  },
+  "shipmentSeverityLabel": {
+    "labels": {
+      "Finish": "Dokończ",
+      "Fix": "Popraw",
+      "Send": "Nadaj",
+      "View": "Zobacz"
+    },
+    "srPrefix": "Sugerowane działanie:"
+  },
+  "shipmentStatusBadge": {
+    "statuses": {
+      "cancelled": "anulowana",
+      "delivered": "dostarczona",
+      "dispatched": "nadana",
+      "draft": "szkic",
+      "failed": "nieudana",
+      "generated": "wygenerowana",
+      "in-transit": "w drodze"
+    }
+  },
+  "shipmentTriageStrip": {
+    "coarseCode": "(kod przewoźnika <code>{code}</code> - {retryability})",
+    "exactCode": "- <code>{code}</code>",
+    "exactCodeWithClass": "- <code>{code}</code> ({retryability})",
+    "headingCode": {
+      "few": "{n} nieudane przesyłki w {connection} zgłaszają ten sam kod odrzucenia",
+      "many": "{n} nieudanych przesyłek w {connection} zgłasza ten sam kod odrzucenia",
+      "one": "{n} nieudana przesyłka w {connection} zgłasza ten sam kod odrzucenia",
+      "other": "{n} nieudanej przesyłki w {connection} zgłasza ten sam kod odrzucenia"
+    },
+    "headingMessage": {
+      "few": "{n} nieudane przesyłki w {connection} zgłaszają ten sam komunikat przewoźnika",
+      "many": "{n} nieudanych przesyłek w {connection} zgłasza ten sam komunikat przewoźnika",
+      "one": "{n} nieudana przesyłka w {connection} zgłasza ten sam komunikat przewoźnika",
+      "other": "{n} nieudanej przesyłki w {connection} zgłasza ten sam komunikat przewoźnika"
+    },
+    "pageScope": ". Liczone tylko wśród przesyłek wczytanych na tej stronie. Jeśli przyczyną jest ustawienie połączenia, jedna poprawka oszczędza generowania każdej etykiety od nowa.",
+    "reviewConnection": "Sprawdź ustawienia połączenia",
+    "sampleMessage": "- <message>{message}</message>",
+    "showAllFailed": "Pokaż wszystkie nieudane w tym połączeniu",
+    "thisConnection": "tym połączeniu"
+  },
+  "shipmentsPage": {
+    "attention": {
+      "fix": {
+        "groupCount": {
+          "few": "{n} na {connection}",
+          "many": "{n} na {connection}",
+          "one": "{n} na {connection}",
+          "other": "{n} na {connection}"
+        },
+        "itemDesc": "Przewoźnik odrzucił etykietę. Wiersz podaje powód.",
+        "itemTitle": "Nieudane przesyłki",
+        "label": "Nieudane - do poprawy",
+        "sameProblem": "Ten sam problem na jednym połączeniu",
+        "settings": "Ustawienia",
+        "short": "do poprawy",
+        "show": "Pokaż",
+        "unknownConnection": "tym połączeniu"
+      },
+      "label": "Do przejrzenia",
+      "relay": {
+        "itemDesc": "Numer przesyłki nie dotarł do kanału sprzedaży. Kupujący nie dostał powiadomienia.",
+        "itemTitle": "Numer przesyłki nie dotarł do kanału",
+        "label": "Numer przesyłki nie przekazany",
+        "short": "bez przekazanego numeru"
+      },
+      "send": {
+        "draftDesc": "Brak etykiety. Wygeneruj ją, aby wysłać.",
+        "draftTitle": "Szkice",
+        "label": "Czeka na Ciebie",
+        "readyDesc": "Etykieta wydrukowana, paczka nie oznaczona jako nadana.",
+        "readyTitle": "Etykieta gotowa",
+        "short": "do nadania"
+      }
+    },
+    "columns": {
+      "action": "Działanie",
+      "connection": "Połączenie",
+      "created": "Utworzono",
+      "customer": "Klient",
+      "method": "Metoda",
+      "order": "Zamówienie",
+      "processor": "Realizacja",
+      "status": "Status"
+    },
+    "description": "Przesyłki ze wszystkich zamówień. Filtruj je według statusu, metody, połączenia lub daty.",
+    "empty": {
+      "clearFilters": "Wyczyść filtry",
+      "filtered": "Żadna przesyłka nie pasuje do bieżących filtrów.",
+      "none": "Nie utworzono jeszcze żadnych przesyłek.",
+      "title": "Nie znaleziono przesyłek"
+    },
+    "error": {
+      "title": "Nie udało się wczytać przesyłek"
+    },
+    "eyebrow": "Operacje",
+    "filters": {
+      "allConnections": "Wszystkie połączenia",
+      "allMethods": "Wszystkie metody",
+      "allProcessors": "Każda realizacja",
+      "anyTracking": "Dowolny numer przesyłki",
+      "createdFrom": "Utworzono od",
+      "createdTo": "Utworzono do",
+      "relayStuck": "Numer przesyłki nie dotarł do kanału",
+      "withTracking": "Z numerem przesyłki",
+      "withoutTracking": "Bez numeru przesyłki"
+    },
+    "listFilters": {
+      "allFiltersTitle": "Wszystkie filtry",
+      "clearAll": "Wyczyść wszystko",
+      "closeFilters": "Zamknij filtry",
+      "connection": "Połączenie",
+      "filterGroupAria": "Filtry",
+      "filters": "Filtry",
+      "filtersTitle": "Wszystkie filtry (F)",
+      "from": "Od",
+      "groups": {
+        "created": "Utworzono",
+        "tracking": "Numer przesyłki"
+      },
+      "method": "Metoda",
+      "methodLocked": "Realizacja już wyznacza metodę. Wyczyść Realizację, aby wybrać metodę.",
+      "panelHint": "Numer przesyłki i data utworzenia. Status, realizacja, metoda i połączenie są nad listą.",
+      "pills": {
+        "connection": "Połączenie",
+        "created": "Utworzono",
+        "createdFrom": "od {date}",
+        "createdTo": "do {date}",
+        "method": "Metoda",
+        "processor": "Realizacja",
+        "relay": "Przekazanie numeru",
+        "relayValue": "Nie dotarł do kanału",
+        "tracking": "Numer przesyłki"
+      },
+      "processor": "Realizacja",
+      "results": {
+        "few": "{total} wyniki",
+        "many": "{total} wyników",
+        "one": "{total} wynik",
+        "other": "{total} wyniku"
+      },
+      "sectionAny": "Dowolne",
+      "showShipments": {
+        "few": "Pokaż {n} przesyłki",
+        "many": "Pokaż {n} przesyłek",
+        "one": "Pokaż {n} przesyłkę",
+        "other": "Pokaż {n} przesyłki"
+      },
+      "showShipmentsUnknown": "Pokaż przesyłki",
+      "sortMenu": {
+        "createdAt": "Najnowsze",
+        "createdAtAsc": "Najstarsze",
+        "shippingMethod": "Metoda",
+        "status": "Status"
+      },
+      "sortMenuAria": "Sortuj przesyłki",
+      "to": "Do"
+    },
+    "loading": "Wczytywanie przesyłek…",
+    "pagination": {
+      "next": "Dalej",
+      "previous": "Wstecz",
+      "showing": "Wyświetlono {from}-{to} z {total}"
+    },
+    "peek": {
+      "created": "Utworzono",
+      "description": "Szczegóły przesyłki. Strzałki albo j i k przechodzą między przesyłkami.",
+      "details": "Szczegóły",
+      "detailsAria": "Otwórz szczegóły przesyłki {id}",
+      "kicker": "Przesyłka",
+      "openOrder": "Otwórz zamówienie",
+      "processor": "Realizacja",
+      "shipmentId": "ID przesyłki",
+      "stateAria": "Stan przesyłki",
+      "status": "Status",
+      "tracking": "Numer przesyłki"
+    },
+    "statusTabs": {
+      "all": "Wszystkie przesyłki",
+      "aria": "Przesyłki według statusu",
+      "labels": {
+        "cancelled": "Anulowane",
+        "delivered": "Dostarczone",
+        "dispatched": "Nadane",
+        "draft": "Szkic",
+        "failed": "Nieudane",
+        "generated": "Wygenerowane",
+        "in-transit": "W drodze"
+      }
+    },
+    "tableCaption": "Przesyłki",
+    "title": "Przesyłki",
+    "triageOverflow": {
+      "few": "+{n} kolejne grupy ze wspólnym komunikatem przewoźnika.",
+      "many": "+{n} kolejnych grup ze wspólnym komunikatem przewoźnika.",
+      "one": "+{n} kolejna grupa ze wspólnym komunikatem przewoźnika.",
+      "other": "+{n} kolejnej grupy ze wspólnym komunikatem przewoźnika."
+    },
+    "views": {
+      "fields": {
+        "method": "Metoda",
+        "processor": "Realizacja"
+      },
+      "lockedDescription": "Stan, błąd, czas",
+      "sorts": {
+        "createdAsc": "Utworzono, najstarsze",
+        "createdDesc": "Utworzono, najnowsze",
+        "methodAsc": "Metoda",
+        "statusAsc": "Status"
+      }
+    }
+  },
+  "shipmentsTypes": {
+    "deliveryIntents": {
+      "address": "Dostawa pod adres",
+      "pickup_point": "Punkt odbioru"
+    },
+    "shippingMethods": {
+      "kurier": "Kurier",
+      "omp": "Realizuje marketplace",
+      "paczkomat": "Paczkomat",
+      "pickup": "Punkt odbioru"
+    },
+    "waybillRelayReasons": {
+      "adapter-unresolved": "połączenie było nieosiągalne",
+      "rejected": "kanał odrzucił aktualizację",
+      "threw": "nie udało się ustalić uczestników zamówienia"
+    }
+  },
+  "waybillRelayStuckBadge": {
+    "badge": "Nr przesyłki nie przekazany",
+    "srDescription": "- {description}",
+    "withCause": {
+      "few": "Numer przesyłki nie dotarł do kanału sprzedaży po {n} próbach - ostatni błąd: {cause}. Kupujący nie został powiadomiony.",
+      "many": "Numer przesyłki nie dotarł do kanału sprzedaży po {n} próbach - ostatni błąd: {cause}. Kupujący nie został powiadomiony.",
+      "one": "Numer przesyłki nie dotarł do kanału sprzedaży po {n} próbie - ostatni błąd: {cause}. Kupujący nie został powiadomiony.",
+      "other": "Numer przesyłki nie dotarł do kanału sprzedaży po {n} próby - ostatni błąd: {cause}. Kupujący nie został powiadomiony."
+    },
+    "withoutCause": {
+      "few": "Numer przesyłki nie dotarł do kanału sprzedaży po {n} próbach. Kupujący nie został powiadomiony.",
+      "many": "Numer przesyłki nie dotarł do kanału sprzedaży po {n} próbach. Kupujący nie został powiadomiony.",
+      "one": "Numer przesyłki nie dotarł do kanału sprzedaży po {n} próbie. Kupujący nie został powiadomiony.",
+      "other": "Numer przesyłki nie dotarł do kanału sprzedaży po {n} próby. Kupujący nie został powiadomiony."
+    }
+  }
+}

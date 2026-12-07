@@ -6,6 +6,7 @@
 import { OrderLifecycleRelayService } from '../order-lifecycle-relay.service';
 import { CapabilityNotSupportedException, type IIntegrationsService } from '@openlinker/core/integrations';
 import type { IIdentifierMappingService } from '@openlinker/core/identifier-mapping';
+import type { IOrderShippingNoticeService } from '../../interfaces/order-shipping-notice.service.interface';
 import type { OrderLifecycleRelayInput } from '../../interfaces/order-lifecycle-relay.service.interface';
 
 const origin = 'allegro-conn';
@@ -21,6 +22,7 @@ describe('OrderLifecycleRelayService', () => {
   let service: OrderLifecycleRelayService;
   let integrations: jest.Mocked<IIntegrationsService>;
   let identifierMapping: jest.Mocked<IIdentifierMappingService>;
+  let notice: jest.Mocked<IOrderShippingNoticeService>;
 
   beforeEach(() => {
     integrations = {
@@ -31,7 +33,12 @@ describe('OrderLifecycleRelayService', () => {
     identifierMapping = {
       getExternalIds: jest.fn(),
     } as unknown as jest.Mocked<IIdentifierMappingService>;
-    service = new OrderLifecycleRelayService(integrations, identifierMapping);
+    notice = {
+      markPending: jest.fn().mockResolvedValue(undefined),
+      recordResults: jest.fn().mockResolvedValue(undefined),
+      markRetrying: jest.fn(),
+    } as unknown as jest.Mocked<IOrderShippingNoticeService>;
+    service = new OrderLifecycleRelayService(integrations, identifierMapping, notice);
   });
 
   it('writes the event to each non-origin participant and collects outcomes', async () => {
@@ -144,9 +151,24 @@ describe('OrderLifecycleRelayService', () => {
     });
 
     expect(result.targets).toEqual([
-      { connectionId: 'ps-a', outcome: 'rejected', detail: 'boom' },
+      { connectionId: 'ps-a', outcome: 'rejected', detail: 'boom', adapterThrew: true },
       { connectionId: 'ps-b', outcome: 'applied', detail: undefined },
     ]);
+  });
+
+  it('should report adapterThrew when an adapter returns a transient rejection (C-28)', async () => {
+    identifierMapping.getExternalIds.mockResolvedValue([mapping('ps-conn', 'ps-7')]);
+    integrations.getCapabilityAdapter.mockResolvedValue({
+      write: jest.fn().mockResolvedValue({ outcome: 'rejected', detail: 'timeout', transient: true }),
+    });
+
+    const result = await service.relay({
+      internalOrderId: 'ol_order_1',
+      originConnectionId: origin,
+      event: { type: 'cancelled' },
+    });
+
+    expect(result.targets[0]).toMatchObject({ outcome: 'rejected', adapterThrew: true });
   });
 
   it('surfaces a rejected outcome returned by the adapter (e.g. already shipped)', async () => {
@@ -405,5 +427,119 @@ describe('OrderLifecycleRelayService', () => {
 
       expect(result.targets.map((t) => t.connectionId)).toEqual(['ps-conn']);
     });
+  });
+
+  describe('operator sentinel origin and onlyConnectionIds (#3540)', () => {
+    it('includes the SOURCE when the origin is the operator sentinel, which names no participant', async () => {
+      identifierMapping.getExternalIds.mockResolvedValue([
+        mapping(origin, 'allegro-1'),
+        mapping('ps-conn', 'ps-7'),
+      ]);
+      const adapter = { write: jest.fn().mockResolvedValue({ outcome: 'applied' }) };
+      integrations.getCapabilityAdapter.mockResolvedValue(adapter);
+
+      const result = await service.relay({
+        internalOrderId: 'ol_order_1',
+        originConnectionId: 'openlinker:operator',
+        event: { type: 'cancelled', reason: 'fraud' },
+      });
+
+      expect(result.targets.map((t) => t.connectionId)).toEqual([origin, 'ps-conn']);
+    });
+
+    it('narrows the fan-out to the named connections only', async () => {
+      identifierMapping.getExternalIds.mockResolvedValue([
+        mapping(origin, 'allegro-1'),
+        mapping('ps-conn', 'ps-7'),
+      ]);
+      const adapter = { write: jest.fn().mockResolvedValue({ outcome: 'applied' }) };
+      integrations.getCapabilityAdapter.mockResolvedValue(adapter);
+
+      const result = await service.relay({
+        internalOrderId: 'ol_order_1',
+        originConnectionId: 'openlinker:operator',
+        onlyConnectionIds: [origin],
+        event: { type: 'cancelled' },
+      });
+
+      expect(result.targets.map((t) => t.connectionId)).toEqual([origin]);
+      expect(adapter.write).toHaveBeenCalledTimes(1);
+    });
+
+    it('still honours the exclusions when a connection is both named and excluded', async () => {
+      identifierMapping.getExternalIds.mockResolvedValue([mapping(origin, 'allegro-1')]);
+
+      const result = await service.relay({
+        internalOrderId: 'ol_order_1',
+        originConnectionId: origin,
+        onlyConnectionIds: [origin],
+        event: { type: 'cancelled' },
+      });
+
+      expect(result.targets).toEqual([]);
+    });
+
+    it('echoes the adapter scope so a stock-only cancel is not read as a channel cancel', async () => {
+      identifierMapping.getExternalIds.mockResolvedValue([mapping('erli-conn', 'e-1')]);
+      const adapter = {
+        write: jest.fn().mockResolvedValue({ outcome: 'applied', scope: 'stock-only' }),
+      };
+      integrations.getCapabilityAdapter.mockResolvedValue(adapter);
+
+      const result = await service.relay({
+        internalOrderId: 'ol_order_1',
+        originConnectionId: 'openlinker:operator',
+        event: { type: 'cancelled' },
+      });
+
+      expect(result.targets[0].scope).toBe('stock-only');
+    });
+  });
+
+  describe('shipping notice recording (#4384)', () => {
+    beforeEach(() => {
+      identifierMapping.getExternalIds.mockResolvedValue([mapping('ps-conn', 'ps-7')]);
+      integrations.getCapabilityAdapter.mockResolvedValue({
+        write: jest.fn().mockResolvedValue({ outcome: 'applied' }),
+      });
+    });
+
+    it('should mark pending then record results for a dispatched event with the flag', async () => {
+      await service.relay({
+        internalOrderId: 'ol_order_1',
+        originConnectionId: origin,
+        recordShippingNotice: true,
+        event: { type: 'dispatched' },
+      });
+
+      expect(notice.markPending).toHaveBeenCalledWith('ol_order_1', ['ps-conn']);
+      expect(notice.recordResults).toHaveBeenCalledWith('ol_order_1', [
+        expect.objectContaining({ connectionId: 'ps-conn', outcome: 'applied' }),
+      ]);
+    });
+
+    it('should record nothing without the flag', async () => {
+      await service.relay({
+        internalOrderId: 'ol_order_1',
+        originConnectionId: origin,
+        event: { type: 'dispatched' },
+      });
+      expect(notice.markPending).not.toHaveBeenCalled();
+      expect(notice.recordResults).not.toHaveBeenCalled();
+    });
+
+    it.each([{ type: 'cancelled' as const }, { type: 'delivered' as const }, { type: 'in-progress' as const }])(
+      'should record nothing for a $type event even with the flag',
+      async (event) => {
+        await service.relay({
+          internalOrderId: 'ol_order_1',
+          originConnectionId: origin,
+          recordShippingNotice: true,
+          event,
+        });
+        expect(notice.markPending).not.toHaveBeenCalled();
+        expect(notice.recordResults).not.toHaveBeenCalled();
+      }
+    );
   });
 });

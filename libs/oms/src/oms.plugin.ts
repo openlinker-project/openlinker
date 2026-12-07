@@ -25,6 +25,7 @@ import { dispatchCapability } from '@openlinker/plugin-sdk';
 
 import { OlFulfillmentExecutorAdapter } from './execution/ol-fulfillment-executor.adapter';
 import { OMS_ADAPTER_KEY, OMS_BRAND, OMS_PLATFORM_TYPE } from './oms.constants';
+import { OmsConnectionConfigShapeValidatorAdapter } from './packing/oms-connection-config-shape-validator.adapter';
 
 /**
  * The OL-OMS adapter manifest.
@@ -128,16 +129,21 @@ export interface OmsPluginDeps {
  * contributes no providers. #2408 is where that cost gets weighed against a real
  * need.
  *
- * There is deliberately **no `register(host)`**: this plugin has no connection
- * tester, no scheduler task, no webhook translator and no shape validator to
- * register. `createNestAdapterModule` calls `plugin.register?.(host)`
- * optional-chained, so its absence is fully supported, and a connection test
+ * `register(host)` registers exactly one thing, the connection config shape
+ * validator for `packPolicy` (#4393, ADR-045 amendment). There is still no
+ * connection tester, scheduler task or webhook translator, so a connection test
  * correctly answers "not supported for adapter openlinker.oms.v1" rather than
  * pretending to probe a network boundary that does not exist.
  */
 export function createOmsPlugin(_deps?: OmsPluginDeps): AdapterPlugin {
   return {
     manifest: omsAdapterManifest,
+    register(host: HostServices): void {
+      host.connectionConfigShapeValidatorRegistry.register(
+        OMS_ADAPTER_KEY,
+        new OmsConnectionConfigShapeValidatorAdapter(OMS_BRAND)
+      );
+    },
     // `async` is contractual — `AdapterPlugin.createCapabilityAdapter` returns a
     // Promise — not incidental. It is still not GENUINELY async at #2409, which
     // #2405 expected it to become: the executor is constructed synchronously

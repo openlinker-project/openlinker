@@ -68,6 +68,7 @@ describe('PersistingAutomationRunRecorder', () => {
       findById: jest.fn(),
     countAttention: jest.fn(),
     findSupersededRunIds: jest.fn(),
+    findLatestByRuleIds: jest.fn(),
     dismiss: jest.fn(),
       findRecent: jest.fn(),
     };

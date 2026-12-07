@@ -29,6 +29,12 @@ import {
 import { formatInternalId } from '@openlinker/core/identifier-mapping';
 
 import { Shipment } from '../../../domain/entities/shipment.entity';
+import {
+  toShipmentParcelRecord,
+  type ShipmentParcelRecord,
+} from '../../../domain/types/shipment-parcel-record.types';
+import type { ShipmentCod } from '../../../domain/types/shipment-cod.types';
+import type { ShipmentParcel } from '../../../domain/types/shipment-parcel.types';
 import { ShipmentNotFoundException } from '../../../domain/exceptions/shipment-not-found.exception';
 import type { ShipmentRepositoryPort } from '../../../domain/ports/shipment-repository.port';
 import {
@@ -81,6 +87,18 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
       take: pagination.limit,
     });
     return { items: entities.map((entity) => this.toDomain(entity)), total };
+  }
+
+  async count(filters: ShipmentFilters): Promise<number> {
+    return this.repository.count({ where: this.buildWhere(filters) });
+  }
+
+  async listConnectionIds(): Promise<string[]> {
+    const rows = await this.repository
+      .createQueryBuilder('shipment')
+      .select('DISTINCT shipment.connectionId', 'connectionId')
+      .getRawMany<{ connectionId: string }>();
+    return rows.map((row) => row.connectionId);
   }
 
   async findById(id: string): Promise<Shipment | null> {
@@ -371,6 +389,9 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     entity.providerShipmentId = null;
     entity.paczkomatId = input.paczkomatId ?? null;
     entity.sourceDeliveryMethodId = input.sourceDeliveryMethodId ?? null;
+    Object.assign(entity, this.parcelColumns(input.parcel));
+    entity.serviceCode = null;
+    Object.assign(entity, this.codColumns(input.cod));
     entity.trackingNumber = input.trackingNumber ?? null;
     entity.labelPdfRef = null;
     entity.dispatchedAt = input.dispatchedAt ?? null;
@@ -472,6 +493,10 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
     if (patch.deliveredAt !== undefined) payload.deliveredAt = patch.deliveredAt;
     if (patch.cancelledAt !== undefined) payload.cancelledAt = patch.cancelledAt;
     if (patch.failedAt !== undefined) payload.failedAt = patch.failedAt;
+    if (patch.parcel !== undefined) Object.assign(payload, this.parcelColumns(patch.parcel));
+    if (patch.serviceCode !== undefined) payload.serviceCode = patch.serviceCode;
+    if (patch.cod !== undefined) Object.assign(payload, this.codColumns(patch.cod));
+    if (patch.voidInDoubtAt !== undefined) payload.voidInDoubtAt = patch.voidInDoubtAt;
     if (patch.errorMessage !== undefined) payload.errorMessage = patch.errorMessage;
     if (patch.carrier !== undefined) payload.carrier = patch.carrier;
     if (patch.providerCode !== undefined) payload.providerCode = patch.providerCode;
@@ -506,7 +531,52 @@ export class ShipmentRepository implements ShipmentRepositoryPort {
       entity.fulfillmentWorkId,
       this.toWaybillRelayFailure(entity),
       this.toDeliveredRelayState(entity),
+      entity.voidInDoubtAt,
+      this.toParcelRecord(entity),
+      entity.serviceCode ?? null,
+      this.toCod(entity),
     );
+  }
+
+  private codColumns(
+    cod: ShipmentCod | null | undefined,
+  ): Pick<ShipmentOrmEntity, 'codAmount' | 'codCurrency'> {
+    return { codAmount: cod?.amount ?? null, codCurrency: cod?.currency ?? null };
+  }
+
+  private toCod(entity: ShipmentOrmEntity): ShipmentCod | null {
+    // A numeric column reads back as a string with its scale ("39.00"): the
+    // command's own decimal string, never a float.
+    if (entity.codAmount === null || entity.codAmount === undefined) return null;
+    if (entity.codCurrency === null || entity.codCurrency === undefined) return null;
+    return { amount: entity.codAmount, currency: entity.codCurrency.trim() };
+  }
+
+  private parcelColumns(
+    parcel: ShipmentParcel | null | undefined,
+  ): Pick<
+    ShipmentOrmEntity,
+    'parcelTemplate' | 'parcelLengthMm' | 'parcelWidthMm' | 'parcelHeightMm' | 'parcelWeightGrams'
+  > {
+    const record = toShipmentParcelRecord(parcel);
+    return {
+      parcelTemplate: record?.template ?? null,
+      parcelLengthMm: record?.lengthMm ?? null,
+      parcelWidthMm: record?.widthMm ?? null,
+      parcelHeightMm: record?.heightMm ?? null,
+      parcelWeightGrams: record?.weightGrams ?? null,
+    };
+  }
+
+  private toParcelRecord(entity: ShipmentOrmEntity): ShipmentParcelRecord | null {
+    const record: ShipmentParcelRecord = {
+      template: entity.parcelTemplate ?? null,
+      lengthMm: entity.parcelLengthMm ?? null,
+      widthMm: entity.parcelWidthMm ?? null,
+      heightMm: entity.parcelHeightMm ?? null,
+      weightGrams: entity.parcelWeightGrams ?? null,
+    };
+    return Object.values(record).every((value) => value === null) ? null : record;
   }
 
   private toDeliveredRelayState(entity: ShipmentOrmEntity): DeliveredRelayState {

@@ -8,7 +8,9 @@
  * @module apps/web/src/features/shipments/api
  */
 
+import { getMessages } from '../../../shared/i18n';
 import type { OrderSummary } from '../../../shared/types/order-summary.types';
+import { labelGetters } from '../lib/label-getters';
 
 /**
  * Maximum page size accepted by `GET /shipments` (backend `@Max(100)` on the
@@ -69,10 +71,10 @@ export type DeliveryIntent = (typeof DELIVERY_INTENT_VALUES)[number];
  * string>` (not `Partial<>`) so a new intent fails type-check until labelled —
  * same discipline as `SHIPPING_METHOD_LABEL`.
  */
-export const DELIVERY_INTENT_LABEL: Record<DeliveryIntent, string> = {
-  pickup_point: 'Pickup point',
-  address: 'Doorstep address',
-};
+export const DELIVERY_INTENT_LABEL: Record<DeliveryIntent, string> = labelGetters(
+  DELIVERY_INTENT_VALUES,
+  () => getMessages('shipments').shipmentsTypes.deliveryIntents,
+);
 
 /**
  * Operator-readable label per shipping method. Used by the `/shipments`
@@ -80,12 +82,10 @@ export const DELIVERY_INTENT_LABEL: Record<DeliveryIntent, string> = {
  * enum values. `Record<ShippingMethod, string>` (not `Partial<>`) so a new
  * method addition fails type-check until the label is supplied.
  */
-export const SHIPPING_METHOD_LABEL: Record<ShippingMethod, string> = {
-  paczkomat: 'Paczkomat',
-  kurier: 'Kurier',
-  pickup: 'Pickup point',
-  omp: 'OMP-fulfilled',
-};
+export const SHIPPING_METHOD_LABEL: Record<ShippingMethod, string> = labelGetters(
+  SHIPPING_METHOD_VALUES,
+  () => getMessages('shipments').shipmentsTypes.shippingMethods,
+);
 
 /**
  * Mirrors the API's REDACTED_ERROR_MESSAGE (apps/api/src/shipping/http/dto/shipment-response.dto.ts).
@@ -97,6 +97,15 @@ export const SHIPPING_METHOD_LABEL: Record<ShippingMethod, string> = {
  * literal, so a wording change on the backend surfaces as one edit here.
  */
 export const REDACTED_ERROR_MESSAGE = 'Details hidden for this role.';
+
+/** Mirror of the BE `ShipmentParcelResponseDto` (mm / g, carrier size code). */
+export interface ShipmentParcel {
+  template: string | null;
+  lengthMm: number | null;
+  widthMm: number | null;
+  heightMm: number | null;
+  weightGrams: number | null;
+}
 
 export interface Shipment {
   id: string;
@@ -138,6 +147,23 @@ export interface Shipment {
   deliveredAt: string | null;
   cancelledAt: string | null;
   failedAt: string | null;
+  /**
+   * When a void the carrier did not confirm was recorded (#4334). Optional
+   * until the backend sends it: absent reads as "no in-doubt void".
+   */
+  voidInDoubtAt?: string | null;
+  /**
+   * The carrier service the label was bought with (#4337), e.g. an InPost ShipX
+   * service code. `null`/absent when not stored.
+   */
+  serviceCode?: string | null;
+  /** Cash on delivery the label was bought with (#4337); `null` when none. */
+  cashOnDelivery?: { amount: number; currency: string } | null;
+  /**
+   * The parcel the label was bought with (#4336). `null` for a shipment created
+   * before it was stored; absent on an older API.
+   */
+  parcel?: ShipmentParcel | null;
   errorMessage: string | null;
   createdAt: string;
   updatedAt: string;
@@ -211,11 +237,10 @@ export type WaybillRelayFailureReason = (typeof WAYBILL_RELAY_FAILURE_REASON_VAL
  * `Partial<>`) so a new BE member fails type-check until labelled — the same
  * FE↔BE drift discipline as `SHIPPING_METHOD_LABEL`.
  */
-export const WAYBILL_RELAY_REASON_LABEL: Record<WaybillRelayFailureReason, string> = {
-  rejected: 'the channel refused the update',
-  'adapter-unresolved': 'the connection could not be reached',
-  threw: 'the order participants could not be resolved',
-};
+export const WAYBILL_RELAY_REASON_LABEL: Record<WaybillRelayFailureReason, string> = labelGetters(
+  WAYBILL_RELAY_FAILURE_REASON_VALUES,
+  () => getMessages('shipments').shipmentsTypes.waybillRelayReasons,
+);
 
 /**
  * Known carrier-of-record vocabulary (#769) — mirrors `KnownCarrierValues` in
@@ -383,4 +408,29 @@ export interface PaginatedShipments {
   total: number;
   limit: number;
   offset: number;
+}
+
+/** One shared cause among failed shipments, across every page (#4043). */
+export interface ShipmentFailedCauseGroupSummary {
+  connectionId: string;
+  providerCode: string | null;
+  /** One member's carrier message; `REDACTED_ERROR_MESSAGE` for a viewer. */
+  sampleReason: string;
+  count: number;
+}
+
+/**
+ * `GET /shipments/summary` (#4043): the list's counts for the same filters,
+ * each axis counted with its own filter removed.
+ */
+export interface ShipmentSummary {
+  total: number;
+  byStatus: Record<ShipmentStatus, number>;
+  byProcessor: { omp: number; carrier: number };
+  byMethod: Record<ShippingMethod, number>;
+  /** Connections with no shipments are left out, not reported as 0. */
+  byConnection: Record<string, number>;
+  waybillRelayStuck: number;
+  toSend: number;
+  failedCauseGroups: ShipmentFailedCauseGroupSummary[];
 }

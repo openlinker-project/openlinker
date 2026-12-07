@@ -44,9 +44,12 @@
  *
  * @module apps/api/src/bench/application/__tests__
  */
+import type { IFulfillmentStepTickService } from '@openlinker/core/fulfillment';
+import type { IPackingStepsService } from '@openlinker/core/products';
 import type {
   FulfillmentWorkView,
   IFulfillmentVerificationService,
+  IFulfillmentWorkQueryService,
   IFulfillmentWorklistService,
   ParcelVerificationState,
 } from '@openlinker/core/fulfillment';
@@ -58,6 +61,10 @@ import type { IShipmentQueryService } from '@openlinker/core/shipping';
 import type { IUserManagementService } from '../../../users/user-management.service.interface';
 import type { IFulfillmentParcelClosureNotifier } from '../../../fulfillment/application/interfaces/fulfillment-parcel-closure-notifier.service.interface';
 import { BenchExecutorResolver } from '../services/bench-executor.resolver';
+import type { BenchChannelResolver } from '../services/bench-channel.resolver';
+import { BenchOrderHoldOverlay } from '../services/bench-order-hold.overlay';
+import type { BenchPackingPolicyResolver } from '../services/bench-packing-policy.resolver';
+import type { BenchRouteResolver } from '../services/bench-route.resolver';
 import { BenchParcelService } from '../services/bench-parcel.service';
 
 const EXECUTOR_ID = '11111111-1111-1111-1111-111111111111';
@@ -85,6 +92,8 @@ const lockedWork = (): FulfillmentWorkView =>
     packedByUserId: null,
     invoicePrintedAt: null,
     labelPrintedAt: null,
+    buyerNoteAcknowledgedAt: null,
+    buyerNoteAcknowledgedByUserId: null,
     completedAt: null,
     completedByUserId: null,
     channelNotifiedAt: null,
@@ -131,7 +140,8 @@ function harness() {
     } as never,
     {
       resolveAdapterMetadata: jest.fn().mockResolvedValue({ adapterKey: 'openlinker.oms.v1' }),
-    } as never
+    } as never,
+    { getStatus: jest.fn().mockResolvedValue({ rows: [{ question: 'sourcing', state: 'resolved' }] }) } as never
   );
 
   const worklist = {
@@ -150,10 +160,14 @@ function harness() {
     voidLastVerification: jest.fn(),
     complete: jest.fn(),
     undoCompletion: jest.fn(),
+    acknowledgeBuyerNote: jest.fn(),
+    voidSurplusOnLine: jest.fn(),
   } as unknown as IFulfillmentVerificationService;
 
   const orders = {
     markPacked: jest.fn().mockResolvedValue({} as OrderRecord),
+    markBuyerNoteRead: jest.fn(),
+    setGiftOrder: jest.fn(),
     findByIds: jest.fn().mockResolvedValue([]),
   } as unknown as IOrderRecordService;
 
@@ -172,6 +186,7 @@ function harness() {
 
   const users = {
     recordBenchActivity: jest.fn().mockResolvedValue(undefined),
+    getDisplayNames: jest.fn(),
   } as unknown as IUserManagementService;
 
   const notes = {
@@ -193,7 +208,29 @@ function harness() {
       inventory,
       users,
       notes,
-      parcelClosureNotifier
+      parcelClosureNotifier,
+      {
+        listBuyerNoteAcknowledgements: jest.fn().mockResolvedValue([]),
+      } as unknown as IFulfillmentWorkQueryService,
+      { reconcile: jest.fn().mockResolvedValue({ outcome: 'nothing-to-do', lines: [], cause: null }), accept: jest.fn() } as never,
+      // #3958 - the route is a presentation fact this guard never reads.
+      { resolve: jest.fn().mockResolvedValue(null) } as unknown as BenchRouteResolver,
+      { resolveOne: jest.fn().mockResolvedValue(null) } as unknown as BenchChannelResolver,
+      { resolveForVariants: jest.fn().mockResolvedValue(new Map()) } as unknown as IPackingStepsService,
+      {
+        listForWork: jest.fn().mockResolvedValue([]),
+        clearForWork: jest.fn().mockResolvedValue(0),
+        tick: jest.fn(),
+      } as unknown as IFulfillmentStepTickService,
+      // #4394 - likewise a presentation fact.
+      {
+        resolve: jest
+          .fn()
+          .mockResolvedValue({ doneCheck: 'printed', afterDone: 'stay', shelf: 'hold', labelAtAcceptance: false }),
+      } as unknown as BenchPackingPolicyResolver,
+      new BenchOrderHoldOverlay({
+        getOpenHoldsForOrders: jest.fn().mockResolvedValue([]),
+      } as never)
     ),
     verification,
     // `claimParcel`'s write target lives here rather than on the verification
@@ -222,6 +259,8 @@ const PRIVATE_HELPERS = new Set([
   // Declared `private async`; it stamps the actor's presence and takes no
   // decision, so the lock has nothing to say about it.
   'noteActivity',
+  // #4371: reads the line's steps and ticks to decide a scan's refusal; it writes nothing.
+  'hasOpenSteps',
 ]);
 
 /**
@@ -251,7 +290,16 @@ const GUARDED_MUTATIONS = [
   'claimParcel',
   'completeParcel',
   'undoCompletion',
+  'acknowledgeBuyerNote',
+  'confirmSourceChangeTakenOut',
 ] as const;
+
+/**
+ * Guarded mutations that REFUSE BY THROWING rather than by answering `refused`
+ * (#4371): the tick route maps `BenchStepRefusedError` to 409, so the shape the CASES table
+ * asserts does not apply. Proved by its own test below.
+ */
+const THROWING_GUARDED_MUTATIONS = ['tickPackingStep'] as const;
 
 interface GuardedMutationCase {
   readonly method: (typeof GUARDED_MUTATIONS)[number];
@@ -270,7 +318,7 @@ interface GuardedMutationCase {
    *
    * | method | reason |
    * |---|---|
-   * | `verifyUnit`, `completeParcel`, `undoCompletion` | `not-claimable-by-viewer` |
+   * | `verifyUnit`, `completeParcel`, `undoCompletion`, `confirmSourceChangeTakenOut` | `not-claimable-by-viewer` |
    * | `claimParcel` | `not-claimable` |
    * | `reopenParcel`, `undoLastScan` | `not-packable` |
    *
@@ -337,6 +385,19 @@ const CASES: readonly GuardedMutationCase[] = [
       service.completeParcel({ workId: 'work-1', completedByUserId: 'user-1', expectedVersion: 1 }),
   },
   {
+    method: 'acknowledgeBuyerNote',
+    expectedReason: 'not-claimable-by-viewer',
+    verificationWriteMethod: 'acknowledgeBuyerNote',
+    callAsExcludedViewer: (service) => service.acknowledgeBuyerNote('work-1', 'user-1'),
+  },
+  {
+    method: 'confirmSourceChangeTakenOut',
+    expectedReason: 'not-claimable-by-viewer',
+    verificationWriteMethod: 'voidSurplusOnLine',
+    callAsExcludedViewer: (service) =>
+      service.confirmSourceChangeTakenOut({ workId: 'work-1', workLineId: 'line-1', actorUserId: 'user-1' }),
+  },
+  {
     method: 'undoCompletion',
     expectedReason: 'not-claimable-by-viewer',
     verificationWriteMethod: 'undoCompletion',
@@ -361,6 +422,19 @@ const NULLABLE_VIEWER_CASE: GuardedMutationCase = {
 };
 
 describe('bench assignment-lock guard coverage (#3435 review)', () => {
+  it('tickPackingStep refuses a viewer isClaimableByViewer excludes, and never records the tick', async () => {
+    const { service } = harness();
+
+    await expect(
+      service.tickPackingStep({
+        workId: 'work-1',
+        workLineId: 'line-1',
+        stepIndex: 0,
+        viewerId: 'user-1',
+      })
+    ).rejects.toMatchObject({ reason: 'not-claimable-by-viewer' });
+  });
+
   it('classifies every method BenchParcelService exposes as a private helper, a read, or a guarded mutation', () => {
     const proto = BenchParcelService.prototype as unknown as Record<string, unknown>;
     const discovered = Object.getOwnPropertyNames(proto).filter(
@@ -370,7 +444,12 @@ describe('bench assignment-lock guard coverage (#3435 review)', () => {
     // Without this, an empty walk would pass every assertion below vacuously.
     expect(discovered.length).toBeGreaterThan(0);
 
-    const classified = new Set([...PRIVATE_HELPERS, ...READ_METHODS, ...GUARDED_MUTATIONS]);
+    const classified = new Set([
+      ...PRIVATE_HELPERS,
+      ...READ_METHODS,
+      ...GUARDED_MUTATIONS,
+      ...THROWING_GUARDED_MUTATIONS,
+    ]);
     const unclassified = discovered.filter((name) => !classified.has(name));
 
     expect(unclassified).toEqual([]);

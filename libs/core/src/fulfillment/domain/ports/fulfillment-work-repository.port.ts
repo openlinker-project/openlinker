@@ -470,6 +470,12 @@ export interface ClaimParcelCloseInput {
 export interface LatestActiveParcelVerification {
   readonly id: string;
   readonly workLineId: string;
+  /**
+   * Who recorded it (#3961). A box closed by a lowered quantity rather than a
+   * scan is still owned by its last verifier (D13), and this is where that
+   * name comes from. `null` only for a row no shipped route can write.
+   */
+  readonly verifiedByUserId: string | null;
 }
 
 /** Voiding the single most recent scan (#3405). */
@@ -832,6 +838,18 @@ export interface FulfillmentWorkRepositoryPort {
 
   recordLineProgress(input: RecordFulfillmentLineProgressInput): Promise<boolean>;
 
+  /**
+   * Add ONE line to an existing, still-open work (#3940: a gift added by hand to
+   * a routed order). A narrow conditional INSERT, never a save of the work:
+   * it lands only while the work is non-terminal and its parcel is not closed,
+   * and `(workId, orderLineId)` is the line's identity, so a retry adds nothing.
+   * The parent row is read `FOR SHARE` inside the same statement, so a parcel
+   * close that commits while the insert runs is waited for and `parcelClosedAt`
+   * is re-checked against it: a line never lands on a parcel closed concurrently.
+   * `false` means not applied (work closed, terminal, missing, or line present).
+   */
+  addLine(workId: string, line: CreateFulfillmentWorkLineInput): Promise<boolean>;
+
   /** Raises `FulfillmentHoldLimitExceededError` past `FULFILLMENT_HOLD_ACTIVE_LIMIT`. */
   placeHold(input: PlaceFulfillmentHoldInput): Promise<FulfillmentHold>;
 
@@ -987,6 +1005,18 @@ export interface FulfillmentWorkRepositoryPort {
    */
   markLabelPrinted(workId: string, at: Date): Promise<boolean>;
 
+  /** The packing-slip sibling of `markInvoicePrinted` (#4369). Same fill-in-when-NULL claim. */
+  markSlipPrinted(workId: string, at: Date): Promise<boolean>;
+
+  /**
+   * Record that this parcel's buyer note was acknowledged at the bench (#3538,
+   * D12). Fill-in-when-NULL on `buyerNoteAcknowledgedAt`, with the actor in the
+   * same statement, so the FIRST acknowledgement wins and a replay is a no-op.
+   * `false` means "not applied" (already acknowledged, or no such work), never
+   * an error. Does NOT bump `version`: display-only.
+   */
+  acknowledgeBuyerNote(workId: string, at: Date, byUserId: string): Promise<boolean>;
+
   /**
    * Declare this parcel finished and off the bench — the explicit
    * completion act the pack-bench completion research found missing.
@@ -1034,6 +1064,18 @@ export interface FulfillmentWorkRepositoryPort {
    */
   findLatestActiveVerification(
     workId: string,
+    transaction?: FulfillmentWorkTransaction
+  ): Promise<LatestActiveParcelVerification | null>;
+
+  /**
+   * The most recent ACTIVE verification on ONE line of a work (#3961), or
+   * `null`. The line-scoped sibling of {@link findLatestActiveVerification}:
+   * a box the shop lowered must lose a unit of THAT item, whichever line the
+   * packer happened to scan last.
+   */
+  findLatestActiveVerificationForLine(
+    workId: string,
+    workLineId: string,
     transaction?: FulfillmentWorkTransaction
   ): Promise<LatestActiveParcelVerification | null>;
 

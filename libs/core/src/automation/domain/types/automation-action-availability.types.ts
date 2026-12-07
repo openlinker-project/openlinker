@@ -98,21 +98,16 @@ export const AUTOMATION_ACTION_AVAILABILITY = {
       'from a stored order, and package presets do not exist yet. Buy the label from the order page.',
   },
   'relay-status-to-source': { availability: 'available', reason: null },
-  'send-email': {
-    availability: 'partial',
-    reason:
-      'Automation emails currently require the API process. A rule on a trigger that fires from the ' +
-      'background worker — the dispatch-deadline sweep — will report a failed step instead of sending.',
-  },
+  'send-email': { availability: 'available', reason: null },
   'place-hold': {
     availability: 'unavailable',
     reason:
-      'Order holds are not built yet (#2339), so an automation cannot place one. Hold the order from the order page.',
+      'Holding an order works, but an automation step that places a hold is not built yet. Hold the order by hand from the order page.',
   },
   'release-hold': {
     availability: 'unavailable',
     reason:
-      'Order holds are not built yet (#2339), so an automation cannot lift one. Lift the hold from the order page.',
+      'Releasing a hold works, but an automation step that lifts one is not built yet. Release the hold by hand from the order page.',
   },
 } as const satisfies Record<AutomationActionKind, AutomationActionAvailabilityEntry>;
 

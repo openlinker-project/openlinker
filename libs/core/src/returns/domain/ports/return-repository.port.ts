@@ -75,6 +75,19 @@ export interface ReturnRepositoryPort {
   ): Promise<ReturnRecord | null>;
 
   /**
+   * The source-assigned return numbers of these returns, keyed by return id
+   * (#4416). ONE batched read for a page, headers only. A return with no
+   * external id maps to `null`; an id that names no return is absent.
+   */
+  findExternalReturnIds(ids: readonly string[]): Promise<Map<string, string | null>>;
+
+  /**
+   * Ids of the returns carrying exactly this source number, across every
+   * connection (#4416). Capped; blank input answers `[]`.
+   */
+  findIdsByExternalReturnId(externalReturnId: string, limit: number): Promise<string[]>;
+
+  /**
    * The idempotent update-or-create ingestion writes through (#2328).
    *
    * Header and lines in ONE transaction, one statement per table — a re-sync of
@@ -563,6 +576,12 @@ export interface ReturnRepositoryPort {
    * #2381 render. One indexed lookup rather than a fan-out over its lines.
    */
   findOutstandingRestockEventsForReturn(returnId: string): Promise<ReturnLineEvent[]>;
+
+  /**
+   * Every per-component dispose act of a return (#3933), oldest first per line.
+   * The correction proposal's input for crediting a partially returned bundle.
+   */
+  findComponentActsForReturn(returnId: string): Promise<ReturnLineEvent[]>;
 
   /**
    * Every stock attestation on a return, oldest first (#2381).

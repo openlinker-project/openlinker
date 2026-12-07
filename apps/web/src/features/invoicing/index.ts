@@ -32,12 +32,12 @@ export {
 } from './components/regulatory-status-badge';
 export { regCardToneFor, type RegCardTone } from './lib/derive-invoice-display';
 export { InvoicePdfLink } from './components/invoice-pdf-link';
+export { InvoiceMarketplaceUploadStatus } from './components/invoice-marketplace-upload-status';
 export { InvoiceConnectionLock } from './components/invoice-connection-lock';
 export { InvoiceUnconfirmedNotice } from './components/invoice-unconfirmed-notice';
 export {
   DocumentTypeSelect,
   DOCUMENT_TYPE_LABEL_FALLBACK,
-  DOCUMENT_TYPE_UNKNOWN_LABEL,
 } from './components/document-type-select';
 export { useOrderInvoiceQuery } from './hooks/use-order-invoice-query';
 export { useInvoiceQuery } from './hooks/use-invoice-query';
@@ -176,7 +176,7 @@ export {
   type SalesDocumentBlockCopy,
   type SalesDocumentBlockCopyKind,
   type RateLessLine,
-} from './lib/sales-document-block-copy';
+} from './lib/sales-document-block';
 export { resolveInvoiceLifecycleSteps } from './lib/invoice-lifecycle-steps';
 // #2254: the frontend mirror of core's `splitShippingAcrossRates`, guarded by
 // `scripts/check-shipping-tax-split-mirror.mjs`. Exported so the order-detail

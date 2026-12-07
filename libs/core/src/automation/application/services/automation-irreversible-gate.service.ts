@@ -120,6 +120,11 @@ export class AutomationIrreversibleGateService implements IAutomationIrreversibl
         // claim the rule reached the dispatcher, which it did not.
         steps: [],
         blockedByRuleIds: entry.collidingRuleIds,
+        blockedByRuleNames: Object.fromEntries(
+          input.matchedRules
+            .filter((matched) => entry.collidingRuleIds.includes(matched.id))
+            .map((matched) => [matched.id, matched.name]),
+        ),
         firedAt: input.now,
       });
     } catch (error) {

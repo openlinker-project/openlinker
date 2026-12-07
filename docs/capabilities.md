@@ -129,7 +129,7 @@ section); Erli implements a reconciliation-first subset
 `DeliveryPriceListReader` and `OfferCurrencyDeclarer` (both Allegro and Erli declare `'PLN'`, matching the
 PL-first / PLN-only assumptions already baked into each adapter).
 
-### `ShopProductManagerPort` (listings) - 6
+### `ShopProductManagerPort` (listings) - 7
 
 | Sub-capability | What it does | Method(s) | Guard |
 |---|---|---|---|
@@ -137,20 +137,23 @@ PL-first / PLN-only assumptions already baked into each adapter).
 | `ShopCategoryBrowser` | Browse the shop's existing category tree (drill-down by parent) so an operator can pick a placement — the shop-side sibling of the marketplace `CategoryBrowser`. Every node is selectable (no leaf gate). Advertised-without-dispatch (not in `CoreCapabilityValues`): declared in the manifest for discovery, resolved by narrowing the `ProductPublisher` adapter. | `browseCategories` | `isShopCategoryBrowser` |
 | `ShopAttributeReader` | Read the shop's store-wide global product attributes + their predefined terms so an operator can pick a structured attribute (linked on publish as `pa_*` + term ids), with free-text custom attributes as the fallback. Advertised-without-dispatch (not in `CoreCapabilityValues`): declared in the manifest for discovery, resolved by narrowing the `ProductPublisher` adapter. | `listAttributes`, `listAttributeTerms` | `isShopAttributeReader` |
 | `ShopProductStatusReader` | Read a previously-published product's live shop-side publication status for the steady-state `ShopStatusSyncService` reconcile (#1845) — the shop-side sibling of `OfferStatusReader`. Optional `getShopVariationStatus` reads a grouped/multi-variant publish's CHILD variation status scoped under its parent (a variation lives at a different shop-native resource than a standalone simple product). Advertised-without-dispatch (not in `CoreCapabilityValues`): declared in the manifest for discovery, resolved by narrowing the `ProductPublisher` adapter. | `getShopProductStatus`, `getShopVariationStatus?` | `isShopProductStatusReader` |
-| `ShopProductPriceUpdater` | Change the price of an already-published product without re-sending the rest of it (`publishProduct` is a full upsert that would overwrite stock and title). The price-change apply path prefers it and falls back to a guarded publish. | `updateShopProductPrice` | `isShopProductPriceUpdater` |
+| `ShopProductVisibilityWriter` | Take a published product off sale (WooCommerce draft, Shoper / PrestaShop inactive) and put it back, changing visibility and nothing else (#3962). Used when a product is deleted at the master: most shop connections cannot write stock, and stock 0 still sells where backorders are allowed, so hiding is what reliably stops the sale. Advertised-without-dispatch, narrowed from the `ProductPublisher` adapter. | `setShopProductVisibility` | `isShopProductVisibilityWriter` |
 | `ShopCurrencyDeclarer` | Declare the shop's configured currency, the shop-side sibling of `OfferCurrencyDeclarer` (#3203). Kept optional rather than folded onto the base port, and ASYNC (`Promise<string \| null>`) unlike its marketplace sibling — a shop's real currency typically needs a live read (e.g. a store-settings call), so no in-tree shop adapter implements it yet. | `getDestinationCurrency` | `isShopCurrencyDeclarer` |
+| `ShopProductPriceUpdater` | Change the price of an already-published product WITHOUT re-sending the rest of it (#3505). `publishProduct` is a full upsert, so a price-only change through it would overwrite the shop's stock, title and description; `PriceChangeApplyService` uses this whenever the adapter has it and falls back to the guarded publish otherwise. Guard-only (not advertised, not in `CoreCapabilityValues`). | `updateShopProductPrice` | `isShopProductPriceUpdater` |
 
 **Adapter coverage:** WooCommerce implements `CategoryProvisioner` (write),
 `ShopCategoryBrowser` (read, #1834), `ShopAttributeReader` (read, #1835), and
 `ShopProductStatusReader` (read, #1845, including the grouped-variation-aware
 read) and `ShopProductPriceUpdater` on its `ProductPublisher` adapter. Shoper implements `CategoryProvisioner`
 (write, #3713), `ShopCategoryBrowser`, `ShopAttributeReader` and
-`ShopProductStatusReader` (read, #3806) on its `ProductPublisher` adapter. No shop adapter implements
+`ShopProductStatusReader` (read, #3806) on its `ProductPublisher` adapter.
+WooCommerce, Shoper and PrestaShop (as a publisher) implement
+`ShopProductVisibilityWriter` (#3962). No shop adapter implements
 `ShopCurrencyDeclarer` yet — a WooCommerce destination still falls back to
 `Connection.config.currency` (or an operator-set value) for the price-change
 currency-mismatch guard.
 
-### `OrderProcessorManagerPort` / `OrderSourcePort` (orders) - 11
+### `OrderProcessorManagerPort` / `OrderSourcePort` (orders) - 14
 
 | Sub-capability | What it does | Method(s) | Guard |
 |---|---|---|---|
@@ -164,7 +167,10 @@ currency-mismatch guard.
 | `ReturnDecliner` | Ask the source to decline a customer return's refund. The one return write, kept separate so `ReturnSourceReader` stays read-only. | `declineReturn` | `isReturnDecliner` |
 | `RefundExecutor` | Ask the source to actually move the buyer's money ([ADR-056](./architecture/adrs/056-refund-and-fiscal-authority-never-leave-ol.md)). The seam ships ahead of any implementer. | `executeRefund` | `isRefundExecutor` |
 | `OrderFulfillmentReadback` | Read the source's own view of an order's fulfilment, so "the marketplace was told" can be checked against the marketplace (complements the fire-and-forget `OrderStatusWriteback`). | `readFulfillment` | `isOrderFulfillmentReadback` |
-| `OrderContactRefresher` | Reconcile an order the destination already holds with contact details the source revealed only later. Called best-effort on the create-skip path (the order is already mapped), never after a fresh create; a throw is warn-logged and does not change the sync result. Shoper replaces the placeholder phone it had to create the order with, but only while the shop order still carries it. | `refreshOrderContact` | `isOrderContactRefresher` |
+| `OrderContactRefresher` | Reconcile an order the destination already holds with contact details the source revealed only later. Called best-effort on the create-skip path (the order is already mapped), never after a fresh create; a throw is warn-logged and does not change the sync result. Shoper replaces the placeholder phone it had to create the order with, but only while the shop order still carries it. Shopify fills the e-mail, phone and shipping-address phone the copy holds none of (never overwriting a value already there), and refuses a cancelled or closed copy with a named reason. | `refreshOrderContact` | `isOrderContactRefresher` |
+| `OrderFeedBootstrap` | Report where the source's order feed stands now, so a connection with no order cursor starts from "now" instead of importing history (#4228). Guard-only (advertised-without-dispatch, never a manifest entry). Returns `null` only when the source has no orders (core then treats "only new orders" as every order and reads from the start). Throws on a failed read; core retries the poll and never falls back to history. Every shipped order source implements it: Allegro (`/order/event-stats`), Erli, PrestaShop, WooCommerce, Shopify, Shoper and Subiekt. An adapter without it fails a connection's first poll when a start intent is stored (`OrderSyncStartUnavailableError`); core never falls back to history. | `headCursor` | `isOrderFeedBootstrap` |
+| `OrderFeedDateBootstrap` | Report the feed cursor at the start of a date, so a connection the operator created "from {date}" imports only orders since then (#4228). Guard-only, like `OrderFeedBootstrap`; the manifest instead declares `orderSyncStartModes` so create-time validation needs no adapter instance. Must throw rather than return a cursor that silently means all or now. PrestaShop (refuses on a shop that cannot filter by `date_upd`), WooCommerce, Shopify, Shoper and Subiekt implement it; Allegro and Erli do not (an event journal and an unread inbox have no date position). | `cursorForDate` | `isOrderFeedDateBootstrap` |
+| `OrderWindowReader` | Read one page of a date window (`from`/`to`, `oldest-first` or `newest-first`) with its own opaque cursor and without touching the live feed cursor. Backs "import history newest-first" and the manual date-range import (`marketplace.orders.import`). Guard-only; the manifest declares `orderWindowImport: true`. Must throw rather than return an unfiltered page; items carry the same `eventKey` as the feed. Allegro, PrestaShop, Shopify and Shoper implement it; WooCommerce, Erli and Subiekt do not. | `listOrdersInWindow` | `isOrderWindowReader` |
 
 **Adapter coverage:** Allegro implements `ReturnSourceReader` and
 `ReturnDecliner`; Allegro and Shoper implement `OrderFulfillmentReadback`. No
@@ -230,13 +236,15 @@ the [README Integrations](../README.md#integrations) section.)
 See [ADR-026](./architecture/adrs/026-country-agnostic-invoicing-domain.md) for
 the country-agnostic invoicing design.
 
-### `FiscalizationPort` (fiscalization) - 1
+### `FiscalizationPort` (fiscalization) - 2
 
 | Sub-capability | What it does | Method(s) | Guard |
 |---|---|---|---|
 | `FiscalRegistrationLocator` | Resolve an `in-doubt` outcome by querying the provider for a registration already made under this `(connectionId, idempotencyKey)` pair — never a resubmit. | `locateByQuery` | `isFiscalRegistrationLocator` |
+| `ReceiptLineNameBudget` | Declare how many characters of a receipt line name, rate suffix included, the registering mechanism compares, so core holds no regime number (#3914, ADR-046 shape). | `getReceiptLineNameMaxLength` | `isReceiptLineNameBudget` |
 
-**Adapter coverage:** eparagony.pl implements `FiscalRegistrationLocator`. No
+**Adapter coverage:** eparagony.pl implements `FiscalRegistrationLocator` and
+`ReceiptLineNameBudget` (40 characters). No
 device/peripheral sub-capability exists: `print`/`fiscalize` are booleans inside
 the vendor's document payload, not separate operations, and no known adapter
 exposes fiscal-printer control as a distinct call — see
@@ -253,8 +261,8 @@ fiscalization capability design.
 | Sub-capability | What it does | Method(s) | Guard |
 |---|---|---|---|
 | `BulkProductReader` | The bulk-read rung ([ADR-048](./architecture/adrs/048-incremental-catalog-replication.md)): prefetch many products in a few requests. A void warm-up, not a second sync path. Guard-only. | `prefetchProducts` | `isBulkProductReader` |
-| `ProductTaxRateReader` | The master states the tax rate a product carries ([ADR-063](./architecture/adrs/063-per-line-tax-rate-resolution-and-provenance.md)); absence keeps the catalogue row "never checked" rather than "no rate". Guard-only. | `readProductTaxRate` · `readsTaxRatePerVariant?` | `isProductTaxRateReader` |
 | `ModifiedProductLister` | The **modified-since rung** of the master capability ladder — enumerate only the external ids whose product record changed after a caller-supplied watermark, instead of the whole catalog. | `listExternalIdsModifiedSince` | `isModifiedProductLister` |
+| `ProductTaxRateReader` | State the tax rate a product (or variant) carries in the master (ADR-063). MUST answer `unknown` rather than a `'0'` code when the read did not establish the rate; `inherited` says a variant defers to its product. Optional `readsTaxRatePerVariant` says whether the master keys tax per variant (PrestaShop does not). Guard-only, resolved by narrowing the dispatched `ProductMaster` adapter. | `readProductTaxRate`, `readsTaxRatePerVariant?` | `isProductTaxRateReader` |
 
 **Adapter coverage:** `ModifiedProductLister` - WooCommerce (`modified_after` +
 `dates_are_gmt=true`, WC ≥ 5.8) and Shoper. `BulkProductReader` - PrestaShop and

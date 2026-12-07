@@ -16,13 +16,24 @@
  * @module apps/web/src/features/automation/api
  */
 
-/** The eight v1 triggers, in the backend's own declaration order. */
+/**
+ * The gift promotions trigger and step (#3940). They are automation rules, but
+ * "add a gift" is composed on the gift promotions page, so the generic index,
+ * composer and vocabulary leave them out; the run log still names them.
+ */
+export const GIFT_AUTOMATION_TRIGGER = 'order.ingested';
+export const GIFT_AUTOMATION_ACTION = 'add-gift';
+
+/** The triggers, in the order the index lists them (the design's own sequence). */
 export const AUTOMATION_TRIGGER_VALUES = [
+  'order.received',
   'order.hold.placed',
   'order.hold.released',
   'order.on_hold_for',
   'order.dispatch_deadline_near',
   'order.packed',
+  'order.shipped',
+  'order.document_issued',
   'return.received',
   'return.disposed',
   'inventory.reservation_shortfall',
@@ -95,6 +106,11 @@ export interface AutomationTriggerVocabulary {
   configKey: string | null;
   legalActions: string[];
   legalConditionFields: string[];
+  /**
+   * Whether anything in this build raises the event. A rule on a trigger that is
+   * not emitted saves and never runs, which the UI says (#4408).
+   */
+  emitted: boolean;
 }
 
 export interface AutomationVocabulary {
@@ -108,6 +124,8 @@ export interface AutomationVocabulary {
   stepStatuses: string[];
   nonFiringReasons: string[];
   conditionOutcomes: string[];
+  /** Closed machine reasons a step carries as `reasonCode` (#4417). */
+  stepReasonCodes: string[];
 }
 
 export interface AutomationTriggerSummary {
@@ -141,6 +159,13 @@ export interface AutomationRule {
   moneyAckAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** The newest recorded run. Filled by the rules list only (#4419); null elsewhere. */
+  lastRun: AutomationRuleLastRun | null;
+}
+
+export interface AutomationRuleLastRun {
+  outcome: string;
+  firedAt: string;
 }
 
 /**
@@ -207,6 +232,8 @@ export interface AutomationStepResult {
   /** Where the step dispatched a job — the job detail is where technical failure detail lives. */
   syncJobId: string | null;
   unavailableReason: string | null;
+  /** Why an add-gift step added nothing, as a code (#3945); null on runs that predate it. */
+  reasonCode?: string | null;
 }
 
 /**
@@ -261,6 +288,16 @@ export interface AutomationRun {
   /** The failed run this one retries, or null for an ordinary firing. */
   retryOfRunId: string | null;
   supersededByRetry: boolean;
+  /** The colliding rules of a `blocked` run, names frozen at write time (#4418). */
+  blockedBy: AutomationRunBlockedBy[] | null;
+  /** The number an operator reads: order or return number, resolved at read time (#4416). */
+  subjectReference: string | null;
+}
+
+export interface AutomationRunBlockedBy {
+  ruleId: string;
+  /** Null when that rule was deleted and the run predates the frozen name. */
+  ruleName: string | null;
 }
 
 // ── Dry run (#2366, spec §5.6a) ──────────────────────────────────────────────
@@ -397,30 +434,29 @@ export type AutomationAmountOp = (typeof AUTOMATION_AMOUNT_OP_VALUES)[number];
  * silently produces an email that reads as broken, whereas a visible
  * `{ordr.reference}` is a typo the operator can see and fix.
  *
- * **Six, not the spec's nine, and the three absentees are the point.** The
- * backend resolves six; `{order.source}`, `{buyer.name}` and `{shipment.tracking}`
- * have no resolvable source in this slice, so `renderAutomationTemplate` returns
- * them verbatim — meaning a composer that OFFERED them shipped
- * `Hi {buyer.name}, your order {shipment.tracking} has shipped` to real buyers,
- * literally, while the step recorded `done`. Offering a field the backend cannot
+ * **Eight, not the spec's nine, and the absentee is the point.** The backend
+ * resolves eight; `{order.source}` has no resolvable source, so
+ * `renderAutomationTemplate` returns it verbatim — meaning a composer that
+ * OFFERED it shipped `Sold on {order.source}` to real buyers, literally, while
+ * the step recorded `done`. Offering a field the backend cannot
  * render is a promise the composer makes and the backend cannot keep.
  *
  * `apps/web` has no `@openlinker/*` dependency, so this cannot be an import;
  * `scripts/check-automation-merge-field-mirror.mjs` (under `pnpm check:invariants`)
- * fails the build if the two token sets drift. Each `renders` string is the
- * operator-facing promise, so it must describe what the executor ACTUALLY
+ * fails the build if the two token sets drift. What each token renders is
+ * operator copy in `automation.mergeFields.tokens` (keyed by the token without
+ * braces, dots camel-cased), and it must describe what the executor ACTUALLY
  * produces — see the mirror script's header.
  */
 export const AUTOMATION_MERGE_FIELDS = [
-  { token: '{order.reference}', renders: "the order's operator-facing reference" },
-  { token: '{order.total}', renders: 'the gross total with its currency' },
-  { token: '{order.placedAt}', renders: 'the order date (YYYY-MM-DD, UTC)' },
-  {
-    token: '{order.dispatchBy}',
-    renders: 'the marketplace dispatch deadline (YYYY-MM-DD, UTC), or "no deadline"',
-  },
-  { token: '{hold.reason}', renders: "the current hold's reason, or \"no hold\"" },
-  { token: '{rule.name}', renders: "the automation's own name" },
+  { token: '{order.reference}' },
+  { token: '{order.total}' },
+  { token: '{order.placedAt}' },
+  { token: '{order.dispatchBy}' },
+  { token: '{buyer.name}' },
+  { token: '{shipment.tracking}' },
+  { token: '{hold.reason}' },
+  { token: '{rule.name}' },
 ] as const;
 
 /**

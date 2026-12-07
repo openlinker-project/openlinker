@@ -18,7 +18,7 @@
  */
 import { formatShipBy, type ShipByLevel } from '../../../shared/format/format-ship-by';
 import type { BenchWork } from '../api/bench-work.types';
-import { benchWorkCopy } from './bench-work.copy';
+import { getMessages } from '../../../shared/i18n';
 
 /**
  * Which section a row belongs in.
@@ -66,6 +66,26 @@ export function groupBenchWork(works: readonly BenchWork[]): {
     else doNotPack.push(work);
   }
   return { toPack, doNotPack };
+}
+
+/**
+ * Whether the queue holds nothing a person could act on: the three tabs
+ * (assigned or yours, free, held) are all empty.
+ *
+ * This is the question the empty state needs, and it is NOT "the list is
+ * empty": a packer is sent rows assigned to somebody else, which no tab shows,
+ * so a raw length check read "work exists" over a queue that displayed nothing
+ * and the bench invited a scan instead of saying there was nothing to pack.
+ */
+export function hasNothingToPack(works: readonly BenchWork[], staff: boolean): boolean {
+  const { toPack, doNotPack } = groupBenchWork(works);
+  if (doNotPack.length > 0) return false;
+  return !toPack.some(
+    (work) =>
+      work.assignmentState === 'unassigned' ||
+      work.assignmentState === 'mine' ||
+      (staff && work.assignmentState === 'assigned-other')
+  );
 }
 
 /**
@@ -117,15 +137,15 @@ export function describeBenchDeadline(
 ): BenchDeadlineView {
   const shipBy = formatShipBy(dispatchByAt, now);
   if (shipBy === null) {
-    return { headline: benchWorkCopy.row.deadlineUnknown, remaining: null, level: null };
+    return { headline: getMessages('bench').work.row.deadlineUnknown, remaining: null, level: null };
   }
 
   const headline =
     shipBy.level === 'overdue'
-      ? benchWorkCopy.row.deadlineOverdue
+      ? getMessages('bench').work.row.deadlineOverdue
       : shipBy.level === 'soon'
-        ? benchWorkCopy.row.deadlineSoon
-        : benchWorkCopy.row.deadlineLater;
+        ? getMessages('bench').work.row.deadlineSoon
+        : getMessages('bench').work.row.deadlineLater;
 
   return { headline, remaining: shipBy.remaining, level: shipBy.level };
 }
@@ -171,12 +191,32 @@ export function readReferenceDigits(value: string): string {
  *    bench: a single digit is not a reference, it is a typo in progress.
  * 3. **The buyer's name as an ordinary case-insensitive substring** — a surname
  *    is prose, and normalising it the same way would run words together.
+ * 4. **The internal OpenLinker id** (#4340), see {@link matchesInternalOrderId}.
  *
  * An empty or blank query matches everything, so clearing the field restores
  * the list rather than emptying it.
  */
 export function matchesBenchSearch(work: BenchWork, query: string): boolean {
-  return matchesBenchTextSearch(work.orderReference, work.buyerName, query);
+  return (
+    matchesBenchTextSearch(work.orderReference, work.buyerName, query) ||
+    matchesInternalOrderId(work.orderId, query)
+  );
+}
+
+/** The shortest id fragment that may match, the `/orders` search's own floor (#4229). */
+const MIN_ID_MATCH_LENGTH = 3;
+
+/**
+ * Does the query name this internal `ol_order_...` id (#4340)?
+ *
+ * The same rule the `/orders` search applies: punctuation and dashes dropped (a
+ * UUID pasted from a log still matches), the shared prefix stripped so `ol` or
+ * `order` alone matches nothing, and fewer than three characters refused.
+ */
+export function matchesInternalOrderId(orderId: string, query: string): boolean {
+  const needle = normaliseReference(query).replace(/^olorder/, '');
+  if (needle.length < MIN_ID_MATCH_LENGTH) return false;
+  return normaliseReference(orderId).replace(/^olorder/, '').includes(needle);
 }
 
 /**

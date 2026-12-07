@@ -163,14 +163,17 @@ describe('ShipmentDispatchService', () => {
     listBlockingRejectionConnectionIds: jest.Mock;
     findWorkById: jest.Mock;
     summarizeWorkForOrders: jest.Mock;
+    listBuyerNoteAcknowledgements: jest.Mock;
   };
-  let jobQueue: { enqueue: jest.Mock; enqueueBulk: jest.Mock };
+  let jobQueue: { enqueue: jest.Mock; enqueueBulk: jest.Mock; enqueueDetailed: jest.Mock };
   let service: ShipmentDispatchService;
 
   beforeEach(() => {
     repository = {
       create: jest.fn(),
       findMany: jest.fn(),
+      count: jest.fn(),
+      listConnectionIds: jest.fn(),
       findById: jest.fn(),
       findByOrderId: jest.fn(),
       findActiveByOrderId: jest.fn(),
@@ -218,6 +221,7 @@ describe('ShipmentDispatchService', () => {
       getOrderRecord: jest.fn().mockResolvedValue(null),
       findMany: jest.fn(),
       findByIds: jest.fn(),
+      findInternalIdsByOrderNumber: jest.fn(),
       updateFulfillmentState: jest.fn(),
       markItemResolutionFailure: jest.fn(),
       getFailedSyncValueSummary: jest.fn(),
@@ -228,8 +232,12 @@ describe('ShipmentDispatchService', () => {
       markDestinationRoutingBlock: jest.fn(),
       markFulfillmentRoutingSkip: jest.fn(),
       listOrderIdsByFulfillmentBlockReasons: jest.fn(),
+      listOrderIdsHeldForVariant: jest.fn(),
       markPacked: jest.fn(),
+      markBuyerNoteRead: jest.fn(),
+      setGiftOrder: jest.fn(),
       clearPacked: jest.fn(),
+      applyOrderEdit: jest.fn(),
       recordAmendment: jest.fn(),
       getEarliestOrderDateByConnection: jest.fn(),
       getSalesAndChannelAnalytics: jest.fn(),
@@ -239,11 +247,18 @@ describe('ShipmentDispatchService', () => {
       markOmsAttention: jest.fn(),
       getTopProductVariantSales: jest.fn(),
       discoverSalesDocumentMarkets: jest.fn(),
+      getDeliveryCountryFacts: jest.fn(),
       getCurrencyMismatchOrders: jest.fn(),
       getCurrencyMismatchOrdersByConnection: jest.fn(),
       getProductMatchingErrorOrders: jest.fn(),
+      notifyOrderReceived: jest.fn(),
+      notifyDocumentIssued: jest.fn(),
+      notifyShippedIfPending: jest.fn(),
+      freezeLineExpansion: jest.fn(),
+      countOpenOrdersByBundleVersion: jest.fn(),
+      countOrdersForSkusSince: jest.fn(),
     };
-    const fulfillmentProjection = { recompute: jest.fn() };
+    const fulfillmentProjection = { recompute: jest.fn(), announceShippedWithoutTracking: jest.fn() };
     // Unheld by default (#2339): as with the lock below, every pre-existing test
     // asserts the dispatch path itself, so the hold gate must not change their
     // behaviour.
@@ -267,6 +282,7 @@ describe('ShipmentDispatchService', () => {
       listBlockingRejectionConnectionIds: jest.fn().mockResolvedValue([]),
       findWorkById: jest.fn().mockResolvedValue(null),
       summarizeWorkForOrders: jest.fn().mockResolvedValue(new Map()),
+      listBuyerNoteAcknowledgements: jest.fn().mockResolvedValue([]),
     };
     // #3365: every successful label buy enqueues the dispatch notification, so
     // the queue is present on every pre-existing test. Resolving by default
@@ -275,6 +291,7 @@ describe('ShipmentDispatchService', () => {
     jobQueue = {
       enqueue: jest.fn().mockResolvedValue('job-1'),
       enqueueBulk: jest.fn().mockResolvedValue([]),
+      enqueueDetailed: jest.fn(),
     };
     service = new ShipmentDispatchService(
       repository,
@@ -307,6 +324,49 @@ describe('ShipmentDispatchService', () => {
     });
     repository.update.mockResolvedValue(makeShipment({ status: 'generated', providerShipmentId: 'shipx-1' }));
   }
+
+  describe('the carrier service is stored on the shipment (#4337)', () => {
+    it('should persist the service the carrier reports', async () => {
+      arrangeOlManagedCarrierHappyPath();
+      adapter.generateLabel.mockResolvedValue({
+        providerShipmentId: 'shipx-1',
+        trackingNumber: null,
+        labelPdfRef: 'shipx:label:shipx-1',
+        serviceCode: 'inpost_locker_standard',
+      });
+
+      await service.dispatch(makeInput());
+
+      expect(repository.update).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ serviceCode: 'inpost_locker_standard' }),
+      );
+    });
+
+    it('should leave serviceCode null when the carrier reports none', async () => {
+      arrangeOlManagedCarrierHappyPath();
+
+      await service.dispatch(makeInput());
+
+      expect(repository.update).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ serviceCode: null }),
+      );
+    });
+  });
+
+  describe('the parcel is stored on the shipment (#4336)', () => {
+    it.each([
+      [{ template: 'medium' }],
+      [{ dimensions: { length: 380, width: 190, height: 640 }, weightGrams: 2500 }],
+    ])('should pass the parcel (%#) to create so it is persisted', async (parcel) => {
+      arrangeOlManagedCarrierHappyPath();
+
+      await service.dispatch(makeInput({ parcel }));
+
+      expect(repository.create).toHaveBeenCalledWith(expect.objectContaining({ parcel }));
+    });
+  });
 
   describe('hold dispatch gate (#2339)', () => {
     const openHold = { id: 'hold-1', reason: 'fraud-review' } as unknown as OrderHold;
@@ -623,6 +683,10 @@ describe('ShipmentDispatchService', () => {
       expect(repository.create).toHaveBeenCalledWith({
         orderId: 'ol_order_1',
         connectionId: INPOST,
+        // The parcel the label is bought with is stored with it (#4336); no work
+        // link resolved here, so the column is left unset.
+        parcel: input.parcel,
+        fulfillmentWorkId: undefined,
         // pickup_point intent resolves to InPost's point method via getSupportedMethods (#979).
         shippingMethod: 'paczkomat',
         deliveryIntent: 'pickup_point',
@@ -681,6 +745,32 @@ describe('ShipmentDispatchService', () => {
 
       expect(adapter.generateLabel).toHaveBeenCalledWith(
         expect.objectContaining({ cod: { amount: '510.94', currency: 'PLN' } }),
+      );
+    });
+
+    it('should persist the COD that was actually sent with the label (#4337)', async () => {
+      primeCodDispatch();
+      orders.getOrderRecord.mockResolvedValue(
+        makeOrderRecord('cod', { amount: '510.94', currency: 'PLN' }),
+      );
+
+      await service.dispatch(makeInput({ cod: { amount: '1.00', currency: 'PLN' } }));
+
+      expect(repository.update).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ cod: { amount: '510.94', currency: 'PLN' } }),
+      );
+    });
+
+    it('should persist no COD for a prepaid order whose caller COD was stripped (#4337)', async () => {
+      primeCodDispatch();
+      orders.getOrderRecord.mockResolvedValue(makeOrderRecord('paid'));
+
+      await service.dispatch(makeInput({ cod: { amount: '39.99', currency: 'PLN' } }));
+
+      expect(repository.update).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ cod: null }),
       );
     });
 
@@ -1186,7 +1276,8 @@ describe('ShipmentDispatchService', () => {
       repository.findActiveByOrderId.mockResolvedValue(null); // `failed` is terminal
       repository.findBranchOneByOrderAndConnection.mockResolvedValue(priorRow);
       repository.update.mockImplementation((id, patch) =>
-        Promise.resolve(makeShipment({ id, ...patch })),
+        // `patch.parcel` is the dispatch shape, `Shipment.parcel` the stored record.
+        Promise.resolve(makeShipment({ id, ...patch, parcel: undefined })),
       );
       return priorRow;
     }
@@ -1350,6 +1441,38 @@ describe('ShipmentDispatchService', () => {
       await service.dispatch(makeInput());
 
       expect(reconciling.generateLabel).toHaveBeenCalled();
+    });
+
+    it('should retry, not report as dispatched, a waybill-less draft an earlier attempt abandoned', async () => {
+      // The attempt reset the row to `draft`, then died before its `failed`
+      // write landed. `draft` is non-terminal, so it reads as active; returning
+      // it claimed a label that was never bought.
+      const abandoned = arrangeRetry({ status: 'draft', errorMessage: null });
+      repository.findActiveByOrderId.mockResolvedValue(abandoned);
+      const reconciling = {
+        ...adapter,
+        findShipmentByReference: jest.fn().mockResolvedValue(null),
+      };
+      reconciling.generateLabel.mockResolvedValue({
+        providerShipmentId: 'shipx-3',
+        trackingNumber: '620000000000000000000099',
+        labelPdfRef: 'ref-3',
+      });
+      integrations.getCapabilityAdapter.mockResolvedValue(reconciling);
+
+      const result = await service.dispatch(makeInput());
+
+      expect(reconciling.findShipmentByReference).toHaveBeenCalledWith({
+        reference: 'ol_shipment_c7b2',
+      });
+      expect(reconciling.generateLabel).toHaveBeenCalledWith(
+        expect.objectContaining({ shipmentId: 'ol_shipment_c7b2' }),
+      );
+      expect(repository.create).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        kind: 'dispatched',
+        shipment: expect.objectContaining({ providerShipmentId: 'shipx-3' }),
+      });
     });
 
     it('should fall through to generateLabel when the lookup throws', async () => {

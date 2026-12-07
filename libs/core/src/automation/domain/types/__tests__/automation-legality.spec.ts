@@ -27,10 +27,14 @@ const SPEC_MATRIX: Record<string, readonly boolean[]> = {
   'return.received': [false, false, false, true, false, false],
   'return.disposed': [false, false, true, true, false, false],
   'inventory.reservation_shortfall': [false, false, false, true, true, false],
+  // #3554: T9 per D8 (#3517); T10/T11 announce only.
+  'order.received': [false, false, false, true, true, false],
+  'order.shipped': [false, false, false, true, false, false],
+  'order.document_issued': [false, false, false, true, false, false],
 };
 
 describe('automation legality matrix', () => {
-  it('should cover exactly the eight triggers and six actions (48 cells)', () => {
+  it('should cover exactly the eleven triggers and six actions (66 cells)', () => {
     expect(Object.keys(AUTOMATION_LEGAL_ACTIONS).sort()).toEqual([...AutomationTriggerValues].sort());
     let cells = 0;
     for (const trigger of AutomationTriggerValues) {
@@ -39,7 +43,7 @@ describe('automation legality matrix', () => {
       );
       cells += Object.keys(AUTOMATION_LEGAL_ACTIONS[trigger]).length;
     }
-    expect(cells).toBe(48);
+    expect(cells).toBe(66);
   });
 
   describe.each(AutomationTriggerValues)('trigger %s', (trigger) => {
@@ -93,12 +97,23 @@ describe('automation legality matrix', () => {
       ]);
     });
 
-    it('should offer the other three fields for every trigger', () => {
-      for (const trigger of AutomationTriggerValues) {
+    it('should offer only the connection for return triggers', () => {
+      for (const trigger of ['return.received', 'return.disposed'] as const) {
+        expect(AUTOMATION_LEGAL_CONDITION_FIELDS[trigger]).toEqual(['sourceConnection']);
+        expect(isLegalAutomationConditionField(trigger, 'orderCountry')).toBe(false);
+        expect(isLegalAutomationConditionField(trigger, 'orderTotalGross')).toBe(false);
+      }
+    });
+
+    it('should offer the other three fields for every non-return trigger', () => {
+      for (const trigger of AutomationTriggerValues.filter((t) => !t.startsWith('return.'))) {
         for (const field of ['sourceConnection', 'orderCountry', 'orderTotalGross'] as const) {
           expect(isLegalAutomationConditionField(trigger, field)).toBe(true);
         }
       }
+    });
+
+    it('should declare condition fields for every trigger', () => {
       expect(Object.keys(AUTOMATION_LEGAL_CONDITION_FIELDS).sort()).toEqual(
         [...AutomationTriggerValues].sort(),
       );

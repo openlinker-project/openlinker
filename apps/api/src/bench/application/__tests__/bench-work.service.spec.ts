@@ -16,9 +16,17 @@ import type { IOrderRecordService, OrderRecord } from '@openlinker/core/orders';
 import { OMS_ADAPTER_KEY } from '@openlinker/oms';
 
 import type { IConnectionService } from '../../../integrations/application/interfaces/connection.service.interface';
+import type { BenchChannelResolver } from '../services/bench-channel.resolver';
+import { BenchOrderHoldOverlay } from '../services/bench-order-hold.overlay';
+import type { BenchChannelView } from '../types/bench-channel.types';
 import { BenchExecutorResolver } from '../services/bench-executor.resolver';
 import { BenchWorkService } from '../services/bench-work.service';
 import { BENCH_ELIGIBILITY_FIXTURES } from './bench-eligibility.fixture';
+
+function authorityStatus(sourcing: 'default' | 'resolved'): never {
+  return { getStatus: jest.fn().mockResolvedValue({ rows: [{ question: 'sourcing', state: sourcing }] }) } as never;
+}
+const ROUTING_ON = authorityStatus('resolved');
 
 const OMS_CONNECTION = {
   id: 'conn-oms',
@@ -77,6 +85,8 @@ function orderRecord(over: Partial<OrderRecord> = {}): OrderRecord {
   return {
     internalOrderId: 'ol_order_1',
     dispatchByAt: new Date('2026-09-04T16:00:00Z'),
+    orderItems: [],
+    bundleLines: [],
     orderSnapshot: {
       orderNumber: 'OL-4471',
       shippingAddress: { firstName: 'Jan', lastName: 'Wiśniewski', address1: 'Secret 1' },
@@ -101,12 +111,28 @@ interface Harness {
   parcels: { claimParcel: jest.Mock };
 }
 
+/** The overlay over a stubbed order-hold service; no holds means a pass-through. */
+function overlay(
+  open: Array<{ id: string; internalOrderId: string; reason: string; note: string | null; placedAt: Date }> = []
+): BenchOrderHoldOverlay {
+  return new BenchOrderHoldOverlay({
+    getOpenHoldsForOrders: jest.fn().mockResolvedValue(open),
+  } as never);
+}
+
 function harness(options: {
+  channels?: ReadonlyMap<string, BenchChannelView>;
   connections?: Connection[];
   page?: Partial<FulfillmentWorkPageView>;
   orders?: OrderRecord[];
   siblingIds?: Map<string, string[]>;
   adapterKey?: string;
+  /** Whether anything claims sourcing; default on. */
+  routing?: 'default' | 'resolved';
+  /** #3586 — catalogue rows behind the rail's item images. */
+  catalogue?: { variants: unknown[]; products: unknown[] };
+  /** Open ORDER holds (`order_holds`), read through the overlay. */
+  orderHolds?: Array<{ id: string; internalOrderId: string; reason: string; note: string | null; placedAt: Date }>;
 } = {}): Harness {
   const page: FulfillmentWorkPageView = {
     works: [workView()],
@@ -140,8 +166,10 @@ function harness(options: {
   // stubbed: the rules it carries (active, capability enabled, registry-resolved
   // adapter key) are what these cases exercise, and a stub would assert nothing
   // about them.
+  const resolveMany = jest.fn().mockResolvedValue(options.channels ?? new Map());
+  const channelResolver = { resolveMany } as unknown as BenchChannelResolver;
   const service = new BenchWorkService(
-    new BenchExecutorResolver(connections, integrations),
+    new BenchExecutorResolver(connections, integrations, authorityStatus(options.routing ?? 'resolved')),
     { list, get: jest.fn(), applyAction: jest.fn(), listSiblingWorkIds: siblings } as never,
     { findByIds } as unknown as IOrderRecordService,
     parcels as never,
@@ -149,9 +177,11 @@ function harness(options: {
     // in this harness is about scoping, sorting and eligibility, and a row with
     // no resolvable products still carries its counts.
     {
-      getVariantsByIds: jest.fn().mockResolvedValue([]),
-      getProductsByIds: jest.fn().mockResolvedValue([]),
-    } as never
+      getVariantsByIds: jest.fn().mockResolvedValue(options.catalogue?.variants ?? []),
+      getProductsByIds: jest.fn().mockResolvedValue(options.catalogue?.products ?? []),
+    } as never,
+    channelResolver,
+    overlay(options.orderHolds ?? [])
   );
 
   return {
@@ -166,6 +196,27 @@ function harness(options: {
     parcels,
   };
 }
+
+describe('BenchWorkService rail images (#3586)', () => {
+  it("should use the variant's own picture, else the product's", async () => {
+    const { service } = harness({
+      catalogue: {
+        variants: [
+          { id: 'v-1', productId: 'p-1', images: ['https://shop.test/red.jpg'] },
+          { id: 'v-2', productId: 'p-1', images: null },
+        ],
+        products: [{ id: 'p-1', name: 'Mug', images: ['https://shop.test/p.jpg'] }],
+      },
+    });
+
+    const view = await service.listBenchWork('viewer-1', true);
+
+    expect(view.works[0].items.map((item) => item.imageUrl)).toEqual([
+      '/products/variants/v-1/images/0',
+      '/products/p-1/images/0',
+    ]);
+  });
+});
 
 describe('BenchWorkService (#2416)', () => {
   describe('scoping (story B1, decision D8)', () => {
@@ -227,7 +278,7 @@ describe('BenchWorkService (#2416)', () => {
 
       const view = await service.listBenchWork('viewer-1', true);
 
-      expect(view.routing).toEqual({ ready: false, reason: 'no-packing-connection' });
+      expect(view.routing).toEqual({ ready: false, reason: 'no-oms-connection' });
       expect(view.works).toEqual([]);
     });
 
@@ -252,8 +303,36 @@ describe('BenchWorkService (#2416)', () => {
 
       const view = await service.listBenchWork('viewer-1', true);
 
-      expect(view.routing).toEqual({ ready: false, reason: 'no-packing-connection' });
+      expect(view.routing).toEqual({ ready: false, reason: 'no-oms-connection' });
       expect(view.executorName).toBeNull();
+    });
+
+    it('should say packing is not assigned when an OMS connection exists but has not enabled it (#4374)', async () => {
+      const { service } = harness({
+        connections: [connection({ enabledCapabilities: ['OrderSource'] } as never)],
+      });
+
+      const view = await service.listBenchWork('viewer-1', true);
+
+      expect(view.routing).toEqual({ ready: false, reason: 'no-packing-connection' });
+    });
+
+    it('should say the OMS is off when its only connection is disabled (#4374)', async () => {
+      const { service } = harness({ connections: [connection({ status: 'disabled' } as never)] });
+
+      const view = await service.listBenchWork('viewer-1', true);
+
+      expect(view.routing).toEqual({ ready: false, reason: 'no-oms-connection' });
+    });
+
+    it('should say routing is off, without reading any work, when an executor exists but nothing claims sourcing', async () => {
+      const { service, list } = harness({ routing: 'default' });
+
+      const view = await service.listBenchWork('packer-1', false);
+
+      expect(view.routing).toEqual({ ready: false, reason: 'routing-off' });
+      expect(view.works).toEqual([]);
+      expect(list).not.toHaveBeenCalled();
     });
 
     it('should report READY with an empty list when there is simply nothing to pack', async () => {
@@ -287,6 +366,32 @@ describe('BenchWorkService (#2416)', () => {
       // not subtracted: OpenLinker cannot see a shelf, and a smaller number
       // here would be a readiness claim.
       expect(view.works[0].unitsToVerify).toBe(3);
+    });
+
+    it('should count gift units from standalone gift lines and bundle gift slots, not cancelled ones (#3935)', async () => {
+      const { service } = harness({
+        orders: [
+          orderRecord({
+            orderItems: [{ id: 'gift-line', gift: { source: 'ol-rule' } }],
+            bundleLines: [{ lineId: 'b', components: [{ lineId: 'slot', giftSlot: true }, { lineId: 'plain' }] }],
+          } as never),
+        ],
+        page: {
+          works: [
+            workView({
+              lines: [
+                { id: 'l-1', orderLineId: 'gift-line', productVariantId: 'v', totalQuantity: 2, fulfilledQuantity: 0, cancelledQuantity: 1 },
+                { id: 'l-2', orderLineId: 'slot', productVariantId: 'v', totalQuantity: 1, fulfilledQuantity: 0, cancelledQuantity: 0 },
+                { id: 'l-3', orderLineId: 'plain', productVariantId: 'v', totalQuantity: 4, fulfilledQuantity: 0, cancelledQuantity: 0 },
+              ],
+            }),
+          ],
+        },
+      });
+
+      const view = await service.listBenchWork('viewer-1', true);
+
+      expect(view.works[0].giftUnits).toBe(2);
     });
 
     it('should carry the order reference and buyer name, and NOTHING else from the snapshot', async () => {
@@ -372,7 +477,7 @@ describe('BenchWorkService (#2416)', () => {
             workView({
               status: 'open',
               activeHolds: [
-                { id: 'h-1', reason: 'address-invalid', note: null, placedAt: new Date('2026-09-04T09:12:00Z') },
+                { id: 'h-1', reason: 'address-invalid', note: null, placedAt: new Date('2026-09-04T09:12:00Z'), fromSourceChange: false },
               ],
             }),
           ],
@@ -383,6 +488,52 @@ describe('BenchWorkService (#2416)', () => {
 
       expect(row.state).toBe('held');
       expect(row.holdReason).toBe('address-invalid');
+    });
+
+    it('should show a parcel of an order with an open ORDER hold as held, with the hold reason', async () => {
+      // A packer's "cannot find it" stop is an order hold (`order_holds`), which
+      // the work's own `activeHolds` never carries.
+      const { service } = harness({
+        orderHolds: [
+          {
+            id: 'oh-1',
+            internalOrderId: 'ol_order_1',
+            reason: 'stock-shortfall',
+            note: null,
+            placedAt: new Date('2026-09-04T09:20:00Z'),
+          },
+        ],
+      });
+
+      const [row] = (await service.listBenchWork('viewer-1', true)).works;
+
+      expect(row.state).toBe('held');
+      expect(row.holdReason).toBe('stock-shortfall');
+    });
+
+    it('should return the parcel to packable once the order hold is released', async () => {
+      const { service } = harness({ orderHolds: [] });
+
+      expect((await service.listBenchWork('viewer-1', true)).works[0].state).toBe('packable');
+    });
+
+    it('should read the order holds in ONE batched call for the whole page', async () => {
+      const getOpenHoldsForOrders = jest.fn().mockResolvedValue([]);
+      const { service } = harness({
+        page: {
+          works: [workView({ id: 'w-1' }), workView({ id: 'w-2' }), workView({ id: 'w-3', orderId: 'ol_order_2' })],
+          total: 3,
+        },
+      });
+      // Reach the overlay the harness built, through its stubbed service.
+      const overlayHolds = (service as unknown as { orderHolds: { holds: { getOpenHoldsForOrders: jest.Mock } } })
+        .orderHolds.holds;
+      overlayHolds.getOpenHoldsForOrders = getOpenHoldsForOrders;
+
+      await service.listBenchWork('viewer-1', true);
+
+      expect(getOpenHoldsForOrders).toHaveBeenCalledTimes(1);
+      expect(getOpenHoldsForOrders).toHaveBeenCalledWith(['ol_order_1', 'ol_order_2']);
     });
 
     it('should mark a cancelled parcel cancelled', async () => {
@@ -477,7 +628,8 @@ describe('BenchWorkService (#2416)', () => {
           { list: jest.fn().mockResolvedValue([connection()]) } as unknown as IConnectionService,
           {
             resolveAdapterMetadata: jest.fn().mockResolvedValue({ adapterKey: OMS_ADAPTER_KEY }),
-          } as unknown as IIntegrationsService
+          } as unknown as IIntegrationsService,
+          ROUTING_ON
         ),
         {
           list,
@@ -490,7 +642,9 @@ describe('BenchWorkService (#2416)', () => {
         {
       getVariantsByIds: jest.fn().mockResolvedValue([]),
       getProductsByIds: jest.fn().mockResolvedValue([]),
-    } as never
+    } as never,
+        { resolveMany: jest.fn().mockResolvedValue(new Map()) } as unknown as BenchChannelResolver,
+        overlay()
       );
 
       const view = await service.listBenchWork('viewer-1', true);
@@ -505,6 +659,33 @@ describe('BenchWorkService (#2416)', () => {
       const { service } = harness({ page: { works: [workView()], total: 900 } });
 
       expect((await service.listBenchWork('viewer-1', true)).total).toBe(900);
+    });
+  });
+
+  describe('assignee on rows (#4373)', () => {
+    const page = {
+      works: [
+        workView({ id: 'w-mine', assignedToUserId: 'viewer-1' }),
+        workView({ id: 'w-other', assignedToUserId: 'someone-else' }),
+      ],
+      total: 2,
+    };
+
+    it('should give staff the assignee id of every row', async () => {
+      const { service } = harness({ page });
+
+      const view = await service.listBenchWork('staff-1', true);
+
+      expect(view.works.map((w) => w.assignedToUserId).sort()).toEqual(['someone-else', 'viewer-1']);
+    });
+
+    it('should give a packer null on every row, never another packer\'s id', async () => {
+      const { service } = harness({ page });
+
+      const view = await service.listBenchWork('viewer-1', false);
+
+      expect(view.works.length).toBeGreaterThan(0);
+      expect(view.works.every((w) => w.assignedToUserId === null)).toBe(true);
     });
   });
 
@@ -610,6 +791,7 @@ describe('BenchWorkService (#2416)', () => {
                   reason: 'address-invalid' as const,
                   note: null,
                   placedAt: new Date('2026-09-04T09:00:00Z'),
+                  fromSourceChange: false,
                 })),
               }),
             ],
@@ -679,6 +861,7 @@ describe('BenchWorkService (#2416)', () => {
                   reason: 'address-invalid' as const,
                   note: null,
                   placedAt: new Date('2026-09-04T09:00:00Z'),
+                  fromSourceChange: false,
                 },
               ],
               supportedActions: ['release_hold'],
@@ -692,6 +875,37 @@ describe('BenchWorkService (#2416)', () => {
 
       expect(row.state).toBe('held');
       expect(row.supportedActions).toEqual(['release_hold']);
+    });
+  });
+
+  describe('buyer note facts on the rail (#3538, D12)', () => {
+    it('should flag a row whose order has a buyer note and carry this parcel acknowledgement', async () => {
+      const { service } = harness({
+        orders: [orderRecord({ hasBuyerNote: true } as Partial<OrderRecord>)],
+        page: {
+          works: [
+            workView({
+              buyerNoteAcknowledgedAt: new Date('2026-09-25T14:31:00Z'),
+            } as unknown as Partial<FulfillmentWorkView>),
+          ],
+        },
+      });
+
+      const row = (await service.listBenchWork('viewer-1', true)).works[0];
+
+      expect(row.hasBuyerNote).toBe(true);
+      expect(row.buyerNoteAcknowledgedAt).toBe('2026-09-25T14:31:00.000Z');
+    });
+
+    it('should report no note and no acknowledgement when the order has none', async () => {
+      const { service } = harness({ orders: [orderRecord({ hasBuyerNote: false } as Partial<OrderRecord>)] });
+
+      const row = (await service.listBenchWork('viewer-1', true)).works[0];
+
+      expect(row.hasBuyerNote).toBe(false);
+      expect(row.buyerNoteAcknowledgedAt).toBeNull();
+      // The rail never carries the text itself.
+      expect(Object.keys(row)).not.toContain('buyerNote');
     });
   });
 
@@ -738,6 +952,35 @@ describe('BenchWorkService (#2416)', () => {
     });
   });
 
+  describe('getMetrics per viewer (#4372)', () => {
+    it('should count the calling packer with one more scoped read, past any page cap', async () => {
+      const filters: Array<Record<string, unknown>> = [];
+      const list = jest.fn((filter: Record<string, unknown>) => {
+        filters.push(filter);
+        return Promise.resolve({ works: [], total: filter.packedByUserId === 'u1' ? 9 : 123, limit: 1, offset: 0 });
+      });
+      const service = new BenchWorkService(
+        new BenchExecutorResolver(
+          { list: jest.fn().mockResolvedValue([connection()]) } as unknown as IConnectionService,
+          { resolveAdapterMetadata: jest.fn().mockResolvedValue({ adapterKey: OMS_ADAPTER_KEY }) } as unknown as IIntegrationsService,
+          ROUTING_ON
+        ),
+        { list, get: jest.fn(), applyAction: jest.fn(), listSiblingWorkIds: jest.fn() } as never,
+        { findByIds: jest.fn() } as unknown as IOrderRecordService,
+        { claimParcel: jest.fn() } as never,
+        { getVariantsByIds: jest.fn().mockResolvedValue([]), getProductsByIds: jest.fn().mockResolvedValue([]) } as never,
+        { resolveMany: jest.fn().mockResolvedValue(new Map()) } as unknown as BenchChannelResolver,
+        overlay()
+      );
+
+      const result = await service.getMetrics(new Date(), 'u1');
+
+      expect(result.packedTodayByViewer).toBe(9);
+      expect(result.packedToday).toBe(123);
+      expect(filters.filter((f) => f.packedByUserId === 'u1')).toHaveLength(1);
+    });
+  });
+
   describe('getMetrics (#3413)', () => {
     it('reads packedToday, packedYesterday (SAME elapsed window) and toPackAllBenches from three scoped counts', async () => {
       const calls: unknown[] = [];
@@ -754,14 +997,16 @@ describe('BenchWorkService (#2416)', () => {
       } as unknown as IIntegrationsService;
 
       const service = new BenchWorkService(
-        new BenchExecutorResolver(connections, integrations),
+        new BenchExecutorResolver(connections, integrations, ROUTING_ON),
         { list, get: jest.fn(), applyAction: jest.fn(), listSiblingWorkIds: jest.fn() } as never,
         { findByIds: jest.fn() } as unknown as IOrderRecordService,
         { claimParcel: jest.fn() } as never,
         {
           getVariantsByIds: jest.fn().mockResolvedValue([]),
           getProductsByIds: jest.fn().mockResolvedValue([]),
-        } as never
+        } as never,
+        { resolveMany: jest.fn().mockResolvedValue(new Map()) } as unknown as BenchChannelResolver,
+        overlay()
       );
 
       // Built from LOCAL date components rather than a fixed UTC string — the
@@ -779,7 +1024,12 @@ describe('BenchWorkService (#2416)', () => {
 
       const result = await service.getMetrics(now);
 
-      expect(result).toEqual({ packedToday: 10, packedYesterday: 20, toPackAllBenches: 30 });
+      expect(result).toEqual({
+        packedToday: 10,
+        packedYesterday: 20,
+        toPackAllBenches: 30,
+        packedTodayByViewer: 0,
+      });
 
       const [todayFilter, yesterdayFilter, backlogFilter] = calls as Array<
         Record<string, unknown>
@@ -802,7 +1052,12 @@ describe('BenchWorkService (#2416)', () => {
 
       const result = await service.getMetrics(new Date());
 
-      expect(result).toEqual({ packedToday: 0, packedYesterday: 0, toPackAllBenches: 0 });
+      expect(result).toEqual({
+        packedToday: 0,
+        packedYesterday: 0,
+        toPackAllBenches: 0,
+        packedTodayByViewer: 0,
+      });
       expect(list).not.toHaveBeenCalled();
     });
   });
@@ -847,6 +1102,29 @@ describe('BenchWorkService (#2416)', () => {
 
       expect(parcels.claimParcel).toHaveBeenCalledWith('w-top', 'viewer-1');
       expect(result).toEqual({ outcome: 'claimed', parcel: { workId: 'w-top' } });
+    });
+
+    it('skips a parcel whose order carries an open order hold', async () => {
+      const { service, parcels } = harness({
+        page: {
+          works: [workView({ id: 'w-held' }), workView({ id: 'w-free', orderId: 'ol_order_2' })],
+          total: 2,
+        },
+        orderHolds: [
+          {
+            id: 'oh-1',
+            internalOrderId: 'ol_order_1',
+            reason: 'stock-shortfall',
+            note: null,
+            placedAt: new Date('2026-09-04T09:20:00Z'),
+          },
+        ],
+      });
+      parcels.claimParcel.mockResolvedValue({ outcome: 'claimed', reason: null, parcel: { workId: 'w-free' } });
+
+      await service.claimNext('viewer-1', true);
+
+      expect(parcels.claimParcel).toHaveBeenCalledWith('w-free', 'viewer-1');
     });
 
     it('skips a row already claimed by the viewer, in favour of the next eligible one', async () => {

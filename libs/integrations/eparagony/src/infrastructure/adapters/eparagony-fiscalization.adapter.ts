@@ -39,17 +39,22 @@ import type {
   FiscalLocateAnswer,
   FiscalLocateCriteria,
   FiscalRegistrationLocator,
+  ReceiptLineNameBudget,
   RegisterTransactionCommand,
   RegisterTransactionResult,
 } from '@openlinker/core/fiscalization';
 
-import { EPARAGONY_REGISTER_DEADLINE_MS } from '../../eparagony.constants';
+import {
+  EPARAGONY_RECEIPT_LINE_NAME_MAX_LENGTH,
+  EPARAGONY_REGISTER_DEADLINE_MS,
+} from '../../eparagony.constants';
 import { EparagonyApiError } from '../../domain/exceptions/eparagony-api.error';
 import { EparagonyNetworkError } from '../../domain/exceptions/eparagony-network.error';
 import {
   deriveDocumentToken,
   deriveTransactionToken,
 } from '../../domain/policies/document-token.policy';
+import { readFiscalDeviceError } from '../../domain/policies/fiscal-device-error.policy';
 import {
   EPARAGONY_STATUS_CONFIRMED,
   EPARAGONY_STATUS_ERROR,
@@ -73,6 +78,7 @@ import {
   toLocateResult,
   toRegisterTransactionResult,
 } from './eparagony-document.mapper';
+import type { ZeroValueLineSupport } from '@openlinker/core/sales-documents';
 
 /**
  * Default ceiling on the status poll. THIS LANE'S OWN BUDGET - a device needs
@@ -96,7 +102,7 @@ if (MAX_STATUS_POLL_TIMEOUT_MS >= EPARAGONY_REGISTER_DEADLINE_MS) {
 }
 
 export class EparagonyFiscalizationAdapter
-  implements FiscalizationPort, FiscalRegistrationLocator
+  implements FiscalizationPort, FiscalRegistrationLocator, ReceiptLineNameBudget, ZeroValueLineSupport
 {
   constructor(
     private readonly connectionId: string,
@@ -104,6 +110,18 @@ export class EparagonyFiscalizationAdapter
     private readonly logger: LoggerPort,
     private readonly config: EparagonyConnectionConfig,
   ) {}
+
+  getReceiptLineNameMaxLength(): number {
+    return EPARAGONY_RECEIPT_LINE_NAME_MAX_LENGTH;
+  }
+
+  /**
+   * The provider does not accept a 0,00 line; a gift shown on its documents takes 0,01 from a paid line of the same rate instead.
+   * Read by the document mappers through `readZeroValueLineSupport` (#3930).
+   */
+  acceptsZeroValueLine(): boolean {
+    return false;
+  }
 
   async registerTransaction(
     cmd: RegisterTransactionCommand,
@@ -279,10 +297,11 @@ export class EparagonyFiscalizationAdapter
    * registration of the sale, which is exactly what the neutral definition of
    * `rejected` requires.
    *
-   * Note the operational consequence, recorded honestly: because the vendor
-   * keeps the failed document under the token, a re-attempt after the operator
-   * fixes the device meets that same failed document. A genuine retry needs a
-   * fresh registration key, i.e. an operator action.
+   * The operational consequence: because the vendor keeps the failed document
+   * under the token, a re-attempt under the same registration key meets that
+   * same failed document. Core therefore treats a refusal as final under its
+   * key and asks again as a NEW attempt under a new key (#3960), which this
+   * adapter turns into a new token with no change of its own.
    */
   private toTerminalRejection(
     body: EparagonyDocumentStatusResponse,
@@ -291,10 +310,12 @@ export class EparagonyFiscalizationAdapter
   ): EparagonyApiError {
     const errorCode = typeof body.errorCode === 'number' ? body.errorCode : null;
     // The vendor's `errorDescription` quotes the printer and can echo a product
-    // name, so it is logged but never promoted into the operator-facing reason
-    // core persists on the record.
+    // name, so it is logged but never promoted into anything core persists. What
+    // the operator sees is derived from it by `readFiscalDeviceError`: digits
+    // and OpenLinker's own sentences only (#3843).
     const description =
       typeof body.errorDescription === 'string' ? body.errorDescription : 'no description';
+    const reading = readFiscalDeviceError(errorCode, body.errorDescription);
     this.logger.warn(
       `eparagony.pl reported a terminal error for document ${documentToken} (order ${orderId}, ` +
         `code ${errorCode ?? 'none'}): ${description} [connectionId=${this.connectionId}]`,
@@ -308,8 +329,10 @@ export class EparagonyFiscalizationAdapter
       { errorCode },
       {
         failureMode: 'rejected',
-        reason:
-          'The fiscal device reported an error and did not register the sale. Check the device, then register again under a new key.',
+        reason: reading.reason,
+        documentToken,
+        deviceErrorCode: reading.deviceErrorCode,
+        errorHint: reading.hint,
       },
     );
   }

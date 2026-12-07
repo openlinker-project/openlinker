@@ -9,12 +9,14 @@
  * @module libs/core/src/products/domain/ports
  * @see {@link ProductVariantRepository} for the TypeORM implementation
  */
+import type { PackingStep } from '../types/packing-step.types';
 import type { ProductVariant } from '../entities/product-variant.entity';
 import type {
   ProductVariantListFilters,
   ProductPagination,
   PaginatedProductVariants,
   VariantPhysicalDimensionsFill,
+  VariantCost,
 } from '../types/product.types';
 import type { StoredTaxRate } from '../types/tax-rate.types';
 
@@ -33,6 +35,17 @@ export interface ProductVariantRepositoryPort {
    * @returns Product variant domain entity or null if not found
    */
   findById(id: string): Promise<ProductVariant | null>;
+
+  /** Narrow absolute-set on `packingSteps` only (#4370); `false` = no such variant. Sole writer. */
+  setPackingSteps(variantId: string, steps: readonly PackingStep[]): Promise<boolean>;
+
+  /** The variant's own stored steps, or `null` when the variant does not exist. */
+  getPackingSteps(variantId: string): Promise<PackingStep[] | null>;
+
+  /** The variant's and its product's steps, per variant id, in ONE query (#4370). */
+  findPackingStepsForVariants(
+    variantIds: readonly string[]
+  ): Promise<Map<string, { variantSteps: PackingStep[]; productSteps: PackingStep[] }>>;
 
   /**
    * Find all variants for a product
@@ -272,4 +285,22 @@ export interface ProductVariantRepositoryPort {
    * input (or input with no numeric field) returns 0 without a round-trip.
    */
   fillPhysicalDimensionsIfAbsent(fills: readonly VariantPhysicalDimensionsFill[]): Promise<number>;
+
+  /**
+   * Record or clear (`null`) the operator-authored net unit cost (#3588, D27),
+   * stamping `costUpdatedAt` / `costUpdatedByUserId`. Unconditional. Returns
+   * false when the variant does not exist.
+   */
+  recordCost(variantId: string, cost: VariantCost | null, actorUserId: string): Promise<boolean>;
+
+  /**
+   * Fill-when-NULL bulk cost write (#3588): sets the cost only on variants that
+   * have none, in one atomic statement, and reports which ids were filled,
+   * already had a cost, or do not exist.
+   */
+  fillCostIfAbsent(
+    variantIds: readonly string[],
+    cost: VariantCost,
+    actorUserId: string
+  ): Promise<{ filled: string[]; skippedAlreadySet: string[]; notFound: string[] }>;
 }

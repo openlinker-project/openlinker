@@ -55,16 +55,7 @@
  *
  * @module apps/api/src/bench/http
  */
-import {
-  ConflictException,
-  Controller,
-  Get,
-  Inject,
-  NotFoundException,
-  Param,
-  Res,
-  StreamableFile,
-} from '@nestjs/common';
+import { Controller, Get, Inject, Param, Res, StreamableFile, HttpStatus } from '@nestjs/common';
 import { Response } from 'express';
 import {
   ApiBearerAuth,
@@ -121,6 +112,9 @@ import {
   BenchReceiptLinkResponseDto,
   BenchUnlabelledParcelListResponseDto,
 } from './dto/bench-documents-response.dto';
+import { codedHttpError } from '../../common/errors/coded-http.exception';
+import { benchInvoiceNotPrintable, benchParcelNotFound, benchSlipNotAvailable } from './bench-errors';
+import { BenchPackingSlipService } from '../application/services/bench-packing-slip.service';
 
 // The invoice and receipt Content-Type is adapter-declared, ultimately a
 // provider's own value. Only types a browser displays without executing
@@ -155,7 +149,8 @@ export class BenchDocumentsController {
     @Inject(SHIPMENT_LABEL_SERVICE_TOKEN)
     private readonly labelDocuments: IShipmentLabelService,
     @Inject(SALES_DOCUMENT_VIEW_SERVICE_TOKEN)
-    private readonly salesDocuments: ISalesDocumentViewService
+    private readonly salesDocuments: ISalesDocumentViewService,
+    private readonly packingSlips: BenchPackingSlipService
   ) {}
 
   @Get('work/:workId/documents')
@@ -209,7 +204,12 @@ export class BenchDocumentsController {
     const work = await this.resolveWork(workId);
     const record = await this.invoices.getLatestIssuedInvoiceForOrder(work.orderId);
     if (record === null) {
-      throw new NotFoundException('No issued invoice for this parcel’s order');
+      throw codedHttpError(
+        HttpStatus.NOT_FOUND,
+        'BENCH_INVOICE_NOT_ISSUED',
+        'No issued invoice for this parcel’s order',
+        { workId }
+      );
     }
 
     // The degrade path the READ already has (#2905 review). `canRenderDocument`
@@ -229,9 +229,7 @@ export class BenchDocumentsController {
         `bench_invoice_adapter_unresolved workId=${workId} connectionId=${record.connectionId}: ` +
           `${error instanceof Error ? error.message : String(error)}`
       );
-      throw new ConflictException(
-        'This invoice has no printable version. Send the box without it.'
-      );
+      throw benchInvoiceNotPrintable(workId);
     }
     if (
       record.regulatoryStatus !== 'accepted' ||
@@ -250,9 +248,7 @@ export class BenchDocumentsController {
       // Deliberately NOT falling back to the `source` document: that is
       // machine-readable XML, and handing a packer XML to fold into a box is
       // worse than telling them there is nothing to print.
-      throw new ConflictException(
-        'This invoice has no printable version. Send the box without it.'
-      );
+      throw benchInvoiceNotPrintable(workId);
     }
 
     // Defence in depth: an adapter that declares no kind hint but still refuses
@@ -262,9 +258,7 @@ export class BenchDocumentsController {
       document = await adapter.getRegulatoryDocument(record, 'rendered');
     } catch (error) {
       if (error instanceof UnsupportedRegulatoryDocumentKindError) {
-        throw new ConflictException(
-          'This invoice has no printable version. Send the box without it.'
-        );
+        throw benchInvoiceNotPrintable(workId);
       }
       throw error;
     }
@@ -285,6 +279,41 @@ export class BenchDocumentsController {
 
     this.setProviderDocumentHeaders(res, document.contentType, `invoice-${record.id}`);
     return new StreamableFile(Buffer.from(document.content));
+  }
+
+  @Get('work/:workId/documents/packing-slip')
+  @Roles('admin', 'operator', 'packer')
+  @ApiOperation({
+    summary: "Print this gift parcel's packing slip, without prices",
+    description:
+      'An A4 PDF for a gift order (#4369): the recipient, what is in THIS box and the buyer message when ' +
+      'there is one. It carries no price, total or currency, and no address beyond what the label already ' +
+      'carries. Stamps `slipPrintedAt` the first time bytes are served, best-effort, like the label route. ' +
+      '404 `BENCH_SLIP_NOT_AVAILABLE` for an order that is not a gift.',
+  })
+  @ApiProduces('application/pdf')
+  @ApiResponse({ status: 200, description: 'PDF bytes' })
+  @ApiResponse({ status: 404, description: 'No such parcel, or its order is not a gift' })
+  async downloadPackingSlip(
+    @Param('workId') workId: string,
+    @Res({ passthrough: true }) res: Response
+  ): Promise<StreamableFile> {
+    const work = await this.resolveWork(workId);
+    const pdf = await this.packingSlips.render(work);
+    if (pdf === null) throw benchSlipNotAvailable(workId);
+
+    try {
+      await this.verification.markSlipPrinted(work.id, new Date());
+    } catch (error) {
+      this.logger.warn(
+        `bench_slip_print_stamp_failed workId=${workId}: ` +
+          `${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="packing-slip-${work.id}.pdf"`);
+    return new StreamableFile(pdf);
   }
 
   @Get('work/:workId/documents/receipt')
@@ -313,7 +342,12 @@ export class BenchDocumentsController {
     // cannot be walked to another order's receipt.
     const artefact = await this.salesDocuments.getReceiptHandoverArtefact(work.orderId);
     if (artefact === null) {
-      throw new NotFoundException('No receipt to open for this parcel');
+      throw codedHttpError(
+        HttpStatus.NOT_FOUND,
+        'BENCH_RECEIPT_NOT_FOUND',
+        'No receipt to open for this parcel',
+        { workId }
+      );
     }
 
     if (artefact.medium === 'link') {
@@ -352,24 +386,7 @@ export class BenchDocumentsController {
     @Param('workId') workId: string,
     @Res({ passthrough: true }) res: Response
   ): Promise<StreamableFile> {
-    const work = await this.resolveWork(workId);
-    // `canSeeCarrierText: false` — this route only needs the label's
-    // `shipmentId`, never the carrier's own rejection prose.
-    const view = await this.documents.getDocuments(work, false);
-    if (view.label.state !== 'ready') {
-      throw new NotFoundException('No label for this parcel');
-    }
-
-    let document: Awaited<ReturnType<IShipmentLabelService['fetchLabel']>>;
-    try {
-      document = await this.labelDocuments.fetchLabel(view.label.shipmentId);
-    } catch (error) {
-      this.logger.warn(
-        `bench_label_fetch_failed workId=${workId} shipmentId=${view.label.shipmentId}: ` +
-          `${error instanceof Error ? error.message : String(error)}`
-      );
-      throw new ConflictException('This label could not be retrieved. Check with dispatch.');
-    }
+    const { work, document } = await this.readLabel(workId);
 
     // Stamped AFTER the bytes are already in hand, in its OWN try/catch
     // (pack-bench completion, see the module header): the print already
@@ -388,6 +405,79 @@ export class BenchDocumentsController {
     res.setHeader('Content-Type', document.contentType);
     res.setHeader('Content-Disposition', `attachment; filename="ol-shipment-label-${workId}.${ext}"`);
     return new StreamableFile(Buffer.from(document.body));
+  }
+
+  @Get('work/:workId/documents/label/preview')
+  @Roles('admin', 'operator', 'packer')
+  @ApiOperation({
+    summary: "Show this parcel's label without printing it",
+    description:
+      'The same bytes as the print route, served inline, and it never stamps ' +
+      '`FulfillmentWork.labelPrintedAt`: looking at a label is not printing it, and a stamp here ' +
+      'would silence the prompt that warns a box is about to close with no printed label. Same ' +
+      'work resolution and the same readiness check as the print route.',
+  })
+  @ApiProduces('application/pdf')
+  @ApiResponse({ status: 200, description: 'Label document bytes; inline for PDF, PNG and JPEG, attachment otherwise' })
+  @ApiResponse({ status: 404, description: 'No such parcel at this bench, or no label for it' })
+  @ApiResponse({
+    status: 409,
+    description: 'The label could not be retrieved from the shipping provider.',
+  })
+  async previewLabel(
+    @Param('workId') workId: string,
+    @Res({ passthrough: true }) res: Response
+  ): Promise<StreamableFile> {
+    const { document } = await this.readLabel(workId);
+    const ext = extensionForContentType(document.contentType);
+    // A carrier-declared type outside the inline-safe list (text/html, image/svg+xml)
+    // must not render on our origin on a route a packer can reach.
+    this.setProviderDocumentHeaders(res, document.contentType, `ol-shipment-label-${workId}.${ext}`);
+    return new StreamableFile(Buffer.from(document.body));
+  }
+
+  /**
+   * The label bytes for the shipment linked to this work, shared by the print
+   * route and the preview so the two can never disagree about readiness or about
+   * what a failed fetch is called. Deliberately stamps nothing: marking a print
+   * is the print route's own act.
+   */
+  private async readLabel(
+    workId: string
+  ): Promise<{
+    work: FulfillmentWorkView;
+    document: Awaited<ReturnType<IShipmentLabelService['fetchLabel']>>;
+  }> {
+    const work = await this.resolveWork(workId);
+    // `canSeeCarrierText: false` — this route only needs the label's
+    // `shipmentId`, never the carrier's own rejection prose.
+    const view = await this.documents.getDocuments(work, false);
+    if (view.label.state !== 'ready') {
+      throw codedHttpError(
+        HttpStatus.NOT_FOUND,
+        'BENCH_LABEL_NOT_READY',
+        'No label for this parcel',
+        {
+          workId,
+        }
+      );
+    }
+
+    try {
+      const document = await this.labelDocuments.fetchLabel(view.label.shipmentId);
+      return { work, document };
+    } catch (error) {
+      this.logger.warn(
+        `bench_label_fetch_failed workId=${workId} shipmentId=${view.label.shipmentId}: ` +
+          `${error instanceof Error ? error.message : String(error)}`
+      );
+      throw codedHttpError(
+        HttpStatus.CONFLICT,
+        'BENCH_LABEL_UNAVAILABLE',
+        'This label could not be retrieved from the carrier.',
+        { workId }
+      );
+    }
   }
 
   @Get('unlabelled-parcels')
@@ -422,7 +512,7 @@ export class BenchDocumentsController {
         error instanceof FulfillmentWorkNotFoundError ||
         error instanceof BenchParcelNotAtThisBenchError
       ) {
-        throw new NotFoundException('No such parcel at this bench');
+        throw benchParcelNotFound();
       }
       throw error;
     }
@@ -464,6 +554,7 @@ export class BenchDocumentsController {
     // key — #939's rule, which is why every field below is always present.
     return {
       workId: view.workId,
+      slip: { state: view.slip.state },
       invoice: {
         state: invoice.state,
         invoiceId: invoice.state === 'missing' ? null : invoice.invoiceId,
@@ -480,13 +571,17 @@ export class BenchDocumentsController {
               kind: document.kind,
               recordId: document.recordId,
               connectionId: document.connectionId,
-              platformType: document.kind === 'fiscal-receipt' ? document.platformType : null,
+              platformType: document.platformType,
+              connectionName: document.connectionName,
               status: document.status,
               failureMode: document.failureMode,
               documentNumber:
                 document.kind === 'fiscal-receipt'
                   ? document.documentReference
                   : document.documentNumber,
+              clearanceReference:
+                document.kind === 'invoice' ? document.clearanceReference : null,
+              regulatoryStatus: document.kind === 'invoice' ? document.regulatoryStatus : null,
               completedAt: document.completedAt,
               printable: document.kind === 'invoice' ? document.printable : false,
               verificationUrl: document.kind === 'invoice' ? document.verificationUrl : null,
@@ -507,13 +602,26 @@ export class BenchDocumentsController {
       unresolvedReason: view.noDocument?.unresolvedReason ?? null,
       label: {
         state: label.state,
-        shipmentId: label.state === 'none' ? null : label.shipmentId,
-        carrier: label.state === 'none' ? null : label.carrier,
-        trackingNumber: label.state === 'ready' ? label.trackingNumber : null,
+        shipmentId: label.state === 'none' || label.state === 'pending' ? null : label.shipmentId,
+        carrier: label.state === 'none' || label.state === 'voided' ? null : label.carrier,
+        carrierConnectionId:
+          label.state === 'none' || label.state === 'voided' ? null : (label.carrierConnectionId ?? null),
+        carrierPlatformType:
+          label.state === 'none' || label.state === 'voided' ? null : (label.carrierPlatformType ?? null),
+        trackingNumber:
+          label.state === 'ready' || label.state === 'voided' ? label.trackingNumber : null,
+        phase: label.state === 'pending' ? label.phase : null,
+        voidState: label.state === 'voided' ? label.voidState : null,
+        parcel: label.state === 'ready' ? label.parcel : null,
+        parcelTemplates: label.state === 'ready' ? [...label.parcelTemplates] : [],
         providerCode: label.state === 'unavailable' ? label.providerCode : null,
         carrierMessage: label.state === 'unavailable' ? label.carrierMessage : null,
         carrierMessageRedacted:
           label.state === 'unavailable' ? label.carrierMessageRedacted : false,
+        pickupPoint:
+          label.state === 'ready' || label.state === 'unavailable' || label.state === 'pending'
+            ? (label.pickupPoint ?? null)
+            : null,
         failedAt: label.state === 'unavailable' ? label.failedAt : null,
       },
     };

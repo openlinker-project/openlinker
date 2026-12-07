@@ -14,9 +14,11 @@
  *
  * @module apps/web/src/features/mcp-tokens/components
  */
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import { useCallback, useState, type ReactElement } from 'react';
+import { interpolate, renderRich, useMessages } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
 import { Button } from '../../../shared/ui/button';
+import { CopyButton } from '../../../shared/ui/copy-button';
 import {
   Dialog,
   DialogContent,
@@ -24,6 +26,9 @@ import {
   DialogFooter,
   DialogTitle,
 } from '../../../shared/ui/dialog';
+
+/** The literal header an MCP client sends - a protocol value, not copy. */
+const AUTHORIZATION_HEADER_EXAMPLE = 'Authorization: Bearer <token>';
 
 interface McpTokenRevealDialogProps {
   open: boolean;
@@ -38,27 +43,11 @@ export function McpTokenRevealDialog({
   rawToken,
   onDismiss,
 }: McpTokenRevealDialogProps): ReactElement {
-  const [copied, setCopied] = useState(false);
+  const copy = useMessages('mcp-tokens').mcpTokenRevealDialog;
   const [copyFailed, setCopyFailed] = useState(false);
-
-  useEffect(() => {
-    if (!copied) return undefined;
-    const timer = window.setTimeout(() => setCopied(false), 1500);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
-
-  const handleCopy = useCallback(() => {
-    // `navigator.clipboard` is unavailable in insecure contexts and can reject
-    // on permission denial. Silence here would be worst on THIS screen — the
-    // value is unrecoverable once the dialog closes.
-    void navigator.clipboard
-      .writeText(rawToken)
-      .then(() => {
-        setCopyFailed(false);
-        setCopied(true);
-      })
-      .catch(() => setCopyFailed(true));
-  }, [rawToken]);
+  // Silence would be worst on THIS screen - the value is unrecoverable once
+  // the dialog closes - so a refused clipboard write is reported below.
+  const handleCopyFailure = useCallback(() => setCopyFailed(true), []);
 
   return (
     <Dialog
@@ -68,17 +57,14 @@ export function McpTokenRevealDialog({
       }}
     >
       <DialogContent>
-        <DialogTitle>Token created — {tokenName}</DialogTitle>
-        <DialogDescription>Copy this token now. It cannot be shown again.</DialogDescription>
+        <DialogTitle>{interpolate(copy.title, { name: tokenName })}</DialogTitle>
+        <DialogDescription>{copy.description}</DialogDescription>
 
-        <Alert tone="warning">
-          This is the only time this value is displayed. OpenLinker stores only a hash of it — if you
-          lose it, revoke the token and create a new one.
-        </Alert>
+        <Alert tone="warning">{copy.warning}</Alert>
 
         <div className="mcp-token-reveal">
           <span className="mcp-token-reveal__label" id="mcp-token-raw-label">
-            Token
+            {copy.tokenLabel}
           </span>
           <div className="mcp-token-reveal__row">
             <code
@@ -88,24 +74,33 @@ export function McpTokenRevealDialog({
             >
               {rawToken}
             </code>
-            <Button type="button" tone="primary" onClick={handleCopy}>
-              {copied ? 'Copied' : 'Copy'}
-            </Button>
+            <CopyButton
+              value={rawToken}
+              labelAlways
+              label={copy.copy}
+              copiedLabel={copy.copied}
+              ariaLabel={copy.copy}
+              copiedAriaLabel={copy.copied}
+              onFailure={handleCopyFailure}
+            />
           </div>
           {copyFailed ? (
             <p className="mcp-token-reveal__hint" role="alert">
-              Copying failed — select the value above and copy it manually before closing.
+              {copy.copyFailed}
             </p>
           ) : null}
           <p className="mcp-token-reveal__hint">
-            Paste it into your MCP client&apos;s configuration as an{' '}
-            <code className="mono-text">Authorization: Bearer &lt;token&gt;</code> header.
+            {renderRich(
+              copy.pasteHint,
+              { code: (chunk) => <code className="mono-text">{chunk}</code> },
+              { header: AUTHORIZATION_HEADER_EXAMPLE },
+            )}
           </p>
         </div>
 
         <DialogFooter>
           <Button type="button" tone="secondary" onClick={onDismiss}>
-            Done
+            {copy.done}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -56,6 +56,7 @@ describe('one record, four readings', () => {
       findById: jest.fn().mockImplementation(() => Promise.resolve(row)),
       countAttention: jest.fn().mockImplementation(() => Promise.resolve(0)),
       findSupersededRunIds: jest.fn().mockImplementation(() => Promise.resolve(new Set<string>())),
+      findLatestByRuleIds: jest.fn(),
       dismiss: jest.fn().mockImplementation(() => Promise.resolve(row)),
     };
     ruleRepository = {

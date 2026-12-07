@@ -1,61 +1,55 @@
 /**
- * The first-run suggestion (#2364, spec §5.1)
+ * The first-visit suggestion (#4398)
  *
- * Eight triggers reading "No rules" is technically complete and useless as a
- * starting point, so a fresh install leads with exactly ONE suggestion.
- *
- * Three properties are load-bearing and each is the opposite of an easy
- * mistake. It is a SUGGESTION, never a rule that exists before the operator
- * saved it — opening this page creates nothing, and `Set this up` only opens
- * the composer pre-filled, still subject to the arming gate. Exactly one is
- * offered, deliberately; a menu of starting points is a second index. And it
- * disappears permanently once any rule exists, active or not, and never returns
- * after the operator deletes their last rule — a card that came back would read
- * as OpenLinker forgetting what they had already decided.
- *
- * The caveat line is not hedging: the suggested rule buys a shipping label, and
- * that is one of the steps this build cannot run. Recommending it without
- * saying so would be the silent-decline defect in the one place the product
- * actively tells an operator what to do.
+ * One rule an empty install can start from. Opening the composer creates
+ * nothing; the operator reviews and saves it themselves.
  *
  * @module apps/web/src/features/automation/components
  */
 import type { ReactElement } from 'react';
+import { useMessages } from '../../../shared/i18n';
 import { Button } from '../../../shared/ui/button';
-import { AUTOMATION_SUGGESTION_COPY } from '../lib/automation.copy';
+import { AutoIcon } from './automation-icons';
 
-interface AutomationSuggestionCardProps {
-  /** Opens the composer pre-filled with the suggested rule. Creates nothing. */
-  onSetUp: () => void;
-  /** Opens the composer empty. */
-  onStartFromScratch: () => void;
+export interface AutomationSuggestionCardProps {
+  /** Admin-only actions; undefined for a read-only session. */
+  onSetUp?: () => void;
+  onStartFromScratch?: () => void;
 }
 
 export function AutomationSuggestionCard({
   onSetUp,
   onStartFromScratch,
 }: AutomationSuggestionCardProps): ReactElement {
+  const copy = useMessages('automation').suggestions;
   return (
-    <article className="panel automation-suggestion">
-      <div className="panel__header">
-        <div>
-          <h3 className="section-title">{AUTOMATION_SUGGESTION_COPY.title}</h3>
-          <p className="muted-text">{AUTOMATION_SUGGESTION_COPY.intro}</p>
-        </div>
+    <section className="auto-suggest">
+      <span className="auto-suggest__ic">
+        <AutoIcon.Bolt size={18} />
+      </span>
+      <div>
+        <h2>{copy.title}</h2>
+        <p className="auto-suggest__rule">
+          <span>{copy.when}</span>
+          <AutoIcon.Chevron size={14} />
+          <span>{copy.then}</span>
+        </p>
+        <p className="auto-fine">{copy.fine}</p>
+        {onSetUp || onStartFromScratch ? (
+          <span className="auto-page__acts">
+            {onSetUp ? (
+              <Button className="auto-btn auto-btn--primary" onClick={onSetUp}>
+                {copy.primary}
+              </Button>
+            ) : null}
+            {onStartFromScratch ? (
+              <Button tone="ghost" className="auto-btn auto-btn--ghost" onClick={onStartFromScratch}>
+                {copy.secondary}
+              </Button>
+            ) : null}
+          </span>
+        ) : null}
       </div>
-      <p className="automation-suggestion__rule">{AUTOMATION_SUGGESTION_COPY.suggestion}</p>
-      <p className="muted-text">{AUTOMATION_SUGGESTION_COPY.rationale}</p>
-      <p className="muted-text automation-suggestion__caveat">
-        {AUTOMATION_SUGGESTION_COPY.caveat}
-      </p>
-      <div className="automation-suggestion__actions">
-        <Button tone="primary" onClick={onSetUp}>
-          {AUTOMATION_SUGGESTION_COPY.primary}
-        </Button>
-        <Button tone="secondary" onClick={onStartFromScratch}>
-          {AUTOMATION_SUGGESTION_COPY.secondary}
-        </Button>
-      </div>
-    </article>
+    </section>
   );
 }

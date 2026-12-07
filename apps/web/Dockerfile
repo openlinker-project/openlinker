@@ -46,6 +46,9 @@ COPY apps/web/package.json ./apps/web/
 RUN pnpm install --no-frozen-lockfile --ignore-scripts
 
 COPY apps/web ./apps/web
+# The release center is built from release-please's changelog (#4144); the
+# build fails loudly when this file is missing.
+COPY CHANGELOG.md ./CHANGELOG.md
 
 ARG VITE_API_BASE_URL=http://localhost:3000
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
@@ -60,6 +63,9 @@ ARG VITE_OL_OMS_ROUTING_UI_ENABLED=
 ENV VITE_OL_OMS_ROUTING_UI_ENABLED=$VITE_OL_OMS_ROUTING_UI_ENABLED
 ARG VITE_OL_SEO_INDEXABLE=
 ENV VITE_OL_SEO_INDEXABLE=$VITE_OL_SEO_INDEXABLE
+# Used only when the browser asks for no language the app ships (#3890).
+ARG VITE_DEFAULT_UI_LOCALE=en
+ENV VITE_DEFAULT_UI_LOCALE=$VITE_DEFAULT_UI_LOCALE
 
 RUN pnpm --filter @openlinker/web build
 

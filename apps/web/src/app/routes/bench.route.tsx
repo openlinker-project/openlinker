@@ -32,12 +32,15 @@
  * app layouts send every bench-only session here, so a packer who types any
  * app address lands on the bench.
  *
- * What has NOT changed is the direction: the entry points AT the bench and the
- * bench still links nowhere. The sidebar is not rendered here (this route is
- * outside `AppShell`, for the reason above), so there is nothing to click back
- * through — and that is deliberate rather than incidental, because the idle
- * lock clears the session and any link into the rest of the app would answer
- * that by bouncing a half-verified parcel to `/login`.
+ * ## A way back for staff, and only for staff (ADR-089, #4343)
+ *
+ * Operators and admins get "Back to the app" in the topbar (and in the account
+ * menu); a packer gets nothing, because the bench is their whole app. It is
+ * never offered under the idle lock - the session is anonymous there, so the
+ * bounce to `/login` this note used to guard against cannot happen. Leaving
+ * sends no request: verified units are stored server-side and the parcel stays
+ * assigned, so with a box open the control only asks first. The target is the
+ * page the user came from (`location.state.from`), else `/orders`.
  *
  * This section previously read "No nav entry … #2416 revisits that … a nav
  * entry would also need `RoleValues` widened, since it is `['admin','operator']`
@@ -57,7 +60,7 @@ import type { RouteObject } from 'react-router-dom';
 import type { RouteCrumbHandle } from '../nav-registry.types';
 
 const benchCrumb: RouteCrumbHandle = {
-  crumb: { group: 'Operations', title: 'Pack bench' },
+  crumb: { group: 'operations', page: 'packBench' },
 };
 
 export const benchRoute: RouteObject = {

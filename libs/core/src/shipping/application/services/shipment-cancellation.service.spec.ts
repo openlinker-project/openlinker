@@ -67,6 +67,8 @@ describe('ShipmentCancellationService', () => {
     repository = {
       create: jest.fn(),
       findMany: jest.fn(),
+      count: jest.fn(),
+      listConnectionIds: jest.fn(),
       findById: jest.fn(),
       findByOrderId: jest.fn(),
       findActiveByOrderId: jest.fn(),
@@ -99,6 +101,7 @@ describe('ShipmentCancellationService', () => {
     };
     service = new ShipmentCancellationService(repository, integrations, {
       recompute: jest.fn(),
+      announceShippedWithoutTracking: jest.fn(),
     });
   });
 
@@ -219,14 +222,18 @@ describe('ShipmentCancellationService', () => {
     // (`ShipmentCanceller`: "often a no-op or a 4xx"). The row must stay as it
     // was so the operator can see the refusal and retry, not silently become
     // cancelled while the carrier still holds a live label.
-    it('leaves the row untouched when the provider refuses the void', async () => {
+    it('keeps the status and records the doubt when the provider refuses the void', async () => {
       repository.findById.mockResolvedValue(
         makeShipment({ status: 'dispatched', providerShipmentId: 'shipx-9' }),
       );
       cancellerAdapter.cancelShipment.mockRejectedValue(new Error('too late to cancel'));
 
       await expect(service.cancel('ol_shipment_1')).rejects.toThrow('too late to cancel');
-      expect(repository.update).not.toHaveBeenCalled();
+      // Only the doubt is written; the status stays so the void is retryable.
+      expect(repository.update).toHaveBeenCalledTimes(1);
+      expect(repository.update).toHaveBeenCalledWith('ol_shipment_1', {
+        voidInDoubtAt: expect.any(Date),
+      });
     });
   });
 
@@ -251,6 +258,32 @@ describe('ShipmentCancellationService', () => {
     cancellerAdapter.cancelShipment.mockRejectedValue(boom);
 
     await expect(service.cancel('ol_shipment_1')).rejects.toBe(boom);
-    expect(repository.update).not.toHaveBeenCalled();
+    expect(repository.update).not.toHaveBeenCalledWith(
+      'ol_shipment_1',
+      expect.objectContaining({ status: 'cancelled' }),
+    );
+  });
+
+  it('should still rethrow the provider error when recording the doubt fails', async () => {
+    repository.findById.mockResolvedValue(makeShipment({ status: 'generated' }));
+    const boom = new Error('provider cancel rejected');
+    cancellerAdapter.cancelShipment.mockRejectedValue(boom);
+    repository.update.mockRejectedValue(new Error('db down'));
+
+    await expect(service.cancel('ol_shipment_1')).rejects.toBe(boom);
+  });
+
+  it('should clear a recorded doubt when a later cancel succeeds', async () => {
+    repository.findById.mockResolvedValue(
+      makeShipment({ status: 'generated', providerShipmentId: 'shipx-1' }),
+    );
+    repository.update.mockResolvedValue(makeShipment({ status: 'cancelled' }));
+
+    await service.cancel('ol_shipment_1');
+
+    expect(repository.update).toHaveBeenCalledWith(
+      'ol_shipment_1',
+      expect.objectContaining({ status: 'cancelled', voidInDoubtAt: null }),
+    );
   });
 });

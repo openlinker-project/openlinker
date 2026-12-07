@@ -76,10 +76,31 @@ export { useSubjectAutomationRunsQuery } from './hooks/use-subject-automation-ru
 export { useAutomationRunFeedQuery } from './hooks/use-automation-run-feed-query';
 
 export { AutomationActionAvailabilityPanel } from './components/automation-action-availability-panel';
-export { AutomationRuleAvailabilityNotice } from './components/automation-rule-availability-notice';
-export { AutomationRulesList } from './components/automation-rules-list';
 export { AutomationSuggestionCard } from './components/automation-suggestion-card';
-export { AutomationTriggerIndex, buildTriggerRows } from './components/automation-trigger-index';
+export { AutomationRuleCard } from './components/automation-rule-card';
+export type { AutomationRuleCardProps } from './components/automation-rule-card';
+export { AutomationStepChain } from './components/automation-step-chain';
+export type { AutomationStepChainProps } from './components/automation-step-chain';
+export { AutomationEventGroup, isClockTrigger } from './components/automation-event-group';
+export { AutomationOtherEvents } from './components/automation-other-events';
+export { AutomationPageHead } from './components/automation-page-head';
+export { AutomationNote } from './components/automation-note';
+export { AutoIcon, actionIcon } from './components/automation-icons';
+export { groupRulesByTrigger } from './lib/group-rules-by-trigger';
+export type { AutomationRuleGroup, GroupedAutomationRules } from './lib/group-rules-by-trigger';
+export { isTriggerEmitted } from './lib/automation-trigger-emission';
+export {
+  isSeededBuyerEmailRule,
+  readRuleConditions,
+  readRuleHours,
+  readRuleSteps,
+} from './lib/automation-rule-view';
+export type { RuleConditionView, RuleStepView } from './lib/automation-rule-view';
+export { useAllAutomationRulesQuery } from './hooks/use-all-automation-rules-query';
+export { useAutomationAttentionCountQuery } from './hooks/use-automation-attention-count-query';
+export { useAutomationConnectionLookup } from './hooks/use-automation-connection-lookup';
+export { useAutomationRuleActions } from './hooks/use-automation-rule-actions';
+export type { AutomationRuleActions } from './hooks/use-automation-rule-actions';
 export {
   AutomationComposerDialog,
   selectCarrierConnections,
@@ -90,11 +111,17 @@ export { AutomationConditionRow } from './components/automation-condition-row';
 export { AutomationActionRow } from './components/automation-action-row';
 export { AutomationMergeFields } from './components/automation-merge-fields';
 export { AutomationDryRunPanel } from './components/automation-dry-run-panel';
-export { AutomationRunLogPanel } from './components/automation-run-log';
-export { AutomationActivityTable } from './components/automation-activity-table';
-export type { AutomationTriggerRow } from './components/automation-trigger-index';
+export { AutomationRunList } from './components/automation-run-list';
+export type { AutomationRunListProps } from './components/automation-run-list';
+export { describeStepReason } from './lib/step-reason';
 
-export { describeAvailability, readRuleAvailability } from './lib/action-availability';
+export {
+  describeActionReason,
+  describeAvailability,
+  findFirstStoppingStep,
+  isActionWorking,
+  readRuleAvailability,
+} from './lib/action-availability';
 export type { AvailabilityDescription, RuleAvailabilityVerdict } from './lib/action-availability';
 export { describeTrigger } from './lib/automation-trigger-labels';
 export { describeAutomationWriteError } from './lib/automation-write-error';
@@ -130,7 +157,7 @@ export type {
   AutomationWriteRefusal,
 } from './lib/automation-write-error';
 export {
-  automationComposerSchema,
+  createAutomationComposerSchema,
   newActionDraft,
   newConditionDraft,
   toActionInput,
@@ -142,25 +169,11 @@ export type {
   AutomationConditionDraft,
 } from './lib/automation-composer.schema';
 export {
-  AUTOMATIONS_PAGE_COPY,
-  AUTOMATION_ACTIVITY_COPY,
-  AUTOMATION_AVAILABILITY_COPY,
-  AUTOMATION_ERROR_COPY,
-  AUTOMATION_FIRING_MODE_COPY,
-  AUTOMATION_INDEX_COPY,
-  AUTOMATION_RULES_COPY,
-  AUTOMATION_SUGGESTION_COPY,
-  AUTOMATION_TRIGGER_COPY,
   AUTOMATION_ACTION_LABELS,
-  AUTOMATION_COMPOSER_COPY,
-  AUTOMATION_CONDITION_FIELD_LABELS,
-  AUTOMATION_CONDITION_OUTCOME_COPY,
-  AUTOMATION_DRY_RUN_COPY,
-  AUTOMATION_NON_FIRING_REASON_COPY,
-  AUTOMATION_RUN_LOG_COPY,
+  AUTOMATION_FAILURE_COPY,
   AUTOMATION_RUN_OUTCOME_COPY,
-  AUTOMATION_STEP_STATUS_COPY,
-} from './lib/automation.copy';
+  AUTOMATION_TRIGGER_COPY,
+} from './lib/automation-labels';
 
 // ── AF-X: "an automation couldn't finish" (#2387) ────────────────────────────
 export {
@@ -170,11 +183,12 @@ export {
   stepReasonText,
 } from './lib/automation-failure';
 export type { AutomationFailureView } from './lib/automation-failure';
-export {
-  AUTOMATION_FAILURE_COPY,
-  AUTOMATION_FAILURE_TITLE,
-  RETRY_REFUSAL_COPY,
-} from './lib/automation.copy';
 export { useRetryAutomationRunMutation } from './hooks/use-retry-automation-run-mutation';
 export { useDismissAutomationRunMutation } from './hooks/use-dismiss-automation-run-mutation';
 export type { RetryRefusalReason, AutomationStepReport } from './api/automation.types';
+
+// #4387: the packing page warns when a rule and the label setting would both buy a label.
+export { hasLabelClash, LABEL_CLASH_TRIGGERS } from './lib/label-clash';
+export type { LabelClashRule } from './lib/label-clash';
+
+export { useRuleDisplayName } from './hooks/use-rule-display-name';

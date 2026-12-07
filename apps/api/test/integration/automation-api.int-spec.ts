@@ -150,17 +150,18 @@ describe('Automation API Integration', () => {
       expect(res.body.isActive).toBe(false);
       // …and the response says what the rule can actually do in this build.
       expect(res.body.actionAvailability).toEqual([
-        { action: 'send-email', availability: 'partial', reason: expect.any(String) },
+        { action: 'send-email', availability: 'available', reason: null },
       ]);
     });
 
-    it('should require the trigger query param on the list route', async () => {
+    it('should list every rule when the trigger query param is omitted (#4419)', async () => {
       const http = harness.getHttp();
       const token = await loginAsAdmin(http, harness.getDataSource());
-      await http
+      const res = await http
         .get('/v1/automations')
         .set('Authorization', `Bearer ${token}`)
-        .expect(400);
+        .expect(200);
+      expect(Array.isArray(res.body)).toBe(true);
     });
 
     it('should report rule counts for every trigger on the index', async () => {
@@ -177,7 +178,7 @@ describe('Automation API Integration', () => {
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
-      expect(res.body).toHaveLength(8);
+      expect(res.body).toHaveLength(11);
       expect(res.body.find((r: { trigger: string }) => r.trigger === 'order.packed').ruleCount).toBe(
         1,
       );
@@ -298,6 +299,70 @@ describe('Automation API Integration', () => {
     });
   });
 
+  describe('listing every rule with its last run (#4419)', () => {
+    it('should return all rules without a trigger, each with its newest run or null', async () => {
+      const http = harness.getHttp();
+      const dataSource = harness.getDataSource();
+      const token = await loginAsAdmin(http, dataSource);
+
+      const withRuns = await http
+        .post('/v1/automations')
+        .set('Authorization', `Bearer ${token}`)
+        .send(ruleBody({ name: 'Has runs', conditions: [] }))
+        .expect(201);
+      await http
+        .post('/v1/automations')
+        .set('Authorization', `Bearer ${token}`)
+        .send(
+          ruleBody({ name: 'No runs', trigger: 'order.shipped', conditions: [] }),
+        )
+        .expect(201);
+      for (const [outcome, firedAt] of [
+        ['done', '2026-10-01T10:00:00Z'],
+        ['failed', '2026-10-02T10:00:00Z'],
+      ]) {
+        await dataSource.query(
+          `INSERT INTO automation_runs
+             ("ruleId", "ruleName", "trigger", "subjectKind", "subjectId", "outcome", "steps", "firedAt")
+           VALUES ($1, 'Has runs', 'order.packed', 'order', 'ol_order_x', $2, '[]'::jsonb, $3)`,
+          [withRuns.body.id, outcome, firedAt],
+        );
+      }
+
+      const all = await http
+        .get('/v1/automations')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      expect(all.body).toHaveLength(2);
+      const byName = Object.fromEntries(
+        all.body.map((r: { name: string }) => [r.name, r]),
+      ) as Record<string, { lastRun: { outcome: string; firedAt: string } | null }>;
+      expect(byName['Has runs'].lastRun?.outcome).toBe('failed');
+      expect(byName['No runs'].lastRun).toBeNull();
+
+      await http
+        .get('/v1/automations?trigger=order.teleported')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(400);
+    });
+  });
+
+  describe('return trigger conditions (#4410)', () => {
+    it('should refuse a country condition on a return trigger', async () => {
+      const http = harness.getHttp();
+      const token = await loginAsAdmin(http, harness.getDataSource());
+
+      const res = await http
+        .post('/v1/automations')
+        .set('Authorization', `Bearer ${token}`)
+        .send(ruleBody({ trigger: 'return.received', actions: [EMAIL_STEP] }))
+        .expect(400);
+
+      expect(res.body.error).toBe('AutomationIllegalConditionFieldError');
+      expect(res.body.field).toBe('orderCountry');
+    });
+  });
+
   describe('the vocabulary endpoint', () => {
     it('should be the single source of triggers, actions, and the legality matrix', async () => {
       const http = harness.getHttp();
@@ -308,17 +373,26 @@ describe('Automation API Integration', () => {
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
-      expect(res.body.triggers).toHaveLength(8);
+      expect(res.body.triggers).toHaveLength(11);
+      // #4410: every trigger says whether anything emits it.
+      expect(
+        res.body.triggers.every((t: { emitted: unknown }) => typeof t.emitted === 'boolean'),
+      ).toBe(true);
+      expect(
+        res.body.triggers.find((t: { value: string }) => t.value === 'order.packed').emitted,
+      ).toBe(true);
+      // After #4412-#4415 every trigger has an emitter.
+      expect(res.body.triggers.every((t: { emitted: boolean }) => t.emitted)).toBe(true);
       expect(res.body.actions).toHaveLength(6);
       expect(res.body.stepBounds).toEqual({ min: 1, max: 3 });
       expect(res.body.legalActions['order.packed']['dispatch-shipment']).toBe(true);
       expect(res.body.legalActions['return.received']['dispatch-shipment']).toBe(false);
-      // The five that cannot fully run — the API is where an operator learns what
+      // The four that cannot fully run — the API is where an operator learns what
       // they can actually arm.
       const notReady = res.body.actions.filter(
         (a: { availability: string }) => a.availability !== 'available',
       );
-      expect(notReady).toHaveLength(5);
+      expect(notReady).toHaveLength(4);
       expect(
         notReady.every((a: { reason: string | null }) => typeof a.reason === 'string'),
       ).toBe(true);
@@ -471,6 +545,44 @@ describe('Automation API Integration', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({ orderId: 'ol_order_dryrun' })
         .expect(400);
+    });
+  });
+
+  describe('the dry run of an edit (#4420)', () => {
+    it('should accept ruleId and rule together, and 404 an unknown ruleId', async () => {
+      const http = harness.getHttp();
+      const dataSource = harness.getDataSource();
+      const token = await loginAsAdmin(http, dataSource);
+      await seedOrder(dataSource);
+
+      const created = await http
+        .post('/v1/automations')
+        .set('Authorization', `Bearer ${token}`)
+        .send(ruleBody({ isActive: true }))
+        .expect(201);
+
+      const res = await http
+        .post('/v1/automations/evaluate')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          orderId: 'ol_order_dryrun',
+          ruleId: created.body.id,
+          rule: ruleBody({ name: 'Edited name' }),
+        })
+        .expect(200);
+      expect(res.body.verdicts).toHaveLength(1);
+      expect(res.body.verdicts[0].ruleId).toBe(created.body.id);
+      expect(res.body.verdicts[0].ruleName).toBe('Edited name');
+
+      await http
+        .post('/v1/automations/evaluate')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          orderId: 'ol_order_dryrun',
+          ruleId: '8f1c0d2e-0000-4000-8000-000000000000',
+          rule: ruleBody(),
+        })
+        .expect(404);
     });
   });
 

@@ -155,6 +155,29 @@ export * from './domain/types/fulfillment-work-link.types';
 export * from './domain/types/order-work-summary.types';
 export type { IFulfillmentWorkQueryService } from './application/interfaces/fulfillment-work-query.service.interface';
 
+export type {
+  IFulfillmentOrderCancellationService,
+  OrderCancellationWorkSummary,
+  OrderWorkCancellationResult,
+} from './application/interfaces/fulfillment-order-cancellation.service.interface';
+
+export type {
+  IFulfillmentOrderEditService,
+  LineComponentRef,
+  LineComponentsByLine,
+  HoldForSourceChangeInput,
+  HoldForSourceChangeResult,
+  ReleaseSourceChangeHoldsResult,
+  OrderWorkEditAssessment,
+  LowerLineQuantityInput,
+  LowerLineQuantityResult,
+  ClosedParcelReport,
+  LowerLineOutcome,
+  AddLineToWorkInput,
+  AddLineToWorkResult,
+  AddLineToWorkOutcome,
+} from './application/interfaces/fulfillment-order-edit.service.interface';
+
 export { RoutingDecision } from './domain/entities/routing-decision.entity';
 export { RoutingDecisionAlreadyLiveError } from './domain/exceptions/routing-decision-already-live.error';
 export { RoutingDecisionNoLongerLiveError } from './domain/exceptions/routing-decision-no-longer-live.error';
@@ -208,6 +231,7 @@ export { ExclusiveAssignmentRequiresPackerError } from './domain/exceptions/excl
 // published, and that absence is decision D18 rather than an omission.
 export * from './domain/types/fulfillment-verification.types';
 export type { IFulfillmentVerificationService } from './application/interfaces/fulfillment-verification.service.interface';
+export type { IFulfillmentStepTickService } from './application/services/fulfillment-step-tick.service.interface';
 
 // ADR-054's timeout-as-rejection sweep (#2712). The SERVICE INTERFACE, its I/O
 // and the pure rules cross the barrel; `FulfillmentWorkRepositoryPort` still
@@ -218,12 +242,25 @@ export * from './domain/types/fulfillment-dispatch-timeout.types';
 export type { IFulfillmentDispatchTimeoutService } from './application/interfaces/fulfillment-dispatch-timeout.service.interface';
 export * from './application/types/fulfillment-dispatch-timeout-sweep.types';
 
+// The stranded-routing-decision reaper (#2731). The SERVICE INTERFACE, its I/O
+// and the pure TTL rules cross the barrel; the decision repository port's
+// reads stay behind the service.
+export * from './domain/types/routing-decision-ttl.types';
+export type { IRoutingDecisionReaperService } from './application/interfaces/routing-decision-reaper.service.interface';
+export * from './application/types/routing-decision-reaper.types';
+
 // The dispatch-relay reconcile pass (#2728). The pure rules, the read seam and
 // its I/O shapes; the re-drive itself is `orders`' `relayDispatch` and is
 // deliberately not reachable from here.
 export * from './domain/types/fulfillment-relay-reconcile.types';
 export type { IFulfillmentRelayReconcileService } from './application/interfaces/fulfillment-relay-reconcile.service.interface';
 export * from './application/types/fulfillment-relay-reconcile-sweep.types';
+
+// The status poll of a POLLING holder: the pure snapshot-to-events rule and
+// the page seam the worker drives.
+export * from './domain/types/fulfillment-status-poll.types';
+export type { IFulfillmentStatusPollService } from './application/interfaces/fulfillment-status-poll.service.interface';
+export * from './application/types/fulfillment-status-poll.types';
 
 // The sale-decrement reconcile read (#3629). The enqueue is the worker's:
 // `fulfillment` may not import `@openlinker/core/sync`.

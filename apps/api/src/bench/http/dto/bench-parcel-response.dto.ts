@@ -20,6 +20,15 @@
  * @module apps/api/src/bench/http/dto
  */
 import { ApiProperty } from '@nestjs/swagger';
+import { FulfillmentProcessorKindValues, type FulfillmentProcessorKind } from '@openlinker/core/mappings';
+import {
+  PackAfterDoneValues,
+  PackDoneCheckValues,
+  PackShelfValues,
+  type PackAfterDone,
+  type PackDoneCheck,
+  type PackShelf,
+} from '@openlinker/oms';
 import {
   ParcelReopenRefusalValues,
   ParcelUndoRefusalValues,
@@ -27,15 +36,67 @@ import {
 } from '@openlinker/core/fulfillment';
 
 import {
+  BenchBuyerNoteAcknowledgementRefusalValues,
   BenchClaimRefusalValues,
   BenchCompletionRefusalValues,
   BenchUndoCompletionRefusalValues,
   BenchParcelRefusalValues,
+  BenchSourceChangeTakenOutRefusalValues,
 } from '../../application/types/bench-parcel.types';
+
+export class BenchLineBundleResponseDto {
+  @ApiProperty({ description: 'The commercial (bundle) line id; components of one bundle share it' })
+  lineId!: string;
+
+  @ApiProperty({ nullable: true, type: String, description: 'The bundle name the buyer saw' })
+  name!: string | null;
+
+  @ApiProperty({
+    description:
+      'This component is the free gift of the set (#3934): the packer is told to include it, and no price or cost is attached',
+  })
+  giftSlot!: boolean;
+}
+
+export class BenchSourceChangeTakeOutResponseDto {
+  @ApiProperty({ description: 'The work line the units belong to' })
+  workLineId!: string;
+
+  @ApiProperty({ description: 'Units in the box beyond what the order now asks for' })
+  units!: number;
+}
+
+export class BenchSourceChangeResponseDto {
+  @ApiProperty({
+    type: [BenchSourceChangeTakeOutResponseDto],
+    description: 'What the packer must take back out of the box. Empty when nothing has to come out.',
+  })
+  takeOut!: BenchSourceChangeTakeOutResponseDto[];
+}
+
+export class BenchPackingStepResponseDto {
+  @ApiProperty() index!: number;
+  @ApiProperty() text!: string;
+  @ApiProperty({ nullable: true, description: 'When a packer ticked this step at THIS parcel; null until then' })
+  tickedAt!: string | null;
+}
 
 export class BenchParcelLineResponseDto {
   @ApiProperty({ description: 'Id of this line within the work object' })
   workLineId!: string;
+
+  @ApiProperty({
+    nullable: true,
+    type: () => BenchLineBundleResponseDto,
+    description: 'The bundle this line is a component of (#3624); null for an ordinary line',
+  })
+  bundle!: BenchLineBundleResponseDto | null;
+
+  @ApiProperty({
+    description:
+      'The line is itself a gift (#3935): a promotion, the channel or an operator added it. A marker only, no price or cost.',
+  })
+  gift!: boolean;
 
   @ApiProperty({ description: 'Internal product-variant id (ol_variant_*)' })
   productVariantId!: string;
@@ -84,6 +145,14 @@ export class BenchParcelLineResponseDto {
   @ApiProperty({ nullable: true, description: 'Operator-authored bin/shelf code' })
   binCode!: string | null;
 
+  @ApiProperty({
+    type: [BenchPackingStepResponseDto],
+    description:
+      'Packing steps from the product card (#4371), variant overriding product. A scan of this line is ' +
+      'refused `steps-pending` until every one is ticked. Empty when the product has none.',
+  })
+  packingSteps!: BenchPackingStepResponseDto[];
+
   @ApiProperty({ nullable: true, description: 'Display-only physical master data, in grams' })
   weightGrams!: number | null;
 
@@ -104,11 +173,95 @@ export class BenchPackerNoteResponseDto {
   @ApiProperty() createdAt!: string;
 }
 
+/** The sales channel the order came from (#4367): its source connection. */
+export class BenchShippingNoticeEntryResponseDto {
+  @ApiProperty() connectionId!: string;
+  @ApiProperty({ enum: ['source', 'mirror'] }) role!: 'source' | 'mirror';
+  @ApiProperty({ description: 'pending | ok | rejected | retry | unsupported' }) state!: string;
+  @ApiProperty({ description: 'When this entry last changed (ISO 8601)' }) at!: string;
+}
+
+export class BenchChannelResponseDto {
+  @ApiProperty() connectionId!: string;
+  @ApiProperty({ description: "The connection's operator-given name, e.g. the shop's name" })
+  name!: string;
+  @ApiProperty({ description: "The connection's platform, for the chip's logo" })
+  platformType!: string;
+}
+
+/**
+ * Who ships this box (#3958). Names, never ids: a packer has no edit action and
+ * cannot read `GET /connections`, so an id would be a handle to nothing.
+ */
+export class BenchParcelRouteResponseDto {
+  @ApiProperty({
+    enum: FulfillmentProcessorKindValues,
+    description:
+      'How the delivery method is routed. `ol_managed_carrier` and `source_brokered` buy a label ' +
+      'through OpenLinker; `omp_fulfilled` means the shop or marketplace ships it.',
+  })
+  processorKind!: FulfillmentProcessorKind;
+
+  @ApiProperty({
+    nullable: true,
+    description:
+      "The routed connection's operator-given name. Null on the default route, which names no " +
+      'connection, and when the connection could not be read.',
+  })
+  processorName!: string | null;
+
+  @ApiProperty({
+    description:
+      'True when an operator saved a rule for this delivery method; false when no rule exists and ' +
+      'the route is the default (the shop ships it, because nobody chose otherwise).',
+  })
+  fromRule!: boolean;
+
+  @ApiProperty({
+    description:
+      'False when the rule names a connection that is no longer active: a label route through a ' +
+      'switched-off carrier buys nothing.',
+  })
+  processorAvailable!: boolean;
+
+  @ApiProperty({
+    nullable: true,
+    description: "The source's own delivery-method label; null when the source reports none",
+  })
+  methodLabel!: string | null;
+}
+
+/**
+ * The company's packing rules (#4394, ADR-045 amendment). The three values plus
+ * one boolean; deliberately no connection id and none of the autoDispatch size,
+ * weight or box, which a packer has no business reading.
+ */
+export class BenchPackingPolicyResponseDto {
+  @ApiProperty({ enum: PackDoneCheckValues, description: 'What is checked before "Mark as done".' })
+  doneCheck!: PackDoneCheck;
+
+  @ApiProperty({ enum: PackAfterDoneValues, description: 'What the bench opens after "Mark as done".' })
+  afterDone!: PackAfterDone;
+
+  @ApiProperty({ enum: PackShelfValues, description: 'What a packer does when a product cannot be found.' })
+  shelf!: PackShelf;
+
+  @ApiProperty({
+    description:
+      'True when the label is bought as soon as the order is accepted (autoDispatch.enabled on the ' +
+      'OMS connection), so the packer finds it already bought rather than buying it.',
+  })
+  labelAtAcceptance!: boolean;
+}
+
 export class BenchParcelResponseDto {
   @ApiProperty() workId!: string;
 
   @ApiProperty({ description: 'Optimistic token. Required on a reopen.' })
   version!: number;
+
+  @ApiProperty({ description: 'The internal order id (`ol_order_...`)' })
+  orderId!: string;
 
   @ApiProperty({ description: "The source's own order reference, or the internal id" })
   orderReference!: string;
@@ -142,6 +295,46 @@ export class BenchParcelResponseDto {
   })
   carrierName!: string | null;
 
+  @ApiProperty({
+    type: BenchParcelRouteResponseDto,
+    nullable: true,
+    description:
+      'Who ships this box, resolved from the order delivery method exactly as the label purchase ' +
+      'resolves it (#3958). Null when it could not be resolved, which is not "the shop ships it".',
+  })
+  route!: BenchParcelRouteResponseDto | null;
+
+  @ApiProperty({
+    type: BenchChannelResponseDto,
+    nullable: true,
+    description:
+      'The sales channel this order came from (#4367). Null when the source connection is gone.',
+  })
+  channel!: BenchChannelResponseDto | null;
+
+  @ApiProperty({
+    type: [BenchShippingNoticeEntryResponseDto],
+    description:
+      'What each connection answered when OpenLinker told it the order shipped (#4383), the source channel ' +
+      'first. Empty until something was relayed. No platform error text: a packer cannot act on it.',
+  })
+  channels!: BenchShippingNoticeEntryResponseDto[];
+
+  @ApiProperty({
+    description:
+      'The order is a present (#4368): the bench shows a gift chip and a packing slip without prices. ' +
+      'Not the free-item gift line.',
+  })
+  isGiftOrder!: boolean;
+
+  @ApiProperty({
+    type: BenchPackingPolicyResponseDto,
+    description:
+      "The company's packing rules for this box's OMS connection (#4394). The defaults when the " +
+      'connection could not be read. The bench keeps what it read when the parcel opened.',
+  })
+  packingPolicy!: BenchPackingPolicyResponseDto;
+
   @ApiProperty({ nullable: true, description: 'The dispatch deadline' })
   dispatchByAt!: string | null;
 
@@ -158,6 +351,14 @@ export class BenchParcelResponseDto {
 
   @ApiProperty({
     nullable: true,
+    type: BenchSourceChangeResponseDto,
+    description:
+      'Set only while the box is held because the order source lowered a line after packing started (#3961). Null for every other parcel.',
+  })
+  sourceChange!: BenchSourceChangeResponseDto | null;
+
+  @ApiProperty({
+    nullable: true,
     description:
       'When the last verification shut the box, or null while it is open. There is no control that closes a parcel — it closes itself on the last verification.',
   })
@@ -169,6 +370,9 @@ export class BenchParcelResponseDto {
       'The LAST verifier. Under roaming benches this may be someone who checked one item of five, so it is not a complete account of who handled the box.',
   })
   packedByUserId!: string | null;
+
+  @ApiProperty({ nullable: true, description: "The packer's display name (#4372), or null when unknown" })
+  packedByName!: string | null;
 
   @ApiProperty({
     nullable: true,
@@ -193,6 +397,12 @@ export class BenchParcelResponseDto {
 
   @ApiProperty({
     nullable: true,
+    description: 'When the packing slip was first fetched for printing (#4369). Same reading as labelPrintedAt.',
+  })
+  slipPrintedAt!: string | null;
+
+  @ApiProperty({
+    nullable: true,
     description:
       'When an operator declared this parcel finished and off the bench, or null until that act. A distinct, later completion instant from closedAt.',
   })
@@ -208,6 +418,88 @@ export class BenchParcelResponseDto {
       'never a tag. An empty array is the ordinary case.',
   })
   packerNotes!: BenchPackerNoteResponseDto[];
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      "The buyer's checkout note to the seller (#3538, D12), read only - a deliberate disclosure to the " +
+      'packer role. null when there is no text to show: the buyer left none, the source could not say, or ' +
+      'the deployment stores no note text (`OL_STORE_PII=false`). The order\'s note, shown on every parcel of a split order.',
+  })
+  buyerNote!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      "When OpenLinker last saw the buyer's note change - the time it reached OpenLinker, not when the buyer typed it. null when never recorded.",
+  })
+  buyerNoteAt!: string | null;
+
+  @ApiProperty({
+    description:
+      'Whether the order has a buyer note even when its text is not stored (`OL_STORE_PII=false`). A flag only, no content.',
+  })
+  hasBuyerNote!: boolean;
+
+  @ApiProperty({
+    nullable: true,
+    description:
+      'When THIS parcel\'s buyer note was first acknowledged at the bench, or null. Per parcel; never blocks scanning.',
+  })
+  buyerNoteAcknowledgedAt!: string | null;
+
+  @ApiProperty({ nullable: true, description: 'Who acknowledged it - a raw user id, like packedByUserId.' })
+  buyerNoteAcknowledgedByUserId!: string | null;
+
+  @ApiProperty({
+    type: () => [BenchSiblingBuyerNoteAcknowledgementResponseDto],
+    description:
+      "The acknowledgements of the order's OTHER parcels (#3538), for a split order. Only acknowledged siblings appear.",
+  })
+  otherParcelBuyerNoteAcknowledgements!: BenchSiblingBuyerNoteAcknowledgementResponseDto[];
+}
+
+export class BenchSiblingBuyerNoteAcknowledgementResponseDto {
+  @ApiProperty() workId!: string;
+
+  @ApiProperty({ description: '1-based parcel index, the same numbering parcelIndex uses.' })
+  parcelIndex!: number;
+
+  @ApiProperty() acknowledgedAt!: string;
+
+  @ApiProperty({ nullable: true }) acknowledgedByUserId!: string | null;
+}
+
+export class BenchBuyerNoteAcknowledgementResultResponseDto {
+  @ApiProperty({
+    enum: ['acknowledged', 'already-acknowledged', 'refused'],
+    description:
+      'already-acknowledged is an ordinary replay: the first acknowledgement is kept. refused: nothing was recorded.',
+  })
+  outcome!: string;
+
+  @ApiProperty({ nullable: true, enum: BenchBuyerNoteAcknowledgementRefusalValues })
+  reason!: string | null;
+
+  @ApiProperty({ type: BenchParcelResponseDto })
+  parcel!: BenchParcelResponseDto;
+}
+
+export class BenchSourceChangeTakenOutResultResponseDto {
+  @ApiProperty({
+    enum: ['taken-out', 'refused'],
+    description:
+      'taken-out: the surplus scans of that line were voided and the order re-checked. refused: nothing was recorded.',
+  })
+  outcome!: string;
+
+  @ApiProperty({ nullable: true, enum: BenchSourceChangeTakenOutRefusalValues })
+  reason!: string | null;
+
+  @ApiProperty({ type: BenchParcelResponseDto })
+  parcel!: BenchParcelResponseDto;
 }
 
 export class BenchVerificationResultResponseDto {
@@ -285,7 +577,7 @@ export class BenchActivityEntryResponseDto {
   })
   name!: string | null;
 
-  @ApiProperty({ enum: ['verified', 'undone'] })
+  @ApiProperty({ enum: ['verified', 'undone', 'step-ticked'] })
   kind!: string;
 
   @ApiProperty({ description: "The instant THIS entry reports" })
@@ -293,6 +585,9 @@ export class BenchActivityEntryResponseDto {
 
   @ApiProperty({ nullable: true })
   byUserId!: string | null;
+
+  @ApiProperty({ nullable: true, description: 'step-ticked only (#4371): the ticked step text' })
+  detail!: string | null;
 }
 
 export class BenchPresenceViewerResponseDto {

@@ -5,7 +5,7 @@
  * actions, `return.received` allows one — so a test that passes only because
  * every action is legal everywhere cannot pass here.
  */
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { createMockApiClient, renderWithProviders, sampleConnection } from '../../../test/test-utils';
@@ -14,9 +14,12 @@ import {
   seedActions,
   selectCarrierConnections,
 } from './automation-composer-dialog';
-import { AUTOMATION_COMPOSER_COPY, AUTOMATION_DRY_RUN_COPY } from '../lib/automation.copy';
+import { getMessages } from '../../../shared/i18n';
 import type { AutomationVocabulary } from '../api/automation.types';
+import { ApiError } from '../../../shared/api/api-error';
+import { testRule } from './automation-test-fixtures';
 import type { Connection } from '../../connections';
+
 
 const VOCABULARY: AutomationVocabulary = {
   triggers: [
@@ -26,6 +29,7 @@ const VOCABULARY: AutomationVocabulary = {
       configKey: null,
       legalActions: ['relay-status-to-source', 'dispatch-shipment'],
       legalConditionFields: ['sourceConnection', 'orderCountry', 'orderTotalGross'],
+      emitted: true,
     },
     {
       value: 'return.received',
@@ -33,6 +37,7 @@ const VOCABULARY: AutomationVocabulary = {
       configKey: null,
       legalActions: ['send-email'],
       legalConditionFields: ['sourceConnection'],
+      emitted: true,
     },
     {
       value: 'order.on_hold_for',
@@ -40,6 +45,7 @@ const VOCABULARY: AutomationVocabulary = {
       configKey: 'withinHours',
       legalActions: ['send-email'],
       legalConditionFields: ['holdReason'],
+      emitted: true,
     },
   ],
   actions: [
@@ -70,9 +76,26 @@ const VOCABULARY: AutomationVocabulary = {
   stepStatuses: [],
   nonFiringReasons: [],
   conditionOutcomes: [],
+  stepReasonCodes: [],
 };
 
-function renderComposer(
+const NO_RULES = { items: [], droppedCount: 0, envelopeUnreadable: false };
+const COPY = getMessages('automation').composer;
+
+function api(overrides: { rules?: unknown[]; create?: unknown; replace?: unknown } = {}): ReturnType<typeof createMockApiClient> {
+  return createMockApiClient({
+    connections: { list: vi.fn().mockResolvedValue([{ ...sampleConnection, id: 'c1', name: 'Main shop' }]) },
+    orders: { list: vi.fn().mockResolvedValue({ items: [], total: 0, limit: 50, offset: 0 }) },
+    automations: {
+      listAll: vi.fn().mockResolvedValue({ ...NO_RULES, items: overrides.rules ?? [] }),
+      create: (overrides.create as never) ?? vi.fn().mockResolvedValue(testRule()),
+      replace: (overrides.replace as never) ?? vi.fn().mockResolvedValue(testRule()),
+    },
+  });
+}
+
+function renderComposerWith(
+  apiClient: ReturnType<typeof createMockApiClient>,
   overrides: Partial<Parameters<typeof AutomationComposerDialog>[0]> = {},
 ): void {
   renderWithProviders(
@@ -83,389 +106,157 @@ function renderComposer(
       vocabulary={VOCABULARY}
       {...overrides}
     />,
+    { apiClient },
   );
 }
 
+function stepOptions(): (string | null)[] {
+  return within(screen.getByLabelText(`${COPY.thenLabel} 1`))
+    .getAllByRole('option')
+    .map((option) => option.textContent);
+}
+
 describe('AutomationComposerDialog', () => {
-  it('should offer only the actions legal for the selected trigger', async () => {
-    renderComposer();
+  it('should offer only the actions legal for the trigger, marking the ones that do not work', async () => {
+    renderComposerWith(api());
 
-    const select = await screen.findByLabelText(AUTOMATION_COMPOSER_COPY.actionLabel);
-    const options = within(select).getAllByRole('option').map((option) => option.textContent);
-
-    expect(options).toHaveLength(2);
-    expect(options).toContain('Tell the marketplace');
-    expect(options).toContain('Buy the shipping label');
-    // Legal for `return.received`, never for `order.packed`.
-    expect(options).not.toContain('Send an email');
-  });
-
-  it('should offer a different action set for a different trigger, from the same fixture', async () => {
-    renderComposer({ trigger: 'return.received' });
-
-    const select = await screen.findByLabelText(AUTOMATION_COMPOSER_COPY.actionLabel);
-    const options = within(select).getAllByRole('option').map((option) => option.textContent);
-
-    expect(options).toEqual(['Send an email']);
-  });
-
-  it('should offer only the condition fields legal for the selected trigger', async () => {
-    const user = userEvent.setup();
-    renderComposer();
-
-    // The composer opens with no conditions — "act on every one" is the default.
-    await user.click(
-      await screen.findByRole('button', { name: AUTOMATION_COMPOSER_COPY.addCondition }),
-    );
-
-    const fieldSelect = screen.getByLabelText(AUTOMATION_COMPOSER_COPY.conditionFieldLabel);
-    const options = within(fieldSelect).getAllByRole('option').map((o) => o.textContent);
-
-    expect(options).toEqual([
-      'The order came from',
-      'The delivery country is',
-      'The order total (gross)',
+    await screen.findByLabelText(`${COPY.thenLabel} 1`);
+    const actions = getMessages('automation').actions;
+    expect(stepOptions()).toEqual([
+      actions['relay-status-to-source'],
+      `${actions['dispatch-shipment']}${COPY.notWorkingSuffix}`,
     ]);
-    // Legal for `order.on_hold_for`, never for `order.packed`.
-    expect(options).not.toContain('The hold reason is');
   });
 
-  it('should render the non-retroactivity sentence verbatim', async () => {
-    renderComposer();
+  it('should offer a different action set for another trigger', async () => {
+    renderComposerWith(api(), { trigger: 'return.received' });
+
+    await screen.findByLabelText(`${COPY.thenLabel} 1`);
+    expect(stepOptions()).toEqual([getMessages('automation').actions['send-email']]);
+  });
+
+  it('should offer only the condition fields legal for the trigger', async () => {
+    const user = userEvent.setup();
+    renderComposerWith(api());
+
+    await user.click(await screen.findByRole('button', { name: COPY.addCondition }));
+    const fieldSelect = screen.getByLabelText(COPY.onlyIfLabel);
+
+    expect(within(fieldSelect).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Order comes from',
+      'Delivery country is',
+      'Order value (gross)',
+    ]);
+  });
+
+  it('should drop steps and conditions the new trigger does not allow and say how many', async () => {
+    const user = userEvent.setup();
+    renderComposerWith(api());
+
+    await user.click(await screen.findByRole('button', { name: COPY.addCondition }));
+    await user.selectOptions(screen.getByLabelText(COPY.onlyIfLabel), 'orderCountry');
+    await user.selectOptions(screen.getByLabelText(COPY.whenLabel), 'return.received');
+
+    expect(await screen.findByText('Removed 2 items this event does not support.')).toBeInTheDocument();
+    expect(screen.getByText(COPY.returnHint)).toBeInTheDocument();
+  });
+
+  it('should disable adding a step at the vocabulary cap', async () => {
+    const user = userEvent.setup();
+    renderComposerWith(api(), { vocabulary: { ...VOCABULARY, stepBounds: { min: 1, max: 1 } } });
+
+    expect(await screen.findByRole('button', { name: 'At most 1 step' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: COPY.addStep })).toBeNull();
+    await user.tab();
+  });
+
+  it('should show errors only after the first save attempt', async () => {
+    const user = userEvent.setup();
+    renderComposerWith(api());
+
+    await screen.findByLabelText(COPY.nameLabel);
+    expect(screen.queryByText(getMessages('automation').composerSchema.nameRequired)).toBeNull();
+    await user.click(screen.getByRole('button', { name: COPY.save }));
+
+    expect(await screen.findByText(getMessages('automation').composerSchema.nameRequired)).toBeInTheDocument();
+  });
+
+  it('should lock the trigger of a saved rule and send the edit as a PUT', async () => {
+    const user = userEvent.setup();
+    const replace = vi.fn().mockResolvedValue(testRule());
+    const rule = testRule({ id: 'rule-9', name: 'Edit me' });
+    renderComposerWith(api({ replace, rules: [rule] }), { rule });
+
+    expect(await screen.findByDisplayValue('Edit me')).toBeInTheDocument();
+    expect(screen.getByLabelText(COPY.whenLabel)).toBeDisabled();
+    expect(screen.getByRole('heading', { name: COPY.editTitle })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: COPY.save }));
+
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    expect(replace.mock.calls[0][0]).toBe('rule-9');
+    expect(replace.mock.calls[0][1]).toMatchObject({ trigger: 'order.packed', name: 'Edit me' });
+  });
+
+  it('should open a duplicate as a new switched-off rule named as a copy', async () => {
+    const source = testRule({ name: 'Original', isActive: true });
+    renderComposerWith(api({ rules: [source] }), { duplicateOf: source });
+
+    expect(await screen.findByDisplayValue('Original (copy)')).toBeInTheDocument();
+    expect(screen.getByLabelText(COPY.switchOn)).not.toBeChecked();
+    expect(screen.getByLabelText(COPY.whenLabel)).not.toBeDisabled();
+  });
+
+  it('should name the existing rule when the draft duplicates it', async () => {
+    const user = userEvent.setup();
+    const existing = testRule({ name: 'Already here', actions: [{ action: 'relay-status-to-source' }] });
+    renderComposerWith(api({ rules: [existing] }), { duplicateOf: existing });
+
+    await screen.findByDisplayValue('Already here (copy)');
+    await user.click(screen.getByRole('button', { name: COPY.save }));
+
     expect(
-      await screen.findByText('An automation only acts on things that happen after you save it.'),
+      await screen.findByText('This rule already exists: “Already here”. Change a condition, a step or the dates.'),
     ).toBeInTheDocument();
   });
 
-  it('should state stop-on-first-failure once, for the rule', async () => {
-    renderComposer();
-    const matches = await screen.findAllByText(/Steps run in order/);
-    // A property of the rule, not of any step — repeating it per row would
-    // state N times something true once.
-    expect(matches).toHaveLength(1);
-  });
-
-  it('should cap the action list at the cap the API reported', async () => {
+  it('should name the conflicting rule from a 409', async () => {
     const user = userEvent.setup();
-    renderComposer();
+    const other = testRule({ id: 'rule-7', name: 'Server knows', actions: [{ action: 'send-email', recipient: { kind: 'buyer' }, subject: '', body: 'x' }] });
+    const create = vi
+      .fn()
+      .mockRejectedValue(new ApiError('conflict', 409, { code: 'AUTOMATION_RULE_CONFLICT', params: { conflictingRuleId: 'rule-7' } }));
+    renderComposerWith(api({ create, rules: [other] }));
 
-    const addStep = await screen.findByRole('button', { name: AUTOMATION_COMPOSER_COPY.addAction });
-    await user.click(addStep);
-    await user.click(addStep);
+    await user.type(await screen.findByLabelText(COPY.nameLabel), 'Mine');
+    await user.click(screen.getByRole('button', { name: COPY.save }));
 
-    // Seeded 1 + 2 added === the fixture's stepBounds.max of 3.
-    expect(addStep).toBeDisabled();
+    expect(await screen.findByText(/“Server knows”/)).toBeInTheDocument();
   });
 
-  it('should carry an availability badge and the backend reason on an offered action', async () => {
-    renderComposer({ prefillSuggested: true });
-
-    // A2 is legal here and offered, but cannot run — offered, never ready.
-    expect(await screen.findByText('Not built yet')).toBeInTheDocument();
-    expect(
-      screen.getByText('Buying a shipping label from an automation is not built yet.'),
-    ).toBeInTheDocument();
-  });
-
-  it('should render no priority field', async () => {
-    renderComposer();
-    await screen.findByText(AUTOMATION_COMPOSER_COPY.thenLabel);
-    expect(screen.queryByLabelText(/priority/i)).toBeNull();
-  });
-
-  it('should add and remove condition rows', async () => {
+  it('should ask for the money tick when switching on a rule with a paid step', async () => {
     const user = userEvent.setup();
-    renderComposer();
+    renderComposerWith(api());
 
-    await user.click(await screen.findByRole('button', { name: AUTOMATION_COMPOSER_COPY.addCondition }));
-    expect(screen.getByLabelText(AUTOMATION_COMPOSER_COPY.conditionFieldLabel)).toBeInTheDocument();
+    await user.selectOptions(await screen.findByLabelText(`${COPY.thenLabel} 1`), 'dispatch-shipment');
+    expect(screen.queryByLabelText(COPY.moneyTick)).toBeNull();
+    await user.click(screen.getByLabelText(COPY.switchOn));
 
-    await user.click(screen.getByRole('button', { name: /Remove condition 1/ }));
-    expect(screen.queryByLabelText(AUTOMATION_COMPOSER_COPY.conditionFieldLabel)).toBeNull();
-  });
-
-  it('should render the trigger config input only where the vocabulary declares a key', async () => {
-    renderComposer({ trigger: 'order.on_hold_for' });
-    expect(
-      await screen.findByLabelText(AUTOMATION_COMPOSER_COPY.triggerConfigLabel),
-    ).toBeInTheDocument();
-  });
-
-  it('should not render a trigger config input for a parameterless trigger', async () => {
-    renderComposer();
-    await screen.findByText(AUTOMATION_COMPOSER_COPY.whenLabel);
-    expect(screen.queryByLabelText(AUTOMATION_COMPOSER_COPY.triggerConfigLabel)).toBeNull();
-  });
-});
-
-describe('AutomationComposerDialog — typing', () => {
-  it('should keep every character typed into a condition value', async () => {
-    // Regression: writing rows through `useFieldArray.update()` regenerated the
-    // row key, remounted the subtree and swallowed the keystroke — a probe
-    // typing "PL" produced "". Leaf inputs are `register`ed for this reason.
-    const user = userEvent.setup();
-    renderComposer();
-
-    await user.click(
-      await screen.findByRole('button', { name: AUTOMATION_COMPOSER_COPY.addCondition }),
-    );
-    await user.selectOptions(
-      screen.getByLabelText(AUTOMATION_COMPOSER_COPY.conditionFieldLabel),
-      'orderCountry',
-    );
-
-    const value = screen.getByLabelText(AUTOMATION_COMPOSER_COPY.conditionValueLabel);
-    await user.type(value, 'PL');
-
-    expect(value).toHaveValue('PL');
-  });
-
-  it('should keep every character typed into an amount', async () => {
-    const user = userEvent.setup();
-    renderComposer();
-
-    await user.click(
-      await screen.findByRole('button', { name: AUTOMATION_COMPOSER_COPY.addCondition }),
-    );
-    await user.selectOptions(
-      screen.getByLabelText(AUTOMATION_COMPOSER_COPY.conditionFieldLabel),
-      'orderTotalGross',
-    );
-
-    const amount = screen.getByLabelText(AUTOMATION_COMPOSER_COPY.amountLabel);
-    await user.type(amount, '2000.50');
-
-    expect(amount).toHaveValue('2000.50');
-  });
-
-  it('should keep every character typed into the rule name', async () => {
-    const user = userEvent.setup();
-    renderComposer();
-
-    const name = await screen.findByLabelText(AUTOMATION_COMPOSER_COPY.nameLabel);
-    await user.type(name, 'Tell the marketplace');
-
-    expect(name).toHaveValue('Tell the marketplace');
-  });
-
-  it('should clear the value slot when the condition field changes', async () => {
-    // The old value belongs to a different comparison; submitting it under the
-    // new field would send a stale value the operator never chose.
-    const user = userEvent.setup();
-    renderComposer();
-
-    await user.click(
-      await screen.findByRole('button', { name: AUTOMATION_COMPOSER_COPY.addCondition }),
-    );
-    const fieldSelect = screen.getByLabelText(AUTOMATION_COMPOSER_COPY.conditionFieldLabel);
-    await user.selectOptions(fieldSelect, 'orderCountry');
-    await user.type(screen.getByLabelText(AUTOMATION_COMPOSER_COPY.conditionValueLabel), 'PL');
-
-    await user.selectOptions(fieldSelect, 'sourceConnection');
-
-    expect(screen.getByLabelText(AUTOMATION_COMPOSER_COPY.conditionValueLabel)).toHaveValue('');
-  });
-
-  it('should append a merge field to the email body', async () => {
-    const user = userEvent.setup();
-    renderComposer({ trigger: 'return.received' });
-
-    const body = await screen.findByLabelText(AUTOMATION_COMPOSER_COPY.bodyLabel);
-    await user.type(body, 'Order ');
-    await user.click(screen.getByRole('button', { name: '{order.reference}' }));
-
-    expect(body).toHaveValue('Order {order.reference}');
-  });
-});
-
-describe('AutomationComposerDialog — the §5.6a arming gate', () => {
-  const dryRunResult = {
-    trigger: 'order.packed',
-    evaluatedAt: '2026-08-20T10:00:00.000Z',
-    facts: {
-      subjectKind: 'order',
-      subjectId: 'ol_order_1',
-      occurredAt: '2026-08-19T10:00:00.000Z',
-      sourceConnectionId: 'conn-1',
-      country: 'PL',
-      totalGross: 100,
-      currency: 'PLN',
-    },
-    verdicts: [
-      {
-        ruleId: 'draft',
-        ruleName: 'Draft',
-        isSubject: true,
-        isActive: false,
-        matches: true,
-        wouldFire: true,
-        nonFiringReason: null,
-        conditionTraces: [],
-        retroactivityFloorWaived: false,
-        blockedBy: null,
-        stepAvailability: [],
-      },
-    ],
-  };
-
-  /** The picker's options render only once the orders query settles. */
-  async function pickOrderAndRun(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-    const select = await screen.findByLabelText(AUTOMATION_DRY_RUN_COPY.orderLabel);
-    await waitFor(() => expect(within(select).getAllByRole('option')).toHaveLength(2));
-    await user.selectOptions(select, 'ol_order_1');
-    await user.click(screen.getByRole('button', { name: AUTOMATION_DRY_RUN_COPY.run }));
-  }
-
-  function renderWithOrders(evaluateMock = vi.fn().mockResolvedValue(dryRunResult)): {
-    evaluateMock: ReturnType<typeof vi.fn>;
-  } {
-    const apiClient = createMockApiClient({
-      automations: { evaluate: evaluateMock },
-      orders: {
-        list: vi.fn().mockResolvedValue({
-          items: [
-            {
-              internalOrderId: 'ol_order_1',
-              customerId: null,
-              sourceConnectionId: 'conn-1',
-              sourceEventId: null,
-              orderSnapshot: {},
-              syncStatus: [],
-              syncAttempts: [],
-              recordStatus: 'ready',
-              createdAt: '2026-08-19T10:00:00.000Z',
-              updatedAt: '2026-08-19T10:00:00.000Z',
-            },
-          ],
-          total: 1,
-          limit: 50,
-          offset: 0,
-        }),
-      },
-    });
-
-    renderWithProviders(
-      <AutomationComposerDialog
-        open
-        onOpenChange={vi.fn()}
-        trigger="order.packed"
-        vocabulary={VOCABULARY}
-        prefillSuggested
-      />,
-      { apiClient },
-    );
-    return { evaluateMock };
-  }
-
-  it('should disable Save for a money-spending rule until it has been tested', async () => {
-    renderWithOrders();
-
-    // The suggested prefill seeds `dispatch-shipment`, which is irreversible.
-    expect(await screen.findByRole('button', { name: 'Save automation' })).toBeDisabled();
-    expect(
-      screen.getByText(
-        'Test this rule before saving it — it can spend money, and OpenLinker cannot undo that.',
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it('should enable Save once the dry run has been executed for that draft', async () => {
-    const user = userEvent.setup();
-    renderWithOrders();
-
-    await pickOrderAndRun(user);
-
-    expect(await screen.findByText('Tested.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save automation' })).toBeEnabled();
-  });
-
-  it('should re-lock Save when the draft changes after the test', async () => {
-    const user = userEvent.setup();
-    renderWithOrders();
-
-    await pickOrderAndRun(user);
-    await screen.findByText('Tested.');
-
-    // Change what the rule DOES. The evidence no longer covers it.
-    await user.click(screen.getByRole('button', { name: AUTOMATION_COMPOSER_COPY.addCondition }));
-
-    expect(
-      await screen.findByText(
-        'You changed the rule after testing it. Test it again so what you save is what you checked.',
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save automation' })).toBeDisabled();
-  });
-
-  it('should not gate a rule whose steps are all reversible', async () => {
-    const apiClient = createMockApiClient();
-    renderWithProviders(
-      <AutomationComposerDialog
-        open
-        onOpenChange={vi.fn()}
-        trigger="return.received"
-        vocabulary={VOCABULARY}
-      />,
-      { apiClient },
-    );
-
-    // `send-email` is `partial`, not irreversible — no evidence required.
-    expect(await screen.findByRole('button', { name: 'Save automation' })).toBeEnabled();
-    expect(screen.queryByText(AUTOMATION_DRY_RUN_COPY.title)).toBeNull();
-  });
-
-  it('should send the DRAFT arm, never a ruleId, and dispatch nothing', async () => {
-    const user = userEvent.setup();
-    const evaluateMock = vi.fn().mockResolvedValue(dryRunResult);
-    renderWithOrders(evaluateMock);
-
-    await pickOrderAndRun(user);
-
-    await screen.findByText('Tested.');
-    const [body] = evaluateMock.mock.calls[0] as [{ orderId: string; ruleId?: string; rule?: unknown }];
-    expect(body.orderId).toBe('ol_order_1');
-    // Exactly one of `ruleId` / `rule`; a draft has no id and sending both 400s.
-    expect(body.ruleId).toBeUndefined();
-    expect(body.rule).toBeDefined();
-  });
-
-  it('should keep Save locked when the dry run was refused', async () => {
-    const user = userEvent.setup();
-    renderWithOrders(vi.fn().mockRejectedValue(new Error('Step 1 is malformed.')));
-
-    await pickOrderAndRun(user);
-
-    // A refused evaluation is not evidence of anything.
-    expect(await screen.findByText('The test did not run')).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        'Nothing was evaluated, so this says nothing about whether the rule would match.',
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save automation' })).toBeDisabled();
+    expect(await screen.findByLabelText(COPY.moneyTick)).toBeInTheDocument();
+    expect(screen.getByText(COPY.gateRequired)).toBeInTheDocument();
   });
 });
 
 describe('seedActions', () => {
-  it('should seed the suggested pair when the matrix allows both', () => {
-    expect(
-      seedActions(['relay-status-to-source', 'dispatch-shipment'], true).map((a) => a.action),
-    ).toEqual(['dispatch-shipment', 'relay-status-to-source']);
-  });
-
-  it('should drop a suggested step the matrix forbids rather than submit an illegal pair', () => {
-    expect(seedActions(['relay-status-to-source'], true).map((a) => a.action)).toEqual([
+  it('should seed the one relay step for the suggestion where the event allows it', () => {
+    expect(seedActions(['relay-status-to-source', 'dispatch-shipment'], true).map((a) => a.action)).toEqual([
       'relay-status-to-source',
     ]);
   });
 
-  it('should never seed an empty step list, which the server refuses', () => {
-    expect(seedActions(['send-email'], true)).toHaveLength(1);
+  it('should fall back to an email, then to the first legal action, never to nothing', () => {
+    expect(seedActions(['dispatch-shipment', 'send-email'], false)[0].action).toBe('send-email');
+    expect(seedActions(['dispatch-shipment'], false)[0].action).toBe('dispatch-shipment');
     expect(seedActions([], false)).toHaveLength(1);
-  });
-
-  it('should fall back to a legal action when the default is not legal here', () => {
-    expect(seedActions(['send-email'], false)[0].action).toBe('send-email');
   });
 });
 

@@ -227,5 +227,57 @@ describe('Connection CRUD Integration', () => {
         connection?.createdAt.getTime() || 0,
       );
     });
+
+    it('should keep both keys when two configPatch saves of different keys are sent together (#4387)', async () => {
+      const http = harness.getHttp();
+      const dataSource = harness.getDataSource();
+      const token = await loginAsAdmin(http, dataSource);
+      const createResponse = await http
+        .post('/v1/connections')
+        .set('Authorization', `Bearer ${token}`)
+        .send(createPrestashopConnectionDto())
+        .expect(201);
+      const connectionId = createResponse.body.id;
+
+      await Promise.all([
+        http
+          .patch(`/v1/connections/${connectionId}`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({ configPatch: { stockSafetyBuffer: 3 } })
+          .expect(200),
+        http
+          .patch(`/v1/connections/${connectionId}`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({ configPatch: { stockZeroThreshold: 2 } })
+          .expect(200),
+      ]);
+
+      const connection = await getConnectionById(dataSource, connectionId);
+      expect(connection?.config).toEqual(
+        expect.objectContaining({
+          baseUrl: createResponse.body.config.baseUrl,
+          stockSafetyBuffer: 3,
+          stockZeroThreshold: 2,
+        }),
+      );
+    });
+
+    it('should refuse config and configPatch together (#4387)', async () => {
+      const http = harness.getHttp();
+      const dataSource = harness.getDataSource();
+      const token = await loginAsAdmin(http, dataSource);
+      const createResponse = await http
+        .post('/v1/connections')
+        .set('Authorization', `Bearer ${token}`)
+        .send(createPrestashopConnectionDto())
+        .expect(201);
+
+      const response = await http
+        .patch(`/v1/connections/${createResponse.body.id}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ config: {}, configPatch: { stockSafetyBuffer: 3 } })
+        .expect(400);
+      expect(response.body.code).toBe('CONNECTION_CONFIG_INPUT_AMBIGUOUS');
+    });
   });
 });

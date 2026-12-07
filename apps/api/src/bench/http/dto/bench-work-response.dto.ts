@@ -9,6 +9,7 @@
  * @module apps/api/src/bench/http/dto
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { BenchChannelResponseDto } from './bench-parcel-response.dto';
 import {
   BenchWorkAssignmentStateValues,
   BenchWorkStateValues,
@@ -57,12 +58,37 @@ export class BenchWorkResponseDto {
   @ApiProperty() lineCount!: number;
 
   @ApiProperty({
+    type: BenchChannelResponseDto,
+    nullable: true,
+    description:
+      'The sales channel this order came from (#4367). Null when the source connection is gone.',
+  })
+  channel!: BenchChannelResponseDto | null;
+
+  @ApiProperty({
+    nullable: true,
+    description:
+      'Who the parcel is assigned to (#4373). Staff only: always null for a packer, who must never learn another packer\'s id.',
+  })
+  assignedToUserId!: string | null;
+
+  @ApiProperty({
+    description: 'The order is a present (#4368). Not the free-item `giftUnits`.',
+  })
+  isGiftOrder!: boolean;
+
+  @ApiProperty({
     type: [BenchWorkItemResponseDto],
     description:
       'What is in the box, capped at a few lines so one rail row stays glanceable. ' +
       '`lineCount` above is the honest total, so a surface can say how many more there are.',
   })
   items!: BenchWorkItemResponseDto[];
+
+  @ApiProperty({
+    description: 'Units of this parcel that are gifts (#3935), for the rail\'s "with a gift" line. A count only.',
+  })
+  giftUnits!: number;
   @ApiProperty({
     description:
       'Units to confirm against the box. This is NOT a readiness signal: OpenLinker cannot see a ' +
@@ -105,6 +131,20 @@ export class BenchWorkResponseDto {
       'such a row out of its own rendering of "to pack".',
   })
   completedAt!: string | null;
+
+  @ApiProperty({
+    description:
+      'Whether the order has a buyer note (#3538, D12). A boolean only - the text is read through ' +
+      'the parcel view. Still true when the deployment stores no note text.',
+  })
+  hasBuyerNote!: boolean;
+
+  @ApiProperty({
+    nullable: true,
+    description:
+      "When THIS parcel's buyer note was first acknowledged at the bench, or null. Per parcel.",
+  })
+  buyerNoteAcknowledgedAt!: string | null;
 }
 
 export class BenchRoutingReadinessResponseDto {
@@ -112,7 +152,7 @@ export class BenchRoutingReadinessResponseDto {
   ready!: boolean;
   @ApiPropertyOptional({
     nullable: true,
-    enum: ['no-packing-connection'],
+    enum: ['no-packing-connection', 'no-oms-connection', 'routing-off'],
     description:
       'Why no work can arrive. `null` when it can. Distinguishing this from an empty list is the ' +
       'whole point: "nothing to pack right now" and "nothing will ever arrive here" are different ' +
@@ -150,6 +190,7 @@ export class BenchPackedTodayRowResponseDto {
   @ApiProperty() parcelTotal!: number;
   @ApiProperty() closedAt!: string;
   @ApiPropertyOptional({ nullable: true }) packedByUserId!: string | null;
+  @ApiProperty({ description: 'The calling user packed this parcel (#4372)' }) mine!: boolean;
 }
 
 export class BenchPackedTodayListResponseDto {
@@ -172,4 +213,6 @@ export class BenchMetricsResponseDto {
       'no concept of).',
   })
   toPackAllBenches!: number;
+  @ApiProperty({ description: 'Parcels the CALLING user packed today (#4372): "Twoje dziś". Counted in SQL, so correct past any list cap.' })
+  packedTodayByViewer!: number;
 }

@@ -41,7 +41,7 @@ import { FulfillmentWorkVersionConflictError } from '../../domain/exceptions/ful
 import { FulfillmentWorkVersionMismatchError } from '../../domain/exceptions/fulfillment-work-version-mismatch.error';
 import { UnsupportedFulfillmentWorkActionError } from '../../domain/exceptions/unsupported-fulfillment-work-action.error';
 import { FulfillmentWorkRepositoryPort } from '../../domain/ports/fulfillment-work-repository.port';
-import type { FulfillmentHold } from '../../domain/types/fulfillment-hold.types';
+import { SOURCE_CHANGE_HOLD_ACTOR, type FulfillmentHold } from '../../domain/types/fulfillment-hold.types';
 import { deriveSupportedActions } from '../../domain/types/fulfillment-supported-actions.types';
 import type { FulfillmentWorkAction } from '../../domain/types/fulfillment-work-action.types';
 import type { FulfillmentWork } from '../../domain/types/fulfillment-work.types';
@@ -463,8 +463,11 @@ export class FulfillmentWorklistService implements IFulfillmentWorklistService {
       packedByUserId: work.packedByUserId,
       invoicePrintedAt: work.invoicePrintedAt,
       labelPrintedAt: work.labelPrintedAt,
+      slipPrintedAt: work.slipPrintedAt ?? null,
       completedAt: work.completedAt,
       completedByUserId: work.completedByUserId,
+      buyerNoteAcknowledgedAt: work.buyerNoteAcknowledgedAt,
+      buyerNoteAcknowledgedByUserId: work.buyerNoteAcknowledgedByUserId,
       // #3096 — the relay column's one operator fact, under its own name. See
       // the view's docblock for why `dispatchRelayedAt` itself stays off.
       channelNotifiedAt: work.dispatchRelayedAt,
@@ -483,6 +486,7 @@ export class FulfillmentWorklistService implements IFulfillmentWorklistService {
         reason: hold.reason,
         note: hold.note,
         placedAt: hold.placedAt,
+        fromSourceChange: hold.placedByService === SOURCE_CHANGE_HOLD_ACTOR,
       })),
       supportedActions: this.exposedActions(work, activeHolds),
       version: work.version,

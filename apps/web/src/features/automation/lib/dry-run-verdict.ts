@@ -5,10 +5,7 @@
  *
  * @module apps/web/src/features/automation/lib
  */
-import {
-  AUTOMATION_CONDITION_OUTCOME_COPY,
-  AUTOMATION_NON_FIRING_REASON_COPY,
-} from './automation.copy';
+import { getMessages } from '../../../shared/i18n';
 import type {
   AutomationActionVocabulary,
   AutomationConditionOutcome,
@@ -23,15 +20,16 @@ import { toActionInput, toConditionInput } from './automation-composer.schema';
 
 /** Label one per-condition outcome. Exhaustive; a fifth value fails the build. */
 export function describeConditionOutcome(outcome: AutomationConditionOutcome): string {
+  const copy = getMessages('automation').conditionOutcomes;
   switch (outcome) {
     case 'true':
-      return AUTOMATION_CONDITION_OUTCOME_COPY.true;
+      return copy.true;
     case 'false':
-      return AUTOMATION_CONDITION_OUTCOME_COPY.false;
+      return copy.false;
     case 'unknown':
-      return AUTOMATION_CONDITION_OUTCOME_COPY.unknown;
+      return copy.unknown;
     case 'currency-mismatch':
-      return AUTOMATION_CONDITION_OUTCOME_COPY['currency-mismatch'];
+      return copy['currency-mismatch'];
     default: {
       const exhaustive: never = outcome;
       throw new Error(`Unhandled automation condition outcome: ${String(exhaustive)}`);
@@ -63,7 +61,7 @@ export function conditionOutcomeTone(
  * addition fails the build instead of silently reaching this fallback.
  */
 export function describeNonFiringReason(reason: string): string {
-  return (AUTOMATION_NON_FIRING_REASON_COPY as Record<string, string>)[reason] ?? reason;
+  return (getMessages('automation').nonFiringReasons as Record<string, string>)[reason] ?? reason;
 }
 
 /**
@@ -163,4 +161,45 @@ export function subjectVerdict(verdicts: readonly AutomationVerdict[]): Automati
 /** Every other rule on the trigger — the siblings a collision would involve. */
 export function siblingVerdicts(verdicts: readonly AutomationVerdict[]): AutomationVerdict[] {
   return verdicts.filter((verdict) => !verdict.isSubject);
+}
+
+export type VerdictReason =
+  | 'conditions'
+  | 'inactive'
+  | 'new-rule'
+  | 'older'
+  | 'blocked'
+  | { code: string }
+  | null;
+
+export interface VerdictDescription {
+  headline: 'fire' | 'match-no-fire' | 'no-fire';
+  reason: VerdictReason;
+}
+
+/**
+ * The plain-words reading of the subject verdict (#4405).
+ *
+ * `wouldFire` alone is not the whole story: the dry run waives the
+ * retroactivity floor, so a waived verdict matched but would not have run. An
+ * existing rule (edit, evaluated against its real creation date) and a new one
+ * (created "now", so every order is older) read differently.
+ */
+export function describeVerdict(verdict: AutomationVerdict, editing: boolean): VerdictDescription {
+  if (verdict.wouldFire && !verdict.retroactivityFloorWaived) return { headline: 'fire', reason: null };
+  if (verdict.blockedBy !== null) return { headline: 'match-no-fire', reason: 'blocked' };
+  if (verdict.retroactivityFloorWaived || verdict.nonFiringReason === 'fact-precedes-rule') {
+    return { headline: 'match-no-fire', reason: editing ? 'older' : 'new-rule' };
+  }
+  const conditionsMet =
+    verdict.conditionTraces.length === 0 || verdict.conditionTraces.every((t) => t.outcome === 'true');
+  if (verdict.nonFiringReason === 'rule-inactive') {
+    return conditionsMet
+      ? { headline: 'match-no-fire', reason: 'inactive' }
+      : { headline: 'no-fire', reason: 'conditions' };
+  }
+  if (verdict.nonFiringReason === null || verdict.nonFiringReason === 'condition-not-met') {
+    return { headline: 'no-fire', reason: 'conditions' };
+  }
+  return { headline: 'no-fire', reason: { code: verdict.nonFiringReason } };
 }

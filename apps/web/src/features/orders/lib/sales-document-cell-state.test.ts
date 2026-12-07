@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { loadMessages } from '../../../shared/i18n';
+import { setActiveLocale } from '../../../shared/i18n/active-locale';
 import { resolveSalesDocumentCellState } from './sales-document-cell-state';
 import type { SalesDocumentIdentity, SalesDocumentView } from '../api/orders.types';
 
@@ -83,6 +85,24 @@ describe('resolveSalesDocumentCellState (#2552)', () => {
     expect(state).toMatchObject({ word: 'Not issued', tone: 'idle', keepsAction: true });
   });
 
+  // English says "Not issued" for both kinds, so only Polish can tell the two
+  // keys apart: the word agrees with "Faktura" (feminine) and "Paragon
+  // fiskalny" (masculine).
+  it('agrees the "not issued" word with the document kind in Polish', async () => {
+    await loadMessages('pl');
+    setActiveLocale('pl');
+    try {
+      expect(resolveSalesDocumentCellState(baseView({ documentKind: 'invoice' })).word).toBe(
+        'Niewystawiona',
+      );
+      expect(
+        resolveSalesDocumentCellState(baseView({ documentKind: 'fiscal-receipt' })).word,
+      ).toBe('Niewystawiony');
+    } finally {
+      setActiveLocale('en');
+    }
+  });
+
   it('prefers the authority answer over issuance when an invoice was rejected by the authority', () => {
     const state = resolveSalesDocumentCellState(
       baseView({
@@ -100,7 +120,7 @@ describe('resolveSalesDocumentCellState (#2552)', () => {
         },
       }),
     );
-    expect(state).toMatchObject({ word: 'Authority rejected', tone: 'error' });
+    expect(state).toMatchObject({ word: 'Rejected at clearance', tone: 'error' });
   });
 
   it('reports "Issued" for a fully cleared invoice, plain ink (done)', () => {
@@ -207,7 +227,7 @@ describe('resolveSalesDocumentCellState (#2552)', () => {
           afterIssueAttention: 'order-partially-refunded-after-issue',
         }),
       );
-      expect(state).toMatchObject({ word: 'Authority rejected', tone: 'error' });
+      expect(state).toMatchObject({ word: 'Rejected at clearance', tone: 'error' });
       expect(state.reasonDetail).toMatch(/Part of this order was refunded/);
     });
 

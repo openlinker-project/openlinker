@@ -500,6 +500,35 @@ export interface InvoiceLine {
    */
   orderLineId?: string;
   /**
+   * Set only on a line that is a COMPONENT of a set (`{lineId}~c:{variantId}`
+   * order line id): the number of set units the whole component line covers.
+   * It lets a return credit a returned set across its component lines
+   * (`component units x returned set units / this`) without re-reading the
+   * order. Absent everywhere else; additive, ignorable by providers.
+   */
+  bundleSetQuantity?: number;
+  /**
+   * Set only on a line that stays ONE line although it is a bundle (the
+   * document shows "set", #3934): the physical goods that leave the warehouse
+   * for it, with the units for the WHOLE line. A provider whose document moves
+   * stock (Subiekt) sells these instead, because the set's own catalogue item
+   * has no stock; a provider whose document is only a statement of the sale
+   * ignores it. Additive and provider-ignorable.
+   */
+  stockComponents?: ReadonlyArray<{
+    productId: string;
+    variantId: string;
+    quantity: number;
+    name?: string | null;
+    giftSlot?: boolean;
+    /**
+     * The gross value of this component for the WHOLE line, as OpenLinker split the
+     * paid set total (0 for a gift slot). Absent when nothing could weight the split;
+     * a provider then falls back to its own division.
+     */
+    totalGross?: number;
+  }>;
+  /**
    * Opaque per-line goods/services classification code (#1586 Phase 2). Neutral
    * seam carrying an operator-asserted classification the provider maps onto its
    * regime's line-level marker (a PL adapter maps it onto the FA(3) `GTU_xx`
@@ -1285,6 +1314,10 @@ export interface CreateInvoiceRecordInput {
   sourceDocument?: StoredDocument | null;
   /** Issuance-time line snapshot (#1297); `null` when not captured. */
   issuedLineSnapshot?: IssuedLineSnapshot | null;
+  /** 0-based attempt number (#3960). Omitted means a first attempt. */
+  attempt?: number;
+  /** The refused attempt this one follows (#3960). Omitted means none. */
+  previousAttemptId?: string | null;
 }
 
 /**
@@ -1417,6 +1450,11 @@ export interface InvoiceOutcomePatch {
    * a source document.
    */
   sourceDocument?: StoredDocument | null;
+  /**
+   * Base64URL SHA-256 of {@link sourceDocument}'s bytes (#3620). Set in the same
+   * patch as `sourceDocument`, so it inherits that column's write-once guard.
+   */
+  sourceDocumentHash?: string | null;
   /**
    * Issuance-time line snapshot (#1297). Set once on a successful `issued`
    * outcome — from the issue command for `issueInvoice`, or the post-correction

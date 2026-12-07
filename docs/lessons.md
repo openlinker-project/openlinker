@@ -23,6 +23,130 @@ When a lesson hardens into a rule, **graduate it** to the canonical doc and leav
 
 ---
 
+## Read a label by the NEWEST shipment's status, never by "does a labelled shipment exist"
+
+**Context**: the pack bench decides what to tell a packer about a parcel's label (#4334). The first read took any shipment of the work that had a label reference and showed it as ready.
+
+**Problem**: the read was blind to status. A label that had been cancelled, voided at the carrier, or replaced by a newer one still had its reference, so the bench showed it as ready and a packer stuck a dead label on a box. Worse, a void the carrier never confirmed left the row in its old status, so even a status filter reads it as ready: "we asked and do not know" looks exactly like "nothing happened".
+
+**Rule**: derive a label's state from the newest non-cancelled shipment's status, and record an unconfirmed void as its own fact (`voidInDoubtAt`) that outranks the row's status. A cancelled-only history is "voided", a draft with no failure is "pending", and a status this build does not know is "unknown", never "none". Offer Print only from a state that proves a usable label. Put the rule in ONE resolver both surfaces read; a second reader will disagree with it.
+
+**Applies to**: `apps/api/src/bench/application/bench-label-shipment.ts`, `libs/core/src/shipping` (void and cancellation), `features/shipments/lib/label-card-state.ts`, any surface that shows or prints a label.
+
+**Source**: #4334, #4319
+
+## Filter a synthetic product id at every consumer, through one helper
+
+**Context**: #4280 accepts a marketplace order line that matches no catalogue product (`catalogueMode: 'none'`) and gives it a deterministic placeholder `productId` (`unmatched:<connectionId>:<offerId>`) because `order_line_items.productId` is `NOT NULL`.
+
+**Problem**: the placeholder satisfies the schema and the type, so nothing fails at the write - and then every consumer that treats a line's `productId` as a real internal id quietly misbehaves: a stock position lookup that finds nothing, a sale-decrement that records a `blocked` row plus an attention flag for a sale that never touched OL's inventory, a tax-rate backfill sweep that re-selects the same line on every run, a fake id sent to an invoicing provider that then counts an unlinked-line defect. The first audit missed half of them because it read an older tree; `main` had since grown sale-decrement, bundles, gifts and promotions that key on the same field.
+
+**Rule**: when a placeholder is introduced into an id column, (1) give it ONE predicate (`isUnmatchedProductId`) and never a string prefix copied into each site, (2) grep the CURRENT `main` for every reader of that column before declaring the guard list complete, and (3) prefer excluding the value in a sweep's QUERY over a per-row `return false`, or the sweep re-reads the same rows forever.
+
+**Applies to**: any consumer of `Order.items[].productId` / `order_line_items.productId` - `libs/core/src/orders`, `inventory`, `invoicing`, `fiscalization`, `returns`, `apps/worker` sale-decrement.
+
+**Source**: #4280
+
+## Verify the state of a feature against origin/main, not against the local branch
+
+**Context**: the release-center design (#4131) was reasoned from a local checkout that was behind `main`.
+
+**Problem**: the local branch did not have the packing flag `config.fulfilmentOwnedByDestination` (#2118), so the design briefly dropped a real setting as "invented", and it described the wizards and the routing panel from stale code. The mistake was only caught when the flag was searched on `origin/main`.
+
+**Rule**: before claiming that a setting, screen or code path does or does not exist, run `git fetch` and read it with `git show origin/main:<path>` or `git grep origin/main`. Treat a local branch that is behind as a source of "not found" errors, never of "does not exist".
+
+**Applies to**: design and audit work done in a long-lived local checkout; any claim of absence.
+
+**Source**: #4131
+
+## A declared default is only honest if every adapter implements what it relies on, so pair declarations with an invariant check
+
+**Context**: #4228 made "start from now" the default for a new order-source connection, and a manifest that declares no `orderSyncStartModes` advertises `['now', 'all']`.
+
+**Problem**: the default relied on an optional capability (`OrderFeedBootstrap.headCursor`). An adapter without it hit `return null` in the first poll and silently read the shop's whole history, the exact import the default exists to prevent, with nothing logged for the operator. Nothing tied a manifest declaration to the capability behind it, so two adapters shipped with a declaration their code did not back.
+
+**Rule**: when a default or a UI option depends on an optional capability, fail loudly (typed error) where the capability is missing, never fall back to the behaviour the feature removes. Back every static declaration with a build-time check that it matches the implemented guard (`scripts/check-order-source-start-declarations.mjs`) and a shared contract kit run from each adapter spec (`runOrderSourceStartContract`).
+
+**Applies to**: `libs/core/src/orders/application/services/order-ingestion.service.ts`, every `OrderSource` adapter and its manifest.
+
+**Source**: #4228, #4265, ADR-087
+
+## Check that every source actually produces the key a design is keyed on
+
+**Context**: #3520 bundles expand per order line, keyed on the line's `variantId`.
+
+**Problem**: simple products from PrestaShop and WooCommerce arrived product-level only (`internalProductId`, no `internalVariantId`), because the resolver never applied the lone-variant precedence master inventory sync already uses (#822). Bundle expansion, gift rules, reservations and the Shoper mirror all silently skipped those lines; only a live E2E run showed it.
+
+**Rule**: when a design keys on a field, verify against each source's real payload that the field is populated. Resolve a product-only ref to its lone variant in the resolver (`withLoneVariant`), once, rather than in each consumer.
+
+**Applies to**: `libs/core/src/orders/application/services/order-item-ref-resolver.service.ts`, anything keyed on a line's variant.
+
+**Source**: #3520, PR #3957
+
+## Check what an offer is MAPPED to before designing a fix that keys on its variant
+
+**Context**: #3929 held an Allegro multipack (one offer sells 3 units of one product) until the operator defined a bundle "3 x product" (#3607).
+
+**Problem**: the offer maps to the product's own variant, and a bundle is a separate variant whose component cannot be itself. So creating the bundle could never release the held order: ingestion kept asking about the offer's variant, which still had no definition. The design read well on paper and every unit test passed; only wiring the UI action end to end showed it.
+
+**Rule**: when a fix is keyed on "the variant of this line", confirm which variant the channel line resolves to before choosing the key. A multipack is now a one-click confirmation stored per (variant, pack size), frozen into the order's component list (ADR-083).
+
+**Applies to**: `libs/core/src/orders/application/services/multipack-hold.ts`, bundle definitions, any per-line hold.
+
+**Source**: #3929, #3624
+
+## Never send one receipt line name at two VAT rates - the fiscal printer locks the name for good
+
+**Context**: eparagony.pl relays receipts to a physical fiscal printer. OpenLinker sent the delivery line as `Shipping` on every receipt while its VAT rate followed the basket (23% one day, 5% the next, both on one mixed-rate receipt).
+
+**Problem**: a Polish fiscal printer binds each line name to one VAT rate and refuses a name whose rate goes up after it went down (Dz.U. 2024 poz. 1654, § 2 pkt 1 and § 40 ust. 1). The refusal surfaces as `errorCode 83`, "schodek podatkowy", and the name then stays blocked at every rate on that device - only service can clear it. Name matching is case-insensitive, trims and collapses spaces, and compares the first 40 characters. A sandbox test burns real names, so experiments must use throwaway names (`testshiping<timestamp>`).
+
+**Rule**: a receipt line whose rate can vary carries the rate in its name (`Koszt dostawy 23%`), and one receipt never names one line at two rates. See [ADR-082](./architecture/adrs/082-delivery-line-on-sales-documents.md).
+
+**Applies to**: `libs/core/src/fiscalization/**` mappers, `libs/integrations/eparagony/**`, any future fiscal-receipt adapter, e2e against a fiscal sandbox.
+
+**Source**: #3913, #3905, #3906
+
+## Mirror every write OpenLinker makes to a product master
+
+**Context**: the stock movement ledger (#3565) records why a mirrored quantity changed, from `InventoryService.setInventory`.
+
+**Problem**: the return restock (#2370) called `adjustInventory` on the master and never wrote the mirror. The change surfaced only at the next master sync, where it read as an unattributed sync delta, and marketplaces kept the old stock until then.
+
+**Rule**: when OpenLinker changes stock in a master, mirror the adapter's resulting quantity through `setInventory` with a movement context, under the position lock, the way `InventorySaleDecrementService` does. A write that skips the mirror leaves history and channels wrong until the next sync.
+
+**Applies to**: `libs/core/src/inventory`, `libs/core/src/returns`, any new caller of `InventoryMasterPort.adjustInventory`.
+
+**Source**: #3565, ADR-079.
+
+## Filter dates on the operator's local day, not the UTC day
+
+**Context**: the stock movement history filter (#3568) first sent "From"/"To" as UTC day boundaries.
+
+**Problem**: an operator in Warsaw filtering "to 26 Sep" lost every movement after 26 Sep 22:00 local.
+
+**Rule**: convert a date input to the start and end of the LOCAL calendar day before sending ISO instants.
+
+**Applies to**: `apps/web` date filters.
+
+**Source**: #3568 review.
+
+---
+
+## `order_line_items` is delete-then-reinsert: a value that must survive re-ingestion has to be carried forward inside the transaction
+
+**Context**: the per-line net cost snapshot (#3588, D27) is frozen at the first `ready` ingestion so a later cost edit never moves an earlier margin.
+
+**Problem**: `OrderRecordRepository.upsertWithLineItems` replaces an order's line rows wholesale on every re-ingestion. A column written only from the incoming draft is therefore recomputed every time, so a snapshot of "what the cost was then" silently becomes "what the cost is now" on the next poll. The line position is not a stable identity either (reorder, add, remove).
+
+**Rule**: any line-level fact that must outlive re-ingestion is read from the prior rows INSIDE the write transaction, after the `order_records` upsert (its row lock serialises concurrent re-ingestion) and before the delete, and carried across by `productId|variantId`, lowest prior lineNumber first, reused exactly as stored. A prior "not recorded" is never upgraded and a prior value is never replaced. Never swallow a failed lookup that feeds the snapshot: it would freeze "not recorded" for good.
+
+**Applies to**: `order-record.repository.ts upsertWithLineItems`, `order-line-cost-snapshot.ts`, any future denormalised column on `order_line_items`.
+
+**Source**: #3588 (epic #3516)
+
+---
+
 ## An Allegro offer that reads INACTIVE with no errors may still be processing - the reason lives on the create operation
 
 **Context**: an inline-product `POST /sale/product-offers` with `publication.status: ACTIVE` is
@@ -173,6 +297,56 @@ any status read-back paired with an outbound relay.
 **Source**: Shoper integration live test, 2026-10-26.
 
 ---
+
+## Never let an adapter's caught error read as the channel saying no
+
+**Context**: the operator order cancel (#3540) relays the cancel to the
+originating channel. The relay catches whatever the adapter throws and reports
+`outcome: 'rejected'`, the same value a genuine channel refusal carries (C-28,
+B-16).
+
+**Problem**: a timeout, a 5xx or a dropped connection is not a refusal. The
+channel never answered, and may have applied the write before the connection
+died. Treating it as `rejected` made the cancel flow abandon the change row, so a
+later retry looked like a fresh request against a cancel the channel had
+possibly already taken. Transient and definitive failures were indistinguishable
+at the one place that had to tell them apart.
+
+**Rule**: a layer that swallows an error into a result type must keep the fact
+that it was an error. Add an explicit flag (`adapterThrew`) rather than a new
+outcome value that existing callers would mishandle, document that absent means
+"the adapter answered", and make the caller that must tell "declined" from "we do
+not know" branch on it. Leave the change open on the unknown case, never discard
+it.
+
+**Applies to**: `OrderLifecycleRelayService`, `OrderCancellationService`, and any
+adapter-result mapper that converts a throw into a business outcome.
+
+**Source**: #3540
+
+## Take the lock before the READ of a read-then-write money guard
+
+**Context**: the refund ceiling (#3289) compares a refund against
+`order total - already refunded` and then writes a `RefundRecord`. The returns
+confirm flow read the ceiling context, moved the money state and wrote the
+record in three steps; the first version locked only the final write.
+
+**Problem**: a lock around the write alone does not serialize the guard. Two
+concurrent refunds both read the same "already refunded" sum before either
+writes, both pass the ceiling, and the order is refunded twice over. The guard
+looked correct in every sequential spec and the double-refund appeared only
+under concurrency.
+
+**Rule**: when a guard reads state and a later write changes that same state,
+the per-order lock must be held from before the read until after the write
+(`runUnderOrderRefundLock`, with `orderLockHeld` passed down so the inner write
+does not re-acquire a non-re-entrant lock). Add an overlapping-call spec; a
+sequential one passes against no lock at all.
+
+**Applies to**: `OrderRefundService`, `ReturnRefundService`,
+`return-writes.controller.ts` confirm flow, and any future money ceiling.
+
+**Source**: #3289
 
 ## Never route a one-field change through a full-upsert port
 
@@ -2780,3 +2954,148 @@ touch is re-sent - "does not crash" does not cover "does not delete".
 mock them.
 
 **Source**: #3729
+
+## Write the channel snapshot, never the effective one, once an overlay exists
+
+**Context**: operator edits to an order (#3542) are an overlay merged over the
+channel's `orderSnapshot` when a record is read, because ingestion rewrites the
+snapshot wholesale on every poll. `OrderRecord.orderSnapshot` is therefore the
+EFFECTIVE (edited) view.
+
+**Problem**: any code that reads `record.orderSnapshot`, changes it and writes
+it back - or diffs it against the channel - now treats the operator's edit as
+the channel's own words. The source-amendment diff would report every edit as a
+source amendment on the next poll, and a read-modify-write would persist the
+edit into the channel original, where re-ingestion could no longer tell them
+apart. A reader cannot see the difference: both views have the same shape.
+
+**Rule**: read `record.channelSnapshot` for anything about what the channel
+reported or charged (amendment diff, FX, analytics) and for anything WRITTEN
+back to the `orderSnapshot` column; `toOrm` must map `channelSnapshot`. Keep a
+spec that `toOrm`/`upsert` writes the channel snapshot even when `orderEdits` is
+non-empty. Do not add `orderEdits` to an ingestion statement: a column the
+statement never names is what survives it.
+
+**Applies to**: `libs/core/src/orders` repositories, services and any worker
+handler that touches `order_records.orderSnapshot`.
+
+**Source**: #3542
+
+
+## Read the affected count of a raw UPDATE from `result[1]`, never `rows.length`
+
+**Context**: an order edit that lost its row (#3542, case E-66) was reported as
+confirmed. The repository issued a raw `UPDATE ... WHERE` through TypeORM's
+`query()` and decided success from the returned array's length.
+
+**Problem**: on TypeORM 0.3.17 with the Postgres driver, `query()` returns
+`[rows, rowCount]` for `UPDATE` and `DELETE`, but plain rows for
+`INSERT ... RETURNING`. So `rows.length` on an `UPDATE` result is always 2,
+whether zero or a hundred rows matched, and the "did it apply" check could
+never be false.
+
+**Rule**: for a raw `UPDATE` / `DELETE`, read the affected count from
+`result[1]`. Keep the `INSERT ... RETURNING` idiom (`raw.length > 0`) for
+inserts only. Pin it with a spec whose mock returns the real driver shape,
+including the zero-row case.
+
+**Applies to**: raw `query()` calls in `libs/core/**/infrastructure/**`
+repositories.
+
+**Source**: #3542, fixed in 20362a600.
+
+## Keep the API's keep-alive longer than the browser's, or a reused socket fails with no response
+
+**Context**: `/orders`, `/products` and `/listings` on a local stack, the browser on the Windows host and the API in Docker under WSL2. Firefox logged "Cross-Origin Request Blocked … CORS request did not succeed. Status code: (null)" when switching pages after a pause.
+
+**Problem**: it is not a CORS header problem. "Did not succeed" with a null status means the request got no response at all. Node's `http.Server` closes an idle keep-alive socket after 5 s, while a browser keeps one for reuse much longer. A request sent on a socket the server just closed fails at the transport level, and Firefox files every such cross-origin failure under CORS. It did not reproduce from a headless browser inside WSL, so the transport hop is part of it. Cancelling superseded queries is not a fix: an aborted cross-origin request produces the same console line.
+
+**Rule**: set `server.keepAliveTimeout` above the browser's idle window (65 s) and `headersTimeout` above that, in `apps/api/src/main.ts`. Before chasing CORS config, check the status: a real CORS refusal has one, a transport failure has none.
+
+**Applies to**: `apps/api/src/main.ts`, any reverse proxy in front of the API, CORS bug reports.
+
+**Source**: #4058
+
+## One foreign key carries one ON DELETE rule, so encode "owner or not" in the column
+
+**Context**: #4241 saved views: a deleted user must take their personal views but leave the shared ones.
+
+**Problem**: "CASCADE for personal, SET NULL for shared" cannot be one foreign key; a column has one delete rule. The `synchronize`-built test schema also has no migration-only FKs, so a harness int-spec cannot show it either way.
+
+**Rule**: make the owner column NULL for shared rows (FK `ON DELETE CASCADE`), pin "personal <=> owner present" with a CHECK, and keep the shared author in a separate un-FK'd column. Prove the delete behaviour against the migrated schema (`fulfillment-work-migration-parity.int-spec.ts`).
+
+**Applies to**: `libs/core/src/saved-views`, any table whose rows are sometimes owned and sometimes shared.
+
+**Source**: #4241
+
+## Strip free-text search from a stored query on the server
+
+**Context**: a saved view stores the list's filter query, and a shared view is visible to every role.
+
+**Problem**: `search` is whatever a person typed, often an email or a name; storing it in a shared view discloses buyer data to others, and a client-side filter is not a boundary.
+
+**Rule**: the server removes `search`, `offset`, `cursor`, `limit` and `withTotal` before persisting (`SAVED_VIEW_STRIPPED_QUERY_KEYS`); the client lists them as non-view params too.
+
+**Applies to**: `apps/api/src/saved-views`, any feature that persists a list query.
+
+**Source**: #4241
+
+## A stored query uses the DTO's key names, not the page's URL param names
+
+**Context**: stored view queries are validated against the page's existing list DTO.
+
+**Problem**: Orders spells `invoicing=blocked` in the address while the DTO validates `salesDocumentBlocked=true`; a view saved with the URL spelling is refused, or a stale link quietly turns into `true`.
+
+**Rule**: give the registry a `storedQuery` codec that renames only the expected value and leaves any other value under its own key so the endpoint refuses it by name. Check each page's DTO keys before adopting views.
+
+**Applies to**: `apps/web/src/features/*/lib/*.list-config.ts`, `ORDER_STORED_QUERY_CODEC`.
+
+**Source**: #4241
+
+## A page's own `view` param may already be taken, so name the saved-view param
+
+**Context**: Listings uses `view` as a mode switch (All listings / Price changes).
+
+**Problem**: the engine's default `view` param carrying the applied view id collided with it.
+
+**Rule**: set `viewParam` on the registry (Listings uses `savedView`) and keep the page's own param in `nonViewParams` so it is never saved into a view.
+
+**Applies to**: any list page with its own `view` param.
+
+**Source**: #4241
+
+## A default view must not override a deep link
+
+**Context**: the default-view chain applies a view to the address on load.
+
+**Problem**: applying the default unconditionally rewrote a link carrying filters or a view id, so shared links stopped reproducing what the sender saw.
+
+**Rule**: apply the default chain only to a bare address; a view param or any filter in the URL wins.
+
+**Applies to**: `apps/web/src/features/saved-views/hooks/use-list-view.ts`.
+
+**Source**: #4241
+
+## Prove parity with an approved mockup by measuring both pages, not by looking at screenshots
+
+**Context**: the release center was ported from a mockup (`docs/plans/mockups/release-center.html`) and declared "matched" after a pass of eyeballing screenshots. It still was not: the dialog was 448px wide against the mockup's 480px (a later rule in the mockup's stylesheet overrode the first), text was 16px where the mockup renders 14px, buttons carried a 1.5 line height the mockup's do not, and none of the entrance animations ran.
+
+**Problem**: a mockup's stylesheet is cascaded like any other, so the number you read first is often not the number that applies, and a portalled dialog or popover inherits the page's 16px rather than the mockup's 14px. None of this is visible at a glance; all of it is visible in `getBoundingClientRect` and `getComputedStyle`.
+
+**Rule**: load the mockup state and the live page at the same viewport, dump the rect (relative to the component root) and a fixed list of computed styles for each pair of elements, and diff them; compare `animation-*` and `transition-*` per element and the `@keyframes` text the same way. Neutralise copy differences in the page under test (set the live text to the mockup's) so the numbers measure CSS, not wording. A flex child that holds a long wrapping title needs `min-width: 0`, and the button beside it `flex-shrink: 0`, or the button is squeezed; the measurement found that one too.
+
+**Applies to**: any surface built from a `docs/plans/mockups/*.html` design; portalled UI (Radix dialog, popover, dropdown) most of all.
+
+**Source**: #4154
+
+## Prove a reference against something that already exists when the reference is written
+
+**Context**: the release center guard required each curated highlight hash to be listed in `CHANGELOG.md`, a file the release-please PR writes only when the release is cut.
+
+**Problem**: the check could be satisfied only after the release PR existed, so every release PR started red and needed a manual commit on the bot's branch, which the next release-please run could overwrite. A check whose evidence appears later than the thing it guards turns into a standing manual step.
+
+**Rule**: pick the evidence that exists at authoring time (here: the commit is in git history) and make CI able to see it (full clone, `fetch-depth: 0`). When a guard must read an artifact a later automation writes, ask whether the guarded value can be checked against the source of that artifact instead.
+
+**Applies to**: `scripts/check-release-center-catalog.mjs`, `release-highlights.ts`, any invariant that reads generated files.
+
+**Source**: #4262, ADR-086 amendment

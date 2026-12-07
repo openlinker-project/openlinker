@@ -2,14 +2,20 @@
  * Composer schema tests (#2365)
  */
 import { describe, expect, it } from 'vitest';
+import { getMessages } from '../../../shared/i18n';
 import {
-  automationActionDraftSchema,
-  automationConditionDraftSchema,
+  createAutomationActionDraftSchema,
+  createAutomationComposerSchema,
+  createAutomationConditionDraftSchema,
   newActionDraft,
   newConditionDraft,
   toActionInput,
   toConditionInput,
 } from './automation-composer.schema';
+
+const schemaCopy = getMessages('automation').composerSchema;
+const automationConditionDraftSchema = createAutomationConditionDraftSchema(schemaCopy);
+const automationActionDraftSchema = createAutomationActionDraftSchema(schemaCopy);
 
 describe('automationConditionDraftSchema', () => {
   it('should require a value for a non-amount condition', () => {
@@ -29,6 +35,30 @@ describe('automationConditionDraftSchema', () => {
       currency: 'PLN',
     });
     expect(result.success).toBe(true);
+  });
+
+  it('should accept a decimal comma as well as a dot', () => {
+    for (const amount of ['199,99', '199.99', '199,5']) {
+      const result = automationConditionDraftSchema.safeParse({
+        ...newConditionDraft(),
+        field: 'orderTotalGross',
+        amount,
+        currency: 'PLN',
+      });
+      expect(result.success).toBe(true);
+    }
+  });
+
+  it('should reject an amount with two separators or three decimals after a comma', () => {
+    for (const amount of ['1,234', '1.000,50']) {
+      const result = automationConditionDraftSchema.safeParse({
+        ...newConditionDraft(),
+        field: 'orderTotalGross',
+        amount,
+        currency: 'PLN',
+      });
+      expect(result.success).toBe(false);
+    }
   });
 
   it('should reject an amount with three decimals', () => {
@@ -83,6 +113,18 @@ describe('toConditionInput', () => {
       currency: 'PLN',
     });
     expect(wire).not.toHaveProperty('thresholdRef');
+  });
+
+  it('should send a decimal comma as the dot the server stores', () => {
+    const wire = toConditionInput({
+      ...newConditionDraft(),
+      field: 'orderTotalGross',
+      op: 'gte',
+      amount: ' 199,99 ',
+      currency: 'PLN',
+    });
+
+    expect(wire).toEqual({ field: 'orderTotalGross', op: 'gte', amount: '199.99', currency: 'PLN' });
   });
 
   it('should emit an eq comparison for the closed-vocabulary fields', () => {
@@ -175,5 +217,50 @@ describe('toActionInput', () => {
     expect(toActionInput({ ...newActionDraft(), action: 'issue-sales-document' })).toEqual({
       action: 'issue-sales-document',
     });
+  });
+});
+
+describe('composer rules added in the redesign (#4402)', () => {
+  it('should require a two-letter country code', () => {
+    const draft = { ...newConditionDraft(), field: 'orderCountry' as const };
+    expect(automationConditionDraftSchema.safeParse({ ...draft, value: 'PL' }).success).toBe(true);
+    const result = automationConditionDraftSchema.safeParse({ ...draft, value: 'POL' });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0].message).toBe(schemaCopy.countryShape);
+  });
+
+  it('should require a valid email address for a fixed recipient', () => {
+    const draft = { ...newActionDraft(), action: 'send-email' as const, recipientKind: 'address' as const, body: 'x' };
+    expect(automationActionDraftSchema.safeParse({ ...draft, address: 'office@shop.pl' }).success).toBe(true);
+    expect(automationActionDraftSchema.safeParse({ ...draft, address: 'office' }).success).toBe(false);
+  });
+
+  const valid = {
+    name: 'Rule',
+    trigger: 'order.on_hold_for',
+    triggerConfigValue: '48',
+    conditions: [],
+    actions: [{ ...newActionDraft(), action: 'relay-status-to-source' as const }],
+    isActive: false,
+    moneyAcknowledged: false,
+    effectiveFrom: '2026-11-01',
+    effectiveTo: '',
+  };
+
+  it('should cap the name at 200 characters', () => {
+    const schema = createAutomationComposerSchema(schemaCopy);
+    expect(schema.safeParse({ ...valid, name: 'x'.repeat(201) }).success).toBe(false);
+    expect(schema.safeParse(valid).success).toBe(true);
+  });
+
+  it('should require at least one hour only for an event that carries hours', () => {
+    const clock = createAutomationComposerSchema(schemaCopy, { requiresHours: true });
+    expect(clock.safeParse({ ...valid, triggerConfigValue: '0' }).success).toBe(false);
+    expect(clock.safeParse({ ...valid, triggerConfigValue: '4' }).success).toBe(true);
+    expect(createAutomationComposerSchema(schemaCopy).safeParse({ ...valid, triggerConfigValue: '0' }).success).toBe(true);
+  });
+
+  it('should require the start date', () => {
+    expect(createAutomationComposerSchema(schemaCopy).safeParse({ ...valid, effectiveFrom: '' }).success).toBe(false);
   });
 });

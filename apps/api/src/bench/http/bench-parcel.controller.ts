@@ -41,16 +41,7 @@
  *
  * @module apps/api/src/bench/http
  */
-import {
-  Body,
-  Controller,
-  Get,
-  Inject,
-  NotFoundException,
-  Param,
-  Post,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Body, Controller, Get, Inject, Param, ParseIntPipe, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { FulfillmentWorkNotFoundError } from '@openlinker/core/fulfillment';
 
@@ -65,9 +56,10 @@ import {
   BENCH_PRESENCE_SERVICE_TOKEN,
   type IBenchPresenceService,
 } from '../application/interfaces/bench-presence.service.interface';
-import { BenchParcelNotAtThisBenchError } from '../application/services/bench-parcel.service';
+import { BenchParcelNotAtThisBenchError, BenchStepRefusedError } from '../application/services/bench-parcel.service';
 import type {
   BenchActivityEntryView,
+  BenchBuyerNoteAcknowledgementResultView,
   BenchClaimResultView,
   BenchCompleteResultView,
   BenchUndoCompletionResultView,
@@ -79,9 +71,12 @@ import type {
 import { CompleteParcelDto } from './dto/complete-parcel.dto';
 import { ReopenParcelDto } from './dto/reopen-parcel.dto';
 import { VerifyUnitDto } from './dto/verify-unit.dto';
+import { SourceChangeTakenOutDto } from './dto/source-change-taken-out.dto';
 import { toParcelResponseDto } from './dto/bench-parcel.mapper';
 import {
   BenchActivityEntryResponseDto,
+  BenchBuyerNoteAcknowledgementResultResponseDto,
+  BenchSourceChangeTakenOutResultResponseDto,
   BenchClaimResultResponseDto,
   BenchCompleteResultResponseDto,
   BenchUndoCompletionResultResponseDto,
@@ -91,6 +86,12 @@ import {
   BenchUndoResultResponseDto,
   BenchVerificationResultResponseDto,
 } from './dto/bench-parcel-response.dto';
+import { benchPackerUnidentified, benchParcelNotFound, benchShortfallRefused, benchStepRefused } from './bench-errors';
+import {
+  BenchShortfallRefusedError,
+  BenchShortfallService,
+} from '../application/services/bench-shortfall.service';
+import { BenchOfficeNoteDto, PlaceBenchHoldDto } from './dto/bench-shortfall.dto';
 
 @ApiBearerAuth()
 @ApiTags('bench')
@@ -100,7 +101,8 @@ export class BenchParcelController {
     @Inject(BENCH_PARCEL_SERVICE_TOKEN)
     private readonly parcels: IBenchParcelService,
     @Inject(BENCH_PRESENCE_SERVICE_TOKEN)
-    private readonly presence: IBenchPresenceService
+    private readonly presence: IBenchPresenceService,
+    private readonly shortfalls: BenchShortfallService
   ) {}
 
   @Get(':workId/parcel')
@@ -155,7 +157,7 @@ export class BenchParcelController {
     // decorator returns `request.user` unchecked, so the TYPE is an assertion
     // about the guard rather than about the request. Do not delete it.
     if (!user?.id) {
-      throw new UnauthorizedException('A verification must name the packer');
+      throw benchPackerUnidentified('A verification must name the packer');
     }
 
     const result = await this.run(() =>
@@ -222,10 +224,119 @@ export class BenchParcelController {
     @CurrentUser() user: AuthenticatedUser
   ): Promise<BenchClaimResultResponseDto> {
     if (!user?.id) {
-      throw new UnauthorizedException('A claim must name the packer');
+      throw benchPackerUnidentified('A claim must name the packer');
     }
     const result = await this.run(() => this.parcels.claimParcel(workId, user.id));
     return this.toClaimDto(result);
+  }
+
+  @Post(':workId/buyer-note/acknowledge')
+  @Roles('admin', 'operator', 'packer')
+  @ApiOperation({
+    summary: "Acknowledge this parcel's buyer note",
+    description:
+      'Records who read the buyer\'s checkout note at the bench, and when, for THIS parcel (#3538, D12). ' +
+      'Per parcel: on a split order the note shows on every parcel and each is acknowledged separately. ' +
+      'Fill-once and idempotent - a repeat answers `already-acknowledged` and keeps the first packer. ' +
+      'It gates nothing: scanning never waits on it, and it is not a parcel close (ADR-071). Refused ' +
+      '`work-cancelled` on a cancelled parcel (a closed one is still allowed), `no-buyer-note` when the order has none and `not-claimable-by-viewer` under the same ADR-074 lock a scan enforces.',
+  })
+  @ApiResponse({ status: 201, type: BenchBuyerNoteAcknowledgementResultResponseDto })
+  @ApiResponse({ status: 401, description: 'An acknowledgement must name the packer' })
+  @ApiResponse({ status: 404, description: 'No such parcel at this bench' })
+  async acknowledgeBuyerNote(
+    @Param('workId') workId: string,
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<BenchBuyerNoteAcknowledgementResultResponseDto> {
+    if (!user?.id) {
+      throw benchPackerUnidentified('An acknowledgement must name the packer');
+    }
+    const result = await this.run(() => this.parcels.acknowledgeBuyerNote(workId, user.id));
+    return this.toBuyerNoteAcknowledgementDto(result);
+  }
+
+  @Post(':workId/lines/:workLineId/steps/:index/tick')
+  @Roles('admin', 'operator', 'packer')
+  @ApiOperation({
+    summary: 'Tick one packing step of a line',
+    description:
+      'Records that the packer did this packing step from the product card (#4371). Idempotent. A scan of the ' +
+      'line is refused `steps-pending` until every step is ticked; ticks reset when the parcel is reopened. ' +
+      'Answers the parcel. 409 `BENCH_STEP_REFUSED` with a reason when it cannot be ticked.',
+  })
+  @ApiResponse({ status: 201, type: BenchParcelResponseDto })
+  @ApiResponse({ status: 404, description: 'No such parcel at this bench' })
+  @ApiResponse({ status: 409, description: 'BENCH_STEP_REFUSED' })
+  async tickPackingStep(
+    @Param('workId') workId: string,
+    @Param('workLineId') workLineId: string,
+    @Param('index', ParseIntPipe) index: number,
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<BenchParcelResponseDto> {
+    if (!user?.id) throw benchPackerUnidentified('A tick must name the packer');
+    const view = await this.run(() =>
+      this.parcels.tickPackingStep({ workId, workLineId, stepIndex: index, viewerId: user.id })
+    );
+    return this.toParcelDto(view);
+  }
+
+  @Post(':workId/hold')
+  @Roles('admin', 'operator', 'packer')
+  @ApiOperation({
+    summary: "Stop this parcel because a product cannot be found",
+    description:
+      "A packer's \"not on the shelf\" as an order hold (#4364). The reason is fixed server-side to " +
+      '`stock-shortfall` and the note names the product; a packer cannot choose another reason or ' +
+      'release a hold. Answers the parcel as it now stands (held). 409 `BENCH_SHORTFALL_REFUSED` with a ' +
+      'reason when the parcel is locked to another packer, closed, already held, the version is stale, or ' +
+      "the company's packing policy says to report a missing product instead (`policy-report-only`).",
+  })
+  @ApiResponse({ status: 201, type: BenchParcelResponseDto })
+  @ApiResponse({ status: 404, description: 'No such parcel at this bench' })
+  @ApiResponse({ status: 409, description: 'BENCH_SHORTFALL_REFUSED' })
+  async placeHold(
+    @Param('workId') workId: string,
+    @Body() dto: PlaceBenchHoldDto,
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<BenchParcelResponseDto> {
+    if (!user?.id) throw benchPackerUnidentified('A hold must name the packer');
+    const view = await this.run(() =>
+      this.shortfalls.placeHold({
+        workId,
+        workLineId: dto.workLineId,
+        version: dto.version,
+        viewerId: user.id,
+      })
+    );
+    return this.toParcelDto(view);
+  }
+
+  @Post(':workId/office-notes')
+  @Roles('admin', 'operator', 'packer')
+  @ApiOperation({
+    summary: 'Tell the office a product cannot be found, and keep packing',
+    description:
+      'Writes a packer-visible order note (#4365) whose sentence the server composes from the product ' +
+      'name; there is no free text. Same refusals as placing a hold. Answers the parcel.',
+  })
+  @ApiResponse({ status: 201, type: BenchParcelResponseDto })
+  @ApiResponse({ status: 404, description: 'No such parcel at this bench' })
+  @ApiResponse({ status: 409, description: 'BENCH_SHORTFALL_REFUSED' })
+  async createOfficeNote(
+    @Param('workId') workId: string,
+    @Body() dto: BenchOfficeNoteDto,
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<BenchParcelResponseDto> {
+    if (!user?.id) throw benchPackerUnidentified('A note must name the packer');
+    const view = await this.run(() =>
+      this.shortfalls.reportNotFound({
+        workId,
+        workLineId: dto.workLineId,
+        viewerId: user.id,
+        viewerUsername: user.username,
+      })
+    );
+    return this.toParcelDto(view);
   }
 
   @Post(':workId/complete')
@@ -251,7 +362,7 @@ export class BenchParcelController {
     // The #2890 F1 discipline verbatim: this write records who finished the
     // parcel, so it must not be reachable without a principal.
     if (!user?.id) {
-      throw new UnauthorizedException('A completion must name the packer');
+      throw benchPackerUnidentified('A completion must name the packer');
     }
 
     const result = await this.run(() =>
@@ -291,7 +402,7 @@ export class BenchParcelController {
     // took the completion back, so it must not be reachable without a
     // principal.
     if (!user?.id) {
-      throw new UnauthorizedException('Taking back a completion must name the packer');
+      throw benchPackerUnidentified('Taking back a completion must name the packer');
     }
 
     const result = await this.run(() =>
@@ -321,6 +432,33 @@ export class BenchParcelController {
     return entries.map((entry) => this.toActivityDto(entry));
   }
 
+  @Post(':workId/source-change/taken-out')
+  @Roles('admin', 'operator', 'packer')
+  @ApiOperation({
+    summary: 'Confirm the extra units of a changed item are out of the box',
+    description:
+      'For a box held because the shop lowered an item after packing started (#3961). Voids the ' +
+      'scans of that ONE line beyond what the order now asks for, then re-checks the order: when the ' +
+      'box now matches, the change is applied and the hold released. Answers the parcel as it now ' +
+      'stands; a parcel that is not held for a source change is refused and returned unchanged.',
+  })
+  @ApiResponse({ status: 201, type: BenchSourceChangeTakenOutResultResponseDto })
+  @ApiResponse({ status: 401, description: 'The confirmation must name the packer' })
+  @ApiResponse({ status: 404, description: 'No such parcel at this bench' })
+  async confirmSourceChangeTakenOut(
+    @Param('workId') workId: string,
+    @Body() body: SourceChangeTakenOutDto,
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<BenchSourceChangeTakenOutResultResponseDto> {
+    if (!user?.id) {
+      throw benchPackerUnidentified('The confirmation must name the packer');
+    }
+    const result = await this.run(() =>
+      this.parcels.confirmSourceChangeTakenOut({ workId, workLineId: body.workLineId, actorUserId: user.id })
+    );
+    return { outcome: result.outcome, reason: result.reason, parcel: this.toParcelDto(result.parcel) };
+  }
+
   @Post(':workId/verifications/undo')
   @Roles('admin', 'operator', 'packer')
   @ApiOperation({
@@ -341,7 +479,7 @@ export class BenchParcelController {
     // Same discipline as `verifyUnit` (#2890 F1): an undo records who reversed
     // the scan, so it must not be reachable without a principal.
     if (!user?.id) {
-      throw new UnauthorizedException('An undo must name the packer');
+      throw benchPackerUnidentified('An undo must name the packer');
     }
 
     const result = await this.run(() =>
@@ -369,7 +507,7 @@ export class BenchParcelController {
     @CurrentUser() user: AuthenticatedUser
   ): Promise<BenchPresenceResponseDto> {
     if (!user?.id) {
-      throw new UnauthorizedException('A presence ping must name the packer');
+      throw benchPackerUnidentified('A presence ping must name the packer');
     }
     // Scoping check only — the result is discarded. Presence must never be
     // readable for a work id outside this bench's own eligibility, exactly as
@@ -405,7 +543,13 @@ export class BenchParcelController {
         error instanceof FulfillmentWorkNotFoundError ||
         error instanceof BenchParcelNotAtThisBenchError
       ) {
-        throw new NotFoundException('No such parcel at this bench');
+        throw benchParcelNotFound();
+      }
+      if (error instanceof BenchStepRefusedError) {
+        throw benchStepRefused(error.reason);
+      }
+      if (error instanceof BenchShortfallRefusedError) {
+        throw benchShortfallRefused(error.reason);
       }
       throw error;
     }
@@ -434,6 +578,16 @@ export class BenchParcelController {
     };
   }
 
+  private toBuyerNoteAcknowledgementDto(
+    result: BenchBuyerNoteAcknowledgementResultView
+  ): BenchBuyerNoteAcknowledgementResultResponseDto {
+    return {
+      outcome: result.outcome,
+      reason: result.reason,
+      parcel: this.toParcelDto(result.parcel),
+    };
+  }
+
   private toClaimDto(result: BenchClaimResultView): BenchClaimResultResponseDto {
     return {
       outcome: result.outcome,
@@ -449,6 +603,7 @@ export class BenchParcelController {
       kind: entry.kind,
       at: entry.at,
       byUserId: entry.byUserId,
+      detail: entry.detail ?? null,
     };
   }
 

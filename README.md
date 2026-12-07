@@ -33,6 +33,7 @@ By default OpenLinker mirrors each marketplace order into your shop and keeps th
 - **Work returns in one place.** Record a return, receive the parcel, restock or scrap each line, and get a draft credit note. Refunds you made on the channel are recorded and capped at what the order was worth.
 - **Pack orders in OpenLinker (optional).** Turn on the OMS module and packers work from a pack bench while a supervisor assigns parcels.
 - **Run multiple stores from one dashboard.** Each connection has its own encrypted credentials and config. Two PrestaShop stores plus three Allegro accounts? One OpenLinker instance.
+- **Work in English or Polish.** Pick the language from the switch at the bottom of the sidebar or in the corner of the sign-in page; a deployment sets its default with `VITE_DEFAULT_UI_LOCALE` ([details](./docs/frontend-architecture.md#internationalization-i18n)). Polish is in **beta**: some screens may still show English text while the translation is finished. Progress is tracked in the [Interface language milestone](https://github.com/openlinker-project/openlinker/milestone/6).
 - **You own everything.** Self-hosted, Apache 2.0. No subscription, no per-order pricing, no vendor that can shut you off. You host it; that's the trade.
 
 <p align="center">

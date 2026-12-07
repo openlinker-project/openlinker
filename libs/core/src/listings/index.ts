@@ -39,8 +39,12 @@ export {
   CategoryResolutionMethodValues,
   CategoryProvenanceValues,
 } from './application/types/category-resolution.types';
-export type { TaxonomyOwner } from './domain/types/taxonomy-owner.types';
-export { TaxonomyOwnerValues } from './domain/types/taxonomy-owner.types';
+export type { AmazonTaxonomyOwner, TaxonomyOwner } from './domain/types/taxonomy-owner.types';
+export {
+  amazonTaxonomyOwner,
+  isTaxonomyOwner,
+  TaxonomyOwnerValues,
+} from './domain/types/taxonomy-owner.types';
 
 // Destination taxonomy read model (#1979, ADR-037). Contracts only — the
 // service CLASS stays on the `/services` sub-barrel (#337/#359).
@@ -64,7 +68,34 @@ export type {
   AttributeProjectionResult,
   AttributeProjectionMetadata,
   ResolvedParameter,
+  ProjectedParameterOrigin,
+  ProjectedParameterRuleRef,
+  ProjectedParameterSource,
+  ProjectedParameterOutcome,
 } from './application/types/attribute-projection.types';
+export {
+  ProjectedParameterSourceValues,
+  ProjectedParameterOutcomeValues,
+} from './application/types/attribute-projection.types';
+export type { IBundleOfferPreviewService } from './application/interfaces/bundle-offer-preview.service.interface';
+export type {
+  BundleOfferPreviewInput,
+  BundleOfferPreviewItem,
+  BundleOfferPreviewEntry,
+  BundleOfferPreviewComponent,
+  BundleOfferPreviewFailure,
+  BundleOfferPreviewResult,
+} from './application/types/bundle-offer-preview.types';
+export { BundleOfferPreviewFailureValues } from './application/types/bundle-offer-preview.types';
+export type { IAttributeProjectionPreviewService } from './application/interfaces/attribute-projection-preview.service.interface';
+export type {
+  AttributeProjectionPreviewInput,
+  AttributeProjectionPreviewItem,
+  AttributeProjectionPreviewEntry,
+  AttributeProjectionPreviewFailure,
+  AttributeProjectionPreviewResult,
+} from './application/types/attribute-projection-preview.types';
+export { AttributeProjectionPreviewFailureValues } from './application/types/attribute-projection-preview.types';
 export { buildProjectionMetadata } from './application/services/build-projection-metadata';
 export type { IOfferLinkingService } from './application/interfaces/offer-linking.service.interface';
 export type {
@@ -94,8 +125,12 @@ export type {
   PaginatedOfferMappings,
   ProductListingsCoverage,
   StaleMappedVariant,
+  OfferAttentionCounts,
+  OfferShopBlockedConnection,
+  OfferAccountProblemSummary,
+  OfferStaleSignalFilter,
 } from './domain/types/offer-mapping.types';
-export { deriveVariantLabel } from './domain/types/offer-mapping.types';
+export { deriveVariantLabel, OfferStaleSignalFilterValues } from './domain/types/offer-mapping.types';
 
 // Offer lifecycle (#2025) — the five disjoint buckets the redesigned listings
 // page partitions on, plus the pure derivation off a status snapshot.
@@ -168,6 +203,7 @@ export { BulkListingBatchNotFoundException } from './domain/exceptions/bulk-list
 export { DuplicateBulkBatchIdempotencyKeyError } from './domain/exceptions/duplicate-bulk-batch-idempotency-key.error';
 export { EmptyBulkSubmissionException } from './domain/exceptions/empty-bulk-submission.exception';
 export { AllVariantsAlreadyListedException } from './domain/exceptions/all-variants-already-listed.exception';
+export { MasterStockNotSyncedException } from './domain/exceptions/master-stock-not-synced.exception';
 export { InvalidEanException } from './domain/exceptions/invalid-ean.exception';
 export { DuplicateBatchEanException } from './domain/exceptions/duplicate-batch-ean.exception';
 export { CurrencyMismatchException } from './domain/exceptions/currency-mismatch.exception';
@@ -248,6 +284,7 @@ export type {
   CreateOfferResultStatus,
   CreateOfferValidationError,
   OfferCondition,
+  OfferProductSetComponent,
   OfferVariantGroup,
   OfferVariantAttribute,
   SourceCategoryRef,
@@ -303,6 +340,7 @@ export type {
   EanMatchMethod,
   EanMatchResult,
   EanMatchCandidate,
+  EanMatchCardRef,
   BatchCategoryByEanInput,
 } from './domain/types/ean-category-match.types';
 export {
@@ -461,6 +499,10 @@ export type {
   OfferStatusSyncOptions,
 } from './application/services/offer-status-sync.service.interface';
 export type { IOfferStatusReadService } from './application/services/offer-status-read.service.interface';
+export type {
+  IOfferCommercialReadService,
+  ChannelObservedQuantity,
+} from './application/services/offer-commercial-read.service.interface';
 export type { IOfferQuantityAckReconcileService } from './application/services/offer-quantity-ack-reconcile.service.interface';
 export type { IOfferStockRestoreService } from './application/interfaces/offer-stock-restore.service.interface';
 export type {
@@ -473,6 +515,34 @@ export { OfferStockRestoreReversalIncompleteError } from './domain/exceptions/of
 export { OfferStockRestoreWriteIncompleteError } from './domain/exceptions/offer-stock-restore-write-incomplete.error';
 export type { IStaleOfferPauseService } from './application/interfaces/stale-offer-pause.service.interface';
 export type { StaleOfferPauseResult } from './domain/types/stale-offer-pause.types';
+// Listings taken off sale after a master deletion (#3962): the hold record,
+// and the product page's per-channel read + "put back on sale".
+export { ListingSaleHold } from './domain/entities/listing-sale-hold.entity';
+export type { ListingSaleHoldRepositoryPort } from './domain/ports/listing-sale-hold-repository.port';
+export {
+  ListingSaleHoldEntityTypeValues,
+  ListingSaleHoldMethodValues,
+  ListingSaleHoldOutcomeValues,
+  ListingSaleHoldReasonValues,
+} from './domain/types/listing-sale-hold.types';
+export type {
+  ListingSaleHoldEntityType,
+  ListingSaleHoldMethod,
+  ListingSaleHoldOutcome,
+  ListingSaleHoldReason,
+  ListingSaleHoldProps,
+  ListingRef,
+  RecordListingSaleHoldInput,
+} from './domain/types/listing-sale-hold.types';
+export type { IListingSaleStatusService } from './application/interfaces/listing-sale-status.service.interface';
+export type {
+  ListingSaleState,
+  ListingSaleRow,
+  ProductSaleStatus,
+  ReleaseSaleHoldsResult,
+} from './domain/types/listing-sale-status.types';
+export { ListingSaleStateValues, deriveListingSaleState } from './domain/types/listing-sale-status.types';
+export { SaleHoldReleaseRefusedException } from './domain/exceptions/sale-hold-release-refused.exception';
 export { OfferPollNotSupportedException } from './domain/exceptions/offer-poll-not-supported.exception';
 export { OfferNotFoundOnMarketplaceException } from './domain/exceptions/offer-not-found-on-marketplace.exception';
 export type { OfferReader } from './domain/ports/capabilities/offer-reader.capability';
@@ -494,6 +564,17 @@ export type {
   SafetyAttachmentUploadResult,
 } from './domain/ports/capabilities/safety-attachment-uploader.capability';
 export { isSafetyAttachmentUploader } from './domain/ports/capabilities/safety-attachment-uploader.capability';
+export type {
+  ProductSetPlanner,
+  ProductSetPlanRequest,
+  ProductSetComponentPlan,
+  ProductSetComponentProblem,
+  ProductSetComponentMode,
+} from './domain/ports/capabilities/product-set-planner.capability';
+export {
+  isProductSetPlanner,
+  ProductSetComponentModeValues,
+} from './domain/ports/capabilities/product-set-planner.capability';
 export type { ResponsibleProducerReader } from './domain/ports/capabilities/responsible-producer-reader.capability';
 export { isResponsibleProducerReader } from './domain/ports/capabilities/responsible-producer-reader.capability';
 export type {
@@ -537,6 +618,12 @@ export type {
   ShopProductPriceAmount,
   UpdateShopProductPriceCommand,
 } from './domain/types/shop-product-price-update.types';
+// Visibility-only shop write (#3962): take a published product off sale when it
+// is deleted at the master, and put it back. Narrowed from the
+// `ProductPublisher` adapter via `isShopProductVisibilityWriter`.
+export type { ShopProductVisibilityWriter } from './domain/ports/capabilities/shop-product-visibility-writer.capability';
+export { isShopProductVisibilityWriter } from './domain/ports/capabilities/shop-product-visibility-writer.capability';
+export type { SetShopProductVisibilityCommand } from './domain/types/shop-product-visibility.types';
 // Taxonomy-borrowing sub-capability (#1045): a `borrows` destination (ERLI)
 // names the owner taxonomy whose category/parameter ids it reuses verbatim.
 export type { TaxonomyBorrower } from './domain/ports/capabilities/taxonomy-borrower.capability';
@@ -563,6 +650,7 @@ export type {
   ProvisionCategoryResult,
 } from './domain/types/category-provision.types';
 export { ProductPublishRejectedException } from './domain/exceptions/product-publish-rejected.exception';
+export { ShopPublishMasterPublisherConflictException } from './domain/exceptions/shop-publish-master-publisher-conflict.exception';
 export { ProductPublishTargetNotFoundException } from './domain/exceptions/product-publish-target-not-found.exception';
 
 // Required-to-sell preflight (#1842) — pure, side-effect-free "would publish
