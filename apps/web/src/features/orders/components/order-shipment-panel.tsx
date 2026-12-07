@@ -277,6 +277,9 @@ export function OrderShipmentPanel({
   const platforms = usePlatforms();
   const sourceConnection = (connectionsQuery.data ?? []).find((c) => c.id === order.sourceConnectionId);
   const sourcePlatform = usePlatform(sourceConnection?.platformType ?? undefined);
+  // A broker reaches many point networks (DPD Pickup, ORLEN, InPost), so its
+  // point is never called a Paczkomat.
+  const labelIsBroker = usePlatform(labelConnection?.platformType ?? undefined)?.isShippingBroker === true;
   const canWriteConnections = usePermission('connections:write');
 
   // AC-8 — global capability gate. If no connection declares
@@ -413,7 +416,8 @@ export function OrderShipmentPanel({
           pickupLabel={
             (activeShipment?.paczkomatId ?? parsedSnapshot.pickupPoint?.id ?? null) === null
               ? null
-              : activeShipment?.shippingMethod === 'pickup' ||
+              : labelIsBroker ||
+                  activeShipment?.shippingMethod === 'pickup' ||
                   (activeShipment === null && parsedSnapshot.pickupPoint?.pointType === 'pop')
                 ? copy.fields.pickupPoint
                 : copy.fields.paczkomat

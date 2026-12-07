@@ -134,6 +134,7 @@
       "failedHidden": "The error text is on the order in the OpenLinker app.",
       "failedNoText": "The carrier gave no reason.",
       "failedTitle": "The carrier rejected the label",
+      "failedTitleOwn": "OpenLinker did not buy the label",
       "none": "There is no label yet. Generate it here.",
       "off": "No label is generated when the box closes. Switch the carrier connection on.",
       "offTitle": "{carrier} is switched off",
@@ -164,10 +165,13 @@
       "chosenByRuleBare": "a shipping rule",
       "chosenByRuleChannel": "a shipping rule ({channel}, {method})",
       "delivered": "Delivered",
+      "delivery": "Delivery",
       "handedOver": "Handed over",
+      "moreDetails": "More details",
       "notAssigned": "not assigned",
       "parcel": "Parcel",
       "pickupPoint": "Pickup point",
+      "shippedThrough": "Shipped through",
       "size": "Size",
       "track": "Track",
       "tracking": "Tracking number",
@@ -193,9 +197,13 @@
     },
     "refusal": {
       "carrierSaid": "What the carrier said",
+      "missingService": "No carrier service is chosen for this delivery method, so OpenLinker did not buy a label.",
+      "missingServiceFix": "Choose the service on the shipping rule (sales channel connection → Mappings → Fulfilment) or set a default service on the shipping connection, then generate the label again.",
       "pickupPointMissing": "Pickup point {id} does not exist at the carrier.",
       "pickupPointMissingFix": "Change the pickup point on the order and generate the label again.",
-      "pickupPointMissingNoId": "The pickup point does not exist at the carrier."
+      "pickupPointMissingNoId": "The pickup point does not exist at the carrier.",
+      "preflightFix": "Fix it on the order or in the connection settings, then generate the label again.",
+      "technical": "Technical details"
     },
     "title": "Label"
   },

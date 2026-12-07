@@ -134,6 +134,7 @@
       "failedHidden": "Treść błędu jest w zamówieniu w panelu OpenLinker.",
       "failedNoText": "Przewoźnik nie podał powodu.",
       "failedTitle": "Przewoźnik odrzucił etykietę",
+      "failedTitleOwn": "OpenLinker nie kupił etykiety",
       "none": "Etykiety jeszcze nie ma. Wygeneruj ją tutaj.",
       "off": "Po zamknięciu kartonu etykieta nie wygeneruje się automatycznie. Włącz połączenie przewoźnika.",
       "offTitle": "{carrier} jest wyłączony",
@@ -164,10 +165,13 @@
       "chosenByRuleBare": "regułę wysyłki",
       "chosenByRuleChannel": "regułę wysyłki ({channel}, {method})",
       "delivered": "Doręczona",
+      "delivery": "Dostawa",
       "handedOver": "Nadana",
+      "moreDetails": "Więcej szczegółów",
       "notAssigned": "nie przypisano",
       "parcel": "Paczka",
       "pickupPoint": "Punkt odbioru",
+      "shippedThrough": "Obsługuje",
       "size": "Rozmiar",
       "track": "Śledź",
       "tracking": "Numer przesyłki",
@@ -193,9 +197,13 @@
     },
     "refusal": {
       "carrierSaid": "Co podał przewoźnik",
+      "missingService": "Dla tej metody dostawy nie wybrano usługi przewoźnika, więc OpenLinker nie kupił etykiety.",
+      "missingServiceFix": "Wybierz usługę w regule wysyłki (połączenie kanału sprzedaży → Mapowania → Realizacja) albo ustaw usługę domyślną w połączeniu przewoźnika, potem wygeneruj etykietę ponownie.",
       "pickupPointMissing": "Punkt odbioru {id} nie istnieje u przewoźnika.",
       "pickupPointMissingFix": "Zmień punkt odbioru w zamówieniu i wygeneruj etykietę ponownie.",
-      "pickupPointMissingNoId": "Punkt odbioru nie istnieje u przewoźnika."
+      "pickupPointMissingNoId": "Punkt odbioru nie istnieje u przewoźnika.",
+      "preflightFix": "Popraw to w zamówieniu albo w ustawieniach połączenia, potem wygeneruj etykietę ponownie.",
+      "technical": "Szczegóły techniczne"
     },
     "title": "Etykieta"
   },

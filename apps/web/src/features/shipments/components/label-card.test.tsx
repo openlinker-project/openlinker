@@ -53,17 +53,22 @@ describe('LabelCard, panel variant', () => {
     expect(within(card).getByText(/19 × 38 × 64 cm/)).toBeInTheDocument();
   });
 
-  it('should name a broker\'s real carrier beside the chip instead of the delivery method', () => {
+  it('should show the buyer\'s delivery method and the real carrier, and fold the connection away', () => {
     render(
       <LabelCard
         variant="panel"
-        input={input({ methodLabel: 'InPost Kurier', pickupPoint: null })}
+        input={input({ methodLabel: 'Allegro Kurier DPD', pickupPoint: null, fromRule: true })}
         connection={<span>Furgonetka</span>}
         carrierDetail="DPD"
       />,
     );
-    const carrierRow = screen.getByText('Furgonetka').parentElement;
-    expect(carrierRow?.textContent).toBe('FurgonetkaDPD');
+    const card = screen.getByTestId('label-card-panel');
+    expect(within(card).getByText('Allegro Kurier DPD')).toBeInTheDocument();
+    expect(within(card).getByText('DPD')).toBeInTheDocument();
+    const more = within(card).getByTestId('label-card-more');
+    expect(more).not.toHaveAttribute('open');
+    expect(within(more).getByText('Furgonetka')).toBeInTheDocument();
+    expect(more.textContent).toContain('a shipping rule');
   });
 
   it('should show the carrier text on a failed label to the office and hide it from a viewer', () => {

@@ -202,23 +202,32 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
   const rows: FactRow[] = [];
   const { facts } = state;
 
-  rows.push({
-    key: 'carrier',
-    label: copy.facts.carrier,
-    value:
-      facts.carrier === 'unassigned' ? (
-        <span className="status-card__nochip">{copy.facts.notAssigned}</span>
-      ) : (
-        <span className="fact-list__row">
-          {chip(props)}
-          {props.carrierDetail != null ? (
-            <span>{props.carrierDetail}</span>
-          ) : facts.carrier === 'connection' && input.methodLabel !== null ? (
-            <span>{input.methodLabel}</span>
-          ) : null}
-        </span>
-      ),
-  });
+  // The order page states what the buyer chose; which connection buys the label,
+  // and why, sits under "More details" (operators rarely need it to act).
+  const more: FactRow[] = [];
+  if (facts.carrier === 'unassigned') {
+    rows.push({
+      key: 'carrier',
+      label: copy.facts.carrier,
+      value: <span className="status-card__nochip">{copy.facts.notAssigned}</span>,
+    });
+  } else {
+    if (input.methodLabel !== null) {
+      rows.push({ key: 'delivery', label: copy.facts.delivery, value: input.methodLabel });
+    }
+    // A broker names the carrier that really delivers ("DPD" through Furgonetka).
+    if (props.carrierDetail != null) {
+      rows.push({ key: 'carrier', label: copy.facts.carrier, value: props.carrierDetail });
+    }
+    const through = chip(props);
+    if (through !== null) {
+      if (input.methodLabel === null && props.carrierDetail == null) {
+        rows.push({ key: 'carrier', label: copy.facts.carrier, value: <span className="fact-list__row">{through}</span> });
+      } else {
+        more.push({ key: 'through', label: copy.facts.shippedThrough, value: <span className="fact-list__row">{through}</span> });
+      }
+    }
+  }
   rows.push(
     facts.destination === 'pickup'
       ? {
@@ -299,7 +308,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
     });
   }
   if (facts.chosenBy !== null) {
-    rows.push({
+    more.push({
       key: 'chosenBy',
       label: copy.facts.chosenBy,
       // No method name means the bare phrase: never a placeholder dash.
@@ -332,7 +341,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
   const callout = state.callout;
   const text = calloutText(state, input, copy.callout, props.channelName ?? null, props.cancelledAtText ?? null);
   const failure = props.failure ?? null;
-  const panelRefusal = describeCarrierRefusal(failure?.providerCode, input.pickupPoint, copy.refusal);
+  const panelRefusal = describeCarrierRefusal(failure?.providerCode, input.pickupPoint, copy.refusal, failure?.carrierMessage);
 
   return (
     <>
@@ -349,24 +358,35 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
         />
       )}
       <FactList rows={rows} />
+      {more.length === 0 ? null : (
+        <details className="status-card__more" data-testid="label-card-more">
+          <summary>{copy.facts.moreDetails}</summary>
+          <FactList rows={more} />
+        </details>
+      )}
       {callout === null ? null : state.stage === 'failed' ? (
         <Callout
           tone={callout.tone}
           title={
-            props.failedAtText == null
-              ? copy.callout.failedTitle
-              : `${copy.callout.failedTitle} · ${props.failedAtText}`
+            (() => {
+              const title = panelRefusal?.own === true ? copy.callout.failedTitleOwn : copy.callout.failedTitle;
+              return props.failedAtText == null ? title : `${title} · ${props.failedAtText}`;
+            })()
           }
         >
           {!callout.detailVisible ? (
             copy.callout.failedHidden
           ) : panelRefusal !== null ? (
             <>
-              {isOfficeRole(input.role) ? `${panelRefusal.reason} ${panelRefusal.fix}` : panelRefusal.reason}
-              {failure?.carrierMessage != null && failure.carrierMessage.trim() !== '' ? (
+              <p className="status-card__reason">{panelRefusal.reason}</p>
+              {isOfficeRole(input.role) ? <p>{panelRefusal.fix}</p> : null}
+              {(failure?.carrierMessage != null && failure.carrierMessage.trim() !== '') || failure?.providerCode ? (
                 <details className="status-card__raw">
-                  <summary>{copy.refusal.carrierSaid}</summary>
-                  <CarrierMessage message={failure.carrierMessage} />
+                  <summary>{panelRefusal.own ? copy.refusal.technical : copy.refusal.carrierSaid}</summary>
+                  {failure?.carrierMessage != null && failure.carrierMessage.trim() !== '' && failure.carrierMessage.trim() !== panelRefusal.reason.replace(/\.$/, '') ? (
+                    <CarrierMessage message={failure.carrierMessage} />
+                  ) : null}
+                  {failure?.providerCode ? <p><code>{failure.providerCode}</code></p> : null}
                 </details>
               ) : null}
             </>
@@ -375,7 +395,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
           ) : (
             copy.callout.failedNoText
           )}
-          {callout.detailVisible && failure?.providerCode ? (
+          {callout.detailVisible && panelRefusal === null && failure?.providerCode ? (
             <span className="callout__ref">
               <code>{failure.providerCode}</code>
             </span>
@@ -444,7 +464,7 @@ function BenchBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
   })();
 
   const office = isOfficeRole(input.role);
-  const refusal = describeCarrierRefusal(failure?.providerCode, input.pickupPoint, copy.refusal);
+  const refusal = describeCarrierRefusal(failure?.providerCode, input.pickupPoint, copy.refusal, failure?.carrierMessage);
   const carrierText =
     failure?.carrierMessage != null && failure.carrierMessage.trim() !== '' ? failure.carrierMessage : null;
 
