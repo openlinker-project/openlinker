@@ -10,6 +10,37 @@ import { useMemo } from 'react';
 import type { GuideSection } from '../../../shared/ui/guide-drawer';
 import { useMessages } from '../../../shared/i18n';
 
+/**
+ * Entry and section ids of the guide; pass one to `<HelpHint guide={...} />`. `order` is the
+ * "rules of the delivery country" entry, the first step of the order of decisions.
+ */
+export const SALES_DOCUMENTS_GUIDE_ANCHORS = {
+  orderSection: 'g-order-s',
+  order: 'g-order',
+  default: 'g-default',
+  world: 'g-world',
+  held: 'g-held',
+  rulesSection: 'g-rules-s',
+  and: 'g-and',
+  unknown: 'g-unknown',
+  overlap: 'g-overlap',
+  draft: 'g-draft',
+  from: 'g-from',
+  tableSection: 'g-table-s',
+  table: 'g-table',
+  lines: 'g-lines',
+  source: 'g-source',
+  clash: 'g-clash',
+  whenSection: 'g-when-s',
+  paid: 'g-paid',
+  shipped: 'g-shipped',
+  manual: 'g-manual',
+  conn: 'g-conn',
+} as const;
+export type SalesDocumentsGuideAnchor = (typeof SALES_DOCUMENTS_GUIDE_ANCHORS)[keyof typeof SALES_DOCUMENTS_GUIDE_ANCHORS];
+
+const A = SALES_DOCUMENTS_GUIDE_ANCHORS;
+
 export interface SalesDocumentsGuide {
   title: string;
   lede: string;
@@ -23,55 +54,55 @@ export function useSalesDocumentsGuide(): SalesDocumentsGuide {
     () => ({
       title: g.title,
       lede: g.lede,
-      defaultOpen: ['g-order-s'],
+      defaultOpen: [A.orderSection],
       sections: [
         {
-          id: 'g-order-s',
+          id: A.orderSection,
           number: '01',
           title: g.order.title,
           summary: g.order.summary,
           items: [
-            { id: 'g-order', name: g.order.rules, body: g.order.rulesBody },
-            { id: 'g-default', name: g.order.default, body: g.order.defaultBody },
-            { id: 'g-world', name: g.order.world, body: g.order.worldBody },
-            { id: 'g-held', name: g.order.held, body: g.order.heldBody },
+            { id: A.order, name: g.order.rules, body: g.order.rulesBody },
+            { id: A.default, name: g.order.default, body: g.order.defaultBody },
+            { id: A.world, name: g.order.world, body: g.order.worldBody },
+            { id: A.held, name: g.order.held, body: g.order.heldBody },
           ],
         },
         {
-          id: 'g-rules-s',
+          id: A.rulesSection,
           number: '02',
           title: g.rules.title,
           summary: g.rules.summary,
           items: [
-            { id: 'g-and', name: g.rules.and, body: g.rules.andBody },
-            { id: 'g-unknown', name: g.rules.unknown, body: g.rules.unknownBody },
-            { id: 'g-overlap', name: g.rules.overlap, body: g.rules.overlapBody },
-            { id: 'g-draft', name: g.rules.draft, body: g.rules.draftBody },
-            { id: 'g-from', name: g.rules.from, body: g.rules.fromBody },
+            { id: A.and, name: g.rules.and, body: g.rules.andBody },
+            { id: A.unknown, name: g.rules.unknown, body: g.rules.unknownBody },
+            { id: A.overlap, name: g.rules.overlap, body: g.rules.overlapBody },
+            { id: A.draft, name: g.rules.draft, body: g.rules.draftBody },
+            { id: A.from, name: g.rules.from, body: g.rules.fromBody },
           ],
         },
         {
-          id: 'g-table-s',
+          id: A.tableSection,
           number: '03',
           title: g.table.title,
           summary: g.table.summary,
           items: [
-            { id: 'g-table', name: g.table.row, body: g.table.rowBody },
-            { id: 'g-lines', name: g.table.lines, body: g.table.linesBody },
-            { id: 'g-source', name: g.table.source, body: g.table.sourceBody },
-            { id: 'g-clash', name: g.table.clash, body: g.table.clashBody },
+            { id: A.table, name: g.table.row, body: g.table.rowBody },
+            { id: A.lines, name: g.table.lines, body: g.table.linesBody },
+            { id: A.source, name: g.table.source, body: g.table.sourceBody },
+            { id: A.clash, name: g.table.clash, body: g.table.clashBody },
           ],
         },
         {
-          id: 'g-when-s',
+          id: A.whenSection,
           number: '04',
           title: g.when.title,
           summary: g.when.summary,
           items: [
-            { id: 'g-paid', name: g.when.paid, body: g.when.paidBody },
-            { id: 'g-shipped', name: g.when.shipped, body: g.when.shippedBody },
-            { id: 'g-manual', name: g.when.manual, body: g.when.manualBody },
-            { id: 'g-conn', name: g.when.conn, body: g.when.connBody },
+            { id: A.paid, name: g.when.paid, body: g.when.paidBody },
+            { id: A.shipped, name: g.when.shipped, body: g.when.shippedBody },
+            { id: A.manual, name: g.when.manual, body: g.when.manualBody },
+            { id: A.conn, name: g.when.conn, body: g.when.connBody },
           ],
         },
       ],

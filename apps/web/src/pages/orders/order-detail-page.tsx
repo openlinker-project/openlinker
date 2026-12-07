@@ -95,6 +95,7 @@ import { OrderShipmentPanel } from '../../features/orders/components/order-shipm
 import { BenchChangeParcelDialog } from '../../features/bench';
 import { SHIPMENT_LOCKER_TEMPLATE_VALUES } from '../../features/shipments';
 import { SalesDocumentPanel } from '../../features/orders/components/sales-document-panel';
+import { ORDER_CHECK_FROM, salesDocumentsPaths } from '../../features/sales-documents';
 import { OrderConnectionChip } from '../../features/orders/components/order-connection-chip';
 import { UnlinkedCatalogueLinesBadge } from '../../features/orders/components/unlinked-catalogue-lines-badge';
 import { WarehouseReleaseBadge } from '../../features/orders/components/warehouse-release-badge';
@@ -261,6 +262,13 @@ export function OrderDetailPage(): ReactElement {
   // `from` is deliberately NOT stripped — it only steers the back link, and
   // must survive so returning to `/shipments` still works after a refresh.
   const cameFromShipments = searchParams.get('from') === 'shipments';
+  // #4437 - opened from "Check orders": go back to the same filtered list (its search rides in state).
+  const cameFromCheck = searchParams.get('from') === ORDER_CHECK_FROM;
+  const checkState: unknown = location.state;
+  const checkSearch =
+    typeof checkState === 'object' && checkState !== null && 'checkSearch' in checkState && typeof checkState.checkSearch === 'string'
+      ? checkState.checkSearch
+      : '';
   useEffect(() => {
     if (!searchParams.has('retryShipmentId')) return;
     const next = new URLSearchParams(searchParams);
@@ -881,9 +889,11 @@ export function OrderDetailPage(): ReactElement {
       // Close the loop back to wherever the operator came from (#1905): a
       // `/shipments` triage jump otherwise had only browser-back to return.
       backTo={
-        cameFromShipments
-          ? { to: '/shipments', label: copy.backToShipments }
-          : { to: '/orders', label: copy.backToOrders }
+        cameFromCheck
+          ? { to: salesDocumentsPaths.check(new URLSearchParams(checkSearch)), label: copy.backToSalesDocumentsCheck }
+          : cameFromShipments
+            ? { to: '/shipments', label: copy.backToShipments }
+            : { to: '/orders', label: copy.backToOrders }
       }
       eyebrow={copy.eyebrow}
       title={copy.title}

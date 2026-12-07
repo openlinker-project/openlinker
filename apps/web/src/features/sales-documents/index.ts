@@ -142,3 +142,14 @@ export { SalesDocumentsConnectionsScreen } from './components/sales-documents-co
 export { SalesDocumentsBatchesScreen } from './components/sales-documents-batches-screen';
 export type { SalesDocumentsBatchesScreenProps } from './components/sales-documents-batches-screen';
 export { SalesDocumentsGiftsScreen } from './components/sales-documents-gifts-screen';
+
+// #4437 S7 - the order check, the routing trace (order check and order page) and the help guide.
+export { SalesDocumentOrderCheck, ORDER_CHECK_FROM } from './components/sales-document-order-check';
+export { RoutingTrace } from './components/routing-trace';
+export type { RoutingTraceProps } from './components/routing-trace';
+export { SALES_DOCUMENTS_GUIDE_ANCHORS, useSalesDocumentsGuide } from './lib/use-sales-documents-guide';
+export type { SalesDocumentsGuideAnchor } from './lib/use-sales-documents-guide';
+export { OrderRoutingTraceSection } from './components/order-routing-trace-section';
+export type { OrderRoutingTraceSectionProps } from './components/order-routing-trace-section';
+export { parseOrderCheckSearch, toOrderCheckSearch } from './lib/order-check-search';
+export type { OrderCheckFilters } from './lib/order-check-search';
