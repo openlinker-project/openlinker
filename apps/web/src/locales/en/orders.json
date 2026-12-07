@@ -2609,12 +2609,15 @@
     "total": "Total"
   },
   "packedControl": {
+    "changeWhere": "Change where you pack",
     "clearing": "Clearing…",
     "markPacked": "Mark packed",
     "marking": "Marking…",
     "notPacked": "Not packed yet.",
     "packedAt": "Packed <time></time>",
     "packedAtBy": "Packed <time></time> by <user></user>",
+    "packedInShop": "You pack this order in the {connection} panel.",
+    "packedInShopUnnamed": "You pack this order in the shop's panel.",
     "title": "Packing",
     "toasts": {
       "cleared": "Packed mark cleared.",

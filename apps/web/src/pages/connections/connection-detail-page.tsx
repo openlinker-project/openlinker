@@ -7,6 +7,7 @@ import { ConnectionActionsPanel } from '../../features/connections/components/Co
 import { EnableConnectionButton } from '../../features/connections/components/EnableConnectionButton';
 import { RestoreConnectionButton } from '../../features/connections/components/restore-connection-button';
 import { ConnectionCapabilitiesPanel } from '../../features/connections/components/ConnectionCapabilitiesPanel';
+import { useOmsRoutingState } from '../../features/fulfillment-authority';
 import { ConnectionConfigPanel } from '../../features/connections/components/ConnectionConfigPanel';
 import { ConnectionDiagnosticsPanel } from '../../features/connections/components/ConnectionDiagnosticsPanel';
 import { CatalogTrustPanel } from '../../features/connections/components/catalog-trust-panel';
@@ -391,6 +392,8 @@ export function ConnectionDetailPage(): ReactElement {
   const guideCopy = useGiftDocumentsGuide();
   const promotions = usePromotionsQuery();
   const connectionQuery = useConnectionQuery(connectionId);
+  // #4452 - the own-shop packing question is shown only while OpenLinker routes orders.
+  const omsRouting = useOmsRoutingState();
   // The plugin registry is what turns a `platformType` slug into the product
   // name an operator recognises. Rendering the raw slug was tolerable while
   // one slug meant one product; it stopped being so when two products can
@@ -669,7 +672,11 @@ export function ConnectionDetailPage(): ReactElement {
             {isCarrier && !isOms ? <CarrierShipsForCard connection={connection} /> : null}
             {isOrderSource && !isOms ? <OrderSourceShippingCard connection={connection} /> : null}
 
-            <ConnectionCapabilitiesPanel connection={connection} readOnly={isOms} />
+            <ConnectionCapabilitiesPanel
+              connection={connection}
+              readOnly={isOms}
+              omsRoutingOn={omsRouting === 'on'}
+            />
           </TabsContent>
 
           {/* How orders come in: where the import started, how it is doing, and moving

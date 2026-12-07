@@ -206,6 +206,7 @@
     "title": "Akcje"
   },
   "connectionCapabilitiesPanel": {
+    "catalogueElsewhereHelp": "Wyłączone: produkty, ceny i opisy nie pochodzą z {connection}.",
     "count": "Włączone: {enabled} z {total}",
     "disabledToast": "Wyłączono {capability}.",
     "enabledToast": "Włączono {capability}.",
@@ -1408,6 +1409,22 @@
     "dateInvalid": "Podaj poprawną datę",
     "dateRequired": "Wybierz pierwszy dzień importu",
     "dateTooOld": "Wybierz dzień z ostatnich 5 lat"
+  },
+  "ownShopPacking": {
+    "errorTitle": "Nie udało się zapisać",
+    "inOpenLinker": {
+      "hint": "Zamówienia trafiają na stanowisko pakowania.",
+      "title": "Pakuję w OpenLinker"
+    },
+    "inShop": {
+      "hint": "OpenLinker nie wysyła ich na stanowisko pakowania, żeby paczka nie wyszła dwa razy.",
+      "title": "Pakuję w panelu sklepu"
+    },
+    "note": "Dotyczy zamówień, które wpłyną od teraz.",
+    "saved": "Zapisano",
+    "saving": "Zapisywanie…",
+    "title": "Gdzie pakujesz zamówienia z tego sklepu?",
+    "unanswered": "Jeszcze nie wybrano. Dopóki nie wybierzesz, zamówienia trafiają na stanowisko pakowania."
   },
   "paymentWriteback": {
     "description": "Określa, czy OpenLinker oznacza zamówienie jako opłacone w tym sklepie po zapłacie kupującego. Nie zmienia pakowania ani wysyłki.",

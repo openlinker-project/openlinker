@@ -206,6 +206,7 @@
     "title": "Actions"
   },
   "connectionCapabilitiesPanel": {
+    "catalogueElsewhereHelp": "Off: products, prices and descriptions do not come from {connection}.",
     "count": "{enabled} of {total} enabled",
     "disabledToast": "{capability} disabled.",
     "enabledToast": "{capability} enabled.",
@@ -1380,6 +1381,22 @@
     "dateInvalid": "Enter a valid date",
     "dateRequired": "Choose the first day to import",
     "dateTooOld": "Choose a day within the last 5 years"
+  },
+  "ownShopPacking": {
+    "errorTitle": "Unable to save",
+    "inOpenLinker": {
+      "hint": "Orders go to the pack bench.",
+      "title": "I pack in OpenLinker"
+    },
+    "inShop": {
+      "hint": "OpenLinker keeps them off the pack bench, so a parcel never ships twice.",
+      "title": "I pack in the shop's panel"
+    },
+    "note": "Applies to orders that arrive from now on.",
+    "saved": "Saved",
+    "saving": "Saving…",
+    "title": "Where do you pack orders from this shop?",
+    "unanswered": "Not chosen yet. Until you choose, orders go to the pack bench."
   },
   "paymentWriteback": {
     "description": "Controls whether OpenLinker marks an order as paid in this shop after the buyer pays. It does not change packing or shipping.",

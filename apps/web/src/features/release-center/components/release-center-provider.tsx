@@ -26,7 +26,6 @@ import {
   type ReactElement,
 } from 'react';
 import { useConnectionsQuery } from '../../connections';
-import { useOmsRoutingState } from '../../fulfillment-authority';
 import { useSession } from '../../../shared/auth/use-session';
 import { useMessages } from '../../../shared/i18n';
 import { interpolate } from '../../../shared/i18n';
@@ -37,6 +36,7 @@ import { RELEASE_HIGHLIGHTS } from '../catalog/release-highlights';
 import { RELEASE_SHOWCASES } from '../catalog/release-showcases';
 import { RELEASE_STEPS } from '../catalog/release-steps';
 import { useReleaseCenterAccess } from '../hooks/use-release-center-access';
+import { useReleaseOmsRouting } from '../hooks/use-release-oms-routing';
 import { useReleaseCenterEnabled, useReleaseStateQuery } from '../hooks/use-release-state-query';
 import { useNotificationMessages } from '../hooks/use-notification-messages';
 import { useNotificationRules } from '../hooks/use-notification-rules';
@@ -94,10 +94,7 @@ export function ReleaseCenterProvider({ children }: PropsWithChildren): ReactEle
   const { session } = useSession();
   const role = session.status === 'authenticated' ? session.user?.role : undefined;
   const permissions = session.user?.permissions;
-  // The API answers the routing status to these roles only; for anyone else it stays `unknown`.
-  const oms = useOmsRoutingState({
-    enabled: canRead && (role === 'admin' || role === 'operator' || role === 'viewer'),
-  });
+  const oms = useReleaseOmsRouting();
 
   const instances = useMemo(
     () => {
@@ -115,12 +112,13 @@ export function ReleaseCenterProvider({ children }: PropsWithChildren): ReactEle
         })),
         // The carrier-method count needs the mapping reads, which the bell does
         // not issue; a step that is required only because of it reads optional.
-        () => 0
+        () => 0,
+        oms
       );
       // With the switch off only what belongs to no release is left (a recommended first setup).
       return enabled ? all : all.filter((instance) => instance.step.introducedIn === undefined);
     },
-    [connectionsQuery.data, enabled]
+    [connectionsQuery.data, enabled, oms]
   );
   const showcases = useMemo(() => {
     const all = buildShowcaseInstances(RELEASE_SHOWCASES, APP_VERSION, {
