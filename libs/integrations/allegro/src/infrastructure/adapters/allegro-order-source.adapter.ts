@@ -1193,7 +1193,7 @@ export class AllegroOrderSourceAdapter
         buyerNote: readSourceBuyerNote(checkoutForm.messageToSeller) ?? null,
         // Allegro's own payment type (#3474) - the key of the operator's
         // payment mapping. Opaque to core; omitted when Allegro sent none.
-        ...(checkoutForm.payment.type ? { sourcePaymentMethod: checkoutForm.payment.type } : {}),
+        ...(checkoutForm.payment?.type ? { sourcePaymentMethod: checkoutForm.payment.type } : {}),
         codToCollect,
         dispatchTime: this.resolveDispatchTime(checkoutForm),
         placedAt,
