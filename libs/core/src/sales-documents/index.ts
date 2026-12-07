@@ -60,6 +60,7 @@ export * from './domain/types/document-attempt.types';
 export * from './domain/ports/capabilities/self-routing-document-kind.capability';
 export * from './domain/domain-services/resolve-sales-document-routing';
 export * from './domain/domain-services/evaluate-sales-document-rules';
+export * from './domain/domain-services/assert-sales-document-country-default';
 export * from './domain/domain-services/choose-sales-document-decision';
 export * from './domain/domain-services/detect-sales-document-rule-overlap';
 export * from './domain/domain-services/expand-sales-document-routing-candidates';
@@ -71,6 +72,7 @@ export { SalesDocumentRuleConflictException } from './domain/exceptions/sales-do
 export { SalesDocumentRuleOverlapException } from './domain/exceptions/sales-document-rule-overlap.exception';
 export { SalesDocumentThresholdNotFoundException } from './domain/exceptions/sales-document-threshold-not-found.exception';
 export { SalesDocumentInvalidConditionException } from './domain/exceptions/sales-document-invalid-condition.exception';
+export * from './domain/exceptions/sales-document-invalid-country-default.exception';
 export { SalesDocumentCountryAlreadyConfiguredException } from './domain/exceptions/sales-document-country-already-configured.exception';
 export {
   SalesDocumentRuleNotFoundException,

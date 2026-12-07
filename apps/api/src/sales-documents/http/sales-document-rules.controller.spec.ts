@@ -18,6 +18,7 @@ import {
   SalesDocumentCountryAlreadyConfiguredException,
   SalesDocumentCountryDefaultNotFoundException,
   SalesDocumentInvalidConditionException,
+  SalesDocumentInvalidCountryDefaultException,
   SalesDocumentRuleConflictException,
   SalesDocumentRuleNotFoundException,
   SalesDocumentRuleOverlapException,
@@ -25,6 +26,7 @@ import {
 } from '@openlinker/core/sales-documents';
 import type { ISalesDocumentRuleReevaluationService } from '@openlinker/core/orders';
 import { SalesDocumentRulesController } from './sales-document-rules.controller';
+import type { PreviewSalesDocumentRuleSetDto } from './dto/preview-sales-document-rule-set.dto';
 import type { SalesDocumentCapabilityGuardService } from '../sales-document-capability-guard.service';
 
 describe('SalesDocumentRulesController', () => {
@@ -40,6 +42,7 @@ describe('SalesDocumentRulesController', () => {
     Pick<
       ISalesDocumentRuleReevaluationService,
       | 'previewRule'
+      | 'previewRuleSet'
       | 'requestRuleReevaluation'
       | 'requestDeletedRuleReevaluation'
       | 'requestCountryDefaultReevaluation'
@@ -82,6 +85,7 @@ describe('SalesDocumentRulesController', () => {
     } as unknown as jest.Mocked<ISalesDocumentRulesService>;
     reevaluation = {
       previewRule: jest.fn(),
+      previewRuleSet: jest.fn(),
       requestRuleReevaluation: jest.fn().mockResolvedValue(undefined),
       requestDeletedRuleReevaluation: jest.fn().mockResolvedValue(undefined),
       requestCountryDefaultReevaluation: jest.fn().mockResolvedValue(undefined),
@@ -523,6 +527,7 @@ describe('SalesDocumentRulesController', () => {
         connectionId: 'conn-1',
         createdAt: new Date('2026-01-01T00:00:00.000Z'),
         updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+        mode: 'document' as const,
       };
       service.listCountryDefaults.mockResolvedValue([countryDefaultFixture]);
 
@@ -530,7 +535,7 @@ describe('SalesDocumentRulesController', () => {
 
       expect(service.listCountryDefaults).toHaveBeenCalledWith('PL');
       expect(result).toEqual([
-        { id: 'def-1', country: 'PL', documentKind: 'invoice', connectionId: 'conn-1' },
+        { id: 'def-1', country: 'PL', mode: 'document', documentKind: 'invoice', connectionId: 'conn-1' },
       ]);
     });
   });
@@ -546,6 +551,7 @@ describe('SalesDocumentRulesController', () => {
         connectionId: 'conn-1',
         createdAt: new Date('2026-01-01T00:00:00.000Z'),
         updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+        mode: 'document',
       });
 
       await controller.upsertCountryDefault(dto);
@@ -554,11 +560,122 @@ describe('SalesDocumentRulesController', () => {
         'conn-1',
         'invoice'
       );
-      expect(service.upsertCountryDefault).toHaveBeenCalledWith(dto);
+      expect(service.upsertCountryDefault).toHaveBeenCalledWith({ ...dto, mode: 'document' });
       expect(reevaluation.requestCountryDefaultReevaluation).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'def-1' }),
         'set',
       );
+    });
+
+    // #4507
+    it('should set a hold last row without a capability check and re-decide the country', async () => {
+      const holdRow = {
+        id: 'def-2',
+        country: 'PL',
+        documentKind: null,
+        connectionId: null,
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+        mode: 'hold' as const,
+      };
+      service.upsertCountryDefault.mockResolvedValue(holdRow);
+
+      const result = await controller.upsertCountryDefault({ country: 'PL', mode: 'hold' });
+
+      expect(capabilityGuard.assertConnectionSupportsKind).not.toHaveBeenCalled();
+      expect(service.upsertCountryDefault).toHaveBeenCalledWith({
+        country: 'PL',
+        mode: 'hold',
+        documentKind: null,
+        connectionId: null,
+      });
+      expect(result).toEqual({ id: 'def-2', country: 'PL', mode: 'hold', documentKind: null, connectionId: null });
+      expect(reevaluation.requestCountryDefaultReevaluation).toHaveBeenCalledWith(holdRow, 'set');
+    });
+
+    it('should answer 400 VALIDATION_FAILED naming the field when the last row does not hold together', async () => {
+      service.upsertCountryDefault.mockRejectedValue(
+        new SalesDocumentInvalidCountryDefaultException('connectionId', 'required-for-document')
+      );
+
+      const error = await controller
+        .upsertCountryDefault({ country: 'PL', mode: 'document', documentKind: 'invoice' })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        fields: [{ path: 'connectionId', code: 'required-for-document' }],
+      });
+      expect(capabilityGuard.assertConnectionSupportsKind).not.toHaveBeenCalled();
+      expect(reevaluation.requestCountryDefaultReevaluation).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('previewRuleSet (#4507)', () => {
+    const preview = {
+      total: 16,
+      capped: false,
+      outcomes: [
+        { outcome: 'document' as const, documentKind: 'fiscal-receipt', reason: null, count: 13, sample: ['o1'] },
+        { outcome: 'document' as const, documentKind: 'invoice', reason: null, count: 3, sample: ['o2'] },
+      ],
+    };
+
+    it('should hand the candidate set to the preview and answer its counts', async () => {
+      reevaluation.previewRuleSet.mockResolvedValue(preview);
+
+      const result = await controller.previewRuleSet({
+        country: 'PL',
+        rules: [
+          {
+            conditions: [{ field: 'buyerHasTaxId', op: 'eq', boolValue: true }],
+            documentKind: 'invoice',
+            connectionId: 'conn-1',
+          },
+        ],
+        lastRow: { mode: 'document', documentKind: 'fiscal-receipt', connectionId: 'conn-2' },
+      } as unknown as PreviewSalesDocumentRuleSetDto);
+
+      expect(reevaluation.previewRuleSet).toHaveBeenCalledWith({
+        country: 'PL',
+        rules: [
+          {
+            conditions: [{ field: 'buyerHasTaxId', op: 'eq', value: true }],
+            documentKind: 'invoice',
+            connectionId: 'conn-1',
+          },
+        ],
+        lastRow: { mode: 'document', documentKind: 'fiscal-receipt', connectionId: 'conn-2' },
+      });
+      expect(result).toEqual(preview);
+      expect(service.createRule).not.toHaveBeenCalled();
+      expect(service.upsertCountryDefault).not.toHaveBeenCalled();
+    });
+
+    it('should refuse a candidate last row that does not hold together before evaluating anything', async () => {
+      const error = await controller
+        .previewRuleSet({
+          country: 'PL',
+          rules: [],
+          lastRow: { mode: 'hold', connectionId: 'conn-1' },
+        } as unknown as PreviewSalesDocumentRuleSetDto)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        fields: [{ path: 'connectionId', code: 'not-allowed-for-mode' }],
+      });
+      expect(reevaluation.previewRuleSet).not.toHaveBeenCalled();
+    });
+
+    it('should keep the stored last row when none is given', async () => {
+      reevaluation.previewRuleSet.mockResolvedValue(preview);
+
+      await controller.previewRuleSet({ country: 'PL', rules: [] } as unknown as PreviewSalesDocumentRuleSetDto);
+
+      expect(reevaluation.previewRuleSet).toHaveBeenCalledWith({ country: 'PL', rules: [], lastRow: null });
     });
   });
 
@@ -571,6 +688,7 @@ describe('SalesDocumentRulesController', () => {
         connectionId: 'conn-1',
         createdAt: new Date('2026-01-01T00:00:00.000Z'),
         updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+        mode: 'document' as const,
       };
       service.deleteCountryDefault.mockResolvedValue(deleted);
 
@@ -712,6 +830,7 @@ describe('SalesDocumentRulesController', () => {
       'deleteRule',
       'upsertCountryDefault',
       'deleteCountryDefault',
+      'previewRuleSet',
       'acknowledgeNoDocument',
       'clearAcknowledgment',
     ] as const)('should keep the write %s admin-only', (method) => {

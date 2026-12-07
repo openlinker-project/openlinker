@@ -112,6 +112,12 @@ export const SalesDocumentUnresolvedReasonValues = [
    * unconfigured install looks like.
    */
   'routed-connection-unavailable',
+  /**
+   * No rule matched and the country's last row says `hold` (#4507): the
+   * operator chose to issue nothing automatically in this country. A choice,
+   * not a gap - the remedy, if any, is a rule or a different last row.
+   */
+  'country-set-to-hold',
 ] as const;
 
 export type SalesDocumentUnresolvedReason = (typeof SalesDocumentUnresolvedReasonValues)[number];

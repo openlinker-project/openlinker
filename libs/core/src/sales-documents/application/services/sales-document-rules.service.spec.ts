@@ -350,6 +350,95 @@ describe('SalesDocumentRulesService (#2170, #2186)', () => {
     });
   });
 
+  describe('last row and candidate sets (#4507)', () => {
+    const order: SalesDocumentOrderFacts = {
+      country: 'PL',
+      totalGross: 10,
+      currency: 'PLN',
+      taxTreatment: 'inclusive',
+      buyerHasTaxId: true,
+    };
+
+    it('should refuse a document last row with no connection, naming the field', async () => {
+      await expect(
+        service.upsertCountryDefault({ country: 'PL', mode: 'document', documentKind: 'invoice', connectionId: null })
+      ).rejects.toMatchObject({ field: 'connectionId', rule: 'required-for-document' });
+      expect(countryDefaultRepo.upsert).not.toHaveBeenCalled();
+    });
+
+    it('should refuse a hold last row that names a connection', async () => {
+      await expect(
+        service.upsertCountryDefault({ country: 'PL', mode: 'hold', connectionId: 'conn-1' })
+      ).rejects.toMatchObject({ field: 'connectionId', rule: 'not-allowed-for-mode' });
+    });
+
+    it('should refuse inherit on Rest of world, which has nothing to inherit from', async () => {
+      await expect(service.upsertCountryDefault({ country: '*', mode: 'inherit' })).rejects.toMatchObject({
+        field: 'mode',
+        rule: 'inherit-not-allowed-for-rest-of-world',
+      });
+    });
+
+    it('should write a hold last row', async () => {
+      countryDefaultRepo.upsert.mockResolvedValue(
+        new SalesDocumentCountryDefault('d-1', 'PL', null, null, new Date(), new Date(), 'hold')
+      );
+      await service.upsertCountryDefault({ country: 'pl', mode: 'hold' });
+      expect(countryDefaultRepo.upsert).toHaveBeenCalledWith({ country: 'PL', mode: 'hold' });
+    });
+
+    it('should fold a candidate set and its last row into the batched trace, keeping the active rules', async () => {
+      ruleRepo.findByCountries.mockResolvedValue([existingRule()]);
+      countryDefaultRepo.findByCountries.mockResolvedValue([
+        countryDefault({ country: 'PL', documentKind: 'invoice', connectionId: 'conn-stored' }),
+      ]);
+
+      const [trace] = await service.traceRoutingBatch([order], new Date('2026-01-01'), {
+        country: 'pl',
+        rules: [
+          {
+            conditions: [{ field: 'orderCurrency', op: 'eq', value: 'EUR' }],
+            documentKind: 'fiscal-receipt',
+            connectionId: 'conn-candidate',
+          },
+        ],
+        lastRow: { mode: 'hold', documentKind: null, connectionId: null },
+      });
+
+      // The active rule matches no buyer with a tax id, the candidate matches
+      // no PLN order, and the candidate last row replaces the stored default.
+      expect(trace.decision).toEqual({ kind: 'unresolved', reason: 'country-set-to-hold' });
+    });
+
+    it('should report two rules matching when a candidate collides with an active rule', async () => {
+      const taxIdRule = new SalesDocumentRule(
+        'active-1',
+        'PL',
+        [{ field: 'buyerHasTaxId', op: 'eq', value: true }],
+        'hash-tax-id',
+        'invoice',
+        'conn-a',
+        new Date('2020-01-01'),
+        null,
+        null,
+        new Date(),
+        new Date()
+      );
+      ruleRepo.findByCountries.mockResolvedValue([taxIdRule]);
+      countryDefaultRepo.findByCountries.mockResolvedValue([]);
+
+      const [decision] = await service.resolveRoutingBatch([order], new Date('2026-01-01'), {
+        country: 'PL',
+        rules: [
+          { conditions: [{ field: 'orderCurrency', op: 'eq', value: 'PLN' }], documentKind: 'invoice', connectionId: 'c' },
+        ],
+        lastRow: null,
+      });
+
+      expect(decision).toEqual({ kind: 'unresolved', reason: 'conflicting-rules-equal-priority' });
+    });
+  });
+
   describe('createRule — conflict guard', () => {
     it('should reject a same-country/same-conditionsHash/different-connection rule with an overlapping effective range', async () => {
       ruleRepo.findByCountryAndConditionsHash.mockResolvedValue([existingRule()]);

@@ -21,6 +21,8 @@ import type {
   SalesDocumentCountryDefault,
   SalesDocumentRule,
   SalesDocumentRulePreviewCandidate,
+  SalesDocumentRuleSetCandidate,
+  SalesDocumentUnresolvedReason,
 } from '@openlinker/core/sales-documents';
 
 /** How far back a rule reaches into orders already waiting (product decision, epic #4437). */
@@ -46,6 +48,31 @@ export interface SalesDocumentRulePreview {
   readonly sample: readonly string[];
 }
 
+/**
+ * One outcome of a candidate-set preview (#4507): a document of one kind, or
+ * a hold for one unresolved reason (`conflicting-rules-equal-priority` is
+ * "two rules matched", `country-set-to-hold` the last row's choice, and
+ * `no-matching-rule` / `no-configuration-for-country` "nothing set").
+ */
+export interface SalesDocumentRuleSetPreviewOutcome {
+  readonly outcome: 'document' | 'held';
+  /** Set for `document`; null for a self-routing destination and for `held`. */
+  readonly documentKind: string | null;
+  /** Set for `held`, null for `document`. */
+  readonly reason: SalesDocumentUnresolvedReason | null;
+  readonly count: number;
+  /** Up to five order ids, oldest first. */
+  readonly sample: readonly string[];
+}
+
+export interface SalesDocumentRuleSetPreview {
+  /** Waiting orders decided; a lower bound when `capped`. */
+  readonly total: number;
+  readonly capped: boolean;
+  /** Documents first (by kind), then holds (by reason); an outcome with no order is left out. */
+  readonly outcomes: readonly SalesDocumentRuleSetPreviewOutcome[];
+}
+
 export interface SalesDocumentRuleReevaluationResult {
   /** Waiting orders read in the window. */
   readonly examined: number;
@@ -65,6 +92,14 @@ export interface RequeueRetiredUnresolvedResult {
 export interface ISalesDocumentRuleReevaluationService {
   /** How many waiting orders `candidate` would route. Persists nothing. */
   previewRule(candidate: SalesDocumentRulePreviewCandidate, now?: Date): Promise<SalesDocumentRulePreview>;
+
+  /**
+   * What every waiting order of `candidate.country` would get under its
+   * active rules plus the candidate set (#4507): counts per outcome with up to
+   * five samples each. Same window and same read caps as {@link previewRule};
+   * persists nothing.
+   */
+  previewRuleSet(candidate: SalesDocumentRuleSetCandidate, now?: Date): Promise<SalesDocumentRuleSetPreview>;
 
   /**
    * Enqueue `invoicing.salesDocumentRules.reevaluate` after a rule write. An

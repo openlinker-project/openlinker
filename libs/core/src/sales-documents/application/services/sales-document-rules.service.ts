@@ -46,6 +46,7 @@ import {
 } from '../../domain/types/sales-document-condition.types';
 import {
   SALES_DOCUMENT_REST_OF_WORLD_COUNTRY,
+  type SalesDocumentCountryDefaultFact,
   type SalesDocumentOrderFacts,
   type SalesDocumentRuleFact,
 } from '../../domain/types/sales-document-order-facts.types';
@@ -53,7 +54,9 @@ import type { SalesDocumentDecision } from '../../domain/types/sales-document-de
 import type { SalesDocumentCountrySummary } from '../../domain/types/sales-document-country-summary.types';
 import {
   SALES_DOCUMENT_DRY_RUN_CANDIDATE_RULE_ID,
+  isSalesDocumentRuleSetCandidate,
   type SalesDocumentDryRunCandidate,
+  type SalesDocumentPreviewCandidate,
   type SalesDocumentRulePreviewCandidate,
 } from '../../domain/types/sales-document-dry-run.types';
 import {
@@ -77,6 +80,10 @@ import {
   SalesDocumentRuleNotFoundException,
 } from '../../domain/exceptions/sales-document-rule-not-found.exception';
 import { SalesDocumentCountryAlreadyConfiguredException } from '../../domain/exceptions/sales-document-country-already-configured.exception';
+import { assertSalesDocumentCountryDefaultHoldsTogether } from '../../domain/domain-services/assert-sales-document-country-default';
+
+type ScopedRuleFact = SalesDocumentRuleFact & { readonly country: string };
+type ScopedDefaultFact = SalesDocumentCountryDefaultFact & { readonly country: string };
 
 /** One country default's contribution to a `SalesDocumentCountrySummary`. */
 interface CountryDefaultSlots {
@@ -360,6 +367,7 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
     rawInput: SalesDocumentCountryDefaultInput
   ): Promise<SalesDocumentCountryDefault> {
     const input = { ...rawInput, country: this.normaliseCountry(rawInput.country) };
+    assertSalesDocumentCountryDefaultHoldsTogether(input);
     const countryDefault = await this.countryDefaultRepository.upsert(input);
     // Same auto-clear rule as `createRule` (#2186) — see its own comment.
     await this.clearAcknowledgment(input.country);
@@ -423,7 +431,7 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
   async resolveRoutingBatch(
     rawOrders: readonly SalesDocumentOrderFacts[],
     now: Date = new Date(),
-    candidate?: SalesDocumentRulePreviewCandidate
+    candidate?: SalesDocumentPreviewCandidate
   ): Promise<SalesDocumentDecision[]> {
     return (await this.traceRoutingBatch(rawOrders, now, candidate)).map((trace) => trace.decision);
   }
@@ -432,7 +440,7 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
   async traceRoutingBatch(
     rawOrders: readonly SalesDocumentOrderFacts[],
     now: Date = new Date(),
-    candidate?: SalesDocumentRulePreviewCandidate
+    candidate?: SalesDocumentPreviewCandidate
   ): Promise<SalesDocumentRoutingTrace[]> {
     if (rawOrders.length === 0) {
       return [];
@@ -452,17 +460,11 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
     countries.add(SALES_DOCUMENT_REST_OF_WORLD_COUNTRY);
     const countryList = [...countries];
 
-    const [storedRules, defaults] = await Promise.all([
+    const [storedRules, storedDefaults] = await Promise.all([
       this.ruleRepository.findByCountries(countryList),
       this.countryDefaultRepository.findByCountries(countryList),
     ]);
-    const rules: Array<SalesDocumentRuleFact & { readonly country: string }> =
-      candidate === undefined
-        ? storedRules
-        : [
-            ...storedRules.filter((rule) => rule.id !== candidate.excludeRuleId),
-            this.toPreviewRule(candidate),
-          ];
+    const { rules, defaults } = this.foldCandidate(storedRules, storedDefaults, candidate);
 
     const rulesByCountry = groupByCountry(rules);
     const defaultsByCountry = groupByCountry(defaults);
@@ -479,6 +481,42 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
         now,
       })
     );
+  }
+
+  /**
+   * Fold a preview candidate into the stored configuration: one unsaved rule
+   * (#4488), or a whole set plus an optional replacement last row (#4507).
+   * Reads nothing and writes nothing.
+   */
+  private foldCandidate(
+    storedRules: readonly ScopedRuleFact[],
+    storedDefaults: readonly ScopedDefaultFact[],
+    candidate: SalesDocumentPreviewCandidate | undefined
+  ): { rules: ScopedRuleFact[]; defaults: ScopedDefaultFact[] } {
+    if (candidate === undefined) return { rules: [...storedRules], defaults: [...storedDefaults] };
+    if (!isSalesDocumentRuleSetCandidate(candidate)) {
+      return {
+        rules: [
+          ...storedRules.filter((rule) => rule.id !== candidate.excludeRuleId),
+          this.toPreviewRule(candidate),
+        ],
+        defaults: [...storedDefaults],
+      };
+    }
+    const country = this.normaliseCountry(candidate.country);
+    const candidateRules = candidate.rules.map((rule) =>
+      this.toPreviewRule({ ...rule, country, effectiveFrom: new Date(0), effectiveTo: null })
+    );
+    return {
+      rules: [...storedRules, ...candidateRules],
+      defaults:
+        candidate.lastRow === null
+          ? [...storedDefaults]
+          : [
+              ...storedDefaults.filter((row) => this.normaliseCountry(row.country) !== country),
+              { ...candidate.lastRow, country },
+            ],
+    };
   }
 
   /** The unsaved rule the preview folds in, as an active rule under the sentinel id. */
@@ -813,3 +851,4 @@ function groupByCountry<T extends { readonly country: string }>(
   }
   return byCountry;
 }
+

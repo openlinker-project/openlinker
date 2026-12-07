@@ -1466,6 +1466,7 @@
   "sales-documents:salesDocumentsTile.manage": 23,
   "sales-documents:unresolvedReasons.ambiguous-connection-no-primary.short": 26,
   "sales-documents:unresolvedReasons.conflicting-rules-equal-priority.short": 28,
+  "sales-documents:unresolvedReasons.country-set-to-hold.short": 30,
   "sales-documents:unresolvedReasons.net-priced-order.short": 31,
   "sales-documents:unresolvedReasons.no-configuration-for-country.short": 31,
   "sales-documents:unresolvedReasons.no-connection-declares-document-kind.short": 32,

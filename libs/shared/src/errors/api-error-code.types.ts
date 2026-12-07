@@ -36,7 +36,7 @@ export const ApiErrorCodeValues = [
    * A `config` value is refused. params: `field` (dotted path), `rule` (what the
    * value must be: `object`, `boolean`, `string`, `email`, `one-of`, `min`,
    * `range`, `greater-than-zero`, `below-100`, `required-with`, `set-together`,
-   * `known-template`, `shop-only-template`), plus the rule's `min`, `max`,
+   * `known-template`, `shop-only-template`, `not-batched-for-receipt`), plus the rule's `min`, `max`,
    * `allowed`, `with` or `template`.
    */
   'CONNECTION_CONFIG_INVALID',

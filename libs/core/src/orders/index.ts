@@ -498,6 +498,8 @@ export {
   SALES_DOCUMENT_RULE_PREVIEW_SAMPLE_SIZE,
   type ISalesDocumentRuleReevaluationService,
   type SalesDocumentRulePreview,
+  type SalesDocumentRuleSetPreview,
+  type SalesDocumentRuleSetPreviewOutcome,
   type SalesDocumentRuleReevaluationResult,
   type RequeueRetiredUnresolvedResult,
 } from './application/interfaces/sales-document-rule-reevaluation.service.interface';

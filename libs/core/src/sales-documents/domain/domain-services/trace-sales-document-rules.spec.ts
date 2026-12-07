@@ -202,7 +202,8 @@ describe('traceSalesDocumentRules (#4437)', () => {
       expect(trace.rules.filter((r) => r.matched)).toHaveLength(2);
     });
 
-    it('held-none: the country has rules but no default and nothing matched', () => {
+    // #4507: no last row reads `inherit`, so Rest of world decides.
+    it('world: the country has rules but no last row and nothing matched', () => {
       const trace = traceSalesDocumentRules(
         input({
           countryRules: [rule([{ field: 'buyerHasTaxId', op: 'eq', value: true }])],
@@ -210,9 +211,24 @@ describe('traceSalesDocumentRules (#4437)', () => {
         }),
       );
       expect(trace).toMatchObject({
+        tier: 'world',
+        restOfWorldSkipped: false,
+        decision: { kind: 'route', connectionId: 'conn-world' },
+      });
+    });
+
+    it('held-none: the country last row is hold and nothing matched', () => {
+      const trace = traceSalesDocumentRules(
+        input({
+          countryRules: [rule([{ field: 'buyerHasTaxId', op: 'eq', value: true }])],
+          countryDefaults: [{ mode: 'hold', documentKind: null, connectionId: null }],
+          restOfWorldDefaults: [{ documentKind: 'invoice', connectionId: 'conn-world' }],
+        }),
+      );
+      expect(trace).toMatchObject({
         tier: 'held-none',
         restOfWorldSkipped: true,
-        decision: { kind: 'unresolved', reason: 'no-matching-rule' },
+        decision: { kind: 'unresolved', reason: 'country-set-to-hold' },
       });
     });
 

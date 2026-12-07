@@ -22,7 +22,9 @@ import {
   type SalesDocumentDecision,
   type SalesDocumentOrderFacts,
   type SalesDocumentRule,
+  type SalesDocumentPreviewCandidate,
   type SalesDocumentRulePreviewCandidate,
+  type SalesDocumentRuleSetCandidate,
 } from '@openlinker/core/sales-documents';
 import {
   JOB_ENQUEUE_TOKEN,
@@ -50,12 +52,16 @@ import {
   type RequeueRetiredUnresolvedResult,
   type SalesDocumentRulePreview,
   type SalesDocumentRuleReevaluationResult,
+  type SalesDocumentRuleSetPreview,
+  type SalesDocumentRuleSetPreviewOutcome,
 } from '../interfaces/sales-document-rule-reevaluation.service.interface';
 import { toOrderFacts } from './sales-document-view.service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REST_OF_WORLD = '*';
 const JOB_TYPE = 'invoicing.salesDocumentRules.reevaluate';
+/** The nil-UUID system connection a job with no owning connection runs under. */
+const SYSTEM_CONNECTION_ID = '00000000-0000-0000-0000-000000000000';
 
 /** Unresolved reasons the engine no longer produces; their holds are re-decided once. */
 const RETIRED_UNRESOLVED_REASONS: readonly string[] = ['threshold-currency-mismatch'];
@@ -128,6 +134,35 @@ export class SalesDocumentRuleReevaluationService implements ISalesDocumentRuleR
     return { count, capped: false, sample };
   }
 
+  async previewRuleSet(
+    candidate: SalesDocumentRuleSetCandidate,
+    now: Date = new Date(),
+  ): Promise<SalesDocumentRuleSetPreview> {
+    const buckets = new Map<string, { outcome: SalesDocumentRuleSetPreviewOutcome; sample: string[] }>();
+    let total = 0;
+    let capped = false;
+    const counters = { examined: 0 };
+    for await (const page of this.decidedPages({ country: candidate.country }, now, candidate, counters)) {
+      for (const { record, decision } of page) {
+        const outcome = toPreviewOutcome(decision);
+        const key = `${outcome.outcome}:${outcome.documentKind ?? outcome.reason ?? ''}`;
+        const bucket = buckets.get(key) ?? { outcome, sample: [] };
+        bucket.outcome = { ...bucket.outcome, count: bucket.outcome.count + 1 };
+        if (bucket.sample.length < SALES_DOCUMENT_RULE_PREVIEW_SAMPLE_SIZE) bucket.sample.push(record.internalOrderId);
+        buckets.set(key, bucket);
+        total += 1;
+      }
+      if (counters.examined >= SALES_DOCUMENT_RULE_PREVIEW_EXAMINE_CAP) {
+        capped = true;
+        break;
+      }
+    }
+    const outcomes = [...buckets.entries()]
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([, bucket]) => ({ ...bucket.outcome, sample: bucket.sample }));
+    return { total, capped, outcomes };
+  }
+
   async requestRuleReevaluation(
     rule: SalesDocumentRule,
     options: { wasActive?: boolean } = {},
@@ -158,11 +193,13 @@ export class SalesDocumentRuleReevaluationService implements ISalesDocumentRuleR
     countryDefault: SalesDocumentCountryDefault,
     change: 'set' | 'deleted',
   ): Promise<void> {
+    // An `inherit` / `hold` last row (#4507) names no connection; the job only
+    // scopes its lane by it, so it runs under the system connection.
     await this.enqueue(
       { schemaVersion: 1, country: countryDefault.country },
-      countryDefault.connectionId,
+      countryDefault.connectionId ?? SYSTEM_CONNECTION_ID,
       change === 'set'
-        ? `sd-reeval:default:${countryDefault.country}:${countryDefault.documentKind}:${countryDefault.updatedAt.toISOString()}`
+        ? `sd-reeval:default:${countryDefault.country}:${countryDefault.documentKind ?? countryDefault.mode}:${countryDefault.updatedAt.toISOString()}`
         : `sd-reeval:default-deleted:${countryDefault.id}`,
     );
   }
@@ -275,7 +312,7 @@ export class SalesDocumentRuleReevaluationService implements ISalesDocumentRuleR
   private async *decidedPages(
     scope: WaitingScope,
     now: Date,
-    candidate: SalesDocumentRulePreviewCandidate | undefined,
+    candidate: SalesDocumentPreviewCandidate | undefined,
     counters: { examined: number },
   ): AsyncGenerator<DecidedOrder[]> {
     const windowStart = new Date(now.getTime() - SALES_DOCUMENT_REEVALUATION_WINDOW_DAYS * DAY_MS);
@@ -334,6 +371,17 @@ export class SalesDocumentRuleReevaluationService implements ISalesDocumentRuleR
       return false;
     }
   }
+}
+
+/** A decision as a preview outcome, counted from zero. */
+function toPreviewOutcome(decision: SalesDocumentDecision): SalesDocumentRuleSetPreviewOutcome {
+  if (decision.kind === 'unresolved') {
+    return { outcome: 'held', documentKind: null, reason: decision.reason, count: 0, sample: [] };
+  }
+  // The rule engine never aggregates; an aggregate is counted as a document
+  // with no kind rather than dropped.
+  const documentKind = decision.kind === 'route' ? decision.documentKind : null;
+  return { outcome: 'document', documentKind, reason: null, count: 0, sample: [] };
 }
 
 function routesTo(decision: SalesDocumentDecision | undefined, ruleId: string): boolean {

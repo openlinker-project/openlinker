@@ -362,6 +362,74 @@ describe('SalesDocumentRuleReevaluationService', () => {
     });
   });
 
+  describe('previewRuleSet (#4507)', () => {
+    const candidate = {
+      country: 'PL',
+      rules: [{ conditions: [], documentKind: 'fiscal-receipt', connectionId: 'conn-rcpt' }],
+      lastRow: { mode: 'hold' as const, documentKind: null, connectionId: null },
+    };
+
+    it('should count per outcome with up to five samples each, and re-decide nothing', async () => {
+      const ids = ['o1', 'o2', 'o3', 'o4', 'o5', 'o6', 'o7', 'o8', 'o9'];
+      waiting(ids);
+      const answers: SalesDocumentDecision[] = [
+        ...Array.from({ length: 6 }, (): SalesDocumentDecision => ({
+          kind: 'route',
+          documentKind: 'fiscal-receipt',
+          connectionId: 'conn-rcpt',
+        })),
+        { kind: 'route', documentKind: 'invoice', connectionId: 'conn-inv' },
+        { kind: 'unresolved', reason: 'conflicting-rules-equal-priority' },
+        { kind: 'unresolved', reason: 'country-set-to-hold' },
+      ];
+      rules.resolveRoutingBatch.mockResolvedValue(answers);
+
+      const preview = await service.previewRuleSet(candidate, NOW);
+
+      expect(preview).toEqual({
+        total: 9,
+        capped: false,
+        outcomes: [
+          {
+            outcome: 'document',
+            documentKind: 'fiscal-receipt',
+            reason: null,
+            count: 6,
+            sample: ['o1', 'o2', 'o3', 'o4', 'o5'],
+          },
+          { outcome: 'document', documentKind: 'invoice', reason: null, count: 1, sample: ['o7'] },
+          {
+            outcome: 'held',
+            documentKind: null,
+            reason: 'conflicting-rules-equal-priority',
+            count: 1,
+            sample: ['o8'],
+          },
+          { outcome: 'held', documentKind: null, reason: 'country-set-to-hold', count: 1, sample: ['o9'] },
+        ],
+      });
+      expect(rules.resolveRoutingBatch).toHaveBeenCalledWith(expect.any(Array), NOW, candidate);
+      expect(queue.listAwaitingSalesDocument).toHaveBeenCalledWith(
+        expect.objectContaining({ countries: ['PL'], placedFrom: new Date(NOW.getTime() - 30 * DAY) }),
+      );
+      expect(autoIssueTrigger.onOrderTransition).not.toHaveBeenCalled();
+      expect(orderRecords.markSalesDocumentBlock).not.toHaveBeenCalled();
+      expect(jobEnqueue.enqueueJob).not.toHaveBeenCalled();
+    });
+
+    it('should stop reading after the examine cap and say so', async () => {
+      const page = Array.from({ length: 200 }, (_, i) => ({ orderId: `o${String(i)}`, placedAtKey: KEY }));
+      queue.listAwaitingSalesDocument.mockResolvedValue(page);
+      routes('any', []);
+
+      const preview = await service.previewRuleSet(candidate, NOW);
+
+      expect(preview.capped).toBe(true);
+      expect(preview.total).toBe(SALES_DOCUMENT_RULE_PREVIEW_EXAMINE_CAP);
+      expect(queue.listAwaitingSalesDocument).toHaveBeenCalledTimes(SALES_DOCUMENT_RULE_PREVIEW_EXAMINE_CAP / 200);
+    });
+  });
+
   describe('requestRuleReevaluation', () => {
     it('should enqueue the job once per saved version of an active rule', async () => {
       const saved = rule();
@@ -426,6 +494,27 @@ describe('SalesDocumentRuleReevaluationService', () => {
       expect(jobEnqueue.enqueueJob).toHaveBeenCalledWith(
         expect.objectContaining({ payload: { schemaVersion: 1, country: '*' } }),
       );
+    });
+
+    it('should run a hold last row under the system connection and key it by mode (#4507)', async () => {
+      const holdRow = new SalesDocumentCountryDefault(
+        'def-2',
+        'PL',
+        null,
+        null,
+        NOW,
+        new Date('2026-12-01T11:30:00.000Z'),
+        'hold',
+      );
+
+      await service.requestCountryDefaultReevaluation(holdRow, 'set');
+
+      expect(jobEnqueue.enqueueJob).toHaveBeenCalledWith({
+        jobType: 'invoicing.salesDocumentRules.reevaluate',
+        connectionId: '00000000-0000-0000-0000-000000000000',
+        payload: { schemaVersion: 1, country: 'PL' },
+        idempotencyKey: 'sd-reeval:default:PL:hold:2026-12-01T11:30:00.000Z',
+      });
     });
   });
 

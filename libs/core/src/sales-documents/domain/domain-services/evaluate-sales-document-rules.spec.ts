@@ -224,11 +224,78 @@ describe('evaluateSalesDocumentRules (#2170)', () => {
       });
     });
 
-    it('should NOT fall through when the country has ANY configuration, even if that configuration failed to resolve', () => {
+    // #4507: a country with rules and NO last row inherits Rest of world, so
+    // the first rule in a country never silently holds the rest of it.
+    it('should fall through to Rest of world when the country has one rule and no last row', () => {
       const nonMatching = rule({ conditions: [{ field: 'buyerHasTaxId', op: 'eq', value: true }] });
       const input = baseInput({
         countryRules: [nonMatching],
-        restOfWorldRules: [rule({ connectionId: 'conn-row' })],
+        restOfWorldRules: [rule({ id: 'rule-row', connectionId: 'conn-row' })],
+      });
+      expect(evaluateSalesDocumentRules(input)).toEqual({
+        kind: 'route',
+        documentKind: 'fiscal-receipt',
+        connectionId: 'conn-row',
+        ruleId: 'rule-row',
+      });
+    });
+
+    it('should fall through to Rest of world when the last row is inherit', () => {
+      const input = baseInput({
+        countryRules: [rule({ conditions: [{ field: 'buyerHasTaxId', op: 'eq', value: true }] })],
+        countryDefaults: [{ mode: 'inherit', documentKind: null, connectionId: null }],
+        restOfWorldDefaults: [{ mode: 'document', documentKind: 'invoice', connectionId: 'conn-world' }],
+      });
+      expect(evaluateSalesDocumentRules(input)).toEqual({
+        kind: 'route',
+        documentKind: 'invoice',
+        connectionId: 'conn-world',
+      });
+    });
+
+    it('should hold with country-set-to-hold when the last row is hold, without consulting Rest of world', () => {
+      const input = baseInput({
+        countryRules: [rule({ conditions: [{ field: 'buyerHasTaxId', op: 'eq', value: true }] })],
+        countryDefaults: [{ mode: 'hold', documentKind: null, connectionId: null }],
+        restOfWorldDefaults: [{ mode: 'document', documentKind: 'invoice', connectionId: 'conn-world' }],
+      });
+      expect(evaluateSalesDocumentRules(input)).toEqual({
+        kind: 'unresolved',
+        reason: 'country-set-to-hold',
+      });
+    });
+
+    it('should still route a matching rule when the last row is hold', () => {
+      const input = baseInput({
+        countryRules: [rule()],
+        countryDefaults: [{ mode: 'hold', documentKind: null, connectionId: null }],
+      });
+      expect(evaluateSalesDocumentRules(input)).toMatchObject({ kind: 'route', ruleId: 'rule-1' });
+    });
+
+    it('should route a document last row exactly as before', () => {
+      const input = baseInput({
+        countryRules: [rule({ conditions: [{ field: 'buyerHasTaxId', op: 'eq', value: true }] })],
+        countryDefaults: [{ mode: 'document', documentKind: 'invoice', connectionId: 'conn-default' }],
+      });
+      expect(evaluateSalesDocumentRules(input)).toEqual({
+        kind: 'route',
+        documentKind: 'invoice',
+        connectionId: 'conn-default',
+      });
+    });
+
+    it('should hold a document last row that names no connection rather than guess one', () => {
+      const input = baseInput({
+        countryDefaults: [{ mode: 'document', documentKind: 'invoice', connectionId: null }],
+        restOfWorldDefaults: [{ documentKind: 'invoice', connectionId: 'conn-world' }],
+      });
+      expect(evaluateSalesDocumentRules(input)).toEqual({ kind: 'unresolved', reason: 'country-set-to-hold' });
+    });
+
+    it('should answer no-matching-rule, not no-configuration-for-country, when the country has rules but nothing anywhere matches', () => {
+      const input = baseInput({
+        countryRules: [rule({ conditions: [{ field: 'buyerHasTaxId', op: 'eq', value: true }] })],
       });
       expect(evaluateSalesDocumentRules(input)).toEqual({
         kind: 'unresolved',
