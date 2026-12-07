@@ -1449,6 +1449,91 @@ describe('ErliOfferManagerAdapter', () => {
         ]);
       });
 
+      it('should keep the generic sentence when Erli does not report the product attributes', async () => {
+        httpClient.get.mockResolvedValueOnce({
+          status: 200,
+          data: { ...productWithCategoryProblem, attributes: undefined },
+        });
+
+        const result = await adapter.getOfferStatus(VALID_ID);
+
+        expect(httpClient.post).not.toHaveBeenCalled();
+        expect(result.validationErrors).toEqual([
+          expect.objectContaining({ code: 'category', summary: 'Category not accepted' }),
+        ]);
+      });
+
+      it('should keep the generic sentence when Erli does not echo the sent Allegro parameters', async () => {
+        const catalogClient = {
+          fetchCategories: jest.fn(),
+          fetchCategoryParameters: jest.fn().mockResolvedValue([
+            { id: '248811', name: 'Marka', required: true, section: 'product' },
+          ]),
+        } as unknown as jest.Mocked<AllegroCategoryCatalogClient>;
+        const wired = new ErliOfferManagerAdapter(
+          'conn-1',
+          ERLI_ADAPTER_KEY,
+          httpClient,
+          { period: 2, unit: 'day' },
+          undefined,
+          catalogClient,
+        );
+        httpClient.get.mockResolvedValueOnce({
+          status: 200,
+          data: {
+            status: 'active',
+            buyableProblems: ['category'],
+            categories: [],
+            externalCategories: [{ source: 'allegro', breadcrumb: [{ id: '5556' }] }],
+          },
+        });
+
+        const result = await wired.getOfferStatus(VALID_ID);
+
+        expect(catalogClient.fetchCategoryParameters).not.toHaveBeenCalled();
+        expect(result.validationErrors).toEqual([
+          expect.objectContaining({ code: 'category', summary: 'Category not accepted' }),
+        ]);
+      });
+
+      it('should read the borrowed Allegro parameter schema from the cache when one is wired', async () => {
+        const catalogClient = {
+          fetchCategories: jest.fn(),
+          fetchCategoryParameters: jest.fn(),
+        } as unknown as jest.Mocked<AllegroCategoryCatalogClient>;
+        const cache = {
+          get: jest.fn().mockResolvedValue([
+            { id: '248811', name: 'Marka', required: true, section: 'product' },
+          ]),
+          set: jest.fn(),
+          delete: jest.fn(),
+        } as unknown as CachePort;
+        const wired = new ErliOfferManagerAdapter(
+          'conn-1',
+          ERLI_ADAPTER_KEY,
+          httpClient,
+          { period: 2, unit: 'day' },
+          cache,
+          catalogClient,
+        );
+        httpClient.get.mockResolvedValueOnce({
+          status: 200,
+          data: {
+            status: 'active',
+            buyableProblems: ['category'],
+            categories: [],
+            externalCategories: [{ source: 'allegro', breadcrumb: [{ id: '5556' }] }],
+            externalAttributes: [],
+          },
+        });
+
+        const result = await wired.getOfferStatus(VALID_ID);
+
+        expect(cache.get).toHaveBeenCalledWith('erli:allegro-category-parameters:conn-1:5556');
+        expect(catalogClient.fetchCategoryParameters).not.toHaveBeenCalled();
+        expect(result.validationErrors[0]?.summary).toBe('Missing category attributes: Marka');
+      });
+
       it('should read the attribute list from the cache when one is wired', async () => {
         const cache = {
           get: jest.fn().mockResolvedValue([{ id: 10897, name: 'Marka', required: true }]),
