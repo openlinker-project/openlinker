@@ -62,6 +62,7 @@
         "failed": "Failed",
         "pending": "Pending",
         "skipped_cancelled": "Skipped - cancelled",
+        "skipped_unmapped": "Not applicable",
         "synced": "Synced",
         "syncing": "Syncing"
       }

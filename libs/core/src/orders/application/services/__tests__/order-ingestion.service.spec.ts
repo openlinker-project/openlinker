@@ -2014,6 +2014,28 @@ describe('OrderIngestionService', () => {
       );
     });
 
+    it('should call updateSyncStatus with skipped_unmapped when the destination knows none of the lines (#4455)', async () => {
+      orderSyncService.syncOrder.mockResolvedValue([
+        { status: 'skipped_unmapped', destinationConnectionId: 'dest-conn-1', unmappedLineCount: 2 },
+      ]);
+
+      await service.syncOrderFromSource(connectionId, externalOrderId);
+
+      expect(orderRecordService.updateSyncStatus).toHaveBeenCalledWith(
+        'ol_order_test',
+        'dest-conn-1',
+        expect.objectContaining({
+          status: 'skipped_unmapped',
+          error: 'No product of this order exists in this destination',
+        })
+      );
+      expect(orderRecordService.updateSyncStatus).not.toHaveBeenCalledWith(
+        'ol_order_test',
+        'dest-conn-1',
+        expect.objectContaining({ status: 'failed' })
+      );
+    });
+
     // #2588 review I-1. The withheld row is written by DROP-then-append
     // (`OrderRecordRepository.updateSyncStatus`), so writing it over an
     // already-provisioned destination destroys that destination's
