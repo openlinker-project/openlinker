@@ -1436,6 +1436,7 @@
       "connectionFor": "Connection for: {kind}",
       "fromScratch": "Start from scratch",
       "lead": "Four rules by the simplified invoice threshold: 450 PLN or 100 €. Nothing applies until you adopt them.",
+      "noConnection": "No connection issues {kind} yet. Add one under Connections.",
       "review": "Review",
       "slot": {
         "eurBelow": "Has a tax number, amount <b>below 100 €</b>",

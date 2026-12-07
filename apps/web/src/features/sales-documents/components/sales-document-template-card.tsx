@@ -83,6 +83,10 @@ export function SalesDocumentTemplateCard({
               | keyof typeof t.slot
               | undefined;
             const kind = kindOf(r.documentKind);
+            const kindWord =
+              kind === 'invoice'
+                ? copy.common.kindAccusative.invoice
+                : copy.common.kindAccusative.receipt;
             return (
               <li key={r.slot}>
                 <span className="sd-tpl__when">
@@ -91,25 +95,24 @@ export function SalesDocumentTemplateCard({
                 <ChevronGlyph size={14} />
                 <DocumentKindChip kind={kind} size="sm" />
                 <label className="sd-tpl__prov">
-                  <span className="sd-sr">
-                    {interpolate(t.connectionFor, {
-                      kind:
-                        kind === 'invoice'
-                          ? copy.common.kindAccusative.invoice
-                          : copy.common.kindAccusative.receipt,
-                    })}
-                  </span>
-                  <Select
-                    value={pick[r.slot] ?? ''}
-                    disabled={!canWrite}
-                    onChange={(event) => setPick((x) => ({ ...x, [r.slot]: event.target.value }))}
-                  >
-                    {able(r.documentKind).map((id) => (
-                      <option key={id} value={id}>
-                        {connections.providerOf(id).connection.name}
-                      </option>
-                    ))}
-                  </Select>
+                  <span className="sd-sr">{interpolate(t.connectionFor, { kind: kindWord })}</span>
+                  {able(r.documentKind).length === 0 ? (
+                    <small className="sd-help">
+                      {interpolate(t.noConnection, { kind: kindWord })}
+                    </small>
+                  ) : (
+                    <Select
+                      value={pick[r.slot] ?? ''}
+                      disabled={!canWrite}
+                      onChange={(event) => setPick((x) => ({ ...x, [r.slot]: event.target.value }))}
+                    >
+                      {able(r.documentKind).map((id) => (
+                        <option key={id} value={id}>
+                          {connections.providerOf(id).connection.name}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
                 </label>
               </li>
             );

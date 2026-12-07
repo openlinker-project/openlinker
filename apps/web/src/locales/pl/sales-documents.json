@@ -1508,6 +1508,7 @@
       "connectionFor": "Połączenie dla: {kind}",
       "fromScratch": "Zacznij od zera",
       "lead": "Cztery reguły według progu uproszczonej faktury: 450 zł albo 100 €. Nic nie działa, dopóki ich nie przyjmiesz.",
+      "noConnection": "Żadne połączenie nie wystawia jeszcze {kind}. Dodaj je w Połączeniach.",
       "review": "Przejrzyj",
       "slot": {
         "eurBelow": "Ma numer podatkowy, kwota <b>poniżej 100 €</b>",

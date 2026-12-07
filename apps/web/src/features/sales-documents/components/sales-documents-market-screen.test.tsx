@@ -172,6 +172,36 @@ describe('SalesDocumentsMarketScreen', () => {
     );
   });
 
+  it('should say no connection issues the slot kind instead of an empty select', async () => {
+    const user = userEvent.setup();
+    setup({
+      rules: [],
+      connections: CONNECTIONS.filter((c) => c.id !== 'kasa'),
+      template: {
+        country: 'PL',
+        sourceLabel: 'ksef.podatki.gov.pl',
+        sourceUrl: 'https://ksef.podatki.gov.pl/',
+        disclaimer: '',
+        rules: [
+          {
+            slot: 'tax-id-below-threshold',
+            label: 'below',
+            documentKind: 'fiscal-receipt',
+            requiredCapability: 'Fiscalization',
+            effectiveFrom: '2026-01-01',
+            effectiveTo: null,
+            usesBuyerHasTaxId: true,
+          },
+        ],
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Review' }));
+    expect(
+      screen.getByText('No connection issues a receipt yet. Add one under Connections.')
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Adopt the four rules' })).toBeDisabled();
+  });
+
   it('should mark a draft and refuse to enable it while it collides with an enabled rule', async () => {
     const enableRule = vi.fn();
     const user = userEvent.setup();
