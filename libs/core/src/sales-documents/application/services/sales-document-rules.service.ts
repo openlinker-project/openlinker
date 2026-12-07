@@ -631,8 +631,10 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
     }
 
     const defaultSlotsByCountry = new Map<string, CountryDefaultSlots>();
+    const lastRowModeByCountry = new Map<string, SalesDocumentCountryDefault['mode']>();
     for (const countryDefault of defaults) {
       const key = this.normaliseCountry(countryDefault.country);
+      lastRowModeByCountry.set(key, countryDefault.mode);
       const slots =
         defaultSlotsByCountry.get(key) ??
         ({
@@ -670,6 +672,7 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
         invoiceDefaultConnectionId: slots?.invoiceDefaultConnectionId ?? null,
         receiptDefaultConnectionId: slots?.receiptDefaultConnectionId ?? null,
         acknowledgedNoDocumentAt: acknowledgedAt ? acknowledgedAt.toISOString() : null,
+        ...(lastRowModeByCountry.has(country) ? { lastRowMode: lastRowModeByCountry.get(country) } : {}),
       };
     });
   }

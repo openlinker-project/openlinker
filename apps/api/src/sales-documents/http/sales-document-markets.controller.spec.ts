@@ -117,6 +117,7 @@ describe('SalesDocumentMarketsController', () => {
           invoiceDefaultConnectionId: 'c-ksef',
           receiptDefaultConnectionId: 'c-epar',
           acknowledgedNoDocumentAt: null,
+          lastRowMode: 'document' as const,
         },
       ]);
       rules.resolveRoutingBatch.mockResolvedValue([
@@ -128,8 +129,8 @@ describe('SalesDocumentMarketsController', () => {
 
       expect(result.markets).toHaveLength(2);
       const byCountry = new Map(result.markets.map((m) => [m.country, m]));
-      expect(byCountry.get('PL')).toMatchObject({ orderCount: null, ruleCount: 3, waitingCount: 0 });
-      expect(byCountry.get('DE')).toMatchObject({ orderCount: 12, ruleCount: 0, waitingCount: 1 });
+      expect(byCountry.get('PL')).toMatchObject({ orderCount: null, ruleCount: 3, waitingCount: 0, lastRowMode: 'document' });
+      expect(byCountry.get('DE')).toMatchObject({ orderCount: 12, ruleCount: 0, waitingCount: 1, lastRowMode: 'inherit' });
     });
 
     it('should merge one row when a market is both configured and detected', async () => {

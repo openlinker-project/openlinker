@@ -147,6 +147,7 @@ export class SalesDocumentMarketsController {
       row.invoiceDefaultConnectionId = summary?.invoiceDefaultConnectionId ?? null;
       row.receiptDefaultConnectionId = summary?.receiptDefaultConnectionId ?? null;
       row.acknowledgedNoDocumentAt = summary?.acknowledgedNoDocumentAt ?? null;
+      row.lastRowMode = summary?.lastRowMode ?? 'inherit';
       // An acknowledged market is never reported as unresolved (#2531) -
       // acknowledgment and configuration are mutually exclusive by
       // construction, so the evaluator's real answer here would always be

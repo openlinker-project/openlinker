@@ -816,6 +816,7 @@ describe('SalesDocumentRulesService (#2170, #2186)', () => {
           invoiceDefaultConnectionId: 'conn-invoice',
           receiptDefaultConnectionId: 'conn-receipt',
           acknowledgedNoDocumentAt: null,
+          lastRowMode: 'document',
         },
       ]);
     });
@@ -836,6 +837,7 @@ describe('SalesDocumentRulesService (#2170, #2186)', () => {
           invoiceDefaultConnectionId: 'conn-fr',
           receiptDefaultConnectionId: null,
           acknowledgedNoDocumentAt: null,
+          lastRowMode: 'document',
         },
       ]);
     });
@@ -857,6 +859,27 @@ describe('SalesDocumentRulesService (#2170, #2186)', () => {
           invoiceDefaultConnectionId: null,
           receiptDefaultConnectionId: null,
           acknowledgedNoDocumentAt: acknowledgedAt.toISOString(),
+        },
+      ]);
+    });
+
+    it('should report the last-row mode of a country held on purpose, with no default connection (#4507)', async () => {
+      ruleRepo.countRulesByCountry.mockResolvedValue(new Map([['CZ', 1]]));
+      countryDefaultRepo.findAll.mockResolvedValue([
+        new SalesDocumentCountryDefault('default-CZ', 'CZ', null, null, new Date(), new Date(), 'hold'),
+      ]);
+      acknowledgmentRepo.findAll.mockResolvedValue([]);
+
+      const summaries = await service.listConfiguredCountries();
+
+      expect(summaries).toEqual([
+        {
+          country: 'CZ',
+          ruleCount: 1,
+          invoiceDefaultConnectionId: null,
+          receiptDefaultConnectionId: null,
+          acknowledgedNoDocumentAt: null,
+          lastRowMode: 'hold',
         },
       ]);
     });
