@@ -103,7 +103,7 @@
       "endpoint": "Shoper wyśle zdarzenia na",
       "endpointNone": "Uzupełnij adres, aby zobaczyć pełny adres webhooka.",
       "fieldLabel": "Adres API OpenLinker",
-      "foldDescription": "Uzupełnia się sam podczas konfiguracji webhooków. Zmień go tylko wtedy, gdy Shoper ma wysyłać zdarzenia na inny adres API.",
+      "foldDescription": "Wstępnie wypełniony adresem API tej aplikacji i zapisywany razem z tym formularzem. Zmień go tylko wtedy, gdy Shoper ma wysyłać zdarzenia na inny adres API.",
       "label": "Adres URL zwrotny OL",
       "needsAttention": "Wymaga uwagi",
       "notes": {

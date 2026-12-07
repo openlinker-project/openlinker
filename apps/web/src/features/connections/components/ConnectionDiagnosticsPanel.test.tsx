@@ -170,6 +170,6 @@ describe('ConnectionDiagnosticsPanel', () => {
     renderWithProviders(<ConnectionDiagnosticsPanel connectionId="conn_1" />, { apiClient });
 
     expect(await screen.findByText('3 jobs waiting')).toBeInTheDocument();
-    expect(screen.getByText(/The API token is invalid or has expired/)).toBeInTheDocument();
+    expect(screen.getByText(/The platform rejected the stored credentials/)).toBeInTheDocument();
   });
 });
