@@ -951,7 +951,7 @@
     "warningsTitle": "Saved, with something to check"
   },
   "editConnectionPage": {
-    "backLabel": "Connection",
+    "backLabel": "Back to the connection",
     "description": "Update the connection name, configuration, and adapter settings.",
     "environment": {
       "production": "Production",

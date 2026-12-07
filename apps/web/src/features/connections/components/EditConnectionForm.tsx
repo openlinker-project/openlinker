@@ -90,6 +90,8 @@ interface EditConnectionFormProps {
   mark?: ReactNode;
   /** Replaces the default one-line description (platform, environment, status). */
   subtitle?: ReactNode;
+  /** Page title; the connection's name when omitted. */
+  title?: ReactNode;
 }
 
 type EditConnectionCopy = ResolvedCopy<Messages['connections']>['editConnectionForm'];
@@ -453,7 +455,7 @@ function isParseableJson(text: string): boolean {
   }
 }
 
-export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditConnectionFormProps): ReactElement {
+export function EditConnectionForm({ connection, backTo, mark, subtitle, title }: EditConnectionFormProps): ReactElement {
   const apiClient = useApiClient();
   const updateConnection = useUpdateConnectionMutation();
   const { showToast } = useToast();
@@ -1296,7 +1298,7 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
       <SettingsPageFrame
         backTo={backTo}
         mark={mark}
-        title={connection.name}
+        title={title ?? connection.name}
         short={connection.name}
         description={subtitle ?? copy.meta}
         sections={sections.filter((section) => !emptySlots.has(section.id))}

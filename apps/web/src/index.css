@@ -4250,6 +4250,17 @@ body.side-panel-sheet-open .dashboard-glow {
  * field (#517). Tightens the gap below the field so the warning visibly
  * couples to the field that triggered it.
  */
+/* The edit page's header reads as the detail page's: a logo tile, the page title, the connection under it. */
+.settings-frame:has(> .edit-connection) .settings-frame__bar .back-link { gap: 6px; padding: 0; font-size: 0.875rem; line-height: 1.5; color: var(--text-secondary); }
+.settings-frame:has(> .edit-connection) .settings-frame__bar .back-link:hover { color: var(--text-primary); }
+.settings-frame:has(> .edit-connection) .settings-frame__bar { margin-bottom: 0; }
+.edit-connection .settings-page__head { align-items: center; gap: var(--space-3); margin-top: var(--space-2); margin-bottom: var(--space-4); }
+.edit-connection .settings-page__heading { flex: 1 1 260px; min-width: 0; }
+.edit-connection .settings-page__head .settings-page__mark.settings-page__mark--lg { width: 50px; height: 50px; font-size: 1.125rem; }
+.edit-connection .settings-page__head > .settings-page__mark { width: auto; height: auto; background: none; border-radius: 0; }
+.edit-connection .settings-page__title { margin: 0; font-size: 1.625rem; line-height: 1.2; font-weight: 650; letter-spacing: var(--tracking-tight); }
+.edit-connection .settings-page__description { margin: 4px 0 0; gap: 4px 16px; font-size: 0.9375rem; max-width: 72ch; }
+
 .edit-connection__fallback-warning {
   margin-top: -0.5rem;
   margin-bottom: 1rem;

@@ -981,7 +981,7 @@
     "warningsTitle": "Zapisano, ale coś wymaga sprawdzenia"
   },
   "editConnectionPage": {
-    "backLabel": "Połączenie",
+    "backLabel": "Wróć do połączenia",
     "description": "Zmień nazwę połączenia, konfigurację i ustawienia adaptera.",
     "environment": {
       "production": "Produkcja",

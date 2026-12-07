@@ -38,6 +38,7 @@ import { hasMissingCredentials } from '../../features/connections/api/connection
 import { CREDENTIALS_FOCUS_STATE } from '../../features/connections/lib/credentials-focus';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback-state';
 import { PageLayout } from '../../shared/ui/page-layout';
+import { hostOf, shopUrlOf } from '../../features/connections/lib/connection-shop-url';
 import { useGuidedTabTravel } from '../../features/connections/hooks/use-guided-tab-travel';
 import { GUIDED_FLAG_FALLBACK_MS, readLiveLocation } from '../../features/connections/lib/guided-jump';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../shared/ui/tabs';
@@ -364,22 +365,6 @@ function CatalogueChoiceAlert({
   );
 }
 
-/** The shop's own address, if the connection stores one, for the header link. */
-function shopUrlOf(connection: Connection): string | undefined {
-  for (const key of ['shopUrl', 'baseUrl', 'siteUrl', 'storefrontBaseUrl']) {
-    const value = connection.config[key];
-    if (typeof value === 'string' && /^https?:\/\//.test(value)) return value;
-  }
-  return undefined;
-}
-
-function hostOf(url: string): string {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-}
 
 function ConnectionStatusBadge({ connection }: { connection: Connection }): ReactElement {
   const view = describeConnectionStatus(connection, toStatusTone(connection.status));

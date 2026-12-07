@@ -2,27 +2,16 @@ import type { ReactElement } from 'react';
 import { useParams } from 'react-router-dom';
 import { useConnectionQuery } from '../../features/connections/hooks/use-connection-query';
 import { EditConnectionForm } from '../../features/connections/components/EditConnectionForm';
+import { hostOf, shopUrlOf } from '../../features/connections/lib/connection-shop-url';
 import { ConnectionPlatformMark } from '../../features/connections/components/connection-platform-mark';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback-state';
 import { PageLayout } from '../../shared/ui/page-layout';
 import { useMessages } from '../../shared/i18n';
 import { usePermission } from '../../shared/auth/use-permission';
 import { describeApiError } from '../../shared/api/describe-api-error';
-import { StatusBadge } from '../../shared/ui/status-badge';
 import { usePlatforms } from '../../shared/plugins';
 import { resolvePlatformLabel } from '../../features/mappings';
 import { readConnectionEnvironment } from '../../features/connections/lib/connection-environment';
-import { describeConnectionStatus } from '../oms/oms-connection';
-import type { StatusBadgeTone } from '../../shared/ui/status-badge';
-import type { ConnectionStatus } from '../../features/connections/api/connections.types';
-
-const STATUS_TONE: Record<ConnectionStatus, StatusBadgeTone> = {
-  active: 'success',
-  disabled: 'neutral',
-  error: 'error',
-  needs_reauth: 'warning',
-  archived: 'neutral',
-};
 
 export function EditConnectionPage(): ReactElement {
   const { connectionId = '' } = useParams();
@@ -36,22 +25,25 @@ export function EditConnectionPage(): ReactElement {
   const connection = connectionQuery.data;
   const platformLabel = connection ? resolvePlatformLabel(platforms, connection) : '';
   const environment = connection ? readConnectionEnvironment(connection.config) : null;
-  const status = connection ? describeConnectionStatus(connection, STATUS_TONE[connection.status]) : null;
 
-  if (connection && status && canWrite) {
-    const mark = <ConnectionPlatformMark platformType={connection.platformType} label={platformLabel} />;
+  if (connection && canWrite) {
+    const mark = (
+      <ConnectionPlatformMark platformType={connection.platformType} label={platformLabel} size="lg" />
+    );
+    const shopUrl = shopUrlOf(connection);
     return (
       <EditConnectionForm
         connection={connection}
         backTo={{ to: `/connections/${connectionId}`, label: copy.backLabel }}
         mark={mark}
+        title={copy.eyebrow}
         subtitle={
           <>
             <span>
-              {platformLabel}
+              {connection.name}
               {environment ? ` \u00b7 ${copy.environment[environment]}` : ''}
             </span>
-            <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+            {shopUrl ? <span>{hostOf(shopUrl)}</span> : null}
           </>
         }
       />
