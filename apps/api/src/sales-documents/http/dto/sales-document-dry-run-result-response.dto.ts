@@ -67,8 +67,40 @@ export class SalesDocumentRuleTraceDto {
   conditions!: SalesDocumentConditionTraceDto[];
 }
 
-/** Why the sample order got its answer (#4437). */
+/**
+ * A routing decision on the wire (#4489), field for field the core
+ * `SalesDocumentDecision` union: `route` carries `documentKind` (null =
+ * self-routing destination), `connectionId` and, from a rule match only,
+ * `ruleId`; `aggregate` carries `connectionId`; `unresolved` carries `reason`.
+ */
+export class SalesDocumentDecisionDto {
+  @ApiProperty({ enum: ['route', 'aggregate', 'unresolved'] })
+  kind!: 'route' | 'aggregate' | 'unresolved';
+
+  @ApiProperty({ required: false, nullable: true, description: '`route` only. `null` marks a self-routing destination.' })
+  documentKind?: string | null;
+
+  @ApiProperty({ required: false, description: '`route` / `aggregate` only.' })
+  connectionId?: string;
+
+  @ApiProperty({ required: false, description: '`route` from a tier-1 rule match only.' })
+  ruleId?: string;
+
+  @ApiProperty({ required: false, description: '`unresolved` only.' })
+  reason?: string;
+
+  static fromDomain(decision: SalesDocumentDecision): SalesDocumentDecisionDto {
+    // A plain copy: the core union is already wire-shaped, and spreading keeps
+    // each arm's own fields without inventing the others.
+    return Object.assign(new SalesDocumentDecisionDto(), decision);
+  }
+}
+
+/** Why an order got its answer (#4437): the decision and how the ladder reached it. */
 export class SalesDocumentRoutingTraceDto {
+  @ApiProperty({ type: SalesDocumentDecisionDto })
+  decision!: SalesDocumentDecisionDto;
+
   @ApiProperty({ enum: SalesDocumentTraceTierValues })
   tier!: SalesDocumentTraceTier;
 
@@ -80,6 +112,7 @@ export class SalesDocumentRoutingTraceDto {
 
   static fromDomain(trace: SalesDocumentRoutingTrace): SalesDocumentRoutingTraceDto {
     const dto = new SalesDocumentRoutingTraceDto();
+    dto.decision = SalesDocumentDecisionDto.fromDomain(trace.decision);
     dto.tier = trace.tier;
     dto.restOfWorldSkipped = trace.restOfWorldSkipped;
     dto.rules = trace.rules.map((rule) => ({

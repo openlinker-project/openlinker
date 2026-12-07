@@ -52,9 +52,9 @@ describe('SalesDocumentMarketsController', () => {
       windowDays: 30,
       since: '2026-07-31T10:00:00.000Z',
       markets: [
-        { country: 'PL', orderCount: 47 },
-        { country: 'DE', orderCount: 12 },
-        { country: 'CZ', orderCount: 6 },
+        { country: 'PL', orderCount: 47, waitingCount: 1 },
+        { country: 'DE', orderCount: 12, waitingCount: 1 },
+        { country: 'CZ', orderCount: 6, waitingCount: 1 },
       ],
     });
 
@@ -74,8 +74,8 @@ describe('SalesDocumentMarketsController', () => {
       windowDays: 30,
       since: '2026-07-31T10:00:00.000Z',
       markets: [
-        { country: 'PL', orderCount: 47 },
-        { country: 'DE', orderCount: 12 },
+        { country: 'PL', orderCount: 47, waitingCount: 1 },
+        { country: 'DE', orderCount: 12, waitingCount: 1 },
       ],
     });
 
@@ -108,7 +108,7 @@ describe('SalesDocumentMarketsController', () => {
       orderRecords.discoverSalesDocumentMarkets.mockResolvedValue({
         windowDays: 30,
         since: '2026-07-31T10:00:00.000Z',
-        markets: [{ country: 'DE', orderCount: 12 }],
+        markets: [{ country: 'DE', orderCount: 12, waitingCount: 1 }],
       });
       rules.listConfiguredCountries.mockResolvedValue([
         {
@@ -128,15 +128,15 @@ describe('SalesDocumentMarketsController', () => {
 
       expect(result.markets).toHaveLength(2);
       const byCountry = new Map(result.markets.map((m) => [m.country, m]));
-      expect(byCountry.get('PL')).toMatchObject({ orderCount: null, ruleCount: 3 });
-      expect(byCountry.get('DE')).toMatchObject({ orderCount: 12, ruleCount: 0 });
+      expect(byCountry.get('PL')).toMatchObject({ orderCount: null, ruleCount: 3, waitingCount: 0 });
+      expect(byCountry.get('DE')).toMatchObject({ orderCount: 12, ruleCount: 0, waitingCount: 1 });
     });
 
     it('should merge one row when a market is both configured and detected', async () => {
       orderRecords.discoverSalesDocumentMarkets.mockResolvedValue({
         windowDays: 30,
         since: '2026-07-31T10:00:00.000Z',
-        markets: [{ country: 'PL', orderCount: 47 }],
+        markets: [{ country: 'PL', orderCount: 47, waitingCount: 1 }],
       });
       rules.listConfiguredCountries.mockResolvedValue([
         {
@@ -159,7 +159,7 @@ describe('SalesDocumentMarketsController', () => {
       orderRecords.discoverSalesDocumentMarkets.mockResolvedValue({
         windowDays: 30,
         since: '2026-07-31T10:00:00.000Z',
-        markets: [{ country: 'PL', orderCount: 47 }],
+        markets: [{ country: 'PL', orderCount: 47, waitingCount: 1 }],
       });
       rules.listConfiguredCountries.mockResolvedValue([]);
       rules.resolveRoutingBatch.mockResolvedValue([
@@ -179,8 +179,8 @@ describe('SalesDocumentMarketsController', () => {
         windowDays: 30,
         since: '2026-07-31T10:00:00.000Z',
         markets: [
-          { country: 'PL', orderCount: 47 },
-          { country: 'DE', orderCount: 12 },
+          { country: 'PL', orderCount: 47, waitingCount: 1 },
+          { country: 'DE', orderCount: 12, waitingCount: 1 },
         ],
       });
       rules.listConfiguredCountries.mockResolvedValue([]);

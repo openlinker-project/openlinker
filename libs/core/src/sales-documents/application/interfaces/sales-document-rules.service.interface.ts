@@ -140,6 +140,16 @@ export interface ISalesDocumentRulesService {
   ): Promise<SalesDocumentDecision[]>;
 
   /**
+   * {@link resolveRoutingBatch} with each order's trace kept (#4437): the
+   * same reads and the same evaluation, so `trace.decision` is exactly what
+   * `resolveRoutingBatch` returns for that entry.
+   */
+  traceRoutingBatch(
+    orders: readonly SalesDocumentOrderFacts[],
+    now?: Date
+  ): Promise<SalesDocumentRoutingTrace[]>;
+
+  /**
    * Every country carrying any rule, country default, or no-document
    * acknowledgment (#2186) — merged by country, defaulting a missing side to
    * `0` / `null` rather than dropping the row. No pagination — see the

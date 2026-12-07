@@ -9,6 +9,7 @@
  *
  * @module apps/api/src/sales-documents/http
  */
+import type { UpdateSalesDocumentRuleDto } from './dto/update-sales-document-rule.dto';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import type { ISalesDocumentRulesService } from '@openlinker/core/sales-documents';
 import {
@@ -26,7 +27,12 @@ import type { SalesDocumentCapabilityGuardService } from '../sales-document-capa
 
 describe('SalesDocumentRulesController', () => {
   let service: jest.Mocked<ISalesDocumentRulesService>;
-  let capabilityGuard: jest.Mocked<Pick<SalesDocumentCapabilityGuardService, 'assertConnectionSupportsKind'>>;
+  let capabilityGuard: jest.Mocked<
+    Pick<
+      SalesDocumentCapabilityGuardService,
+      'assertConnectionSupportsKind' | 'assertSourceConnectionsExist'
+    >
+  >;
   let controller: SalesDocumentRulesController;
   let reevaluation: jest.Mocked<
     Pick<ISalesDocumentRuleReevaluationService, 'previewRule' | 'requestRuleReevaluation'>
@@ -70,15 +76,29 @@ describe('SalesDocumentRulesController', () => {
       previewRule: jest.fn(),
       requestRuleReevaluation: jest.fn().mockResolvedValue(undefined),
     };
-    capabilityGuard = { assertConnectionSupportsKind: jest.fn().mockResolvedValue(undefined) };
+    capabilityGuard = {
+      assertConnectionSupportsKind: jest.fn().mockResolvedValue(undefined),
+      assertSourceConnectionsExist: jest.fn().mockResolvedValue(undefined),
+    };
     controller = new SalesDocumentRulesController(
       service,
       capabilityGuard as unknown as SalesDocumentCapabilityGuardService,
-      reevaluation as unknown as ISalesDocumentRuleReevaluationService,
+      reevaluation as unknown as ISalesDocumentRuleReevaluationService
     );
   });
 
   describe('rule lifecycle (#4488)', () => {
+    it('should refuse a PATCH whose sourceConnection condition names an unknown channel', async () => {
+      capabilityGuard.assertSourceConnectionsExist.mockRejectedValue(new Error('unknown channel'));
+
+      await expect(
+        controller.updateRule('rule-1', {
+          conditions: [{ field: 'sourceConnection', op: 'in', values: ['nope'] }],
+        } as unknown as UpdateSalesDocumentRuleDto)
+      ).rejects.toThrow('unknown channel');
+      expect(service.updateRule).not.toHaveBeenCalled();
+    });
+
     it('should list each rule with the active rules it collides with', async () => {
       service.listRules.mockResolvedValue([ruleFixture]);
       service.findOverlapsWith.mockResolvedValue(new Map([['rule-1', ['rule-2']]]));
@@ -98,7 +118,9 @@ describe('SalesDocumentRulesController', () => {
     });
 
     it('should answer 409 with overlapsWith while enabling would collide', async () => {
-      service.enableRule.mockRejectedValue(new SalesDocumentRuleOverlapException('rule-1', ['rule-2', 'rule-3']));
+      service.enableRule.mockRejectedValue(
+        new SalesDocumentRuleOverlapException('rule-1', ['rule-2', 'rule-3'])
+      );
 
       const error = await controller.enableRule('rule-1').catch((e: unknown) => e);
 
@@ -121,7 +143,7 @@ describe('SalesDocumentRulesController', () => {
       service.updateRule.mockRejectedValue(new SalesDocumentRuleNotFoundException('nope'));
 
       await expect(controller.updateRule('nope', { status: 'draft' })).rejects.toBeInstanceOf(
-        NotFoundException,
+        NotFoundException
       );
     });
 
@@ -131,10 +153,17 @@ describe('SalesDocumentRulesController', () => {
 
       await controller.updateRule('rule-1', { connectionId: 'conn-2', effectiveTo: null });
 
-      expect(capabilityGuard.assertConnectionSupportsKind).toHaveBeenCalledWith('conn-2', 'invoice');
+      expect(capabilityGuard.assertConnectionSupportsKind).toHaveBeenCalledWith(
+        'conn-2',
+        'invoice'
+      );
       expect(service.updateRule).toHaveBeenCalledWith(
         'rule-1',
-        expect.objectContaining({ connectionId: 'conn-2', effectiveTo: null, conditions: undefined }),
+        expect.objectContaining({
+          connectionId: 'conn-2',
+          effectiveTo: null,
+          conditions: undefined,
+        })
       );
     });
 
@@ -164,7 +193,7 @@ describe('SalesDocumentRulesController', () => {
           effectiveFrom: new Date('2026-01-01'),
           effectiveTo: null,
           conditions: [{ field: 'buyerHasTaxId', op: 'eq', value: true }],
-        }),
+        })
       );
     });
   });
@@ -220,19 +249,42 @@ describe('SalesDocumentRulesController', () => {
 
       await controller.createRule(dto);
 
-      expect(capabilityGuard.assertConnectionSupportsKind).toHaveBeenCalledWith('conn-1', 'invoice');
+      expect(capabilityGuard.assertConnectionSupportsKind).toHaveBeenCalledWith(
+        'conn-1',
+        'invoice'
+      );
       expect(service.createRule).toHaveBeenCalledWith(
         expect.objectContaining({
           country: 'PL',
           documentKind: 'invoice',
           connectionId: 'conn-1',
           conditions: [{ field: 'buyerHasTaxId', op: 'eq', value: true }],
-        }),
+        })
       );
     });
 
+    it('should refuse a rule whose sourceConnection condition names an unknown connection before creating it', async () => {
+      capabilityGuard.assertSourceConnectionsExist.mockRejectedValue(
+        new BadRequestException('unknown')
+      );
+
+      await expect(
+        controller.createRule({
+          ...dto,
+          conditions: [{ field: 'sourceConnection', op: 'in', values: ['ghost'] }],
+        })
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(capabilityGuard.assertSourceConnectionsExist).toHaveBeenCalledWith([
+        { field: 'sourceConnection', op: 'in', values: ['ghost'] },
+      ]);
+      expect(service.createRule).not.toHaveBeenCalled();
+    });
+
     it('should map a conflict from the service to 409', async () => {
-      service.createRule.mockRejectedValue(new SalesDocumentRuleConflictException('rule-2', 'conn-2'));
+      service.createRule.mockRejectedValue(
+        new SalesDocumentRuleConflictException('rule-2', 'conn-2')
+      );
 
       await expect(controller.createRule(dto)).rejects.toBeInstanceOf(ConflictException);
     });
@@ -263,14 +315,14 @@ describe('SalesDocumentRulesController', () => {
 
     it('should validate the country param before calling the service', async () => {
       await expect(
-        controller.checkRuleOverlap({ ...overlapDto, country: '' }),
+        controller.checkRuleOverlap({ ...overlapDto, country: '' })
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(service.detectRuleOverlap).not.toHaveBeenCalled();
     });
 
     it('should reject a country longer than 8 characters', async () => {
       await expect(
-        controller.checkRuleOverlap({ ...overlapDto, country: '123456789' }),
+        controller.checkRuleOverlap({ ...overlapDto, country: '123456789' })
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(service.detectRuleOverlap).not.toHaveBeenCalled();
     });
@@ -322,7 +374,9 @@ describe('SalesDocumentRulesController', () => {
         conditions: [{ field: 'buyerHasTaxId' as const, op: 'eq' as const }],
       };
 
-      await expect(controller.checkRuleOverlap(malformed)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(controller.checkRuleOverlap(malformed)).rejects.toBeInstanceOf(
+        BadRequestException
+      );
       expect(service.detectRuleOverlap).not.toHaveBeenCalled();
     });
 
@@ -332,7 +386,9 @@ describe('SalesDocumentRulesController', () => {
         conditions: [{ field: 'orderCountry' as const, op: 'eq' as const, stringValue: '   ' }],
       };
 
-      await expect(controller.checkRuleOverlap(malformed)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(controller.checkRuleOverlap(malformed)).rejects.toBeInstanceOf(
+        BadRequestException
+      );
       expect(service.detectRuleOverlap).not.toHaveBeenCalled();
     });
 
@@ -340,11 +396,18 @@ describe('SalesDocumentRulesController', () => {
       const malformed = {
         ...overlapDto,
         conditions: [
-          { field: 'orderTotalGross' as const, op: 'gte' as const, amount: 'not-a-number', currency: 'PLN' },
+          {
+            field: 'orderTotalGross' as const,
+            op: 'gte' as const,
+            amount: 'not-a-number',
+            currency: 'PLN',
+          },
         ],
       };
 
-      await expect(controller.checkRuleOverlap(malformed)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(controller.checkRuleOverlap(malformed)).rejects.toBeInstanceOf(
+        BadRequestException
+      );
       expect(service.detectRuleOverlap).not.toHaveBeenCalled();
     });
 
@@ -352,11 +415,18 @@ describe('SalesDocumentRulesController', () => {
       const malformed = {
         ...overlapDto,
         conditions: [
-          { field: 'orderTotalGross' as const, op: 'eq' as const, amount: '450.00', currency: 'PLN' },
+          {
+            field: 'orderTotalGross' as const,
+            op: 'eq' as const,
+            amount: '450.00',
+            currency: 'PLN',
+          },
         ],
       };
 
-      await expect(controller.checkRuleOverlap(malformed)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(controller.checkRuleOverlap(malformed)).rejects.toBeInstanceOf(
+        BadRequestException
+      );
       expect(service.detectRuleOverlap).not.toHaveBeenCalled();
     });
 
@@ -366,7 +436,7 @@ describe('SalesDocumentRulesController', () => {
       await controller.checkRuleOverlap({ ...overlapDto, effectiveTo: undefined });
 
       expect(service.detectRuleOverlap).toHaveBeenCalledWith(
-        expect.objectContaining({ effectiveTo: null }),
+        expect.objectContaining({ effectiveTo: null })
       );
     });
   });
@@ -426,7 +496,10 @@ describe('SalesDocumentRulesController', () => {
 
       await controller.upsertCountryDefault(dto);
 
-      expect(capabilityGuard.assertConnectionSupportsKind).toHaveBeenCalledWith('conn-1', 'invoice');
+      expect(capabilityGuard.assertConnectionSupportsKind).toHaveBeenCalledWith(
+        'conn-1',
+        'invoice'
+      );
       expect(service.upsertCountryDefault).toHaveBeenCalledWith(dto);
     });
   });
@@ -440,10 +513,12 @@ describe('SalesDocumentRulesController', () => {
 
     it('should map a not-found error to 404', async () => {
       service.deleteCountryDefault.mockRejectedValue(
-        new SalesDocumentCountryDefaultNotFoundException('def-1'),
+        new SalesDocumentCountryDefaultNotFoundException('def-1')
       );
 
-      await expect(controller.deleteCountryDefault('def-1')).rejects.toBeInstanceOf(NotFoundException);
+      await expect(controller.deleteCountryDefault('def-1')).rejects.toBeInstanceOf(
+        NotFoundException
+      );
     });
   });
 
@@ -465,7 +540,11 @@ describe('SalesDocumentRulesController', () => {
       const result = await controller.listThresholds();
 
       expect(service.listThresholds).toHaveBeenCalledWith();
-      expect(result[0]).toMatchObject({ ref: 'pl-vat-invoice-threshold', amount: 450, currency: 'PLN' });
+      expect(result[0]).toMatchObject({
+        ref: 'pl-vat-invoice-threshold',
+        amount: 450,
+        currency: 'PLN',
+      });
     });
   });
 
@@ -489,7 +568,9 @@ describe('SalesDocumentRulesController', () => {
 
   describe('acknowledgeNoDocument', () => {
     it('should validate the country param before calling the service', async () => {
-      await expect(controller.acknowledgeNoDocument('')).rejects.toBeInstanceOf(BadRequestException);
+      await expect(controller.acknowledgeNoDocument('')).rejects.toBeInstanceOf(
+        BadRequestException
+      );
       expect(service.acknowledgeNoDocument).not.toHaveBeenCalled();
     });
 
@@ -507,10 +588,12 @@ describe('SalesDocumentRulesController', () => {
 
     it('should map an already-configured error to 409', async () => {
       service.acknowledgeNoDocument.mockRejectedValue(
-        new SalesDocumentCountryAlreadyConfiguredException('PL'),
+        new SalesDocumentCountryAlreadyConfiguredException('PL')
       );
 
-      await expect(controller.acknowledgeNoDocument('PL')).rejects.toBeInstanceOf(ConflictException);
+      await expect(controller.acknowledgeNoDocument('PL')).rejects.toBeInstanceOf(
+        ConflictException
+      );
     });
   });
 

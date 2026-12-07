@@ -16,7 +16,11 @@
  */
 import type { PaymentMethod } from '../../orders';
 import type { ConcreteDocumentKind } from './sales-documents.types';
-import type { CreateSalesDocumentRuleInput, SalesDocumentRule } from './sales-document-rules.types';
+import type {
+  CreateSalesDocumentRuleInput,
+  SalesDocumentConditionField,
+  SalesDocumentRule,
+} from './sales-document-rules.types';
 
 /* ── Conditions (S2) ─────────────────────────────────────────────── */
 
@@ -106,31 +110,40 @@ export interface SalesDocumentRulePreview {
 
 export type SalesDocumentTraceTri = 'yes' | 'no' | 'unknown';
 
-export const SALES_DOCUMENT_TRACE_TIER_VALUES = [
-  'country-rule',
-  'country-default',
-  'rest-of-world-rule',
-  'rest-of-world-default',
-  'unresolved',
-] as const;
+/**
+ * The ladder step that produced the decision (core `SalesDocumentTraceTierValues`): `rule` - a rule
+ * of the order's own country matched; `default` - the country default decided; `world` - the country
+ * has no settings, Rest of world decided (by rule or default, `decision.ruleId` tells which);
+ * `held-two` - two or more rules matched; `held-none` - held for any other reason.
+ */
+export const SALES_DOCUMENT_TRACE_TIER_VALUES = ['rule', 'default', 'world', 'held-two', 'held-none'] as const;
 export type SalesDocumentTraceTier = (typeof SALES_DOCUMENT_TRACE_TIER_VALUES)[number];
+
+/** Why an amount condition read the way it did, when it is not the plain comparison. */
+export type SalesDocumentTraceConditionNote = 'currency-mismatch' | 'net-priced';
 
 export interface SalesDocumentTraceCondition {
   /** Index into the rule's `conditions`. */
   index: number;
+  field: SalesDocumentConditionField;
   result: SalesDocumentTraceTri;
+  note?: SalesDocumentTraceConditionNote;
 }
 
 export interface SalesDocumentTraceRule {
   ruleId: string;
-  status: SalesDocumentRuleStatus;
+  scope: 'country' | 'rest-of-world';
   /** False when the order was placed outside the rule's dates. */
   inForce: boolean;
+  /** In force and every condition read `yes`. */
+  matched: boolean;
   conditions: SalesDocumentTraceCondition[];
+  /** Not sent yet; reserved for the draft/active lifecycle (S3). */
+  status?: SalesDocumentRuleStatus;
 }
 
 export type SalesDocumentDecision =
-  | { kind: 'route'; documentKind: ConcreteDocumentKind; connectionId: string }
+  | { kind: 'route'; documentKind: ConcreteDocumentKind; connectionId: string; ruleId?: string }
   | { kind: 'aggregate'; documentKind: ConcreteDocumentKind; connectionId: string }
   | { kind: 'unresolved'; reason: string };
 
@@ -188,6 +201,7 @@ export interface SalesDocumentIssuedRef {
 export interface SalesDocumentOrderCheckItem {
   orderId: string;
   orderNumber: string | null;
+  buyer: string | null;
   facts: SalesDocumentOrderFacts;
   trace: SalesDocumentRoutingTrace;
   /** Null while no document exists yet. */
@@ -201,15 +215,23 @@ export interface SalesDocumentOrderCheckOutcome {
 }
 
 export interface SalesDocumentOrderCheckSummary {
+  /** Over the filters with the tab ignored. */
   waiting: number;
   issued: number;
+  /** What WAITING orders get, biggest first; one bucket per reason for held orders. */
   outcomes: SalesDocumentOrderCheckOutcome[];
+  /** `outcomes` covers only the newest waiting orders up to the server cap. */
+  outcomesCapped: boolean;
 }
 
 export interface SalesDocumentOrderCheckPage {
   items: SalesDocumentOrderCheckItem[];
   summary: SalesDocumentOrderCheckSummary;
   nextCursor: string | null;
+  /** The check covers orders placed in this many last days. */
+  windowDays: number;
+  /** ISO-8601 lower bound of that window. */
+  since: string;
 }
 
 /* ── Connection issue mode ───────────────────────────────────────── */

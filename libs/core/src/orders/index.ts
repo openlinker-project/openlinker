@@ -538,6 +538,23 @@ export type {
   SalesDocumentListPage,
   SalesDocumentListPagination,
 } from './domain/types/sales-document-list.types';
+export {
+  SALES_DOCUMENT_ORDER_CHECK_OUTCOME_CAP,
+  SalesDocumentFactFilterValues,
+  SalesDocumentOrderCheckTabValues,
+} from './domain/types/sales-document-order-check.types';
+export type {
+  SalesDocumentFactFilter,
+  SalesDocumentOrderCheckCursor,
+  SalesDocumentOrderCheckFilters,
+  SalesDocumentOrderCheckIssuedRef,
+  SalesDocumentOrderCheckItem,
+  SalesDocumentOrderCheckOutcome,
+  SalesDocumentOrderCheckPage,
+  SalesDocumentOrderCheckPagination,
+  SalesDocumentOrderCheckSummary,
+  SalesDocumentOrderCheckTab,
+} from './domain/types/sales-document-order-check.types';
 export type { IOrderFxStampService } from './application/interfaces/order-fx-stamp.service.interface';
 export type { IOrderFxRestatementService } from './application/interfaces/order-fx-restatement.service.interface';
 export type {

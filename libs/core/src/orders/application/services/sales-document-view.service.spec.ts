@@ -127,12 +127,17 @@ function connection(overrides: Partial<Connection> = {}): Connection {
 const withoutMatchedRule = (view: SalesDocumentView): Record<string, unknown> => {
   const rest: Record<string, unknown> = { ...view };
   delete rest.matchedRule;
+  delete rest.trace;
   return rest;
 };
 
 describe('SalesDocumentViewService', () => {
   let service: SalesDocumentViewService;
-  let orderRecords: { findByIds: jest.Mock };
+  let orderRecords: {
+    findByIds: jest.Mock;
+    findSalesDocumentOrderCheckPage: jest.Mock;
+    countSalesDocumentOrderCheck: jest.Mock;
+  };
   let invoices: { listInvoicesForOrders: jest.Mock; listInvoicesKeyset: jest.Mock };
   let fiscalRegistrations: {
     getByOrderIds: jest.Mock;
@@ -140,11 +145,15 @@ describe('SalesDocumentViewService', () => {
     getById: jest.Mock;
   };
   let connections: { list: jest.Mock };
-  let rules: { resolveRoutingBatch: jest.Mock; getRulesByIds: jest.Mock };
+  let rules: { resolveRoutingBatch: jest.Mock; traceRoutingBatch: jest.Mock; getRulesByIds: jest.Mock };
   let refunds: { getRefundSummariesForOrders: jest.Mock };
 
   beforeEach(async () => {
-    orderRecords = { findByIds: jest.fn().mockResolvedValue([]) };
+    orderRecords = {
+      findByIds: jest.fn().mockResolvedValue([]),
+      findSalesDocumentOrderCheckPage: jest.fn().mockResolvedValue([]),
+      countSalesDocumentOrderCheck: jest.fn().mockResolvedValue({ waiting: 0, issued: 0 }),
+    };
     invoices = {
       listInvoicesForOrders: jest.fn().mockResolvedValue([]),
       listInvoicesKeyset: jest.fn().mockResolvedValue({ items: [], nextCursor: null }),
@@ -157,6 +166,7 @@ describe('SalesDocumentViewService', () => {
     connections = { list: jest.fn().mockResolvedValue([]) };
     rules = {
       resolveRoutingBatch: jest.fn().mockResolvedValue([]),
+      traceRoutingBatch: jest.fn().mockResolvedValue([]),
       getRulesByIds: jest.fn().mockResolvedValue([]),
     };
     refunds = { getRefundSummariesForOrders: jest.fn().mockResolvedValue(new Map()) };
@@ -713,6 +723,149 @@ describe('SalesDocumentViewService', () => {
       orderRecords.findByIds.mockResolvedValue([]);
 
       await expect(service.getForOrder('ol_order_missing')).resolves.toBeNull();
+    });
+
+    it('should carry the current rules trace for an order that already has a document (#4489)', async () => {
+      const trace = {
+        decision: { kind: 'route', documentKind: 'invoice', connectionId: 'conn-invoicing', ruleId: 'rule-1' },
+        tier: 'rule',
+        restOfWorldSkipped: true,
+        rules: [],
+      };
+      orderRecords.findByIds.mockResolvedValue([orderRecord()]);
+      invoices.listInvoicesForOrders.mockResolvedValue([invoiceRecord()]);
+      rules.traceRoutingBatch.mockResolvedValue([trace]);
+
+      const view = await service.getForOrder('ol_order_1');
+
+      expect(view?.trace).toEqual(trace);
+      expect(rules.traceRoutingBatch).toHaveBeenCalledWith(
+        [expect.objectContaining({ country: 'PL', totalGross: 123, currency: 'PLN' })],
+        undefined,
+      );
+    });
+
+    it('should report a null trace for an order routing cannot read, and none on the batch read (#4489)', async () => {
+      orderRecords.findByIds.mockResolvedValue([orderRecord({ orderSnapshot: {} })]);
+
+      const [single, batched] = await Promise.all([
+        service.getForOrder('ol_order_1'),
+        service.getForOrders(['ol_order_1']),
+      ]);
+
+      expect(single?.trace).toBeNull();
+      expect(batched.get('ol_order_1')).not.toHaveProperty('trace');
+    });
+  });
+
+  describe('checkOrders (#4489)', () => {
+    const routeTrace = (connectionId: string, ruleId?: string): Record<string, unknown> => ({
+      decision: { kind: 'route', documentKind: 'invoice', connectionId, ...(ruleId ? { ruleId } : {}) },
+      tier: ruleId ? 'rule' : 'default',
+      restOfWorldSkipped: true,
+      rules: [],
+    });
+    const heldTrace = {
+      decision: { kind: 'unresolved', reason: 'no-matching-rule' },
+      tier: 'held-none',
+      restOfWorldSkipped: true,
+      rules: [],
+    };
+
+    it('should page waiting orders newest first and hand the next cursor from the last row', async () => {
+      const first = orderRecord({ internalOrderId: 'ol_order_2', placedAt: new Date('2026-07-30T00:00:00.000Z') });
+      const second = orderRecord({ internalOrderId: 'ol_order_1', placedAt: new Date('2026-07-29T00:00:00.000Z') });
+      const extra = orderRecord({ internalOrderId: 'ol_order_0' });
+      orderRecords.findSalesDocumentOrderCheckPage
+        .mockResolvedValueOnce([first, second, extra])
+        .mockResolvedValueOnce([first, second, extra]);
+      orderRecords.countSalesDocumentOrderCheck.mockResolvedValue({ waiting: 3, issued: 4 });
+      rules.traceRoutingBatch.mockImplementation((facts: unknown[]) => Promise.resolve(facts.map(() => routeTrace('conn-a'))));
+
+      const page = await service.checkOrders({ country: 'PL' }, { limit: 2 }, NOW);
+
+      expect(orderRecords.findSalesDocumentOrderCheckPage).toHaveBeenNthCalledWith(1, {
+        filters: { country: 'PL' },
+        since: new Date('2026-07-02T10:00:00.000Z'),
+        limit: 3,
+        cursor: undefined,
+      });
+      expect(page.items.map((item) => item.orderId)).toEqual(['ol_order_2', 'ol_order_1']);
+      expect(page.nextCursor).toEqual({ at: new Date('2026-07-29T00:00:00.000Z'), id: 'ol_order_1' });
+      expect(page.items[0].issued).toBeNull();
+      expect(page.windowDays).toBe(30);
+      // A waiting order has no record by definition, so neither record store is read.
+      expect(invoices.listInvoicesForOrders).not.toHaveBeenCalled();
+      expect(fiscalRegistrations.getByOrderIds).not.toHaveBeenCalled();
+      // One batched evaluation for the page and the waiting set together.
+      expect(rules.traceRoutingBatch).toHaveBeenCalledTimes(1);
+    });
+
+    it('should return no next cursor on the last page', async () => {
+      orderRecords.findSalesDocumentOrderCheckPage.mockResolvedValue([orderRecord()]);
+      rules.traceRoutingBatch.mockImplementation((facts: unknown[]) => Promise.resolve(facts.map(() => heldTrace)));
+
+      const page = await service.checkOrders({}, { limit: 20 }, NOW);
+
+      expect(page.nextCursor).toBeNull();
+    });
+
+    it('should name the issued document and summarise only waiting orders by outcome', async () => {
+      const issuedOrder = orderRecord({ internalOrderId: 'ol_order_1' });
+      const waitingA = orderRecord({ internalOrderId: 'ol_order_2' });
+      const waitingB = orderRecord({ internalOrderId: 'ol_order_3' });
+      const waitingHeld = orderRecord({ internalOrderId: 'ol_order_4' });
+      orderRecords.findSalesDocumentOrderCheckPage
+        .mockResolvedValueOnce([issuedOrder])
+        .mockResolvedValueOnce([waitingA, waitingB, waitingHeld]);
+      orderRecords.countSalesDocumentOrderCheck.mockResolvedValue({ waiting: 3, issued: 1 });
+      invoices.listInvoicesForOrders.mockResolvedValue([invoiceRecord()]);
+      const byOrder: Record<string, unknown> = {
+        ol_order_1: routeTrace('conn-invoicing', 'rule-1'),
+        ol_order_2: routeTrace('conn-a', 'rule-1'),
+        ol_order_3: routeTrace('conn-a', 'rule-2'),
+        ol_order_4: heldTrace,
+      };
+      // The page is evaluated first, then the waiting set, in one batch.
+      const evaluationOrder = ['ol_order_1', 'ol_order_2', 'ol_order_3', 'ol_order_4'];
+      rules.traceRoutingBatch.mockImplementation((facts: unknown[]) =>
+        Promise.resolve(facts.map((_, index) => byOrder[evaluationOrder[index]])),
+      );
+
+      const page = await service.checkOrders({ tab: 'issued' }, { limit: 20 }, NOW);
+
+      expect(page.items).toHaveLength(1);
+      expect(page.items[0].issued).toEqual({
+        number: 'FA/2026/08/0144',
+        kind: 'invoice',
+        connectionId: 'conn-invoicing',
+      });
+      expect(page.items[0].trace).toEqual(byOrder.ol_order_1);
+      expect(page.summary).toEqual({
+        waiting: 3,
+        issued: 1,
+        outcomes: [
+          { decision: { kind: 'route', documentKind: 'invoice', connectionId: 'conn-a' }, count: 2 },
+          { decision: heldTrace.decision, count: 1 },
+        ],
+        outcomesCapped: false,
+      });
+      // The summary always reads the waiting set, whatever tab the page shows.
+      expect(orderRecords.findSalesDocumentOrderCheckPage).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ filters: { tab: 'waiting' }, limit: 2001 }),
+      );
+    });
+
+    it('should flag the outcomes as capped when the waiting set overflows the cap', async () => {
+      const many = Array.from({ length: 2001 }, (_, index) => orderRecord({ internalOrderId: `ol_order_${index}` }));
+      orderRecords.findSalesDocumentOrderCheckPage.mockResolvedValueOnce([]).mockResolvedValueOnce(many);
+      rules.traceRoutingBatch.mockImplementation((facts: unknown[]) => Promise.resolve(facts.map(() => heldTrace)));
+
+      const page = await service.checkOrders({}, { limit: 20 }, NOW);
+
+      expect(page.summary.outcomesCapped).toBe(true);
+      expect(page.summary.outcomes).toEqual([{ decision: heldTrace.decision, count: 2000 }]);
     });
   });
 
