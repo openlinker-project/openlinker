@@ -970,10 +970,27 @@ export class ConnectionService implements IConnectionService {
    *
    * Never defaults a value in; absent keys stay absent.
    */
-  private validateSalesDocumentBatchConfig(config: Record<string, unknown>): void {
+  private validateSalesDocumentBatchConfig(
+    config: Record<string, unknown>,
+    existingConfig: Record<string, unknown> | undefined
+  ): void {
     const problem = describeInvalidTriggerModels(config) ?? describeInvalidBatchSchedules(config);
     if (problem !== null) {
       throw new BadRequestException(problem);
+    }
+    // #4507: a fiscal receipt must exist at the sale, so it is never batched.
+    // Refused on the TRANSITION only (the #2407 rule): `config` is replaced
+    // wholesale, so a connection saved before this release would otherwise
+    // refuse every unrelated save until somebody found the old value.
+    if (
+      receiptTriggerModel(config) === 'batched' &&
+      receiptTriggerModel(existingConfig) !== 'batched'
+    ) {
+      throw connectionConfigInvalid(
+        RECEIPT_TRIGGER_MODEL_FIELD,
+        'not-batched-for-receipt',
+        `${RECEIPT_TRIGGER_MODEL_FIELD} cannot be batched: a fiscal receipt must be issued at the sale`
+      );
     }
   }
 
@@ -1629,7 +1646,7 @@ export class ConnectionService implements IConnectionService {
         await this.validateDeliveryOnDocumentsConfig(rest.config);
         this.validateGiftOnDocumentsConfig(rest.config);
         this.validateBuyerEmailsConfig(rest.config, enabledCapabilities, undefined);
-        this.validateSalesDocumentBatchConfig(rest.config);
+        this.validateSalesDocumentBatchConfig(rest.config, undefined);
         await this.validateStockLocationOverride(rest.config, undefined);
         await this.validateConfigShape(metadata.adapterKey, rest.config);
         // #2407 — above the credential-persistence block below, which requires
@@ -1979,7 +1996,7 @@ export class ConnectionService implements IConnectionService {
           patch.enabledCapabilities ?? existing.enabledCapabilities,
           existing.config
         );
-        this.validateSalesDocumentBatchConfig(patch.config);
+        this.validateSalesDocumentBatchConfig(patch.config, existing.config);
         await this.validateStockLocationOverride(patch.config, existing.config);
         await this.validateConfigShape(metadata.adapterKey, patch.config, existing.config);
         // #2407 — inside this branch, which is correct ONLY because a patch
@@ -2261,4 +2278,15 @@ export class ConnectionService implements IConnectionService {
       throw error;
     }
   }
+}
+
+const RECEIPT_TRIGGER_MODEL_FIELD = 'config.salesDocument.triggerModels.fiscal-receipt';
+
+/** The kind-scoped fiscal-receipt trigger model as stored, or `undefined`. */
+function receiptTriggerModel(config: Record<string, unknown> | undefined): unknown {
+  const salesDocument = config?.salesDocument;
+  if (typeof salesDocument !== 'object' || salesDocument === null) return undefined;
+  const byKind = (salesDocument as Record<string, unknown>).triggerModels;
+  if (typeof byKind !== 'object' || byKind === null) return undefined;
+  return (byKind as Record<string, unknown>)['fiscal-receipt'];
 }
