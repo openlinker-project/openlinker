@@ -17,6 +17,7 @@ import type {
 } from '../api/sales-document-channel.types';
 import { CONNECTIONS, KASA, RULE_ALLEGRO, RULE_ERLI, sessionAs } from './per-channel-test-fixtures';
 import { FACTS, ROUTED } from './routing-trace-test-fixtures';
+import type { DryRunSalesDocumentRuleInput, SalesDocumentDryRunResult } from '../api/sales-document-rules.types';
 import { encodePickedExample } from '../lib/rule-sample';
 import { SalesDocumentOrderCheck } from './sales-document-order-check';
 
@@ -61,7 +62,7 @@ function LocationProbe(): React.ReactElement {
 
 interface Setup {
   orderCheck?: (params: SalesDocumentOrderCheckParams) => Promise<SalesDocumentOrderCheckPage>;
-  dryRunRule?: ReturnType<typeof vi.fn>;
+  dryRunRule?: (input: DryRunSalesDocumentRuleInput) => Promise<SalesDocumentDryRunResult>;
   route?: string;
   role?: 'admin' | 'operator' | 'viewer';
   connections?: Connection[];
@@ -72,7 +73,7 @@ function setup({
   route = '/settings/sales-documents/check',
   role = 'admin',
   connections = CONNECTIONS,
-  dryRunRule = vi.fn(),
+  dryRunRule = vi.fn<(input: DryRunSalesDocumentRuleInput) => Promise<SalesDocumentDryRunResult>>(),
 }: Setup = {}): { orderCheckSpy: ReturnType<typeof vi.fn> } {
   const orderCheckSpy = vi.fn(orderCheck);
   const apiClient = createMockApiClient({
