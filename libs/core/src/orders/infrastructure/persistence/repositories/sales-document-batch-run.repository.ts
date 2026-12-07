@@ -43,6 +43,12 @@ import {
   SalesDocumentBatchRunOrmEntity,
 } from '../entities/sales-document-batch-run.orm-entity';
 import { OrderRecordOrmEntity } from '../entities/order-record.orm-entity';
+import {
+  SALES_DOCUMENT_PLACED_AT_KEY_SQL,
+  SALES_DOCUMENT_PLACED_AT_SQL,
+  SALES_DOCUMENT_ROUTING_COUNTRY_SQL,
+  WAITING_FOR_SALES_DOCUMENT_SQL,
+} from './sales-document-order-scope.sql';
 
 const RUN_ID_PREFIX = 'ol_sd_batch_';
 const RUNNING_INDEX = 'UQ_sales_document_batch_runs_running';
@@ -260,43 +266,35 @@ export class SalesDocumentBatchRunRepository implements SalesDocumentBatchRunRep
   async listAwaitingSalesDocument(filter: {
     placedFrom: Date;
     countries?: readonly string[];
-    after?: { placedAt: Date; orderId: string };
+    after?: { placedAtKey: string; orderId: string };
     limit: number;
-  }): Promise<Array<{ orderId: string; placedAt: Date }>> {
-    const placedAt = 'COALESCE(rec."placedAt", rec."createdAt")';
+  }): Promise<Array<{ orderId: string; placedAtKey: string }>> {
+    const placedAt = SALES_DOCUMENT_PLACED_AT_SQL;
     const query = this.orders
       .createQueryBuilder('rec')
       .select('rec.internalOrderId', 'orderId')
-      .addSelect(placedAt, 'placedAt')
+      .addSelect(SALES_DOCUMENT_PLACED_AT_KEY_SQL, 'placedAtKey')
       .where('rec.recordStatus = :ready', { ready: 'ready' })
-      .andWhere('rec.cancelledAt IS NULL')
       .andWhere(`${placedAt} >= :placedFrom`, { placedFrom: filter.placedFrom })
-      // A failed attempt left no document; anything else is one, or one in flight.
-      .andWhere(
-        `NOT EXISTS (SELECT 1 FROM "invoice_records" ir
-           WHERE ir."orderId" = rec."internalOrderId" AND ir."status" <> 'failed')`,
-      )
-      .andWhere(
-        `NOT EXISTS (SELECT 1 FROM "fiscal_registration_records" fr
-           WHERE fr."orderId" = rec."internalOrderId" AND fr."status" <> 'failed')`,
-      );
+      // The order check's own definition: no document that blocks issuance, not cancelled.
+      .andWhere(WAITING_FOR_SALES_DOCUMENT_SQL);
     if (filter.countries !== undefined) {
-      query.andWhere('UPPER(rec.shippingCountry) IN (:...countries)', {
+      query.andWhere(`${SALES_DOCUMENT_ROUTING_COUNTRY_SQL} IN (:...countries)`, {
         countries: filter.countries.length > 0 ? [...filter.countries] : [''],
       });
     }
     if (filter.after !== undefined) {
-      query.andWhere(`(${placedAt}, rec."internalOrderId") > (:afterAt, :afterId)`, {
-        afterAt: filter.after.placedAt,
-        afterId: filter.after.orderId,
-      });
+      // Full precision: a `Date` cursor would re-read same-millisecond rows forever.
+      query.andWhere(
+        `(${placedAt}, rec."internalOrderId") > (CAST(:afterAt AS timestamptz), :afterId)`,
+        { afterAt: filter.after.placedAtKey, afterId: filter.after.orderId },
+      );
     }
-    const rows: Array<{ orderId: string; placedAt: Date | string }> = await query
+    return query
       .orderBy(placedAt, 'ASC')
       .addOrderBy('rec.internalOrderId', 'ASC')
       .limit(filter.limit)
-      .getRawMany();
-    return rows.map((row) => ({ orderId: row.orderId, placedAt: new Date(row.placedAt) }));
+      .getRawMany<{ orderId: string; placedAtKey: string }>();
   }
 
   async listByUnresolvedReason(
@@ -306,7 +304,9 @@ export class SalesDocumentBatchRunRepository implements SalesDocumentBatchRunRep
     const query = this.orders
       .createQueryBuilder('rec')
       .select(['rec.internalOrderId'])
-      .where('rec.salesDocumentUnresolvedReason = :reason', { reason });
+      .where('rec.salesDocumentUnresolvedReason = :reason', { reason })
+      // Only a ready record can be re-decided (`orderFromReadySnapshot`).
+      .andWhere('rec.recordStatus = :ready', { ready: 'ready' });
     if (page.afterOrderId !== undefined) {
       query.andWhere('rec.internalOrderId > :after', { after: page.afterOrderId });
     }

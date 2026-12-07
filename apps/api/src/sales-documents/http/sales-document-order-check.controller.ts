@@ -34,8 +34,11 @@ function malformedCursor(): HttpException {
 }
 
 export function encodeOrderCheckCursor(cursor: SalesDocumentOrderCheckCursor): string {
-  return Buffer.from(JSON.stringify({ at: cursor.at.toISOString(), id: cursor.id }), 'utf8').toString('base64url');
+  return Buffer.from(JSON.stringify({ at: cursor.at, id: cursor.id }), 'utf8').toString('base64url');
 }
+
+/** The exact UTC instant the repository writes, microseconds included (`...T12:00:00.123456Z`). */
+const CURSOR_AT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
 
 /** An unreadable cursor is the caller's error, never a silent restart from page one. */
 export function decodeOrderCheckCursor(raw: string | undefined): SalesDocumentOrderCheckCursor | undefined {
@@ -47,8 +50,14 @@ export function decodeOrderCheckCursor(raw: string | undefined): SalesDocumentOr
     throw malformedCursor();
   }
   const record = (typeof parsed === 'object' && parsed !== null ? parsed : {}) as Record<string, unknown>;
-  const at = typeof record['at'] === 'string' ? new Date(record['at']) : null;
-  if (at === null || Number.isNaN(at.getTime()) || typeof record['id'] !== 'string' || record['id'] === '') {
+  const at = record['at'];
+  if (
+    typeof at !== 'string' ||
+    !CURSOR_AT_PATTERN.test(at) ||
+    Number.isNaN(Date.parse(at)) ||
+    typeof record['id'] !== 'string' ||
+    record['id'] === ''
+  ) {
     throw malformedCursor();
   }
   return { at, id: record['id'] };

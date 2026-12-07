@@ -4,7 +4,10 @@
  * @module apps/api/src/sales-documents/http
  */
 import { BadRequestException } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import type { ISalesDocumentViewService, SalesDocumentOrderCheckPage } from '@openlinker/core/orders';
+import { SalesDocumentOrderCheckQueryDto } from './dto/sales-document-order-check-query.dto';
 import {
   SalesDocumentOrderCheckController,
   decodeOrderCheckCursor,
@@ -67,7 +70,7 @@ describe('SalesDocumentOrderCheckController', () => {
   });
 
   it('should round-trip the keyset cursor', async () => {
-    const at = new Date('2026-12-01T08:00:00.000Z');
+    const at = '2026-12-01T08:00:00.123456Z';
     view.checkOrders.mockResolvedValue(page({ nextCursor: { at, id: 'ol_order_7' } }));
 
     const first = await controller.checkOrders({});
@@ -157,9 +160,25 @@ describe('SalesDocumentOrderCheckController', () => {
     expect(result.nextCursor).toBeNull();
   });
 
-  it('should encode a cursor the decoder reads back', () => {
-    const cursor = { at: new Date('2026-12-02T00:00:00.000Z'), id: 'ol_order_3' };
+  it('should encode a cursor the decoder reads back, microseconds intact', () => {
+    const cursor = { at: '2026-12-02T00:00:00.000789Z', id: 'ol_order_3' };
 
     expect(decodeOrderCheckCursor(encodeOrderCheckCursor(cursor))).toEqual(cursor);
+  });
+
+  it('should refuse a cursor whose instant is not the exact UTC form', () => {
+    const raw = Buffer.from(JSON.stringify({ at: 'yesterday', id: 'ol_order_3' }), 'utf8').toString('base64url');
+
+    expect(() => decodeOrderCheckCursor(raw)).toThrow(BadRequestException);
+  });
+
+  it('should refuse a connectionId that is not a UUID (400, never a database 500)', async () => {
+    const bad = await validate(plainToInstance(SalesDocumentOrderCheckQueryDto, { connectionId: 'abc' }));
+    const good = await validate(
+      plainToInstance(SalesDocumentOrderCheckQueryDto, { connectionId: '7c9e6679-7425-40de-944b-e07fc1f90ae7' }),
+    );
+
+    expect(bad.map((error) => error.property)).toEqual(['connectionId']);
+    expect(good).toEqual([]);
   });
 });

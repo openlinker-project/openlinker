@@ -206,15 +206,10 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
 
     const conditionsHash = computeSalesDocumentConditionsHash(input.conditions);
     const status: SalesDocumentRuleStatus = input.status ?? 'active';
-    // A draft never collides (#4488), so only an active rule meets the guard.
+    // A draft never collides (#4488), so only an active rule meets the gate -
+    // the same one enable and PATCH run, so no path to `active` skips it.
     if (status === 'active') {
-      await this.assertNoConflict(
-        input.country,
-        conditionsHash,
-        input.effectiveFrom,
-        input.effectiveTo,
-        input.connectionId
-      );
+      await this.assertCanBeActive(undefined, input.country, { ...input, conditionsHash });
     }
 
     const rule = await this.ruleRepository.create({ ...input, conditionsHash, status });
@@ -294,7 +289,7 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
    * already runs. A draft skips both - that is what a draft is for.
    */
   private async assertCanBeActive(
-    id: string,
+    id: string | undefined,
     country: string,
     rule: Pick<
       SalesDocumentRule,
@@ -304,7 +299,7 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
     const peers = await this.ruleRepository.findByCountry(country);
     const overlapsWith = this.overlappingActiveRuleIds(id, rule, peers);
     if (overlapsWith.length > 0) {
-      throw new SalesDocumentRuleOverlapException(id, overlapsWith);
+      throw new SalesDocumentRuleOverlapException(id ?? null, overlapsWith);
     }
     await this.assertNoConflict(
       country,
@@ -317,7 +312,7 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
   }
 
   private overlappingActiveRuleIds(
-    id: string,
+    id: string | undefined,
     rule: Pick<SalesDocumentRule, 'conditions' | 'effectiveFrom' | 'effectiveTo'>,
     peers: readonly SalesDocumentRule[]
   ): string[] {
@@ -344,12 +339,13 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
     return saved;
   }
 
-  async deleteRule(id: string): Promise<void> {
+  async deleteRule(id: string): Promise<SalesDocumentRule> {
     const existing = await this.ruleRepository.findById(id);
     if (existing === null) {
       throw new SalesDocumentRuleNotFoundException(id);
     }
     await this.ruleRepository.delete(id);
+    return existing;
   }
 
   async getRulesByIds(ids: readonly string[]): Promise<SalesDocumentRule[]> {
@@ -370,12 +366,13 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
     return countryDefault;
   }
 
-  async deleteCountryDefault(id: string): Promise<void> {
+  async deleteCountryDefault(id: string): Promise<SalesDocumentCountryDefault> {
     const existing = await this.countryDefaultRepository.findById(id);
     if (existing === null) {
       throw new SalesDocumentCountryDefaultNotFoundException(id);
     }
     await this.countryDefaultRepository.delete(id);
+    return existing;
   }
 
   async listThresholds(): Promise<SalesDocumentThreshold[]> {
@@ -428,13 +425,14 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
     now: Date = new Date(),
     candidate?: SalesDocumentRulePreviewCandidate
   ): Promise<SalesDocumentDecision[]> {
-    return (await this.traceRoutingBatch(rawOrders, now)).map((trace) => trace.decision);
+    return (await this.traceRoutingBatch(rawOrders, now, candidate)).map((trace) => trace.decision);
   }
 
   /** {@link resolveRoutingBatch} with the trace kept (#4437): same reads, same evaluation. */
   async traceRoutingBatch(
     rawOrders: readonly SalesDocumentOrderFacts[],
-    now: Date = new Date()
+    now: Date = new Date(),
+    candidate?: SalesDocumentRulePreviewCandidate
   ): Promise<SalesDocumentRoutingTrace[]> {
     if (rawOrders.length === 0) {
       return [];

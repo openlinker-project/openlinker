@@ -8,8 +8,10 @@
  * Scope: orders placed in the market-discovery window
  * (`SALES_DOCUMENT_MARKET_DISCOVERY_WINDOW_DAYS`) that carry enough to be
  * evaluated (a delivery country, a total and a currency) and are not hidden.
- * "Waiting" = no invoice or fiscal-registration record yet AND not cancelled
- * (a cancelled order will never get one); "issued" = at least one record.
+ * "Waiting" = no invoice or fiscal-registration record that blocks issuance
+ * (any record other than a `failed`/`rejected` one, which left no document)
+ * AND not cancelled (a cancelled order will never get one); "issued" = at
+ * least one such record. The re-evaluation job uses the same definition.
  *
  * @module libs/core/src/orders/domain/types
  */
@@ -20,6 +22,7 @@ import type {
   SalesDocumentRoutingTrace,
 } from '@openlinker/core/sales-documents';
 import type { PaymentMethod } from './payment-method.types';
+import type { OrderRecord } from '../entities/order-record.entity';
 
 export const SalesDocumentOrderCheckTabValues = ['waiting', 'issued', 'all'] as const;
 export type SalesDocumentOrderCheckTab = (typeof SalesDocumentOrderCheckTabValues)[number];
@@ -50,10 +53,21 @@ export interface SalesDocumentOrderCheckFilters {
   payment?: PaymentMethod;
 }
 
-/** Keyset position: newest first by `COALESCE(placedAt, createdAt)`, then `internalOrderId`. */
+/**
+ * Keyset position: newest first by `COALESCE(placedAt, createdAt)`, then
+ * `internalOrderId`. `at` is the exact UTC instant as a string with
+ * microseconds - a `Date` keeps milliseconds only and would skip rows that
+ * share the boundary's millisecond.
+ */
 export interface SalesDocumentOrderCheckCursor {
-  at: Date;
+  at: string;
   id: string;
+}
+
+/** One order-check page row: the record and its exact keyset instant. */
+export interface SalesDocumentOrderCheckRow {
+  record: OrderRecord;
+  cursorAt: string;
 }
 
 export interface SalesDocumentOrderCheckPagination {

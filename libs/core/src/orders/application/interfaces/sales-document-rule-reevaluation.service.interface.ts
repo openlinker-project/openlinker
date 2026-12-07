@@ -2,19 +2,23 @@
  * Sales-document rule re-evaluation (#4488)
  *
  * A rule decides an order on its transition. An order already waiting for a
- * document is not re-decided by a rule saved after it arrived - so enabling or
- * editing a rule re-runs the gate for the waiting orders it now covers, and the
- * composer previews how many that is before the operator saves.
+ * document is not re-decided by a configuration saved after it arrived, and a
+ * paid order has no transition left - so every write that can change a
+ * decision re-runs the gate for the waiting orders it affects, and the
+ * composer previews how many orders a rule would route before the operator
+ * saves.
  *
- * Both answer the same selection: orders without a sales document placed in
- * the last {@link SALES_DOCUMENT_REEVALUATION_WINDOW_DAYS} days (and not before
- * the rule's `effectiveFrom`), in the rule's country, whose batched routing
- * decision names the rule. So the count the preview shows is the count the job
- * re-evaluates.
+ * "Waiting" is the order check's definition (no invoice or fiscal record that
+ * blocks issuance, not cancelled), over orders placed in the last
+ * {@link SALES_DOCUMENT_REEVALUATION_WINDOW_DAYS} days, in the delivery country
+ * the engine routes on. The preview counts the waiting orders whose batched
+ * decision names the draft; the job's `matched` counts the same set for the
+ * saved rule, so the two agree.
  *
  * @module libs/core/src/orders/application/interfaces
  */
 import type {
+  SalesDocumentCountryDefault,
   SalesDocumentRule,
   SalesDocumentRulePreviewCandidate,
 } from '@openlinker/core/sales-documents';
@@ -27,6 +31,9 @@ export const SALES_DOCUMENT_REEVALUATION_PAGE_SIZE = 200;
 
 /** The preview stops counting here and reports `capped`. */
 export const SALES_DOCUMENT_RULE_PREVIEW_CAP = 500;
+
+/** The preview stops reading here (rows examined, not matched) and reports `capped`. */
+export const SALES_DOCUMENT_RULE_PREVIEW_EXAMINE_CAP = 5000;
 
 /** How many order ids the preview returns as examples. */
 export const SALES_DOCUMENT_RULE_PREVIEW_SAMPLE_SIZE = 5;
@@ -42,9 +49,11 @@ export interface SalesDocumentRulePreview {
 export interface SalesDocumentRuleReevaluationResult {
   /** Waiting orders read in the window. */
   readonly examined: number;
-  /** Of those, the ones the rule now routes - each re-run through the gate. */
+  /** Of those, the ones the rule now routes - each re-run through the gate. Always 0 for a country pass. */
   readonly matched: number;
-  /** Matched orders the gate could not decide; they stay as they were. */
+  /** Other orders whose decision changed (a held one included) - each re-run through the gate. */
+  readonly redecided: number;
+  /** Re-run orders the gate could not decide; they stay as they were. */
   readonly indeterminate: number;
 }
 
@@ -58,18 +67,47 @@ export interface ISalesDocumentRuleReevaluationService {
   previewRule(candidate: SalesDocumentRulePreviewCandidate, now?: Date): Promise<SalesDocumentRulePreview>;
 
   /**
-   * Enqueue `invoicing.salesDocumentRules.reevaluate` for a rule that is
-   * active after a write. Keyed `sd-reeval:{ruleId}:{updatedAt}`, so one save
-   * re-evaluates once however often it is requested. A draft enqueues nothing.
+   * Enqueue `invoicing.salesDocumentRules.reevaluate` after a rule write. An
+   * active rule is re-evaluated by id, keyed `sd-reeval:{ruleId}:{updatedAt}`
+   * so one save re-evaluates once however often it is requested. A rule that
+   * is a draft after the write enqueues a country pass when it WAS active
+   * (`wasActive`: it stopped routing), keyed
+   * `sd-reeval:disabled:{ruleId}:{updatedAt}`, and nothing otherwise.
    */
-  requestRuleReevaluation(rule: SalesDocumentRule): Promise<void>;
+  requestRuleReevaluation(rule: SalesDocumentRule, options?: { wasActive?: boolean }): Promise<void>;
 
   /**
-   * Re-decide the waiting orders the rule covers (the job's body). A missing
-   * or draft rule re-evaluates nothing. Issuing is still the gate's: only a
-   * connection whose trigger model issues on its own issues here.
+   * Enqueue a country pass for a rule that was just deleted, keyed
+   * `sd-reeval:deleted:{ruleId}`. A deleted draft routed nothing: no job.
+   */
+  requestDeletedRuleReevaluation(rule: SalesDocumentRule): Promise<void>;
+
+  /**
+   * Enqueue a country pass after a country default (`'*'` included) was set
+   * or deleted, keyed `sd-reeval:default:{country}:{documentKind}:{updatedAt}`
+   * or `sd-reeval:default-deleted:{defaultId}`.
+   */
+  requestCountryDefaultReevaluation(
+    countryDefault: SalesDocumentCountryDefault,
+    change: 'set' | 'deleted',
+  ): Promise<void>;
+
+  /**
+   * Re-decide the waiting orders the rule covers (the job's body): the ones
+   * it now routes, and any other whose decision changed (an order it used to
+   * route included). A missing or draft rule re-evaluates nothing. Issuing is
+   * still the gate's: only a connection whose trigger model issues on its own
+   * issues here.
    */
   reevaluateRule(ruleId: string, now?: Date): Promise<SalesDocumentRuleReevaluationResult>;
+
+  /**
+   * Re-decide every waiting order of `country` (`'*'` = every country) whose
+   * decision under the current rules is not provably the one persisted - a
+   * held order (two overlapping rules, no configuration for the country)
+   * included. The job's body for a country pass.
+   */
+  reevaluateCountry(country: string, now?: Date): Promise<SalesDocumentRuleReevaluationResult>;
 
   /**
    * Re-decide, a bounded slice per call, the orders held under an unresolved
@@ -77,7 +115,9 @@ export interface ISalesDocumentRuleReevaluationService {
    * with #4437: an amount in another currency is now simply "not met"). Such
    * an order is never re-decided otherwise - a paid held order has no
    * transition left. A re-decided order leaves the reason, so the backlog
-   * drains to empty and the call becomes a single empty read.
+   * drains to empty and the call becomes a single empty read. One page per
+   * call, resuming after the last order the previous call read, so an order
+   * that cannot be decided is passed over rather than read first for ever.
    */
   requeueRetiredUnresolvedReasons(): Promise<RequeueRetiredUnresolvedResult>;
 }

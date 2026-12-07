@@ -9,7 +9,7 @@
  */
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
 import {
   PaymentMethodValues,
   SalesDocumentFactFilterValues,
@@ -32,10 +32,10 @@ export class SalesDocumentOrderCheckQueryDto {
   @Matches(/^[A-Za-z]{2}$/)
   country?: string;
 
-  @ApiPropertyOptional({ description: 'The source (sales channel) connection id.' })
+  // The column is `uuid`: anything else would reach Postgres as a 22P02 and answer 500.
+  @ApiPropertyOptional({ description: 'The source (sales channel) connection id.', format: 'uuid' })
   @IsOptional()
-  @IsString()
-  @MaxLength(64)
+  @IsUUID()
   connectionId?: string;
 
   @ApiPropertyOptional({ description: 'Order number or buyer.' })

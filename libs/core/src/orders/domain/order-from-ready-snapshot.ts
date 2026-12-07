@@ -355,6 +355,20 @@ function asString(value: unknown, fallback: string): string {
 }
 
 /**
+ * The instant a sales-document rule's dates are compared with (#4488): the
+ * source's `placedAt`, else the source's `createdAt` - read off the snapshot
+ * exactly as {@link orderFromReadySnapshot} rehydrates them, so the routing
+ * facts built from a record (job, preview, order check) and the gate's facts
+ * built from the `Order` (`placedAt ?? createdAt`) name the same instant. The
+ * record's own `createdAt` (when OpenLinker stored the row) stands in only
+ * when the snapshot carries no usable time, as it does in the rehydration.
+ */
+export function salesDocumentPlacedAt(record: Pick<OrderRecord, 'orderSnapshot' | 'createdAt'>): Date {
+  const snapshot = record.orderSnapshot;
+  return asOptionalDate(snapshot['placedAt']) ?? asDate(snapshot['createdAt'], record.createdAt);
+}
+
+/**
  * Nullable variant of {@link asDate}: rehydrate an ISO date string (the
  * persisted snapshot shape) or a `Date` instance to a VALID `Date`, or
  * `undefined` when the value is absent/unparseable/invalid - the no-fallback

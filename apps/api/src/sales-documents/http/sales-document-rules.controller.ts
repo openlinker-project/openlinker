@@ -40,6 +40,7 @@ import {
   SalesDocumentRuleConflictException,
   SalesDocumentRuleNotFoundException,
   SalesDocumentRuleOverlapException,
+  type SalesDocumentCountryDefault,
   type SalesDocumentRule,
   SalesDocumentThresholdNotFoundException,
   toSalesDocumentSourceConnectionId,
@@ -71,6 +72,9 @@ import { SalesDocumentCountryAcknowledgmentResponseDto } from './dto/sales-docum
 import { SalesDocumentCapabilityGuardService } from '../sales-document-capability-guard.service';
 import { codedHttpError } from '../../common/errors/coded-http.exception';
 
+// Writes are admin-only (class default). The reads - lists, preview,
+// overlap-check, dry-run - are also open to operator and viewer (method-level
+// override), so the read-only screens render a locked page instead of an error.
 @Roles('admin')
 @ApiBearerAuth()
 @ApiTags('sales-documents')
@@ -86,6 +90,7 @@ export class SalesDocumentRulesController {
     private readonly reevaluation: ISalesDocumentRuleReevaluationService,
   ) {}
 
+  @Roles('admin', 'operator', 'viewer')
   @Get('rules')
   @ApiOperation({ summary: 'List sales-document rules for one country (or Rest of world, "*")' })
   @ApiQuery({ name: 'country', required: true })
@@ -141,8 +146,8 @@ export class SalesDocumentRulesController {
     @Body() dto: UpdateSalesDocumentRuleDto,
   ): Promise<SalesDocumentRuleResponseDto> {
     try {
+      const existing = await this.service.getRule(id);
       if (dto.connectionId !== undefined || dto.documentKind !== undefined) {
-        const existing = await this.service.getRule(id);
         await this.capabilityGuard.assertConnectionSupportsKind(
           dto.connectionId ?? existing.connectionId,
           dto.documentKind ?? existing.documentKind,
@@ -159,7 +164,7 @@ export class SalesDocumentRulesController {
           dto.effectiveTo === undefined ? undefined : dto.effectiveTo ? new Date(dto.effectiveTo) : null,
         status: dto.status,
       });
-      return this.respondAfterWrite(rule);
+      return this.respondAfterWrite(rule, existing.status === 'active');
     } catch (error) {
       throw this.toHttpException(error);
     }
@@ -188,12 +193,14 @@ export class SalesDocumentRulesController {
   @ApiResponse({ status: 404, description: 'Rule not found' })
   async disableRule(@Param('id') id: string): Promise<SalesDocumentRuleResponseDto> {
     try {
-      return await this.respondAfterWrite(await this.service.disableRule(id));
+      const wasActive = (await this.service.getRule(id)).status === 'active';
+      return await this.respondAfterWrite(await this.service.disableRule(id), wasActive);
     } catch (error) {
       throw this.toHttpException(error);
     }
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Post('rules/preview')
   @HttpCode(200)
   @ApiOperation({
@@ -223,23 +230,23 @@ export class SalesDocumentRulesController {
   }
 
   /**
-   * The response for a rule just written: its collisions, and - when it is
-   * active - the re-evaluation of the orders already waiting that it now
-   * covers. The enqueue is best-effort: the rule is saved, so a queue failure
-   * must not answer 500 for a write that happened; those orders are re-decided
-   * on their next transition instead.
+   * The response for a rule just written: its collisions, and the
+   * re-evaluation of the orders already waiting that the write may have
+   * changed - by the rule when it is active, by its country when it stopped
+   * routing (`wasActive`).
    */
-  private async respondAfterWrite(rule: SalesDocumentRule): Promise<SalesDocumentRuleResponseDto> {
-    try {
-      await this.reevaluation.requestRuleReevaluation(rule);
-    } catch (error) {
-      const name = error instanceof Error ? error.name : 'UnknownError';
-      this.logger.warn(`Could not enqueue re-evaluation for rule ${rule.id}: error=${name}`);
-    }
+  private async respondAfterWrite(
+    rule: SalesDocumentRule,
+    wasActive = false,
+  ): Promise<SalesDocumentRuleResponseDto> {
+    await this.bestEffortReevaluation(`rule ${rule.id}`, () =>
+      this.reevaluation.requestRuleReevaluation(rule, { wasActive }),
+    );
     const overlaps = await this.service.findOverlapsWith([rule]);
     return SalesDocumentRuleResponseDto.fromDomain(rule, overlaps.get(rule.id) ?? []);
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Post('rules/overlap-check')
   @HttpCode(200)
   @ApiOperation({
@@ -278,6 +285,7 @@ export class SalesDocumentRulesController {
    * exists to keep a SAVED rule from pointing at a connection that cannot
    * issue its document kind, and a dry run persists nothing for it to protect.
    */
+  @Roles('admin', 'operator', 'viewer')
   @Post('rules/dry-run')
   @ApiOperation({
     summary: 'Dry-run a candidate rule against a sample order — answers "what would this order get" and persists nothing',
@@ -317,13 +325,18 @@ export class SalesDocumentRulesController {
   @ApiResponse({ status: 204 })
   @ApiResponse({ status: 404, description: 'Rule not found' })
   async deleteRule(@Param('id') id: string): Promise<void> {
+    let deleted: SalesDocumentRule;
     try {
-      await this.service.deleteRule(id);
+      deleted = await this.service.deleteRule(id);
     } catch (error) {
       throw this.toHttpException(error);
     }
+    await this.bestEffortReevaluation(`rule ${id}`, () =>
+      this.reevaluation.requestDeletedRuleReevaluation(deleted),
+    );
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Get('country-defaults')
   @ApiOperation({ summary: 'List sales-document country defaults for one country (or "*")' })
   @ApiQuery({ name: 'country', required: true })
@@ -353,6 +366,9 @@ export class SalesDocumentRulesController {
       documentKind: dto.documentKind,
       connectionId: dto.connectionId,
     });
+    await this.bestEffortReevaluation(`country default ${countryDefault.id}`, () =>
+      this.reevaluation.requestCountryDefaultReevaluation(countryDefault, 'set'),
+    );
     return SalesDocumentCountryDefaultResponseDto.fromDomain(countryDefault);
   }
 
@@ -363,13 +379,32 @@ export class SalesDocumentRulesController {
   @ApiResponse({ status: 204 })
   @ApiResponse({ status: 404, description: 'Default not found' })
   async deleteCountryDefault(@Param('id') id: string): Promise<void> {
+    let deleted: SalesDocumentCountryDefault;
     try {
-      await this.service.deleteCountryDefault(id);
+      deleted = await this.service.deleteCountryDefault(id);
     } catch (error) {
       throw this.toHttpException(error);
     }
+    await this.bestEffortReevaluation(`country default ${id}`, () =>
+      this.reevaluation.requestCountryDefaultReevaluation(deleted, 'deleted'),
+    );
   }
 
+  /**
+   * Enqueue a re-evaluation without failing the write: the configuration is
+   * saved, so a queue failure must not answer 500 for a write that happened;
+   * the affected orders are re-decided on their next transition instead.
+   */
+  private async bestEffortReevaluation(subject: string, enqueue: () => Promise<void>): Promise<void> {
+    try {
+      await enqueue();
+    } catch (error) {
+      const name = error instanceof Error ? error.name : 'UnknownError';
+      this.logger.warn(`Could not enqueue re-evaluation for ${subject}: error=${name}`);
+    }
+  }
+
+  @Roles('admin', 'operator', 'viewer')
   @Get('thresholds')
   @ApiOperation({ summary: 'List every sales-document threshold ("regime pack") — read-only' })
   @ApiResponse({ status: 200, type: [SalesDocumentThresholdResponseDto] })
@@ -378,6 +413,7 @@ export class SalesDocumentRulesController {
     return thresholds.map((t) => SalesDocumentThresholdResponseDto.fromDomain(t));
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Get('countries')
   @ApiOperation({
     summary:
@@ -445,7 +481,10 @@ export class SalesDocumentRulesController {
         HttpStatus.CONFLICT,
         'SALES_DOCUMENT_RULE_OVERLAP',
         error.message,
-        { ruleId: error.ruleId, overlapCount: error.overlapsWith.length },
+        {
+          ...(error.ruleId !== null ? { ruleId: error.ruleId } : {}),
+          overlapCount: error.overlapsWith.length,
+        },
         { overlapsWith: [...error.overlapsWith] },
       );
     }

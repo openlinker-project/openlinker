@@ -33,7 +33,9 @@ export interface ISalesDocumentRulesService {
    * `isSalesDocumentCondition` before persisting, so a malformed one is refused
    * at authoring time rather than silently reading as "never matches" at
    * evaluation time. The threshold-ref resolution check this used to run went
-   * with the refs themselves (#3189 inlined the amount). Auto-clears any existing no-document
+   * with the refs themselves (#3189 inlined the amount). An `active` rule (the
+   * default) also passes the overlap gate {@link enableRule} runs (#4488), so
+   * no way of making a rule active skips it; a draft skips both. Auto-clears any existing no-document
    * acknowledgment for `input.country` as part of the same write (#2186) — a
    * real configuration and an acknowledgment can never coexist.
    */
@@ -81,7 +83,8 @@ export interface ISalesDocumentRulesService {
     input: SalesDocumentRuleOverlapCheckInput
   ): Promise<SalesDocumentRuleOverlapVerdict>;
 
-  deleteRule(id: string): Promise<void>;
+  /** Returns the deleted rule, so the caller can re-decide what it routed (#4488). */
+  deleteRule(id: string): Promise<SalesDocumentRule>;
 
   /**
    * Batch lookup by id (#3186) — every rule named by `ids`, in no particular
@@ -101,7 +104,8 @@ export interface ISalesDocumentRulesService {
     input: SalesDocumentCountryDefaultInput
   ): Promise<SalesDocumentCountryDefault>;
 
-  deleteCountryDefault(id: string): Promise<void>;
+  /** Returns the deleted default, so the caller can re-decide its country (#4488). */
+  deleteCountryDefault(id: string): Promise<SalesDocumentCountryDefault>;
 
   listThresholds(): Promise<SalesDocumentThreshold[]>;
 
@@ -142,11 +146,12 @@ export interface ISalesDocumentRulesService {
   /**
    * {@link resolveRoutingBatch} with each order's trace kept (#4437): the
    * same reads and the same evaluation, so `trace.decision` is exactly what
-   * `resolveRoutingBatch` returns for that entry.
+   * `resolveRoutingBatch` returns for that entry, `candidate` included.
    */
   traceRoutingBatch(
     orders: readonly SalesDocumentOrderFacts[],
-    now?: Date
+    now?: Date,
+    candidate?: SalesDocumentRulePreviewCandidate
   ): Promise<SalesDocumentRoutingTrace[]>;
 
   /**

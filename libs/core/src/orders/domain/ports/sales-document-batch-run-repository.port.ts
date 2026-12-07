@@ -70,20 +70,23 @@ export interface SalesDocumentBatchRunRepositoryPort {
   listUntargetedBatched(page: { afterOrderId?: string; limit: number }): Promise<string[]>;
 
   /**
-   * Orders still waiting for a sales document (#4488): ready, not cancelled,
-   * placed (or, without a placement time, created) at or after `placedFrom`,
-   * with no invoice or fiscal registration other than a failed one. Optionally
-   * narrowed to delivery countries. Keyset-paged on `(placedAt ?? createdAt, id)`
-   * so a page boundary never skips or repeats a row.
+   * Orders still waiting for a sales document (#4488): ready, placed (or,
+   * without a placement time, created) at or after `placedFrom`, and waiting
+   * exactly as the order check counts it - not cancelled, and no invoice or
+   * fiscal registration that blocks issuance (only a `failed`/`rejected` one
+   * left no document). Optionally narrowed to delivery countries, read off the
+   * snapshot as the rule engine reads them. Keyset-paged on
+   * `(placedAt ?? createdAt, id)` with `placedAtKey` the exact instant (a
+   * string with microseconds), so a page boundary never skips or repeats a row.
    */
   listAwaitingSalesDocument(filter: {
     placedFrom: Date;
     countries?: readonly string[];
-    after?: { placedAt: Date; orderId: string };
+    after?: { placedAtKey: string; orderId: string };
     limit: number;
-  }): Promise<Array<{ orderId: string; placedAt: Date }>>;
+  }): Promise<Array<{ orderId: string; placedAtKey: string }>>;
 
-  /** Orders persisted with `salesDocumentUnresolvedReason = reason`, keyset-paged by id (#4488). */
+  /** `ready` orders persisted with `salesDocumentUnresolvedReason = reason`, keyset-paged by id (#4488). */
   listByUnresolvedReason(
     reason: string,
     page: { afterOrderId?: string; limit: number },

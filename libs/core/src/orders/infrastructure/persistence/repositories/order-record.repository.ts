@@ -152,7 +152,15 @@ import { toDeliveryCountryExample } from '../../../domain/delivery-country-examp
 import type {
   SalesDocumentOrderCheckCursor,
   SalesDocumentOrderCheckFilters,
+  SalesDocumentOrderCheckRow,
 } from '../../../domain/types/sales-document-order-check.types';
+import {
+  HAS_SALES_DOCUMENT_SQL,
+  SALES_DOCUMENT_PLACED_AT_KEY_SQL,
+  SALES_DOCUMENT_PLACED_AT_SQL,
+  SALES_DOCUMENT_ROUTING_COUNTRY_SQL,
+  WAITING_FOR_SALES_DOCUMENT_SQL,
+} from './sales-document-order-scope.sql';
 import type {
   DailyOrderAggregateRow,
   SalesAnalyticsFilters,
@@ -206,17 +214,6 @@ const BUYER_DATA_PROTECTED_SQL = `(
 
 /** Orders at or past this many 30-day months share the last histogram bucket. */
 const BUYER_DATA_HISTOGRAM_CAP_MONTHS = 120;
-
-/**
- * The order has a sales document record of either kind (#4489). ANY record,
- * whatever its status - the same "has a document" the per-order projection
- * (`SalesDocumentViewService`) applies before it asks routing anything.
- */
-const HAS_SALES_DOCUMENT_SQL = `(EXISTS (SELECT 1 FROM "invoice_records" ir WHERE ir."orderId" = rec."internalOrderId")
-  OR EXISTS (SELECT 1 FROM "fiscal_registration_records" fr WHERE fr."orderId" = rec."internalOrderId"))`;
-
-/** Still waiting for a document (#4489): none yet, and not cancelled (a cancelled order never gets one). */
-const WAITING_FOR_SALES_DOCUMENT_SQL = `(NOT ${HAS_SALES_DOCUMENT_SQL} AND rec."cancelledAt" IS NULL)`;
 
 /** The placeholder source an order with no real source carries (`toSalesDocumentSourceConnectionId`). */
 const SYSTEM_SOURCE_CONNECTION_ID = '00000000-0000-0000-0000-000000000000';
@@ -496,7 +493,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     since: Date;
     limit: number;
     cursor?: SalesDocumentOrderCheckCursor;
-  }): Promise<OrderRecord[]> {
+  }): Promise<SalesDocumentOrderCheckRow[]> {
     const qb = this.buildSalesDocumentOrderCheckQuery(input.filters, input.since);
     const tab = input.filters.tab ?? 'waiting';
     if (tab === 'waiting') {
@@ -507,18 +504,25 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       qb.andWhere(`(${HAS_SALES_DOCUMENT_SQL} OR ${WAITING_FOR_SALES_DOCUMENT_SQL})`);
     }
     if (input.cursor) {
+      // Compared at full precision, so same-millisecond rows are neither
+      // skipped nor repeated (see SALES_DOCUMENT_PLACED_AT_KEY_SQL).
       const at = OrderRecordRepository.ORDER_CHECK_AT_EXPR;
       qb.andWhere(
-        `(${at} < :cursorAt OR (${at} = :cursorAt AND rec."internalOrderId" < :cursorId))`,
+        `(${at}, rec."internalOrderId") < (CAST(:cursorAt AS timestamptz), :cursorId)`,
         { cursorAt: input.cursor.at, cursorId: input.cursor.id }
       );
     }
-    const entities = await qb
+    const { entities, raw } = await qb
+      .addSelect(SALES_DOCUMENT_PLACED_AT_KEY_SQL, 'order_check_at')
       .orderBy(OrderRecordRepository.ORDER_CHECK_AT_EXPR, 'DESC')
       .addOrderBy('rec."internalOrderId"', 'DESC')
       .limit(input.limit)
-      .getMany();
-    return entities.map((entity) => this.toDomain(entity));
+      .getRawAndEntities<{ order_check_at: string }>();
+    // No join, so the raw rows line up one to one with the entities.
+    return entities.map((entity, index) => ({
+      record: this.toDomain(entity),
+      cursorAt: raw[index].order_check_at,
+    }));
   }
 
   async countSalesDocumentOrderCheck(
@@ -2690,10 +2694,10 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
    * scope `SalesDocumentRulesService.normaliseCountry` applies on the
    * configured side, so the two stay comparable without touching stored data.
    */
-  private static readonly ROUTING_COUNTRY_EXPR = `NULLIF(upper(btrim(rec."orderSnapshot"#>>'{shippingAddress,country}')), '')`;
+  private static readonly ROUTING_COUNTRY_EXPR = SALES_DOCUMENT_ROUTING_COUNTRY_SQL;
 
   /** The order-check instant and keyset column (#4489). */
-  private static readonly ORDER_CHECK_AT_EXPR = 'COALESCE(rec."placedAt", rec."createdAt")';
+  private static readonly ORDER_CHECK_AT_EXPR = SALES_DOCUMENT_PLACED_AT_SQL;
 
   /**
    * Orders the order check can evaluate at all (#4489): a delivery country, a

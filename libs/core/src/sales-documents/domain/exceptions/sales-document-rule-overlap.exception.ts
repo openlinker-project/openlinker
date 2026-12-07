@@ -9,12 +9,13 @@
  * @module libs/core/src/sales-documents/domain/exceptions
  */
 export class SalesDocumentRuleOverlapException extends Error {
+  /** `ruleId` is `null` for a rule refused at create, which has no id yet. */
   constructor(
-    public readonly ruleId: string,
+    public readonly ruleId: string | null,
     public readonly overlapsWith: readonly string[],
   ) {
     super(
-      `Rule '${ruleId}' can match the same orders as active rule(s) ${overlapsWith
+      `${ruleId === null ? 'This rule' : `Rule '${ruleId}'`} can match the same orders as active rule(s) ${overlapsWith
         .map((id) => `'${id}'`)
         .join(', ')}. Keep it as a draft until they no longer collide.`,
     );

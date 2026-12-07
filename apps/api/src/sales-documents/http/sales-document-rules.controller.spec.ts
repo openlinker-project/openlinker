@@ -10,6 +10,8 @@
  * @module apps/api/src/sales-documents/http
  */
 import type { UpdateSalesDocumentRuleDto } from './dto/update-sales-document-rule.dto';
+import type { CreateSalesDocumentRuleDto } from './dto/create-sales-document-rule.dto';
+import { ROLES_KEY } from '../../auth/decorators/roles.decorator';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import type { ISalesDocumentRulesService } from '@openlinker/core/sales-documents';
 import {
@@ -35,7 +37,13 @@ describe('SalesDocumentRulesController', () => {
   >;
   let controller: SalesDocumentRulesController;
   let reevaluation: jest.Mocked<
-    Pick<ISalesDocumentRuleReevaluationService, 'previewRule' | 'requestRuleReevaluation'>
+    Pick<
+      ISalesDocumentRuleReevaluationService,
+      | 'previewRule'
+      | 'requestRuleReevaluation'
+      | 'requestDeletedRuleReevaluation'
+      | 'requestCountryDefaultReevaluation'
+    >
   >;
 
   const ruleFixture = {
@@ -75,6 +83,8 @@ describe('SalesDocumentRulesController', () => {
     reevaluation = {
       previewRule: jest.fn(),
       requestRuleReevaluation: jest.fn().mockResolvedValue(undefined),
+      requestDeletedRuleReevaluation: jest.fn().mockResolvedValue(undefined),
+      requestCountryDefaultReevaluation: jest.fn().mockResolvedValue(undefined),
     };
     capabilityGuard = {
       assertConnectionSupportsKind: jest.fn().mockResolvedValue(undefined),
@@ -114,7 +124,7 @@ describe('SalesDocumentRulesController', () => {
       const dto = await controller.enableRule('rule-1');
 
       expect(dto.status).toBe('active');
-      expect(reevaluation.requestRuleReevaluation).toHaveBeenCalledWith(ruleFixture);
+      expect(reevaluation.requestRuleReevaluation).toHaveBeenCalledWith(ruleFixture, { wasActive: false });
     });
 
     it('should answer 409 with overlapsWith while enabling would collide', async () => {
@@ -133,10 +143,44 @@ describe('SalesDocumentRulesController', () => {
       expect(reevaluation.requestRuleReevaluation).not.toHaveBeenCalled();
     });
 
-    it('should disable a rule back to draft', async () => {
-      service.disableRule.mockResolvedValue({ ...ruleFixture, status: 'draft' });
+    it('should disable a rule back to draft and re-decide its country', async () => {
+      const draft = { ...ruleFixture, status: 'draft' as const };
+      service.getRule.mockResolvedValue(ruleFixture);
+      service.disableRule.mockResolvedValue(draft);
 
       await expect(controller.disableRule('rule-1')).resolves.toMatchObject({ status: 'draft' });
+      expect(reevaluation.requestRuleReevaluation).toHaveBeenCalledWith(draft, { wasActive: true });
+    });
+
+    it('should tell the re-evaluation a PATCH to draft stopped an active rule routing', async () => {
+      const draft = { ...ruleFixture, status: 'draft' as const };
+      service.getRule.mockResolvedValue(ruleFixture);
+      service.updateRule.mockResolvedValue(draft);
+
+      await controller.updateRule('rule-1', { status: 'draft' });
+
+      expect(reevaluation.requestRuleReevaluation).toHaveBeenCalledWith(draft, { wasActive: true });
+    });
+
+    it('should answer 409 with overlapsWith when an active create collides, without a ruleId', async () => {
+      service.createRule.mockRejectedValue(new SalesDocumentRuleOverlapException(null, ['rule-2']));
+
+      const error = await controller
+        .createRule({
+          country: 'PL',
+          conditions: [],
+          documentKind: 'invoice',
+          connectionId: 'conn-1',
+          effectiveFrom: '2026-01-01',
+        } as unknown as CreateSalesDocumentRuleDto)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'SALES_DOCUMENT_RULE_OVERLAP',
+        overlapsWith: ['rule-2'],
+        params: { overlapCount: 1 },
+      });
     });
 
     it('should 404 an edit of an unknown rule', async () => {
@@ -442,10 +486,20 @@ describe('SalesDocumentRulesController', () => {
   });
 
   describe('deleteRule', () => {
-    it('should delegate to the service', async () => {
+    it('should delete, then re-decide what the deleted rule routed', async () => {
+      service.deleteRule.mockResolvedValue(ruleFixture);
+
       await controller.deleteRule('rule-1');
 
       expect(service.deleteRule).toHaveBeenCalledWith('rule-1');
+      expect(reevaluation.requestDeletedRuleReevaluation).toHaveBeenCalledWith(ruleFixture);
+    });
+
+    it('should keep the delete when the re-evaluation cannot be enqueued', async () => {
+      service.deleteRule.mockResolvedValue(ruleFixture);
+      reevaluation.requestDeletedRuleReevaluation.mockRejectedValue(new Error('queue down'));
+
+      await expect(controller.deleteRule('rule-1')).resolves.toBeUndefined();
     });
 
     it('should map a not-found error to 404', async () => {
@@ -501,14 +555,29 @@ describe('SalesDocumentRulesController', () => {
         'invoice'
       );
       expect(service.upsertCountryDefault).toHaveBeenCalledWith(dto);
+      expect(reevaluation.requestCountryDefaultReevaluation).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'def-1' }),
+        'set',
+      );
     });
   });
 
   describe('deleteCountryDefault', () => {
-    it('should delegate to the service', async () => {
+    it('should delete, then re-decide the default country', async () => {
+      const deleted = {
+        id: 'def-1',
+        country: '*',
+        documentKind: 'invoice',
+        connectionId: 'conn-1',
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+      };
+      service.deleteCountryDefault.mockResolvedValue(deleted);
+
       await controller.deleteCountryDefault('def-1');
 
       expect(service.deleteCountryDefault).toHaveBeenCalledWith('def-1');
+      expect(reevaluation.requestCountryDefaultReevaluation).toHaveBeenCalledWith(deleted, 'deleted');
     });
 
     it('should map a not-found error to 404', async () => {
@@ -615,6 +684,38 @@ describe('SalesDocumentRulesController', () => {
       service.deleteRule.mockRejectedValue(new SalesDocumentThresholdNotFoundException('some-ref'));
 
       await expect(controller.deleteRule('rule-1')).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+
+  describe('route roles', () => {
+    const roles = (method: keyof SalesDocumentRulesController): unknown =>
+      Reflect.getMetadata(ROLES_KEY, SalesDocumentRulesController.prototype[method]) ??
+      Reflect.getMetadata(ROLES_KEY, SalesDocumentRulesController);
+
+    it.each([
+      'listRules',
+      'previewRule',
+      'checkRuleOverlap',
+      'dryRunRule',
+      'listCountryDefaults',
+      'listThresholds',
+      'listConfiguredCountries',
+    ] as const)('should open the read %s to admin, operator and viewer', (method) => {
+      expect(roles(method)).toEqual(['admin', 'operator', 'viewer']);
+    });
+
+    it.each([
+      'createRule',
+      'updateRule',
+      'enableRule',
+      'disableRule',
+      'deleteRule',
+      'upsertCountryDefault',
+      'deleteCountryDefault',
+      'acknowledgeNoDocument',
+      'clearAcknowledgment',
+    ] as const)('should keep the write %s admin-only', (method) => {
+      expect(roles(method)).toEqual(['admin']);
     });
   });
 });

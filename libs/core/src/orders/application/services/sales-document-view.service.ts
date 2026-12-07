@@ -84,6 +84,7 @@ import { IOrderRefundService } from '../interfaces/order-refund.service.interfac
 import { toLiveOrderIssuanceFacts } from '../../domain/live-order-issuance-facts';
 import { PriceTaxTreatmentValues } from '../../domain/types/order.types';
 import { buyerHasTaxId } from '../../domain/types/buyer-tax-id.types';
+import { salesDocumentPlacedAt } from '../../domain/order-from-ready-snapshot';
 import type {
   SalesDocumentListFilters,
   SalesDocumentListItem,
@@ -390,7 +391,7 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
   ): Promise<SalesDocumentOrderCheckPage> {
     const since = new Date(now.getTime() - SALES_DOCUMENT_MARKET_DISCOVERY_WINDOW_DAYS * MILLISECONDS_PER_DAY);
     const tab = filters.tab ?? 'waiting';
-    const [pageRecords, counts, waitingRecords] = await Promise.all([
+    const [pageRows, counts, waitingRows] = await Promise.all([
       this.orderRecords.findSalesDocumentOrderCheckPage({
         filters,
         since,
@@ -405,10 +406,11 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
       }),
     ]);
 
-    const page = pageRecords.slice(0, pagination.limit);
-    const waiting = waitingRecords.slice(0, SALES_DOCUMENT_ORDER_CHECK_OUTCOME_CAP);
+    const pageSlice = pageRows.slice(0, pagination.limit);
+    const page = pageSlice.map((row) => row.record);
+    const waiting = waitingRows.slice(0, SALES_DOCUMENT_ORDER_CHECK_OUTCOME_CAP).map((row) => row.record);
     const pageIds = page.map((record) => record.internalOrderId);
-    // A waiting order has no record by definition, so that tab skips both reads.
+    // A waiting order holds no document by definition, so that tab skips both reads.
     const [invoiceRecords, fiscalRecords, traces] = await Promise.all([
       tab === 'waiting' ? Promise.resolve([]) : this.invoices.listInvoicesForOrders(pageIds),
       tab === 'waiting' ? Promise.resolve([]) : this.fiscalRegistrations.getByOrderIds(pageIds),
@@ -423,26 +425,30 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
       // The repository scope guarantees both; a record that still lacks them
       // cannot be explained, so it is left out rather than shown half-empty.
       if (facts === null || trace === undefined) continue;
-      const winner = rankedByOrderId.get(record.internalOrderId)?.[0];
+      // Only a record that blocks issuance is a document: a rejected failure
+      // left none, and the repository counts that order as waiting.
+      const issuedRecord = rankedByOrderId
+        .get(record.internalOrderId)
+        ?.find((ranked) => ranked.blocksFurtherIssuance);
       items.push({
         orderId: record.internalOrderId,
         orderNumber: record.orderNumber ?? null,
         buyer: record.buyerName ?? null,
-        placedAt: record.placedAt ?? record.createdAt,
+        placedAt: salesDocumentPlacedAt(record),
         facts,
         trace,
         issued:
-          winner === undefined
+          issuedRecord === undefined
             ? null
             : {
-                number: winner.view.identity.documentNumber,
-                kind: winner.view.kind,
-                connectionId: winner.connectionId,
+                number: issuedRecord.view.identity.documentNumber,
+                kind: issuedRecord.view.kind,
+                connectionId: issuedRecord.connectionId,
               },
       });
     }
 
-    const last = page[page.length - 1];
+    const last = pageSlice[pageSlice.length - 1];
     return {
       items,
       summary: {
@@ -454,11 +460,11 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
             return trace === undefined ? [] : [trace.decision];
           }),
         ),
-        outcomesCapped: waitingRecords.length > SALES_DOCUMENT_ORDER_CHECK_OUTCOME_CAP,
+        outcomesCapped: waitingRows.length > SALES_DOCUMENT_ORDER_CHECK_OUTCOME_CAP,
       },
       nextCursor:
-        pageRecords.length > pagination.limit && last !== undefined
-          ? { at: last.placedAt ?? last.createdAt, id: last.internalOrderId }
+        pageRows.length > pagination.limit && last !== undefined
+          ? { at: last.cursorAt, id: last.record.internalOrderId }
           : null,
       windowDays: SALES_DOCUMENT_MARKET_DISCOVERY_WINDOW_DAYS,
       since,
@@ -681,8 +687,8 @@ export function toOrderFacts(record: OrderRecord): SalesDocumentOrderFacts | nul
     sourceConnectionId: toSalesDocumentSourceConnectionId(record.sourceConnectionId),
     ...(record.paymentMethodOrUnknown !== 'unknown' ? { paymentMethod: record.paymentMethodOrUnknown } : {}),
     ...(record.buyerWantsInvoice !== null ? { buyerWantsInvoice: record.buyerWantsInvoice } : {}),
-    // #4488: same fallback as the gate's facts builder.
-    placedAt: record.placedAt ?? record.createdAt,
+    // #4488: the instant the gate's facts builder reads off the `Order`.
+    placedAt: salesDocumentPlacedAt(record),
   };
 }
 
