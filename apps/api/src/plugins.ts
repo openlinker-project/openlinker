@@ -31,6 +31,7 @@ import { PrestashopIntegrationModule } from '@openlinker/integrations-prestashop
 import { AllegroIntegrationModule } from '@openlinker/integrations-allegro';
 import { AiIntegrationModule } from '@openlinker/integrations-ai';
 import { InpostIntegrationModule } from '@openlinker/integrations-inpost';
+import { DhlIntegrationModule } from '@openlinker/integrations-dhl-parcel';
 import { DpdIntegrationModule } from '@openlinker/integrations-dpd-polska';
 import { WooCommerceIntegrationModule } from '@openlinker/integrations-woocommerce';
 import { ErliIntegrationModule } from '@openlinker/integrations-erli';
@@ -51,6 +52,7 @@ export const apiPlugins: PluginEntry[] = [
   AiIntegrationModule.register(),
   InpostIntegrationModule,
   DpdIntegrationModule,
+  DhlIntegrationModule,
   WooCommerceIntegrationModule,
   ErliIntegrationModule,
   KsefIntegrationModule,

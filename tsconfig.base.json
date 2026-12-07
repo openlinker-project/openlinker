@@ -55,6 +55,8 @@
       "@openlinker/integrations-subiekt-nexo/*": ["libs/integrations/subiekt-nexo/src/*"],
       "@openlinker/integrations-eparagony": ["libs/integrations/eparagony/src/index.ts"],
       "@openlinker/integrations-eparagony/*": ["libs/integrations/eparagony/src/*"],
+      "@openlinker/integrations-dhl-parcel": ["libs/integrations/dhl-parcel/src/index.ts"],
+      "@openlinker/integrations-dhl-parcel/*": ["libs/integrations/dhl-parcel/src/*"],
       "@openlinker/integrations-dpd-polska": ["libs/integrations/dpd-polska/src/index.ts"],
       "@openlinker/integrations-dpd-polska/*": ["libs/integrations/dpd-polska/src/*"],
       "@openlinker/integrations-infakt": ["libs/integrations/infakt/src/index.ts"],
