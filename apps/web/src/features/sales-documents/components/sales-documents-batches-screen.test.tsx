@@ -139,9 +139,9 @@ describe('SalesDocumentsBatchesScreen', () => {
     const table = await screen.findByRole('table', { name: 'Orders in the next batch' });
     expect(within(table).getByText('SKL-1')).toBeTruthy();
     expect(within(table).getByText('ALG-88190')).toBeTruthy();
-    expect(within(table).getByText('blocked')).toBeTruthy();
+    expect(within(table).getByText('waits for a fix')).toBeTruthy();
     expect(screen.getByText('documents in the next batch')).toBeTruthy();
-    expect(screen.getByText(/1 blocked one waits for a fix/)).toBeTruthy();
+    expect(screen.getByText(/1 order waits for a fix and will not join the batch/)).toBeTruthy();
   });
 
   it('should filter the queue to the blocked orders', async () => {
@@ -168,7 +168,7 @@ describe('SalesDocumentsBatchesScreen', () => {
   it('should offer to switch to batches when the connection does not issue in batches', async () => {
     const update = vi.fn().mockResolvedValue(BIURO);
     render(api({ provider: BIURO, update }));
-    expect(await screen.findByText('Biuro Nowak issues with a button right now.')).toBeTruthy();
+    expect(await screen.findByText('Biuro Nowak issues manually right now.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Run now' })).toHaveProperty('disabled', true);
     fireEvent.click(screen.getByRole('button', { name: 'Set to batches' }));
     await waitFor(() => expect(update).toHaveBeenCalled());

@@ -20,6 +20,7 @@ import type {
   CheckSalesDocumentRuleOverlapInput,
   CreateSalesDocumentRuleInput,
   SalesDocumentConditionField,
+  SalesDocumentCountryDefaultMode,
   SalesDocumentRule,
 } from './sales-document-rules.types';
 
@@ -69,7 +70,7 @@ export type SalesDocumentRuleStatus = (typeof SALES_DOCUMENT_RULE_STATUS_VALUES)
 /** A rule as the per-channel screens read it: the S3 response adds status and overlaps. */
 export interface SalesDocumentChannelRule extends SalesDocumentRule {
   status: SalesDocumentRuleStatus;
-  /** Ids of ACTIVE rules this one can match the same order with; empty for a draft. */
+  /** Ids of ACTIVE rules this one can match the same order with; for a draft, the ones enabling it would collide with. */
   overlapsWith: string[];
 }
 
@@ -151,6 +152,44 @@ export interface SalesDocumentRoutingTrace {
   /** The country had settings of its own, so the rest-of-the-world settings were never read. */
   restOfWorldSkipped: boolean;
   rules: SalesDocumentTraceRule[];
+}
+
+/* ── Rule-set preview (#4507) ───────────────────────────────────── */
+
+/** One candidate rule of POST /sales-documents/rules/preview-set; nothing is saved. */
+export interface SalesDocumentCandidateRule {
+  conditions: CreateSalesDocumentRuleInput['conditions'];
+  documentKind: ConcreteDocumentKind;
+  connectionId: string;
+}
+
+export interface SalesDocumentCandidateLastRow {
+  mode: SalesDocumentCountryDefaultMode;
+  documentKind?: ConcreteDocumentKind | null;
+  connectionId?: string | null;
+}
+
+/** The waiting orders of the window against the active rules plus `rules` and, if set, `lastRow`. */
+export interface PreviewSalesDocumentRuleSetInput {
+  country: string;
+  rules: SalesDocumentCandidateRule[];
+  lastRow?: SalesDocumentCandidateLastRow | null;
+}
+
+export interface SalesDocumentRuleSetPreviewOutcome {
+  outcome: 'document' | 'held';
+  documentKind: ConcreteDocumentKind | null;
+  /** The unresolved reason of a held bucket, e.g. `country-set-to-hold`. */
+  reason: string | null;
+  count: number;
+  /** Up to five order ids. */
+  sample: string[];
+}
+
+export interface SalesDocumentRuleSetPreview {
+  total: number;
+  capped: boolean;
+  outcomes: SalesDocumentRuleSetPreviewOutcome[];
 }
 
 /* ── Order check (S4) ────────────────────────────────────────────── */

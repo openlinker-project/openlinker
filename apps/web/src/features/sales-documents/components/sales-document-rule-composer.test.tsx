@@ -103,10 +103,14 @@ describe('SalesDocumentRuleComposer', () => {
     });
     const dialog = await pickChannelAndConnection(user);
     await findStatus(dialog, 'Overlaps with 1 rule. You will save it as a draft.');
-    expect(within(dialog).getByRole('button', { name: 'Save and enable' })).toBeDisabled();
+    const enable = within(dialog).getByRole('button', { name: 'Save and enable' });
+    expect(enable).toBeDisabled();
+    expect(document.getElementById(enable.getAttribute('aria-describedby') ?? '')).toHaveTextContent(
+      'Cannot enable: it overlaps another rule.'
+    );
     await user.click(within(dialog).getByRole('button', { name: 'Show' }));
     expect(dialog.querySelector('.sd-clash')).toHaveTextContent(
-      'Sklep główny, the buyer gave a tax number: Kasa sklep issues an invoice'
+      'Sklep główny, tax number given: invoice, Kasa sklep'
     );
     await user.click(within(dialog).getByRole('button', { name: 'Save draft' }));
     await waitFor(() =>
@@ -138,7 +142,7 @@ describe('SalesDocumentRuleComposer', () => {
     const user = userEvent.setup();
     const api = setup('new');
     const dialog = await pickChannelAndConnection(user);
-    await user.click(within(dialog).getByRole('radio', { name: 'All except the selected' }));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Invert: every channel except the ticked ones' }));
     expect(dialog.querySelector('.sd-sentence')).toHaveTextContent('other than Sklep główny');
     await findStatus(dialog, 'Does not overlap with any rule.');
     await user.click(within(dialog).getByRole('button', { name: 'Save and enable' }));
@@ -279,15 +283,63 @@ describe('SalesDocumentRuleComposer', () => {
       return el as HTMLElement;
     });
     expect(tryCard).toHaveTextContent('The rule does not match');
-    expect(tryCard).toHaveTextContent('does not match: sales channel; unknown: tax number');
+    expect(tryCard).toHaveTextContent('does not match: channel; unknown: tax number');
     expect(tryCard).toHaveTextContent('Kasa sklep');
-    await user.click(within(dialog).getByRole('button', { name: /^Unknown source/ }));
+    await user.click(within(dialog).getByRole('button', { name: /^No channel/ }));
     await waitFor(() =>
       expect(dryRunRule).toHaveBeenLastCalledWith(
         expect.objectContaining({
           sampleOrder: expect.not.objectContaining({ sourceConnectionId: expect.anything() }),
         })
       )
+    );
+  });
+
+  it('should repeat the last row at the end of the sentence and say the rule does not change it', async () => {
+    setup('new');
+    const dialog = await screen.findByRole('dialog', { name: 'New rule' });
+    expect(dialog.querySelector('.sd-sentence__rest')).toHaveTextContent(
+      'The other orders from Poland get: receipt, Kasa sklep. This rule does not change that.'
+    );
+    expect(within(dialog).getByText('Orders from Poland')).toBeInTheDocument();
+  });
+
+  it('should count the orders with an unknown tax number and mark the channels that never send one', async () => {
+    const user = userEvent.setup();
+    const summary = (waiting: number): unknown => ({
+      items: [],
+      summary: { waiting, issued: 0, outcomes: [], outcomesCapped: false },
+      nextCursor: null,
+      windowDays: 30,
+      since: '2026-11-01T00:00:00.000Z',
+    });
+    const orderCheck = vi.fn((params: { connectionId?: string; tax?: string }) =>
+      Promise.resolve(
+        summary(
+          params.connectionId === 'erli'
+            ? 4
+            : params.connectionId === 'allegro'
+              ? params.tax
+                ? 2
+                : 10
+              : params.tax
+                ? 6
+                : 14
+        )
+      )
+    );
+    setup('new', { orderCheck });
+    const dialog = await screen.findByRole('dialog', { name: 'New rule' });
+    await user.click(within(dialog).getByRole('button', { name: /Add condition/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Tax number' }));
+    const note = await within(dialog).findByRole('note');
+    expect(note).toHaveTextContent('6 of 14 orders from Poland have an unknown tax number.');
+    expect(note).toHaveTextContent('erli-outlet never sends a tax number.');
+    const erli = within(dialog).getByRole('checkbox', { name: /erli-outlet/ }).closest('label') as HTMLElement;
+    expect(within(erli).getByText('sends no tax number')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('checkbox', { name: /Sklep główny/ }));
+    await waitFor(() =>
+      expect(note).toHaveTextContent('2 of 10 orders from the chosen channels have an unknown tax number.')
     );
   });
 });

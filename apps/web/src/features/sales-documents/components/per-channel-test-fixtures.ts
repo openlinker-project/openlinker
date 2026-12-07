@@ -90,12 +90,14 @@ export const AFTER_RULES = [RULE_ALLEGRO, RULE_ERLI, RULE_COD_DRAFT];
 export const PL_DEFAULT: SalesDocumentCountryDefault = {
   id: 'd1',
   country: 'PL',
+  mode: 'document',
   documentKind: 'fiscal-receipt',
   connectionId: 'kasa',
 };
 export const WORLD_DEFAULT: SalesDocumentCountryDefault = {
   id: 'd2',
   country: '*',
+  mode: 'document',
   documentKind: 'invoice',
   connectionId: 'kasa',
 };

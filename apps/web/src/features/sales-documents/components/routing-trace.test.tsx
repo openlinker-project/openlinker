@@ -50,7 +50,7 @@ describe('RoutingTrace', () => {
   it('should lead with the document and the matching rule when a rule decides', async () => {
     setup();
     await screen.findAllByText('Kasa sklep');
-    expect(screen.getByText(/A rule matches: channel Sklep główny, the buyer gave a tax number\./)).toBeInTheDocument();
+    expect(screen.getByText(/A rule matches: channel Sklep główny, tax number given\./)).toBeInTheDocument();
     // Kasa has no trigger model configured, so it issues by hand.
     expect(screen.getByText(/It waits until someone clicks Issue in the order\./)).toBeInTheDocument();
     const facts = screen.getByRole('list', { name: 'Order facts' });
@@ -134,7 +134,7 @@ describe('RoutingTrace', () => {
   it('should call the source unknown when the order has none', async () => {
     setup({ facts: { ...FACTS, sourceConnectionId: null, buyerHasTaxId: undefined, paymentMethod: null } });
     const facts = await screen.findByRole('list', { name: 'Order facts' });
-    expect(within(facts).getByText('unknown source')).toBeInTheDocument();
+    expect(within(facts).getByText('no channel')).toBeInTheDocument();
     expect(within(facts).getAllByText('unknown')).toHaveLength(3);
   });
 

@@ -9,7 +9,7 @@
  * @module features/sales-documents/components
  */
 import { useState, type ReactElement } from 'react';
-import { interpolate, useMessages } from '../../../shared/i18n';
+import { interpolate, renderRich, useMessages } from '../../../shared/i18n';
 import { Select } from '../../../shared/ui/select';
 import type { SalesDocumentDecision } from '../api/sales-document-channel.types';
 import {
@@ -29,7 +29,6 @@ import {
 } from '../lib/rule-sample';
 import type { RuleCopy } from '../lib/use-rule-copy';
 import type { SalesDocumentConnections } from '../lib/use-sales-document-connections';
-import { DecisionLine } from './decision-line';
 import { Reveal } from './reveal';
 import { ChevronGlyph } from './sales-document-glyphs';
 import { Seg } from './seg';
@@ -280,15 +279,32 @@ export function SalesDocumentRuleTry({
             {!hits && why ? <small>{why}</small> : null}
           </p>
           <p className="sd-try__res">
-            {c.try.result}{' '}
-            <DecisionLine
-              decision={decision}
-              connection={
-                decision.kind === 'unresolved'
-                  ? null
-                  : connections.providerOf(decision.connectionId).connection
-              }
-            />
+            {decision.kind === 'unresolved'
+              ? renderRich(
+                  c.try.resultHeld,
+                  { held: (chunk) => <b className="sd-held-txt">{chunk}</b> },
+                  {
+                    why: (decision.reason === 'conflicting-rules-equal-priority'
+                      ? pc.common.heldTwoRules
+                      : pc.common.heldNoSetting
+                    ).toLowerCase(),
+                  }
+                )
+              : renderRich(
+                  c.try.resultRoute,
+                  { b: (chunk) => <b>{chunk}</b> },
+                  {
+                    kind:
+                      decision.documentKind === 'invoice'
+                        ? pc.common.kindAccusative.invoice
+                        : pc.common.kindAccusative.receipt,
+                    name: connections.providerOf(decision.connectionId).connection.name,
+                    when: ((): string => {
+                      const mode = connections.providerOf(decision.connectionId).modeFor(decision.documentKind);
+                      return mode === 'manual' ? c.try.whenManual : mode === 'batch' ? c.try.whenBatch : '';
+                    })(),
+                  }
+                )}
           </p>
         </div>
       ) : (

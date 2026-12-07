@@ -14,7 +14,6 @@ import type { SalesDocumentChannel } from '../lib/use-sales-document-connections
 import { ConnectionLogo } from './connection-name';
 import { CheckGlyph, CloseGlyph, SearchGlyph } from './sales-document-glyphs';
 import { SalesDocumentTag } from './sales-document-tag';
-import { Seg } from './seg';
 
 const TOOLS_FROM = 7;
 
@@ -25,6 +24,8 @@ export interface SalesDocumentChannelPickerProps {
   not: boolean;
   onNot: (not: boolean) => void;
   text: RuleCopy;
+  /** Channels that never send a tax number, marked in the list. */
+  silent?: ReadonlySet<string>;
 }
 
 export function SalesDocumentChannelPicker({
@@ -34,6 +35,7 @@ export function SalesDocumentChannelPicker({
   not,
   onNot,
   text,
+  silent,
 }: SalesDocumentChannelPickerProps): ReactElement {
   const copy = useMessages('sales-documents').perChannel;
   const p = copy.composer.channelPicker;
@@ -67,15 +69,6 @@ export function SalesDocumentChannelPicker({
 
   return (
     <div className="sd-chpick">
-      <Seg
-        label={p.scope}
-        value={not ? 'not' : 'in'}
-        onChange={(v) => onNot(v === 'not')}
-        options={[
-          ['in', p.only],
-          ['not', p.except],
-        ]}
-      />
       {big ? (
         <div className="sd-chpick__tools">
           <label className="sd-search">
@@ -148,16 +141,19 @@ export function SalesDocumentChannelPicker({
                 title={c.connection.platformLabel}
               >
                 <input type="checkbox" checked={on} onChange={() => toggle(c.id)} />
+                <i className="sd-chrow__box" aria-hidden="true">
+                  {not ? <CloseGlyph size={12} /> : <CheckGlyph size={13} />}
+                </i>
                 <ConnectionLogo connection={c.connection} size={24} off={c.state !== 'active'} />
-                <b>{c.connection.name}</b>
+                <span className="sd-chrow__t">
+                  <b>{c.connection.name}</b>
+                  {silent?.has(c.id) ? <small>{p.noTaxId}</small> : null}
+                </span>
                 {c.state === 'disabled' ? (
                   <SalesDocumentTag tone="off">
                     {copy.common.connectionState.disabled}
                   </SalesDocumentTag>
                 ) : null}
-                <i className="sd-chrow__box" aria-hidden="true">
-                  {not ? <CloseGlyph size={12} /> : <CheckGlyph size={13} />}
-                </i>
               </label>
             </li>
           );
@@ -166,6 +162,10 @@ export function SalesDocumentChannelPicker({
           <li className="sd-chpick__none">{interpolate(copy.common.noChannelMatch, { query })}</li>
         ) : null}
       </ul>
+      <label className="sd-invert">
+        <input type="checkbox" checked={not} onChange={(event) => onNot(event.target.checked)} />
+        {p.invert}
+      </label>
       {!big && value.length > 0 ? (
         <p className="sd-chpick__sum">
           {interpolate(not ? p.excepted : p.selected, {

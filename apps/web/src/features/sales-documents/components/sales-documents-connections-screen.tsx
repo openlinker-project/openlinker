@@ -7,7 +7,9 @@
  * and never on a rule. A connection that needs reconnecting issues nothing, and says so instead.
  *
  * The issue mode writes the existing per-kind trigger model (`salesDocument.triggerModels[kind]`),
- * every kind the connection issues at once. When the kinds were set apart elsewhere the control
+ * every kind the connection issues at once, after a dialog that says what the change does to the
+ * waiting orders. Batches are for invoices only: an issuer that also issues receipts (made at the
+ * sale) cannot be put on batches, and the option says why - the server refuses a batched receipt. When the kinds were set apart elsewhere the control
  * checks nothing and says what each kind does, so a click never rewrites a mode it did not show.
  *
  * What a connection issues (`salesDocument.documentKind`) is ticked here too: routing decides per
@@ -17,10 +19,11 @@
  * @module features/sales-documents/components
  */
 import { useState, type ReactElement } from 'react';
+import { formatCountryName } from '../../../shared/format/format-country';
 import { Link } from 'react-router-dom';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
-import { interpolate, renderRich, useFormat, useMessages, usePlural } from '../../../shared/i18n';
+import { interpolate, renderRich, useActiveLocale, useFormat, useMessages, usePlural } from '../../../shared/i18n';
 import { EmptyState, LoadingState } from '../../../shared/ui/feedback-state';
 import { useDemoMode } from '../../system';
 import type { SalesDocumentIssueMode } from '../api/sales-document-channel.types';
@@ -30,6 +33,7 @@ import { useSalesDocumentBatchOverviewQuery } from '../hooks/use-sales-document-
 import { useSalesDocumentMarketsQuery } from '../hooks/use-sales-document-markets-query';
 import { useSalesDocumentRulesForCountriesQuery } from '../hooks/use-sales-document-rules-for-countries-query';
 import { useUpdateSalesDocumentMutation } from '../hooks/use-update-sales-document-mutation';
+import { lastRowOfMarket } from '../lib/last-row';
 import { salesDocumentsPaths } from '../lib/sales-documents-paths';
 import {
   useSalesDocumentConnections,
@@ -37,13 +41,18 @@ import {
 } from '../lib/use-sales-document-connections';
 import { ConnectionName } from './connection-name';
 import { DocumentKindChip } from './document-kind-chip';
-import { LockGlyph } from './sales-document-glyphs';
+import { SalesDocumentModeDialog } from './sales-document-mode-dialog';
 import { SalesDocumentTag } from './sales-document-tag';
 import { SalesDocumentsFrame, useSalesDocumentsToast } from './sales-documents-frame';
 import { Seg } from './seg';
 import { SalesDocumentsLoadError } from './sales-documents-load-error';
 
 const MODES: readonly SalesDocumentIssueMode[] = ['auto', 'manual', 'batch'];
+
+/** Batches are for invoices only: a receipt is made at the sale, and the server refuses a batched one. */
+export function batchable(p: Pick<SalesDocumentProvider, 'kinds'>): boolean {
+  return !p.kinds.includes('fiscal-receipt');
+}
 
 function documentKindOf(kinds: readonly ConcreteDocumentKind[]): SalesDocumentKind | '' {
   if (kinds.length === 2) return 'both';
@@ -83,6 +92,7 @@ export function SalesDocumentsConnectionsScreen(): ReactElement {
   const cc = copy.connections;
   const empty = useMessages('sales-documents').salesDocumentsPanel.empty;
   const plural = usePlural();
+  const locale = useActiveLocale();
   const canWrite = useWriteAccess('connections:write', useDemoMode()).canWrite;
   const { toast, say } = useSalesDocumentsToast();
   const connections = useSalesDocumentConnections();
@@ -91,6 +101,7 @@ export function SalesDocumentsConnectionsScreen(): ReactElement {
   const [pending, setPending] = useState<string | null>(null);
   // Optimistic mode while the write is in flight, so the control does not snap back.
   const [optimistic, setOptimistic] = useState<Record<string, SalesDocumentIssueMode>>({});
+  const [ask, setAsk] = useState<{ provider: SalesDocumentProvider; to: SalesDocumentIssueMode } | null>(null);
 
   const markets = marketsQ.data?.markets ?? [];
   const ruleCountries = markets.filter((m) => m.ruleCount > 0).map((m) => m.country);
@@ -99,21 +110,16 @@ export function SalesDocumentsConnectionsScreen(): ReactElement {
   const usage = (id: string): string[] => {
     const out: string[] = [];
     const n = rules.filter((r) => r.connectionId === id && r.status === 'active').length;
-    if (n) out.push(plural(n, copy.common.rules));
-    const defs = markets
-      .filter(
-        (m) =>
-          m.country !== SALES_DOCUMENT_REST_OF_WORLD_COUNTRY &&
-          (m.invoiceDefaultConnectionId === id || m.receiptDefaultConnectionId === id)
-      )
-      .map((m) => m.country);
-    if (defs.length) out.push(interpolate(cc.usageDefault, { countries: defs.join(', ') }));
-    const world = markets.find((m) => m.country === SALES_DOCUMENT_REST_OF_WORLD_COUNTRY);
-    if (
-      world &&
-      (world.invoiceDefaultConnectionId === id || world.receiptDefaultConnectionId === id)
-    )
-      out.push(cc.usageRest);
+    if (n) out.push(plural(n, cc.usageRules));
+    const rows = markets
+      .filter((m) => {
+        const row = lastRowOfMarket(m);
+        return row.mode === 'document' && row.connectionId === id;
+      })
+      .map((m) =>
+        m.country === SALES_DOCUMENT_REST_OF_WORLD_COUNTRY ? cc.usageRest : formatCountryName(m.country, locale)
+      );
+    if (rows.length) out.push(interpolate(cc.usageLastRows, { countries: rows.join(', ') }));
     return out;
   };
 
@@ -121,8 +127,9 @@ export function SalesDocumentsConnectionsScreen(): ReactElement {
     setPending(p.id);
     setOptimistic((o) => ({ ...o, [p.id]: mode }));
     try {
-      // Sequential: each write merges into a freshly read config.
+      // Sequential: each write merges into a freshly read config. A receipt is never batched.
       for (const kind of p.kinds) {
+        if (mode === 'batch' && kind === 'fiscal-receipt') continue;
         if (p.modeFor(kind) === mode) continue;
         await updateField({
           connectionId: p.id,
@@ -132,9 +139,11 @@ export function SalesDocumentsConnectionsScreen(): ReactElement {
       say(
         interpolate(cc.howSaved, {
           name: p.connection.name,
+          what: p.kinds.includes('fiscal-receipt') ? cc.whatDocuments : cc.whatInvoices,
           how: copy.common.issueModeShort[mode].toLowerCase(),
         })
       );
+      setAsk(null);
     } catch (error) {
       say(describeApiError(error, 'sales-documents'), true);
     } finally {
@@ -209,7 +218,7 @@ export function SalesDocumentsConnectionsScreen(): ReactElement {
                     className={['sd-pconn', reauth ? 'is-reauth' : ''].filter(Boolean).join(' ')}
                   >
                     <div className="sd-pconn__who">
-                      <ConnectionName connection={p.connection} />
+                      <ConnectionName connection={p.connection} prov />
                     </div>
                     {canWrite && !reauth ? (
                       <div
@@ -254,7 +263,7 @@ export function SalesDocumentsConnectionsScreen(): ReactElement {
                     )}
                     <div className="sd-pconn__used">
                       {used.length ? (
-                        <span>{used.join(', ')}</span>
+                        <span>{used.join(' ')}</span>
                       ) : (
                         <span className="sd-quiet">{cc.unused}</span>
                       )}
@@ -273,21 +282,21 @@ export function SalesDocumentsConnectionsScreen(): ReactElement {
                             {cc.renew}
                           </Link>
                         </p>
-                      ) : canWrite ? (
-                        <Seg
-                          label={interpolate(cc.howLabel, { name: p.connection.name })}
-                          value={how}
-                          onChange={(v) => {
-                            if (pending !== p.id && v !== how) void setMode(p, v);
-                          }}
-                          selectOnArrow={false}
-                          options={MODES.map((m) => [m, copy.common.issueModeShort[m]] as const)}
-                        />
                       ) : (
-                        <span className="sd-pconn__ro">
-                          <LockGlyph size={13} />
-                          {how === null ? cc.mixed : copy.common.issueModeShort[how]}
-                        </span>
+                        <>
+                          <span className="sd-pconn__lab">{cc.howHeading}</span>
+                          <Seg
+                            label={interpolate(cc.howLabel, { name: p.connection.name })}
+                            value={how}
+                            onChange={(v) => {
+                              if (pending !== p.id && v !== how) setAsk({ provider: p, to: v });
+                            }}
+                            selectOnArrow={false}
+                            disabled={(m) => !canWrite || (m === 'batch' && !batchable(p))}
+                            describedBy={batchable(p) ? undefined : `sd-nobatch-${p.id}`}
+                            options={MODES.map((m) => [m, copy.common.issueModeShort[m]] as const)}
+                          />
+                        </>
                       )}
                       {!reauth ? (
                         <small className="sd-pconn__hint">
@@ -298,6 +307,7 @@ export function SalesDocumentsConnectionsScreen(): ReactElement {
                           ) : (
                             cc.hint[how]
                           )}
+                          {!batchable(p) ? <span id={`sd-nobatch-${p.id}`}> {cc.noBatch}</span> : null}
                         </small>
                       ) : null}
                     </div>
@@ -306,6 +316,15 @@ export function SalesDocumentsConnectionsScreen(): ReactElement {
               })}
             </ul>
           </section>
+          {ask ? (
+            <SalesDocumentModeDialog
+              provider={ask.provider}
+              to={ask.to}
+              busy={pending === ask.provider.id}
+              onClose={() => setAsk(null)}
+              onConfirm={() => void setMode(ask.provider, ask.to)}
+            />
+          ) : null}
           <p className="sd-foot-note">
             {renderRich(cc.footNote, {
               link: (text) => (

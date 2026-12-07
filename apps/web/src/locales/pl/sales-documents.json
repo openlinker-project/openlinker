@@ -508,12 +508,12 @@
   },
   "perChannel": {
     "batches": {
-      "blockedTag": "zablokowane",
+      "blockedTag": "czeka na poprawkę",
       "blockedWaiting": {
-        "few": "{n} zablokowane czeka na poprawkę.",
-        "many": "{n} zablokowanych czeka na poprawkę.",
-        "one": "{n} zablokowane czeka na poprawkę.",
-        "other": "{n} zablokowane czeka na poprawkę."
+        "few": "{n} zamówienia czekają na poprawkę i nie wejdą do partii.",
+        "many": "{n} zamówień czeka na poprawkę i nie wejdzie do partii.",
+        "one": "{n} zamówienie czeka na poprawkę i nie wejdzie do partii.",
+        "other": "{n} zamówienia czekają na poprawkę i nie wejdą do partii."
       },
       "col": {
         "amount": "Kwota",
@@ -694,13 +694,13 @@
         "amountBelow": "kwota poniżej {below}",
         "amountBetween": "kwota od {from}, poniżej {below}",
         "amountFrom": "kwota od {from}",
-        "channelExcept": "każdy kanał inny niż {names}",
+        "channelExcept": "każdy kanał oprócz {names}",
         "currency": "waluta {currency}",
         "payment": "płatność {methods}",
-        "ruleText": "{channels}, {when}: {kind} wystawia {connection}",
-        "ruleTextNoWhen": "{channels}: {kind} wystawia {connection}",
-        "taxNo": "klient nie podał numeru podatkowego",
-        "taxYes": "klient podał numer podatkowy",
+        "ruleText": "{channels}, {when}: {kind}, {connection}",
+        "ruleTextNoWhen": "{channels}: {kind}, {connection}",
+        "taxNo": "numer podatkowy niepodany",
+        "taxYes": "numer podatkowy podany",
         "wantsNo": "klient nie chce faktury",
         "wantsYes": "klient chce fakturę"
       },
@@ -722,7 +722,7 @@
         "orderCurrency": "Waluta",
         "orderTotalGross": "Kwota brutto",
         "paymentMethod": "Metoda płatności",
-        "sourceConnection": "Kanał sprzedaży"
+        "sourceConnection": "Kanał"
       },
       "fieldInSentence": {
         "buyerHasTaxId": "numer podatkowy",
@@ -730,21 +730,23 @@
         "orderCurrency": "waluta",
         "orderTotalGross": "kwota brutto",
         "paymentMethod": "metoda płatności",
-        "sourceConnection": "kanał sprzedaży"
+        "sourceConnection": "kanał"
       },
       "held": "Wstrzymane",
       "heldLower": "wstrzymane",
+      "heldNoSetting": "Brak ustawienia",
+      "heldTwoRules": "Reguły się pokrywają",
       "help": "Pomoc",
       "hide": "Ukryj",
       "issueMode": {
-        "auto": "Wystawia się samo po opłaceniu",
-        "batch": "Wystawia partiami, codziennie o {time}",
-        "manual": "Wystawiasz w zamówieniu, przyciskiem Wystaw"
+        "auto": "Po opłaceniu: wystawia sam, gdy zamówienie jest opłacone.",
+        "batch": "Partiami: wystawia raz dziennie o {time}.",
+        "manual": "Ręcznie: czeka w zamówieniu, aż ktoś kliknie Wystaw."
       },
       "issueModeShort": {
         "auto": "Po opłaceniu",
         "batch": "Partiami",
-        "manual": "Przyciskiem"
+        "manual": "Ręcznie"
       },
       "kind": {
         "invoice": "Faktura",
@@ -797,23 +799,19 @@
       "searchByName": "Szukaj po nazwie",
       "searchChannel": "Szukaj kanału",
       "settings": "Ustawienia",
-      "sharedDefaultTitle": "Zmiana dotyczy wszystkich kanałów",
-      "sharedRuleTitle": "Zmiana tej reguły dotyczy też innych kanałów",
       "show": "Pokaż",
       "tag": {
         "configured": "ustawiony",
         "draft": "Szkic",
-        "overlaps": "pokrywa się",
-        "shared": "wspólna",
-        "sharedDefault": "wspólny"
+        "overlaps": "pokrywa się"
       },
       "tri": {
         "no": "niespełniony",
         "unknown": "nieznany",
         "yes": "spełniony"
       },
-      "unknownSource": "Nieznane źródło",
-      "unknownSourceLower": "nieznane źródło",
+      "unknownSource": "Bez kanału",
+      "unknownSourceLower": "bez kanału",
       "whenSentence": {
         "auto": "Wystawi się samo po opłaceniu.",
         "batch": "Trafi do partii, która wystawi się {when}.",
@@ -849,30 +847,35 @@
         "anyPlatform": "Każda platforma",
         "deselectAll": "Odznacz wszystkie",
         "deselectVisible": "Odznacz widoczne",
-        "except": "Wszystkie oprócz zaznaczonych",
         "excepted": "Oprócz: {names}",
         "groupLabel": "Kanały",
-        "only": "Tylko zaznaczone",
+        "invert": "Odwróć: wszystkie kanały oprócz zaznaczonych",
+        "noTaxId": "nie przekazuje numeru podatkowego",
         "platform": "Platforma",
-        "scope": "Zakres",
         "selectAll": "Zaznacz wszystkie ({count})",
         "selectVisible": "Zaznacz widoczne ({count})",
         "selected": "Wybrane: {names}",
         "selectedOf": "Zaznaczone: <b>{count}</b> z {total}"
       },
       "connectionPicker": {
-        "group": "Kto wystawia",
-        "search": "Szukaj połączenia"
+        "groupInvoice": "Kto wystawi fakturę",
+        "groupReceipt": "Kto wystawi paragon",
+        "search": "Szukaj wystawcy",
+        "showRest": "Pokaż pozostałych wystawców ({count})"
       },
       "disabled": "Reguła wyłączona. Jest teraz szkicem.",
       "enabled": "Reguła włączona.",
       "enabledFrom": "Reguła włączona. Zacznie działać {date}.",
       "fromHelpLabel": "Pomoc: od kiedy działa reguła",
+      "highlightTag": "ta reguła zatrzymała zamówienie",
       "lockedToast": "Reguły zmienia administrator.",
       "narrow": "Zawęź do kanału:",
       "noConditions": "Bez warunków reguła obejmie każde zamówienie {from}.",
       "notWantsInvoice": "Nie chce faktury",
       "removeCondition": "Usuń warunek: {field}",
+      "restHeld": "nic, zostaną wstrzymane",
+      "restLead": "Pozostałe zamówienia {from} dostaną:",
+      "restUnchanged": "Ta reguła tego nie zmienia.",
       "sample": {
         "amount": "Kwota brutto",
         "channel": "Kanał",
@@ -880,9 +883,9 @@
         "no": "Nie",
         "payment": "Płatność",
         "paymentUnknown": "Nieznana",
-        "taxGiven": "Podał",
+        "taxGiven": "Podany",
         "taxId": "Numer podatkowy",
-        "taxNotGiven": "Nie podał",
+        "taxNotGiven": "Niepodany",
         "taxUnknown": "Nieznany",
         "unknown": "Nieznane",
         "wantsInvoice": "Chce fakturę",
@@ -938,57 +941,123 @@
         "from": "Od kiedy",
         "try": "Sprawdź na przykładzie"
       },
-      "taxIdGiven": "Klient podał",
-      "taxIdNotGiven": "Klient nie podał",
+      "subtitle": "Zamówienia {from}",
+      "taxIdGiven": "Podany",
+      "taxIdNotGiven": "Niepodany",
       "taxIdUnknown": "numer podatkowy nieznany",
-      "titleDraft": "Szkic reguły",
+      "titleDraft": "Edytuj szkic",
       "titleNew": "Nowa reguła",
       "try": {
         "error": "Nie udało się sprawdzić przykładu.",
-        "manual": "Ustaw cechy ręcznie",
+        "manual": "Ustaw dane zamówienia ręcznie",
         "matches": "Reguła pasuje",
         "mismatch": "nie zgadza się: {fields}",
         "noMatch": "Reguła nie pasuje",
         "presetsAria": "Przykładowe zamówienia",
-        "result": "Zamówienie dostanie",
-        "unknown": "nieznane: {fields}"
+        "resultHeld": "Zamówienie zostanie <held>wstrzymane: {why}</held>.",
+        "resultRoute": "Zamówienie dostanie <b>{kind}</b> z <b>{name}</b>{when}.",
+        "unknown": "nieznane: {fields}",
+        "whenBatch": ", w partii",
+        "whenManual": ", wystawisz ręcznie"
+      },
+      "unknownTax": {
+        "body": "Kanał go nie przekazał, więc takie zamówienie nie pasuje ani do „podany”, ani do „niepodany” i dostanie to, co pozostałe zamówienia.",
+        "count": {
+          "few": "{unknown} z {total} zamówień {scope} ma numer podatkowy nieznany.",
+          "many": "{unknown} z {total} zamówień {scope} ma numer podatkowy nieznany.",
+          "one": "{unknown} z {total} zamówienia {scope} ma numer podatkowy nieznany.",
+          "other": "{unknown} z {total} zamówień {scope} ma numer podatkowy nieznany."
+        },
+        "fromChosen": "z wybranych kanałów",
+        "helpLabel": "Pomoc: numer podatkowy nieznany",
+        "silentMany": "{names} nigdy nie przekazują numeru.",
+        "silentOne": "{names} nigdy nie przekazuje numeru."
       },
       "wantsInvoice": "Chce fakturę",
+      "why": {
+        "conflict": "Nie można włączyć: pokrywa się z inną regułą.",
+        "dup": "Nie można zapisać: taka reguła już jest.",
+        "error": "Nie można włączyć, dopóki nie sprawdzimy pokrywania się.",
+        "invalid": "Uzupełnij regułę, żeby ją zapisać."
+      },
       "withTaxId": "z numerem podatkowym",
       "withoutTaxId": "bez numeru podatkowego"
     },
     "connections": {
-      "footNote": "Nowe połączenie do faktur albo paragonów dodajesz w <link>Integracjach</link>. Pojawi się tutaj po włączeniu fakturowania lub fiskalizacji.",
+      "footNote": "Nowego wystawcę faktur albo paragonów dodajesz w <link>Integracjach</link>. Pojawi się tutaj po włączeniu fakturowania lub fiskalizacji.",
       "hint": {
-        "auto": "Dokument powstaje sam, gdy zamówienie jest opłacone.",
+        "auto": "Wystawia sam, gdy zamówienie jest opłacone.",
         "batch": "Następna partia {when}.",
+        "batchShort": "Wystawia w zaplanowanych partiach.",
         "batchUnscheduled": "Harmonogram partii nie jest jeszcze ustawiony.",
         "manual": "Czeka w zamówieniu, aż ktoś kliknie Wystaw.",
         "mixed": "Faktury: {invoice}, paragony: {receipt}. Wybierz tryb, by ustawić jeden dla obu."
       },
+      "howHeading": "Kiedy wystawia",
       "howLabel": "Kiedy wystawia {name}",
-      "howSaved": "{name}: {how}.",
+      "howSaved": "{name} wystawia teraz {what} {how}.",
       "kindsLabel": "Co wystawia {name}",
       "kindsNone": "Zaznacz, co wystawia. Bez tego partie pominą to połączenie.",
       "kindsSaved": "{name}: {kinds}.",
-      "lead": "Połączenia, które wystawiają faktury i paragony. Które z nich wystawia dla zamówienia, ustalają reguły i dokumenty domyślne.",
+      "lead": "Wystawcy, którzy wystawiają faktury i paragony. Który z nich wystawi dokument dla zamówienia, decydują reguły i wiersz pozostałych zamówień kraju.",
       "listAria": "Połączenia wystawiające dokumenty",
       "mixed": "Mieszane",
+      "modeDialog": {
+        "auto": {
+          "few": "<b>{n} zamówienia</b>, które czekają na dokument, dostaną go od razu po zapisaniu. Kolejne wystawią się same po opłaceniu.",
+          "many": "<b>{n} zamówień</b>, które czeka na dokument, dostanie go od razu po zapisaniu. Kolejne wystawią się same po opłaceniu.",
+          "one": "<b>{n} zamówienie</b>, które czeka na dokument, dostanie go od razu po zapisaniu. Kolejne wystawią się same po opłaceniu.",
+          "other": "<b>{n} zamówienia</b>, które czekają na dokument, dostaną go od razu po zapisaniu. Kolejne wystawią się same po opłaceniu."
+        },
+        "autoNone": "Żadne zamówienie nie czeka na dokument. Kolejne wystawią się same po opłaceniu.",
+        "batch": {
+          "few": "<b>{n} faktury</b> poczekają na najbliższą partię. Do tego czasu nic się nie wystawi.",
+          "many": "<b>{n} faktur</b> poczeka na najbliższą partię. Do tego czasu nic się nie wystawi.",
+          "one": "<b>{n} faktura</b> poczeka na najbliższą partię. Do tego czasu nic się nie wystawi.",
+          "other": "<b>{n} faktury</b> poczekają na najbliższą partię. Do tego czasu nic się nie wystawi."
+        },
+        "batchAt": {
+          "few": "Najbliższa partia {when}: <b>{n} faktury</b>. Do tego czasu nic się nie wystawi.",
+          "many": "Najbliższa partia {when}: <b>{n} faktur</b>. Do tego czasu nic się nie wystawi.",
+          "one": "Najbliższa partia {when}: <b>{n} faktura</b>. Do tego czasu nic się nie wystawi.",
+          "other": "Najbliższa partia {when}: <b>{n} faktury</b>. Do tego czasu nic się nie wystawi."
+        },
+        "batchAtNone": "Najbliższa partia {when}. Teraz nic na nią nie czeka.",
+        "batchNone": "Teraz nic nie czeka na partię.",
+        "confirm": "Zmień na: {how}",
+        "counting": "Liczę zamówienia, które czekają na dokument…",
+        "hint": "{hint} Wystawione dokumenty się nie zmieniają.",
+        "manual": {
+          "few": "Od teraz {name} nie wystawi nic samo. <b>{n} zamówienia</b> czekają na przycisk Wystaw w zamówieniu.",
+          "many": "Od teraz {name} nie wystawi nic samo. <b>{n} zamówień</b> czeka na przycisk Wystaw w zamówieniu.",
+          "one": "Od teraz {name} nie wystawi nic samo. <b>{n} zamówienie</b> czeka na przycisk Wystaw w zamówieniu.",
+          "other": "Od teraz {name} nie wystawi nic samo. <b>{n} zamówienia</b> czekają na przycisk Wystaw w zamówieniu."
+        },
+        "manualNone": "Od teraz {name} nie wystawi nic samo. <b>0 zamówień</b> czeka na przycisk Wystaw w zamówieniu (dziś żadne).",
+        "title": "{name}: {how}?"
+      },
+      "noBatch": "Partie są tylko dla faktur, a ten wystawca daje też paragony, które powstają przy sprzedaży.",
       "reauthText": "Nie wystawia nic, dopóki nie odnowisz połączenia.",
       "renew": "Odnów",
       "scheduleLink": "Harmonogram i kolejka",
-      "unused": "Nieużywane w regułach",
-      "usageDefault": "domyślny: {countries}",
-      "usageRest": "pozostałe kraje"
+      "unused": "Nigdzie nie używane",
+      "usageLastRows": "Dla pozostałych zamówień: {countries}.",
+      "usageRest": "pozostałe kraje",
+      "usageRules": {
+        "few": "Używane w {n} regułach.",
+        "many": "Używane w {n} regułach.",
+        "one": "Używane w {n} regule.",
+        "other": "Używane w {n} regułach."
+      },
+      "whatDocuments": "dokumenty",
+      "whatInvoices": "faktury"
     },
     "countries": {
       "colCountry": "Kraj",
-      "colFallback": "Gdy żadna reguła nie pasuje",
+      "colFallback": "Pozostałe zamówienia",
       "colRules": "Reguły",
-      "everyOther": "Każdy inny kraj",
-      "fallbackHelpLabel": "Pomoc: dokument domyślny",
-      "lead": "Reguły i dokument domyślny dla każdego kraju dostawy.",
-      "likeRest": "jak pozostałe kraje",
+      "fallbackHelpLabel": "Pomoc: pozostałe zamówienia kraju",
+      "lead": "Reguły i pozostałe zamówienia dla każdego kraju dostawy.",
       "noOrders30d": "brak zamówień w 30 dni",
       "noRules": "bez reguł",
       "openAria": "{name}: otwórz reguły",
@@ -1000,14 +1069,14 @@
       },
       "tableAria": "Kraje z ustawieniami",
       "unsetSub": {
-        "few": "Z tych krajów przyszły {n} zamówienia w 30 dni. Dostały dokument pozostałych krajów.",
-        "many": "Z tych krajów przyszło {n} zamówień w 30 dni. Dostały dokument pozostałych krajów.",
-        "one": "Z tych krajów przyszło {n} zamówienie w 30 dni. Dostały dokument pozostałych krajów.",
-        "other": "Z tych krajów przyszły {n} zamówienia w 30 dni. Dostały dokument pozostałych krajów."
+        "few": "Nic w nich nie ustawiono. W 30 dni przyszły z nich {n} zamówienia.",
+        "many": "Nic w nich nie ustawiono. W 30 dni przyszło z nich {n} zamówień.",
+        "one": "Nic w nich nie ustawiono. W 30 dni przyszło z nich {n} zamówienie.",
+        "other": "Nic w nich nie ustawiono. W 30 dni przyszły z nich {n} zamówienia."
       },
-      "unsetTitle": "Kraje bez ustawień",
-      "worldHelpLabel": "Pomoc: pozostałe kraje",
-      "worldSub": "Kraj bez reguł i bez dokumentu domyślnego dostaje ten dokument."
+      "unsetTitle": "Te kraje dostają dokument pozostałych krajów",
+      "worldHoldWho": "Dotyczy zamówień z krajów bez ustawień i z krajów ustawionych na „jak pozostałe kraje”.",
+      "worldSub": "Kraje, w których nic nie ustawiono, i kraje ustawione na „jak pozostałe kraje”."
     },
     "countryPhrases": {
       "AT": {
@@ -1196,7 +1265,7 @@
         "pricedIn": "Wliczony proporcjonalnie",
         "pricedInDesc": "Część płatności przechodzi na gratis, proporcjonalnie do cen. Każda pozycja zostaje w swojej stawce VAT.",
         "showZero": "Pokazany jako 0,00",
-        "showZeroDesc": "Gratis jest pozycją 0,00. Tylko tam, gdzie dostawca przyjmuje pozycję zerową.",
+        "showZeroDesc": "Gratis jest pozycją za 0,00 zł. Tylko gdy wystawca przyjmuje pozycję za 0,00 zł.",
         "technicalCent": "0,01, zdjęte z najdroższej pozycji",
         "technicalCentDesc": "Gratis jest pozycją 0,01. Tyle samo schodzi z najdroższej płatnej pozycji, więc suma się nie zmienia."
       },
@@ -1219,7 +1288,7 @@
       },
       "saved": "Ustawienia gratisów zapisane.",
       "step": {
-        "channel": "Kanał sprzedaży",
+        "channel": "Kanał",
         "channelDesc": "Forma ustawiona na karcie Gratisy w połączeniu.",
         "default": "Domyślnie w OpenLinker",
         "defaultDesc": "To ustawienie z tej strony.",
@@ -1248,7 +1317,7 @@
         "one": "{names} pokaże ją tak, jak ją dostał.",
         "other": "{names} pokażą ją tak, jak ją dostały."
       },
-      "zeroTitle": "Nie każdy dostawca przyjmie pozycję 0,00."
+      "zeroTitle": "Nie każdy wystawca przyjmie pozycję za 0,00 zł."
     },
     "guide": {
       "eyebrow": "Przewodnik",
@@ -1306,136 +1375,150 @@
         "title": "Kiedy dokument wychodzi"
       }
     },
+    "lastRow": {
+      "documentLabel": "Dokument",
+      "holdBody": "{who} Każde takie zamówienie zobaczysz w Sprawdź zamówienia jako wstrzymane, dopóki nie zmienisz tego wiersza.",
+      "holdButton": {
+        "few": "Wstrzymaj {n} zamówienia",
+        "many": "Wstrzymaj {n} zamówień",
+        "one": "Wstrzymaj {n} zamówienie",
+        "other": "Wstrzymaj {n} zamówienia"
+      },
+      "holdButtonNone": "Wstrzymuj",
+      "holdCounting": "Liczę zamówienia, które się zatrzymają…",
+      "holdNone": "Żadne czekające zamówienie się nie zatrzyma.",
+      "holdWarn": {
+        "few": "{n} zamówienia zatrzymają się bez dokumentu.",
+        "many": "{n} zamówień zatrzyma się bez dokumentu.",
+        "one": "{n} zamówienie zatrzyma się bez dokumentu.",
+        "other": "{n} zamówienia zatrzymają się bez dokumentu."
+      },
+      "inheritHeld": "pozostałe kraje są wstrzymane",
+      "inheritHelp": "Dostaną to samo co pozostałe kraje: {what}. Zmiana ustawienia pozostałych krajów zmieni też ten wiersz.",
+      "inheritSub": "{kind}, {name}",
+      "inheritWhat": "{kind} z {name}",
+      "inheritWhatHeld": "nic, bo pozostałe kraje są wstrzymane",
+      "mode": {
+        "document": "Dokument",
+        "hold": "Wstrzymaj",
+        "inherit": "Jak pozostałe kraje"
+      },
+      "saved": "{title}: zapisano.",
+      "savedHold": {
+        "few": "{title}: wstrzymane. {n} zamówienia czekają bez dokumentu.",
+        "many": "{title}: wstrzymane. {n} zamówień czeka bez dokumentu.",
+        "one": "{title}: wstrzymane. {n} zamówienie czeka bez dokumentu.",
+        "other": "{title}: wstrzymane. {n} zamówienia czekają bez dokumentu."
+      },
+      "valueHold": "Wstrzymaj",
+      "valueHoldSub": "bez dokumentu, świadomie"
+    },
     "market": {
       "checkOrders": "Sprawdź zamówienia",
-      "defaultRow": {
-        "none": "Brak",
-        "noneHeld": "Brak, zamówienie wstrzymane",
-        "saved": "{title}: zapisano.",
-        "savedShared": "Dokument domyślny zapisany dla wszystkich kanałów.",
-        "segLabel": "Dokument domyślny"
-      },
-      "fallback": {
-        "allCountries": "Wszystkie kraje",
-        "defaultIn": "Domyślnie {in}",
-        "helpLabel": "Pomoc: kolejność decyzji",
-        "landsNote": "Zamówienia {from} trafiają tutaj, bo {in} nic nie ustawiono.",
-        "likeRest": "Jak pozostałe kraje",
-        "noneHeld": "Zamówienie bez pasującej reguły zostanie wstrzymane.",
-        "noneNoRules": "Bez reguł i bez dokumentu domyślnego zamówienia {from} dostają to, co pozostałe kraje.",
-        "restNone": "Zamówienie do kraju bez ustawień zostanie wstrzymane.",
-        "restSub": "Kraje bez reguł i bez dokumentu domyślnego",
-        "skippedNote": "Dla krajów bez ustawień. Zamówienia {from} tu nie trafiają, bo {country} {has} własne ustawienia.",
-        "sub": "Najpierw dokument domyślny tego kraju. Pozostałe kraje dotyczą tylko krajów bez ustawień.",
-        "title": "Gdy żadna reguła nie pasuje"
-      },
-      "feeds": {
-        "connectionsLink": "Połączenia",
-        "title": "Kto co wystawia",
-        "unused": "Nieużywane: {names}"
+      "lastRow": {
+        "holdWho": "Dotyczy zamówień {from}, do których nie pasuje żadna reguła.",
+        "restNoteAfter": ".",
+        "restNoteBefore": "Pozostałe kraje ustawiasz w zakładce ",
+        "sub": "Gdy żadna reguła nie pasuje",
+        "title": "Pozostałe zamówienia {from}"
       },
       "leadAll": "Kto wystawia paragon i fakturę dla zamówień {from}.",
-      "leadChannel": "Kto wystawia paragon i fakturę dla zamówień {from} z tego kanału.",
+      "leadChannel": "Kto wystawia paragon i fakturę dla zamówień {from} z kanału {channel}.",
       "matrix": {
+        "andNoChannel": " i zamówienia bez kanału",
+        "andNone": " i bez kanału",
         "cellAria": "{title}, {when}: {decision}",
-        "clashChip": {
-          "few": "Reguły się pokrywają: {n} kanały",
-          "many": "Reguły się pokrywają: {n} kanałów",
-          "one": "Reguły się pokrywają: {n} kanał",
-          "other": "Reguły się pokrywają: {n} kanały"
-        },
-        "colChannel": "Kanał",
-        "colDocument": "Dokument",
-        "colWhen": "Gdy",
         "connectionDeleted": "połączenie usunięte",
-        "helpLabel": "Pomoc: jak czytać tabelę",
         "hideChannels": "Ukryj kanały",
+        "linesAria": "{title}: co dostanie zamówienie",
+        "listAria": "Co dostanie zamówienie, po kanałach",
+        "noProblem": "Żaden kanał nie ma problemu.",
         "otherOrders": "Pozostałe zamówienia",
         "overlapTitle": "Pokrywa się z regułą: {rule}",
-        "searchAria": "Szukaj kanału w tabeli",
         "showChannels": "Pokaż kanały",
         "showMoreLines": "Pokaż {count} więcej",
         "showNext": "Pokaż kolejne {count} (zostało {left})",
-        "shownOf": "{shown} z {total} kanałów",
-        "sub": "Kliknij wynik, aby zobaczyć, skąd się wziął.",
-        "title": "Co dostanie zamówienie",
-        "unknownSourceHint": "np. zamówienie dodane ręcznie"
+        "shownOfChannels": {
+          "few": "{shown} z {n} kanałów",
+          "many": "{shown} z {n} kanałów",
+          "one": "{shown} z {n} kanału",
+          "other": "{shown} z {n} kanałów"
+        },
+        "unknownSourceHint": "zamówienia dodane ręcznie albo z nieznanego kanału"
       },
       "ruleRow": {
+        "blocked": {
+          "few": "Nie można włączyć: to samo zamówienie pasowałoby też do {n} włączonych reguł.",
+          "many": "Nie można włączyć: to samo zamówienie pasowałoby też do {n} włączonych reguł.",
+          "one": "Nie można włączyć: to samo zamówienie pasowałoby też do {n} włączonej reguły.",
+          "other": "Nie można włączyć: to samo zamówienie pasowałoby też do {n} włączonych reguł."
+        },
+        "clashMore": {
+          "few": " i {n} innych",
+          "many": " i {n} innych",
+          "one": " i {n} innej",
+          "other": " i {n} innych"
+        },
+        "clashWarn": "To samo zamówienie pasuje też do: {rule}{more}. Takie zamówienia są wstrzymane.",
         "deadAll": "Połączenie {names} usunięto. Reguła nic nie robi.",
         "deadSome": "Usunięte połączenie: {names}.",
         "deleteAsk": "Usunąć regułę?",
         "disable": {
-          "label": "Wyłącz regułę",
-          "summary": "Reguła wraca do szkiców i przestaje działać. Możesz ją później włączyć."
+          "hint": "Przestaje działać. Możesz ją potem włączyć.",
+          "text": "Wyłącz"
         },
         "edit": {
           "labelActive": "Edytuj regułę",
-          "labelDraft": "Edytuj szkic",
-          "summaryActive": "Zmiana działa od zapisu. Wystawione dokumenty się nie zmieniają.",
-          "summaryDraft": "Zmień warunki albo dokument. Szkic nie działa, dopóki go nie włączysz."
+          "text": "Edytuj"
         },
         "enable": {
           "blocked": "Najpierw zmień tę regułę albo tę, z którą się pokrywa. Inaczej część zamówień zostałaby wstrzymana.",
-          "future": "Reguła zacznie działać {date}.",
-          "label": "Włącz regułę",
-          "now": "Reguła zacznie działać od razu, także dla zamówień, które czekają na dokument.",
           "text": "Włącz"
         },
         "everyOrder": "każde zamówienie",
-        "overlapActive": {
-          "few": "Pokrywa się z {n} włączonymi regułami",
-          "many": "Pokrywa się z {n} włączonymi regułami",
-          "one": "Pokrywa się z {n} włączoną regułą",
-          "other": "Pokrywa się z {n} włączonymi regułami"
-        },
-        "overlapLabel": "Z czym się pokrywa",
-        "overlapSummary": "Zamówienie pasujące do obu zostałoby wstrzymane, dlatego szkic nie da się włączyć.",
-        "overlapTitle": {
-          "few": "Pokrywa się z {n} regułami",
-          "many": "Pokrywa się z {n} regułami",
-          "one": "Pokrywa się z {n} regułą",
-          "other": "Pokrywa się z {n} regułami"
-        },
+        "fix": "Popraw regułę",
+        "more": "Więcej: {rule}",
         "remove": {
-          "label": "Usuń regułę",
-          "summary": "Reguła przestaje działać od razu. Wystawione dokumenty się nie zmieniają."
+          "hint": "Wystawione dokumenty się nie zmieniają."
         },
+        "showWhich": "Pokaż które",
         "since": "od {date}",
         "startsOn": "zacznie działać {date}",
         "test": {
-          "label": "Sprawdź na zamówieniach",
-          "summary": "Pokazuje prawdziwe zamówienia, do których pasuje ta reguła, i co dostaną. Nic się nie wystawia."
+          "hint": "Prawdziwe zamówienia, do których pasuje. Nic się nie wystawia.",
+          "label": "Sprawdź na zamówieniach"
+        },
+        "wideAll": "dotyczy wszystkich kanałów",
+        "wideSome": {
+          "few": "dotyczy {n} kanałów",
+          "many": "dotyczy {n} kanałów",
+          "one": "dotyczy {n} kanału",
+          "other": "dotyczy {n} kanałów"
         }
       },
       "rules": {
         "add": "Dodaj regułę",
-        "emptyChannelDefault": "Żadna reguła nie dotyczy tego kanału. Zamówienia z niego dostają dokument domyślny.",
-        "emptyChannelHeld": "Żadna reguła nie dotyczy tego kanału. {country} nie {has} dokumentu domyślnego, więc zamówienia z tego kanału są wstrzymane.",
-        "emptyDefault": "Brak reguł. Każde zamówienie dostaje dokument domyślny.",
-        "emptyWorld": "Brak reguł. Zamówienia {from} dostają to, co pozostałe kraje.",
-        "everyChannelExcept": "Każdy kanał inny niż {names}",
-        "filter": {
-          "active": "Włączone",
-          "all": "Wszystkie",
-          "drafts": "Szkice",
-          "overlap": "Pokrywają się"
-        },
-        "filterAria": "Filtr reguł",
-        "groupNoMatch": "Żadna grupa reguł nie pasuje do „{query}”.",
-        "groupsShown": {
-          "few": "{shown} z {n} grup reguł",
-          "many": "{shown} z {n} grup reguł",
-          "one": "{shown} z {n} grupy reguł",
-          "other": "{shown} z {n} grup reguł"
-        },
+        "addNew": "Nowa reguła",
+        "addNewHint": "Własne warunki i dokument.",
+        "addTemplate": "Z szablonu dla Polski",
+        "addTemplateHint": "Trzy pytania: kto wystawia paragony, kto faktury i co z firmą poniżej 450 zł.",
+        "emptyChannel": "Żadna reguła nie dotyczy kanału {channel}. Każde zamówienie dostaje to, co ustawiono w ostatnim wierszu.",
+        "emptyCountry": "{country} nie {has} jeszcze reguł. Każde zamówienie dostaje to, co ustawiono w ostatnim wierszu.",
+        "emptyTemplate": "Ustaw w trzech pytaniach",
+        "everyChannelExcept": "Każdy kanał oprócz {names}",
         "helpLabel": "Pomoc: jak działają reguły",
+        "listAria": "Reguły, od góry",
         "locked": "Reguły zmienia administrator",
-        "onlyThisChannel": "Tylko ten kanał",
-        "searchAria": "Szukaj reguł kanału",
-        "sub": "Reguła działa, gdy pasują wszystkie jej warunki. Gdy pasują dwie reguły, zamówienie zostaje wstrzymane.",
-        "title": "Reguły",
-        "titleChannel": "Reguły tego kanału"
+        "noMatch": "Żadna reguła nie pasuje do „{query}”.",
+        "noProblems": "Żadna reguła nie ma problemu.",
+        "problemsOnly": "Tylko z problemami",
+        "searchRules": "Szukaj w regułach",
+        "sub": "Czytaj od góry. Zamówienie dostaje dokument reguły, do której pasuje. Gdy pasuje więcej niż jedna, zostaje wstrzymane. Gdy żadna, decyduje ostatni wiersz.",
+        "titleCountry": "Reguły dla zamówień {from}",
+        "titleScoped": "Reguły dla zamówień {from}, kanał {channel}",
+        "viewChannels": "Co dostanie zamówienie (po kanałach)",
+        "viewLabel": "Widok reguł",
+        "viewList": "Lista reguł"
       },
       "state": {
         "errorBody": "Nie udało się wczytać reguł i połączeń. Odśwież stronę albo spróbuj za chwilę.",
@@ -1444,18 +1527,22 @@
         "loadingTitle": "Dokumenty sprzedaży",
         "retry": "Spróbuj ponownie"
       },
+      "stats": {
+        "held": {
+          "few": "wstrzymane",
+          "many": "wstrzymanych",
+          "one": "wstrzymane",
+          "other": "wstrzymane"
+        }
+      },
       "view": "Widok",
       "waiting": {
-        "allChannels": "ze wszystkich kanałów",
         "count": {
           "few": "zamówienia czekają na dokument",
           "many": "zamówień czeka na dokument",
           "one": "zamówienie czeka na dokument",
           "other": "zamówienia czekają na dokument"
-        },
-        "sub": "{from}, {scope}",
-        "thisChannel": "z tego kanału",
-        "unknown": "Zamówienia czekające na dokument"
+        }
       }
     },
     "order": {
@@ -1503,24 +1590,86 @@
       "rules": "Reguły"
     },
     "template": {
-      "adopt": "Przyjmij cztery reguły",
-      "adoptLocked": "Przyjmuje administrator",
-      "adopted": "Przyjęto cztery reguły dla Polski.",
-      "connectionFor": "Połączenie dla: {kind}",
-      "fromScratch": "Zacznij od zera",
-      "lead": "Cztery reguły według progu uproszczonej faktury: 450 zł albo 100 €. Nic nie działa, dopóki ich nie przyjmiesz.",
-      "noConnection": "Żadne połączenie nie wystawia jeszcze {kind}. Dodaj je w Połączeniach.",
-      "review": "Przejrzyj",
-      "slot": {
-        "eurBelow": "Ma numer podatkowy, kwota <b>poniżej 100 €</b>",
-        "eurFrom": "Ma numer podatkowy, kwota <b>od 100 €</b>",
-        "plBelow": "Ma numer podatkowy, kwota <b>poniżej 450 zł</b>",
-        "plFrom": "Ma numer podatkowy, kwota <b>od 450 zł</b>"
-      },
-      "source": "Na podstawie publicznych wytycznych: <link>{source}</link>. To nie jest porada prawna, sprawdź progi z księgowym.",
-      "taxCalloutBody": "Podają go tylko niektóre źródła: sklep, gdy kupujący wpisał numer VAT w adresie, marketplace, gdy kupujący poprosił o fakturę. Zamówienie bez numeru podatkowego nie pasuje do żadnej z nich i dostaje to, co ustawisz niżej w Gdy żadna reguła nie pasuje.",
-      "taxCalloutTitle": "Każda reguła zależy od numeru podatkowego.",
-      "title": "Gotowy zestaw reguł dla Polski"
+      "source": "Na podstawie publicznych wytycznych: <link>{source}</link>. To nie jest porada prawna.",
+      "wizard": {
+        "adopt": {
+          "few": "Przyjmij {n} reguły",
+          "many": "Przyjmij {n} reguł",
+          "one": "Przyjmij {n} regułę",
+          "other": "Przyjmij {n} reguły"
+        },
+        "adoptDrafts": {
+          "few": " ({n} jako szkice)",
+          "many": " ({n} jako szkiców)",
+          "one": " ({n} jako szkic)",
+          "other": " ({n} jako szkice)"
+        },
+        "adoptHeld": {
+          "few": "Przyjmij mimo to: {n} zamówienia zostaną wstrzymane",
+          "many": "Przyjmij mimo to: {n} zamówień zostanie wstrzymanych",
+          "one": "Przyjmij mimo to: {n} zamówienie zostanie wstrzymane",
+          "other": "Przyjmij mimo to: {n} zamówienia zostaną wstrzymane"
+        },
+        "adopted": {
+          "few": "Przyjęto {n} reguły",
+          "many": "Przyjęto {n} reguł",
+          "one": "Przyjęto {n} regułę",
+          "other": "Przyjęto {n} reguły"
+        },
+        "adoptedDrafts": {
+          "few": ", w tym {n} jako szkice",
+          "many": ", w tym {n} jako szkiców",
+          "one": ", w tym {n} jako szkic",
+          "other": ", w tym {n} jako szkice"
+        },
+        "adoptedHeld": {
+          "few": "{n} zamówienia czekają wstrzymane.",
+          "many": "{n} zamówień czeka wstrzymanych.",
+          "one": "{n} zamówienie czeka wstrzymane.",
+          "other": "{n} zamówienia czekają wstrzymane."
+        },
+        "adoptedNone": "Żadne zamówienie nie jest wstrzymane.",
+        "amountBelow": ", poniżej {amount}",
+        "amountFrom": ", od {amount}",
+        "asDraft": "zapisze się jako szkic",
+        "b2bInvoice": "Fakturę",
+        "b2bReceipt": "Paragon z numerem podatkowym",
+        "clash": {
+          "few": "{n} reguły pokrywają się z regułami, które już działają, więc zapiszą się jako szkice. Włączysz je, gdy zmienisz tamte reguły.",
+          "many": "{n} reguł pokrywa się z regułami, które już działają, więc zapisze się jako szkiców. Włączysz je, gdy zmienisz tamte reguły.",
+          "one": "{n} reguła pokrywa się z regułami, które już działają, więc zapisze się jako szkic. Włączysz go, gdy zmienisz tamte reguły.",
+          "other": "{n} reguły pokrywają się z regułami, które już działają, więc zapiszą się jako szkice. Włączysz je, gdy zmienisz tamte reguły."
+        },
+        "currencyEur": "zapłata w euro",
+        "currencyPln": "zapłata w złotych",
+        "help": "Każda reguła wymaga numeru podatkowego. Sklep przekazuje go, gdy kupujący wpisał go w adresie. Marketplace przekazuje go tylko, gdy kupujący poprosił o fakturę. Pozostałe zamówienia dostaną paragon.",
+        "lead": "Trzy pytania. Nic się nie zmieni, dopóki nie przyjmiesz wyniku.",
+        "line": "Numer podatkowy podany, {currency}{amount}",
+        "noProvider": "Żaden wystawca nie wystawia jeszcze: {kind}. Dodaj go w Połączeniach.",
+        "now": "teraz: {value}",
+        "nowHold": "wstrzymaj",
+        "nowInherit": "jak pozostałe kraje",
+        "nowInheritWith": "jak pozostałe kraje ({kind})",
+        "previewCounting": "Liczę, co dostaną czekające zamówienia…",
+        "previewError": "Nie udało się policzyć podglądu.",
+        "previewHead": {
+          "few": "{n} zamówienia dostaną:",
+          "many": "{n} zamówień dostanie:",
+          "one": "{n} zamówienie dostanie:",
+          "other": "{n} zamówienia dostaną:"
+        },
+        "previewHeld": "wstrzymane",
+        "previewInvoice": "faktura",
+        "previewReceipt": "paragon",
+        "q1": "Kto wystawia paragony?",
+        "q2": "Kto wystawia faktury?",
+        "q3": "Firma kupuje za mniej niż 450 zł. Co dostaje?",
+        "q3Help": "Do 450 zł paragon z numerem podatkowym kupującego zastępuje fakturę. Sprawdź to z księgowym.",
+        "q3Label": "Firma poniżej 450 zł",
+        "result": "Wynik",
+        "title": "Szablon dla Polski",
+        "withTaxNumber": "z numerem podatkowym, "
+      }
     },
     "trace": {
       "cond": {

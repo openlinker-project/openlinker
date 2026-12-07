@@ -217,7 +217,7 @@ describe('SalesDocumentOrderCheck', () => {
     ['Wants an invoice', 'no', 'wants=no', 'Wants an invoice: no', { wants: 'no' }],
     ['Currency', 'EUR', 'currency=EUR', 'Currency EUR', { currency: 'EUR' }],
     ['Payment', 'cash_on_delivery', 'payment=cash_on_delivery', 'Payment: cash on delivery', { payment: 'cash_on_delivery' }],
-    ['Source', 'none', 'sourceUnknown=1', 'Unknown source', { sourceUnknown: true }],
+    ['Source', 'none', 'sourceUnknown=1', 'No channel', { sourceUnknown: true }],
   ])('should filter by %s and show it as a removable chip', async (field, value, param, chip, apiParam) => {
     const { orderCheckSpy } = setup();
     await screen.findByText('3 orders wait for a document.');

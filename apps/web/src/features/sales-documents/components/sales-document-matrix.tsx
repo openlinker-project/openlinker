@@ -1,17 +1,17 @@
 /**
- * SalesDocumentMatrix (#4437) - "Co dostanie zamówienie"
+ * SalesDocumentMatrix (#4437, round 11) - "Co dostanie zamówienie (po kanałach)"
  *
- * One row per group of channels the same rules apply to, one line per rule, then "other orders"
- * for the default. A line opens the order check with an example order it speaks about, traced by
- * the server; a clashing line's example is one both rules match. Past eight
- * rows the table gets a search, a "rules overlap" filter and paging, for a 3PL's hundred channels.
+ * The rules list read per channel: channels the same rules apply to share one entry, one line per
+ * rule, then "Pozostałe zamówienia" for the country's last row. A line opens the order check with an
+ * example order it speaks about, traced by the server; a clashing line's example is one both rules
+ * match. One container, rows divided by a hairline. The rules card owns the search and the
+ * "Tylko z problemami" filter; past eight entries the list pages.
  *
  * @module apps/web/src/features/sales-documents/components
  */
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
 import { Button } from '../../../shared/ui/button';
-import { WarningIcon } from '../../../shared/ui/icons';
 import type {
   SalesDocumentChannelRule,
   SalesDocumentDecision,
@@ -20,23 +20,23 @@ import { buildMatrixRows } from '../lib/matrix-rows';
 import { exampleSample, type PickedExample, type RuleSample } from '../lib/rule-sample';
 import { capitalize, type RuleCopy } from '../lib/use-rule-copy';
 import type { SalesDocumentConnections } from '../lib/use-sales-document-connections';
-import type { SalesDocumentDefaultValue } from './sales-document-default-row';
 import { ConnectionLogo } from './connection-name';
 import { DecisionLine } from './decision-line';
 import { Reveal } from './reveal';
-import { ChevronGlyph, SearchGlyph } from './sales-document-glyphs';
+import { ChevronGlyph } from './sales-document-glyphs';
 import { SalesDocumentTag } from './sales-document-tag';
 
 const FIRST_PAGE = 8;
 const NEXT_PAGE = 20;
 const LINES_BEFORE_MORE = 4;
 const FLASH_MS = 1400;
+const STACK_MAX = 3;
 
 export interface SalesDocumentMatrixProps {
   rules: readonly SalesDocumentChannelRule[];
   channelIds: readonly string[];
-  /** What an order no rule matches gets; `null` is held. */
-  fallback: SalesDocumentDefaultValue | null;
+  /** What an order no rule matches gets: the country's last row, resolved. */
+  rest: SalesDocumentDecision;
   country: string;
   showUnknown: boolean;
   connections: SalesDocumentConnections;
@@ -45,18 +45,23 @@ export interface SalesDocumentMatrixProps {
   onPick: (example: PickedExample) => void;
   /** Open a channel's page; absent on the channel page itself. */
   onScope?: (connectionId: string) => void;
+  /** Only channels with a collision or a held "other orders" line. */
+  problemsOnly?: boolean;
+  query?: string;
 }
 
 export function SalesDocumentMatrix({
   rules,
   channelIds,
-  fallback,
+  rest,
   country,
   showUnknown,
   connections,
   text,
   onPick,
   onScope,
+  problemsOnly = false,
+  query = '',
 }: SalesDocumentMatrixProps): ReactElement {
   const copy = useMessages('sales-documents').perChannel;
   const m = copy.market.matrix;
@@ -65,22 +70,23 @@ export function SalesDocumentMatrix({
     showUnknown,
     isDeleted: (id) => connections.channelOf(id).state === 'deleted',
   });
-  const big = rows.length > FIRST_PAGE;
-  const [query, setQuery] = useState('');
-  const [clashOnly, setClashOnly] = useState(false);
   const [limit, setLimit] = useState(FIRST_PAGE);
   const [open, setOpen] = useState<string | null>(null);
   const [full, setFull] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => setLimit(FIRST_PAGE), [query, problemsOnly]);
   const nameOf = (id: string | null): string =>
     id ? connections.channelOf(id).connection.name : copy.common.unknownSourceLower;
+  const restHeld = rest.kind === 'unresolved';
+  const problem = (r: (typeof rows)[number]): boolean =>
+    r.clash.size > 0 || (restHeld && !r.catchAll);
   const needle = query.trim().toLowerCase();
   const shown = rows.filter(
     (r) =>
-      (!clashOnly || r.clash.size > 0) &&
+      (!problemsOnly || problem(r)) &&
       (!needle || r.members.some((c) => nameOf(c).toLowerCase().includes(needle)))
   );
-  const count = (xs: typeof rows): number => xs.reduce((n, r) => n + r.members.length, 0);
-  const clashingChannels = count(rows.filter((r) => r.clash.size > 0));
+  const nCh = (xs: typeof rows): number =>
+    xs.reduce((n, r) => n + r.members.filter((c) => c !== null).length, 0);
 
   // A line whose answer changed since the last render flashes once, so an edit shows where it landed.
   const seen = useRef<Set<string> | null>(null);
@@ -90,62 +96,25 @@ export function SalesDocumentMatrix({
     seen.current = now;
   });
 
-  const fallbackDecision: SalesDocumentDecision = fallback
-    ? { kind: 'route', documentKind: fallback.kind, connectionId: fallback.connectionId }
-    : { kind: 'unresolved', reason: 'no-matching-rule' };
-
   return (
     <div className="sd-matrix">
-      {big ? (
-        <div className="sd-mtools">
-          <label className="sd-search">
-            <SearchGlyph size={16} />
-            <input
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setLimit(FIRST_PAGE);
-              }}
-              placeholder={copy.common.searchChannel}
-              aria-label={m.searchAria}
-            />
-          </label>
-          {clashingChannels > 0 ? (
-            <button
-              type="button"
-              className={['sd-chip-btn', clashOnly ? 'is-on' : ''].filter(Boolean).join(' ')}
-              aria-pressed={clashOnly}
-              onClick={() => {
-                setClashOnly((v) => !v);
-                setLimit(FIRST_PAGE);
-              }}
-            >
-              <WarningIcon size={14} />
-              {plural(clashingChannels, m.clashChip)}
-            </button>
-          ) : null}
-          <span className="sd-mtools__n">
-            {interpolate(m.shownOf, { shown: count(shown), total: count(rows) })}
-          </span>
-        </div>
+      {channelIds.length > 3 ? (
+        <p className="sd-matrix__n">
+          {plural(nCh(rows), m.shownOfChannels, { shown: nCh(shown) })}
+          {showUnknown ? m.andNoChannel : ''}
+        </p>
       ) : null}
-      <div role="table" aria-label={m.title} className="sd-matrix__table">
-        <div className="sd-matrix__row sd-matrix__row--head" role="row">
-          <span role="columnheader">{m.colChannel}</span>
-          <span className="sd-mline sd-mline--head">
-            <span role="columnheader">{m.colWhen}</span>
-            <span role="columnheader">{m.colDocument}</span>
-          </span>
-        </div>
-        {shown.length === 0 ? (
-          <p className="sd-group__empty">{interpolate(copy.common.noChannelMatch, { query })}</p>
-        ) : null}
+      {shown.length === 0 ? (
+        <p className="sd-group__empty">
+          {problemsOnly && !needle ? m.noProblem : interpolate(copy.common.noChannelMatch, { query })}
+        </p>
+      ) : null}
+      <ul className="sd-matrix__list" aria-label={m.listAria}>
         {shown.slice(0, limit).map(({ key, members, rules: rs, clash, catchAll }) => {
           const ch = members[0];
           const one = members.length === 1;
           const chs = members.filter((c): c is string => c !== null);
-          const all =
-            chs.length === channelIds.length && members.includes(null) && channelIds.length > 1;
+          const all = chs.length === channelIds.length && members.includes(null) && channelIds.length > 1;
           const channel = ch ? connections.channelOf(ch) : null;
           const title = all
             ? copy.common.everyChannel
@@ -153,16 +122,14 @@ export function SalesDocumentMatrix({
               ? channel
                 ? channel.connection.name
                 : copy.common.unknownSource
-              : plural(members.length, copy.common.channels);
-          const names = members.map(nameOf);
+              : `${plural(chs.length, copy.common.channels)}${members.includes(null) ? m.andNone : ''}`;
           const sub = one
             ? channel
               ? channel.state === 'deleted'
                 ? m.connectionDeleted
                 : channel.connection.platformLabel
               : m.unknownSourceHint
-            : text.list(names, 'comma', 2);
-          const lineChannel = ch ?? null;
+            : text.list(members.map(nameOf), 'comma', 2);
           const line = (
             lineKey: string,
             when: string,
@@ -173,8 +140,7 @@ export function SalesDocumentMatrix({
           ): ReactElement => {
             const fk = `${key}|${lineKey}|${decision.kind === 'unresolved' ? 'held' : `${decision.documentKind}:${decision.connectionId}`}`;
             now.add(fk);
-            if (seen.current && !seen.current.has(fk))
-              flashUntil.current[fk] = Date.now() + FLASH_MS;
+            if (seen.current && !seen.current.has(fk)) flashUntil.current[fk] = Date.now() + FLASH_MS;
             const changed = (flashUntil.current[fk] ?? 0) > Date.now();
             const provider =
               decision.kind === 'unresolved' ? null : connections.providerOf(decision.connectionId);
@@ -183,34 +149,40 @@ export function SalesDocumentMatrix({
                 ? copy.common.heldLower
                 : `${decision.documentKind === 'invoice' ? copy.common.kind.invoice : copy.common.kind.receipt}, ${provider?.connection.name ?? ''}`;
             return (
-              <button
-                key={fk}
-                type="button"
-                className={[
-                  'sd-mline sd-cell',
-                  decision.kind === 'unresolved' ? 'sd-cell--held' : '',
-                  quiet ? 'sd-mline--rest' : '',
-                  changed ? 'is-changed' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                disabled={!example}
-                aria-label={interpolate(m.cellAria, { title, when, decision: decisionText })}
-                onClick={() =>
-                  example &&
-                  onPick({
-                    sample: example,
-                    country,
-                    label: `${title}, ${when.charAt(0).toLowerCase()}${when.slice(1)}`,
-                  })
-                }
-              >
-                <span className="sd-mline__when">
-                  {when}
-                  {extra}
-                </span>
-                <DecisionLine decision={decision} connection={provider?.connection ?? null} />
-              </button>
+              <li key={fk}>
+                <button
+                  type="button"
+                  className={[
+                    'sd-mline sd-cell',
+                    decision.kind === 'unresolved' ? 'sd-cell--held' : '',
+                    quiet ? 'sd-mline--rest' : '',
+                    changed ? 'is-changed' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  disabled={!example}
+                  aria-label={interpolate(m.cellAria, { title, when, decision: decisionText })}
+                  onClick={() =>
+                    example &&
+                    onPick({
+                      sample: example,
+                      country,
+                      label: `${title}, ${when.charAt(0).toLowerCase()}${when.slice(1)}`,
+                    })
+                  }
+                >
+                  <span className="sd-mline__when">
+                    {when}
+                    {extra}
+                  </span>
+                  <DecisionLine
+                    decision={decision}
+                    connection={provider?.connection ?? null}
+                    mode={provider && decision.kind !== 'unresolved' ? provider.modeFor(decision.documentKind) : undefined}
+                  />
+                  {example ? <ChevronGlyph size={14} /> : null}
+                </button>
+              </li>
             );
           };
           const lines = rs.map((rule) => {
@@ -223,12 +195,9 @@ export function SalesDocumentMatrix({
               rule.id,
               when ? capitalize(when) : copy.common.everyOrder,
               decision,
-              exampleSample(other ? [rule, other] : [rule], lineChannel),
+              exampleSample(other ? [rule, other] : [rule], ch ?? null),
               other ? (
-                <SalesDocumentTag
-                  tone="err"
-                  title={interpolate(m.overlapTitle, { rule: text.ruleText(other) })}
-                >
+                <SalesDocumentTag tone="err" title={interpolate(m.overlapTitle, { rule: text.ruleText(other) })}>
                   {copy.common.tag.overlaps}
                 </SalesDocumentTag>
               ) : null
@@ -239,50 +208,53 @@ export function SalesDocumentMatrix({
               line(
                 'rest',
                 rs.length ? m.otherOrders : copy.common.everyOrder,
-                fallbackDecision,
-                fallback ? { ...exampleSample([], lineChannel), pay: '' } : null,
+                rest,
+                { ...exampleSample([], ch ?? null), pay: '' },
                 null,
                 rs.length > 0
               )
             );
           }
           const cut = !full.has(key) && lines.length > LINES_BEFORE_MORE;
+          const stack = members.length > STACK_MAX ? members.slice(0, STACK_MAX - 1) : members;
           return (
-            <div key={key} className="sd-matrix__row sd-matrix__band" role="row">
-              <span className="sd-matrix__ch" role="rowheader">
+            <li key={key} className="sd-mband">
+              <div className="sd-mband__ch">
                 {one ? (
                   <ConnectionLogo
                     connection={channel?.connection ?? null}
-                    size={28}
+                    size={24}
                     off={!!channel && channel.state !== 'active'}
                   />
                 ) : (
                   <span className="sd-stack" aria-hidden="true">
-                    {members.slice(0, 2).map((c, i) => (
+                    {stack.map((c, i) => (
                       <ConnectionLogo
                         key={c ?? `u${i}`}
                         connection={c ? connections.channelOf(c).connection : null}
                         size={22}
                       />
                     ))}
+                    {members.length > stack.length ? (
+                      <span className="sd-logo sd-logo--more" style={{ width: 22, height: 22 }}>
+                        +{members.length - stack.length}
+                      </span>
+                    ) : null}
                   </span>
                 )}
-                <span className="sd-matrix__name">
-                  {one && ch && onScope ? (
-                    <button type="button" className="sd-namebtn" onClick={() => onScope(ch)}>
-                      {title}
-                    </button>
-                  ) : (
-                    <b>{title}</b>
-                  )}
-                  <small>
-                    {sub}
-                    {rs.length > 1 ? `, ${plural(rs.length, copy.common.rules)}` : ''}
-                  </small>
+                <span className="sd-mband__name">
+                  <h3>
+                    {one && ch && onScope ? (
+                      <button type="button" className="sd-namebtn" onClick={() => onScope(ch)}>
+                        {title}
+                      </button>
+                    ) : (
+                      title
+                    )}
+                  </h3>
+                  <small>{sub}</small>
                   {one && channel?.state === 'disabled' ? (
-                    <SalesDocumentTag tone="off">
-                      {copy.common.connectionState.disabled}
-                    </SalesDocumentTag>
+                    <SalesDocumentTag tone="off">{copy.common.connectionState.disabled}</SalesDocumentTag>
                   ) : null}
                   {!one ? (
                     <button
@@ -296,24 +268,24 @@ export function SalesDocumentMatrix({
                     </button>
                   ) : null}
                 </span>
-              </span>
-              <span className="sd-matrix__lines" role="cell">
+              </div>
+              <ul className="sd-mband__lines" aria-label={interpolate(m.linesAria, { title })}>
                 {cut ? lines.slice(0, LINES_BEFORE_MORE - 1) : lines}
                 {cut ? (
-                  <button
-                    type="button"
-                    className="sd-disclose sd-mmore"
-                    onClick={() => setFull((s) => new Set([...s, key]))}
-                  >
-                    <ChevronGlyph size={13} />
-                    {interpolate(m.showMoreLines, {
-                      count: lines.length - (LINES_BEFORE_MORE - 1),
-                    })}
-                  </button>
+                  <li>
+                    <button
+                      type="button"
+                      className="sd-disclose sd-mmore"
+                      onClick={() => setFull((x) => new Set([...x, key]))}
+                    >
+                      <ChevronGlyph size={13} />
+                      {interpolate(m.showMoreLines, { count: lines.length - (LINES_BEFORE_MORE - 1) })}
+                    </button>
+                  </li>
                 ) : null}
-              </span>
+              </ul>
               {!one ? (
-                <div className="sd-matrix__more" role="cell" aria-colspan={2}>
+                <div className="sd-mband__more">
                   <Reveal open={open === key}>
                     <ul className="sd-chiplist">
                       {members.map((c, i) => (
@@ -325,15 +297,12 @@ export function SalesDocumentMatrix({
                               onClick={() => onScope?.(c)}
                               title={connections.channelOf(c).connection.platformLabel}
                             >
-                              <ConnectionLogo
-                                connection={connections.channelOf(c).connection}
-                                size={16}
-                              />
+                              <ConnectionLogo connection={connections.channelOf(c).connection} size={20} />
                               {connections.channelOf(c).connection.name}
                             </button>
                           ) : (
                             <span className="sd-chip-btn">
-                              <ConnectionLogo connection={null} size={16} />
+                              <ConnectionLogo connection={null} size={20} />
                               {copy.common.unknownSource}
                             </span>
                           )}
@@ -343,17 +312,13 @@ export function SalesDocumentMatrix({
                   </Reveal>
                 </div>
               ) : null}
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
       {shown.length > limit ? (
         <p className="sd-more">
-          <Button
-            tone="secondary"
-            className="sd-btn-sm"
-            onClick={() => setLimit((n) => n + NEXT_PAGE)}
-          >
+          <Button tone="secondary" className="sd-btn-sm" onClick={() => setLimit((n) => n + NEXT_PAGE)}>
             {interpolate(m.showNext, {
               count: Math.min(NEXT_PAGE, shown.length - limit),
               left: shown.length - limit,

@@ -26,7 +26,7 @@ export interface RuleCopy {
   condText: (c: RuleConditionView) => string;
   /** Every condition except the channel, joined; empty for a rule with none. */
   ruleWhen: (rule: Pick<SalesDocumentChannelRule, 'conditions'>) => string;
-  /** "Allegro, klient podał numer podatkowy: fakturę wystawia Kasa sklep". */
+  /** "Allegro, numer podatkowy podany: faktura, eParagony sklep". */
   ruleText: (
     rule: Pick<SalesDocumentChannelRule, 'conditions' | 'documentKind' | 'connectionId'>
   ) => string;
@@ -104,10 +104,7 @@ export function useRuleCopy(
       const when = ruleWhen(rule);
       const params = {
         channels: ch ? condText(ch) : copy.everyChannel,
-        kind:
-          rule.documentKind === 'invoice'
-            ? copy.kindAccusative.invoice
-            : copy.kindAccusative.receipt,
+        kind: (rule.documentKind === 'invoice' ? copy.kind.invoice : copy.kind.receipt).toLowerCase(),
         connection: providerName(rule.connectionId),
       };
       return when

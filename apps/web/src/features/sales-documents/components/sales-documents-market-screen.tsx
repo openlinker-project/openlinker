@@ -1,14 +1,16 @@
 /**
- * SalesDocumentsMarketScreen (#4437)
+ * SalesDocumentsMarketScreen (#4437, round 11)
  *
- * The market page of "Dokumenty sprzedaży": for one delivery country, who issues the receipt and
- * the invoice - the "Co dostanie zamówienie" table, the rules grouped by channel set, the fallback
- * ladder (the country's default, then the rest of the world) and, on the side, the waiting orders
- * and which connection issues what. With `scope` the same screen is one channel's page.
+ * The rules page of "Dokumenty sprzedaży" for one delivery country. One representation of the
+ * rules: a list read from the top that always ends with the country's last row ("Pozostałe
+ * zamówienia z <kraj>": a document, "jak pozostałe kraje", or a deliberate hold). The per-channel
+ * table is a second view of the same list, toggled in the same card, with a "Tylko z problemami"
+ * filter and a search. The header counts the orders waiting and the orders held. With `scope` the
+ * same page is filtered to one channel.
  *
- * URL state: `country`, the rule filter (`filter`), the rule-group search (`rq`) and the composer
- * (`rule=new|<id>`). Server state through the feature's queries; collisions are the server's
- * `overlapsWith`, never a client evaluator.
+ * URL state: `country`, the composer (`rule=new|<id>`, `hl=<id>` to highlight the rule it collides
+ * with) and the Poland template (`template=1`). Server state through the feature's queries;
+ * collisions are the server's `overlapsWith`, never a client evaluator.
  *
  * @module apps/web/src/features/sales-documents/components
  */
@@ -22,34 +24,25 @@ import { Button } from '../../../shared/ui/button';
 import { LoadingState } from '../../../shared/ui/feedback-state';
 import { GuideButton, PageGuide } from '../../../shared/ui/guide-drawer';
 import { HelpHint } from '../../../shared/ui/help-hint';
-import { TestRunIcon } from '../../../shared/ui/icons';
 import { useDemoMode } from '../../system';
 import {
   SALES_DOCUMENT_RULE_OVERLAP_CODE,
   type SalesDocumentChannelRule,
+  type SalesDocumentDecision,
 } from '../api/sales-document-channel.types';
-import {
-  SALES_DOCUMENT_REST_OF_WORLD_COUNTRY,
-  type SalesDocumentCountryDefault,
-} from '../api/sales-document-rules.types';
-import { useAdoptSalesDocumentTemplateMutation } from '../hooks/use-adopt-sales-document-template-mutation';
-import { useDeleteSalesDocumentCountryDefaultMutation } from '../hooks/use-delete-sales-document-country-default-mutation';
+import { SALES_DOCUMENT_REST_OF_WORLD_COUNTRY } from '../api/sales-document-rules.types';
 import { useDeleteSalesDocumentRuleMutation } from '../hooks/use-delete-sales-document-rule-mutation';
 import { useDisableSalesDocumentRuleMutation } from '../hooks/use-disable-sales-document-rule-mutation';
 import { useEnableSalesDocumentRuleMutation } from '../hooks/use-enable-sales-document-rule-mutation';
 import { useSalesDocumentCountryDefaultsQuery } from '../hooks/use-sales-document-country-defaults-query';
 import { useSalesDocumentMarketsQuery } from '../hooks/use-sales-document-markets-query';
 import { useSalesDocumentOrderCheckQuery } from '../hooks/use-sales-document-order-check-query';
+import { heldCount, useSalesDocumentRuleSetPreviewQuery } from '../hooks/use-sales-document-rule-set-preview-query';
 import { useSalesDocumentRulesQuery } from '../hooks/use-sales-document-rules-query';
-import { useSalesDocumentTemplateQuery } from '../hooks/use-sales-document-template-query';
 import { useUpsertSalesDocumentCountryDefaultMutation } from '../hooks/use-upsert-sales-document-country-default-mutation';
-import {
-  channelCondition,
-  ruleCheckSearch,
-  ruleGroupKey,
-  touchesChannel,
-} from '../lib/rule-conditions';
+import { lastRowOf, worldDocumentOf } from '../lib/last-row';
 import { rememberMarketCountry } from '../lib/last-market-country';
+import { channelCondition, ruleAmountFrom, ruleCheckSearch, touchesChannel } from '../lib/rule-conditions';
 import { encodePickedExample } from '../lib/rule-sample';
 import { salesDocumentsPaths } from '../lib/sales-documents-paths';
 import { useCountryPhrase } from '../lib/use-country-phrase';
@@ -57,57 +50,48 @@ import { useRuleCopy } from '../lib/use-rule-copy';
 import { useSalesDocumentConnections } from '../lib/use-sales-document-connections';
 import { useSalesDocumentsGuide } from '../lib/use-sales-documents-guide';
 import { CodeTile } from './code-tile';
-import { ConnectionLogo } from './connection-name';
 import { CountryPicker } from './country-picker';
-import {
-  SalesDocumentDefaultRow,
-  type SalesDocumentDefaultValue,
-} from './sales-document-default-row';
-import { SalesDocumentFeeds } from './sales-document-feeds';
+import { SalesDocumentLastRow, type SalesDocumentLastRowValue } from './sales-document-last-row';
 import {
   BackGlyph,
   CheckGlyph,
   ChevronGlyph,
   LockGlyph,
+  PauseGlyph,
   PlusGlyph,
   SearchGlyph,
   WarningGlyph,
 } from './sales-document-glyphs';
 import { SalesDocumentMatrix } from './sales-document-matrix';
+import { SalesDocumentMenu } from './sales-document-menu';
 import { SalesDocumentRuleComposer } from './sales-document-rule-composer';
-import { SalesDocumentRuleRow } from './sales-document-rule-row';
-import { SalesDocumentTag } from './sales-document-tag';
-import { SalesDocumentTemplateCard } from './sales-document-template-card';
+import { SalesDocumentRuleRow, useRuleChannels } from './sales-document-rule-row';
+import { SalesDocumentTemplateWizard } from './sales-document-template-wizard';
 import { SalesDocumentsSubNav } from './sales-documents-sub-nav';
 import { ScopeSwitch } from './scope-switch';
 import { useSalesDocumentsToast } from './sales-documents-frame';
 import { SalesDocumentsLoadError } from './sales-documents-load-error';
+import { Seg } from './seg';
 
 const DEFAULT_COUNTRY = 'PL';
-const GROUPS_FIRST_PAGE = 6;
-const GROUPS_NEXT_PAGE = 10;
+const TEMPLATE_COUNTRY = 'PL';
+const FIRST_PAGE = 12;
+const NEXT_PAGE = 20;
 const FRESH_MS = 1500;
-const RULE_FILTER_VALUES = ['all', 'active', 'drafts', 'overlap'] as const;
-type RuleFilter = (typeof RULE_FILTER_VALUES)[number];
+const LAST_ROW_ID = 'sd-fallback';
+type RulesView = 'list' | 'channels';
 
 function todayIso(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
-const toValue = (d: SalesDocumentCountryDefault): SalesDocumentDefaultValue => ({
-  kind: d.documentKind,
-  connectionId: d.connectionId,
-});
-
 export interface SalesDocumentsMarketScreenProps {
   /** One channel's page; `null` is every channel. */
   scope: string | null;
 }
 
-export function SalesDocumentsMarketScreen({
-  scope,
-}: SalesDocumentsMarketScreenProps): ReactElement {
+export function SalesDocumentsMarketScreen({ scope }: SalesDocumentsMarketScreenProps): ReactElement {
   const copy = useMessages('sales-documents').perChannel;
   const mk = copy.market;
   const plural = usePlural();
@@ -115,11 +99,9 @@ export function SalesDocumentsMarketScreen({
   const [params, setParams] = useSearchParams();
   const country = (params.get('country') ?? DEFAULT_COUNTRY).toUpperCase();
   const ruleParam = params.get('rule');
-  const filterParam = params.get('filter');
-  const filter: RuleFilter = (RULE_FILTER_VALUES as readonly string[]).includes(filterParam ?? '')
-    ? (filterParam as RuleFilter)
-    : 'all';
-  const rq = params.get('rq') ?? '';
+  const highlightId = params.get('hl');
+  const templateOpen = params.get('template') === '1';
+  const lastRowOpen = params.get('lastRow') === '1';
   const write = useWriteAccess('connections:write', useDemoMode());
   const canWrite = write.canWrite;
   const phrase = useCountryPhrase(country);
@@ -131,16 +113,26 @@ export function SalesDocumentsMarketScreen({
   const defaultsQ = useSalesDocumentCountryDefaultsQuery(country);
   const worldQ = useSalesDocumentCountryDefaultsQuery(SALES_DOCUMENT_REST_OF_WORLD_COUNTRY);
   const marketsQ = useSalesDocumentMarketsQuery();
-  const templateQ = useSalesDocumentTemplateQuery(country);
+  const waitingQ = useSalesDocumentOrderCheckQuery({
+    country,
+    connectionId: scope ?? undefined,
+    tab: 'waiting',
+  });
   const deleteRule = useDeleteSalesDocumentRuleMutation();
   const enableRule = useEnableSalesDocumentRuleMutation();
   const disableRule = useDisableSalesDocumentRuleMutation();
   const upsertDefault = useUpsertSalesDocumentCountryDefaultMutation();
-  const deleteDefault = useDeleteSalesDocumentCountryDefaultMutation();
-  const adopt = useAdoptSalesDocumentTemplateMutation();
   const [fresh, setFresh] = useState<string | null>(null);
-  const [glimit, setGlimit] = useState(GROUPS_FIRST_PAGE);
-  const [templateGone, setTemplateGone] = useState(false);
+  const [view, setView] = useState<RulesView>('list');
+  const [problems, setProblems] = useState(false);
+  const [rq, setRq] = useState('');
+  const [limit, setLimit] = useState(FIRST_PAGE);
+  const [holdShown, setHoldShown] = useState(false);
+  const onHoldShown = useCallback(() => setHoldShown(true), []);
+  const reachQ = useSalesDocumentRuleSetPreviewQuery(
+    { country, rules: [], lastRow: { mode: 'hold' } },
+    canWrite && holdShown
+  );
 
   const { say, toast } = useSalesDocumentsToast();
   useEffect(() => {
@@ -148,16 +140,24 @@ export function SalesDocumentsMarketScreen({
     const timer = window.setTimeout(() => setFresh(null), FRESH_MS);
     return () => window.clearTimeout(timer);
   }, [fresh]);
-  useEffect(() => setGlimit(GROUPS_FIRST_PAGE), [scope, country]);
+  useEffect(() => {
+    setProblems(false);
+    setRq('');
+    setLimit(FIRST_PAGE);
+  }, [scope, country]);
   useEffect(
     () => rememberMarketCountry(country === DEFAULT_COUNTRY ? undefined : country),
     [country]
   );
-  // A channel's own waiting count: the markets read counts per country only.
-  const channelWaitingQ = useSalesDocumentOrderCheckQuery(
-    { country, connectionId: scope ?? undefined, tab: 'waiting' },
-    scope !== null
-  );
+  // "Ustaw pozostałe zamówienia" from a held order lands on the open editor of the last row.
+  useEffect(() => {
+    if (!lastRowOpen) return undefined;
+    const timer = window.setTimeout(
+      () => document.getElementById(LAST_ROW_ID)?.scrollIntoView({ block: 'center' }),
+      350
+    );
+    return () => window.clearTimeout(timer);
+  }, [lastRowOpen]);
 
   const patch = (next: Record<string, string | null>, replace = false): void => {
     setParams(
@@ -181,40 +181,40 @@ export function SalesDocumentsMarketScreen({
     [connections]
   );
   const text = useRuleCopy(channelNameOf, providerNameOf);
+  const ruleChannels = useRuleChannels(text, connections);
 
   const rules: SalesDocumentChannelRule[] = rulesQ.data ?? [];
-  const defaults = (defaultsQ.data ?? []).map(toValue);
-  const world = (worldQ.data ?? []).map(toValue);
-  // Two defaults with no rule to choose between them hold the order, so neither is "the" fallback.
-  const fallback = defaults.length
-    ? defaults.length === 1
-      ? defaults[0]
-      : null
-    : rules.length
-      ? null
-      : world.length === 1
-        ? world[0]
-        : null;
+  const lastRow = lastRowOf(defaultsQ.data ?? []);
+  const world = worldDocumentOf(worldQ.data ?? []);
+  // What an order no rule takes gets, with "jak pozostałe kraje" resolved.
+  const rest: SalesDocumentDecision =
+    lastRow.mode === 'document'
+      ? { kind: 'route', documentKind: lastRow.kind, connectionId: lastRow.connectionId }
+      : lastRow.mode === 'inherit' && world
+        ? { kind: 'route', documentKind: world.kind, connectionId: world.connectionId }
+        : { kind: 'unresolved', reason: lastRow.mode === 'hold' ? 'country-set-to-hold' : 'no-configuration-for-country' };
   const markets = marketsQ.data?.markets ?? [];
   const configured = new Set(
     markets
       .filter(
         (m) =>
           m.ruleCount > 0 ||
+          (m.lastRowMode ?? 'inherit') !== 'inherit' ||
           m.invoiceDefaultConnectionId ||
           m.receiptDefaultConnectionId ||
           m.acknowledgedNoDocumentAt
       )
       .map((m) => m.country)
   );
-  if (rules.length || defaults.length) configured.add(country);
-  const here = configured.has(country);
+  if (rules.length || lastRow.mode !== 'inherit') configured.add(country);
   const orderCounts = Object.fromEntries(
     markets.filter((m) => m.orderCount !== null).map((m) => [m.country, m.orderCount as number])
   );
-  const waiting = scope
-    ? channelWaitingQ.data?.summary.waiting
-    : markets.find((m) => m.country === country)?.waitingCount;
+  const summary = waitingQ.data?.summary;
+  const waiting = summary?.waiting;
+  const held = summary?.outcomes
+    .filter((o) => o.decision.kind === 'unresolved')
+    .reduce((n, o) => n + o.count, 0);
 
   const liveIds = connections.channels.map((c) => c.id);
   const deletedIds = [
@@ -225,49 +225,31 @@ export function SalesDocumentsMarketScreen({
     ),
   ];
   const channelIds = scope ? [scope] : [...liveIds, ...deletedIds];
-
   const inScope = scope ? rules.filter((r) => touchesChannel(r, scope)) : rules;
-  const groupLabel = (g: string): string =>
-    scope && g === scope
-      ? mk.rules.onlyThisChannel
-      : g === 'any'
-        ? copy.common.everyChannel
-        : g.startsWith('not:')
-          ? interpolate(mk.rules.everyChannelExcept, {
-              names: text.list(g.slice(4).split('+').map(channelNameOf), 'and'),
-            })
-          : text.list(g.split('+').map(channelNameOf), 'comma');
-  const groups = [...new Set(inScope.map(ruleGroupKey))].sort((a, b) =>
-    a === 'any' ? 1 : b === 'any' ? -1 : a.localeCompare(b)
-  );
-  const drafts = inScope.filter((r) => r.status === 'draft').length;
   const clashes = (r: SalesDocumentChannelRule): boolean =>
-    r.status === 'active' && r.overlapsWith.some((id) => inScope.some((x) => x.id === id));
-  const passes = (r: SalesDocumentChannelRule): boolean =>
-    filter === 'all' ||
-    (filter === 'active'
-      ? r.status === 'active'
-      : filter === 'drafts'
-        ? r.status === 'draft'
-        : clashes(r));
-  const manyGroups = groups.length > GROUPS_FIRST_PAGE;
-  const matched = groups.filter(
-    (g) =>
-      inScope.some((r) => ruleGroupKey(r) === g && passes(r)) &&
-      (!rq || groupLabel(g).toLowerCase().includes(rq.toLowerCase()))
+    r.status === 'active' && r.overlapsWith.some((id) => inScope.some((x) => x.id === id && x.status === 'active'));
+  const blocked = (r: SalesDocumentChannelRule): boolean =>
+    r.status !== 'active' && r.overlapsWith.some((id) => rules.some((x) => x.id === id && x.status === 'active'));
+  const dead = (r: SalesDocumentChannelRule): boolean =>
+    !!channelCondition(r)?.v.some((id) => connections.channelOf(id).state === 'deleted');
+  const isProblem = (r: SalesDocumentChannelRule): boolean => clashes(r) || blocked(r) || dead(r);
+  const nProblems = inScope.filter(isProblem).length;
+  const order = (r: SalesDocumentChannelRule): number => (r.status === 'active' ? 0 : 1);
+  const sorted = [...inScope].sort(
+    (a, b) =>
+      Number(isProblem(b)) - Number(isProblem(a)) ||
+      order(a) - order(b) ||
+      ruleChannels(a).localeCompare(ruleChannels(b)) ||
+      ruleAmountFrom(a) - ruleAmountFrom(b)
   );
-  const shownGroups = manyGroups ? matched.slice(0, glimit) : matched;
-  const nClash = inScope.filter(clashes).length;
-  const chips: [RuleFilter, string, number][] = [
-    ['all', mk.rules.filter.all, inScope.length],
-    ['active', mk.rules.filter.active, inScope.length - drafts],
-    ...(drafts
-      ? ([['drafts', mk.rules.filter.drafts, drafts]] as [RuleFilter, string, number][])
-      : []),
-    ...(nClash
-      ? ([['overlap', mk.rules.filter.overlap, nClash]] as [RuleFilter, string, number][])
-      : []),
-  ];
+  const needle = rq.trim().toLowerCase();
+  const matched = sorted.filter(
+    (r) =>
+      (!problems || isProblem(r)) &&
+      (!needle || `${ruleChannels(r)} ${text.ruleWhen(r)}`.toLowerCase().includes(needle))
+  );
+  const shown = matched.slice(0, limit);
+  const showSearch = inScope.length > FIRST_PAGE || channelIds.length > 3;
 
   const toCheck = (search: URLSearchParams): void => {
     void navigate(salesDocumentsPaths.check(search));
@@ -312,41 +294,32 @@ export function SalesDocumentsMarketScreen({
       say(describeApiError(error, 'sales-documents'), true);
     }
   };
-  const saveDefault =
-    (
-      forCountry: string,
-      stored: readonly SalesDocumentCountryDefault[],
-      title: string,
-      shared: boolean
-    ) =>
-    async (value: SalesDocumentDefaultValue | null): Promise<void> => {
-      try {
-        // One default per country on this screen: the other kind's goes, or the two would hold every order.
-        for (const d of stored)
-          if (!value || d.documentKind !== value.kind) await deleteDefault.mutateAsync(d.id);
-        if (value)
-          await upsertDefault.mutateAsync({
-            country: forCountry,
-            documentKind: value.kind,
-            connectionId: value.connectionId,
-          });
-        say(shared ? mk.defaultRow.savedShared : interpolate(mk.defaultRow.saved, { title }));
-      } catch (error) {
-        say(describeApiError(error, 'sales-documents'), true);
-        throw error;
-      }
-    };
+  const saveLastRow = async (value: SalesDocumentLastRowValue): Promise<void> => {
+    try {
+      await upsertDefault.mutateAsync(
+        value.mode === 'document'
+          ? { country, mode: 'document', documentKind: value.kind, connectionId: value.connectionId }
+          : { country, mode: value.mode }
+      );
+    } catch (error) {
+      say(describeApiError(error, 'sales-documents'), true);
+      throw error;
+    }
+  };
 
   const loading =
     connections.query.isLoading || rulesQ.isLoading || defaultsQ.isLoading || worldQ.isLoading;
   const failed = connections.query.isError || rulesQ.isError || defaultsQ.isError || worldQ.isError;
-  const scopeChannel = scope ? connections.channelOf(scope) : null;
+  const scopeName = scope ? connections.channelOf(scope).connection.name : '';
   const editing =
     ruleParam && ruleParam !== 'new' ? rules.find((r) => r.id === ruleParam) ?? null : null;
+  const highlight = highlightId ? rules.find((r) => r.id === highlightId) ?? null : null;
   const composerOpen =
     canWrite && !!ruleParam && !loading && !failed && (ruleParam === 'new' || editing !== null);
-  const showTemplate = !scope && !templateGone && !rules.length && !!templateQ.data;
-  const defaultTitle = interpolate(mk.fallback.defaultIn, { in: phrase.in });
+  const isTemplateCountry = country === TEMPLATE_COUNTRY;
+  const wizardOpen = canWrite && templateOpen && isTemplateCountry && !loading && !failed;
+  const lastRowTitle = interpolate(mk.lastRow.title, { from: phrase.from });
+  const openTemplate = (): void => patch({ template: '1', country: null });
 
   return (
     <PageGuide
@@ -359,53 +332,56 @@ export function SalesDocumentsMarketScreen({
         <div className="sd-view" key={`${scope ?? 'all'}:${country}`}>
           <div className="sd-page">
             <p className="sd-back">
-              {scope ? (
-                <button type="button" className="sd-backbtn" onClick={() => toScope(null)}>
-                  <BackGlyph size={14} />
-                  {copy.common.allChannels}
-                </button>
-              ) : (
-                <Link to="/settings" className="sd-backbtn">
-                  <BackGlyph size={14} />
-                  {copy.common.settings}
-                </Link>
-              )}
+              <Link to="/settings" className="sd-backbtn">
+                <BackGlyph size={14} />
+                {copy.common.settings}
+              </Link>
             </p>
             <header className="sd-head">
               <div>
-                {scopeChannel ? (
-                  <h1 className="sd-h1-ch">
-                    <ConnectionLogo connection={scopeChannel.connection} size={34} />
-                    {scopeChannel.connection.name}
-                  </h1>
-                ) : (
-                  <h1>{copy.common.pageTitle}</h1>
-                )}
-                <p>{interpolate(scope ? mk.leadChannel : mk.leadAll, { from: phrase.from })}</p>
+                <h1>{copy.common.pageTitle}</h1>
+                <p>
+                  {scope
+                    ? interpolate(mk.leadChannel, { from: phrase.from, channel: scopeName })
+                    : interpolate(mk.leadAll, { from: phrase.from })}
+                </p>
+                <p className="sd-head__stats">
+                  <button
+                    type="button"
+                    className="sd-stat"
+                    onClick={() => toCheck(checkSearch({ tab: 'waiting' }))}
+                  >
+                    <b>{waiting ?? '-'}</b>
+                    {plural(waiting ?? 0, mk.waiting.count)}
+                  </button>
+                  <button
+                    type="button"
+                    className={['sd-stat', held ? 'is-held' : ''].filter(Boolean).join(' ')}
+                    disabled={!held}
+                    onClick={() => toCheck(checkSearch({ tab: 'waiting', outcome: 'held' }))}
+                  >
+                    {held ? <PauseGlyph size={14} /> : null}
+                    <b>{held ?? '-'}</b>
+                    {plural(held ?? 0, mk.stats.held)}
+                  </button>
+                </p>
               </div>
               <div className="sd-head__ctl">
-                <Button
-                  tone="secondary"
-                  className="sd-headbtn"
-                  onClick={() => toCheck(checkSearch())}
-                >
-                  <TestRunIcon />
+                <Button tone="secondary" className="sd-headbtn" onClick={() => toCheck(checkSearch())}>
                   {mk.checkOrders}
                 </Button>
                 <GuideButton label={copy.common.help} />
               </div>
             </header>
-            {!scope ? <SalesDocumentsSubNav current="rules" /> : null}
+            <SalesDocumentsSubNav current="rules" />
             <div className="sd-viewbar" role="group" aria-label={mk.view}>
-              <ScopeSwitch channels={connections.channels} scope={scope} onScope={toScope} />
               <CountryPicker
                 value={country}
-                onPick={(code) =>
-                  patch({ country: code === DEFAULT_COUNTRY ? null : code, filter: null, rq: null })
-                }
+                onPick={(code) => patch({ country: code === DEFAULT_COUNTRY ? null : code })}
                 configured={configured}
                 orderCounts={orderCounts}
               />
+              <ScopeSwitch channels={connections.channels} scope={scope} onScope={toScope} />
             </div>
 
             {loading ? (
@@ -413,354 +389,201 @@ export function SalesDocumentsMarketScreen({
             ) : failed ? (
               <SalesDocumentsLoadError />
             ) : (
-              <>
-                {showTemplate && templateQ.data ? (
-                  <SalesDocumentTemplateCard
-                    template={templateQ.data}
+              <section className="sd-card sd-rcard">
+                <header className="sd-card__head">
+                  <div>
+                    <h2 className="sd-h2-help">
+                      {scope
+                        ? interpolate(mk.rules.titleScoped, { from: phrase.from, channel: scopeName })
+                        : interpolate(mk.rules.titleCountry, { from: phrase.from })}
+                      <HelpHint guide="g-and" label={mk.rules.helpLabel} />
+                    </h2>
+                    <p>{mk.rules.sub}</p>
+                  </div>
+                  {canWrite ? (
+                    <SalesDocumentMenu
+                      className="sd-addmenu"
+                      label={mk.rules.add}
+                      trigger={
+                        <>
+                          <PlusGlyph size={16} />
+                          {mk.rules.add}
+                          <ChevronGlyph size={14} />
+                        </>
+                      }
+                      items={[
+                        {
+                          label: mk.rules.addNew,
+                          hint: mk.rules.addNewHint,
+                          onClick: () => patch({ rule: 'new', hl: null }),
+                        },
+                        ...(isTemplateCountry
+                          ? [{ label: mk.rules.addTemplate, hint: mk.rules.addTemplateHint, onClick: openTemplate }]
+                          : []),
+                      ]}
+                    />
+                  ) : (
+                    <Button tone="primary" disabled title={mk.rules.locked}>
+                      <LockGlyph size={14} />
+                      {mk.rules.add}
+                    </Button>
+                  )}
+                </header>
+                <div className="sd-rtools">
+                  <span className="sd-rtools__view">
+                    <span className="sd-sr">{mk.view}</span>
+                    <Seg
+                      className="sd-viewtoggle"
+                      label={mk.rules.viewLabel}
+                      value={view}
+                      onChange={setView}
+                      options={[
+                        ['list', mk.rules.viewList],
+                        ['channels', mk.rules.viewChannels],
+                      ]}
+                    />
+                  </span>
+                  <button
+                    type="button"
+                    className={['sd-chip-btn', problems ? 'is-on' : '', nProblems ? 'is-warn' : '']
+                      .filter(Boolean)
+                      .join(' ')}
+                    aria-pressed={problems}
+                    disabled={!nProblems && !problems}
+                    onClick={() => setProblems((v) => !v)}
+                  >
+                    {nProblems ? <WarningGlyph size={14} /> : null}
+                    {mk.rules.problemsOnly}
+                    <em>{nProblems}</em>
+                  </button>
+                  {showSearch ? (
+                    <label className="sd-search sd-rtools__q">
+                      <SearchGlyph size={16} />
+                      <input
+                        value={rq}
+                        onChange={(event) => {
+                          setRq(event.target.value);
+                          setLimit(FIRST_PAGE);
+                        }}
+                        placeholder={view === 'list' ? mk.rules.searchRules : copy.common.searchChannel}
+                        aria-label={view === 'list' ? mk.rules.searchRules : copy.common.searchChannel}
+                      />
+                    </label>
+                  ) : null}
+                </div>
+
+                {view === 'channels' ? (
+                  <SalesDocumentMatrix
+                    rules={rules}
+                    channelIds={channelIds}
+                    rest={rest}
+                    country={country}
+                    showUnknown={!scope}
+                    connections={connections}
+                    text={text}
+                    problemsOnly={problems}
+                    query={rq}
+                    onPick={(example) =>
+                      toCheck(new URLSearchParams({ country, example: encodePickedExample(example) }))
+                    }
+                    onScope={scope ? undefined : toScope}
+                  />
+                ) : (
+                  <>
+                    {!inScope.length ? (
+                      <div className="sd-rempty">
+                        <p>
+                          {scope
+                            ? interpolate(mk.rules.emptyChannel, { channel: scopeName })
+                            : interpolate(mk.rules.emptyCountry, { country: phrase.name, has: phrase.has })}
+                        </p>
+                        {isTemplateCountry && canWrite && !scope ? (
+                          <Button tone="secondary" className="sd-btn-sm" onClick={openTemplate}>
+                            {mk.rules.emptyTemplate}
+                          </Button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {inScope.length > 0 && !matched.length ? (
+                      <p className="sd-group__empty">
+                        {problems && !needle ? mk.rules.noProblems : interpolate(mk.rules.noMatch, { query: rq })}
+                      </p>
+                    ) : null}
+                    <ol className="sd-rules" aria-label={mk.rules.listAria}>
+                      {shown.map((rule) => (
+                        <SalesDocumentRuleRow
+                          key={rule.id}
+                          rule={rule}
+                          rules={rules}
+                          today={today}
+                          canWrite={canWrite}
+                          scope={scope}
+                          fresh={fresh === rule.id}
+                          text={text}
+                          connections={connections}
+                          onEdit={() => patch({ rule: rule.id, hl: null })}
+                          onFix={(other) => patch({ rule: rule.id, hl: other.id })}
+                          onEnable={() => void onEnable(rule)}
+                          onDisable={() => void onDisable(rule)}
+                          onDelete={() => void onDelete(rule)}
+                          onTest={() => toCheck(ruleCheckSearch(rule, country, scope))}
+                        />
+                      ))}
+                    </ol>
+                    {matched.length > limit ? (
+                      <p className="sd-more">
+                        <Button tone="secondary" className="sd-btn-sm" onClick={() => setLimit((n) => n + NEXT_PAGE)}>
+                          {interpolate(mk.matrix.showNext, {
+                            count: Math.min(NEXT_PAGE, matched.length - limit),
+                            left: matched.length - limit,
+                          })}
+                        </Button>
+                      </p>
+                    ) : null}
+                  </>
+                )}
+
+                <div className="sd-rest">
+                  <SalesDocumentLastRow
+                    id={LAST_ROW_ID}
+                    key={`${country}:${lastRowOpen ? 'o' : ''}`}
+                    openInit={lastRowOpen && canWrite}
+                    title={lastRowTitle}
+                    sub={mk.lastRow.sub}
+                    lead={<CodeTile code={country} />}
+                    value={lastRow}
+                    world={world}
+                    onSave={saveLastRow}
+                    say={say}
                     canWrite={canWrite}
                     connections={connections}
-                    busy={adopt.isPending}
-                    onDismiss={() => setTemplateGone(true)}
-                    onAdopt={(selections) => {
-                      adopt.mutate(
-                        { country, input: { selections } },
-                        {
-                          onSuccess: () => say(copy.template.adopted),
-                          onError: (error) => say(describeApiError(error, 'sales-documents'), true),
-                        }
-                      );
-                    }}
+                    reach={heldCount(reachQ.data, 'country-set-to-hold')}
+                    onHoldShown={onHoldShown}
+                    holdWho={interpolate(mk.lastRow.holdWho, { from: phrase.from })}
                   />
-                ) : null}
-                <div className="sd-grid">
-                  <div className="sd-main">
-                    <section className="sd-card">
-                      <header className="sd-card__head">
-                        <div>
-                          <h2 className="sd-h2-help">
-                            {mk.matrix.title}
-                            <HelpHint guide="g-table" label={mk.matrix.helpLabel} />
-                          </h2>
-                          <p>{mk.matrix.sub}</p>
-                        </div>
-                      </header>
-                      <SalesDocumentMatrix
-                        rules={rules}
-                        channelIds={channelIds}
-                        fallback={fallback}
-                        country={country}
-                        showUnknown={!scope}
-                        connections={connections}
-                        text={text}
-                        onPick={(example) =>
-                          toCheck(
-                            new URLSearchParams({ country, example: encodePickedExample(example) })
-                          )
-                        }
-                        onScope={scope ? undefined : toScope}
-                      />
-                    </section>
-
-                    <section className="sd-card">
-                      <header className="sd-card__head">
-                        <div>
-                          <h2 className="sd-h2-help">
-                            {scope ? mk.rules.titleChannel : mk.rules.title}
-                            <HelpHint guide="g-and" label={mk.rules.helpLabel} />
-                          </h2>
-                          <p>{mk.rules.sub}</p>
-                        </div>
-                        {canWrite ? (
-                          <Button tone="primary" onClick={() => patch({ rule: 'new' })}>
-                            <PlusGlyph size={16} />
-                            {mk.rules.add}
-                          </Button>
-                        ) : (
-                          <span className="sd-locked">
-                            <LockGlyph size={14} />
-                            {mk.rules.locked}
-                          </span>
-                        )}
-                      </header>
-                      {manyGroups ? (
-                        <div className="sd-mtools">
-                          <label className="sd-search">
-                            <SearchGlyph size={16} />
-                            <input
-                              value={rq}
-                              onChange={(event) => {
-                                patch({ rq: event.target.value }, true);
-                                setGlimit(GROUPS_FIRST_PAGE);
-                              }}
-                              placeholder={copy.common.searchChannel}
-                              aria-label={mk.rules.searchAria}
-                            />
-                          </label>
-                          <span className="sd-mtools__n">
-                            {plural(groups.length, mk.rules.groupsShown, { shown: matched.length })}
-                          </span>
-                        </div>
-                      ) : null}
-                      {inScope.length > 0 ? (
-                        <div className="sd-filter" role="group" aria-label={mk.rules.filterAria}>
-                          {chips.map(([v, label, n]) => (
-                            <button
-                              key={v}
-                              type="button"
-                              aria-pressed={filter === v}
-                              className={v === 'overlap' ? 'is-warn' : undefined}
-                              onClick={() => patch({ filter: v === 'all' ? null : v }, true)}
-                            >
-                              {label}
-                              <em>{n}</em>
-                            </button>
-                          ))}
-                        </div>
-                      ) : null}
-                      {inScope.length === 0 ? (
-                        <p className="sd-group__empty">
-                          {scope
-                            ? defaults.length
-                              ? mk.rules.emptyChannelDefault
-                              : interpolate(mk.rules.emptyChannelHeld, {
-                                  country: phrase.name,
-                                  has: phrase.has,
-                                })
-                            : defaults.length
-                              ? mk.rules.emptyDefault
-                              : interpolate(mk.rules.emptyWorld, { from: phrase.from })}
-                        </p>
-                      ) : null}
-                      {shownGroups.map((g) => {
-                        const rs = inScope.filter((r) => ruleGroupKey(r) === g && passes(r));
-                        const chs = g === 'any' || g.startsWith('not:') ? [] : g.split('+');
-                        const sharedWithOthers = scope && !(chs.length === 1 && chs[0] === scope);
-                        const solo = chs.length === 1 ? connections.channelOf(chs[0]) : null;
-                        return (
-                          <div key={g} className="sd-group">
-                            <p className="sd-group__head">
-                              {chs.length ? (
-                                <span className="sd-stack">
-                                  {chs.slice(0, 2).map((id) => (
-                                    <ConnectionLogo
-                                      key={id}
-                                      connection={connections.channelOf(id).connection}
-                                      size={22}
-                                      off={connections.channelOf(id).state !== 'active'}
-                                    />
-                                  ))}
-                                </span>
-                              ) : (
-                                <ConnectionLogo connection={null} size={22} />
-                              )}
-                              {solo && !scope ? (
-                                <button
-                                  type="button"
-                                  className="sd-namebtn"
-                                  onClick={() => toScope(solo.id)}
-                                >
-                                  {groupLabel(g)}
-                                </button>
-                              ) : (
-                                <b>{groupLabel(g)}</b>
-                              )}
-                              {solo && solo.state !== 'active' ? (
-                                <SalesDocumentTag tone="off">
-                                  {solo.state === 'deleted'
-                                    ? copy.common.connectionState.deleted
-                                    : copy.common.connectionState.disabled}
-                                </SalesDocumentTag>
-                              ) : null}
-                              {sharedWithOthers ? (
-                                <SalesDocumentTag tone="quiet" title={copy.common.sharedRuleTitle}>
-                                  {copy.common.tag.shared}
-                                </SalesDocumentTag>
-                              ) : null}
-                            </p>
-                            <ul className="sd-rules">
-                              {rs.map((rule) => (
-                                <SalesDocumentRuleRow
-                                  key={rule.id}
-                                  rule={rule}
-                                  rules={rules}
-                                  today={today}
-                                  canWrite={canWrite}
-                                  fresh={fresh === rule.id}
-                                  text={text}
-                                  connections={connections}
-                                  onEdit={() => patch({ rule: rule.id })}
-                                  onEnable={() => void onEnable(rule)}
-                                  onDisable={() => void onDisable(rule)}
-                                  onDelete={() => void onDelete(rule)}
-                                  onTest={() => toCheck(ruleCheckSearch(rule, country, scope))}
-                                />
-                              ))}
-                            </ul>
-                          </div>
-                        );
-                      })}
-                      {manyGroups && matched.length > glimit ? (
-                        <p className="sd-more">
-                          <Button
-                            tone="secondary"
-                            className="sd-btn-sm"
-                            onClick={() => setGlimit((n) => n + GROUPS_NEXT_PAGE)}
-                          >
-                            {interpolate(mk.matrix.showNext, {
-                              count: Math.min(GROUPS_NEXT_PAGE, matched.length - glimit),
-                              left: matched.length - glimit,
-                            })}
-                          </Button>
-                        </p>
-                      ) : null}
-                      {manyGroups && !matched.length ? (
-                        <p className="sd-group__empty">
-                          {interpolate(mk.rules.groupNoMatch, { query: rq })}
-                        </p>
-                      ) : null}
-                    </section>
-
-                    <section className="sd-card">
-                      <header className="sd-card__head">
-                        <div>
-                          <h2 className="sd-h2-help">
-                            {mk.fallback.title}
-                            <HelpHint guide="g-order" label={mk.fallback.helpLabel} />
-                          </h2>
-                          <p>{mk.fallback.sub}</p>
-                        </div>
-                        <Link className="sd-link sd-linkbtn" to={salesDocumentsPaths.countries()}>
-                          {mk.fallback.allCountries}
-                        </Link>
-                      </header>
-                      <ol className="sd-ladder">
-                        <li className="sd-ladder__step">
-                          <SalesDocumentDefaultRow
-                            value={defaults}
-                            onSave={saveDefault(
-                              country,
-                              defaultsQ.data ?? [],
-                              defaultTitle,
-                              !!scope
-                            )}
-                            canWrite={canWrite}
-                            connections={connections}
-                            shared={!!scope}
-                            title={defaultTitle}
-                            lead={<CodeTile code={country} />}
-                            empty={
-                              !rules.length ? (
-                                <span className="sd-default__v sd-quiet-v">
-                                  <span>{mk.fallback.likeRest}</span>
-                                </span>
-                              ) : undefined
-                            }
-                            noneHelp={
-                              rules.length
-                                ? mk.fallback.noneHeld
-                                : interpolate(mk.fallback.noneNoRules, { from: phrase.from })
-                            }
-                          />
-                        </li>
-                        <li
-                          className={['sd-ladder__step', here ? 'is-skipped' : '']
-                            .filter(Boolean)
-                            .join(' ')}
-                        >
-                          {here ? (
-                            <p className="sd-ladder__note sd-ladder__note--top">
-                              {interpolate(mk.fallback.skippedNote, {
-                                from: phrase.from,
-                                country: phrase.name,
-                                has: phrase.has,
-                              })}
-                            </p>
-                          ) : null}
-                          <SalesDocumentDefaultRow
-                            value={world}
-                            onSave={saveDefault(
-                              SALES_DOCUMENT_REST_OF_WORLD_COUNTRY,
-                              worldQ.data ?? [],
-                              copy.restOfWorld,
-                              false
-                            )}
-                            canWrite={canWrite}
-                            connections={connections}
-                            title={copy.restOfWorld}
-                            lead={<CodeTile world />}
-                            sub={mk.fallback.restSub}
-                            noneHelp={mk.fallback.restNone}
-                          />
-                          {!here ? (
-                            <p className="sd-ladder__note">
-                              {interpolate(mk.fallback.landsNote, {
-                                from: phrase.from,
-                                in: phrase.in,
-                              })}
-                            </p>
-                          ) : null}
-                        </li>
-                      </ol>
-                    </section>
-                  </div>
-
-                  <aside className="sd-aside">
-                    <button
-                      type="button"
-                      className="sd-card sd-linkcard sd-waiting"
-                      onClick={() => toCheck(checkSearch({ tab: 'waiting' }))}
-                    >
-                      {waiting === undefined ? null : <b className="sd-waiting__n">{waiting}</b>}
-                      <span>
-                        <b>
-                          {waiting === undefined
-                            ? mk.waiting.unknown
-                            : plural(waiting, mk.waiting.count)}
-                        </b>
-                        <small>
-                          {interpolate(mk.waiting.sub, {
-                            from: phrase.from,
-                            scope: scope ? mk.waiting.thisChannel : mk.waiting.allChannels,
-                          })}
-                        </small>
-                      </span>
-                      <ChevronGlyph size={16} />
-                    </button>
-                    {!scope ? (
-                      <section className="sd-card">
-                        <h2 className="sd-aside__t sd-aside__t--link">
-                          {mk.feeds.title}
-                          <Link
-                            className="sd-link sd-linkbtn"
-                            to={salesDocumentsPaths.connections()}
-                          >
-                            {mk.feeds.connectionsLink}
-                          </Link>
-                        </h2>
-                        <SalesDocumentFeeds
-                          rules={rules}
-                          channelIds={channelIds}
-                          fallback={fallback}
-                          connections={connections}
-                          text={text}
-                        />
-                      </section>
-                    ) : null}
-                  </aside>
+                  {lastRow.mode === 'inherit' ? (
+                    <p className="sd-rest__note">
+                      {mk.lastRow.restNoteBefore}
+                      <Link className="sd-link sd-linkbtn" to={salesDocumentsPaths.countries()}>
+                        {copy.subNav.countries}
+                      </Link>
+                      {mk.lastRow.restNoteAfter}
+                    </p>
+                  ) : null}
                 </div>
-              </>
+              </section>
             )}
           </div>
         </div>
         <div role="status" aria-live="polite">
-          {ruleParam && !canWrite ? (
+          {(ruleParam || templateOpen) && !canWrite ? (
             <div className="sd-toast sd-toast--warn">
               <LockGlyph size={16} />
               {copy.composer.lockedToast}{' '}
               <button
                 type="button"
                 className="sd-link sd-linkbtn"
-                onClick={() => patch({ rule: null })}
+                onClick={() => patch({ rule: null, hl: null, template: null })}
               >
                 {copy.composer.back}
               </button>
@@ -781,14 +604,30 @@ export function SalesDocumentsMarketScreen({
             key={ruleParam}
             country={country}
             editing={editing}
+            highlight={highlight}
             channel={scope}
             rules={rules}
             today={today}
             connections={connections}
             text={text}
-            onClose={() => patch({ rule: null })}
+            rest={rest}
+            onClose={() => patch({ rule: null, hl: null })}
             onSaved={(message) => say(message)}
             onFailed={(message) => say(message, true)}
+          />
+        ) : null}
+        {wizardOpen ? (
+          <SalesDocumentTemplateWizard
+            country={country}
+            rules={rules}
+            lastRow={lastRow}
+            world={world}
+            connections={connections}
+            onClose={() => patch({ template: null })}
+            onDone={(message, warn) => {
+              patch({ template: null });
+              say(message, warn);
+            }}
           />
         ) : null}
       </div>

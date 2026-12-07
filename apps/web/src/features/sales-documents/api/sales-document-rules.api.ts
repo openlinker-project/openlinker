@@ -6,11 +6,13 @@
 import { ApiError } from '../../../shared/api/api-error';
 import type {
   PreviewSalesDocumentRuleInput,
+  PreviewSalesDocumentRuleSetInput,
   SalesDocumentChannelRule,
   SalesDocumentIssueModesResponse,
   SalesDocumentOrderCheckPage,
   SalesDocumentOrderCheckParams,
   SalesDocumentRulePreview,
+  SalesDocumentRuleSetPreview,
   UpdateSalesDocumentRuleInput,
 } from './sales-document-channel.types';
 import type { SalesDocumentMarketsResponse } from './sales-document-markets.types';
@@ -77,6 +79,8 @@ export interface SalesDocumentRulesApi {
   disableRule: (id: string) => Promise<SalesDocumentChannelRule>;
   /** POST /sales-documents/rules/preview (#4437 S3) - a READ: persists nothing. */
   previewRule: (input: PreviewSalesDocumentRuleInput) => Promise<SalesDocumentRulePreview>;
+  /** POST /sales-documents/rules/preview-set (#4507) - a READ: how the waiting orders would split. */
+  previewRuleSet: (input: PreviewSalesDocumentRuleSetInput) => Promise<SalesDocumentRuleSetPreview>;
   /** GET /sales-documents/order-check (#4437 S4). */
   orderCheck: (params: SalesDocumentOrderCheckParams) => Promise<SalesDocumentOrderCheckPage>;
 }
@@ -197,6 +201,12 @@ export function createSalesDocumentRulesApi(request: ApiRequest): SalesDocumentR
     },
     previewRule(input): Promise<SalesDocumentRulePreview> {
       return request<SalesDocumentRulePreview>('/sales-documents/rules/preview', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      });
+    },
+    previewRuleSet(input): Promise<SalesDocumentRuleSetPreview> {
+      return request<SalesDocumentRuleSetPreview>('/sales-documents/rules/preview-set', {
         method: 'POST',
         body: JSON.stringify(input),
       });

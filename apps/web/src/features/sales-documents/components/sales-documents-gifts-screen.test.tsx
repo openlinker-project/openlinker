@@ -108,7 +108,7 @@ describe('SalesDocumentsGiftsScreen', () => {
     render();
     await screen.findByText('The gift on the document');
     fireEvent.click(radio(/^Shown as 0\.00/));
-    expect(screen.getByText('Not every provider accepts a 0.00 line.')).toBeTruthy();
+    expect(screen.getByText('Not every issuer accepts a 0.00 line.')).toBeTruthy();
     expect(
       screen.getByText(/KSeF shows it as it gets it\. inFakt does not accept it/)
     ).toBeTruthy();

@@ -174,7 +174,7 @@ export function SalesDocumentsBatchesScreen({
       titleClassName="sd-h1-ch"
       title={
         <>
-          <ConnectionLogo connection={provider.connection} size={34} />
+          <ConnectionLogo connection={provider.connection} size={34} prov />
           {interpolate(bc.title, { name })}
         </>
       }

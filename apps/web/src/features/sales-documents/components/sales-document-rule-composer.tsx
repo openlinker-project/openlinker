@@ -27,10 +27,12 @@ import {
   usePlural,
 } from '../../../shared/i18n';
 import { Button } from '../../../shared/ui/button';
+import { TrashIcon } from '../../../shared/ui/icons';
 import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { HelpHint } from '../../../shared/ui/help-hint';
 import type {
   SalesDocumentChannelRule,
+  SalesDocumentDecision,
   SalesDocumentRuleStatus,
 } from '../api/sales-document-channel.types';
 import type { SalesDocumentConditionInput } from '../api/sales-document-rules.types';
@@ -38,6 +40,7 @@ import { salesDocumentRulesQueryKeys } from '../api/sales-document-rules.query-k
 import { useCreateSalesDocumentRuleMutation } from '../hooks/use-create-sales-document-rule-mutation';
 import { useSalesDocumentRuleOverlapQuery } from '../hooks/use-sales-document-rule-overlap-query';
 import { useSalesDocumentRulePreviewQuery } from '../hooks/use-sales-document-rule-preview-query';
+import { neverSendsTaxId, useSalesDocumentTaxCoverage } from '../hooks/use-sales-document-tax-coverage';
 import { useUpdateSalesDocumentRuleMutation } from '../hooks/use-update-sales-document-rule-mutation';
 import {
   RULE_FIELD_VALUES,
@@ -58,6 +61,7 @@ import { Reveal } from './reveal';
 import { SalesDocumentChannelPicker } from './sales-document-channel-picker';
 import { SalesDocumentProviderPicker } from './sales-document-provider-picker';
 import { SalesDocumentRuleTry } from './sales-document-rule-try';
+import { SalesDocumentTag } from './sales-document-tag';
 import {
   CheckGlyph,
   ChevronGlyph,
@@ -90,6 +94,10 @@ export interface SalesDocumentRuleComposerProps {
   country: string;
   /** The rule being edited; absent for a new one. */
   editing: SalesDocumentChannelRule | null;
+  /** The rule a held order collided with, highlighted in the overlap list ("Popraw regułę"). */
+  highlight?: SalesDocumentChannelRule | null;
+  /** What the country's last row gives the orders no rule takes; repeated at the end of the sentence. */
+  rest: SalesDocumentDecision;
   /** The channel a new rule starts with (the channel page's connection). */
   channel: string | null;
   rules: readonly SalesDocumentChannelRule[];
@@ -104,6 +112,8 @@ export interface SalesDocumentRuleComposerProps {
 export function SalesDocumentRuleComposer({
   country,
   editing,
+  highlight = null,
+  rest: restDecision,
   channel,
   rules,
   today,
@@ -123,7 +133,7 @@ export function SalesDocumentRuleComposer({
     editing ? draftFromRule(editing, today) : emptyDraft(today, channel)
   );
   const set = (patch: Partial<RuleDraft>): void => setD((x) => ({ ...x, ...patch }));
-  const [details, setDetails] = useState(false);
+  const [details, setDetails] = useState(!!highlight);
   const [born, setBorn] = useState<RuleField | null>(null);
   const [leaving, setLeaving] = useState<RuleField | null>(null);
   const [adding, setAdding] = useState(false);
@@ -278,6 +288,23 @@ export function SalesDocumentRuleComposer({
 
   const views = toConditionViews(drafted);
   const chC = views.find((x) => x.f === 'channel');
+  // The trap behind "numer podatkowy": channels that say nothing, so neither answer matches.
+  const pickerIds = connections.channels.map((x) => x.id);
+  const coverage = useSalesDocumentTaxCoverage(country, pickerIds, d.order.includes('tax'));
+  const silent = new Set(pickerIds.filter((id) => neverSendsTaxId(coverage.channels.get(id))));
+  const chosen = chC && chC.f === 'channel' && !chC.not ? chC.v : null;
+  const chosenCounts = chosen?.map((id) => coverage.channels.get(id));
+  const pool =
+    chosen && chosenCounts?.every(Boolean)
+      ? chosenCounts.reduce<{ total: number; unknown: number }>(
+          (n, x) => ({ total: n.total + (x?.total ?? 0), unknown: n.unknown + (x?.unknown ?? 0) }),
+          { total: 0, unknown: 0 }
+        )
+      : chosen
+        ? undefined
+        : coverage.country;
+  const silentChosen = (chosen ?? pickerIds).filter((id) => silent.has(id));
+  const restKind = restDecision.kind === 'unresolved' ? null : restDecision;
   const rest = views.filter((x) => x.f !== 'channel');
   const chMissing = d.order.includes('channel') && d.ch.length === 0;
   const tok = (chunk: string): ReactNode => <span className="sd-tok">{chunk}</span>;
@@ -359,8 +386,11 @@ export function SalesDocumentRuleComposer({
                     : copy.market.ruleRow.edit.labelActive
                   : c.titleNew}
               </h2>
-              <p>{country === '*' ? copy.restOfWorld : phrase.name}</p>
+              <p>{country === '*' ? copy.restOfWorld : interpolate(c.subtitle, { from: phrase.from })}</p>
             </div>
+            <button type="button" className="sd-link sd-linkbtn sd-drawer__cancel" onClick={close}>
+              {copy.common.cancel}
+            </button>
             <button
               type="button"
               className="sd-icon-btn"
@@ -417,6 +447,18 @@ export function SalesDocumentRuleComposer({
                 : null}
               .
             </p>
+            <p className="sd-sentence__rest">
+              {interpolate(c.restLead, { from: phrase.from })}{' '}
+              {restKind ? (
+                <b>
+                  {(restKind.documentKind === 'invoice' ? copy.common.kind.invoice : copy.common.kind.receipt).toLowerCase()}
+                  , {connections.providerOf(restKind.connectionId).connection.name}
+                </b>
+              ) : (
+                <b className="sd-held-txt">{c.restHeld}</b>
+              )}
+              . <span>{c.restUnchanged}</span>
+            </p>
             <div
               className={[
                 'sd-status',
@@ -464,7 +506,14 @@ export function SalesDocumentRuleComposer({
               <ul className="sd-clash">
                 {status === 'dup' && duplicate ? <li>{text.ruleText(duplicate)}</li> : null}
                 {status === 'conflict'
-                  ? conflicts.map((x) => <li key={x.id}>{text.ruleText(x)}</li>)
+                  ? conflicts.map((x) => (
+                      <li key={x.id} className={highlight?.id === x.id ? 'is-hl' : undefined}>
+                        {highlight?.id === x.id ? (
+                          <SalesDocumentTag tone="err">{c.highlightTag}</SalesDocumentTag>
+                        ) : null}
+                        {text.ruleText(x)}
+                      </li>
+                    ))
                   : null}
                 {status === 'undecided'
                   ? undecided.map((x) => <li key={x.id}>{text.ruleText(x)}</li>)
@@ -492,11 +541,12 @@ export function SalesDocumentRuleComposer({
                       <b>{fieldLabel(f)}</b>
                       <button
                         type="button"
-                        className="sd-icon-btn"
+                        className="sd-crow__del"
                         onClick={() => remove(f)}
                         aria-label={interpolate(c.removeCondition, { field: fieldLabel(f) })}
                       >
-                        <CloseGlyph size={16} />
+                        <TrashIcon size={16} />
+                        <span aria-hidden="true">{copy.common.delete}</span>
                       </button>
                     </div>
                     {f === 'channel' ? (
@@ -507,18 +557,48 @@ export function SalesDocumentRuleComposer({
                         not={d.chNot}
                         onNot={(v) => set({ chNot: v })}
                         text={text}
+                        silent={silent}
                       />
                     ) : null}
                     {f === 'tax' ? (
-                      <Seg
-                        label={fieldLabel('tax')}
-                        value={d.tax ? 'y' : 'n'}
-                        onChange={(v) => set({ tax: v === 'y' })}
-                        options={[
-                          ['y', c.taxIdGiven],
-                          ['n', c.taxIdNotGiven],
-                        ]}
-                      />
+                      <>
+                        <Seg
+                          label={fieldLabel('tax')}
+                          value={d.tax ? 'y' : 'n'}
+                          onChange={(v) => set({ tax: v === 'y' })}
+                          options={[
+                            ['y', c.taxIdGiven],
+                            ['n', c.taxIdNotGiven],
+                          ]}
+                        />
+                        {pool ? (
+                          <div className="sd-unknown" role="note">
+                            <InfoGlyph size={16} />
+                            <p>
+                              <b>
+                                {interpolate(selectPluralForm(pool.total, c.unknownTax.count, locale), {
+                                  unknown: pool.unknown,
+                                  total: pool.total,
+                                  scope: chosen ? c.unknownTax.fromChosen : phrase.from,
+                                })}
+                              </b>{' '}
+                              {c.unknownTax.body}
+                              {silentChosen.length
+                                ? ` ${interpolate(
+                                    silentChosen.length > 1 ? c.unknownTax.silentMany : c.unknownTax.silentOne,
+                                    {
+                                      names: text.list(
+                                        silentChosen.map((id) => connections.channelOf(id).connection.name),
+                                        'comma'
+                                      ),
+                                    }
+                                  )}`
+                                : ''}
+                              <HelpHint guide="g-unknown" label={c.unknownTax.helpLabel} />
+                            </p>
+                          </div>
+                        ) : null}
+                      </>
                     ) : null}
                     {f === 'wants' ? (
                       <Seg
@@ -754,9 +834,17 @@ export function SalesDocumentRuleComposer({
           </div>
 
           <footer className="sd-drawer__foot">
-            <Button tone="secondary" onClick={close}>
-              {copy.common.cancel}
-            </Button>
+            {status !== 'ok' && status !== 'checking' ? (
+              <small id="sd-comp-why" className="sd-drawer__why">
+                {status === 'conflict' || status === 'undecided'
+                  ? c.why.conflict
+                  : status === 'dup'
+                    ? c.why.dup
+                    : status === 'error'
+                      ? c.why.error
+                      : c.why.invalid}
+              </small>
+            ) : null}
             <span className="sd-sp" />
             <Button
               tone="secondary"
@@ -765,7 +853,12 @@ export function SalesDocumentRuleComposer({
             >
               {c.saveDraft}
             </Button>
-            <Button tone="primary" disabled={status !== 'ok' || saving} onClick={saveEnabled}>
+            <Button
+              tone="primary"
+              disabled={status !== 'ok' || saving}
+              aria-describedby={status !== 'ok' && status !== 'checking' ? 'sd-comp-why' : undefined}
+              onClick={saveEnabled}
+            >
               {c.saveEnable}
             </Button>
           </footer>

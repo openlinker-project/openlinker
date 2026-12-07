@@ -73,6 +73,21 @@ function api(
           },
         ],
       }),
+      orderCheck: vi.fn().mockResolvedValue({
+        items: [],
+        summary: {
+          waiting: 6,
+          issued: 0,
+          outcomes: [
+            { decision: { kind: 'route', documentKind: 'invoice', connectionId: 'biuro' }, count: 4 },
+            { decision: { kind: 'route', documentKind: 'fiscal-receipt', connectionId: 'kasa' }, count: 2 },
+          ],
+          outcomesCapped: false,
+        },
+        nextCursor: null,
+        windowDays: 30,
+        since: '2026-11-07T00:00:00.000Z',
+      }),
       listRules: vi.fn().mockResolvedValue([
         { id: 'r1', connectionId: 'biuro', status: 'active' },
         { id: 'r2', connectionId: 'biuro', status: 'draft' },
@@ -132,9 +147,9 @@ describe('SalesDocumentsConnectionsScreen', () => {
     const list = await screen.findByRole('list', { name: 'Connections that issue documents' });
     expect(within(list).queryByText('sklep.pl')).toBeNull();
     const biuro = await rowOf('Biuro Nowak');
-    await waitFor(() => expect(within(biuro).getByText('1 rule')).toBeTruthy());
+    await waitFor(() => expect(within(biuro).getByText('Used in 1 rule.')).toBeTruthy());
     const kasa = await rowOf('Kasa sklep');
-    expect(within(kasa).getByText('default: PL, rest of the world')).toBeTruthy();
+    expect(within(kasa).getByText('For the other orders: Poland, other countries.')).toBeTruthy();
     expect(within(kasa).getByText('Receipt')).toBeTruthy();
     expect(within(kasa).getByText('Invoice')).toBeTruthy();
   });
@@ -143,14 +158,14 @@ describe('SalesDocumentsConnectionsScreen', () => {
     render(api({ connections: [BIURO, KASA, BATCHED], nextSlot: '2026-12-07T22:00:00.000Z' }));
     const biuro = await rowOf('Biuro Nowak');
     expect(
-      within(biuro).getByRole('radio', { name: 'With a button' }).getAttribute('aria-checked')
+      within(biuro).getByRole('radio', { name: 'Manually' }).getAttribute('aria-checked')
     ).toBe('true');
     expect(
       within(biuro).getByText('It waits in the order until someone clicks Issue.')
     ).toBeTruthy();
     const kasa = await rowOf('Kasa sklep');
     expect(
-      within(kasa).getByRole('radio', { name: 'Once paid' }).getAttribute('aria-checked')
+      within(kasa).getByRole('radio', { name: 'After payment' }).getAttribute('aria-checked')
     ).toBe('true');
     const batched = await rowOf('Faktury Erli');
     expect(await within(batched).findByText(/^Next batch/)).toBeTruthy();
@@ -164,17 +179,43 @@ describe('SalesDocumentsConnectionsScreen', () => {
     expect(await screen.findByText(/No batch schedule is set yet/)).toBeTruthy();
   });
 
-  it('should write the trigger model for every kind when the issue mode changes', async () => {
+  it('should change the issue mode only after a dialog that states the effect and the count', async () => {
     const update = vi.fn().mockResolvedValue(KASA);
     render(api({ update }));
     const kasa = await rowOf('Kasa sklep');
-    fireEvent.click(within(kasa).getByRole('radio', { name: 'In batches' }));
+    fireEvent.click(within(kasa).getByRole('radio', { name: 'Manually' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Kasa sklep: manually?' });
+    expect(await within(dialog).findByText(/2 orders/)).toBeTruthy();
+    expect(update).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Change to: manually' }));
     await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
-    const configs = update.mock.calls.map(
-      (c) => (c[1] as { config: Record<string, unknown> }).config
-    );
-    expect(JSON.stringify(configs)).toContain('batched');
-    expect(await screen.findByText('Kasa sklep: in batches.')).toBeTruthy();
+    const configs = update.mock.calls.map((c) => (c[1] as { config: Record<string, unknown> }).config);
+    expect(JSON.stringify(configs)).toContain('manual');
+    expect(await screen.findByText('Kasa sklep now issues documents manually.')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('should leave the mode alone when the dialog is cancelled', async () => {
+    const update = vi.fn().mockResolvedValue(BIURO);
+    render(api({ update }));
+    const biuro = await rowOf('Biuro Nowak');
+    fireEvent.click(within(biuro).getByRole('radio', { name: 'In batches' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Biuro Nowak: in batches?' });
+    expect(await within(dialog).findByText(/4 invoices/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('should batch only invoices: a receipt issuer gets the option disabled with the reason', async () => {
+    render();
+    const kasa = await rowOf('Kasa sklep');
+    expect(within(kasa).getByRole('radio', { name: 'In batches' })).toBeDisabled();
+    const group = within(kasa).getByRole('radiogroup');
+    const reason = document.getElementById(group.getAttribute('aria-describedby') ?? '');
+    expect(reason?.textContent).toMatch(/Batches are for invoices only/);
+    const biuro = await rowOf('Biuro Nowak');
+    expect(within(biuro).getByRole('radio', { name: 'In batches' })).not.toBeDisabled();
   });
 
   it('should ask to renew a connection that needs reauth instead of offering the choice', async () => {
@@ -190,8 +231,8 @@ describe('SalesDocumentsConnectionsScreen', () => {
   it('should show the issue mode locked to a read-only role', async () => {
     render(api(), true);
     const biuro = await rowOf('Biuro Nowak');
-    expect(within(biuro).queryByRole('radiogroup')).toBeNull();
-    expect(within(biuro).getByText('With a button')).toBeTruthy();
+    for (const radio of within(biuro).getAllByRole('radio')) expect(radio).toBeDisabled();
+    expect(within(biuro).getByRole('radio', { name: 'Manually' }).getAttribute('aria-checked')).toBe('true');
   });
 
   it('should show a read-only role the same issue mode an admin sees, though its config is redacted', async () => {
@@ -203,22 +244,21 @@ describe('SalesDocumentsConnectionsScreen', () => {
       .mockResolvedValue(issueModesFromConnections([BIURO, KASA]));
     render(client, true);
     const kasa = await rowOf('Kasa sklep');
-    expect(within(kasa).getByText('Once paid')).toBeTruthy();
-    expect(within(kasa).queryByText('With a button')).toBeNull();
+    expect(within(kasa).getByRole('radio', { name: 'After payment' }).getAttribute('aria-checked')).toBe('true');
     const biuro = await rowOf('Biuro Nowak');
-    expect(within(biuro).getByText('With a button')).toBeTruthy();
+    expect(within(biuro).getByRole('radio', { name: 'Manually' }).getAttribute('aria-checked')).toBe('true');
   });
 
   it('should not write anything when arrows sweep across the issue modes', async () => {
     const update = vi.fn().mockResolvedValue(BIURO);
     render(api({ update }));
     const biuro = await rowOf('Biuro Nowak');
-    const button = within(biuro).getByRole('radio', { name: 'With a button' });
+    const button = within(biuro).getByRole('radio', { name: 'Manually' });
     button.focus();
     fireEvent.keyDown(button, { key: 'ArrowRight' });
     fireEvent.keyDown(within(biuro).getByRole('radio', { name: 'In batches' }), { key: 'ArrowRight' });
     expect(update).not.toHaveBeenCalled();
-    expect(within(biuro).getByRole('radio', { name: 'Once paid' })).toHaveFocus();
+    expect(within(biuro).getByRole('radio', { name: 'After payment' })).toHaveFocus();
   });
 
   it('should check no mode and name each kind when the two kinds issue differently', async () => {
@@ -233,7 +273,7 @@ describe('SalesDocumentsConnectionsScreen', () => {
     for (const radio of within(kasa).getAllByRole('radio')) {
       expect(radio.getAttribute('aria-checked')).toBe('false');
     }
-    expect(within(kasa).getByText(/Invoices: with a button, receipts: once paid/)).toBeTruthy();
+    expect(within(kasa).getByText(/Invoices: manually, receipts: after payment/)).toBeTruthy();
   });
 
   it('should save what a connection issues as its document kind', async () => {

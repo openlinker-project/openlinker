@@ -78,18 +78,29 @@ export interface CreateSalesDocumentRuleInput {
   status?: 'draft' | 'active';
 }
 
+/**
+ * A country's last row (#4507): what an order no rule takes gets. `document` routes to the kind and
+ * connection, `inherit` falls through to Rest of world, `hold` holds the order on purpose. Rest of
+ * world cannot inherit.
+ */
+export const SALES_DOCUMENT_COUNTRY_DEFAULT_MODE_VALUES = ['document', 'inherit', 'hold'] as const;
+export type SalesDocumentCountryDefaultMode = (typeof SALES_DOCUMENT_COUNTRY_DEFAULT_MODE_VALUES)[number];
+
 export interface SalesDocumentCountryDefault {
   id: string;
   country: string;
-  /** A country default always names ONE concrete kind - never `'both'`. */
-  documentKind: ConcreteDocumentKind;
-  connectionId: string;
+  mode: SalesDocumentCountryDefaultMode;
+  /** Set when `mode === 'document'`; one concrete kind, never `'both'`. */
+  documentKind: ConcreteDocumentKind | null;
+  connectionId: string | null;
 }
 
+/** PUT body; a missing `mode` is `document`, which needs a kind and a connection. */
 export interface UpsertSalesDocumentCountryDefaultInput {
   country: string;
-  documentKind: ConcreteDocumentKind;
-  connectionId: string;
+  mode?: SalesDocumentCountryDefaultMode;
+  documentKind?: ConcreteDocumentKind;
+  connectionId?: string;
 }
 
 export interface SalesDocumentThreshold {

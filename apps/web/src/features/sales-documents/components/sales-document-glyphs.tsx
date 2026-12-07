@@ -87,6 +87,13 @@ export const SearchGlyph = glyph(
 export const ChevronGlyph = glyph(<path d="M9 6l6 6-6 6" />);
 export const CloseGlyph = glyph(<path d="M6 6l12 12M18 6 6 18" />);
 export const CheckGlyph = glyph(<path d="M5 12.6l4.2 4.2L19 7.2" />);
+export const MoreGlyph = glyph(
+  <>
+    <circle cx="6" cy="12" r="1.3" />
+    <circle cx="12" cy="12" r="1.3" />
+    <circle cx="18" cy="12" r="1.3" />
+  </>
+);
 export const PlusGlyph = glyph(<path d="M12 5v14M5 12h14" />);
 export const LockGlyph = glyph(
   <>

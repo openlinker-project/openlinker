@@ -15,10 +15,13 @@ export interface IssueModeProps {
   mode: SalesDocumentIssueMode;
   /** The batch run time, e.g. "23:00"; read only for `batch`. */
   batchTime?: string;
+  /** "Po opłaceniu" is the default and goes unsaid in lists. */
+  quietAuto?: boolean;
 }
 
-export function IssueMode({ mode, batchTime = '' }: IssueModeProps): ReactElement {
+export function IssueMode({ mode, batchTime = '', quietAuto }: IssueModeProps): ReactElement | null {
   const copy = useMessages('sales-documents').perChannel.common.issueMode;
+  if (quietAuto && mode === 'auto') return null;
   const text = mode === 'batch' ? interpolate(copy.batch, { time: batchTime }) : copy[mode];
   return <small className={['sd-mode', mode === 'manual' ? 'is-manual' : ''].filter(Boolean).join(' ')}>{text}</small>;
 }
