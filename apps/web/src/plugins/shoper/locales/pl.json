@@ -1,6 +1,7 @@
 {
   "plugin": {
     "reauthAction": "Wklej nowy token",
+    "sectionTitle": "Webhooki i zamówienia",
     "setupCard": {
       "badge": "Token API",
       "description": "Połącz sklep Shoper za pomocą jego tokenu API."
@@ -120,8 +121,9 @@
     },
     "needsAttention": "Wymaga uwagi",
     "notReceivingOrders": {
-      "body": "Domyślne ustawienia dostawy, płatności i statusu są potrzebne tylko wtedy, gdy ten sklep przyjmuje zamówienia. Włącz możliwość Obsługa zamówień, aby je ustawić.",
-      "title": "Domyślne ustawienia zamówień"
+      "action": "Włącz rolę w przeglądzie połączenia",
+      "body": "Domyślne ustawienia dostawy, płatności i statusu są potrzebne tylko wtedy, gdy włączona jest rola Odbiorca zamówień.",
+      "title": "Ten sklep nie przyjmuje zamówień z innych kanałów"
     },
     "notSet": "Nie ustawiono",
     "storedId": "Zapisane ID {id} (brak na liście sklepu)",
@@ -153,6 +155,10 @@
     "noWebhookCapability": {
       "body": "Webhooki dostarczają zamówienia, gdy w tym połączeniu włączono Źródło zamówień, a zmiany produktów, gdy włączono Główny katalog produktów. Najpierw włącz jedną z tych możliwości, a potem skonfiguruj webhooki.",
       "title": "Nic tutaj nie korzysta z webhooków"
+    },
+    "webhooksBadge": {
+      "off": "Webhooki wyłączone",
+      "on": "Webhooki działają"
     }
   }
 }

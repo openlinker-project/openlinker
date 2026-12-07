@@ -75,6 +75,7 @@ import { resolveTriggerModelForKind } from '../lib/resolve-trigger-model-for-kin
 import { isPricingDestination } from '../lib/pricing-destination';
 import { readCatalogueMode } from '../lib/catalogue-mode';
 import { CatalogueModeFieldset } from './catalogue-mode-fieldset';
+import { ConnectionPlatformMark } from './connection-platform-mark';
 import { ApiError } from '../../../shared/api/api-error';
 import { isStockLocationOverrideValidationError } from '../lib/stock-location-override-error';
 import { collectFormErrorMessages } from '../lib/collect-form-error-messages';
@@ -964,19 +965,29 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
     !dirtyKeys.includes(callbackKey) &&
     configIsParseable &&
     readConfigString(JSON.parse(configText) as Record<string, unknown>, callbackKey) !== '';
+  // The seed is not a change the operator made, so it is not counted as one; the bar
+  // names it on its own instead, so it never claims nothing will be written (#4451).
   const unsavedCount =
-    (dirtyKeys.length === 1 && dirtyKeys[0] === 'configText'
+    dirtyKeys.length === 1 && dirtyKeys[0] === 'configText'
       ? 1
-      : dirtyKeys.filter((key) => key !== 'configText').length) + (callbackSeedPending ? 1 : 0);
+      : dirtyKeys.filter((key) => key !== 'configText').length;
+  const PluginSectionBadge = plugin?.SectionBadge;
+  const platformLabel = resolvePlatformLabel(platforms, connection);
   const platformSectionLabel = plugin?.sectionTitle || copy.sections.platform;
   const sections: SettingsPageSection[] = [
     {
       id: 'general',
       label: copy.sections.general,
+      title: copy.sections.general,
       children: (
         <>
           <div className="form-rows">
-            <FormField label={copy.fields.name.label} name="name" error={form.formState.errors.name?.message}>
+            <FormField
+              label={copy.fields.name.label}
+              name="name"
+              error={form.formState.errors.name?.message}
+              description={copy.fields.name.description}
+            >
               <Input
                 {...form.register('name')}
                 placeholder={copy.fields.name.placeholder}
@@ -986,9 +997,14 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
 
             {/* The platform cannot change after create, so it reads as a value,
                 not a disabled field that looks like it is waiting for input (#4451). */}
-            <FormField label={copy.fields.platformType} name="platformType">
-              <output className="form-value" title={connection.platformType}>
-                {resolvePlatformLabel(platforms, connection)}
+            <FormField
+              label={copy.fields.platformType.label}
+              name="platformType"
+              description={copy.fields.platformType.description}
+            >
+              <output className="form-value edit-connection__platform" title={connection.platformType}>
+                <ConnectionPlatformMark platformType={connection.platformType} label={platformLabel} size="sm" />
+                {platformLabel}
               </output>
             </FormField>
 
@@ -1015,6 +1031,8 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
     {
       id: 'platform',
       label: platformSectionLabel,
+      title: platformSectionLabel,
+      badge: PluginSectionBadge ? <PluginSectionBadge connection={connection} /> : undefined,
       children: (
         <PlatformSlots id="platform" onEmpty={markSlotEmpty}>
           {hasStructuredInputs && !configIsParseable ? (
@@ -1193,6 +1211,7 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
     sections.push({
       id: 'shipping',
       label: copy.sections.shipping,
+      title: copy.sectionTitles.shipping,
       children: <ChannelShippingSummarySection connection={connection} />,
     });
   }
@@ -1200,6 +1219,7 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
   sections.push({
     id: 'advanced',
     label: copy.sections.advanced,
+    title: copy.sections.advanced,
     children: (
       <>
         {/* Rarely changed and easy to misread as broken, so it lives with the
@@ -1281,27 +1301,27 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
         description={subtitle ?? copy.meta}
         sections={sections.filter((section) => !emptySlots.has(section.id))}
         readOnly={readOnly}
-        actions={
-          <div className="form-actions edit-connection__savebar">
-            <span className="edit-connection__dirty" aria-live="polite">
-              {unsavedCount === 0
-                ? copy.unsaved.none
-                : plural(unsavedCount, copy.unsaved.some, { n: unsavedCount })}
-            </span>
-            <ReadOnlyLock active={write.demoReadOnly} message={demoReadOnlyActionMessage()}>
-              <Button
-                type="submit"
-                disabled={updateConnection.isPending || write.demoReadOnly || readOnly}
-              >
-                {updateConnection.isPending ? copy.saving : copy.save}
-              </Button>
-            </ReadOnlyLock>
-            <Button tone="secondary" onClick={() => void navigate(`/connections/${connection.id}`)}>
-              {copy.cancel}
-            </Button>
-          </div>
-        }
+        className="edit-connection"
       />
+      {/* Outside the template's card so the bar spans the contents and every section
+          card; it disables Save itself, so it does not need the card's fieldset. */}
+      <div className="edit-connection__savebar" data-dirty={unsavedCount > 0 || undefined}>
+        <span className="edit-connection__dirty" aria-live="polite">
+          {unsavedCount > 0
+            ? plural(unsavedCount, copy.unsaved.some, { n: unsavedCount })
+            : callbackSeedPending
+              ? copy.unsaved.seedOnly
+              : copy.unsaved.none}
+        </span>
+        <Button tone="secondary" onClick={() => void navigate(`/connections/${connection.id}`)}>
+          {copy.cancel}
+        </Button>
+        <ReadOnlyLock active={write.demoReadOnly} message={demoReadOnlyActionMessage()}>
+          <Button type="submit" disabled={updateConnection.isPending || write.demoReadOnly || readOnly}>
+            {updateConnection.isPending ? copy.saving : copy.save}
+          </Button>
+        </ReadOnlyLock>
+      </div>
     </form>
   );
 }

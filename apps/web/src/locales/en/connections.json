@@ -892,10 +892,14 @@
         "stored": "Stored securely (managed by integration)"
       },
       "name": {
+        "description": "Shown in lists and filters. The shop name works best.",
         "label": "Connection name",
         "placeholder": "Main store"
       },
-      "platformType": "Platform type"
+      "platformType": {
+        "description": "The platform cannot be changed. Add a new connection for a different shop.",
+        "label": "Platform"
+      }
     },
     "goToConnection": "Go to connection",
     "meta": "Update settings",
@@ -917,22 +921,26 @@
     "readOnlyNote": "You have read-only access, so these settings cannot be changed.",
     "save": "Save changes",
     "saving": "Saving...",
+    "sectionTitles": {
+      "shipping": "Who creates labels"
+    },
     "sections": {
       "advanced": "Advanced",
       "buyerData": "Buyer data",
       "fulfilment": "Packing",
       "general": "General",
       "labelPurchase": "Shipping notification",
-      "paymentWriteback": "Payment writeback",
+      "paymentWriteback": "Payments",
       "platform": "Platform settings",
-      "rateLimit": "Request rate limit",
+      "rateLimit": "Request limit",
       "salesDocuments": "Sales documents",
       "shipping": "Who ships",
-      "stockPricing": "Stock and pricing"
+      "stockPricing": "Stock and price"
     },
     "someNeedAttention": "Some fields need attention. See the list at the top of the form.",
     "unsaved": {
       "none": "No unsaved changes",
+      "seedOnly": "No changes of yours. Saving also stores the default callback URL.",
       "some": {
         "one": "{n} unsaved change",
         "other": "{n} unsaved changes"

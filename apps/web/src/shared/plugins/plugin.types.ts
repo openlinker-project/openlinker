@@ -904,6 +904,11 @@ export interface PlatformContribution {
    * that does not set it behaves exactly as before.
    */
   sectionTitle?: string;
+  /**
+   * Edit-connection: a short status shown beside this plugin's section heading
+   * (e.g. whether webhooks are set up). Omitted, the heading stands alone.
+   */
+  SectionBadge?: ComponentType<{ connection: Connection }>;
   /** Edit-connection: render the platform-specific structured config inputs. */
   StructuredConfigSection?: ComponentType<StructuredConfigSectionProps>;
   /**

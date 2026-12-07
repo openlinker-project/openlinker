@@ -918,10 +918,14 @@
         "stored": "Przechowywane bezpiecznie (zarządzane przez integrację)"
       },
       "name": {
+        "description": "Widoczna na listach i w filtrach. Najlepiej nazwa sklepu.",
         "label": "Nazwa połączenia",
         "placeholder": "Główny sklep"
       },
-      "platformType": "Typ platformy"
+      "platformType": {
+        "description": "Platformy nie można zmienić. Dla innego sklepu dodaj nowe połączenie.",
+        "label": "Platforma"
+      }
     },
     "goToConnection": "Przejdź do połączenia",
     "meta": "Zmień ustawienia",
@@ -945,22 +949,26 @@
     "readOnlyNote": "Masz dostęp tylko do odczytu, więc tych ustawień nie można zmienić.",
     "save": "Zapisz zmiany",
     "saving": "Zapisywanie...",
+    "sectionTitles": {
+      "shipping": "Kto tworzy etykiety"
+    },
     "sections": {
       "advanced": "Zaawansowane",
       "buyerData": "Dane kupujących",
       "fulfilment": "Pakowanie",
       "general": "Ogólne",
       "labelPurchase": "Powiadomienie o wysyłce",
-      "paymentWriteback": "Zapis płatności",
+      "paymentWriteback": "Płatności",
       "platform": "Ustawienia platformy",
       "rateLimit": "Limit zapytań",
       "salesDocuments": "Dokumenty sprzedaży",
       "shipping": "Kto wysyła",
-      "stockPricing": "Stany i ceny"
+      "stockPricing": "Stan i cena"
     },
     "someNeedAttention": "Niektóre pola wymagają uwagi. Zobacz listę na górze formularza.",
     "unsaved": {
       "none": "Brak niezapisanych zmian",
+      "seedOnly": "Brak Twoich zmian. Zapis doda domyślny adres URL zwrotny.",
       "some": {
         "few": "{n} niezapisane zmiany",
         "many": "{n} niezapisanych zmian",

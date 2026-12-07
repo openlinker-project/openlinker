@@ -1,6 +1,7 @@
 {
   "plugin": {
     "reauthAction": "Paste a new token",
+    "sectionTitle": "Webhooks and orders",
     "setupCard": {
       "badge": "API token",
       "description": "Connect your Shoper shop with its API token."
@@ -120,8 +121,9 @@
     },
     "needsAttention": "Needs attention",
     "notReceivingOrders": {
-      "body": "Delivery, payment and status defaults are needed only when this shop receives orders. Enable the Order processor capability to set them.",
-      "title": "Order defaults"
+      "action": "Turn the role on in the overview",
+      "body": "Delivery, payment and status defaults are needed only when the Order destination role is on.",
+      "title": "This shop does not receive orders from other channels"
     },
     "notSet": "Not set",
     "storedId": "Saved id {id} (not in the shop's list)",
@@ -153,6 +155,10 @@
     "noWebhookCapability": {
       "body": "Webhooks deliver orders when Order source is enabled on this connection and product changes when Product master is. Enable one of them first, then configure webhooks.",
       "title": "Nothing here uses webhooks"
+    },
+    "webhooksBadge": {
+      "off": "Webhooks off",
+      "on": "Webhooks on"
     }
   }
 }

@@ -24,6 +24,7 @@
  * @module plugins/shoper/components
  */
 import { useEffect, useState, type ReactElement } from 'react';
+import { Link } from 'react-router-dom';
 import { Alert } from '../../../shared/ui/alert';
 import { Button } from '../../../shared/ui/button';
 import { Fold } from '../../../shared/ui/fold';
@@ -84,10 +85,16 @@ export function ShoperOrderDefaultsSection({
   }, [attention]);
 
   if (!receivesOrders) {
+    // Not a fault, just a role that is off, so a plain note rather than an alert,
+    // with the way to the place where roles are turned on.
     return (
-      <Alert tone="info" title={sectionCopy.notReceivingOrders.title}>
-        {sectionCopy.notReceivingOrders.body}
-      </Alert>
+      <div className="shoper-defaults__off">
+        <b>{sectionCopy.notReceivingOrders.title}</b>
+        <p>{sectionCopy.notReceivingOrders.body}</p>
+        <Link className="button button--secondary" to={`/connections/${connection.id}`}>
+          {sectionCopy.notReceivingOrders.action}
+        </Link>
+      </div>
     );
   }
 
