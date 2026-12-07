@@ -30,6 +30,7 @@ import {
   IncompatibleProcessorException,
   DuplicateRoutingRuleException,
   InvalidParcelProfileException,
+  UnknownProviderServiceException,
 } from '@openlinker/core/mappings';
 import { UpsertRoutingRulesDto } from './dto/upsert-routing-rules.dto';
 import { RoutingRuleResponseDto } from './dto/routing-rule-response.dto';
@@ -83,7 +84,10 @@ export class FulfillmentRoutingController {
   @ApiOperation({ summary: 'Replace all fulfillment-routing rules for a source connection' })
   @ApiParam({ name: 'connectionId', type: String })
   @ApiResponse({ status: 200, type: [RoutingRuleResponseDto] })
-  @ApiResponse({ status: 400, description: 'Incompatible processor or duplicate method' })
+  @ApiResponse({
+    status: 400,
+    description: 'Incompatible processor, duplicate method, or a provider service outside the catalog',
+  })
   @ApiResponse({ status: 404, description: 'Connection not found' })
   @ApiResponse({ status: 409, description: 'Connection disabled' })
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
@@ -122,6 +126,13 @@ export class FulfillmentRoutingController {
     if (error instanceof InvalidParcelProfileException) {
       return codedHttpError(HttpStatus.BAD_REQUEST, 'ROUTING_PARCEL_PROFILE_INVALID', error.message, {
         sourceDeliveryMethodId: error.sourceDeliveryMethodId,
+      });
+    }
+    if (error instanceof UnknownProviderServiceException) {
+      return codedHttpError(HttpStatus.BAD_REQUEST, 'ROUTING_PROVIDER_SERVICE_UNKNOWN', error.message, {
+        sourceDeliveryMethodId: error.sourceDeliveryMethodId,
+        processorConnectionId: error.processorConnectionId,
+        providerServiceId: error.providerServiceId,
       });
     }
     return error instanceof Error ? error : new Error(String(error));

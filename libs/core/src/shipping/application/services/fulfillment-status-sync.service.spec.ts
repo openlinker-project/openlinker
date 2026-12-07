@@ -812,6 +812,7 @@ describe('FulfillmentStatusSyncService', () => {
         source: 'rule',
         processorAvailable: true,
         parcelProfile: null,
+        providerServiceId: null,
       });
       orderRecords.findMany.mockResolvedValue({
         items: [makeOrderRecord()],
@@ -833,6 +834,7 @@ describe('FulfillmentStatusSyncService', () => {
         source: 'rule',
         processorAvailable: true,
         parcelProfile: null,
+        providerServiceId: null,
       });
       orderRecords.findMany.mockResolvedValue({
         items: [makeOrderRecord()],
@@ -852,6 +854,7 @@ describe('FulfillmentStatusSyncService', () => {
         source: 'rule',
         processorAvailable: true,
         parcelProfile: null,
+        providerServiceId: null,
       });
       orderRecords.findMany.mockResolvedValue({
         items: [makeOrderRecord()],

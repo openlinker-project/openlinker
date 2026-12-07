@@ -1003,6 +1003,7 @@ describe('OrdersController', () => {
           source: 'rule',
           processorAvailable: true,
           parcelProfile: null,
+          providerServiceId: null,
         },
       ]);
 
@@ -1050,6 +1051,7 @@ describe('OrdersController', () => {
           source: 'default',
           processorAvailable: true,
           parcelProfile: null,
+          providerServiceId: null,
         },
       ]);
       deliveryRider.resolveBatch.mockResolvedValue([
@@ -1099,6 +1101,7 @@ describe('OrdersController', () => {
           source: 'default',
           processorAvailable: true,
           parcelProfile: null,
+          providerServiceId: null,
         },
       ]);
       deliveryRider.resolveBatch.mockResolvedValue([{ rider: 'none' }]);
@@ -1674,6 +1677,7 @@ describe('OrdersController', () => {
         source: 'default',
         processorAvailable: true,
         parcelProfile: null,
+        providerServiceId: null,
       });
 
       const result = await controller.getOrder('ol_order_shipped');
@@ -1719,6 +1723,7 @@ describe('OrdersController', () => {
         source: 'default',
         processorAvailable: true,
         parcelProfile: null,
+        providerServiceId: null,
       });
       deliveryRider.resolve.mockResolvedValue({
         rider: 'not-connected',
