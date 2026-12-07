@@ -16,6 +16,41 @@ export interface MarketplaceOrdersPollPayloadV1 {
   eventTypes?: OrderFeedEventType[];
 }
 
+/**
+ * `marketplace.notifications.drain` (#4179): read up to `maxMessages` from the
+ * connection's inbound queue and route each notification.
+ */
+export interface MarketplaceNotificationsDrainPayloadV1 {
+  schemaVersion: 1;
+  maxMessages: number;
+}
+
+/**
+ * One page of an order import over a date window (#4228): the history of a new
+ * connection read newest-first, or a range an operator asked for by hand.
+ *
+ * The run is a CHAIN of these jobs rather than one long job: each page enqueues
+ * the next with the cursor the source returned, so a crash resumes at the last
+ * page, no job runs for minutes, and the lane slot is released between pages.
+ * `runId` identifies the chain and scopes the dedupe key of every page.
+ */
+export interface MarketplaceOrdersImportPayloadV1 {
+  schemaVersion: 1;
+  /** Identifies one import run; every page of it carries the same value. */
+  runId: string;
+  /** First day to include (ISO date or instant). Omitted: from the beginning. */
+  from?: string;
+  /** Last day to include (ISO date or instant). Omitted: up to the newest order. */
+  to?: string;
+  direction: 'oldest-first' | 'newest-first';
+  /** Opaque source position from the previous page; null on the first page. */
+  cursor: string | null;
+  /** Page size. The handler clamps it. */
+  limit?: number;
+  /** 1-based page number, for the dedupe key and the log. */
+  page: number;
+}
+
 export interface MarketplaceOrderSyncPayloadV1 {
   schemaVersion: 1;
   externalOrderId: string;
@@ -31,11 +66,81 @@ export interface MarketplaceOrderSyncPayloadV1 {
   eventType?: OrderFeedEventType;
 }
 
+/**
+ * Payload for `marketplace.order.fxStamp` jobs (#2125, ADR-040).
+ *
+ * The bounded retry after an inline stamp attempt degraded (a rate provider
+ * blip, a database hiccup). Carries ONLY the internal order id, because
+ * `IOrderFxStampService.stamp` takes exactly that and rehydrates everything
+ * else from the persisted record - a payload-carried `placedAt` or reporting
+ * currency would let this path resolve differently from the inline one, which
+ * is precisely what the persisted FX intent exists to prevent.
+ *
+ * Enqueued under the idempotency key `fx:{internalOrderId}`, so repeated inline
+ * failures for one order collapse onto a single job.
+ */
+export interface MarketplaceOrderFxStampPayloadV1 {
+  schemaVersion: 1;
+  internalOrderId: string;
+}
+
+/**
+ * Payload for `marketplace.order.fxStampSweep` jobs (#2125, ADR-040).
+ *
+ * The hourly reconcile, scheduled per `OrderSource`-capable connection - the
+ * guarantee that survives a DEAD retry job. A job's idempotency key is globally
+ * unique with no TTL and `createIfNotExistsByIdempotencyKey` returns the
+ * existing row whatever its status, so once the ~4.3 h retry window is
+ * exhausted that key can never be re-enqueued; a longer provider outage would
+ * otherwise lose the stamp permanently. Reading the unstamped rows directly is
+ * also the only mechanism that covers a retry job that was never enqueued.
+ *
+ * The handler selects on `fxStampedAt IS NULL AND reportingCurrency IS NULL`
+ * for `job.connectionId`, bounded by `limit` and `maxAgeDays`.
+ */
+export interface MarketplaceOrderFxStampSweepPayloadV1 {
+  schemaVersion: 1;
+  /** Max unanswered orders to pull per sweep tick. */
+  limit: number;
+  /** Ignore orders created longer ago than this, in whole days. */
+  maxAgeDays: number;
+  /**
+   * How long a TERMINAL answer is honoured before the sweep re-tries the order,
+   * in whole days (#2135 review, finding 1).
+   *
+   * A terminal answer says "no retry changes this", which is true of the
+   * classification and false of the world: `no-rate-source` clears when the host
+   * is rewired, and an `unsupported-pair` raised by a throttled provider clears
+   * on its own. Without a cooldown the row leaves the frontier forever and the
+   * order silently never carries a reported figure. Only rows that still hold NO
+   * figure are revisited - a real stamp is immutable and never re-entered.
+   */
+  terminalRetryDays?: number;
+}
+
 export interface MarketplaceOfferQuantityUpdatePayloadV1 {
   schemaVersion: 1;
   offerId: string;
   quantity: number;
   idempotencyKey?: string;
+  /**
+   * ISO-8601 observation token for the state this write expresses (#2285) — never
+   * wall-clock `now()`. It both versions the derived idempotency key and orders
+   * two concurrent writes for one offer (#2617). Optional, so a payload enqueued
+   * before it existed stays valid and writes unguarded, exactly as before.
+   */
+  observedAt?: string;
+  /**
+   * The internal variant the quantity belongs to (#4062), recorded with the
+   * push so the stock history can say what was sent for a change. Optional: a
+   * legacy job and the stale-offer pause carry none.
+   */
+  productVariantId?: string;
+  /**
+   * Parent product external id when `offerId` is a variation of a grouped
+   * shop product (#3962) - see `UpdateOfferQuantityCommand.externalParentId`.
+   */
+  externalParentId?: string;
 }
 
 export interface MarketplaceOfferFieldUpdatePayloadV1 {
@@ -215,6 +320,22 @@ export interface MarketplaceOfferStatusSyncPayloadV1 {
 }
 
 /**
+ * Payload for `marketplace.offerQuantity.reconcile` jobs (#2621).
+ *
+ * Steady-state reconcile of a connection's outstanding asynchronously-
+ * acknowledged quantity writes — mirrors `MarketplaceOfferStatusSyncPayloadV1`
+ * in shape, but there is no scan offset: `limit` simply bounds how many
+ * outstanding writes the adapter's own bookkeeping resolves per run, since
+ * the pending-write set is adapter-internal and naturally shrinks as writes
+ * terminalize.
+ */
+export interface MarketplaceOfferQuantityReconcilePayloadV1 {
+  schemaVersion: 1;
+  /** Max outstanding writes to reconcile per run. */
+  limit: number;
+}
+
+/**
  * Payload for `marketplace.offer.refreshSnapshot` jobs (#1760).
  *
  * Post-terminal one-shot reconcile: the creation poller (#447) terminalises a
@@ -236,6 +357,23 @@ export interface MarketplaceOfferRefreshSnapshotPayloadV1 {
   internalVariantId: string;
   /** Reconcile attempt, 1-based. The handler bounds re-scheduling by this. */
   attempt: number;
+  /**
+   * Identifies ONE reconcile chain (#2039). Minted when attempt 1 is scheduled
+   * and carried through the handler's self-rescheduled follow-ups, so every
+   * attempt of a chain has a deterministic idempotency key while two different
+   * chains never collide.
+   *
+   * The pre-#2039 key was `refreshSnapshot:{externalOfferId}:{attempt}` against
+   * a **globally unique, TTL-less** `sync_jobs.idempotencyKey`, so one offer id
+   * could only ever receive one attempt-1 reconcile — across connections (an
+   * Erli `externalOfferId` is the internal variant id, shared by every Erli
+   * connection), across re-creates, and across retry waves.
+   *
+   * Optional on purpose: a job enqueued before this field existed can still be
+   * in flight (rungs run up to +20 min out), and the handler falls back to the
+   * legacy key shape for those rather than dead-lettering them.
+   */
+  reconcileId?: string;
 }
 
 /**
@@ -248,6 +386,30 @@ export const OFFER_REFRESH_SNAPSHOT_DELAYS_SECONDS = [120, 480, 1200] as const;
 
 /** Max reconcile attempts (#1760) — derived from the delay schedule length. */
 export const OFFER_REFRESH_SNAPSHOT_MAX_ATTEMPTS = OFFER_REFRESH_SNAPSHOT_DELAYS_SECONDS.length;
+
+/**
+ * Idempotency key for one reconcile attempt (#2039).
+ *
+ * Lives beside the payload it keys because the chain has **two** writers — the
+ * core poll service schedules attempt 1 and the worker handler self-schedules
+ * the follow-ups — and a per-writer copy of the format would silently break the
+ * chain's dedup the moment one side changed.
+ *
+ * `reconcileId` absent ⇒ the legacy `refreshSnapshot:{externalOfferId}:{attempt}`
+ * shape, so a job enqueued before the field existed keeps rescheduling under the
+ * key its own chain started with instead of dead-lettering mid-flight.
+ */
+export function buildOfferRefreshSnapshotIdempotencyKey(input: {
+  connectionId: string;
+  externalOfferId: string;
+  attempt: number;
+  reconcileId?: string;
+}): string {
+  if (input.reconcileId === undefined) {
+    return `refreshSnapshot:${input.externalOfferId}:${input.attempt}`;
+  }
+  return `refreshSnapshot:${input.connectionId}:${input.reconcileId}:${input.attempt}`;
+}
 
 /**
  * Payload for `marketplace.offer.stockRestore` jobs (#1146).
@@ -264,6 +426,56 @@ export interface MarketplaceOfferStockRestorePayloadV1 {
   schemaVersion: 1;
   /** OL internal order id whose cancellation triggers the stock restore. */
   internalOrderId: string;
+}
+
+/**
+ * Payload for `order.paymentWriteback.push` jobs (#3963).
+ *
+ * Enqueued by `PaymentWritebackService.planAfterSync` (and its manual Retry)
+ * for ONE destination that holds the order unpaid while the source reports it
+ * paid. The destination connection is `job.connectionId`; the source is
+ * carried here because the relay excludes it as the event's origin.
+ */
+export interface OrderPaymentWritebackPushPayloadV1 {
+  schemaVersion: 1;
+  internalOrderId: string;
+  sourceConnectionId: string;
+}
+
+/**
+ * Payload for `marketplace.offer.pauseStale` jobs (#1689).
+ *
+ * Enqueued by the `events.master.deletion` stream consumer whenever a
+ * `master.variant.stale` / `master.product.stale` event lands — the
+ * event-driven trigger half of the stale-offer pause. Enqueued against the
+ * sentinel system connection (the deletion is detected on the master
+ * connection, but the offers to pause live on other connections), mirroring
+ * `inventory.propagateToMarketplaces`. The worker handler delegates to the
+ * core `StaleOfferPauseService`, which re-verifies each variant is still
+ * `isStale` before zeroing its mapped offers (an event racing a reappearance
+ * must never zero a live offer).
+ */
+export interface MarketplaceOfferPauseStalePayloadV1 {
+  schemaVersion: 1;
+  internalProductId: string;
+  variantIds: string[];
+  correlationId: string;
+}
+
+/**
+ * Payload for `marketplace.offer.pauseStaleSweep` jobs (#1689).
+ *
+ * Scheduled hourly per `OfferManager`-capable connection — the reconcile
+ * guarantee half of the stale-offer pause, closing the at-most-once gap left
+ * by the event trigger (a lost/undelivered `events.master.deletion` message).
+ * Pages stale-mapped variants for the job's own connection (`job.connectionId`)
+ * via `OfferMappingRepositoryPort.findStaleMappedVariants` and re-asserts a
+ * quantity-0 update for each still-stale one.
+ */
+export interface MarketplaceOfferPauseStaleSweepPayloadV1 {
+  schemaVersion: 1;
+  /** Max stale-mapped variants to page per sweep tick. */
+  limit: number;
 }
 
 /**
@@ -314,6 +526,26 @@ export interface MarketplaceShipmentSyncByExternalIdPayloadV1 {
 }
 
 /**
+ * shipping.shipment.notifyDispatched (#3365)
+ *
+ * Tell the order's source and destinations that a parcel shipped, enqueued by
+ * `ShipmentDispatchService` the moment a label is bought.
+ *
+ * The payload carries an INTERNAL shipment id and nothing else - deliberately
+ * no status, no waybill and no carrier. `notifyDispatched` re-reads the row
+ * and decides from persisted state, which is what makes the job idempotent
+ * against the operator pressing "Mark dispatched" at the same moment: the
+ * service's own `status === 'generated'` gate lets exactly one of them
+ * through. A payload carrying the facts would let a stale retry assert a
+ * waybill that has since changed.
+ */
+export interface ShippingShipmentNotifyDispatchedPayloadV1 {
+  schemaVersion: 1;
+  /** Internal Shipment id (`ol_shipment_*`) that just reached `generated`. */
+  shipmentId: string;
+}
+
+/**
  * marketplace.fulfillment.statusSync (#834)
  *
  * Branch-1 (OMP-fulfilled) shipment status read-back. The handler pages OL
@@ -340,6 +572,37 @@ export interface MarketplaceFulfillmentStatusSyncPayloadV1 {
    * Iteration-window bound (days). Records whose `updatedAt` is older than
    * this many days are skipped. Defaults to `DEFAULT_UPDATED_SINCE_DAYS` (30)
    * inside the service when omitted.
+   */
+  updatedSinceDays?: number;
+}
+
+/**
+ * marketplace.sourceFulfillment.statusSync (ADR-012 amendment)
+ *
+ * Source-side fulfilment read-back. The handler pages the OL Order Records
+ * ingested FROM this source connection, asks the source through the
+ * `OrderFulfillmentReadback` capability whether the order was shipped there,
+ * and records a waybill OL does not already know as a source-observed branch-1
+ * `Shipment` row, relaying it to the order's destinations. Same rolling
+ * scan-offset shape as `MarketplaceFulfillmentStatusSyncPayloadV1`, under its
+ * OWN cursor key so a connection that is both a source and a destination never
+ * shares one offset between the two scans.
+ *
+ * Cursor key default (when omitted) is `sourceFulfillmentStatus.scanOffset`.
+ */
+export interface MarketplaceSourceFulfillmentStatusSyncPayloadV1 {
+  schemaVersion: 1;
+  /** Page size: number of OrderRecords to scan per run. */
+  limit: number;
+  /**
+   * Connection-cursor key under which the rolling numeric scan offset is
+   * persisted. Omitted -> the handler falls back to
+   * `sourceFulfillmentStatus.scanOffset`.
+   */
+  cursorKey?: string;
+  /**
+   * Iteration-window bound (days). Defaults to `DEFAULT_UPDATED_SINCE_DAYS`
+   * (30) inside the service when omitted.
    */
   updatedSinceDays?: number;
 }

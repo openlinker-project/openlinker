@@ -26,11 +26,21 @@ import {
 } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMediaQuery } from './use-media-query';
+import { useMessages } from '../i18n/use-messages';
+import { SortArrow } from './sort-field';
+import { interpolate } from '../i18n/interpolate';
 
-export type DataTableHideBreakpoint = 480 | 768 | 1024;
+/** A cell's width in layout pixels, so it stays right under the text size zoom. */
+function layoutWidth(el: HTMLElement): number {
+  const rect = el.getBoundingClientRect().width;
+  const zoom = rect / el.offsetWidth;
+  return Number.isFinite(zoom) && zoom > 0 ? rect / zoom : rect;
+}
+
+export type DataTableHideBreakpoint = 480 | 768 | 1024 | 1280;
 
 export interface DataTableColumn<Row> {
-  align?: 'center' | 'left' | 'right';
+  align?: 'left' | 'right';
   cell: (row: Row) => ReactNode;
   header: ReactNode;
   hideBelow?: DataTableHideBreakpoint;
@@ -42,6 +52,24 @@ export interface DataTableColumn<Row> {
    */
   accessor?: (row: Row) => string | number | boolean | null | undefined;
   sortable?: boolean;
+  /**
+   * `aria-sort` for a column that draws its own sort controls in `header` and
+   * so is not `sortable` here (saved views, #4241). Ignored when `sortable`.
+   */
+  ariaSort?: 'ascending' | 'descending';
+  /**
+   * How many text lines this column's cell renders at its tallest (#2538).
+   * Read only by `DataTableSkeleton`, so a two-line identity cell reserves its
+   * real height and the table does not grow on load. Defaults to 1; declare it
+   * on the column that SETS the row's height, not on every column.
+   */
+  lines?: number;
+  /**
+   * Fixed column width (any CSS length, e.g. `'22%'`), applied to the header
+   * cell. Set it on every column together with a `table-layout: fixed` table
+   * class so switching a filter or a page never resizes a column (#4026).
+   */
+  width?: string;
 }
 
 export interface DataTableCardView<Row> {
@@ -73,6 +101,29 @@ export interface DataTableCardView<Row> {
    * to false: existing consumers keep the always-expanded card body.
    */
   collapsibleDetail?: boolean;
+  /**
+   * Per-row action controls, rendered as a card footer OUTSIDE the card's
+   * navigation Link and below the detail (#2629 review).
+   *
+   * The card view renders solely from this contract — there is no `columns`
+   * fallback — so a row action that lives only in an actions COLUMN simply does
+   * not exist below the mobile breakpoint. `summary` is the wrong home for it:
+   * that slot is always-visible *facts*, and a remediation control is not a
+   * fact. Rendered last so a tap target never sits between the card's identity
+   * and its detail.
+   */
+  actions?: (row: Row) => ReactNode;
+  /**
+   * Stable test hook for the card list root, the mobile counterpart of
+   * `tableTestId` (#3568). Opt-in.
+   */
+  listTestId?: string;
+  /**
+   * Per-card attribute hook, the mobile counterpart of `rowAttributes`
+   * (#3568), spread onto the card's `<li>`. `className` and `onClick` are
+   * owned by the primitive and are not applied.
+   */
+  attributes?: (row: Row) => Record<string, string>;
 }
 
 /**
@@ -134,8 +185,75 @@ interface DataTableProps<Row> {
   manualSorting?: boolean;
   onSortChange?: OnChangeFn<SortingState>;
   rowHref?: (row: Row) => string;
+  /**
+   * Row activation without navigation (#4026): a click on the row (desktop)
+   * or the card (mobile) that does not land on a control. Wins over
+   * `expandable` and `rowHref` for the row-level click.
+   */
+  onRowClick?: (row: Row) => void;
+  /**
+   * Per-row class hook (#3237). The result is APPENDED to the primitive's own
+   * computed `data-table__row …` class list, never replacing it — a caller
+   * cannot accidentally drop the expandable/linked/expanded state classes the
+   * primitive relies on for its own styling and behaviour. Desktop `<tr>`
+   * only; the mobile card view has no per-row class hook (`DataTableCardView`
+   * renders solely from its own slots — see that type's own docblock).
+   */
+  rowClassName?: (row: Row) => string | undefined;
+  /**
+   * Per-row attribute hook (#3237), spread onto the `<tr>` — e.g. `id`,
+   * `data-testid`, `data-state`, for a caller that needs a stable per-row DOM
+   * handle (an E2E spec, a `data-state` binding). `key`, `className`,
+   * `onClick` and `style` are reserved: the primitive owns all four (identity,
+   * its own computed classes, row navigation/expand, and virtualized row
+   * height) and a caller supplying one would silently override behaviour the
+   * primitive depends on, so those keys are dropped rather than applied (a
+   * dev-only `console.warn` fires when one is, review follow-up #3327).
+   *
+   * `tabIndex` is deliberately NOT reserved: on a table that also sets
+   * `rowHref`, keyboard reachability lives on the in-cell navigation `<a>`,
+   * not the `<tr>` itself, so a caller may pass `tabIndex` through without
+   * disturbing anything the primitive owns.
+   */
+  rowAttributes?: (row: Row) => Record<string, string>;
+  /**
+   * How the first cell's navigation `<a>` participates in layout.
+   *
+   * `'inline'` (default) is right for the common case — the link wraps plain
+   * text, so its own inline metrics match the row's height and the
+   * `:focus-visible` box-shadow ring encloses it.
+   *
+   * `'block'` is required when the first cell renders a **tall composite**
+   * (thumbnail + a name line + a meta line, e.g. the listings identity cell).
+   * An inline anchor's line box takes its height from its own inline metrics,
+   * not from a block child, so the focus ring painted around a shrunken box
+   * crossing the row's vertical middle instead of enclosing it (#2023). This
+   * makes the anchor a full-width `inline-flex` box so the ring is one
+   * correctly-sized fragment.
+   */
+  rowLinkDisplay?: 'inline' | 'block';
   rowKey: (row: Row) => Key;
   rows: Row[];
+  /**
+   * Stable test hook for the `<table>` element (#3196). Opt-in: a table without
+   * one renders exactly as before.
+   *
+   * It sits on the table rather than on the surrounding container because that
+   * is what the sales-document mockups declare (`invoices-table`), and because
+   * a hook on a wrapper would still be present when the mobile card view has
+   * replaced the table entirely — asserting the presence of something that is
+   * not rendered.
+   */
+  tableTestId?: string;
+  /**
+   * Stable test hook per rendered `<tr>` (#3196). Returning `undefined` for a
+   * row emits no attribute, so a partial mapping is expressible rather than
+   * forced to invent a hook for every row.
+   *
+   * Desktop table rows only — the card view is a different DOM and carries no
+   * equivalent, which a spec must not read as "the row is missing".
+   */
+  rowTestId?: (row: Row) => string | undefined;
   sort?: SortingState;
   /**
    * Freeze the leading N data columns to the left edge while the rest of the
@@ -157,6 +275,13 @@ interface DataTableProps<Row> {
    */
   stickyLeftColumns?: number;
   /**
+   * Freeze the trailing N data columns to the right edge (#4026), the mirror
+   * of `stickyLeftColumns`: a row action column stays reachable while the
+   * middle columns scroll. Desktop table only; the card view ignores it. Its
+   * boundary appears only while content is hidden beneath it.
+   */
+  stickyRightColumns?: number;
+  /**
    * When true, the table body renders only rows visible inside a fixed-height
    * scroll container. Use for lists that commonly exceed ~200 rows.
    *
@@ -167,6 +292,46 @@ interface DataTableProps<Row> {
 }
 
 const INTERACTIVE_SELECTOR = 'a, button, input, select, textarea, details, summary, [role="button"]';
+
+/**
+ * Keys `rowAttributes` may not override — see the prop's own docblock.
+ *
+ * `key` is genuinely load-bearing here, not defensive documentation: it is
+ * stripped from the plain object `rowAttributes(row)` returns BEFORE that
+ * object is spread onto the `<tr>` (`{...extraRowAttributes}`), and if it
+ * were left in, a caller-supplied `key` would silently win over the row's
+ * own `key={key}` for React reconciliation — React only warns ("A props
+ * object containing a 'key' prop is being spread into JSX") and currently
+ * still HONOURS the spread value. Verified empirically against this
+ * project's React 19: an object literal `{key: 'x', ...}` spread after a
+ * literal `key={perRenderValue}` attribute wins reconciliation identity, so
+ * an un-sanitized `key` would desync the row's own identity across
+ * re-renders (stale state, lost animations, or a silently wrong row being
+ * reused) rather than merely failing to reach the DOM as a rendered
+ * attribute — `key` never renders as a DOM attribute either way, which is
+ * why this hazard is invisible in a DOM-only assertion.
+ */
+const RESERVED_ROW_ATTRIBUTE_KEYS = new Set(['key', 'className', 'onClick', 'style']);
+
+function sanitizeRowAttributes(attrs: Record<string, string> | undefined): Record<string, string> {
+  if (!attrs) return {};
+  const result: Record<string, string> = {};
+  for (const [attrKey, value] of Object.entries(attrs)) {
+    if (RESERVED_ROW_ATTRIBUTE_KEYS.has(attrKey)) {
+      if (import.meta.env.DEV) {
+        // eslint-disable-next-line no-console -- dev-only guard, see RESERVED_ROW_ATTRIBUTE_KEYS JSDoc
+        console.warn(
+          `[DataTable] rowAttributes() returned reserved key "${attrKey}" - it was dropped, ` +
+            'not applied. The primitive owns key/className/onClick/style; see ' +
+            'RESERVED_ROW_ATTRIBUTE_KEYS in data-table.tsx.',
+        );
+      }
+      continue;
+    }
+    result[attrKey] = value;
+  }
+  return result;
+}
 
 function shouldIgnoreRowClick(event: MouseEvent): boolean {
   if (event.defaultPrevented) return true;
@@ -189,19 +354,31 @@ export function DataTable<Row>({
   estimateRowHeight = 36,
   manualSorting = false,
   onSortChange,
+  onRowClick,
   rowHref,
+  rowAttributes,
+  rowClassName,
+  rowLinkDisplay = 'inline',
   rowKey,
   rows,
+  tableTestId,
+  rowTestId,
   sort,
   stickyLeftColumns = 0,
+  stickyRightColumns = 0,
   virtualize = false,
 }: DataTableProps<Row>): ReactElement {
+  const copy = useMessages('ui').dataTable;
   const navigate = useNavigate();
   const scrollRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLTableElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  // Base for the per-row expandable-detail panel ids, so the desktop toggle can
+  // point `aria-controls` at the panel it opens (the mobile card path already
+  // did). Suffixed per row below — one base id is unique per DataTable instance.
+  const detailIdBase = useId();
   const defs = useMemo(() => buildColumnDefs(columns), [columns]);
   const columnById = useMemo(() => {
     const map = new Map<string, DataTableColumn<Row>>();
@@ -235,14 +412,21 @@ export function DataTable<Row>({
   // measured from the header row because column widths are content-driven.
   const leadCellCount = expandable ? 1 : 0;
   const stickyCount = Math.min(Math.max(stickyLeftColumns, 0), columns.length);
-  const stickyActive = stickyCount > 0 && !renderCards;
-  const frozenCellCount = stickyActive ? leadCellCount + stickyCount : 0;
+  const stickyLeftActive = stickyCount > 0 && !renderCards;
+  const frozenCellCount = stickyLeftActive ? leadCellCount + stickyCount : 0;
+  const rightCount = Math.min(Math.max(stickyRightColumns, 0), columns.length - stickyCount);
+  const stickyRightActive = rightCount > 0 && !renderCards;
+  const frozenRightCount = stickyRightActive ? rightCount : 0;
+  const stickyActive = stickyLeftActive || stickyRightActive;
   const [stickyOffsets, setStickyOffsets] = useState<number[]>([]);
+  const [stickyRightOffsets, setStickyRightOffsets] = useState<number[]>([]);
   const [stickyScrolled, setStickyScrolled] = useState(false);
+  const [stickyRightHidden, setStickyRightHidden] = useState(false);
 
   useLayoutEffect(() => {
     if (!stickyActive) {
       setStickyOffsets((prev) => (prev.length === 0 ? prev : []));
+      setStickyRightOffsets((prev) => (prev.length === 0 ? prev : []));
       return;
     }
     const tableEl = tableRef.current;
@@ -255,11 +439,28 @@ export function DataTable<Row>({
       let acc = 0;
       for (let i = 0; i < frozenCellCount && i < cells.length; i += 1) {
         offsets.push(acc);
-        acc += cells[i].getBoundingClientRect().width;
+        acc += layoutWidth(cells[i]);
       }
       setStickyOffsets((prev) =>
         prev.length === offsets.length && prev.every((v, i) => v === offsets[i]) ? prev : offsets,
       );
+      // Right offsets, indexed from the row's end: the last cell sits at 0.
+      const right: number[] = [];
+      let accRight = 0;
+      for (let i = 0; i < frozenRightCount && i < cells.length; i += 1) {
+        right.push(accRight);
+        accRight += layoutWidth(cells[cells.length - 1 - i]);
+      }
+      setStickyRightOffsets((prev) =>
+        prev.length === right.length && prev.every((v, i) => v === right[i]) ? prev : right,
+      );
+      const container = tableEl.parentElement;
+      if (container) {
+        const hidden =
+          frozenRightCount > 0 &&
+          container.scrollLeft + container.clientWidth < container.scrollWidth - 1;
+        setStickyRightHidden((prev) => (prev === hidden ? prev : hidden));
+      }
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -267,22 +468,35 @@ export function DataTable<Row>({
     return () => {
       observer.disconnect();
     };
-  }, [stickyActive, frozenCellCount, columns, rows]);
+  }, [stickyActive, frozenCellCount, frozenRightCount, columns, rows]);
 
   const handleStickyScroll = useCallback(
     (event: UIEvent<HTMLDivElement>): void => {
       if (!stickyActive) return;
-      const next = event.currentTarget.scrollLeft > 0;
+      const el = event.currentTarget;
+      const next = el.scrollLeft > 0;
       setStickyScrolled((prev) => (prev === next ? prev : next));
+      const hidden = frozenRightCount > 0 && el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      setStickyRightHidden((prev) => (prev === hidden ? prev : hidden));
     },
-    [stickyActive],
+    [stickyActive, frozenRightCount],
   );
 
   // `cellIndex` is the cell's position in the rendered row, counting the
   // leading expander cell (when present) as index 0.
   const stickyCellProps = useCallback(
     (cellIndex: number): { className: string; style?: CSSProperties } => {
-      if (!stickyActive || cellIndex >= frozenCellCount) return { className: '' };
+      const fromEnd = columnCount - 1 - cellIndex;
+      if (fromEnd < frozenRightCount) {
+        const isFirstRight = fromEnd === frozenRightCount - 1;
+        return {
+          className: isFirstRight
+            ? 'data-table__sticky-col data-table__sticky-col--right data-table__sticky-col--first-right'
+            : 'data-table__sticky-col data-table__sticky-col--right',
+          style: { right: stickyRightOffsets[fromEnd] ?? 0 },
+        };
+      }
+      if (!stickyLeftActive || cellIndex >= frozenCellCount) return { className: '' };
       const isLast = cellIndex === frozenCellCount - 1;
       return {
         className: isLast
@@ -291,7 +505,14 @@ export function DataTable<Row>({
         style: { left: stickyOffsets[cellIndex] ?? 0 },
       };
     },
-    [stickyActive, frozenCellCount, stickyOffsets],
+    [
+      stickyLeftActive,
+      frozenCellCount,
+      stickyOffsets,
+      frozenRightCount,
+      stickyRightOffsets,
+      columnCount,
+    ],
   );
 
   const table = useReactTable<Row>({
@@ -356,13 +577,15 @@ export function DataTable<Row>({
         return;
       }
       rail.style.visibility = 'visible';
+      // Rects are screen pixels; the rail is styled inside the zoomed subtree.
+      const zoom = box.width / wrap.offsetWidth || 1;
       const barHeight = rail.offsetHeight;
-      const bottomAnchored = window.innerHeight - barHeight - GAP;
+      const bottomAnchored = window.innerHeight / zoom - barHeight - GAP;
       // Clamp between the table's top edge and bottom edge.
-      const top = Math.min(Math.max(bottomAnchored, box.top), box.bottom - barHeight);
+      const top = Math.min(Math.max(bottomAnchored, box.top / zoom), box.bottom / zoom - barHeight);
       rail.style.top = `${Math.round(top)}px`;
-      rail.style.left = `${Math.round(box.left)}px`;
-      rail.style.width = `${Math.round(box.width)}px`;
+      rail.style.left = `${Math.round(box.left / zoom)}px`;
+      rail.style.width = `${Math.round(box.width / zoom)}px`;
     };
 
     update();
@@ -401,8 +624,8 @@ export function DataTable<Row>({
 
   const emptyNode = emptyState ?? (
     <div className="empty-state">
-      <h2>No records to display</h2>
-      <p>There is no data available for this table yet.</p>
+      <h2>{copy.emptyTitle}</h2>
+      <p>{copy.emptyMessage}</p>
     </div>
   );
 
@@ -413,6 +636,15 @@ export function DataTable<Row>({
         void navigate(href);
       },
     [navigate],
+  );
+
+  const makeRowActivateHandler = useCallback(
+    (row: Row) =>
+      (event: MouseEvent<HTMLTableRowElement | HTMLLIElement>): void => {
+        if (shouldIgnoreRowClick(event)) return;
+        onRowClick?.(row);
+      },
+    [onRowClick],
   );
 
   const makeRowExpandHandler = useCallback(
@@ -443,21 +675,39 @@ export function DataTable<Row>({
     const expanded = expandable ? expandedKeys.has(key) : false;
     // Auto-link the first cell only in pure-navigation mode (no expand toggle).
     const linkifyFirstCell = Boolean(href) && !expandable;
+    const detailId = `${detailIdBase}-${String(key)}`;
     const rowClasses = [
       'data-table__row',
-      expandable ? 'data-table__row--expandable' : href ? 'data-table__row--linked' : '',
+      onRowClick
+        ? 'data-table__row--activatable'
+        : expandable
+          ? 'data-table__row--expandable'
+          : href
+            ? 'data-table__row--linked'
+            : '',
       expanded ? 'data-table__row--expanded' : '',
+      rowClassName?.(row) ?? '',
     ]
       .filter(Boolean)
       .join(' ');
-    const onClick = expandable
-      ? makeRowExpandHandler(key)
-      : href
-        ? makeRowClickHandler(href)
-        : undefined;
+    const onClick = onRowClick
+      ? makeRowActivateHandler(row)
+      : expandable
+        ? makeRowExpandHandler(key)
+        : href
+          ? makeRowClickHandler(href)
+          : undefined;
+    const extraRowAttributes = sanitizeRowAttributes(rowAttributes?.(row));
 
     const bodyRow = (
-      <tr key={key} className={rowClasses} onClick={onClick} style={style}>
+      <tr
+        key={key}
+        data-testid={rowTestId?.(row)}
+        className={rowClasses}
+        onClick={onClick}
+        style={style}
+        {...extraRowAttributes}
+      >
         {expandable ? (
           <td
             className={['data-table__expand-cell', stickyCellProps(0).className]
@@ -469,9 +719,10 @@ export function DataTable<Row>({
               type="button"
               className="data-table__expand-toggle"
               aria-expanded={expanded}
+              aria-controls={detailId}
               aria-label={
                 expandable.toggleLabel?.(row, expanded) ??
-                (expanded ? 'Collapse row details' : 'Expand row details')
+                (expanded ? copy.collapseRow : copy.expandRow)
               }
               onClick={(event) => {
                 event.stopPropagation();
@@ -496,7 +747,14 @@ export function DataTable<Row>({
 
           const content =
             linkifyFirstCell && href && index === 0 ? (
-              <Link to={href} className="data-table__row-link">
+              <Link
+                to={href}
+                className={
+                  rowLinkDisplay === 'block'
+                    ? 'data-table__row-link data-table__row-link--block'
+                    : 'data-table__row-link'
+                }
+              >
                 {column.cell(row)}
               </Link>
             ) : (
@@ -520,7 +778,9 @@ export function DataTable<Row>({
         {expanded ? (
           <tr className="data-table__detail-row">
             <td className="data-table__detail-cell" colSpan={columnCount}>
-              <div className="data-table__detail">{expandable.renderDetail(row)}</div>
+              <div id={detailId} className="data-table__detail">
+                {expandable.renderDetail(row)}
+              </div>
             </td>
           </tr>
         ) : null}
@@ -533,7 +793,12 @@ export function DataTable<Row>({
     return (
     <table
       ref={tableRef}
-      className={['data-table', stickyScrolled ? 'data-table--sticky-scrolled' : '']
+      data-testid={tableTestId}
+      className={[
+        'data-table',
+        stickyScrolled ? 'data-table--sticky-scrolled' : '',
+        stickyRightHidden ? 'data-table--sticky-right-hidden' : '',
+      ]
         .filter(Boolean)
         .join(' ')}
     >
@@ -549,7 +814,7 @@ export function DataTable<Row>({
                   .join(' ')}
                 style={expanderSticky.style}
               >
-                <span className="sr-only">Expand row</span>
+                <span className="sr-only">{copy.expandRowShort}</span>
               </th>
             ) : null}
             {headerGroup.headers.map((header, headerIndex) => {
@@ -571,7 +836,7 @@ export function DataTable<Row>({
                   key={header.id}
                   scope="col"
                   className={classes || undefined}
-                  style={sticky.style}
+                  style={column?.width ? { ...sticky.style, width: column.width } : sticky.style}
                   aria-sort={
                     canSort
                       ? sortDir === 'asc'
@@ -579,7 +844,7 @@ export function DataTable<Row>({
                         : sortDir === 'desc'
                           ? 'descending'
                           : 'none'
-                      : undefined
+                      : column?.ariaSort
                   }
                 >
                   {canSort ? (
@@ -589,9 +854,7 @@ export function DataTable<Row>({
                       onClick={header.column.getToggleSortingHandler()}
                     >
                       {flexRender(header.column.columnDef.header, header.getContext())}
-                      <span className="data-table__sort-indicator" aria-hidden="true">
-                        {sortDir === 'asc' ? '▲' : sortDir === 'desc' ? '▼' : '↕'}
-                      </span>
+                      <SortArrow active={sortDir !== false} dir={sortDir === 'desc' ? 'desc' : 'asc'} />
                     </button>
                   ) : (
                     flexRender(header.column.columnDef.header, header.getContext())
@@ -663,8 +926,8 @@ export function DataTable<Row>({
       aria-label={
         plainScrollable
           ? typeof caption === 'string'
-            ? `${caption} (scrollable)`
-            : 'Scrollable table'
+            ? interpolate(copy.scrollableNamed, { caption })
+            : copy.scrollable
           : undefined
       }
     >
@@ -677,7 +940,11 @@ export function DataTable<Row>({
             style={{ height: containerHeight }}
             tabIndex={0}
             role="region"
-            aria-label={typeof caption === 'string' ? `${caption} (scrollable)` : 'Scrollable table'}
+            aria-label={
+              typeof caption === 'string'
+                ? interpolate(copy.scrollableNamed, { caption })
+                : copy.scrollable
+            }
           >
             {renderTable()}
           </div>
@@ -687,7 +954,7 @@ export function DataTable<Row>({
       ) : null}
 
       {renderCards && cardView ? (
-        <ul className="data-table__cards">
+        <ul className="data-table__cards" data-testid={cardView.listTestId}>
           {isEmpty ? (
             <li className="data-table__cards-empty">{emptyNode}</li>
           ) : (
@@ -700,7 +967,13 @@ export function DataTable<Row>({
                   row={row}
                   cardView={cardView}
                   href={href}
-                  onClick={href ? makeRowClickHandler(href) : undefined}
+                  onClick={
+                    onRowClick
+                      ? makeRowActivateHandler(row)
+                      : href
+                        ? makeRowClickHandler(href)
+                        : undefined
+                  }
                 />
               );
             })
@@ -731,6 +1004,12 @@ export function DataTable<Row>({
   return scrollRegion;
 }
 
+function sanitizeCardAttributes(attributes: Record<string, string> | undefined): Record<string, string> {
+  if (!attributes) return {};
+  const reserved = new Set(['className', 'onClick', 'style', 'key']);
+  return Object.fromEntries(Object.entries(attributes).filter(([name]) => !reserved.has(name)));
+}
+
 interface DataTableCardProps<Row> {
   row: Row;
   cardView: DataTableCardView<Row>;
@@ -751,6 +1030,7 @@ function DataTableCard<Row>({
   href,
   onClick,
 }: DataTableCardProps<Row>): ReactElement {
+  const copy = useMessages('ui').dataTable;
   const [detailOpen, setDetailOpen] = useState(false);
   const detailId = useId();
   const detail = cardView.detail;
@@ -768,6 +1048,7 @@ function DataTableCard<Row>({
 
   return (
     <li
+      {...sanitizeCardAttributes(cardView.attributes?.(row))}
       className={href ? 'data-table__card data-table__card--linked' : 'data-table__card'}
       onClick={onClick}
     >
@@ -804,12 +1085,25 @@ function DataTableCard<Row>({
           <span className="data-table__card-disclosure-chev" aria-hidden="true">
             {detailOpen ? '⌄' : '›'}
           </span>
-          {detailOpen ? 'Hide details' : 'View full details'}
+          {detailOpen ? copy.hideDetails : copy.viewDetails}
         </button>
       ) : null}
       {showDetail && detail ? (
         <div id={detailId} className="data-table__card-detail">
           {detail(row)}
+        </div>
+      ) : null}
+      {cardView.actions ? (
+        <div
+          className="data-table__card-actions"
+          // Never bubble to the card-level navigation handler — the same guard
+          // the disclosure button above carries. A card with `rowHref` navigates
+          // on click, so without this a remediation control would fire its own
+          // action AND leave the page, which is precisely the outcome the
+          // operator did not ask for.
+          onClick={(event) => event.stopPropagation()}
+        >
+          {cardView.actions(row)}
         </div>
       ) : null}
     </li>

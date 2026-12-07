@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLocation } from 'react-router-dom';
 import { CreateConnectionForm } from './create-connection-form';
 import {
@@ -10,6 +10,12 @@ import {
   findToastTitle,
   renderWithProviders,
 } from '../../../test/test-utils';
+import { getMessages } from '../../../shared/i18n';
+
+const captureDemoEvent = vi.fn();
+vi.mock('../../demo', () => ({
+  captureDemoEvent: (...args: unknown[]): unknown => captureDemoEvent(...args),
+}));
 
 function LocationProbe(): ReactElement {
   const location = useLocation();
@@ -17,6 +23,10 @@ function LocationProbe(): ReactElement {
 }
 
 describe('CreateConnectionForm', () => {
+  beforeEach(() => {
+    captureDemoEvent.mockClear();
+  });
+
   it('shows validation feedback for invalid JSON configuration', async () => {
     const view = renderWithProviders(<CreateConnectionForm />);
 
@@ -120,7 +130,7 @@ describe('CreateConnectionForm', () => {
     fireEvent.click(within(view.container).getAllByRole('button', { name: 'Create connection' })[0]);
 
     expect(await screen.findByText('Unable to create connection')).toBeInTheDocument();
-    expect(screen.getByText('API create failed')).toBeInTheDocument();
+    expect(screen.getByText(getMessages('errors').status.other)).toBeInTheDocument();
   });
 
   describe('demo read-only viewer (#1667)', () => {
@@ -152,6 +162,15 @@ describe('CreateConnectionForm', () => {
       await waitFor(() => {
         const submit = within(view.container).getByRole('button', { name: 'Create connection' });
         expect(submit).toBeDisabled();
+      });
+
+      fireEvent.change(within(view.container).getAllByLabelText('Platform type')[0], {
+        target: { value: 'prestashop' },
+      });
+      fireEvent.click(view.container.querySelector('.read-only-lock') as Element);
+
+      expect(captureDemoEvent).toHaveBeenCalledWith('demo_connection_create_attempted', {
+        platform: 'prestashop',
       });
     });
 

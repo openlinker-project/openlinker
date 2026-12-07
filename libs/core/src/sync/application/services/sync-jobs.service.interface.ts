@@ -12,6 +12,8 @@
  * @see {@link SyncJobsService} for the implementation
  */
 import type { SyncJob } from '../../domain/entities/sync-job.entity';
+import type { JobType, SyncJobRetentionStatus } from '../../domain/types/sync-job.types';
+import type { SchedulerTaskConfig } from '../../domain/types/scheduler-task.types';
 import type { ScheduleJobInput } from './sync-jobs.types';
 
 export interface ISyncJobsService {
@@ -40,4 +42,88 @@ export interface ISyncJobsService {
    * job resumes issuance against the existing record (no double-issue).
    */
   requeueDeadByIdempotencyKey(idempotencyKey: string): Promise<boolean>;
+
+  /**
+   * Read the job held under an idempotency key, or null when none exists
+   * (#2526).
+   *
+   * A pure read - it does not requeue, re-drive or otherwise touch the row,
+   * which is what separates it from {@link requeueDeadByIdempotencyKey}. It
+   * exists because a caller that enqueued work under a deterministic key needs
+   * to tell "queued" from "never asked" and from "gave up", and the work's own
+   * record cannot answer that: between the job being written and the job running
+   * there is nothing else to read.
+   */
+  findJobByIdempotencyKey(idempotencyKey: string): Promise<SyncJob | null>;
+
+  /**
+   * Requeue every job left `running` past the lock timeout — the fleet-level
+   * recovery sweep for a worker that died holding jobs (#2279's
+   * `StuckJobRecoveryService`, extracted from `SyncJobRunner` for the
+   * `maintenance` role).
+   *
+   * Idempotent across replicas by construction: the repository applies a
+   * single conditional UPDATE keyed on a stale `lockedAt`, so two maintenance
+   * processes sweeping concurrently cannot double-requeue a job.
+   *
+   * @param timeoutMinutes - Age of `lockedAt` past which a running job is
+   *   considered abandoned
+   * @returns how many jobs were requeued
+   */
+  requeueStuckJobs(timeoutMinutes: number): Promise<number>;
+
+  /**
+   * Delete one batch of terminal `sync_jobs` rows older than `olderThan`
+   * (#2946) — the `maintenance`-role retention sweep's cross-context seam
+   * into this port, matching `requeueStuckJobs`. See
+   * `SyncJobRepositoryPort.pruneTerminalJobs` for the full contract
+   * (positive `succeeded | dead` whitelist, single-batch, caller loops).
+   */
+  pruneTerminalJobs(
+    status: SyncJobRetentionStatus,
+    olderThan: Date,
+    batchSize: number
+  ): Promise<number>;
+
+  /**
+   * Find the most recently succeeded job for a connection + job type,
+   * ordered by completion time (`updatedAt`) — the cross-context read seam
+   * for "when did this connection last successfully run job X" (#1982,
+   * e.g. the analytics data-trust freshness read). Returns null when no
+   * succeeded job exists yet.
+   */
+  findLastSucceededJob(connectionId: string, jobType: JobType): Promise<SyncJob | null>;
+
+  /**
+   * Find the registered scheduler task for a platform + job type, but only
+   * when it is currently *enabled* (respects `enabledEnvVar` /
+   * `enabledDefault` — the same runtime enablement check `SchedulerService`
+   * applies before executing a tick). Returns null when no task is
+   * registered for the platform, or when one is registered but disabled.
+   *
+   * This is the cross-context seam for "what's this connection's live poll
+   * cadence" (#1982) — it keeps `SchedulerTaskRegistryService` (a concrete
+   * infrastructure class, not a port or service interface) from being
+   * injected directly by a sibling context.
+   */
+  findEnabledPollTask(platformType: string, jobType: JobType): SchedulerTaskConfig | null;
+
+  /**
+   * Find the registered scheduler task for a job type, but only when it is
+   * currently *enabled* — the same runtime enablement semantics as
+   * `findEnabledPollTask`, without the `platformType` filter (#2258).
+   *
+   * Intended for CAPABILITY-scoped tasks (registered with a `connectionFilter`
+   * and no `platformType` — e.g. the master delta/reconcile sweeps), which
+   * `findEnabledPollTask` can never match. The registry permits multiple
+   * tasks per job type; this method returns the FIRST enabled match, so
+   * callers looking up a per-platform job type should use
+   * `findEnabledPollTask` instead.
+   *
+   * Process caveat: the scheduler-task registry is populated only where
+   * `SchedulerService` runs (the API process). In a process without a
+   * scheduler — the worker — the registry is empty and this method silently
+   * returns null; do not read "null" as "disabled" outside the API process.
+   */
+  findEnabledTaskByJobType(jobType: JobType): SchedulerTaskConfig | null;
 }

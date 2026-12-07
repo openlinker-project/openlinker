@@ -1,22 +1,26 @@
 /**
- * Bulk batch progress table (#741 / #806)
+ * Bulk batch progress table (#741 / #806 / #1741)
  *
- * One row per `BulkBatchRecordSummary`. Variant ID as the identity column
- * (the BE summary doesn't carry product names today; mapping variant→product
- * for the row label is a follow-up tracked alongside the Smart-classification
- * surface — see plan §9 follow-up #6 candidate). Status pill + offer link /
- * failure reason + timestamp complete the row.
+ * A per-product rollup (#1741) sits above the flat per-variant records table.
+ * The rollup groups records by product and shows "n of m live" progress with a
+ * bar; a group with a failed variant reads "n/m live · {variant} failed -
+ * listing incomplete" so the operator sees which listing is partial.
  *
- * Failed rows show the first error message inline (truncated) and a "Details"
- * button that opens the per-record failure dialog (#806) — the structured
- * errors ride along on the polled batch-summary payload, so no extra fetch.
+ * The flat table renders one row per `BulkBatchRecordSummary` (variant label
+ * preferred over the raw variant id). Status pill + offer link / failure reason
+ * + timestamp complete the row. Failed rows show the first error message inline
+ * (truncated) and a "Details" button that opens the per-record failure dialog
+ * (#806) - the structured errors ride along on the polled batch-summary payload,
+ * so no extra fetch.
  *
- * The Smart classification badge is intentionally not rendered here — see
+ * The Smart classification badge is intentionally not rendered here - see
  * implementation-plan §2 (parent AC-7 deferral).
  *
  * @module apps/web/src/features/listings/components/bulk
  */
 import { useMemo, useState, type ReactElement } from 'react';
+import { Link } from 'react-router-dom';
+import { interpolate, renderRich, useFormat, useMessages, usePlural } from '../../../../shared/i18n';
 import { Button, DataTable, StatusBadge, TimeDisplay } from '../../../../shared/ui';
 import type { DataTableColumn } from '../../../../shared/ui';
 import {
@@ -29,38 +33,96 @@ import {
 } from '../../../../shared/ui/dialog';
 import type { BulkBatchRecordSummary } from '../../api/bulk-listings.types';
 import type { OfferCreationStatus } from '../../api/listings.types';
+import type { BundleOfferPreviewOk } from '../../hooks/use-bundle-offer-preview';
+import { packSizeOf } from './bundle-kind';
 
 interface BulkBatchProgressTableProps {
   records: BulkBatchRecordSummary[];
   /** Marketplace URL builder (e.g. for Allegro: allegro.pl/oferta/...). */
   buildExternalOfferUrl?: (externalOfferId: string) => string;
+  /**
+   * Per-record bulk-wizard URL for the data-fix path (#2234). Returns null
+   * when this record carries no product link, so a mixed batch can still
+   * offer the action on the rows that do. Omitted entirely when the viewer
+   * cannot write.
+   */
+  buildFixUrl?: (record: BulkBatchRecordSummary) => string | null;
+  /** Variants of this batch that are sets or multipacks, with their composition (#3520). */
+  bundles?: ReadonlyMap<string, BundleOfferPreviewOk>;
+  /**
+   * Failed records the marketplace refused because of the seller account
+   * (#4004). Their cell points at the batch notice instead of repeating the
+   * same refusal on every row, and they get no "Fix this one": nothing in the
+   * offer can change the answer. The full error stays in Details.
+   */
+  accountLevelRecordIds?: ReadonlySet<string>;
+  /** Short pointer shown in place of the error on such a row. */
+  accountLevelRowLabel?: string;
 }
+
+/** Statuses that count as a live offer for the per-product rollup (#1741). */
+const LIVE_STATUSES: readonly OfferCreationStatus[] = ['active', 'draft', 'reused'];
+
+/**
+ * Above this many flat records, the per-variant DataTable virtualizes (#1741 AC
+ * J). The DataTable primitive already wraps `@tanstack/react-virtual`; a bulk
+ * batch rarely exceeds a few hundred records so a modest threshold keeps small
+ * batches on the plain (fully-rendered, no fixed-height container) path.
+ */
+const VIRTUALIZE_THRESHOLD = 200;
 
 export function BulkBatchProgressTable({
   records,
   buildExternalOfferUrl,
+  buildFixUrl,
+  bundles,
+  accountLevelRecordIds,
+  accountLevelRowLabel,
 }: BulkBatchProgressTableProps): ReactElement {
+  const copy = useMessages('listings').bulkBatchProgressTable;
+  const bundleCopy = useMessages('listings').bundleOffer;
   const [detailRecord, setDetailRecord] = useState<BulkBatchRecordSummary | null>(null);
+
+  const groups = useMemo(
+    () => groupByProduct(records, copy.productFallback),
+    [records, copy.productFallback],
+  );
+  const hasFailedGroup = groups.some((g) => g.failedLabel !== null);
+  // The hint explains "Fix and resubmit", which the page withholds when every
+  // failure is account-level, so it must not point at a button that is absent.
+  const hasOfferLevelFailure = records.some(
+    (r) => r.status === 'failed' && accountLevelRecordIds?.has(r.id) !== true,
+  );
 
   const columns: DataTableColumn<BulkBatchRecordSummary>[] = useMemo(
     () => [
       {
-        id: 'variantId',
-        header: 'Variant ID',
-        cell: (record) => (
-          <span className="mono-text" title={record.internalVariantId}>
-            {record.internalVariantId}
-          </span>
-        ),
+        id: 'variant',
+        header: copy.columns.variant,
+        cell: (record) => {
+          const bundle = bundles?.get(record.internalVariantId);
+          return (
+            <span className="bulk-batch__variant">
+              {record.variantLabel ? (
+                <span title={record.internalVariantId}>{record.variantLabel}</span>
+              ) : (
+                <span className="mono-text" title={record.internalVariantId}>
+                  {record.internalVariantId}
+                </span>
+              )}
+              {bundle ? <BundleRecordInfo bundle={bundle} /> : null}
+            </span>
+          );
+        },
       },
       {
         id: 'status',
-        header: 'Status',
+        header: copy.columns.status,
         cell: (record) => <RecordStatusBadge status={record.status} />,
       },
       {
         id: 'offerOrError',
-        header: 'Offer / failure',
+        header: copy.columns.offerOrFailure,
         cell: (record) => {
           if (
             record.status === 'active' ||
@@ -68,7 +130,7 @@ export function BulkBatchProgressTable({
             record.status === 'reused'
           ) {
             if (!record.externalOfferId) {
-              return <span className="dim">—</span>;
+              return <span className="dim">-</span>;
             }
             const url = buildExternalOfferUrl?.(record.externalOfferId);
             return url ? (
@@ -80,45 +142,69 @@ export function BulkBatchProgressTable({
             );
           }
           if (record.status === 'failed') {
-            const firstMessage = record.errors?.[0]?.message;
+            const bundle = bundles?.get(record.internalVariantId);
+            const emptyComponent =
+              bundle && bundle.availableSets === 0
+                ? bundle.components.find(
+                    (component) => component.variantId === bundle.limitingComponentVariantId,
+                  )
+                : undefined;
+            const firstMessage = emptyComponent
+              ? interpolate(bundleCopy.failedNoStock, { name: emptyComponent.name })
+              : record.errors?.[0]?.message;
+            const accountLevel = accountLevelRecordIds?.has(record.id) === true;
+            const fixUrl = accountLevel ? null : buildFixUrl?.(record);
+            const shown = accountLevel && accountLevelRowLabel ? accountLevelRowLabel : (firstMessage ?? copy.failed);
             return (
               <span className="bulk-batch__err-cell">
-                <span className="bulk-batch__err" title={firstMessage ?? 'Failed'}>
-                  {firstMessage ?? 'Failed'}
+                <span
+                  className={`bulk-batch__err${accountLevel ? ' bulk-batch__err--account' : ''}`}
+                  title={firstMessage ?? copy.failed}
+                >
+                  {shown}
                 </span>
                 <Button
                   tone="ghost"
                   className="button--xs"
-                  aria-label={`Failure details for ${record.internalVariantId}`}
+                  aria-label={interpolate(copy.detailsAria, { id: record.internalVariantId })}
                   onClick={() => {
                     setDetailRecord(record);
                   }}
                 >
-                  Details
+                  {copy.details}
                 </Button>
+                {fixUrl !== null && fixUrl !== undefined ? (
+                  <Link
+                    className="button button--ghost button--xs"
+                    to={fixUrl}
+                    aria-label={interpolate(copy.fixAria, { id: record.internalVariantId })}
+                  >
+                    {copy.fix}
+                  </Link>
+                ) : null}
               </span>
             );
           }
           if (record.status === 'pending') {
-            return <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>Queued</span>;
+            return <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>{copy.queued}</span>;
           }
           if (record.status === 'validating') {
             return (
               <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>
-                Validating on marketplace…
+                {copy.validating}
               </span>
             );
           }
-          return <span className="dim">—</span>;
+          return <span className="dim">-</span>;
         },
       },
       {
         id: 'updatedAt',
-        header: 'Updated',
+        header: copy.columns.updated,
         align: 'right',
         cell: (record) =>
           record.status === 'pending' ? (
-            <span className="mono-text dim">—</span>
+            <span className="mono-text dim">-</span>
           ) : (
             <span className="mono-text">
               <TimeDisplay iso={record.updatedAt} format="datetime" />
@@ -127,16 +213,40 @@ export function BulkBatchProgressTable({
         hideBelow: 768,
       },
     ],
-    [buildExternalOfferUrl],
+    [
+      buildExternalOfferUrl,
+      buildFixUrl,
+      bundles,
+      bundleCopy,
+      copy,
+      accountLevelRecordIds,
+      accountLevelRowLabel,
+    ],
   );
 
   return (
     <>
+      {groups.length > 0 ? (
+        <section className="bulk-progress" aria-label={copy.perProductAria}>
+          <ul className="bulk-progress__list">
+            {groups.map((group) => (
+              <ProductRollupRow key={group.key} group={group} />
+            ))}
+          </ul>
+          {hasFailedGroup && hasOfferLevelFailure ? (
+            <p className="dim" style={{ marginTop: 'var(--space-3)', fontSize: 12 }}>
+              {copy.retryHint}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
       <DataTable<BulkBatchRecordSummary>
-        caption="Bulk batch records"
+        caption={copy.caption}
         columns={columns}
         rows={records}
         rowKey={(record) => record.id}
+        virtualize={records.length > VIRTUALIZE_THRESHOLD}
       />
 
       <Dialog
@@ -154,12 +264,127 @@ export function BulkBatchProgressTable({
           ) : null}
           <DialogFooter>
             <DialogClose asChild>
-              <Button tone="secondary">Close</Button>
+              <Button tone="secondary">{copy.close}</Button>
             </DialogClose>
           </DialogFooter>
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+interface ProductGroup {
+  key: string;
+  name: string;
+  live: number;
+  total: number;
+  /** Label of the first failed variant, or null when the group has no failure. */
+  failedLabel: string | null;
+}
+
+function groupByProduct(
+  records: BulkBatchRecordSummary[],
+  productFallback: string,
+): ProductGroup[] {
+  const order: string[] = [];
+  const byKey = new Map<string, BulkBatchRecordSummary[]>();
+
+  for (const record of records) {
+    const key = record.productId ?? record.internalVariantId;
+    const bucket = byKey.get(key);
+    if (bucket) {
+      bucket.push(record);
+    } else {
+      byKey.set(key, [record]);
+      order.push(key);
+    }
+  }
+
+  return order.map((key) => {
+    const bucket = byKey.get(key) ?? [];
+    const live = bucket.filter((r) => LIVE_STATUSES.includes(r.status)).length;
+    const firstFailed = bucket.find((r) => r.status === 'failed');
+    const failedLabel = firstFailed
+      ? firstFailed.variantLabel ?? firstFailed.internalVariantId
+      : null;
+    return {
+      key,
+      name: bucket[0]?.productName ?? productFallback,
+      live,
+      total: bucket.length,
+      failedLabel,
+    };
+  });
+}
+
+/** Kind chip, contents and the stock a bundle record was published with. */
+function BundleRecordInfo({ bundle }: { bundle: BundleOfferPreviewOk }): ReactElement {
+  const copy = useMessages('listings').bundleOffer;
+  const plural = usePlural();
+  const packSize = packSizeOf(bundle);
+  const contents = bundle.components
+    .map((component) => `${component.quantity} × ${component.name}`)
+    .join(' + ');
+  const stock =
+    bundle.availableSets === null
+      ? copy.setsUnknown
+      : interpolate(copy.stockAsSets, { sets: plural(bundle.availableSets, copy.sets) });
+  return (
+    <span className="bulk-batch__bundle" data-testid="batch-bundle-info">
+      <span className={`cx-tag bundle-row-tag${packSize !== null ? ' bundle-row-tag--pack' : ''}`}>
+        {packSize !== null
+          ? interpolate(copy.packMarker, { n: packSize })
+          : plural(bundle.components.length, copy.marker)}
+      </span>
+      <small>{interpolate(copy.batchLine, { contents, stock })}</small>
+    </span>
+  );
+}
+
+function ProductRollupRow({ group }: { group: ProductGroup }): ReactElement {
+  const copy = useMessages('listings').bulkBatchProgressTable;
+  const format = useFormat();
+  const { name, live, total, failedLabel } = group;
+  const incomplete = failedLabel !== null;
+  const complete = !incomplete && live === total;
+  const pct = total > 0 ? Math.round((live / total) * 100) : 0;
+
+  const rowClass = ['bulk-progress__row', incomplete ? 'bulk-progress__row--incomplete' : '']
+    .filter(Boolean)
+    .join(' ');
+  const barClass = ['bulk-progress__bar', incomplete ? 'bulk-progress__bar--warn' : '']
+    .filter(Boolean)
+    .join(' ');
+
+  const chipTone = incomplete ? 'warning' : complete ? 'success' : 'neutral';
+  const chipLabel = incomplete
+    ? copy.chip.incomplete
+    : complete
+      ? copy.chip.complete
+      : copy.chip.inProgress;
+
+  const summary = incomplete
+    ? interpolate(copy.summaryIncomplete, {
+        live: format.number(live),
+        total: format.number(total),
+        failed: failedLabel,
+      })
+    : interpolate(copy.summaryLive, { live: format.number(live), total: format.number(total) });
+
+  return (
+    <li className={rowClass}>
+      <div className={barClass}>
+        <span style={{ width: `${pct}%` }} />
+      </div>
+      <div className="bulk-progress__name">
+        {name}
+        <small>{summary}</small>
+      </div>
+      <span className={`bulk-chip bulk-chip--${chipTone}`}>
+        <span className="bulk-chip__dot" aria-hidden="true" />
+        {chipLabel}
+      </span>
+    </li>
   );
 }
 
@@ -170,25 +395,30 @@ function RecordFailureDetail({
   record: BulkBatchRecordSummary;
   buildExternalOfferUrl?: (externalOfferId: string) => string;
 }): ReactElement {
+  const copy = useMessages('listings').bulkBatchProgressTable.detail;
   const offerUrl = record.externalOfferId
     ? buildExternalOfferUrl?.(record.externalOfferId)
     : undefined;
   return (
     <>
-      <DialogTitle>Record failure detail</DialogTitle>
+      <DialogTitle>{copy.title}</DialogTitle>
       <DialogDescription>
-        Variant <span className="mono-text">{record.internalVariantId}</span>
+        {renderRich(
+          copy.description,
+          { mono: (text) => <span className="mono-text">{text}</span> },
+          { id: record.internalVariantId },
+        )}
       </DialogDescription>
       <dl className="bulk-batch__detail">
         <div className="bulk-batch__detail-row">
-          <dt className="bulk-batch__detail-label">Status</dt>
+          <dt className="bulk-batch__detail-label">{copy.status}</dt>
           <dd>
             <RecordStatusBadge status={record.status} />
           </dd>
         </div>
         {record.externalOfferId ? (
           <div className="bulk-batch__detail-row">
-            <dt className="bulk-batch__detail-label">Offer</dt>
+            <dt className="bulk-batch__detail-label">{copy.offer}</dt>
             <dd>
               {offerUrl ? (
                 <a
@@ -206,13 +436,13 @@ function RecordFailureDetail({
           </div>
         ) : null}
         <div className="bulk-batch__detail-row">
-          <dt className="bulk-batch__detail-label">Updated</dt>
+          <dt className="bulk-batch__detail-label">{copy.updated}</dt>
           <dd className="mono-text">
             <TimeDisplay iso={record.updatedAt} format="datetime" />
           </dd>
         </div>
         <div className="bulk-batch__detail-row bulk-batch__detail-row--errors">
-          <dt className="bulk-batch__detail-label">Errors</dt>
+          <dt className="bulk-batch__detail-label">{copy.errors}</dt>
           <dd>
             {record.errors && record.errors.length > 0 ? (
               <ul className="bulk-batch__err-list">
@@ -222,12 +452,13 @@ function RecordFailureDetail({
                     {err.field ? (
                       <span className="bulk-batch__err-field mono-text">{err.field}</span>
                     ) : null}
+                    {/* eslint-disable-next-line no-restricted-syntax -- a stored per-record failure message shown beside its code; the backend stores no code-only form yet (#3866) */}
                     <span className="bulk-batch__err-msg">{err.message}</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <span className="dim">No structured error detail was recorded.</span>
+              <span className="dim">{copy.noErrors}</span>
             )}
           </dd>
         </div>
@@ -237,18 +468,19 @@ function RecordFailureDetail({
 }
 
 function RecordStatusBadge({ status }: { status: OfferCreationStatus }): ReactElement {
+  const copy = useMessages('listings').bulkBatchProgressTable.statusBadge;
   switch (status) {
     case 'pending':
-      return <StatusBadge tone="neutral" withDot>pending</StatusBadge>;
+      return <StatusBadge tone="neutral" withDot>{copy.pending}</StatusBadge>;
     case 'validating':
-      return <StatusBadge tone="info" withDot pulse>running</StatusBadge>;
+      return <StatusBadge tone="info" withDot pulse>{copy.running}</StatusBadge>;
     case 'draft':
-      return <StatusBadge tone="success" withDot>draft</StatusBadge>;
+      return <StatusBadge tone="success" withDot>{copy.draft}</StatusBadge>;
     case 'active':
-      return <StatusBadge tone="success" withDot>succeeded</StatusBadge>;
+      return <StatusBadge tone="success" withDot>{copy.succeeded}</StatusBadge>;
     case 'reused':
-      return <StatusBadge tone="success" withDot>already existed</StatusBadge>;
+      return <StatusBadge tone="success" withDot>{copy.alreadyExisted}</StatusBadge>;
     case 'failed':
-      return <StatusBadge tone="error" withDot>failed</StatusBadge>;
+      return <StatusBadge tone="error" withDot>{copy.failed}</StatusBadge>;
   }
 }

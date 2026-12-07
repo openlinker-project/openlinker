@@ -21,7 +21,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from './app-shell';
 import type { RouteCrumbHandle } from './nav-registry.types';
-import { NAV_DEMO_RESTRICTED_MESSAGE } from '../shared/config/demo-mode';
+import { navDemoRestrictedMessage } from '../shared/config/demo-mode';
 import { SessionProvider } from '../shared/auth/session-provider';
 import type { SessionAdapter } from '../shared/auth/session-adapter';
 import { ToastProvider } from '../shared/ui/toast-provider';
@@ -34,6 +34,13 @@ import {
   createMockApiClient,
 } from '../test/test-utils';
 
+const captureDemoEvent = vi.fn();
+vi.mock('../features/demo', async (): Promise<object> => {
+  const actual = await vi.importActual<object>('../features/demo');
+  return { ...actual, captureDemoEvent: (...args: unknown[]): unknown => captureDemoEvent(...args) };
+});
+
+
 interface RenderShellOptions {
   apiClient?: ApiClient;
   pathname?: string;
@@ -43,10 +50,10 @@ interface RenderShellOptions {
 const PAGE_CONTENT = <div data-testid="page-content">Page content</div>;
 
 const dashboardCrumb: RouteCrumbHandle = {
-  crumb: { group: 'Operations', title: 'Dashboard' },
+  crumb: { group: 'operations', title: 'Dashboard' },
 };
 const connectionsCrumb: RouteCrumbHandle = {
-  crumb: { group: 'Platform', title: 'Connections' },
+  crumb: { group: 'platform', page: 'connections' },
 };
 
 function ShellLayout({ children }: { children: ReactNode }): ReactElement {
@@ -92,7 +99,7 @@ function renderShell({
 
   return render(
     <ThemeProvider>
-      <LocaleProvider>
+      <LocaleProvider locale="en">
         <SessionProvider adapter={adapter}>
           <ToastProvider>
             <ApiClientProvider client={apiClient}>
@@ -116,26 +123,67 @@ function getDrawer(): HTMLDialogElement {
 }
 
 describe('AppShell', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    captureDemoEvent.mockClear();
+    window.localStorage.clear();
+  });
 
-  it('renders the three live nav groups plus a disabled Planned footer', () => {
+  it('renders the three live nav groups and no Planned footer (#2364)', () => {
     renderShell({ pathname: '/' });
 
     const primary = screen.getByRole('navigation', { name: 'Primary' });
     expect(within(primary).getByText('Operations')).toBeInTheDocument();
     expect(within(primary).getByText('Diagnostics')).toBeInTheDocument();
     expect(within(primary).getByText('Platform')).toBeInTheDocument();
-    expect(within(primary).getByText('Planned')).toBeInTheDocument();
+    // `Automations` was the group's only item; promoting it emptied the group,
+    // and an empty group heading is worse than no group.
+    expect(within(primary).queryByText('Planned')).toBeNull();
 
-    expect(within(primary).getByText('Cursors').closest('a')).toHaveAttribute('href', '/cursors');
+    expect(within(primary).getByText('Sync progress').closest('a')).toHaveAttribute('href', '/cursors');
 
     expect(within(primary).queryByText('Add connection')).toBeNull();
+  });
 
-    const automations = within(primary).getByText('Automations');
-    expect(automations).toHaveAttribute('role', 'link');
-    expect(automations).toHaveAttribute('aria-disabled', 'true');
-    expect(automations).toHaveAttribute('tabindex', '-1');
-    expect(automations).toHaveAttribute('title', 'Coming in a future release');
+  it('links Automations into Operations rather than disabling it (#2364)', async () => {
+    renderShell({ pathname: '/' });
+
+    const primary = screen.getByRole('navigation', { name: 'Primary' });
+    // `find`, not `get`: the item is permission-gated on `automations:read`
+    // (#2358 review I5), so it appears only once the session resolves — the
+    // same reason the AI-group assertions below are async.
+    const automations = await within(primary).findByText('Automations');
+
+    expect(automations.closest('a')).toHaveAttribute('href', '/automations');
+    // The disabled-placeholder attributes must be GONE, not merely unasserted:
+    // a live link that still carried `aria-disabled` would read as unusable to
+    // a screen reader while working for everyone else.
+    expect(automations).not.toHaveAttribute('aria-disabled');
+    expect(automations).not.toHaveAttribute('tabindex', '-1');
+  });
+
+  it('hides Automations from a session without automations:read (#2358 I5)', async () => {
+    // A `viewer` holds no `automations:read`, and every AutomationsController
+    // route is `@Roles('admin', 'operator')` — so showing the entry offered a
+    // link whose first request 403s. Absence is the honest rendering.
+    const viewerAdapter = createAuthenticatedSessionAdapter({
+      id: 'u2',
+      username: 'viewer',
+      email: 'viewer@example.com',
+      role: 'viewer',
+      permissions: ['orders:read'],
+      analyticsConsent: true,
+    });
+    renderShell({ pathname: '/', sessionAdapter: viewerAdapter });
+
+    // Wait for the session to resolve before asserting absence, or the
+    // assertion passes on the pre-resolution render for the wrong reason.
+    await screen.findAllByText('viewer');
+    const primary = screen.getByRole('navigation', { name: 'Primary' });
+    expect(within(primary).queryByText('Automations')).toBeNull();
+    // The rest of Operations is untouched — the gate is per-item, not per-group.
+    expect(within(primary).getByText('Orders')).toBeInTheDocument();
+    expect(within(primary).getByText('Operations')).toBeInTheDocument();
   });
 
   it('renders the AI group with a Prompt templates link for admin sessions (#377)', async () => {
@@ -187,7 +235,7 @@ describe('AppShell', () => {
 
     const usersLink = users.closest('.shell-nav__link');
     expect(usersLink).toHaveAttribute('aria-disabled', 'true');
-    expect(usersLink).toHaveAttribute('title', NAV_DEMO_RESTRICTED_MESSAGE);
+    expect(usersLink).toHaveAttribute('title', navDemoRestrictedMessage());
     // The group is visible but its items are not navigable links.
     expect(users.closest('a')).toBeNull();
     // A lock glyph reads the state at a glance (no hover required).
@@ -198,7 +246,7 @@ describe('AppShell', () => {
     expect(promptTemplates.closest('a')).toBeNull();
     expect(promptTemplates.closest('.shell-nav__link')).toHaveAttribute(
       'title',
-      NAV_DEMO_RESTRICTED_MESSAGE,
+      navDemoRestrictedMessage(),
     );
   });
 
@@ -243,6 +291,30 @@ describe('AppShell', () => {
     const primary = screen.getByRole('navigation', { name: 'Primary' });
     await within(primary).findByText('Prompt templates');
     expect(screen.queryByRole('note', { name: 'Demo mode notice' })).toBeNull();
+  });
+
+  it('never renders an analytics status or opt-out in the demo banner (#1938)', async () => {
+    const viewerAdapter = createAuthenticatedSessionAdapter({
+      id: 'u2',
+      username: 'viewer',
+      email: 'viewer@example.com',
+      role: 'viewer',
+      permissions: [],
+      analyticsConsent: true,
+    });
+    const demoApiClient = createMockApiClient({
+      system: {
+        getConfig: vi.fn().mockResolvedValue({
+          demoMode: true,
+          demoIntegrations: { posthog: { key: 'phc_abc', host: 'https://eu.posthog.com' } },
+        }),
+      },
+    });
+    renderShell({ pathname: '/', apiClient: demoApiClient, sessionAdapter: viewerAdapter });
+
+    expect(await screen.findByRole('note', { name: 'Demo mode notice' })).toBeInTheDocument();
+    expect(screen.queryByText('Analytics on.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Disable' })).not.toBeInTheDocument();
   });
 
   it('uses "Connections" as the nav label (not "Integrations")', () => {
@@ -323,10 +395,76 @@ describe('AppShell', () => {
     await user.click(trigger);
 
     expect(await screen.findByRole('menuitem', { name: 'Sign out' })).toBeInTheDocument();
-    expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeInTheDocument();
+    // Theme and the other appearance controls sit one level down.
+    expect(screen.queryByRole('radiogroup', { name: 'Theme' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: /^Appearance/ }));
+    expect(await screen.findByRole('radiogroup', { name: 'Theme' })).toBeInTheDocument();
   });
 
-  it('opens the mobile drawer when the hamburger is clicked', () => {
+  it('should switch the background glow off from the appearance panel', async () => {
+    const user = userEvent.setup();
+    renderShell({ pathname: '/' });
+
+    await user.click(await screen.findByRole('button', { name: /Account menu for/i }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Appearance/ }));
+    const glow = await screen.findByRole('radiogroup', { name: 'Background glow' });
+    await user.click(within(glow).getByRole('radio', { name: 'Off' }));
+
+    expect(window.localStorage.getItem('openlinker-background-glow')).toBe('off');
+    expect(screen.getByTestId('dashboard-glow')).toHaveClass('dashboard-glow--off');
+    window.localStorage.removeItem('openlinker-background-glow');
+  });
+
+  it('should slide back to the main view and return focus to the Appearance row', async () => {
+    const user = userEvent.setup();
+    renderShell({ pathname: '/' });
+
+    await user.click(await screen.findByRole('button', { name: /Account menu for/i }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Appearance/ }));
+    const back = await screen.findByRole('button', { name: 'Back' });
+    // The main view leaves once its slide-out ends.
+    await waitFor(() =>
+      expect(screen.queryByRole('menuitem', { name: 'Sign out' })).not.toBeInTheDocument()
+    );
+
+    await user.click(back);
+
+    const row = await screen.findByRole('menuitem', { name: /^Appearance/ });
+    await waitFor(() => expect(row).toHaveFocus());
+    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeInTheDocument();
+  });
+
+  it('should step back from Appearance on Escape instead of closing the menu', async () => {
+    const user = userEvent.setup();
+    renderShell({ pathname: '/' });
+
+    await user.click(await screen.findByRole('button', { name: /Account menu for/i }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Appearance/ }));
+    await screen.findByRole('button', { name: 'Back' });
+
+    await user.keyboard('{Escape}');
+
+    expect(await screen.findByRole('menuitem', { name: 'Sign out' })).toBeInTheDocument();
+  });
+
+  it('should offer the language in the account menu, not in the sidebar (#4021)', async () => {
+    const user = userEvent.setup();
+    renderShell({ pathname: '/' });
+
+    expect(screen.queryByRole('button', { name: /^Language:/ })).not.toBeInTheDocument();
+
+    await user.click(await screen.findByRole('button', { name: /Account menu for/i }));
+
+    const language = await screen.findByRole('listbox', { name: 'Language' });
+    expect(within(language).getByRole('option', { name: /English/ })).toHaveAttribute('aria-selected', 'true');
+    // First section of the menu, above the appearance panel's row.
+    const appearance = screen.getByRole('menuitem', { name: /^Appearance/ });
+    expect(
+      language.compareDocumentPosition(appearance) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it('opens the mobile drawer when the hamburger is clicked', async () => {
     renderShell({ pathname: '/' });
 
     const drawer = getDrawer();
@@ -336,7 +474,12 @@ describe('AppShell', () => {
     expect(drawer.open).toBe(true);
 
     const mobileNav = screen.getByRole('navigation', { name: 'Primary (mobile)' });
-    expect(within(mobileNav).getByText('Orders')).toBeInTheDocument();
+    // `/orders` is role-gated (#3221) on `session.user?.role`, which resolves
+    // asynchronously (`SessionProvider` starts at `isReady: false`) — a bare
+    // synchronous `getByText` right after the click can race that resolution
+    // and see the item hidden. `findByText` waits for it, matching the
+    // pattern already used elsewhere in this file for role-gated content.
+    expect(await within(mobileNav).findByText('Orders')).toBeInTheDocument();
   });
 
   it('closes the drawer when the Close button is clicked', () => {
@@ -348,6 +491,66 @@ describe('AppShell', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Close menu' }));
     expect(drawer.open).toBe(false);
+  });
+
+  it('should close the drawer when the backdrop is pressed and released', () => {
+    renderShell({ pathname: '/' });
+    const drawer = getDrawer();
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+
+    // A backdrop hit lands on the dialog itself, outside its box.
+    fireEvent.pointerDown(drawer, { clientX: 9999, clientY: 9999 });
+    fireEvent.click(drawer, { clientX: 9999, clientY: 9999 });
+
+    expect(drawer.open).toBe(false);
+  });
+
+  it('should keep the drawer open when a click lands inside the panel', () => {
+    renderShell({ pathname: '/' });
+    const drawer = getDrawer();
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+
+    const inner = drawer.querySelector('.shell-drawer__inner');
+    if (!(inner instanceof HTMLElement)) {
+      throw new Error('drawer panel not found');
+    }
+    fireEvent.pointerDown(inner);
+    fireEvent.click(inner);
+
+    expect(drawer.open).toBe(true);
+  });
+
+  it('should keep the drawer open when a selection drag is released over the backdrop', () => {
+    renderShell({ pathname: '/' });
+    const drawer = getDrawer();
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+
+    const inner = drawer.querySelector('.shell-drawer__inner');
+    if (!(inner instanceof HTMLElement)) {
+      throw new Error('drawer panel not found');
+    }
+    // Pressed inside, released outside: the click reaches the dialog itself.
+    fireEvent.pointerDown(inner);
+    fireEvent.click(drawer, { clientX: 9999, clientY: 9999 });
+
+    expect(drawer.open).toBe(true);
+  });
+
+  it('should show the down scroll arrow only while the menu has more below', async () => {
+    renderShell({ pathname: '/' });
+    const nav = screen.getByRole('navigation', { name: 'Primary' });
+    const wrapper = nav.parentElement;
+    if (!wrapper) {
+      throw new Error('scroll wrapper not found');
+    }
+    expect(wrapper).not.toHaveAttribute('data-scroll-down');
+
+    Object.defineProperty(nav, 'scrollHeight', { configurable: true, value: 900 });
+    Object.defineProperty(nav, 'clientHeight', { configurable: true, value: 400 });
+    fireEvent.scroll(nav);
+
+    await waitFor(() => expect(wrapper).toHaveAttribute('data-scroll-down'));
+    expect(wrapper).not.toHaveAttribute('data-scroll-up');
   });
 
   it('closes the drawer when the route changes externally', () => {
@@ -390,7 +593,7 @@ describe('AppShell', () => {
 
     render(
       <ThemeProvider>
-        <LocaleProvider>
+        <LocaleProvider locale="en">
           <SessionProvider adapter={adapter}>
             <ToastProvider>
               <ApiClientProvider client={apiClient}>
@@ -413,5 +616,35 @@ describe('AppShell', () => {
     });
 
     expect(drawer.open).toBe(false);
+  });
+
+  describe('open-source link demo events (#1790)', () => {
+    it('renders the "View on GitHub" link in demo mode and fires demo_opensource_link_clicked on click', async () => {
+      const demoApiClient = createMockApiClient({
+        system: { getConfig: vi.fn().mockResolvedValue({ demoMode: true }) },
+      });
+      renderShell({ pathname: '/', apiClient: demoApiClient });
+
+      const user = userEvent.setup();
+      const links = await screen.findAllByRole('link', { name: /View on GitHub/ });
+      expect(links.length).toBeGreaterThan(0);
+      expect(links[0]).toHaveAttribute('href', 'https://github.com/openlinker-project/openlinker');
+
+      await user.click(links[0]);
+
+      expect(captureDemoEvent).toHaveBeenCalledWith('demo_opensource_link_clicked', {
+        location: 'sidebar_footer',
+      });
+    });
+
+    it('does not render the "View on GitHub" link outside demo mode', async () => {
+      renderShell({ pathname: '/' });
+
+      // Wait for the (non-demo) system config to resolve before asserting absence.
+      const primary = screen.getByRole('navigation', { name: 'Primary' });
+      await within(primary).findByText('Prompt templates');
+      expect(screen.queryByRole('link', { name: /View on GitHub/ })).toBeNull();
+    });
+
   });
 });

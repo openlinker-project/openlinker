@@ -38,13 +38,20 @@ import type { PrestashopCustomerProvisioner } from '../infrastructure/provisione
 import { PrestashopAddressProvisioner } from '../infrastructure/provisioners/prestashop-address-provisioner';
 import { PrestashopCountryResolver } from '../infrastructure/provisioners/prestashop-country-resolver';
 import { PrestashopCurrencyResolver } from '../infrastructure/provisioners/prestashop-currency-resolver';
+import { PrestashopPackResolver } from '../infrastructure/provisioners/prestashop-pack.resolver';
 import { PrestashopShopCurrencyResolver } from '../infrastructure/provisioners/prestashop-shop-currency.resolver';
+import { PrestashopShopUnitsResolver } from '../infrastructure/provisioners/prestashop-shop-units.resolver';
+import { PrestashopOrderCurrencyResolver } from '../infrastructure/provisioners/prestashop-order-currency.resolver';
+import { PrestashopOrderFeedCapabilityCache } from '../infrastructure/provisioners/prestashop-order-feed-capability.cache';
 import { PrestashopTaxRateResolver } from '../infrastructure/provisioners/prestashop-tax-rate.resolver';
+import { PrestashopSalesCountryResolver } from '../infrastructure/provisioners/prestashop-sales-country.resolver';
 import { PrestashopAttributeResolver } from '../infrastructure/provisioners/prestashop-attribute.resolver';
 import { PrestashopFeatureResolver } from '../infrastructure/provisioners/prestashop-feature.resolver';
 import { PrestashopCategoryPathResolver } from '../infrastructure/provisioners/prestashop-category-path.resolver';
 import type { CustomerProjectionRepositoryPort } from '@openlinker/core/customers';
 import { Logger } from '@openlinker/shared/logging';
+import type { FetchLike } from '@openlinker/shared/http';
+import type { CachePort } from '@openlinker/shared/cache';
 
 /**
  * PrestaShop Adapter Factory
@@ -71,6 +78,52 @@ export class PrestashopAdapterFactory implements IPrestashopAdapterFactory {
   // connection config leaves `currency` unset.
   private readonly shopCurrencyResolver = new PrestashopShopCurrencyResolver();
 
+  // Process-singleton for the same reason: the shop's weight/dimension units
+  // are read once per connection, not once per per-product adapter (#3650).
+  private readonly shopUnitsResolver = new PrestashopShopUnitsResolver();
+
+  // Same placement and reasoning: master inventory sync builds one adapter per
+  // product, so the set of pack ids has to be cached above the adapter or the
+  // adapter is back to reading `products/{id}` for every simple product just to
+  // learn it is not a pack (#2598).
+  private readonly packResolver = new PrestashopPackResolver();
+
+  // Process-singleton for the same reason: master sync builds one adapter per
+  // product, so a per-adapter tax-rate cache would never hit (#2054). The
+  // order-create path keeps its own instance, built inside the customer-
+  // provisioning branch - catalogue sync must not depend on that branch being
+  // wired.
+  private readonly catalogueCountryResolver = new PrestashopCountryResolver();
+  private readonly productTaxRateResolver = new PrestashopTaxRateResolver(
+    this.catalogueCountryResolver
+  );
+
+  // Process-singleton, sharing the catalogue's country-id cache: names the
+  // country the product master's gross prices are read for (ADR-077). One
+  // configurations read per connection per hour.
+  private readonly salesCountryResolver = new PrestashopSalesCountryResolver(
+    this.catalogueCountryResolver
+  );
+
+  // Same placement and reasoning as `shopCurrencyResolver`, whose shop-default
+  // read it falls back to: a process-singleton field so the per-(connection,
+  // id_currency) cache of order denominations (#2277) survives across the
+  // adapter instances built per capability resolution.
+  private readonly orderCurrencyResolver = new PrestashopOrderCurrencyResolver(
+    this.shopCurrencyResolver
+  );
+
+  // Process-singleton for the same reason as the caches above: it remembers,
+  // per connection, whether the shop refuses `date_upd` as an `orders`
+  // sort/filter field (#2877), and a per-adapter cache would never hit since
+  // the order-source adapter is rebuilt on every capability resolution.
+  private readonly orderFeedCapabilityCache = new PrestashopOrderFeedCapabilityCache();
+
+  // Last shop identity seen per connection id, so a repointed connection can be
+  // detected. See `dropCachesOnShopIdentityChange` for why this is the
+  // invalidation trigger.
+  private readonly shopIdentityByConnection = new Map<string, string>();
+
   constructor(
     private readonly customerProvisioner?: PrestashopCustomerProvisioner,
     private readonly addressProvisioner?: PrestashopAddressProvisioner,
@@ -93,20 +146,27 @@ export class PrestashopAdapterFactory implements IPrestashopAdapterFactory {
   async createAdapters(
     connection: Connection,
     identifierMapping: IdentifierMappingPort,
-    credentialsResolver: CredentialsResolverPort
+    credentialsResolver: CredentialsResolverPort,
+    fetchImpl: FetchLike,
+    cache?: CachePort
   ): Promise<PrestashopAdapters> {
     this.logger.debug(`Creating PrestaShop adapters for connection: ${connection.id}`);
 
     // Validate and parse configuration
     const config = this.validateAndParseConfig(connection.config);
 
+    this.dropCachesOnShopIdentityChange(connection.id, config);
+
     // Resolve credentials
     const credentials = await credentialsResolver.get<PrestashopCredentials>(
       connection.credentialsRef
     );
 
-    // Create HTTP client
-    const httpClient = new PrestashopWebserviceClient(config.baseUrl, credentials, config);
+    // Create HTTP client — connection-bound transport (#1810) threaded
+    // through every client this factory constructs below.
+    const httpClient = new PrestashopWebserviceClient(config.baseUrl, credentials, config, {
+      fetchImpl,
+    });
 
     // Resolve the product currency: an explicit connection-config `currency`
     // always wins; otherwise fall back to the PrestaShop shop default (cached
@@ -135,17 +195,36 @@ export class PrestashopAdapterFactory implements IPrestashopAdapterFactory {
       connection,
       this.attributeResolver,
       this.featureResolver,
-      this.categoryPathResolver
+      this.categoryPathResolver,
+      // #2054: the product master reads the shop's tax rate through the same
+      // resolver the order-create path uses, so the two cannot disagree about
+      // one shop. Its own instance (and so its own 5-minute cache) rather than
+      // the order branch's, because that one is built only when customer
+      // provisioning is wired and the catalogue sync must not depend on that.
+      this.productTaxRateResolver,
+      this.shopUnitsResolver,
+      this.salesCountryResolver
     );
 
     const inventoryMaster = new PrestashopInventoryMasterAdapter(
       httpClient,
       identifierMapping,
       inventoryMapper,
-      connection
+      connection,
+      this.packResolver,
+      // #2369: backs the adjustInventory idempotency window. Undefined is a
+      // supported state — the adapter then reports 'unsupported' rather than
+      // claiming a dedupe it cannot perform.
+      cache
     );
 
-    const orderSource = new PrestashopOrderSourceAdapter(httpClient, orderMapper, connection);
+    const orderSource = new PrestashopOrderSourceAdapter(
+      httpClient,
+      orderMapper,
+      connection,
+      this.orderCurrencyResolver,
+      this.orderFeedCapabilityCache
+    );
 
     // Create orderProcessorManager only if customer provisioning dependencies
     // and the outbound webhook-secret provider (#516) are provided.
@@ -171,7 +250,8 @@ export class PrestashopAdapterFactory implements IPrestashopAdapterFactory {
       const openlinkerModuleClient = new PrestashopOpenLinkerModuleClient(
         connection.id,
         config.storefrontBaseUrl ?? config.baseUrl,
-        this.webhookSecretProvider
+        this.webhookSecretProvider,
+        fetchImpl
       );
 
       orderProcessorManager = new PrestashopOrderProcessorManagerAdapter(
@@ -195,7 +275,26 @@ export class PrestashopAdapterFactory implements IPrestashopAdapterFactory {
       );
     }
 
-    const productPublisher = new PrestashopProductPublisherAdapter(httpClient, connection);
+    // Deliberately NOT `fetchImpl` (the connection-bound, PrestaShop-rate-
+    // limited transport): PrestashopProductPublisherAdapter's third
+    // constructor argument backs only its uploadImages() source-image
+    // fetch, which targets an arbitrary external host (master platform CDN,
+    // S3, ...), never PrestaShop itself. Passing the PrestaShop-scoped
+    // limiter here would (a) spend this connection's PrestaShop API budget
+    // on unrelated image traffic and (b) let a 429/503 from that unrelated
+    // host push back the PrestaShop limiter's own pacing via
+    // `noteRetryAfter`. Leaving it `undefined` falls back to
+    // `globalThis.fetch`, unbound.
+    // ADR-077: the publisher turns the gross catalogue price into PrestaShop's
+    // net field with the shop's own rate for the sales country, so it shares
+    // the catalogue's tax-rate and sales-country resolvers (and their caches).
+    const productPublisher = new PrestashopProductPublisherAdapter(
+      httpClient,
+      connection,
+      undefined,
+      this.productTaxRateResolver,
+      this.salesCountryResolver
+    );
 
     this.logger.log(`PrestaShop adapters created successfully for connection: ${connection.id}`);
 
@@ -206,6 +305,67 @@ export class PrestashopAdapterFactory implements IPrestashopAdapterFactory {
       orderProcessorManager,
       productPublisher,
     };
+  }
+
+  /**
+   * Drop this connection's resolver caches when the shop behind it changed.
+   *
+   * Every cache on this factory is keyed by connection id and, since #2592,
+   * lives for the process. The connection id does not change when an operator
+   * repoints the connection at a different shop, or moves it to another store
+   * of a multi-store install, so without this the previous shop's default
+   * currency, feature and option names, category paths and tax rates would keep
+   * being served under the same key until the TTL expired - a day for most of
+   * them.
+   *
+   * The trigger is the shop identity carried in the connection config, because
+   * that is the only signal a plugin can see for itself. There is no host seam
+   * that notifies a plugin when `ConnectionService.update` runs: the eight
+   * registries a plugin self-registers against cover connection testing,
+   * webhook provisioning, config and credentials shape validation, retry and
+   * auth-failure classification, scheduler tasks and email normalisation, and
+   * none of them is a change feed. Adding one would be a core contract change
+   * for a plugin-local caching concern. Every adapter build already passes
+   * through `createAdapters`, so checking here costs one map lookup and closes
+   * the reconfiguration window to the next job.
+   *
+   * What it does not close: an operator changing the shop's own default
+   * currency in the PrestaShop back office leaves this config untouched, so
+   * that stays a TTL question. `PrestashopShopCurrencyResolver` holds the
+   * shortest TTL of the shop-level caches for exactly that reason.
+   */
+  private dropCachesOnShopIdentityChange(
+    connectionId: string,
+    config: PrestashopConnectionConfig
+  ): void {
+    const identity = `${config.baseUrl}|${config.shopId ?? ''}|${config.langId ?? ''}`;
+    const previous = this.shopIdentityByConnection.get(connectionId);
+    this.shopIdentityByConnection.set(connectionId, identity);
+
+    if (previous === undefined || previous === identity) {
+      return;
+    }
+
+    this.logger.log(
+      `PrestaShop connection ${connectionId} now points at a different shop; ` +
+        `dropping its cached shop-level facts`
+    );
+    this.attributeResolver.clearCache(connectionId);
+    this.featureResolver.clearCache(connectionId);
+    this.categoryPathResolver.clearCache(connectionId);
+    this.shopCurrencyResolver.clearCache(connectionId);
+    this.shopUnitsResolver.clearCache(connectionId);
+    this.orderCurrencyResolver.clearCache(connectionId);
+    this.productTaxRateResolver.clearCache(connectionId);
+    this.salesCountryResolver.clearCache(connectionId);
+    // Pack ids are shop-scoped product ids, so the previous shop's set would
+    // classify unrelated products of the new shop as packs.
+    this.packResolver.clearCache(connectionId);
+    // date_upd sort/filter refusal (#2877) is a fact about the shop, not the
+    // connection row - a repointed connection must not stay stuck in the
+    // narrowed id-only mode just because the shop it used to point at
+    // refused it.
+    this.orderFeedCapabilityCache.clearCache(connectionId);
   }
 
   /**

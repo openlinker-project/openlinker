@@ -1,0 +1,18 @@
+# Local env overrides (never commit stack credentials)
+.env
+
+# Playwright browser auth state captured by global setup
+.auth/
+
+# Manual-checkpoint resume/fail sentinels (attended runs)
+.e2e/
+
+# Playwright artifacts
+playwright-report/
+test-results/
+blob-report/
+
+# Amazon E2E scratch (screenshots, results.jsonl, cached auto runs)
+local-e2e-runs/
+test-results/
+playwright-report/

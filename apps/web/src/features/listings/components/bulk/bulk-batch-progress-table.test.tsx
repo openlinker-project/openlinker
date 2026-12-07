@@ -129,4 +129,103 @@ describe('BulkBatchProgressTable', () => {
     );
     expect(screen.queryByRole('button', { name: /Failure details/ })).not.toBeInTheDocument();
   });
+
+  it('rolls up records per product with "n of m live" (#1741)', () => {
+    renderWithProviders(
+      <BulkBatchProgressTable
+        records={[
+          rec({ id: 'a', productId: 'ol_product_1', productName: 'Hoodie', internalVariantId: 'v1', status: 'active', errors: null }),
+          rec({ id: 'b', productId: 'ol_product_1', productName: 'Hoodie', internalVariantId: 'v2', status: 'active', errors: null }),
+          rec({ id: 'c', productId: 'ol_product_1', productName: 'Hoodie', internalVariantId: 'v3', status: 'active', errors: null }),
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('Hoodie')).toBeInTheDocument();
+    expect(screen.getByText('3 of 3 live')).toBeInTheDocument();
+    expect(screen.getByText('complete')).toBeInTheDocument();
+  });
+
+  it('flags an incomplete listing with the failed variant label (#1741)', () => {
+    renderWithProviders(
+      <BulkBatchProgressTable
+        records={[
+          rec({ id: 'a', productId: 'ol_product_2', productName: 'Hoodie', internalVariantId: 'v1', status: 'active', errors: null }),
+          rec({ id: 'b', productId: 'ol_product_2', productName: 'Hoodie', internalVariantId: 'v2', status: 'active', errors: null }),
+          rec({
+            id: 'c',
+            productId: 'ol_product_2',
+            productName: 'Hoodie',
+            internalVariantId: 'v3',
+            variantLabel: 'Rozmiar: L',
+            status: 'failed',
+            errors: [{ code: 'X', message: 'boom' }],
+          }),
+        ]}
+      />,
+    );
+
+    expect(
+      screen.getByText(/2\/3 live · Rozmiar: L failed - listing incomplete/),
+    ).toBeInTheDocument();
+    expect(screen.getByText('incomplete')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Retry re-runs the saved data/),
+    ).toBeInTheDocument();
+  });
+
+  it('renders a per-row Fix this one link when the record has a fix URL (#2234)', () => {
+    renderWithProviders(
+      <BulkBatchProgressTable
+        records={[rec({ productId: 'ol_product_1' })]}
+        buildFixUrl={(record) =>
+          `/listings/bulk-create/wizard?variantIds=${record.internalVariantId}`
+        }
+      />,
+    );
+
+    const link = screen.getByRole('link', { name: /Fix and resubmit ol_variant_abc/ });
+    expect(link).toHaveAttribute(
+      'href',
+      '/listings/bulk-create/wizard?variantIds=ol_variant_abc',
+    );
+  });
+
+  it('should point an account-level row at the batch notice and drop its fix link (#4004)', () => {
+    renderWithProviders(
+      <BulkBatchProgressTable
+        records={[
+          rec({ productId: 'ol_product_1', errors: [{ code: 'Blocked', message: 'Account blocked' }] }),
+        ]}
+        buildFixUrl={(record) => `/listings/bulk-create/wizard?variantIds=${record.internalVariantId}`}
+        accountLevelRecordIds={new Set(['r-1'])}
+        accountLevelRowLabel="Account cannot sell - see above"
+      />,
+    );
+
+    expect(screen.getByText('Account cannot sell - see above')).toBeInTheDocument();
+    expect(screen.queryByText('Fix this one')).not.toBeInTheDocument();
+    expect(screen.getByText('Details')).toBeInTheDocument();
+  });
+
+  it('omits the per-row fix action when the record resolves to no fix URL (#2234)', () => {
+    renderWithProviders(
+      <BulkBatchProgressTable records={[rec()]} buildFixUrl={() => null} />,
+    );
+
+    expect(screen.queryByText('Fix this one')).not.toBeInTheDocument();
+    expect(screen.getByText('Details')).toBeInTheDocument();
+  });
+
+  it('prefers the variant label over the raw id in the flat records table (#1741)', () => {
+    renderWithProviders(
+      <BulkBatchProgressTable
+        records={[
+          rec({ status: 'active', externalOfferId: 'A-1', variantLabel: 'Kolor: Czarny', errors: null }),
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('Kolor: Czarny')).toBeInTheDocument();
+  });
 });

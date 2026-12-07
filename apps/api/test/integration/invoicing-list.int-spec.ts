@@ -48,7 +48,7 @@ async function seedInvoice(ds: DataSource, overrides: SeedOverrides = {}): Promi
   const entity = repo.create({
     connectionId: overrides.connectionId ?? CONN_A,
     orderId: overrides.orderId ?? `ol_order_${Math.random().toString(36).slice(2, 8)}`,
-    providerType: 'subiekt',
+    providerType: 'subiekt-gt',
     documentType: 'invoice',
     status: overrides.status ?? 'issued',
     providerInvoiceId: null,
@@ -69,6 +69,27 @@ describe('Invoicing list (integration)', () => {
 
   beforeAll(async () => {
     harness = await getTestHarness();
+    // Reset BEFORE the first test, not only after each one. The first case
+    // below asserts a GLOBAL `total: 0`, so with an `afterEach`-only reset it
+    // inherits whatever the previous SUITE left in `invoice_records` and is
+    // silently order-dependent — and jest's suite order is not stable, since
+    // it derives from cached per-file timings. It surfaced when #2300 changed
+    // api boot time (no drain) and shrank this file's sibling, reshuffling the
+    // run: two leftover `ol_order_*` rows made this assert `total: 2`.
+    await resetTestHarness();
+  });
+
+  // The FIRST test asserts `total: 0` against a Postgres instance shared with
+  // every other int-spec file in this suite (single worker, no
+  // testSequencer) — an `afterEach`-only reset is a courtesy to the next
+  // file, not isolation for this one, so this file's first assertion can
+  // read whatever the previous file left behind.
+  // `invoice-record-offline-recovery-query.int-spec.ts`'s own
+  // `beforeEach`-only reset leaves its last test's rows in `invoice_records`
+  // after that file finishes, which is exactly what was observed failing
+  // this test in CI (#2986).
+  beforeEach(async () => {
+    await resetTestHarness();
   });
 
   afterEach(async () => {
@@ -273,7 +294,39 @@ describe('GET /orders/:orderId/invoice (integration)', () => {
       .expect(404);
   });
 
-  it('requires the connectionId query param (400 when absent)', async () => {
+  // #2047 made `connectionId` optional: a caller that must render the lock
+  // BEFORE it knows the issuing connection asks "is this order invoiced
+  // ANYWHERE?" and gets the newest record on whichever connection holds it.
+  it('omitting connectionId returns the order newest record and reports the other connections (#2047)', async () => {
+    const http = harness.getHttp();
+    const ds = harness.getDataSource();
+    const token = await loginAsAdmin(http, ds);
+    const order = await createTestOrderRecord(ds, { sourceConnectionId: SOURCE_CONN });
+
+    // Two invoicing connections hold a record for the same order — the shape
+    // the lock exists to warn about. Seeded in order so the second row wins the
+    // (createdAt DESC, id DESC) tiebreak.
+    await seedInvoice(ds, {
+      connectionId: CONN_A,
+      orderId: order.internalOrderId,
+      status: 'issued',
+    });
+    await seedInvoice(ds, {
+      connectionId: INVOICING_CONN,
+      orderId: order.internalOrderId,
+      status: 'issued',
+    });
+
+    const found = await http
+      .get(`/v1/orders/${order.internalOrderId}/invoice`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(found.body.orderId).toBe(order.internalOrderId);
+    expect(found.body.connectionId).toBe(INVOICING_CONN);
+    expect(found.body.otherInvoicingConnectionIds).toEqual([CONN_A]);
+  });
+
+  it('404 when the order carries no invoice on any connection (connectionId absent)', async () => {
     const http = harness.getHttp();
     const ds = harness.getDataSource();
     const token = await loginAsAdmin(http, ds);
@@ -282,7 +335,7 @@ describe('GET /orders/:orderId/invoice (integration)', () => {
     await http
       .get(`/v1/orders/${order.internalOrderId}/invoice`)
       .set('Authorization', `Bearer ${token}`)
-      .expect(400);
+      .expect(404);
   });
 
   it('404 when the order does not exist', async () => {

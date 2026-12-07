@@ -1,34 +1,36 @@
 /**
  * Product Row Detail
  *
- * Expandable-drawer body for the products cockpit (#1720), matching the
- * approved mockup: a links strip, a 4-up field grid (internal id / source
- * external id / currency / stock freshness), then a compact per-variant
- * list with a per-connection listings breakdown (one pill per active
- * OfferCreator connection, or a "+ Create offer" CTA when that connection
- * has no mapping for the variant). Mounted only when a row is expanded (or
- * an in-card disclosure is open), so its queries fire lazily.
+ * The body of the product peek (#4027, before that the expanded row of #1720):
+ * three titled sections - a variants table (variant, stock, the connections it
+ * is listed on with one "+ Create offer" CTA for the gaps), the live marketplace
+ * status table and the identifiers as a key-value table. The peek's header carries the Open product / Edit content links.
+ * Mounted only while the peek shows the product, so its queries fire lazily.
  *
  * @module apps/web/src/pages/products
  */
 import type { ReactElement } from 'react';
-import { Link } from 'react-router-dom';
 import { LoadingState, ErrorState } from '../../shared/ui/feedback-state';
+import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
 import { StatusBadge } from '../../shared/ui/status-badge';
-import { TimeDisplay } from '../../shared/ui/time-display';
 import { useProductQuery } from '../../features/products/hooks/use-product-query';
 import { useInventoryQuery } from '../../features/inventory/hooks/use-inventory-query';
 import { useListingsQuery } from '../../features/listings/hooks/use-listings-query';
 import { OfferPublicationStatusPanel } from '../../features/listings/components/offer-publication-status-panel';
+import {
+  deriveStockStatus,
+  ProductDetailFields,
+  STOCK_STATUS_BADGE_TONE,
+  STOCK_STATUS_LABEL,
+} from '../../features/products';
 import type { Product, ProductVariant } from '../../features/products/api/products.types';
 import type { InventoryItem } from '../../features/inventory/api/inventory.types';
 import type { Connection } from '../../features/connections';
 import { usePlatforms } from '../../shared/plugins';
-import {
-  deriveStockStatus,
-  STOCK_STATUS_BADGE_TONE,
-  STOCK_STATUS_LABEL,
-} from './product-stock-status';
+import { BundleComposition, ProductUsedInBundles } from '../../features/bundles';
+import { findPlatformDisplayName } from '../../features/mappings';
+import { interpolate, useFormat, useMessages } from '../../shared/i18n';
+import { describeApiError } from '../../shared/api/describe-api-error';
 
 export interface ProductRowDetailProps {
   product: Product;
@@ -45,68 +47,17 @@ export function ProductRowDetail({
   canCreateOffers,
   onCreateOffers,
 }: ProductRowDetailProps): ReactElement {
+  const copy = useMessages('products').productRowDetail;
+  const format = useFormat();
   const productQuery = useProductQuery(product.id);
   const inventoryQuery = useInventoryQuery({ productId: product.id });
 
-  const source = product.externalIds?.[0];
-
-  const linksStrip = (
-    <div className="products-detail-links">
-      <Link
-        className="products-detail-links__link products-detail-links__link--internal"
-        to={`/products/${product.id}`}
-        title="Open the full product detail page"
-      >
-        Product details <span className="products-detail-links__arrow">&rarr;</span>
-      </Link>
-      <Link
-        className="products-detail-links__link products-detail-links__link--internal"
-        to={`/products/${product.id}?view=content`}
-        title="Edit this product's description"
-      >
-        Edit content <span className="products-detail-links__arrow">&rarr;</span>
-      </Link>
-    </div>
-  );
-
-  const fieldsGrid = (
-    <div className="products-detail-fields">
-      <div className="products-detail-field">
-        <div className="products-detail-field__label">Internal ID</div>
-        <div className="products-detail-field__value mono-text">{product.id}</div>
-      </div>
-      <div className="products-detail-field">
-        <div className="products-detail-field__label">Source external ID</div>
-        <div className="products-detail-field__value mono-text">
-          {source ? `${source.platformType} · ${source.externalId}` : (
-            <span className="text-muted">-</span>
-          )}
-        </div>
-      </div>
-      <div className="products-detail-field">
-        <div className="products-detail-field__label">Currency</div>
-        <div className="products-detail-field__value">
-          {product.currency ?? <span className="text-muted">not set by source</span>}
-        </div>
-      </div>
-      <div className="products-detail-field">
-        <div className="products-detail-field__label">Stock synced</div>
-        <div className="products-detail-field__value">
-          {product.stockUpdatedAt ? (
-            <TimeDisplay iso={product.stockUpdatedAt} format="datetime" />
-          ) : (
-            <span className="text-muted">-</span>
-          )}
-        </div>
-      </div>
-    </div>
-  );
+  const fieldsGrid = <ProductDetailFields productId={product.id} product={product} />;
 
   if (productQuery.isLoading || inventoryQuery.isLoading) {
     return (
       <div className="products-row-detail">
-        {linksStrip}
-        <LoadingState liveRegion="off" title="Loading variants" message="Fetching variant stock..." />
+        <LoadingState liveRegion="off" title={copy.loading.title} message={copy.loading.message} />
       </div>
     );
   }
@@ -114,10 +65,9 @@ export function ProductRowDetail({
   if (productQuery.error || !productQuery.data) {
     return (
       <div className="products-row-detail">
-        {linksStrip}
         <ErrorState
-          title="Unable to load variants"
-          message={productQuery.error?.message ?? 'Product not found'}
+          title={copy.variantsError.title}
+          message={productQuery.error ? describeApiError(productQuery.error, 'products') : copy.variantsError.notFound}
         />
       </div>
     );
@@ -126,8 +76,7 @@ export function ProductRowDetail({
   if (inventoryQuery.error) {
     return (
       <div className="products-row-detail">
-        {linksStrip}
-        <ErrorState title="Unable to load stock" message={inventoryQuery.error.message} />
+        <ErrorState title={copy.stockError} message={describeApiError(inventoryQuery.error, 'products')} />
       </div>
     );
   }
@@ -140,118 +89,202 @@ export function ProductRowDetail({
       .map((item) => [item.productVariantId as string, item]),
   );
 
+  const variantColumns: DataTableColumn<ProductVariant>[] = [
+    {
+      id: 'variant',
+      header: copy.columns.variant,
+      cell: (variant) => <VariantIdentity variant={variant} />,
+      lines: 2,
+    },
+    {
+      id: 'stock',
+      header: copy.columns.stock,
+      align: 'right',
+      cell: (variant) => <VariantStock variant={variant} stock={stockByVariant.get(variant.id)} />,
+    },
+    {
+      id: 'listed',
+      header: copy.columns.listedOn,
+      cell: (variant) => (
+        <VariantListedOn
+          variant={variant}
+          connections={connections}
+          canCreateOffers={canCreateOffers}
+          onCreateOffer={() => {
+            onCreateOffers(product.id);
+          }}
+        />
+      ),
+    },
+  ];
+
   return (
     <div className="products-row-detail">
-      {linksStrip}
-      {fieldsGrid}
-      <div className="products-detail-variants">
-        <div className="products-detail-field__label">
-          Variants &amp; stock{variants.length > 0 ? ` (${variants.length})` : ''}
-        </div>
+      {product.bundle ? null : (
+      <section className="peek-section" aria-labelledby={`${product.id}-variants`}>
+        <h3 className="peek-section__title" id={`${product.id}-variants`}>
+          {copy.variantsHeading}
+          {variants.length > 0 ? (
+            <span className="peek-section__count tabular">{format.number(variants.length)}</span>
+          ) : null}
+        </h3>
         {variants.length === 0 ? (
-          <p className="text-muted">No variants found for this product.</p>
+          <p className="peek-section__empty">{copy.noVariants}</p>
         ) : (
-          <div className="products-variant-list">
-            {variants.map((variant) => (
-              <ProductVariantRow
-                key={variant.id}
-                variant={variant}
-                stock={stockByVariant.get(variant.id)}
-                connections={connections}
-                canCreateOffers={canCreateOffers}
-                onCreateOffer={() => { onCreateOffers(product.id); }}
-              />
-            ))}
-          </div>
+          <DataTable
+            className="peek-table"
+            caption={copy.variantsHeading}
+            columns={variantColumns}
+            rows={variants}
+            rowKey={(variant) => variant.id}
+            cardView={{
+              title: (variant) => <VariantIdentity variant={variant} />,
+              meta: (variant) => <VariantStock variant={variant} stock={stockByVariant.get(variant.id)} />,
+            }}
+          />
         )}
-      </div>
-      <div className="products-detail-publication-status">
-        <div className="products-detail-field__label">Live marketplace status</div>
-        <OfferPublicationStatusPanel productId={product.id} />
-      </div>
+      </section>
+      )}
+      {/* #3624 - what a bundle row is made of; mounted only while the peek is open. */}
+      {product.bundle ? (
+        <BundleComposition
+          variantId={product.bundle.variantId}
+          testId={`bundle-list-composition-${product.sku ?? product.id}`}
+        />
+      ) : null}
+      {/* #3624 - the bundles this product is a component of. */}
+      <ProductUsedInBundles variantIds={variants.map((variant) => variant.id)} />
+      <section className="peek-section" aria-labelledby={`${product.id}-offers`}>
+        <h3 className="peek-section__title" id={`${product.id}-offers`}>
+          {copy.liveMarketplaceStatus}
+        </h3>
+        <OfferPublicationStatusPanel
+          productId={product.id}
+          emptyAction={
+            canCreateOffers && connections.length > 0 ? (
+              <button
+                type="button"
+                className="button button--secondary button--sm"
+                onClick={() => {
+                  onCreateOffers(product.id);
+                }}
+              >
+                {copy.createOffer}
+              </button>
+            ) : undefined
+          }
+        />
+      </section>
+      <section className="peek-section" aria-labelledby={`${product.id}-ids`}>
+        <h3 className="peek-section__title" id={`${product.id}-ids`}>
+          {copy.identifiersHeading}
+        </h3>
+        {fieldsGrid}
+      </section>
     </div>
   );
 }
 
-function ProductVariantRow({
+function VariantIdentity({ variant }: { variant: ProductVariant }): ReactElement {
+  const copy = useMessages('products').productRowDetail;
+  const attrs =
+    variant.attributes && Object.keys(variant.attributes).length > 0
+      ? Object.entries(variant.attributes)
+          .map(([key, value]: [string, string]) => `${key}: ${value}`)
+          .join(', ')
+      : (variant.sku ?? variant.id);
+  const metaParts = [variant.ean ? interpolate(copy.ean, { ean: variant.ean }) : null, variant.sku].filter(
+    (part): part is string => Boolean(part),
+  );
+  return (
+    <span className="products-variant-row__id">
+      <span className="products-variant-row__attrs">{attrs}</span>
+      {metaParts.length > 0 ? (
+        <span className="products-variant-row__meta mono-text">{metaParts.join(' · ')}</span>
+      ) : null}
+    </span>
+  );
+}
+
+function VariantStock({
   variant,
   stock,
+}: {
+  variant: ProductVariant;
+  stock: InventoryItem | undefined;
+}): ReactElement {
+  const copy = useMessages('products').productRowDetail;
+  const format = useFormat();
+  const available = stock?.availableQuantity ?? 0;
+  const reserved = stock?.reservedQuantity ?? 0;
+  const status = deriveStockStatus(available);
+  return (
+    <span className="products-variant-row__stock-cell">
+      {/* #2447 - the master deleted this specific variant; its offers are
+          auto-paused (#1689), so the stock shown is historical. */}
+      {variant.isStale ? (
+        <StatusBadge tone="error" withDot compact>
+          {copy.deletedAtSource}
+        </StatusBadge>
+      ) : (
+        <StatusBadge tone={STOCK_STATUS_BADGE_TONE[status]} withDot compact>
+          {STOCK_STATUS_LABEL[status]}
+        </StatusBadge>
+      )}
+      <span className="products-variant-row__stock tabular">
+        {format.number(available)}
+        {reserved > 0 ? (
+          <span className="products-variant-row__stock-reserved">
+            {interpolate(copy.reservedShort, { n: format.number(reserved) })}
+          </span>
+        ) : null}
+      </span>
+    </span>
+  );
+}
+
+function VariantListedOn({
+  variant,
   connections,
   canCreateOffers,
   onCreateOffer,
 }: {
   variant: ProductVariant;
-  stock: InventoryItem | undefined;
   connections: readonly Connection[];
   canCreateOffers: boolean;
   onCreateOffer: () => void;
 }): ReactElement {
+  const copy = useMessages('products').productRowDetail;
   const platforms = usePlatforms();
   // A variant realistically has a handful of listings (one per connection) -
   // 50 comfortably covers every real install without pagination.
   const listingsQuery = useListingsQuery({ internalId: variant.id }, { limit: 50, offset: 0 });
-  const listings = listingsQuery.data?.items ?? [];
-  const listedConnectionIds = new Set(listings.map((l) => l.connectionId));
-
-  const available = stock?.availableQuantity ?? 0;
-  const reserved = stock?.reservedQuantity ?? 0;
-  const status = deriveStockStatus(available);
-
-  const attrs = variant.attributes && Object.keys(variant.attributes).length > 0
-    ? Object.entries(variant.attributes)
-        .map(([key, value]: [string, string]) => `${key}: ${value}`)
-        .join(', ')
-    : (variant.sku ?? variant.id);
-
-  const metaParts = [
-    variant.ean ? `EAN ${variant.ean}` : null,
-    variant.sku,
-  ].filter((part): part is string => Boolean(part));
+  const listedConnectionIds = new Set((listingsQuery.data?.items ?? []).map((l) => l.connectionId));
+  const listed = connections.filter((connection) => listedConnectionIds.has(connection.id));
 
   return (
-    <div className="products-variant-row">
-      <div className="products-variant-row__id">
-        <span className="products-variant-row__attrs">{attrs}</span>
-        {metaParts.length > 0 ? (
-          <span className="products-variant-row__meta mono-text">{metaParts.join(' · ')}</span>
-        ) : null}
-      </div>
-      <StatusBadge tone={STOCK_STATUS_BADGE_TONE[status]} withDot compact>
-        {STOCK_STATUS_LABEL[status]}
-      </StatusBadge>
-      <span className="products-variant-row__stock mono tabular">
-        {available}
-        <span className="products-variant-row__stock-reserved">/ res {reserved}</span>
-      </span>
-      <div className="products-variant-row__listings">
-        {connections
-          .filter((connection) => listedConnectionIds.has(connection.id))
-          .map((connection) => {
-            const soleOfPlatform =
-              connections.filter((c) => c.platformType === connection.platformType).length === 1;
-            const label = soleOfPlatform
-              ? (platforms.find((p) => p.platformType === connection.platformType)?.displayName ??
-                connection.name)
-              : connection.name;
-            return (
-              <span
-                key={connection.id}
-                className="coverage-pill coverage-pill--full"
-                data-channel={connection.platformType}
-              >
-                {label}
-              </span>
-            );
-          })}
-        {/* The CTA opens the same product-level wizard regardless of which
-            connection is missing a listing - one button covers every gap,
-            not one per gap (#1720 review). */}
-        {canCreateOffers && connections.some((c) => !listedConnectionIds.has(c.id)) ? (
-          <button type="button" className="products-row-cta" onClick={onCreateOffer}>
-            + Create offer
-          </button>
-        ) : null}
-      </div>
-    </div>
+    <span className="products-variant-row__listings">
+      {listed.map((connection) => {
+        const soleOfPlatform = connections.filter((c) => c.platformType === connection.platformType).length === 1;
+        const label = soleOfPlatform
+          ? (findPlatformDisplayName(platforms, connection) ?? connection.name)
+          : connection.name;
+        return (
+          <span key={connection.id} className="coverage-pill coverage-pill--full" data-channel={connection.platformType}>
+            {label}
+          </span>
+        );
+      })}
+      {listed.length === 0 && !(canCreateOffers && connections.length > 0) ? (
+        <span className="text-muted">-</span>
+      ) : null}
+      {/* One CTA opens the product-level wizard whichever connection is
+          missing a listing - not one per gap (#1720 review). */}
+      {canCreateOffers && connections.some((c) => !listedConnectionIds.has(c.id)) ? (
+        <button type="button" className="products-row-cta" onClick={onCreateOffer}>
+          {copy.createOffer}
+        </button>
+      ) : null}
+    </span>
   );
 }

@@ -7,18 +7,25 @@
  * @module apps/api/src/integrations/application/interfaces
  * @see {@link ConnectionService} for the implementation
  */
-import type {
-  Connection,
-  ConnectionUpdate,
-  ConnectionFilters,
-} from '@openlinker/core/identifier-mapping';
+import type { OrderSyncStart } from '@openlinker/core/sync';
+import type { Connection, ConnectionFilters } from '@openlinker/core/identifier-mapping';
 import type {
   ConnectionTestResult,
   WebhookProvisioningResult,
 } from '@openlinker/core/integrations';
-import type { ConnectionCreateInput } from './connection.service.types';
+import type {
+  ConnectionCreateInput,
+  ConnectionUpdateInput,
+  OrderImportRequest,
+  OrderSyncRestartResult,
+} from './connection.service.types';
 
-export type { ConnectionCreateInput };
+export type {
+  ConnectionCreateInput,
+  ConnectionUpdateInput,
+  OrderImportRequest,
+  OrderSyncRestartResult,
+};
 
 export const CONNECTION_SERVICE_TOKEN = Symbol('IConnectionService');
 
@@ -50,7 +57,17 @@ export interface IConnectionService {
    * @param patch - Partial update payload
    * @returns Updated Connection entity or throws if not found
    */
-  update(connectionId: string, patch: ConnectionUpdate): Promise<Connection>;
+  update(connectionId: string, patch: ConnectionUpdateInput): Promise<Connection>;
+
+  /**
+   * Advisory (#1594): return non-blocking warnings about a connection sharing a
+   * provider-side rate-limit bucket with another active connection (same adapter
+   * + same seller tax id). Empty when there is no collision. Never throws.
+   *
+   * @param connection - The just-created/updated connection to check
+   * @returns Zero or more operator-facing warning strings
+   */
+  findSharedRateLimitBucketWarnings(connection: Connection): Promise<string[]>;
 
   /**
    * Rotate the credentials stored for a connection. Writes to the credential
@@ -82,10 +99,40 @@ export interface IConnectionService {
    */
   installWebhooks(connectionId: string, actorUserId?: string): Promise<WebhookProvisioningResult>;
 
+  /** Restart the order sync from a new start: only new, from a date, or all history (#4228). */
+  restartOrderSync(connectionId: string, start: OrderSyncStart): Promise<OrderSyncRestartResult>;
+
+  /** Import orders for a chosen range on demand; returns the run id of the first queued page (#4228). */
+  startOrderImport(connectionId: string, request: OrderImportRequest): Promise<{ runId: string }>;
+
   /**
    * Disable a connection
    * @param connectionId - The connection identifier (UUID)
    * @returns Disabled Connection entity or throws if not found
    */
   disable(connectionId: string): Promise<Connection>;
+
+  /**
+   * Archive (soft delete) a disabled connection (#3657): removes its stored
+   * credential and hides it from every list. Idempotent on an archived row;
+   * 409 for any other status.
+   *
+   * A consumer that resolves a referenced connection by enumerating
+   * `ConnectionPort.list()` loses an archived referent, while one that uses
+   * `get()` keeps it - pick `get()` when the referent must still resolve.
+   * `config.masterCatalogConnectionId` is resolved through the list (the
+   * mapping pages), so archiving is refused with `ConnectionInUseException`
+   * (409) while any non-archived connection still names this one as its
+   * catalog. `fulfillment_routing_rules`, `routing_decisions.routerConnectionId`
+   * and the authority claims in `config` resolve through `get()` or capability
+   * listings, so they need no refusal.
+   */
+  archive(connectionId: string): Promise<Connection>;
+
+  /**
+   * Restore an archived connection to `disabled`. Its credential is not
+   * restored - it must be re-entered before the connection can be enabled.
+   * 409 for any status other than `archived`.
+   */
+  restore(connectionId: string): Promise<Connection>;
 }

@@ -85,6 +85,60 @@ describe('ErliOfferManagerAdapter', () => {
     it("declares 'allegro' as the borrowed owner taxonomy", () => {
       expect(adapter.getBorrowedTaxonomy()).toBe('allegro');
     });
+
+    it("declares 'allegro' when no Allegro environment is configured", () => {
+      const noEnv = new ErliOfferManagerAdapter(
+        'conn-1',
+        ERLI_ADAPTER_KEY,
+        httpClient,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      );
+
+      expect(noEnv.getBorrowedTaxonomy()).toBe('allegro');
+    });
+
+    it("declares 'allegro' for a production Allegro environment", () => {
+      const production = new ErliOfferManagerAdapter(
+        'conn-1',
+        ERLI_ADAPTER_KEY,
+        httpClient,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        'production',
+      );
+
+      expect(production.getBorrowedTaxonomy()).toBe('allegro');
+    });
+
+    it("declares 'allegro:sandbox' for a sandbox Allegro environment (#2210)", () => {
+      // An Allegro sandbox connection reports `'allegro:sandbox'` (#2063), so a
+      // bare `'allegro'` here would name an owner nothing answers to and every
+      // borrowed catalogue lookup would silently find nothing.
+      const sandbox = new ErliOfferManagerAdapter(
+        'conn-1',
+        ERLI_ADAPTER_KEY,
+        httpClient,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        'sandbox',
+      );
+
+      expect(sandbox.getBorrowedTaxonomy()).toBe('allegro:sandbox');
+    });
+  });
+
+  describe('getDestinationCurrency (#3203)', () => {
+    it('declares PLN, matching Erli\'s PLN-only, no-currency-field wire shape', () => {
+      expect(adapter.getDestinationCurrency()).toBe('PLN');
+    });
   });
 
   describe('Allegro category-catalog wiring (#1383, ADR-031)', () => {
@@ -156,6 +210,65 @@ describe('ErliOfferManagerAdapter', () => {
     });
   });
 
+  describe('createOffer - the tax rate (#2249, gated by #2260 review)', () => {
+    const withStrict = (value: string | undefined, run: () => Promise<void>) => async () => {
+      const previous = process.env['OL_TAX_RATE_STRICT_ENABLED'];
+      if (value === undefined) delete process.env['OL_TAX_RATE_STRICT_ENABLED'];
+      else process.env['OL_TAX_RATE_STRICT_ENABLED'] = value;
+      try {
+        await run();
+      } finally {
+        if (previous === undefined) delete process.env['OL_TAX_RATE_STRICT_ENABLED'];
+        else process.env['OL_TAX_RATE_STRICT_ENABLED'] = previous;
+      }
+    };
+
+    it(
+      'should publish with taxRate omitted when the switch is off - the default',
+      withStrict(undefined, async () => {
+        // Catalogue coverage is zero on deploy, so a refusal here would fail
+        // every child of every bulk batch on day one. Erli's own
+        // `buyableProblems.missingTaxRate` remains the signal instead.
+        await adapter.createOffer(createCmd());
+
+        const body = httpClient.post.mock.calls[0][1] as { taxRate?: string };
+        expect(body.taxRate).toBeUndefined();
+      }),
+    );
+
+    it(
+      'should refuse a rate-less publish when the switch is on',
+      withStrict('true', async () => {
+        await expect(adapter.createOffer(createCmd())).rejects.toBeInstanceOf(
+          OfferCreateRejectedException,
+        );
+        expect(httpClient.post).not.toHaveBeenCalled();
+      }),
+    );
+
+    it(
+      'should send the shop rate as the Erli enum value when one is known',
+      withStrict(undefined, async () => {
+        await adapter.createOffer(createCmd({ taxRate: '23' }));
+
+        const body = httpClient.post.mock.calls[0][1] as { taxRate?: string };
+        expect(body.taxRate).toBeDefined();
+      }),
+    );
+
+    it(
+      'should refuse a code Erli cannot express even with the switch off',
+      withStrict(undefined, async () => {
+        // Not gated: the shop DID state a rate and Erli's enum cannot carry it.
+        // That is a conflict at any coverage level, not a coverage problem.
+        await expect(adapter.createOffer(createCmd({ taxRate: 'oo' }))).rejects.toBeInstanceOf(
+          OfferCreateRejectedException,
+        );
+        expect(httpClient.post).not.toHaveBeenCalled();
+      }),
+    );
+  });
+
   describe('createOffer', () => {
     it("should submit to the seller-keyed product path and return status 'draft' on 202", async () => {
       const result = await adapter.createOffer(createCmd());
@@ -216,37 +329,57 @@ describe('ErliOfferManagerAdapter', () => {
       expect(body.dispatchTime).toEqual({ period: 5, unit: 'hour' });
     });
 
+    // Incomplete offer data fails closed as the NEUTRAL create-rejection, not as
+    // a bare `ErliConfigException` (#1934/F6). Core classifies only
+    // `OfferCreateRejectedException`; anything else is rethrown, leaving the
+    // record `pending` and its batch permanently `running`. The rejection also
+    // has to carry the reason, since that message is all the operator ever sees.
     it('should fail closed when no per-offer nor connection-default dispatch time is present', async () => {
       const noDefault = new ErliOfferManagerAdapter('conn-1', ERLI_ADAPTER_KEY, httpClient);
-      await expect(noDefault.createOffer(createCmd())).rejects.toBeInstanceOf(ErliConfigException);
+      await expect(noDefault.createOffer(createCmd())).rejects.toBeInstanceOf(
+        OfferCreateRejectedException,
+      );
       expect(httpClient.post).not.toHaveBeenCalled();
     });
 
     it('should fail closed (no HTTP call) when the title (name) is absent or blank', async () => {
       await expect(
         adapter.createOffer(createCmd({ overrides: { title: undefined } })),
-      ).rejects.toBeInstanceOf(ErliConfigException);
+      ).rejects.toBeInstanceOf(OfferCreateRejectedException);
       await expect(
         adapter.createOffer(createCmd({ overrides: { title: '   ' } })),
-      ).rejects.toBeInstanceOf(ErliConfigException);
+      ).rejects.toBeInstanceOf(OfferCreateRejectedException);
       expect(httpClient.post).not.toHaveBeenCalled();
     });
 
     it('should fail closed (no HTTP call) when no valid public image survives sanitisation', async () => {
       await expect(
         adapter.createOffer(createCmd({ overrides: { imageUrls: [] } })),
-      ).rejects.toBeInstanceOf(ErliConfigException);
+      ).rejects.toBeInstanceOf(OfferCreateRejectedException);
       // An only-unsafe set sanitises to empty → same fail-closed path.
       await expect(
         adapter.createOffer(createCmd({ overrides: { imageUrls: ['http://x/insecure.jpg'] } })),
-      ).rejects.toBeInstanceOf(ErliConfigException);
+      ).rejects.toBeInstanceOf(OfferCreateRejectedException);
       expect(httpClient.post).not.toHaveBeenCalled();
+    });
+
+    it('should carry a readable reason + terminal code on a fail-closed create', async () => {
+      await expect(
+        adapter.createOffer(createCmd({ overrides: { imageUrls: [] } })),
+      ).rejects.toMatchObject({
+        errors: [
+          expect.objectContaining({
+            code: 'ERLI_OFFER_DATA_INCOMPLETE',
+            message: expect.stringContaining('image'),
+          }),
+        ],
+      });
     });
 
     it('should fail closed (no HTTP call) on a non-finite price amount', async () => {
       await expect(
         adapter.createOffer(createCmd({ price: { amount: Number.NaN, currency: 'PLN' } })),
-      ).rejects.toBeInstanceOf(ErliConfigException);
+      ).rejects.toBeInstanceOf(OfferCreateRejectedException);
       expect(httpClient.post).not.toHaveBeenCalled();
     });
 
@@ -948,6 +1081,89 @@ describe('ErliOfferManagerAdapter', () => {
         expect(httpClient.patch).not.toHaveBeenCalled();
       });
 
+      describe('frozen-field report (#2262)', () => {
+        it('should name the frozen fields by their NEUTRAL keys, not Erli wire names', async () => {
+          // `title` -> `name` is the one place the two vocabularies differ, and
+          // a core caller must not have to know Erli's spelling to read this.
+          httpClient.get.mockResolvedValue({
+            status: 200,
+            data: { frozen: { name: true, price: false } },
+          });
+
+          const report = await adapter.updateOfferFields({
+            externalOfferId: VALID_ID,
+            fields: { title: 'T', price: { amount: '5.00', currency: 'PLN' } },
+          });
+
+          expect(report).toEqual({ frozenFields: [{ field: 'title' }] });
+        });
+
+        it('should carry the frozen rate the destination still holds', async () => {
+          httpClient.get.mockResolvedValue({
+            status: 200,
+            data: { frozen: { taxRate: true }, taxRate: 'TAX_8' },
+          });
+
+          const report = await adapter.updateOfferFields({
+            externalOfferId: VALID_ID,
+            fields: { taxRate: '23' },
+          });
+
+          expect(report).toEqual({
+            frozenFields: [{ field: 'taxRate', currentValue: 'TAX_8' }],
+          });
+        });
+
+        it('should omit currentValue when the read did not echo the rate back', async () => {
+          httpClient.get.mockResolvedValue({ status: 200, data: { frozen: { taxRate: true } } });
+
+          const report = await adapter.updateOfferFields({
+            externalOfferId: VALID_ID,
+            fields: { taxRate: '23' },
+          });
+
+          expect(report).toEqual({ frozenFields: [{ field: 'taxRate' }] });
+        });
+
+        it('should still report when every supplied field was frozen and no PATCH went out', async () => {
+          // The all-frozen case is exactly the one a caller most needs to hear
+          // about; returning nothing would read as "declared nothing".
+          httpClient.get.mockResolvedValue({ status: 200, data: { frozen: { taxRate: true } } });
+
+          const report = await adapter.updateOfferFields({
+            externalOfferId: VALID_ID,
+            fields: { taxRate: '23' },
+          });
+
+          expect(httpClient.patch).not.toHaveBeenCalled();
+          expect(report).toEqual({ frozenFields: [{ field: 'taxRate' }] });
+        });
+
+        it('should report an EMPTY frozen set when nothing was frozen', async () => {
+          httpClient.get.mockResolvedValue({ status: 200, data: { frozen: { taxRate: false } } });
+
+          const report = await adapter.updateOfferFields({
+            externalOfferId: VALID_ID,
+            fields: { taxRate: '23' },
+          });
+
+          expect(report).toEqual({ frozenFields: [] });
+        });
+
+        it('should report an empty frozen set on the 404 fail-open branch (unknown, not frozen)', async () => {
+          // A read that carried no frozen info means UNKNOWN. Naming a field
+          // here would assert a freeze the destination never reported.
+          httpClient.get.mockRejectedValue(new ErliApiException('not found', 404));
+
+          const report = await adapter.updateOfferFields({
+            externalOfferId: VALID_ID,
+            fields: { taxRate: '23' },
+          });
+
+          expect(report).toEqual({ frozenFields: [] });
+        });
+      });
+
       it('should fail open and PATCH the full body when the GET 404s in the cache-lag window', async () => {
         // ADR-025: a just-created offer GET-404s during Erli's ~20-min cache lag (#1061).
         httpClient.get.mockRejectedValue(new ErliApiException('not found', 404));
@@ -1017,9 +1233,9 @@ describe('ErliOfferManagerAdapter', () => {
 
     it.each([
       ['active', 'active'],
-      ['accepted', 'activating'],
       ['inactive', 'inactive'],
       [undefined, 'inactive'],
+      [null, 'inactive'],
     ])('should map Erli status %s → publicationStatus %s', async (erliStatus, expected) => {
       httpClient.get.mockResolvedValueOnce({ status: 200, data: { status: erliStatus } });
 
@@ -1030,17 +1246,66 @@ describe('ErliOfferManagerAdapter', () => {
       expect(httpClient.get).toHaveBeenCalledWith(`products/${VALID_ID}`);
     });
 
-    it('should map rejected → inactive carrying the reason in validationErrors', async () => {
+    it('should carry each buyableProblem as a neutral validation error keyed by its raw Erli code (#2231)', async () => {
       httpClient.get.mockResolvedValueOnce({
         status: 200,
-        data: { status: 'rejected', statusReason: 'EAN already used' },
+        data: { status: 'inactive', buyableProblems: ['missingTaxRate'] },
       });
 
       const result = await adapter.getOfferStatus(VALID_ID);
 
       expect(result.publicationStatus).toBe('inactive');
       expect(result.validationErrors).toEqual([
-        { code: 'ERLI_REJECTED', message: 'EAN already used' },
+        {
+          code: 'missingTaxRate',
+          summary: 'No VAT rate set on Erli',
+          message:
+            'Erli needs a tax rate before the offer can be sold. Set it on the product and publish again.',
+          scope: 'offer',
+        },
+      ]);
+    });
+
+    it('should report an archived product as ended, not inactive (#2231)', async () => {
+      httpClient.get.mockResolvedValueOnce({
+        status: 200,
+        data: { status: 'inactive', archived: true, buyableProblems: ['archived'] },
+      });
+
+      const result = await adapter.getOfferStatus(VALID_ID);
+
+      // `ended` is the only bucket the duplicate guard treats as re-listable, and
+      // an archived Erli product genuinely cannot be bought.
+      expect(result.publicationStatus).toBe('ended');
+      expect(result.validationErrors.map((error) => error.code)).toEqual(['archived']);
+    });
+
+    it('should keep an active offer active while still reporting its problems (#2231)', async () => {
+      httpClient.get.mockResolvedValueOnce({
+        status: 200,
+        data: { status: 'active', buyableProblems: ['stock'] },
+      });
+
+      const result = await adapter.getOfferStatus(VALID_ID);
+
+      // Erli is the authority on publication; OL does not overrule it.
+      expect(result.publicationStatus).toBe('active');
+      expect(result.validationErrors.map((error) => error.code)).toEqual(['stock']);
+    });
+
+    it('should scope the three shop-level reasons to the account (#2231)', async () => {
+      httpClient.get.mockResolvedValueOnce({
+        status: 200,
+        data: { status: 'inactive', buyableProblems: ['shopKyc', 'delivery'] },
+      });
+
+      const result = await adapter.getOfferStatus(VALID_ID);
+
+      expect(result.validationErrors.map((error) => [error.code, error.scope])).toEqual([
+        // Shop-level sorts first: it is the one an operator can fix once for
+        // every offer on the connection.
+        ['shopKyc', 'account'],
+        ['delivery', 'offer'],
       ]);
     });
 
@@ -1061,6 +1326,71 @@ describe('ErliOfferManagerAdapter', () => {
     it('should reject a hostile externalOfferId before any GET', async () => {
       await expect(adapter.getOfferStatus('evil/../x')).rejects.toBeInstanceOf(ErliConfigException);
       expect(httpClient.get).not.toHaveBeenCalled();
+    });
+
+    it('should carry commercial (price + availableQuantity) off the same fetched product (#2024)', async () => {
+      httpClient.get.mockResolvedValueOnce({
+        status: 200,
+        // Erli represents money as an integer in grosze (minor units), PLN-only.
+        data: { status: 'active', price: 3490, stock: 16 },
+      });
+
+      const result = await adapter.getOfferStatus(VALID_ID);
+
+      expect(httpClient.get).toHaveBeenCalledTimes(1);
+      expect(result.commercial).toEqual({
+        price: { amount: '34.90', currency: 'PLN' },
+        availableQuantity: 16,
+      });
+    });
+
+    it('should report availableQuantity as null when stock is absent (#2024)', async () => {
+      httpClient.get.mockResolvedValueOnce({
+        status: 200,
+        data: { status: 'active', price: 1000 },
+      });
+
+      const result = await adapter.getOfferStatus(VALID_ID);
+
+      expect(result.commercial).toEqual({
+        price: { amount: '10.00', currency: 'PLN' },
+        availableQuantity: null,
+      });
+    });
+
+    it('should report price as null but keep the quantity when the product carries no price (#2024)', async () => {
+      httpClient.get.mockResolvedValueOnce({
+        status: 200,
+        data: { status: 'active', stock: 4 },
+      });
+
+      const result = await adapter.getOfferStatus(VALID_ID);
+
+      expect(result.commercial).toEqual({ price: null, availableQuantity: 4 });
+    });
+
+    it('should report price as null rather than 0.00 when the wire carries an explicit null (#2024)', async () => {
+      httpClient.get.mockResolvedValueOnce({
+        status: 200,
+        // Untyped wire JSON: `price: null` would divide to a fabricated "0.00".
+        data: { status: 'active', price: null, stock: 2 },
+      });
+
+      const result = await adapter.getOfferStatus(VALID_ID);
+
+      expect(result.commercial).toEqual({ price: null, availableQuantity: 2 });
+    });
+
+    it('should report price as null rather than "NaN" for a non-finite price (#2024)', async () => {
+      httpClient.get.mockResolvedValueOnce({
+        status: 200,
+        // Postgres `numeric` accepts 'NaN', so an unguarded toFixed would store it silently.
+        data: { status: 'active', price: Number.NaN, stock: 2 },
+      });
+
+      const result = await adapter.getOfferStatus(VALID_ID);
+
+      expect(result.commercial).toEqual({ price: null, availableQuantity: 2 });
     });
   });
 

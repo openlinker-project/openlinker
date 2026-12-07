@@ -29,6 +29,10 @@
       "types": "./dist/errors/index.d.ts",
       "require": "./dist/errors/index.js"
     },
+    "./html": {
+      "types": "./dist/html/index.d.ts",
+      "require": "./dist/html/index.js"
+    },
     "./types": {
       "types": "./dist/types/index.d.ts",
       "require": "./dist/types/index.js"
@@ -53,9 +57,25 @@
       "types": "./dist/money/index.d.ts",
       "require": "./dist/money/index.js"
     },
+    "./date": {
+      "types": "./dist/date/index.d.ts",
+      "require": "./dist/date/index.js"
+    },
     "./worker": {
       "types": "./dist/worker/index.d.ts",
       "require": "./dist/worker/index.js"
+    },
+    "./rate-limit": {
+      "types": "./dist/rate-limit/index.d.ts",
+      "require": "./dist/rate-limit/index.js"
+    },
+    "./csv": {
+      "types": "./dist/csv/index.d.ts",
+      "require": "./dist/csv/index.js"
+    },
+    "./http": {
+      "types": "./dist/http/index.d.ts",
+      "require": "./dist/http/index.js"
     }
   },
   "files": [
@@ -70,7 +90,8 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "redis": "4.6.12"
+    "redis": "4.6.12",
+    "sanitize-html": "^2.17.7"
   },
   "peerDependencies": {
     "@nestjs/common": "^10.0.0",
@@ -85,10 +106,14 @@
     "access": "public"
   },
   "devDependencies": {
+    "@babel/core": "^7.28.5",
+    "@babel/preset-env": "^7.29.7",
     "@types/jest": "29.5.12",
     "@types/node": "20.11.30",
+    "@types/sanitize-html": "^2.16.1",
     "@typescript-eslint/eslint-plugin": "7.3.1",
     "@typescript-eslint/parser": "7.3.1",
+    "babel-jest": "^29.7.0",
     "eslint": "8.57.0",
     "jest": "29.7.0",
     "ts-jest": "29.1.2",

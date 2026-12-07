@@ -9,7 +9,7 @@ import { WooCommerceInvalidIdentifierException } from '../../../../domain/except
 import { WooCommerceInvalidArgumentException } from '../../../../domain/exceptions/woocommerce-invalid-argument.exception';
 import { WooCommerceUnauthorizedException } from '../../../../domain/exceptions/woocommerce-unauthorized.exception';
 import type { IWooCommerceHttpClient } from '../../../http/woocommerce-http-client.interface';
-import type { Connection } from '@openlinker/core/identifier-mapping';
+import type { Connection, IdentifierMappingPort } from '@openlinker/core/identifier-mapping';
 
 const makeConnection = (overrides: Partial<Connection> = {}): Connection =>
   ({
@@ -28,6 +28,7 @@ const makeConnection = (overrides: Partial<Connection> = {}): Connection =>
 
 describe('WooCommerceOfferManagerAdapter', () => {
   let httpClient: jest.Mocked<IWooCommerceHttpClient>;
+  let identifierMapping: jest.Mocked<Pick<IdentifierMappingPort, 'deleteMapping'>>;
   let adapter: WooCommerceOfferManagerAdapter;
 
   beforeEach(() => {
@@ -37,7 +38,14 @@ describe('WooCommerceOfferManagerAdapter', () => {
       put: jest.fn(),
       delete: jest.fn(),
     } as unknown as jest.Mocked<IWooCommerceHttpClient>;
-    adapter = new WooCommerceOfferManagerAdapter(httpClient, makeConnection());
+    identifierMapping = {
+      deleteMapping: jest.fn().mockResolvedValue(undefined),
+    } as unknown as jest.Mocked<Pick<IdentifierMappingPort, 'deleteMapping'>>;
+    adapter = new WooCommerceOfferManagerAdapter(
+      httpClient,
+      makeConnection(),
+      identifierMapping as unknown as IdentifierMappingPort,
+    );
   });
 
   describe('updateOfferQuantity', () => {
@@ -51,6 +59,40 @@ describe('WooCommerceOfferManagerAdapter', () => {
         manage_stock: true,
         stock_quantity: 7,
       });
+    });
+
+    it('should PUT under the parent variations path when externalParentId is set (#3962)', async () => {
+      httpClient.put.mockResolvedValue({});
+
+      await adapter.updateOfferQuantity({ offerId: '321', quantity: 4, externalParentId: '100' });
+
+      expect(httpClient.put).toHaveBeenCalledTimes(1);
+      expect(httpClient.put).toHaveBeenCalledWith('/wp-json/wc/v3/products/100/variations/321', {
+        manage_stock: true,
+        stock_quantity: 4,
+      });
+    });
+
+    it('should keep the variation mapping and fail when the variations path 404s (#3962)', async () => {
+      httpClient.put.mockRejectedValue(
+        new WooCommerceHttpResponseException(404, 'not found', 'woocommerce_rest_product_invalid_id'),
+      );
+
+      await expect(
+        adapter.updateOfferQuantity({ offerId: '321', quantity: 4, externalParentId: '100' }),
+      ).rejects.toBeInstanceOf(WooCommerceHttpResponseException);
+
+      // The stored parent may be the wrong one, so a 404 there proves nothing
+      // about the variation itself.
+      expect(identifierMapping.deleteMapping).not.toHaveBeenCalled();
+    });
+
+    it('should throw before any HTTP call when externalParentId is not numeric (#3962)', async () => {
+      await expect(
+        adapter.updateOfferQuantity({ offerId: '321', quantity: 4, externalParentId: '../x' }),
+      ).rejects.toThrow(WooCommerceInvalidIdentifierException);
+
+      expect(httpClient.put).not.toHaveBeenCalled();
     });
 
     it('should write quantity 0 when master stock is exhausted (master is authoritative, including 0)', async () => {
@@ -97,12 +139,15 @@ describe('WooCommerceOfferManagerAdapter', () => {
       expect(httpClient.put).not.toHaveBeenCalled();
     });
 
-    it('should resolve without throwing when the product is gone shop-side (404 = stale mapping skip)', async () => {
+    it('should delete the stale mapping and resolve when the product is gone shop-side (404, #1846 fix 5)', async () => {
       httpClient.put.mockRejectedValue(
         new WooCommerceHttpResponseException(404, 'Not found', 'woocommerce_rest_product_invalid_id'),
       );
 
-      await expect(adapter.updateOfferQuantity({ offerId: '999', quantity: 3 })).resolves.toBeUndefined();
+      await expect(
+        adapter.updateOfferQuantity({ offerId: '999', quantity: 3 }),
+      ).resolves.toBeUndefined();
+      expect(identifierMapping.deleteMapping).toHaveBeenCalledWith('ShopProduct', '999', 'conn-wc-1');
     });
 
     it('should propagate non-404 HTTP response errors so the runner retries them', async () => {

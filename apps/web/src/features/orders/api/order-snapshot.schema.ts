@@ -37,9 +37,52 @@ const orderItemSchema = z.object({
   variantId: z.string().nullish(),
   quantity: z.number(),
   price: z.number(),
+  /**
+   * Tax-inclusive unit price, present when the source priced the line net
+   * (`price` is then the net figure). The shipping-split weight uses it so the
+   * preview divides delivery by the same gross the document does (#3909).
+   */
+  unitPriceGross: z.number().nullish(),
   sku: z.string().nullish(),
   name: z.string().nullish(),
   imageUrl: z.string().nullish(),
+  /**
+   * Per-line tax (#2054 / #2254). The neutral percent-as-string code, plus the
+   * provenance the column's caption needs.
+   *
+   * `taxSource` and `taxRateReadAt` are on the SNAPSHOT line rather than only on
+   * a line-item table, and that is what makes the column buildable: without
+   * them, *no rate*, *never read* and *pre-rollout* all arrive as the same
+   * `null` and a caption has no source to name.
+   *
+   * `taxRateChannel` is written only when the channel disagreed with the shop,
+   * so its presence IS the conflict - no client-side comparison, and nothing to
+   * get wrong when only one side answered.
+   */
+  taxRate: z.string().nullish(),
+  taxRateCountry: z.string().nullish(),
+  /**
+   * `'backfill'` (#2440) is a rate derived from the CURRENT catalogue by the
+   * backfill sweep, for a line that predates the per-line tax-rate epic —
+   * best-effort provenance, never a confirmed shop/channel read. Render it
+   * as "estimated from catalogue", distinct from both other sources.
+   */
+  taxSource: z.enum(['shop', 'channel', 'backfill']).nullish(),
+  taxRateReadAt: z.string().nullish(),
+  taxRateChannel: z.string().nullish(),
+  /**
+   * Present on a gift line (#3940): who decided it was a gift. Absent means an
+   * ordinary line. A source this build does not know drops the mark rather than
+   * the line, so an unfamiliar value shows an ordinary line, never an error.
+   */
+  gift: z
+    .object({
+      source: z.enum(['channel', 'cart-rule', 'ol-rule', 'operator']),
+      ruleRef: z.string().nullish(),
+      documentForm: z.string().nullish(),
+    })
+    .nullish()
+    .catch(undefined),
 });
 
 /**
@@ -56,11 +99,18 @@ const orderTotalsSchema = z.object({
   subtotal: z.number(),
   tax: z.number(),
   shipping: z.number(),
+  /** Tax-inclusive shipping, when the source priced shipping net (#3909). */
+  shippingGross: z.number().nullish(),
   total: z.number(),
   currency: z.string(),
+  /** Whole-order discount the channel applied (absent = not reported). Optional so older snapshots still parse (E-44). */
+  discountTotal: z.number().nullish(),
   /** Whether `total` is tax-inclusive (gross) or tax-exclusive (net). Optional —
    *  absent for sources that don't report it. */
-  taxTreatment: z.enum(ParsedOrderTaxTreatmentValues).optional(),
+  // `.nullish()`, not `.optional()` (#939): core documents `null` as "the source
+  // did not assert a treatment", and totals are parsed as ONE section — so a
+  // `null` here dropped subtotal, tax, shipping, total and currency together.
+  taxTreatment: z.enum(ParsedOrderTaxTreatmentValues).nullish(),
 });
 
 const orderShippingSchema = z.object({
@@ -134,6 +184,40 @@ const orderInvoiceSchema = z.object({
   regulatoryStatus: z.enum(RegulatoryStatusValues),
   clearanceReference: z.string().nullish(),
   confirmationDocumentAvailable: z.boolean().optional(),
+  /** Mirrors `InvoiceRecord.blocksIssuanceElsewhere` (#2100): does a fiscal
+   *  document plausibly exist at the provider? The sales-document block surfaces
+   *  suppress on this, not on "an invoice row exists" — the backend gate applies
+   *  the identical predicate before persisting a block, so the two agree on which
+   *  blocks are still worth explaining. Optional: a snapshot written before this
+   *  field existed is treated as suppressing, matching the pre-#2100 behaviour. */
+  blocksIssuanceElsewhere: z.boolean().optional(),
+  /** How many of the document's lines the provider could not link to its own
+   *  catalogue and issued as free text - on Subiekt such a line does not move
+   *  warehouse stock, so the document looks correct while the sale never
+   *  reaches the warehouse. TRI-STATE, and `nullish` is load-bearing: absent /
+   *  `null` means the provider does not report linkage (inFakt, KSeF and
+   *  eparagony never will), `0` means every line was linked, `> 0` is the
+   *  badge. Read it through `unlinkedCatalogueLineCount`, never as a
+   *  truthiness test, which reports false for `0` and for `null` alike while
+   *  meaning two different things. */
+  unlinkedCatalogueLines: z.number().int().nullish(),
+  /** Whether the goods this document billed for left the warehouse in the
+   *  provider's own books. FOUR states and only one of them is a claim:
+   *  `'not-released'` means a release was expected and none was made - the
+   *  badge. `'released'` is the ordinary success (its number is below),
+   *  `'not-applicable'` means there was nothing to release, and absent /
+   *  `null` means this provider has no warehouse and never reports (inFakt,
+   *  KSeF and eparagony never will). Read the OUTCOME, never the number's
+   *  nullability: the number is legitimately absent on three of the four, so a
+   *  test on it reports "nothing released" for a service-only document and for
+   *  a provider that was never asked. */
+  warehouseReleaseOutcome: z
+    .enum(['released', 'not-released', 'not-applicable'])
+    .nullish()
+    .catch(null),
+  /** The release document number the provider created or detected (Subiekt:
+   *  the WZ). Present only when the outcome is `'released'`. */
+  warehouseReleaseNumber: z.string().nullish(),
 });
 export type ParsedOrderInvoice = z.infer<typeof orderInvoiceSchema>;
 
@@ -157,6 +241,20 @@ export interface ParseWarning {
  */
 export const PaymentStatusValues = ['paid', 'cod', 'awaiting', 'refunded'] as const;
 export type PaymentStatus = (typeof PaymentStatusValues)[number];
+
+/**
+ * Payment method (#3294) - hand-mirrored from the backend `PaymentMethod` union
+ * (`libs/core/src/orders/domain/types/payment-method.types.ts`); the web app
+ * cannot import `@openlinker/core` (#591). How the buyer pays, independent of
+ * the payment status above. `unknown` is a first-class value, not an absence.
+ */
+export const PaymentMethodValues = [
+  'online',
+  'bank_transfer',
+  'cash_on_delivery',
+  'unknown',
+] as const;
+export type PaymentMethod = (typeof PaymentMethodValues)[number];
 
 export interface ParsedOrderSnapshot {
   id?: string;
@@ -201,6 +299,12 @@ export interface ParsedOrderSnapshot {
   pickupPoint?: ParsedOrderPickupPoint;
   /** Source-reported payment status (#928); absent when the source didn't report it. */
   paymentStatus?: PaymentStatus;
+  /**
+   * How the buyer pays (#3294); absent for an order ingested before the field
+   * existed or when the source reported nothing. An absent value and an
+   * explicit `'unknown'` must be rendered identically.
+   */
+  paymentMethod?: PaymentMethod;
   /** Invoice projection (#1713); absent when the order has no invoice record. */
   invoice?: ParsedOrderInvoice;
   /**
@@ -234,6 +338,25 @@ function readPaymentStatus(value: unknown, warnings: ParseWarning[]): PaymentSta
   warnings.push({
     field: 'paymentStatus',
     message: `unrecognised payment status: ${String(value)}`,
+  });
+  return undefined;
+}
+
+/**
+ * Read the optional payment method (#3294) with the same degrade-to-absent rule
+ * as {@link readPaymentStatus}: an unrecognised value is a warning, never a
+ * crash and never a guess.
+ */
+function readPaymentMethod(value: unknown, warnings: ParseWarning[]): PaymentMethod | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  if (typeof value === 'string' && (PaymentMethodValues as readonly string[]).includes(value)) {
+    return value as PaymentMethod;
+  }
+  warnings.push({
+    field: 'paymentMethod',
+    message: `unrecognised payment method: ${String(value)}`,
   });
   return undefined;
 }
@@ -406,6 +529,7 @@ export function parseOrderSnapshot(snapshot: Record<string, unknown>): ParsedOrd
     shipping,
     pickupPoint,
     paymentStatus: readPaymentStatus(snapshot.paymentStatus, warnings),
+    paymentMethod: readPaymentMethod(snapshot.paymentMethod, warnings),
     invoice,
     codToCollect,
     parseWarnings: warnings,

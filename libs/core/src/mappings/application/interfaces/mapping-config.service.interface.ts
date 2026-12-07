@@ -14,14 +14,17 @@ import type { PaymentMapping } from '../../domain/entities/payment-mapping.entit
 import type { CategoryMapping } from '../../domain/entities/category-mapping.entity';
 import type { OrderStateMapping } from '../../domain/entities/order-state-mapping.entity';
 import type { AttributeMapping } from '../../domain/entities/attribute-mapping.entity';
+import type { AttributeMappingRule } from '../../domain/entities/attribute-mapping-rule.entity';
 import type {
   StatusMappingInput,
   CarrierMappingInput,
   PaymentMappingInput,
   CategoryMappingInput,
+  CategoryMappingReassignResult,
   OrderStateMappingInput,
   AttributeMappingInput,
 } from '../../domain/types/mapping.types';
+import type { AttributeMappingRuleInput } from '../../domain/types/attribute-mapping-rule.types';
 
 export interface IMappingConfigService {
   getStatusMappings(connectionId: string): Promise<StatusMapping[]>;
@@ -59,6 +62,20 @@ export interface IMappingConfigService {
     allegroDeliveryMethodId: string
   ): Promise<string | null>;
 
+  /**
+   * Resolve the configured destination payment method for a source payment
+   * type (#3474), e.g. Allegro `CASH_ON_DELIVERY` -> a PrestaShop module name.
+   *
+   * `connectionId` is the **source** connection - the same scoping as
+   * `resolveCarrierMapping`, since the Payments tab stores its rows under it.
+   * Returns null when no mapping is configured; the destination adapter then
+   * falls back to its own default.
+   */
+  resolvePaymentMapping(
+    connectionId: string,
+    sourcePaymentMethod: string
+  ): Promise<string | null>;
+
   getOrderStateMappings(connectionId: string): Promise<OrderStateMapping[]>;
   upsertOrderStateMappings(
     connectionId: string,
@@ -76,12 +93,38 @@ export interface IMappingConfigService {
    */
   resolveOrderStateMapping(connectionId: string, olStatus: OrderStatus): Promise<string | null>;
 
-  getCategoryMappings(destinationConnectionId: string): Promise<CategoryMapping[]>;
+  /**
+   * Category mappings authored for a destination connection; with
+   * `sourceConnectionId`, only those that apply to that source store (#3993).
+   *
+   * `deleteCategoryMapping` with a source removes that source's own row only.
+   * A source-agnostic (`NULL`) row is the fallback for every other source, so
+   * it is never removed as a side effect of clearing one source's mapping.
+   */
+  getCategoryMappings(
+    destinationConnectionId: string,
+    sourceConnectionId?: string
+  ): Promise<CategoryMapping[]>;
   upsertCategoryMapping(
     destinationConnectionId: string,
     input: CategoryMappingInput
   ): Promise<CategoryMapping>;
-  deleteCategoryMapping(destinationConnectionId: string, sourceCategoryId: string): Promise<void>;
+  deleteCategoryMapping(
+    destinationConnectionId: string,
+    sourceCategoryId: string,
+    sourceConnectionId?: string
+  ): Promise<void>;
+  /**
+   * Move the category mappings keyed by one connection onto another (#3993).
+   * Used to adopt the rows the Category Mappings page once saved under the
+   * master's own id, which no offer ever read. Rejects with
+   * `CategoryMappingReassignSameConnectionException` when both ids are the
+   * same, since every row would clash with itself and be dropped.
+   */
+  reassignCategoryMappings(
+    fromDestinationConnectionId: string,
+    toDestinationConnectionId: string
+  ): Promise<CategoryMappingReassignResult>;
 
   /**
    * Resolve the configured destination category ID for a given source category.
@@ -90,7 +133,8 @@ export interface IMappingConfigService {
    * connection wins); when none and `opts.borrowedTaxonomy` is set, falls back to
    * an owner-authored row under that provenance (#1045) so a `borrows` destination
    * (ERLI) reuses an Allegro mapping with zero re-authoring. `opts.sourceConnectionId`
-   * scopes the fallback to the right source store. Returns null when nothing matches.
+   * scopes both steps to the right source store: a row authored for a different
+   * source never applies (#3993). Returns null when nothing matches.
    */
   resolveDestinationCategory(
     destinationConnectionId: string,
@@ -119,4 +163,16 @@ export interface IMappingConfigService {
     input: AttributeMappingInput
   ): Promise<AttributeMapping>;
   deleteAttributeMapping(id: string): Promise<void>;
+
+  /**
+   * Operator-authored attribute mapping rules for a destination connection
+   * (#1841), ordered by `priority` ascending. Consumed by attribute projection
+   * to fill destination attributes/parameters deterministically across products.
+   */
+  getAttributeMappingRules(destinationConnectionId: string): Promise<AttributeMappingRule[]>;
+  upsertAttributeMappingRule(
+    destinationConnectionId: string,
+    input: AttributeMappingRuleInput
+  ): Promise<AttributeMappingRule>;
+  deleteAttributeMappingRule(id: string, destinationConnectionId: string): Promise<void>;
 }

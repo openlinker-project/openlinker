@@ -200,8 +200,8 @@ describe('ConnectionDetailPage', () => {
       const apiClient = apiClientForBanner(sampleConnection, [candidatePrestashop]);
       await renderDetailPage(sampleConnection, apiClient);
 
-      expect(screen.queryByText('Product catalog auto-linked')).toBeNull();
-      expect(screen.queryByText('Product catalog not linked')).toBeNull();
+      expect(screen.queryByText('Product catalogue auto-linked')).toBeNull();
+      expect(screen.queryByText('Product catalogue not linked')).toBeNull();
       expect(screen.queryByText('Barcode linking disabled')).toBeNull();
     });
 
@@ -212,8 +212,8 @@ describe('ConnectionDetailPage', () => {
       const apiClient = apiClientForBanner(connection, [candidatePrestashop]);
       await renderDetailPage(connection, apiClient);
 
-      expect(screen.queryByText('Product catalog auto-linked')).toBeNull();
-      expect(screen.queryByText('Product catalog not linked')).toBeNull();
+      expect(screen.queryByText('Product catalogue auto-linked')).toBeNull();
+      expect(screen.queryByText('Product catalogue not linked')).toBeNull();
       expect(screen.queryByText('Barcode linking disabled')).toBeNull();
     });
 
@@ -225,7 +225,7 @@ describe('ConnectionDetailPage', () => {
       await renderDetailPage(connection, apiClient);
 
       expect(await screen.findByText('Barcode linking disabled')).toBeInTheDocument();
-      expect(screen.queryByText('Product catalog auto-linked')).toBeNull();
+      expect(screen.queryByText('Product catalogue auto-linked')).toBeNull();
     });
 
     it('renders the auto-linked info banner when exactly one ProductMaster candidate exists', async () => {
@@ -233,12 +233,12 @@ describe('ConnectionDetailPage', () => {
       const apiClient = apiClientForBanner(connection, [candidatePrestashop]);
       await renderDetailPage(connection, apiClient);
 
-      const banner = await screen.findByText('Product catalog auto-linked');
+      const banner = await screen.findByText('Product catalogue auto-linked');
       expect(banner).toBeInTheDocument();
       // Candidate name is surfaced in the banner body.
       expect(screen.getByText(candidatePrestashop.name)).toBeInTheDocument();
       // Linked-state banners should NOT appear simultaneously.
-      expect(screen.queryByText('Product catalog not linked')).toBeNull();
+      expect(screen.queryByText('Product catalogue not linked')).toBeNull();
     });
 
     it('renders the ambiguous warning when 2+ candidates exist', async () => {
@@ -246,11 +246,11 @@ describe('ConnectionDetailPage', () => {
       const apiClient = apiClientForBanner(connection, [candidatePrestashop, secondPrestashop]);
       await renderDetailPage(connection, apiClient);
 
-      expect(await screen.findByText('Product catalog not linked')).toBeInTheDocument();
+      expect(await screen.findByText('Product catalogue not linked')).toBeInTheDocument();
       expect(
-        screen.getByText(/Multiple ProductMaster connections exist/i),
+        screen.getByText(/Multiple product catalogue connections exist/i),
       ).toBeInTheDocument();
-      expect(screen.queryByText('Product catalog auto-linked')).toBeNull();
+      expect(screen.queryByText('Product catalogue auto-linked')).toBeNull();
     });
 
     it('renders the no-candidates warning with a "create PrestaShop" CTA when 0 candidates exist', async () => {
@@ -258,8 +258,8 @@ describe('ConnectionDetailPage', () => {
       const apiClient = apiClientForBanner(connection, []);
       await renderDetailPage(connection, apiClient);
 
-      expect(await screen.findByText('Product catalog not linked')).toBeInTheDocument();
-      const cta = screen.getByRole('link', { name: /add a prestashop connection/i });
+      expect(await screen.findByText('Product catalogue not linked')).toBeInTheDocument();
+      const cta = screen.getByRole('link', { name: /add a shop connection/i });
       expect(cta).toHaveAttribute('href', '/connections/new?platform=prestashop');
     });
 
@@ -282,8 +282,8 @@ describe('ConnectionDetailPage', () => {
       await screen.findByRole('heading', { name: 'Overview' });
 
       // Neither auto-resolved nor ambiguous banner should flash during loading.
-      expect(screen.queryByText('Product catalog auto-linked')).toBeNull();
-      expect(screen.queryByText('Product catalog not linked')).toBeNull();
+      expect(screen.queryByText('Product catalogue auto-linked')).toBeNull();
+      expect(screen.queryByText('Product catalogue not linked')).toBeNull();
     });
 
     it('stays silent when the candidates query errors out (advisory, not blocking)', async () => {
@@ -306,8 +306,8 @@ describe('ConnectionDetailPage', () => {
       await waitFor(() => {
         expect((apiClient.connections.list as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(0);
       });
-      expect(screen.queryByText('Product catalog auto-linked')).toBeNull();
-      expect(screen.queryByText('Product catalog not linked')).toBeNull();
+      expect(screen.queryByText('Product catalogue auto-linked')).toBeNull();
+      expect(screen.queryByText('Product catalogue not linked')).toBeNull();
     });
 
     it('excludes the connection under test from its own candidate list', async () => {
@@ -321,8 +321,8 @@ describe('ConnectionDetailPage', () => {
       await renderDetailPage(dualCap, apiClient);
 
       // After filtering self, candidates = 0 → no-candidates warning, not auto-linked.
-      expect(await screen.findByText('Product catalog not linked')).toBeInTheDocument();
-      expect(screen.queryByText('Product catalog auto-linked')).toBeNull();
+      expect(await screen.findByText('Product catalogue not linked')).toBeInTheDocument();
+      expect(screen.queryByText('Product catalogue auto-linked')).toBeNull();
     });
   });
 
@@ -373,6 +373,120 @@ describe('ConnectionDetailPage', () => {
     });
   });
 
+  describe('order sync panel on the Sync tab (#4228)', () => {
+    async function openTab(connection: Connection, tab: 'Sync' | 'Health' | 'Actions'): Promise<void> {
+      const user = userEvent.setup();
+      const apiClient = createMockApiClient({
+        connections: {
+          getById: vi.fn().mockResolvedValue(connection),
+          getSyncStatus: vi.fn().mockResolvedValue({
+            connectionId: connection.id,
+            generatedAt: '2026-11-18T10:00:00.000Z',
+            status: 'idle',
+            alerting: false,
+            queuedCount: 0,
+            deferredCount: 0,
+            runningCount: 0,
+            deadCount: 0,
+            deadInWindow: 0,
+            lastSucceededAt: null,
+            arrivalRatePerHour: 0,
+            drainRatePerHour: 0,
+            alertThresholdJobs: 0,
+            estimatedClearanceMs: null,
+            oldestQueuedWaitMs: null,
+            averageAttemptDurationMs: null,
+            attemptDurationSampleSize: 0,
+            lastCursorAdvanceAt: null,
+            orderSyncStartedAt: '2026-11-18T08:00:00.000Z',
+            orderImport: null,
+            orderStart: null,
+            observationWindowMs: 3600000,
+            alertHorizonMs: 86400000,
+            historyWindowMs: 604800000,
+          }),
+        },
+      });
+      await renderDetailPage(connection, apiClient);
+      await user.click(screen.getByRole('tab', { name: tab }));
+    }
+
+    const orderSource = (): Connection =>
+      makeAllegro({ enabledCapabilities: ['OfferManager', 'OrderSource'] });
+
+    it('should show the order import, with its change control, on the Sync tab', async () => {
+      await openTab(orderSource(), 'Sync');
+
+      expect(await screen.findByRole('heading', { name: 'Order import' })).toBeInTheDocument();
+      expect(await screen.findByText('Unknown')).toBeInTheDocument();
+    });
+
+    it('should keep the order import off the Health and Actions tabs', async () => {
+      await openTab(orderSource(), 'Health');
+      expect(screen.queryByRole('heading', { name: 'Order import' })).not.toBeInTheDocument();
+    });
+
+    it('should not offer a Sync tab for a connection that is not an order source', async () => {
+      const connection = makeAllegro();
+      await renderDetailPage(
+        connection,
+        createMockApiClient({
+          connections: { getById: vi.fn().mockResolvedValue(connection) },
+        }),
+      );
+
+      expect(screen.getByRole('tab', { name: 'Health' })).toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: 'Sync' })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('routing readiness panel on the Health tab (#3634)', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    type ListActiveLocations = ReturnType<
+      typeof createMockApiClient
+    >['inventory']['listActiveLocations'];
+
+    async function openHealthTab(listActiveLocations: ListActiveLocations): Promise<void> {
+      const user = userEvent.setup();
+      const apiClient = createMockApiClient({
+        connections: { getById: vi.fn().mockResolvedValue(sampleConnection) },
+        inventory: { listActiveLocations },
+      });
+      await renderDetailPage(sampleConnection, apiClient);
+      await user.click(screen.getByRole('tab', { name: 'Health' }));
+      await screen.findByRole('heading', { name: 'Diagnostics' });
+    }
+
+    it('should not render the panel, nor read locations, when the OMS routing UI flag is off', async () => {
+      const listActiveLocations = vi
+        .fn<ListActiveLocations>()
+        .mockResolvedValue({ items: [], total: 0, page: 1, limit: 1 });
+
+      await openHealthTab(listActiveLocations);
+
+      expect(
+        screen.queryByRole('heading', { name: 'Fulfilment routing readiness' }),
+      ).not.toBeInTheDocument();
+      expect(listActiveLocations).not.toHaveBeenCalled();
+    });
+
+    it('should render the panel when the OMS routing UI flag is on', async () => {
+      vi.stubEnv('VITE_OL_OMS_ROUTING_UI_ENABLED', 'true');
+      const listActiveLocations = vi
+        .fn<ListActiveLocations>()
+        .mockResolvedValue({ items: [], total: 0, page: 1, limit: 1 });
+
+      await openHealthTab(listActiveLocations);
+
+      expect(
+        await screen.findByRole('heading', { name: 'Fulfilment routing readiness' }),
+      ).toBeInTheDocument();
+    });
+  });
+
   describe('ReauthRequiredBanner (#819)', () => {
     it('shows the re-auth banner with an OAuth re-auth link when status is needs_reauth', async () => {
       const connection = makeAllegro({ status: 'needs_reauth' });
@@ -390,6 +504,113 @@ describe('ConnectionDetailPage', () => {
       await renderDetailPage(connection, apiClient);
 
       expect(screen.queryByText('Re-authentication required')).toBeNull();
+    });
+  });
+
+  describe('archive / restore banners (#3657)', () => {
+    function renderAsAdmin(connection: Connection): void {
+      renderWithProviders(
+        <Routes>
+          <Route path="/connections/:connectionId" element={<ConnectionDetailPage />} />
+        </Routes>,
+        {
+          apiClient: apiClientForBanner(connection, []),
+          route: `/connections/${connection.id}`,
+          sessionAdapter: createAuthenticatedSessionAdapter(),
+        },
+      );
+    }
+
+    it('says an archived connection is archived and offers Restore', async () => {
+      renderAsAdmin(makeAllegro({ status: 'archived', credentialsStored: false }));
+      await screen.findByRole('heading', { name: 'Overview' });
+
+      expect(await screen.findByText('This connection is archived')).toBeInTheDocument();
+      expect((await screen.findAllByRole('button', { name: 'Restore' })).length).toBeGreaterThan(0);
+      expect(screen.queryByText('Syncing is paused')).toBeNull();
+    });
+
+    it('asks for credentials instead of Enable on a restored OAuth connection', async () => {
+      const connection = makeAllegro({
+        status: 'disabled',
+        credentialsBacked: true,
+        credentialsStored: false,
+      });
+      renderAsAdmin(connection);
+      await screen.findByRole('heading', { name: 'Overview' });
+
+      expect(await screen.findByText('Credentials needed')).toBeInTheDocument();
+      const link = await screen.findByRole('link', { name: 'Re-authenticate' });
+      expect(link.getAttribute('href')).toContain(`reauth=${connection.id}`);
+      expect(screen.queryByText('Syncing is paused')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Enable connection' })).toBeNull();
+    });
+
+    it('points a restored non-OAuth connection at the edit page', async () => {
+      const connection = {
+        ...sampleConnection,
+        status: 'disabled' as const,
+        credentialsBacked: true,
+        credentialsStored: false,
+      };
+      renderAsAdmin(connection);
+      await screen.findByRole('heading', { name: 'Overview' });
+
+      const link = await screen.findByRole('link', { name: 'Enter credentials' });
+      expect(link.getAttribute('href')).toBe(`/connections/${connection.id}/edit`);
+    });
+  });
+
+  describe('SyncPausedBanner (#1940)', () => {
+    it('explains the pause and offers a recovery control when status is disabled', async () => {
+      const connection = makeAllegro({ status: 'disabled' });
+      const apiClient = apiClientForBanner(connection, []);
+
+      renderWithProviders(
+        <Routes>
+          <Route path="/connections/:connectionId" element={<ConnectionDetailPage />} />
+        </Routes>,
+        {
+          apiClient,
+          route: `/connections/${connection.id}`,
+          sessionAdapter: createAuthenticatedSessionAdapter(),
+        },
+      );
+      await screen.findByRole('heading', { name: 'Overview' });
+
+      expect(await screen.findByText('Syncing is paused')).toBeInTheDocument();
+      expect(
+        await screen.findByRole('button', { name: 'Enable connection' }),
+      ).toBeInTheDocument();
+    });
+
+    it('omits the recovery control for a viewer without connections:write', async () => {
+      const connection = makeAllegro({ status: 'disabled' });
+      const apiClient = apiClientForBanner(connection, []);
+
+      renderWithProviders(
+        <Routes>
+          <Route path="/connections/:connectionId" element={<ConnectionDetailPage />} />
+        </Routes>,
+        {
+          apiClient,
+          route: `/connections/${connection.id}`,
+          sessionAdapter: viewerSessionAdapter,
+        },
+      );
+      await screen.findByRole('heading', { name: 'Overview' });
+
+      // The explanation is still worth showing; only the write control is gated.
+      expect(await screen.findByText('Syncing is paused')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Enable connection' })).toBeNull();
+    });
+
+    it('does NOT show the sync-paused banner when the connection is active', async () => {
+      const connection = makeAllegro({ status: 'active' });
+      const apiClient = apiClientForBanner(connection, []);
+      await renderDetailPage(connection, apiClient);
+
+      expect(screen.queryByText('Syncing is paused')).toBeNull();
     });
   });
 });

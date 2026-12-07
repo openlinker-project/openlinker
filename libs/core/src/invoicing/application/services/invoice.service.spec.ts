@@ -12,6 +12,9 @@
  * @module libs/core/src/invoicing/application/services
  */
 import type { IIntegrationsService } from '@openlinker/core/integrations';
+import type { SyncLockPort } from '@openlinker/core/sync';
+import type { ModuleRef } from '@nestjs/core';
+import type { IFiscalRegistrationService } from '@openlinker/core/fiscalization';
 
 import { InvoiceRecord } from '../../domain/entities/invoice-record.entity';
 import type { InvoiceRecordRepositoryPort } from '../../domain/ports/invoice-record-repository.port';
@@ -19,6 +22,10 @@ import type { InvoiceNumberingSeriesRepositoryPort } from '../../domain/ports/in
 import type { InvoicingPort } from '../../domain/ports/invoicing.port';
 import { DuplicateInvoiceRecordException } from '../../domain/exceptions/duplicate-invoice-record.exception';
 import { MissingNumberingSeriesException } from '../../domain/exceptions/missing-numbering-series.exception';
+import { OrderAlreadyInvoicedException } from '../../domain/exceptions/order-already-invoiced.exception';
+import { OrderAlreadyHasFiscalReceiptException } from '../../domain/exceptions/order-already-has-fiscal-receipt.exception';
+import { InvoiceIssueContendedException } from '../../domain/exceptions/invoice-issue-contended.exception';
+import { InvoiceRecordNotFoundException } from '../../domain/exceptions/invoice-record-not-found.exception';
 import type {
   InvoiceLine,
   IssueCorrectionCommand,
@@ -99,7 +106,7 @@ function makeRecord(overrides: Partial<InvoiceRecord> = {}): InvoiceRecord {
     overrides.id ?? 'rec-1',
     overrides.connectionId ?? CONNECTION,
     overrides.orderId ?? ORDER,
-    overrides.providerType ?? 'subiekt',
+    overrides.providerType ?? 'subiekt-gt',
     overrides.documentType ?? '',
     (overrides.status ?? 'pending'),
     overrides.providerInvoiceId === undefined ? null : overrides.providerInvoiceId,
@@ -123,6 +130,15 @@ function makeRecord(overrides: Partial<InvoiceRecord> = {}): InvoiceRecord {
     overrides.paymentStatus ?? 'unknown',
     overrides.numberingSeriesId === undefined ? null : overrides.numberingSeriesId,
     overrides.documentNumber === undefined ? null : overrides.documentNumber,
+    overrides.allocatedSeq === undefined ? null : overrides.allocatedSeq,
+    overrides.buyerTaxId === undefined ? null : overrides.buyerTaxId,
+    null,
+    null,
+    null,
+    null,
+    null,
+    overrides.attempt ?? 0,
+    overrides.previousAttemptId === undefined ? null : overrides.previousAttemptId,
   );
 }
 
@@ -136,7 +152,7 @@ function makeIssuedFromAdapter(): IssueInvoiceResult {
       // documentType the keyless caller omitted. The service must backfill both
       // onto the projection (it created the pending row with providerType '' and
       // documentType '').
-      providerType: 'subiekt',
+      providerType: 'subiekt-gt',
       documentType: 'invoice',
       providerInvoiceId: 'PROV-123',
       providerInvoiceNumber: 'FV/2026/1',
@@ -177,6 +193,17 @@ describe('InvoiceService', () => {
   let numberingRepo: jest.Mocked<InvoiceNumberingSeriesRepositoryPort>;
   let adapter: jest.Mocked<InvoicingPort>;
   let service: InvoiceService;
+  /**
+   * In-memory stand-in for the Redis `SET NX PX` semantics of
+   * `RedisSyncLockService` (#2047): the FIRST `acquire` for a key wins and every
+   * concurrent one gets `null` until it is released. Modelled as a real lock
+   * rather than `jest.fn().mockResolvedValue('token')` on purpose — the
+   * cross-connection concurrency test is only meaningful if contention actually
+   * happens.
+   */
+  let heldLocks: Set<string>;
+  let syncLock: jest.Mocked<SyncLockPort>;
+  let moduleRef: { get: jest.Mock };
 
   beforeEach(() => {
     repo = {
@@ -185,17 +212,26 @@ describe('InvoiceService', () => {
       findByOrderId: jest.fn(),
       findBySeriesId: jest.fn(),
       findLatestByOrderId: jest.fn(),
+      findAllByOrderId: jest.fn(),
+      findSuccessorAttempt: jest.fn().mockResolvedValue(null),
       findLatestByOrderIds: jest.fn(),
+      findAllByOrderIds: jest.fn(),
       findByProviderInvoiceId: jest.fn(),
       findByIdempotencyKey: jest.fn(),
       updateOutcome: jest.fn(),
       claimForIssue: jest.fn(),
       claimPendingSubmission: jest.fn(),
       findMany: jest.fn(),
+      findRecentByConnectionId: jest.fn(),
       findIssuedNonTerminal: jest.fn(),
       findPendingSubmission: jest.fn(),
       findStuckPending: jest.fn(),
+      findManyKeyset: jest.fn(),
     };
+    // Default: the order carries no record on any OTHER connection, so the
+    // one-invoice-per-order guard (#2047) is a no-op. Tests that exercise a
+    // cross-connection block override this per-case.
+    repo.findAllByOrderId.mockResolvedValue([]);
     // Default: every claim succeeds (returns a record with the live lease). Tests
     // that exercise a contended/lost claim override this per-case.
     repo.claimForIssue.mockImplementation((id: string) =>
@@ -225,9 +261,48 @@ describe('InvoiceService', () => {
       upsertRoute: jest.fn(),
       deleteRoute: jest.fn(),
       allocateNumber: jest.fn(),
+      inheritNumber: jest.fn().mockResolvedValue(null),
     };
 
-    service = new InvoiceService(repo, integrations, numberingRepo);
+    heldLocks = new Set<string>();
+    syncLock = {
+      acquire: jest.fn((key: string) => {
+        if (heldLocks.has(key)) {
+          return Promise.resolve(null);
+        }
+        heldLocks.add(key);
+        return Promise.resolve(`token:${key}`);
+      }),
+      release: jest.fn((key: string, token: string) => {
+        if (token !== `token:${key}`) {
+          return Promise.resolve(false);
+        }
+        return Promise.resolve(heldLocks.delete(key));
+      }),
+      extend: jest.fn((key: string, token: string) =>
+        Promise.resolve(token === `token:${key}` && heldLocks.has(key))
+      ),
+    } as unknown as jest.Mocked<SyncLockPort>;
+
+    // Default: fiscalization is not wired into this process (mirrors
+    // `apps/worker` today), so `resolveFiscalRegistrationService` catches the
+    // throw and treats it as "nothing can be registered here either" — the
+    // cross-kind guard (#2157, ADR-041 §3a/3b) is a no-op unless a test
+    // explicitly wires a fiscal-registration-service mock via
+    // `moduleRef.get.mockReturnValueOnce(...)`.
+    moduleRef = {
+      get: jest.fn(() => {
+        throw new Error('FiscalizationModule not registered in this process');
+      }),
+    };
+
+    service = new InvoiceService(
+      repo,
+      integrations,
+      numberingRepo,
+      syncLock,
+      moduleRef as unknown as ModuleRef,
+    );
   });
 
   describe('issueInvoice', () => {
@@ -261,7 +336,7 @@ describe('InvoiceService', () => {
       expect(adapter.issueInvoice).toHaveBeenCalledWith({ ...cmd, issuedAt: expect.any(Date) });
       expect(repo.updateOutcome).toHaveBeenCalledWith('rec-1', expect.objectContaining({
         status: 'issued',
-        providerType: 'subiekt',
+        providerType: 'subiekt-gt',
         documentType: 'invoice',
         providerInvoiceId: 'PROV-123',
         providerInvoiceNumber: 'FV/2026/1',
@@ -299,6 +374,135 @@ describe('InvoiceService', () => {
       );
     });
 
+    it('(a3c) DEF-07/33: snapshots the dates the adapter printed and fills documentContent.saleDate', async () => {
+      repo.findByIdempotencyKey.mockResolvedValue(null);
+      repo.create.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'pending' }));
+      adapter.issueInvoice.mockResolvedValue({
+        ...makeIssuedFromAdapter(),
+        documentDates: { issueDate: '2026-01-22', saleDate: '2026-01-20' },
+      });
+      repo.updateOutcome.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'issued' }));
+
+      await service.issueInvoice(makeCmd({ saleDate: '2026-01-19' }));
+
+      const patch = repo.updateOutcome.mock.calls[0]?.[1] as {
+        issuedLineSnapshot?: { issueDate?: string; saleDate?: string };
+        documentContent?: { saleDate: string | null } | null;
+      };
+      expect(patch.issuedLineSnapshot).toMatchObject({ issueDate: '2026-01-22', saleDate: '2026-01-20' });
+      expect(patch.documentContent?.saleDate).toBe('2026-01-20');
+    });
+
+    it('(a3d) DEF-07: falls back to the command sale date when the adapter reports no dates', async () => {
+      repo.findByIdempotencyKey.mockResolvedValue(null);
+      repo.create.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'pending' }));
+      adapter.issueInvoice.mockResolvedValue(makeIssuedFromAdapter());
+      repo.updateOutcome.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'issued' }));
+
+      await service.issueInvoice(makeCmd({ saleDate: '2026-01-19' }));
+
+      const patch = repo.updateOutcome.mock.calls[0]?.[1] as {
+        issuedLineSnapshot?: { issueDate?: string; saleDate?: string };
+      };
+      expect(patch.issuedLineSnapshot?.saleDate).toBe('2026-01-19');
+      expect(patch.issuedLineSnapshot?.issueDate).toBeUndefined();
+    });
+
+    it('persists a reported unlinked-catalogue-line count on the issued patch', async () => {
+      repo.findByIdempotencyKey.mockResolvedValue(null);
+      repo.create.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'pending' }));
+      adapter.issueInvoice.mockResolvedValue({
+        ...makeIssuedFromAdapter(),
+        unlinkedCatalogueLines: 2,
+      });
+      repo.updateOutcome.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'issued' }));
+
+      await service.issueInvoice(makeCmd());
+
+      expect(repo.updateOutcome).toHaveBeenCalledWith(
+        'rec-1',
+        expect.objectContaining({ unlinkedCatalogueLines: 2 }),
+      );
+    });
+
+    it('persists a reported ZERO as zero, not as "not reported"', async () => {
+      // The two are different facts and the badge reads `> 0`, so collapsing a
+      // reported 0 into null would throw away the only evidence that anything
+      // checked the document at all.
+      repo.findByIdempotencyKey.mockResolvedValue(null);
+      repo.create.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'pending' }));
+      adapter.issueInvoice.mockResolvedValue({
+        ...makeIssuedFromAdapter(),
+        unlinkedCatalogueLines: 0,
+      });
+      repo.updateOutcome.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'issued' }));
+
+      await service.issueInvoice(makeCmd());
+
+      expect(repo.updateOutcome).toHaveBeenCalledWith(
+        'rec-1',
+        expect.objectContaining({ unlinkedCatalogueLines: 0 }),
+      );
+    });
+
+    it('leaves the column null for an adapter that does not report linkage', async () => {
+      // inFakt / KSeF / eparagony have no catalogue to link to; `null` is the
+      // truthful "not reported", never a manufactured clean bill.
+      repo.findByIdempotencyKey.mockResolvedValue(null);
+      repo.create.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'pending' }));
+      adapter.issueInvoice.mockResolvedValue(makeIssuedFromAdapter());
+      repo.updateOutcome.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'issued' }));
+
+      await service.issueInvoice(makeCmd());
+
+      expect(repo.updateOutcome).toHaveBeenCalledWith(
+        'rec-1',
+        expect.objectContaining({ unlinkedCatalogueLines: null }),
+      );
+    });
+
+    it('(a3b) #2076: documentContent.lines is index-aligned with issuedLineSnapshot.lines', async () => {
+      // The invariant the correction line picker rests on. The operator picks a
+      // row from `documentContent.lines` (served by GET /invoices/:id/content)
+      // and the 1-based position becomes `originalLineNumber`, which adapters
+      // index into `issuedLineSnapshot.lines`. If these two ever diverge in
+      // order or length, a correction silently targets the wrong line of a
+      // legally significant document. Today they are aligned only because both
+      // are built from `cmd.lines` in this one method — nothing else enforces
+      // it, which is why this test exists.
+      repo.findByIdempotencyKey.mockResolvedValue(null);
+      repo.create.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'pending' }));
+      adapter.issueInvoice.mockResolvedValue(makeIssuedFromAdapter());
+      repo.updateOutcome.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'issued' }));
+
+      // Two lines of the SAME product at different prices — the case that is
+      // unresolvable if the two arrays disagree.
+      const cmd = makeCmd({
+        lines: [
+          { name: 'Widget', quantity: 1, unitPriceGross: 100, taxRate: '23' },
+          { name: 'Widget', quantity: 1, unitPriceGross: 80, taxRate: '23' },
+          { name: 'Other', quantity: 2, unitPriceGross: 50, taxRate: '23' },
+        ],
+      });
+      await service.issueInvoice(cmd);
+
+      const patch = repo.updateOutcome.mock.calls[0]?.[1] as {
+        issuedLineSnapshot?: { lines: { name: string; quantity: number }[] };
+        documentContent?: { lines: { name: string; quantity: number; gross: number }[] } | null;
+      };
+
+      const snapshotLines = patch.issuedLineSnapshot?.lines ?? [];
+      const contentLines = patch.documentContent?.lines ?? [];
+
+      expect(contentLines).toHaveLength(snapshotLines.length);
+      snapshotLines.forEach((snapshotLine, i) => {
+        expect(contentLines[i]?.name).toBe(snapshotLine.name);
+        expect(contentLines[i]?.quantity).toBe(snapshotLine.quantity);
+      });
+      // Position 2 must be the 80.00 line in BOTH arrays, not the 100.00 one.
+      expect(contentLines[1]?.gross).toBe(80);
+    });
+
     it('(a2) backfills authoritative providerType + adapter-derived documentType onto the projection (keyless / no documentType)', async () => {
       repo.findByIdempotencyKey.mockResolvedValue(null);
       // Pending row created with providerType '' and documentType '' (caller
@@ -311,7 +515,7 @@ describe('InvoiceService', () => {
 
       expect(repo.updateOutcome).toHaveBeenCalledWith(
         'rec-1',
-        expect.objectContaining({ providerType: 'subiekt', documentType: 'invoice' }),
+        expect.objectContaining({ providerType: 'subiekt-gt', documentType: 'invoice' }),
       );
     });
 
@@ -467,6 +671,78 @@ describe('InvoiceService', () => {
           failureCode: 'buyer-tax-id-invalid',
           failureReason: 'The buyer tax identifier was rejected as invalid.',
         }),
+      );
+    });
+
+    it("(d4) failureCode: a 'rejected' throwable naming the settlement currency maps to 'invalid-currency'", async () => {
+      repo.findByIdempotencyKey.mockResolvedValue(null);
+      repo.create.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'pending' }));
+      // The message an adapter raises when it refuses a malformed currency BEFORE
+      // contacting the provider (#2103, inFakt's `toInfaktCurrency`). The generic
+      // 'provider-rejected' copy would claim the provider rejected a request it
+      // never saw, so the operator must get currency-specific copy instead.
+      const rejection = Object.assign(
+        new Error('Infakt requires an ISO 4217 currency on invoice for order ol_order_1, got ""'),
+        { failureMode: 'rejected' as const },
+      );
+      adapter.issueInvoice.mockRejectedValue(rejection);
+      repo.updateOutcome.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'failed' }));
+
+      await expect(service.issueInvoice(makeCmd())).rejects.toBe(rejection);
+      expect(repo.updateOutcome).toHaveBeenCalledWith(
+        'rec-1',
+        expect.objectContaining({
+          status: 'failed',
+          failureMode: 'rejected',
+          failureCode: 'invalid-currency',
+          failureReason:
+            'The settlement currency is missing, malformed, or not accepted for this document. Fix the currency on the order and re-issue.',
+        }),
+      );
+    });
+
+    it("(d5b) failureCode: a 'rejected' throwable naming a missing sale classification maps to 'sale-classification-required' (#3031)", async () => {
+      repo.findByIdempotencyKey.mockResolvedValue(null);
+      repo.create.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'pending' }));
+      // Structural `reason` field — mirrors how an adapter recognises its own
+      // provider's "you must configure this" 422 shape and re-throws with a
+      // reason matching SALE_CLASSIFICATION_REJECTION_MARKERS (#3031, inFakt's
+      // `errors.sale_type` detection), rather than propagating the provider's
+      // raw (possibly buyer-PII-echoing) message.
+      const rejection = Object.assign(new Error('rejected'), {
+        failureMode: 'rejected' as const,
+        reason: 'Infakt requires a sale classification to be configured for this connection',
+      });
+      adapter.issueInvoice.mockRejectedValue(rejection);
+      repo.updateOutcome.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'failed' }));
+
+      await expect(service.issueInvoice(makeCmd())).rejects.toBe(rejection);
+      expect(repo.updateOutcome).toHaveBeenCalledWith(
+        'rec-1',
+        expect.objectContaining({
+          status: 'failed',
+          failureMode: 'rejected',
+          failureCode: 'sale-classification-required',
+          failureReason:
+            "This connection requires a sale classification (goods vs. services) to be configured before it can issue invoices. Set the connection's `defaultSaleType` and re-issue.",
+        }),
+      );
+    });
+
+    it("(d5) failureCode: a tax-id rejection that also mentions a currency stays 'buyer-tax-id-invalid'", async () => {
+      repo.findByIdempotencyKey.mockResolvedValue(null);
+      repo.create.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'pending' }));
+      const rejection = Object.assign(new Error('rejected'), {
+        failureMode: 'rejected' as const,
+        reason: 'Buyer tax id is malformed for an invalid currency document',
+      });
+      adapter.issueInvoice.mockRejectedValue(rejection);
+      repo.updateOutcome.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'failed' }));
+
+      await expect(service.issueInvoice(makeCmd())).rejects.toBe(rejection);
+      expect(repo.updateOutcome).toHaveBeenCalledWith(
+        'rec-1',
+        expect.objectContaining({ failureCode: 'buyer-tax-id-invalid' }),
       );
     });
 
@@ -635,10 +911,152 @@ describe('InvoiceService', () => {
       repo.updateOutcome.mockResolvedValue(makeRecord({ id: 'race', status: 'issued' }));
       repo.findById.mockResolvedValue(makeRecord({ id: 'race', status: 'issuing' }));
 
-      await Promise.all([service.issueInvoice(makeCmd()), service.issueInvoice(makeCmd())]);
+      const settled = await Promise.allSettled([
+        service.issueInvoice(makeCmd()),
+        service.issueInvoice(makeCmd()),
+      ]);
 
       // The provider boundary is crossed exactly once despite two concurrent retries.
       expect(adapter.issueInvoice).toHaveBeenCalledTimes(1);
+
+      // Since #2047 same-key concurrency has TWO defences, and the OUTER one wins
+      // the race first: the per-order lock refuses the loser before it ever reaches
+      // the CAS, and because the in-flight row is `pending` (not `issued`) there is
+      // no finished document to replay, so the refusal is the retryable contended
+      // exception — the shipping context's "did the peer FINISH, not does a row
+      // exist" rule. The CAS is unchanged and remains the defence in the window the
+      // lock cannot cover (a lock that expired mid-provider-call); (m) exercises it
+      // directly, without contention.
+      const rejected = settled.filter((r) => r.status === 'rejected');
+      expect(rejected).toHaveLength(1);
+      expect((rejected[0] as PromiseRejectedResult).reason).toBeInstanceOf(
+        InvoiceIssueContendedException,
+      );
+    });
+
+    it('(n) #2047 the defect itself: two concurrent attempts on DIFFERENT connections for ONE order yield EXACTLY ONE document', async () => {
+      // The regression this locks down. Before the per-order lock the guard was
+      // read-then-act: both attempts read no prior record, both passed, both
+      // created a row (different `(connectionId, idempotencyKey)` pairs, so the
+      // unique index cannot collide), and BOTH crossed the provider boundary —
+      // two real fiscal documents for one sale. Note this is the case (m2) does
+      // NOT cover: (m2) races the same key on the same connection, which the
+      // pre-existing CAS already handled.
+      //
+      // `findAllByOrderId` reads a real in-test store fed by `create`, so the
+      // guard sees what a peer actually persisted rather than a fixed mock.
+      const persisted: InvoiceRecord[] = [];
+      repo.findAllByOrderId.mockImplementation(() => Promise.resolve([...persisted]));
+      repo.findByIdempotencyKey.mockResolvedValue(null);
+      repo.create.mockImplementation((input) => {
+        const row = makeRecord({
+          id: `rec-${persisted.length + 1}`,
+          connectionId: input.connectionId,
+          status: 'pending',
+        });
+        persisted.push(row);
+        return Promise.resolve(row);
+      });
+      adapter.issueInvoice.mockResolvedValue(makeIssuedFromAdapter());
+      repo.updateOutcome.mockImplementation((id: string) =>
+        Promise.resolve(makeRecord({ id, status: 'issued' })),
+      );
+
+      const settled = await Promise.allSettled([
+        service.issueInvoice(makeCmd({ connectionId: 'conn-a', idempotencyKey: 'key-a' })),
+        service.issueInvoice(makeCmd({ connectionId: 'conn-b', idempotencyKey: 'key-b' })),
+      ]);
+
+      // The invariant, stated three ways: one intent row, one provider call, one
+      // document. This is what "one sale is one invoice" means at runtime.
+      expect(repo.create).toHaveBeenCalledTimes(1);
+      expect(adapter.issueInvoice).toHaveBeenCalledTimes(1);
+      expect(persisted).toHaveLength(1);
+
+      // Exactly one attempt is refused. WHICH refusal it gets depends on whether
+      // the winner had already persisted its row — `OrderAlreadyInvoicedException`
+      // if so, `InvoiceIssueContendedException` if not — and both are correct.
+      // Asserting a specific one here would pin microtask ordering rather than
+      // behaviour; (n2)/(n4) below pin each branch deterministically instead.
+      const rejected = settled.filter((r) => r.status === 'rejected');
+      expect(rejected).toHaveLength(1);
+      const reason = (rejected[0] as PromiseRejectedResult).reason;
+      expect(
+        reason instanceof InvoiceIssueContendedException ||
+          reason instanceof OrderAlreadyInvoicedException,
+      ).toBe(true);
+    });
+
+    it('(n2) contended + a blocking peer record already persisted: refuses with OrderAlreadyInvoicedException, never the provider', async () => {
+      // The lock is held (a peer is mid-issue) AND it already persisted its row.
+      // The honest answer names the real document, not the contention.
+      heldLocks.add('invoice:issue:order-1');
+      repo.findAllByOrderId.mockResolvedValue([
+        makeRecord({ id: 'peer', connectionId: 'conn-other', status: 'pending' }),
+      ]);
+
+      await expect(service.issueInvoice(makeCmd())).rejects.toBeInstanceOf(
+        OrderAlreadyInvoicedException,
+      );
+      expect(repo.create).not.toHaveBeenCalled();
+      expect(adapter.issueInvoice).not.toHaveBeenCalled();
+    });
+
+    it('(n3) contended + an already-`issued` same-key row on the REQUESTED connection: idempotent replay survives', async () => {
+      // A contended lock must not turn a plain replay into an error. Returned
+      // verbatim from persisted state — no provider call, no `resumeExisting`
+      // (which could re-cross the boundary while the peer holds the lock).
+      heldLocks.add('invoice:issue:order-1');
+      const issued = makeRecord({ id: 'rec-issued', status: 'issued' });
+      repo.findByIdempotencyKey.mockResolvedValue(issued);
+
+      const result = await service.issueInvoice(makeCmd());
+
+      expect(result).toBe(issued);
+      expect(repo.claimForIssue).not.toHaveBeenCalled();
+      expect(adapter.issueInvoice).not.toHaveBeenCalled();
+    });
+
+    it('(n4) contended + nothing persisted yet: raises the RETRYABLE contended exception without creating or issuing', async () => {
+      heldLocks.add('invoice:issue:order-1');
+      repo.findByIdempotencyKey.mockResolvedValue(null);
+
+      await expect(service.issueInvoice(makeCmd())).rejects.toBeInstanceOf(
+        InvoiceIssueContendedException,
+      );
+      expect(repo.create).not.toHaveBeenCalled();
+      expect(adapter.issueInvoice).not.toHaveBeenCalled();
+    });
+
+    it('(n5) the per-order lock is released on BOTH the success and the throw path', async () => {
+      repo.findByIdempotencyKey.mockResolvedValue(null);
+      repo.create.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'pending' }));
+      adapter.issueInvoice.mockResolvedValue(makeIssuedFromAdapter());
+      repo.updateOutcome.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'issued' }));
+
+      await service.issueInvoice(makeCmd());
+      expect(heldLocks.has('invoice:issue:order-1')).toBe(false);
+
+      // A leaked lock after a failed issue would block the order for the whole
+      // TTL — a retry would read as "contended" forever.
+      adapter.issueInvoice.mockRejectedValue(new Error('provider exploded'));
+      repo.updateOutcome.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'failed' }));
+
+      await expect(service.issueInvoice(makeCmd())).rejects.toThrow();
+      expect(heldLocks.has('invoice:issue:order-1')).toBe(false);
+    });
+
+    it('(n6) a release failure never masks the issuance result', async () => {
+      // The document may already exist at the provider by then, so a Redis
+      // hiccup on release must not turn a successful issue into an error.
+      syncLock.release.mockRejectedValue(new Error('redis unavailable'));
+      repo.findByIdempotencyKey.mockResolvedValue(null);
+      repo.create.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'pending' }));
+      adapter.issueInvoice.mockResolvedValue(makeIssuedFromAdapter());
+      const issued = makeRecord({ id: 'rec-1', status: 'issued' });
+      repo.updateOutcome.mockResolvedValue(issued);
+
+      await expect(service.issueInvoice(makeCmd())).resolves.toBe(issued);
     });
 
     it('(k) errorMessage sanitization: a >500-char adapter message is length-bounded before persistence', async () => {
@@ -698,6 +1116,309 @@ describe('InvoiceService', () => {
     });
   });
 
+  // #2047: one sale is one invoice. A record on ANOTHER connection blocks
+  // issuance unless it is a terminal `rejected` failure (nothing was created).
+  describe('one-invoice-per-order guard (#2047)', () => {
+    const OTHER_CONNECTION = 'conn-other';
+
+    function rival(overrides: Partial<InvoiceRecord> = {}): InvoiceRecord {
+      return makeRecord({
+        id: 'rival-rec',
+        connectionId: OTHER_CONNECTION,
+        idempotencyKey: null,
+        ...overrides,
+      });
+    }
+
+    it.each([
+      ['pending', { status: 'pending' as const }],
+      ['issuing', { status: 'issuing' as const }],
+      ['issued', { status: 'issued' as const }],
+      ['failed in-doubt', { status: 'failed' as const, failureMode: 'in-doubt' as const }],
+      ['failed with no failureMode', { status: 'failed' as const, failureMode: null }],
+    ])(
+      'should refuse and create no record when the order has a %s record on another connection',
+      async (_label, overrides) => {
+        repo.findAllByOrderId.mockResolvedValue([rival(overrides)]);
+
+        await expect(service.issueInvoice(makeCmd())).rejects.toThrow(
+          OrderAlreadyInvoicedException,
+        );
+        expect(repo.create).not.toHaveBeenCalled();
+        expect(repo.findByIdempotencyKey).not.toHaveBeenCalled();
+        expect(adapter.issueInvoice).not.toHaveBeenCalled();
+      },
+    );
+
+    it('should name the blocking connection and invoice on the thrown exception', async () => {
+      repo.findAllByOrderId.mockResolvedValue([rival({ status: 'issued', id: 'blocking-1' })]);
+
+      const error = await service.issueInvoice(makeCmd()).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(OrderAlreadyInvoicedException);
+      const typed = error as OrderAlreadyInvoicedException;
+      expect(typed.issuingConnectionId).toBe(OTHER_CONNECTION);
+      expect(typed.requestedConnectionId).toBe(CONNECTION);
+      expect(typed.blockingInvoiceId).toBe('blocking-1');
+      expect(typed.blockingStatus).toBe('issued');
+    });
+
+    it('should still issue when the only record elsewhere is a terminal rejected failure', async () => {
+      repo.findAllByOrderId.mockResolvedValue([
+        rival({ status: 'failed', failureMode: 'rejected' }),
+      ]);
+      repo.findByIdempotencyKey.mockResolvedValue(null);
+      repo.create.mockResolvedValue(makeRecord());
+      repo.updateOutcome.mockResolvedValue(makeRecord({ status: 'issued' }));
+      adapter.issueInvoice.mockResolvedValue(makeIssuedFromAdapter());
+
+      await expect(service.issueInvoice(makeCmd())).resolves.toBeDefined();
+      expect(adapter.issueInvoice).toHaveBeenCalledTimes(1);
+    });
+
+    it('should ignore records on the REQUESTED connection so an issued replay stays idempotent', async () => {
+      // Same-connection records are owned by the per-connection lifecycle
+      // (read-gate + resumeExisting), not by this guard.
+      const existing = makeRecord({ status: 'issued' });
+      repo.findAllByOrderId.mockResolvedValue([existing]);
+      repo.findByIdempotencyKey.mockResolvedValue(existing);
+
+      await expect(service.issueInvoice(makeCmd())).resolves.toBe(existing);
+      expect(adapter.issueInvoice).not.toHaveBeenCalled();
+    });
+
+    it('should block on a blocking record even when a newer non-blocking one exists elsewhere', async () => {
+      // findAllByOrderId is newest-first; the guard must scan the whole set, not
+      // only the latest row.
+      repo.findAllByOrderId.mockResolvedValue([
+        rival({ id: 'newer', status: 'failed', failureMode: 'rejected' }),
+        rival({ id: 'older', connectionId: 'conn-third', status: 'issued' }),
+      ]);
+
+      await expect(service.issueInvoice(makeCmd())).rejects.toThrow(
+        OrderAlreadyInvoicedException,
+      );
+      expect(repo.create).not.toHaveBeenCalled();
+    });
+  });
+
+  // #2157, ADR-041 §3a/3b: the same guard extended cross-KIND — an order
+  // already carrying a blocking fiscal receipt must refuse an invoice too.
+  describe('cross-kind sales-document guard (#2157)', () => {
+    const FISCAL_CONNECTION = 'fiscal-conn-1';
+
+    interface FakeFiscalRecord {
+      id: string;
+      connectionId: string;
+      status: string;
+      blocksFurtherRegistration: boolean;
+    }
+
+    function fiscalRecord(overrides: Partial<FakeFiscalRecord> = {}): FakeFiscalRecord {
+      return {
+        id: overrides.id ?? 'fiscal-rec-1',
+        connectionId: overrides.connectionId ?? FISCAL_CONNECTION,
+        status: overrides.status ?? 'registered',
+        blocksFurtherRegistration: overrides.blocksFurtherRegistration ?? true,
+      };
+    }
+
+    function stubFiscalRegistrationService(records: FakeFiscalRecord[]): void {
+      const stub: jest.Mocked<Pick<IFiscalRegistrationService, 'getByOrderId'>> = {
+        getByOrderId: jest.fn().mockResolvedValue(records),
+      };
+      moduleRef.get.mockReturnValueOnce(stub);
+    }
+
+    it('should refuse to issue when the order already has a blocking fiscal receipt', async () => {
+      stubFiscalRegistrationService([fiscalRecord()]);
+
+      await expect(service.issueInvoice(makeCmd())).rejects.toThrow(
+        OrderAlreadyHasFiscalReceiptException,
+      );
+      expect(repo.create).not.toHaveBeenCalled();
+      expect(adapter.issueInvoice).not.toHaveBeenCalled();
+    });
+
+    it('should name the blocking fiscal connection and record on the thrown exception', async () => {
+      stubFiscalRegistrationService([
+        fiscalRecord({ id: 'fiscal-blocking-1', status: 'registered' }),
+      ]);
+
+      const error = await service.issueInvoice(makeCmd()).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(OrderAlreadyHasFiscalReceiptException);
+      const typed = error as OrderAlreadyHasFiscalReceiptException;
+      expect(typed.registeringConnectionId).toBe(FISCAL_CONNECTION);
+      expect(typed.requestedConnectionId).toBe(CONNECTION);
+      expect(typed.blockingRecordId).toBe('fiscal-blocking-1');
+      expect(typed.blockingStatus).toBe('registered');
+    });
+
+    it('should still issue when the only fiscal record is non-blocking', async () => {
+      stubFiscalRegistrationService([fiscalRecord({ blocksFurtherRegistration: false })]);
+      repo.findByIdempotencyKey.mockResolvedValue(null);
+      repo.create.mockResolvedValue(makeRecord());
+      repo.updateOutcome.mockResolvedValue(makeRecord({ status: 'issued' }));
+      adapter.issueInvoice.mockResolvedValue(makeIssuedFromAdapter());
+
+      await expect(service.issueInvoice(makeCmd())).resolves.toBeDefined();
+      expect(adapter.issueInvoice).toHaveBeenCalledTimes(1);
+    });
+
+    it('should still issue when fiscalization is not wired into this process at all', async () => {
+      // Default beforeEach wiring: moduleRef.get throws — mirrors apps/worker,
+      // which never imports FiscalizationModule.
+      repo.findByIdempotencyKey.mockResolvedValue(null);
+      repo.create.mockResolvedValue(makeRecord());
+      repo.updateOutcome.mockResolvedValue(makeRecord({ status: 'issued' }));
+      adapter.issueInvoice.mockResolvedValue(makeIssuedFromAdapter());
+
+      await expect(service.issueInvoice(makeCmd())).resolves.toBeDefined();
+      expect(adapter.issueInvoice).toHaveBeenCalledTimes(1);
+    });
+
+    // #3184, ADR-073 decision 3: a connection may hold BOTH the invoicing and
+    // fiscalization roles, so a fiscalization connection id can be the exact
+    // same value as the invoicing connection id being asked to issue. The
+    // cross-kind check must refuse regardless — it must NOT read "same
+    // connection id" as "this is my own retry/replay state" the way the
+    // SAME-kind check does. This pins that the guard is connection-BLIND
+    // (never merely "different connection"), so a single dual-role
+    // connection can never produce both an invoice and a fiscal receipt for
+    // one order.
+    it('should refuse to issue when the blocking fiscal receipt is on the SAME (dual-role) connection', async () => {
+      stubFiscalRegistrationService([
+        fiscalRecord({ id: 'fiscal-on-dual-role-conn', connectionId: CONNECTION }),
+      ]);
+
+      const error = await service.issueInvoice(makeCmd()).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(OrderAlreadyHasFiscalReceiptException);
+      const typed = error as OrderAlreadyHasFiscalReceiptException;
+      expect(typed.registeringConnectionId).toBe(CONNECTION);
+      expect(typed.requestedConnectionId).toBe(CONNECTION);
+      expect(typed.blockingRecordId).toBe('fiscal-on-dual-role-conn');
+      expect(repo.create).not.toHaveBeenCalled();
+      expect(adapter.issueInvoice).not.toHaveBeenCalled();
+    });
+  });
+
+  // #2047: the panel renders only the LATEST record, so it needs a way to say
+  // "there is another document elsewhere" for rows that predate the guard.
+  describe('listInvoiceConnectionIdsForOrder (#2047)', () => {
+    it('should return the distinct connections holding a record, newest first', async () => {
+      repo.findAllByOrderId.mockResolvedValue([
+        makeRecord({ id: 'r1', connectionId: 'conn-b' }),
+        makeRecord({ id: 'r2', connectionId: 'conn-a' }),
+      ]);
+
+      expect(await service.listInvoiceConnectionIdsForOrder('order-1')).toEqual([
+        'conn-b',
+        'conn-a',
+      ]);
+    });
+
+    it('should collapse several records on one connection into a single entry', async () => {
+      // An original + its correction both live on the issuing connection; that is
+      // one provider, not two, and must not read as a cross-connection duplicate.
+      repo.findAllByOrderId.mockResolvedValue([
+        makeRecord({ id: 'kor', connectionId: 'conn-a' }),
+        makeRecord({ id: 'orig', connectionId: 'conn-a' }),
+      ]);
+
+      expect(await service.listInvoiceConnectionIdsForOrder('order-1')).toEqual(['conn-a']);
+    });
+
+    it('should return an empty list for an order with no records', async () => {
+      repo.findAllByOrderId.mockResolvedValue([]);
+
+      expect(await service.listInvoiceConnectionIdsForOrder('order-1')).toEqual([]);
+    });
+  });
+
+  describe('listRecentByConnectionId (#3179)', () => {
+    it('should delegate to the bounded recency read, never the paginated list', async () => {
+      const rows = [makeRecord({ id: 'r1' }), makeRecord({ id: 'r2' })];
+      repo.findRecentByConnectionId.mockResolvedValue(rows);
+
+      await expect(service.listRecentByConnectionId('conn-a', 10)).resolves.toBe(rows);
+      expect(repo.findRecentByConnectionId).toHaveBeenCalledWith('conn-a', 10);
+      // The diagnostics read discards a total, so it must never reach the
+      // `getManyAndCount` path that always computes one.
+      expect(repo.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getInFlightIssuance (#2521)', () => {
+    it('should report a live claim so a SECOND READER learns it without attempting anything', async () => {
+      // Before this, "someone is issuing this right now" was reachable only by
+      // attempting an issuance and reading the 409 back - which a panel cannot
+      // tell apart from an error.
+      const claimed = makeRecord({
+        id: 'inv-live',
+        status: 'issuing',
+        leaseExpiresAt: new Date(Date.now() + 60_000),
+      });
+      repo.findAllByOrderId.mockResolvedValue([claimed]);
+
+      const inFlight = await service.getInFlightIssuance(ORDER);
+
+      expect(inFlight).toEqual({
+        documentKind: 'invoice',
+        connectionId: CONNECTION,
+        recordId: 'inv-live',
+        since: claimed.updatedAt,
+      });
+      // Read-only: no lock, no provider, no write.
+      expect(syncLock.acquire).not.toHaveBeenCalled();
+      expect(repo.claimForIssue).not.toHaveBeenCalled();
+    });
+
+    it('should report `since` as the record`s last write, which is a LOWER BOUND on elapsed', async () => {
+      // The numbering allocation writes the record row inside the live lease, so
+      // `updatedAt` advances mid-attempt and is NOT the claim instant. The
+      // contract promises `elapsed >= now - since` and nothing stronger; a
+      // surface that reads it as a start time would under-report the wait on the
+      // provider where the wait is longest.
+      const movedOn = new Date('2026-06-22T10:05:00.000Z');
+      repo.findAllByOrderId.mockResolvedValue([
+        makeRecord({
+          status: 'issuing',
+          createdAt: new Date('2026-06-22T10:00:00.000Z'),
+          updatedAt: movedOn,
+          leaseExpiresAt: new Date(Date.now() + 60_000),
+        }),
+      ]);
+
+      const inFlight = await service.getInFlightIssuance(ORDER);
+
+      expect(inFlight?.since).toBe(movedOn);
+    });
+
+    it('should report nothing when the claim has EXPIRED', async () => {
+      // An expired lease means the previous attempt died, not that one is
+      // running.
+      repo.findAllByOrderId.mockResolvedValue([
+        makeRecord({ status: 'issuing', leaseExpiresAt: new Date(Date.now() - 1_000) }),
+      ]);
+
+      await expect(service.getInFlightIssuance(ORDER)).resolves.toBeNull();
+    });
+
+    it('should report nothing for an order with no records, and none for settled ones', async () => {
+      repo.findAllByOrderId.mockResolvedValue([]);
+      await expect(service.getInFlightIssuance(ORDER)).resolves.toBeNull();
+
+      repo.findAllByOrderId.mockResolvedValue([
+        makeRecord({ status: 'issued' }),
+        makeRecord({ status: 'failed', failureMode: 'in-doubt' }),
+        makeRecord({ status: 'pending' }),
+      ]);
+      await expect(service.getInFlightIssuance(ORDER)).resolves.toBeNull();
+    });
+  });
+
   describe('fiscal-safety lease invariant (#1200)', () => {
     it('keeps the CAS lease strictly above the max supported provider timeout (enforced by construction, not by comment)', () => {
       // If this ever fails, an expired lease could be re-claimed while the
@@ -723,6 +1444,8 @@ describe('InvoiceService', () => {
           null, null, null, null, input.hasBuyerTaxId ?? false,
         )),
       );
+
+      repo.updateOutcome.mockResolvedValue(adapterRecord());
 
       await service.issueInvoice(command());
 
@@ -801,6 +1524,39 @@ describe('InvoiceService', () => {
       expect(repo.updateOutcome).toHaveBeenCalledWith(
         expect.any(String),
         expect.objectContaining({ sourceDocument: null }),
+      );
+    });
+
+    // #3620: the hash is taken once, from the bytes persisted in the same patch.
+    // The expected value is sha256 of `<Document>fake</Document>` computed outside
+    // the code under test (openssl, base64url), not by calling the same function.
+    it('should persist the Base64URL SHA-256 of the source document bytes beside it (#3620)', async () => {
+      const sourceDocument = {
+        contentType: 'application/xml',
+        contentBase64: 'PERvY3VtZW50PmZha2U8L0RvY3VtZW50Pg==',
+      };
+      adapter.issueInvoice.mockResolvedValue({ record: adapterRecord(), seller: SELLER, sourceDocument });
+      repo.create.mockResolvedValue(adapterRecord());
+      repo.updateOutcome.mockResolvedValue(adapterRecord());
+
+      await service.issueInvoice(command());
+
+      expect(repo.updateOutcome).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ sourceDocumentHash: 'gOfnt_ANkNNtJoW0Vx99Kf-ks2URL9JVXkIfbgJzo30' }),
+      );
+    });
+
+    it('should persist no hash when the adapter surfaces no source document (#3620)', async () => {
+      adapter.issueInvoice.mockResolvedValue({ record: adapterRecord(), seller: SELLER });
+      repo.create.mockResolvedValue(adapterRecord());
+      repo.updateOutcome.mockResolvedValue(adapterRecord());
+
+      await service.issueInvoice(command());
+
+      expect(repo.updateOutcome).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ sourceDocumentHash: null }),
       );
     });
   });
@@ -886,6 +1642,41 @@ describe('InvoiceService', () => {
       );
     });
 
+    it('DEF-09: refuses a buyer override before calling a provider that cannot carry it', async () => {
+      const override = makeBuyer();
+
+      await expect(
+        service.issueCorrection(makeCorrectionCmd({ buyerOverride: override })),
+      ).rejects.toThrow('BuyerIdentityCorrector');
+
+      expect(correctionAdapter.issueCorrection).not.toHaveBeenCalled();
+      expect(repo.updateOutcome).toHaveBeenLastCalledWith(
+        'corr-rec',
+        expect.objectContaining({ status: 'failed', failureMode: 'rejected' }),
+      );
+    });
+
+    it('DEF-09: lets a buyer override through to a provider that declares it', async () => {
+      Object.assign(correctionAdapter, { honoursBuyerOverride: true });
+
+      await service.issueCorrection(makeCorrectionCmd({ buyerOverride: makeBuyer() }));
+
+      expect(correctionAdapter.issueCorrection).toHaveBeenCalled();
+    });
+
+    it('DEF-07: keeps the original sale date on the correction snapshot', async () => {
+      await service.issueCorrection(
+        makeCorrectionCmd({ originalDocument: { ...makeOriginalDocument(), saleDate: '2026-06-20' } }),
+      );
+
+      expect(repo.updateOutcome).toHaveBeenLastCalledWith(
+        'corr-rec',
+        expect.objectContaining({
+          issuedLineSnapshot: expect.objectContaining({ saleDate: '2026-06-20' }),
+        }),
+      );
+    });
+
     it('applies a quantity delta and leaves price untouched', async () => {
       await service.issueCorrection(
         makeCorrectionCmd({ lines: [{ originalLineNumber: 2, newQuantity: 5 }] }),
@@ -902,6 +1693,87 @@ describe('InvoiceService', () => {
           }),
         }),
       );
+    });
+
+    it('scales the component counts and values of a set line when its quantity is corrected, so a correction of a correction starts from the right base', async () => {
+      const setLines: InvoiceLine[] = [
+        {
+          name: 'Coffee set',
+          quantity: 3,
+          unitPriceGross: 90,
+          taxRate: '23',
+          stockComponents: [
+            { productId: 'p1', variantId: 'v1', quantity: 3, totalGross: 180 },
+            { productId: 'p2', variantId: 'v2', quantity: 3, totalGross: 90 },
+          ],
+        },
+        { name: 'Gadget', quantity: 1, unitPriceGross: 50, taxRate: '23' },
+      ];
+      const originalDocument = { ...makeOriginalDocument(), lines: setLines };
+
+      // First correction: 3 -> 2.
+      await service.issueCorrection(
+        makeCorrectionCmd({ originalDocument, lines: [{ originalLineNumber: 1, newQuantity: 2 }] }),
+      );
+      const firstSnapshot = (
+        repo.updateOutcome.mock.calls[repo.updateOutcome.mock.calls.length - 1]![1] as {
+          issuedLineSnapshot: { lines: InvoiceLine[] };
+        }
+      ).issuedLineSnapshot;
+      expect(firstSnapshot.lines[0]).toMatchObject({
+        quantity: 2,
+        stockComponents: [
+          { variantId: 'v1', quantity: 2, totalGross: 120 },
+          { variantId: 'v2', quantity: 2, totalGross: 60 },
+        ],
+      });
+
+      // Correcting the correction: 2 -> 1 scales from the corrected counts, not the original ones.
+      await service.issueCorrection(
+        makeCorrectionCmd({
+          originalDocument: { ...originalDocument, lines: firstSnapshot.lines },
+          lines: [{ originalLineNumber: 1, newQuantity: 1 }],
+          idempotencyKey: 'corr-key-2',
+        }),
+      );
+      const secondSnapshot = (
+        repo.updateOutcome.mock.calls[repo.updateOutcome.mock.calls.length - 1]![1] as {
+          issuedLineSnapshot: { lines: InvoiceLine[] };
+        }
+      ).issuedLineSnapshot;
+      expect(secondSnapshot.lines[0]).toMatchObject({
+        quantity: 1,
+        stockComponents: [
+          { variantId: 'v1', quantity: 1, totalGross: 60 },
+          { variantId: 'v2', quantity: 1, totalGross: 30 },
+        ],
+      });
+      // The second line has no components and is untouched.
+      expect(secondSnapshot.lines[1]).toEqual(setLines[1]);
+    });
+
+    it('leaves the components of a set line alone when only its price is corrected', async () => {
+      const setLine: InvoiceLine = {
+        name: 'Coffee set',
+        quantity: 2,
+        unitPriceGross: 90,
+        taxRate: '23',
+        stockComponents: [{ productId: 'p1', variantId: 'v1', quantity: 2, totalGross: 180 }],
+      };
+
+      await service.issueCorrection(
+        makeCorrectionCmd({
+          originalDocument: { ...makeOriginalDocument(), lines: [setLine] },
+          lines: [{ originalLineNumber: 1, newUnitPriceGross: 80 }],
+        }),
+      );
+
+      const snapshot = (
+        repo.updateOutcome.mock.calls[repo.updateOutcome.mock.calls.length - 1]![1] as {
+          issuedLineSnapshot: { lines: InvoiceLine[] };
+        }
+      ).issuedLineSnapshot;
+      expect(snapshot.lines[0]).toEqual({ ...setLine, unitPriceGross: 80 });
     });
 
     it('ignores a delta whose originalLineNumber is out of range (never throws)', async () => {
@@ -949,6 +1821,24 @@ describe('InvoiceService', () => {
       );
     });
 
+    it('persists the hash of a correction\'s own source document (#3620)', async () => {
+      const sourceDocument = {
+        contentType: 'application/xml',
+        contentBase64: 'PEZha3R1cmE+a29yZWtjamE8L0Zha3R1cmE+',
+      };
+      correctionAdapter.issueCorrection.mockResolvedValue({
+        record: makeRecord({ id: 'corr-rec', status: 'issued', documentType: 'corrected' }),
+        sourceDocument,
+      });
+
+      await service.issueCorrection(makeCorrectionCmd());
+
+      expect(repo.updateOutcome).toHaveBeenLastCalledWith(
+        'corr-rec',
+        expect.objectContaining({ sourceDocumentHash: '90u_ugN9-ktgrlQNgZAhKIHccm-mEVI9ITjRh1STh7Q' }),
+      );
+    });
+
     it('persists sourceDocument:null for a correction when the adapter surfaces none', async () => {
       await service.issueCorrection(makeCorrectionCmd());
 
@@ -979,6 +1869,291 @@ describe('InvoiceService', () => {
         expect.objectContaining({ documentContent: null }),
       );
     });
+
+    // #3372: issueCorrection previously skipped the idempotency read-gate
+    // entirely, so a retried call with the same key called
+    // `adapter.issueCorrection` a second time — the identical bug class
+    // `issueInvoice`'s gate already closes, one method over.
+    describe('idempotency gate (#3372)', () => {
+      // #3365 review: UNLIKE issueInvoice's R1, a keyless issueCorrection call
+      // is NOT exempt from the gate — core derives a deterministic fallback
+      // key (deriveCorrectionFallbackKey) and runs the SAME read-gate/create
+      // path as a caller-supplied key would. See correction-fallback-key.ts
+      // for why (the FE "Issue correction" button never supplies a key).
+      it('keyless: derives a deterministic fallback key, runs the read-gate, creates with that key (not null)', async () => {
+        repo.findByIdempotencyKey.mockResolvedValue(null);
+        repo.create.mockResolvedValue(
+          makeRecord({ id: 'corr-rec', status: 'pending', idempotencyKey: null }),
+        );
+
+        await service.issueCorrection(makeCorrectionCmd({ idempotencyKey: undefined }));
+
+        expect(repo.findByIdempotencyKey).toHaveBeenCalledWith(
+          CONNECTION,
+          expect.stringMatching(/^correction-fallback:[0-9a-f]{64}$/),
+        );
+        expect(repo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            idempotencyKey: expect.stringMatching(/^correction-fallback:[0-9a-f]{64}$/),
+          }),
+        );
+        expect(correctionAdapter.issueCorrection).toHaveBeenCalledTimes(1);
+      });
+
+      it('keyless: two calls with byte-identical content dedupe — the SECOND never reaches the adapter', async () => {
+        const issued = makeRecord({ id: 'corr-rec', status: 'issued', documentType: 'corrected' });
+        repo.findByIdempotencyKey.mockResolvedValueOnce(null).mockResolvedValueOnce(issued);
+        repo.create.mockResolvedValue(makeRecord({ id: 'corr-rec', status: 'pending' }));
+
+        await service.issueCorrection(makeCorrectionCmd({ idempotencyKey: undefined }));
+        const result = await service.issueCorrection(makeCorrectionCmd({ idempotencyKey: undefined }));
+
+        expect(result).toBe(issued);
+        expect(correctionAdapter.issueCorrection).toHaveBeenCalledTimes(1);
+      });
+
+      it('keyless: two calls with DIFFERENT correction content do NOT dedupe — both reach the adapter as separate documents', async () => {
+        repo.findByIdempotencyKey.mockResolvedValue(null);
+        repo.create.mockResolvedValue(makeRecord({ id: 'corr-rec', status: 'pending' }));
+
+        await service.issueCorrection(
+          makeCorrectionCmd({
+            idempotencyKey: undefined,
+            lines: [{ originalLineNumber: 1, newUnitPriceGross: 90 }],
+          }),
+        );
+        await service.issueCorrection(
+          makeCorrectionCmd({
+            idempotencyKey: undefined,
+            lines: [{ originalLineNumber: 1, newUnitPriceGross: 50 }],
+          }),
+        );
+
+        expect(correctionAdapter.issueCorrection).toHaveBeenCalledTimes(2);
+        const [firstCall, secondCall] = repo.create.mock.calls;
+        expect((firstCall[0] as { idempotencyKey: string }).idempotencyKey).not.toBe(
+          (secondCall[0] as { idempotencyKey: string }).idempotencyKey,
+        );
+      });
+
+      it('passes the derived fallback key through to the adapter (so a self-deriving adapter uses the SUPPLIED key, not its own)', async () => {
+        repo.findByIdempotencyKey.mockResolvedValue(null);
+        repo.create.mockResolvedValue(makeRecord({ id: 'corr-rec', status: 'pending' }));
+
+        await service.issueCorrection(makeCorrectionCmd({ idempotencyKey: undefined }));
+
+        expect(correctionAdapter.issueCorrection).toHaveBeenCalledWith(
+          expect.objectContaining({
+            idempotencyKey: expect.stringMatching(/^correction-fallback:[0-9a-f]{64}$/),
+          }),
+        );
+      });
+
+      it('idempotent replay (issued): returns the issued row as-is, adapter NEVER called, NO create', async () => {
+        const issued = makeRecord({ id: 'corr-rec', status: 'issued', documentType: 'corrected' });
+        repo.findByIdempotencyKey.mockResolvedValue(issued);
+
+        const result = await service.issueCorrection(makeCorrectionCmd());
+
+        expect(result).toBe(issued);
+        expect(repo.create).not.toHaveBeenCalled();
+        expect(correctionAdapter.issueCorrection).not.toHaveBeenCalled();
+      });
+
+      it('R2/R3: a row under a LIVE issuing lease is NOT re-attempted (no claim, no provider call)', async () => {
+        const liveLeaseHit = makeRecord({
+          id: 'corr-in-flight',
+          status: 'issuing',
+          leaseExpiresAt: new Date(Date.now() + 60_000),
+        });
+        repo.findByIdempotencyKey.mockResolvedValue(liveLeaseHit);
+
+        const result = await service.issueCorrection(makeCorrectionCmd());
+
+        expect(result).toBe(liveLeaseHit);
+        expect(repo.claimForIssue).not.toHaveBeenCalled();
+        expect(correctionAdapter.issueCorrection).not.toHaveBeenCalled();
+      });
+
+      it('R3: an in-doubt failed hit is NOT re-attempted — surfaced for manual reconciliation, NO provider call', async () => {
+        const inDoubtHit = makeRecord({
+          id: 'corr-f',
+          status: 'failed',
+          failureMode: 'in-doubt',
+          errorMessage: 'transport timeout — document may exist',
+        });
+        repo.findByIdempotencyKey.mockResolvedValue(inDoubtHit);
+
+        const result = await service.issueCorrection(makeCorrectionCmd());
+
+        expect(result).toBe(inDoubtHit);
+        expect(repo.claimForIssue).not.toHaveBeenCalled();
+        expect(correctionAdapter.issueCorrection).not.toHaveBeenCalled();
+        expect(repo.updateOutcome).not.toHaveBeenCalled();
+      });
+
+      it("retry-after-terminal-rejection: a 'rejected' failed hit IS re-attempted (claim, re-call adapter, no second create)", async () => {
+        const failedHit = makeRecord({
+          id: 'corr-failed',
+          status: 'failed',
+          failureMode: 'rejected',
+          documentType: 'corrected',
+          errorMessage: 'stale boom',
+        });
+        repo.findByIdempotencyKey.mockResolvedValue(failedHit);
+        repo.updateOutcome.mockResolvedValue(
+          makeRecord({ id: 'corr-failed', status: 'issued', documentType: 'corrected' }),
+        );
+
+        await service.issueCorrection(makeCorrectionCmd());
+
+        expect(repo.create).not.toHaveBeenCalled();
+        expect(repo.claimForIssue).toHaveBeenCalledWith('corr-failed', expect.any(Date));
+        expect(correctionAdapter.issueCorrection).toHaveBeenCalledTimes(1);
+        expect(repo.updateOutcome).toHaveBeenCalledWith(
+          'corr-failed',
+          expect.objectContaining({ status: 'issued' }),
+        );
+      });
+
+      it('create-race: create throws Duplicate -> re-read returns the winner, issues on the winner row', async () => {
+        repo.findByIdempotencyKey
+          .mockResolvedValueOnce(null) // read-gate miss
+          .mockResolvedValueOnce(makeRecord({ id: 'corr-winner', status: 'pending' })); // re-read
+        repo.create.mockRejectedValue(new DuplicateInvoiceRecordException(CONNECTION, KEY));
+        const finalRecord = makeRecord({ id: 'corr-winner', status: 'issued' });
+        repo.updateOutcome.mockResolvedValue(finalRecord);
+
+        const result = await service.issueCorrection(makeCorrectionCmd());
+
+        expect(repo.findByIdempotencyKey).toHaveBeenCalledTimes(2);
+        expect(repo.claimForIssue).toHaveBeenCalledWith('corr-winner', expect.any(Date));
+        expect(correctionAdapter.issueCorrection).toHaveBeenCalledTimes(1);
+        expect(result).toBe(finalRecord);
+      });
+
+      it('create-race where winner already issued -> returns winner, adapter NOT called', async () => {
+        repo.findByIdempotencyKey
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce(makeRecord({ id: 'corr-winner', status: 'issued' }));
+        repo.create.mockRejectedValue(new DuplicateInvoiceRecordException(CONNECTION, KEY));
+
+        const result = await service.issueCorrection(makeCorrectionCmd());
+
+        expect(result.status).toBe('issued');
+        expect(correctionAdapter.issueCorrection).not.toHaveBeenCalled();
+      });
+
+      it('R2 single-flight: a LOST claim backs off WITHOUT calling the provider', async () => {
+        const reattemptable = makeRecord({ id: 'corr-lost', status: 'pending' });
+        repo.findByIdempotencyKey.mockResolvedValue(reattemptable);
+        repo.claimForIssue.mockResolvedValue(null);
+        repo.findById.mockResolvedValue(reattemptable);
+
+        const result = await service.issueCorrection(makeCorrectionCmd());
+
+        expect(result).toBe(reattemptable);
+        expect(correctionAdapter.issueCorrection).not.toHaveBeenCalled();
+      });
+    });
+
+    it('snapshots the buyerOverride buyer (not the original) when supplied (#1582)', async () => {
+      const override = new BuyerProfile(
+        'Corrected Buyer',
+        { scheme: 'pl-nip', value: '5252248481' },
+        { line1: 'ul. Nowa 5', line2: null, city: 'Gdansk', postalCode: '80-001', countryIso2: 'PL' },
+        'company',
+      );
+      // DEF-09 refuses an override for a provider that cannot carry it, so the
+      // snapshot is only reachable through one that declares it can.
+      Object.assign(correctionAdapter, { honoursBuyerOverride: true });
+
+      await service.issueCorrection(makeCorrectionCmd({ buyerOverride: override }));
+
+      expect(repo.updateOutcome).toHaveBeenLastCalledWith(
+        'corr-rec',
+        expect.objectContaining({
+          issuedLineSnapshot: expect.objectContaining({ buyer: override }),
+        }),
+      );
+    });
+  });
+
+  describe('operator retry of a refused invoice (#3960)', () => {
+    beforeEach(() => {
+      repo.findByIdempotencyKey.mockResolvedValue(null);
+      repo.create.mockResolvedValue(makeRecord({ id: 'rec-2', status: 'pending', attempt: 1 }));
+      repo.claimForIssue.mockResolvedValue(makeRecord({ id: 'rec-2', status: 'issuing' }));
+      repo.updateOutcome.mockResolvedValue(makeRecord({ id: 'rec-2', status: 'issued' }));
+      adapter.issueInvoice.mockResolvedValue(makeIssuedFromAdapter());
+    });
+
+    it('should create the next attempt under a new key when retrying a refused invoice', async () => {
+      repo.findById.mockResolvedValue(
+        makeRecord({ id: 'rec-1', status: 'failed', failureMode: 'rejected' }),
+      );
+
+      await service.issueInvoice(makeCmd({ idempotencyKey: KEY }), { retryOf: 'rec-1' });
+
+      expect(repo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          idempotencyKey: `${KEY}:r1`,
+          attempt: 1,
+          previousAttemptId: 'rec-1',
+        }),
+      );
+      expect(adapter.issueInvoice).toHaveBeenCalledWith(
+        expect.objectContaining({ idempotencyKey: `${KEY}:r1` }),
+      );
+    });
+
+    it('should root a keyless refused invoice on its connection and order', async () => {
+      // A keyless chain roots on the same derived key a keyed chain uses
+      // (`invoiceRetryRootKey`), so the two shapes cannot drift apart.
+      repo.findById.mockResolvedValue(
+        makeRecord({ id: 'rec-1', status: 'failed', failureMode: 'rejected', idempotencyKey: null }),
+      );
+
+      await service.issueInvoice(makeCmd(), { retryOf: 'rec-1' });
+
+      expect(repo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ idempotencyKey: `invoice:${CONNECTION}:${ORDER}:r1`, attempt: 1 }),
+      );
+    });
+
+    it('should resume the existing successor instead of starting a third attempt', async () => {
+      repo.findById.mockResolvedValue(
+        makeRecord({ id: 'rec-1', status: 'failed', failureMode: 'rejected' }),
+      );
+      const successor = makeRecord({ id: 'rec-2', status: 'issued', attempt: 1, previousAttemptId: 'rec-1' });
+      repo.findSuccessorAttempt.mockResolvedValue(successor);
+
+      await expect(
+        service.issueInvoice(makeCmd(), { retryOf: 'rec-1' }),
+      ).resolves.toBe(successor);
+      expect(repo.create).not.toHaveBeenCalled();
+      expect(adapter.issueInvoice).not.toHaveBeenCalled();
+    });
+
+    it('should never re-send an invoice that was not refused', async () => {
+      const inDoubt = makeRecord({ id: 'rec-1', status: 'failed', failureMode: 'in-doubt' });
+      repo.findById.mockResolvedValue(inDoubt);
+
+      await expect(service.issueInvoice(makeCmd(), { retryOf: 'rec-1' })).resolves.toBe(inDoubt);
+      expect(repo.create).not.toHaveBeenCalled();
+      expect(adapter.issueInvoice).not.toHaveBeenCalled();
+    });
+
+    it('should refuse to retry a record of another order', async () => {
+      repo.findById.mockResolvedValue(
+        makeRecord({ id: 'rec-1', status: 'failed', failureMode: 'rejected', orderId: 'other-order' }),
+      );
+
+      await expect(service.issueInvoice(makeCmd(), { retryOf: 'rec-1' })).rejects.toBeInstanceOf(
+        InvoiceRecordNotFoundException,
+      );
+      expect(repo.create).not.toHaveBeenCalled();
+    });
   });
 
   describe('numbering allocation (#1575)', () => {
@@ -1001,6 +2176,45 @@ describe('InvoiceService', () => {
       repo.create.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'pending' }));
       repo.claimForIssue.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'issuing' }));
       repo.updateOutcome.mockResolvedValue(makeRecord({ id: 'rec-1', status: 'issued' }));
+    });
+
+    it('should take over the refused predecessor number for a retry attempt (#3960)', async () => {
+      repo.claimForIssue.mockResolvedValue(
+        makeRecord({ id: 'rec-2', status: 'issuing', previousAttemptId: 'rec-1', attempt: 1 }),
+      );
+      numberingRepo.findSeriesIdForDocument.mockResolvedValue('series-main');
+      numberingRepo.inheritNumber.mockResolvedValue({
+        documentNumber: 'FV/2026/06/0007',
+        allocatedSeq: 7,
+      });
+
+      await service.issueInvoice(makeCmd());
+
+      expect(numberingRepo.inheritNumber).toHaveBeenCalledWith({
+        fromRecordId: 'rec-1',
+        toRecordId: 'rec-2',
+        seriesId: 'series-main',
+      });
+      expect(numberingRepo.allocateNumber).not.toHaveBeenCalled();
+      expect(consumer.issueInvoice).toHaveBeenCalledWith(
+        expect.objectContaining({ documentNumber: 'FV/2026/06/0007' }),
+      );
+    });
+
+    it('should allocate a fresh number when the predecessor number cannot be taken over (#3960)', async () => {
+      repo.claimForIssue.mockResolvedValue(
+        makeRecord({ id: 'rec-2', status: 'issuing', previousAttemptId: 'rec-1', attempt: 1 }),
+      );
+      numberingRepo.findSeriesIdForDocument.mockResolvedValue('series-main');
+      numberingRepo.inheritNumber.mockResolvedValue(null);
+      numberingRepo.allocateNumber.mockResolvedValue({
+        documentNumber: 'FV/2026/06/0008',
+        allocatedSeq: 8,
+      });
+
+      await service.issueInvoice(makeCmd());
+
+      expect(numberingRepo.allocateNumber).toHaveBeenCalled();
     });
 
     it('routes an invoice to the invoice series and passes the rendered number to the adapter', async () => {
@@ -1126,6 +2340,39 @@ describe('InvoiceService', () => {
       expect(consumer.issueInvoice).toHaveBeenCalledWith(
         expect.objectContaining({ documentNumber: 'FV/2026/06/0007' }),
       );
+    });
+  });
+
+  describe('applyRegulatoryClearance (#1582)', () => {
+    it('persists the clearanceDetail from the clearance result', async () => {
+      repo.updateOutcome.mockResolvedValue(makeRecord({ id: 'rec-1' }));
+
+      await service.applyRegulatoryClearance('rec-1', {
+        regulatoryStatus: 'rejected',
+        clearanceReference: null,
+        clearanceDetail: 'KSeF status 440: buyer NIP invalid',
+      });
+
+      expect(repo.updateOutcome).toHaveBeenCalledWith('rec-1', {
+        regulatoryStatus: 'rejected',
+        clearanceReference: null,
+        clearanceDetail: 'KSeF status 440: buyer NIP invalid',
+      });
+    });
+
+    it('clears a stale clearanceDetail when the result carries none (e.g. a resend)', async () => {
+      repo.updateOutcome.mockResolvedValue(makeRecord({ id: 'rec-1' }));
+
+      await service.applyRegulatoryClearance('rec-1', {
+        regulatoryStatus: 'submitted',
+        clearanceReference: null,
+      });
+
+      expect(repo.updateOutcome).toHaveBeenCalledWith('rec-1', {
+        regulatoryStatus: 'submitted',
+        clearanceReference: null,
+        clearanceDetail: null,
+      });
     });
   });
 });

@@ -23,6 +23,8 @@ import type { CustomerProjectionRepositoryPort, AddressType } from '@openlinker/
 import { DestinationAddressMapping } from '@openlinker/core/customers';
 import type { Address, OrderPickupPoint } from '@openlinker/core/orders';
 import type { PrestashopAddress, PrestashopAddressCreate } from './prestashop-provisioner.types';
+import { sanitizePrestashopName, toPrestashopCompanyNote } from './prestashop-name-sanitizer';
+import { readAllPrestashopResourcePages } from '../http/prestashop-paged-read';
 
 /**
  * Lock TTL in seconds (30 seconds is sufficient for PrestaShop API calls)
@@ -260,16 +262,16 @@ export class PrestashopAddressProvisioner {
 
       // Step 5: Fallback - Query PrestaShop addresses for the customer
       // Note: PrestashopWebserviceClient must generate filter[id_customer]=[value]&display=[id,address1,city,postcode] format
-      // Note: Limit of 100 addresses. If customer has more addresses, matching may fail.
-      // This is acceptable for MVP since mapping table is primary reuse mechanism.
-      // Future: Implement pagination for customers with many addresses.
-      const addresses = await webserviceClient.listResources<PrestashopAddress>(
+      // Paged: the hard 100 here meant a customer past that count silently lost
+      // the match and got a duplicate address created every order (#2608).
+      const addresses = await readAllPrestashopResourcePages<PrestashopAddress>(
+        webserviceClient,
         'addresses',
+        { custom: { id_customer: prestashopCustomerId } },
         {
-          custom: { id_customer: prestashopCustomerId },
-        },
-        100, // limit (reasonable for address list, but may miss addresses if customer has >100)
-        0 // offset
+          connectionId: destinationConnectionId,
+          detail: `id_customer=${String(prestashopCustomerId)}`,
+        }
       );
 
       // Step 6: Match by hash (best effort - compare hashes of fetched addresses)
@@ -353,18 +355,32 @@ export class PrestashopAddressProvisioner {
           );
         }
 
+        const firstNameSanitized = sanitizePrestashopName(effectiveAddress.firstName, 'Guest');
+        const lastNameSanitized = sanitizePrestashopName(effectiveAddress.lastName, 'Customer');
+
         const addressData: PrestashopAddressCreate = {
           id_customer: customerIdNum,
           id_country: countryId,
           alias,
-          firstname: effectiveAddress.firstName || 'Guest',
-          lastname: effectiveAddress.lastName || 'Customer',
+          firstname: firstNameSanitized.value,
+          lastname: lastNameSanitized.value,
           address1: effectiveAddress.address1,
           address2: effectiveAddress.address2,
           city: effectiveAddress.city,
           postcode: effectiveAddress.postalCode,
           phone: effectiveAddress.phone,
         };
+
+        // Keep the buyer's original name on the address when it had to be altered.
+        if (firstNameSanitized.changed || lastNameSanitized.changed) {
+          const original = toPrestashopCompanyNote([
+            effectiveAddress.firstName,
+            effectiveAddress.lastName,
+          ]);
+          if (original) {
+            addressData.company = original;
+          }
+        }
 
         const createdAddress = await webserviceClient.createResource<PrestashopAddress>(
           'addresses',
@@ -426,7 +442,9 @@ export class PrestashopAddressProvisioner {
         `Failed to provision address in PrestaShop: ${errorMessage}`,
         internalCustomerId,
         destinationConnectionId,
-        addressHash
+        addressHash,
+        undefined,
+        error
       );
     } finally {
       // Step 9: Release lock

@@ -16,7 +16,7 @@ import {
   type Fa3BuilderInput,
   type SellerProfile,
 } from '../domain/fa3-xml.types';
-import { buildFa3Xml } from './fa3-xml.builder';
+import { buildFa3Xml, describeFa3LineAmounts } from './fa3-xml.builder';
 import { validateFa3Xml } from '../validators/fa3-xsd.validator';
 
 const seller: SellerProfile = {
@@ -85,6 +85,47 @@ describe('buildFa3Xml', () => {
     expect(buildFa3Xml(b2bInput())).toContain('<RodzajFaktury>VAT</RodzajFaktury>');
   });
 
+  describe('address city/postcode + JST/GV (#1580)', () => {
+    it('folds postalCode + city into the buyer AdresL2 (art. 106e ust. 1 pkt 3)', () => {
+      const xml = buildFa3Xml(b2bInput());
+      // Buyer AdresL1 = street, AdresL2 = "postalCode city" — both now present.
+      expect(xml).toContain('<AdresL1>Main St 5</AdresL1>');
+      expect(xml).toContain('<AdresL2>10115 Berlin</AdresL2>');
+    });
+
+    it('folds seller postalCode + city into the seller AdresL2', () => {
+      const xml = buildFa3Xml(b2bInput());
+      expect(xml).toContain('<AdresL1>ul. Testowa 1</AdresL1>');
+      expect(xml).toContain('<AdresL2>00-001 Warszawa</AdresL2>');
+    });
+
+    it('joins a supplementary line2 onto AdresL1 while postcode+city stay on AdresL2', () => {
+      const input = b2bInput();
+      input.buyerAddress = { ...input.buyerAddress, line2: 'Suite 4' };
+      const xml = buildFa3Xml(input);
+      expect(xml).toContain('<AdresL1>Main St 5, Suite 4</AdresL1>');
+      expect(xml).toContain('<AdresL2>10115 Berlin</AdresL2>');
+    });
+
+    it('defaults JST/GV to 2 ("does not apply") when the buyer flags are absent', () => {
+      const xml = buildFa3Xml(b2bInput());
+      expect(xml).toContain('<JST>2</JST>');
+      expect(xml).toContain('<GV>2</GV>');
+    });
+
+    it('emits JST=1 when the buyer is flagged a public-sector entity', () => {
+      const xml = buildFa3Xml({ ...b2bInput(), buyerIsPublicSectorEntity: true });
+      expect(xml).toContain('<JST>1</JST>');
+      expect(xml).toContain('<GV>2</GV>');
+    });
+
+    it('emits GV=1 when the buyer is flagged a VAT-group member', () => {
+      const xml = buildFa3Xml({ ...b2bInput(), buyerIsVatGroupMember: true });
+      expect(xml).toContain('<JST>2</JST>');
+      expect(xml).toContain('<GV>1</GV>');
+    });
+  });
+
   it('should emit the required Adnotacje children with "nothing special" defaults', () => {
     const xml = buildFa3Xml(b2bInput());
     // The five TWybor1_2 flags default to "2" (no).
@@ -97,6 +138,70 @@ describe('buildFa3Xml', () => {
     expect(xml).toContain('<Zwolnienie><P_19N>1</P_19N></Zwolnienie>');
     expect(xml).toContain('<NoweSrodkiTransportu><P_22N>1</P_22N></NoweSrodkiTransportu>');
     expect(xml).toContain('<PMarzy><P_PMarzyN>1</P_PMarzyN></PMarzy>');
+  });
+
+  describe('Adnotacje classification (#1580)', () => {
+    it('keeps the all-negative default for a plain standard-rate invoice', () => {
+      const xml = buildFa3Xml(b2bInput());
+      expect(xml).toContain('<P_16>2</P_16>');
+      expect(xml).toContain('<P_18>2</P_18>');
+      expect(xml).toContain('<Zwolnienie><P_19N>1</P_19N></Zwolnienie>');
+      expect(xml).toContain('<PMarzy><P_PMarzyN>1</P_PMarzyN></PMarzy>');
+      expect(() => validateFa3Xml(buildFa3Xml(b2bInput()))).not.toThrow();
+    });
+
+    it('emits the PMarzy yes-branch (used-goods sub-kind) when marginScheme is set', () => {
+      const xml = buildFa3Xml({ ...b2bInput(), marginScheme: true });
+      expect(xml).toContain('<PMarzy><P_PMarzy>1</P_PMarzy><P_PMarzy_3_1>1</P_PMarzy_3_1></PMarzy>');
+      expect(xml).not.toContain('<P_PMarzyN>');
+      expect(() => validateFa3Xml(buildFa3Xml({ ...b2bInput(), marginScheme: true }))).not.toThrow();
+    });
+
+    it('flips the Zwolnienie group to its yes-branch when a line is VAT-exempt (zw)', () => {
+      const input: Fa3BuilderInput = {
+        ...b2bInput(),
+        lines: [{ name: 'Used book', quantity: 1, unitPriceGross: 50, p12: 'zw' }],
+      };
+      const xml = buildFa3Xml(input);
+      expect(xml).toMatch(/<Zwolnienie><P_19>1<\/P_19><P_19C>[^<]+<\/P_19C><\/Zwolnienie>/);
+      expect(xml).not.toContain('<P_19N>');
+      expect(() => validateFa3Xml(buildFa3Xml(input))).not.toThrow();
+    });
+
+    it('carries the operator exemptionLegalBasis text into P_19C', () => {
+      const xml = buildFa3Xml({
+        ...b2bInput(),
+        lines: [{ name: 'Exempt service', quantity: 1, unitPriceGross: 100, p12: 'zw' }],
+        exemptionLegalBasis: 'art. 43 ust. 1 pkt 1 ustawy o VAT',
+      });
+      expect(xml).toContain('<P_19C>art. 43 ust. 1 pkt 1 ustawy o VAT</P_19C>');
+    });
+
+    it('sets P_18 (reverse charge) from a line carrying the oo band', () => {
+      const input: Fa3BuilderInput = {
+        ...b2bInput(),
+        lines: [{ name: 'Reverse-charge good', quantity: 1, unitPriceGross: 200, p12: 'oo' }],
+      };
+      const xml = buildFa3Xml(input);
+      expect(xml).toContain('<P_18>1</P_18>');
+      expect(() => validateFa3Xml(buildFa3Xml(input))).not.toThrow();
+    });
+
+    it('emits each operator flag on its yes-branch when set (P_16/P_17/P_18A/P_23)', () => {
+      const input: Fa3BuilderInput = {
+        ...b2bInput(),
+        cashAccounting: true,
+        selfBilling: true,
+        splitPayment: true,
+        triangulation: true,
+      };
+      const xml = buildFa3Xml(input);
+      expect(xml).toContain('<P_16>1</P_16>');
+      expect(xml).toContain('<P_17>1</P_17>');
+      expect(xml).toContain('<P_18A>1</P_18A>');
+      expect(xml).toContain('<P_23>1</P_23>');
+      expect(() => validateFa3Xml(buildFa3Xml(input))).not.toThrow();
+    });
   });
 
   it('should emit Fa children in schema order (P_15 → Adnotacje → RodzajFaktury → FaWiersz)', () => {
@@ -177,6 +282,30 @@ describe('buildFa3Xml', () => {
       expect(xml).toContain('<RodzajFaktury>KOR</RodzajFaktury>');
       expect(xml).toContain('<TypKorekty>2</TypKorekty>');
       expect(xml).toContain('<PrzyczynaKorekty>Customer returned 1 unit</PrzyczynaKorekty>');
+    });
+
+    it('should OMIT PrzyczynaKorekty entirely when the reason is empty (#1582)', () => {
+      // minOccurs=0 + minLength=1: an empty element is invalid, so the builder
+      // omits it rather than emitting `<PrzyczynaKorekty></PrzyczynaKorekty>`.
+      const input = korInput('1111111111-20260501-ABCDEF-01');
+      input.correction!.reason = '';
+      const xml = buildFa3Xml(input);
+      expect(xml).not.toContain('<PrzyczynaKorekty>');
+      expect(xml).not.toContain('<PrzyczynaKorekty/>');
+    });
+
+    it('should OMIT PrzyczynaKorekty when the reason is only whitespace (#1582)', () => {
+      const input = korInput('1111111111-20260501-ABCDEF-01');
+      input.correction!.reason = '   ';
+      const xml = buildFa3Xml(input);
+      expect(xml).not.toContain('<PrzyczynaKorekty>');
+    });
+
+    it('should trim the reason it emits (#1582)', () => {
+      const input = korInput('1111111111-20260501-ABCDEF-01');
+      input.correction!.reason = '  wrong NIP  ';
+      const xml = buildFa3Xml(input);
+      expect(xml).toContain('<PrzyczynaKorekty>wrong NIP</PrzyczynaKorekty>');
     });
 
     it('should emit the NrKSeF flag + NrKSeFFaKorygowanej pair when the original was a KSeF invoice', () => {
@@ -538,23 +667,31 @@ describe('buildFa3Xml', () => {
     });
   });
 
-  describe('P_9A net unit price (#1525)', () => {
-    it('should equal P_11 for quantity 1', () => {
+  describe('P_9A net unit price (#1525, rendering replaced by #2251)', () => {
+    // #2251 changed how P_9A is RENDERED, and these expectations follow it.
+    // `TKwotowy2` permits eight fraction digits, and the line - not the unit -
+    // is the unit of rounding, so the unit net is emitted at full precision with
+    // trailing zeros trimmed. A 2dp unit price used to multiply back to a figure
+    // that contradicted P_11 (100 x 1.99 at 23% gave P_9A x P_8B = 162.00
+    // against P_11 = 161.79), which is the defect that change fixed.
+    it('should reconcile with P_11 for quantity 1', () => {
       const input = b2bInput();
       input.lines = [{ name: 'A', quantity: 1, unitPriceGross: 123, p12: '23' }];
       const xml = buildFa3Xml(input);
-      expect(xml).toContain('<P_9A>100.00</P_9A>');
+      // Trailing zeros trimmed, with one digit kept because the pattern needs
+      // at least one fraction digit.
+      expect(xml).toContain('<P_9A>100.0</P_9A>');
       expect(xml).toContain('<P_11>100.00</P_11>');
     });
 
-    it('should carry the documented rounding drift for quantity > 1 (net 100.00 / qty 3)', () => {
+    it('should emit the full-precision unit net for quantity > 1 (net 100.00 / qty 3)', () => {
       const input = b2bInput();
-      // gross = 3 x 41 = 123, net = 123 / 1.23 = 100.00; P_9A = 100 / 3 = 33.33
-      // so P_9A x P_8B = 99.99 differs from P_11 = 100.00 by a cent - the
-      // accepted drift; P_11 stays authoritative.
+      // gross = 3 x 41 = 123, net = 123 / 1.23 = 100.00, unit net = 33.3333...
+      // Emitted at the schema's precision rather than rounded to 33.33, so
+      // P_9A x P_8B lands on P_11 instead of a cent short of it.
       input.lines = [{ name: 'A', quantity: 3, unitPriceGross: 41, p12: '23' }];
       const xml = buildFa3Xml(input);
-      expect(xml).toContain('<P_9A>33.33</P_9A>');
+      expect(xml).toContain('<P_9A>33.33333333</P_9A>');
       expect(xml).toContain('<P_11>100.00</P_11>');
     });
 
@@ -573,7 +710,7 @@ describe('buildFa3Xml', () => {
       };
       const xml = buildFa3Xml(input);
       // Both rows share the same unit price, so both emit the same P_9A.
-      expect(xml.match(/<P_9A>100\.00<\/P_9A>/g)?.length).toBe(2);
+      expect(xml.match(/<P_9A>100\.0<\/P_9A>/g)?.length).toBe(2);
     });
 
     it('should omit P_9A (never emit NaN) for a zero-quantity line', () => {
@@ -616,5 +753,259 @@ describe('buildFa3Xml', () => {
       input.lines = [{ name: 'Widget', quantity: 2, unitPriceGross: 123.45, p12: '23', unit: 'kg' }];
       expect(() => validateFa3Xml(buildFa3Xml(input))).not.toThrow();
     });
+  });
+
+  describe('foreign-currency PLN/VAT conversion (art. 106e ust. 11, #1581)', () => {
+    function eurMultiBandInput(): Fa3BuilderInput {
+      return {
+        ...b2bInput(),
+        currency: 'EUR',
+        saleDate: '2026-06-20',
+        lines: [
+          { name: 'Standard widget', quantity: 1, unitPriceGross: 123.0, p12: '23' },
+          { name: 'Reduced book', quantity: 2, unitPriceGross: 54.0, p12: '8' },
+          { name: 'Super-reduced food', quantity: 1, unitPriceGross: 21.0, p12: '5' },
+        ],
+        exchangeRate: { rate: 4.321, rateDate: '2026-06-19', table: '117/A/NBP/2026' },
+      };
+    }
+
+    it('should emit KursWaluty (4dp) on every FaWiersz line for a non-PLN invoice', () => {
+      const xml = buildFa3Xml(eurMultiBandInput());
+      // 3 lines → 3 KursWaluty elements, each the resolved NBP rate at 4dp.
+      expect(xml.match(/<KursWaluty>4\.3210<\/KursWaluty>/g)?.length).toBe(3);
+    });
+
+    it('should emit the per-band PLN-converted VAT amounts (P_14_xW)', () => {
+      const xml = buildFa3Xml(eurMultiBandInput());
+      // 23%: VAT 23.00 EUR × 4.3210 = 99.383 → 99.38 PLN
+      expect(xml).toContain('<P_14_1>23.00</P_14_1><P_14_1W>99.38</P_14_1W>');
+      // 8%: VAT 8.00 EUR × 4.3210 = 34.568 → 34.57 PLN
+      expect(xml).toContain('<P_14_2>8.00</P_14_2><P_14_2W>34.57</P_14_2W>');
+      // 5%: VAT 1.00 EUR × 4.3210 = 4.321 → 4.32 PLN
+      expect(xml).toContain('<P_14_3>1.00</P_14_3><P_14_3W>4.32</P_14_3W>');
+    });
+
+    it('should place each P_14_xW immediately after its P_14_x (XSD band order)', () => {
+      const xml = buildFa3Xml(eurMultiBandInput());
+      expect(xml).toMatch(
+        /<P_13_1>[^<]*<\/P_13_1><P_14_1>[^<]*<\/P_14_1><P_14_1W>[^<]*<\/P_14_1W>/,
+      );
+    });
+
+    it('should pass the structural FA(3) validator for a multi-band non-PLN invoice', () => {
+      expect(() => validateFa3Xml(buildFa3Xml(eurMultiBandInput()))).not.toThrow();
+    });
+
+    it('should emit KursWaluty + P_14_xW on a foreign-currency correction (converted difference)', () => {
+      const input = eurMultiBandInput();
+      input.correction = {
+        typKorekty: '2',
+        reason: 'Return',
+        originalIssueDate: '2026-06-20',
+        originalInvoiceNumber: 'FV/2026/06/0001',
+        originalKsefNumber: null,
+        // After: the 23% line quantity drops to 0 (full return of that line).
+        correctedLines: [
+          { name: 'Standard widget', quantity: 0, unitPriceGross: 123.0, p12: '23' },
+          { name: 'Reduced book', quantity: 2, unitPriceGross: 54.0, p12: '8' },
+          { name: 'Super-reduced food', quantity: 1, unitPriceGross: 21.0, p12: '5' },
+        ],
+      };
+      const xml = buildFa3Xml(input);
+      // 23% band VAT difference: 0 − 23.00 = −23.00 EUR × 4.3210 = −99.38 PLN.
+      expect(xml).toContain('<P_14_1>-23.00</P_14_1><P_14_1W>-99.38</P_14_1W>');
+      expect(xml).toContain('<KursWaluty>4.3210</KursWaluty>');
+      expect(() => validateFa3Xml(xml)).not.toThrow();
+    });
+
+    it('should NOT emit KursWaluty or P_14_xW for a PLN invoice', () => {
+      const xml = buildFa3Xml(b2bInput());
+      expect(xml).not.toContain('<KursWaluty>');
+      expect(xml).not.toContain('P_14_1W');
+    });
+  });
+  describe('per-line GTU / Procedura markers (#1586)', () => {
+    it('should emit GTU and Procedura on a line when present', () => {
+      const input = b2bInput();
+      input.lines = [
+        { name: 'Flagged goods', quantity: 1, unitPriceGross: 123, p12: '23', gtuCode: 'GTU_01', procedureCode: 'SW' },
+      ];
+      const xml = buildFa3Xml(input);
+      expect(xml).toContain('<GTU>GTU_01</GTU>');
+      expect(xml).toContain('<Procedura>SW</Procedura>');
+    });
+
+    it('should omit GTU and Procedura when absent', () => {
+      const xml = buildFa3Xml(b2bInput());
+      expect(xml).not.toContain('<GTU>');
+      expect(xml).not.toContain('<Procedura>');
+    });
+
+    it('should position GTU/Procedura after P_12 and before KursWaluty (XSD order)', () => {
+      const input = b2bInput();
+      input.currency = 'EUR';
+      input.exchangeRate = { rate: 4.321, rateDate: '2026-06-20', table: 'A/120/2026' };
+      input.lines = [
+        { name: 'Flagged goods', quantity: 1, unitPriceGross: 123, p12: '23', gtuCode: 'GTU_01', procedureCode: 'SW' },
+      ];
+      const xml = buildFa3Xml(input);
+      const p12 = xml.indexOf('<P_12>');
+      const gtu = xml.indexOf('<GTU>');
+      const proc = xml.indexOf('<Procedura>');
+      const kurs = xml.indexOf('<KursWaluty>');
+      expect(p12).toBeLessThan(gtu);
+      expect(gtu).toBeLessThan(proc);
+      expect(proc).toBeLessThan(kurs);
+      // Structural validator agrees the FaWiersz child order is XSD-legal.
+      expect(() => validateFa3Xml(xml)).not.toThrow();
+    });
+
+    it('should keep a validatable document with only GTU set', () => {
+      const input = b2bInput();
+      input.lines = [{ name: 'Widget', quantity: 1, unitPriceGross: 123, p12: '23', gtuCode: 'GTU_07' }];
+      const xml = buildFa3Xml(input);
+      expect(xml).toContain('<GTU>GTU_07</GTU>');
+      expect(xml).not.toContain('<Procedura>');
+      expect(() => validateFa3Xml(xml)).not.toThrow();
+    });
+  });
+
+});
+
+describe('unit-price precision (#2251)', () => {
+  /**
+   * `P_9A` is `TKwotowy2` - eight fraction digits, not two. Rendering it at 2dp
+   * made the document contradict itself: on 100 x 1.99 at 23% the line net is
+   * 161.79, but a unit net rounded to 1.62 multiplies back to 162.00.
+   */
+  it('should emit a unit net that multiplies back to the line net', () => {
+    const amounts = describeFa3LineAmounts([
+      { name: 'Widget', quantity: 100, unitPriceGross: 1.99, p12: '23' },
+    ]);
+    expect(amounts[0].net).toBe(161.79);
+    expect(amounts[0].gross).toBe(199);
+    expect(amounts[0].tax).toBe(37.21);
+  });
+
+  it('should report a zero-rate line at net equal to gross', () => {
+    const amounts = describeFa3LineAmounts([
+      { name: 'Book', quantity: 2, unitPriceGross: 10, p12: '0 KR' },
+    ]);
+    expect(amounts[0].net).toBe(20);
+    expect(amounts[0].tax).toBe(0);
+  });
+
+  it('should number lines from one, in emit order', () => {
+    const amounts = describeFa3LineAmounts([
+      { name: 'A', quantity: 1, unitPriceGross: 1.23, p12: '23' },
+      { name: 'B', quantity: 1, unitPriceGross: 1.08, p12: '8' },
+    ]);
+    expect(amounts.map((a) => a.lineNumber)).toEqual([1, 2]);
+  });
+});
+
+describe('buyer corrections (DEF-23 / DEF-24)', () => {
+  function korInput(extra: Partial<NonNullable<Fa3BuilderInput['correction']>>): Fa3BuilderInput {
+    return {
+      ...b2bInput(),
+      invoiceNumber: 'KOR/2026/06/0009',
+      correction: {
+        typKorekty: '1',
+        reason: 'Wrong buyer address',
+        originalIssueDate: '2026-05-01',
+        originalInvoiceNumber: 'FV/2026/05/0043',
+        originalKsefNumber: '1234567890-20260501-0123456789AB-01',
+        correctedLines: b2bInput().lines,
+        ...extra,
+      },
+    };
+  }
+
+  it('should restate the original buyer in Podmiot2K after DaneFaKorygowanej', () => {
+    const xml = buildFa3Xml(
+      korInput({
+        buyerBeforeCorrection: {
+          identity: { kind: 'nip', nip: '9876543210' },
+          name: 'Buyer GmbH',
+          address: { line1: 'Old St 1', line2: null, city: 'Berlin', postalCode: '10115', countryIso2: 'DE' },
+        },
+      }),
+    );
+
+    expect(xml).toMatch(/<\/DaneFaKorygowanej>\s*<Podmiot2K>/);
+    expect(xml).toContain('Old St 1');
+    expect(() => validateFa3Xml(xml)).not.toThrow();
+  });
+
+  it('should emit no FaWiersz for a buyer-only correction and still validate', () => {
+    const xml = buildFa3Xml(korInput({ buyerOnly: true }));
+
+    expect(xml).not.toContain('<FaWiersz>');
+    expect(xml).toContain('<P_15>0.00</P_15>');
+    expect(() => validateFa3Xml(xml)).not.toThrow();
+  });
+
+  it('should emit no Podmiot2K when the buyer did not change', () => {
+    expect(buildFa3Xml(korInput({}))).not.toContain('Podmiot2K');
+  });
+});
+
+describe('annotations and parties (DEF-22 / DEF-30 / DEF-31 / DEF-35)', () => {
+  const zwLine = { name: 'Kurs', quantity: 1, unitPriceGross: 100, p12: 'zw' as const };
+
+  it('should cite a statute in P_19A and a directive in P_19B', () => {
+    const statute = buildFa3Xml({
+      ...b2bInput(),
+      lines: [zwLine],
+      exemptionBasis: { kind: 'statute', text: 'art. 43 ust. 1 pkt 29 ustawy o VAT' },
+    });
+    const directive = buildFa3Xml({
+      ...b2bInput(),
+      lines: [zwLine],
+      exemptionBasis: { kind: 'directive', text: 'art. 132 dyrektywy 2006/112/WE' },
+    });
+
+    expect(statute).toContain('<P_19A>art. 43 ust. 1 pkt 29 ustawy o VAT</P_19A>');
+    expect(directive).toContain('<P_19B>art. 132 dyrektywy 2006/112/WE</P_19B>');
+    expect(() => validateFa3Xml(statute)).not.toThrow();
+  });
+
+  it('should keep the placeholder in P_19C when no grounds are configured', () => {
+    expect(buildFa3Xml({ ...b2bInput(), lines: [zwLine] })).toContain('<P_19C>');
+  });
+
+  it('should emit a margin invoice without rates or VAT bands, naming the scheme', () => {
+    const xml = buildFa3Xml({ ...b2bInput(), marginScheme: true, marginKind: '2' });
+
+    expect(xml).toContain('<P_PMarzy_2>1</P_PMarzy_2>');
+    expect(xml).not.toContain('<P_12>');
+    expect(xml).not.toMatch(/<P_14_\d/);
+    expect(xml).toContain('<P_13_11>246.90</P_13_11>');
+    expect(xml).toContain('<P_11A>246.90</P_11A>');
+    expect(() => validateFa3Xml(xml)).not.toThrow();
+  });
+
+  it('should emit Podmiot3 with its role after Podmiot2', () => {
+    const xml = buildFa3Xml({
+      ...b2bInput(),
+      additionalParties: [
+        { identity: { kind: 'nip', nip: '1189981779' }, name: 'Szkoła Podstawowa nr 1', role: '8' },
+      ],
+    });
+
+    expect(xml).toMatch(/<\/Podmiot2>\s*<Podmiot3>/);
+    expect(xml).toContain('<Rola>8</Rola>');
+    expect(() => validateFa3Xml(xml)).not.toThrow();
+  });
+
+  it('should fold an address whose line2 is missing altogether (legacy snapshot)', () => {
+    const input = b2bInput();
+    const address = { ...input.buyerAddress } as Record<string, unknown>;
+    delete address.line2;
+
+    expect(() =>
+      buildFa3Xml({ ...input, buyerAddress: address as unknown as Fa3BuilderInput['buyerAddress'] }),
+    ).not.toThrow();
   });
 });

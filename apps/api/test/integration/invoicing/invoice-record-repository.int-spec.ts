@@ -39,6 +39,10 @@ import {
 } from '../setup';
 
 const CONNECTION_ID = '00000000-0000-0000-0000-000000000751';
+// `invoice_records.connection_id` is a real `uuid` column, so a readable
+// placeholder like 'conn-a' is rejected by Postgres before the assertion runs.
+const CONNECTION_A = '00000000-0000-0000-0000-00000000204a';
+const CONNECTION_B = '00000000-0000-0000-0000-00000000204b';
 
 let claimSeq = 0;
 
@@ -49,7 +53,7 @@ function row(overrides: Partial<InvoiceRecordOrmEntity> = {}): InvoiceRecordOrmE
     {
       connectionId: CONNECTION_ID,
       orderId: 'ol_order_int1',
-      providerType: 'subiekt',
+      providerType: 'subiekt-gt',
       documentType: 'invoice',
       status: 'pending',
       idempotencyKey: 'idem-int-1',
@@ -96,7 +100,7 @@ describe('invoice_records persistence (integration)', () => {
     const found = await repo.findOne({
       where: { orderId: 'ol_order_int1', connectionId: CONNECTION_ID },
     });
-    expect(found?.providerType).toBe('subiekt');
+    expect(found?.providerType).toBe('subiekt-gt');
     expect(found?.documentType).toBe('invoice');
     // Migration default applied without the app setting it explicitly.
     expect(found?.regulatoryStatus).toBe('not-applicable');
@@ -132,6 +136,7 @@ describe('invoice_records persistence (integration)', () => {
         taxId: { scheme: 'pl-nip', value: '1234567890' },
         address: { line1: 'ul. X 1', line2: null, city: 'Poznań', postalCode: '60-001', countryIso2: 'PL' },
         type: 'company',
+        email: null,
       },
       currency: 'PLN',
       lines: [{ name: 'Widget', quantity: 2, unitPriceGross: 100, taxRate: '23' }],
@@ -182,7 +187,7 @@ describe('invoice_records persistence (integration)', () => {
       expect(winner.status).toBe('issuing');
       expect(winner.leaseExpiresAt).not.toBeNull();
       expect(winner.orderId).toBe(saved.orderId);
-      expect(winner.providerType).toBe('subiekt');
+      expect(winner.providerType).toBe('subiekt-gt');
 
       // The DB row is `issuing` exactly once — no double claim landed.
       const reread = await repo.findOneOrFail({ where: { id: saved.id } });
@@ -415,6 +420,40 @@ describe('invoice_records persistence (integration)', () => {
     it('returns [] for an empty input', async () => {
       const repository = new InvoiceRecordRepository(repo);
       expect(await repository.findLatestByOrderIds([])).toEqual([]);
+    });
+  });
+
+  describe('findAllByOrderId — every record an order holds (#2047)', () => {
+    it('returns all connections rows newest-first so the guard can scan the whole set', async () => {
+      const repository = new InvoiceRecordRepository(repo);
+      await repo.save(
+        claimRow({
+          orderId: 'ol_guard_1',
+          connectionId: CONNECTION_A,
+          status: 'issued',
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        }),
+      );
+      await repo.save(
+        claimRow({
+          orderId: 'ol_guard_1',
+          connectionId: CONNECTION_B,
+          status: 'failed',
+          createdAt: new Date('2026-01-02T00:00:00.000Z'),
+        }),
+      );
+      // A different order must never leak into the result.
+      await repo.save(claimRow({ orderId: 'ol_guard_2', connectionId: CONNECTION_A }));
+
+      const results = await repository.findAllByOrderId('ol_guard_1');
+
+      expect(results).toHaveLength(2);
+      expect(results.map((r) => r.connectionId)).toEqual([CONNECTION_B, CONNECTION_A]);
+    });
+
+    it('returns [] for an order with no records', async () => {
+      const repository = new InvoiceRecordRepository(repo);
+      expect(await repository.findAllByOrderId('ol_guard_none')).toEqual([]);
     });
   });
 });

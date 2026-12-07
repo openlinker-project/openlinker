@@ -11,6 +11,7 @@
  *
  * @module libs/core/src/shipping/application/services
  */
+import { Logger } from '@openlinker/shared/logging';
 import type { IIntegrationsService } from '@openlinker/core/integrations';
 import type {
   IOrderLifecycleRelayService,
@@ -36,7 +37,10 @@ function makeShipment(overrides: Partial<Shipment> = {}): Shipment {
     overrides.status ?? 'generated',
     overrides.providerShipmentId ?? 'prov-1',
     overrides.paczkomatId ?? 'POZ08A',
-    overrides.trackingNumber ?? '6800000001',
+    // `=== undefined`, not `??`: an explicit `null` is the #1947 case (the
+    // carrier has not minted the waybill yet) and must not be masked by the
+    // default.
+    overrides.trackingNumber === undefined ? '6800000001' : overrides.trackingNumber,
     overrides.labelPdfRef ?? 'shipx:label:1',
     overrides.dispatchedAt ?? null,
     overrides.deliveredAt ?? null,
@@ -48,6 +52,15 @@ function makeShipment(overrides: Partial<Shipment> = {}): Shipment {
     overrides.sourceDeliveryMethodId ?? 'allegro-method',
     overrides.carrier ?? null,
     overrides.deliveryIntent ?? null,
+    overrides.providerCode ?? null,
+    overrides.waybillRelayedAt ?? null,
+    overrides.direction ?? 'outbound',
+    overrides.reservationConsumedAt ?? null,
+    overrides.fulfillmentWorkId ?? null,
+    // #2073 waybill-relay failure history — none by default.
+    overrides.waybillRelayFailure ?? null,
+    // #3506 delivered-relay bookkeeping — nothing owed by default.
+    overrides.deliveredRelay ?? { relayedAt: null, failureCount: 0, lastFailureAt: null },
   );
 }
 
@@ -75,12 +88,25 @@ describe('ShipmentDispatchNotificationService', () => {
     shipments = {
       create: jest.fn(),
       findMany: jest.fn(),
+      count: jest.fn(),
+      listConnectionIds: jest.fn(),
       findById: jest.fn(),
       findByOrderId: jest.fn(),
       findActiveByOrderId: jest.fn(),
       findByProviderShipmentId: jest.fn(),
       findBranchOneByOrderAndConnection: jest.fn(),
       update: jest.fn(),
+      claimWaybillRelay: jest.fn(),
+      releaseWaybillRelay: jest.fn(),
+      giveUpWaybillRelay: jest.fn(),
+      clearWaybillRelayFailures: jest.fn(),
+      listDispatchedAwaitingReservationConsume: jest.fn(),
+      claimReservationConsume: jest.fn(),
+      claimFulfillmentWorkLink: jest.fn(),
+      findByFulfillmentWorkIds: jest.fn(),
+      findDeliveredRelayPending: jest.fn(),
+      markDeliveredRelayed: jest.fn(),
+      recordDeliveredRelayFailure: jest.fn(),
     };
     orderRecords = {
       persistOrder: jest.fn(),
@@ -88,7 +114,43 @@ describe('ShipmentDispatchNotificationService', () => {
       persistIncomingSnapshot: jest.fn(),
       getOrderRecord: jest.fn().mockResolvedValue(makeRecord()),
       findMany: jest.fn(),
+      findByIds: jest.fn(),
+      findInternalIdsByOrderNumber: jest.fn(),
       updateFulfillmentState: jest.fn(),
+      markItemResolutionFailure: jest.fn(),
+      getFailedSyncValueSummary: jest.fn(),
+      markCancelled: jest.fn(),
+      recordEarlyCancellationSignal: jest.fn(),
+      markSalesDocumentBlock: jest.fn(),
+      markFulfillmentBlock: jest.fn(),
+      markDestinationRoutingBlock: jest.fn(),
+      markFulfillmentRoutingSkip: jest.fn(),
+      listOrderIdsByFulfillmentBlockReasons: jest.fn(),
+      listOrderIdsHeldForVariant: jest.fn(),
+      markPacked: jest.fn(),
+      markBuyerNoteRead: jest.fn(),
+      setGiftOrder: jest.fn(),
+      clearPacked: jest.fn(),
+      applyOrderEdit: jest.fn(),
+      recordAmendment: jest.fn(),
+      getEarliestOrderDateByConnection: jest.fn(),
+      getSalesAndChannelAnalytics: jest.fn(),
+      getTopProducts: jest.fn(),
+      findDispatchDeadlineCandidates: jest.fn(),
+      countOrdersWithOmsAttention: jest.fn(),
+      markOmsAttention: jest.fn(),
+      getTopProductVariantSales: jest.fn(),
+      discoverSalesDocumentMarkets: jest.fn(),
+      getDeliveryCountryFacts: jest.fn(),
+      getCurrencyMismatchOrders: jest.fn(),
+      getCurrencyMismatchOrdersByConnection: jest.fn(),
+      getProductMatchingErrorOrders: jest.fn(),
+      notifyOrderReceived: jest.fn(),
+      notifyDocumentIssued: jest.fn(),
+      notifyShippedIfPending: jest.fn(),
+      freezeLineExpansion: jest.fn(),
+      countOpenOrdersByBundleVersion: jest.fn(),
+      countOrdersForSkusSince: jest.fn(),
     };
 
     integrations = {
@@ -123,6 +185,18 @@ describe('ShipmentDispatchNotificationService', () => {
     expect(relay.relay).not.toHaveBeenCalled();
   });
 
+  it('should skip an inbound shipment without relaying, even when it is otherwise notifiable', async () => {
+    // The shipment is `generated` and carries a waybill — i.e. it clears every
+    // OTHER gate — so a pass here proves the direction check, not the status one.
+    shipments.findById.mockResolvedValue(makeShipment({ direction: 'return' }));
+
+    const result = await service.notifyDispatched({ shipmentId: 'ol_shipment_1' });
+
+    expect(result.outcome).toBe('skipped-inbound');
+    expect(relay.relay).not.toHaveBeenCalled();
+    expect(shipments.update).not.toHaveBeenCalled();
+  });
+
   it('should skip (status-gate) when the shipment is not generated — relay not called', async () => {
     shipments.findById.mockResolvedValue(makeShipment({ status: 'dispatched' }));
     const result = await service.notifyDispatched({ shipmentId: 'ol_shipment_1' });
@@ -145,6 +219,7 @@ describe('ShipmentDispatchNotificationService', () => {
         trackingNumber: '6800000001',
         carrier: { platformType: 'inpost' },
       },
+      recordShippingNotice: true, // the operator-dispatch path leaves a shipping notice (#4384)
     });
   });
 
@@ -193,10 +268,15 @@ describe('ShipmentDispatchNotificationService', () => {
     );
   });
 
-  it('should map a source `unsupported` outcome to absent and still advance', async () => {
+  it('should map a source `unsupported`/no-capability outcome to absent and still advance', async () => {
     shipments.findById.mockResolvedValue(makeShipment());
     relay.relay.mockResolvedValue(
-      relayResult({ connectionId: SOURCE, outcome: 'unsupported', detail: 'no order-writeback capability' }),
+      relayResult({
+        connectionId: SOURCE,
+        outcome: 'unsupported',
+        unsupportedReason: 'no-capability',
+        detail: 'no order-writeback capability',
+      }),
     );
 
     const result = await service.notifyDispatched({ shipmentId: 'ol_shipment_1' });
@@ -206,6 +286,44 @@ describe('ShipmentDispatchNotificationService', () => {
       'ol_shipment_1',
       expect.objectContaining({ status: 'dispatched' }),
     );
+  });
+
+  it('should NOT advance when the source adapter could not be resolved (transient, #1947)', async () => {
+    // A source mid-re-auth reports `unsupported`, but for a TRANSIENT reason.
+    // Advancing here would close the at-most-once gate forever on a source that
+    // was merely briefly unreachable — the silent-loss shape #1947 fixes.
+    shipments.findById.mockResolvedValue(makeShipment());
+    relay.relay.mockResolvedValue(
+      relayResult({
+        connectionId: SOURCE,
+        outcome: 'unsupported',
+        unsupportedReason: 'adapter-unresolved',
+        detail: 'adapter unresolved',
+      }),
+    );
+
+    const result = await service.notifyDispatched({ shipmentId: 'ol_shipment_1' });
+
+    expect(result.source).toBe('failed');
+    expect(shipments.update).not.toHaveBeenCalled();
+  });
+
+  it('should warn when the dispatch relays with no waybill (#1947)', async () => {
+    // ShipX mints the waybill at confirmation, so a promptly-dispatched shipment
+    // legitimately has none — but it used to be entirely invisible, which is how
+    // the defect survived.
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    shipments.findById.mockResolvedValue(makeShipment({ trackingNumber: null }));
+
+    await service.notifyDispatched({ shipmentId: 'ol_shipment_1' });
+
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('carries NO'));
+    expect(relay.relay).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: expect.objectContaining({ trackingNumber: undefined }),
+      }),
+    );
+    warn.mockRestore();
   });
 
   it('should map a destination `unsupported`/`rejected` outcome without blocking the dispatch advance', async () => {

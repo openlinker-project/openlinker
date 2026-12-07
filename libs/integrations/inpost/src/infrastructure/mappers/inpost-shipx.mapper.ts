@@ -162,6 +162,7 @@ export function toGenerateLabelResult(shipment: ShipXShipment): GenerateLabelRes
     providerShipmentId: String(shipment.id),
     trackingNumber: shipment.tracking_number,
     labelPdfRef: `shipx:label:${shipment.id}`,
+    ...(shipment.service ? { serviceCode: shipment.service } : {}),
   };
 }
 

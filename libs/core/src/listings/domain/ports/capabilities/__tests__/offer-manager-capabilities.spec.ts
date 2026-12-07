@@ -16,12 +16,14 @@ import { isOfferEventReader } from '../offer-event-reader.capability';
 import { isOfferQuantityBatchUpdater } from '../offer-quantity-batch-updater.capability';
 import { isOfferFieldUpdater } from '../offer-field-updater.capability';
 import { isCategoryBrowser } from '../category-browser.capability';
+import { isCategoryPathReader } from '../category-path-reader.capability';
 import { isCategoryBarcodeMatcher } from '../category-barcode-matcher.capability';
 import { isCategoryParametersReader } from '../category-parameters-reader.capability';
 import { isCatalogProductReader } from '../catalog-product-reader.capability';
 import { isOfferCreator } from '../offer-creator.capability';
 import { isOfferReader } from '../offer-reader.capability';
 import { isSellerPoliciesReader } from '../seller-policies-reader.capability';
+import { isOfferCurrencyDeclarer } from '../offer-currency-declarer.capability';
 
 type Guard = (adapter: OfferManagerPort) => boolean;
 
@@ -31,11 +33,13 @@ const cases: ReadonlyArray<readonly [string, Guard, string]> = [
   ['OfferQuantityBatchUpdater', isOfferQuantityBatchUpdater, 'updateOfferQuantitiesBatch'],
   ['OfferFieldUpdater', isOfferFieldUpdater, 'updateOfferFields'],
   ['CategoryBrowser', isCategoryBrowser, 'fetchCategories'],
+  ['CategoryPathReader', isCategoryPathReader, 'fetchCategoryPath'],
   ['CategoryBarcodeMatcher', isCategoryBarcodeMatcher, 'matchCategoryByBarcode'],
   ['CategoryParametersReader', isCategoryParametersReader, 'fetchCategoryParameters'],
   ['OfferCreator', isOfferCreator, 'createOffer'],
   ['OfferReader', isOfferReader, 'getOffer'],
   ['SellerPoliciesReader', isSellerPoliciesReader, 'fetchSellerPolicies'],
+  ['OfferCurrencyDeclarer', isOfferCurrencyDeclarer, 'getDestinationCurrency'],
 ];
 
 function makeAdapter(extra: Record<string, unknown> = {}): OfferManagerPort {

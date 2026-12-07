@@ -29,6 +29,7 @@ function makeOrderRecord(overrides: {
   sourceConnectionId?: string;
   methodId?: string | null;
   syncedTo?: Array<{ destinationConnectionId: string; externalOrderId?: string }>;
+  cancelledAt?: Date | null;
 } = {}): OrderRecord {
   const shipping = overrides.methodId === null
     ? {}
@@ -40,6 +41,10 @@ function makeOrderRecord(overrides: {
       { destinationConnectionId: PS, status: 'synced', externalOrderId: 'ps-100' },
     ],
     orderSnapshot: shipping as Record<string, unknown>,
+    // A plain object stands in for the entity, so the ADR-011 getter the
+    // service reads is mirrored here from the same field it derives from.
+    cancelledAt: overrides.cancelledAt ?? null,
+    isCancelled: (overrides.cancelledAt ?? null) !== null,
   } as unknown as OrderRecord;
 }
 
@@ -64,6 +69,15 @@ function makeBranchOneShipment(overrides: Partial<Shipment> = {}): Shipment {
     overrides.sourceDeliveryMethodId ?? null,
     overrides.carrier === undefined ? null : overrides.carrier,
     overrides.deliveryIntent ?? null,
+    overrides.providerCode ?? null,
+    overrides.waybillRelayedAt ?? null,
+    overrides.direction ?? 'outbound',
+    overrides.reservationConsumedAt ?? null,
+    overrides.fulfillmentWorkId ?? null,
+    // #2073 waybill-relay failure history — none by default.
+    overrides.waybillRelayFailure ?? null,
+    // #3506 delivered-relay bookkeeping — nothing owed by default.
+    overrides.deliveredRelay ?? { relayedAt: null, failureCount: 0, lastFailureAt: null },
   );
 }
 
@@ -74,18 +88,39 @@ describe('FulfillmentStatusSyncService', () => {
   let integrations: jest.Mocked<IIntegrationsService>;
   let getFulfillmentStatus: jest.Mock;
   let relay: jest.Mocked<IOrderLifecycleRelayService>;
+  let fulfillmentWorks: {
+    resolveLinkForOrder: jest.Mock;
+    listBlockingRejectionConnectionIds: jest.Mock;
+    findWorkById: jest.Mock;
+    summarizeWorkForOrders: jest.Mock;
+    listBuyerNoteAcknowledgements: jest.Mock;
+  };
+  let projection: { recompute: jest.Mock; announceShippedWithoutTracking: jest.Mock };
   let service: FulfillmentStatusSyncService;
 
   beforeEach(() => {
     shipments = {
       create: jest.fn(),
       findMany: jest.fn(),
+      count: jest.fn(),
+      listConnectionIds: jest.fn(),
       findById: jest.fn(),
-      findByOrderId: jest.fn(),
+      findByOrderId: jest.fn().mockResolvedValue([]),
       findActiveByOrderId: jest.fn(),
       findByProviderShipmentId: jest.fn(),
       findBranchOneByOrderAndConnection: jest.fn().mockResolvedValue(null),
       update: jest.fn(),
+      claimWaybillRelay: jest.fn(),
+      releaseWaybillRelay: jest.fn(),
+      giveUpWaybillRelay: jest.fn(),
+      clearWaybillRelayFailures: jest.fn(),
+      listDispatchedAwaitingReservationConsume: jest.fn(),
+      claimReservationConsume: jest.fn(),
+      claimFulfillmentWorkLink: jest.fn(),
+      findByFulfillmentWorkIds: jest.fn(),
+      findDeliveredRelayPending: jest.fn(),
+      markDeliveredRelayed: jest.fn(),
+      recordDeliveredRelayFailure: jest.fn(),
     };
 
     orderRecords = {
@@ -94,7 +129,43 @@ describe('FulfillmentStatusSyncService', () => {
       persistIncomingSnapshot: jest.fn(),
       getOrderRecord: jest.fn(),
       findMany: jest.fn(),
+      findByIds: jest.fn(),
+      findInternalIdsByOrderNumber: jest.fn(),
       updateFulfillmentState: jest.fn(),
+      markItemResolutionFailure: jest.fn(),
+      getFailedSyncValueSummary: jest.fn(),
+      markCancelled: jest.fn(),
+      recordEarlyCancellationSignal: jest.fn(),
+      markSalesDocumentBlock: jest.fn(),
+      markFulfillmentBlock: jest.fn(),
+      markDestinationRoutingBlock: jest.fn(),
+      markFulfillmentRoutingSkip: jest.fn(),
+      listOrderIdsByFulfillmentBlockReasons: jest.fn(),
+      listOrderIdsHeldForVariant: jest.fn(),
+      markPacked: jest.fn(),
+      markBuyerNoteRead: jest.fn(),
+      setGiftOrder: jest.fn(),
+      clearPacked: jest.fn(),
+      applyOrderEdit: jest.fn(),
+      recordAmendment: jest.fn(),
+      getEarliestOrderDateByConnection: jest.fn(),
+      getSalesAndChannelAnalytics: jest.fn(),
+      getTopProducts: jest.fn(),
+      findDispatchDeadlineCandidates: jest.fn(),
+      countOrdersWithOmsAttention: jest.fn(),
+      markOmsAttention: jest.fn(),
+      getTopProductVariantSales: jest.fn(),
+      discoverSalesDocumentMarkets: jest.fn(),
+      getDeliveryCountryFacts: jest.fn(),
+      getCurrencyMismatchOrders: jest.fn(),
+      getCurrencyMismatchOrdersByConnection: jest.fn(),
+      getProductMatchingErrorOrders: jest.fn(),
+      notifyOrderReceived: jest.fn(),
+      notifyDocumentIssued: jest.fn(),
+      notifyShippedIfPending: jest.fn(),
+      freezeLineExpansion: jest.fn(),
+      countOpenOrdersByBundleVersion: jest.fn(),
+      countOrdersForSkusSince: jest.fn(),
     };
 
     routing = {
@@ -118,14 +189,201 @@ describe('FulfillmentStatusSyncService', () => {
 
     relay = { relay: jest.fn().mockResolvedValue({ targets: [] }) };
 
+    // #2402: by default the order is unrouted, so no work links — every
+    // pre-existing assertion in this file then holds byte for byte.
+    fulfillmentWorks = {
+      resolveLinkForOrder: jest.fn().mockResolvedValue({ kind: 'none' }),
+      listBlockingRejectionConnectionIds: jest.fn().mockResolvedValue([]),
+      findWorkById: jest.fn().mockResolvedValue(null),
+      summarizeWorkForOrders: jest.fn().mockResolvedValue(new Map()),
+      listBuyerNoteAcknowledgements: jest.fn().mockResolvedValue([]),
+    };
+    projection = { recompute: jest.fn(), announceShippedWithoutTracking: jest.fn() };
     service = new FulfillmentStatusSyncService(
       shipments,
       orderRecords,
       routing,
       integrations,
-      { recompute: jest.fn() },
+      projection,
       relay,
+      fulfillmentWorks,
     );
+  });
+
+  describe('work linkage (#2402)', () => {
+    const dispatchedSnapshot = {
+      status: FULFILLMENT_STATUS.Dispatched,
+      trackingNumber: 'PS-TRK-1',
+      deliveredAt: null,
+    };
+
+    const syncOne = async (): Promise<void> => {
+      orderRecords.findMany.mockResolvedValue({ items: [makeOrderRecord()], total: 1 });
+      getFulfillmentStatus.mockResolvedValue(dispatchedSnapshot);
+      await service.sync(PS, { limit: 100 });
+    };
+
+    it('REGRESSION PIN — never writes a providerShipmentId on an observed 3PL shipment (AC-2 is held by the TYPE)', async () => {
+      fulfillmentWorks.resolveLinkForOrder.mockResolvedValue({
+        kind: 'unique',
+        workId: 'ol_fulfillmentwork_1',
+      });
+
+      await syncOne();
+
+      // OL did not mint this label and holds no carrier reference for it.
+      // Fabricating one would make the row claim an identity no carrier issued.
+      //
+      // Note how strong the guarantee actually is: `CreateShipmentInput` has no
+      // `providerShipmentId` member AT ALL, so writing one on this path is not
+      // merely untested, it does not type-check — a stricter guard than any
+      // assertion. This runtime check pins the property against a future
+      // widening of that input type.
+      const createInput = shipments.create.mock.calls[0][0] as unknown as Record<string, unknown>;
+      expect(Object.keys(createInput)).not.toContain('providerShipmentId');
+      expect(createInput['providerShipmentId']).toBeUndefined();
+    });
+
+    it('should stamp the work id when exactly one work covers the order', async () => {
+      fulfillmentWorks.resolveLinkForOrder.mockResolvedValue({
+        kind: 'unique',
+        workId: 'ol_fulfillmentwork_1',
+      });
+
+      await syncOne();
+
+      expect(shipments.create.mock.calls[0][0].fulfillmentWorkId).toBe('ol_fulfillmentwork_1');
+    });
+
+    it('should resolve the work by ORDER alone, never by connection', async () => {
+      fulfillmentWorks.resolveLinkForOrder.mockResolvedValue({ kind: 'none' });
+
+      await syncOne();
+
+      // The connection in scope is the OMP/source connection; a work carries
+      // `assignedConnectionId` (the executor holder). On a routed topology those
+      // differ, so a connection-filtered lookup would silently link nothing.
+      expect(fulfillmentWorks.resolveLinkForOrder).toHaveBeenCalledWith('ol_order_1');
+    });
+
+    it('should leave the link unset when the order is covered by several works', async () => {
+      fulfillmentWorks.resolveLinkForOrder.mockResolvedValue({
+        kind: 'ambiguous',
+        workIds: ['ol_fulfillmentwork_1', 'ol_fulfillmentwork_2'],
+      });
+
+      await syncOne();
+
+      // Attributing one whole-order shipment across N works needs line grain
+      // (#2727). An unset link is recoverable; a wrong one is not.
+      expect(shipments.create.mock.calls[0][0].fulfillmentWorkId).toBeUndefined();
+    });
+
+    it('should REPAIR the link on an existing row minted before the order was routed', async () => {
+      // The row was created by an earlier tick, before routing existed, so it
+      // was born with no work to name. The create path is the only other
+      // writer, so without this repair it would stay unlinked forever.
+      shipments.findBranchOneByOrderAndConnection.mockResolvedValue(
+        makeBranchOneShipment({ status: 'generated', fulfillmentWorkId: null }),
+      );
+      fulfillmentWorks.resolveLinkForOrder.mockResolvedValue({
+        kind: 'unique',
+        workId: 'ol_fulfillmentwork_1',
+      });
+      orderRecords.findMany.mockResolvedValue({ items: [makeOrderRecord()], total: 1 });
+      getFulfillmentStatus.mockResolvedValue(dispatchedSnapshot);
+
+      await service.sync(PS, { limit: 100 });
+
+      expect(shipments.claimFulfillmentWorkLink).toHaveBeenCalledWith(
+        'ol_shipment_1',
+        'ol_fulfillmentwork_1',
+      );
+    });
+
+    it('should not even LOOK for a work on an unchanged-status re-poll', async () => {
+      // The N+1 bound: on an install that never adopts routing the link stays
+      // NULL for ever, so hanging the repair off the null check alone would
+      // issue one extra query per unlinked row per tick, for ever, with no
+      // effect. Gating on a real change is what stops that.
+      shipments.findBranchOneByOrderAndConnection.mockResolvedValue(
+        makeBranchOneShipment({
+          status: 'dispatched',
+          dispatchedAt: new Date('2026-05-27T10:00:00.000Z'),
+          trackingNumber: 'PS-TRK-1',
+          fulfillmentWorkId: null,
+        }),
+      );
+      orderRecords.findMany.mockResolvedValue({ items: [makeOrderRecord()], total: 1 });
+      getFulfillmentStatus.mockResolvedValue(dispatchedSnapshot);
+
+      await service.sync(PS, { limit: 100 });
+
+      expect(shipments.update).not.toHaveBeenCalled();
+      expect(fulfillmentWorks.resolveLinkForOrder).not.toHaveBeenCalled();
+      expect(shipments.claimFulfillmentWorkLink).not.toHaveBeenCalled();
+    });
+
+    it('should not fail the sync when the CLAIM itself throws on the repair path', async () => {
+      // `resolveLinkSafely` already swallows a lookup failure, so this covers
+      // the only way the repair's own catch can fire: the conditional UPDATE
+      // throwing. Without it the "best-effort, never sinks a sync" claim is an
+      // assertion rather than evidence.
+      shipments.findBranchOneByOrderAndConnection.mockResolvedValue(
+        makeBranchOneShipment({ status: 'generated', fulfillmentWorkId: null }),
+      );
+      fulfillmentWorks.resolveLinkForOrder.mockResolvedValue({
+        kind: 'unique',
+        workId: 'ol_fulfillmentwork_1',
+      });
+      shipments.claimFulfillmentWorkLink.mockRejectedValue(new Error('deadlock'));
+      orderRecords.findMany.mockResolvedValue({ items: [makeOrderRecord()], total: 1 });
+      getFulfillmentStatus.mockResolvedValue(dispatchedSnapshot);
+
+      const result = await service.sync(PS, { limit: 100 });
+
+      expect(shipments.update).toHaveBeenCalled();
+      expect(result).toMatchObject({ failed: 0 });
+    });
+
+    it('should not claim on the repair path when the order resolves to several works', async () => {
+      shipments.findBranchOneByOrderAndConnection.mockResolvedValue(
+        makeBranchOneShipment({ status: 'generated', fulfillmentWorkId: null }),
+      );
+      fulfillmentWorks.resolveLinkForOrder.mockResolvedValue({
+        kind: 'ambiguous',
+        workIds: ['ol_fulfillmentwork_1', 'ol_fulfillmentwork_2'],
+      });
+      orderRecords.findMany.mockResolvedValue({ items: [makeOrderRecord()], total: 1 });
+      getFulfillmentStatus.mockResolvedValue(dispatchedSnapshot);
+
+      await service.sync(PS, { limit: 100 });
+
+      expect(shipments.claimFulfillmentWorkLink).not.toHaveBeenCalled();
+    });
+
+    it('should not fail the record when the work lookup throws on the create path', async () => {
+      // Best-effort on BOTH paths: the link is provenance, the status is the
+      // operator-facing fact. Unguarded, a hiccup in the fulfilment context
+      // would abort the whole projection for this record.
+      fulfillmentWorks.resolveLinkForOrder.mockRejectedValue(new Error('db down'));
+      orderRecords.findMany.mockResolvedValue({ items: [makeOrderRecord()], total: 1 });
+      getFulfillmentStatus.mockResolvedValue(dispatchedSnapshot);
+
+      const result = await service.sync(PS, { limit: 100 });
+
+      expect(shipments.create).toHaveBeenCalledTimes(1);
+      expect(shipments.create.mock.calls[0][0].fulfillmentWorkId).toBeUndefined();
+      expect(result).toMatchObject({ created: 1, failed: 0 });
+    });
+
+    it('should leave the link unset when the order was never routed', async () => {
+      fulfillmentWorks.resolveLinkForOrder.mockResolvedValue({ kind: 'none' });
+
+      await syncOne();
+
+      expect(shipments.create.mock.calls[0][0].fulfillmentWorkId).toBeUndefined();
+    });
   });
 
   describe('happy path — branch-1, OMP has acted, no existing shipment', () => {
@@ -273,6 +531,70 @@ describe('FulfillmentStatusSyncService', () => {
     });
   });
 
+  describe('echo guard - a parcel the SOURCE reported (ADR-012 amendment)', () => {
+    const dispatched = {
+      status: FULFILLMENT_STATUS.Dispatched,
+      trackingNumber: 'SRC-TRK-1',
+      deliveredAt: null,
+    };
+
+    it('should not relay back to the source a parcel the source itself reported', async () => {
+      // The source-side read-back recorded SRC-TRK-1 on a source-observed row
+      // and relayed it here; the destination now reports it as shipped.
+      shipments.findByOrderId.mockResolvedValue([
+        makeBranchOneShipment({ id: 'ol_shipment_src', connectionId: ALLEGRO, trackingNumber: 'SRC-TRK-1' }),
+      ]);
+      orderRecords.findMany.mockResolvedValue({ items: [makeOrderRecord()], total: 1 });
+      getFulfillmentStatus.mockResolvedValue(dispatched);
+
+      const result = await service.sync(PS, { limit: 100 });
+
+      // The destination's own row is still projected - only the echo is withheld.
+      expect(result.created).toBe(1);
+      expect(shipments.findByOrderId).toHaveBeenCalledWith('ol_order_1', 'outbound');
+      expect(relay.relay).not.toHaveBeenCalled();
+    });
+
+    it('should still relay a DIFFERENT parcel than the one the source reported', async () => {
+      shipments.findByOrderId.mockResolvedValue([
+        makeBranchOneShipment({ id: 'ol_shipment_src', connectionId: ALLEGRO, trackingNumber: 'OTHER-TRK' }),
+      ]);
+      orderRecords.findMany.mockResolvedValue({ items: [makeOrderRecord()], total: 1 });
+      getFulfillmentStatus.mockResolvedValue(dispatched);
+
+      await service.sync(PS, { limit: 100 });
+
+      expect(relay.relay).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not read a source-connection row WITH a provider id as source-observed', async () => {
+      // A source_brokered label (Allegro Delivery) sits on the source connection
+      // too, but it is OL's own label, never the source's report.
+      const brokeredLabel: Shipment = {
+        ...makeBranchOneShipment({ connectionId: ALLEGRO, trackingNumber: 'SRC-TRK-1' }),
+        providerShipmentId: 'alg-1',
+      } as Shipment;
+      shipments.findByOrderId.mockResolvedValue([brokeredLabel]);
+      orderRecords.findMany.mockResolvedValue({ items: [makeOrderRecord()], total: 1 });
+      getFulfillmentStatus.mockResolvedValue(dispatched);
+
+      await service.sync(PS, { limit: 100 });
+
+      expect(relay.relay).toHaveBeenCalledTimes(1);
+    });
+
+    it('should relay as before when the lookup fails (fails open to the pre-guard behaviour)', async () => {
+      shipments.findByOrderId.mockRejectedValue(new Error('db down'));
+      orderRecords.findMany.mockResolvedValue({ items: [makeOrderRecord()], total: 1 });
+      getFulfillmentStatus.mockResolvedValue(dispatched);
+
+      const result = await service.sync(PS, { limit: 100 });
+
+      expect(result.failed).toBe(0);
+      expect(relay.relay).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('#1170 — cancel relay to source', () => {
     it('relays cancelled to the source when a branch-1 row is born cancelled', async () => {
       orderRecords.findMany.mockResolvedValue({ items: [makeOrderRecord()], total: 1 });
@@ -349,6 +671,97 @@ describe('FulfillmentStatusSyncService', () => {
     });
   });
 
+  describe('own-cancel echo suppression (ADR-017 / ADR-027)', () => {
+    const cancelledSnapshot = {
+      status: FULFILLMENT_STATUS.Cancelled,
+      trackingNumber: null,
+      deliveredAt: null,
+    };
+    const olCancelled = (): OrderRecord =>
+      makeOrderRecord({ cancelledAt: new Date('2026-05-27T09:30:00.000Z') });
+
+    it('creates no branch-1 row and relays nothing when the destination echoes an OL-recorded cancel', async () => {
+      orderRecords.findMany.mockResolvedValue({ items: [olCancelled()], total: 1 });
+      getFulfillmentStatus.mockResolvedValue(cancelledSnapshot);
+
+      const result = await service.sync(PS, { limit: 100 });
+
+      expect(shipments.create).not.toHaveBeenCalled();
+      expect(projection.recompute).not.toHaveBeenCalled();
+      expect(relay.relay).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ created: 0, updated: 0, skipped: 1, failed: 0 });
+    });
+
+    it('does not move an existing dispatched row into cancelled on an echoed cancel', async () => {
+      shipments.findBranchOneByOrderAndConnection.mockResolvedValue(
+        makeBranchOneShipment({
+          status: 'dispatched',
+          dispatchedAt: new Date('2026-05-27T10:00:00.000Z'),
+        }),
+      );
+      orderRecords.findMany.mockResolvedValue({ items: [olCancelled()], total: 1 });
+      getFulfillmentStatus.mockResolvedValue(cancelledSnapshot);
+
+      const result = await service.sync(PS, { limit: 100 });
+
+      expect(shipments.update).not.toHaveBeenCalled();
+      expect(projection.recompute).not.toHaveBeenCalled();
+      expect(relay.relay).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ updated: 0, skipped: 1, failed: 0 });
+    });
+
+    it('still applies a late tracking number alongside an echoed cancel, without the cancel', async () => {
+      shipments.findBranchOneByOrderAndConnection.mockResolvedValue(
+        makeBranchOneShipment({
+          status: 'dispatched',
+          dispatchedAt: new Date('2026-05-27T10:00:00.000Z'),
+          trackingNumber: null,
+        }),
+      );
+      orderRecords.findMany.mockResolvedValue({ items: [olCancelled()], total: 1 });
+      getFulfillmentStatus.mockResolvedValue({ ...cancelledSnapshot, trackingNumber: 'PS-TRK-9' });
+
+      const result = await service.sync(PS, { limit: 100 });
+
+      expect(shipments.update).toHaveBeenCalledWith('ol_shipment_1', { trackingNumber: 'PS-TRK-9' });
+      expect(projection.recompute).not.toHaveBeenCalled();
+      expect(relay.relay).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ updated: 1, skipped: 0 });
+    });
+
+    it('keeps a shop-initiated cancel (order NOT cancelled in OL) relaying as before (#1170)', async () => {
+      orderRecords.findMany.mockResolvedValue({
+        items: [makeOrderRecord({ cancelledAt: null })],
+        total: 1,
+      });
+      getFulfillmentStatus.mockResolvedValue(cancelledSnapshot);
+
+      const result = await service.sync(PS, { limit: 100 });
+
+      expect(shipments.create).toHaveBeenCalledTimes(1);
+      expect(relay.relay).toHaveBeenCalledWith({
+        internalOrderId: 'ol_order_1',
+        originConnectionId: PS,
+        event: { type: 'cancelled' },
+      });
+      expect(result).toMatchObject({ created: 1, skipped: 0 });
+    });
+
+    it('still projects a dispatch on an OL-cancelled order - only a cancel is an echo', async () => {
+      orderRecords.findMany.mockResolvedValue({ items: [olCancelled()], total: 1 });
+      getFulfillmentStatus.mockResolvedValue({
+        status: FULFILLMENT_STATUS.Dispatched,
+        trackingNumber: 'PS-TRK-1',
+        deliveredAt: null,
+      });
+
+      const result = await service.sync(PS, { limit: 100 });
+
+      expect(shipments.create).toHaveBeenCalledTimes(1);
+      expect(result).toMatchObject({ created: 1, skipped: 0 });
+    });
+  });
+
   describe('routing-cache amortisation', () => {
     it('should call routing.resolve once per distinct (sourceConn, methodId) — even with many records', async () => {
       const records = [
@@ -397,6 +810,8 @@ describe('FulfillmentStatusSyncService', () => {
         processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier,
         processorConnectionId: 'conn-inpost',
         source: 'rule',
+        processorAvailable: true,
+        parcelProfile: null,
       });
       orderRecords.findMany.mockResolvedValue({
         items: [makeOrderRecord()],
@@ -416,6 +831,8 @@ describe('FulfillmentStatusSyncService', () => {
         processorKind: FULFILLMENT_PROCESSOR_KIND.OmpFulfilled,
         processorConnectionId: 'conn-different-ps',
         source: 'rule',
+        processorAvailable: true,
+        parcelProfile: null,
       });
       orderRecords.findMany.mockResolvedValue({
         items: [makeOrderRecord()],
@@ -433,6 +850,8 @@ describe('FulfillmentStatusSyncService', () => {
         processorKind: FULFILLMENT_PROCESSOR_KIND.OmpFulfilled,
         processorConnectionId: PS,
         source: 'rule',
+        processorAvailable: true,
+        parcelProfile: null,
       });
       orderRecords.findMany.mockResolvedValue({
         items: [makeOrderRecord()],

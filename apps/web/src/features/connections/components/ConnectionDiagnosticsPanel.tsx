@@ -1,10 +1,36 @@
-import type { ReactElement } from 'react';
+/**
+ * Connection Diagnostics Panel
+ *
+ * Connection detail health-tab panel rendering recent activity for one
+ * connection. Presentation only — the read lives in
+ * `use-connection-diagnostics-query`.
+ *
+ * **A source the API could not read is rendered as unknown, never as "Never"**
+ * (#3179). The response names any unreadable source in `unreadableSources`, and
+ * a null timestamp means two different things on either side of that: genuinely
+ * no activity, or a check that did not complete. Printing "Never" for the
+ * second tells an operator their working connection has never done anything —
+ * the same false claim #3179 exists to remove, from a different cause. It
+ * follows `docs/frontend-architecture.md` § Paginated Totals As A Second Stage:
+ * idle and unavailable are different, and a surface must render them
+ * differently, in visible text rather than a `title`.
+ *
+ * A timestamp that IS present stays rendered while a source is unreadable — it
+ * is a real observation — but the notice above it says the answer may be
+ * incomplete, because a more recent success could be sitting in the source that
+ * failed to read.
+ *
+ * @module features/connections/components
+ */
+import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
+import { useMemo, type ReactElement } from 'react';
 import { useConnectionDiagnosticsQuery } from '../hooks/use-connection-diagnostics-query';
-import type { RecentJobSummary } from '../api/connections.types';
+import type { ConnectionDiagnosticsSource, RecentJobSummary } from '../api/connections.types';
 import { DataTable, type DataTableColumn } from '../../../shared/ui/data-table';
-import { formatDateTime } from '../../../shared/format/format-date';
+import { Alert } from '../../../shared/ui/alert';
 import { LoadingState, ErrorState } from '../../../shared/ui/feedback-state';
 import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import { describeApiError } from '../../../shared/api/describe-api-error';
 
 interface ConnectionDiagnosticsPanelProps {
   connectionId: string;
@@ -25,47 +51,74 @@ function toJobStatusTone(status: string): StatusBadgeTone {
   }
 }
 
-function formatDate(value: string | null): string {
-  if (value === null) return 'Never';
-  return formatDateTime(value);
-}
-
-const jobColumns: DataTableColumn<RecentJobSummary>[] = [
-  { id: 'jobType', header: 'Job type', cell: (row) => <span className="mono-text">{row.jobType}</span> },
-  {
-    id: 'status',
-    header: 'Status',
-    cell: (row) => <StatusBadge tone={toJobStatusTone(row.status)}>{row.status}</StatusBadge>,
-  },
-  { id: 'attempts', header: 'Attempts', align: 'right', cell: (row) => row.attempts },
-  { id: 'lastError', header: 'Last error', cell: (row) => row.lastError ?? '-' },
-  { id: 'updatedAt', header: 'Updated', cell: (row) => formatDate(row.updatedAt) },
-];
-
 export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosticsPanelProps): ReactElement {
+  const copy = useMessages('connections').connectionDiagnosticsPanel;
+  const format = useFormat();
   const diagnosticsQuery = useConnectionDiagnosticsQuery(connectionId);
+
+  // A missing timestamp says "Never" - unless a source could not be read, in
+  // which case absence is not evidence and the honest answer is "Unknown".
+  const formatActivityDate = (value: string | null, sourcesUnreadable: boolean): string => {
+    if (value !== null) return format.dateTime(value);
+    return sourcesUnreadable ? copy.unknown : copy.never;
+  };
+
+  const describeUnreadable = (sources: ConnectionDiagnosticsSource[]): string =>
+    format.list(sources.map((source) => copy.sourceLabels[source] ?? source));
+
+  const jobColumns = useMemo<DataTableColumn<RecentJobSummary>[]>(
+    () => [
+      {
+        id: 'jobType',
+        header: copy.columns.jobType,
+        cell: (row) => <span className="mono-text">{row.jobType}</span>,
+      },
+      {
+        id: 'status',
+        header: copy.columns.status,
+        cell: (row) => (
+          <StatusBadge tone={toJobStatusTone(row.status)}>
+            {(copy.jobStatuses as Record<string, string>)[row.status] ?? row.status}
+          </StatusBadge>
+        ),
+      },
+      { id: 'attempts', header: copy.columns.attempts, align: 'right', cell: (row) => row.attempts },
+      { id: 'lastError', header: copy.columns.lastError, cell: (row) => row.lastError ?? '-' },
+      {
+        id: 'updatedAt',
+        header: copy.columns.updated,
+        cell: (row) => (row.updatedAt === null ? copy.never : format.dateTime(row.updatedAt)),
+      },
+    ],
+    [copy, format],
+  );
+
+  // Absent means the API reported nothing to degrade, which is how every
+  // response looked before #3179 — not an unknown of its own.
+  const unreadableSources = diagnosticsQuery.data?.unreadableSources ?? [];
+  const hasUnreadableSources = unreadableSources.length > 0;
 
   return (
     <div className="panel panel--dense">
       <div className="panel__header">
         <div>
-          <p className="eyebrow">Health</p>
-          <h3 className="section-title">Diagnostics</h3>
+          <p className="eyebrow">{copy.eyebrow}</p>
+          <h3 className="section-title">{copy.title}</h3>
         </div>
-        <span className="panel__meta">Recent activity</span>
+        <span className="panel__meta">{copy.meta}</span>
       </div>
 
       {diagnosticsQuery.isLoading ? (
-        <LoadingState title="Loading diagnostics" message="Fetching recent job history." />
+        <LoadingState title={copy.loadingTitle} message={copy.loadingMessage} />
       ) : null}
 
       {diagnosticsQuery.error ? (
         <ErrorState
-          title="Unable to load diagnostics"
-          message={diagnosticsQuery.error.message}
+          title={copy.errorTitle}
+          message={describeApiError(diagnosticsQuery.error, 'connections')}
           action={
             <button type="button" className="button button--secondary" onClick={() => void diagnosticsQuery.refetch()}>
-              Retry
+              {copy.retry}
             </button>
           }
         />
@@ -73,20 +126,32 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
 
       {diagnosticsQuery.data ? (
         <>
+          {hasUnreadableSources ? (
+            <Alert tone="warning" title={copy.unreadableTitle}>
+              {interpolate(copy.unreadableMessage, {
+                sources: describeUnreadable(unreadableSources),
+              })}
+            </Alert>
+          ) : null}
+
           <dl className="definition-list">
             <div>
-              <dt>Last succeeded</dt>
-              <dd>{formatDate(diagnosticsQuery.data.lastSucceededAt)}</dd>
+              <dt>{copy.lastSucceeded}</dt>
+              <dd>
+                {formatActivityDate(diagnosticsQuery.data.lastSucceededAt, hasUnreadableSources)}
+              </dd>
             </div>
             <div>
-              <dt>Last failed</dt>
-              <dd>{formatDate(diagnosticsQuery.data.lastFailedAt)}</dd>
+              <dt>{copy.lastFailed}</dt>
+              <dd>
+                {formatActivityDate(diagnosticsQuery.data.lastFailedAt, hasUnreadableSources)}
+              </dd>
             </div>
           </dl>
 
           {diagnosticsQuery.data.recentErrors.length > 0 ? (
             <div className="diagnostics-errors">
-              <p className="eyebrow">Recent errors</p>
+              <p className="eyebrow">{copy.recentErrors}</p>
               <ul className="error-list">
                 {diagnosticsQuery.data.recentErrors.map((error, index) => (
                   <li key={`${index}-${error.slice(0, 20)}`} className="mono-text">{error}</li>
@@ -96,7 +161,7 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
           ) : null}
 
           <DataTable
-            caption="Recent sync jobs"
+            caption={copy.recentJobs}
             columns={jobColumns}
             rows={diagnosticsQuery.data.recentJobs}
             rowKey={(job) => job.id}

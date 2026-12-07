@@ -38,6 +38,8 @@ describe('AuthService', () => {
       findByEmail: jest.fn().mockResolvedValue(null),
       findById: jest.fn(),
       save: jest.fn(),
+      updateAnalyticsConsent: jest.fn(),
+      updatePasswordHash: jest.fn(),
     } as unknown as jest.Mocked<UserRepositoryPort>;
 
     const mockJwtService = {
@@ -152,7 +154,7 @@ describe('AuthService', () => {
   });
 
   describe('login', () => {
-    it('should return LoginResponseDto with access_token containing role', () => {
+    it('should return LoginResponseDto with access_token containing role and consent', () => {
       const user = makeUser();
 
       const result = service.login(user);
@@ -161,8 +163,82 @@ describe('AuthService', () => {
         sub: user.id,
         username: user.username,
         role: user.role,
+        // Claim read by the global AnalyticsConsentGuard (#1938), so it never
+        // needs a database round-trip.
+        analyticsConsent: user.analyticsConsent,
+        // Claim read by the global PasswordChangeRequiredGuard (#3456).
+        mustChangePassword: false,
       });
       expect(result.access_token).toBe('signed-jwt-token');
+    });
+
+    it('should carry the forced-change claim for an account created with a one-time password (#3456)', () => {
+      const base = makeUser();
+      const flagged = new User(
+        base.id,
+        base.username,
+        base.email,
+        base.passwordHash,
+        'packer',
+        'active',
+        base.createdAt,
+        base.updatedAt,
+        false,
+        null,
+        null,
+        'Anna Kowalska',
+        true
+      );
+
+      service.login(flagged);
+
+      expect(jwtService.sign).toHaveBeenCalledWith(
+        expect.objectContaining({ mustChangePassword: true })
+      );
+    });
+  });
+
+  describe('changePassword (#3456)', () => {
+    const current = 'Tmp-one-time-pass';
+
+    beforeEach(async () => {
+      userRepository.findById.mockResolvedValue(
+        makeUser({ passwordHash: await bcrypt.hash(current, 10) })
+      );
+    });
+
+    it('should write the new hash and clear the forced-change flag in one call', async () => {
+      const outcome = await service.changePassword('user-uuid-123', current, 'a-brand-new-pass');
+
+      expect(outcome).toBe('changed');
+      expect(userRepository.updatePasswordHash).toHaveBeenCalledTimes(1);
+      const [userId, hash, opts] = userRepository.updatePasswordHash.mock.calls[0];
+      expect(userId).toBe('user-uuid-123');
+      expect(opts).toEqual({ mustChangePassword: 'clear' });
+      expect(await bcrypt.compare('a-brand-new-pass', hash)).toBe(true);
+    });
+
+    it('should refuse a wrong current password and write nothing', async () => {
+      const outcome = await service.changePassword('user-uuid-123', 'not-it', 'a-brand-new-pass');
+
+      expect(outcome).toBe('incorrect-current');
+      expect(userRepository.updatePasswordHash).not.toHaveBeenCalled();
+    });
+
+    // Keeping the admin-issued password would defeat the forced change.
+    it('should refuse a new password equal to the current one', async () => {
+      const outcome = await service.changePassword('user-uuid-123', current, current);
+
+      expect(outcome).toBe('unchanged');
+      expect(userRepository.updatePasswordHash).not.toHaveBeenCalled();
+    });
+
+    it('should answer 401 for an account that no longer exists', async () => {
+      userRepository.findById.mockResolvedValue(null);
+
+      await expect(
+        service.changePassword('gone', current, 'a-brand-new-pass')
+      ).rejects.toThrow('User no longer exists');
     });
   });
 
@@ -181,6 +257,52 @@ describe('AuthService', () => {
       userRepository.findById.mockResolvedValue(null);
 
       await expect(service.getMe('ghost-id')).rejects.toThrow(UnauthorizedException);
+    });
+  });
+
+  describe('updateAnalyticsConsent (#1882)', () => {
+    const makeConsentUser = (analyticsConsent: boolean): User =>
+      new User(
+        'user-uuid-123',
+        'demo_user',
+        'demo@example.com',
+        '$2a$10$hash',
+        'viewer',
+        'active',
+        new Date(),
+        new Date(),
+        analyticsConsent
+      );
+
+    it('should persist the new consent and return the re-read user', async () => {
+      userRepository.findById
+        .mockResolvedValueOnce(makeConsentUser(false))
+        .mockResolvedValueOnce(makeConsentUser(true));
+
+      const result = await service.updateAnalyticsConsent('user-uuid-123', true);
+
+      expect(userRepository.updateAnalyticsConsent).toHaveBeenCalledWith('user-uuid-123', true);
+      expect(result.analyticsConsent).toBe(true);
+    });
+
+    it('should return the persisted value rather than echoing the request', async () => {
+      // Repository re-read is authoritative: if it reports false, so do we.
+      userRepository.findById
+        .mockResolvedValueOnce(makeConsentUser(false))
+        .mockResolvedValueOnce(makeConsentUser(false));
+
+      const result = await service.updateAnalyticsConsent('user-uuid-123', true);
+
+      expect(result.analyticsConsent).toBe(false);
+    });
+
+    it('should throw UnauthorizedException and not write when the user no longer exists', async () => {
+      userRepository.findById.mockResolvedValue(null);
+
+      await expect(service.updateAnalyticsConsent('ghost-id', true)).rejects.toThrow(
+        UnauthorizedException
+      );
+      expect(userRepository.updateAnalyticsConsent).not.toHaveBeenCalled();
     });
   });
 });

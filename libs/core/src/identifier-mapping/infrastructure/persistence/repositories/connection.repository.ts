@@ -21,6 +21,7 @@ import type {
   ConnectionCreate,
   ConnectionUpdate,
   ConnectionFilters,
+  ConnectionStatus,
 } from '../../../domain/types/connection.types';
 import { ConnectionNotFoundException } from '../../../domain/exceptions/connection-not-found.exception';
 import { Logger } from '@openlinker/shared/logging';
@@ -73,6 +74,9 @@ export class ConnectionRepository implements ConnectionPort {
       queryBuilder.andWhere('connection.status = :status', {
         status: filters.status,
       });
+    } else {
+      // #3657 — see ConnectionPort.list: archived rows are only listed on request.
+      queryBuilder.andWhere('connection.status <> :archived', { archived: 'archived' });
     }
 
     const entities = await queryBuilder.getMany();
@@ -90,34 +94,26 @@ export class ConnectionRepository implements ConnectionPort {
 
   async update(connectionId: string, patch: ConnectionUpdate): Promise<Connection> {
     try {
-      // Load existing entity
-      const existing = await this.repository.findOne({
-        where: { id: connectionId },
+      if (patch.configPatch === undefined) {
+        const existing = await this.repository.findOne({ where: { id: connectionId } });
+        if (!existing) {
+          throw new ConnectionNotFoundException(connectionId);
+        }
+        return this.toDomain(await this.repository.save(this.applyPatch(existing, patch)));
+      }
+      // The merge reads the row it writes, so it holds the row lock until the
+      // save: a peer merging another key waits instead of being overwritten.
+      const saved = await this.repository.manager.transaction(async (manager) => {
+        const repository = manager.getRepository(ConnectionOrmEntity);
+        const existing = await repository.findOne({
+          where: { id: connectionId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!existing) {
+          throw new ConnectionNotFoundException(connectionId);
+        }
+        return repository.save(this.applyPatch(existing, patch));
       });
-
-      if (!existing) {
-        throw new ConnectionNotFoundException(connectionId);
-      }
-
-      // Apply patch
-      if (patch.name !== undefined) {
-        existing.name = patch.name;
-      }
-      if (patch.status !== undefined) {
-        existing.status = patch.status;
-      }
-      if (patch.config !== undefined) {
-        existing.config = patch.config as Record<string, unknown>;
-      }
-      if (patch.adapterKey !== undefined) {
-        existing.adapterKey = patch.adapterKey;
-      }
-      if (patch.enabledCapabilities !== undefined) {
-        existing.enabledCapabilities = patch.enabledCapabilities;
-      }
-
-      // Save updated entity
-      const saved = await this.repository.save(existing);
       return this.toDomain(saved);
     } catch (error) {
       // Handle invalid UUID format - PostgreSQL throws QueryFailedError
@@ -138,12 +134,37 @@ export class ConnectionRepository implements ConnectionPort {
     return this.update(connectionId, { status: 'disabled' });
   }
 
+  private applyPatch(existing: ConnectionOrmEntity, patch: ConnectionUpdate): ConnectionOrmEntity {
+    if (patch.name !== undefined) {
+      existing.name = patch.name;
+    }
+    if (patch.status !== undefined) {
+      existing.status = patch.status;
+    }
+    if (patch.config !== undefined) {
+      existing.config = patch.config as Record<string, unknown>;
+    }
+    if (patch.configPatch !== undefined) {
+      existing.config = { ...existing.config, ...patch.configPatch };
+    }
+    if (patch.adapterKey !== undefined) {
+      existing.adapterKey = patch.adapterKey;
+    }
+    if (patch.enabledCapabilities !== undefined) {
+      existing.enabledCapabilities = patch.enabledCapabilities;
+    }
+    if (patch.credentialsRef !== undefined) {
+      existing.credentialsRef = patch.credentialsRef;
+    }
+    return existing;
+  }
+
   private toDomain(entity: ConnectionOrmEntity): Connection {
     return new Connection(
       entity.id,
       entity.platformType,
       entity.name,
-      entity.status as 'active' | 'disabled' | 'error',
+      entity.status as ConnectionStatus,
       entity.config,
       entity.credentialsRef,
       entity.createdAt,

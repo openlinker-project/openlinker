@@ -8,11 +8,23 @@
  * 'in-doubt'`, and `getClearanceStatus` maps every `ksef_status` value onto
  * the neutral `RegulatoryStatus`.
  *
+ * List-envelope seeds derive from the committed sandbox captures under
+ * `__fixtures__/` (see that folder's README) rather than from hand-written
+ * literals — #1373/#1374 rewrote every literal here to a shape inFakt never
+ * emits and the suite stayed green while the adapter was broken in production
+ * (#1926).
+ *
  * @module libs/integrations/infakt/src/infrastructure/adapters/__tests__
  */
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
 import type { LoggerPort } from '@openlinker/shared/logging';
 import {
   BuyerProfile,
+  CURRENCY_REJECTION_MARKERS,
+  SALE_CLASSIFICATION_REJECTION_MARKERS,
+  FractionalTaxRateNotationError,
+  MissingTaxRateException,
   InvoiceRecord,
   UnsupportedRegulatoryDocumentKindError,
 } from '@openlinker/core/invoicing';
@@ -21,6 +33,7 @@ import { InfaktInvoicingAdapter, INFAKT_PROVIDER_TYPE } from '../infakt-invoicin
 import { InfaktApiError } from '../../../domain/exceptions/infakt-api.error';
 import { FakeInfaktHttpClient } from '../../../testing/fake-infakt-http-client';
 import type {
+  InfaktAsyncTaskAccepted,
   InfaktInvoice,
   InfaktClient,
   InfaktListResponse,
@@ -31,7 +44,28 @@ function fakeLogger(): jest.Mocked<LoggerPort> {
   return { log: jest.fn(), debug: jest.fn(), warn: jest.fn(), error: jest.fn() };
 }
 
-function buyer(overrides: Partial<{ nip: string | null }> = {}): BuyerProfile {
+const FIXTURES_DIR = resolve(__dirname, '..', '__fixtures__');
+
+function loadListFixture<T>(file: string): InfaktListResponse<T> {
+  return JSON.parse(readFileSync(resolve(FIXTURES_DIR, file), 'utf8')) as InfaktListResponse<T>;
+}
+
+/** Real `GET /clients.json` capture — the NIP-carrying row is `entities[1]`. */
+const CLIENTS_CAPTURE = loadListFixture<InfaktClient>('clients-list-response.json');
+/** Real `GET /bank_accounts.json` capture — two accounts, the second is default. */
+const BANK_ACCOUNTS_CAPTURE = loadListFixture<InfaktBankAccount>('bank-accounts-list-response.json');
+
+/**
+ * A list envelope carrying `entities`, with the captured `metainfo` block so the
+ * seeded shape stays wire-faithful whatever rows a given test needs.
+ */
+function listResponse<T>(entities: T[]): InfaktListResponse<T> {
+  return { entities, metainfo: { ...CLIENTS_CAPTURE.metainfo, total_count: entities.length } };
+}
+
+function buyer(
+  overrides: Partial<{ nip: string | null; email: string | null; countryIso2: string }> = {},
+): BuyerProfile {
   return new BuyerProfile(
     'Acme Sp. z o.o.',
     overrides.nip === undefined || overrides.nip === null
@@ -42,9 +76,10 @@ function buyer(overrides: Partial<{ nip: string | null }> = {}): BuyerProfile {
       line2: null,
       city: 'Warszawa',
       postalCode: '00-001',
-      countryIso2: 'PL',
+      countryIso2: overrides.countryIso2 ?? 'PL',
     },
     overrides.nip ? 'company' : 'private',
+    overrides.email ?? null,
   );
 }
 
@@ -54,6 +89,8 @@ function invoiceFixture(overrides: Partial<InfaktInvoice> = {}): InfaktInvoice {
     number: 'FV/1/2026',
     kind: 'vat',
     status: 'sent',
+    // Present on every live read of both document resources (#2103).
+    currency: 'PLN',
     gross_price: 12300,
     net_price: 10000,
     tax_price: 2300,
@@ -110,6 +147,31 @@ function ksefResponseFixture(
   };
 }
 
+/**
+ * Task envelope returned by `POST async/corrective_invoices.json` and by
+ * `GET async/corrective_invoices/status/{ref}.json` (#1763).
+ *
+ * Defaults to the TERMINAL-SUCCESS shape confirmed live (2026-07-28):
+ * `processing_code: 201` + `invoice_uuid`. Override `processing_code: 100` for
+ * the still-processing envelope, or a 4xx for the failure envelope — note
+ * `invoice_kind` is echoed on ALL THREE (it names the requested resource, not
+ * the outcome), so only `invoice_uuid` discriminates success.
+ */
+function asyncTaskFixture(
+  overrides: Partial<InfaktAsyncTaskAccepted> = {},
+): InfaktAsyncTaskAccepted {
+  return {
+    invoice_task_reference_number: 'task-ref-1',
+    processing_code: 201,
+    processing_description: 'Faktura stworzona',
+    timestamps: { task_created_at: '2026-07-28 16:53:00 +0200' },
+    action: 'create_invoice',
+    invoice_kind: 'corrective_invoice',
+    invoice_uuid: 'corr-uuid-1',
+    ...overrides,
+  };
+}
+
 describe('InfaktInvoicingAdapter', () => {
   let http: FakeInfaktHttpClient;
   let logger: jest.Mocked<LoggerPort>;
@@ -145,10 +207,7 @@ describe('InfaktInvoicingAdapter', () => {
         postal_code: null,
         country: null,
       };
-      http.seed<InfaktListResponse<InfaktClient>>('GET', 'clients.json', {
-        items: [existing],
-        pagination: { current_page: 1, items_on_page: 1, limit: 10, total_items: 1, total_pages: 1 },
-      });
+      http.seed<InfaktListResponse<InfaktClient>>('GET', 'clients.json', listResponse([existing]));
 
       const result = await adapter.upsertCustomer({
         connectionId: 'conn-1',
@@ -161,10 +220,7 @@ describe('InfaktInvoicingAdapter', () => {
     });
 
     it('should create a new client when no NIP match exists (happy path)', async () => {
-      http.seed<InfaktListResponse<InfaktClient>>('GET', 'clients.json', {
-        items: [],
-        pagination: { current_page: 1, items_on_page: 0, limit: 10, total_items: 0, total_pages: 1 },
-      });
+      http.seed<InfaktListResponse<InfaktClient>>('GET', 'clients.json', listResponse([]));
       const created: InfaktClient = {
         id: 2,
         uuid: 'client-new',
@@ -192,6 +248,194 @@ describe('InfaktInvoicingAdapter', () => {
       });
     });
 
+    // #1926: the OUTGOING query is the half no previous spec asserted, which is
+    // why a bare `?nip=` — silently ignored by inFakt, answered with the whole
+    // unfiltered first page — shipped undetected. `q[clean_nip_eq]` is the key
+    // that both filters AND matches a NIP inFakt stored with separators or a
+    // country prefix; plain `q[nip_eq]` misses those and mints a duplicate.
+    it('should look the client up with the Ransack q[clean_nip_eq] filter, not a bare nip param', async () => {
+      http.seed<InfaktListResponse<InfaktClient>>('GET', 'clients.json', listResponse([]));
+      http.seed('POST', 'clients.json', { ...CLIENTS_CAPTURE.entities[1], id: 7 });
+
+      await adapter.upsertCustomer({ connectionId: 'conn-1', buyer: buyer({ nip: '1234563218' }) });
+
+      const lookup = http.calls.find((c) => c.method === 'GET' && c.path === 'clients.json');
+      expect(lookup?.query).toEqual({ 'q[clean_nip_eq]': '1234563218', limit: '25' });
+      expect(lookup?.query).not.toHaveProperty('nip');
+      expect(lookup?.query).not.toHaveProperty('q[nip_eq]');
+    });
+
+    // #3224 — core may not mint a `scheme` (ADR-073 decision 1), so the
+    // auto-issue path hands inFakt an UNTAGGED number. Dropping it here would
+    // mint a duplicate client on every order and leave the invoice with no
+    // buyer NIP; inFakt has one tax-number field, so there is nothing to
+    // choose between.
+    it('should use an UNTAGGED buyer tax id for the client lookup (#3224)', async () => {
+      http.seed<InfaktListResponse<InfaktClient>>('GET', 'clients.json', listResponse([]));
+      http.seed('POST', 'clients.json', { ...CLIENTS_CAPTURE.entities[1], id: 9 });
+
+      const untagged = new BuyerProfile(
+        'Acme Sp. z o.o.',
+        { value: '1234563218' },
+        {
+          line1: 'Testowa 1',
+          line2: null,
+          city: 'Warszawa',
+          postalCode: '00-001',
+          countryIso2: 'PL',
+        },
+        'company',
+        null,
+      );
+
+      await adapter.upsertCustomer({ connectionId: 'conn-1', buyer: untagged });
+
+      const lookup = http.calls.find((c) => c.method === 'GET' && c.path === 'clients.json');
+      expect(lookup?.query).toEqual({ 'q[clean_nip_eq]': '1234563218', limit: '25' });
+    });
+
+    // The NIP is normalised on BOTH the lookup and the create (verified live,
+    // #1926): the filter tolerates either form, but the stored value is what a
+    // human reads on the invoice and what the client-side re-match compares.
+    it('should normalise a prefixed or separator-formatted NIP for both the lookup and the create', async () => {
+      http.seed<InfaktListResponse<InfaktClient>>('GET', 'clients.json', listResponse([]));
+      http.seed('POST', 'clients.json', { ...CLIENTS_CAPTURE.entities[1], id: 8 });
+
+      await adapter.upsertCustomer({
+        connectionId: 'conn-1',
+        buyer: buyer({ nip: 'PL123-456-32-18' }),
+      });
+
+      const lookup = http.calls.find((c) => c.method === 'GET' && c.path === 'clients.json');
+      expect(lookup?.query).toMatchObject({ 'q[clean_nip_eq]': '1234563218' });
+      const createCall = http.calls.find((c) => c.method === 'POST' && c.path === 'clients.json');
+      expect(createCall?.body).toMatchObject({
+        client: expect.objectContaining({ nip: '1234563218' }),
+      });
+    });
+
+    // The filter is a hint, never identity proof: an unrecognised filter key
+    // makes inFakt answer 200 with the seller's whole page, so the returned
+    // client's NIP is re-matched. Adopting `entities[0]` blindly would reference
+    // a wrong `client_id` on a KSeF-cleared invoice (#1926).
+    it('should not adopt a returned client whose NIP differs from the requested one', async () => {
+      const otherCompany = CLIENTS_CAPTURE.entities[1];
+      expect(otherCompany.nip).toBe('1234563218');
+      http.seed<InfaktListResponse<InfaktClient>>(
+        'GET',
+        'clients.json',
+        listResponse([CLIENTS_CAPTURE.entities[0], otherCompany]),
+      );
+      http.seed('POST', 'clients.json', { ...otherCompany, id: 9, nip: '9999999999' });
+
+      const result = await adapter.upsertCustomer({
+        connectionId: 'conn-1',
+        buyer: buyer({ nip: '9999999999' }),
+      });
+
+      expect(result).toEqual({ providerCustomerId: '9' });
+      expect(http.calls.some((c) => c.method === 'POST' && c.path === 'clients.json')).toBe(true);
+    });
+
+    // inFakt does not dedupe clients server-side (two POSTs with the same NIP
+    // both 201) and the #1373/#1374 regression minted one duplicate per
+    // issuance, so real accounts hold several rows per NIP. An exact-NIP match
+    // is the same legal entity, so the oldest is reused deterministically —
+    // declining to match would keep minting duplicates (#1926).
+    it('should reuse the oldest client and warn when several clients share the requested NIP', async () => {
+      const template = CLIENTS_CAPTURE.entities[1];
+      http.seed<InfaktListResponse<InfaktClient>>(
+        'GET',
+        'clients.json',
+        listResponse([
+          { ...template, id: 300, uuid: 'dup-newest' },
+          { ...template, id: 100, uuid: 'dup-oldest' },
+          { ...template, id: 200, uuid: 'dup-middle' },
+        ]),
+      );
+
+      const result = await adapter.upsertCustomer({
+        connectionId: 'conn-1',
+        buyer: buyer({ nip: '1234563218' }),
+      });
+
+      expect(result).toEqual({ providerCustomerId: '100' });
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('3 clients for NIP 1234563218'));
+      expect(http.calls.some((c) => c.method === 'POST' && c.path === 'clients.json')).toBe(false);
+    });
+
+    // A failed lookup must NOT read as "no such client": the pre-#1926 bare
+    // `catch { return null }` turned every transport/5xx failure into another
+    // duplicate client in the seller's accounting records, silently.
+    it('should propagate a lookup failure instead of creating a duplicate client', async () => {
+      http.seedError(
+        'GET',
+        'clients.json',
+        new InfaktApiError('Infakt API GET clients.json failed with status 500', 500, null),
+      );
+      http.seed('POST', 'clients.json', { ...CLIENTS_CAPTURE.entities[1], id: 10 });
+
+      await expect(
+        adapter.upsertCustomer({ connectionId: 'conn-1', buyer: buyer({ nip: '1234563218' }) }),
+      ).rejects.toThrow(InfaktApiError);
+      expect(http.calls.some((c) => c.method === 'POST' && c.path === 'clients.json')).toBe(false);
+    });
+
+    it('includes the buyer email in the create payload when known (#1797)', async () => {
+      http.seed<InfaktListResponse<InfaktClient>>('GET', 'clients.json', listResponse([]));
+      const created: InfaktClient = {
+        id: 4,
+        uuid: 'client-with-email',
+        company_name: 'Acme',
+        nip: '1234567890',
+        email: 'buyer@example.com',
+        city: 'Warszawa',
+        street: 'Testowa 1',
+        postal_code: '00-001',
+        country: 'PL',
+      };
+      http.seed('POST', 'clients.json', created);
+
+      await adapter.upsertCustomer({
+        connectionId: 'conn-1',
+        buyer: buyer({ nip: '1234567890', email: 'buyer@example.com' }),
+      });
+
+      const createCall = http.calls.find((c) => c.method === 'POST' && c.path === 'clients.json');
+      const body = createCall?.body as { client: Record<string, unknown> };
+      expect(body.client.email).toBe('buyer@example.com');
+    });
+
+    it('omits the email key from the create payload when the buyer has none (#1797)', async () => {
+      http.seed<InfaktListResponse<InfaktClient>>('GET', 'clients.json', listResponse([]));
+      const created: InfaktClient = {
+        id: 5,
+        uuid: 'client-no-email',
+        company_name: 'Acme',
+        nip: '1234567890',
+        email: null,
+        city: 'Warszawa',
+        street: 'Testowa 1',
+        postal_code: '00-001',
+        country: 'PL',
+      };
+      http.seed('POST', 'clients.json', created);
+
+      await adapter.upsertCustomer({
+        connectionId: 'conn-1',
+        buyer: buyer({ nip: '1234567890' }),
+      });
+
+      const createCall = http.calls.find((c) => c.method === 'POST' && c.path === 'clients.json');
+      const body = createCall?.body as { client: Record<string, unknown> };
+      // `undefined` (not absent) at this layer — the fake HTTP client captures
+      // the raw pre-serialization object; `JSON.stringify` (the real transport,
+      // `InfaktHttpClient.post`) is what actually drops an `undefined` key from
+      // the wire payload, mirroring the pre-existing `nip: nip ?? undefined`
+      // behavior in the same object literal.
+      expect(body.client.email).toBeUndefined();
+    });
+
     it('should create a new client without a NIP lookup when the buyer has no tax id', async () => {
       const created: InfaktClient = {
         id: 3,
@@ -213,6 +457,9 @@ describe('InfaktInvoicingAdapter', () => {
     });
 
     it('should propagate InfaktApiError (with failureMode) on a client create rejection (error path)', async () => {
+      // The lookup must be seeded explicitly now that a failed lookup no longer
+      // degrades into "no match" (#1926) — this test is about the CREATE call.
+      http.seed<InfaktListResponse<InfaktClient>>('GET', 'clients.json', listResponse([]));
       http.seedError('POST', 'clients.json', new InfaktApiError('rejected', 422, { error: 'bad nip' }));
 
       await expect(
@@ -233,10 +480,7 @@ describe('InfaktInvoicingAdapter', () => {
 
     beforeEach(() => {
       // upsertCustomer -> findClientByNip -> none found -> create
-      http.seed<InfaktListResponse<InfaktClient>>('GET', 'clients.json', {
-        items: [],
-        pagination: { current_page: 1, items_on_page: 0, limit: 10, total_items: 0, total_pages: 1 },
-      });
+      http.seed<InfaktListResponse<InfaktClient>>('GET', 'clients.json', listResponse([]));
       http.seed('POST', 'clients.json', {
         id: 1,
         uuid: 'client-uuid-1',
@@ -288,20 +532,177 @@ describe('InfaktInvoicingAdapter', () => {
       );
     });
 
-    it('should default an empty taxRate to the Polish standard VAT rate (regime-rate fallback)', async () => {
-      // Core always leaves InvoiceLine.taxRate empty (documented contract:
-      // "the provider adapter resolves the regime rate"). Verified live
-      // (2026-07-01): an empty tax_symbol cascades into services.gross /
-      // value.tax_values rejections too — every real order line hit this.
-      http.seed('POST', 'invoices.json', invoiceFixture());
+    it('should stamp the command currency on the invoice payload (#2103)', async () => {
+      http.seed('POST', 'invoices.json', invoiceFixture({ currency: 'EUR' }));
 
-      await adapter.issueInvoice({ ...baseCmd, lines: [{ name: 'Widget', quantity: 1, unitPriceGross: 123, taxRate: '' }] });
+      await adapter.issueInvoice({ ...baseCmd, currency: 'EUR' });
 
       const invoiceCall = http.calls.find((c) => c.method === 'POST' && c.path === 'invoices.json');
-      const services = (invoiceCall?.body as { invoice: { services: Array<{ tax_symbol: string; unit_net_price: number }> } })
-        .invoice.services;
+      expect(invoiceCall?.body).toMatchObject({
+        invoice: expect.objectContaining({ currency: 'EUR' }),
+      });
+    });
+
+    it('should never fall back to the account default currency for a non-PLN command (#2103)', async () => {
+      // The whole point of #2103: omitting `currency` makes Infakt book the
+      // document in the account's default (PLN) with no error anywhere, and
+      // Infakt relays it to KSeF. A EUR command must reach the wire as EUR.
+      http.seed('POST', 'invoices.json', invoiceFixture({ currency: 'EUR' }));
+
+      await adapter.issueInvoice({ ...baseCmd, currency: 'EUR' });
+
+      const invoice = (
+        http.calls.find((c) => c.method === 'POST' && c.path === 'invoices.json')?.body as {
+          invoice: Record<string, unknown>;
+        }
+      ).invoice;
+      expect(invoice).toHaveProperty('currency');
+      expect(invoice.currency).not.toBe('PLN');
+    });
+
+    it('should normalise a lower-case currency code to Infakt uppercase (#2103)', async () => {
+      http.seed('POST', 'invoices.json', invoiceFixture({ currency: 'EUR' }));
+
+      await adapter.issueInvoice({ ...baseCmd, currency: 'eur' });
+
+      const invoiceCall = http.calls.find((c) => c.method === 'POST' && c.path === 'invoices.json');
+      expect(invoiceCall?.body).toMatchObject({
+        invoice: expect.objectContaining({ currency: 'EUR' }),
+      });
+    });
+
+    it.each([['', 'blank'], ['PLNN', 'over-long'], ['EU2', 'non-alphabetic']])(
+      'should reject a malformed currency (%s, %s) before any provider call (#2103)',
+      async (currency) => {
+        http.seed('POST', 'invoices.json', invoiceFixture());
+
+        // 422 -> failureMode 'rejected': nothing crossed the provider boundary,
+        // so the operator can safely re-submit. The alternative (dropping the
+        // field) is a silently mis-denominated, KSeF-cleared document.
+        await expect(adapter.issueInvoice({ ...baseCmd, currency })).rejects.toMatchObject({
+          statusCode: 422,
+        });
+        expect(http.calls).toHaveLength(0);
+      },
+    );
+
+    it('should phrase the refusal so core still classifies it as invalid-currency (#2103 review)', async () => {
+      // Core's `classifyFailureCode` resolves the operator-facing
+      // `invalid-currency` code by a structural substring read of the rejection
+      // reason (the same pattern the tax-id markers use). That makes the message
+      // thrown HERE part of the contract: reword it out of every marker and the
+      // operator silently drops back to "the provider rejected the request" -
+      // which is false, since nothing was sent. Asserted from the side that
+      // changes, against the published marker list rather than a copied string.
+      http.seed('POST', 'invoices.json', invoiceFixture());
+
+      const error = await adapter
+        .issueInvoice({ ...baseCmd, currency: '' })
+        .then(() => null)
+        .catch((e: unknown) => e as Error);
+
+      const haystack = (error?.message ?? '').toLowerCase();
+      expect(error).toBeInstanceOf(InfaktApiError);
+      expect(CURRENCY_REJECTION_MARKERS.some((marker) => haystack.includes(marker))).toBe(true);
+    });
+
+    it('should refuse an empty taxRate rather than defaulting it when the switch is on (#2257)', async () => {
+      // The 23% fallback is the thing #2245 exists to remove. A silent 23% is
+      // indistinguishable from a confirmed 23% on the issued document, and the
+      // whole cost of being wrong lands on the seller. Under strict enforcement
+      // the refusal is local, so no draft is left behind.
+      //
+      // The old live finding still holds and is why nothing is lost: an empty
+      // tax_symbol cascades into services.gross / value.tax_values rejections
+      // (verified 2026-07-01), so a rate-less line was never going to produce a
+      // document anyway. It now fails naming the product instead of a wire field.
+      const previous = process.env['OL_TAX_RATE_STRICT_ENABLED'];
+      process.env['OL_TAX_RATE_STRICT_ENABLED'] = 'true';
+      try {
+        http.seed('POST', 'invoices.json', invoiceFixture());
+
+        await expect(
+          adapter.issueInvoice({
+            ...baseCmd,
+            lines: [{ name: 'Widget', quantity: 1, unitPriceGross: 123, taxRate: '' }],
+          }),
+        ).rejects.toBeInstanceOf(MissingTaxRateException);
+
+        expect(
+          http.calls.find((c) => c.method === 'POST' && c.path === 'invoices.json'),
+        ).toBeUndefined();
+      } finally {
+        if (previous === undefined) delete process.env['OL_TAX_RATE_STRICT_ENABLED'];
+        else process.env['OL_TAX_RATE_STRICT_ENABLED'] = previous;
+      }
+    });
+
+    it('should substitute its documented default while the switch is off - the default', async () => {
+      // Coverage is zero on deploy, so the default survives until an operator
+      // opts in. If this goes red the rollout became an outage.
+      const previous = process.env['OL_TAX_RATE_STRICT_ENABLED'];
+      delete process.env['OL_TAX_RATE_STRICT_ENABLED'];
+      try {
+        http.seed('POST', 'invoices.json', invoiceFixture());
+
+        await adapter.issueInvoice({
+          ...baseCmd,
+          lines: [{ name: 'Widget', quantity: 1, unitPriceGross: 123, taxRate: '' }],
+        });
+
+        const call = http.calls.find((c) => c.method === 'POST' && c.path === 'invoices.json');
+        expect(call).toBeDefined();
+      } finally {
+        if (previous === undefined) delete process.env['OL_TAX_RATE_STRICT_ENABLED'];
+        else process.env['OL_TAX_RATE_STRICT_ENABLED'] = previous;
+      }
+    });
+
+    it('should read "23" as twenty-three percent when splitting gross into net (#2247)', async () => {
+      // Percent-as-string is the neutral contract. 123 gross at 23% is 100.00
+      // net, i.e. 10000 groszy.
+      http.seed('POST', 'invoices.json', invoiceFixture());
+
+      await adapter.issueInvoice({
+        ...baseCmd,
+        lines: [{ name: 'Widget', quantity: 1, unitPriceGross: 123, taxRate: '23' }],
+      });
+
+      const invoiceCall = http.calls.find((c) => c.method === 'POST' && c.path === 'invoices.json');
+      const services = (
+        invoiceCall?.body as { invoice: { services: Array<{ tax_symbol: string; unit_net_price: number }> } }
+      ).invoice.services;
       expect(services[0].tax_symbol).toBe('23');
       expect(services[0].unit_net_price).toBe(10000);
+    });
+
+    it('should read "1" as one percent rather than one hundred percent (#2247)', async () => {
+      // The pre-#2247 `n > 1` heuristic read this as a fraction, so a 1% line
+      // was split as if it carried 100% tax - 61.50 net instead of 121.78.
+      http.seed('POST', 'invoices.json', invoiceFixture());
+
+      await adapter.issueInvoice({
+        ...baseCmd,
+        lines: [{ name: 'Widget', quantity: 1, unitPriceGross: 123, taxRate: '1' }],
+      });
+
+      const invoiceCall = http.calls.find((c) => c.method === 'POST' && c.path === 'invoices.json');
+      const services = (invoiceCall?.body as { invoice: { services: Array<{ unit_net_price: number }> } })
+        .invoice.services;
+      expect(services[0].unit_net_price).toBe(12178);
+    });
+
+    it('should reject a fractional-looking taxRate rather than reinterpreting it (#2247)', async () => {
+      // "0.23" read as a percentage is 0.23%, read as a fraction it is 23%.
+      // Nothing in the value says which, so it is refused before any request.
+      http.seed('POST', 'invoices.json', invoiceFixture());
+
+      await expect(
+        adapter.issueInvoice({
+          ...baseCmd,
+          lines: [{ name: 'Widget', quantity: 1, unitPriceGross: 123, taxRate: '0.23' }],
+        }),
+      ).rejects.toBeInstanceOf(FractionalTaxRateNotationError);
     });
 
     it('should propagate a 422 InfaktApiError with failureMode: rejected (error path)', async () => {
@@ -663,6 +1064,22 @@ describe('InfaktInvoicingAdapter', () => {
       });
     });
 
+    it('should carry no monetary value, hence no currency, on the mark-paid payload (#2103)', async () => {
+      // `paid.json` settles the document in full against the currency the
+      // document itself already carries - there is no amount here that could be
+      // mis-denominated. Pinned so a future partial-payment amount cannot be
+      // added without revisiting the currency question.
+      http.seed('POST', 'async/invoices/inv-uuid-1/paid.json', {});
+
+      await adapter.markPaid({
+        externalInvoiceId: 'inv-uuid-1',
+        paidDate: new Date('2026-07-08T12:34:56Z'),
+      });
+
+      const body = http.calls[0]?.body as { invoice: Record<string, unknown> };
+      expect(Object.keys(body.invoice)).toEqual(['paid_date']);
+    });
+
     it('should URL-encode the external invoice id', async () => {
       http.seed('POST', 'async/invoices/inv%2Fuuid/paid.json', {});
 
@@ -788,20 +1205,36 @@ describe('InfaktInvoicingAdapter', () => {
       idempotencyKey: 'idem-corr-1',
     };
 
-    it('should POST to corrective_invoices.json with the corrective_invoice wrapper and corrected_* fields (happy path, #1337)', async () => {
+    /**
+     * Seeds the three-call async correction flow (#1763): POST the task,
+     * hydrate the resolved corrective invoice, kick its own KSeF submission.
+     * `task` overrides let a test return the still-processing or failure
+     * envelope from the POST instead.
+     */
+    function seedAsyncCorrection(
+      task: Partial<InfaktAsyncTaskAccepted> = {},
+      invoice: Partial<InfaktInvoice> = {},
+    ): void {
       http.seed('GET', 'invoices/inv-uuid-1.json', invoiceFixture());
-      // Posting kind:'corrective' to invoices.json made Infakt SILENTLY create
-      // a plain, unlinked VAT invoice — the dedicated corrective endpoint is
-      // the only path that yields a real correction (verified live, 2026-07-03).
+      http.seed('POST', 'async/corrective_invoices.json', asyncTaskFixture(task));
       http.seed(
-        'POST',
-        'corrective_invoices.json',
-        invoiceFixture({ uuid: 'corr-uuid-1', kind: 'correction', corrected_invoice_number: 'FV/1/2026' }),
+        'GET',
+        'corrective_invoices/corr-uuid-1.json',
+        invoiceFixture({ uuid: 'corr-uuid-1', kind: 'correction', ...invoice }),
       );
       // A correction is its own KSeF document — needs its own send_to_ksef
       // kick through the corrective resource (invoices/… 404s for corrective
       // uuids; verified live, 2026-07-03).
       http.seed('POST', 'corrective_invoices/corr-uuid-1/send_to_ksef.json', ksefResponseFixture());
+    }
+
+    it('should POST to async/corrective_invoices.json and hydrate the resolved corrective invoice (happy path, #1763)', async () => {
+      // The bare `corrective_invoices.json` path is NOT a real Infakt endpoint
+      // — it 500s on every payload regardless of shape. The documented
+      // creation flow is the async task endpoint (#1763), whose envelope
+      // carries only `invoice_uuid`, so the full document must be hydrated
+      // separately.
+      seedAsyncCorrection({}, { corrected_invoice_number: 'FV/1/2026' });
 
       const { record } = await adapter.issueCorrection(baseCmd);
 
@@ -811,8 +1244,93 @@ describe('InfaktInvoicingAdapter', () => {
       expect(record.regulatoryStatus).toBe('submitted');
 
       expect(http.calls.some((c) => c.method === 'POST' && c.path === 'invoices.json')).toBe(false);
+      // The pre-#1763 sync path must never be called again.
+      expect(
+        http.calls.some((c) => c.method === 'POST' && c.path === 'corrective_invoices.json'),
+      ).toBe(false);
+      expect(
+        http.calls.some((c) => c.method === 'GET' && c.path === 'corrective_invoices/corr-uuid-1.json'),
+      ).toBe(true);
+      expect(
+        http.calls.some(
+          (c) => c.method === 'POST' && c.path === 'corrective_invoices/corr-uuid-1/send_to_ksef.json',
+        ),
+      ).toBe(true);
+    });
+
+    it('should denominate the correction in the corrected original currency (#2103)', async () => {
+      // A correction must be booked in the same currency as the document it
+      // corrects - and the before/after rows are built verbatim from that
+      // document's own services, so the provider's value is the only correct
+      // source. Omitting the field would fall back to the account default.
+      http.seed('GET', 'invoices/inv-uuid-1.json', invoiceFixture({ currency: 'EUR' }));
+      http.seed('POST', 'async/corrective_invoices.json', asyncTaskFixture());
+      http.seed(
+        'GET',
+        'corrective_invoices/corr-uuid-1.json',
+        invoiceFixture({ uuid: 'corr-uuid-1', kind: 'correction', currency: 'EUR' }),
+      );
+      http.seed('POST', 'corrective_invoices/corr-uuid-1/send_to_ksef.json', ksefResponseFixture());
+
+      await adapter.issueCorrection(baseCmd);
+
+      const call = http.calls.find(
+        (c) => c.method === 'POST' && c.path === 'async/corrective_invoices.json',
+      );
+      expect(call?.body).toMatchObject({
+        corrective_invoice: expect.objectContaining({ currency: 'EUR' }),
+      });
+    });
+
+    it("should warn but still use the provider's currency when OL's snapshot disagrees (#2103)", async () => {
+      http.seed('GET', 'invoices/inv-uuid-1.json', invoiceFixture({ currency: 'EUR' }));
+      http.seed('POST', 'async/corrective_invoices.json', asyncTaskFixture());
+      http.seed(
+        'GET',
+        'corrective_invoices/corr-uuid-1.json',
+        invoiceFixture({ uuid: 'corr-uuid-1', kind: 'correction', currency: 'EUR' }),
+      );
+      http.seed('POST', 'corrective_invoices/corr-uuid-1/send_to_ksef.json', ksefResponseFixture());
+
+      await adapter.issueCorrection({
+        ...baseCmd,
+        originalDocument: {
+          buyer: buyer({ nip: '1234567890' }),
+          currency: 'PLN',
+          documentType: 'invoice',
+          lines: [{ name: 'Widget', quantity: 1, unitPriceGross: 123, taxRate: '23' }],
+          clearanceReference: null,
+          documentNumber: 'FV/1/2026',
+          issueDate: '2026-07-01',
+        },
+      });
+
+      const call = http.calls.find(
+        (c) => c.method === 'POST' && c.path === 'async/corrective_invoices.json',
+      );
+      expect(call?.body).toMatchObject({
+        corrective_invoice: expect.objectContaining({ currency: 'EUR' }),
+      });
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('PLN'));
+    });
+
+    it('should refuse to correct a document whose currency Infakt does not report, before any POST (#2103)', async () => {
+      http.seed('GET', 'invoices/inv-uuid-1.json', invoiceFixture({ currency: '' }));
+      http.seed('POST', 'async/corrective_invoices.json', asyncTaskFixture());
+
+      await expect(adapter.issueCorrection(baseCmd)).rejects.toMatchObject({ statusCode: 422 });
+      expect(
+        http.calls.some((c) => c.method === 'POST' && c.path === 'async/corrective_invoices.json'),
+      ).toBe(false);
+    });
+
+    it('should send corrected_invoice_uuid and a correction_reason SYMBOL, never the read-only correction_reason_symbol (#1763)', async () => {
+      seedAsyncCorrection();
+
+      await adapter.issueCorrection(baseCmd);
+
       const invoiceCall = http.calls.find(
-        (c) => c.method === 'POST' && c.path === 'corrective_invoices.json',
+        (c) => c.method === 'POST' && c.path === 'async/corrective_invoices.json',
       );
       // Verified live against the real Infakt v3 sandbox (2026-07-01):
       // omitting client_id on a corrective invoice 422s with "client_id
@@ -822,69 +1340,205 @@ describe('InfaktInvoicingAdapter', () => {
           client_id: 1,
           corrected_invoice_number: 'FV/1/2026',
           corrected_invoice_date: '2026-07-01',
-          correction_reason: 'Zwrot towaru',
-          correction_reason_symbol: 'other',
+          corrected_invoice_uuid: 'inv-uuid-1',
+          // `correction_reason` is the WRITABLE field and takes a symbol from
+          // Infakt's closed vocabulary — the operator's free-text
+          // `cmd.reason` ('Zwrot towaru') is deliberately NOT forwarded.
+          correction_reason: 'other',
         }),
       });
-      expect(
-        http.calls.some(
-          (c) => c.method === 'POST' && c.path === 'corrective_invoices/corr-uuid-1/send_to_ksef.json',
-        ),
-      ).toBe(true);
+      const body = invoiceCall?.body as { corrective_invoice: Record<string, unknown> };
+      expect('correction_reason_symbol' in body.corrective_invoice).toBe(false);
     });
 
-    it('should throw an InfaktApiError with failureMode: in-doubt when the provider downgrades the document kind (#1337)', async () => {
-      // Belt-and-suspenders for the silent-downgrade class of bug: a created
-      // document whose kind is not 'correction' has no corrective linkage. A
-      // document WAS created here (wrong kind), so this is `in-doubt` (5xx),
-      // not `rejected` — re-attempting could spawn a second orphaned corrective.
-      http.seed('GET', 'invoices/inv-uuid-1.json', invoiceFixture());
-      http.seed(
-        'POST',
-        'corrective_invoices.json',
-        invoiceFixture({ uuid: 'corr-uuid-1', kind: 'vat' }),
-      );
+    it('should poll the async status endpoint while the task is still processing (#1763)', async () => {
+      // `processing_code: 100` = "Zlecenie przyjęte" (accepted, still
+      // processing) — the POST response carries no invoice_uuid yet, so the
+      // adapter must poll the status endpoint to a terminal state.
+      //
+      // Fake timers so the 2s poll interval is not actually slept through —
+      // the unit suite's budget is ~2-3s in total (#1899 review).
+      jest.useFakeTimers();
+      try {
+        seedAsyncCorrection({ processing_code: 100, processing_description: 'Zlecenie przyjęte' });
+        http.seed('GET', 'async/corrective_invoices/status/task-ref-1.json', asyncTaskFixture());
+
+        const pending = adapter.issueCorrection(baseCmd);
+        await jest.advanceTimersByTimeAsync(2000);
+        const { record } = await pending;
+
+        expect(
+          http.calls.some(
+            (c) =>
+              c.method === 'GET' && c.path === 'async/corrective_invoices/status/task-ref-1.json',
+          ),
+        ).toBe(true);
+        expect(record.providerInvoiceId).toBe('corr-uuid-1');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('should classify a 4xx terminal processing_code as failureMode: rejected (#1763)', async () => {
+      // Verified live (2026-07-29): an invalid payload resolves to
+      // `{processing_code: 422, processing_description: "Nie udało się
+      // stworzyć faktury"}` with NO invoice_uuid — the provider
+      // deterministically created nothing, so this is the re-attemptable
+      // `'rejected'` class. Collapsing it to 502 would make it `'in-doubt'`
+      // and park the record for manual reconciliation instead.
+      seedAsyncCorrection({
+        processing_code: 422,
+        processing_description: 'Nie udało się stworzyć faktury',
+        invoice_uuid: undefined,
+      });
 
       await expect(adapter.issueCorrection(baseCmd)).rejects.toMatchObject({
         name: 'InfaktApiError',
-        failureMode: 'in-doubt',
+        statusCode: 422,
+        failureMode: 'rejected',
       });
-      // The downgraded document must never be submitted to KSeF.
+      // Nothing was created — never hydrate, never submit to KSeF.
+      expect(
+        http.calls.some((c) => c.method === 'GET' && c.path === 'corrective_invoices/corr-uuid-1.json'),
+      ).toBe(false);
       expect(http.calls.some((c) => c.path.endsWith('send_to_ksef.json'))).toBe(false);
     });
 
-    it('should send string quantities and "X.XX PLN" unit_net_price strings, paired per string group (#1337)', async () => {
-      // corrective_invoices.json's wire formats DIFFER from invoices.json
-      // (verified live, 2026-07-03): integer groszy / numeric quantity 500
-      // here; the decimal "amount currency" string + string quantity are the
-      // only accepted shapes. baseCmd's line carries no newUnitPriceGross, so
-      // both the "before" row and the fallback "after" row carry the
-      // original's 100.00 PLN net.
-      http.seed('GET', 'invoices/inv-uuid-1.json', invoiceFixture());
-      http.seed('POST', 'corrective_invoices.json', invoiceFixture({ uuid: 'corr-uuid-1', kind: 'correction' }));
-      http.seed('POST', 'corrective_invoices/corr-uuid-1/send_to_ksef.json', ksefResponseFixture());
+    it('should classify an unknown terminal processing_code as failureMode: in-doubt (#1763)', async () => {
+      // A non-4xx terminal code with no invoice_uuid is indeterminate — a
+      // document MAY exist, so core must not auto-re-attempt.
+      seedAsyncCorrection({
+        processing_code: 500,
+        processing_description: 'Błąd serwera',
+        invoice_uuid: undefined,
+      });
+
+      await expect(adapter.issueCorrection(baseCmd)).rejects.toMatchObject({
+        statusCode: 502,
+        failureMode: 'in-doubt',
+      });
+    });
+
+    it('should reject a task envelope resolved for a different invoice kind (#1337 precedent)', async () => {
+      // Belt-and-suspenders for the silent-downgrade class of bug: a task
+      // envelope naming a non-corrective resource must never be hydrated and
+      // persisted as a correction.
+      seedAsyncCorrection({ invoice_kind: 'vat' });
+
+      await expect(adapter.issueCorrection(baseCmd)).rejects.toMatchObject({
+        name: 'InfaktApiError',
+      });
+      expect(http.calls.some((c) => c.path.endsWith('send_to_ksef.json'))).toBe(false);
+    });
+
+    it('should reject a line number that does not exist on the original invoice, before any POST (#1899 review)', async () => {
+      // An out-of-range line number matches no original row, so every group
+      // would emit an identical before/after pair and Infakt would mint a
+      // real 0.00 PLN corrective document (reproduced live 2026-07-29:
+      // `originalLineNumber: 99` produced `3/KOR/07/2026`, gross 0, and it
+      // was submitted to KSeF). Nothing crossed the boundary, so `rejected`.
+      seedAsyncCorrection();
+
+      await expect(
+        adapter.issueCorrection({
+          ...baseCmd,
+          lines: [{ originalLineNumber: 99, newUnitPriceGross: 1 }],
+        }),
+      ).rejects.toMatchObject({
+        name: 'InfaktApiError',
+        statusCode: 422,
+        failureMode: 'rejected',
+      });
+      expect(
+        http.calls.some((c) => c.method === 'POST' && c.path === 'async/corrective_invoices.json'),
+      ).toBe(false);
+    });
+
+    it('should reject a duplicated line number, before any POST (#1899 review)', async () => {
+      // Two corrected rows for one group leaves the group's before/after
+      // pairing — what Infakt computes the delta from — undefined. Same
+      // pre-POST 422 / `rejected` class as the out-of-range guard.
+      seedAsyncCorrection();
+
+      await expect(
+        adapter.issueCorrection({
+          ...baseCmd,
+          lines: [
+            { originalLineNumber: 1, newUnitPriceGross: 10 },
+            { originalLineNumber: 1, newUnitPriceGross: 20 },
+          ],
+        }),
+      ).rejects.toMatchObject({
+        name: 'InfaktApiError',
+        statusCode: 422,
+        failureMode: 'rejected',
+      });
+      expect(
+        http.calls.some((c) => c.method === 'POST' && c.path === 'async/corrective_invoices.json'),
+      ).toBe(false);
+    });
+
+    it('should reject a hydrated document whose kind is not a correction (#1337 guard, #1899 review)', async () => {
+      // The task envelope's `invoice_kind` names the REQUESTED resource, so it
+      // cannot catch the provider silently minting a plain VAT invoice from a
+      // correction payload (the original #1337 defect, verified live
+      // 2026-07-03). The created document's own `kind` is the only field that
+      // can. 502 → `in-doubt`: a document DOES exist, so core must not
+      // auto-re-attempt and mint a second one.
+      seedAsyncCorrection({}, { kind: 'vat' });
+
+      await expect(adapter.issueCorrection(baseCmd)).rejects.toMatchObject({
+        name: 'InfaktApiError',
+        statusCode: 502,
+        failureMode: 'in-doubt',
+      });
+      expect(http.calls.some((c) => c.path.endsWith('send_to_ksef.json'))).toBe(false);
+    });
+
+    it('should warn that the operator free-text reason is discarded (#1899 review)', async () => {
+      // Infakt's correction_reason takes a closed symbol vocabulary, so
+      // cmd.reason cannot be forwarded — the loss must at least be observable.
+      seedAsyncCorrection();
+
+      await adapter.issueCorrection(baseCmd);
+
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('Zwrot towaru'));
+    });
+
+    it('should not warn when no correction reason was supplied (#1899 review)', async () => {
+      seedAsyncCorrection();
+
+      await adapter.issueCorrection({ ...baseCmd, reason: undefined });
+
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
+
+    it('should send integer-groszy unit_net_price and numeric quantity, paired per string group (#1763)', async () => {
+      // Same plain-integer-groszy / numeric-quantity shape as
+      // async/invoices.json — live-verified 2026-07-29. baseCmd's line
+      // carries no newUnitPriceGross, so both the "before" row and the
+      // fallback "after" row carry the original's 10000 groszy net.
+      seedAsyncCorrection();
 
       await adapter.issueCorrection(baseCmd);
 
       const postCall = http.calls.find(
-        (c) => c.method === 'POST' && c.path === 'corrective_invoices.json',
+        (c) => c.method === 'POST' && c.path === 'async/corrective_invoices.json',
       );
       const body = postCall?.body as {
         corrective_invoice: {
-          services: { unit_net_price: string; quantity: string; group: string; correction: boolean }[];
+          services: { unit_net_price: number; quantity: number; group: string; correction: boolean }[];
         };
       };
       const beforeRow = body.corrective_invoice.services.find((s) => s.correction === false);
       const afterRow = body.corrective_invoice.services.find((s) => s.correction === true);
-      expect(beforeRow).toMatchObject({ unit_net_price: '100.00 PLN', quantity: '1', group: '1' });
+      expect(beforeRow).toMatchObject({ unit_net_price: 10000, quantity: 1, group: '1' });
       // baseCmd zeroes the line's quantity (newQuantity: 0).
-      expect(afterRow).toMatchObject({ unit_net_price: '100.00 PLN', quantity: '0', group: '1' });
+      expect(afterRow).toMatchObject({ unit_net_price: 10000, quantity: 0, group: '1' });
     });
 
-    it('should convert a price-changing correction line from gross to net PLN string (#1292 review)', async () => {
-      http.seed('GET', 'invoices/inv-uuid-1.json', invoiceFixture());
-      http.seed('POST', 'corrective_invoices.json', invoiceFixture({ uuid: 'corr-uuid-1', kind: 'correction' }));
-      http.seed('POST', 'corrective_invoices/corr-uuid-1/send_to_ksef.json', ksefResponseFixture());
+    it('should convert a price-changing correction line from gross to net groszy (#1292 review)', async () => {
+      seedAsyncCorrection();
 
       await adapter.issueCorrection({
         ...baseCmd,
@@ -892,20 +1546,18 @@ describe('InfaktInvoicingAdapter', () => {
       });
 
       const postCall = http.calls.find(
-        (c) => c.method === 'POST' && c.path === 'corrective_invoices.json',
+        (c) => c.method === 'POST' && c.path === 'async/corrective_invoices.json',
       );
       const body = postCall?.body as {
-        corrective_invoice: { services: { unit_net_price: string; correction: boolean }[] };
+        corrective_invoice: { services: { unit_net_price: number; correction: boolean }[] };
       };
       const correctedRow = body.corrective_invoice.services.find((s) => s.correction === true);
-      // 61.5 gross / 1.23 (tax_symbol '23') = 50.00 net PLN.
-      expect(correctedRow?.unit_net_price).toBe('50.00 PLN');
+      // 61.5 gross / 1.23 (tax_symbol '23') = 50.00 net = 5000 groszy.
+      expect(correctedRow?.unit_net_price).toBe(5000);
     });
 
     it('should honour a correction to 0.00 PLN instead of falling back to the original price (#1342 review)', async () => {
-      http.seed('GET', 'invoices/inv-uuid-1.json', invoiceFixture());
-      http.seed('POST', 'corrective_invoices.json', invoiceFixture({ uuid: 'corr-uuid-1', kind: 'correction' }));
-      http.seed('POST', 'corrective_invoices/corr-uuid-1/send_to_ksef.json', ksefResponseFixture());
+      seedAsyncCorrection();
 
       await adapter.issueCorrection({
         ...baseCmd,
@@ -913,20 +1565,20 @@ describe('InfaktInvoicingAdapter', () => {
       });
 
       const postCall = http.calls.find(
-        (c) => c.method === 'POST' && c.path === 'corrective_invoices.json',
+        (c) => c.method === 'POST' && c.path === 'async/corrective_invoices.json',
       );
       const body = postCall?.body as {
-        corrective_invoice: { services: { unit_net_price: string; correction: boolean }[] };
+        corrective_invoice: { services: { unit_net_price: number; correction: boolean }[] };
       };
       const correctedRow = body.corrective_invoice.services.find((s) => s.correction === true);
-      expect(correctedRow?.unit_net_price).toBe('0.00 PLN');
+      expect(correctedRow?.unit_net_price).toBe(0);
     });
 
     it('should propagate a 422 InfaktApiError with failureMode: rejected (error path)', async () => {
       http.seed('GET', 'invoices/inv-uuid-1.json', invoiceFixture());
       http.seedError(
         'POST',
-        'corrective_invoices.json',
+        'async/corrective_invoices.json',
         new InfaktApiError('Infakt rejected the correction', 422, { error: 'bad correction' }),
       );
 
@@ -938,7 +1590,11 @@ describe('InfaktInvoicingAdapter', () => {
 
     it('should propagate a 500 InfaktApiError with failureMode: in-doubt (error path)', async () => {
       http.seed('GET', 'invoices/inv-uuid-1.json', invoiceFixture());
-      http.seedError('POST', 'corrective_invoices.json', new InfaktApiError('server error', 500, {}));
+      http.seedError(
+        'POST',
+        'async/corrective_invoices.json',
+        new InfaktApiError('server error', 500, {}),
+      );
 
       await expect(adapter.issueCorrection(baseCmd)).rejects.toMatchObject({
         failureMode: 'in-doubt',
@@ -955,8 +1611,7 @@ describe('InfaktInvoicingAdapter', () => {
     it('should propagate a failure from sendToKsef after the correction draft was already created (error path, #1293 review)', async () => {
       // Same orphaned-draft risk as issueInvoice's equivalent case — the
       // corrective draft succeeds but the explicit KSeF submission kick fails.
-      http.seed('GET', 'invoices/inv-uuid-1.json', invoiceFixture());
-      http.seed('POST', 'corrective_invoices.json', invoiceFixture({ uuid: 'corr-uuid-1', kind: 'correction' }));
+      seedAsyncCorrection();
       http.seedError(
         'POST',
         'corrective_invoices/corr-uuid-1/send_to_ksef.json',
@@ -1088,10 +1743,7 @@ describe('InfaktInvoicingAdapter', () => {
     };
 
     function seedIssueFixtures(): void {
-      http.seed<InfaktListResponse<InfaktClient>>('GET', 'clients.json', {
-        items: [],
-        pagination: { current_page: 1, items_on_page: 0, limit: 10, total_items: 0, total_pages: 1 },
-      });
+      http.seed<InfaktListResponse<InfaktClient>>('GET', 'clients.json', listResponse([]));
       http.seed('POST', 'clients.json', {
         id: 1,
         uuid: 'client-uuid-1',
@@ -1110,8 +1762,14 @@ describe('InfaktInvoicingAdapter', () => {
 
     function seedCorrectionFixtures(): void {
       http.seed('GET', 'invoices/inv-uuid-1.json', invoiceFixture());
-      // corrections go through the dedicated corrective_invoices resource (#1337)
-      http.seed('POST', 'corrective_invoices.json', invoiceFixture({ uuid: 'corr-uuid-1', kind: 'correction' }));
+      // corrections go through the documented ASYNC corrective task endpoint
+      // (#1763), then the resolved document is hydrated by uuid
+      http.seed('POST', 'async/corrective_invoices.json', asyncTaskFixture());
+      http.seed(
+        'GET',
+        'corrective_invoices/corr-uuid-1.json',
+        invoiceFixture({ uuid: 'corr-uuid-1', kind: 'correction' }),
+      );
       // a correction is its own KSeF document - issueCorrection submits it inline
       http.seed('POST', 'corrective_invoices/corr-uuid-1/send_to_ksef.json', ksefResponseFixture());
     }
@@ -1137,12 +1795,45 @@ describe('InfaktInvoicingAdapter', () => {
       });
     });
 
+    it('should pay cash for a cash-on-delivery order whatever the connection default is (#3294)', async () => {
+      const configured = new InfaktInvoicingAdapter('conn-1', http, logger, {
+        defaultPaymentMethod: 'transfer',
+      });
+      seedIssueFixtures();
+      await configured.issueInvoice({ ...invoiceCmd, paymentMethod: 'cash_on_delivery' });
+
+      const invoiceCall = http.calls.find((c) => c.method === 'POST' && c.path === 'invoices.json');
+      expect(invoiceCall?.body).toMatchObject({
+        invoice: expect.objectContaining({ payment_method: 'cash' }),
+      });
+    });
+
+    it('should pay by transfer for a bank-transfer order only when a bank account is configured (#3294)', async () => {
+      const withAccount = new InfaktInvoicingAdapter('conn-1', http, logger, {
+        bankAccount: { id: '1', accountNumber: '61 1140 2004 0000 3002 0135 5387', bankName: 'mBank' },
+      });
+      seedIssueFixtures();
+      await withAccount.issueInvoice({ ...invoiceCmd, paymentMethod: 'bank_transfer' });
+      let call = http.calls.find((c) => c.method === 'POST' && c.path === 'invoices.json');
+      expect(call?.body).toMatchObject({
+        invoice: expect.objectContaining({ payment_method: 'transfer' }),
+      });
+
+      http.calls.length = 0;
+      seedIssueFixtures();
+      await adapter.issueInvoice({ ...invoiceCmd, paymentMethod: 'bank_transfer' });
+      call = http.calls.find((c) => c.method === 'POST' && c.path === 'invoices.json');
+      expect(call?.body).toMatchObject({
+        invoice: expect.objectContaining({ payment_method: 'cash' }),
+      });
+    });
+
     it('should default to cash on issueCorrection when the connection has no defaultPaymentMethod configured', async () => {
       seedCorrectionFixtures();
       await adapter.issueCorrection(correctionCmd);
 
       const invoiceCall = http.calls.find(
-        (c) => c.method === 'POST' && c.path === 'corrective_invoices.json',
+        (c) => c.method === 'POST' && c.path === 'async/corrective_invoices.json',
       );
       expect(invoiceCall?.body).toMatchObject({
         corrective_invoice: expect.objectContaining({ payment_method: 'cash' }),
@@ -1157,7 +1848,7 @@ describe('InfaktInvoicingAdapter', () => {
       await configured.issueCorrection(correctionCmd);
 
       const invoiceCall = http.calls.find(
-        (c) => c.method === 'POST' && c.path === 'corrective_invoices.json',
+        (c) => c.method === 'POST' && c.path === 'async/corrective_invoices.json',
       );
       expect(invoiceCall?.body).toMatchObject({
         corrective_invoice: expect.objectContaining({ payment_method: 'transfer' }),
@@ -1165,48 +1856,249 @@ describe('InfaktInvoicingAdapter', () => {
     });
   });
 
-  describe('bank accounts (#1303 follow-up)', () => {
-    it('should map the bank-accounts list from snake_case to camelCase, including the default flag', async () => {
-      http.seed<InfaktListResponse<InfaktBankAccount>>('GET', 'bank_accounts.json', {
-        items: [
-          {
-            id: 1,
-            account_number: '61 1140 2004 0000 3002 0135 5387',
-            bank_name: 'mBank',
-            default: false,
-          },
-          {
-            id: 2,
-            account_number: '12 1090 1014 0000 0001 2345 6789',
-            bank_name: 'Santander',
-            default: true,
-          },
-        ],
-        pagination: { current_page: 1, items_on_page: 2, limit: 10, total_items: 2, total_pages: 1 },
+  describe('sale_type (#2177)', () => {
+    const invoiceCmd: IssueInvoiceCommand = {
+      connectionId: 'conn-1',
+      orderId: 'order-1',
+      buyer: buyer({ nip: '1234567890' }),
+      currency: 'PLN',
+      lines: [{ name: 'Widget', quantity: 1, unitPriceGross: 123, taxRate: '23' }],
+      idempotencyKey: 'idem-1',
+    };
+    // AC-3 (#2177): the entire subject of the issue is a non-PL buyer — every
+    // other case in this describe block uses the PL-hardcoded `buyer()`
+    // default, which asserts nothing about the reported bug (a PL client
+    // 422s neither with nor without `sale_type`, since inFakt defaults it
+    // server-side there). This is the first case to actually exercise it.
+    const nonPlInvoiceCmd: IssueInvoiceCommand = {
+      ...invoiceCmd,
+      buyer: buyer({ nip: '1234567890', countryIso2: 'DE' }),
+    };
+    const correctionCmd: IssueCorrectionCommand = {
+      connectionId: 'conn-1',
+      orderId: 'order-1',
+      originalProviderInvoiceId: 'inv-uuid-1',
+      reason: 'Zwrot towaru',
+      lines: [{ originalLineNumber: 1, newQuantity: 0 }],
+      idempotencyKey: 'idem-corr-1',
+    };
+
+    function seedIssueFixtures(): void {
+      http.seed<InfaktListResponse<InfaktClient>>('GET', 'clients.json', listResponse([]));
+      http.seed('POST', 'clients.json', {
+        id: 1,
+        uuid: 'client-uuid-1',
+        name: 'Acme',
+        nip: '1234567890',
+        email: null,
+        city: null,
+        street: null,
+        post_code: null,
+        country: null,
       });
+      http.seed('POST', 'invoices.json', invoiceFixture());
+      http.seed('POST', 'invoices/inv-uuid-1/send_to_ksef.json', ksefResponseFixture());
+    }
+
+    function seedCorrectionFixtures(): void {
+      http.seed('GET', 'invoices/inv-uuid-1.json', invoiceFixture());
+      http.seed('POST', 'async/corrective_invoices.json', asyncTaskFixture());
+      http.seed(
+        'GET',
+        'corrective_invoices/corr-uuid-1.json',
+        invoiceFixture({ uuid: 'corr-uuid-1', kind: 'correction' }),
+      );
+      http.seed('POST', 'corrective_invoices/corr-uuid-1/send_to_ksef.json', ksefResponseFixture());
+    }
+
+    it('should NOT include sale_type on issueInvoice when the connection has no defaultSaleType configured (regression guard)', async () => {
+      seedIssueFixtures();
+      await adapter.issueInvoice(invoiceCmd);
+
+      const invoiceCall = http.calls.find((c) => c.method === 'POST' && c.path === 'invoices.json');
+      const body = invoiceCall?.body as { invoice: Record<string, unknown> };
+      expect('sale_type' in body.invoice).toBe(false);
+    });
+
+    it.each(['service'] as const)(
+      'should send sale_type: %s on issueInvoice when defaultSaleType is configured',
+      async (saleType) => {
+        const configured = new InfaktInvoicingAdapter('conn-1', http, logger, {
+          defaultSaleType: saleType,
+        });
+        seedIssueFixtures();
+        await configured.issueInvoice(invoiceCmd);
+
+        const invoiceCall = http.calls.find((c) => c.method === 'POST' && c.path === 'invoices.json');
+        expect(invoiceCall?.body).toMatchObject({
+          invoice: expect.objectContaining({ sale_type: saleType }),
+        });
+      },
+    );
+
+    it('should succeed for a non-PL client once defaultSaleType is configured (AC-3, #2177)', async () => {
+      const configured = new InfaktInvoicingAdapter('conn-1', http, logger, {
+        defaultSaleType: 'service',
+      });
+      seedIssueFixtures();
+
+      await configured.issueInvoice(nonPlInvoiceCmd);
+
+      const invoiceCall = http.calls.find((c) => c.method === 'POST' && c.path === 'invoices.json');
+      expect(invoiceCall?.body).toMatchObject({
+        invoice: expect.objectContaining({ sale_type: 'service' }),
+      });
+    });
+
+    // #3031: detect Infakt's `errors.sale_type` 422 shape and surface a
+    // specific, actionable hint instead of the generic provider-rejected
+    // failure — for the connection that never configured `defaultSaleType`
+    // and whose buyer requires the field (the exact opaque-422 case #2177
+    // originally reported).
+    describe('missing-sale_type 422 detection (#3031)', () => {
+      it('should re-throw with a reason core routes to sale-classification-required for the errors.sale_type shape', async () => {
+        seedIssueFixtures();
+        // Live-verified body shape (#2177): a Rails-style field-level
+        // validation error, not the async task's {processing_code, ...}
+        // envelope — this shape is only reachable on the direct
+        // `invoices.json` POST issueInvoice makes.
+        http.seedError(
+          'POST',
+          'invoices.json',
+          new InfaktApiError('Infakt API POST invoices.json failed with status 422', 422, {
+            errors: { sale_type: ['Proszę określić rodzaj sprzedaży.'] },
+          }),
+        );
+
+        const error = await adapter
+          .issueInvoice(nonPlInvoiceCmd)
+          .then(() => null)
+          .catch((e: unknown) => e as InfaktApiError);
+
+        expect(error).toBeInstanceOf(InfaktApiError);
+        expect(error).toMatchObject({ statusCode: 422, failureMode: 'rejected' });
+        // Asserted against the published marker list rather than a copied
+        // string (the #2103 `invalid-currency` precedent) — a reword on
+        // either side breaks the build instead of silently losing the
+        // routing to the specific failure code.
+        const haystack = (error?.reason ?? '').toLowerCase();
+        expect(
+          SALE_CLASSIFICATION_REJECTION_MARKERS.some((marker: string) =>
+            haystack.includes(marker),
+          ),
+        ).toBe(true);
+      });
+
+      it('should propagate an unrelated 422 unchanged (no reason stamped)', async () => {
+        seedIssueFixtures();
+        const original = new InfaktApiError(
+          'Infakt API POST invoices.json failed with status 422',
+          422,
+          { errors: { client_id: ['jest wymagane'] } },
+        );
+        http.seedError('POST', 'invoices.json', original);
+
+        const error = await adapter
+          .issueInvoice(nonPlInvoiceCmd)
+          .then(() => null)
+          .catch((e: unknown) => e as InfaktApiError);
+
+        expect(error).toBe(original);
+        expect(error?.reason).toBeUndefined();
+      });
+
+      it('should propagate a 422 with a non-object body unchanged (defensive)', async () => {
+        seedIssueFixtures();
+        const original = new InfaktApiError(
+          'Infakt API POST invoices.json returned non-JSON (422)',
+          422,
+          'not json',
+        );
+        http.seedError('POST', 'invoices.json', original);
+
+        await expect(adapter.issueInvoice(nonPlInvoiceCmd)).rejects.toBe(original);
+      });
+    });
+
+    it('should NOT include sale_type on issueCorrection when the connection has no defaultSaleType configured (regression guard)', async () => {
+      seedCorrectionFixtures();
+      await adapter.issueCorrection(correctionCmd);
+
+      const invoiceCall = http.calls.find(
+        (c) => c.method === 'POST' && c.path === 'async/corrective_invoices.json',
+      );
+      const body = invoiceCall?.body as { corrective_invoice: Record<string, unknown> };
+      expect('sale_type' in body.corrective_invoice).toBe(false);
+    });
+
+    it.each(['service'] as const)(
+      'should send sale_type: %s on issueCorrection when defaultSaleType is configured',
+      async (saleType) => {
+        const configured = new InfaktInvoicingAdapter('conn-1', http, logger, {
+          defaultSaleType: saleType,
+        });
+        seedCorrectionFixtures();
+        await configured.issueCorrection(correctionCmd);
+
+        const invoiceCall = http.calls.find(
+          (c) => c.method === 'POST' && c.path === 'async/corrective_invoices.json',
+        );
+        expect(invoiceCall?.body).toMatchObject({
+          corrective_invoice: expect.objectContaining({ sale_type: saleType }),
+        });
+      },
+    );
+  });
+
+  describe('bank accounts (#1303 follow-up)', () => {
+    // Seeded from the real `GET /bank_accounts.json` capture, so the mapping is
+    // asserted against the envelope inFakt actually emits (#1926).
+    it('should map the bank-accounts list from snake_case to camelCase, including the default flag', async () => {
+      http.seed<InfaktListResponse<InfaktBankAccount>>(
+        'GET',
+        'bank_accounts.json',
+        BANK_ACCOUNTS_CAPTURE,
+      );
 
       const accounts = await adapter.listBankAccounts();
 
-      expect(accounts).toEqual([
-        { id: '1', accountNumber: '61 1140 2004 0000 3002 0135 5387', bankName: 'mBank', isDefault: false },
-        { id: '2', accountNumber: '12 1090 1014 0000 0001 2345 6789', bankName: 'Santander', isDefault: true },
-      ]);
+      expect(accounts).toEqual(
+        BANK_ACCOUNTS_CAPTURE.entities.map((account) => ({
+          id: String(account.id),
+          accountNumber: account.account_number,
+          bankName: account.bank_name,
+          isDefault: account.default,
+        })),
+      );
+      // Pin the captured values so a fixture refresh can't silently empty this.
+      expect(accounts).toHaveLength(2);
+      expect(accounts.filter((account) => account.isDefault)).toHaveLength(1);
     });
 
     it('should return an empty array when inFakt has no bank accounts configured', async () => {
-      http.seed<InfaktListResponse<unknown>>('GET', 'bank_accounts.json', {
-        items: [],
-        pagination: { current_page: 1, items_on_page: 0, limit: 10, total_items: 0, total_pages: 1 },
-      });
+      http.seed<InfaktListResponse<unknown>>('GET', 'bank_accounts.json', listResponse([]));
 
       await expect(adapter.listBankAccounts()).resolves.toEqual([]);
     });
 
-    it('should throw a named InfaktApiError instead of an undefined.map() TypeError when the list envelope has no items array (#1373/#1374 regression guard)', async () => {
-      http.seed('GET', 'bank_accounts.json', { entities: [], metainfo: {} });
+    // #1373/#1374/#1926 regression guard. Retargeted at the REAL key: the
+    // previous version of this test asserted that `{ entities, metainfo }` — the
+    // shape inFakt actually returns — had to be rejected, which is why the suite
+    // stayed green while every live call 502'd.
+    it('should throw a named InfaktApiError instead of an undefined.map() TypeError when the list envelope carries no entities array', async () => {
+      http.seed('GET', 'bank_accounts.json', {
+        items: [],
+        pagination: { current_page: 1, items_on_page: 0, limit: 10, total_items: 0, total_pages: 1 },
+      });
 
       await expect(adapter.listBankAccounts()).rejects.toThrow(InfaktApiError);
       await expect(adapter.listBankAccounts()).rejects.toThrow(/unexpected envelope shape/);
+    });
+
+    it('should accept the real captured envelope rather than rejecting it', async () => {
+      http.seed('GET', 'bank_accounts.json', BANK_ACCOUNTS_CAPTURE);
+
+      await expect(adapter.listBankAccounts()).resolves.toHaveLength(2);
     });
 
     it('should PUT the account as default in inFakt', async () => {
@@ -1233,10 +2125,7 @@ describe('InfaktInvoicingAdapter', () => {
     };
 
     function seedIssueFixtures(): void {
-      http.seed<InfaktListResponse<InfaktClient>>('GET', 'clients.json', {
-        items: [],
-        pagination: { current_page: 1, items_on_page: 0, limit: 10, total_items: 0, total_pages: 1 },
-      });
+      http.seed<InfaktListResponse<InfaktClient>>('GET', 'clients.json', listResponse([]));
       http.seed('POST', 'clients.json', {
         id: 1,
         uuid: 'client-uuid-1',

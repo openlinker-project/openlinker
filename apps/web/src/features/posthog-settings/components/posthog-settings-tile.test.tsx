@@ -15,6 +15,7 @@ import {
   createMockApiClient,
   renderWithProviders,
 } from '../../../test/test-utils';
+import { getMessages } from '../../../shared/i18n';
 import type { PosthogSettingsView } from '../api/posthog-settings.types';
 import { PosthogSettingsTile } from './posthog-settings-tile';
 
@@ -37,6 +38,8 @@ const disabledView: PosthogSettingsView = {
   customHost: null,
   autocapture: false,
   sessionRecording: false,
+  productEventsEnabled: false,
+  enabledEventGroups: [],
   apiKeyConfigured: false,
   wouldOverrideEnv: false,
   overriddenEnvVars: [],
@@ -50,6 +53,8 @@ const envOnlyView: PosthogSettingsView = {
   customHost: null,
   autocapture: false,
   sessionRecording: true,
+  productEventsEnabled: false,
+  enabledEventGroups: [],
   apiKeyConfigured: true,
   wouldOverrideEnv: false,
   overriddenEnvVars: [],
@@ -63,6 +68,8 @@ const dbOverrideView: PosthogSettingsView = {
   customHost: null,
   autocapture: true,
   sessionRecording: true,
+  productEventsEnabled: false,
+  enabledEventGroups: [],
   apiKeyConfigured: true,
   wouldOverrideEnv: true,
   overriddenEnvVars: ['OL_POSTHOG_KEY'],
@@ -87,7 +94,9 @@ describe('PosthogSettingsTile', () => {
     renderWithProviders(<PosthogSettingsTile />, { sessionAdapter: adminSessionAdapter, apiClient });
 
     expect(
-      await screen.findByText(/Could not load analytics settings: Network down/),
+      await screen.findByText(
+        `${getMessages('posthog-settings').posthogSettingsTile.loadError} ${getMessages('errors').status.other}`,
+      ),
     ).toBeInTheDocument();
   });
 
@@ -121,8 +130,7 @@ describe('PosthogSettingsTile', () => {
     renderWithProviders(<PosthogSettingsTile />, { sessionAdapter: adminSessionAdapter, apiClient });
 
     expect(await screen.findByText('Overrides env')).toBeInTheDocument();
-    expect(screen.getByText('Saved settings')).toBeInTheDocument();
-    expect(screen.getByText('Configured')).toBeInTheDocument();
+    expect(screen.queryByText(/API key/)).not.toBeInTheDocument();
   });
 
   it('opens the edit dialog when Edit is clicked', async () => {

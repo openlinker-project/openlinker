@@ -11,6 +11,8 @@
 export { IntegrationsService } from './application/services/integrations.service';
 export { IIntegrationsService } from './application/interfaces/integrations.service.interface';
 export { ICredentialsService } from './application/interfaces/credentials.service.interface';
+export { IEntityClaimService } from './application/interfaces/entity-claim.service.interface';
+export { EntityClaimService } from './application/services/entity-claim.service';
 export { AdapterFactoryResolverService } from './infrastructure/adapters/adapter-factory-resolver.service';
 export { ConnectionTesterRegistryService } from './infrastructure/adapters/connection-tester-registry.service';
 export { WebhookProvisioningRegistryService } from './infrastructure/adapters/webhook-provisioning-registry.service';
@@ -20,6 +22,7 @@ export { EmailNormalizerRegistryService } from './infrastructure/adapters/email-
 export { ConnectionConfigShapeValidatorRegistryService } from './infrastructure/adapters/connection-config-shape-validator-registry.service';
 export { ConnectionCredentialsShapeValidatorRegistryService } from './infrastructure/adapters/connection-credentials-shape-validator-registry.service';
 export { ConnectionCredentialsRewriterRegistryService } from './infrastructure/adapters/connection-credentials-rewriter-registry.service';
+export { ConnectionArchiveHookRegistryService } from './infrastructure/adapters/connection-archive-hook-registry.service';
 export { OAuthCompletionRegistryService } from './infrastructure/adapters/oauth-completion-registry.service';
 
 // Ports
@@ -30,10 +33,19 @@ export { ConnectionTesterPort } from './domain/ports/connection-tester.port';
 export { WebhookProvisioningPort } from './domain/ports/webhook-provisioning.port';
 export { WebhookEventTranslatorPort } from './domain/ports/webhook-event-translator.port';
 export { InboundWebhookDecoderPort } from './domain/ports/inbound-webhook-decoder.port';
+export {
+  isInboundQueueReader,
+  type InboundQueueMessage,
+  type InboundQueueReader,
+} from './domain/ports/inbound-queue-reader.port';
 export { EmailNormalizerPort } from './domain/ports/email-normalizer.port';
-export { ConnectionConfigShapeValidatorPort } from './domain/ports/connection-config-shape-validator.port';
+export {
+  ConnectionConfigShapeValidatorPort,
+  ConnectionConfigValidationContext,
+} from './domain/ports/connection-config-shape-validator.port';
 export { ConnectionCredentialsShapeValidatorPort } from './domain/ports/connection-credentials-shape-validator.port';
 export { ConnectionCredentialsRewriterPort } from './domain/ports/connection-credentials-rewriter.port';
+export { ConnectionArchiveHookPort } from './domain/ports/connection-archive-hook.port';
 export { OAuthCompletionPort } from './domain/ports/oauth-completion.port';
 export {
   WebhookSecretProviderPort,
@@ -51,8 +63,19 @@ export {
   CoreCapability,
   CoreCapabilityValues,
   AdapterMetadata,
+  VariantGroupingModel,
+  VariantGroupingModelValues,
+  resolveVariantGroupingModel,
+  resolveRequiresCredentials,
+  resolveArchivable,
+  readRateLimitBucketKey,
 } from './domain/types/adapter.types';
-export { ConnectionTestResult } from './domain/types/connection-test.types';
+export type { ConnectionTestOutcome, ConnectionTestResult } from './domain/types/connection-test.types';
+export {
+  ConnectionTestOutcomeValues,
+  resolveConnectionTestOutcome,
+} from './domain/types/connection-test.types';
+export { EntityClaimQuery } from './application/types/entity-claim.types';
 export { WebhookProvisioningResult } from './domain/types/webhook-provisioning.types';
 export {
   CanonicalInboundEvent,
@@ -87,6 +110,14 @@ export { InvalidConnectionConfigException } from './domain/exceptions/invalid-co
 export { InvalidCredentialsShapeException } from './domain/exceptions/invalid-credentials-shape.exception';
 export { ConnectionCredentialsRewriteException } from './domain/exceptions/connection-credentials-rewrite.exception';
 export { OAuthCodeExchangeException } from './domain/exceptions/oauth-code-exchange.exception';
+export { CallerSuppliedWebhookSecretNotSupportedException } from './domain/exceptions/caller-supplied-webhook-secret-not-supported.exception';
+
+// Value constants
+export {
+  CALLER_SUPPLIED_WEBHOOK_SECRET_PLATFORMS,
+  acceptsCallerSuppliedWebhookSecret,
+} from './domain/types/webhook-secret.types';
+export type { CallerSuppliedWebhookSecretPlatform } from './domain/types/webhook-secret.types';
 export {
   flattenValidationErrors,
   ValidationErrorLike,

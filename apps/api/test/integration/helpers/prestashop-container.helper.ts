@@ -20,7 +20,16 @@
  */
 import { execFileSync } from 'child_process';
 import { randomBytes } from 'crypto';
-import { mkdtempSync, rmSync } from 'fs';
+import {
+  closeSync,
+  existsSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'fs';
 import { createConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
@@ -130,6 +139,14 @@ const DEFAULT_EXEC_TIMEOUT_MS = 120_000;
  * OL-module opt-in flag; new knobs land here without a signature break.
  */
 export interface StartPrestashopContainerOptions {
+  /**
+   * Internal hook (#1920): receives the ids of what was just started so the
+   * shared-lifetime path below can hand them to `globalTeardown`, which lives
+   * in a different Jest realm and therefore cannot hold the `cleanup` closure.
+   * Not for use by specs - call `startSharedPrestashopContainer` instead.
+   */
+  onStarted?: (started: SharedPrestashopContainers) => void;
+
   /**
    * When true, install the real OpenLinker PrestaShop module into the
    * container between `waitForPrestashopInstall` and `applyPrestashopFixture`.
@@ -266,6 +283,13 @@ export async function startPrestashopContainer(
       // must go through a root container rather than a plain rmSync (#1321).
       removePsDataDir(psDataDir);
     };
+
+    options.onStarted?.({
+      prestashopId: startedPrestashop.getId(),
+      mysqlId: startedMysql.getId(),
+      networkId: startedNetwork.getId(),
+      psDataDir,
+    });
 
     return {
       baseUrl,
@@ -668,6 +692,12 @@ async function startMysql(
     .withNetworkAliases(MYSQL_NETWORK_ALIAS)
     .withLabels(ciRunIdLabels())
     .withLogConsumer(makeLogConsumer(logBuffer))
+    // Native AIO off: InnoDB takes kernel AIO contexts from a host-wide pool
+    // (`fs.aio-max-nr`) shared by every MySQL on the self-hosted runner. When it
+    // runs out, mysqld aborts with "io_setup() failed with EAGAIN" and the test
+    // only sees "container is not running" (#3918). These are throwaway test
+    // databases, so the slower simulated AIO costs nothing that matters.
+    .withCommand(['--innodb-use-native-aio=0'])
     // Cold-cache CI: MySQL 8.4 image is ~700MB, pull + boot can hit 3-4 min.
     // 240s gives enough headroom without masking real container failures.
     .withStartupTimeout(240_000)
@@ -967,4 +997,316 @@ async function runExecOrThrow(
   } finally {
     if (timeoutHandle) clearTimeout(timeoutHandle);
   }
+}
+
+/**
+ * Ids of one started PrestaShop trio, serialisable so `globalTeardown` can
+ * stop containers it never started (#1920).
+ */
+export interface SharedPrestashopContainers {
+  prestashopId: string;
+  mysqlId: string;
+  networkId: string;
+  psDataDir: string;
+}
+
+interface SharedPrestashopRecord {
+  handle: Omit<PrestashopTestContainer, 'cleanup'>;
+  containers: SharedPrestashopContainers;
+}
+
+/**
+ * The handoff is a FILE, not an env var. Jest hands every test file a fresh
+ * `process` object with a COPY of `process.env`, so a value written by one
+ * int-spec is invisible to the next one - measured, not assumed (same pid,
+ * `cached=no`). That is also why `startContainers`' `CONTAINERS_PRIMED_ENV_VAR`
+ * works for Postgres/Redis: `globalSetup` sets it in the parent, before the
+ * worker is handed its copy. A lazily-booted container cannot use that route.
+ */
+
+/**
+ * Where the worker realm leaves the ids for `globalTeardown` to pick up.
+ *
+ * On CI the key carries the run ATTEMPT as well as the run id: `GITHUB_RUN_ID`
+ * is stable across "Re-run jobs", and the orphan sweep deliberately skips its
+ * own run id (`.github/workflows/ci.yml`), so a re-run keyed on the id alone
+ * would adopt the SIGKILLed attempt's half-mutated PrestaShop DB (PR #1923
+ * review).
+ *
+ * Locally the key is the parent pid, which only lines the two realms up
+ * because both integration jest configs pin `maxWorkers: 1` - Jest then runs
+ * the tests in-band, so the test realm and `globalTeardown` share the same
+ * pid/ppid (verified). Raising `maxWorkers` would fork child processes with a
+ * different ppid, diverging the key and leaking the container.
+ */
+function sharedRecordFile(): string {
+  const scope = process.env.GITHUB_RUN_ID
+    ? `${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT ?? '1'}`
+    : `local-${process.ppid}`;
+  return join(tmpdir(), `ol-shared-ps-${scope}.json`);
+}
+
+/**
+ * The claim file for "a worker is currently booting the shared container".
+ * Distinct from {@link sharedRecordFile} (which only exists once the boot has
+ * *finished*) so a peer can tell "nobody has started yet" apart from
+ * "somebody is mid-boot" and poll instead of racing a second boot (#3276
+ * review — with `maxWorkers` now > 1, several workers can reach
+ * `startSharedPrestashopContainer` inside the same ~90s boot window).
+ */
+function sharedBootLockFile(): string {
+  return `${sharedRecordFile()}.lock`;
+}
+
+/**
+ * Past this age a lock is treated as abandoned rather than in-progress — its
+ * holder crashed (or was killed) before writing the record or removing the
+ * lock, and polling forever would wedge every remaining spec in the run. Set
+ * comfortably above the cold-cache boot budget so a slow-but-alive boot is
+ * never mistaken for a dead one.
+ */
+const BOOT_LOCK_STALE_MS = INSTALL_DEADLINE_MS + 60_000;
+
+/** How often a losing worker re-checks for the completed record. */
+const BOOT_POLL_INTERVAL_MS = 1_000;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Exclusive, atomic claim on "I will boot the shared container". `wx` fails
+ * with `EEXIST` if the file already exists — the same-syscall guarantee
+ * `getOrCreateInternalId`'s insert-then-recover pattern relies on elsewhere
+ * in this repo, applied to a filesystem claim instead of a unique index.
+ * Reclaims a stale lock (see {@link BOOT_LOCK_STALE_MS}) rather than leaving
+ * every subsequent spec in the run to poll out to its own timeout.
+ */
+function tryClaimSharedBoot(): boolean {
+  const lockFile = sharedBootLockFile();
+  try {
+    closeSync(openSync(lockFile, 'wx'));
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+      throw error;
+    }
+  }
+  // Somebody already holds the claim. If it's fresh, we lost — poll instead.
+  // If it's stale, its holder is presumed dead; remove it and race the
+  // exclusive create again. Only one of any number of simultaneous
+  // reclaimers can win that create, so this can never produce two winners —
+  // a loser here (including one that lost to a peer's fresh re-creation)
+  // just falls back to polling like any other loser.
+  try {
+    const age = Date.now() - statSync(lockFile).mtimeMs;
+    if (age < BOOT_LOCK_STALE_MS) {
+      return false;
+    }
+  } catch {
+    return false; // lock vanished mid-check — a peer is already handling it
+  }
+  rmSync(lockFile, { force: true });
+  try {
+    closeSync(openSync(lockFile, 'wx'));
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+      return false;
+    }
+    throw error;
+  }
+}
+
+function releaseSharedBootLock(): void {
+  rmSync(sharedBootLockFile(), { force: true });
+}
+
+/**
+ * The recorded shared container, but only if Docker still reports it running.
+ * A crashed run can leave the record behind pointing at containers that are
+ * gone; reusing those would fail every spec with a connection error instead of
+ * transparently booting a new one.
+ */
+function readLiveSharedRecord(): SharedPrestashopRecord | undefined {
+  const file = sharedRecordFile();
+  if (!existsSync(file)) {
+    return undefined;
+  }
+  let record: SharedPrestashopRecord;
+  try {
+    record = JSON.parse(readFileSync(file, 'utf-8')) as SharedPrestashopRecord;
+  } catch {
+    rmSync(file, { force: true });
+    return undefined;
+  }
+  try {
+    const state = execFileSync(
+      'docker',
+      ['inspect', '-f', '{{.State.Running}}', record.containers.prestashopId],
+      // `stdio` silences the `No such object` Docker prints on a stale record
+      // before the fallback below handles it; `timeout` keeps an unresponsive
+      // daemon from hanging the first PS spec's beforeAll (PR #1923 review).
+      { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 30_000 }
+    ).trim();
+    if (state !== 'true') {
+      rmSync(file, { force: true });
+      return undefined;
+    }
+  } catch {
+    rmSync(file, { force: true });
+    return undefined;
+  }
+  return record;
+}
+
+/**
+ * A PrestaShop container shared by every spec that asks for one, booted on
+ * first use and stopped once in `globalTeardown`.
+ *
+ * A PS boot is 77.7 s locally (45.6 s of it PrestaShop installing itself into
+ * MySQL, 23.0 s the OL module install + Symfony cache warmup), and four specs
+ * were each paying it - 308 s, 60% of the api integration step (#1920). The
+ * specs that share it assert against ids they create themselves, so
+ * accumulated orders/carts from a previous file are inert; nothing here
+ * truncates PS between specs.
+ *
+ * Always boots WITH the OL module: the module-installed carrier satisfies the
+ * no-module specs' assertions too, while the reverse is not true. A spec whose
+ * subject IS the from-scratch install (webhook provisioning) must keep calling
+ * `startPrestashopContainer` for its own fresh container.
+ *
+ * The returned `cleanup` is a no-op - the container outlives the caller.
+ *
+ * Boot dedup is an atomic filesystem claim (`tryClaimSharedBoot`), not a
+ * plain check-then-act on the record file: with `maxWorkers` now > 1 (#3263),
+ * several workers can reach this function inside the same ~90s boot window,
+ * and a naive "no record yet -> boot" check lets more than one of them win
+ * (#3276 review). Exactly one worker per run boots; the rest poll for its
+ * completed record.
+ */
+export async function startSharedPrestashopContainer(): Promise<PrestashopTestContainer> {
+  const existing = readLiveSharedRecord();
+  if (existing) {
+    return { ...existing.handle, cleanup: () => Promise.resolve() };
+  }
+
+  if (!tryClaimSharedBoot()) {
+    return await waitForSharedPrestashopContainer();
+  }
+
+  try {
+    return await bootSharedPrestashopContainer();
+  } finally {
+    releaseSharedBootLock();
+  }
+}
+
+async function bootSharedPrestashopContainer(): Promise<PrestashopTestContainer> {
+  let containers: SharedPrestashopContainers | undefined;
+  const started = await startPrestashopContainer({
+    // The module-installed container satisfies the assertions of the specs that
+    // don't need the module (the reverse does not hold), so the shared one is
+    // always installed - except under the same escape hatch the individual
+    // specs read, where "no module anywhere" has to mean exactly that
+    // (PR #1923 review). The value is constant for a whole run and the record
+    // file is per-run, so a module-less record can never be picked up by a
+    // module-needing spec.
+    installOlModule: process.env.OL_SKIP_PS_MODULE_INSTALL !== 'true',
+    onStarted: (ids) => {
+      containers = ids;
+    },
+  });
+
+  const { cleanup: _ownedByGlobalTeardown, ...handle } = started;
+  if (!containers) {
+    // Cannot hand ids to globalTeardown -> would leak on the persistent CI
+    // runner (the #1285 failure mode). Fail loudly instead.
+    await started.cleanup();
+    throw new Error('startSharedPrestashopContainer: container ids were not reported');
+  }
+
+  const record: SharedPrestashopRecord = { handle, containers };
+  writeFileSync(sharedRecordFile(), JSON.stringify(record), 'utf-8');
+
+  return { ...handle, cleanup: () => Promise.resolve() };
+}
+
+/**
+ * Lost the claim race — a peer worker is (or was) booting the shared
+ * container. Poll for its completed record rather than booting a second
+ * pair. If the claim holder turns out to have died without ever writing one
+ * (crash, kill, OOM), `tryClaimSharedBoot` will eventually reclaim the stale
+ * lock and this call becomes the new booter instead of polling out to the
+ * deadline below for nothing.
+ */
+async function waitForSharedPrestashopContainer(): Promise<PrestashopTestContainer> {
+  const deadline = Date.now() + BOOT_LOCK_STALE_MS;
+  while (Date.now() < deadline) {
+    const existing = readLiveSharedRecord();
+    if (existing) {
+      return { ...existing.handle, cleanup: () => Promise.resolve() };
+    }
+    if (tryClaimSharedBoot()) {
+      try {
+        return await bootSharedPrestashopContainer();
+      } finally {
+        releaseSharedBootLock();
+      }
+    }
+    await sleep(BOOT_POLL_INTERVAL_MS);
+  }
+  throw new Error(
+    `startSharedPrestashopContainer: timed out after ${BOOT_LOCK_STALE_MS}ms waiting for a ` +
+      'peer worker to finish booting the shared PrestaShop container'
+  );
+}
+
+/**
+ * Stop the shared container, if one was booted. Called from `globalTeardown`,
+ * which runs in the main realm and so must work from the ids on disk rather
+ * than from the `cleanup` closure the worker realm held.
+ */
+export function stopSharedPrestashopContainer(): void {
+  // Defensive: a SIGKILLed boot (not a thrown error - `finally` would have
+  // handled that) can leave the claim lock behind. It is scoped to this same
+  // run (see `sharedBootLockFile`), so removing it here can never race a
+  // still-running peer from a DIFFERENT run.
+  rmSync(sharedBootLockFile(), { force: true });
+
+  const file = sharedRecordFile();
+  if (!existsSync(file)) {
+    return;
+  }
+
+  let record: SharedPrestashopRecord | undefined;
+  try {
+    record = JSON.parse(readFileSync(file, 'utf-8')) as SharedPrestashopRecord;
+  } catch {
+    // Unreadable record - drop the file so it cannot mislead the next run.
+    rmSync(file, { force: true });
+    return;
+  }
+
+  const { prestashopId, mysqlId, networkId, psDataDir } = record.containers;
+  for (const id of [prestashopId, mysqlId]) {
+    if (!id) continue;
+    try {
+      execFileSync('docker', ['rm', '-f', id], { stdio: 'ignore' });
+    } catch {
+      // Best-effort: already gone, or Docker unreachable. The CI orphan sweep
+      // (#1285) reaps anything left behind by run id.
+    }
+  }
+  if (networkId) {
+    try {
+      execFileSync('docker', ['network', 'rm', networkId], { stdio: 'ignore' });
+    } catch {
+      // Same rationale as above.
+    }
+  }
+  if (psDataDir) {
+    removePsDataDir(psDataDir);
+  }
+  rmSync(file, { force: true });
 }

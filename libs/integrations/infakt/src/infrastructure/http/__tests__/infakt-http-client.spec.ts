@@ -9,7 +9,8 @@
  */
 import type { LoggerPort } from '@openlinker/shared/logging';
 import { InfaktApiError } from '../../../domain/exceptions/infakt-api.error';
-import { InfaktHttpClient, INFAKT_DEFAULT_BASE_URL } from '../infakt-http-client';
+import { INFAKT_DEFAULT_BASE_URL } from '../../../domain/policies/infakt-base-url.policy';
+import { InfaktHttpClient } from '../infakt-http-client';
 
 function fakeResponse(status: number, body: string): Response {
   return {
@@ -63,7 +64,7 @@ describe('InfaktHttpClient', () => {
     fetchMock = jest.fn();
     global.fetch = fetchMock as unknown as typeof fetch;
     logger = fakeLogger();
-    client = new InfaktHttpClient({ apiKey: 'test-api-key' }, logger);
+    client = new InfaktHttpClient({ apiKey: 'test-api-key' }, logger, fetchMock as unknown as typeof fetch);
   });
 
   afterAll(() => {
@@ -80,13 +81,30 @@ describe('InfaktHttpClient', () => {
 
     it('should strip a trailing slash from a configured baseUrl', async () => {
       const sandboxClient = new InfaktHttpClient(
-        { apiKey: 'k', baseUrl: 'https://api.sandbox.infakt.pl/api/v3/' },
+        { apiKey: 'k', baseUrl: 'https://api.sandbox-infakt.pl/api/v3/' },
         logger,
+        fetchMock as unknown as typeof fetch,
       );
       fetchMock.mockResolvedValue(fakeResponse(200, '{}'));
       await sandboxClient.get('invoices.json');
       const [url] = fetchMock.mock.calls[0] as [string];
-      expect(url).toBe('https://api.sandbox.infakt.pl/api/v3/invoices.json');
+      expect(url).toBe('https://api.sandbox-infakt.pl/api/v3/invoices.json');
+    });
+  });
+
+  describe('fetchImpl injection (#1810)', () => {
+    it('should route every call through an explicitly-injected fetchImpl instead of global.fetch', async () => {
+      const injectedFetch = jest.fn().mockResolvedValue(fakeResponse(200, '{}'));
+      const injectedClient = new InfaktHttpClient(
+        { apiKey: 'k' },
+        logger,
+        injectedFetch as unknown as typeof fetch,
+      );
+
+      await injectedClient.get('invoices.json');
+
+      expect(injectedFetch).toHaveBeenCalledTimes(1);
+      expect(fetchMock).not.toHaveBeenCalled();
     });
   });
 
@@ -172,6 +190,48 @@ describe('InfaktHttpClient', () => {
       fetchMock.mockResolvedValue(fakeResponse(200, '{"id":1,"default":true}'));
       const result = await client.put<{ id: number; default: boolean }>('bank_accounts/1.json', {});
       expect(result).toEqual({ id: 1, default: true });
+    });
+  });
+
+  describe('get/post/put still require a JSON body on success', () => {
+    it('throws on a 2xx with an empty body (T stays honestly non-undefined)', async () => {
+      fetchMock.mockResolvedValue(fakeResponse(202, ''));
+      await expect(client.post('some/path.json', {})).rejects.toBeInstanceOf(InfaktApiError);
+    });
+
+    it('throws on a non-JSON body when the status is a 2xx WITH content', async () => {
+      fetchMock.mockResolvedValue(fakeResponse(200, '<html>not json</html>'));
+      await expect(client.get('some/path.json')).rejects.toBeInstanceOf(InfaktApiError);
+    });
+  });
+
+  describe('postForEffect (#1797)', () => {
+    it('resolves on a 202 Accepted with an empty body (e.g. deliver_via_email.json)', async () => {
+      fetchMock.mockResolvedValue(fakeResponse(202, ''));
+      await expect(
+        client.postForEffect('invoices/x/deliver_via_email.json', {}),
+      ).resolves.toBeUndefined();
+    });
+
+    it('resolves on a 2xx with a non-empty, even non-JSON body (body is ignored on success)', async () => {
+      fetchMock.mockResolvedValue(fakeResponse(200, '<html>ok</html>'));
+      await expect(client.postForEffect('some/path.json', {})).resolves.toBeUndefined();
+    });
+
+    it('throws InfaktApiError on a non-2xx JSON response', async () => {
+      fetchMock.mockResolvedValue(fakeResponse(422, '{"error":"invalid"}'));
+      await expect(client.postForEffect('some/path.json', {})).rejects.toMatchObject({
+        statusCode: 422,
+        responseBody: { error: 'invalid' },
+      });
+    });
+
+    it('throws InfaktApiError carrying the raw text when the error body is not JSON', async () => {
+      fetchMock.mockResolvedValue(fakeResponse(502, '<html>Bad Gateway</html>'));
+      await expect(client.postForEffect('some/path.json', {})).rejects.toMatchObject({
+        statusCode: 502,
+        responseBody: '<html>Bad Gateway</html>',
+      });
     });
   });
 

@@ -45,8 +45,9 @@ Each numbered item is one section below.
 
 ## Prerequisites
 
-- Node.js 18+ (LTS), pnpm 10+, Docker (for the dev stack and
-  integration tests).
+- Node.js 22+ (LTS), pnpm 10+, Docker (for the dev stack and
+  integration tests). Authoritative version table:
+  [`README.md` § Runtime requirements](../README.md#runtime-requirements).
 - Familiarity with
   [`docs/architecture-overview.md`](./architecture-overview.md) —
   especially the *Hexagonal Architecture* and *Capability
@@ -68,7 +69,7 @@ port interfaces in `libs/core/src/<context>/domain/ports/`. An adapter
 implements one or more of them.
 
 The well-known set is `CoreCapabilityValues`, declared verbatim at
-[`libs/core/src/integrations/domain/types/adapter.types.ts:22-36`](../libs/core/src/integrations/domain/types/adapter.types.ts#L22-L36):
+[`libs/core/src/integrations/domain/types/adapter.types.ts:38-77`](../libs/core/src/integrations/domain/types/adapter.types.ts#L38-L77):
 
 ```typescript
 export const CoreCapabilityValues = [
@@ -85,6 +86,31 @@ export const CoreCapabilityValues = [
   // Invoicing (ADR-026). Resolves an `InvoicingPort` (issuance mechanism);
   // regulatory transmission/clearance is a deferred ADR-002 sub-capability.
   'Invoicing',
+  // Fiscalization (ADR-042). Resolves a `FiscalizationPort` - handing a completed
+  // sale to a provider that performs or brokers its fiscal registration.
+  // Deliberately NOT a document type on `Invoicing`: different issuer, device
+  // dependency, legal basis and retry semantics.
+  'Fiscalization',
+  // Returns disposition authority (ADR-052 / #2351): who decides what happens
+  // to goods a customer sends back. Unlike `ReturnSourceReader` / `ReturnDecliner`
+  // — read off an adapter manifest and never written — this name is written by an
+  // operator into `enabledCapabilities`, which both connection DTOs `@IsIn`-validate
+  // against this array. Keeping it out would make it unwritable — necessary, but on
+  // its own NOT sufficient: `ConnectionService` also validates the name against the
+  // resolved adapter's `supportedCapabilities`, and no shipped manifest advertises
+  // `ReturnsAuthority` yet, so A5 cannot resolve to a non-OpenLinker holder until an
+  // adapter declares it.
+  'ReturnsAuthority',
+  // Availability read authority (ADR-052 A1 / #2403): who answers "how many can
+  // I sell?" for a connection. `AUTHORITY_KIND_DESCRIPTORS.availability.capability`
+  // names this string as A1's gate, so it is resolved by narrowing a dispatched
+  // adapter — a dispatch name, not an advertised-without-dispatch one. No shipped
+  // manifest advertises it yet, so it stays unassignable until one does.
+  'AvailabilityAuthority',
+  // Fulfilment execution authority (ADR-052 A3 / #2403): who holds a work object
+  // and is allowed to act on it. `AUTHORITY_KIND_DESCRIPTORS['fulfillment-execution']
+  // .capability` names this string as A3's gate. ADVERTISED since #2409 (openlinker.oms.v1).
+  'FulfillmentExecutor',
 ] as const;
 ```
 
@@ -98,6 +124,8 @@ export const CoreCapabilityValues = [
 | `ProductPublisher`     | Shop product publishing — create/own the product record (base shop-listing port, sub-capabilities). | [`libs/core/src/listings/domain/ports/shop-product-manager.port.ts`](../libs/core/src/listings/domain/ports/shop-product-manager.port.ts) |
 | `CategoryProvisioner`  | Mirror/create a destination category tree (shop sub-capability).    | [`libs/core/src/listings/domain/ports/capabilities/category-provisioner.capability.ts`](../libs/core/src/listings/domain/ports/capabilities/category-provisioner.capability.ts) |
 | `Invoicing`            | Issue fiscal documents through a provider (ADR-026); country-agnostic. | [`libs/core/src/invoicing/domain/ports/invoicing.port.ts`](../libs/core/src/invoicing/domain/ports/invoicing.port.ts) |
+| `Fiscalization`        | Register a completed sale with a provider that performs or brokers the fiscal registration (ADR-042); country-agnostic. | [`libs/core/src/fiscalization/domain/ports/fiscalization.port.ts`](../libs/core/src/fiscalization/domain/ports/fiscalization.port.ts) |
+| `ReturnsAuthority`     | Decide the disposition of returned goods (A5, ADR-052). | — *(no port yet — Wave 3a; resolved from capability declarations, not by narrowing a dispatched adapter)* |
 
 **Open at the registry boundary (#576).** The set above is closed at
 the type-system level (`CoreCapability` union). At the registry
@@ -339,6 +367,92 @@ export class XOrderProcessorManagerAdapter
 Concrete worked example:
 [`libs/integrations/prestashop/src/infrastructure/adapters/prestashop-order-processor-manager.adapter.ts`](../libs/integrations/prestashop/src/infrastructure/adapters/prestashop-order-processor-manager.adapter.ts).
 
+#### Choosing where order sync starts (`OrderFeedBootstrap`, `OrderFeedDateBootstrap`, `OrderWindowReader`)
+
+By default a new `OrderSource` connection must not import the source's whole
+history. Three optional, guard-only sub-capabilities (not in the manifest's
+`supportedCapabilities`) let the first poll start somewhere else, and let an
+operator import older orders on demand:
+
+- `OrderFeedBootstrap.headCursor(): Promise<string | null>` returns a cursor at
+  the source's current head ("from now"). Return `null` only when the source has
+  no orders yet: core then writes nothing and retries on the next poll.
+- `OrderFeedDateBootstrap.cursorForDate(date): Promise<string>` returns a cursor
+  at the start of an ISO date ("from a date"). Throw
+  `OrderSyncStartUnavailableError` (from `@openlinker/core/orders`) for a
+  deterministic refusal, e.g. the shop cannot filter by date; core turns it into
+  a business failure instead of ten retries. Any other error retries.
+- `OrderWindowReader.listOrdersInWindow({from, to, direction, cursor, limit})`
+  reads one page of a date window without touching the live feed cursor. It
+  backs "import history newest-first" and the manual "import this date range"
+  action (`marketplace.orders.import` jobs).
+
+Declare what your adapter supports in the static manifest (see the example in
+[Static manifest export](#static-manifest-export-575)):
+
+- `orderSyncStartModes`: the modes the operator may pick (`'now'`, `'from'`,
+  `'all'`). Absent means `['now', 'all']`.
+- `orderWindowImport: true` when you implement `OrderWindowReader`. Absent means
+  `false`.
+
+Both are static because an OAuth connection has no adapter instance until the
+callback. The operator's choice is stored as a one-shot `orders.syncStart` cursor
+row (never in `Connection.config`), which core deletes once consumed; you never
+read it. Connections without that row are legacy and keep reading history, so a
+plugin needs no migration path.
+
+**Checklist for an `OrderSource` integrator**
+
+1. **MUST implement `headCursor`.** The default start is "now". An adapter
+   without it fails the first poll of a connection that has a stored start
+   intent with `OrderSyncStartUnavailableError`; core no longer falls back to
+   reading history (that silent fallback imported the whole shop, which is what
+   the choice exists to prevent). A manifest that omits `orderSyncStartModes`
+   still advertises `now` and `all`, so the declaration is only honest if
+   `headCursor` exists.
+2. **SHOULD implement `cursorForDate`** and list `'from'` in
+   `orderSyncStartModes`, if the source can place a cursor at a date. If it
+   cannot (an event journal or an unread inbox has no date position), leave both
+   out: do not fake it with a cursor that means "all" or "now".
+3. **SHOULD implement `listOrdersInWindow`** and set `orderWindowImport: true`,
+   if the source can filter by placement date. It enables "newest first" history
+   and "import a date range".
+4. **Cursor format.** `headCursor` and `cursorForDate` must return a value your
+   own `listOrderFeed` accepts as `fromCursor` and resumes from without a gap.
+   The window cursor is separate and opaque; never reuse the feed cursor for it.
+5. **Throw, never guess.** If you cannot honour a request (a date filter the
+   shop refuses, a scope the token lacks), throw. Never return an unfiltered or
+   reordered page, or a cursor that silently means "all".
+6. **Typed refusal.** A deterministic refusal throws
+   `OrderSyncStartUnavailableError` with an operator-readable message naming the
+   remedy; core records a business failure. Transient errors (network, 5xx, 429)
+   stay plain errors and retry. Auth rejections must still reach your auth
+   classifier so the connection can move to `needs_reauth`.
+7. **`headCursor` returns `null` only for an empty source.** A `null` means the
+   source has no orders, so "only new orders" is the same as "every order": core
+   writes the seeded marker and the applied record, deletes the intent, and the
+   same poll reads from the beginning, so the first orders are not lost. Never
+   return `null` for a source that has orders. (Allegro: an empty event journal
+   on an account that has orders reads the journal from its start, which holds
+   nothing older anyway.)
+8. **`eventKey` is identical in the window and the feed.** The same order must
+   produce the same `eventKey` from `listOrdersInWindow` and from
+   `listOrderFeed`, so the two deduplicate downstream.
+9. **Document your platform limits** in the plugin README: time zone of dates,
+   page caps, history cut-offs, which modes are unavailable and why.
+10. **If you skip a piece**, the operator sees: no `'from'` mode in the wizard
+   (item 2), "import older orders" shown as unavailable (item 3), or, for a
+   missing `headCursor`, a failed first poll with the typed error (item 1).
+
+Enforcement: `scripts/check-order-source-start-declarations.mjs` (run from
+`pnpm lint`) checks that the manifest declarations match the implemented
+capabilities (`now` with `headCursor`, `from` with `cursorForDate`,
+`orderWindowImport` with `listOrdersInWindow`). The shared contract kit
+`runOrderSourceStartContract` (from `@openlinker/core/orders/testing`) exercises
+the behaviour (head then feed round trip, typed refusal, window walk complete
+and disjoint); call it from your adapter spec. There is deliberately no runtime
+cross-check of the manifest: the script and the kit are the guard.
+
 ### Error handling
 
 Adapters must translate platform errors into domain exceptions. Per
@@ -346,6 +460,56 @@ Adapters must translate platform errors into domain exceptions. Per
 domain exceptions live in `<plugin>/src/domain/exceptions/`. Never
 leak platform HTTP status codes or SDK error types through the port
 return.
+
+### Ambiguous writes and the job runner
+
+`SyncJobRunner` retries every job-level failure unless a registered
+[`RetryClassifierPort`](../libs/core/src/sync/domain/ports/retry-classifier.port.ts)
+says otherwise. That default is right for reads and wrong for one case
+every outbound-writing plugin has (#3469):
+
+> A non-idempotent write (POST/PATCH not opted into `idempotent: true`)
+> that fails ambiguously — a `5xx` or a network/timeout error after the
+> request may already have been applied — must raise a distinguishable
+> exception, and the plugin must register a `RetryClassifier` that marks
+> it non-retryable. Without the classifier the job runner re-sends it.
+
+Your HTTP client refusing to retry that write internally is not enough:
+the failure still leaves the job, the runner re-runs the job, and the
+same POST goes out again — a second paid label, a second order. So:
+
+1. Throw a dedicated `<Platform>AmbiguousWriteException` for that
+   failure. Where the client already throws a transport exception for
+   it, subclass that one so existing `instanceof` checks keep working.
+2. Return `true` for it from your classifier's `isNonRetryable`, checked
+   **before** any branch for its parent class, and register the
+   classifier in `register(host)` via
+   `host.retryClassifierRegistry.register(adapterKey, classifier)`.
+3. Keep the rule narrow. The registry ORs every classifier's answer, so
+   matching your generic transport exception would make every transient
+   failure of your plugin terminal.
+
+`429` is **not** ambiguous — the destination refused before processing
+the request — so it stays retryable even for a non-idempotent write and
+honours `Retry-After` (Allegro raises `AllegroRateLimitException` and
+waits inside its client; PrestaShop additionally answers
+`getRetryDeferral` so the runner requeues without spending an attempt).
+
+Plugins may not import each other (ADR-003), so the same shape exists
+once per plugin. Copy whichever is closest to yours:
+
+| Plugin | Exception | Classifier |
+|---|---|---|
+| InPost | `inpost/src/domain/exceptions/inpost-ambiguous-write.exception.ts` | `inpost/src/infrastructure/adapters/inpost-retry-classifier.adapter.ts` |
+| Allegro | `allegro/src/domain/exceptions/allegro-ambiguous-write.exception.ts` | `allegro/src/infrastructure/adapters/allegro-retry-classifier.adapter.ts` |
+| WooCommerce | `woocommerce/src/domain/exceptions/woocommerce-ambiguous-write.exception.ts` | `woocommerce/src/infrastructure/adapters/woocommerce-retry-classifier.adapter.ts` |
+| PrestaShop | `prestashop/src/domain/exceptions/prestashop-ambiguous-write.exception.ts` | `prestashop/src/infrastructure/adapters/prestashop-retry-classifier.adapter.ts` |
+
+(Paths are relative to `libs/integrations/`.) A non-retryable job is
+final, so pair the classifier with a recovery path where the platform
+allows one — InPost's `findShipmentByReference` (#1917) lets an
+operator-initiated retry adopt the label the ambiguous POST may already
+have created instead of minting a second one.
 
 ---
 
@@ -436,6 +600,9 @@ export const xAdapterManifest: AdapterMetadata = {
   displayName: 'X Public API v1',
   version: '1.0.0',
   isDefault: true,
+  // Only for an OrderSource plugin (see "Choosing where order sync starts"):
+  // orderSyncStartModes: ['now', 'from', 'all'], // absent means ['now', 'all']
+  // orderWindowImport: true,                     // absent means false
 };
 ```
 
@@ -463,11 +630,13 @@ authoring your plugin). Its four fields:
 
 The `HostServices` bag passed into `register` and `createCapabilityAdapter`
 is defined at
-[`libs/plugin-sdk/src/host-services.ts:55-178`](../libs/plugin-sdk/src/host-services.ts#L55-L178).
+[`libs/plugin-sdk/src/host-services.ts:56-191`](../libs/plugin-sdk/src/host-services.ts#L56-L191).
 It splits into two blocks:
 
 - **Read inputs** (use): `logger`, `identifierMapping`,
-  `credentialsResolver`, optional `cache`.
+  `credentialsResolver`, `http` (required — the connection-bound outbound
+  transport, #1810: pass `host.http.forConnection(connection)` into your client
+  instead of calling `fetch` directly), optional `cache`.
 - **Side registries** (register into at boot): `adapterRegistry`,
   `factoryResolver`, `connectionTesterRegistry`,
   `emailNormalizerRegistry`, `retryClassifierRegistry`,
@@ -1046,7 +1215,7 @@ If you're proposing a new "bulk" capability on a port, that's almost certainly a
   vertical-slice patterns, the PrestaShop opt-in helper.
 - [`libs/plugin-sdk/src/adapter-plugin.ts:42-110`](../libs/plugin-sdk/src/adapter-plugin.ts#L42-L110)
   — the `AdapterPlugin` contract spec, header-comment form.
-- [`libs/plugin-sdk/src/host-services.ts:55-178`](../libs/plugin-sdk/src/host-services.ts#L55-L178)
+- [`libs/plugin-sdk/src/host-services.ts:56-191`](../libs/plugin-sdk/src/host-services.ts#L56-L191)
   — the `HostServices` bag, fields split into read-inputs vs side
   registries.
 

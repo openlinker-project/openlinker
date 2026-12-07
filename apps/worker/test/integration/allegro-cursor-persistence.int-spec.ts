@@ -24,6 +24,20 @@ import { createMockAllegroMarketplaceAdapter } from './helpers/mock-allegro-adap
 import { DataSource } from 'typeorm';
 import { randomUUID } from 'crypto';
 
+// This suite manually drives jobs via `pollHandler.execute(...)` and only
+// marks them succeeded afterwards. The harness used to run a live
+// `SyncJobRunner` polling loop (1s interval) that would claim the same
+// 'queued' row and reprocess it concurrently, racing the manual execution and
+// the cursor assertions below; `harness.ts` now sets
+// `WORKER_RUNNER_ENABLED=false` for the whole integration run (#2825), so
+// that loop is gone. Scheduling `runAfter` far in the future is retained as
+// defence in depth: it keeps every job in this file outside any claim
+// window, so re-enabling the runner cannot silently reopen the race here.
+// Module-scoped, so `Date.now()` is read once at load and every test in the
+// file shares the same horizon - fine at 24h (no suite runs anywhere near
+// that long), but not a per-test-fresh value.
+const FAR_FUTURE_RUN_AFTER = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
 describe('Allegro Cursor Persistence Integration', () => {
   let harness: WorkerIntegrationTestHarness;
   let jobRepository: SyncJobRepositoryPort;
@@ -87,13 +101,21 @@ describe('Allegro Cursor Persistence Integration', () => {
         idempotencyKey: `test-cursor-advance-${randomUUID()}`,
       };
 
-      const persistedJob = await jobRepository.createIfNotExistsByIdempotencyKey({
-        jobType: pollJobRequest.jobType,
-        connectionId: pollJobRequest.connectionId,
-        payload: pollJobRequest.payload,
-        idempotencyKey: pollJobRequest.idempotencyKey,
-        maxAttempts: 10,
-      });
+      const persistedJob = await jobRepository.createIfNotExistsByIdempotencyKey(
+        {
+          jobType: pollJobRequest.jobType,
+          connectionId: pollJobRequest.connectionId,
+          payload: pollJobRequest.payload,
+          idempotencyKey: pollJobRequest.idempotencyKey,
+          maxAttempts: 10,
+        },
+        // Keep the row outside any SyncJobRunner claim window: this test
+        // drives the handler manually and asserts on the resulting cursor, so
+        // a background reprocessing of the same row would race the assertions
+        // below. The harness disables the runner (#2825); this is the belt to
+        // that braces.
+        { runAfter: FAR_FUTURE_RUN_AFTER }
+      );
 
       const { OrdersPollHandler } = require('../../src/sync/handlers/orders-poll.handler');
       const pollHandler = harness.get(OrdersPollHandler);
@@ -117,13 +139,16 @@ describe('Allegro Cursor Persistence Integration', () => {
         idempotencyKey: `test-cursor-advance-2-${randomUUID()}`,
       };
 
-      const persistedJob2 = await jobRepository.createIfNotExistsByIdempotencyKey({
-        jobType: pollJobRequest2.jobType,
-        connectionId: pollJobRequest2.connectionId,
-        payload: pollJobRequest2.payload,
-        idempotencyKey: pollJobRequest2.idempotencyKey,
-        maxAttempts: 10,
-      });
+      const persistedJob2 = await jobRepository.createIfNotExistsByIdempotencyKey(
+        {
+          jobType: pollJobRequest2.jobType,
+          connectionId: pollJobRequest2.connectionId,
+          payload: pollJobRequest2.payload,
+          idempotencyKey: pollJobRequest2.idempotencyKey,
+          maxAttempts: 10,
+        },
+        { runAfter: FAR_FUTURE_RUN_AFTER }
+      );
 
       await pollHandler.execute(persistedJob2);
       await jobRepository.markSucceeded(persistedJob2.id, 'ok');
@@ -179,13 +204,16 @@ describe('Allegro Cursor Persistence Integration', () => {
         idempotencyKey: `test-connection-2-${randomUUID()}`,
       };
 
-      const persistedJob1 = await jobRepository.createIfNotExistsByIdempotencyKey({
-        jobType: pollJobRequest1.jobType,
-        connectionId: pollJobRequest1.connectionId,
-        payload: pollJobRequest1.payload,
-        idempotencyKey: pollJobRequest1.idempotencyKey,
-        maxAttempts: 10,
-      });
+      const persistedJob1 = await jobRepository.createIfNotExistsByIdempotencyKey(
+        {
+          jobType: pollJobRequest1.jobType,
+          connectionId: pollJobRequest1.connectionId,
+          payload: pollJobRequest1.payload,
+          idempotencyKey: pollJobRequest1.idempotencyKey,
+          maxAttempts: 10,
+        },
+        { runAfter: FAR_FUTURE_RUN_AFTER }
+      );
 
       const { OrdersPollHandler } = require('../../src/sync/handlers/orders-poll.handler');
       const pollHandler = harness.get(OrdersPollHandler);
@@ -194,13 +222,16 @@ describe('Allegro Cursor Persistence Integration', () => {
 
       const cursor1 = await cursorRepository.get(connection1.id, cursorKey);
 
-      const persistedJob2 = await jobRepository.createIfNotExistsByIdempotencyKey({
-        jobType: pollJobRequest2.jobType,
-        connectionId: pollJobRequest2.connectionId,
-        payload: pollJobRequest2.payload,
-        idempotencyKey: pollJobRequest2.idempotencyKey,
-        maxAttempts: 10,
-      });
+      const persistedJob2 = await jobRepository.createIfNotExistsByIdempotencyKey(
+        {
+          jobType: pollJobRequest2.jobType,
+          connectionId: pollJobRequest2.connectionId,
+          payload: pollJobRequest2.payload,
+          idempotencyKey: pollJobRequest2.idempotencyKey,
+          maxAttempts: 10,
+        },
+        { runAfter: FAR_FUTURE_RUN_AFTER }
+      );
 
       await pollHandler.execute(persistedJob2);
       await jobRepository.markSucceeded(persistedJob2.id, 'ok');

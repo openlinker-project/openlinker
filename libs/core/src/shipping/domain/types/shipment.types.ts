@@ -23,16 +23,39 @@
  * @module libs/core/src/shipping/domain/types
  */
 
+import type { ShipmentCod } from './shipment-cod.types';
+import type { ShipmentParcel } from './shipment-parcel.types';
+import type { ShipmentDirection } from './shipment-direction.types';
 import type { ShipmentStatus } from './shipment-status.types';
 import type { ShippingMethod } from './shipping-method.types';
 import type { DeliveryIntent } from './delivery-intent.types';
 
 export interface CreateShipmentInput {
+  /**
+   * The `FulfillmentWork` this shipment satisfies (#2402). Optional, so every
+   * pre-#2402 caller is byte-identical; omitted means the shipment satisfies no
+   * work, which is the ordinary case for an unrouted order.
+   *
+   * Assigned at most once. There is deliberately no counterpart on
+   * `UpdateShipmentInput`, so the ordinary patch path cannot rewrite a row's
+   * provenance — but the column IS writable after creation, by
+   * `claimFulfillmentWorkLink`, whose `WHERE ... IS NULL` guard is what
+   * actually makes at-most-once hold.
+   */
+  fulfillmentWorkId?: string;
+
   /** Internal order id (`ol_order_*`). */
   orderId: string;
   /** Shipping-provider connection that will issue the label, or the OMP
    * connection for branch-1 projection rows. */
   connectionId: string;
+  /**
+   * Which way the goods travel (#2373, ADR-060). Defaults to `'outbound'` in
+   * the repository's entity builder — the ONE application-side default, and
+   * the reason the DB column carries none. Omitting it therefore preserves
+   * every pre-#2373 caller byte for byte; a return label states `'return'`.
+   */
+  direction?: ShipmentDirection;
   /** Which shipping shape this attempt produces (the carrier-specific method
    * the seam resolved from `deliveryIntent`). */
   shippingMethod: ShippingMethod;
@@ -42,6 +65,10 @@ export interface CreateShipmentInput {
   /** Pickup-point id — required for point-delivery methods (`'paczkomat'`
    * locker, `'pickup'` parcel-shop/PUDO #963); absent for `'kurier'`. */
   paczkomatId?: string;
+  /** The parcel the label is bought with (#4336). */
+  parcel?: ShipmentParcel | null;
+  /** Cash on delivery the label is bought with (#4337). */
+  cod?: ShipmentCod | null;
   /** Source-side delivery-method id (`OrderShipping.methodId`) this shipment
    * was routed from. Persisted for audit/forensics (which marketplace method
    * produced the shipment) — distinct from the resolved provider
@@ -95,5 +122,20 @@ export interface UpdateShipmentInput {
   deliveredAt?: Date;
   cancelledAt?: Date;
   failedAt?: Date | null;
+  /** The parcel a re-dispatch buys the label with (#4336). */
+  parcel?: ShipmentParcel | null;
+  /** The carrier service the label was bought for (#4337); `null` when none reported. */
+  serviceCode?: string | null;
+  /** Cash on delivery the label was bought with (#4337); `null` clears it. */
+  cod?: ShipmentCod | null;
+  /** A void the carrier did not confirm (#4334); `null` clears it. */
+  voidInDoubtAt?: Date | null;
   errorMessage?: string | null;
+  /**
+   * Structured rejection-code discriminator (#1918) — the
+   * `ShippingProviderRejectionException.providerCode` that produced this
+   * `errorMessage`. Pass explicit `null` to clear a previously-recorded code
+   * (mirrors the `errorMessage`/`failedAt` reset-on-retry convention above).
+   */
+  providerCode?: string | null;
 }

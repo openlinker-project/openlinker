@@ -27,7 +27,9 @@ export {
   SHIPPING_METHOD_LABEL,
   SHIPPING_METHOD_VALUES,
   SHIPMENT_STATUS_VALUES,
+  DELIVERY_INTENT_LABEL,
   BULK_DISPATCH_MAX_ITEMS,
+  REDACTED_ERROR_MESSAGE,
 } from './api/shipments.types';
 export {
   PROCESSOR_FILTER_VALUES,
@@ -39,14 +41,80 @@ export {
 } from './lib/processor';
 export type { ProcessorFilter, ProcessorKind } from './lib/processor';
 export { ProcessorBadge } from './components/processor-badge';
+// Exported so a page that composes several features can invalidate shipments after
+// a cross-feature act (the order cancel voids labels, #3541).
+export { shipmentsQueryKeys } from './api/shipments.query-keys';
 export { useShipmentsQuery } from './hooks/use-shipments-query';
 export { useOrderShipmentsQuery } from './hooks/use-order-shipments-query';
 export { useGenerateLabelMutation } from './hooks/use-generate-label-mutation';
 export { useCancelShipmentMutation } from './hooks/use-cancel-shipment-mutation';
 export { useNotifyDispatchedMutation } from './hooks/use-notify-dispatched-mutation';
 export { useLabelDownload } from './hooks/use-label-download';
+export type { LabelDownloadResult } from './hooks/use-label-download';
+// Shared blob-download trigger (#3534) — orders' export dialog downloads a
+// generated CSV/XLSX the same way a label is downloaded: an authenticated
+// `requestBlob` fetch, then this in-memory object-URL + `<a download>` click.
+export { triggerBlobDownload, extensionForBlob } from './lib/label-download';
+export { resolveLabelDownloadError } from './lib/label-download-error';
+export type { LabelDownloadError } from './lib/label-download-error';
 export { useBulkGenerateLabelsMutation } from './hooks/use-bulk-generate-labels-mutation';
 export { useProtocolDownload } from './hooks/use-protocol-download';
 export { ShipmentStatusBadge } from './components/shipment-status-badge';
 export { buildCarrierTrackingUrl, getCarrierDisplayName } from './lib/carrier-tracking-url';
 export { pickActiveShipment } from './lib/pick-active-shipment';
+export { extractShippingFieldErrors } from './lib/extract-shipping-field-errors';
+export { extractShippingTraceId } from './lib/extract-shipping-trace-id';
+export {
+  CAN_GENERATE,
+  CAN_CANCEL,
+  CAN_NOTIFY_DISPATCHED,
+  CAN_DOWNLOAD_LABEL,
+  isPreWaybill,
+  canRegenerateLabel,
+} from './lib/shipment-action-eligibility';
+export { cancelShipmentCopy } from './lib/cancel-shipment-dialog';
+export type { CancelShipmentCopy } from './lib/cancel-shipment-dialog';
+export {
+  classifyCancelShipmentError,
+  canRetryCancelShipment,
+  CancelShipmentErrorKindValues,
+} from './lib/cancel-shipment-error';
+export type { CancelShipmentErrorKind } from './lib/cancel-shipment-error';
+export { CancelShipmentErrorAlert } from './components/cancel-shipment-error-alert';
+export { deriveSeverityLabel } from './lib/shipment-severity';
+export type { ShipmentSeverity } from './lib/shipment-severity';
+export { ShipmentSeverityLabel } from './components/shipment-severity-label';
+export {
+  LOCKER_TEMPLATE_DIMENSIONS_CM,
+  LOCKER_TEMPLATE_GABARYT,
+  LOCKER_TEMPLATE_VALUES as SHIPMENT_LOCKER_TEMPLATE_VALUES,
+  isLockerTemplate,
+} from './lib/parcel-templates';
+export type { LockerTemplate as ShipmentLockerTemplate } from './lib/parcel-templates';
+export { LabelCard } from './components/label-card';
+export type { LabelCardFailure, LabelCardProps } from './components/label-card';
+export { resolveLabelCardState } from './lib/label-card-state';
+export {
+  LabelCardStageValues,
+  LabelCardStatusValues,
+  LabelCardRouteCaseValues,
+  LabelCardActionIdValues,
+  LabelRailStepValues,
+} from './lib/label-card-state.types';
+export type {
+  CardTone,
+  LabelCardAction,
+  LabelCardActionId,
+  LabelCardCallout,
+  LabelCardFacts,
+  LabelCardInput,
+  LabelCardParcel,
+  LabelCardRail,
+  LabelCardRouteCase,
+  LabelCardStage,
+  LabelCardState,
+  LabelCardStatus,
+  LabelCardVoidOutcome,
+  LabelRailStep,
+} from './lib/label-card-state.types';
+export { LabelPreview, type LabelPreviewProps } from './components/label-preview';

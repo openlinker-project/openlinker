@@ -16,6 +16,8 @@ import { SyncJobRepositoryPort } from '@openlinker/core/sync';
 import { SyncJobRequest } from '@openlinker/core/sync';
 import { SyncJobOrmEntity } from '@openlinker/core/sync/orm-entities';
 import { randomUUID } from 'crypto';
+import type { RedisClientType } from 'redis';
+import { JOB_INTAKE_REDIS_CLIENT_BLOCKING_TOKEN } from '../../src/sync/sync-worker.tokens';
 
 describe('Job Intake → Execution Integration', () => {
   let harness: WorkerIntegrationTestHarness;
@@ -37,6 +39,40 @@ describe('Job Intake → Execution Integration', () => {
 
   afterAll(async () => {
     await teardownTestHarness();
+  });
+
+  describe('Job intake Redis client', () => {
+    // The intake consumer's XREADGROUP BLOCK used to run on the shared
+    // 'REDIS_CLIENT'. A blocking read holds its connection, so the
+    // cross-process rate limiter queued behind it, timed out and degraded to
+    // per-process limiting in every worker (measured live).
+    it('should give the intake consumer its own connection, not the shared client', () => {
+      const intakeClient = harness.get<RedisClientType>(JOB_INTAKE_REDIS_CLIENT_BLOCKING_TOKEN);
+
+      expect(intakeClient).toBeDefined();
+      expect(intakeClient.isOpen).toBe(true);
+      expect(intakeClient).not.toBe(harness.get<RedisClientType>('REDIS_CLIENT'));
+    });
+
+    it('should keep the shared client responsive while the intake client is blocked on a read', async () => {
+      const intakeClient = harness.get<RedisClientType>(JOB_INTAKE_REDIS_CLIENT_BLOCKING_TOKEN);
+      const sharedClient = harness.get<RedisClientType>('REDIS_CLIENT');
+      const stream = `test.intake-block.${randomUUID()}`;
+      await intakeClient.xGroupCreate(stream, 'g', '$', { MKSTREAM: true });
+
+      const blockedRead = intakeClient.xReadGroup('g', 'c', [{ key: stream, id: '>' }], {
+        BLOCK: 1500,
+      });
+      const startedAt = Date.now();
+      await sharedClient.ping();
+      const sharedLatencyMs = Date.now() - startedAt;
+      await blockedRead;
+      await sharedClient.del(stream);
+
+      // Far below the limiter's 1 s Redis call timeout; behind the blocked
+      // read it would have taken the full 1.5 s.
+      expect(sharedLatencyMs).toBeLessThan(500);
+    });
   });
 
   describe('Job Intake → Persistence', () => {
@@ -247,6 +283,60 @@ describe('Job Intake → Execution Integration', () => {
       const lockedJobs = await jobRepository.findAndLockDueJobs(10, 'tz-regression-worker');
 
       expect(lockedJobs.some((j) => j.id === insertedId)).toBe(true);
+    });
+
+    // The lane claim (ADR-050, #2278) adds two SQL arms over the legacy one —
+    // `"jobType" = ANY($n)` and `"connectionId" != ALL($n)`, both bound to a
+    // JS array. The repository unit spec asserts the SQL *string* against a
+    // mocked EntityManager, so only a real Postgres round-trip proves the
+    // parameter binding actually works. This is the runner's sole production
+    // claim path, and a binding mistake would surface first in its hot loop.
+    it('should claim only the lane job types and skip excluded scopes', async () => {
+      const dataSource = harness.getDataSource();
+      const connectionA = await createTestConnection(dataSource, {
+        platformType: 'prestashop',
+        status: 'active',
+      });
+      const connectionB = await createTestConnection(dataSource, {
+        platformType: 'prestashop',
+        status: 'active',
+      });
+
+      const inLaneA = await createTestSyncJob(dataSource, {
+        jobType: 'master.product.syncByExternalId',
+        connectionId: connectionA.id,
+        status: 'queued',
+        nextRunAt: new Date(Date.now() - 1000),
+      });
+      const inLaneB = await createTestSyncJob(dataSource, {
+        jobType: 'master.product.syncByExternalId',
+        connectionId: connectionB.id,
+        status: 'queued',
+        nextRunAt: new Date(Date.now() - 1000),
+      });
+      const otherLane = await createTestSyncJob(dataSource, {
+        jobType: 'master.inventory.syncByExternalId',
+        connectionId: connectionB.id,
+        status: 'queued',
+        nextRunAt: new Date(Date.now() - 2000), // due earliest — would win without the jobType arm
+      });
+
+      const lockedJobs = await jobRepository.findAndLockDueJobsForLane({
+        jobTypes: ['master.product.syncByExternalId'],
+        limit: 10,
+        workerId: 'lane-worker',
+        excludedScopes: [`${connectionA.id}:hook-sync`], // hook-sync jobs are class-qualified (#3986)
+      });
+
+      const lockedIds = lockedJobs.map((j) => j.id);
+      expect(lockedIds).toContain(inLaneB.id);
+      expect(lockedIds).not.toContain(otherLane.id); // filtered by the jobType arm
+      expect(lockedIds).not.toContain(inLaneA.id); // filtered by the excluded-scope arm
+      expect(lockedJobs.every((j) => j.lockedBy === 'lane-worker')).toBe(true);
+
+      // The filtered-out rows are left claimable, never locked-and-released.
+      expect((await getSyncJobById(dataSource, inLaneA.id))?.status).toBe('queued');
+      expect((await getSyncJobById(dataSource, otherLane.id))?.status).toBe('queued');
     });
   });
 

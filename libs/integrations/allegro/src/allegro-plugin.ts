@@ -74,16 +74,24 @@ export interface CreateAllegroPluginDeps {
 export const allegroAdapterManifest: AdapterMetadata = {
   adapterKey: 'allegro.publicapi.v1',
   platformType: 'allegro',
-  // `CategoryBrowser` + `EanCategoryMatcher` are `OfferManager` sub-capabilities
-  // that `AllegroOfferManagerAdapter` implements. They are advertised here — the
+  // `CategoryBrowser` + `CategoryPathReader` + `EanCategoryMatcher` are
+  // `OfferManager` sub-capabilities that `AllegroOfferManagerAdapter`
+  // implements. They are advertised here - the
   // same way PrestaShop advertises `ProductPublisher` / `CategoryProvisioner`
   // (#1367) — so host-side discovery (the connection response's
   // `supportedCapabilities`) can tell a browsable-taxonomy destination (Allegro:
   // category tree + per-category parameters) from a borrows-taxonomy one (Erli:
   // manual category id, no parameter step). Runtime dispatch is unaffected:
   // both sub-capabilities are resolved by narrowing the `OfferManager` adapter
-  // with `isCategoryBrowser` / `isEanCategoryMatcher`, never via
-  // `getCapabilityAdapter('CategoryBrowser')`, so no dispatch-table entry is needed.
+  // with `isCategoryBrowser` / `isCategoryPathReader` / `isEanCategoryMatcher`,
+  // never via `getCapabilityAdapter('CategoryBrowser')`, so no dispatch-table
+  // entry is needed.
+  //
+  // `EanCategoryMatcherStreaming` (#2208, epic #2205) is added in lockstep with
+  // the adapter method that delivers it: the batch `EanCategoryMatcher` stays
+  // advertised, so a call site that cannot consume a stream is unaffected, and
+  // `CategoryResolutionService` narrows with `isEanCategoryMatcherStreaming` to
+  // pick the incremental path.
   //
   // `OfferCreator` + `OfferEventReader` (#1498) follow the same pattern:
   // `AllegroOfferManagerAdapter` implements both, and the FE gates
@@ -97,12 +105,38 @@ export const allegroAdapterManifest: AdapterMetadata = {
     'CategoryBrowser',
     'CategoryPathReader',
     'EanCategoryMatcher',
+    'EanCategoryMatcherStreaming',
     'OfferCreator',
     'OfferEventReader',
+    // `ReturnSourceReader` (#2330) is the same advertised-without-dispatch
+    // pattern as `CategoryBrowser` above: it is listed HERE purely so host-side
+    // discovery can tell adapters apart, and is resolved ONLY by narrowing the
+    // dispatched `OrderSource` adapter with `isReturnSourceReader`. It is NOT in
+    // the dispatch table, so `getCapabilityAdapter(id, 'ReturnSourceReader')`
+    // would pass this manifest gate and then fail inside `dispatchCapability`.
+    // That is also why both returns scheduler tasks require `OrderSource`, not
+    // this name — the two facts are complementary, not contradictory.
+    'ReturnSourceReader',
+    // `RefundSourceReader` (#4126): seller-side payment refunds, observed only.
+    // Same advertised-without-dispatch rule as `ReturnSourceReader`.
+    'RefundSourceReader',
+    // `ReturnDecliner` (#2333) — the ONE customer-returns WRITE, and a capability
+    // of its own rather than a method on the read-only `ReturnSourceReader`
+    // above (see that capability's docblock). Same advertised-without-dispatch
+    // rule: listed here for host-side discovery, resolved only by narrowing the
+    // dispatched `OrderSource` adapter with `isReturnDecliner`.
+    'ReturnDecliner',
   ],
+  // The event journal has no date lookup, so a start date is not offered (#4228).
+  orderSyncStartModes: ['now', 'all'],
+  // Window reads use the checkout-forms list, not the journal (#4228).
+  orderWindowImport: true,
   displayName: 'Allegro Public API v1',
   version: '1.0.0',
   isDefault: true,
+  // Siblings group by sharing a catalog product keyed by category (#1924) —
+  // giving one variant its own category splits it out of the grouped listing.
+  variantGrouping: 'catalog-implicit',
 };
 
 /**
@@ -131,7 +165,7 @@ export function createAllegroPlugin(deps: CreateAllegroPluginDeps): AdapterPlugi
     register(host: HostServices): void {
       host.connectionTesterRegistry.register(
         'allegro.publicapi.v1',
-        new AllegroConnectionTesterAdapter()
+        new AllegroConnectionTesterAdapter(host.http, allegroAdapterManifest.defaultRateLimit)
       );
       host.emailNormalizerRegistry.register(
         'allegro.publicapi.v1',
@@ -182,7 +216,8 @@ export function createAllegroPlugin(deps: CreateAllegroPluginDeps): AdapterPlugi
       const adapters = await factory.createAdapters(
         connection,
         host.identifierMapping,
-        host.credentialsResolver
+        host.credentialsResolver,
+        host.http.forConnection(connection, allegroAdapterManifest.defaultRateLimit)
       );
       return dispatchCapability<T>(
         capability,

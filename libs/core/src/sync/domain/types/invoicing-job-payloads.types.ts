@@ -31,10 +31,29 @@ import type { InvoiceTriggerModel } from '@openlinker/core/invoicing';
 /** PLAIN, serializable counterpart of `BuyerProfile` (no class, no getter). */
 export interface InvoicingIssueBuyerV1 {
   name: string;
-  /** Scheme-tagged tax id, or `null` for B2C. */
+  /**
+   * The buyer's tax id, or `null` for B2C. Since #3224 the `scheme` is
+   * OPTIONAL: an order stores a bare number and core sends it UNTAGGED,
+   * because tagging it would make `libs/core` name a country's identifier
+   * system (ADR-073 decision 1 - an adapter needing a tag supplies it).
+   */
   taxId: TaxIdentifier | null;
   address: BuyerAddress;
   type: BuyerType;
+  /**
+   * Buyer e-mail, or `null` when unknown (#1797). Optional additive field (no
+   * `schemaVersion` bump) — a handler reading a payload persisted before this
+   * field existed sees `undefined` and must normalize it to `null`, not require
+   * the key.
+   */
+  email?: string | null;
+  /**
+   * Fiscal buyer classification (#1580, DEF-08). Optional additive fields: the
+   * BuyerProfile carries them, and a field dropped in this flatten is a field
+   * the issued document silently loses.
+   */
+  isPublicSectorEntity?: boolean;
+  isTaxGroupMember?: boolean;
 }
 
 /**
@@ -60,6 +79,11 @@ export interface InvoicingIssuePayloadV1 {
    * `schemaVersion` bump (a v1 consumer that ignores it stays correct).
    */
   saleDate?: string;
+  /**
+   * ISO-8601 instant behind `saleDate` (DEF-33), so the adapter can take the
+   * calendar day in its own zone. Optional additive field, like `saleDate`.
+   */
+  saleInstant?: string;
   /** ISO-4217 currency. */
   currency: string;
   /** Plain invoice lines (numbers, no class). */
@@ -79,6 +103,31 @@ export interface InvoicingIssuePayloadV1 {
   sourceEventId?: string;
   /** The trigger model that produced this job. */
   trigger: InvoiceTriggerModel;
+  /**
+   * The order's buyer tax identity as the gate saw it (#3188), in
+   * `order_records.buyerTaxId`'s three-state encoding: absent/`null` = not
+   * asserted, `''` = asserted-none, otherwise the id. Optional additive field
+   * (no `schemaVersion` bump) — a payload persisted before it existed reads
+   * `undefined`, which is the correct "not asserted".
+   *
+   * Frozen onto the issued `InvoiceRecord` so the invoice list can render the
+   * same three states the order detail does without joining to an order whose
+   * own column re-ingestion rewrites. It never reaches a provider.
+   */
+  buyerTaxIdAssertion?: string | null;
+  /**
+   * The order's tax-rate era marker (#2245 review) - today only `'pre-rollout'`,
+   * for an order that existed before per-line rates did. Optional additive field
+   * (no `schemaVersion` bump); absent means "after the feature", which is the
+   * ordinary case.
+   *
+   * Typed as a plain string, not the `TaxRateEra` union: this is a jsonb wire
+   * shape, so an unrecognised value must arrive rather than fail to type, and
+   * the handler coerces it through the union's guard. Keeping it a string also
+   * spares the `sync` context a new dependency on `sales-documents` for one
+   * marker.
+   */
+  taxRateEra?: string;
 }
 
 /**
@@ -127,4 +176,17 @@ export interface PaymentStatusRefreshByExternalIdPayloadV1 {
   schemaVersion: 1;
   /** Provider-native invoice id (matches `InvoiceRecord.providerInvoiceId`). */
   externalInvoiceId: string;
+}
+
+/**
+ * Payload for `invoicing.marketplaceUpload` (#3549). A REFERENCE only: the job
+ * re-reads the invoice and its attachable document at run time, because a KSeF
+ * invoice may not have its number (and therefore its PDF) when the job is
+ * enqueued, and a document snapshotted into the payload would be stale or absent.
+ * The marketplace connection comes from `job.connectionId`.
+ */
+export interface InvoicingMarketplaceUploadPayloadV1 {
+  schemaVersion: 1;
+  /** `InvoiceRecord.id` of the document to attach. */
+  invoiceId: string;
 }

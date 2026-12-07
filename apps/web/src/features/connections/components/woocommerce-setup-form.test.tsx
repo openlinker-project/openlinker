@@ -7,7 +7,7 @@
  */
 import type { ReactElement } from 'react';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLocation } from 'react-router-dom';
 import {
   createMockApiClient,
@@ -15,6 +15,12 @@ import {
   renderWithProviders,
 } from '../../../test/test-utils';
 import { WoocommerceSetupForm } from './woocommerce-setup-form';
+import { getMessages } from '../../../shared/i18n';
+
+const captureDemoEvent = vi.fn();
+vi.mock('../../demo', () => ({
+  captureDemoEvent: (...args: unknown[]): unknown => captureDemoEvent(...args),
+}));
 
 function LocationProbe(): ReactElement {
   const location = useLocation();
@@ -67,11 +73,27 @@ async function advanceToReview(
   await advanceOneStep(container);
   fillCredentialsStep(container, { key: values.key, secret: values.secret });
   await advanceOneStep(container);
-  await advanceOneStep(container); // capabilities → review
+  await advanceOneStep(container); // capabilities → order history
+  await advanceOneStep(container); // order history → review
 }
 
 describe('WoocommerceSetupForm', () => {
+  beforeEach(() => {
+    captureDemoEvent.mockClear();
+  });
   afterEach(cleanup);
+
+  it('captures demo_connection_wizard_step_advanced on each Next click (#1789)', async () => {
+    const { container } = renderWithProviders(<WoocommerceSetupForm />);
+
+    fillStoreDetailsStep(container, { name: 'My Store', url: 'https://shop.example.com' });
+    await advanceOneStep(container);
+
+    expect(captureDemoEvent).toHaveBeenCalledWith('demo_connection_wizard_step_advanced', {
+      platform: 'woocommerce',
+      step: 'Store details',
+    });
+  });
 
   it('renders the store-details step first with only its fields', () => {
     const view = renderWithProviders(<WoocommerceSetupForm />);
@@ -245,9 +267,66 @@ describe('WoocommerceSetupForm', () => {
       });
     });
     expect(await findToastTitle('Connection created')).toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.getByTestId('location-pathname')).toHaveTextContent('/connections');
+    expect(await screen.findByRole('link', { name: 'Go to connection' })).toBeInTheDocument();
+    expect(screen.getByText('Packing and carriers come next')).toBeInTheDocument();
+  });
+
+  it('sends the chosen start date in the payload when the shop declares it (#4265)', async () => {
+    const create = vi.fn().mockResolvedValue({ id: 'conn-1', name: 'My Store' });
+    const apiClient = createMockApiClient({
+      connections: { create },
+      adapters: {
+        list: vi.fn().mockResolvedValue([
+          {
+            adapterKey: 'woocommerce.restapi.v3',
+            platformType: 'woocommerce',
+            supportedCapabilities: ['ProductMaster', 'InventoryMaster', 'OrderSource'],
+            orderSyncStartModes: ['now', 'from', 'all'],
+          },
+        ]),
+      },
     });
+    const view = renderWithProviders(<WoocommerceSetupForm />, { apiClient });
+
+    fillStoreDetailsStep(view.container, { name: 'My Store', url: 'https://shop.example.com' });
+    await advanceOneStep(view.container);
+    fillCredentialsStep(view.container, { key: 'ck_test1234567890', secret: 'cs_test1234567890' });
+    await advanceOneStep(view.container);
+    await advanceOneStep(view.container); // capabilities, OrderSource stays on -> order history
+
+    const fromCard = await within(view.container).findByRole('radio', { name: /Orders since a date/ });
+    await waitFor(() => expect(fromCard).not.toHaveAttribute('aria-disabled', 'true'));
+    fireEvent.click(fromCard);
+    fireEvent.change(within(view.container).getByLabelText('First day to import'), {
+      target: { value: '2024-03-01' },
+    });
+    await advanceOneStep(view.container);
+    fireEvent.click(within(view.container).getByRole('button', { name: 'Create connection' }));
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ orderSyncStart: { mode: 'from', from: '2024-03-01' } }),
+      ),
+    );
+  });
+
+  it('sends the whole-history choice in the payload (#4265)', async () => {
+    const create = vi.fn().mockResolvedValue({ id: 'conn-1', name: 'My Store' });
+    const apiClient = createMockApiClient({ connections: { create } });
+    const view = renderWithProviders(<WoocommerceSetupForm />, { apiClient });
+
+    fillStoreDetailsStep(view.container, { name: 'My Store', url: 'https://shop.example.com' });
+    await advanceOneStep(view.container);
+    fillCredentialsStep(view.container, { key: 'ck_test1234567890', secret: 'cs_test1234567890' });
+    await advanceOneStep(view.container);
+    await advanceOneStep(view.container);
+    fireEvent.click(within(view.container).getByRole('radio', { name: /Every order the shop has/ }));
+    await advanceOneStep(view.container);
+    fireEvent.click(within(view.container).getByRole('button', { name: 'Create connection' }));
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({ orderSyncStart: { mode: 'all' } })),
+    );
   });
 
   it('never submits both InventoryMaster and OfferManager together', async () => {
@@ -278,7 +357,7 @@ describe('WoocommerceSetupForm', () => {
     fireEvent.click(within(view.container).getByRole('button', { name: 'Create connection' }));
 
     expect(await screen.findByText('Unable to create connection')).toBeInTheDocument();
-    expect(screen.getByText('API create failed')).toBeInTheDocument();
+    expect(screen.getByText(getMessages('errors').status.other)).toBeInTheDocument();
   });
 
   it('disables the submit button during the mutation', async () => {

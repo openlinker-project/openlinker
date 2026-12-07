@@ -2,13 +2,16 @@ import type { RouteObject } from 'react-router-dom';
 import type { RouteCrumbHandle } from '../nav-registry.types';
 
 const ordersListCrumb: RouteCrumbHandle = {
-  crumb: { group: 'Operations', title: 'Orders' },
+  crumb: { group: 'operations', page: 'orders' },
 };
 const failedOrdersCrumb: RouteCrumbHandle = {
-  crumb: { group: 'Operations', title: 'Failed orders' },
+  crumb: { group: 'operations', page: 'failedOrders' },
+};
+const dispatchRiskCrumb: RouteCrumbHandle = {
+  crumb: { group: 'operations', page: 'dispatchRisk' },
 };
 const orderDetailCrumb: RouteCrumbHandle = {
-  crumb: { group: 'Operations', title: 'Order' },
+  crumb: { group: 'operations', page: 'order' },
 };
 
 export const ordersRoute: RouteObject = {
@@ -28,6 +31,16 @@ export const ordersRoute: RouteObject = {
       lazy: async () => {
         const { FailedOrdersPage } = await import('../../pages/orders/failed-orders-page');
         return { Component: FailedOrdersPage };
+      },
+    },
+    {
+      // Must stay AHEAD of the `:internalOrderId` param route below, or it is
+      // swallowed as an order id.
+      path: 'dispatch-risk',
+      handle: dispatchRiskCrumb,
+      lazy: async () => {
+        const { DispatchRiskPage } = await import('../../pages/orders/dispatch-risk-page');
+        return { Component: DispatchRiskPage };
       },
     },
     {

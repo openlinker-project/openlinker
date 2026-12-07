@@ -69,6 +69,7 @@ describe('AllegroController', () => {
       find: jest.fn(),
       create: jest.fn(),
       updateStatus: jest.fn(),
+      updateOfferStatus: jest.fn(),
     } as unknown as jest.Mocked<AllegroQuantityCommandRepositoryPort>;
 
     const mockIntegrationsService = {
@@ -194,6 +195,97 @@ describe('AllegroController', () => {
           initialConfig: { environment: 'production', masterCatalogConnectionId: 'mc-1' },
         })
       );
+    });
+
+    it('seeds deliveryOnDocuments into initialConfig for a new connection', async () => {
+      const deliveryOnDocuments = {
+        countries: { PL: { name: 'Koszt dostawy', rate: 'goods', freeDelivery: 'omit', rateFormat: 'plain' } },
+        default: { name: 'Shipping', rate: 'goods', freeDelivery: 'omit', rateFormat: 'plain' },
+      };
+      oauthService.generateAuthorizationUrl.mockResolvedValue({ authorizationUrl: 'u', state: 's' });
+
+      await controller.connect({
+        clientId: 'c',
+        clientSecret: 's',
+        redirectUri: 'https://example.com/callback',
+        deliveryOnDocuments,
+      });
+
+      expect(oauthService.generateAuthorizationUrl).toHaveBeenCalledWith(
+        expect.objectContaining({
+          initialConfig: { environment: 'sandbox', deliveryOnDocuments },
+        })
+      );
+    });
+
+    it('seeds catalogueMode none into initialConfig for a new connection (#4280)', async () => {
+      oauthService.generateAuthorizationUrl.mockResolvedValue({ authorizationUrl: 'u', state: 's' });
+
+      await controller.connect({
+        clientId: 'c',
+        clientSecret: 's',
+        redirectUri: 'https://example.com/callback',
+        catalogueMode: 'none',
+      });
+
+      expect(oauthService.generateAuthorizationUrl).toHaveBeenCalledWith(
+        expect.objectContaining({ initialConfig: { environment: 'sandbox', catalogueMode: 'none' } })
+      );
+    });
+
+    it('leaves linked and re-authentication out of config so the default and existing config stay untouched (#4280)', async () => {
+      oauthService.generateAuthorizationUrl.mockResolvedValue({ authorizationUrl: 'u', state: 's' });
+
+      await controller.connect({
+        clientId: 'c',
+        clientSecret: 's',
+        redirectUri: 'https://example.com/callback',
+        catalogueMode: 'linked',
+      });
+      await controller.connect({
+        clientId: 'c',
+        clientSecret: 's',
+        redirectUri: 'https://example.com/callback',
+        connectionId: 'conn-existing',
+        catalogueMode: 'none',
+      });
+
+      expect(oauthService.generateAuthorizationUrl).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ initialConfig: { environment: 'sandbox' } })
+      );
+      expect(oauthService.generateAuthorizationUrl).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ initialConfig: { environment: 'sandbox' } })
+      );
+    });
+
+    it('drops deliveryOnDocuments when re-authenticating so config is untouched', async () => {
+      oauthService.generateAuthorizationUrl.mockResolvedValue({ authorizationUrl: 'u', state: 's' });
+
+      await controller.connect({
+        clientId: 'c',
+        clientSecret: 's',
+        redirectUri: 'https://example.com/callback',
+        connectionId: 'conn-existing',
+        deliveryOnDocuments: { default: { name: 'Shipping', rate: 'goods', freeDelivery: 'omit', rateFormat: 'plain' } },
+      });
+
+      expect(oauthService.generateAuthorizationUrl).toHaveBeenCalledWith(
+        expect.objectContaining({ initialConfig: { environment: 'sandbox' } })
+      );
+    });
+
+    it('rejects an invalid deliveryOnDocuments before starting OAuth', async () => {
+      await expect(
+        controller.connect({
+          clientId: 'c',
+          clientSecret: 's',
+          redirectUri: 'https://example.com/callback',
+          deliveryOnDocuments: { countries: { POL: {} } },
+        })
+      ).rejects.toThrow(BadRequestException);
+      expect(oauthService.generateAuthorizationUrl).not.toHaveBeenCalled();
     });
   });
 
@@ -422,7 +514,7 @@ describe('AllegroController', () => {
   });
 
   describe('getCommand', () => {
-    it('should return command by ID for connection', async () => {
+    it('should return command rows by ID for connection', async () => {
       const connectionId = 'connection-123';
       const commandId = 'cmd-123';
       const command = AllegroQuantityCommand.create(
@@ -433,20 +525,36 @@ describe('AllegroController', () => {
         'accepted'
       );
 
-      commandRepository.findByCommandId.mockResolvedValue(command);
+      commandRepository.findByCommandId.mockResolvedValue([command]);
 
       const result = await controller.getCommand(connectionId, commandId);
 
-      expect(result.commandId).toBe(commandId);
-      expect(result.connectionId).toBe(connectionId);
+      expect(result).toHaveLength(1);
+      expect(result[0].commandId).toBe(commandId);
+      expect(result[0].connectionId).toBe(connectionId);
       expect(commandRepository.findByCommandId).toHaveBeenCalledWith(commandId);
+    });
+
+    it('should return one row per offer for a batched command (#2622)', async () => {
+      const connectionId = 'connection-123';
+      const commandId = 'cmd-batch';
+      const commands = [
+        AllegroQuantityCommand.create(commandId, connectionId, 'offer-1', 10, 'succeeded'),
+        AllegroQuantityCommand.create(commandId, connectionId, 'offer-2', 10, 'failed', 'boom'),
+      ];
+
+      commandRepository.findByCommandId.mockResolvedValue(commands);
+
+      const result = await controller.getCommand(connectionId, commandId);
+
+      expect(result.map((r) => r.offerId).sort()).toEqual(['offer-1', 'offer-2']);
     });
 
     it('should throw NotFoundException when command not found', async () => {
       const connectionId = 'connection-123';
       const commandId = 'non-existent-cmd';
 
-      commandRepository.findByCommandId.mockResolvedValue(null);
+      commandRepository.findByCommandId.mockResolvedValue([]);
 
       await expect(controller.getCommand(connectionId, commandId)).rejects.toThrow(
         NotFoundException
@@ -467,7 +575,7 @@ describe('AllegroController', () => {
         'accepted'
       );
 
-      commandRepository.findByCommandId.mockResolvedValue(command);
+      commandRepository.findByCommandId.mockResolvedValue([command]);
 
       await expect(controller.getCommand(connectionId, commandId)).rejects.toThrow(
         NotFoundException

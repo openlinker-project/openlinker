@@ -37,7 +37,14 @@ import { DpdIntegrationModule } from '@openlinker/integrations-dpd-polska';
 import { ErliIntegrationModule } from '@openlinker/integrations-erli';
 import { KsefIntegrationModule } from '@openlinker/integrations-ksef';
 import { SubiektIntegrationModule } from '@openlinker/integrations-subiekt';
+import { SubiektIntegrationModule as SubiektNexoIntegrationModule } from '@openlinker/integrations-subiekt-nexo';
 import { InfaktIntegrationModule } from '@openlinker/integrations-infakt';
+import { EparagonyIntegrationModule } from '@openlinker/integrations-eparagony';
+import { ShoperIntegrationModule } from '@openlinker/integrations-shoper';
+import { AmazonIntegrationModule } from '@openlinker/integrations-amazon';
+import { ShopifyIntegrationModule } from '@openlinker/integrations-shopify';
+import { FxIntegrationModule } from '@openlinker/integrations-fx';
+import { OmsModule } from '@openlinker/oms';
 
 export const workerPlugins: PluginEntry[] = [
   PrestashopIntegrationModule,
@@ -51,10 +58,46 @@ export const workerPlugins: PluginEntry[] = [
   DpdIntegrationModule,
   ErliIntegrationModule,
   KsefIntegrationModule,
-  // #753: resolve the Subiekt 'Invoicing' capability when issuance is driven
-  // from the worker (mirrors WooCommerce/InPost dual registration).
+  // #753: resolve the Subiekt GT 'Invoicing' capability when issuance is
+  // driven from the worker (mirrors WooCommerce/InPost dual registration).
+  // Subiekt GT and Subiekt nexo are two separate products with two separate
+  // bridges and two separate wire contracts; each registers its own module.
   SubiektIntegrationModule,
+  // Subiekt nexo (Sfera bridge) 'Invoicing' capability, resolved from the
+  // worker for the same reason as the line above. NOT the same product as
+  // Subiekt GT — must never share an identifier with it.
+  SubiektNexoIntegrationModule,
   // #1281: resolve the Infakt 'Invoicing' capability when issuance/reconcile
   // jobs run from the worker (mirrors Subiekt/KSeF dual registration).
   InfaktIntegrationModule,
+  // #1908 / ADR-042: resolve the 'Fiscalization' capability when a fiscal
+  // registration is driven from the worker (mirrors the invoicing adapters'
+  // dual registration).
+  EparagonyIntegrationModule,
+  // #3639: Shoper shop platform, registered worker-side so its sync jobs
+  // (catalogue, stock, orders, publish) and auth failure classifier run here.
+  ShoperIntegrationModule,
+  // #3741: Amazon SP-API, registered worker-side so its capability jobs
+  // (orders, offers, catalogue, stock, returns) and its retry and auth-failure
+  // classifiers run here.
+  AmazonIntegrationModule,
+  // #3974: Shopify, registered worker-side so its capability jobs (catalogue,
+  // stock, orders, returns, publish) and its retry and auth-failure
+  // classifiers run here.
+  ShopifyIntegrationModule,
+  // #2123: reference exchange-rate providers (NBP, ECB), registered into the
+  // core currency registry at boot. Load-bearing here: order ingestion and the
+  // FX retry / reconcile-sweep handlers are worker-side. NOT a plugin - no
+  // manifest, no capability, no getCapabilityAdapter path.
+  FxIntegrationModule,
+  // #2405 / ADR-055: OpenLinker's own OMS, registered through the same seam as
+  // any third-party plugin — no privileged path in core. Its manifest declares
+  // `requiresCredentials: false`, which is what lets an operator create the
+  // credential-less connection ADR-055 specifies; the row is created on enable
+  // and is NEVER seeded by a migration, because a seeded row would enter every
+  // existing install's authority candidate sets and flip previously-single
+  // candidate selections to `ambiguous`. `.register()` (the shipped
+  // `AiIntegrationModule` shape) keeps `OmsModule` a named class while handing
+  // back the descriptor-backed DynamicModule.
+  OmsModule.register(),
 ];

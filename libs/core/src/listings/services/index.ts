@@ -27,6 +27,8 @@ export { OfferMappingSyncService } from '../application/services/offer-mapping-s
 export { OfferMappingsService } from '../application/services/offer-mappings.service';
 export { CategoryResolutionService } from '../application/services/category-resolution.service';
 export { AttributeProjectionService } from '../application/services/attribute-projection.service';
+export { BundleOfferPreviewService } from '../application/services/bundle-offer-preview.service';
+export { AttributeProjectionPreviewService } from '../application/services/attribute-projection-preview.service';
 export { OfferBuilderService } from '../application/services/offer-builder.service';
 export { OfferCreationExecutionService } from '../application/services/offer-creation-execution.service';
 export { SellerPoliciesService } from '../application/services/seller-policies.service';
@@ -36,3 +38,8 @@ export { ProductPublishExecutionService } from '../application/services/product-
 export { ProductPublishEnqueueService } from '../application/services/product-publish-enqueue.service';
 export { ListingCreationQueryService } from '../application/services/listing-creation-query.service';
 export { BulkShopPublishSubmitService } from '../application/services/bulk-shop-publish-submit.service';
+export { BulkShopPublishRetryService } from '../application/services/bulk-shop-publish-retry.service';
+export { ShopStatusSyncService } from '../application/services/shop-status-sync.service';
+export { StaleOfferPauseService } from '../application/services/stale-offer-pause.service';
+export { DestinationTaxonomyService } from '../application/services/destination-taxonomy.service';
+export { PriceChangeDetectionService } from '../application/services/price-change-detection.service';

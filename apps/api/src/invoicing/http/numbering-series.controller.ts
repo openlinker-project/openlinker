@@ -12,9 +12,15 @@
  * responses at the boundary.
  *
  * Guards are GLOBAL (auth.module APP_GUARD = JwtAuthGuard then RolesGuard), so we
- * never declare a redundant `@UseGuards(JwtAuthGuard)`. Reads carry no `@Roles`
- * (open to any authenticated role); writes carry `@Roles('admin')` — mirroring
- * the invoicing controller's read-open/write-gated pattern (#1357).
+ * never declare a redundant `@UseGuards(JwtAuthGuard)`. Writes carry
+ * `@Roles('admin')` — mirroring the invoicing controller's read-open/
+ * write-gated pattern (#1357).
+ *
+ * **Reads are `@Roles('admin', 'operator', 'viewer')`, not `@AnyRole()` (#2413)** —
+ * a numbering series is a fiscal-document register, and the `packer` role added
+ * by #2413 has no business in one. Behaviourally identical for every role that
+ * exists today; it excludes the fourth by construction. Same reasoning, and the
+ * same reference, as `invoicing.controller.ts`.
  *
  * Route ordering: the fixed `numbering-series/unassigned` route is declared before
  * the parameterised `numbering-series/:seriesId` so it always matches first.
@@ -22,16 +28,16 @@
  * @module apps/api/src/invoicing/http
  */
 import {
-  BadRequestException,
+
   Body,
-  ConflictException,
+
   Controller,
   Delete,
   Get,
   HttpCode,
   HttpStatus,
   Inject,
-  NotFoundException,
+
   Param,
   ParseUUIDPipe,
   Patch,
@@ -40,6 +46,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { codedHttpError } from '../../common/errors/coded-http.exception';
 import {
   DocumentNumberTooLongException,
   DuplicateDocumentNumberException,
@@ -62,7 +69,6 @@ import type {
   SeriesRouteData,
 } from '@openlinker/core/invoicing';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
-import { Roles } from '../../auth/decorators/roles.decorator';
 // Value import (not `import type`): the @CurrentUser() param type feeds decorator metadata.
 import { AuthenticatedUser } from '../../auth/auth.types';
 import { CreateNumberingSeriesRequestDto } from './dto/create-numbering-series-request.dto';
@@ -81,6 +87,7 @@ import {
 } from './dto/numbering-audit-response.dto';
 // Type-only: referenced only as a mapper return annotation, never as a decorator value.
 import type { SeriesAuditEntryResponseDto } from './dto/numbering-audit-response.dto';
+import { Roles } from '../../auth/decorators/roles.decorator';
 
 function seriesIdPipe(): ParseUUIDPipe {
   return new ParseUUIDPipe({ version: '4', errorHttpStatusCode: 404 });
@@ -129,6 +136,7 @@ export class NumberingSeriesController {
     }
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Get('numbering-series')
   @ApiOperation({ summary: 'List numbering series (newest first), optionally filtered (#9/#10)' })
   @ApiQuery({ name: 'documentType', required: false, description: 'Filter by neutral document type' })
@@ -147,6 +155,7 @@ export class NumberingSeriesController {
     return series.map((s) => this.toSeriesResponse(s));
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Get('numbering-series/unassigned')
   @ApiOperation({
     summary: 'List orphaned (unrouted) numbering series with their last-issued number (#9/#10)',
@@ -157,6 +166,7 @@ export class NumberingSeriesController {
     return series.map((s) => this.toUnassignedSeriesResponse(s));
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Get('numbering-series/:seriesId')
   @ApiOperation({ summary: 'Read a numbering series by id (#9/#10)' })
   @ApiResponse({ status: 200, type: NumberingSeriesResponseDto })
@@ -166,7 +176,12 @@ export class NumberingSeriesController {
   ): Promise<NumberingSeriesResponseDto> {
     const series = await this.seriesService.getSeries(seriesId);
     if (!series) {
-      throw new NotFoundException(`Invoice numbering series not found: ${seriesId}`);
+      throw codedHttpError(
+        HttpStatus.NOT_FOUND,
+        'NUMBERING_SERIES_NOT_FOUND',
+        `Invoice numbering series not found: ${seriesId}`,
+        { seriesId },
+      );
     }
     return this.toSeriesResponse(series);
   }
@@ -200,6 +215,7 @@ export class NumberingSeriesController {
 
   // --- Gap-audit (#8) --------------------------------------------------------
 
+  @Roles('admin', 'operator', 'viewer')
   @Get('numbering-series/:seriesId/audit')
   @ApiOperation({ summary: 'Numbering gap-audit read model for a series (#8)' })
   @ApiQuery({ name: 'onlyGaps', required: false, description: 'Return only gap entries when true' })
@@ -246,6 +262,7 @@ export class NumberingSeriesController {
 
   // --- Routing (#9 / #10) ----------------------------------------------------
 
+  @Roles('admin', 'operator', 'viewer')
   @Get('connections/:connectionId/numbering-routes')
   @ApiOperation({ summary: "List a connection's document-type numbering routes (#9/#10)" })
   @ApiResponse({ status: 200, type: [NumberingRouteResponseDto] })
@@ -266,8 +283,11 @@ export class NumberingSeriesController {
     @Body() dto: UpsertNumberingRouteRequestDto,
   ): Promise<NumberingRouteResponseDto> {
     if (!(await this.seriesService.seriesExists(dto.seriesId))) {
-      throw new BadRequestException(
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'NUMBERING_SERIES_NOT_FOUND',
         `seriesId references an unknown numbering series: ${dto.seriesId}`,
+        { seriesId: dto.seriesId },
       );
     }
     const route = await this.seriesService.upsertRoute({
@@ -302,22 +322,32 @@ export class NumberingSeriesController {
   /** Map invoicing numbering domain exceptions to HTTP responses at the boundary. */
   private mapDomainError(error: unknown): Error {
     if (error instanceof InvalidNumberingPatternException) {
-      return new BadRequestException({ message: error.message, errors: error.issues });
+      // `errors` keeps the issue sentences for existing clients (#3864).
+      return codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'NUMBERING_PATTERN_INVALID',
+        error.message,
+        undefined,
+        { errors: error.issues },
+      );
     }
     if (error instanceof InvoiceNumberingSeriesNotFoundException) {
-      return new NotFoundException(error.message);
+      return codedHttpError(HttpStatus.NOT_FOUND, 'NUMBERING_SERIES_NOT_FOUND', error.message);
     }
     if (error instanceof MissingNumberingSeriesException) {
-      return new BadRequestException(error.message);
+      return codedHttpError(HttpStatus.BAD_REQUEST, 'MISSING_NUMBERING_SERIES', error.message);
     }
     if (error instanceof NumberingGapNoteReasonRequiredException) {
-      return new BadRequestException(error.message);
+      return codedHttpError(HttpStatus.BAD_REQUEST, 'NUMBERING_GAP_REASON_REQUIRED', error.message);
     }
     if (error instanceof DocumentNumberTooLongException) {
-      return new BadRequestException(error.message);
+      return codedHttpError(HttpStatus.BAD_REQUEST, 'DOCUMENT_NUMBER_TOO_LONG', error.message, {
+        actualLength: error.actualLength,
+        maxLength: error.maxLength,
+      });
     }
     if (error instanceof DuplicateDocumentNumberException) {
-      return new ConflictException(error.message);
+      return codedHttpError(HttpStatus.CONFLICT, 'DOCUMENT_NUMBER_DUPLICATE', error.message);
     }
     return error instanceof Error ? error : new Error(String(error));
   }

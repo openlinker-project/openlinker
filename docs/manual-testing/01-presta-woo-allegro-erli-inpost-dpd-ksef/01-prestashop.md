@@ -17,10 +17,10 @@ cloudflared tunnel (public, so Erli can fetch images).
 
 ![Test connection success, "Connection OK (20ms)"](screenshots/prestashop/02-test-connection-success.png)
 
-- [x] Go to the **Overview**/dashboard page (http://localhost:8090) and confirm the "System
+- [x] Go to the **Insights** page (http://localhost:8090/insights) and confirm the "System
       health" widget shows PrestaShop as **OK** (this was the #1415 bug — should be fixed now)
 
-![Dashboard System health widget, PrestaShop row = OK](screenshots/prestashop/03-dashboard-health-ok.png)
+![Insights System health widget, PrestaShop row = OK](screenshots/prestashop/03-dashboard-health-ok.png)
 
 ## Part B — Seeded product data
 
@@ -43,9 +43,10 @@ PrestaShop ships with demo products out of the box (seeded via
 
 - [x] In OpenLinker, go to **Products** (left nav)
 - [x] Confirm the PrestaShop products are visible/synced. If the list is empty, trigger a manual
-      sync — check the connection's **Actions** tab for a "Sync now" / "Sync products" action, or
-      wait for the scheduled `master.product.syncAll` job (runs every 20 min per the worker's
-      registered scheduler tasks)
+      sync: open the connection's **Actions** tab, click **"Trigger sync…"**, keep the default job
+      type `master.product.syncAll`, and submit. (Alternatively, wait for the scheduled
+      `master.product.syncAll` job, which runs every 20 min per the worker's registered scheduler
+      tasks.)
 
 ![OpenLinker Products list — 6 products synced from PrestaShop](screenshots/prestashop/06-openlinker-products-list.png)
 

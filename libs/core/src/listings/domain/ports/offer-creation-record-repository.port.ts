@@ -75,6 +75,21 @@ export interface OfferCreationRecordRepositoryPort {
   ): Promise<OfferCreationRecord>;
 
   /**
+   * Move a record to `failed` with `errors` ONLY if it is still `pending`
+   * (#3505, G01-2) — a single conditional write, so a record a concurrent
+   * attempt already settled (`active`, `validating`, `failed`, …) is never
+   * overwritten.
+   *
+   * Returns the updated record when the transition happened, `null` when it
+   * did not (the record is unknown, or no longer `pending`). Never throws for
+   * an unknown id: the caller is a best-effort cleanup.
+   */
+  markFailedIfPending(
+    id: string,
+    errors: OfferCreationError[]
+  ): Promise<OfferCreationRecord | null>;
+
+  /**
    * Assign the marketplace-native offer id to an existing record.
    *
    * Throws `OfferCreationRecordNotFoundException` if the record does not exist.
@@ -113,6 +128,14 @@ export interface OfferCreationRecordRepositoryPort {
    * Backed by `IDX_offer_creation_records_bulkBatchId` (#734).
    */
   findByBulkBatchId(bulkBatchId: string): Promise<OfferCreationRecord[]>;
+
+  /**
+   * Delete a record by id. Idempotent — deleting an unknown id is a no-op.
+   * Used to clean up an orphaned pre-created record whose enqueue failed
+   * mid-fan-out so the bulk batch's persisted-record set matches its
+   * reconciled `totalCount` (#1741 review #6).
+   */
+  deleteById(id: string): Promise<void>;
 
   /**
    * Persist the marketplace classification report for an existing record (#737).

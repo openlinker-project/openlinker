@@ -28,6 +28,15 @@ export interface ConfirmEmailRequest {
   token: string;
 }
 
+export interface UpdateAnalyticsConsentRequest {
+  analyticsConsent: boolean;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
 export interface OkResponse {
   ok: true;
 }

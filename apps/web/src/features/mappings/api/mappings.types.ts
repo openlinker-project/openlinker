@@ -7,6 +7,8 @@
  * @module apps/web/src/features/mappings/api
  */
 
+import { getMessages } from '../../../shared/i18n';
+
 export interface StatusMapping {
   id: string;
   connectionId: string;
@@ -60,6 +62,13 @@ export interface MappingOption {
    * tag); runtime routing is handled BE-side.
    */
   kind?: MappingOptionKind;
+  /**
+   * What OpenLinker reads this option as, when it derives that rather than
+   * being told (#2607). For a PrestaShop order state it is the neutral status
+   * the state's own flags and label add up to, which is the only place an
+   * operator can see that a state reads as something they did not expect.
+   */
+  derivedValue?: string;
 }
 
 /**
@@ -111,14 +120,22 @@ export interface UpsertOrderStateMappingsPayload {
  * OL→destination order-state mapping panel. Mirrors the BE `OrderStatusValues`
  * union; hand-kept in sync under the FE-001 hand-written-contract strategy.
  */
-export const OL_ORDER_STATUS_OPTIONS: MappingOption[] = [
-  { value: 'pending', label: 'Pending' },
-  { value: 'processing', label: 'Processing' },
-  { value: 'shipped', label: 'Shipped' },
-  { value: 'delivered', label: 'Delivered' },
-  { value: 'cancelled', label: 'Cancelled' },
-  { value: 'refunded', label: 'Refunded' },
-];
+const OL_ORDER_STATUS_VALUES = [
+  'pending',
+  'processing',
+  'shipped',
+  'delivered',
+  'cancelled',
+  'refunded',
+] as const;
+
+/** Labels are getters, read at access time, so they follow the active language. */
+export const OL_ORDER_STATUS_OPTIONS: MappingOption[] = OL_ORDER_STATUS_VALUES.map((value) => ({
+  value,
+  get label(): string {
+    return getMessages('mappings').orderStatuses[value];
+  },
+}));
 
 // ── Category mapping types ────────────────────────────────────────────────
 
@@ -127,6 +144,31 @@ export interface AllegroCategory {
   name: string;
   parentId: string | null;
   leaf: boolean;
+}
+
+/** One ancestor node in a source-category breadcrumb, ordered ROOT -> LEAF (#1741). */
+export interface CategoryPathNode {
+  id: string;
+  name: string;
+}
+
+/**
+ * One hit from a whole-tree category search (#2075).
+ *
+ * The breadcrumb is carried on every hit deliberately: a result from anywhere in
+ * the tree is unintelligible without it, because the operator has NOT drilled to
+ * it and has no other context for a leaf named "Buty".
+ *
+ * Neutral, not Allegro-scoped, despite living beside the `allegro*` category
+ * reads: the underlying route resolves its scope from the connection (ADR-037),
+ * so the same call serves a marketplace and a shop. The sibling `allegro*`
+ * naming is the platform-named legacy epic #1937 is retiring - see
+ * `use-category-search.ts`.
+ */
+export interface CategorySearchHit {
+  category: AllegroCategory;
+  /** Root -> leaf, inclusive of the hit itself. */
+  path: CategoryPathNode[];
 }
 
 export interface PrestashopCategory {
@@ -140,6 +182,8 @@ export interface PrestashopCategory {
 export interface CategoryMapping {
   id: string;
   connectionId: string;
+  /** Master connection; `null` on a source-agnostic historical row. */
+  sourceConnectionId: string | null;
   prestashopCategoryId: string;
   allegroCategoryId: string;
   allegroCategoryName: string;
@@ -147,9 +191,73 @@ export interface CategoryMapping {
 }
 
 export interface UpsertCategoryMappingPayload {
+  /** The master connection that owns the source category (#3993). */
+  sourceConnectionId: string;
   allegroCategoryId: string;
   allegroCategoryName: string;
   allegroCategoryPath?: string;
+}
+
+/** Result of moving category mappings onto a marketplace (#3993). */
+export interface CategoryMappingReassignResult {
+  moved: number;
+  /** Source categories that already had a mapping there and kept it. */
+  keptSourceCategoryIds: string[];
+}
+
+// ── Attribute mapping rules (#1841) ────────────────────────────────────────
+
+/** The three operator rule kinds. Mirrors the BE `AttributeMappingRuleKind`. */
+export const AttributeRuleKindValues = ['fixed', 'copy-remap', 'place-value'] as const;
+export type AttributeRuleKind = (typeof AttributeRuleKindValues)[number];
+
+/** Product-metadata sources a `place-value` rule can read. */
+export const PlaceValueSourceValues = [
+  'name',
+  'variant',
+  'manufacturer',
+  'ean',
+  'sku',
+  'weight',
+] as const;
+export type PlaceValueSource = (typeof PlaceValueSourceValues)[number];
+
+export interface AttributeRuleValueRemap {
+  sourceValue: string;
+  destinationValue: string;
+}
+
+/** A persisted attribute mapping rule (flat wire shape). */
+export interface AttributeRule {
+  id: string;
+  destinationConnectionId: string;
+  destinationParameterName: string;
+  kind: AttributeRuleKind;
+  priority: number;
+  sourceConnectionId: string | null;
+  destinationCategoryId: string | null;
+  manufacturerMatch: string | null;
+  phraseMatch: string | null;
+  fixedValue: string | null;
+  sourceAttributeKey: string | null;
+  valueRemap: AttributeRuleValueRemap[] | null;
+  placeValueSource: PlaceValueSource | null;
+}
+
+/** Upsert payload for one attribute rule (`id` present ⇒ update). */
+export interface UpsertAttributeRulePayload {
+  id?: string;
+  destinationParameterName: string;
+  kind: AttributeRuleKind;
+  priority: number;
+  sourceConnectionId?: string | null;
+  destinationCategoryId?: string | null;
+  manufacturerMatch?: string | null;
+  phraseMatch?: string | null;
+  fixedValue?: string;
+  sourceAttributeKey?: string;
+  valueRemap?: AttributeRuleValueRemap[];
+  placeValueSource?: PlaceValueSource;
 }
 
 // ── Fulfillment routing (#836) ─────────────────────────────────────────────
@@ -162,8 +270,23 @@ export const FulfillmentProcessorKindValues = [
 ] as const;
 export type FulfillmentProcessorKind = (typeof FulfillmentProcessorKindValues)[number];
 
+/**
+ * Optional parcel profile carried by a routing rule (#3651 / #3652). Wire units
+ * are millimetres and grams; the UI shows cm / kg and converts at the edge
+ * (`lib/parcel-profile.ts`). Every field is optional AND nullable so the client
+ * works against an API that predates the profile (fields simply absent) and
+ * clears a stored value by sending an explicit `null`.
+ */
+export interface ParcelProfileFields {
+  parcelTemplate?: string | null;
+  lengthMm?: number | null;
+  widthMm?: number | null;
+  heightMm?: number | null;
+  defaultWeightGrams?: number | null;
+}
+
 /** A persisted routing rule — a source delivery method diverted away from the PS default. */
-export interface RoutingRule {
+export interface RoutingRule extends ParcelProfileFields {
   id: string;
   sourceConnectionId: string;
   sourceDeliveryMethodId: string;
@@ -171,7 +294,7 @@ export interface RoutingRule {
   processorConnectionId: string;
 }
 
-export interface RoutingRuleInput {
+export interface RoutingRuleInput extends ParcelProfileFields {
   sourceDeliveryMethodId: string;
   processorKind: FulfillmentProcessorKind;
   processorConnectionId: string;

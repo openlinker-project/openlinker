@@ -108,6 +108,38 @@ export class OfferCreationRecordRepository implements OfferCreationRecordReposit
     return this.toDomain(saved);
   }
 
+  async markFailedIfPending(
+    id: string,
+    errors: OfferCreationError[]
+  ): Promise<OfferCreationRecord | null> {
+    let affected: number | undefined;
+    try {
+      // One conditional UPDATE rather than read-then-save: a concurrent attempt
+      // that settled the record between a read and a write must win.
+      const result = await this.repository
+        .createQueryBuilder()
+        .update(OfferCreationRecordOrmEntity)
+        .set({ status: OFFER_CREATION_STATUS.Failed, errors })
+        .where('id = :id', { id })
+        .andWhere('status = :pending', { pending: OFFER_CREATION_STATUS.Pending })
+        .execute();
+      affected = result.affected;
+    } catch (error) {
+      if (
+        error instanceof QueryFailedError &&
+        'code' in error &&
+        error.code === '22P02' // PostgreSQL invalid input syntax error code
+      ) {
+        return null;
+      }
+      throw error;
+    }
+    if (!affected) {
+      return null;
+    }
+    return this.findById(id);
+  }
+
   async updateExternalOfferId(id: string, externalOfferId: string): Promise<OfferCreationRecord> {
     const entity = await this.repository.findOne({ where: { id } });
     if (!entity) {
@@ -135,6 +167,23 @@ export class OfferCreationRecordRepository implements OfferCreationRecordReposit
     }
     const saved = await this.repository.save(entity);
     return this.toDomain(saved);
+  }
+
+  async deleteById(id: string): Promise<void> {
+    try {
+      await this.repository.delete({ id });
+    } catch (error) {
+      // A malformed (non-UUID) id can never match a row — treat as a no-op
+      // rather than surfacing an infrastructure error for a best-effort cleanup.
+      if (
+        error instanceof QueryFailedError &&
+        'code' in error &&
+        error.code === '22P02' // PostgreSQL invalid input syntax error code
+      ) {
+        return;
+      }
+      throw error;
+    }
   }
 
   async findByBulkBatchId(bulkBatchId: string): Promise<OfferCreationRecord[]> {

@@ -2,7 +2,7 @@
  * Content Panel
  *
  * Shared editor shell for a single content field (master or per-channel).
- * Renders a textarea bound to a local draft buffer, a conflict banner when the
+ * Renders a rich-text editor bound to a local draft buffer, a conflict banner when the
  * backend reports a divergent external version, a status line with last-edit
  * metadata, and an action cluster: Save / Discard / Publish / Suggest.
  *
@@ -12,6 +12,7 @@
  * @module apps/web/src/features/content/components
  */
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import { Alert } from '../../../shared/ui/alert';
 import {
   StructuredErrorList,
@@ -20,9 +21,9 @@ import {
 import { Button } from '../../../shared/ui/button';
 import { DesktopOnlyBanner } from '../../../shared/ui/desktop-only-banner';
 import { StatusBadge } from '../../../shared/ui/status-badge';
-import { Textarea } from '../../../shared/ui/textarea';
-import { formatDateTime } from '../../../shared/format/format-date';
-import { formatRelativeTime } from '../../../shared/format/format-relative-time';
+import { RichTextEditor } from '../../../shared/ui/rich-text-editor';
+import { exceedsDescriptionCap } from '../../../shared/ui/rich-text-profiles';
+import type { DescriptionFormat } from '../../../shared/ui/rich-text.types';
 import { translateAllegroError } from '../../allegro';
 
 const MAX_VALUE_LENGTH = 65_536;
@@ -38,6 +39,14 @@ export interface ContentPanelProps {
   updatedBy: string | null;
   disabledReason?: string | null;
   isDesktop: boolean;
+  /**
+   * The destination's declared description contract (ADR-046). The master tab
+   * passes `MASTER_DESCRIPTION_FORMAT`, since the catalogue of record is
+   * deliberately outside the declared-format rule; a channel tab passes what its
+   * connection declared.
+   */
+  /** `null` while the destination's contract is in flight (ADR-046). */
+  format: DescriptionFormat | null;
   busy: boolean;
   error?: string | null;
   /**
@@ -70,6 +79,7 @@ export function ContentPanel({
   updatedBy,
   disabledReason,
   isDesktop,
+  format,
   busy,
   error,
   errors,
@@ -78,6 +88,12 @@ export function ContentPanel({
   onDiscard,
   onPublish,
 }: ContentPanelProps): ReactElement {
+  const copy = useMessages('content').contentPanel;
+  const {
+    number: formatNumber,
+    dateTime: formatDateTime,
+    relativeTime: formatRelativeTime,
+  } = useFormat();
   const hasStructuredErrors = errors !== null && errors !== undefined && errors.length > 0;
   const initialValue = computeEffectiveValue(draftValue, baseValue);
   const [value, setValue] = useState(initialValue);
@@ -90,7 +106,15 @@ export function ContentPanel({
   const isDirty = value !== (draftValue ?? baseValue ?? '');
   const readOnly = !isDesktop || Boolean(disabledReason);
   const overLimit = value.length > MAX_VALUE_LENGTH;
-  const canSave = !readOnly && !busy && isDirty && !overLimit;
+  // The DESTINATION's cap, not just the storage cap. The editor's byte counter
+  // was decorative: nothing gated on it, so an operator could save and publish a
+  // 45,000-byte Allegro description and learn about it from a platform 422 - the
+  // exact class of failure ADR-046 exists to remove. Measured in UTF-8 bytes,
+  // like the backend cap, and only when the destination declared one.
+  const destinationCap = format?.maxBytes ?? null;
+  const destinationCapLabel = destinationCap === null ? '' : formatNumber(destinationCap);
+  const overDestinationCap = exceedsDescriptionCap(value, format);
+  const canSave = !readOnly && !busy && isDirty && !overLimit && !overDestinationCap;
   const canDiscard = !readOnly && !busy && hasDraft;
   const canPublish = !readOnly && !busy && hasDraft && !isDirty && !hasConflict;
 
@@ -109,54 +133,70 @@ export function ContentPanel({
       </header>
 
       {!isDesktop && (
-        <DesktopOnlyBanner title="Editing available on desktop only">
-          This editor is read-only below 1024 px. Open on a larger viewport to make changes.
+        <DesktopOnlyBanner title={copy.desktopOnly.title}>
+          {copy.desktopOnly.message}
         </DesktopOnlyBanner>
       )}
 
       {disabledReason && <Alert tone="info">{disabledReason}</Alert>}
+      {overDestinationCap && (
+        <Alert tone="warning">
+          {interpolate(copy.overDestinationCap, { cap: destinationCapLabel })}
+        </Alert>
+      )}
 
       {hasConflict && (
         <Alert tone="warning">
-          An external update was detected after your draft was saved. Review the base value and
-          re-save to acknowledge.
+          {copy.conflict}
         </Alert>
       )}
 
       {hasStructuredErrors ? (
-        <Alert tone="error" title="Channel publish rejected by Allegro">
+        <Alert tone="error" title={copy.publishRejected}>
           <StructuredErrorList errors={errors} translate={translateAllegroError} />
         </Alert>
       ) : error ? (
         <Alert tone="error">{error}</Alert>
       ) : null}
 
-      <Textarea
-        className="content-panel__textarea"
-        rows={12}
+      {/* ADR-046: a description is HTML, and this field held it as raw markup -
+          with the AI suggestion prompt explicitly producing semantic HTML into a
+          field whose helper text said "plain text". The editor derives its
+          toolbar and schema from the destination's contract, so the operator
+          cannot author a tag this channel would discard. */}
+      <RichTextEditor
+        className="content-panel__editor"
+        format={format}
         value={value}
-        readOnly={readOnly}
-        aria-label={`${title} description`}
-        onChange={(e) => {
-          setValue(e.target.value);
-        }}
+        onChange={setValue}
+        disabled={readOnly}
+        aria-label={interpolate(copy.editorAriaLabel, { title })}
+        toolbarSlot={suggestSlot}
       />
 
-      <div className="content-panel__meta">
-        <span>
-          {value.length.toLocaleString()} / {MAX_VALUE_LENGTH.toLocaleString()} characters
-        </span>
-        {overLimit && <span className="text-danger">Over limit</span>}
-      </div>
+      {/* #2200: the character counter that used to live here is gone. It measured
+          `MAX_VALUE_LENGTH`, the storage cap on the draft DTO - not what the
+          destination accepts - and the editor already renders a BYTE counter
+          against the destination's own limit. Two counters in two units on one
+          field, where the smaller one is the one that actually rejects a publish,
+          told the operator less than one. The storage cap is still enforced: it
+          gates Save below, and the backend validates it. */}
+      {overLimit && (
+        <div className="content-panel__meta">
+          <span className="text-danger">
+            {interpolate(copy.overStorageLimit, { limit: formatNumber(MAX_VALUE_LENGTH) })}
+          </span>
+        </div>
+      )}
 
       <div className="content-panel__footer">
         <div className="content-panel__footer-status">
           {hasDraft ? (
-            <StatusBadge tone="review">Draft pending</StatusBadge>
+            <StatusBadge tone="review">{copy.status.draftPending}</StatusBadge>
           ) : baseValue !== null ? (
-            <StatusBadge tone="success">Published</StatusBadge>
+            <StatusBadge tone="success">{copy.status.published}</StatusBadge>
           ) : (
-            <StatusBadge tone="neutral">Empty</StatusBadge>
+            <StatusBadge tone="neutral">{copy.status.empty}</StatusBadge>
           )}
           {updatedAt && (
             <span className="text-muted">
@@ -169,7 +209,6 @@ export function ContentPanel({
         </div>
 
         <div className="content-panel__actions">
-          {suggestSlot}
           <Button
             type="button"
             tone="ghost"
@@ -178,7 +217,7 @@ export function ContentPanel({
               onDiscard();
             }}
           >
-            Discard draft
+            {copy.actions.discard}
           </Button>
           <Button
             type="button"
@@ -188,7 +227,7 @@ export function ContentPanel({
               onSave(value);
             }}
           >
-            Save draft
+            {copy.actions.save}
           </Button>
           <Button
             type="button"
@@ -198,7 +237,7 @@ export function ContentPanel({
               onPublish();
             }}
           >
-            Publish
+            {copy.actions.publish}
           </Button>
         </div>
       </div>

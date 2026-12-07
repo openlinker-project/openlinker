@@ -18,20 +18,25 @@ import type { PaymentMapping } from '../../domain/entities/payment-mapping.entit
 import type { CategoryMapping } from '../../domain/entities/category-mapping.entity';
 import type { OrderStateMapping } from '../../domain/entities/order-state-mapping.entity';
 import type { AttributeMapping } from '../../domain/entities/attribute-mapping.entity';
+import type { AttributeMappingRule } from '../../domain/entities/attribute-mapping-rule.entity';
 import type {
   StatusMappingInput,
   CarrierMappingInput,
   PaymentMappingInput,
   CategoryMappingInput,
+  CategoryMappingReassignResult,
   OrderStateMappingInput,
   AttributeMappingInput,
 } from '../../domain/types/mapping.types';
+import type { AttributeMappingRuleInput } from '../../domain/types/attribute-mapping-rule.types';
 import { StatusMappingRepositoryPort } from '../../domain/ports/status-mapping-repository.port';
 import { CarrierMappingRepositoryPort } from '../../domain/ports/carrier-mapping-repository.port';
 import { PaymentMappingRepositoryPort } from '../../domain/ports/payment-mapping-repository.port';
 import { CategoryMappingRepositoryPort } from '../../domain/ports/category-mapping-repository.port';
+import { CategoryMappingReassignSameConnectionException } from '../../domain/exceptions/category-mapping-reassign-same-connection.exception';
 import { OrderStateMappingRepositoryPort } from '../../domain/ports/order-state-mapping-repository.port';
 import { AttributeMappingRepositoryPort } from '../../domain/ports/attribute-mapping-repository.port';
+import { AttributeMappingRuleRepositoryPort } from '../../domain/ports/attribute-mapping-rule-repository.port';
 import {
   STATUS_MAPPING_REPOSITORY_TOKEN,
   CARRIER_MAPPING_REPOSITORY_TOKEN,
@@ -39,6 +44,7 @@ import {
   CATEGORY_MAPPING_REPOSITORY_TOKEN,
   ORDER_STATE_MAPPING_REPOSITORY_TOKEN,
   ATTRIBUTE_MAPPING_REPOSITORY_TOKEN,
+  ATTRIBUTE_MAPPING_RULE_REPOSITORY_TOKEN,
 } from '../../mappings.tokens';
 
 @Injectable()
@@ -55,7 +61,9 @@ export class MappingConfigService implements IMappingConfigService {
     @Inject(ORDER_STATE_MAPPING_REPOSITORY_TOKEN)
     private readonly orderStateRepo: OrderStateMappingRepositoryPort,
     @Inject(ATTRIBUTE_MAPPING_REPOSITORY_TOKEN)
-    private readonly attributeRepo: AttributeMappingRepositoryPort
+    private readonly attributeRepo: AttributeMappingRepositoryPort,
+    @Inject(ATTRIBUTE_MAPPING_RULE_REPOSITORY_TOKEN)
+    private readonly attributeRuleRepo: AttributeMappingRuleRepositoryPort
   ) {}
 
   getStatusMappings(connectionId: string): Promise<StatusMapping[]> {
@@ -109,6 +117,16 @@ export class MappingConfigService implements IMappingConfigService {
     return match?.prestashopCarrierId ?? null;
   }
 
+  async resolvePaymentMapping(
+    connectionId: string,
+    sourcePaymentMethod: string
+  ): Promise<string | null> {
+    // `connectionId` is the SOURCE connection (#3474), like resolveCarrierMapping.
+    const mappings = await this.paymentRepo.findByConnectionId(connectionId);
+    const match = mappings.find((m) => m.allegroPaymentProvider === sourcePaymentMethod);
+    return match?.prestashopPaymentModule ?? null;
+  }
+
   getOrderStateMappings(connectionId: string): Promise<OrderStateMapping[]> {
     return this.orderStateRepo.findByConnectionId(connectionId);
   }
@@ -131,8 +149,11 @@ export class MappingConfigService implements IMappingConfigService {
     return match?.externalStateId ?? null;
   }
 
-  getCategoryMappings(destinationConnectionId: string): Promise<CategoryMapping[]> {
-    return this.categoryRepo.findByDestinationConnection(destinationConnectionId);
+  getCategoryMappings(
+    destinationConnectionId: string,
+    sourceConnectionId?: string
+  ): Promise<CategoryMapping[]> {
+    return this.categoryRepo.findByDestinationConnection(destinationConnectionId, sourceConnectionId);
   }
 
   upsertCategoryMapping(
@@ -142,8 +163,29 @@ export class MappingConfigService implements IMappingConfigService {
     return this.categoryRepo.upsertMapping(destinationConnectionId, input);
   }
 
-  deleteCategoryMapping(destinationConnectionId: string, sourceCategoryId: string): Promise<void> {
-    return this.categoryRepo.deleteMapping(destinationConnectionId, sourceCategoryId);
+  deleteCategoryMapping(
+    destinationConnectionId: string,
+    sourceCategoryId: string,
+    sourceConnectionId?: string
+  ): Promise<void> {
+    return this.categoryRepo.deleteMapping(
+      destinationConnectionId,
+      sourceCategoryId,
+      sourceConnectionId
+    );
+  }
+
+  async reassignCategoryMappings(
+    fromDestinationConnectionId: string,
+    toDestinationConnectionId: string
+  ): Promise<CategoryMappingReassignResult> {
+    if (fromDestinationConnectionId === toDestinationConnectionId) {
+      throw new CategoryMappingReassignSameConnectionException(fromDestinationConnectionId);
+    }
+    return this.categoryRepo.reassignDestination(
+      fromDestinationConnectionId,
+      toDestinationConnectionId
+    );
   }
 
   async resolveDestinationCategory(
@@ -155,7 +197,8 @@ export class MappingConfigService implements IMappingConfigService {
     //    connection overrides any borrowed reuse.
     const direct = await this.categoryRepo.findBySourceCategory(
       destinationConnectionId,
-      sourceCategoryId
+      sourceCategoryId,
+      opts?.sourceConnectionId ?? null
     );
     if (direct) {
       return direct.destinationCategoryId;
@@ -163,24 +206,59 @@ export class MappingConfigService implements IMappingConfigService {
     // 2. Borrowed-taxonomy fallback (#1045): a `borrows` destination reuses an
     //    owner-authored row under its borrowed provenance, source-scoped when known.
     if (opts?.borrowedTaxonomy) {
-      const reused = await this.categoryRepo.findBySourceCategoryByProvenance(
-        opts.borrowedTaxonomy,
-        sourceCategoryId,
-        opts.sourceConnectionId ?? null
-      );
-      return reused?.destinationCategoryId ?? null;
+      for (const provenance of this.provenanceCandidates(opts.borrowedTaxonomy)) {
+        const reused = await this.categoryRepo.findBySourceCategoryByProvenance(
+          provenance,
+          sourceCategoryId,
+          opts.sourceConnectionId ?? null
+        );
+        if (reused) {
+          return reused.destinationCategoryId;
+        }
+      }
+      return null;
     }
     return null;
+  }
+
+  /**
+   * Provenance values to try for a borrowed taxonomy, most specific first.
+   *
+   * Nothing in this store ever PERSISTS a qualified provenance: every writer
+   * goes through the repositories' `?? 'allegro'` default, so an operator's
+   * Allegro-authored rows carry the bare owner regardless of which environment
+   * the connection points at. A borrowing destination, on the other hand, names
+   * the owner whose TREE it consumes, and that value is environment-qualified
+   * (`'allegro:sandbox'`, #2063/#2210) precisely because sandbox and production
+   * publish different trees. Trying the qualified value first and then the bare
+   * owner keeps both true: a future qualified row wins where it exists, and a
+   * sandbox destination still reuses the mappings the operator already authored
+   * instead of silently resolving nothing.
+   */
+  private provenanceCandidates(borrowedTaxonomy: string): string[] {
+    const separator = borrowedTaxonomy.indexOf(':');
+    if (separator <= 0) {
+      return [borrowedTaxonomy];
+    }
+    return [borrowedTaxonomy, borrowedTaxonomy.slice(0, separator)];
   }
 
   getAttributeMappings(destinationConnectionId: string): Promise<AttributeMapping[]> {
     return this.attributeRepo.findByDestinationConnection(destinationConnectionId);
   }
 
-  getAttributeMappingsByProvenance(
+  async getAttributeMappingsByProvenance(
     destinationTaxonomyProvenance: string
   ): Promise<AttributeMapping[]> {
-    return this.attributeRepo.findByProvenance(destinationTaxonomyProvenance);
+    // Same qualified-then-bare rule as the category read above, for the same
+    // reason: the store persists only bare owner provenances today.
+    for (const provenance of this.provenanceCandidates(destinationTaxonomyProvenance)) {
+      const rows = await this.attributeRepo.findByProvenance(provenance);
+      if (rows.length > 0) {
+        return rows;
+      }
+    }
+    return [];
   }
 
   upsertAttributeMapping(
@@ -192,5 +270,20 @@ export class MappingConfigService implements IMappingConfigService {
 
   deleteAttributeMapping(id: string): Promise<void> {
     return this.attributeRepo.deleteMapping(id);
+  }
+
+  getAttributeMappingRules(destinationConnectionId: string): Promise<AttributeMappingRule[]> {
+    return this.attributeRuleRepo.findByDestinationConnection(destinationConnectionId);
+  }
+
+  upsertAttributeMappingRule(
+    destinationConnectionId: string,
+    input: AttributeMappingRuleInput
+  ): Promise<AttributeMappingRule> {
+    return this.attributeRuleRepo.upsertRule(destinationConnectionId, input);
+  }
+
+  deleteAttributeMappingRule(id: string, destinationConnectionId: string): Promise<void> {
+    return this.attributeRuleRepo.deleteRule(id, destinationConnectionId);
   }
 }

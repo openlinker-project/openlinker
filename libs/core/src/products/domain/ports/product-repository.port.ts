@@ -9,7 +9,13 @@
  * @module libs/core/src/products/domain/ports
  * @see {@link ProductRepository} for the TypeORM implementation
  */
+import type { PackingStep } from '../types/packing-step.types';
 import type { Product } from '../entities/product.entity';
+import type { StoredTaxRate } from '../types/tax-rate.types';
+import type {
+  ConnectionTaxRateCoverage,
+  TaxRateCoverage,
+} from '../types/tax-rate-coverage.types';
 import type {
   ProductListFilters,
   ProductPagination,
@@ -32,6 +38,18 @@ export interface ProductRepositoryPort {
    * @returns Product domain entity or null if not found
    */
   findById(id: string): Promise<Product | null>;
+
+  /** Narrow absolute-set on `packingSteps` only (#4370); `false` = no such product. Sole writer. */
+  setPackingSteps(productId: string, steps: readonly PackingStep[]): Promise<boolean>;
+
+  /**
+   * Which of these products carry packing steps, on the product or on any of its variants (#4363),
+   * in ONE query: the list's marker, with no per-row read.
+   */
+  findIdsWithPackingSteps(productIds: readonly string[]): Promise<Set<string>>;
+
+  /** The stored steps, or `null` when the product does not exist. */
+  getPackingSteps(productId: string): Promise<PackingStep[] | null>;
 
   /**
    * Batch product lookup by internal-id list. Missing ids are silently
@@ -60,6 +78,33 @@ export interface ProductRepositoryPort {
   ): Promise<PaginatedProducts>;
 
   /**
+   * The page WITHOUT its total (#2944).
+   *
+   * A paged read stops after its `LIMIT`; the `COUNT` beside it cannot stop at
+   * all, so under a predicate no plain index serves - here the name / SKU
+   * `ILIKE` search - the count scans the table however small the page is. This
+   * read pays only for the page.
+   *
+   * It applies the identical predicate to {@link countMany}: both are built by
+   * one private `buildFilteredQuery`, so the total can never describe a
+   * different set than the page.
+   */
+  findManyRows(
+    filters: ProductListFilters,
+    pagination: ProductPagination,
+    sort?: ProductListSort
+  ): Promise<Product[]>;
+
+  /**
+   * The total WITHOUT its page (#2944) - the second half of {@link findManyRows}.
+   *
+   * Takes neither pagination nor sort, which is the point: the answer depends
+   * on the filters alone, so a caller may cache it per filter combination and
+   * paging or re-sorting a result set never recomputes it.
+   */
+  countMany(filters: ProductListFilters): Promise<number>;
+
+  /**
    * Upsert product (create or update by internal ID)
    *
    * If product with given ID exists, updates it. Otherwise, creates new product.
@@ -68,4 +113,43 @@ export interface ProductRepositoryPort {
    * @returns Upserted product domain entity
    */
   upsert(product: Product): Promise<Product>;
+
+  /**
+   * Record what the ProductMaster said about this product's tax rate (#2054).
+   *
+   * A **separate writer** from `upsert`, deliberately. The ordinary product
+   * upsert runs on every sync and does not carry a rate, so round-tripping the
+   * columns through it would null a value a tax read had just written - the
+   * single-writer precedent `order_records.cancelledAt` already follows.
+   *
+   * Writing `{ code: null, readAt: <now> }` is meaningful and must be
+   * persisted: it records *the master was asked and has no rate*, which is a
+   * different fact from the untouched *never asked*.
+   */
+  recordTaxRate(productId: string, rate: StoredTaxRate): Promise<void>;
+
+  /** Read the stored rate for one product. `null` when the product is unknown. */
+  findTaxRate(productId: string): Promise<StoredTaxRate | null>;
+
+  /**
+   * Count the catalogue by tax-rate read state (#2054, ADR-063 § 4).
+   *
+   * Both populations must be answerable as a query rather than a crawl: the
+   * missing count backs the operator surface and the pre-rollout coverage
+   * measurement, the unchecked count backs the sync suggestion. Conflating
+   * them is what would make day one read as an outage.
+   */
+  countTaxRateStates(): Promise<TaxRateCoverage>;
+
+  /**
+   * The same counts, broken down per connection (#2256).
+   *
+   * The pre-rollout measurement is per SHOP, because that is the unit an
+   * operator fixes: "the catalogue has no rates" is not actionable when three
+   * shops feed it and only one is incomplete. `products` carries no connection
+   * of its own, so the grouping comes from `identifier_mappings` - a product
+   * mapped on two connections is counted under both, which is the honest
+   * answer rather than an arbitrary pick.
+   */
+  countTaxRateStatesByConnection(): Promise<ConnectionTaxRateCoverage[]>;
 }

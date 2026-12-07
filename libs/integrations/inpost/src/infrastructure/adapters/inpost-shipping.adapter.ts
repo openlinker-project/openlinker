@@ -15,12 +15,15 @@
  */
 import { Logger } from '@openlinker/shared/logging';
 import {
+  LabelNotReadyException,
   ShippingProviderRejectionException,
   type ShippingProviderManagerPort,
   type ShipmentCanceller,
   type PickupPointFinder,
   type LabelDocumentReader,
   type DispatchProtocolReader,
+  type ShipmentReferenceReconciler,
+  type ReconciledShipment,
   type GenerateLabelCommand,
   type GenerateLabelResult,
   type LabelDocument,
@@ -30,7 +33,11 @@ import {
   type FindPickupPointsQuery,
 } from '@openlinker/core/shipping';
 import type { InpostConnectionConfig } from '../../domain/types/inpost-config.types';
-import type { ShipXPointsResponse, ShipXShipment } from '../../domain/types/inpost-shipx.types';
+import type {
+  ShipXPointsResponse,
+  ShipXShipment,
+  ShipXShipmentsResponse,
+} from '../../domain/types/inpost-shipx.types';
 import type { IInpostHttpClient } from '../http/inpost-http-client.interface';
 import {
   buildCreateShipmentRequest,
@@ -44,13 +51,23 @@ import {
 
 const SUPPORTED_METHODS: readonly ShippingMethod[] = ['paczkomat', 'kurier'];
 
+/**
+ * Page size for the reference lookup (#1917). Small on purpose: a reference is
+ * expected to match at most one shipment (two only for pre-#1917 rows), so a
+ * bigger page would just pay for data the filter should have excluded. It
+ * doubles as the "did ShipX ignore the filter" probe — a response holding this
+ * many items with none matching is almost certainly an unfiltered page.
+ */
+const REFERENCE_LOOKUP_PAGE_SIZE = 10;
+
 export class InpostShippingAdapter
   implements
     ShippingProviderManagerPort,
     ShipmentCanceller,
     PickupPointFinder,
     LabelDocumentReader,
-    DispatchProtocolReader
+    DispatchProtocolReader,
+    ShipmentReferenceReconciler
 {
   private readonly logger = new Logger(InpostShippingAdapter.name);
 
@@ -116,7 +133,8 @@ export class InpostShippingAdapter
   async cancelShipment(input: { providerShipmentId: string }): Promise<void> {
     // ShipX only permits cancellation pre-confirmation; once confirmed it
     // returns `invalid_action`, which the HTTP client maps to
-    // InpostValidationException for the caller to handle (best-effort cancel).
+    // ShippingProviderRejectionException (a 502 at the API, shown to the
+    // operator as "the carrier refused").
     await this.http.request<void>({
       method: 'DELETE',
       path: `/v1/shipments/${input.providerShipmentId}`,
@@ -136,12 +154,23 @@ export class InpostShippingAdapter
     // ShipX returns the label document bytes directly. We request PDF; the
     // adapter forwards whatever `Content-Type` ShipX reports (it can answer
     // PNG for some carriers) and defaults to PDF only when the header is absent.
-    const { body, contentType } = await this.http.requestBinary({
-      method: 'GET',
-      path: `/v1/shipments/${input.providerShipmentId}/label`,
-      query: { format: 'pdf' },
-    });
-    return { contentType: contentType || 'application/pdf', body };
+    try {
+      const { body, contentType } = await this.http.requestBinary({
+        method: 'GET',
+        path: `/v1/shipments/${input.providerShipmentId}/label`,
+        query: { format: 'pdf' },
+      });
+      return { contentType: contentType || 'application/pdf', body };
+    } catch (error) {
+      // ShipX confirms a freshly created shipment asynchronously and refuses
+      // the label (400 `shipx.invalid_action` / `shipment_status_incorrect`)
+      // until it leaves its initial status. That is a pending label, not a
+      // carrier refusal - surface it as such so the caller can wait and retry.
+      if (isLabelNotYetConfirmed(error)) {
+        throw new LabelNotReadyException(input.providerShipmentId, LABEL_RETRY_AFTER_MS);
+      }
+      throw error;
+    }
   }
 
   async generateProtocol(input: { providerShipmentIds: string[] }): Promise<LabelDocument> {
@@ -159,6 +188,83 @@ export class InpostShippingAdapter
     });
     return { contentType: contentType || 'application/pdf', body };
   }
+
+  /**
+   * Find a shipment ShipX already holds under an OL-stamped reference (#1917).
+   *
+   * `reference` is free text on ShipX — it does NOT deduplicate at creation —
+   * but the organization shipment collection can be filtered by it, which is
+   * enough to recover a label whose create-response was lost.
+   *
+   * Two deliberate strictnesses, both about never adopting the wrong shipment:
+   *
+   * 1. **Client-side equality re-check.** If ShipX ignores an unsupported
+   *    filter it answers with an unfiltered page rather than an error, so the
+   *    filter alone cannot be trusted. Only an exact `reference` match counts,
+   *    and a shipment that does not echo `reference` at all is not a match.
+   * 2. **Multi-match adopts nothing.** Rows created before the #1917 dispatch
+   *    lock can carry two ShipX shipments under one reference (the loser of the
+   *    old race reset the winner's row and re-sent the same id). Picking either
+   *    would mis-link a paid label, so return null and let the caller decide.
+   *
+   * Only the FIRST page is read, which makes the two strictnesses above
+   * asymmetric in one way worth naming: if ShipX ignores the `reference` filter
+   * it answers with an unfiltered first page, and for an organization with more
+   * shipments than one page the real match is almost never on it - so the
+   * lookup would degrade into a permanent silent no-op. Safe (it still never
+   * adopts a stranger) but dead. Hence the `warn` below when a FULL page comes
+   * back with nothing matching: that is the signature of an unsupported filter,
+   * and it makes the pending live-sandbox verification of the exact ShipX query
+   * spelling self-diagnosing instead of invisible (#1917).
+   */
+  async findShipmentByReference(input: { reference: string }): Promise<ReconciledShipment | null> {
+    const response = await this.http.request<ShipXShipmentsResponse>({
+      method: 'GET',
+      path: `/v1/organizations/${this.config.organizationId}/shipments`,
+      query: { reference: input.reference, per_page: REFERENCE_LOOKUP_PAGE_SIZE },
+    });
+
+    const items = response.items ?? [];
+    const matches = items.filter((item) => item.reference === input.reference);
+
+    if (matches.length === 0) {
+      if (items.length >= REFERENCE_LOOKUP_PAGE_SIZE) {
+        this.logger.warn(
+          `ShipX returned a full page of ${items.length} shipments for reference ` +
+            `${input.reference} and none of them carries it: the 'reference' query filter is ` +
+            `likely unsupported, which would make this an unfiltered page and the lookup ` +
+            `unable to ever adopt an orphaned label (#1917)`,
+        );
+      }
+      return null;
+    }
+
+    if (matches.length > 1) {
+      this.logger.warn(
+        `ShipX holds ${matches.length} shipments under reference ${input.reference} ` +
+          `(${matches.map((m) => m.id).join(', ')}); refusing to adopt an ambiguous match`,
+      );
+      return null;
+    }
+
+    const [match] = matches;
+    return {
+      providerShipmentId: String(match.id),
+      trackingNumber: match.tracking_number ?? null,
+    };
+  }
+}
+
+/** How soon a caller should ask again; ShipX confirms within seconds to ~a minute. */
+const LABEL_RETRY_AFTER_MS = 2000;
+
+function isLabelNotYetConfirmed(error: unknown): boolean {
+  return (
+    error instanceof ShippingProviderRejectionException &&
+    error.providerName === 'inpost' &&
+    error.providerCode === 'shipx.invalid_action' &&
+    /shipment_status_incorrect/i.test(error.message)
+  );
 }
 
 function mentionsTargetPoint(error: ShippingProviderRejectionException): boolean {

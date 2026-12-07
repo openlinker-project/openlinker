@@ -9,14 +9,15 @@
  */
 import type {
   BulkDispatchResult,
+  CancelShipmentResult,
   BulkGenerateLabelsInput,
   DispatchResult,
   GenerateLabelInput,
   NotifyDispatchedResult,
   PaginatedShipments,
-  Shipment,
   ShipmentFilters,
   ShipmentPagination,
+  ShipmentSummary,
 } from './shipments.types';
 
 export interface ShipmentsApi {
@@ -28,14 +29,20 @@ export interface ShipmentsApi {
    */
   list: (filters?: ShipmentFilters, pagination?: ShipmentPagination) => Promise<PaginatedShipments>;
 
+  /** The list's counts for the same filters (#4043). */
+  summary: (filters?: ShipmentFilters) => Promise<ShipmentSummary>;
+
   /** `POST /shipments/generate-label` — kicks off the #835 dispatch seam.
    *  Returns `kind: 'dispatched'` + `shipment` for OL-managed dispatches;
    *  `kind: 'omp_fulfilled'` + no shipment when the routing rule resolves to
    *  the OMP-fulfilled branch (no OL-side label). */
   generateLabel: (input: GenerateLabelInput) => Promise<DispatchResult>;
 
-  /** `POST /shipments/:id/cancel` — voids a not-yet-dispatched shipment. */
-  cancel: (id: string) => Promise<Shipment>;
+  /** `POST /shipments/:id/cancel` — voids the label with the carrier.
+   *  Covers `generated` and, since #3365, `dispatched`; the latter reports
+   *  `cancelledAfterDispatch` because the channel was already told the parcel
+   *  shipped and OpenLinker sends nothing to withdraw that. */
+  cancel: (id: string) => Promise<CancelShipmentResult>;
 
   /** `POST /shipments/:id/notify-dispatched` (#769) — fires the #837 source
    *  notify + destination OMP projection. Idempotent: re-firing on an
@@ -76,6 +83,8 @@ function buildQuery(filters?: ShipmentFilters, pagination?: ShipmentPagination):
   if (filters?.connectionId) params.set('connectionId', filters.connectionId);
   if (filters?.shippingMethod) params.set('shippingMethod', filters.shippingMethod);
   if (filters?.hasTracking !== undefined) params.set('hasTracking', String(filters.hasTracking));
+  // #2073. Only ever sent as `true` — see the field's note in shipments.types.ts.
+  if (filters?.waybillRelayStuck === true) params.set('waybillRelayStuck', 'true');
   if (filters?.hasProviderShipmentId !== undefined)
     params.set('hasProviderShipmentId', String(filters.hasProviderShipmentId));
   if (filters?.createdFrom) params.set('createdFrom', filters.createdFrom);
@@ -94,6 +103,9 @@ export function createShipmentsApi(
     list(filters, pagination): Promise<PaginatedShipments> {
       return request<PaginatedShipments>(`/shipments${buildQuery(filters, pagination)}`);
     },
+    summary(filters): Promise<ShipmentSummary> {
+      return request<ShipmentSummary>(`/shipments/summary${buildQuery(filters)}`);
+    },
     generateLabel(input): Promise<DispatchResult> {
       return request<DispatchResult>('/shipments/generate-label', {
         method: 'POST',
@@ -101,8 +113,8 @@ export function createShipmentsApi(
         body: JSON.stringify(input),
       });
     },
-    cancel(id): Promise<Shipment> {
-      return request<Shipment>(`/shipments/${encodeURIComponent(id)}/cancel`, {
+    cancel(id): Promise<CancelShipmentResult> {
+      return request<CancelShipmentResult>(`/shipments/${encodeURIComponent(id)}/cancel`, {
         method: 'POST',
         headers: JSON_HEADERS,
       });

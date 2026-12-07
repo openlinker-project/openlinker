@@ -6,10 +6,12 @@
  *
  * @module libs/integrations/allegro/src/infrastructure/adapters/__tests__
  */
+import { isOfferStockRestorer } from '@openlinker/core/listings';
 import { AllegroOfferManagerAdapter } from '../allegro-offer-manager.adapter';
 import type { IAllegroHttpClient } from '../../http/allegro-http-client.interface';
 import type { IdentifierMappingPort } from '@openlinker/core/identifier-mapping';
 import type { AllegroQuantityCommandRepositoryPort } from '../../../domain/ports/allegro-quantity-command-repository.port';
+import { AllegroQuantityCommand } from '../../../domain/entities/allegro-quantity-command.entity';
 import { Connection } from '@openlinker/core/identifier-mapping';
 import type {
   AllegroOfferQuantityChangeCommandResponse,
@@ -26,6 +28,8 @@ import {
   isCategoryBrowser,
   isCategoryPathReader,
   isEanCategoryMatcher,
+  isEanCategoryMatcherStreaming,
+  isOfferQuantityBatchUpdater,
   isOfferSmartClassificationReader,
   isOfferStatusReader,
   isSafetyAttachmentUploader,
@@ -143,6 +147,143 @@ describe('AllegroOfferManagerAdapter', () => {
     );
   });
 
+  /**
+   * A Map-backed CachePort plus an adapter wired to it - the create
+   * operation id is remembered there between the create and the status
+   * read (E2E-11).
+   */
+  function adapterWithCache(): { cached: AllegroOfferManagerAdapter; store: Map<string, unknown> } {
+    const store = new Map<string, unknown>();
+    const cache: CachePort = {
+      get: <T>(key: string): Promise<T | null> =>
+        Promise.resolve(store.has(key) ? (store.get(key) as T) : null),
+      set: (key: string, value: unknown): Promise<void> => {
+        store.set(key, value);
+        return Promise.resolve();
+      },
+      delete: (key: string): Promise<void> => {
+        store.delete(key);
+        return Promise.resolve();
+      },
+    };
+    const cached = new AllegroOfferManagerAdapter(
+      connectionId,
+      httpClient,
+      uploadHttpClient,
+      identifierMapping,
+      connection,
+      undefined,
+      undefined,
+      cache,
+      undefined,
+      DEFAULT_SELLER_DEFAULTS
+    );
+    return { cached, store };
+  }
+
+  const OPERATION_KEY = `allegro:offer-create-operation:${connectionId}:7782448611`;
+
+  describe('getTaxonomyIdentity', () => {
+    const withEnvironment = (environment?: 'sandbox' | 'production') =>
+      new AllegroOfferManagerAdapter(
+        connectionId,
+        httpClient,
+        uploadHttpClient,
+        identifierMapping,
+        connection,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        DEFAULT_SELLER_DEFAULTS,
+        undefined,
+        environment
+      );
+
+    it('should return allegro:sandbox when the connection targets sandbox', () => {
+      expect(withEnvironment('sandbox').getTaxonomyIdentity()).toBe('allegro:sandbox');
+    });
+
+    it('should return allegro when the connection targets production', () => {
+      expect(withEnvironment('production').getTaxonomyIdentity()).toBe('allegro');
+    });
+
+    it('should default to allegro when no environment is supplied', () => {
+      // The param is optional only so existing construction sites keep
+      // compiling; production is the safe default because a sandbox connection
+      // always reaches the adapter through the factory, which passes it.
+      expect(withEnvironment().getTaxonomyIdentity()).toBe('allegro');
+    });
+
+    it('should resolve sandbox and production to different taxonomy scopes', () => {
+      // #2063 — collapsing these onto one scope is what let a sandbox sync
+      // overwrite, then sweep away, the production category tree.
+      expect(withEnvironment('sandbox').getTaxonomyIdentity()).not.toBe(
+        withEnvironment('production').getTaxonomyIdentity()
+      );
+    });
+  });
+
+  describe('getDestinationCurrency (#3203)', () => {
+    it('should declare PLN, matching the PL-first assumption baked into the adapter', () => {
+      expect(adapter.getDestinationCurrency()).toBe('PLN');
+    });
+  });
+
+  describe('restoreStockOnCancellation (E2E-24)', () => {
+    it('should be narrowed by the OfferStockRestorer guard', () => {
+      expect(isOfferStockRestorer(adapter)).toBe(true);
+    });
+
+    it('should set each offer to its absolute target with a key stable across retries', async () => {
+      const spy = jest.spyOn(adapter, 'updateOfferQuantity').mockResolvedValue(undefined);
+
+      await adapter.restoreStockOnCancellation([
+        { externalOfferId: 'offer-1', quantity: 20, idempotencyKey: 'stock-restore:ol_order_1:offer-1' },
+        { externalOfferId: 'offer-2', quantity: 0, idempotencyKey: 'stock-restore:ol_order_1:offer-2' },
+      ]);
+
+      expect(spy).toHaveBeenNthCalledWith(1, {
+        offerId: 'offer-1',
+        quantity: 20,
+        idempotencyKey: 'stock-restore:ol_order_1:offer-1',
+      });
+      expect(spy).toHaveBeenNthCalledWith(2, {
+        offerId: 'offer-2',
+        quantity: 0,
+        idempotencyKey: 'stock-restore:ol_order_1:offer-2',
+      });
+    });
+
+    it('should refuse a target with no key and write nothing, rather than invent one', async () => {
+      const spy = jest.spyOn(adapter, 'updateOfferQuantity').mockResolvedValue(undefined);
+
+      await expect(
+        adapter.restoreStockOnCancellation([
+          { externalOfferId: 'offer-1', quantity: 5, idempotencyKey: 'stock-restore:ol_order_1:offer-1:5:t' },
+          { externalOfferId: 'offer-2', quantity: 5 },
+        ])
+      ).rejects.toThrow(/idempotencyKey is required.*offer-2/);
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('should try every offer past a failure and then throw the failures together', async () => {
+      const spy = jest
+        .spyOn(adapter, 'updateOfferQuantity')
+        .mockRejectedValueOnce(new Error('REJECTED'))
+        .mockResolvedValueOnce(undefined);
+
+      await expect(
+        adapter.restoreStockOnCancellation([
+          { externalOfferId: 'offer-1', quantity: 5, idempotencyKey: 'k1' },
+          { externalOfferId: 'offer-2', quantity: 7, idempotencyKey: 'k2' },
+        ])
+      ).rejects.toThrow(/1 of 2 offer\(s\).*offer-1: REJECTED/);
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(spy).toHaveBeenLastCalledWith({ offerId: 'offer-2', quantity: 7, idempotencyKey: 'k2' });
+    });
+  });
+
   describe('updateOfferQuantity', () => {
     beforeEach(() => {
       // Mock polling response for command status (SUCCESS by default)
@@ -230,11 +371,15 @@ describe('AllegroOfferManagerAdapter', () => {
         headers: {},
       });
 
-      await adapter.updateOfferQuantity({
-        offerId: 'offer-1',
-        quantity: -1,
-        idempotencyKey: 'idempotency-key-123',
-      });
+      await expect(
+        adapter.updateOfferQuantity({
+          offerId: 'offer-1',
+          quantity: -1,
+          idempotencyKey: 'idempotency-key-123',
+        })
+      ).rejects.toThrow(
+        'Allegro rejected offer quantity command command-123 for offer offer-1: INVALID_QUANTITY: Quantity must be positive'
+      );
     });
 
     it('should generate deterministic commandId from idempotency key', async () => {
@@ -281,92 +426,29 @@ describe('AllegroOfferManagerAdapter', () => {
       ).rejects.toThrow('Network error');
     });
 
-    it('should throw when polling returns FAIL status', async () => {
-      const mockCommandResponse: AllegroOfferQuantityChangeCommandResponse = {
-        id: 'command-fail',
-        status: 'ACCEPTED',
-      };
-
+    it('should not poll for a terminal status — returns as soon as Allegro acknowledges submission (#2621)', async () => {
       httpClient.put.mockResolvedValueOnce({
-        data: mockCommandResponse,
+        data: { id: 'command-accepted', status: 'ACCEPTED' } as AllegroOfferQuantityChangeCommandResponse,
         status: 200,
         headers: {},
       });
 
-      httpClient.get.mockResolvedValue({
-        data: {
-          id: 'command-fail',
-          taskCount: 1,
-          tasks: [
-            {
-              offerId: 'offer-1',
-              status: 'FAIL',
-              errors: [{ code: 'INVALID', message: 'bad quantity' }],
-            },
-          ],
-        },
-        status: 200,
-        headers: {},
-      });
-
-      await expect(
-        adapter.updateOfferQuantity({
-          offerId: 'offer-1',
-          quantity: 10,
-          idempotencyKey: 'fail-key',
-        })
-      ).rejects.toThrow('Allegro quantity command command-fail failed');
-    });
-
-    it('should not throw when polling times out (still pending)', async () => {
-      jest.useFakeTimers();
-
-      const mockCommandResponse: AllegroOfferQuantityChangeCommandResponse = {
-        id: 'command-pending',
-        status: 'ACCEPTED',
-      };
-
-      httpClient.put.mockResolvedValueOnce({
-        data: mockCommandResponse,
-        status: 200,
-        headers: {},
-      });
-
-      // Return pending status on every poll attempt
-      httpClient.get.mockResolvedValue({
-        data: {
-          id: 'command-pending',
-          taskCount: 1,
-          tasks: [{ offerId: 'offer-1', status: 'NEW' }],
-        },
-        status: 200,
-        headers: {},
-      });
-
-      // Start the update (will be pending due to polling sleeps)
-      const promise = adapter.updateOfferQuantity({
+      await adapter.updateOfferQuantity({
         offerId: 'offer-1',
         quantity: 10,
-        idempotencyKey: 'pending-key',
+        idempotencyKey: 'accepted-key',
       });
 
-      // Advance timers through all polling attempts
-      for (let i = 0; i < 5; i++) {
-        await jest.advanceTimersByTimeAsync(60000);
-      }
-
-      // Should not throw — timeout is treated as non-fatal
-      await expect(promise).resolves.toBeUndefined();
-
-      jest.useRealTimers();
+      expect(httpClient.get).not.toHaveBeenCalled();
     });
 
-    it('should persist succeeded status via command repository', async () => {
+    it('should persist the submission-acknowledged status via command repository, without waiting for a terminal outcome (#2621)', async () => {
       const commandRepository: jest.Mocked<AllegroQuantityCommandRepositoryPort> = {
         findByCommandId: jest.fn(),
         find: jest.fn(),
         create: jest.fn(),
         updateStatus: jest.fn(),
+        updateOfferStatus: jest.fn(),
       };
 
       const adapterWithRepo = new AllegroOfferManagerAdapter(
@@ -392,7 +474,609 @@ describe('AllegroOfferManagerAdapter', () => {
         idempotencyKey: 'repo-key',
       });
 
-      expect(commandRepository.updateStatus).toHaveBeenCalledWith('cmd-1', 'succeeded');
+      // Persists the dispatched status from the submission response — never
+      // resolves to 'succeeded' here, since that would require the terminal
+      // poll #2621 removed. `reconcilePendingQuantityAcks` is what later
+      // resolves this row.
+      expect(commandRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ commandId: 'cmd-1', offerId: 'offer-1', status: 'accepted' })
+      );
+      expect(commandRepository.updateStatus).not.toHaveBeenCalled();
+      expect(commandRepository.updateOfferStatus).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateOfferQuantitiesBatch', () => {
+    const fastAdapter = (commandRepository?: AllegroQuantityCommandRepositoryPort) =>
+      new AllegroOfferManagerAdapter(
+        connectionId,
+        httpClient,
+        uploadHttpClient,
+        identifierMapping,
+        connection,
+        commandRepository
+      );
+
+    it('should be recognised by the OfferQuantityBatchUpdater guard', () => {
+      expect(isOfferQuantityBatchUpdater(adapter)).toBe(true);
+    });
+
+    it('should issue a single command for items sharing the same quantity and not poll for a terminal status (#2621)', async () => {
+      const batchAdapter = fastAdapter();
+
+      httpClient.put.mockResolvedValueOnce({
+        data: { id: 'cmd-batch-1', status: 'ACCEPTED' } as AllegroOfferQuantityChangeCommandResponse,
+        status: 200,
+        headers: {},
+      });
+
+      const result = await batchAdapter.updateOfferQuantitiesBatch({
+        items: [
+          { offerId: 'offer-1', quantity: 10, idempotencyKey: 'key-1' },
+          { offerId: 'offer-2', quantity: 10, idempotencyKey: 'key-2' },
+        ],
+      });
+
+      expect(httpClient.put).toHaveBeenCalledTimes(1);
+      expect(httpClient.put).toHaveBeenCalledWith(
+        expect.stringMatching(/^\/sale\/offer-quantity-change-commands\/[a-f0-9-]+$/),
+        expect.objectContaining({
+          modification: { changeType: 'FIXED', value: 10 },
+          offerCriteria: [
+            {
+              offers: [{ id: 'offer-1' }, { id: 'offer-2' }],
+              type: 'CONTAINS_OFFERS',
+            },
+          ],
+        })
+      );
+      expect(httpClient.get).not.toHaveBeenCalled();
+      expect(result.succeeded.sort()).toEqual(['offer-1', 'offer-2']);
+      expect(result.failed).toEqual([]);
+    });
+
+    it('should issue one command per distinct quantity group', async () => {
+      const batchAdapter = fastAdapter();
+
+      httpClient.put.mockResolvedValue({
+        data: { id: 'cmd-x', status: 'ACCEPTED' } as AllegroOfferQuantityChangeCommandResponse,
+        status: 200,
+        headers: {},
+      });
+
+      await batchAdapter.updateOfferQuantitiesBatch({
+        items: [
+          { offerId: 'offer-1', quantity: 10, idempotencyKey: 'key-1' },
+          { offerId: 'offer-2', quantity: 5, idempotencyKey: 'key-2' },
+        ],
+      });
+
+      expect(httpClient.put).toHaveBeenCalledTimes(2);
+    });
+
+    it('should fail an item without an idempotency key without calling Allegro', async () => {
+      const batchAdapter = fastAdapter();
+
+      httpClient.put.mockResolvedValueOnce({
+        data: { id: 'cmd-solo', status: 'ACCEPTED' } as AllegroOfferQuantityChangeCommandResponse,
+        status: 200,
+        headers: {},
+      });
+
+      const result = await batchAdapter.updateOfferQuantitiesBatch({
+        items: [
+          { offerId: 'offer-1', quantity: 10, idempotencyKey: 'key-1' },
+          { offerId: 'offer-2', quantity: 10 },
+        ],
+      });
+
+      expect(httpClient.put).toHaveBeenCalledTimes(1);
+      expect(httpClient.put).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          offerCriteria: [{ offers: [{ id: 'offer-1' }], type: 'CONTAINS_OFFERS' }],
+        })
+      );
+      expect(result.succeeded).toEqual(['offer-1']);
+      expect(result.failed).toEqual([
+        {
+          offerId: 'offer-2',
+          errorCode: 'missing-idempotency-key',
+          message: 'idempotencyKey is required for Allegro offer quantity updates',
+        },
+      ]);
+    });
+
+    it('should report every item in a group as failed when the command submit rejects, without throwing', async () => {
+      const batchAdapter = fastAdapter();
+
+      httpClient.put.mockRejectedValueOnce(new Error('network timeout'));
+
+      const result = await batchAdapter.updateOfferQuantitiesBatch({
+        items: [
+          { offerId: 'offer-1', quantity: 10, idempotencyKey: 'key-1' },
+          { offerId: 'offer-2', quantity: 10, idempotencyKey: 'key-2' },
+        ],
+      });
+
+      expect(result.succeeded).toEqual([]);
+      expect(result.failed.sort((a, b) => a.offerId.localeCompare(b.offerId))).toEqual([
+        { offerId: 'offer-1', errorCode: 'transport-error', message: 'network timeout' },
+        { offerId: 'offer-2', errorCode: 'transport-error', message: 'network timeout' },
+      ]);
+    });
+
+    it('should report the platform rejection reason for a synchronously REJECTED command, without polling', async () => {
+      const batchAdapter = fastAdapter();
+
+      httpClient.put.mockResolvedValueOnce({
+        data: {
+          id: 'cmd-rejected',
+          status: 'REJECTED',
+          errors: [{ code: 'INVALID_MODIFICATION', message: 'Value must be non-negative' }],
+        } as AllegroOfferQuantityChangeCommandResponse,
+        status: 200,
+        headers: {},
+      });
+
+      const result = await batchAdapter.updateOfferQuantitiesBatch({
+        items: [
+          { offerId: 'offer-1', quantity: 10, idempotencyKey: 'key-1' },
+          { offerId: 'offer-2', quantity: 10, idempotencyKey: 'key-2' },
+        ],
+      });
+
+      expect(httpClient.get).not.toHaveBeenCalled();
+      expect(result.succeeded).toEqual([]);
+      expect(result.failed.sort((a, b) => a.offerId.localeCompare(b.offerId))).toEqual([
+        {
+          offerId: 'offer-1',
+          errorCode: 'rejected',
+          message: 'INVALID_MODIFICATION: Value must be non-negative',
+        },
+        {
+          offerId: 'offer-2',
+          errorCode: 'rejected',
+          message: 'INVALID_MODIFICATION: Value must be non-negative',
+        },
+      ]);
+    });
+
+    it('falls back to "rejected" (not an empty string) when a REJECTED command carries an empty errors array (#2622 review)', async () => {
+      const batchAdapter = fastAdapter();
+
+      httpClient.put.mockResolvedValueOnce({
+        data: {
+          id: 'cmd-rejected-empty-errors',
+          status: 'REJECTED',
+          errors: [],
+        } as AllegroOfferQuantityChangeCommandResponse,
+        status: 200,
+        headers: {},
+      });
+
+      const result = await batchAdapter.updateOfferQuantitiesBatch({
+        items: [{ offerId: 'offer-1', quantity: 10, idempotencyKey: 'key-1' }],
+      });
+
+      expect(result.failed).toEqual([
+        { offerId: 'offer-1', errorCode: 'rejected', message: 'rejected' },
+      ]);
+    });
+
+    it('should persist one queued/accepted row per offer under the shared batch commandId, without resolving them here (#2621)', async () => {
+      const commandRepository: jest.Mocked<AllegroQuantityCommandRepositoryPort> = {
+        findByCommandId: jest.fn(),
+        find: jest.fn(),
+        create: jest.fn(),
+        updateStatus: jest.fn(),
+        updateOfferStatus: jest.fn(),
+      };
+      commandRepository.create.mockResolvedValue({} as never);
+
+      const batchAdapter = fastAdapter(commandRepository);
+
+      httpClient.put.mockResolvedValueOnce({
+        data: { id: 'cmd-persist', status: 'ACCEPTED' } as AllegroOfferQuantityChangeCommandResponse,
+        status: 200,
+        headers: {},
+      });
+
+      const result = await batchAdapter.updateOfferQuantitiesBatch({
+        items: [
+          { offerId: 'offer-1', quantity: 10, idempotencyKey: 'key-1' },
+          { offerId: 'offer-2', quantity: 10, idempotencyKey: 'key-2' },
+        ],
+      });
+
+      // One created row per offer, all under the shared batch commandId,
+      // each carrying the dispatched (not yet terminal) status.
+      expect(commandRepository.create).toHaveBeenCalledTimes(2);
+      const createdRows = commandRepository.create.mock.calls.map(
+        ([command]) => command as { commandId: string; offerId: string; status: string }
+      );
+      expect(createdRows.map((row) => row.offerId).sort()).toEqual(['offer-1', 'offer-2']);
+      expect(new Set(createdRows.map((row) => row.commandId)).size).toBe(1);
+      expect(createdRows.every((row) => row.status === 'accepted')).toBe(true);
+
+      // Resolving these rows to succeeded/failed is `reconcilePendingQuantityAcks`'s
+      // job, on its own schedule — the write path itself never calls it.
+      expect(commandRepository.updateStatus).not.toHaveBeenCalled();
+      expect(commandRepository.updateOfferStatus).not.toHaveBeenCalled();
+      expect(result.succeeded.sort()).toEqual(['offer-1', 'offer-2']);
+    });
+
+    it('should never throw when the command repository itself fails to persist', async () => {
+      const commandRepository: jest.Mocked<AllegroQuantityCommandRepositoryPort> = {
+        findByCommandId: jest.fn(),
+        find: jest.fn(),
+        create: jest.fn().mockRejectedValue(new Error('db unavailable')),
+        updateStatus: jest.fn(),
+        updateOfferStatus: jest.fn(),
+      };
+
+      const batchAdapter = fastAdapter(commandRepository);
+
+      httpClient.put.mockResolvedValueOnce({
+        data: { id: 'cmd-db-down', status: 'ACCEPTED' } as AllegroOfferQuantityChangeCommandResponse,
+        status: 200,
+        headers: {},
+      });
+
+      const result = await batchAdapter.updateOfferQuantitiesBatch({
+        items: [{ offerId: 'offer-1', quantity: 10, idempotencyKey: 'key-1' }],
+      });
+
+      expect(result.succeeded).toEqual(['offer-1']);
+    });
+  });
+
+  describe('reconcilePendingQuantityAcks (#2621)', () => {
+    const fastAdapterWithRepo = (commandRepository: AllegroQuantityCommandRepositoryPort) =>
+      new AllegroOfferManagerAdapter(
+        connectionId,
+        httpClient,
+        uploadHttpClient,
+        identifierMapping,
+        connection,
+        commandRepository
+      );
+
+    const repoWith = (
+      overrides?: Partial<jest.Mocked<AllegroQuantityCommandRepositoryPort>>
+    ): jest.Mocked<AllegroQuantityCommandRepositoryPort> => ({
+      findByCommandId: jest.fn(),
+      find: jest.fn().mockResolvedValue([]),
+      create: jest.fn(),
+      updateStatus: jest.fn(),
+      updateOfferStatus: jest.fn().mockResolvedValue({} as never),
+      ...overrides,
+    });
+
+    const pendingCommand = (overrides: {
+      commandId: string;
+      offerId: string;
+      status?: 'queued' | 'accepted';
+    }): AllegroQuantityCommand =>
+      AllegroQuantityCommand.create(
+        overrides.commandId,
+        connectionId,
+        overrides.offerId,
+        10,
+        overrides.status ?? 'accepted'
+      );
+
+    it('should no-op when the adapter has no command repository', async () => {
+      const result = await adapter.reconcilePendingQuantityAcks(50);
+      expect(result).toEqual({ reconciled: 0, stillPending: 0 });
+    });
+
+    it('should check status ONCE with no sleep/backoff — the scheduled cadence is the wait, not a second poll loop', async () => {
+      const commandRepository = repoWith({
+        find: jest
+          .fn()
+          .mockImplementation(({ status }: { status: string }) =>
+            Promise.resolve(
+              status === 'accepted'
+                ? [pendingCommand({ commandId: 'cmd-1', offerId: 'offer-1' })]
+                : []
+            )
+          ),
+      });
+      const reconcileAdapter = fastAdapterWithRepo(commandRepository);
+
+      httpClient.get.mockResolvedValueOnce({
+        data: {
+          id: 'cmd-1',
+          taskCount: 1,
+          completedTaskCount: 1,
+          tasks: [{ offerId: 'offer-1', status: 'SUCCESS' }],
+        },
+        status: 200,
+        headers: {},
+      });
+
+      const result = await reconcileAdapter.reconcilePendingQuantityAcks(50);
+
+      expect(httpClient.get).toHaveBeenCalledTimes(1);
+      expect(result).toEqual({ reconciled: 1, stillPending: 0 });
+      expect(commandRepository.updateOfferStatus).toHaveBeenCalledWith(
+        'cmd-1',
+        'offer-1',
+        'succeeded'
+      );
+    });
+
+    it('should read both status pages oldest-first, so a full page never starves the oldest pending rows', async () => {
+      const commandRepository = repoWith();
+      const reconcileAdapter = fastAdapterWithRepo(commandRepository);
+
+      await reconcileAdapter.reconcilePendingQuantityAcks(50);
+
+      expect(commandRepository.find).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'queued', orderBy: 'oldest' })
+      );
+      expect(commandRepository.find).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'accepted', orderBy: 'oldest' })
+      );
+    });
+
+    it('should warn-log when a pending command has aged past the stale threshold', async () => {
+      const staleCreatedAt = new Date(Date.now() - 45 * 60 * 1000);
+      const staleCommand = new AllegroQuantityCommand(
+        'row-1',
+        'cmd-stale',
+        connectionId,
+        'offer-1',
+        10,
+        'accepted',
+        null,
+        staleCreatedAt,
+        staleCreatedAt
+      );
+      const commandRepository = repoWith({
+        find: jest
+          .fn()
+          .mockImplementation(({ status }: { status: string }) =>
+            Promise.resolve(status === 'accepted' ? [staleCommand] : [])
+          ),
+      });
+      const reconcileAdapter = fastAdapterWithRepo(commandRepository);
+      const warnSpy = jest
+        .spyOn(reconcileAdapter['logger'], 'warn')
+        .mockImplementation(() => undefined);
+
+      httpClient.get.mockResolvedValueOnce({
+        data: { id: 'cmd-stale', taskCount: 1, completedTaskCount: 0, tasks: [] },
+        status: 200,
+        headers: {},
+      });
+
+      await reconcileAdapter.reconcilePendingQuantityAcks(50);
+
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('1 Allegro quantity command'));
+    });
+
+    it('should persist a FAIL task as failed via updateOfferStatus, disambiguated by offerId', async () => {
+      const commandRepository = repoWith({
+        find: jest
+          .fn()
+          .mockImplementation(({ status }: { status: string }) =>
+            Promise.resolve(
+              status === 'queued'
+                ? [pendingCommand({ commandId: 'cmd-2', offerId: 'offer-1', status: 'queued' })]
+                : []
+            )
+          ),
+      });
+      const reconcileAdapter = fastAdapterWithRepo(commandRepository);
+
+      httpClient.get.mockResolvedValueOnce({
+        data: {
+          id: 'cmd-2',
+          taskCount: 1,
+          completedTaskCount: 1,
+          tasks: [
+            {
+              offerId: 'offer-1',
+              status: 'FAIL',
+              errors: [{ code: 'OFFER_INACTIVE', message: 'Offer is inactive' }],
+            },
+          ],
+        },
+        status: 200,
+        headers: {},
+      });
+
+      const result = await reconcileAdapter.reconcilePendingQuantityAcks(50);
+
+      expect(result).toEqual({ reconciled: 1, stillPending: 0 });
+      expect(commandRepository.updateOfferStatus).toHaveBeenCalledWith(
+        'cmd-2',
+        'offer-1',
+        'failed',
+        'OFFER_INACTIVE: Offer is inactive'
+      );
+    });
+
+    it('should disambiguate two rows sharing the same batch commandId by their own offerId, checking Allegro ONCE for the pair (#2622 regression, tech-review dedup fix)', async () => {
+      // Both rows were persisted under the SAME Allegro commandId by
+      // `updateOfferQuantitiesBatch` (#2622) — using the commandId-only
+      // `updateStatus` here would resolve an arbitrary one of the two rather
+      // than the row this call is actually about. Allegro's command-status
+      // read also answers for the WHOLE command in one response, so the two
+      // rows must be resolved from a single GET, never one GET per row.
+      const commandRepository = repoWith({
+        find: jest.fn().mockImplementation(({ status }: { status: string }) =>
+          Promise.resolve(
+            status === 'accepted'
+              ? [
+                  pendingCommand({ commandId: 'cmd-batch', offerId: 'offer-1' }),
+                  pendingCommand({ commandId: 'cmd-batch', offerId: 'offer-2' }),
+                ]
+              : []
+          )
+        ),
+      });
+      const reconcileAdapter = fastAdapterWithRepo(commandRepository);
+
+      httpClient.get.mockResolvedValue({
+        data: {
+          id: 'cmd-batch',
+          taskCount: 2,
+          completedTaskCount: 2,
+          tasks: [
+            { offerId: 'offer-1', status: 'SUCCESS' },
+            {
+              offerId: 'offer-2',
+              status: 'FAIL',
+              errors: [{ code: 'OFFER_INACTIVE', message: 'Offer is inactive' }],
+            },
+          ],
+        },
+        status: 200,
+        headers: {},
+      });
+
+      const result = await reconcileAdapter.reconcilePendingQuantityAcks(50);
+
+      expect(httpClient.get).toHaveBeenCalledTimes(1);
+      expect(result).toEqual({ reconciled: 2, stillPending: 0 });
+      expect(commandRepository.updateOfferStatus).toHaveBeenCalledWith(
+        'cmd-batch',
+        'offer-1',
+        'succeeded'
+      );
+      expect(commandRepository.updateOfferStatus).toHaveBeenCalledWith(
+        'cmd-batch',
+        'offer-2',
+        'failed',
+        'OFFER_INACTIVE: Offer is inactive'
+      );
+      // Never falls back to the commandId-only update for a batch row.
+      expect(commandRepository.updateStatus).not.toHaveBeenCalled();
+    });
+
+    it('should check Allegro once per DISTINCT commandId, not once per row (tech-review dedup fix)', async () => {
+      const commandRepository = repoWith({
+        find: jest.fn().mockImplementation(({ status }: { status: string }) =>
+          Promise.resolve(
+            status === 'accepted'
+              ? [
+                  pendingCommand({ commandId: 'cmd-a', offerId: 'offer-1' }),
+                  pendingCommand({ commandId: 'cmd-a', offerId: 'offer-2' }),
+                  pendingCommand({ commandId: 'cmd-a', offerId: 'offer-3' }),
+                  pendingCommand({ commandId: 'cmd-b', offerId: 'offer-4' }),
+                ]
+              : []
+          )
+        ),
+      });
+      const reconcileAdapter = fastAdapterWithRepo(commandRepository);
+
+      httpClient.get.mockImplementation((path: string) => {
+        if (path.includes('cmd-a')) {
+          return Promise.resolve({
+            data: {
+              id: 'cmd-a',
+              taskCount: 3,
+              completedTaskCount: 3,
+              tasks: [
+                { offerId: 'offer-1', status: 'SUCCESS' },
+                { offerId: 'offer-2', status: 'SUCCESS' },
+                { offerId: 'offer-3', status: 'SUCCESS' },
+              ],
+            },
+            status: 200,
+            headers: {},
+          });
+        }
+        return Promise.resolve({
+          data: {
+            id: 'cmd-b',
+            taskCount: 1,
+            completedTaskCount: 1,
+            tasks: [{ offerId: 'offer-4', status: 'SUCCESS' }],
+          },
+          status: 200,
+          headers: {},
+        });
+      });
+
+      const result = await reconcileAdapter.reconcilePendingQuantityAcks(50);
+
+      // 2 distinct commandIds → 2 GET calls, regardless of the 4 persisted rows.
+      expect(httpClient.get).toHaveBeenCalledTimes(2);
+      expect(result).toEqual({ reconciled: 4, stillPending: 0 });
+    });
+
+    it('should report still-pending and touch nothing when the command has not reached a terminal status', async () => {
+      const commandRepository = repoWith({
+        find: jest
+          .fn()
+          .mockImplementation(({ status }: { status: string }) =>
+            Promise.resolve(
+              status === 'accepted'
+                ? [pendingCommand({ commandId: 'cmd-3', offerId: 'offer-1' })]
+                : []
+            )
+          ),
+      });
+      const reconcileAdapter = fastAdapterWithRepo(commandRepository);
+
+      httpClient.get.mockResolvedValueOnce({
+        data: {
+          id: 'cmd-3',
+          taskCount: 1,
+          completedTaskCount: 0,
+          tasks: [{ offerId: 'offer-1', status: 'IN_PROGRESS' }],
+        },
+        status: 200,
+        headers: {},
+      });
+
+      const result = await reconcileAdapter.reconcilePendingQuantityAcks(50);
+
+      expect(result).toEqual({ reconciled: 0, stillPending: 1 });
+      expect(commandRepository.updateStatus).not.toHaveBeenCalled();
+      expect(commandRepository.updateOfferStatus).not.toHaveBeenCalled();
+    });
+
+    it('should treat a transport error as still-pending rather than throwing', async () => {
+      const commandRepository = repoWith({
+        find: jest
+          .fn()
+          .mockImplementation(({ status }: { status: string }) =>
+            Promise.resolve(
+              status === 'accepted'
+                ? [pendingCommand({ commandId: 'cmd-4', offerId: 'offer-1' })]
+                : []
+            )
+          ),
+      });
+      const reconcileAdapter = fastAdapterWithRepo(commandRepository);
+
+      httpClient.get.mockRejectedValueOnce(new Error('network timeout'));
+
+      const result = await reconcileAdapter.reconcilePendingQuantityAcks(50);
+
+      expect(result).toEqual({ reconciled: 0, stillPending: 1 });
+      expect(commandRepository.updateStatus).not.toHaveBeenCalled();
+      expect(commandRepository.updateOfferStatus).not.toHaveBeenCalled();
+    });
+
+    it('should query both queued and accepted rows for this connection, bounded by limit', async () => {
+      const commandRepository = repoWith();
+      const reconcileAdapter = fastAdapterWithRepo(commandRepository);
+
+      await reconcileAdapter.reconcilePendingQuantityAcks(50);
+
+      expect(commandRepository.find).toHaveBeenCalledWith(
+        expect.objectContaining({ connectionId, status: 'queued' })
+      );
+      expect(commandRepository.find).toHaveBeenCalledWith(
+        expect.objectContaining({ connectionId, status: 'accepted' })
+      );
     });
   });
 
@@ -443,14 +1127,16 @@ describe('AllegroOfferManagerAdapter', () => {
         fields: { description },
       });
 
-      // Plain-text content is wrapped in <p>…</p> by `sanitizeAllegroDescription`
-      // (#540) before the body is sent — Allegro's TEXT validator requires a
-      // block-level opener. The PATCH still carries only the description field.
+      // ADR-046: the adapter no longer shapes the description. Core applies the
+      // destination's declared format (`formatOfferFieldsForDestination`) before
+      // dispatch, so the content arrives already wrapped and attribute-free and
+      // the adapter passes it through verbatim. The block-opener rule (#540)
+      // lives in `applyDescriptionFormat` and is tested there.
       expect(httpClient.patch).toHaveBeenCalledWith(
         '/sale/product-offers/allegro-offer-1',
         expect.objectContaining({
           description: {
-            sections: [{ items: [{ type: 'TEXT', content: '<p>Hello world</p>' }] }],
+            sections: [{ items: [{ type: 'TEXT', content: 'Hello world' }] }],
           },
         })
       );
@@ -477,7 +1163,7 @@ describe('AllegroOfferManagerAdapter', () => {
       expect(body).toHaveProperty('description');
     });
 
-    it('sanitizes attribute-laden HTML in description content (#392 fix — PATCH parity)', async () => {
+    it('passes description content through verbatim, since core already shaped it (ADR-046)', async () => {
       await adapter.updateOfferFields({
         externalOfferId: 'allegro-offer-1',
         fields: {
@@ -496,9 +1182,23 @@ describe('AllegroOfferManagerAdapter', () => {
         },
       });
 
+      // Deliberately NOT sanitised here. The adapter keeps no defensive second
+      // pass (ADR-046): two sources of truth drift, and an adapter-local regex
+      // is exactly how the wrong allowlist shipped. Whether attribute-laden
+      // input is cleaned is `applyDescriptionFormat`'s contract, asserted in
+      // its own spec and in the Allegro declaration's spec.
       const body = (httpClient.patch.mock.calls[0] as [string, Record<string, unknown>])[1];
       expect(body.description).toEqual({
-        sections: [{ items: [{ type: 'TEXT', content: '<p>Hello world</p>' }] }],
+        sections: [
+          {
+            items: [
+              {
+                type: 'TEXT',
+                content: '<p style="color:#000;">Hello <span class="x">world</span></p>',
+              },
+            ],
+          },
+        ],
       });
     });
 
@@ -537,6 +1237,69 @@ describe('AllegroOfferManagerAdapter', () => {
     });
 
     describe('sellerDefaults backfill (#487)', () => {
+      beforeEach(() => {
+        httpClient.get.mockResolvedValue({
+          status: 200,
+          headers: {},
+          data: { productSet: [{ product: { id: 'card-1' } }] },
+        });
+      });
+
+      it('should keep every entry and quantity of a multi-entry offer when backfilling GPSR fields (#3520)', async () => {
+        httpClient.get.mockResolvedValue({
+          status: 200,
+          headers: {},
+          data: {
+            productSet: [
+              { product: { id: 'card-a' }, quantity: { value: 2 } },
+              {
+                product: { name: 'Inline', images: ['https://i/1.jpg'] },
+                quantity: { value: 3 },
+                responsibleProducer: { id: 'rp-own' },
+              },
+            ],
+          },
+        });
+
+        await adapter.updateOfferFields({
+          externalOfferId: 'allegro-bundle-1',
+          fields: {
+            description: { sections: [{ items: [{ type: 'TEXT', content: 'Copy' }] }] },
+          },
+        });
+
+        const [, body] = httpClient.patch.mock.calls[0] as [string, Record<string, unknown>];
+        expect(body.productSet).toEqual([
+          {
+            product: { id: 'card-a' },
+            quantity: { value: 2 },
+            responsibleProducer: { id: 'rp-test-1' },
+            safetyInformation: { type: 'NO_SAFETY_INFORMATION' },
+          },
+          {
+            product: { name: 'Inline', images: ['https://i/1.jpg'] },
+            quantity: { value: 3 },
+            responsibleProducer: { id: 'rp-own' },
+            safetyInformation: { type: 'NO_SAFETY_INFORMATION' },
+          },
+        ]);
+      });
+
+      it('should skip the productSet backfill when the live offer cannot be read', async () => {
+        httpClient.get.mockRejectedValue(new Error('boom'));
+
+        await adapter.updateOfferFields({
+          externalOfferId: 'allegro-offer-x',
+          fields: {
+            description: { sections: [{ items: [{ type: 'TEXT', content: 'Copy' }] }] },
+          },
+        });
+
+        const [, body] = httpClient.patch.mock.calls[0] as [string, Record<string, unknown>];
+        expect(body.productSet).toBeUndefined();
+        expect(body.location).toBeDefined();
+      });
+
       it('merges location and productSet[0] GPSR siblings on description-only updates when sellerDefaults is configured', async () => {
         await adapter.updateOfferFields({
           externalOfferId: 'allegro-offer-487',
@@ -550,7 +1313,7 @@ describe('AllegroOfferManagerAdapter', () => {
         const [, body] = httpClient.patch.mock.calls[0] as [string, Record<string, unknown>];
         // Caller field still present and sanitized as before.
         expect(body.description).toEqual({
-          sections: [{ items: [{ type: 'TEXT', content: '<p>Updated copy</p>' }] }],
+          sections: [{ items: [{ type: 'TEXT', content: 'Updated copy' }] }],
         });
         // Backfilled `location` mirrors `sellerDefaults.location` exactly.
         expect(body.location).toEqual({
@@ -595,7 +1358,7 @@ describe('AllegroOfferManagerAdapter', () => {
         const [, body] = httpClient.patch.mock.calls[0] as [string, Record<string, unknown>];
         expect(body).toEqual({
           description: {
-            sections: [{ items: [{ type: 'TEXT', content: '<p>Plain</p>' }] }],
+            sections: [{ items: [{ type: 'TEXT', content: 'Plain' }] }],
           },
         });
         expect(body).not.toHaveProperty('location');
@@ -623,7 +1386,7 @@ describe('AllegroOfferManagerAdapter', () => {
         });
         expect(body.name).toBe('Caller title');
         expect(body.description).toEqual({
-          sections: [{ items: [{ type: 'TEXT', content: '<p>Caller copy</p>' }] }],
+          sections: [{ items: [{ type: 'TEXT', content: 'Caller copy' }] }],
         });
         // Backfill is still present alongside.
         expect(body).toHaveProperty('location');
@@ -948,6 +1711,178 @@ describe('AllegroOfferManagerAdapter', () => {
     });
   });
 
+  describe('streamCategoriesForBatchByEan (#2208)', () => {
+    it('declares the EanCategoryMatcherStreaming capability via the runtime guard', () => {
+      // Drift-guard for the manifest entry (allegro-plugin.spec.ts):
+      // CategoryResolutionService narrows on the guard to pick the incremental
+      // path, so advertising it without the method would silently downgrade.
+      expect(isEanCategoryMatcherStreaming(adapter)).toBe(true);
+    });
+
+    it('yields the same per-variant outcome the batch method returns', async () => {
+      httpClient.get.mockResolvedValue({
+        data: {
+          products: [
+            {
+              id: 'prod-1',
+              name: 'Card',
+              category: { id: 'cat-A' },
+              parameters: [
+                { id: 'gtin', name: 'EAN', values: ['5901234123457'], options: { isGTIN: true } },
+              ],
+            },
+          ],
+        },
+        status: 200,
+        headers: {},
+      });
+
+      const streamed = [];
+      for await (const item of adapter.streamCategoriesForBatchByEan({
+        items: [{ variantId: 'v1', ean: '5901234123457' }],
+      })) {
+        streamed.push(item);
+      }
+
+      expect(streamed).toEqual([
+        {
+          variantId: 'v1',
+          result: { kind: 'matched', allegroCategoryId: 'cat-A', productCardId: 'prod-1' },
+        },
+      ]);
+      expect(httpClient.get).toHaveBeenCalledWith('/sale/products', {
+        queryParams: { phrase: '5901234123457', mode: 'GTIN', limit: 10 },
+      });
+    });
+
+    it('ends the stream without calling Allegro when the signal is already aborted', async () => {
+      const controller = new AbortController();
+      controller.abort();
+
+      const streamed = [];
+      for await (const item of adapter.streamCategoriesForBatchByEan(
+        { items: [{ variantId: 'v1', ean: '5901234123457' }] },
+        { signal: controller.signal }
+      )) {
+        streamed.push(item);
+      }
+
+      expect(streamed).toEqual([]);
+      expect(httpClient.get).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getStreamConcurrency (#2229)', () => {
+    /**
+     * The adapter is constructed from a Connection, so the configured cap is
+     * expressed the way production expresses it rather than injected.
+     */
+    function adapterWithMaxConcurrent(maxConcurrent?: number): AllegroOfferManagerAdapter {
+      return new AllegroOfferManagerAdapter(
+        connectionId,
+        httpClient,
+        uploadHttpClient,
+        identifierMapping,
+        new Connection(
+          connectionId,
+          'allegro',
+          'Test Connection',
+          'active',
+          {
+            environment: 'sandbox',
+            ...(maxConcurrent !== undefined ? { rateLimit: { maxConcurrent } } : {}),
+          },
+          'credentials-ref',
+          new Date(),
+          new Date(),
+          undefined,
+          ['OfferManager', 'OrderSource']
+        ),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        DEFAULT_SELLER_DEFAULTS
+      );
+    }
+
+    it('reports the adapter default when the connection configures no cap', () => {
+      expect(adapter.getStreamConcurrency()).toEqual({
+        maxInFlight: 9,
+        source: 'adapter-default',
+        adapterDefault: 9,
+      });
+    });
+
+    it('reports the operator cap when it is lower than the adapter default', () => {
+      expect(adapterWithMaxConcurrent(2)).toBeDefined();
+      expect(adapterWithMaxConcurrent(2).getStreamConcurrency()).toEqual({
+        maxInFlight: 2,
+        source: 'connection-config',
+        adapterDefault: 9,
+      });
+    });
+
+    it('ENFORCES exactly the ceiling it reports', async () => {
+      // The whole point of #2229. A reported ceiling that drifts from the
+      // enforced one is worse than the invisible ceiling it replaced: the
+      // operator would act on a number that is not true. Asserted by observing
+      // real in-flight concurrency rather than by re-reading the same
+      // constant, so the two cannot pass by agreeing on a stale value.
+      const capped = adapterWithMaxConcurrent(2);
+      const reported = capped.getStreamConcurrency().maxInFlight;
+
+      let inFlight = 0;
+      let peak = 0;
+      httpClient.get.mockImplementation(async () => {
+        inFlight += 1;
+        peak = Math.max(peak, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        inFlight -= 1;
+        return { data: { products: [] }, status: 200, headers: {} };
+      });
+
+      const items = Array.from({ length: 8 }, (_, i) => ({
+        variantId: `v${i + 1}`,
+        ean: `590123412345${i}`,
+      }));
+      // Drained for its side effect: the peak concurrency the mock observed is
+      // the assertion, not the items.
+      for await (const item of capped.streamCategoriesForBatchByEan({ items })) {
+        expect(item.variantId).toBeDefined();
+      }
+
+      expect(peak).toBeLessThanOrEqual(reported);
+      expect(peak).toBe(2);
+    });
+
+    it('clamps the NON-streamed batch path with the same operator cap', async () => {
+      // The batch collector keeps its narrower default (#2215), but it was the
+      // one resolve path outside both the clamp and the declared ceiling, so a
+      // connection capped below it went on running 3 in flight (#2229 review).
+      const capped = adapterWithMaxConcurrent(1);
+
+      let inFlight = 0;
+      let peak = 0;
+      httpClient.get.mockImplementation(async () => {
+        inFlight += 1;
+        peak = Math.max(peak, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        inFlight -= 1;
+        return { data: { products: [] }, status: 200, headers: {} };
+      });
+
+      await capped.resolveCategoriesForBatchByEan({
+        items: Array.from({ length: 6 }, (_, i) => ({
+          variantId: `v${i + 1}`,
+          ean: `590123412345${i}`,
+        })),
+      });
+
+      expect(peak).toBe(1);
+    });
+  });
+
   describe('getOffer (#464)', () => {
     function buildAdapterWithStorefront(storefrontBaseUrl?: string): AllegroOfferManagerAdapter {
       return new AllegroOfferManagerAdapter(
@@ -1269,6 +2204,144 @@ describe('AllegroOfferManagerAdapter', () => {
       fetchSpy.mockRestore();
     });
 
+    describe('async create operation (E2E-11)', () => {
+      const operationLocation =
+        'https://api.allegro.pl.allegrosandbox.pl/sale/product-offers/7782448611/operations/dade5dc6-0b14-4236-9c6a-6a26b76c4c03';
+
+      it('remembers the operation named by a 202 Location when activation was requested', async () => {
+        const { cached, store } = adapterWithCache();
+        httpClient.post.mockResolvedValue({
+          data: { id: '7782448611', publication: { status: 'INACTIVE' } },
+          status: 202,
+          headers: { location: operationLocation },
+        } as never);
+
+        const result = await cached.createOffer({ ...baseCmd, publishImmediately: true });
+
+        expect(result.status).toBe('validating');
+        expect(store.get(OPERATION_KEY)).toBe('dade5dc6-0b14-4236-9c6a-6a26b76c4c03');
+      });
+
+      it('remembers nothing for a Location naming a different offer', async () => {
+        const { cached, store } = adapterWithCache();
+        httpClient.post.mockResolvedValue({
+          data: { id: '7782448611', publication: { status: 'INACTIVE' } },
+          status: 202,
+          headers: {
+            location:
+              'https://api.allegro.pl.allegrosandbox.pl/sale/product-offers/1/operations/dade5dc6-0b14-4236-9c6a-6a26b76c4c03',
+          },
+        } as never);
+
+        await cached.createOffer({ ...baseCmd, publishImmediately: true });
+
+        expect(store.size).toBe(0);
+      });
+
+      it('still returns the created offer when remembering the operation fails', async () => {
+        // The offer already exists on Allegro: a throw here would retry the
+        // create, and Allegro does not deduplicate product-offer creates.
+        const failing: CachePort = {
+          get: jest.fn(),
+          set: jest.fn().mockRejectedValue(new Error('redis down')),
+          delete: jest.fn(),
+        };
+        const cached = new AllegroOfferManagerAdapter(
+          connectionId,
+          httpClient,
+          uploadHttpClient,
+          identifierMapping,
+          connection,
+          undefined,
+          undefined,
+          failing,
+          undefined,
+          DEFAULT_SELLER_DEFAULTS
+        );
+        httpClient.post.mockResolvedValue({
+          data: { id: '7782448611', publication: { status: 'INACTIVE' } },
+          status: 202,
+          headers: { location: operationLocation },
+        } as never);
+
+        await expect(
+          cached.createOffer({ ...baseCmd, publishImmediately: true })
+        ).resolves.toMatchObject({ externalOfferId: '7782448611' });
+      });
+    });
+
+    describe('the tax rate (#2249, gated by #2260 review)', () => {
+      const withStrict = (value: string | undefined, run: () => Promise<void>) => async () => {
+        const previous = process.env['OL_TAX_RATE_STRICT_ENABLED'];
+        if (value === undefined) delete process.env['OL_TAX_RATE_STRICT_ENABLED'];
+        else process.env['OL_TAX_RATE_STRICT_ENABLED'] = value;
+        try {
+          await run();
+        } finally {
+          if (previous === undefined) delete process.env['OL_TAX_RATE_STRICT_ENABLED'];
+          else process.env['OL_TAX_RATE_STRICT_ENABLED'] = previous;
+        }
+      };
+
+      const okResponse = () =>
+        mockHttpResponse({ id: 'allegro-offer-tax', publication: { status: 'INACTIVE' } });
+
+      it(
+        'publishes with no taxSettings when the switch is off - the default',
+        withStrict(undefined, async () => {
+          // Catalogue coverage is zero on deploy, so refusing here would fail
+          // every child of every bulk batch on day one, with no badge and no
+          // counter to read the reason from.
+          httpClient.post.mockResolvedValue(okResponse());
+
+          await adapter.createOffer(baseCmd);
+
+          const body = httpClient.post.mock.calls[0][1] as { taxSettings?: unknown };
+          expect(body.taxSettings).toBeUndefined();
+        })
+      );
+
+      it(
+        'refuses a rate-less publish when the switch is on',
+        withStrict('true', async () => {
+          httpClient.post.mockResolvedValue(okResponse());
+
+          await expect(adapter.createOffer(baseCmd)).rejects.toBeInstanceOf(
+            OfferCreateRejectedException
+          );
+          expect(httpClient.post).not.toHaveBeenCalled();
+        })
+      );
+
+      it(
+        'writes the shop rate onto taxSettings when one is known',
+        withStrict(undefined, async () => {
+          httpClient.post.mockResolvedValue(okResponse());
+
+          await adapter.createOffer({ ...baseCmd, taxRate: '23' });
+
+          const body = httpClient.post.mock.calls[0][1] as {
+            taxSettings?: { rates?: Array<{ rate: string; countryCode: string }> };
+          };
+          expect(body.taxSettings?.rates?.[0]).toMatchObject({ countryCode: 'PL' });
+        })
+      );
+
+      it(
+        'refuses an exemption code even with the switch off',
+        withStrict(undefined, async () => {
+          // Not gated: the shop DID state a rate, and Allegro's numeric
+          // `rates[]` cannot express `zw`. A conflict at any coverage level.
+          httpClient.post.mockResolvedValue(okResponse());
+
+          await expect(adapter.createOffer({ ...baseCmd, taxRate: 'zw' })).rejects.toBeInstanceOf(
+            OfferCreateRejectedException
+          );
+          expect(httpClient.post).not.toHaveBeenCalled();
+        })
+      );
+    });
+
     it('returns draft status when INACTIVE without validation errors', async () => {
       httpClient.post.mockResolvedValue(
         mockHttpResponse({
@@ -1279,7 +2352,13 @@ describe('AllegroOfferManagerAdapter', () => {
 
       const result = await adapter.createOffer(baseCmd);
 
-      expect(result).toEqual({ externalOfferId: 'allegro-offer-1', status: 'draft' });
+      // `publicationStatus` mirrors what the response actually reported (#2039)
+      // — an explicit INACTIVE is Allegro's own answer, not an inferred default.
+      expect(result).toEqual({
+        externalOfferId: 'allegro-offer-1',
+        status: 'draft',
+        publicationStatus: 'inactive',
+      });
       const [path, body] = httpClient.post.mock.calls[0];
       expect(path).toBe('/sale/product-offers');
       expect(body).toMatchObject({
@@ -1307,6 +2386,41 @@ describe('AllegroOfferManagerAdapter', () => {
       expect(result.status).toBe('active');
       const body = httpClient.post.mock.calls[0][1] as Record<string, unknown>;
       expect(body.publication).toEqual({ status: 'ACTIVE' });
+    });
+
+    it('reports the neutral publicationStatus when the create response carries one (#2039)', async () => {
+      httpClient.post.mockResolvedValue(
+        mockHttpResponse({
+          id: 'allegro-offer-2b',
+          publication: { status: 'ACTIVE' },
+        })
+      );
+
+      const result = await adapter.createOffer({ ...baseCmd, publishImmediately: true });
+
+      expect(result.publicationStatus).toBe('active');
+    });
+
+    it('reports activating for an ACTIVATING create response (#2039)', async () => {
+      httpClient.post.mockResolvedValue(
+        mockHttpResponse({
+          id: 'allegro-offer-2c',
+          publication: { status: 'ACTIVATING' },
+        })
+      );
+
+      const result = await adapter.createOffer({ ...baseCmd, publishImmediately: true });
+
+      expect(result.status).toBe('validating');
+      expect(result.publicationStatus).toBe('activating');
+    });
+
+    it('omits publicationStatus when the response carries none, rather than guessing inactive (#2039)', async () => {
+      httpClient.post.mockResolvedValue(mockHttpResponse({ id: 'allegro-offer-2d' }));
+
+      const result = await adapter.createOffer({ ...baseCmd, publishImmediately: true });
+
+      expect(result.publicationStatus).toBeUndefined();
     });
 
     it('returns validating when publishImmediately=true but response is INACTIVE with no validation errors', async () => {
@@ -1668,34 +2782,57 @@ describe('AllegroOfferManagerAdapter', () => {
       expect(body).not.toHaveProperty('images');
     });
 
-    it('sanitizes attribute-laden HTML in description before wrapping (#392 fix)', async () => {
+    it('wraps the already-shaped description into a single TEXT section (ADR-046)', async () => {
       httpClient.post.mockResolvedValue(
         mockHttpResponse({ id: 'allegro-offer-desc', publication: { status: 'INACTIVE' } })
       );
 
+      // What reaches the adapter in production is the output of
+      // `applyDescriptionFormat` against `ALLEGRO_DESCRIPTION_FORMAT`, so this
+      // fixture is already attribute-free and block-opened. The adapter's only
+      // remaining job is the sections wrapper.
       await adapter.createOffer({
         ...baseCmd,
-        overrides: {
-          ...baseCmd.overrides,
-          description:
-            '<p style="color:rgba(0,0,0,0.87);font-family:\'Open Sans\';">Hello <span class="x">world</span></p>',
-        },
+        overrides: { ...baseCmd.overrides, description: '<p>Hello <b>world</b></p>' },
       });
 
       const body = httpClient.post.mock.calls[0][1] as Record<string, unknown>;
       expect(body.description).toEqual({
-        sections: [{ items: [{ type: 'TEXT', content: '<p>Hello world</p>' }] }],
+        sections: [{ items: [{ type: 'TEXT', content: '<p>Hello <b>world</b></p>' }] }],
       });
     });
 
-    it('omits description when sanitization yields whitespace-only content', async () => {
+    it('does not re-sanitise attribute-laden input, since it keeps no second pass (ADR-046)', async () => {
       httpClient.post.mockResolvedValue(
-        mockHttpResponse({ id: 'allegro-offer-desc-empty', publication: { status: 'INACTIVE' } })
+        mockHttpResponse({ id: 'allegro-offer-desc-raw', publication: { status: 'INACTIVE' } })
       );
 
       await adapter.createOffer({
         ...baseCmd,
-        overrides: { ...baseCmd.overrides, description: '<div><span>  </span></div>' },
+        overrides: { ...baseCmd.overrides, description: '<p style="color:#000">x</p>' },
+      });
+
+      // This is the accepted consequence of a single source of truth: hand the
+      // adapter unshaped HTML and unshaped HTML goes out. No production path
+      // does - all four apply the format first - and re-adding a defensive
+      // regex here is what ADR-046 rejects.
+      const body = httpClient.post.mock.calls[0][1] as Record<string, unknown>;
+      expect(body.description).toEqual({
+        sections: [{ items: [{ type: 'TEXT', content: '<p style="color:#000">x</p>' }] }],
+      });
+    });
+
+    it('omits description when the shaped value is whitespace only', async () => {
+      httpClient.post.mockResolvedValue(
+        mockHttpResponse({ id: 'allegro-offer-desc-empty', publication: { status: 'INACTIVE' } })
+      );
+
+      // Core returns `undefined` when nothing survives the format, so in
+      // production this branch is unreachable with an empty string. The adapter
+      // keeps its own trim guard as the last line before the wire.
+      await adapter.createOffer({
+        ...baseCmd,
+        overrides: { ...baseCmd.overrides, description: '   ' },
       });
 
       const body = httpClient.post.mock.calls[0][1] as Record<string, unknown>;
@@ -2136,6 +3273,234 @@ describe('AllegroOfferManagerAdapter', () => {
       );
     });
 
+    describe('offer title length (#1934/F11)', () => {
+      // The request DTO's `@MaxLength(75)` only validates a title the operator
+      // SUBMITTED. A row nobody edited carries no override, so the builder
+      // falls back to `product.name` - which no OL layer measures - and a
+      // routine long PrestaShop name used to reach Allegro unchecked.
+      it('rejects a title over 75 chars before any HTTP call', async () => {
+        const longTitle = 'A'.repeat(116);
+
+        await expect(
+          adapter.createOffer({ ...baseCmd, overrides: { ...baseCmd.overrides, title: longTitle } })
+        ).rejects.toMatchObject({
+          name: 'OfferCreateRejectedException',
+          statusCode: 0,
+          errors: [
+            expect.objectContaining({
+              field: 'title',
+              code: 'TITLE_TOO_LONG',
+              message: expect.stringContaining('116'),
+            }),
+          ],
+        });
+        expect(httpClient.post).not.toHaveBeenCalled();
+      });
+
+      it('does not fire the length gate at exactly 75 chars', async () => {
+        // Boundary only: the create proceeds past the preflight (whatever it
+        // does downstream is covered by the happy-path tests above), so the
+        // failure must not be TITLE_TOO_LONG.
+        await expect(
+          adapter
+            .createOffer({
+              ...baseCmd,
+              overrides: { ...baseCmd.overrides, title: 'B'.repeat(75) },
+            })
+            .catch((e: unknown) => {
+              const errors = (e as { errors?: Array<{ code?: string }> }).errors ?? [];
+              return errors.map((x) => x.code);
+            })
+        ).resolves.not.toContain('TITLE_TOO_LONG');
+      });
+    });
+
+    describe('product GPSR precedence', () => {
+      const REGISTRY = {
+        data: {
+          responsibleProducers: [
+            { id: 'rp-acme', name: 'acme label', producerData: { tradeName: 'Acme Sp. z o.o.' } },
+            { id: 'rp-beta', name: 'Beta GmbH' },
+          ],
+        },
+        status: 200,
+        headers: {},
+      };
+
+      type GpsrBody = {
+        productSet?: Array<{
+          product?: { id?: string };
+          responsibleProducer?: { id: string };
+          safetyInformation?: Record<string, unknown>;
+        }>;
+      };
+
+      const created = (): ReturnType<typeof mockHttpResponse> =>
+        mockHttpResponse({ id: 'allegro-offer-gpsr', publication: { status: 'INACTIVE' } });
+
+      const warnLines = (target: AllegroOfferManagerAdapter): jest.SpyInstance =>
+        jest.spyOn((target as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn');
+
+      const withoutGpsrDefaults = (): AllegroOfferManagerAdapter =>
+        new AllegroOfferManagerAdapter(
+          connectionId,
+          httpClient,
+          uploadHttpClient,
+          identifierMapping,
+          connection,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          {
+            location: DEFAULT_SELLER_DEFAULTS.location,
+            responsibleProducerId: '',
+            safetyInformation: {} as AllegroSellerDefaultsConfig['safetyInformation'],
+          }
+        );
+
+      it('should use the matched registry producer instead of sellerDefaults when the product names one', async () => {
+        httpClient.get.mockResolvedValue(REGISTRY);
+        httpClient.post.mockResolvedValue(created());
+
+        await adapter.createOffer({
+          ...baseCmd,
+          gpsr: { producer: { name: '  acme   SP. z o.o. ' } },
+        });
+
+        const body = httpClient.post.mock.calls[0][1] as GpsrBody;
+        expect(httpClient.get).toHaveBeenCalledWith('/sale/responsible-producers');
+        expect(body.productSet?.[0]?.responsibleProducer).toEqual({ id: 'rp-acme' });
+        // No product safety text: the connection default still applies.
+        expect(body.productSet?.[0]?.safetyInformation).toEqual({ type: 'NO_SAFETY_INFORMATION' });
+      });
+
+      it('should keep sellerDefaults and warn when no registry producer matches', async () => {
+        httpClient.get.mockResolvedValue(REGISTRY);
+        httpClient.post.mockResolvedValue(created());
+        const warn = warnLines(adapter);
+
+        await adapter.createOffer({ ...baseCmd, gpsr: { producer: { name: 'Gamma S.A.' } } });
+
+        const body = httpClient.post.mock.calls[0][1] as GpsrBody;
+        expect(body.productSet?.[0]?.responsibleProducer).toEqual({ id: 'rp-test-1' });
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('allegro_gpsr_producer_unmatched'));
+      });
+
+      it('should keep sellerDefaults and warn when two registry producers match the name', async () => {
+        httpClient.get.mockResolvedValue({
+          ...REGISTRY,
+          data: { responsibleProducers: [{ id: 'a', name: 'Acme' }, { id: 'b', name: 'ACME' }] },
+        });
+        httpClient.post.mockResolvedValue(created());
+        const warn = warnLines(adapter);
+
+        await adapter.createOffer({ ...baseCmd, gpsr: { producer: { name: 'acme' } } });
+
+        const body = httpClient.post.mock.calls[0][1] as GpsrBody;
+        expect(body.productSet?.[0]?.responsibleProducer).toEqual({ id: 'rp-test-1' });
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('(ambiguous)'));
+      });
+
+      it('should keep sellerDefaults when the registry read fails', async () => {
+        httpClient.get.mockRejectedValue(new Error('503'));
+        httpClient.post.mockResolvedValue(created());
+
+        await adapter.createOffer({ ...baseCmd, gpsr: { producer: { name: 'Beta GmbH' } } });
+
+        const body = httpClient.post.mock.calls[0][1] as GpsrBody;
+        expect(body.productSet?.[0]?.responsibleProducer).toEqual({ id: 'rp-test-1' });
+      });
+
+      it('should write the product safety text as a TEXT block over sellerDefaults', async () => {
+        httpClient.post.mockResolvedValue(created());
+
+        await adapter.createOffer({
+          ...baseCmd,
+          gpsr: { safetyInformation: { text: 'Keep away from children.', certificateNames: ['CE'] } },
+        });
+
+        const body = httpClient.post.mock.calls[0][1] as GpsrBody;
+        expect(body.productSet?.[0]?.safetyInformation).toEqual({
+          type: 'TEXT',
+          description: 'Keep away from children.',
+        });
+        // No producer on the product: no registry read at all.
+        expect(httpClient.get).not.toHaveBeenCalled();
+      });
+
+      it('should keep sellerDefaults safety information when the product text is too long', async () => {
+        httpClient.post.mockResolvedValue(created());
+
+        await adapter.createOffer({
+          ...baseCmd,
+          gpsr: { safetyInformation: { text: 'x'.repeat(5001) } },
+        });
+
+        const body = httpClient.post.mock.calls[0][1] as GpsrBody;
+        expect(body.productSet?.[0]?.safetyInformation).toEqual({ type: 'NO_SAFETY_INFORMATION' });
+      });
+
+      it('should apply the product declaration on the card-linked path too', async () => {
+        httpClient.get.mockResolvedValue(REGISTRY);
+        httpClient.post.mockResolvedValue(created());
+
+        await adapter.createOffer({
+          ...baseCmd,
+          productCardId: 'card-1',
+          gpsr: { producer: { name: 'Beta GmbH' }, safetyInformation: { text: 'Warning.' } },
+        });
+
+        const body = httpClient.post.mock.calls[0][1] as GpsrBody;
+        expect(body.productSet).toEqual([
+          {
+            product: { id: 'card-1' },
+            responsibleProducer: { id: 'rp-beta' },
+            safetyInformation: { type: 'TEXT', description: 'Warning.' },
+          },
+        ]);
+      });
+
+      it('should accept missing GPSR sellerDefaults when the product supplies both values', async () => {
+        httpClient.get.mockResolvedValue(REGISTRY);
+        httpClient.post.mockResolvedValue(created());
+
+        await withoutGpsrDefaults().createOffer({
+          ...baseCmd,
+          gpsr: { producer: { name: 'Beta GmbH' }, safetyInformation: { text: 'Warning.' } },
+        });
+
+        const body = httpClient.post.mock.calls[0][1] as GpsrBody;
+        expect(body.productSet?.[0]?.responsibleProducer).toEqual({ id: 'rp-beta' });
+      });
+
+      it('should still report a missing default the product could not supply', async () => {
+        httpClient.get.mockResolvedValue(REGISTRY);
+
+        await expect(
+          withoutGpsrDefaults().createOffer({
+            ...baseCmd,
+            gpsr: { producer: { name: 'Gamma S.A.' }, safetyInformation: { text: 'Warning.' } },
+          })
+        ).rejects.toMatchObject({
+          name: 'OfferCreateRejectedException',
+          errors: [expect.objectContaining({ field: 'sellerDefaults.responsibleProducerId' })],
+        });
+        expect(httpClient.post).not.toHaveBeenCalled();
+      });
+
+      it('should never create a responsible producer on Allegro', async () => {
+        httpClient.get.mockResolvedValue({ ...REGISTRY, data: { responsibleProducers: [] } });
+        httpClient.post.mockResolvedValue(created());
+
+        await adapter.createOffer({ ...baseCmd, gpsr: { producer: { name: 'Unregistered Ltd' } } });
+
+        const postedPaths = httpClient.post.mock.calls.map(([path]) => path);
+        expect(postedPaths).toEqual(['/sale/product-offers']);
+        expect(httpClient.put).not.toHaveBeenCalled();
+      });
+    });
+
     describe('seller defaults (#430)', () => {
       it('throws OfferCreateRejectedException with SELLER_DEFAULTS_NOT_CONFIGURED when sellerDefaults are missing', async () => {
         // Construct an adapter without sellerDefaults — preflight must fire.
@@ -2317,8 +3682,242 @@ describe('AllegroOfferManagerAdapter', () => {
       });
     });
 
+    describe('bundle as a product-set offer (#3520)', () => {
+      const setCmd: CreateOfferCommand = {
+        ...baseCmd,
+        variantBarcode: null,
+        productSet: [
+          {
+            variantId: 'v-1',
+            productId: 'p-1',
+            quantity: 2,
+            name: 'Mug',
+            barcode: '5901234123457',
+            imageUrls: ['https://example.com/mug.jpg'],
+          },
+          {
+            variantId: 'v-2',
+            productId: 'p-2',
+            quantity: 1,
+            name: 'Spoon',
+            barcode: null,
+            imageUrls: ['https://example.com/spoon.jpg'],
+            categoryId: 'cat-spoon',
+            parameters: [{ id: '248811', values: ['Acme'], section: 'product' }],
+          },
+        ],
+      };
+
+      it('emits one entry per component with its quantity: a card link where the barcode matches, an inline product otherwise', async () => {
+        httpClient.post.mockResolvedValue(
+          mockHttpResponse({ id: 'allegro-offer-set', publication: { status: 'INACTIVE' } })
+        );
+        httpClient.get.mockResolvedValueOnce({
+          data: { products: [{ id: 'allegro-card-mug', ean: '5901234123457' }] },
+          status: 200,
+          headers: {},
+        });
+
+        await adapter.createOffer(setCmd);
+
+        const body = httpClient.post.mock.calls[0][1] as {
+          productSet: Array<{
+            product: { id?: string; name?: string; images?: string[] };
+            quantity: { value: number };
+            responsibleProducer: { id: string };
+          }>;
+          stock: unknown;
+        };
+        expect(body.productSet).toHaveLength(2);
+        expect(body.productSet[0]).toMatchObject({
+          product: { id: 'allegro-card-mug' },
+          quantity: { value: 2 },
+          responsibleProducer: { id: 'rp-test-1' },
+        });
+        expect(body.productSet[0].product.name).toBeUndefined();
+        expect(body.productSet[1]).toMatchObject({
+          product: { name: 'Spoon' },
+          quantity: { value: 1 },
+          responsibleProducer: { id: 'rp-test-1' },
+        });
+        expect(body.productSet[1].product.images).toHaveLength(1);
+        expect(body.productSet[1].product.images?.[0]).toContain('allegrostatic');
+        expect(body.productSet[1].product).toMatchObject({
+          category: { id: 'cat-spoon' },
+          parameters: [{ id: '248811', values: ['Acme'] }],
+        });
+        expect(body.stock).toEqual({ available: 5, unit: 'UNIT' });
+      });
+
+      it('links a component to the card of its own live offer', async () => {
+        httpClient.post.mockResolvedValue(
+          mockHttpResponse({ id: 'allegro-offer-set', publication: { status: 'INACTIVE' } })
+        );
+        httpClient.get.mockResolvedValueOnce({
+          data: { id: 'offer-mug', productSet: [{ product: { id: 'card-from-offer' } }] },
+          status: 200,
+          headers: {},
+        });
+        const cmd: CreateOfferCommand = {
+          ...setCmd,
+          productSet: [{ ...setCmd.productSet![0], existingOfferExternalId: 'offer-mug' }],
+        };
+
+        await adapter.createOffer(cmd);
+
+        expect(httpClient.get.mock.calls[0][0]).toContain('/sale/product-offers/offer-mug');
+        const body = httpClient.post.mock.calls[0][1] as {
+          productSet: Array<{ product: { id?: string }; quantity: { value: number } }>;
+        };
+        expect(body.productSet[0]).toMatchObject({
+          product: { id: 'card-from-offer' },
+          quantity: { value: 2 },
+        });
+      });
+
+      it('should link a component to a card that lives outside the offer category, found by a catalogue-wide GTIN lookup', async () => {
+        httpClient.post.mockResolvedValue(
+          mockHttpResponse({ id: 'allegro-offer-set', publication: { status: 'INACTIVE' } })
+        );
+        httpClient.get
+          .mockResolvedValueOnce({ data: { products: [] }, status: 200, headers: {} })
+          .mockResolvedValueOnce({
+            data: {
+              products: [
+                {
+                  id: 'card-mouse-pad',
+                  parameters: [
+                    { id: '225693', name: 'EAN (GTIN)', values: ['5905386992244'], options: { isGTIN: true } },
+                  ],
+                },
+              ],
+            },
+            status: 200,
+            headers: {},
+          });
+        const cmd: CreateOfferCommand = {
+          ...setCmd,
+          productSet: [{ ...setCmd.productSet![0], barcode: '5905386992244' }],
+        };
+
+        await adapter.createOffer(cmd);
+
+        const firstQuery = (httpClient.get.mock.calls[0][1] as { queryParams: Record<string, unknown> })
+          .queryParams;
+        const secondQuery = (httpClient.get.mock.calls[1][1] as { queryParams: Record<string, unknown> })
+          .queryParams;
+        expect(firstQuery['category.id']).toBeDefined();
+        expect(secondQuery['category.id']).toBeUndefined();
+        const body = httpClient.post.mock.calls[0][1] as {
+          productSet: Array<{ product: { id?: string; name?: string }; quantity: { value: number } }>;
+        };
+        expect(body.productSet[0]).toMatchObject({
+          product: { id: 'card-mouse-pad' },
+          quantity: { value: 2 },
+        });
+        expect(body.productSet[0].product.name).toBeUndefined();
+      });
+
+      describe('previewProductSet (read-only)', () => {
+        it('should report the mode and card category per component without posting', async () => {
+          httpClient.get.mockResolvedValueOnce({
+            data: {
+              id: 'offer-mug',
+              category: { id: '74035' },
+              productSet: [{ product: { id: 'card-from-offer' } }],
+            },
+            status: 200,
+            headers: {},
+          });
+
+          const plans = await adapter.previewProductSet({
+            categoryId: '110886',
+            components: [
+              { ...setCmd.productSet![0], existingOfferExternalId: 'offer-mug' },
+              { ...setCmd.productSet![1] },
+            ],
+          });
+
+          expect(plans[0]).toEqual({
+            variantId: 'v-1',
+            mode: 'own-offer',
+            externalOfferId: 'offer-mug',
+            cardCategoryId: '74035',
+            problems: [],
+          });
+          expect(plans[1]).toMatchObject({ variantId: 'v-2', mode: 'new-product', problems: [] });
+          expect(httpClient.post).not.toHaveBeenCalled();
+        });
+
+        it('should report an unpublishable component as missing with its refusal code', async () => {
+          const plans = await adapter.previewProductSet({
+            categoryId: '110886',
+            components: [{ ...setCmd.productSet![1], imageUrls: [], categoryId: undefined }],
+          });
+
+          expect(plans[0].mode).toBe('missing');
+          expect(plans[0].problems[0].code).toBe('PRODUCT_SET_COMPONENT_UNPUBLISHABLE');
+          expect(httpClient.post).not.toHaveBeenCalled();
+        });
+      });
+
+      it('falls back to the barcode lookup when the component offer cannot be read', async () => {
+        httpClient.post.mockResolvedValue(
+          mockHttpResponse({ id: 'allegro-offer-set', publication: { status: 'INACTIVE' } })
+        );
+        httpClient.get
+          .mockRejectedValueOnce(new Error('boom'))
+          .mockResolvedValueOnce({
+            data: { products: [{ id: 'allegro-card-mug', ean: '5901234123457' }] },
+            status: 200,
+            headers: {},
+          });
+        const cmd: CreateOfferCommand = {
+          ...setCmd,
+          productSet: [{ ...setCmd.productSet![0], existingOfferExternalId: 'offer-mug' }],
+        };
+
+        await adapter.createOffer(cmd);
+
+        const body = httpClient.post.mock.calls[0][1] as {
+          productSet: Array<{ product: { id?: string } }>;
+        };
+        expect(body.productSet[0].product.id).toBe('allegro-card-mug');
+      });
+
+      it('refuses an inline component that has no category', async () => {
+        const cmd: CreateOfferCommand = {
+          ...setCmd,
+          productSet: [{ ...setCmd.productSet![1], categoryId: undefined }],
+        };
+        await expect(adapter.createOffer(cmd)).rejects.toMatchObject({
+          name: 'OfferCreateRejectedException',
+        });
+        expect(httpClient.post).not.toHaveBeenCalled();
+      });
+
+      it('refuses by component name when a component can be neither card-linked nor built inline, and calls nothing', async () => {
+        const cmd: CreateOfferCommand = {
+          ...setCmd,
+          productSet: [{ ...setCmd.productSet![1], imageUrls: [] }],
+        };
+
+        await expect(adapter.createOffer(cmd)).rejects.toMatchObject({
+          name: 'OfferCreateRejectedException',
+          errors: [
+            expect.objectContaining({
+              field: 'productSet[0]',
+              code: 'PRODUCT_SET_COMPONENT_UNPUBLISHABLE',
+              message: expect.stringContaining('Spoon'),
+            }),
+          ],
+        });
+        expect(httpClient.post).not.toHaveBeenCalled();
+      });
+    });
+
     describe('smart-link by EAN (#431)', () => {
-      it('on unique match: links via productSet[0].product.id, omits inline name/parameters/images/GPSR, and carries sellable stock on body.stock (not productSet)', async () => {
+      it('on unique match: links via productSet[0].product.id, omits inline name/parameters/images, carries GPSR, and carries sellable stock on body.stock (not productSet)', async () => {
         httpClient.post.mockResolvedValue(
           mockHttpResponse({
             id: 'allegro-offer-linked',
@@ -2353,14 +3952,19 @@ describe('AllegroOfferManagerAdapter', () => {
         const body = httpClient.post.mock.calls[0][1] as Record<string, unknown>;
         // Card reference is id-only; Allegro rejects a bare-number
         // `productSet[].quantity` with JsonMappingException (#808).
-        expect(body.productSet).toEqual([{ product: { id: 'allegro-card-1' } }]);
+        expect(body.productSet).toEqual([
+          {
+            product: { id: 'allegro-card-1' },
+            responsibleProducer: { id: 'rp-test-1' },
+            safetyInformation: { type: 'NO_SAFETY_INFORMATION' },
+          },
+        ]);
         // Sellable stock lives on body.stock.available, never on the
         // productSet entry (whose `quantity` is multipack size).
         expect(body.stock).toEqual({ available: 7, unit: 'UNIT' });
-        // Card-linked offers inherit GPSR from the card — adapter must NOT
-        // write `responsibleProducer` / `safetyInformation` on the entry.
-        expect(body.productSet).not.toContainEqual(
-          expect.objectContaining({ responsibleProducer: expect.anything() })
+        // GPSR is the seller's declaration, not a card property (#3708).
+        expect(body.productSet).toContainEqual(
+          expect.objectContaining({ responsibleProducer: { id: 'rp-test-1' } })
         );
       });
 
@@ -2390,7 +3994,13 @@ describe('AllegroOfferManagerAdapter', () => {
 
         expect(httpClient.get).not.toHaveBeenCalledWith('/sale/products', expect.anything());
         const body = httpClient.post.mock.calls[0][1] as Record<string, unknown>;
-        expect(body.productSet).toEqual([{ product: { id: 'allegro-card-pre' } }]);
+        expect(body.productSet).toEqual([
+          {
+            product: { id: 'allegro-card-pre' },
+            responsibleProducer: { id: 'rp-test-1' },
+            safetyInformation: { type: 'NO_SAFETY_INFORMATION' },
+          },
+        ]);
         // Stock on body.stock.available, not as a (wrong-typed) productSet
         // quantity that Allegro rejects with JsonMappingException (#808).
         expect(body.stock).toEqual({ available: 4, unit: 'UNIT' });
@@ -2770,6 +4380,99 @@ describe('AllegroOfferManagerAdapter', () => {
       });
     });
 
+    it('carries commercial (price + availableQuantity) off the same fetched offer (#2024)', async () => {
+      httpClient.get.mockResolvedValueOnce({
+        data: {
+          id: 'offer-7781562863',
+          name: 'Test offer',
+          publication: { status: 'ACTIVE' },
+          sellingMode: { price: { amount: '99.99', currency: 'PLN' } },
+          stock: { available: 12 },
+        },
+        status: 200,
+      } as never);
+
+      const result = await adapter.getOfferStatus('7781562863');
+
+      expect(httpClient.get).toHaveBeenCalledTimes(1);
+      expect(result.commercial).toEqual({
+        price: { amount: '99.99', currency: 'PLN' },
+        availableQuantity: 12,
+      });
+    });
+
+    it('reports availableQuantity as null when stock.available is absent (#2024)', async () => {
+      httpClient.get.mockResolvedValueOnce({
+        data: {
+          id: 'offer-7781562863',
+          publication: { status: 'ACTIVE' },
+          sellingMode: { price: { amount: '10.00', currency: 'PLN' } },
+        },
+        status: 200,
+      } as never);
+
+      const result = await adapter.getOfferStatus('7781562863');
+
+      expect(result.commercial).toEqual({
+        price: { amount: '10.00', currency: 'PLN' },
+        availableQuantity: null,
+      });
+    });
+
+    it('reports price as null but keeps the quantity when sellingMode.price is absent (#2024)', async () => {
+      httpClient.get.mockResolvedValueOnce({
+        data: {
+          id: 'offer-7781562863',
+          publication: { status: 'ACTIVE' },
+          stock: { available: 7 },
+        },
+        status: 200,
+      } as never);
+
+      const result = await adapter.getOfferStatus('7781562863');
+
+      expect(result.commercial).toEqual({ price: null, availableQuantity: 7 });
+    });
+
+    it.each([
+      ['an amount with no currency', { amount: '99.99' }],
+      ['a non-numeric amount', { amount: 'not-a-number', currency: 'PLN' }],
+      ['an empty amount', { amount: '', currency: 'PLN' }],
+    ])('reports price as null for %s (#2024)', async (_label, price) => {
+      httpClient.get.mockResolvedValueOnce({
+        data: {
+          id: 'offer-7781562863',
+          publication: { status: 'ACTIVE' },
+          sellingMode: { price },
+          stock: { available: 7 },
+        },
+        status: 200,
+      } as never);
+
+      const result = await adapter.getOfferStatus('7781562863');
+
+      expect(result.commercial).toEqual({ price: null, availableQuantity: 7 });
+    });
+
+    it('reports quantity as null when stock.available is not finite (#2024)', async () => {
+      httpClient.get.mockResolvedValueOnce({
+        data: {
+          id: 'offer-7781562863',
+          publication: { status: 'ACTIVE' },
+          sellingMode: { price: { amount: '99.99', currency: 'PLN' } },
+          stock: { available: Number.POSITIVE_INFINITY },
+        },
+        status: 200,
+      } as never);
+
+      const result = await adapter.getOfferStatus('7781562863');
+
+      expect(result.commercial).toEqual({
+        price: { amount: '99.99', currency: 'PLN' },
+        availableQuantity: null,
+      });
+    });
+
     it('shares the GET helper with fetchOfferIdentifiers (regression for the helper extraction)', async () => {
       // Both calls hit the same `/sale/product-offers/{id}` endpoint via the
       // private `fetchProductOfferById` helper. Verify the helper extraction
@@ -2787,6 +4490,128 @@ describe('AllegroOfferManagerAdapter', () => {
       // private-helper coverage is implicit: if the helper signature drifts,
       // both call sites fail TypeScript before the test runs.
       expect(httpClient.get).toHaveBeenCalledWith('/sale/product-offers/7781562863');
+    });
+  });
+
+  describe('getOfferStatus after an asynchronous create (E2E-11)', () => {
+    // Shapes recorded live on the Allegro sandbox, 2026-10-26: an inline
+    // product with an EAN unknown to GS1 was accepted with 202, the offer read
+    // INACTIVE with empty validation.errors throughout, and the reason only
+    // ever appeared on the create operation.
+    const inactiveOffer = (
+      productStatus = 'PROPOSED'
+    ): { data: unknown; status: number; headers: Record<string, string> } => ({
+      data: {
+        id: '7782448611',
+        publication: { status: 'INACTIVE' },
+        productSet: [{ product: { id: 'p-1', publication: { status: productStatus } } }],
+        validation: { errors: [] },
+      },
+      status: 200,
+      headers: {},
+    });
+
+    it('reports activating while the create operation is still in progress', async () => {
+      const { cached, store } = adapterWithCache();
+      store.set(OPERATION_KEY, 'dade5dc6-0b14-4236-9c6a-6a26b76c4c03');
+      httpClient.get.mockResolvedValueOnce(inactiveOffer() as never).mockResolvedValueOnce({
+        data: {
+          offer: { id: '7782448611' },
+          operation: { id: 'dade5dc6-0b14-4236-9c6a-6a26b76c4c03', status: 'IN_PROGRESS' },
+        },
+        status: 202,
+        headers: {},
+      } as never);
+
+      const result = await cached.getOfferStatus('7782448611');
+
+      expect(httpClient.get).toHaveBeenLastCalledWith(
+        '/sale/product-offers/7782448611/operations/dade5dc6-0b14-4236-9c6a-6a26b76c4c03'
+      );
+      // Not terminal: the poller keeps waiting instead of settling on "draft".
+      expect(result.publicationStatus).toBe('activating');
+      expect(result.validationErrors).toEqual([]);
+    });
+
+    it('reports the reason Allegro gave on a failed create operation', async () => {
+      const { cached, store } = adapterWithCache();
+      store.set(OPERATION_KEY, 'dade5dc6-0b14-4236-9c6a-6a26b76c4c03');
+      httpClient.get.mockResolvedValueOnce(inactiveOffer('REMOVED') as never).mockRejectedValueOnce(
+        new AllegroApiException('Unprocessable', 422, undefined, undefined, [
+          {
+            code: 'GtinNotExistsInGtinParameter',
+            message: 'EAN (GTIN) został oznaczony jako niezarejestrowany w GS1',
+            path: 'gtin-data-processor',
+            userMessage:
+              'Podany EAN (GTIN) jest niepoprawny. Podaj EAN (GTIN), który istnieje w bazie GS1.',
+          },
+        ])
+      );
+
+      const result = await cached.getOfferStatus('7782448611');
+
+      expect(result.publicationStatus).toBe('inactive');
+      expect(result.validationErrors).toEqual([
+        {
+          field: 'gtin-data-processor',
+          code: 'GtinNotExistsInGtinParameter',
+          message:
+            'Podany EAN (GTIN) jest niepoprawny. Podaj EAN (GTIN), który istnieje w bazie GS1.',
+        },
+      ]);
+    });
+
+    it('says the product was removed without a reason when no operation is on record', async () => {
+      const { cached } = adapterWithCache();
+      httpClient.get.mockResolvedValueOnce(inactiveOffer('REMOVED') as never);
+
+      const result = await cached.getOfferStatus('7782448611');
+
+      expect(httpClient.get).toHaveBeenCalledTimes(1);
+      expect(result.publicationStatus).toBe('inactive');
+      expect(result.validationErrors).toHaveLength(1);
+      expect(result.validationErrors[0]).toMatchObject({ code: 'PRODUCT_REMOVED' });
+      expect(result.validationErrors[0].message).toMatch(
+        /activate the offer in the Allegro seller panel/
+      );
+    });
+
+    it('falls back to the offer when Allegro no longer knows the operation', async () => {
+      const { cached, store } = adapterWithCache();
+      store.set(OPERATION_KEY, 'gone');
+      httpClient.get
+        .mockResolvedValueOnce(inactiveOffer() as never)
+        .mockRejectedValueOnce(new AllegroApiException('not found', 404));
+
+      const result = await cached.getOfferStatus('7782448611');
+
+      expect(result.publicationStatus).toBe('inactive');
+      expect(result.validationErrors).toEqual([]);
+    });
+
+    it('propagates a transport failure of the operation read so the poller retries', async () => {
+      const { cached, store } = adapterWithCache();
+      store.set(OPERATION_KEY, 'dade5dc6-0b14-4236-9c6a-6a26b76c4c03');
+      httpClient.get
+        .mockResolvedValueOnce(inactiveOffer() as never)
+        .mockRejectedValueOnce(new AllegroApiException('bad gateway', 502));
+
+      await expect(cached.getOfferStatus('7782448611')).rejects.toBeInstanceOf(AllegroApiException);
+    });
+
+    it('does not read the operation for an offer that is not inactive', async () => {
+      const { cached, store } = adapterWithCache();
+      store.set(OPERATION_KEY, 'dade5dc6-0b14-4236-9c6a-6a26b76c4c03');
+      httpClient.get.mockResolvedValueOnce({
+        data: { id: '7782448611', publication: { status: 'ACTIVE' } },
+        status: 200,
+        headers: {},
+      } as never);
+
+      const result = await cached.getOfferStatus('7782448611');
+
+      expect(httpClient.get).toHaveBeenCalledTimes(1);
+      expect(result.publicationStatus).toBe('active');
     });
   });
 

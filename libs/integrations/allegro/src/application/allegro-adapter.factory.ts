@@ -32,6 +32,7 @@ import type { TokenRefreshResult } from '../infrastructure/http/allegro-http-cli
 import type { AllegroTokenRefreshService } from '../infrastructure/token-refresh/allegro-token-refresh.service';
 import { Logger } from '@openlinker/shared/logging';
 import type { CachePort } from '@openlinker/shared';
+import type { FetchLike } from '@openlinker/shared/http';
 import type { AllegroQuantityCommandRepositoryPort } from '../domain/ports/allegro-quantity-command-repository.port';
 
 /**
@@ -61,7 +62,8 @@ export class AllegroAdapterFactory implements IAllegroAdapterFactory {
   async createAdapters(
     connection: Connection,
     identifierMapping: IdentifierMappingPort,
-    credentialsResolver: CredentialsResolverPort
+    credentialsResolver: CredentialsResolverPort,
+    fetchImpl: FetchLike
   ): Promise<AllegroAdapters> {
     this.logger.debug(`Creating Allegro adapters for connection: ${connection.id}`);
 
@@ -106,9 +108,17 @@ export class AllegroAdapterFactory implements IAllegroAdapterFactory {
     );
 
     // Two HTTP clients per connection — one for api.allegro.pl, one for
-    // upload.allegro.pl. They share the token state above.
-    const httpClient = new AllegroHttpClient(connection.id, apiBaseUrl, tokenState);
-    const uploadHttpClient = new AllegroHttpClient(connection.id, uploadBaseUrl, tokenState);
+    // upload.allegro.pl. They differ only in base URL: both share the token
+    // state above AND the single connection-bound transport, so image uploads
+    // and REST calls pace against one bucket rather than one each. See
+    // ADR-038 § "The cap is per connection".
+    const httpClient = new AllegroHttpClient(connection.id, apiBaseUrl, tokenState, fetchImpl);
+    const uploadHttpClient = new AllegroHttpClient(
+      connection.id,
+      uploadBaseUrl,
+      tokenState,
+      fetchImpl
+    );
 
     // The offer-manager adapter needs both clients (api for offer CRUD,
     // upload for `POST /sale/images`). The order-source adapter only ever
@@ -124,13 +134,22 @@ export class AllegroAdapterFactory implements IAllegroAdapterFactory {
       this.cache,
       this.catParamsTtlSec,
       // #430 — connection-level seller defaults sourced from
-      // `Connection.config.allegro.sellerDefaults`. Passed through unparsed
+      // `Connection.config.sellerDefaults`, at the config ROOT. The frontend's
+      // batch precondition (`allegro-offer-validation.ts`) reads the same root
+      // path, so the two agree; an earlier comment here named a nested
+      // `config.allegro.sellerDefaults` that nothing has ever read, and an
+      // operator following it configures a key the gate cannot see.
+      // Passed through unparsed
       // (the API DTO layer validates province enum / postcode regex /
       // discriminated safetyInformation before persistence). Undefined when
       // operator hasn't configured them yet — adapter throws
       // `OfferCreateRejectedException` on the first offer attempt.
       config.sellerDefaults,
-      storefrontBaseUrl
+      storefrontBaseUrl,
+      // #2063 — sandbox and production publish different category trees, so the
+      // adapter declares a distinct `TaxonomyOwner` per environment. Validated
+      // required above, so it is always a concrete value here.
+      config.environment
     );
     const orderSourceAdapter = new AllegroOrderSourceAdapter(connection.id, httpClient, connection);
 

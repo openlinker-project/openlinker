@@ -13,38 +13,41 @@ External System (PrestaShop)
     │ (with X-OpenLinker-Timestamp and X-OpenLinker-Signature headers)
     ▼
 ┌─────────────────────────────────────┐
-│  Webhook Controller                 │
-│  - Validates signature              │
-│  - Checks deduplication             │
-│  - Publishes to event bus           │
+│  Webhook Controller → Service       │
+│  - Verifies signature, then replay  │
+│  - Decodes to the neutral envelope  │
+│  - ROUTES synchronously (translator │
+│    + capability-gated policy)       │
 └─────────────────────────────────────┘
     │
-    │ EventEnvelope
+    │ one Postgres transaction
     ▼
 ┌─────────────────────────────────────┐
-│  Redis Streams:                    │
-│  events.inbound.webhooks            │
+│  THE GATE                           │
+│  INSERT sync_jobs (queued)          │
+│  + INSERT webhook_deliveries        │
+│    in its FINAL status              │
+│  (a replay conflicts → 202)         │
 └─────────────────────────────────────┘
     │
-    │ Consumer Group: webhook-handler
+    │ committed work row
     ▼
 ┌─────────────────────────────────────┐
-│  Webhook-to-Job Handler             │
-│  - Consumes events                  │
-│  - Maps to sync jobs                │
-│  - Enqueues to job queue            │
+│  Worker: SyncJobRunner              │
+│  1 s poll of sync_jobs              │
+│  (FOR UPDATE SKIP LOCKED)           │
 └─────────────────────────────────────┘
     │
-    │ SyncJob
-    ▼
-┌─────────────────────────────────────┐
-│  Redis Streams:                    │
-│  jobs.sync                          │
-└─────────────────────────────────────┘
-    │
-    │ (Future: Worker processes jobs)
-    ▼
+    │ pull-based sync via adapter APIs
+    ▼   (the webhook payload is never the source of truth)
 ```
+
+> **Since #2280** ([ADR-049](../architecture/adrs/049-durability-spine-and-domain-event-contract.md)
+> decision 1) this path touches **no Redis stream at all** — no
+> `events.inbound.webhooks` publish, no `jobs.sync` entry, no `jobdedup:*` key.
+> The durable write is hop one. The stream sections further down describe the
+> remaining, non-webhook producers of `jobs.sync` and the legacy stream that a
+> one-shot boot drain still empties after an upgrade.
 
 ## Key Features
 
@@ -68,27 +71,36 @@ Timestamps are validated against a configurable skew window (default: ±5 minute
 
 ### 3. **Deduplication**
 
-Two-phase deduplication prevents lost events and ensures idempotent processing:
+Deduplication is **Postgres-authoritative** (ADR-005): the unique constraint on
+`webhook_deliveries (provider, connectionId, eventId)` is the gate, and a replay
+short-circuits to the same idempotent 202.
 
-1. **Processing Phase**: Mark event as "processing" (short TTL: 60 seconds)
-2. **Done Phase**: Mark event as "done" (long TTL: 7 days)
+A Redis mark (`processing` / `done`) is kept as a fast-path observability hint
+only. Since #2280 it is **best-effort**: a Redis outage cannot fail a webhook
+whose durable write is about to commit, and nothing is deleted to "allow
+retries" — see step 5.
 
-If publish fails after marking as processing, the marker is cleared to allow retries. If publish succeeds but `markDone` fails, the event is still considered processed (non-fatal error).
+### 4. **Routing (at ingress)**
 
-### 4. **Event Publishing**
+Since #2280 the connection's translator and the capability-gated
+`InboundRoutingPolicy` run **synchronously**, so the jobType, payload and
+idempotency key are known before anything is written. Nothing is published to a
+stream on this path.
 
-Webhook events are published to Redis Streams as `InboundWebhookEvent` with:
-- Event metadata (provider, connectionId, schemaVersion)
-- Object reference (type, externalId)
-- Optional payload (minimal, webhook payload is not the source of truth)
+Deterministic faults — connection missing or disabled, no translator for the
+adapter, an undecodable or translator-throwing payload, a capability-ungated
+domain — resolve to `unroutable` and are recorded as a durable `deadlettered`
+delivery row carrying the reason. A transient fault (e.g. the connection read
+failing) answers **503** so the source retries, and writes nothing.
 
-### 5. **Job Enqueueing**
+### 5. **The gate: one transaction**
 
-The webhook-to-job handler:
-- Consumes events from `events.inbound.webhooks` stream
-- Maps events to sync jobs (e.g., `master.product.syncByExternalId`)
-- Enqueues jobs to `jobs.sync` stream with idempotency keys
-- Enforces job-level idempotency using Redis `SET NX` keys
+The `sync_jobs` work row and the `webhook_deliveries` row commit in the SAME
+Postgres transaction (ADR-049 decision 1), with the delivery written in its
+final status (`job_enqueued` / `received` for pings / `deadlettered`). The
+worker's 1-second poll of `sync_jobs` picks the job up — there is no queue hop
+that can lose it, so no compensating delete is needed: a pre-commit failure
+rolls both rows back, and after commit there is nothing left to undo.
 
 ## API Endpoint
 
@@ -158,15 +170,12 @@ Event types follow the pattern: `{category}.{action}` (lowercase, dot-separated)
 
 ## Streams
 
-### `events.inbound.webhooks`
-
-Inbound webhook events stream. Messages contain:
-- `eventId`: Unique event identifier
-- `eventType`: Event type (namespaced as `inbound.webhook.{type}`)
-- `payloadJson`: Stringified JSON payload
-- `metadataJson`: Stringified JSON metadata (includes schemaVersion, provider, connectionId)
-- `occurredAt`: ISO 8601 timestamp when event occurred
-- `publishedAt`: ISO 8601 timestamp when event was published
+> **`events.inbound.webhooks` is retired and no longer exists.** #2280 moved
+> routing to ingress, removing its only writer; #2300 removed its last reader
+> (the one-shot upgrade drain) and the stream name itself. The webhook path
+> touches no Redis stream — the durable write is hop one. See
+> [redis-stream-retention.md](../operations/redis-stream-retention.md) for the
+> upgrade floor and the one-time `DEL`.
 
 ### `jobs.sync`
 
@@ -179,13 +188,11 @@ Sync job requests stream. Messages contain:
 
 ## Consumer Groups
 
-### `webhook-handler`
-
-Consumer group for processing inbound webhook events:
-- **Group Name**: `webhook-handler`
-- **Consumer Name**: `webhook-handler-{pid}` (process ID)
-- **Stream**: `events.inbound.webhooks`
-- **Behavior**: Reads new messages (`>`), ACKs after successful job enqueue
+**None on the webhook path.** The `webhook-handler` group was retired with its
+always-on loop in #2280 and lost its last reader in #2300. An old Redis may
+still carry the group; `DEL events.inbound.webhooks` removes it along with the
+stream. The live groups elsewhere in the system are `job-intake` and
+`master-deletion-offer-pause`.
 
 ## Error Handling
 
@@ -332,17 +339,20 @@ Expected response: `202 Accepted` (no body).
 
 Look in the API logs for:
 
-- `Published inbound webhook event test-event-123 to stream events.inbound.webhooks`
 - `Processed webhook event test-event-123 and enqueued job master.product.syncByExternalId`
 
-Inspect Redis:
+The authoritative check is **Postgres**, not Redis — the delivery row and the
+work row commit in one transaction:
+
+```sql
+SELECT status, "downstreamJobType", "downstreamJobId"
+  FROM webhook_deliveries WHERE "eventId" = 'test-event-123';
+SELECT "jobType", status FROM sync_jobs WHERE "idempotencyKey" = 'prestashop:<connectionId>:test-event-123';
+```
 
 ```bash
 redis-cli
-XREAD STREAMS events.inbound.webhooks 0   # the inbound event
-XREAD STREAMS jobs.sync 0                  # the enqueued sync job
-XINFO GROUPS events.inbound.webhooks       # consumer group state
-KEYS webhook:prestashop:*                  # deduplication keys
+KEYS webhook:prestashop:*                  # best-effort dedup hint only
 ```
 
 ### Integration tests
@@ -413,7 +423,7 @@ describe('Webhook Ingestion', () => {
       .send(payload)
       .expect(202);
 
-    // ... assertions against events.inbound.webhooks stream
+    // ... assertions against the webhook_deliveries + sync_jobs rows
   });
 });
 ```
@@ -425,14 +435,13 @@ describe('Webhook Ingestion', () => {
 | `401 Unauthorized` | Signature mismatch (raw body bytes differ), wrong secret env var name, or timestamp outside the ±5-minute skew window |
 | `404 Not Found` | Connection ID doesn't exist, is disabled, or the URL provider doesn't match `connection.platformType` |
 | `400 Bad Request` | Missing `X-OpenLinker-Timestamp` / `X-OpenLinker-Signature` header, or payload doesn't match the expected DTO |
-| Events not landing in the stream | Handler consumer group not initialized; check API logs for `Created consumer group webhook-handler`. Verify Redis is reachable. |
+| `202` but no job appears | Routing classified the event `unroutable` — read `webhook_deliveries.status` / `dlqReason` for that `eventId`. Since #2280 the delivery row and the job row commit together, so a delivery row reading `job_enqueued` with no `sync_jobs` row is impossible. |
 
 Debugging:
 
 - `LOG_LEVEL=debug` for verbose webhook tracing
-- `XINFO STREAM events.inbound.webhooks` to inspect stream state
-- `XINFO GROUPS events.inbound.webhooks` for consumer status
-- `KEYS webhook:*` for dedup state
+- `webhook_deliveries` (status + `dlqReason`) and `sync_jobs` — the durable pair
+- `KEYS webhook:*` for the best-effort Redis dedup hint
 
 ---
 

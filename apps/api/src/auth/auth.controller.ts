@@ -3,8 +3,9 @@
  *
  * HTTP REST API endpoints for authentication. Provides login, current-user,
  * refresh, logout, and password reset endpoints. Login, refresh, logout,
- * and password-reset endpoints are public; /auth/me requires a valid JWT
- * bearer token (enforced by global guard).
+ * and password-reset endpoints are public; /auth/me and the self-service
+ * /auth/me/analytics-consent preference update require a valid JWT bearer
+ * token (enforced by global guard).
  *
  * The refresh / logout endpoints are public from the JWT auth standpoint
  * (no bearer required) but gated by CsrfGuard so cookie credentials
@@ -15,14 +16,12 @@
 import {
   BadRequestException,
   Body,
-  ConflictException,
   Controller,
-  ForbiddenException,
   Get,
   HttpCode,
-  HttpException,
   HttpStatus,
   Inject,
+  Patch,
   Post,
   Req,
   Res,
@@ -38,14 +37,20 @@ import {
   EmailNotConfirmedException,
   InvalidEmailConfirmationTokenException,
   InvalidPasswordResetTokenException,
+  AnalyticsConsentRequiredException,
   RegistrationDisabledException,
   RegistrationRateLimitedException,
   RefreshTokenReuseDetectedException,
   UserAlreadyExistsException,
   WeakPasswordException,
 } from '@openlinker/core/users';
+import { codedHttpError } from '../common/errors/coded-http.exception';
+import { tooManyRequests, unauthorized } from './auth-errors';
 import { AUTH_SERVICE_TOKEN, IAuthService } from './auth.service.interface';
 import { Public } from './decorators/public.decorator';
+import { AnyRole } from './decorators/any-role.decorator';
+import { SkipAnalyticsConsent } from './decorators/skip-analytics-consent.decorator';
+import { AllowPasswordChangeRequired } from './decorators/allow-password-change-required.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { CsrfGuard } from './guards/csrf.guard';
 import { LoginDto } from './dto/login.dto';
@@ -53,10 +58,12 @@ import { LoginResponseDto } from './dto/login-response.dto';
 import { UserResponseDto } from './dto/user-response.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { OkResponseDto } from './dto/ok-response.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ConfirmEmailDto } from './dto/confirm-email.dto';
 import { ResendConfirmationDto } from './dto/resend-confirmation.dto';
+import { UpdateAnalyticsConsentDto } from './dto/update-analytics-consent.dto';
 import { AuthenticatedUser } from './auth.types';
 import {
   IPasswordResetService,
@@ -120,12 +127,12 @@ export class AuthController {
       user = await this.authService.validateUser(dto.username, dto.password);
     } catch (error) {
       if (error instanceof EmailNotConfirmedException) {
-        throw new ForbiddenException(error.message);
+        throw codedHttpError(HttpStatus.FORBIDDEN, 'AUTH_EMAIL_NOT_CONFIRMED', error.message);
       }
       throw error;
     }
     if (!user) {
-      throw new UnauthorizedException('Invalid credentials');
+      throw unauthorized('AUTH_INVALID_CREDENTIALS', 'Invalid credentials');
     }
     const accessTokenDto = this.authService.login(user);
     const refresh = await this.refreshTokenService.issue(user.id);
@@ -141,9 +148,27 @@ export class AuthController {
     summary: 'Self-service registration. Creates a pending user that requires admin approval.',
   })
   @ApiResponse({ status: 201, description: 'Registration submitted — awaiting admin approval', type: OkResponseDto })
+  @ApiResponse({
+    status: 400,
+    description:
+      "Demo mode: the session-recording condition was not accepted (`analyticsConsent` omitted or `false`). Outside demo mode the field is optional and this response does not apply.",
+  })
   @ApiResponse({ status: 403, description: 'Registration is disabled for this installation' })
-  @ApiResponse({ status: 409, description: 'Username or email already taken' })
-  @ApiResponse({ status: 429, description: 'Too many registration attempts from this IP' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Username or email already taken. The body never names which of the two collided, nor ' +
+      'the submitted value (#3156). Note this status is itself a user-enumeration oracle — a ' +
+      'caller controls both fields, so 409 vs 201 answers "is this identifier registered?" ' +
+      'regardless of the message. Tracked on #3156; not closed here.',
+  })
+  @ApiResponse({
+    status: 429,
+    description:
+      'Too many registration attempts from this IP. **Demo-mode instances only** — the rate ' +
+      'limiter is gated on `OL_DEMO_MODE`, so a self-hosted installation with ' +
+      '`OL_REGISTRATION_ENABLED=true` never returns this.',
+  })
   async register(@Body() dto: RegisterDto, @Req() req: Request): Promise<OkResponseDto> {
     try {
       await this.registrationService.register(
@@ -155,13 +180,16 @@ export class AuthController {
       );
     } catch (error) {
       if (error instanceof RegistrationDisabledException) {
-        throw new ForbiddenException(error.message);
+        throw codedHttpError(HttpStatus.FORBIDDEN, 'REGISTRATION_DISABLED', error.message);
       }
       if (error instanceof UserAlreadyExistsException) {
-        throw new ConflictException(error.message);
+        throw codedHttpError(HttpStatus.CONFLICT, 'REGISTRATION_IDENTIFIER_TAKEN', error.message);
       }
       if (error instanceof RegistrationRateLimitedException) {
-        throw new HttpException(error.message, HttpStatus.TOO_MANY_REQUESTS);
+        throw tooManyRequests('REGISTRATION_RATE_LIMITED', error.message);
+      }
+      if (error instanceof AnalyticsConsentRequiredException) {
+        throw codedHttpError(HttpStatus.BAD_REQUEST, 'ANALYTICS_CONSENT_REQUIRED', error.message);
       }
       throw error;
     }
@@ -190,7 +218,11 @@ export class AuthController {
         // endpoint. Log the specific reason server-side and return one
         // generic, non-identifying message.
         this.logger.warn(`Email confirmation failed: ${(error as Error).message}`);
-        throw new BadRequestException('This confirmation link is invalid or has expired.');
+        throw codedHttpError(
+          HttpStatus.BAD_REQUEST,
+          'EMAIL_CONFIRMATION_LINK_INVALID',
+          'This confirmation link is invalid or has expired.'
+        );
       }
       throw error;
     }
@@ -218,7 +250,7 @@ export class AuthController {
       await this.emailConfirmationService.resendConfirmation(dto.email, req.ip);
     } catch (error) {
       if (error instanceof EmailConfirmationRateLimitedException) {
-        throw new HttpException(error.message, HttpStatus.TOO_MANY_REQUESTS);
+        throw tooManyRequests('EMAIL_CONFIRMATION_RATE_LIMITED', error.message);
       }
       throw error;
     }
@@ -241,7 +273,7 @@ export class AuthController {
   ): Promise<LoginResponseDto> {
     const raw = readCookie(req, REFRESH_COOKIE_NAME);
     if (!raw) {
-      throw new UnauthorizedException('Missing refresh cookie');
+      throw unauthorized('AUTH_REFRESH_TOKEN_MISSING', 'Missing refresh cookie');
     }
 
     let rotated: RotatedRefreshToken;
@@ -250,7 +282,7 @@ export class AuthController {
     } catch (error) {
       if (error instanceof RefreshTokenReuseDetectedException) {
         clearAuthCookies(res);
-        throw new UnauthorizedException(error.message);
+        throw unauthorized('AUTH_REFRESH_TOKEN_REUSED', error.message);
       }
       throw error;
     }
@@ -291,6 +323,13 @@ export class AuthController {
     clearAuthCookies(res);
   }
 
+  // Exempt from the demo consent gate (#1938): the frontend reads this to
+  // decide whether to send the account to the consent page at all.
+  // Also exempt from the forced password change (#3456): the frontend reads
+  // `mustChangePassword` here to send the account to the change screen.
+  @AnyRole()
+  @SkipAnalyticsConsent()
+  @AllowPasswordChangeRequired()
   @Get('me')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get the currently authenticated user' })
@@ -299,6 +338,86 @@ export class AuthController {
   async getMe(@CurrentUser() user: AuthenticatedUser): Promise<UserResponseDto> {
     const fullUser = await this.authService.getMe(user.id);
     return UserResponseDto.fromDomain(fullUser);
+  }
+
+  // Deliberately carries no @Roles: this is a self-service preference on the
+  // caller's OWN account, so every authenticated role — viewer included, which
+  // is what a demo signup gets — must be able to change it (#1882).
+  // Exempt from the demo consent gate (#1938) — gating the route that grants
+  // consent would make the missing consent unresolvable.
+  // Deliberately NOT exempt from the forced password change (#3456 review): the
+  // password route skips the consent gate, so there is no deadlock, and the
+  // order is the one we want - granting consent is a legally meaningful act
+  // that must be attributable to the account holder, not performable while an
+  // admin-issued credential a second party has read is still live.
+  @AnyRole()
+  @SkipAnalyticsConsent()
+  @Patch('me/analytics-consent')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Update the current user's demo analytics consent" })
+  @ApiResponse({ status: 200, description: 'Updated current user', type: UserResponseDto })
+  @ApiResponse({ status: 400, description: 'Validation error (analyticsConsent is not a boolean)' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async updateAnalyticsConsent(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UpdateAnalyticsConsentDto,
+  ): Promise<UserResponseDto> {
+    const updated = await this.authService.updateAnalyticsConsent(user.id, dto.analyticsConsent);
+    return UserResponseDto.fromDomain(updated);
+  }
+
+  // Self-service, so every role may call it (#3456). It is the route that
+  // clears a forced change, so it is exempt from that gate, and from the demo
+  // consent gate for the reason given on the consent route above. Afterwards
+  // the client calls /auth/refresh for a token without the claim.
+  //
+  // Limitation (#3456 review): changing the password does NOT revoke the
+  // account's other sessions. That is true of every account, not only a freshly
+  // created one - a long-standing admin with sessions on other machines keeps
+  // them - and matches `PasswordResetService`, which does not revoke either. A
+  // revoke-all primitive is tracked in #3637.
+  @AnyRole()
+  @SkipAnalyticsConsent()
+  @AllowPasswordChangeRequired()
+  @Post('me/password')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Change your own password. Required first for an account created with a one-time ' +
+      'password; call /auth/refresh afterwards to drop the forced-change claim.',
+  })
+  @ApiResponse({ status: 200, description: 'Password changed', type: OkResponseDto })
+  @ApiResponse({
+    status: 400,
+    description: 'Validation error, current password incorrect, or new password unchanged',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async changePassword(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: ChangePasswordDto,
+  ): Promise<OkResponseDto> {
+    const outcome = await this.authService.changePassword(
+      user.id,
+      dto.currentPassword,
+      dto.newPassword,
+    );
+    // 400, never 401: a wrong current password is a form answer, and a 401
+    // would send the client's session handling into a refresh-and-retry loop.
+    if (outcome === 'incorrect-current') {
+      throw new BadRequestException({
+        code: 'CURRENT_PASSWORD_INCORRECT',
+        message: 'The current password is incorrect.',
+      });
+    }
+    if (outcome === 'unchanged') {
+      throw new BadRequestException({
+        code: 'PASSWORD_UNCHANGED',
+        message: 'Choose a password different from the current one.',
+      });
+    }
+    return { ok: true };
   }
 
   @Public()
@@ -327,11 +446,11 @@ export class AuthController {
     try {
       await this.passwordResetService.resetPassword(dto.token, dto.newPassword);
     } catch (error) {
-      if (
-        error instanceof InvalidPasswordResetTokenException ||
-        error instanceof WeakPasswordException
-      ) {
-        throw new BadRequestException(error.message);
+      if (error instanceof InvalidPasswordResetTokenException) {
+        throw codedHttpError(HttpStatus.BAD_REQUEST, 'PASSWORD_RESET_TOKEN_INVALID', error.message);
+      }
+      if (error instanceof WeakPasswordException) {
+        throw codedHttpError(HttpStatus.BAD_REQUEST, 'PASSWORD_TOO_WEAK', error.message);
       }
       throw error;
     }

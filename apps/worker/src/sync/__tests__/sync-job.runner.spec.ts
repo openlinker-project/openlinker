@@ -11,7 +11,7 @@ import type { TestingModule } from '@nestjs/testing';
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { SyncJobRunner } from '../sync-job.runner';
-import type { SyncJobRepositoryPort } from '@openlinker/core/sync';
+import type { SyncJobRepositoryPort, RetryDeferral } from '@openlinker/core/sync';
 import {
   SYNC_JOB_REPOSITORY_TOKEN,
   RETRY_CLASSIFIER_REGISTRY_TOKEN,
@@ -20,9 +20,10 @@ import {
   AuthFailureClassifierRegistryService,
 } from '@openlinker/core/sync';
 import { SyncJobHandlerRegistry } from '../handlers/sync-job-handler.registry';
+import { getCurrentPriority, RateLimitTimeoutError } from '@openlinker/shared/rate-limit';
 import type { SyncJobHandler } from '@openlinker/core/sync';
 import { SyncJobEntity as SyncJob } from '@openlinker/core/sync';
-import { SyncJobExecutionError } from '@openlinker/core/sync';
+import { ContendedWriteError, SyncJobExecutionError } from '@openlinker/core/sync';
 import type { ConnectionPort } from '@openlinker/core/identifier-mapping';
 import { CONNECTION_PORT_TOKEN } from '@openlinker/core/identifier-mapping';
 // The runner's *production* code is now platform-neutral (#581 / #819) — it
@@ -39,6 +40,13 @@ import {
 } from '@openlinker/integrations-allegro';
 import { OfferCreationInvariantException } from '@openlinker/core/listings';
 import { randomUUID } from 'crypto';
+
+/**
+ * Stand-in for the attempt duration `processJob` measures and hands to
+ * `handleJobFailure` (#2611). Specs that drive the failure path directly must
+ * supply one, or they would assert a signature the runner does not use.
+ */
+const ATTEMPT_MS = 1500;
 
 describe('SyncJobRunner', () => {
   let runner: SyncJobRunner;
@@ -57,17 +65,25 @@ describe('SyncJobRunner', () => {
     // Mock repository
     const mockRepository = {
       findAndLockDueJobs: jest.fn(),
+      findAndLockDueJobsForLane: jest.fn().mockResolvedValue([]),
       markSucceeded: jest.fn(),
       markFailed: jest.fn(),
       markDead: jest.fn(),
       requeueStuckJobs: jest.fn(),
+      heartbeat: jest.fn().mockResolvedValue(undefined),
+      requeueWithoutPenalty: jest.fn().mockResolvedValue(undefined),
     } as unknown as jest.Mocked<SyncJobRepositoryPort>;
 
-    // Mock handler registry
+    // Mock handler registry — every lane resolves a small membership so the
+    // lane-aware loop (#2278) issues claims in tests without the full
+    // registration table.
     const mockRegistry = {
       getHandler: jest.fn(),
       register: jest.fn(),
       getRegisteredJobTypes: jest.fn(),
+      getLane: jest.fn(),
+      getJobTypesByLane: jest.fn().mockReturnValue(['master.product.syncByExternalId']),
+      assertFullLaneCoverage: jest.fn(),
     } as unknown as jest.Mocked<SyncJobHandlerRegistry>;
 
     // Real registry + real Allegro classifier — the runner's behaviour
@@ -199,9 +215,103 @@ describe('SyncJobRunner', () => {
 
       expect(handlerRegistry.getHandler).toHaveBeenCalledWith(job.jobType);
       expect(mockHandler.execute).toHaveBeenCalledWith(job);
-      expect(jobRepository.markSucceeded).toHaveBeenCalledWith(job.id, 'ok');
+      expect(jobRepository.markSucceeded).toHaveBeenCalledWith(
+        job.id,
+        'ok',
+        undefined,
+        expect.any(Number)
+      );
       expect(jobRepository.markFailed).not.toHaveBeenCalled();
       expect(jobRepository.markDead).not.toHaveBeenCalled();
+    });
+
+    it('heartbeats periodically while the handler runs and stops once it settles (#1810)', async () => {
+      jest.useFakeTimers();
+      const job = createMockJob({ status: 'running' });
+      let resolveHandler: (value: { outcome: 'ok' }) => void = () => {};
+      const handlerPromise = new Promise<{ outcome: 'ok' }>((resolve) => {
+        resolveHandler = resolve;
+      });
+      mockHandler.execute.mockReturnValueOnce(handlerPromise);
+      handlerRegistry.getHandler.mockReturnValueOnce(mockHandler);
+      jobRepository.markSucceeded.mockResolvedValueOnce(undefined);
+
+      const processPromise = (runner as any).processJob(job);
+      await Promise.resolve();
+
+      // Simulate the handler still running past the 15-minute stuck-job
+      // threshold (3 heartbeat ticks at the 3-minute interval = 9 min; a
+      // 4th tick pushes past 12 min — well beyond a single reclaim sweep).
+      for (let i = 0; i < 4; i++) {
+        jest.advanceTimersByTime((runner as any).JOB_HEARTBEAT_INTERVAL_MS);
+        await Promise.resolve();
+      }
+      expect(jobRepository.heartbeat).toHaveBeenCalledTimes(4);
+      expect(jobRepository.heartbeat).toHaveBeenCalledWith(job.id, (runner as any).WORKER_ID);
+
+      // Handler finally settles — the interval must be cleared so no
+      // further heartbeats fire after the job is no longer running.
+      resolveHandler({ outcome: 'ok' });
+      await processPromise;
+      expect(jobRepository.markSucceeded).toHaveBeenCalledWith(
+        job.id,
+        'ok',
+        undefined,
+        expect.any(Number)
+      );
+
+      jobRepository.heartbeat.mockClear();
+      jest.advanceTimersByTime((runner as any).JOB_HEARTBEAT_INTERVAL_MS * 2);
+      await Promise.resolve();
+      expect(jobRepository.heartbeat).not.toHaveBeenCalled();
+
+      jest.useRealTimers();
+    });
+
+    it('swallows a heartbeat failure without interrupting the running handler (#1810)', async () => {
+      jest.useFakeTimers();
+      const job = createMockJob({ status: 'running' });
+      let resolveHandler: (value: { outcome: 'ok' }) => void = () => {};
+      const handlerPromise = new Promise<{ outcome: 'ok' }>((resolve) => {
+        resolveHandler = resolve;
+      });
+      mockHandler.execute.mockReturnValueOnce(handlerPromise);
+      handlerRegistry.getHandler.mockReturnValueOnce(mockHandler);
+      jobRepository.markSucceeded.mockResolvedValueOnce(undefined);
+      jobRepository.heartbeat.mockRejectedValueOnce(new Error('DB blip'));
+
+      const processPromise = (runner as any).processJob(job);
+      await Promise.resolve();
+
+      jest.advanceTimersByTime((runner as any).JOB_HEARTBEAT_INTERVAL_MS);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      resolveHandler({ outcome: 'ok' });
+      await processPromise;
+
+      expect(jobRepository.markSucceeded).toHaveBeenCalledWith(
+        job.id,
+        'ok',
+        undefined,
+        expect.any(Number)
+      );
+      jest.useRealTimers();
+    });
+
+    it("executes the handler under the 'background' rate-limit priority (#1810)", async () => {
+      const job = createMockJob({ status: 'running' });
+      let observedPriority: string | undefined;
+      mockHandler.execute.mockImplementationOnce(() => {
+        observedPriority = getCurrentPriority();
+        return Promise.resolve({ outcome: 'ok' });
+      });
+      handlerRegistry.getHandler.mockReturnValueOnce(mockHandler);
+      jobRepository.markSucceeded.mockResolvedValueOnce(undefined);
+
+      await (runner as any).processJob(job);
+
+      expect(observedPriority).toBe('background');
     });
 
     it('should persist outcome=business_failure when handler reports a terminal business rejection', async () => {
@@ -212,9 +322,33 @@ describe('SyncJobRunner', () => {
 
       await (runner as any).processJob(job);
 
-      expect(jobRepository.markSucceeded).toHaveBeenCalledWith(job.id, 'business_failure');
+      expect(jobRepository.markSucceeded).toHaveBeenCalledWith(
+        job.id,
+        'business_failure',
+        undefined,
+        expect.any(Number)
+      );
       expect(jobRepository.markFailed).not.toHaveBeenCalled();
       expect(jobRepository.markDead).not.toHaveBeenCalled();
+    });
+
+    it('should pass outcomeReason through to markSucceeded when the handler supplies one (#1689)', async () => {
+      const job = createMockJob({ status: 'running' });
+      mockHandler.execute.mockResolvedValueOnce({
+        outcome: 'business_failure',
+        outcomeReason: 'master_deleted',
+      });
+      handlerRegistry.getHandler.mockReturnValueOnce(mockHandler);
+      jobRepository.markSucceeded.mockResolvedValueOnce(undefined);
+
+      await (runner as any).processJob(job);
+
+      expect(jobRepository.markSucceeded).toHaveBeenCalledWith(
+        job.id,
+        'business_failure',
+        'master_deleted',
+        expect.any(Number)
+      );
     });
 
     it('should mark job as dead when no handler is registered', async () => {
@@ -227,7 +361,8 @@ describe('SyncJobRunner', () => {
       expect(handlerRegistry.getHandler).toHaveBeenCalledWith(job.jobType);
       expect(jobRepository.markDead).toHaveBeenCalledWith(
         job.id,
-        `No handler registered for job type: ${job.jobType}`
+        `No handler registered for job type: ${job.jobType}`,
+        null
       );
       expect(mockHandler.execute).not.toHaveBeenCalled();
       expect(jobRepository.markSucceeded).not.toHaveBeenCalled();
@@ -291,10 +426,81 @@ describe('SyncJobRunner', () => {
       const error = new Error('Test error');
       jobRepository.markDead.mockResolvedValueOnce(undefined);
 
-      await (runner as any).handleJobFailure(job, error);
+      await (runner as any).handleJobFailure(job, error, ATTEMPT_MS);
 
-      expect(jobRepository.markDead).toHaveBeenCalledWith(job.id, 'Test error');
+      expect(jobRepository.markDead).toHaveBeenCalledWith(job.id, 'Test error', ATTEMPT_MS);
       expect(jobRepository.markFailed).not.toHaveBeenCalled();
+    });
+
+    // #3505 (G01-2) — a handler owning a record outside `sync_jobs` must learn
+    // the job is dead, or that record stays "in progress" for ever.
+    describe('onDead hook', () => {
+      let deadAwareHandler: jest.Mocked<SyncJobHandler> & { onDead: jest.Mock };
+
+      beforeEach(() => {
+        deadAwareHandler = {
+          execute: jest.fn(),
+          onDead: jest.fn().mockResolvedValue(undefined),
+        } as unknown as jest.Mocked<SyncJobHandler> & { onDead: jest.Mock };
+        handlerRegistry.getHandler.mockReturnValue(deadAwareHandler);
+        jobRepository.markDead.mockResolvedValue(undefined);
+      });
+
+      it('should call onDead after markDead when attempts run out', async () => {
+        const job = createMockJob(9, 10);
+
+        await (runner as any).handleJobFailure(job, new Error('Test error'), ATTEMPT_MS);
+
+        expect(deadAwareHandler.onDead).toHaveBeenCalledWith(job, {
+          message: 'Test error',
+          nonRetryable: false,
+        });
+        expect(jobRepository.markDead.mock.invocationCallOrder[0]).toBeLessThan(
+          deadAwareHandler.onDead.mock.invocationCallOrder[0]
+        );
+      });
+
+      it('should call onDead with nonRetryable when the job dies on a non-retryable error', async () => {
+        const job = createMockJob(0, 10);
+        const error = new OfferCreationInvariantException('rec_test_1', 'pending');
+
+        await (runner as any).handleJobFailure(job, error, ATTEMPT_MS);
+
+        expect(jobRepository.markDead).toHaveBeenCalled();
+        expect(deadAwareHandler.onDead).toHaveBeenCalledWith(
+          job,
+          expect.objectContaining({ nonRetryable: true })
+        );
+      });
+
+      it('should not call onDead when the job is scheduled for a retry', async () => {
+        const job = createMockJob(2, 10);
+        jobRepository.markFailed.mockResolvedValueOnce(undefined);
+
+        await (runner as any).handleJobFailure(job, new Error('Test error'), ATTEMPT_MS);
+
+        expect(deadAwareHandler.onDead).not.toHaveBeenCalled();
+      });
+
+      it('should keep the job dead and not throw when onDead itself fails', async () => {
+        const job = createMockJob(9, 10);
+        deadAwareHandler.onDead.mockRejectedValueOnce(new Error('db down'));
+
+        await expect(
+          (runner as any).handleJobFailure(job, new Error('Test error'), ATTEMPT_MS)
+        ).resolves.toBeUndefined();
+        expect(jobRepository.markDead).toHaveBeenCalledWith(job.id, 'Test error', ATTEMPT_MS);
+        expect(jobRepository.markFailed).not.toHaveBeenCalled();
+      });
+
+      it('should mark dead normally when the handler has no onDead hook', async () => {
+        const job = createMockJob(9, 10);
+        handlerRegistry.getHandler.mockReturnValue(mockHandler);
+
+        await (runner as any).handleJobFailure(job, new Error('Test error'), ATTEMPT_MS);
+
+        expect(jobRepository.markDead).toHaveBeenCalledWith(job.id, 'Test error', ATTEMPT_MS);
+      });
     });
 
     it('should mark job as failed and schedule retry when attempts < maxAttempts', async () => {
@@ -302,9 +508,14 @@ describe('SyncJobRunner', () => {
       const error = new Error('Test error');
       jobRepository.markFailed.mockResolvedValueOnce(undefined);
 
-      await (runner as any).handleJobFailure(job, error);
+      await (runner as any).handleJobFailure(job, error, ATTEMPT_MS);
 
-      expect(jobRepository.markFailed).toHaveBeenCalledWith(job.id, 'Test error', expect.any(Date));
+      expect(jobRepository.markFailed).toHaveBeenCalledWith(
+        job.id,
+        'Test error',
+        expect.any(Date),
+        ATTEMPT_MS
+      );
       expect(jobRepository.markDead).not.toHaveBeenCalled();
 
       // Verify nextRunAt is in the future (exponential backoff)
@@ -323,12 +534,13 @@ describe('SyncJobRunner', () => {
       );
       jobRepository.markFailed.mockResolvedValueOnce(undefined);
 
-      await (runner as any).handleJobFailure(job, error);
+      await (runner as any).handleJobFailure(job, error, ATTEMPT_MS);
 
       expect(jobRepository.markFailed).toHaveBeenCalledWith(
         job.id,
         'Product sync failed',
-        expect.any(Date)
+        expect.any(Date),
+        ATTEMPT_MS
       );
     });
 
@@ -337,12 +549,13 @@ describe('SyncJobRunner', () => {
       const error = new Error('Network timeout');
       jobRepository.markFailed.mockResolvedValueOnce(undefined);
 
-      await (runner as any).handleJobFailure(job, error);
+      await (runner as any).handleJobFailure(job, error, ATTEMPT_MS);
 
       expect(jobRepository.markFailed).toHaveBeenCalledWith(
         job.id,
         'Network timeout',
-        expect.any(Date)
+        expect.any(Date),
+        ATTEMPT_MS
       );
     });
 
@@ -351,12 +564,13 @@ describe('SyncJobRunner', () => {
       const error = 'String error';
       jobRepository.markFailed.mockResolvedValueOnce(undefined);
 
-      await (runner as any).handleJobFailure(job, error);
+      await (runner as any).handleJobFailure(job, error, ATTEMPT_MS);
 
       expect(jobRepository.markFailed).toHaveBeenCalledWith(
         job.id,
         'String error',
-        expect.any(Date)
+        expect.any(Date),
+        ATTEMPT_MS
       );
     });
 
@@ -365,9 +579,9 @@ describe('SyncJobRunner', () => {
       const error = new OfferCreationInvariantException('rec_test_1', 'pending');
       jobRepository.markDead.mockResolvedValueOnce(undefined);
 
-      await (runner as any).handleJobFailure(job, error);
+      await (runner as any).handleJobFailure(job, error, ATTEMPT_MS);
 
-      expect(jobRepository.markDead).toHaveBeenCalledWith(job.id, error.message);
+      expect(jobRepository.markDead).toHaveBeenCalledWith(job.id, error.message, ATTEMPT_MS);
       expect(jobRepository.markFailed).not.toHaveBeenCalled();
     });
 
@@ -384,9 +598,9 @@ describe('SyncJobRunner', () => {
       );
       jobRepository.markDead.mockResolvedValueOnce(undefined);
 
-      await (runner as any).handleJobFailure(job, error);
+      await (runner as any).handleJobFailure(job, error, ATTEMPT_MS);
 
-      expect(jobRepository.markDead).toHaveBeenCalledWith(job.id, error.message);
+      expect(jobRepository.markDead).toHaveBeenCalledWith(job.id, error.message, ATTEMPT_MS);
       expect(jobRepository.markFailed).not.toHaveBeenCalled();
     });
 
@@ -403,12 +617,13 @@ describe('SyncJobRunner', () => {
       );
       jobRepository.markFailed.mockResolvedValueOnce(undefined);
 
-      await (runner as any).handleJobFailure(job, error);
+      await (runner as any).handleJobFailure(job, error, ATTEMPT_MS);
 
       expect(jobRepository.markFailed).toHaveBeenCalledWith(
         job.id,
         error.message,
-        expect.any(Date)
+        expect.any(Date),
+        ATTEMPT_MS
       );
       expect(jobRepository.markDead).not.toHaveBeenCalled();
     });
@@ -433,12 +648,13 @@ describe('SyncJobRunner', () => {
       );
       jobRepository.markFailed.mockResolvedValueOnce(undefined);
 
-      await (runner as any).handleJobFailure(job, error);
+      await (runner as any).handleJobFailure(job, error, ATTEMPT_MS);
 
       expect(jobRepository.markFailed).toHaveBeenCalledWith(
         job.id,
         error.message,
-        expect.any(Date)
+        expect.any(Date),
+        ATTEMPT_MS
       );
       expect(jobRepository.markDead).not.toHaveBeenCalled();
     });
@@ -456,14 +672,307 @@ describe('SyncJobRunner', () => {
       );
       jobRepository.markFailed.mockResolvedValueOnce(undefined);
 
-      await (runner as any).handleJobFailure(job, error);
+      await (runner as any).handleJobFailure(job, error, ATTEMPT_MS);
 
       expect(jobRepository.markFailed).toHaveBeenCalledWith(
         job.id,
         error.message,
-        expect.any(Date)
+        expect.any(Date),
+        ATTEMPT_MS
       );
       expect(jobRepository.markDead).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('rate-limit-timeout requeue (#1810 review follow-up)', () => {
+    const createMockJob = (attempts: number, maxAttempts: number = 10): SyncJob => {
+      return new SyncJob(
+        randomUUID(),
+        'master.product.syncByExternalId',
+        randomUUID(),
+        { externalId: '1' },
+        'running',
+        `test-key-${randomUUID()}`,
+        attempts,
+        maxAttempts,
+        new Date(),
+        new Date(),
+        'worker-123',
+        null,
+        new Date(),
+        new Date()
+      );
+    };
+
+    it('requeues without penalty on a raw RateLimitTimeoutError — attempts untouched, markFailed/markDead never called', async () => {
+      const job = createMockJob(9, 10); // would markDead under the ordinary path (next attempt = 10 >= max)
+      const error = new RateLimitTimeoutError(120_000);
+
+      await (runner as any).handleJobFailure(job, error, ATTEMPT_MS);
+
+      expect(jobRepository.requeueWithoutPenalty).toHaveBeenCalledWith(
+        job.id,
+        error.message,
+        expect.any(Date),
+        { lastAttemptDurationMs: null }
+      );
+      expect(jobRepository.markFailed).not.toHaveBeenCalled();
+      expect(jobRepository.markDead).not.toHaveBeenCalled();
+
+      const nextRunAt = jobRepository.requeueWithoutPenalty.mock.calls[0][2];
+      expect(nextRunAt.getTime()).toBeGreaterThan(Date.now());
+    });
+
+    it('unwraps SyncJobExecutionError.cause to find a wrapped RateLimitTimeoutError', async () => {
+      const job = createMockJob(0, 10);
+      const rateLimitError = new RateLimitTimeoutError(120_000);
+      const wrapped = new SyncJobExecutionError(
+        'Handler failed',
+        job.id,
+        job.jobType,
+        job.connectionId,
+        rateLimitError
+      );
+
+      await (runner as any).handleJobFailure(job, wrapped, ATTEMPT_MS);
+
+      expect(jobRepository.requeueWithoutPenalty).toHaveBeenCalledWith(
+        job.id,
+        wrapped.message,
+        expect.any(Date),
+        { lastAttemptDurationMs: null }
+      );
+      expect(jobRepository.markFailed).not.toHaveBeenCalled();
+      expect(jobRepository.markDead).not.toHaveBeenCalled();
+    });
+
+    it('does not treat an ordinary error as a rate-limit timeout', async () => {
+      const job = createMockJob(2, 10);
+      const error = new Error('some other transient failure');
+
+      await (runner as any).handleJobFailure(job, error, ATTEMPT_MS);
+
+      expect(jobRepository.requeueWithoutPenalty).not.toHaveBeenCalled();
+      expect(jobRepository.markFailed).toHaveBeenCalledWith(
+        job.id,
+        error.message,
+        expect.any(Date),
+        ATTEMPT_MS
+      );
+    });
+  });
+
+  describe('destination-declared retry deferral (#2613)', () => {
+    const createMockJob = (attempts: number, maxAttempts: number = 10): SyncJob =>
+      new SyncJob(
+        randomUUID(),
+        'master.product.syncByExternalId',
+        randomUUID(),
+        { externalId: '1' },
+        'running',
+        `test-key-${randomUUID()}`,
+        attempts,
+        maxAttempts,
+        new Date(),
+        new Date(),
+        'worker-123',
+        null,
+        new Date(),
+        new Date()
+      );
+
+    /** Stands in for any platform classifier that reports a deferral. */
+    const registerDeferringClassifier = (deferral: RetryDeferral | null): void => {
+      const registry = moduleRef.get<RetryClassifierRegistryService>(
+        RETRY_CLASSIFIER_REGISTRY_TOKEN
+      );
+      registry.register('test.deferring.v1', {
+        isNonRetryable: () => false,
+        getRetryDeferral: () => deferral,
+      });
+    };
+
+    /** A job that has already been granted `deferredMs` of deferral. */
+    const createDeferredJob = (deferredMs: number): SyncJob =>
+      new SyncJob(
+        randomUUID(),
+        'master.product.syncByExternalId',
+        randomUUID(),
+        { externalId: '1' },
+        'running',
+        `test-key-${randomUUID()}`,
+        2,
+        10,
+        new Date(),
+        new Date(),
+        'worker-123',
+        null,
+        new Date(),
+        new Date(),
+        null,
+        null,
+        null,
+        deferredMs
+      );
+
+    it('requeues without penalty on a reported deferral, even on the last attempt', async () => {
+      registerDeferringClassifier({ delaySeconds: 300, reason: 'shop unavailable (503)' });
+      const job = createMockJob(9, 10); // would markDead under the ordinary path
+      const error = new Error('PrestaShop API server error (503): /orders');
+
+      await (runner as any).handleJobFailure(job, error, ATTEMPT_MS);
+
+      expect(jobRepository.requeueWithoutPenalty).toHaveBeenCalledWith(
+        job.id,
+        expect.stringContaining(`shop unavailable (503) (deferred 300s of`),
+        expect.any(Date),
+        { lastAttemptDurationMs: ATTEMPT_MS, deferredTotalMs: 300_000 }
+      );
+      expect(jobRepository.markFailed).not.toHaveBeenCalled();
+      expect(jobRepository.markDead).not.toHaveBeenCalled();
+
+      const nextRunAt = jobRepository.requeueWithoutPenalty.mock.calls[0][2];
+      expect(nextRunAt.getTime()).toBeGreaterThan(Date.now() + 290_000);
+    });
+
+    // #2611 x #2613 review: a 429 or 503 means the handler DID run before the
+    // destination turned it away, so the attempt's real duration is recorded.
+    it('records the attempt duration on the deferral path', async () => {
+      registerDeferringClassifier({ delaySeconds: 300, reason: 'shop throttled us (429)' });
+      const job = createMockJob(2, 10);
+
+      await (runner as any).handleJobFailure(
+        job,
+        new Error('PrestaShop API rate limited (429): /orders'),
+        ATTEMPT_MS
+      );
+
+      const patch = jobRepository.requeueWithoutPenalty.mock.calls[0][3];
+      expect(patch?.lastAttemptDurationMs).toBe(ATTEMPT_MS);
+      expect(jobRepository.markFailed).not.toHaveBeenCalled();
+      expect(jobRepository.markDead).not.toHaveBeenCalled();
+    });
+
+    // The bound, arm one: budget not yet spent, so the job keeps deferring and
+    // the running total accumulates.
+    it('accumulates the deferral budget while it lasts', async () => {
+      registerDeferringClassifier({ delaySeconds: 300, reason: 'shop unavailable (503)' });
+      const job = createDeferredJob(600_000);
+
+      await (runner as any).handleJobFailure(job, new Error('503'), ATTEMPT_MS);
+
+      const patch = jobRepository.requeueWithoutPenalty.mock.calls[0][3];
+      expect(patch?.deferredTotalMs).toBe(900_000);
+      expect(jobRepository.markFailed).not.toHaveBeenCalled();
+    });
+
+    // The bound, arm two: budget spent, so the job rejoins the ordinary ladder
+    // and can eventually reach `dead` instead of deferring for ever.
+    it('falls back to the ordinary retry ladder once the deferral budget is spent', async () => {
+      registerDeferringClassifier({ delaySeconds: 300, reason: 'shop unavailable (503)' });
+      const job = createDeferredJob(24 * 60 * 60 * 1000);
+      const error = new Error('PrestaShop API server error (503): /orders');
+
+      await (runner as any).handleJobFailure(job, error, ATTEMPT_MS);
+
+      expect(jobRepository.requeueWithoutPenalty).not.toHaveBeenCalled();
+      expect(jobRepository.markFailed).toHaveBeenCalledWith(
+        job.id,
+        error.message,
+        expect.any(Date),
+        ATTEMPT_MS
+      );
+    });
+
+    it('marks a job dead on an exhausted budget once attempts also run out', async () => {
+      registerDeferringClassifier({ delaySeconds: 300, reason: 'shop unavailable (503)' });
+      const job = new SyncJob(
+        randomUUID(),
+        'master.product.syncByExternalId',
+        randomUUID(),
+        { externalId: '1' },
+        'running',
+        `test-key-${randomUUID()}`,
+        9,
+        10,
+        new Date(),
+        new Date(),
+        'worker-123',
+        null,
+        new Date(),
+        new Date(),
+        null,
+        null,
+        null,
+        24 * 60 * 60 * 1000
+      );
+
+      await (runner as any).handleJobFailure(job, new Error('503'), ATTEMPT_MS);
+
+      expect(jobRepository.markDead).toHaveBeenCalledWith(job.id, '503', ATTEMPT_MS);
+    });
+
+    // Precedence (#2613 review): both registry methods OR across classifiers,
+    // so a cause one plugin calls deterministic must die rather than defer.
+    it('lets a non-retryable classification beat a deferral', async () => {
+      const registry = moduleRef.get<RetryClassifierRegistryService>(
+        RETRY_CLASSIFIER_REGISTRY_TOKEN
+      );
+      registry.register('test.deferring.v1', {
+        isNonRetryable: () => false,
+        getRetryDeferral: () => ({ delaySeconds: 300, reason: 'shop unavailable (503)' }),
+      });
+      registry.register('test.terminal.v1', {
+        isNonRetryable: () => true,
+      });
+      const job = createMockJob(0, 10);
+      const error = new Error('deterministic 422 from another plugin');
+
+      await (runner as any).handleJobFailure(job, error, ATTEMPT_MS);
+
+      expect(jobRepository.requeueWithoutPenalty).not.toHaveBeenCalled();
+      expect(jobRepository.markDead).toHaveBeenCalledWith(job.id, error.message, ATTEMPT_MS);
+    });
+
+    // #2617 review: contention is the write-order guard working, not the job
+    // failing, so it defers penalty-free - under the same bound.
+    it('defers a contended write penalty-free', async () => {
+      const job = createMockJob(9, 10);
+      const contended = new ContendedWriteError('Another write is in flight', 'offer-1');
+      const wrapped = new SyncJobExecutionError(
+        'Offer quantity update failed for offer offer-1: write_contended',
+        job.id,
+        job.jobType,
+        job.connectionId,
+        contended
+      );
+
+      await (runner as any).handleJobFailure(job, wrapped, ATTEMPT_MS);
+
+      expect(jobRepository.requeueWithoutPenalty).toHaveBeenCalledWith(
+        job.id,
+        expect.stringContaining('Write contended by a peer'),
+        expect.any(Date),
+        { lastAttemptDurationMs: ATTEMPT_MS, deferredTotalMs: 15_000 }
+      );
+      expect(jobRepository.markFailed).not.toHaveBeenCalled();
+      expect(jobRepository.markDead).not.toHaveBeenCalled();
+    });
+
+    it('falls through to the ordinary backoff ladder when no classifier defers', async () => {
+      registerDeferringClassifier(null);
+      const job = createMockJob(2, 10);
+      const error = new Error('some other transient failure');
+
+      await (runner as any).handleJobFailure(job, error, ATTEMPT_MS);
+
+      expect(jobRepository.requeueWithoutPenalty).not.toHaveBeenCalled();
+      expect(jobRepository.markFailed).toHaveBeenCalledWith(
+        job.id,
+        error.message,
+        expect.any(Date),
+        ATTEMPT_MS
+      );
     });
   });
 
@@ -507,13 +1016,13 @@ describe('SyncJobRunner', () => {
       } as never);
       jobRepository.markDead.mockResolvedValueOnce(undefined);
 
-      await (runner as any).handleJobFailure(job, error);
+      await (runner as any).handleJobFailure(job, error, ATTEMPT_MS);
 
       expect(connectionPort.update).toHaveBeenCalledWith(job.connectionId, {
         status: 'needs_reauth',
       });
       // The job is still marked dead — flagging is in addition to, not instead of.
-      expect(jobRepository.markDead).toHaveBeenCalledWith(job.id, error.message);
+      expect(jobRepository.markDead).toHaveBeenCalledWith(job.id, error.message, ATTEMPT_MS);
       expect(jobRepository.markFailed).not.toHaveBeenCalled();
     });
 
@@ -532,7 +1041,7 @@ describe('SyncJobRunner', () => {
       );
       jobRepository.markFailed.mockResolvedValueOnce(undefined);
 
-      await (runner as any).handleJobFailure(job, error);
+      await (runner as any).handleJobFailure(job, error, ATTEMPT_MS);
 
       expect(connectionPort.update).not.toHaveBeenCalled();
       expect(jobRepository.markFailed).toHaveBeenCalled();
@@ -541,7 +1050,12 @@ describe('SyncJobRunner', () => {
 
     it('does NOT flag the connection on a non-auth non-retryable error (deterministic 422)', async () => {
       const job = createMockJob();
-      const cause = new AllegroApiException('Validation failed', 422, 'body', 'https://api.allegro.pl/x');
+      const cause = new AllegroApiException(
+        'Validation failed',
+        422,
+        'body',
+        'https://api.allegro.pl/x'
+      );
       const error = new SyncJobExecutionError(
         'Marketplace offer create failed: Validation failed',
         job.id,
@@ -551,11 +1065,11 @@ describe('SyncJobRunner', () => {
       );
       jobRepository.markDead.mockResolvedValueOnce(undefined);
 
-      await (runner as any).handleJobFailure(job, error);
+      await (runner as any).handleJobFailure(job, error, ATTEMPT_MS);
 
       // Marked dead (non-retryable) but NOT flagged — a 422 is a data problem,
       // not a credential rejection.
-      expect(jobRepository.markDead).toHaveBeenCalledWith(job.id, error.message);
+      expect(jobRepository.markDead).toHaveBeenCalledWith(job.id, error.message, ATTEMPT_MS);
       expect(connectionPort.update).not.toHaveBeenCalled();
     });
 
@@ -576,7 +1090,7 @@ describe('SyncJobRunner', () => {
       } as never);
       jobRepository.markDead.mockResolvedValueOnce(undefined);
 
-      await (runner as any).handleJobFailure(job, error);
+      await (runner as any).handleJobFailure(job, error, ATTEMPT_MS);
 
       expect(connectionPort.update).not.toHaveBeenCalled();
       expect(jobRepository.markDead).toHaveBeenCalled();
@@ -595,10 +1109,10 @@ describe('SyncJobRunner', () => {
       connectionPort.get.mockRejectedValueOnce(new Error('DB down'));
       jobRepository.markDead.mockResolvedValueOnce(undefined);
 
-      await expect((runner as any).handleJobFailure(job, error)).resolves.toBeUndefined();
+      await expect((runner as any).handleJobFailure(job, error, ATTEMPT_MS)).resolves.toBeUndefined();
 
       // Job is still marked dead despite the flagging failure.
-      expect(jobRepository.markDead).toHaveBeenCalledWith(job.id, error.message);
+      expect(jobRepository.markDead).toHaveBeenCalledWith(job.id, error.message, ATTEMPT_MS);
     });
   });
 
@@ -696,11 +1210,6 @@ describe('SyncJobRunner', () => {
     });
 
     afterEach(() => {
-      // Clean up stuck job recovery interval
-      if ((runner as any).stuckJobRecoveryInterval) {
-        clearInterval((runner as any).stuckJobRecoveryInterval);
-        (runner as any).stuckJobRecoveryInterval = null;
-      }
       // Clean up any running loops
       (runner as any).isRunning = false;
       if ((runner as any).abortController) {
@@ -735,7 +1244,9 @@ describe('SyncJobRunner', () => {
         new Date()
       );
 
-      jobRepository.findAndLockDueJobs.mockResolvedValueOnce([job1]).mockResolvedValueOnce([]);
+      jobRepository.findAndLockDueJobsForLane
+        .mockResolvedValueOnce([job1])
+        .mockResolvedValueOnce([]);
 
       mockHandler.execute.mockResolvedValueOnce({ outcome: 'ok' });
       handlerRegistry.getHandler.mockReturnValue(mockHandler);
@@ -772,11 +1283,11 @@ describe('SyncJobRunner', () => {
         new Promise((resolve) => setTimeout(resolve, 100)),
       ]);
 
-      expect(jobRepository.findAndLockDueJobs).toHaveBeenCalled();
+      expect(jobRepository.findAndLockDueJobsForLane).toHaveBeenCalled();
     }, 10000);
 
     it('should wait when no jobs are available', async () => {
-      jobRepository.findAndLockDueJobs.mockResolvedValue([]);
+      jobRepository.findAndLockDueJobsForLane.mockResolvedValue([]);
 
       (runner as any).isRunning = true;
       const abortController = new AbortController();
@@ -805,12 +1316,14 @@ describe('SyncJobRunner', () => {
         new Promise((resolve) => setTimeout(resolve, 100)),
       ]);
 
-      expect(jobRepository.findAndLockDueJobs).toHaveBeenCalled();
+      expect(jobRepository.findAndLockDueJobsForLane).toHaveBeenCalled();
     }, 10000);
 
     it('should handle errors gracefully and continue polling', async () => {
       const error = new Error('Database error');
-      jobRepository.findAndLockDueJobs.mockRejectedValueOnce(error).mockResolvedValueOnce([]);
+      jobRepository.findAndLockDueJobsForLane
+        .mockRejectedValueOnce(error)
+        .mockResolvedValueOnce([]);
 
       (runner as any).isRunning = true;
       const abortController = new AbortController();
@@ -818,12 +1331,19 @@ describe('SyncJobRunner', () => {
 
       const runnerLoopPromise = (runner as any).runnerLoop();
 
-      // Process pending promises to allow first call (which will error)
+      // Process pending promises to allow first call (which will error).
+      // The lane-aware loop (#2278) adds an async hop (claimAndStartForLane)
+      // between the loop body and the repository call, so the rejection needs
+      // extra microtask turns to propagate into the catch and schedule the
+      // backoff sleep before timers are advanced.
+      await Promise.resolve();
+      await Promise.resolve();
       await Promise.resolve();
 
       // The error should be caught and logged, then loop waits 1000ms before retry
       // Advance timers by 1000ms to allow the retry setTimeout to complete
       jest.advanceTimersByTime(1000);
+      await Promise.resolve();
       await Promise.resolve();
 
       // Process the retry call (which should succeed with empty array)
@@ -851,11 +1371,11 @@ describe('SyncJobRunner', () => {
       ]);
 
       // Should have retried after error
-      expect(jobRepository.findAndLockDueJobs).toHaveBeenCalledTimes(2);
+      expect(jobRepository.findAndLockDueJobsForLane.mock.calls.length).toBeGreaterThanOrEqual(2);
     }, 10000);
 
     it('should stop when abort signal is received', async () => {
-      jobRepository.findAndLockDueJobs.mockResolvedValue([]);
+      jobRepository.findAndLockDueJobsForLane.mockResolvedValue([]);
 
       (runner as any).isRunning = true;
       const abortController = new AbortController();
@@ -886,12 +1406,306 @@ describe('SyncJobRunner', () => {
         new Promise((resolve) => setTimeout(resolve, 100)),
       ]);
 
-      expect(jobRepository.findAndLockDueJobs).toHaveBeenCalled();
+      expect(jobRepository.findAndLockDueJobsForLane).toHaveBeenCalled();
     }, 10000);
   });
 
+  describe('lane scheduling (ADR-050, #2278)', () => {
+    const createLaneJob = (
+      connectionId: string,
+      jobType: SyncJob['jobType'] = 'marketplace.order.sync'
+    ): SyncJob =>
+      new SyncJob(
+        randomUUID(),
+        jobType,
+        connectionId,
+        { externalId: '1', objectType: 'Product' },
+        'running',
+        `test-key-${randomUUID()}`,
+        0,
+        10,
+        new Date(),
+        new Date(),
+        'worker-test',
+        null,
+        new Date(),
+        new Date()
+      );
+
+    const laneInFlight = (lane: string): Map<string, number> =>
+      (runner as any).inFlightByLane.get(lane);
+
+    const flushInFlight = async (): Promise<void> => {
+      await Promise.race([
+        Promise.allSettled([...(runner as any).inFlightJobs]),
+        new Promise((resolve) => setTimeout(resolve, 200)),
+      ]);
+      // Let the finally-based slot release settle.
+      await Promise.resolve();
+      await Promise.resolve();
+    };
+
+    it('should not let a saturated bulk lane stop a realtime claim in the same tick', async () => {
+      // Saturate bulk (total cap 12 by default since #2594).
+      laneInFlight('bulk').set('conn-b', 12);
+
+      const bulkStarted = await (runner as any).claimAndStartForLane('bulk');
+      await (runner as any).claimAndStartForLane('realtime');
+
+      expect(bulkStarted).toBe(0);
+      // Bulk at cap issued NO claim; realtime still claimed independently, with
+      // its own full headroom — that pair is the no-starvation property.
+      expect(jobRepository.findAndLockDueJobsForLane).toHaveBeenCalledTimes(1);
+      expect(jobRepository.findAndLockDueJobsForLane).toHaveBeenCalledWith(
+        expect.objectContaining({ limit: 4 })
+      );
+    });
+
+    it('should let every lane pull its own membership (no strict priority)', async () => {
+      (handlerRegistry.getJobTypesByLane as jest.Mock).mockImplementation((lane: string) => [
+        `${lane}-member`,
+      ]);
+
+      for (const lane of ['realtime', 'bulk', 'fiscal', 'fan-out']) {
+        await (runner as any).claimAndStartForLane(lane);
+      }
+
+      const claimedTypeSets = (jobRepository.findAndLockDueJobsForLane as jest.Mock).mock.calls.map(
+        ([input]: [{ jobTypes: string[] }]) => input.jobTypes[0]
+      );
+      expect(claimedTypeSets).toEqual([
+        'realtime-member',
+        'bulk-member',
+        'fiscal-member',
+        'fan-out-member',
+      ]);
+    });
+
+    it('should pass scopes at their per-scope cap as claim exclusions', async () => {
+      // realtime per-scope cap is 2 by default.
+      laneInFlight('realtime').set('conn-at-cap', 2);
+      laneInFlight('realtime').set('conn-under-cap', 1);
+
+      await (runner as any).claimAndStartForLane('realtime');
+
+      expect(jobRepository.findAndLockDueJobsForLane).toHaveBeenCalledWith(
+        expect.objectContaining({ excludedScopes: ['conn-at-cap'] })
+      );
+    });
+
+    it('should exclude a connection hook-sync scope at its own cap without excluding its orders (#3986)', async () => {
+      laneInFlight('realtime').set('conn-1:hook-sync', 1);
+
+      await (runner as any).claimAndStartForLane('realtime');
+
+      expect(jobRepository.findAndLockDueJobsForLane).toHaveBeenCalledWith(
+        expect.objectContaining({ excludedScopes: ['conn-1:hook-sync'] })
+      );
+    });
+
+    it('should start a queued order immediately while a webhook burst holds the hook-sync slot (#3986)', async () => {
+      laneInFlight('realtime').set('conn-1:hook-sync', 1);
+      const order = createLaneJob('conn-1', 'marketplace.order.sync');
+      jobRepository.findAndLockDueJobsForLane.mockResolvedValueOnce([order]);
+      mockHandler.execute.mockReturnValue(new Promise(() => {}));
+      handlerRegistry.getHandler.mockReturnValue(mockHandler);
+
+      const started = await (runner as any).claimAndStartForLane('realtime');
+
+      expect(started).toBe(1);
+      expect(laneInFlight('realtime').get('conn-1')).toBe(1);
+      expect(laneInFlight('realtime').get('conn-1:hook-sync')).toBe(1);
+    });
+
+    it('should start a stock webhook sync while a product webhook burst holds the product hook slot (#3986)', async () => {
+      laneInFlight('realtime').set('conn-1:hook-sync', 1);
+      const stock = createLaneJob('conn-1', 'master.inventory.syncByExternalId');
+      jobRepository.findAndLockDueJobsForLane.mockResolvedValueOnce([stock]);
+      mockHandler.execute.mockReturnValue(new Promise(() => {}));
+      handlerRegistry.getHandler.mockReturnValue(mockHandler);
+
+      const started = await (runner as any).claimAndStartForLane('realtime');
+
+      expect(started).toBe(1);
+      expect(laneInFlight('realtime').get('conn-1:hook-sync-inventory')).toBe(1);
+    });
+
+    it('should hold a 1000-hook burst to one running job per connection (#3986)', async () => {
+      const hooks = Array.from({ length: 1000 }, () =>
+        createLaneJob('conn-1', 'master.product.syncByExternalId')
+      );
+      jobRepository.findAndLockDueJobsForLane.mockResolvedValueOnce(hooks.slice(0, 4));
+      mockHandler.execute.mockReturnValue(new Promise(() => {}));
+      handlerRegistry.getHandler.mockReturnValue(mockHandler);
+
+      const started = await (runner as any).claimAndStartForLane('realtime');
+
+      expect(started).toBe(1);
+      expect(laneInFlight('realtime').get('conn-1:hook-sync')).toBe(1);
+      expect(jobRepository.requeueWithoutPenalty).toHaveBeenCalledTimes(3);
+    });
+
+    it('should run two masters stock propagation concurrently in fan-out (#2609)', async () => {
+      // The reported bug: one synthetic scope plus a per-scope cap of 1 meant
+      // every stock write in the install queued behind every other one.
+      const propagateJob = (connectionId: string): SyncJob =>
+        new SyncJob(
+          randomUUID(),
+          'inventory.propagateToMarketplaces',
+          connectionId,
+          { productId: 'ol_product_a' },
+          'running',
+          `test-key-${randomUUID()}`,
+          0,
+          10,
+          new Date(),
+          new Date(),
+          'worker-test',
+          null,
+          new Date(),
+          new Date()
+        );
+
+      jobRepository.findAndLockDueJobsForLane.mockResolvedValueOnce([
+        propagateJob('conn-master-a'),
+        propagateJob('conn-master-b'),
+      ]);
+      mockHandler.execute.mockReturnValue(new Promise(() => {})); // never settles
+      handlerRegistry.getHandler.mockReturnValue(mockHandler);
+
+      const started = await (runner as any).claimAndStartForLane('fan-out');
+
+      expect(started).toBe(2);
+      expect(laneInFlight('fan-out').get('conn-master-a')).toBe(1);
+      expect(laneInFlight('fan-out').get('conn-master-b')).toBe(1);
+    });
+
+    it('should release intra-batch surplus beyond the per-scope cap without penalty', async () => {
+      // bulk per-scope cap is 8 by default (#2594); park 7 so exactly one slot
+      // is free, then let one claim return two same-scope jobs.
+      laneInFlight('bulk').set('conn-wave', 7);
+      const jobA = createLaneJob('conn-wave');
+      const jobB = createLaneJob('conn-wave');
+      jobRepository.findAndLockDueJobsForLane.mockResolvedValueOnce([jobA, jobB]);
+      mockHandler.execute.mockResolvedValue({ outcome: 'ok' });
+      handlerRegistry.getHandler.mockReturnValue(mockHandler);
+      jobRepository.markSucceeded.mockResolvedValue(undefined);
+
+      const started = await (runner as any).claimAndStartForLane('bulk');
+
+      expect(started).toBe(1);
+      expect(jobRepository.requeueWithoutPenalty).toHaveBeenCalledWith(
+        jobB.id,
+        expect.stringContaining('per-scope cap'),
+        expect.any(Date)
+      );
+      await flushInFlight();
+    });
+
+    it('should release the slot when a rate-limited job requeues, in its own lane', async () => {
+      const job = createLaneJob('conn-rl', 'master.product.syncByExternalId');
+      jobRepository.findAndLockDueJobsForLane.mockResolvedValueOnce([job]);
+      handlerRegistry.getHandler.mockReturnValue(mockHandler);
+      mockHandler.execute.mockRejectedValueOnce(new RateLimitTimeoutError(120_000));
+
+      const started = await (runner as any).claimAndStartForLane('realtime');
+      expect(started).toBe(1);
+      expect(laneInFlight('realtime').get('conn-rl:hook-sync')).toBe(1);
+
+      await flushInFlight();
+
+      // Penalty-free requeue happened and the lane slot was released.
+      expect(jobRepository.requeueWithoutPenalty).toHaveBeenCalledWith(
+        job.id,
+        expect.any(String),
+        expect.any(Date),
+        { lastAttemptDurationMs: null }
+      );
+      expect(laneInFlight('realtime').has('conn-rl:hook-sync')).toBe(false);
+    });
+
+    it('should sleep rather than spin when every lane is at cap with jobs in flight', async () => {
+      laneInFlight('realtime').set('a', 4);
+      laneInFlight('bulk').set('a', 12);
+      laneInFlight('fiscal').set('a', 2);
+      laneInFlight('fan-out').set('a', 8);
+
+      const sleepSpy = jest.spyOn(runner as any, 'sleep').mockImplementation(() => {
+        (runner as any).isRunning = false; // exit after the first sleep
+        return Promise.resolve();
+      });
+
+      (runner as any).isRunning = true;
+      (runner as any).abortController = new AbortController();
+      await (runner as any).runnerLoop();
+
+      expect(jobRepository.findAndLockDueJobsForLane).not.toHaveBeenCalled();
+      expect(sleepSpy).toHaveBeenCalled();
+    });
+
+    describe('cap defaults and overrides (#2594, #2609)', () => {
+      const resolve = (
+        env: Record<string, string>
+      ): Record<string, { total: number; perScope: number }> => {
+        const configService = moduleRef.get<ConfigService>(ConfigService);
+        jest.spyOn(configService, 'get').mockImplementation((key: string) => env[key]);
+        return (runner as any).resolveLaneCaps();
+      };
+
+      it('should default bulk to the measured 12/8 and leave the other lanes untouched', () => {
+        const caps = resolve({});
+
+        // The catalogue-sweep throttle, measured on the PrestaShop path.
+        expect(caps.bulk).toEqual({ total: 12, perScope: 8 });
+        // Buyer-facing and deadline-bearing lanes are deliberately unchanged.
+        expect(caps.realtime).toEqual({ total: 4, perScope: 2 });
+        expect(caps.fiscal).toEqual({ total: 2, perScope: 1 });
+      });
+
+      it('should start every lane at the same caps the resolver falls back to', () => {
+        // The pre-#2609 field initializer still declared `fan-out: 1/1` long
+        // after the resolver had been raised to 8/4, so the first numbers a
+        // reader met were wrong. Both now read one constant; this fails if a
+        // literal is ever re-introduced on either side. `onModuleInit` has not
+        // run for this instance, so the field still holds its initializer.
+        const initial = (runner as any).laneCaps;
+
+        expect(initial).toEqual(resolve({}));
+      });
+
+      it('should default fan-out above one slot so stock propagation is not serialised (#2609)', () => {
+        // A cap of 1 meant one stock write at a time for the whole install.
+        const caps = resolve({});
+
+        expect(caps['fan-out']).toEqual({ total: 8, perScope: 4 });
+        // No round-robin fairness between scopes, so one scope must not be
+        // able to hold the whole lane (ADR-050 decision 4).
+        expect(caps['fan-out'].perScope).toBeLessThan(caps['fan-out'].total);
+      });
+
+      it('should let an operator pin fan-out back to the pre-#2609 single slot', () => {
+        expect(resolve({ OL_LANE_FANOUT_CAP: '1', OL_LANE_FANOUT_SCOPE_CAP: '1' })['fan-out']).toEqual(
+          { total: 1, perScope: 1 }
+        );
+      });
+
+      it('should ignore a zero fan-out cap rather than stalling the lane', () => {
+        expect(resolve({ OL_LANE_FANOUT_SCOPE_CAP: '0' })['fan-out'].perScope).toBe(4);
+      });
+
+      it('should let an operator lower the bulk per-scope cap for a slower shop', () => {
+        expect(resolve({ OL_LANE_BULK_SCOPE_CAP: '2' }).bulk.perScope).toBe(2);
+      });
+
+      it('should ignore a zero bulk cap rather than stalling the lane', () => {
+        expect(resolve({ OL_LANE_BULK_SCOPE_CAP: '0' }).bulk.perScope).toBe(8);
+        expect(resolve({ OL_LANE_BULK_CAP: 'plenty' }).bulk.total).toBe(12);
+      });
+    });
+  });
+
   describe('onModuleInit', () => {
-    it('should start runner and stuck job recovery', () => {
+    it('should start the runner loop', () => {
       // Override ConfigService to enable runner for this test
       const configService = moduleRef.get<ConfigService>(ConfigService);
       jest.spyOn(configService, 'get').mockImplementation((key: string, defaultValue?: unknown) => {
@@ -902,12 +1716,10 @@ describe('SyncJobRunner', () => {
       });
 
       jest.spyOn(runner as any, 'startRunner');
-      jest.spyOn(runner as any, 'startStuckJobRecovery');
 
       runner.onModuleInit();
 
       expect((runner as any).startRunner).toHaveBeenCalled();
-      expect((runner as any).startStuckJobRecovery).toHaveBeenCalled();
     });
 
     it('should not start runner when WORKER_RUNNER_ENABLED=false', () => {
@@ -921,12 +1733,10 @@ describe('SyncJobRunner', () => {
       });
 
       jest.spyOn(runner as any, 'startRunner');
-      jest.spyOn(runner as any, 'startStuckJobRecovery');
 
       runner.onModuleInit();
 
       expect((runner as any).startRunner).not.toHaveBeenCalled();
-      expect((runner as any).startStuckJobRecovery).not.toHaveBeenCalled();
     });
   });
 
@@ -935,74 +1745,12 @@ describe('SyncJobRunner', () => {
       jest.useFakeTimers();
       jest.spyOn(runner as any, 'stopRunner');
 
-      // Initialize stuck job recovery interval using the method
-      (runner as any).startStuckJobRecovery(1000);
-
       await runner.onModuleDestroy();
 
       expect((runner as any).stopRunner).toHaveBeenCalled();
-      expect((runner as any).stuckJobRecoveryInterval).toBeNull();
 
       jest.clearAllTimers();
       jest.useRealTimers();
-    });
-  });
-
-  describe('startStuckJobRecovery', () => {
-    beforeEach(() => {
-      jest.useFakeTimers();
-    });
-
-    afterEach(async () => {
-      // Ensure no timers leak
-      jest.clearAllTimers();
-      jest.useRealTimers();
-
-      // Clean up any running intervals
-      if (runner) {
-        await runner.onModuleDestroy();
-      }
-    });
-
-    it('should periodically check for stuck jobs', async () => {
-      jobRepository.requeueStuckJobs.mockResolvedValue(0);
-
-      // Use a short interval for testing (1 second instead of 5 minutes)
-      (runner as any).startStuckJobRecovery(1000);
-
-      // Fast-forward past recovery interval
-      jest.advanceTimersByTime(1000);
-      await Promise.resolve(); // Allow async operations to complete
-
-      expect(jobRepository.requeueStuckJobs).toHaveBeenCalledWith(15); // STUCK_JOB_TIMEOUT_MINUTES
-    });
-
-    it('should log warning when stuck jobs are requeued', async () => {
-      jobRepository.requeueStuckJobs.mockResolvedValue(3);
-
-      // Use a short interval for testing
-      (runner as any).startStuckJobRecovery(1000);
-
-      // Fast-forward past recovery interval
-      jest.advanceTimersByTime(1000);
-      await Promise.resolve();
-
-      expect(jobRepository.requeueStuckJobs).toHaveBeenCalled();
-    });
-
-    it('should handle errors in stuck job recovery gracefully', async () => {
-      const error = new Error('Database error');
-      jobRepository.requeueStuckJobs.mockRejectedValue(error);
-
-      // Use a short interval for testing
-      (runner as any).startStuckJobRecovery(1000);
-
-      // Fast-forward past recovery interval
-      jest.advanceTimersByTime(1000);
-      await Promise.resolve();
-
-      // Should not throw, error should be logged
-      expect(jobRepository.requeueStuckJobs).toHaveBeenCalled();
     });
   });
 });

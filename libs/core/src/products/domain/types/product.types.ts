@@ -10,6 +10,9 @@
 import type { Product } from '../entities/product.entity';
 import type { ProductVariant } from '../entities/product-variant.entity';
 
+export const ProductBundleFilterValues = ['only', 'exclude'] as const;
+export type ProductBundleFilter = (typeof ProductBundleFilterValues)[number];
+
 /**
  * Product filters
  *
@@ -17,6 +20,17 @@ import type { ProductVariant } from '../entities/product-variant.entity';
  * Used by ProductMasterPort for filtering products.
  */
 export interface ProductFilters {
+  /**
+   * Restrict the read to these EXTERNAL product ids.
+   *
+   * External, not internal, because this is the master's own vocabulary and the
+   * caller that needs it - the catalogue sweep - already holds the ids the
+   * master enumerated. An adapter that cannot express an id list ignores it and
+   * returns its ordinary page, so a caller must not read the result as
+   * pre-filtered.
+   */
+  externalIds?: string[];
+
   /**
    * Filter by category IDs
    */
@@ -55,6 +69,10 @@ export interface ProductCreate {
   price: number;
   currency?: string;
   weight?: number;
+  /** Barcode, when the caller has one. */
+  ean?: string;
+  /** The rate the gross `price` includes, as a percent code (ADR-063): `'23'`, `'0'`, `'zw'`. */
+  taxRate?: string;
   [key: string]: unknown;
 }
 
@@ -89,6 +107,38 @@ export interface ProductVariantCreate {
   [key: string]: unknown;
 }
 
+/**
+ * One variant's master-reported physical data for the fill-when-NULL writer
+ * (#3650). Neutral units (grams, millimetres), already converted by the
+ * adapter. An absent or `null` field means "the master did not say", so it
+ * is skipped rather than written as NULL.
+ */
+export interface VariantPhysicalDimensionsFill {
+  readonly variantId: string;
+  readonly weightGrams?: number | null;
+  readonly lengthMm?: number | null;
+  readonly widthMm?: number | null;
+  readonly heightMm?: number | null;
+}
+
+/**
+ * An operator-entered net unit cost (#3588): the pair is indivisible - a cost
+ * without a currency (or the reverse) is never representable.
+ */
+export interface VariantCost {
+  /** Decimal string, e.g. "12.5000" or "0.00". */
+  readonly netUnitCost: string;
+  /** ISO 4217 code, upper case. */
+  readonly currency: string;
+}
+
+/** Outcome of a bulk fill-when-NULL cost write (#3588). */
+export interface VariantCostFillResult {
+  readonly filled: string[];
+  readonly skippedAlreadySet: string[];
+  readonly notFound: string[];
+}
+
 // ---------------------------------------------------------------------------
 // Read API types (used by repository ports and application services)
 // ---------------------------------------------------------------------------
@@ -96,9 +146,11 @@ export interface ProductVariantCreate {
 /**
  * Product stock-bucket filter values (#1720 - products catalog cockpit).
  *
- * Buckets are derived from the product's total available stock summed across
- * its inventory rows: `out` = 0 (including products with no inventory rows),
- * `low` = 0 < total <= LOW_STOCK_THRESHOLD, `oversold` = total < 0.
+ * `out` / `low` are derived from the product's available to promise (#3621, G-5):
+ * per variant `max(0, Σ available[live positions] - Σ published holds)`, summed,
+ * so they agree with the list badge. `out` = 0 (including variants with no
+ * positions), `low` = 0 < ATP <= LOW_STOCK_THRESHOLD; a product with no variants
+ * is in neither. `oversold` stays on the master total (< 0): ATP is clamped at 0.
  */
 export const ProductStockFilterValues = ['out', 'low', 'oversold'] as const;
 export type ProductStockFilter = (typeof ProductStockFilterValues)[number];
@@ -160,6 +212,42 @@ export interface ProductListFilters {
    * connection (#1720 - source filter).
    */
   sourceConnectionId?: string;
+
+  /**
+   * Tax-rate read state (#2255, ADR-063 § 4).
+   *
+   * Three values, because the third is what keeps the first honest:
+   *  - `missing` - the master was asked and has no rate. This is the population
+   *    that holds documents, and the one an operator fixes in the shop.
+   *  - `not-checked` - nobody has asked yet. It needs a product sync, not a
+   *    catalogue edit, and on the day the feature ships it is the whole
+   *    catalogue.
+   *  - `known` - a rate is on record (including a deliberate zero).
+   */
+  taxRateState?: 'missing' | 'not-checked' | 'known';
+
+  /**
+   * Hide products where EVERY variant is stale — deleted at the master
+   * (#1599) and never replaced (#2447). A product with at least one live
+   * variant is kept regardless of how many siblings are stale; a product
+   * with zero variants is also kept (staleness is not what that means).
+   */
+  hideFullyStale?: boolean;
+
+  /**
+   * Narrow by bundle-ness (#3624). `only` keeps products with a variant that has a
+   * CURRENT bundle definition; `exclude` keeps the rest. A retired definition does not
+   * count as a bundle. Absent applies no filter.
+   */
+  bundleFilter?: ProductBundleFilter;
+
+  /**
+   * Exactly this product (#4026 follow-up). Lets a surface open a product's
+   * peek by id - an order line, a deep link - with the same list-shaped row
+   * (stock aggregates, listings coverage) the products page renders, which the
+   * single-product detail read does not carry.
+   */
+  productId?: string;
 }
 
 /**

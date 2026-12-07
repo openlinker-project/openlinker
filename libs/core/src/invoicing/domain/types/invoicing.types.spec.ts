@@ -41,8 +41,14 @@ describe('invoicing.types', () => {
   it('exposes the closed neutral failure-code taxonomy (W1)', () => {
     expect([...InvoiceFailureCodeValues]).toEqual([
       'buyer-tax-id-invalid',
+      'invalid-currency',
+      'sale-classification-required',
+      'connection-setup-incomplete',
+      'acknowledgement-required',
+      'connection-setting-rejected',
       'provider-rejected',
       'transport-timeout',
+      'provider-answer-inconclusive',
       'provider-error',
     ]);
   });

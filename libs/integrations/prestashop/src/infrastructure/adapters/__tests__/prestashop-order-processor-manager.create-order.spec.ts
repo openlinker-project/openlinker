@@ -16,15 +16,24 @@ import {
   IMPORT_ORDER_STATE_ID,
   type OrderProcessorHarness,
 } from '../../../__tests__/mocks/prestashop-order-processor-manager.factory';
-import { PrestashopApiException } from '@openlinker/integrations-prestashop';
+import {
+  PrestashopApiException,
+  PrestashopTaxRateUnknownException,
+  PrestashopCurrencyUnknownException,
+} from '@openlinker/integrations-prestashop';
+import { PrestashopOlModuleException } from '../../../domain/exceptions/prestashop-ol-module.exception';
+import { PrestashopAmbiguousWriteException } from '../../../domain/exceptions/prestashop-ambiguous-write.exception';
 import type { OrderCreate } from '@openlinker/core/orders';
 import type { PrestashopOrder } from '../../mappers/prestashop.mapper.interface';
+import { derivePrestashopOrderReference } from '../../mappers/prestashop-order-reference';
+import { Logger } from '@openlinker/shared/logging';
 
 describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
   let adapter: OrderProcessorHarness['adapter'];
   let mockHttpClient: OrderProcessorHarness['mockHttpClient'];
   let mockIdentifierMapping: OrderProcessorHarness['mockIdentifierMapping'];
   let mockOrderMapper: OrderProcessorHarness['mockOrderMapper'];
+  let mockCurrencyResolver: OrderProcessorHarness['mockCurrencyResolver'];
   let mockTaxRateResolver: OrderProcessorHarness['mockTaxRateResolver'];
   let mockCustomerProjectionRepository: OrderProcessorHarness['mockCustomerProjectionRepository'];
   let mockOpenLinkerModuleClient: OrderProcessorHarness['mockOpenLinkerModuleClient'];
@@ -37,6 +46,7 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
       mockHttpClient,
       mockIdentifierMapping,
       mockOrderMapper,
+      mockCurrencyResolver,
       mockTaxRateResolver,
       mockCustomerProjectionRepository,
       mockOpenLinkerModuleClient,
@@ -96,19 +106,6 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
           return Promise.resolve([]);
         });
 
-      // Mock order mapping
-      const prestashopOrderData = {
-        id_customer: externalCustomerId,
-        current_state: 1,
-        reference: order.orderNumber,
-        associations: {
-          order_rows: {
-            order_row: [],
-          },
-        },
-      };
-      mockOrderMapper.mapOrderCreate.mockReturnValue(prestashopOrderData);
-
       // Mock cart and order creation
       const createdCart = { id: '123' };
       const createdOrder: PrestashopOrder = {
@@ -161,7 +158,9 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
         idOrderState: IMPORT_ORDER_STATE_ID,
         amountPaid: order.totals.total,
         paymentMethod: 'Check payment',
-        orderReference: order.orderNumber,
+        // #3473 — sent as the derived, VARCHAR(9)-safe reference, not the raw
+        // (14-char) orderNumber; both sides must derive to agree.
+        orderReference: derivePrestashopOrderReference(order.orderNumber as string),
       });
       // #909: the adapter no longer writes the order mapping — OrderSyncService owns it.
       expect(mockIdentifierMapping.createMapping).not.toHaveBeenCalled();
@@ -170,6 +169,57 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
         orderId: '999',
         orderNumber: order.orderNumber,
       });
+    });
+
+    it('should not log any PII (name, street, phone, email, tax id) from the incoming order (#3474)', async () => {
+      const order = createTestOrder({
+        billingAddress: {
+          firstName: 'Jan',
+          lastName: 'Kowalski',
+          address1: 'ul. Testowa 1',
+          city: 'Warszawa',
+          postalCode: '00-001',
+          country: 'PL',
+          phone: '+48500600700',
+          taxId: '1234567890',
+        },
+        shippingAddress: {
+          firstName: 'Jan',
+          lastName: 'Kowalski',
+          address1: 'ul. Testowa 1',
+          city: 'Warszawa',
+          postalCode: '00-001',
+          country: 'PL',
+          phone: '+48500600700',
+        },
+      });
+      mockIdentifierMapping.getExternalIds = jest.fn().mockImplementation((entityType: string) => {
+        if (entityType === 'Customer') {
+          return Promise.resolve([{ connectionId: connection.id, externalId: '42', entityType }]);
+        }
+        if (entityType === 'Product') {
+          return Promise.resolve([{ connectionId: connection.id, externalId: '100', entityType }]);
+        }
+        if (entityType === 'ProductVariant') {
+          return Promise.resolve([{ connectionId: connection.id, externalId: '300', entityType }]);
+        }
+        return Promise.resolve([]);
+      });
+      setCreateResourceDispatch({ id: '123' }, { id: '999', reference: 'TEST-ORDER-001' } as PrestashopOrder);
+      mockIdentifierMapping.createMapping = jest.fn().mockResolvedValue(undefined);
+      const debugSpy = jest.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
+
+      await adapter.createOrder(order);
+
+      const loggedLines = debugSpy.mock.calls.map((call) => String(call[0]));
+      for (const line of loggedLines) {
+        expect(line).not.toContain('Jan');
+        expect(line).not.toContain('Kowalski');
+        expect(line).not.toContain('ul. Testowa');
+        expect(line).not.toContain('+48500600700');
+        expect(line).not.toContain('1234567890');
+      }
+      debugSpy.mockRestore();
     });
 
     it('should recover the existing external order id on a PS duplicate-key error', async () => {
@@ -199,15 +249,11 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
           }
           return Promise.resolve([]);
         });
-      mockOrderMapper.mapOrderCreate.mockReturnValue({
-        id_customer: '42',
-        current_state: 1,
-        associations: { order_rows: { order_row: [] } },
-      });
-
-      // Cart + pins succeed; the order POST hits a unique-constraint error so the
-      // adapter falls into its defense-in-depth recovery (#909): re-query PS by
-      // reference and adopt the existing order's id.
+      // The reference lookup now runs BEFORE cart/pin creation (#3473), so a
+      // pre-existing PrestaShop order is recovered proactively — cart
+      // creation is never even attempted. `createResource('orders', ...)`
+      // rejecting with a duplicate-key error is kept in the mock only to
+      // prove the recovery path does NOT depend on reaching it.
       mockHttpClient.createResource = jest.fn().mockImplementation((resource: string) => {
         if (resource === 'carts') return Promise.resolve({ id: '123' });
         if (resource === 'specific_prices') return Promise.resolve({ id: 'sp_test' });
@@ -233,6 +279,8 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
 
       // Defense-in-depth recovery returns the recovered PS-native id (#909).
       expect(result.orderId).toBe('888');
+      // #3473 — recovered BEFORE any cart/sidecar/pin row was created.
+      expect(mockHttpClient.createResource).not.toHaveBeenCalledWith('carts', expect.anything());
       // The adapter still does not write the mapping — OrderSyncService owns it.
       expect(mockIdentifierMapping.createMapping).not.toHaveBeenCalled();
     });
@@ -298,7 +346,13 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
       await expect(adapter.createOrder(order)).rejects.toThrow('Product not found in PrestaShop');
     });
 
-    it('should handle variant ID not found gracefully (uses 0 for no variant)', async () => {
+    it('should throw and not call importOrder when a requested variant mapping is missing (#3472)', async () => {
+      // Before #3472 this silently fell back to id_product_attribute=0 (the
+      // base/default combination) — the wrong item, the wrong stock
+      // decrement, possibly the wrong price, with no error raised. A missing
+      // variant mapping must now refuse the order the same way a missing
+      // PRODUCT mapping already does, so it goes through `awaiting_mapping`
+      // instead of shipping the wrong combination.
       const order = createTestOrder();
       const externalCustomerId = '42';
       const externalProductId1 = '100';
@@ -335,34 +389,20 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
             ]);
           }
           if (entityType === 'ProductVariant' && internalId === 'internal-variant-789') {
-            return Promise.resolve([]); // Variant not found - should use 0
+            return Promise.resolve([]); // Variant not found — must refuse, not default to 0.
           }
           return Promise.resolve([]);
         });
 
-      const prestashopOrderData = {
-        id_customer: externalCustomerId,
-        current_state: 1,
-        associations: {
-          order_rows: {
-            order_row: [],
-          },
-        },
-      };
-      mockOrderMapper.mapOrderCreate.mockReturnValue(prestashopOrderData);
-
-      const createdOrder: PrestashopOrder = {
-        id: '999',
-        reference: order.orderNumber,
-      };
-      mockHttpClient.createResource = jest.fn().mockResolvedValue(createdOrder);
       mockIdentifierMapping.createMapping = jest.fn().mockResolvedValue(undefined);
 
-      const result = await adapter.createOrder(order);
-
-      // Should still succeed - variant mapping not found means use 0 (no variant)
-      expect(result).toBeDefined();
-      expect(mockHttpClient.createResource).toHaveBeenCalled();
+      const error = await adapter.createOrder(order).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(error).toBeInstanceOf(PrestashopApiException);
+      expect((error as Error).message).toContain('Variant not found in PrestaShop');
+      expect(mockOpenLinkerModuleClient.importOrder).not.toHaveBeenCalled();
     });
 
     it('should handle order creation API error', async () => {
@@ -414,17 +454,6 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
           return Promise.resolve([]);
         });
 
-      const prestashopOrderData = {
-        id_customer: externalCustomerId,
-        current_state: 1,
-        associations: {
-          order_rows: {
-            order_row: [],
-          },
-        },
-      };
-      mockOrderMapper.mapOrderCreate.mockReturnValue(prestashopOrderData);
-
       // Mock cart + specific_prices to succeed; the order INSERT
       // (importOrder / validateOrder) fails.
       const createdCart = { id: '123' };
@@ -445,6 +474,82 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
 
       await expect(adapter.createOrder(order)).rejects.toThrow(PrestashopApiException);
       await expect(adapter.createOrder(order)).rejects.toThrow('Failed to create PrestaShop order');
+    });
+
+    it('should keep the original module failure as the cause when wrapping an order create error (#3984)', async () => {
+      const order = createTestOrder();
+      const externalCustomerId = '42';
+      const externalProductId1 = '100';
+      const externalProductId2 = '200';
+      const externalVariantId = '300';
+
+      mockIdentifierMapping.getExternalIds = jest
+        .fn()
+        .mockImplementation((entityType, internalId) => {
+          if (entityType === 'Customer' && internalId === 'internal-customer-123') {
+            return Promise.resolve([
+              {
+                connectionId: connection.id,
+                externalId: externalCustomerId,
+                entityType: 'Customer',
+              },
+            ]);
+          }
+          if (entityType === 'Product' && internalId === 'internal-product-456') {
+            return Promise.resolve([
+              {
+                connectionId: connection.id,
+                externalId: externalProductId1,
+                entityType: 'Product',
+              },
+            ]);
+          }
+          if (entityType === 'Product' && internalId === 'internal-product-789') {
+            return Promise.resolve([
+              {
+                connectionId: connection.id,
+                externalId: externalProductId2,
+                entityType: 'Product',
+              },
+            ]);
+          }
+          if (entityType === 'ProductVariant' && internalId === 'internal-variant-789') {
+            return Promise.resolve([
+              {
+                connectionId: connection.id,
+                externalId: externalVariantId,
+                entityType: 'Product',
+              },
+            ]);
+          }
+          return Promise.resolve([]);
+        });
+
+      // Mock cart + specific_prices to succeed; the order INSERT
+      // (importOrder / validateOrder) fails.
+      const createdCart = { id: '123' };
+      mockHttpClient.createResource = jest.fn().mockImplementation((resource: string) => {
+        if (resource === 'carts') {
+          return Promise.resolve(createdCart);
+        }
+        if (resource === 'specific_prices') {
+          return Promise.resolve({ id: 'sp_test' });
+        }
+        return Promise.reject(new Error(`Unexpected resource: ${resource}`));
+      });
+      // The OL module import fails — a plain Error is wrapped by the outer
+      // catch into PrestashopApiException ("Failed to create PrestaShop order").
+      mockOpenLinkerModuleClient.importOrder = jest
+        .fn()
+        .mockRejectedValue(new PrestashopOlModuleException(connection.id, 123, 429, 'http-429'));
+
+      const error = await adapter.createOrder(order).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(error).toBeInstanceOf(PrestashopApiException);
+      expect((error as Error).cause).toBeInstanceOf(PrestashopOlModuleException);
+      expect(((error as Error).cause as PrestashopOlModuleException).status).toBe(429);
     });
 
     it('should use created order reference if order number not provided', async () => {
@@ -496,17 +601,6 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
           return Promise.resolve([]);
         });
 
-      const prestashopOrderData = {
-        id_customer: externalCustomerId,
-        current_state: 1,
-        associations: {
-          order_rows: {
-            order_row: [],
-          },
-        },
-      };
-      mockOrderMapper.mapOrderCreate.mockReturnValue(prestashopOrderData);
-
       const createdOrder: PrestashopOrder = {
         id: '999',
         reference: 'PS-ORDER-999',
@@ -551,11 +645,6 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
           .mockImplementation((entityType: string, internalId: string) =>
             entityType === 'Order' ? Promise.resolve([]) : resolveIds(entityType, internalId)
           );
-        mockOrderMapper.mapOrderCreate.mockReturnValue({
-          id_customer: '42',
-          current_state: 1,
-          associations: { order_rows: { order_row: [] } },
-        });
         setCreateResourceDispatch(
           { id: '123' },
           { id: '999', reference: 'TEST-ORDER-001' } as PrestashopOrder
@@ -565,7 +654,11 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
 
       it('pins each line net via cart-scoped specific_prices before POST /orders, then cleans up', async () => {
         arrange();
-        (mockTaxRateResolver.resolveProductTaxRate as jest.Mock).mockResolvedValue(0.23);
+        (mockTaxRateResolver.resolveProductTaxRate as jest.Mock).mockResolvedValue({
+          kind: 'resolved',
+          rate: 0.23,
+          matchedBy: 'catch-all',
+        });
 
         await adapter.createOrder(
           createTestOrder({
@@ -604,6 +697,100 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
         expect(mockHttpClient.deleteResource).toHaveBeenCalledWith('specific_prices', 'sp_test');
       });
 
+      it('pins one quantity-weighted price for a gift of a product the buyer also paid for', async () => {
+        arrange();
+        (mockTaxRateResolver.resolveProductTaxRate as jest.Mock).mockResolvedValue({
+          kind: 'resolved',
+          rate: 0.23,
+          matchedBy: 'catch-all',
+        });
+
+        await adapter.createOrder(
+          createTestOrder({
+            items: [
+              { id: 'paid', productId: 'internal-product-789', quantity: 1, price: 49.99, sku: 'P' },
+              {
+                id: 'gift',
+                productId: 'internal-product-789',
+                quantity: 1,
+                price: 0,
+                sku: 'P',
+                gift: { source: 'cart-rule', ruleRef: '1' },
+              },
+            ],
+            totals: {
+              subtotal: 49.99,
+              tax: 0,
+              shipping: 5.0,
+              total: 54.99,
+              currency: 'EUR',
+              taxTreatment: 'inclusive',
+            },
+          })
+        );
+
+        const pins = createCalls().filter((c) => c[0] === 'specific_prices');
+        // One cart row, one pin: gross 49.99 over 2 units, so no unit is pinned at 0.
+        expect(pins).toHaveLength(1);
+        expect(pins[0][1].price).toBe((49.99 / 2 / 1.23).toFixed(6));
+      });
+
+      // #2597: a module that advertises `line_prices` pins the whole set inside
+      // the order-import request, so the two Webservice calls per line go away.
+      describe('module-side line pinning (#2597)', () => {
+        const grossOrderForModule = (): OrderCreate =>
+          createTestOrder({
+            totals: {
+              subtotal: 109.97,
+              tax: 0,
+              shipping: 5.0,
+              total: 114.97,
+              currency: 'EUR',
+              taxTreatment: 'inclusive',
+            },
+          });
+
+        beforeEach(() => {
+          arrange();
+          (mockTaxRateResolver.resolveProductTaxRate as jest.Mock).mockResolvedValue({
+            kind: 'resolved',
+            rate: 0.23,
+            matchedBy: 'catch-all',
+          });
+          (mockOpenLinkerModuleClient.supportsLinePrices as jest.Mock).mockReturnValue(true);
+        });
+
+        it('sends the pins on importOrder and writes no specific_prices at all', async () => {
+          await adapter.createOrder(grossOrderForModule());
+
+          expect(createCalls().map((c) => c[0])).not.toContain('specific_prices');
+          expect(mockHttpClient.deleteResource).not.toHaveBeenCalledWith(
+            'specific_prices',
+            expect.anything()
+          );
+
+          const [input] = (mockOpenLinkerModuleClient.importOrder as jest.Mock).mock.calls[0] as [
+            { linePrices?: Array<{ idProduct: number; price: string }> },
+          ];
+          expect(input.linePrices).toHaveLength(2);
+          // Same net price the Webservice path pins, to the same six decimals.
+          expect(input.linePrices?.[0]?.price).toBe((29.99 / 1.23).toFixed(6));
+          expect(input.linePrices?.[0]?.idProduct).toBe(100);
+        });
+
+        it('falls back to the Webservice path when the module has not advertised the field', async () => {
+          (mockOpenLinkerModuleClient.supportsLinePrices as jest.Mock).mockReturnValue(false);
+
+          await adapter.createOrder(grossOrderForModule());
+
+          expect(createCalls().filter((c) => c[0] === 'specific_prices')).toHaveLength(2);
+          const [input] = (mockOpenLinkerModuleClient.importOrder as jest.Mock).mock.calls[0] as [
+            { linePrices?: unknown },
+          ];
+          expect(input.linePrices).toBeUndefined();
+        });
+      });
+
       it('pins the price as-is (no tax conversion) when the source reports net prices', async () => {
         arrange();
 
@@ -613,6 +800,9 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
               subtotal: 109.97,
               tax: 0,
               shipping: 5.0,
+              // A net-priced source states what the buyer paid for shipping
+              // separately; the OL Dynamic carrier's sidecar needs it (ADR-077).
+              shippingGross: 6.15,
               total: 114.97,
               currency: 'EUR',
               taxTreatment: 'exclusive',
@@ -657,6 +847,247 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
         // The order POST must NOT have happened.
         expect(createCalls().map((c) => c[0])).not.toContain('orders');
       });
+
+      // #2052 — an unknown tax rate used to pin `net = gross`; PrestaShop then
+      // added its own VAT and the created order cost more than the buyer paid.
+      const grossOrder = (): OrderCreate =>
+        createTestOrder({
+          totals: {
+            subtotal: 109.97,
+            tax: 0,
+            shipping: 5.0,
+            total: 114.97,
+            currency: 'PLN',
+            taxTreatment: 'inclusive',
+          },
+        });
+
+      it('refuses to create the order when the tax rate is unknown for configuration reasons', async () => {
+        arrange();
+        (mockTaxRateResolver.resolveProductTaxRate as jest.Mock).mockResolvedValue({
+          kind: 'unknown',
+          reason: 'configuration',
+          evidence: 'tax rule 7 in group 2 carries no rate',
+        });
+
+        await expect(adapter.createOrder(grossOrder())).rejects.toThrow(
+          PrestashopTaxRateUnknownException
+        );
+
+        // Neither a pin nor the order itself may have been written.
+        expect(createCalls().map((c) => c[0])).not.toContain('specific_prices');
+        expect(mockOpenLinkerModuleClient.importOrder).not.toHaveBeenCalled();
+      });
+
+      // The message is interface copy: `OrderSyncService` stores it verbatim in
+      // `syncStatus[].error`, and the tightest surface that renders it is the
+      // orders-list Status sub-line, CSS-clipped to ~40 characters. The product
+      // identity therefore has to lead the sentence — an operator triaging the
+      // list needs to know WHICH product before knowing what is wrong with it.
+      it('identifies the product within the ~40 characters the orders list renders', async () => {
+        arrange();
+        (mockTaxRateResolver.resolveProductTaxRate as jest.Mock).mockResolvedValue({
+          kind: 'unknown',
+          reason: 'configuration',
+          evidence: 'tax rule 7 in group 2 carries no rate',
+        });
+
+        const error = await adapter.createOrder(grossOrder()).then(
+          () => null,
+          (e: unknown) => e as Error
+        );
+
+        expect(error?.message).toBe(
+          'PrestaShop product #100 (PROD-001-VAR-001): tax rate unknown - tax rule 7 in group 2 ' +
+            'carries no rate. Refusing to pin PLN 29.99 gross as net; no order was created. ' +
+            'Fix the tax configuration in PrestaShop, then retry.'
+        );
+        // Both identifiers that lead to the record in PrestaShop's admin — the
+        // product number and the SKU — survive the tightest clip.
+        expect(error?.message.slice(0, 40)).toBe('PrestaShop product #100 (PROD-001-VAR-00');
+      });
+
+      it('reports a transport unknown as a retryable API error naming the failed read', async () => {
+        arrange();
+        (mockTaxRateResolver.resolveProductTaxRate as jest.Mock).mockResolvedValue({
+          kind: 'unknown',
+          reason: 'transport',
+          evidence: 'GET products/100 returned 503',
+          statusCode: 503,
+        });
+
+        const error = await adapter.createOrder(grossOrder()).then(
+          () => null,
+          (e: unknown) => e as Error
+        );
+
+        // Class carries the retry decision: an API exception keeps its retries,
+        // `PrestashopTaxRateUnknownException` does not.
+        expect(error).toBeInstanceOf(PrestashopApiException);
+        expect(error).not.toBeInstanceOf(PrestashopTaxRateUnknownException);
+        expect(error?.message).toBe(
+          'PrestaShop product #100 (PROD-001-VAR-001): tax rate could not be read - GET ' +
+            'products/100 returned 503. No order was created. This is not retried automatically ' +
+            '— use the destination Retry action on the order once the read succeeds.'
+        );
+        // The status the resolver saw is carried through, so anything that
+        // classifies on it downstream (auth failure, rate limit) still can.
+        expect((error as PrestashopApiException).statusCode).toBe(503);
+        expect(mockOpenLinkerModuleClient.importOrder).not.toHaveBeenCalled();
+      });
+
+      // Since #2597 every line's price is resolved before any is written, so an
+      // unknown on a later line leaves nothing behind to clean up.
+      it('writes no pin at all when a later line has an unknown tax rate', async () => {
+        arrange();
+        (mockTaxRateResolver.resolveProductTaxRate as jest.Mock)
+          .mockResolvedValueOnce({ kind: 'resolved', rate: 0.23, matchedBy: 'catch-all' })
+          .mockResolvedValue({
+            kind: 'unknown',
+            reason: 'configuration',
+            evidence: 'tax rule 7 in group 2 carries no rate',
+          });
+
+        await expect(adapter.createOrder(grossOrder())).rejects.toThrow(
+          PrestashopTaxRateUnknownException
+        );
+
+        // No pin was written, so there is nothing to delete, and the order was
+        // never submitted.
+        expect(createCalls().map((c) => c[0])).not.toContain('specific_prices');
+        expect(mockHttpClient.deleteResource).not.toHaveBeenCalledWith(
+          'specific_prices',
+          expect.anything()
+        );
+        expect(mockOpenLinkerModuleClient.importOrder).not.toHaveBeenCalled();
+      });
+
+      // Regression guard for the deliberate non-change: a product PrestaShop
+      // genuinely reports as untaxed ("No tax") must price exactly as before.
+      it('prices a genuinely tax-exempt product (resolved 0) exactly as before', async () => {
+        arrange();
+        (mockTaxRateResolver.resolveProductTaxRate as jest.Mock).mockResolvedValue({
+          kind: 'resolved',
+          rate: 0,
+          matchedBy: 'no-tax-group',
+        });
+
+        await adapter.createOrder(grossOrder());
+
+        // rate 0 → net == gross, and the order is created normally.
+        expect(specificPriceFor('100')?.price).toBe((29.99).toFixed(6));
+        expect(mockOpenLinkerModuleClient.importOrder).toHaveBeenCalled();
+      });
+    });
+
+    // #2139 - the destination currency used to be guessed: the adapter
+    // substituted 'EUR' for a missing code and the resolver returned a
+    // hardcoded id 1 for anything it could not resolve, so the order was booked
+    // with the buyer's amounts under the wrong denomination and the sync still
+    // reported success.
+    describe('destination currency refusal (#2139)', () => {
+      const arrangeIds = (): void => {
+        mockIdentifierMapping.getExternalIds = jest
+          .fn()
+          .mockImplementation((entityType: string, internalId: string) => {
+            const map: Record<string, Record<string, string>> = {
+              Customer: { 'internal-customer-123': '42' },
+              Product: { 'internal-product-456': '100', 'internal-product-789': '200' },
+              ProductVariant: { 'internal-variant-789': '300' },
+            };
+            const externalId = map[entityType]?.[internalId];
+            return Promise.resolve(
+              externalId ? [{ connectionId: connection.id, externalId, entityType }] : []
+            );
+          });
+        setCreateResourceDispatch({ id: '123' }, {
+          id: '999',
+          reference: 'TEST-ORDER-001',
+        } as PrestashopOrder);
+      };
+
+      const orderWithCurrency = (currency: string): OrderCreate =>
+        createTestOrder({
+          totals: { subtotal: 109.97, tax: 10.0, shipping: 5.0, total: 124.97, currency },
+        });
+
+      it('refuses an order carrying no currency instead of substituting EUR', async () => {
+        arrangeIds();
+
+        await expect(adapter.createOrder(orderWithCurrency(''))).rejects.toThrow(
+          PrestashopCurrencyUnknownException
+        );
+
+        // The substituted 'EUR' is what made this silent: on a shop where EUR
+        // happens to be active it resolved to a real-but-wrong id, so the
+        // resolver's own guards were never reached.
+        expect(mockCurrencyResolver.resolveCurrencyId).not.toHaveBeenCalled();
+        expect(mockOpenLinkerModuleClient.importOrder).not.toHaveBeenCalled();
+        // The guard is pure, so it sits ahead of guest-customer provisioning
+        // (Step 1) and address provisioning (Step 3) - both of which create
+        // real PrestaShop rows. A refusal must leave nothing behind.
+        expect(mockHttpClient.createResource).not.toHaveBeenCalled();
+      });
+
+      it('refuses a whitespace-only currency the same way', async () => {
+        arrangeIds();
+
+        await expect(adapter.createOrder(orderWithCurrency('   '))).rejects.toThrow(
+          PrestashopCurrencyUnknownException
+        );
+        expect(mockCurrencyResolver.resolveCurrencyId).not.toHaveBeenCalled();
+      });
+
+      it('leads the message with the order reference for the truncated operator surfaces', async () => {
+        arrangeIds();
+
+        const error = await adapter.createOrder(orderWithCurrency('')).then(
+          () => null,
+          (e: unknown) => e as Error
+        );
+
+        expect(error?.message.slice(0, 40)).toBe('Order TEST-ORDER-001: no currency - the ');
+      });
+
+      it('re-throws the resolver refusal unchanged so the operator message and class survive', async () => {
+        arrangeIds();
+        mockCurrencyResolver.resolveCurrencyId.mockRejectedValue(
+          new PrestashopCurrencyUnknownException(
+            'Currency EUR unknown in PrestaShop - the shop has no currency for that code.',
+            'EUR',
+            connection.id
+          )
+        );
+
+        const error = await adapter.createOrder(orderWithCurrency('EUR')).then(
+          () => null,
+          (e: unknown) => e as Error
+        );
+
+        // Wrapping would prepend 35 characters and hide the class the retry
+        // classifier keys on, turning a configuration gap back into retries.
+        expect(error).toBeInstanceOf(PrestashopCurrencyUnknownException);
+        expect(error?.message).toBe(
+          'Currency EUR unknown in PrestaShop - the shop has no currency for that code.'
+        );
+        expect(mockOpenLinkerModuleClient.importOrder).not.toHaveBeenCalled();
+      });
+
+      it('keeps a failed currency READ a retryable API error, never the refusal class', async () => {
+        arrangeIds();
+        mockCurrencyResolver.resolveCurrencyId.mockRejectedValue(
+          new PrestashopApiException('GET currencies returned 503', 503)
+        );
+
+        const error = await adapter.createOrder(orderWithCurrency('EUR')).then(
+          () => null,
+          (e: unknown) => e as Error
+        );
+
+        expect(error).toBeInstanceOf(PrestashopApiException);
+        expect(error).not.toBeInstanceOf(PrestashopCurrencyUnknownException);
+        expect((error as PrestashopApiException).statusCode).toBe(503);
+      });
     });
 
     describe('synthetic-variant id coercion in pinLinePrices (#923)', () => {
@@ -686,11 +1117,6 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
               externalId ? [{ connectionId: connection.id, externalId, entityType }] : []
             );
           });
-        mockOrderMapper.mapOrderCreate.mockReturnValue({
-          id_customer: '42',
-          current_state: 1,
-          associations: { order_rows: { order_row: [] } },
-        });
         setCreateResourceDispatch(
           { id: '123' },
           { id: '999', reference: 'TEST-ORDER-001' } as PrestashopOrder
@@ -841,7 +1267,7 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
           idOrderState: IMPORT_ORDER_STATE_ID,
           amountPaid: order.totals.total,
           paymentMethod: 'Check payment',
-          orderReference: order.orderNumber,
+          orderReference: derivePrestashopOrderReference(order.orderNumber as string),
         });
       });
 
@@ -889,6 +1315,101 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder', () => {
           .mockRejectedValueOnce(new Error('boom'));
 
         await expect(adapter.createOrder(order)).rejects.toThrow(PrestashopApiException);
+      });
+
+      describe('ambiguous importOrder failure recovery (#3469 IMPORTANT-1 review)', () => {
+        it('recovers the order by reference when importOrder fails with an ambiguous 5xx', async () => {
+          const order = createTestOrder();
+          wireResolution();
+          setCreateResourceDispatch({ id: '123' }, {
+            id: '999',
+            reference: order.orderNumber,
+          } as PrestashopOrder);
+          mockOpenLinkerModuleClient.importOrder = jest
+            .fn()
+            .mockRejectedValueOnce(new PrestashopOlModuleException('conn-1', 123, 502, 'http-502'));
+          // The pre-cart-creation lookup (#3473) finds nothing — this is the
+          // FIRST time the order actually gets created — but the recovery
+          // lookup fired from inside the catch block DOES find it, because
+          // PrestaShop committed the order despite the ambiguous response.
+          let ordersLookupCalls = 0;
+          mockHttpClient.listResources = jest
+            .fn()
+            .mockImplementation((resource: string, params?: { custom?: Record<string, unknown> }) => {
+              if (resource === 'carriers' && params?.custom?.external_module_name === 'openlinker') {
+                return Promise.resolve([{ id: OL_DYNAMIC_CARRIER_ID, active: '1', deleted: '0' }]);
+              }
+              if (resource === 'orders') {
+                ordersLookupCalls += 1;
+                if (ordersLookupCalls === 1) {
+                  return Promise.resolve([]); // pre-cart-creation lookup: nothing yet
+                }
+                return Promise.resolve([{ id: '555', reference: 'TEST-ORDER-001' }]); // post-failure recovery
+              }
+              return Promise.resolve([]);
+            });
+
+          const result = await adapter.createOrder(order);
+
+          expect(result.orderId).toBe('555');
+          expect(ordersLookupCalls).toBe(2);
+        });
+
+        it('throws PrestashopAmbiguousWriteException when importOrder fails ambiguously and recovery finds nothing', async () => {
+          const order = createTestOrder();
+          wireResolution();
+          setCreateResourceDispatch({ id: '123' }, {
+            id: '999',
+            reference: order.orderNumber,
+          } as PrestashopOrder);
+          mockOpenLinkerModuleClient.importOrder = jest
+            .fn()
+            .mockRejectedValueOnce(new PrestashopOlModuleException('conn-1', 123, 0, 'network: ECONNRESET'));
+          // listResources('orders', …) defaults to [] in the harness — every
+          // recovery attempt (pre-cart-creation AND post-failure) finds nothing.
+
+          const error = await adapter.createOrder(order).then(
+            () => null,
+            (e: unknown) => e,
+          );
+
+          expect(error).toBeInstanceOf(PrestashopAmbiguousWriteException);
+        });
+
+        it('does NOT attempt recovery for a deterministic (non-ambiguous) importOrder refusal', async () => {
+          const order = createTestOrder();
+          wireResolution();
+          setCreateResourceDispatch({ id: '123' }, {
+            id: '999',
+            reference: order.orderNumber,
+          } as PrestashopOrder);
+          mockOpenLinkerModuleClient.importOrder = jest
+            .fn()
+            .mockRejectedValueOnce(
+              new PrestashopOlModuleException('conn-1', 123, 400, 'invalid-signature'),
+            );
+          const listResourcesSpy = jest.fn().mockImplementation(
+            (resource: string, params?: { custom?: Record<string, unknown> }) => {
+              if (resource === 'carriers' && params?.custom?.external_module_name === 'openlinker') {
+                return Promise.resolve([{ id: OL_DYNAMIC_CARRIER_ID, active: '1', deleted: '0' }]);
+              }
+              return Promise.resolve([]);
+            },
+          );
+          mockHttpClient.listResources = listResourcesSpy;
+
+          const error = await adapter.createOrder(order).then(
+            () => null,
+            (e: unknown) => e,
+          );
+
+          expect(error).toBeInstanceOf(PrestashopApiException);
+          expect(error).not.toBeInstanceOf(PrestashopAmbiguousWriteException);
+          // Exactly one 'orders' lookup — the pre-cart-creation one (#3473) —
+          // never a second, since a deterministic refusal needs no recovery.
+          const ordersLookups = listResourcesSpy.mock.calls.filter(([r]) => r === 'orders');
+          expect(ordersLookups.length).toBe(1);
+        });
       });
 
       it('should handle alreadyExisted=true from importOrder', async () => {

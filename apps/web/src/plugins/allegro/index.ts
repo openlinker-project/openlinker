@@ -2,9 +2,9 @@
  * Allegro plugin
  *
  * Unified contribution (#702) — Allegro contributes both build-time
- * affordances (routes, typed API namespace, offer-creation wizard) and
- * platform-side affordances (setup card, GPSR extra section, listing-edit
- * gate, content-publish error extractor).
+ * affordances (routes, typed API namespace) and platform-side affordances
+ * (setup card, GPSR extra section, listing-edit gate, content-publish error
+ * extractor, bulk-offer config + validation).
  *
  * @module plugins/allegro
  */
@@ -12,12 +12,12 @@ import { lazy } from 'react';
 
 import { createAllegroApi, type AllegroApi } from '../../features/allegro';
 import {
-  AllegroCreateOfferWizard,
   allegroBulkConfigIsComplete,
   allegroOfferValidation,
 } from '../../features/listings';
 import type { OpenLinkerPlugin } from '../../shared/plugins';
 import { definePlugin } from '../define-plugin';
+import { allegroMessages, getAllegroMessages } from './messages';
 import { allegroCallbackRoute } from './allegro-callback.route';
 import { allegroSetupRoute } from './allegro-setup.route';
 import { AllegroExtraSection } from './components/allegro-extra-section';
@@ -37,24 +37,21 @@ declare module '../../app/api/api-client' {
 
 export const allegroPlugin: OpenLinkerPlugin = definePlugin({
   id: 'allegro',
+  messages: allegroMessages,
   platformType: 'allegro',
   build: {
     routes: [allegroCallbackRoute, allegroSetupRoute],
     apiNamespaces: (request) => ({ allegro: createAllegroApi(request) }),
-    // Capability-shaped offer creation (#608): the listings page resolves
-    // this contribution via `useOfferCreationWizard('allegro')` and renders
-    // the wizard inside the launcher's Dialog.
-    offerCreationWizard: {
-      platformType: 'allegro',
-      component: AllegroCreateOfferWizard,
-    },
   },
   platform: {
     displayName: 'Allegro',
     setupCard: {
       title: 'Allegro',
-      description:
-        'Connect an Allegro seller account. Authorization uses OAuth 2.0 — no manual token paste.',
+      // Getters, not values: the card is read at render, so the copy follows
+      // the active language instead of freezing at module load.
+      get description(): string {
+        return getAllegroMessages().plugin.setupCard.description;
+      },
       to: '/connections/new/allegro',
       badge: 'OAuth 2.0',
     },

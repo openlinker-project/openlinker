@@ -1,27 +1,47 @@
 import type {
   BankAccount,
+  CatalogTrust,
+  ConnectionSyncStatus,
   Connection,
   ConnectionDiagnostics,
   ConnectionFilters,
   ConnectionTestResult,
   CreateConnectionInput,
   InstallWebhooksResult,
+  OrderImportRequest,
+  OrderImportStarted,
+  OrderSyncStart,
+  RestartOrderSyncResult,
+  RateLimitStatus,
   RotateWebhookSecretResult,
   SubiektBankAccount,
   SubiektCashRegister,
   UpdateConnectionInput,
+  WebhookStatus,
 } from './connections.types';
 
 export interface ConnectionsApi {
   create: (input: CreateConnectionInput) => Promise<Connection>;
   disable: (connectionId: string) => Promise<Connection>;
+  archive: (connectionId: string) => Promise<Connection>;
+  restore: (connectionId: string) => Promise<Connection>;
   getBankAccounts: (connectionId: string) => Promise<BankAccount[]>;
   getSubiektBankAccounts: (connectionId: string) => Promise<SubiektBankAccount[]>;
   getSubiektCashRegisters: (connectionId: string) => Promise<SubiektCashRegister[]>;
   getDiagnostics: (connectionId: string) => Promise<ConnectionDiagnostics>;
   getById: (connectionId: string) => Promise<Connection>;
   installWebhooks: (connectionId: string) => Promise<InstallWebhooksResult>;
+  restartOrderSync: (
+    connectionId: string,
+    start: OrderSyncStart,
+  ) => Promise<RestartOrderSyncResult>;
+  importOrders: (connectionId: string, input: OrderImportRequest) => Promise<OrderImportStarted>;
   rotateWebhookSecret: (connectionId: string) => Promise<RotateWebhookSecretResult>;
+  setWebhookSecret: (connectionId: string, secret: string) => Promise<void>;
+  getWebhookStatus: (connectionId: string) => Promise<WebhookStatus>;
+  getRateLimitStatus: (connectionId: string) => Promise<RateLimitStatus>;
+  getCatalogTrust: (connectionId: string) => Promise<CatalogTrust>;
+  getSyncStatus: (connectionId: string) => Promise<ConnectionSyncStatus>;
   list: (filters?: ConnectionFilters) => Promise<Connection[]>;
   setDefaultBankAccount: (connectionId: string, accountId: string) => Promise<void>;
   test: (connectionId: string) => Promise<ConnectionTestResult>;
@@ -64,6 +84,16 @@ export function createConnectionsApi(request: ApiRequest): ConnectionsApi {
         method: 'PATCH',
       });
     },
+    archive(connectionId): Promise<Connection> {
+      return request<Connection>(`/connections/${connectionId}/archive`, {
+        method: 'PATCH',
+      });
+    },
+    restore(connectionId): Promise<Connection> {
+      return request<Connection>(`/connections/${connectionId}/restore`, {
+        method: 'PATCH',
+      });
+    },
     getBankAccounts(connectionId): Promise<BankAccount[]> {
       return request<BankAccount[]>(`/connections/${connectionId}/bank-accounts`);
     },
@@ -88,6 +118,18 @@ export function createConnectionsApi(request: ApiRequest): ConnectionsApi {
     getById(connectionId): Promise<Connection> {
       return request<Connection>(`/connections/${connectionId}`);
     },
+    restartOrderSync(connectionId, start): Promise<RestartOrderSyncResult> {
+      return request<RestartOrderSyncResult>(`/connections/${connectionId}/order-sync/restart`, {
+        method: 'POST',
+        body: JSON.stringify(start),
+      });
+    },
+    importOrders(connectionId, input): Promise<OrderImportStarted> {
+      return request<OrderImportStarted>(`/connections/${connectionId}/order-import`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      });
+    },
     installWebhooks(connectionId): Promise<InstallWebhooksResult> {
       return request<InstallWebhooksResult>(`/connections/${connectionId}/webhooks/install`, {
         method: 'POST',
@@ -98,6 +140,24 @@ export function createConnectionsApi(request: ApiRequest): ConnectionsApi {
         `/connections/${connectionId}/webhooks/secret/rotate`,
         { method: 'POST' },
       );
+    },
+    setWebhookSecret(connectionId, secret): Promise<void> {
+      return request<void>(`/connections/${connectionId}/webhooks/secret`, {
+        method: 'PUT',
+        body: JSON.stringify({ secret }),
+      });
+    },
+    getWebhookStatus(connectionId): Promise<WebhookStatus> {
+      return request<WebhookStatus>(`/connections/${connectionId}/webhooks/status`);
+    },
+    getRateLimitStatus(connectionId): Promise<RateLimitStatus> {
+      return request<RateLimitStatus>(`/connections/${connectionId}/rate-limit-status`);
+    },
+    getCatalogTrust(connectionId): Promise<CatalogTrust> {
+      return request<CatalogTrust>(`/connections/${connectionId}/catalog-trust`);
+    },
+    getSyncStatus(connectionId): Promise<ConnectionSyncStatus> {
+      return request<ConnectionSyncStatus>(`/connections/${connectionId}/sync-status`);
     },
     list(filters): Promise<Connection[]> {
       return request<Connection[]>(`/connections${buildQuery(filters)}`);

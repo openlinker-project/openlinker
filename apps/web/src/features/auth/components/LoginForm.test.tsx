@@ -1,6 +1,8 @@
 import { fireEvent, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { LoginForm } from './LoginForm';
+import { ApiError } from '../../../shared/api/api-error';
+import { getMessages } from '../../../shared/i18n';
 import { createMockApiClient, renderWithProviders } from '../../../test/test-utils';
 
 describe('LoginForm', () => {
@@ -8,21 +10,19 @@ describe('LoginForm', () => {
     const view = renderWithProviders(<LoginForm />);
     const container = within(view.container);
 
-    expect(container.getAllByLabelText('Username or email')[0]).toBeInTheDocument();
-    expect(container.getAllByLabelText('Password')[0]).toBeInTheDocument();
-    expect(container.getAllByRole('button', { name: 'Sign in' })[0]).toBeInTheDocument();
+    expect(container.getByLabelText('Username or email')).toBeInTheDocument();
+    expect(container.getByLabelText('Password')).toBeInTheDocument();
+    expect(container.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
   });
 
   it('should show validation errors when submitting empty form', async () => {
     const view = renderWithProviders(<LoginForm />);
     const container = within(view.container);
 
-    fireEvent.click(container.getAllByRole('button', { name: 'Sign in' })[0]);
+    fireEvent.click(container.getByRole('button', { name: 'Sign in' }));
 
-    expect((await container.findAllByText('Enter your username or email')).length).toBeGreaterThan(
-      0
-    );
-    expect(container.getAllByText('Password is required').length).toBeGreaterThan(0);
+    expect(await container.findByText('Enter your username or email.')).toBeInTheDocument();
+    expect(container.getByText('Enter your password.')).toBeInTheDocument();
   });
 
   it('should call login mutation on valid submission', async () => {
@@ -30,13 +30,13 @@ describe('LoginForm', () => {
     const view = renderWithProviders(<LoginForm />, { apiClient });
     const container = within(view.container);
 
-    fireEvent.change(container.getAllByLabelText('Username or email')[0], {
+    fireEvent.change(container.getByLabelText('Username or email'), {
       target: { value: 'admin' },
     });
-    fireEvent.change(container.getAllByLabelText('Password')[0], {
+    fireEvent.change(container.getByLabelText('Password'), {
       target: { value: 'secret' },
     });
-    fireEvent.click(container.getAllByRole('button', { name: 'Sign in' })[0]);
+    fireEvent.click(container.getByRole('button', { name: 'Sign in' }));
 
     await container.findByRole('button', { name: 'Sign in' });
 
@@ -50,23 +50,25 @@ describe('LoginForm', () => {
     const apiClient = createMockApiClient({
       auth: {
         login: async () => {
-          throw new Error('Invalid credentials');
+          throw new ApiError('Invalid credentials', 401, { code: 'AUTH_INVALID_CREDENTIALS' });
         },
       },
     });
     const view = renderWithProviders(<LoginForm />, { apiClient });
     const container = within(view.container);
 
-    fireEvent.change(container.getAllByLabelText('Username or email')[0], {
+    fireEvent.change(container.getByLabelText('Username or email'), {
       target: { value: 'admin' },
     });
-    fireEvent.change(container.getAllByLabelText('Password')[0], {
+    fireEvent.change(container.getByLabelText('Password'), {
       target: { value: 'wrong' },
     });
-    fireEvent.click(container.getAllByRole('button', { name: 'Sign in' })[0]);
+    fireEvent.click(container.getByRole('button', { name: 'Sign in' }));
 
-    expect(await container.findByText('Login failed')).toBeInTheDocument();
-    expect(container.getByText('Invalid credentials')).toBeInTheDocument();
+    expect(await container.findByText("Couldn't sign you in")).toBeInTheDocument();
+    expect(
+      container.getByText(getMessages('errors').codes.AUTH_INVALID_CREDENTIALS)
+    ).toBeInTheDocument();
   });
 
   it('should show pending state while login is in progress', async () => {
@@ -78,47 +80,25 @@ describe('LoginForm', () => {
     const view = renderWithProviders(<LoginForm />, { apiClient });
     const container = within(view.container);
 
-    fireEvent.change(container.getAllByLabelText('Username or email')[0], {
+    fireEvent.change(container.getByLabelText('Username or email'), {
       target: { value: 'admin' },
     });
-    fireEvent.change(container.getAllByLabelText('Password')[0], {
+    fireEvent.change(container.getByLabelText('Password'), {
       target: { value: 'secret' },
     });
-    fireEvent.click(container.getAllByRole('button', { name: 'Sign in' })[0]);
+    fireEvent.click(container.getByRole('button', { name: 'Sign in' }));
 
     expect(await container.findByText('Signing in...')).toBeInTheDocument();
   });
 
-  describe('demo mode', () => {
-    it('should show the demo bar when demoMode is true', () => {
-      const view = renderWithProviders(<LoginForm demoMode />);
-      const container = within(view.container);
+  it('should use the caller labels and offer no password-reset link', () => {
+    const view = renderWithProviders(
+      <LoginForm labels={{ username: 'Login', password: 'Secret' }} />
+    );
+    const container = within(view.container);
 
-      expect(container.getByText(/OpenLinker Demo/i)).toBeInTheDocument();
-      expect(container.getByText(/live sandbox/i)).toBeInTheDocument();
-    });
-
-    it('should not show the demo bar when demoMode is false', () => {
-      const view = renderWithProviders(<LoginForm demoMode={false} />);
-      const container = within(view.container);
-
-      expect(container.queryByText(/OpenLinker Demo/i)).not.toBeInTheDocument();
-    });
-
-    it('should show the register link when demoMode is true', () => {
-      const view = renderWithProviders(<LoginForm demoMode />);
-      const container = within(view.container);
-
-      const link = container.getByRole('link', { name: /create a free demo account/i });
-      expect(link).toBeInTheDocument();
-      expect(link).toHaveAttribute('href', '/register');
-    });
-
-    it('should not show the register link when demoMode is false', () => {
-      const view = renderWithProviders(<LoginForm demoMode={false} />);
-      const container = within(view.container);
-
-      expect(container.queryByRole('link', { name: /create a free demo account/i })).not.toBeInTheDocument();
-    });
+    expect(container.getByLabelText('Login')).toBeInTheDocument();
+    expect(container.getByLabelText('Secret')).toHaveAttribute('type', 'password');
+    expect(container.queryByRole('link', { name: /forgot/i })).toBeNull();
   });
 });

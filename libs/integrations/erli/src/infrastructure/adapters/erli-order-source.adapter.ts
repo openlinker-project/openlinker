@@ -79,6 +79,8 @@ import type {
   DispatchCarrierHint,
   IncomingOrder,
   MappingOption,
+  OrderDispatchWindow,
+  OrderFeedBootstrap,
   OrderFeedEventType,
   OrderFeedInput,
   OrderFeedItem,
@@ -96,7 +98,10 @@ import type {
   OfferStockRestoreTarget,
 } from '@openlinker/core/listings';
 import { Logger } from '@openlinker/shared/logging';
-import { ERLI_PRODUCT_ID_PATTERN } from '../../erli.constants';
+import { addWorkingDays } from '@openlinker/shared/date';
+import type { ErliDispatchTime } from '../../domain/types/erli-connection.types';
+import type { ErliProductResource } from './erli-product.types';
+import { ERLI_PRODUCT_ID_PATTERN, erliProductPath } from '../../erli.constants';
 import { ErliApiException } from '../../domain/exceptions/erli-api.exception';
 import { ErliOrderDispatchRejectedException } from '../../domain/exceptions/erli-order-dispatch-rejected.exception';
 import {
@@ -148,7 +153,7 @@ const ERLI_ORDER_STATUS_LABELS: ReadonlyArray<{ value: ErliOrderStatus; label: s
 ];
 
 export class ErliOrderSourceAdapter
-  implements OrderSourcePort, OrderStatusWriteback, SourceOptionsReader
+  implements OrderSourcePort, OrderStatusWriteback, SourceOptionsReader, OrderFeedBootstrap
 {
   private readonly logger = new Logger(ErliOrderSourceAdapter.name);
 
@@ -166,7 +171,40 @@ export class ErliOrderSourceAdapter
     private readonly httpClient: IErliHttpClient,
     private readonly offerManager?: OfferManagerPort & OfferStockRestorer,
     private readonly inventoryQuery?: IInventoryQueryService,
+    /**
+     * Shop-wide default dispatch (handling) time from the connection config
+     * (#1776). Used by `deriveDispatchWindow` as the per-line fallback when a
+     * per-offer `dispatchTime` isn't readable off `GET /products/{externalId}`.
+     * Optional — absent (and no per-offer time) leaves the derived ship-by blank
+     * (no fabrication).
+     */
+    private readonly defaultDispatchTime?: ErliDispatchTime,
   ) {}
+
+  /**
+   * Newest inbox message id, so a fresh connection starts from "now" (#4228).
+   * Read-only: this is a plain `GET /inbox` and NEVER marks anything read. The
+   * next real poll acks everything up to the seeded cursor, which is intended -
+   * those messages are history the operator chose not to import. Only the
+   * unread inbox (server cap 500) is visible, so on a very backlogged shop the
+   * seed is the newest id within that window. Returns null for an empty inbox.
+   */
+  async headCursor(): Promise<string | null> {
+    const response = await this.httpClient.get<unknown>(ERLI_INBOX_PATH);
+    const rawMessages: unknown = response.data;
+    if (!Array.isArray(rawMessages)) {
+      throw new ErliApiException('Erli inbox response is not an array', response.status);
+    }
+
+    let head: string | null = null;
+    for (const candidate of rawMessages) {
+      const msg = this.validateInboxMessage(candidate);
+      if (msg && (head === null || msg.id > head)) {
+        head = msg.id;
+      }
+    }
+    return head;
+  }
 
   /**
    * Read Erli's unread inbox and emit neutral `OrderFeedItem`s. Ack-on-next-read:
@@ -293,7 +331,109 @@ export class ErliOrderSourceAdapter
     }
 
     const order = assertErliOrder(response.data);
-    return mapErliOrderToIncomingOrder(order);
+    const incoming = mapErliOrderToIncomingOrder(order);
+    // Ship-by (#1776) is derived HERE, post-mapping, because resolving the
+    // authoritative per-offer handling time needs per-offer product GETs (I/O) —
+    // the mapper stays pure. Absent inputs leave the window unmapped (no
+    // fabrication); the derived window is marked `estimated: true`.
+    const dispatchTime = await this.deriveDispatchWindow(order);
+    return dispatchTime !== undefined ? { ...incoming, dispatchTime } : incoming;
+  }
+
+  /**
+   * Derive the neutral, ESTIMATED ship-by window (#1776) for an Erli order.
+   *
+   * Per line, the handling time is the per-offer `dispatchTime` read back from
+   * `GET /products/{externalId}` when present, else the connection-wide
+   * `defaultDispatchTime` (robust whether or not Erli echoes the per-offer field
+   * — absent everywhere ⇒ behaviour == the connection-default derivation, no
+   * regression). Each line's deadline is `purchasedAt + handlingTime`; the window
+   * takes the MAX (latest) deadline across lines - OL models a single order-level
+   * ship-by for one shipment, so the deadline is when EVERY line must have shipped
+   * (mirrors Allegro's single order-level `delivery.time.dispatch`). Taking MIN
+   * would flag the order overdue before its slowest line's real obligation.
+   *
+   * Fail-safe / never-fabricate: returns `undefined` (ship-by stays blank) when
+   * `purchasedAt` is missing/unparseable, or when ANY line has no resolvable
+   * handling time (no per-offer value AND no connection default). A per-offer GET
+   * failure degrades that line to the connection default rather than failing
+   * ingestion.
+   *
+   * Handling-time drift (#1776): the window is recomputed from the offer's
+   * CURRENT handling time on every `getOrder`, not snapshotted at purchase time
+   * (matches the "re-derive on every persist" convention elsewhere in core). So
+   * editing a listing's handling time after an order is in flight retroactively
+   * shifts that order's `dispatchByAt` on the next reconciliation pull, with no
+   * operator signal that it moved - a known limitation for the pending rider/CTA
+   * follow-up in this epic, not a regression.
+   */
+  private async deriveDispatchWindow(order: ErliOrder): Promise<OrderDispatchWindow | undefined> {
+    const purchasedAt = order.purchasedAt;
+    if (!purchasedAt) {
+      return undefined;
+    }
+    const from = new Date(purchasedAt);
+    if (Number.isNaN(from.getTime())) {
+      return undefined;
+    }
+    if (order.items.length === 0) {
+      return undefined;
+    }
+
+    // Resolve the per-offer handling times concurrently, deduped by offer id so
+    // split lines sharing an offer id issue a single GET. Only the distinct-id
+    // network calls are parallelised; the deadline fold below stays sequential
+    // (pure, order-independent).
+    const distinctOfferIds = [...new Set(order.items.map((item) => item.externalId))];
+    const handlingCache = new Map<string, ErliDispatchTime | undefined>();
+    await Promise.all(
+      distinctOfferIds.map(async (offerId) => {
+        handlingCache.set(offerId, await this.fetchOfferDispatchTime(offerId));
+      }),
+    );
+
+    let maxDeadline: Date | undefined;
+    for (const item of order.items) {
+      const handling = handlingCache.get(item.externalId) ?? this.defaultDispatchTime;
+      if (!handling) {
+        // Guard: a line with no resolvable handling time ⇒ never fabricate.
+        return undefined;
+      }
+
+      const deadline = computeErliDispatchDeadline(from, handling);
+      if (maxDeadline === undefined || deadline.getTime() > maxDeadline.getTime()) {
+        maxDeadline = deadline;
+      }
+    }
+
+    if (maxDeadline === undefined) {
+      return undefined;
+    }
+    return { from: from.toISOString(), to: maxDeadline.toISOString(), estimated: true };
+  }
+
+  /**
+   * Read a single offer's per-offer `dispatchTime` off `GET /products/{externalId}`
+   * (#1776). Only OL-managed ids (matching {@link ERLI_PRODUCT_ID_PATTERN}) are
+   * fetched — a non-matching id (e.g. a pre-existing Erli listing) returns
+   * `undefined` so the caller falls back to the connection default. A GET failure
+   * is warn-logged (no PII / id) and degrades to `undefined` (connection default)
+   * rather than failing ingestion.
+   */
+  private async fetchOfferDispatchTime(offerId: string): Promise<ErliDispatchTime | undefined> {
+    if (!ERLI_PRODUCT_ID_PATTERN.test(offerId)) {
+      return undefined;
+    }
+    try {
+      const res = await this.httpClient.get<ErliProductResource>(erliProductPath(offerId));
+      return res.data?.dispatchTime;
+    } catch (error) {
+      this.logger.warn(
+        `Failed to read Erli per-offer dispatch time for ship-by estimate — ` +
+          `falling back to connection default (connection: ${this.connectionId}): ${(error as Error).message}`,
+      );
+      return undefined;
+    }
   }
 
   // ── SourceOptionsReader (#1738) ──────────────────────────────────────────
@@ -403,61 +543,116 @@ export class ErliOrderSourceAdapter
    *   either `offerManager` or `inventoryQuery` is absent (pre-wired callers and
    *   tests that don't set up those deps), `applied` on success, `rejected` on any
    *   error (order-fetch failure, inventory-read failure, or stock-write failure).
+   * - `delivered` / `in-progress` (#3526) → DECLINED (`unsupported`).
+   *   `erli-fulfillment.types.ts`'s own `ERLI_OL_TO_ORDER_STATUS` docblock
+   *   already records this: Erli's order-status enum is
+   *   `pending | purchased | cancelled | returned` — no `delivered` member at
+   *   all, and "processing" is already the ordinary `purchased` state with no
+   *   distinct status to push for it.
    *
    * `externalOrderId` is resolved upstream by the relay (this adapter does no
    * identifier mapping). Log hygiene: NEVER log `trackingNumber` / `externalOrderId`
    * at info/warn (waybill = PII); error wrapping is message-only.
    */
   async write(event: OrderLifecycleEvent): Promise<OrderWritebackResult> {
-    if (event.type === 'cancelled') {
-      if (!this.offerManager || !this.inventoryQuery) {
+    switch (event.type) {
+      case 'delivered':
+      case 'paid': {
+        // #3963: a marketplace is where a payment comes FROM; never a target.
         return {
           outcome: 'unsupported',
-          detail:
-            'Erli cancelled stock-restore is not wired: offerManager or inventoryQuery is absent.',
+          detail: 'Erli is the source of the payment; nothing to write back',
         };
       }
-      try {
-        await this.restockOnCancellation(event.externalOrderId, this.offerManager, this.inventoryQuery);
-        return { outcome: 'applied' };
-      } catch (error) {
-        const detail = error instanceof Error ? error.message : String(error);
-        this.logger.warn(
-          `OrderStatusWriteback 'cancelled' (stock-restore) rejected for Erli order ` +
-            `(connection: ${this.connectionId}): ${detail}`,
-        );
-        return { outcome: 'rejected', detail };
+      case 'in-progress': {
+        return {
+          outcome: 'unsupported',
+          detail: `Erli order-status enum has no '${event.type}' member`,
+        };
       }
-    }
 
-    // event.type === 'dispatched'
-    // #992 release gate (#1086 review): the writeback wire shapes
-    // (PATCH /orders/{id}/status {status:'sent'} + POST /shipping/external) are
-    // PROVISIONAL until the #992 sandbox confirms them. Default OFF so OL never
-    // writes to an unconfirmed endpoint on a LIVE order; opt in only once #992
-    // lands (mirrors the offer-status-sync opt-in posture, #1063). Reporting
-    // `unsupported` (not `applied`) surfaces the skip to the operator.
-    if (process.env.OL_ERLI_DISPATCH_WRITEBACK_ENABLED !== 'true') {
-      this.logger.warn(
-        `Erli dispatch writeback skipped — gated OFF until #992 ` +
-          `(set OL_ERLI_DISPATCH_WRITEBACK_ENABLED=true to enable) [connectionId=${this.connectionId}]`,
-      );
-      return {
-        outcome: 'unsupported',
-        detail: 'Erli dispatch writeback is gated OFF until #992 (OL_ERLI_DISPATCH_WRITEBACK_ENABLED).',
-      };
-    }
+      // The cancel reason stays in OpenLinker (#3540): Erli has no confirmed cancel
+      // call, only the stock restore below, so `event.reason` has no field to ride.
+      case 'cancelled': {
+        if (!this.offerManager || !this.inventoryQuery) {
+          return {
+            outcome: 'unsupported',
+            detail:
+              'Erli cancelled stock-restore is not wired: offerManager or inventoryQuery is absent.',
+          };
+        }
+        try {
+          await this.restockOnCancellation(
+            event.externalOrderId,
+            this.offerManager,
+            this.inventoryQuery,
+          );
+          // `stock-only`, not `channel` (#3540): Erli's order-status enum lists
+          // `cancelled`, but its write is unconfirmed (the same #992 provisional
+          // state that gates the `sent` push above) and no cancel endpoint is
+          // documented anywhere in this package or ADR-025. Calling an
+          // unconfirmed endpoint against a live buyer order is the wrong risk to
+          // take, so OL does the part it can verify - restoring stock - and says
+          // so, letting an operator-facing surface avoid claiming that Erli was
+          // told. Revisit when #992 confirms the status write.
+          return {
+            outcome: 'applied',
+            scope: 'stock-only',
+            detail: 'Stock restored; Erli has no confirmed cancel call, so the order stays open there.',
+          };
+        } catch (error) {
+          const detail = error instanceof Error ? error.message : String(error);
+          this.logger.warn(
+            `OrderStatusWriteback 'cancelled' (stock-restore) rejected for Erli order ` +
+              `(connection: ${this.connectionId}): ${detail}`,
+          );
+          return { outcome: 'rejected', detail };
+        }
+      }
 
-    try {
-      await this.markDispatched(event.externalOrderId, event.trackingNumber, event.carrier);
-      return { outcome: 'applied' };
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      // No PII: connectionId only, never order id / waybill.
-      this.logger.warn(
-        `OrderStatusWriteback 'dispatched' rejected for Erli order (connection: ${this.connectionId}): ${detail}`,
-      );
-      return { outcome: 'rejected', detail };
+      case 'dispatched': {
+        // #992 release gate (#1086 review): the writeback wire shapes
+        // (PATCH /orders/{id}/status {status:'sent'} + POST /shipping/external) are
+        // PROVISIONAL until the #992 sandbox confirms them. Default OFF so OL never
+        // writes to an unconfirmed endpoint on a LIVE order; opt in only once #992
+        // lands (mirrors the offer-status-sync opt-in posture, #1063). Reporting
+        // `unsupported` (not `applied`) surfaces the skip to the operator.
+        if (process.env.OL_ERLI_DISPATCH_WRITEBACK_ENABLED !== 'true') {
+          this.logger.warn(
+            `Erli dispatch writeback skipped — gated OFF until #992 ` +
+              `(set OL_ERLI_DISPATCH_WRITEBACK_ENABLED=true to enable) [connectionId=${this.connectionId}]`,
+          );
+          return {
+            outcome: 'unsupported',
+            detail:
+              'Erli dispatch writeback is gated OFF until #992 (OL_ERLI_DISPATCH_WRITEBACK_ENABLED).',
+          };
+        }
+
+        try {
+          await this.markDispatched(event.externalOrderId, event.trackingNumber, event.carrier);
+          return { outcome: 'applied' };
+        } catch (error) {
+          const detail = error instanceof Error ? error.message : String(error);
+          // No PII: connectionId only, never order id / waybill.
+          this.logger.warn(
+            `OrderStatusWriteback 'dispatched' rejected for Erli order (connection: ${this.connectionId}): ${detail}`,
+          );
+          return { outcome: 'rejected', detail };
+        }
+      }
+
+      default: {
+        // Unreachable in-tree: the binding is the compile break when an
+        // `OrderLifecycleEvent` member is added without an arm here (#2286);
+        // the return keeps an out-of-tree caller on a surfaced no-op
+        // (ADR-055 forward-compat).
+        const unhandled: never = event;
+        return {
+          outcome: 'unsupported',
+          detail: `unsupported order lifecycle event: ${JSON.stringify(unhandled)}`,
+        };
+      }
     }
   }
 
@@ -517,6 +712,10 @@ export class ErliOrderSourceAdapter
     //    — output order is NOT guaranteed to match input order, so positional
     //    indexing would silently assign wrong quantities. `?? 0` is the zero-fill
     //    safety net for any variant id the service doesn't return a row for.
+    //    Deliberately still `totalAvailable` and not the additive
+    //    `availableToPromise` (#2323): moving this adapter's restore onto the
+    //    availability seam is a behaviour change to a plugin, out of scope for
+    //    the core rewire, and is tracked with the rest of the reservation work.
     const availability = await inventoryQuery.getAvailabilityByVariantIds(offerIds);
     const stockByVariantId = new Map(
       availability.map((row) => [row.productVariantId, row.totalAvailable]),
@@ -693,6 +892,35 @@ export class ErliOrderSourceAdapter
 /** Map the known Erli inbox event literals onto the neutral `OrderFeedEventType`. */
 function mapErliInboxEventType(type: string): OrderFeedEventType {
   return type === ERLI_INBOX_ORDER_CREATED ? 'created' : 'updated';
+}
+
+/**
+ * Pure ship-by deadline (#1776): `from + handlingTime`.
+ *
+ * Unit semantics:
+ *  - `day` (Erli's default unit): add `period` Polish WORKING days — weekends
+ *    AND PL public holidays skipped, day boundaries anchored at Europe/Warsaw
+ *    (see `@openlinker/shared/date`).
+ *  - `hour`: add `period` calendar hours.
+ *  - `month`: add `period` calendar months.
+ */
+function computeErliDispatchDeadline(from: Date, handling: ErliDispatchTime): Date {
+  const { period, unit } = handling;
+  switch (unit ?? 'day') {
+    case 'hour': {
+      const to = new Date(from);
+      to.setUTCHours(to.getUTCHours() + period);
+      return to;
+    }
+    case 'month': {
+      const to = new Date(from);
+      to.setUTCMonth(to.getUTCMonth() + period);
+      return to;
+    }
+    case 'day':
+    default:
+      return addWorkingDays(from, period);
+  }
 }
 
 /**

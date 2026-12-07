@@ -47,11 +47,19 @@ export interface KsefSellerConfig {
     countryIso2: string;
   };
   /**
-   * Neutral tax-rate code (an `FA3_TAX_RATE_MAP` key, e.g. `'23'`) applied to
-   * any invoice line whose neutral `taxRate` is empty — core has no per-line
-   * tax rate to give (ADR-026), so this is the connection's flat fallback.
-   * Optional; falls back to the PL standard rate (`DEFAULT_FA3_TAX_RATE`)
-   * when absent.
+   * RETIRED (#2257). This was the connection's flat fallback for a line whose
+   * neutral `taxRate` was empty - which was every line, because core had no
+   * per-line rate to give.
+   *
+   * It is no longer read anywhere. Core now refuses an issuance whose lines do
+   * not all name a rate, and no adapter substitutes one, so a value left in an
+   * existing connection's config is inert: it is neither used nor validated,
+   * and it can be removed at leisure. It is deliberately NOT deleted from
+   * stored configs by a migration - an unread key is harmless, whereas a
+   * migration touching every KSeF connection's credentials blob to remove one
+   * is not.
+   *
+   * @deprecated Ignored since #2257. The rate comes from the ProductMaster.
    */
   defaultTaxRate?: string;
 }
@@ -129,6 +137,35 @@ export interface KsefConnectionConfig {
   payment?: KsefPaymentConfig;
   /** Per-line issuance defaults (#1525). Optional. */
   invoiceDefaults?: KsefInvoiceDefaultsConfig;
+  /**
+   * Interim cross-border escape hatch (#1586). When a command's buyer country
+   * differs from the seller's own country, issuance refuses by default (the
+   * pipeline cannot yet select the correct WDT/export/`np`/OSS tax band and
+   * would otherwise emit a silently-wrong domestic-rate document). Setting this
+   * to `true` suppresses that refusal - the operator asserts they have handled
+   * the tax banding out of band. Optional; absent/`false` = refuse cross-border.
+   * Removed once a real per-order band-selection function lands.
+   */
+  allowCrossBorder?: boolean;
+  /**
+   * The seller's standing fiscal annotations (DEF-20): properties of the
+   * seller rather than of one sale - cash accounting, self-billing, the margin
+   * scheme, the exemption grounds. Every invoice of this connection starts from
+   * them, the automatic ones included; a manual issue may override any of them.
+   * Optional; absent = every annotation "does not apply".
+   */
+  annotationsDefault?: KsefAnnotationsDefaultConfig;
+}
+
+/** Seller-level defaults for the FA(3) `Adnotacje` block (DEF-20 / DEF-22). */
+export interface KsefAnnotationsDefaultConfig {
+  cashAccounting?: boolean;
+  selfBilling?: boolean;
+  marginScheme?: boolean;
+  /** `travel-services` | `used-goods` | `works-of-art` | `collectors-items`. */
+  marginKind?: string;
+  /** Grounds cited on `zw` lines; `kind` = `statute` | `directive` | `other`. */
+  exemptionBasis?: { kind: string; text: string };
 }
 
 /**

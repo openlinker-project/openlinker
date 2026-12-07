@@ -9,7 +9,8 @@
  */
 import type { Product, ProductVariant } from '@openlinker/core/products';
 import type { Inventory } from '@openlinker/core/inventory';
-import type { Order, OrderCreate, OrderStatus } from '@openlinker/core/orders';
+import type { Order, OrderCreate, OrderTotals } from '@openlinker/core/orders';
+import type { PrestashopGiftCartRule } from './prestashop-gift-split';
 import type { OptionValueResolver } from '../../domain/types/prestashop-product-option.types';
 
 /**
@@ -24,9 +25,21 @@ export interface PrestashopProduct {
   upc?: string;
   price?: string | number;
   weight?: string | number;
+  /** Product-level dimensions in the shop's `PS_DIMENSION_UNIT` (#3650). */
+  width?: string | number;
+  height?: string | number;
+  depth?: string | number;
   active?: string | number;
   /** Default leaf category id, used as the start of the F3 breadcrumb walk (#1096). */
   id_category_default?: string | number;
+  /**
+   * Tax rules group the product belongs to. Optional because PrestaShop omits
+   * it for a "No tax" product, which the tax-rate resolver reads as a
+   * deliberate 0 rather than a gap - declared here so the already-fetched
+   * product can be handed to that resolver instead of it fetching the same
+   * resource again (#2592).
+   */
+  id_tax_rules_group?: string | number;
   associations?: {
     // PrestaShop serializes associations in one of two shapes depending on the
     // response format (see PrestashopProductMapper.unwrapAssociationEntries):
@@ -67,6 +80,13 @@ export interface PrestashopCombination {
       | {
           product_option_value?: Array<{ id: string | number }> | { id: string | number };
         };
+    // The pictures this combination is linked to (`display=full` carries them,
+    // so reading them costs no request). XML wraps entries in `{ image }`,
+    // JSON collapses to a flat array; an empty node is `''` or `{}`.
+    images?:
+      | Array<{ id: string | number }>
+      | { image?: { id: string | number } | Array<{ id: string | number }> }
+      | string;
   };
   [key: string]: unknown;
 }
@@ -80,6 +100,32 @@ export interface PrestashopStockAvailable {
   id_product_attribute: string | number; // 0 for product stock, >0 for variant stock
   quantity: string | number;
   out_of_stock?: string | number;
+
+  /**
+   * `1` when Advanced Stock Management owns this row's quantity (#2369).
+   *
+   * Declared rather than left to the index signature below because
+   * `adjustInventory` must *narrow* it to decide whether a stock write would be
+   * accepted and then silently recomputed from warehouse stock. Reading it as
+   * `unknown` would force a cast at the one place the value decides whether OL
+   * refuses a restock.
+   *
+   * Optional because a PrestaShop version that omits it must degrade to
+   * "not ASM" rather than refusing every ordinary install.
+   */
+  depends_on_stock?: string | number;
+
+  /**
+   * The shop this row's quantity belongs to (#2369).
+   *
+   * Declared for the same reason as `depends_on_stock`: one
+   * `(id_product, id_product_attribute)` pair has one row PER SHOP, so the
+   * adjust path counts rows to detect an unscoped multi-shop connection whose
+   * write target is ambiguous. `PrestashopQueryBuilder` narrows the read to one
+   * shop when `config.shopId` is set, which is the operator's remediation.
+   */
+  id_shop?: string | number;
+
   [key: string]: unknown;
 }
 
@@ -92,10 +138,24 @@ export interface PrestashopOrder {
   id_customer?: string | number;
   id_address_delivery?: string | number;
   current_state?: string | number;
+  /**
+   * PrestaShop currency id the order was placed in (#2277). Declared rather
+   * than left to the index signature because the order's denomination is read
+   * from it: PrestaShop is multi-currency per ORDER, so this - not any
+   * connection-level setting - is the only field that says what the buyer paid
+   * in. Resolved to an ISO 4217 code by `PrestashopOrderCurrencyResolver`
+   * (the mapper does no I/O), which falls back to the shop default when the
+   * payload omits it.
+   */
+  id_currency?: string | number;
   total_paid?: string | number;
   total_paid_tax_incl?: string | number;
   total_paid_tax_excl?: string | number;
   total_shipping?: string | number;
+  /** Gross shipping as PrestaShop computed it; the counterpart of `unit_price_tax_incl`. */
+  total_shipping_tax_incl?: string | number;
+  /** VAT rate the carrier charged, in percent (e.g. `'23.000'`); read, never computed. */
+  carrier_tax_rate?: string | number;
   date_add?: string;
   date_upd?: string;
   associations?: {
@@ -115,6 +175,18 @@ export interface PrestashopOrderRow {
   product_attribute_id?: string | number;
   product_quantity?: string | number;
   product_price?: string | number;
+  /**
+   * Gross unit price as PrestaShop itself computed it at checkout. Present on
+   * `order_detail` since 1.5 and returned by the webservice without any extra
+   * parameter (`display=full` is the default this client sends). Verified live:
+   * `product_price = 1499.000000` against `unit_price_tax_incl = 1843.770000`
+   * on the same row, and `1843.77` is also that order's `total_paid_tax_incl`.
+   *
+   * Read so a PrestaShop order can be invoiced at all - see `unitPriceGross`
+   * on `OrderItem`. It is the UNIT price, which is what the document contract
+   * wants, so nothing here multiplies or divides.
+   */
+  unit_price_tax_incl?: string | number;
   product_reference?: string;
   [key: string]: unknown;
 }
@@ -223,6 +295,27 @@ export interface IPrestashopInventoryMapper {
 }
 
 /**
+ * What `mapOrder` can answer without I/O (#2277).
+ *
+ * `status` is deliberately absent for the same reason (#2607). A PrestaShop
+ * order carries an `id_order_state`, and what that id MEANS is a row on
+ * `ps_order_state` that only a WebService read can supply - which is exactly
+ * how this mapper came to carry a hardcoded table of default-install ids 1-7.
+ * `PrestashopOrderStateCatalog` answers it in the adapter.
+ *
+ * `totals.currency` is deliberately absent. Resolving an order's denomination
+ * needs a `GET /currencies/{id}` read, and this mapper is synchronous and does
+ * no I/O by contract - which is exactly how it came to emit a hardcoded
+ * `'EUR'` on every ingested order. Omitting the field makes that a compile
+ * error rather than a plausible literal: `PrestashopOrderSourceAdapter` fills
+ * it from `PrestashopOrderCurrencyResolver` before the order leaves the
+ * adapter, and `IncomingOrderTotals.currency` stays a required string.
+ */
+export type MappedPrestashopOrder = Omit<Order, 'id' | 'status' | 'totals'> & {
+  totals: Omit<OrderTotals, 'currency'>;
+};
+
+/**
  * PrestaShop Order Mapper Interface
  */
 export interface IPrestashopOrderMapper {
@@ -231,32 +324,17 @@ export interface IPrestashopOrderMapper {
    *
    * @param prestashopOrder - PrestaShop order data
    * @param orderRows - PrestaShop order rows (line items)
-   * @returns OpenLinker Order (without ID - ID mapping handled by adapter)
+   * @param giftCartRules - Gift cart rules applied to the order; each one's free
+   *   unit is split out of its line (#3937)
+   * @returns OpenLinker Order (without ID or currency - see
+   *   {@link MappedPrestashopOrder})
    */
-  mapOrder(prestashopOrder: PrestashopOrder, orderRows: PrestashopOrderRow[]): Omit<Order, 'id'>;
-
-  /**
-   * Map OpenLinker OrderCreate to PrestaShop order format
-   *
-   * @param orderCreate - OpenLinker order creation request
-   * @param externalCustomerId - PrestaShop customer ID (external)
-   * @param externalProductIds - Map of internal product IDs to PrestaShop product IDs
-   * @param externalVariantIds - Map of internal variant IDs to PrestaShop combination IDs
-   * @param externalShippingAddressId - PrestaShop shipping address ID (external, optional)
-   * @param externalBillingAddressId - PrestaShop billing address ID (external, optional)
-   * @returns PrestaShop order data ready for API submission
-   */
-  mapOrderCreate(
-    orderCreate: OrderCreate,
-    externalCustomerId: string | number,
-    externalProductIds: Map<string, string | number>,
-    externalVariantIds: Map<string, string | number>,
-    externalShippingAddressId?: string | number,
-    externalBillingAddressId?: string | number,
-    externalCurrencyId?: string | number,
-    externalLangId?: string | number,
-    externalCarrierId?: number
-  ): Record<string, unknown>;
+  mapOrder(
+    prestashopOrder: PrestashopOrder,
+    orderRows: PrestashopOrderRow[],
+    giftCartRules?: readonly PrestashopGiftCartRule[],
+    minorUnitExponent?: number
+  ): MappedPrestashopOrder;
 
   /**
    * Map OpenLinker OrderCreate to PrestaShop cart format
@@ -287,12 +365,4 @@ export interface IPrestashopOrderMapper {
      */
     externalCarrierId?: number
   ): Record<string, unknown>;
-
-  /**
-   * Map an OpenLinker `OrderStatus` to its PrestaShop order-state id
-   * (e.g. `'shipped' → 4`). Single source of truth for the status→state-id
-   * table, reused by `mapOrderCreate` and by the order-fulfillment update
-   * (#858 capability B).
-   */
-  mapStatusToPrestashopStateId(status: OrderStatus): number;
 }

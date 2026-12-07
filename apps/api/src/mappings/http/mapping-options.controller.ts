@@ -38,9 +38,8 @@ import {
   Get,
   Param,
   Query,
+  HttpStatus,
   Inject,
-  NotImplementedException,
-  BadRequestException,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -67,8 +66,14 @@ import {
 
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { MappingOptionResponseDto } from './dto/mapping-option-response.dto';
+import { codedHttpError } from '../../common/errors/coded-http.exception';
 import { AllegroCategoryResponseDto } from './dto/allegro-category-response.dto';
+import { CategoryPathNodeResponseDto } from './dto/category-path-node-response.dto';
 import { ICategoriesCacheService } from '../../categories/categories-cache.service.interface';
+import {
+  DESTINATION_TAXONOMY_SERVICE_TOKEN,
+  IDestinationTaxonomyService,
+} from '@openlinker/core/listings';
 import { CATEGORIES_CACHE_SERVICE_TOKEN } from '../../categories/categories.tokens';
 
 /**
@@ -91,8 +96,12 @@ export class MappingOptionsController {
   constructor(
     @Inject(INTEGRATIONS_SERVICE_TOKEN)
     private readonly integrationsService: IIntegrationsService,
+    // Still injected for `destination/categories` only — see the Categories
+    // section comment. Every marketplace read moved to the projection.
     @Inject(CATEGORIES_CACHE_SERVICE_TOKEN)
     private readonly categoriesCacheService: ICategoriesCacheService,
+    @Inject(DESTINATION_TAXONOMY_SERVICE_TOKEN)
+    private readonly taxonomyService: IDestinationTaxonomyService,
     @Inject(CONNECTION_PORT_TOKEN)
     private readonly connectionPort: ConnectionPort
   ) {}
@@ -173,10 +182,27 @@ export class MappingOptionsController {
     return this.resolveSourceOptions(connectionId, 'listPaymentMethods');
   }
 
-  // ── Categories (live, cached — different architecture from option lists) ─
+  // ── Categories ──────────────────────────────────────────────────────────
+  //
+  // The marketplace routes below read the neutral destination-taxonomy
+  // projection (#2074, ADR-037) — never the live platform.
+  //
+  // `destination/categories` deliberately does NOT: it resolves ProductMaster,
+  // and the projection models only marketplace-owner and shop-connection
+  // scopes, not a master catalog. Its DTO also carries `depth` / `active`,
+  // which the projection has no column for. Modelling that third taxonomy kind
+  // is what Wave 3 needs before `CategoriesCacheService` can be deleted.
+  //
+  // NOTE ON VOCABULARY: here `source` is the MARKETPLACE and `destination` is
+  // the master shop — the opposite of ADR-023's mapping direction. The routes
+  // are keyed on the marketplace connection (#1784).
 
   @Get('destination/categories')
-  @ApiOperation({ summary: 'List destination-platform categories (live, cached)' })
+  @ApiOperation({
+    summary: 'List destination-platform (master catalog) categories — live, uncached',
+    description:
+      'Resolves ProductMaster and calls the platform on every request. Deliberately not moved to the destination-taxonomy projection (#2074): that model covers marketplace-owner and shop-connection scopes, not a master catalog. The previous "cached" wording was wrong — there is no cache on this path.',
+  })
   @ApiParam({ name: 'connectionId', type: String })
   @ApiResponse({ status: 200, description: 'Array of platform categories' })
   async getDestinationCategories(@Param('connectionId') connectionId: string): Promise<unknown[]> {
@@ -184,7 +210,11 @@ export class MappingOptionsController {
   }
 
   @Get('source/categories')
-  @ApiOperation({ summary: 'Browse source-platform category tree (cached, 24h TTL)' })
+  @ApiOperation({
+    summary: 'Browse source-platform category tree (destination-taxonomy projection)',
+    description:
+      'Reads the synced projection, never the live platform (ADR-037). An empty array means the taxonomy has not synced for this connection yet, not that the platform has no categories.',
+  })
   @ApiParam({ name: 'connectionId', type: String })
   @ApiQuery({
     name: 'parentId',
@@ -193,15 +223,58 @@ export class MappingOptionsController {
     description: 'Parent category ID (omit for root)',
   })
   @ApiResponse({ status: 200, type: [AllegroCategoryResponseDto] })
+  // Resolves through the same DestinationTaxonomyService.resolveScope chain as
+  // TaxonomyController (#2146 fixed the shared capability probe there) — a
+  // nonexistent/disabled connection now reaches these codes here too, for
+  // free, even though this route wasn't in #2146's file list.
+  @ApiResponse({ status: 404, description: 'Connection not found' })
+  @ApiResponse({ status: 409, description: 'Connection disabled' })
+  @ApiResponse({
+    status: 422,
+    description:
+      'No taxonomy source could be resolved — the connection exists and is active, but exposes no category browser',
+  })
   async getSourceCategories(
     @Param('connectionId') connectionId: string,
     @Query('parentId') parentId?: string
   ): Promise<AllegroCategoryResponseDto[]> {
-    const categories = await this.categoriesCacheService.getAllegroCategories(
-      connectionId,
-      parentId
+    const categories = await this.taxonomyService.browse(connectionId, parentId);
+    return categories.map((c) =>
+      AllegroCategoryResponseDto.fromDomain({
+        id: c.externalId,
+        name: c.name,
+        parentId: c.parentId,
+        // `DestinationCategory.leaf` is nullable because a SHOP node has no leaf
+        // concept (ADR-024). This route is marketplace-scoped and the sync writes
+        // a boolean for every marketplace node, so the fallback is unreachable —
+        // it exists to satisfy the DTO's non-nullable `leaf`, not to guess.
+        leaf: c.leaf ?? false,
+      })
     );
-    return categories.map((c) => AllegroCategoryResponseDto.fromDomain(c));
+  }
+
+  @Get('source/categories/:categoryId/path')
+  @ApiOperation({
+    summary: 'Resolve a source-platform category id to its root-to-leaf breadcrumb (#1741)',
+  })
+  @ApiParam({ name: 'connectionId', type: String })
+  @ApiParam({ name: 'categoryId', type: String })
+  @ApiResponse({ status: 200, type: [CategoryPathNodeResponseDto] })
+  // See the note on `getSourceCategories` above — same shared resolution
+  // chain, same restored codes (#2146).
+  @ApiResponse({ status: 404, description: 'Connection not found' })
+  @ApiResponse({ status: 409, description: 'Connection disabled' })
+  @ApiResponse({
+    status: 422,
+    description:
+      'No taxonomy source could be resolved — the connection exists and is active, but exposes no category browser',
+  })
+  async getSourceCategoryPath(
+    @Param('connectionId') connectionId: string,
+    @Param('categoryId') categoryId: string
+  ): Promise<CategoryPathNodeResponseDto[]> {
+    const path = await this.taxonomyService.path(connectionId, categoryId);
+    return path.map((n) => CategoryPathNodeResponseDto.fromDomain(n));
   }
 
   // ── Private helpers (#472 §5.5 / #479) ──────────────────────────────────
@@ -226,8 +299,11 @@ export class MappingOptionsController {
       'OrderProcessorManager'
     );
     if (!isDestinationOptionsReader(adapter)) {
-      throw new NotImplementedException(
-        `Adapter for connection ${partnerConnectionId} does not implement DestinationOptionsReader`
+      throw codedHttpError(
+        HttpStatus.NOT_IMPLEMENTED,
+        'PROVIDER_CAPABILITY_UNSUPPORTED',
+        `Adapter for connection ${partnerConnectionId} does not implement DestinationOptionsReader`,
+        { capability: 'DestinationOptionsReader', connectionId: partnerConnectionId }
       );
     }
     return adapter[method]();
@@ -247,8 +323,11 @@ export class MappingOptionsController {
       'OrderSource'
     );
     if (!isSourceOptionsReader(adapter)) {
-      throw new NotImplementedException(
-        `Adapter for connection ${partnerConnectionId} does not implement SourceOptionsReader`
+      throw codedHttpError(
+        HttpStatus.NOT_IMPLEMENTED,
+        'PROVIDER_CAPABILITY_UNSUPPORTED',
+        `Adapter for connection ${partnerConnectionId} does not implement SourceOptionsReader`,
+        { capability: 'SourceOptionsReader', connectionId: partnerConnectionId }
       );
     }
     return adapter[method]();
@@ -305,16 +384,22 @@ export class MappingOptionsController {
         }
       }
       if (paired.length === 0) {
-        throw new BadRequestException(
+        throw codedHttpError(
+          HttpStatus.BAD_REQUEST,
+          'MAPPING_SOURCE_NOT_PAIRED',
           `Connection "${url.name}" (${shortId(url.id)}) has no source paired. ` +
-            `Open the marketplace connection's edit page and set its catalog to this connection.`
+            `Open the marketplace connection's edit page and set its catalog to this connection.`,
+          { connectionId: url.id, connectionName: url.name }
         );
       }
       if (paired.length > 1) {
         const ids = paired.map((c) => c.id).join(', ');
-        throw new BadRequestException(
+        throw codedHttpError(
+          HttpStatus.BAD_REQUEST,
+          'MAPPING_SOURCE_PAIRING_AMBIGUOUS',
           `Connection "${url.name}" (${shortId(url.id)}) has multiple paired source connections (${ids}). ` +
-            `Open the mappings page from the source connection you want to configure.`
+            `Open the mappings page from the source connection you want to configure.`,
+          { connectionId: url.id, connectionName: url.name, pairedConnectionIds: ids }
         );
       }
       const [only] = paired;
@@ -358,10 +443,14 @@ export class MappingOptionsController {
   ): Promise<void> {
     const { metadata } = await this.integrationsService.getAdapter(connection.id);
     if (!metadata.supportedCapabilities.includes(capability)) {
-      throw new BadRequestException(
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'MAPPING_SIDE_CAPABILITY_UNSUPPORTED',
         `Connection "${connection.name}" (${shortId(connection.id)}) does not support ${capability}, ` +
-          `so it cannot serve this side of the mappings page.`
+          `so it cannot serve this side of the mappings page.`,
+        { connectionId: connection.id, connectionName: connection.name, capability }
       );
+
     }
   }
 }

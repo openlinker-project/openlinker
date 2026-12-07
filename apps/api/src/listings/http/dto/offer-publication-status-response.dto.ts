@@ -15,6 +15,7 @@ import {
   type OfferPublicationStatus,
   OfferPublicationStatusValues,
 } from '@openlinker/core/listings';
+import { OfferValidationProblemResponseDto } from './offer-mapping-response.dto';
 
 export class OfferPublicationStatusResponseDto {
   @ApiProperty({ description: 'Marketplace connection the offer belongs to' })
@@ -28,9 +29,11 @@ export class OfferPublicationStatusResponseDto {
 
   @ApiProperty({
     enum: OfferPublicationStatusValues,
-    description: 'Live marketplace publication status as of the last sync',
+    nullable: true,
+    description:
+      'Live marketplace publication status as of the last sync. `null` when the offer is mapped but has never been read from the marketplace (#2039) — the row is still returned so the operator can trigger the manual refresh.',
   })
-  publicationStatus!: OfferPublicationStatus;
+  publicationStatus!: OfferPublicationStatus | null;
 
   @ApiPropertyOptional({
     type: [String],
@@ -38,8 +41,21 @@ export class OfferPublicationStatusResponseDto {
   })
   validationMessages?: string[];
 
-  @ApiProperty({ description: 'When the status was last read from the marketplace (ISO 8601)' })
-  lastStatusSyncedAt!: string;
+  @ApiPropertyOptional({
+    type: [OfferValidationProblemResponseDto],
+    description:
+      'The same refusals in structured form (#2231): the sentence for the seller plus the ' +
+      "platform's own code for whoever has to check it against the platform's docs. Absent on a " +
+      'snapshot written before #2231.',
+  })
+  validationProblems?: OfferValidationProblemResponseDto[];
+
+  @ApiProperty({
+    nullable: true,
+    description:
+      'When the status was last read from the marketplace (ISO 8601). `null` when it never was.',
+  })
+  lastStatusSyncedAt!: string | null;
 }
 
 /** Body for the manual single-offer refresh: the variant to key the snapshot to. */

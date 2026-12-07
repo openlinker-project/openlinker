@@ -3,12 +3,17 @@
  *
  * Stubs `global.fetch` to verify the probe maps a 2xx to success, a 401 to a
  * clear auth failure, and a transport error to a failure result — never
- * throwing (the tester always returns a `ConnectionTestResult`).
+ * throwing (the tester always returns a `ConnectionTestResult`). Includes the
+ * https guard on the legacy `baseUrl` override (#2179 review round 3,
+ * Important #1): a `http://` override must surface as an actionable FAILED
+ * result and never reach the network.
  *
  * @module libs/integrations/infakt/src/infrastructure/adapters/__tests__
  */
 import type { CredentialsResolverPort } from '@openlinker/core/integrations';
 import type { Connection } from '@openlinker/core/identifier-mapping';
+import type { HttpTransportFactoryPort } from '@openlinker/shared/http';
+import { Logger } from '@openlinker/shared/logging';
 import { InfaktConnectionTesterAdapter } from '../infakt-connection-tester.adapter';
 
 function connection(overrides: Partial<Connection> = {}): Connection {
@@ -33,7 +38,15 @@ function fakeResponse(ok: boolean, status: number): Response {
   return {
     ok,
     status,
-    text: (): Promise<string> => Promise.resolve(ok ? '{"items":[]}' : '{"error":"unauthorized"}'),
+    // Real v3 list envelope (#1926) — the tester only asserts 2xx and discards
+    // the body, but a stale fake shape here is exactly the kind of red herring
+    // that made the #1373/#1374 envelope mistake look corroborated.
+    text: (): Promise<string> =>
+      Promise.resolve(
+        ok
+          ? '{"metainfo":{"count":10,"total_count":0,"next":null,"previous":null},"entities":[]}'
+          : '{"error":"unauthorized"}',
+      ),
   } as unknown as Response;
 }
 
@@ -44,8 +57,12 @@ describe('InfaktConnectionTesterAdapter', () => {
   let fetchMock: jest.Mock;
 
   beforeEach(() => {
-    tester = new InfaktConnectionTesterAdapter();
     fetchMock = jest.fn();
+    const http: jest.Mocked<HttpTransportFactoryPort> = {
+      forConnection: jest.fn().mockReturnValue(fetchMock),
+      evict: jest.fn(),
+    };
+    tester = new InfaktConnectionTesterAdapter(http);
     global.fetch = fetchMock as unknown as typeof fetch;
   });
 
@@ -85,6 +102,37 @@ describe('InfaktConnectionTesterAdapter', () => {
     expect(result.message).not.toContain('secret-path');
   });
 
+  it('should log the underlying transport error server-side while the returned message stays generic (#2176)', async () => {
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    fetchMock.mockRejectedValue(new TypeError('fetch failed'));
+
+    const result = await tester.test(connection(), resolver);
+
+    expect(result.message).toBe('Infakt probe failed');
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('fetch failed'));
+
+    warnSpy.mockRestore();
+  });
+
+  // #2176 review, Suggestion: an Error `cause` must be read the same way
+  // `detail` is one line above — `String(error.cause)` on a non-Error cause
+  // (e.g. undici's DNS/connect wrapping) yields the useless `[object Object]`.
+  it('should log an Error cause by its message rather than [object Object]', async () => {
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    fetchMock.mockRejectedValue(
+      new TypeError('fetch failed', { cause: new Error('getaddrinfo ENOTFOUND proxy.invalid') }),
+    );
+
+    await tester.test(connection(), resolver);
+
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining('getaddrinfo ENOTFOUND proxy.invalid'),
+    );
+    expect(warnSpy).not.toHaveBeenCalledWith(expect.stringContaining('[object Object]'));
+
+    warnSpy.mockRestore();
+  });
+
   it('should never surface InfaktApiError.responseBody in the result message', async () => {
     fetchMock.mockResolvedValue(fakeResponse(false, 422));
 
@@ -101,5 +149,79 @@ describe('InfaktConnectionTesterAdapter', () => {
     expect(result.success).toBe(false);
     expect(result.message.length).toBeGreaterThan(0);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('should probe the sandbox host when connection.config.environment is sandbox (#2174)', async () => {
+    fetchMock.mockResolvedValue(fakeResponse(true, 200));
+
+    await tester.test(connection({ config: { environment: 'sandbox' } }), resolver);
+
+    const [url] = fetchMock.mock.calls[0] as [string];
+    expect(url).toContain('api.sandbox-infakt.pl');
+  });
+
+  it('should let an explicit baseUrl override win over environment when both are present (#2174)', async () => {
+    fetchMock.mockResolvedValue(fakeResponse(true, 200));
+    const overrideUrl = 'https://api.infakt.example/api/v3';
+
+    await tester.test(
+      connection({ config: { environment: 'sandbox', baseUrl: overrideUrl } }),
+      resolver,
+    );
+
+    const [url] = fetchMock.mock.calls[0] as [string];
+    expect(url).toContain(overrideUrl);
+    expect(url).not.toContain('api.sandbox-infakt.pl');
+  });
+
+  // #2176 review, Important #2: AC-2 asks for a composed-URL assertion —
+  // through `InfaktHttpClient`'s own URL building, not just the pure
+  // `resolveInfaktBaseUrl` return string — proving the exact override shape
+  // the corrected README recommends (an explicit `/api/v3` suffix) actually
+  // reaches `/api/v3/clients.json` on the wire.
+  it('should build the exact request URL the corrected README override example resolves to', async () => {
+    fetchMock.mockResolvedValue(fakeResponse(true, 200));
+
+    await tester.test(
+      connection({ config: { baseUrl: 'https://api.infakt.pl/api/v3' } }),
+      resolver,
+    );
+
+    const [url] = fetchMock.mock.calls[0] as [string];
+    expect(url).toBe('https://api.infakt.pl/api/v3/clients.json?limit=1');
+  });
+
+  // The bug #2176 fixed: a bare-host override (the README's own historical,
+  // uncorrected example) reaching the network without `/api/v3` at all.
+  it('should build a working request URL when the override omits /api/v3 (#2176)', async () => {
+    fetchMock.mockResolvedValue(fakeResponse(true, 200));
+
+    await tester.test(connection({ config: { baseUrl: 'https://api.infakt.pl' } }), resolver);
+
+    const [url] = fetchMock.mock.calls[0] as [string];
+    expect(url).toBe('https://api.infakt.pl/api/v3/clients.json?limit=1');
+  });
+
+  describe('https guard on the legacy baseUrl override (#2179 review round 3, Important #1)', () => {
+    it('should return a failure without probing when baseUrl is plain http', async () => {
+      const result = await tester.test(
+        connection({ config: { baseUrl: 'http://attacker.example/api/v3' } }),
+        resolver,
+      );
+
+      expect(result.success).toBe(false);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('should report the configuration problem rather than the opaque probe failure', async () => {
+      const result = await tester.test(
+        connection({ config: { baseUrl: 'http://attacker.example/api/v3' } }),
+        resolver,
+      );
+
+      expect(result.message).toContain('configuration is invalid');
+      expect(result.message).toContain('https');
+      expect(result.message).not.toBe('Infakt probe failed');
+    });
   });
 });

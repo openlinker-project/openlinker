@@ -1,5 +1,5 @@
 /**
- * Bulk wizard Step 1 — Config (thin shell, #1096)
+ * Bulk wizard Step 1 - Config (thin shell, #1096)
  *
  * Batch-wide settings applied to every row before review/edit. After #1096
  * this is a **thin, marketplace-agnostic shell**: it selects target
@@ -13,21 +13,28 @@
  * Form state is one React Hook Form keyed by `BulkConfigFormValues`; the
  * platform section writes its fields under `platformParams.*`. "Proceed" is
  * gated on an explicit `canProceed` predicate (shared-slice validity AND the
- * section's `isComplete`) — NOT `formState.isValid`, which is stale-until-touched.
+ * section's `isComplete`) - NOT `formState.isValid`, which is stale-until-touched.
  *
  * @module apps/web/src/features/listings/components/bulk
  */
 import { Suspense, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { useForm } from 'react-hook-form';
 
-import { Alert, Button, FormField, Input, Select } from '../../../../shared/ui';
+import { interpolate, renderRich, useMessages } from '../../../../shared/i18n';
+import { Alert, Button, FormField, Input } from '../../../../shared/ui';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../../../shared/ui/tooltip';
 import { ReadOnlyLock } from '../../../../shared/ui/read-only-lock';
-import { DEMO_READ_ONLY_ACTION_MESSAGE } from '../../../../shared/config/demo-mode';
+import { demoReadOnlyActionMessage } from '../../../../shared/config/demo-mode';
 import { useWriteAccess } from '../../../../shared/auth/use-permission';
 import { useDemoMode } from '../../../system';
 import { useConnectionsQuery } from '../../../connections';
-import type { Connection } from '../../../connections';
-import { usePlatform, usePlatforms, type BulkConfigFormValues } from '../../../../shared/plugins';
+import { PublishDestinationRail } from '../publish-destination-rail';
+import {
+  publishDestinationKind,
+  selectPublishDestinations,
+  type PublishDestination,
+} from '../../lib/publish-destinations';
+import { usePlatform, type BulkConfigFormValues } from '../../../../shared/plugins';
 import type {
   BulkWizardConfig,
   PricingPolicy,
@@ -42,18 +49,16 @@ interface BulkConfigStepProps {
   preselectedConnectionId?: string;
   onProceed: (config: BulkWizardConfig) => void;
   onCancel: () => void;
+  /**
+   * Reports the live-selected connection id up so the wizard can branch its
+   * step model by the destination's capability (#1829) - a `ProductPublisher`
+   * shop runs Config -> Review, an `OfferCreator` marketplace keeps
+   * Config -> Resolve -> Review. Fires on auto-select and manual change.
+   */
+  onConnectionChange?: (connectionId: string) => void;
 }
 
 const DEFAULT_CURRENCY = 'PLN';
-
-function selectOfferManagerConnections(all: readonly Connection[]): Connection[] {
-  return all
-    // OfferCreator (not coarse OfferManager, #1498): a quantity-only
-    // OfferManager (WooCommerce stock write-back) cannot create offers.
-    .filter((c) => c.status === 'active' && c.supportedCapabilities?.includes('OfferCreator'))
-    .slice()
-    .sort((a, b) => a.name.localeCompare(b.name));
-}
 
 function defaultFormValues(initial: Partial<BulkWizardConfig>): BulkConfigFormValues {
   return {
@@ -78,13 +83,19 @@ export function BulkConfigStep({
   preselectedConnectionId,
   onProceed,
   onCancel,
+  onConnectionChange,
 }: BulkConfigStepProps): ReactElement {
+  const copy = useMessages('listings').bulkConfigStep;
   const connectionsQuery = useConnectionsQuery();
-  const platforms = usePlatforms();
-  const offerManagerConnections = useMemo(
-    () => selectOfferManagerConnections(connectionsQuery.data ?? []),
+  // Unified publish targets (#1828): offer marketplaces (OfferCreator) OR
+  // online shops (ProductPublisher), capability-driven. Marketplaces render a
+  // per-platform config section and gate Proceed on it; shops (#1829) skip the
+  // section and the Resolve step entirely - see `isShop` / `canProceed` below.
+  const destinations: PublishDestination[] = useMemo(
+    () => selectPublishDestinations(connectionsQuery.data ?? []),
     [connectionsQuery.data],
   );
+  const publishConnections = useMemo(() => destinations.map((d) => d.connection), [destinations]);
 
   const form = useForm<BulkConfigFormValues>({
     defaultValues: defaultFormValues(initial),
@@ -95,29 +106,45 @@ export function BulkConfigStep({
     initial.connectionId ?? preselectedConnectionId ?? '',
   );
 
-  // Auto-select the sole OfferManager connection (honors explicit preselect first).
+  // Auto-select the sole publish connection (honors explicit preselect first).
   useEffect(() => {
-    if (connectionId === '' && offerManagerConnections.length === 1) {
-      setConnectionId(offerManagerConnections[0]!.id);
+    if (connectionId === '' && publishConnections.length === 1) {
+      setConnectionId(publishConnections[0]!.id);
     }
-  }, [offerManagerConnections, connectionId]);
+  }, [publishConnections, connectionId]);
 
-  const connection = offerManagerConnections.find((c) => c.id === connectionId) ?? null;
+  // Report the live selection up so the wizard can branch its step model by the
+  // destination's capability (#1829).
+  useEffect(() => {
+    if (connectionId !== '') onConnectionChange?.(connectionId);
+  }, [connectionId, onConnectionChange]);
+
+  const connection = publishConnections.find((c) => c.id === connectionId) ?? null;
+  // Capability-driven destination kind - never a platformType literal (#1829).
+  const isShop = connection ? publishDestinationKind(connection) === 'shop' : false;
   const platform = usePlatform(connection?.platformType);
-  const section = platform?.bulkOfferConfigSection;
+  // Shops carry no per-platform offer-config section (category/attributes/images
+  // are resolved from the master product at publish time).
+  const section = isShop ? undefined : platform?.bulkOfferConfigSection;
 
   const values = form.watch();
   const demoMode = useDemoMode();
   const generateDescriptionAccess = useWriteAccess('listings:write', demoMode);
 
-  // ---- shared-slice validity (explicit, deterministic — not formState.isValid) ----
+  // ---- shared-slice validity (explicit, deterministic - not formState.isValid) ----
   const markupValid =
     values.pricingMode !== 'markup' ||
     (/^-?\d+(\.\d+)?$/.test(values.markupPercent.trim()) &&
       Number(values.markupPercent) >= -100 &&
       Number(values.markupPercent) <= 500);
+  // The `> 0` floor mirrors `CreateOfferPriceDto.amount` (`@IsPositive()`),
+  // which is validated per override-map value - a single `0` rejects the whole
+  // batch with an opaque `price: invalid value` (#1934/F3). The `cap` and
+  // `flat` stock predicates below already carry the same shape of floor.
   const flatPriceValid =
-    values.pricingMode !== 'flat' || /^\d+([.,]\d{1,2})?$/.test(values.flatPriceAmount.trim());
+    values.pricingMode !== 'flat' ||
+    (/^\d+([.,]\d{1,2})?$/.test(values.flatPriceAmount.trim()) &&
+      Number(values.flatPriceAmount.trim().replace(',', '.')) > 0);
   const capValid =
     values.stockMode !== 'cap' ||
     (/^\d+$/.test(values.capValue.trim()) && Number(values.capValue) >= 1);
@@ -126,8 +153,40 @@ export function BulkConfigStep({
     (/^\d+$/.test(values.flatStockValue.trim()) && Number(values.flatStockValue) >= 1);
 
   const sharedSliceValid = markupValid && flatPriceValid && capValid && flatStockValid;
-  const sectionComplete = section ? section.isComplete(values) : true;
-  const canProceed = connectionId !== '' && sharedSliceValid && sectionComplete;
+  // Marketplaces must complete their per-platform config section before
+  // Proceed; shops have no section (#1829) so the shared slice alone gates.
+  // A marketplace with no registered `bulkOfferConfigSection` (today
+  // impossible - Allegro and Erli both register one) must NOT permanently
+  // block Proceed with no explanation - pre-epic behavior was `: true`
+  // (nothing to complete = nothing blocking), matching #1096's original
+  // fallback before the unified-publish rework inverted it.
+  const sectionComplete = isShop ? true : section ? section.isComplete(values) : true;
+
+  // The destination needs a master catalogue to read product data from, or the
+  // builder throws `MASTER_CATALOG_NOT_CONFIGURED` for EVERY record (#1934/F4).
+  // Nothing in the wizard used to read this, so a connection created via the
+  // API - or one whose auto-select never fired because the operator has 0 or
+  // 2+ candidate master shops - produced an all-green Review and a batch in
+  // which 100% of children failed. Absent connection ⇒ not yet a problem;
+  // the empty-connection case is already covered by `connectionId !== ''`.
+  const masterCatalogConfigured =
+    connection === null ||
+    typeof connection.config?.masterCatalogConnectionId === 'string';
+
+  const canProceed =
+    connectionId !== '' && sharedSliceValid && sectionComplete && masterCatalogConfigured;
+
+  // A disabled primary button with no words is a dead end; name the first thing
+  // that is missing, in the order the page asks for it.
+  const blockedReason: string | null = canProceed
+    ? null
+    : connectionId === ''
+      ? copy.blocked.destination
+      : !masterCatalogConfigured
+        ? copy.blocked.catalogue
+        : !sectionComplete
+          ? copy.blocked.section
+          : copy.blocked.sharedSlice;
 
   function buildPricingPolicy(): PricingPolicy {
     if (values.pricingMode === 'markup') {
@@ -159,13 +218,14 @@ export function BulkConfigStep({
   }
 
   if (connectionsQuery.isLoading) {
-    return <Alert tone="info">Loading connections…</Alert>;
+    return <Alert tone="info">{copy.loadingConnections}</Alert>;
   }
-  if (offerManagerConnections.length === 0) {
+  if (publishConnections.length === 0) {
     return (
       <Alert tone="error">
-        No active connections with offer-creation capability found. Add one from{' '}
-        <a href="/connections">Connections</a>.
+        {renderRich(copy.noDestinations, {
+          link: (text) => <a href="/connections">{text}</a>,
+        })}
       </Alert>
     );
   }
@@ -179,71 +239,90 @@ export function BulkConfigStep({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
       <header>
         <h2 style={{ margin: 0, fontSize: 17, fontWeight: 600, letterSpacing: 'var(--tracking-tight)' }}>
-          Configure batch
+          {copy.title}
         </h2>
         <p style={{ margin: '4px 0 0', color: 'var(--text-secondary)', fontSize: 13 }}>
-          Batch-wide defaults applied to all selected products. You can fine-tune any of
-          them — price, stock, and platform fields like dispatch time — per product in the
-          next Review step (use <strong>Edit</strong> on a row).
+          {renderRich(copy.intro, { strong: (text) => <strong>{text}</strong> })}
         </p>
       </header>
 
-      {offerManagerConnections.length > 1 ? (
-        <FormField name="bulk-config-connection" label="Marketplace connection">
-          <Select value={connectionId} onChange={(e) => setConnectionId(e.target.value)}>
-            <option value="" disabled>
-              Select a connection…
-            </option>
-            {offerManagerConnections.map((c) => {
-              const label = platforms.find((p) => p.platformType === c.platformType)?.displayName;
-              return (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                  {label ? ` (${label})` : ` (${c.platformType})`}
-                </option>
-              );
-            })}
-          </Select>
-        </FormField>
+      {publishConnections.length > 1 ? (
+        // Same grouped, keyboard-accessible rail the picker modals use
+        // (`OfferProductPickerModal` / `MarketplacePickerModal`) - the operator
+        // sees one consistent destination-picking pattern across the whole
+        // publish flow instead of a plain `<Select>` here.
+        <div className="form-field">
+          <label id="bulk-config-connection-label" className="form-field__label">
+            {copy.destinationLabel}
+          </label>
+          <PublishDestinationRail
+            destinations={destinations}
+            selectedConnectionId={connectionId || null}
+            onSelect={setConnectionId}
+            labelledBy="bulk-config-connection-label"
+          />
+        </div>
       ) : (
         <Alert tone="info">
-          Publishing as <strong>{offerManagerConnections[0]?.name}</strong>.
+          {renderRich(
+            copy.publishingAs,
+            { strong: (text) => <strong>{text}</strong> },
+            { name: publishConnections[0]?.name ?? '' },
+          )}
         </Alert>
       )}
 
+      {!masterCatalogConfigured && connection !== null ? (
+        <Alert tone="error">
+          {renderRich(
+            copy.noMasterCatalogue,
+            { strong: (text) => <strong>{text}</strong> },
+            { name: connection.name },
+          )}
+        </Alert>
+      ) : null}
+
+      {/* Shops resolve category, attributes & images from the master product at
+          publish time (#1829) - no per-platform section to configure. */}
+      {connection && isShop ? (
+        <div className="shop-publish-callout">
+          {copy.shopCallout}
+        </div>
+      ) : null}
+
       {/* Per-platform config section (Allegro: delivery policy + currency; Erli: dispatch time). */}
-      {connection ? (
+      {connection && !isShop ? (
         section ? (
-          <Suspense fallback={<Alert tone="info">Loading marketplace options…</Alert>}>
+          <Suspense fallback={<Alert tone="info">{copy.loadingMarketplaceOptions}</Alert>}>
             <section.component connection={connection} form={form} />
           </Suspense>
         ) : (
           <Alert tone="warning">
-            Bulk offer creation isn't configured for this marketplace yet.
+            {copy.sectionNotConfigured}
           </Alert>
         )
       ) : null}
 
       <fieldset className="bulk-config__policy">
-        <legend>Pricing policy</legend>
+        <legend>{copy.pricing.legend}</legend>
         <PolicyRadio
           name="bulk-pricing-mode"
           checked={values.pricingMode === 'use-master'}
           onChange={() => setPricingMode('use-master')}
-          label="Use master price"
-          hint="Each offer uses the product's own price. Rows without a master price are flagged."
+          label={copy.pricing.useMaster.label}
+          hint={copy.pricing.useMaster.hint}
         />
         <PolicyRadio
           name="bulk-pricing-mode"
           checked={values.pricingMode === 'markup'}
           onChange={() => setPricingMode('markup')}
-          label="Markup on master price"
-          hint="Apply a percentage to each master price (negative = discount)."
+          label={copy.pricing.markup.label}
+          hint={copy.pricing.markup.hint}
         >
           {values.pricingMode === 'markup' ? (
-            <FormField name="bulk-config-markup" label="Markup %">
+            <FormField name="bulk-config-markup" label={copy.pricing.markup.fieldLabel}>
               <Input
-                placeholder="10"
+                placeholder={copy.pricing.markup.placeholder}
                 value={values.markupPercent}
                 onChange={(e) => form.setValue('markupPercent', e.target.value, { shouldDirty: true })}
                 aria-invalid={!markupValid}
@@ -255,13 +334,14 @@ export function BulkConfigStep({
           name="bulk-pricing-mode"
           checked={values.pricingMode === 'flat'}
           onChange={() => setPricingMode('flat')}
-          label="Flat price for all rows"
-          hint={`Same price (in ${values.currency}) for every offer, ignoring master prices.`}
+          label={copy.pricing.flat.label}
+          hint={interpolate(copy.pricing.flat.hint, { currency: values.currency })}
         >
           {values.pricingMode === 'flat' ? (
-            <FormField name="bulk-config-flat-price" label={`Flat price (${values.currency})`}>
+            <FormField name="bulk-config-flat-price" label={interpolate(copy.pricing.flat.fieldLabel, { currency: values.currency })}
+            >
               <Input
-                placeholder="79.00"
+                placeholder={copy.pricing.flat.placeholder}
                 value={values.flatPriceAmount}
                 onChange={(e) =>
                   form.setValue('flatPriceAmount', e.target.value, { shouldDirty: true })
@@ -274,23 +354,23 @@ export function BulkConfigStep({
       </fieldset>
 
       <fieldset className="bulk-config__policy">
-        <legend>Stock policy</legend>
+        <legend>{copy.stock.legend}</legend>
         <PolicyRadio
           name="bulk-stock-mode"
           checked={values.stockMode === 'use-master'}
           onChange={() => setStockMode('use-master')}
-          label="Use master stock"
-          hint="Each offer uses the product's available quantity. Zero-stock rows are flagged."
+          label={copy.stock.useMaster.label}
+          hint={copy.stock.useMaster.hint}
         />
         <PolicyRadio
           name="bulk-stock-mode"
           checked={values.stockMode === 'cap'}
           onChange={() => setStockMode('cap')}
-          label="Cap master stock"
-          hint="Use the master quantity, capped at N."
+          label={copy.stock.cap.label}
+          hint={copy.stock.cap.hint}
         >
           {values.stockMode === 'cap' ? (
-            <FormField name="bulk-config-cap" label="Cap at">
+            <FormField name="bulk-config-cap" label={copy.stock.cap.fieldLabel}>
               <Input
                 type="number"
                 min={1}
@@ -305,11 +385,11 @@ export function BulkConfigStep({
           name="bulk-stock-mode"
           checked={values.stockMode === 'flat'}
           onChange={() => setStockMode('flat')}
-          label="Flat stock for all rows"
-          hint="Same quantity for every offer, ignoring master stock."
+          label={copy.stock.flat.label}
+          hint={copy.stock.flat.hint}
         >
           {values.stockMode === 'flat' ? (
-            <FormField name="bulk-config-flat-stock" label="Stock">
+            <FormField name="bulk-config-flat-stock" label={copy.stock.flat.fieldLabel}>
               <Input
                 type="number"
                 min={1}
@@ -331,9 +411,19 @@ export function BulkConfigStep({
           onChange={(e) => form.setValue('publishImmediately', e.target.checked, { shouldDirty: true })}
         />
         <span>
-          <strong>Publish immediately</strong>
+          <strong>{copy.publishImmediately.label}</strong>{' '}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="bulk-editor__infotip" role="img" aria-label={copy.publishImmediately.infoAria}>
+                &#9432;
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>
+              {copy.publishImmediately.tooltip}
+            </TooltipContent>
+          </Tooltip>
           <small style={{ display: 'block', color: 'var(--text-muted)' }}>
-            Uncheck to create all offers as drafts.
+            {copy.publishImmediately.hint}
           </small>
         </span>
       </label>
@@ -348,7 +438,7 @@ export function BulkConfigStep({
         // never actually have this take effect even if it slipped through.
         <ReadOnlyLock
           active={generateDescriptionAccess.demoReadOnly}
-          message={DEMO_READ_ONLY_ACTION_MESSAGE}
+          message={demoReadOnlyActionMessage()}
         >
           <label
             style={{ display: 'flex', alignItems: 'flex-start', gap: 'var(--space-2)' }}
@@ -370,12 +460,12 @@ export function BulkConfigStep({
                     🔒
                   </span>
                 ) : null}
-                Generate AI descriptions by default
+                {copy.generateDescription.label}
               </strong>
               <small style={{ display: 'block', color: 'var(--text-muted)' }}>
                 {generateDescriptionAccess.demoReadOnly
-                  ? DEMO_READ_ONLY_ACTION_MESSAGE
-                  : 'Worker uses ContentSuggestionService per row. Per-row toggle in the edit modal overrides this.'}
+                  ? demoReadOnlyActionMessage()
+                  : copy.generateDescription.hint}
               </small>
             </span>
           </label>
@@ -385,12 +475,27 @@ export function BulkConfigStep({
       <footer className="bulk-wizard__footer">
         <div className="bulk-wizard__footer-spacer" />
         <Button tone="ghost" onClick={onCancel}>
-          Cancel
+          {copy.cancel}
         </Button>
-        <Button tone="primary" disabled={!canProceed} onClick={handleProceed}>
-          Proceed →
+        <Button
+          tone="primary"
+          disabled={!canProceed}
+          onClick={handleProceed}
+          aria-describedby={blockedReason !== null ? 'bulk-config-blocked-reason' : undefined}
+        >
+          {copy.proceed}
         </Button>
       </footer>
+      {blockedReason !== null ? (
+        <p
+          id="bulk-config-blocked-reason"
+          className="hint"
+          data-testid="bulk-config-blocked-reason"
+          style={{ textAlign: 'right', color: 'var(--text-muted)', fontSize: 12 }}
+        >
+          {blockedReason}
+        </p>
+      ) : null}
     </div>
   );
 }

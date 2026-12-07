@@ -26,7 +26,12 @@ import type { CredentialsResolverPort } from '@openlinker/core/integrations';
 import type { Connection, IdentifierMappingPort } from '@openlinker/core/identifier-mapping';
 import type { IInventoryQueryService } from '@openlinker/core/inventory';
 import type { CachePort } from '@openlinker/shared';
+import type { FetchLike } from '@openlinker/shared/http';
 import { ErliConfigException } from '../domain/exceptions/erli-config.exception';
+import {
+  erliAllowsAllegroCatalogueAccess,
+  resolveErliAllegroTaxonomyEnvironment,
+} from '../domain/policies/erli-allegro-taxonomy.policy';
 import { isAllowedErliBaseUrl } from '../domain/policies/erli-base-url.policy';
 import {
   ERLI_DEFAULT_BASE_URL,
@@ -74,6 +79,7 @@ export class ErliAdapterFactory implements IErliAdapterFactory {
     connection: Connection,
     _identifierMapping: IdentifierMappingPort,
     credentialsResolver: CredentialsResolverPort,
+    fetchImpl: FetchLike,
     cache?: CachePort,
     inventoryQuery?: IInventoryQueryService,
   ): Promise<ErliAdapters> {
@@ -82,9 +88,14 @@ export class ErliAdapterFactory implements IErliAdapterFactory {
     // prior version resolved twice per call (#1399 review), paying a second
     // credentialsRef DB round-trip + decrypt on every adapter construction.
     const credentials = await this.resolveCredentials(connection, credentialsResolver);
-    const httpClient = this.buildHttpClient(connection, credentials);
+    const httpClient = this.buildHttpClient(connection, credentials, fetchImpl);
     const config = (connection.config ?? {}) as ErliConnectionConfig;
-    const allegroCategoryCatalog = this.buildAllegroCategoryCatalog(credentials, config, cache);
+    const allegroCategoryCatalog = this.buildAllegroCategoryCatalog(
+      credentials,
+      config,
+      fetchImpl,
+      cache,
+    );
     // Construct the offer manager first so its reference can be shared with the
     // order-source adapter (which needs it for the `cancelled` stock-restore path).
     const webBaseUrl =
@@ -97,6 +108,19 @@ export class ErliAdapterFactory implements IErliAdapterFactory {
       cache,
       allegroCategoryCatalog,
       webBaseUrl,
+      // Both taxonomy answers come from `erli-allegro-taxonomy.policy` so the
+      // owner this adapter DECLARES cannot drift from the catalogue it actually
+      // READS (#2210). They did drift: this argument fell back to Erli's own
+      // `config.environment` while the catalogue client below falls back to
+      // `'production'`, so the ordinary "Erli sandbox, real Allegro catalogue"
+      // connection declared `allegro:sandbox`, matched no production Allegro
+      // connection, and borrowed nothing at all.
+      resolveErliAllegroTaxonomyEnvironment(config),
+      // Whether core may borrow a PEER Allegro connection's catalogue for the
+      // EAN lookup (#2210). Same operator opt-out that disarms this connection's
+      // own category browsing below - a different mechanism, but the effect the
+      // operator switched off.
+      erliAllowsAllegroCatalogueAccess(config),
     );
     return {
       offerManager,
@@ -108,6 +132,9 @@ export class ErliAdapterFactory implements IErliAdapterFactory {
         httpClient,
         offerManager,
         inventoryQuery,
+        // Shop-wide default dispatch time (#1776) backs the derived per-order
+        // ship-by — same config value the offer adapter uses on create.
+        config.defaultDispatchTime,
       ),
     };
   }
@@ -120,20 +147,22 @@ export class ErliAdapterFactory implements IErliAdapterFactory {
   async createHttpClient(
     connection: Connection,
     credentialsResolver: CredentialsResolverPort,
+    fetchImpl: FetchLike,
     retryConfig?: Partial<RetryConfig>,
   ): Promise<IErliHttpClient> {
     const credentials = await this.resolveCredentials(connection, credentialsResolver);
-    return this.buildHttpClient(connection, credentials, retryConfig);
+    return this.buildHttpClient(connection, credentials, fetchImpl, retryConfig);
   }
 
   /** Shared by `createHttpClient` and `createAdapters` so a resolved `ErliCredentials` is never re-fetched to build the client. */
   private buildHttpClient(
     connection: Connection,
     credentials: ErliCredentials,
+    fetchImpl: FetchLike,
     retryConfig?: Partial<RetryConfig>,
   ): IErliHttpClient {
     const baseUrl = this.resolveBaseUrl(connection);
-    return new ErliHttpClient(connection.id, baseUrl, credentials.apiKey, retryConfig);
+    return new ErliHttpClient(connection.id, baseUrl, credentials.apiKey, fetchImpl, retryConfig);
   }
 
   private async resolveCredentials(
@@ -168,17 +197,39 @@ export class ErliAdapterFactory implements IErliAdapterFactory {
   private buildAllegroCategoryCatalog(
     credentials: ErliCredentials,
     config: ErliConnectionConfig,
+    fetchImpl: FetchLike,
     cache?: CachePort,
   ): AllegroCategoryCatalogClient | undefined {
+    // An explicit `false` from the operator-facing "Allegro category access"
+    // toggle disarms this (#1934/F10). It previously keyed on credentials
+    // ALONE: unchecking the box wrote `allegroCategoryAccessEnabled: false` as
+    // a config update while the credentials object simply omitted the Allegro
+    // keys, so the stored keys survived, the catalogue stayed wired, and the
+    // backend's category gate stayed armed on a connection the UI reported as
+    // having category access off. Absent (not `false`) keeps the pre-existing
+    // credential-driven behaviour, so connections predating the toggle - or
+    // created via the API - are not silently downgraded.
+    if (!erliAllowsAllegroCatalogueAccess(config)) {
+      return undefined;
+    }
     const clientId = credentials.allegroClientId?.trim();
     const clientSecret = credentials.allegroClientSecret?.trim();
     if (!clientId || !clientSecret) {
       return undefined;
     }
+    // Accepted asymmetry (#1810): this client reads ALLEGRO's catalogue API
+    // (ADR-031 borrowed taxonomy) but is handed the transport bound to the ERLI
+    // connection, because `HttpTransportFactoryPort.forConnection` keys the
+    // limiter per CONNECTION, not per remote host — so an operator-configured
+    // Erli cap is shared between Erli shop traffic and these catalogue reads.
+    // Correct posture for now (both are outbound traffic this connection causes,
+    // and Erli ships no default cap so nothing is throttled unless the operator
+    // asks for it); a per-remote-host bucket is the follow-up if it bites (#1956).
     return new AllegroCategoryCatalogClient(
       clientId,
       clientSecret,
-      config.allegroEnvironment ?? 'production',
+      resolveErliAllegroTaxonomyEnvironment(config),
+      fetchImpl,
       cache,
     );
   }

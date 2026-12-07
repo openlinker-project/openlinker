@@ -6,7 +6,7 @@
  *
  * @module libs/core/src/sync/domain/entities
  */
-import type { JobType, JobStatus, JobOutcome } from '../types/sync-job.types';
+import type { JobType, JobStatus, JobOutcome, JobOutcomeReason } from '../types/sync-job.types';
 
 export class SyncJob {
   constructor(
@@ -24,6 +24,19 @@ export class SyncJob {
     public readonly lastError: string | null,
     public readonly createdAt: Date,
     public readonly updatedAt: Date,
-    public readonly outcome?: JobOutcome | null
+    public readonly outcome?: JobOutcome | null,
+    public readonly outcomeReason?: JobOutcomeReason | null,
+    /**
+     * Duration in milliseconds of the most recently completed execution
+     * attempt (#2611). `null`/undefined when no attempt has completed yet, or
+     * for a row predating the column - never read as zero.
+     */
+    public readonly lastAttemptDurationMs?: number | null,
+    /**
+     * Total milliseconds of penalty-free deferral granted so far (#2613/#2617).
+     * The bound that stops a deferred job living for ever. `null`/undefined
+     * when the job has never been deferred.
+     */
+    public readonly deferredTotalMs?: number | null
   ) {}
 }

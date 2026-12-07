@@ -9,15 +9,17 @@ env flags, known Erli platform quirks, and troubleshooting. For first-time setup
 
 ## Scheduler env flags (worker)
 
-Two Erli schedulers are **opt-in** — enable them on the worker process:
+Both Erli schedulers register unconditionally and are **on by default**. Each is
+gated by its own env var, which the worker re-reads at every tick and which
+disables the task only on the literal value `false`:
 
 | Env var | Effect | Default |
 |---|---|---|
-| `OL_ERLI_ORDERS_POLL_SCHEDULER_ENABLED=true` | `erli-orders-poll` reads Erli's unread inbox on an interval (order backstop for missed/dropped webhooks). | off |
-| `OL_ERLI_OFFER_STATUS_SYNC_SCHEDULER_ENABLED=true` | `erli-offer-status-sync` reconciles live offer status into `offer_status_snapshots` and populates the frozen-stock cache. | off |
+| `OL_ERLI_ORDERS_POLL_SCHEDULER_ENABLED` | `erli-orders-poll` reads Erli's unread inbox on an interval (order backstop for missed/dropped webhooks). | on |
+| `OL_ERLI_OFFER_STATUS_SYNC_SCHEDULER_ENABLED` | `erli-offer-status-sync` reconciles live offer status into `offer_status_snapshots` + `offer_commercial_snapshots` and populates the frozen-stock cache. Default ON since #2230 - without it no Erli listing ever leaves the `Unsynced` bucket on `/listings`. | on |
 
-> The orders poll is the correctness backstop for order ingestion — keep it
-> enabled in any deployment that relies on Erli orders, since webhooks are
+> The orders poll is the correctness backstop for order ingestion - never set it
+> to `false` in a deployment that relies on Erli orders, since webhooks are
 > fire-once with no retry (see below).
 
 ---
@@ -48,6 +50,27 @@ Read these before relying on the integration in production.
   to populate the frozen-stock cache.
 - **Static API key.** No OAuth/refresh — rotate by replacing the key in the Erli
   seller panel and updating the connection credentials in OpenLinker.
+- **Estimated ship-by on orders.** Erli's order payload has no per-order dispatch
+  deadline field, so OpenLinker DERIVES the orders list/detail **Ship-by** in
+  `ErliOrderSourceAdapter.getOrder` (post-mapping): per line, the handling time is
+  the **per-offer** `dispatchTime` read back from `GET /products/{externalId}`,
+  falling back to the connection's shop-wide **default dispatch time**
+  (`config.defaultDispatchTime`) when the read carries none. Each line's deadline is
+  `purchasedAt + handlingTime`, and the window takes the **latest** (MAX) deadline
+  across lines (the order-level ship-by is when EVERY line must have shipped). For the
+  `day` unit the period is counted in **Polish working days** —
+  weekends AND Polish public holidays skipped, with day boundaries anchored at
+  **Europe/Warsaw** (see `@openlinker/shared/date`). Because the deadline is an
+  OpenLinker-side estimate, the window is flagged **`estimated`** and the UI shows a
+  subtle `~` / `est.` qualifier next to the Ship-by badge (Allegro's authoritative
+  `delivery.time.dispatch` carries no such qualifier). This is best-effort: if the
+  live `GET /products` read fails, that line degrades to the connection default
+  (ingestion never fails on it). If a line has no resolvable handling time (no
+  per-offer value AND no `defaultDispatchTime`), or the order has no `purchasedAt`,
+  the Ship-by field stays blank rather than being fabricated. The delivery-method
+  label shows whenever the Erli order carries a delivery method; when it doesn't, the
+  order-detail **Method** row falls back to the booked shipment's carrier/method and
+  the **Carrier** row still surfaces the carrier of record.
 
 ---
 

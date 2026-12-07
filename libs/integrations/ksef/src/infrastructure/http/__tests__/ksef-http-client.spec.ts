@@ -11,7 +11,9 @@ import { KsefHttpClient, type KsefTokenLifecycle } from '../ksef-http-client';
 import type { KsefAuthenticationToken } from '../ksef-http-client.types';
 import { KsefAuthenticationException } from '../../../domain/exceptions/ksef-authentication.exception';
 import { KsefApiException } from '../../../domain/exceptions/ksef-api.exception';
+import { KsefPermissionDeniedException } from '../../../domain/exceptions/ksef-permission-denied.exception';
 import { KsefNetworkException } from '../../../domain/exceptions/ksef-network.exception';
+import type { KsefRateLimiter } from '../ksef-rate-limiter';
 
 function token(expiresInMs = 3_600_000, accessToken = 'access-token'): KsefAuthenticationToken {
   return {
@@ -44,7 +46,7 @@ describe('KsefHttpClient', () => {
 
   it('should lazily run the handshake and inject the bearer on the first authed GET', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse(200, { ok: true }));
-    const client = new KsefHttpClient('conn-1', baseUrl, lifecycle);
+    const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock);
 
     const res = await client.get('/sessions/online');
 
@@ -54,9 +56,24 @@ describe('KsefHttpClient', () => {
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer access-token');
   });
 
+  it('should route every call through the injected fetchImpl instead of global.fetch (#1810)', async () => {
+    const injectedFetch = jest.fn().mockResolvedValue(jsonResponse(200, { ok: true }));
+    const client = new KsefHttpClient(
+      'conn-1',
+      baseUrl,
+      lifecycle,
+      injectedFetch as unknown as typeof fetch,
+    );
+
+    await client.get('/sessions/online');
+
+    expect(injectedFetch).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('should NOT inject a bearer when skipAuth is set (unauthenticated bootstrap calls)', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, { challenge: 'c', timestamp: 't' }));
-    const client = new KsefHttpClient('conn-1', baseUrl, lifecycle);
+    const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock);
 
     await client.post('/auth/challenge', undefined, { idempotent: true, skipAuth: true });
 
@@ -69,7 +86,7 @@ describe('KsefHttpClient', () => {
     // Path-prefix inference is gone: a future authenticated /auth/* sub-resource
     // must NOT be silently bypassed — it goes through the normal auth path.
     fetchMock.mockResolvedValue(jsonResponse(200, { ok: true }));
-    const client = new KsefHttpClient('conn-1', baseUrl, lifecycle);
+    const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock);
 
     await client.get('/auth/sessions');
 
@@ -82,7 +99,7 @@ describe('KsefHttpClient', () => {
     fetchMock
       .mockResolvedValueOnce(jsonResponse(401, { error: 'expired' }))
       .mockResolvedValueOnce(jsonResponse(200, { ok: true }));
-    const client = new KsefHttpClient('conn-1', baseUrl, lifecycle);
+    const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock);
 
     const res = await client.get('/sessions/online');
 
@@ -93,14 +110,14 @@ describe('KsefHttpClient', () => {
   it('should throw KsefAuthenticationException when refresh is rejected on 401', async () => {
     fetchMock.mockResolvedValue(jsonResponse(401, { error: 'invalid' }));
     (lifecycle.refresh as jest.Mock).mockRejectedValue(new Error('credential rejected'));
-    const client = new KsefHttpClient('conn-1', baseUrl, lifecycle);
+    const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock);
 
     await expect(client.get('/sessions/online')).rejects.toBeInstanceOf(KsefAuthenticationException);
   });
 
   it('should fail fast on a deterministic 400 without retrying', async () => {
     fetchMock.mockResolvedValue(jsonResponse(400, { error: 'bad request' }));
-    const client = new KsefHttpClient('conn-1', baseUrl, lifecycle);
+    const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock);
 
     await expect(client.get('/sessions/online')).rejects.toBeInstanceOf(KsefApiException);
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -108,7 +125,7 @@ describe('KsefHttpClient', () => {
 
   it('should not retry a non-idempotent POST on 500', async () => {
     fetchMock.mockResolvedValue(jsonResponse(500, { error: 'server' }));
-    const client = new KsefHttpClient('conn-1', baseUrl, lifecycle);
+    const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock);
 
     await expect(client.post('/sessions', { x: 1 })).rejects.toBeInstanceOf(KsefApiException);
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -123,7 +140,7 @@ describe('KsefHttpClient', () => {
       // Fresh Response per call — a `fetch` Response body can only be read once,
       // and these specs issue two requests against the same mock.
       fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, { ok: true })));
-      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle);
+      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock);
 
       // First call runs the handshake and caches the (already-stale) token...
       await client.get('/sessions/online');
@@ -140,7 +157,7 @@ describe('KsefHttpClient', () => {
       // Fresh Response per call — a `fetch` Response body can only be read once,
       // and these specs issue two requests against the same mock.
       fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, { ok: true })));
-      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle);
+      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock);
 
       await client.get('/sessions/online');
       await client.get('/sessions/online');
@@ -158,7 +175,7 @@ describe('KsefHttpClient', () => {
       // Fresh Response per call — a `fetch` Response body can only be read once,
       // and these specs issue two requests against the same mock.
       fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, { ok: true })));
-      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle);
+      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock);
 
       await client.get('/sessions/online');
       const res = await client.get('/sessions/online');
@@ -177,7 +194,7 @@ describe('KsefHttpClient', () => {
       (lifecycle.refresh as jest.Mock).mockRejectedValue(
         new KsefNetworkException('auth endpoint unreachable'),
       );
-      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle);
+      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock);
 
       await expect(client.get('/sessions/online')).rejects.toBeInstanceOf(KsefNetworkException);
     });
@@ -187,7 +204,7 @@ describe('KsefHttpClient', () => {
       // reactive-refresh path — which would re-run the handshake (nested). With
       // noReactiveRefresh it fails terminally and the refresh callback is untouched.
       fetchMock.mockResolvedValue(jsonResponse(401, { error: 'token rejected' }));
-      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle);
+      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock);
 
       await expect(
         client.post('/auth/token/redeem', undefined, {
@@ -201,13 +218,18 @@ describe('KsefHttpClient', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
-    it('should fail fast on a 403 as a non-retryable KsefApiException without refreshing', async () => {
+    it('should fail fast on a 403 as a non-retryable KsefPermissionDeniedException without refreshing', async () => {
       // 403 is an authorization decision, not an expired token — refreshing
-      // can never change the outcome, so the client must not refresh+retry.
+      // can never change the outcome, so the client must not refresh+retry. It is
+      // surfaced DISTINCTLY as a permission-denied (least-privilege) signal while
+      // remaining a KsefApiException subclass (retry classification unchanged).
       fetchMock.mockResolvedValue(jsonResponse(403, { error: 'forbidden' }));
-      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle);
+      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock);
 
-      await expect(client.get('/sessions/online')).rejects.toBeInstanceOf(KsefApiException);
+      const error = await client.get('/sessions/online').catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(KsefPermissionDeniedException);
+      expect(error).toBeInstanceOf(KsefApiException);
+      expect((error as KsefPermissionDeniedException).statusCode).toBe(403);
       expect(lifecycle.refresh).not.toHaveBeenCalled();
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
@@ -223,7 +245,7 @@ describe('KsefHttpClient', () => {
           }),
         )
         .mockResolvedValueOnce(jsonResponse(200, { ok: true }));
-      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle);
+      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock);
 
       const res = await client.get('/sessions/online');
 
@@ -238,7 +260,7 @@ describe('KsefHttpClient', () => {
           headers: { 'content-type': 'application/json', 'retry-after': '2' },
         }),
       );
-      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, {
+      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock, {
         maxRetries: 0,
         initialDelayMs: 1,
         maxDelayMs: 1,
@@ -256,7 +278,7 @@ describe('KsefHttpClient', () => {
       fetchMock
         .mockResolvedValueOnce(jsonResponse(503, { error: 'unavailable' }))
         .mockResolvedValueOnce(jsonResponse(200, { ok: true }));
-      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, {
+      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock, {
         maxRetries: 2,
         initialDelayMs: 1,
         maxDelayMs: 2,
@@ -271,7 +293,7 @@ describe('KsefHttpClient', () => {
 
     it('should surface a fetch network error as a KsefNetworkException', async () => {
       fetchMock.mockRejectedValue(new TypeError('fetch failed'));
-      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, {
+      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock, {
         maxRetries: 0,
         initialDelayMs: 1,
         maxDelayMs: 1,
@@ -287,7 +309,7 @@ describe('KsefHttpClient', () => {
       // exception. Simulate that by having fetch reject with an AbortError.
       const abortErr = Object.assign(new Error('The operation was aborted'), { name: 'AbortError' });
       fetchMock.mockRejectedValue(abortErr);
-      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, {
+      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock, {
         maxRetries: 0,
         initialDelayMs: 1,
         maxDelayMs: 1,
@@ -305,7 +327,7 @@ describe('KsefHttpClient', () => {
           headers: { 'content-type': 'application/pdf' },
         }),
       );
-      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle);
+      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock);
 
       const res = await client.postExpectingBinary('/sessions/REF/upo', { x: 1 }, { idempotent: true });
 
@@ -322,7 +344,7 @@ describe('KsefHttpClient', () => {
         headers: new Headers({ 'content-type': 'application/pdf', 'content-length': String(oversizedLength) }),
         arrayBuffer,
       } as unknown as Response);
-      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle);
+      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock);
 
       await expect(client.getExpectingBinary('/sessions/REF/upo')).rejects.toBeInstanceOf(
         KsefApiException,
@@ -336,7 +358,7 @@ describe('KsefHttpClient', () => {
       fetchMock.mockResolvedValue(
         new Response(oversized, { status: 200, headers: { 'content-type': 'application/pdf' } }),
       );
-      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle);
+      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock);
 
       await expect(client.getExpectingBinary('/sessions/REF/upo')).rejects.toBeInstanceOf(
         KsefApiException,
@@ -347,9 +369,94 @@ describe('KsefHttpClient', () => {
       fetchMock.mockResolvedValue(
         new Response('not-json{', { status: 200, headers: { 'content-type': 'application/json' } }),
       );
-      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle);
+      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock);
 
       await expect(client.get('/sessions/online')).rejects.toBeInstanceOf(KsefApiException);
+    });
+  });
+
+  describe('proactive rate-limit pacing (#1594)', () => {
+    function stubLimiter(): { limiter: KsefRateLimiter; acquire: jest.Mock } {
+      const acquire = jest.fn().mockResolvedValue(undefined);
+      return { limiter: { acquire } as unknown as KsefRateLimiter, acquire };
+    }
+
+    it('acquires a session-open permit before POST /sessions/online', async () => {
+      fetchMock.mockResolvedValue(jsonResponse(200, { referenceNumber: 'r' }));
+      const { limiter, acquire } = stubLimiter();
+      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock, undefined, {
+        rateLimiter: limiter,
+        bucketKey: 'nip-123',
+      });
+
+      await client.post('/sessions/online', { x: 1 });
+
+      expect(acquire).toHaveBeenCalledWith('nip-123', 'session-open');
+    });
+
+    it('classifies the invoice-submit and session-close endpoints', async () => {
+      // Fresh Response per call — a Response body can only be read once.
+      fetchMock.mockImplementation(() =>
+        Promise.resolve(jsonResponse(200, { referenceNumber: 'r' })),
+      );
+      const { limiter, acquire } = stubLimiter();
+      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock, undefined, {
+        rateLimiter: limiter,
+        bucketKey: 'nip-123',
+      });
+
+      await client.post('/sessions/online/session-ref-1/invoices', { x: 1 });
+      await client.post('/sessions/online/session-ref-1/close', undefined, { idempotent: true });
+
+      expect(acquire).toHaveBeenNthCalledWith(1, 'nip-123', 'invoice-submit');
+      expect(acquire).toHaveBeenNthCalledWith(2, 'nip-123', 'session-close');
+    });
+
+    it('does not pace reads or non-session writes', async () => {
+      fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, { ok: true })));
+      const { limiter, acquire } = stubLimiter();
+      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock, undefined, {
+        rateLimiter: limiter,
+        bucketKey: 'nip-123',
+      });
+
+      await client.get('/sessions/session-ref-1'); // status read
+      await client.post('/auth/challenge', undefined, { idempotent: true, skipAuth: true });
+
+      expect(acquire).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the connection id as the bucket key when none is supplied', async () => {
+      fetchMock.mockResolvedValue(jsonResponse(200, { referenceNumber: 'r' }));
+      const { limiter, acquire } = stubLimiter();
+      const client = new KsefHttpClient('conn-99', baseUrl, lifecycle, fetchMock, undefined, {
+        rateLimiter: limiter,
+      });
+
+      await client.post('/sessions/online', { x: 1 });
+
+      expect(acquire).toHaveBeenCalledWith('conn-99', 'session-open');
+    });
+
+    it('takes no second token for a call whose round was reserved up front (DEF-04)', async () => {
+      fetchMock.mockResolvedValue(jsonResponse(200, { referenceNumber: 'r' }));
+      const acquire = jest.fn().mockResolvedValue(undefined);
+      const reserve = jest.fn().mockResolvedValue(undefined);
+      const limiter = { acquire, reserve } as unknown as KsefRateLimiter;
+      const client = new KsefHttpClient('conn-1', baseUrl, lifecycle, fetchMock, undefined, {
+        rateLimiter: limiter,
+        bucketKey: 'test:1189981779',
+      });
+
+      await client.reserveSessionRound();
+      await client.post('/sessions/online', { x: 1 }, { rateLimitPrepaid: true });
+
+      expect(reserve).toHaveBeenCalledWith('test:1189981779', [
+        'session-open',
+        'invoice-submit',
+        'session-close',
+      ]);
+      expect(acquire).not.toHaveBeenCalled();
     });
   });
 });

@@ -61,7 +61,7 @@ All TypeScript projects must use strict mode:
 - **Domain Events**: `*.event.ts` (e.g., `product-created.event.ts`)
 - **Ports (Interfaces)**: `*.port.ts` (e.g., `inventory-master.port.ts`) - interface definition only
 - **Port sub-capabilities**: `*.capability.ts` (e.g., `offer-creator.capability.ts`) - optional capability interface + co-located `is{Capability}` type-guard. Used when a port has optional methods that can be extracted as distinct composable capabilities; lives under `domain/ports/capabilities/`.
-- **Types**: `*.types.ts` (e.g., `product.types.ts`) - type definitions only
+- **Types**: `*.types.ts` (e.g., `product.types.ts`) - type definitions, plus the narrow **pure-rule** exception below
 
 #### Application Layer Files
 
@@ -69,16 +69,16 @@ All TypeScript projects must use strict mode:
 - **Service Interfaces**: `*.service.interface.ts` (e.g., `product-sync.service.interface.ts`)
 - **Application Services**: `*.service.ts` (e.g., `product-sync.service.ts`) - implements interface from `*.service.interface.ts`
 - **DTOs**: `*.dto.ts` (e.g., `product-sync.dto.ts`)
-- **Types**: `*.types.ts` (e.g., `product.types.ts`) - type definitions only
+- **Types**: `*.types.ts` (e.g., `product.types.ts`) - type definitions, plus the narrow **pure-rule** exception below
 
 #### Infrastructure Layer Files
 
 - **ORM Entities**: `*.orm-entity.ts` (e.g., `product.orm-entity.ts`)
 - **Repositories**: `*.repository.ts` (e.g., `product.repository.ts`)
 - **Adapter Interfaces**: `*.adapter.interface.ts` (e.g., `prestashop-inventory-master.adapter.interface.ts`) - interface definition only (if needed)
-- **Adapters**: `*.adapter.ts` (e.g., `prestashop-inventory-master.adapter.ts`) - implements port interface
+- **Adapters**: `*.adapter.ts` (e.g., `prestashop-inventory-master.adapter.ts`) - implements port interface. `*.reader.ts` is an accepted variant for a read-only implementation of a `*ReaderPort` (e.g. `empty-reservation-ledger.reader.ts`), where the suffix names what the file is rather than the pattern it follows.
 - **Mappers**: `*.mapper.ts` (e.g., `product.mapper.ts`)
-- **Types**: `*.types.ts` (e.g., `adapter.types.ts`) - type definitions only
+- **Types**: `*.types.ts` (e.g., `adapter.types.ts`) - type definitions, plus the narrow **pure-rule** exception below
 
 #### Interface Layer Files
 
@@ -86,6 +86,18 @@ All TypeScript projects must use strict mode:
 - **Request DTOs**: `create-*.dto.ts`, `update-*.dto.ts` (e.g., `create-product.dto.ts`)
 - **Response DTOs**: `*-response.dto.ts` (e.g., `product-response.dto.ts`)
 - **Event Handlers**: `*-event.handler.ts` (e.g., `product-event.handler.ts`)
+
+##### The pure-rule exception to "types only" (#2231)
+
+A `*.types.ts` file MAY export runtime functions when all of the following hold. Anything else belongs in a service, a domain service, or a plainly-named module.
+
+1. **Pure.** No I/O, no injected dependency, no framework import, no mutation of its arguments - a function of its inputs alone.
+2. **It IS the rule for the type it sits with.** Coercing an untyped value into the type, normalising it, partitioning it, or deriving a value from it. Not a use case that happens to take the type as a parameter.
+3. **Both halves change together.** Adding a member to the union means editing the function in the same commit - which is the point: splitting them across two files invites a consumer to restate the rule instead, and then there are two rules.
+
+The pattern is already the repo's practice in four places, and this entry records it rather than introducing it: `pricing-rule.types.ts` (`readPricingRule` / `applyPricingRule`), `stock-safety-buffer.types.ts` (`readStockSafetyBuffer` / `applyStockSafetyBuffer`), `offer-lifecycle.types.ts` (`resolveOfferLifecycle`) and `offer-validation-problem.types.ts` (`readValidationProblems` / `splitOfferValidationProblems`). The alternative - a `*.rules.ts` beside every `*.types.ts` - was rejected as a file per type with nothing else in it.
+
+A function that grows a dependency has outgrown the exception: move it, do not widen this.
 
 #### Test Files
 
@@ -790,6 +802,58 @@ export class ProductService {
 }
 ```
 
+### When A Paginated Total Is Expensive (#2950)
+
+**A paged read stops after its `LIMIT`. The `COUNT` beside it cannot stop at all.**
+
+That is the whole rule, and everything below follows from it. `getManyAndCount()` is the obvious call, it is what a paged read reaches for by default, and for most reads it is right — so the question is not whether to use it but when it stops being free.
+
+**When the filter is sargable — an indexed equality — the total is nearly free, and `getManyAndCount()` is correct.** The index answers both the page and the count.
+
+**When it is not, the count scans the table however small the page is.** Check your own `WHERE` for these shapes:
+
+| Shape | Example |
+|---|---|
+| jsonb containment | `rec."syncStatus" @> :filter::jsonb` |
+| jsonb field extraction | `rec."orderSnapshot" ->> 'currency' = :c` |
+| `ILIKE` / `LIKE` | `product.name ILIKE :search` |
+| a function-wrapped column | `LOWER(customer.email) = :email` |
+
+The measured evidence, from #2843 against a seeded `order_records`: under one identical predicate, the paged `SELECT ... LIMIT 20` averaged **0.256 ms** and the `COUNT(*)` beside it **39.6 ms** — **155x** — and at a million rows that count was **142 ms of a 149 ms request**, reading about 540 MB through the buffer pool per execution, so the cost lands application-wide rather than on one page.
+
+**The remedy depends on which shape it is.**
+
+For `ILIKE`, the count can be made sargable: a trigram index. This repository already does exactly that for `DestinationCategory.searchText` — a GIN `gin_trgm_ops` index on `DestinationCategory.searchText`, declared in a migration, with the search text diacritic-folded in application code and matched with `LIKE` rather than the `%` similarity operator, so correctness never depends on `pg_trgm` being installed.
+
+For a jsonb containment there is no such trick at this scale, so the total moves to a **second stage** instead (#2944): the caller asks for the page and the total separately, and the page no longer waits.
+
+**The shape a repository takes for that split**, from the five that have it (`order-record`, `offer-mapping`, `product`, `product-variant`, `customer-projection`):
+
+```ts
+private buildFilteredQuery(filters): SelectQueryBuilder<X>   // the predicate, once
+async findMany(filters, pagination)      // rows AND total
+async findManyRows(filters, pagination)  // the page alone
+async countMany(filters)                 // the total alone - takes NO pagination
+```
+
+Where a repository layers a **second** builder over that base predicate, all three
+methods start from the OUTER one. `offer-mapping` is the worked example: its
+`buildFilteredQuery` deliberately omits the lifecycle narrowing so
+`countByLifecycle` can partition the un-narrowed set, and `buildListQuery` adds it
+back — so `countMany` starting from the inner builder would silently ignore a
+filter the page applied, which is the first property below, broken.
+
+Four properties are not negotiable.
+
+- **The predicate is built once and shared.** Rows and total must select the same set, or the number describes something the page does not.
+- **`countMany` takes no pagination, and no sort.** Neither can change a count, and an answer that depends on the filters alone is what makes it cacheable per filter combination — so paging through a result set never recomputes it.
+- **`findMany` keeps whatever shape it already had.** Three of the five end in a single `getManyAndCount()` and still do, so `?withTotal=true` — the default, and every caller not yet migrated — emits exactly the statements it emitted before the split, on the one query runner it emitted them on. Recomposing a shipped read is a second, unmeasured change riding inside the first. Where a list never used `getManyAndCount` there is nothing to preserve and it may compose freely: `product` does, under `Promise.all`, because a joined alias in its `ORDER BY` makes TypeORM's `skip`/`take` miscount and it pages with raw `offset`/`limit`.
+
+  Note what this does **not** claim. Read against the pinned `typeorm@0.3.17` rather than assumed: `getManyAndCount` awaits `executeEntitiesAndRawResults` and then `executeCountQuery`, unconditionally and sequentially — there is no short-page branch, and no `lazyCount` (the identifier does not exist in that version). **The count always runs.** That is the argument for moving it off the page's critical path, not against.
+- **A caller that asks for rows only gets no total field — not `0`.** Over HTTP that is `?withTotal=false` omitting the key entirely; see `apps/api/src/common/dto/paginated-read-query.dto.ts`. Absence and "none matched" are different claims.
+
+Rendering a total that arrives late is the frontend's half of this rule — see `docs/frontend-architecture.md` § Paginated Totals As A Second Stage, which covers the debounce, the cancellation, the delayed loader and the never-render-zero rule that make it an improvement rather than a regression.
+
 ### Symbol DI Token Re-export Convention
 
 **Symbol tokens are used for every kind of DI binding** — repository ports, service interfaces, port interfaces, message-bus producers. The token-layout rule applies uniformly across all of them, not just repository ports.
@@ -798,10 +862,18 @@ export class ProductService {
 
 1. **Every context owns a `<ctx>/<ctx>.tokens.ts` file.** All Symbol tokens for the context live there — `libs/core/src/inventory/inventory.tokens.ts`, `libs/core/src/listings/listings.tokens.ts`, etc.
 2. **The context sub-barrel does `export * from './<ctx>.tokens';`** — never cherry-pick a subset. A new token added to `<ctx>.tokens.ts` is automatically available on `@openlinker/core/<ctx>`; the sub-barrel needs no second edit.
-3. **External consumers import tokens only from the top-level barrel** `@openlinker/core/<ctx>`. Deep paths like `@openlinker/core/<ctx>/<ctx>.tokens` are ESLint-blocked in `libs/integrations/**`, `libs/core/**/domain/ports/**`, and `apps/{api,worker}/**`.
+3. **External consumers import tokens only from the top-level barrel** `@openlinker/core/<ctx>`. Deep paths like `@openlinker/core/<ctx>/<ctx>.tokens` are ESLint-blocked in `libs/integrations/**`, `libs/oms/**`, `libs/core/**/domain/ports/**`, and `apps/{api,worker}/**`.
 4. **Same-context relative imports stay relative.** Inside `libs/core/src/<ctx>/**`, importing `../../<ctx>.tokens` (depth ≤ `../..`) is permitted; the deep-path ESLint rule above matches against the `@openlinker/core/*` prefix and doesn't fire on relative paths.
 5. **Token-naming convention**: `{CONTEXT}_{INTERFACE}_TOKEN` — e.g. `INVENTORY_REPOSITORY_TOKEN`, `OFFER_LINKING_SERVICE_TOKEN`, `IDENTIFIER_MAPPING_PORT_TOKEN`. Symbol description matches the underlying interface name (`Symbol('InventoryRepositoryPort')`).
 6. **`<ctx>.tokens.ts` files must contain only `export const <NAME>_TOKEN = Symbol(...);` declarations.** Non-Symbol exports (types, helpers, constants) belong in `<ctx>.types.ts` or another dedicated file — `export *` from the tokens file in the sub-barrel would otherwise widen the public surface unintentionally.
+
+**Exception — a vocabulary-only concern has no tokens file, until it needs one.** Rule 1 exists so a context's DI bindings are discoverable from one place. A concern that publishes only value types and pure guards — no service, no repository, no port, and therefore no NestJS module either — has no bindings to discover, so an empty `<ctx>.tokens.ts` would be ceremony and `export *` from it would widen the barrel with nothing.
+
+`sales-documents` was this concern from #2100 (ADR-041 decision 1's "module now, context later" first slice) until #2170 gave its rule engine a real module + repositories; the exception ended there, exactly as designed — it now owns an ordinary `sales-documents.tokens.ts` with the usual sub-barrel `export *` line. That is the worked example, and the point of the paragraph: **the exemption expires the day the concern needs a binding.**
+
+Two concerns hold it today — `fulfillment-authority` (#2304, [ADR-052](./architecture/adrs/052-independently-assignable-fulfillment-authorities.md) / [ADR-053](./architecture/adrs/053-fulfillment-authority-vocabulary-leaf.md)) and `order-lifecycle` (#2305, [ADR-059](./architecture/adrs/059-order-lifecycle-derived-phase.md)) — and ADR-053 is explicit that this is a **starting posture, not a permanent vow**: each grows an ordinary `<ctx>.tokens.ts` when its first binding arrives, exactly as `sales-documents` did. What must NOT lapse in the meantime is the separate, load-bearing property these three share — **zero sibling-core-context edges** (see `docs/architecture-overview.md § Cross-context dependencies in core`), which is what keeps a consumer's value-import CJS-cycle-safe and which `libs/core/src/__tests__/barrel-purity.spec.ts` enforces per leaf. Framework-freedom and sibling-edge-freedom are different properties; only the second is enforced, and #2170 is the proof they are separable.
+
+**`fulfillment` (#2391) is a leaf that does NOT hold the exemption, and that is the rule applied rather than an exception to it.** The exemption's precondition is that a concern is *vocabulary-only* — "no service, no repository, no port, and therefore no NestJS module either" — and its expiry is "the day the concern needs a binding". For `fulfillment` that day is already named: #2392 lands `FULFILLMENT_WORK_REPOSITORY_TOKEN` with the `fulfillment_works` schema, and ADR-053 additionally places the A2/A3 authority-resolution services in this context. The two leaves above hold the exemption because on their ship day nobody could name their first binding; applying it here in order to delete it one PR later would be the ceremony, not the file. The file therefore ships with a header stating why it is empty, plus the ordinary sub-barrel `export *` line so the next slice cannot forget it — and an `export {};` so the module compiles, since a `.ts` file with no export statement is not a module and the star re-export would fail `TS2306`.
 
 ✅ **Good:**
 ```typescript
@@ -1084,6 +1156,15 @@ export class IdentifierMappingService {
 }
 ```
 
+**Error codes on HTTP responses (#3860):**
+
+Every error the API sends carries a stable `code` next to its English `message` (`ApiErrorEnvelope` in `@openlinker/shared/errors`). The frontend picks its copy by `code` (ADR-081); `message` is for developers and logs.
+
+- The catch-all `ApiErrorCodeFilter` fills `code` for any error that has none: a legacy upper-snake-case `error` value, else `HTTP_<status>`. A domain filter wraps its body in `withApiErrorCode(body, status)`.
+- When an operator should be told WHY a request was refused, throw `CodedHttpException(status, code, message, params?)` (`apps/api/src/common/errors`) and add the code to `ApiErrorCodeValues`. A code is a contract: never rename it or change its meaning. `params` are values for the copy, never sentences.
+- A request body that fails DTO validation answers `code: 'VALIDATION_FAILED'` with one `fields` entry per failed constraint: dotted `path` (`items.0.quantity`), `code` = the class-validator constraint key, `params` = its primitive arguments (`{ min: 1 }`). Register the pipe through `createValidationPipe()` (`apps/api/src/common/validation`), the one producer `main.ts` and the integration harness share; a plugin's config shape errors carry the same `fields`.
+- `ApiErrorCodeFilter` must stay first in `buildGlobalExceptionFilters`: Nest checks global filters in reverse order and its empty `@Catch()` matches everything.
+
 ### Nullability
 
 **Use strict null checks** and handle null/undefined explicitly.
@@ -1204,6 +1285,130 @@ async createProduct(@Body() dto: CreateProductDto): Promise<ProductResponse> {
 }
 ```
 
+### User-facing copy (frontend)
+
+*See [ADR-081](./architecture/adrs/081-frontend-owned-ui-translation.md) and [frontend-architecture.md § Internationalization](./frontend-architecture.md#internationalization-i18n).*
+
+Every word an operator reads in `apps/web` comes from a translation file, in English and Polish.
+
+- **File**: core copy goes in `apps/web/src/locales/en/<namespace>.json` and `pl/<namespace>.json`, one file per namespace named after the feature folder (`orders`, `returns`; `ui` for the shared primitives, `format` for the formatters). A plugin keeps its namespace in `plugins/<id>/locales/<lang>.json` and registers it with `definePluginMessages`. Existing English-only `*.copy.ts` / `-copy.ts` modules move into their feature's namespace in the extraction PRs.
+- **Shape**: nest keys by component, then by element: `orders.header.title`, `orders.filters.status.label`. Keys are sorted at every level (`pnpm i18n:sort`); a namespace reads only itself and `ui.common`.
+- **Keys**: `camelCase`, named for meaning, not for the English text (`emptyState.title`, not `noOrdersFound`). One key for a repeated sentence; one sentence per key, never fragments joined at runtime.
+- **Params**: `{name}` placeholders; the same placeholders in every language.
+- **Tight spots**: give a key that sits in a button, nav item, chip or header a character budget in `locales/limits.json` (`"orders:header.createShipment": 18`); `check-locales` fails when either language exceeds it.
+- **Plurals**: `{ one, other }` in English, `{ one, few, many, other }` in Polish, rendered with `usePlural`; the count is `{n}`. An object with exactly the keys `one` and `other` is a plural, so never name a section that way.
+- **Numbers, money, dates**: `useFormat`. Never `toLocaleString()` without the active locale, `toFixed()` for display, or a hard-coded `'en-US'`.
+- **Style**: sentence case, plain hyphen (no em dash), British English, operator vocabulary, Polish terms from [i18n-glossary.md](./i18n-glossary.md).
+- **Server text**: never render an API error's `message`. Show `describeApiError(error, '<namespace>')`, which picks the copy by the error's `code` (`locales/<lang>/errors.json`, or the feature's `apiErrors.<CODE>`); branch on `error.code`, never on the message text (#3867). A reason the backend stores or returns gets a code (and params) beside its English sentence, and the frontend phrases the code; the sentence is shown only under the not-translated label (#3866).
+
+✅ **Good**:
+```tsx
+const copy = useMessages('orders').header;
+const plural = usePlural();
+return <PageHeader title={copy.title}>{plural(count, copy.needsAttention)}</PageHeader>;
+```
+
+❌ **Bad**:
+```tsx
+<PageHeader title="Orders">{count} order{count === 1 ? '' : 's'} need attention</PageHeader>
+```
+
+### Route authorization
+
+**Every HTTP route in `apps/api` declares its audience with exactly one of three decorators, and
+`RolesGuard` denies when none is present** (#2079).
+
+| Decorator | Means | Guard behaviour |
+|---|---|---|
+| `@Public()` | no authentication at all — this route has no OL user principal | `JwtAuthGuard` bypassed; `RolesGuard` short-circuits |
+| `@Roles(...)` | restricted to the listed roles | membership test against `req.user.role` |
+| `@AnyRole()` | **deliberately** open to every authenticated user | allowed once a principal is present |
+| *(none)* | nobody decided | **403** |
+
+Before #2079 the guard returned `true` for any route with no `@Roles()`, so an undecorated route
+authorized any authenticated principal — ~27% of the surface, buyer PII among it. `@AnyRole()`
+exists so that *"nobody decided"* and *"everybody may"* stop sharing one representation, which is
+the absence of a decorator. Four rules follow:
+
+1. **`@AnyRole()` is method-level only.** A class-level one silently covers every route added to
+   that class later, re-creating "undecorated inherits open" at class granularity and destroying
+   the property deny-by-default buys — that a *new* route fails closed. `@Roles()` at class level
+   is fine and in use: a **narrowing** default is safe to inherit, a **widening** one is not.
+2. **`@AnyRole()` means "every role that exists today, deliberately."** Adding a role to
+   `UserRoleValues` widens every site at once, so `apps/api/src/auth/user-role-values.spec.ts`
+   fails the build on a change to that union — review the `@AnyRole()` sites, narrow what the new
+   role must not reach, and update the list in the *same* commit.
+3. **A non-user principal never appears on `req.user`; it gets `@Public()` and its own verifier.**
+   `RolesGuard` only understands OL users, so placing a device, station or agent token on
+   `req.user` would put a non-user principal inside the role model — and before #2079 that
+   principal reached every undecorated route. MCP is the worked example (see below): `@Public()`
+   plus a dedicated `OAuthTokenVerifier` populating `req.auth`, which no guard reads. ADR-071
+   applies the same reasoning to the pack bench and concludes it needs no principal of its own.
+4. **`apps/api/src/auth/route-authorization-coverage.spec.ts` enforces all of this.** It
+   *discovers* controllers rather than listing them, covers every verb, and enforces the
+   `*.controller.ts` filename convention it relies on — a hand-listed set is how its predecessor
+   came to exclude every PII read.
+
+`CsrfGuard` is **not** an `APP_GUARD`; it is hand-applied to `/auth/refresh` and `/auth/logout`
+only. There is no global CSRF coverage to assume.
+
+### MCP-protocol routes
+
+The MCP Streamable-HTTP ingress (`apps/api/src/mcp/transport/`, #1486) does **not** use the global
+`JwtAuthGuard`. It is `@Public()` (to opt out of that guard) + `VERSION_NEUTRAL` (a URL pasted into an MCP
+client's config must not drift under the `/v1` prefix) + the MCP SDK's `requireBearerAuth` middleware, which
+validates against OL's `OAuthTokenVerifier` implementation.
+
+Admin token management (`/mcp/tokens`) is the opposite — ordinary session auth with `@Roles('admin')`. Keep the
+two auth models in **separate controllers** so they never blur.
+
+**Never log or serialize an `AuthInfo` wholesale** — it carries the raw bearer token. Log a redacted projection
+built from `AuthInfo.extra` via `redactPrincipal` (`{ mcpTokenId, olUserId, olRole, scopes }`).
+
+#### MCP tools (`*.tool.ts`, #1487)
+
+An MCP tool is declared as an `McpToolDefinition` in a `*.tool.ts` file under `apps/api/src/mcp/tools/read/`
+(or `.../write/` when #1489 lands), exported by a `create{Name}Tool(deps)` factory that takes its core service
+directly. The suffix marks "a unit of agent-facing capability", parallel to `*.controller.ts` for HTTP.
+
+Rules:
+
+- **A tool file contains only its read and its projection.** Rate limiting, audit logging, and error mapping are
+  applied once by `McpToolRegistryService`'s per-call wrapper. A tool that imports the limiter or the audit
+  logger is a bug — those concerns must not be re-implementable per tool, or one will eventually be forgotten
+  (most likely releasing an in-flight slot on the throw path).
+- **Always project; never return a domain entity or a snapshot wholesale.** A tool result is handed to an
+  external LLM provider acting as a de-facto sub-processor. Projections are explicit allowlists so that fields
+  added to the underlying shape later cannot silently start leaking — this is why `get_order` enumerates line-item
+  fields rather than spreading them, and why `list_connections` never returns a `Connection`.
+- **Only accept an argument the underlying read actually honours.** Where a read has no connection axis (e.g.
+  inventory), omit `connectionId` from the schema rather than accepting and ignoring it — a calling agent infers
+  meaning from the schema and would wrongly believe it had scoped the result.
+- **Descriptions are agent-facing copy, not documentation.** The model reads the description to decide whether to
+  call the tool and how to interpret an empty result. Because tool *registration* is capability-gated while the
+  data comes from OL's own store, an empty result can mean "no data yet" — say so explicitly.
+
+##### Scope and role (`requiredScope` / `requiresAdmin`, #1488)
+
+Every `McpToolDefinition` declares both, and both are **required fields, never optional-with-default**. A write
+tool that forgot to declare `requiresAdmin` would default to *unprivileged* — the wrong failure direction for a
+security field, so the compiler asks instead.
+
+- **Never enforce scope inside a tool file.** `McpToolRegistryService` applies the check, in two places: at
+  registration (so an unusable tool is not listed) and at call time, before `rateLimiter.acquire`, so a refused
+  call spends no budget. Registration filtering is a *listing* concern, not the security boundary.
+- **Refusal copy names what is missing** (`describeAuthzRefusal`), because the model reads it to decide whether
+  to ask its operator for a differently-scoped token or to give up.
+- **A write tool must not inherit an optional field that its persistence layer matches on.** The canonical case
+  is `upsert_category_mapping`: `CategoryMappingInput.sourceConnectionId` is optional in core (a #1036
+  record-only gap), but the repository upsert matches it with `IsNull()` semantics — so an agent omitting it
+  inserts a duplicate row while resolution (oldest-wins) keeps using the operator's original. The tool's own Zod
+  schema makes it required. **Check what the write actually keys on before mirroring a core type verbatim.**
+- **If a read tool's underlying chain contains a latent write, pin it with a test.** `resolve_category` declares
+  `mcp:read` and is correct only because `CategoryResolutionService.tryProvision()` is still a stub; a spec
+  asserts it never resolves via `provision`, so wiring that step (#1041) fails the build rather than silently
+  granting read tokens a destination write.
+
 ### Type Safety
 
 **Avoid `any` type**. Use `unknown` if type is truly unknown, then narrow it:
@@ -1225,8 +1430,9 @@ function processData(data: unknown): void {
 - `@openlinker/core/*` - Core library modules (top-level barrels only — see below)
 - `@openlinker/shared/*` - Shared utilities
 - `@openlinker/api/*` - API application modules
+- `@openlinker/oms` - The first-party OMS product package (#2390, ADR-055). Barrel-only: its `exports` map publishes the root entry point and nothing else, exactly as `libs/core` does.
 
-**The runtime constraint** (#591, #594): `libs/core/package.json` `exports` exposes only the top-level context barrels (`@openlinker/core/<ctx>`) plus two explicit sub-barrels — `@openlinker/core/listings/services` (Nest wiring, #337/#359) and `@openlinker/core/<ctx>/orm-entities` (host-only ORM-entity access, #594). Deep paths like `@openlinker/core/<ctx>/domain/...`, `.../application/...`, `.../infrastructure/...` are **not exported** — they fail at Node runtime with `ERR_PACKAGE_PATH_NOT_EXPORTED`. ESLint guards this in `libs/integrations/**` and `apps/{api,worker}/**`; the `orm-entities` sub-barrels carry an additional ban in `libs/integrations/**` and core port files so plugins never see TypeORM types.
+**The runtime constraint** (#591, #594): `libs/core/package.json` `exports` exposes only the top-level context barrels (`@openlinker/core/<ctx>`) plus the explicitly exported sub-barrels — `@openlinker/core/listings/services` (Nest wiring, #337/#359) and `@openlinker/core/<ctx>/orm-entities` (host-only ORM-entity access, #594). Deep paths like `@openlinker/core/<ctx>/domain/...`, `.../application/...`, `.../infrastructure/...` are **not exported** — they fail at Node runtime with `ERR_PACKAGE_PATH_NOT_EXPORTED`. ESLint guards this in `libs/integrations/**`, `libs/oms/**` (#2390) and `apps/{api,worker}/**`; the `orm-entities` sub-barrels carry an additional ban in `libs/integrations/**`, `libs/oms/**` and core port files so plugins never see TypeORM types.
 
 **Rules**:
 
@@ -1279,13 +1485,27 @@ import { Logger } from '../../../shared/logging';
 - **Short relative for same-context cross-layer**: avoids the `ERR_PACKAGE_PATH_NOT_EXPORTED` runtime trap and keeps intra-context refactors local.
 - **Enforceable**: ESLint guards at `.eslintrc.js` (port files, integration packages, host apps) reject deep aliases at lint time; package.json `exports` reject them at Node runtime.
 
-**Sub-barrels** are the narrow exception to "top-level-barrel-only". They exist to expose a host-only seam that would otherwise pollute the contract surface plugins consume. Three exist today:
+#### Workspace dependency declarations
+
+The rules above govern how you *write* an import. This one governs what the **manifest** must then declare: a package must declare every `@openlinker/*` workspace package it imports in production source, in whichever bucket is semantically right — `dependencies` for a runtime import, `devDependencies` for build/tooling-only, `peerDependencies` only for a package the host supplies.
+
+Declaring it is what gives `pnpm -r` the topological edge it uses to order builds. **A tsconfig `references` entry does not**, because pnpm never reads tsconfig. A package that references a sibling project without declaring the manifest edge therefore lands in the *same* `pnpm -r` chunk as that sibling, and both `tsc -b` processes emit into the sibling's `dist/` concurrently — a nondeterministic `TS2306 … is not a module` failure (#2011). Omitting the declaration also leaves the emitted `dist`'s bare specifiers resolving only through `shamefully-hoist`, i.e. through *other* packages' declarations.
+
+All four dependency buckets create a pnpm ordering edge, so the bucket choice is a semantics question, not a mechanics one.
+
+**Enforcement.** `scripts/check-workspace-dep-declarations.mjs` (run from `pnpm lint` via `pnpm check:invariants`) asserts both directions — every tsconfig `references` entry and every production `@openlinker/*` import must resolve to a declared dependency. It fails the build with a `file` + reason on any regression. Test files are out of scope (test-import policy is deliberately looser), as is `apps/e2e` (Playwright support code with no build step or runtime).
+
+**Sub-barrels** are the narrow exception to "top-level-barrel-only". They exist to expose a host-only seam that would otherwise pollute the contract surface plugins consume. Four families exist today:
 
 - `@openlinker/core/listings/services` — the `ListingsModule` + the 8 `@Injectable` service classes. Kept off the main `@openlinker/core/listings` barrel to prevent runtime circular requires when sibling packages value-import the contract from the main barrel (#337/#359).
 - `@openlinker/core/<ctx>/orm-entities` — TypeORM-decorated ORM entities for each context that has cross-context consumers (today: `products`, `inventory`, `orders`, `sync`, `identifier-mapping`, `integrations`, `content`). Kept off the main barrel because TypeORM entities are infrastructure detail; exposing them would couple plugins to TypeORM (#594). Consumed only by integration-test fixtures/helpers in `apps/{api,worker}/test/` and by core orchestration modules that need to register a sibling context's entity (today: `listings.module.ts`). The TypeORM CLI itself discovers entities via a filesystem glob in `apps/api/src/database/data-source.ts`, not through these sub-barrels.
 - `@openlinker/<package>/<ctx>/testing` — in-memory fake adapters for plugin-author `*.spec.ts` consumption (#601). Today: `@openlinker/core/identifier-mapping/testing`, `@openlinker/core/integrations/testing`, `@openlinker/core/events/testing`, `@openlinker/shared/cache/testing`. Each fake implements the corresponding `*.port.ts` interface and lives at `<ctx>/testing/in-memory-{capability}.adapter.ts`. Kept off the main barrel because (1) plugin authors consume them only from test files, never from runtime code, and (2) keeping them on a dedicated subpath prevents accidental imports from production paths that would pull test-only logic into the runtime bundle.
 
+- `@openlinker/core/<ctx>/types` — the **cycle-breaker** family: a context's dependency-free vocabulary, published WITHOUT its NestJS module, its services or its ORM entities. Today: `orders/types` (#2155), `invoicing/types` and `fiscalization/types` (#2515). It exists for a consumer that may not depend on the context at all - `sales-documents` is a zero-outbound-core-context-edge leaf, yet ADR-065 requires its per-order projection to NAME the existing invoice and fiscal status vocabularies rather than declare a third one. An `import type` from such a sub-barrel erases at build time, so it emits no `require()` and cannot close the CJS cycle `libs/core/src/__tests__/barrel-purity.spec.ts` guards; that spec lists the authorized specifiers, and `scripts/check-types-sub-barrels.mjs` bounds the other side, asserting a `<ctx>/types.ts` re-exports only from `./domain/types/**` so a repository port or ORM entity can never reach a consumer through it.
+
 Add a new `<ctx>/orm-entities` sub-barrel only when an external consumer needs a context's ORM entity — same-module registrations should keep using relative paths into `infrastructure/persistence/entities/`. Plugin packages (`libs/integrations/**`) and core port files are ESLint-blocked from importing any `orm-entities` sub-barrel.
+
+Add a new `<ctx>/types` sub-barrel only when a consumer genuinely cannot import the main barrel - a leaf context forbidden from depending on the source context, or a value-import cycle. Re-export from `./domain/types/**` and nothing else, and prefer type-only exports: a value export is what turns an erased edge back into a real one.
 
 Add a new `<ctx>/testing` sub-barrel when a port's mocking surface is large or stateful enough that hand-rolling it in every spec is high-friction (the four ports listed above qualify; trivial ports with one or two methods do not). The fake class implements the port interface verbatim and exposes a small set of `clear()` / `seed(...)` test helpers; plugin authors consume them via the package-exports subpath.
 
@@ -1471,6 +1691,21 @@ status is null.
 
 Fixes #456
 ```
+
+### Working in a git worktree (#2767)
+
+Every worktree needs its **own** `pnpm install`. The install creates the worktree's `node_modules`
+(whose `@openlinker/*` links must point at that worktree's own packages) and its `.husky/_`, which
+is generated by the `prepare` script and untracked - a worktree that never ran it has **no
+pre-commit hook at all**, so a commit there runs no checks.
+
+Do not link `node_modules` into another worktree to skip the install: eslint and tsc would then
+report - and "validate" - the other tree. `scripts/check-worktree-identity.mjs` runs first in the
+pre-commit hook and refuses the commit when the working directory is not the git toplevel or when
+`node_modules`, a workspace link, or the `node_modules` of any package named in
+`pnpm-workspace.yaml` (including `libs/integrations/*`) resolves outside the tree. Its
+`--self-check` (the pure rules plus real linked-`node_modules` cases) runs under
+`pnpm check:invariants`.
 
 ### Pull Requests
 

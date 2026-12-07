@@ -7,7 +7,7 @@
  *
  * @module apps/api/src/auth
  */
-import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import type { User } from '@openlinker/core/users';
@@ -17,7 +17,9 @@ import {
   USER_REPOSITORY_TOKEN,
 } from '@openlinker/core/users';
 import { LoginResponseDto } from './dto/login-response.dto';
-import type { IAuthService } from './auth.service.interface';
+import type { ChangePasswordOutcome, IAuthService } from './auth.service.interface';
+import type { JwtPayload } from './auth.types';
+import { unauthorized } from './auth-errors';
 
 @Injectable()
 export class AuthService implements IAuthService {
@@ -26,6 +28,9 @@ export class AuthService implements IAuthService {
     private readonly userRepository: UserRepositoryPort,
     private readonly jwtService: JwtService
   ) {}
+
+  // Same cost `RegistrationService` and `BootstrapAdminService` use.
+  private static readonly BCRYPT_COST = 10;
 
   // Dummy hash used when user is not found to keep response time constant and
   // prevent user-enumeration via timing differences.
@@ -65,7 +70,19 @@ export class AuthService implements IAuthService {
   }
 
   login(user: User): LoginResponseDto {
-    const payload = { sub: user.id, username: user.username, role: user.role };
+    // `analyticsConsent` rides along so AnalyticsConsentGuard (#1938) can gate
+    // demo routes without a database read per request. Re-issuing through
+    // /auth/refresh (which reads the user first) is what picks up a consent
+    // given after this token was minted.
+    const payload: JwtPayload = {
+      sub: user.id,
+      username: user.username,
+      role: user.role,
+      analyticsConsent: user.analyticsConsent,
+      // #3456 — `PasswordChangeRequiredGuard` reads this. Re-minted by
+      // /auth/refresh, which is how a completed change clears it.
+      mustChangePassword: user.mustChangePassword,
+    };
     const dto = new LoginResponseDto();
     dto.access_token = this.jwtService.sign(payload);
     return dto;
@@ -74,8 +91,41 @@ export class AuthService implements IAuthService {
   async getMe(userId: string): Promise<User> {
     const user = await this.userRepository.findById(userId);
     if (!user) {
-      throw new UnauthorizedException('User no longer exists');
+      throw unauthorized('AUTH_USER_NO_LONGER_EXISTS', 'User no longer exists');
     }
     return user;
+  }
+
+  async updateAnalyticsConsent(userId: string, analyticsConsent: boolean): Promise<User> {
+    // getMe first so a deleted-but-still-bearing-a-valid-JWT caller gets a 401
+    // instead of a silent no-op UPDATE reported back as success.
+    await this.getMe(userId);
+    await this.userRepository.updateAnalyticsConsent(userId, analyticsConsent);
+    return this.getMe(userId);
+  }
+
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string
+  ): Promise<ChangePasswordOutcome> {
+    // getMe first: a deleted-but-still-bearing-a-valid-JWT caller gets a 401,
+    // not a silent no-op UPDATE reported as a success.
+    const user = await this.getMe(userId);
+
+    if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+      return 'incorrect-current';
+    }
+    // Keeping an admin-issued one-time password would defeat the point of the
+    // forced change, so an unchanged password is refused for everyone.
+    if (await bcrypt.compare(newPassword, user.passwordHash)) {
+      return 'unchanged';
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, AuthService.BCRYPT_COST);
+    await this.userRepository.updatePasswordHash(userId, passwordHash, {
+      mustChangePassword: 'clear',
+    });
+    return 'changed';
   }
 }

@@ -6,6 +6,10 @@
  * including the raw payload.
  *
  * @module apps/api/src/webhooks/http
+ *
+ * **`@Roles('admin', 'operator', 'viewer')`, not `@AnyRole()` (#2413).** A
+ * delivery record carries inbound payload and rejection detail; the `packer`
+ * role has no business in one. Behaviourally identical for every role today.
  */
 import {
   Controller,
@@ -13,7 +17,6 @@ import {
   HttpCode,
   HttpStatus,
   Inject,
-  NotFoundException,
   Param,
   ParseUUIDPipe,
   Query,
@@ -28,6 +31,8 @@ import { PaginatedWebhookDeliveriesResponseDto } from './dto/paginated-webhook-d
 import { WebhookDeliveryDetailResponseDto } from './dto/webhook-delivery-detail-response.dto';
 import type { WebhookDeliverySummaryResponseDto } from './dto/webhook-delivery-summary-response.dto';
 import type { WebhookDelivery } from '@openlinker/core/webhooks';
+import { Roles } from '../../auth/decorators/roles.decorator';
+import { codedHttpError } from '../../common/errors/coded-http.exception';
 
 @ApiBearerAuth()
 @ApiTags('webhooks')
@@ -38,6 +43,7 @@ export class WebhookDeliveryController {
     private readonly queryService: IWebhookDeliveryQueryService
   ) {}
 
+  @Roles('admin', 'operator', 'viewer')
   @Get()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -80,6 +86,7 @@ export class WebhookDeliveryController {
     };
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Get(':id')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get webhook delivery by id' })
@@ -88,7 +95,12 @@ export class WebhookDeliveryController {
   async getById(@Param('id', ParseUUIDPipe) id: string): Promise<WebhookDeliveryDetailResponseDto> {
     const delivery = await this.queryService.getById(id);
     if (!delivery) {
-      throw new NotFoundException(`Webhook delivery not found: ${id}`);
+      throw codedHttpError(
+        HttpStatus.NOT_FOUND,
+        'WEBHOOK_DELIVERY_NOT_FOUND',
+        `Webhook delivery not found: ${id}`,
+        { deliveryId: id }
+      );
     }
     return this.toDetail(delivery);
   }
@@ -111,6 +123,7 @@ export class WebhookDeliveryController {
       downstreamJobId: d.downstreamJobId,
       downstreamJobType: d.downstreamJobType,
       dlqReason: d.dlqReason,
+      dlqCode: d.dlqCode,
       createdAt: d.createdAt.toISOString(),
       updatedAt: d.updatedAt.toISOString(),
     };

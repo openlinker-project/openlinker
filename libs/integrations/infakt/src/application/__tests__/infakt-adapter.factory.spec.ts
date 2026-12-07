@@ -2,17 +2,20 @@
  * Infakt Adapter Factory — unit tests
  *
  * Verifies per-connection credential resolution and the sandbox-vs-production
- * `baseUrl` resolution. Stubs `global.fetch` to assert the constructed
+ * base URL resolution — both the legacy `baseUrl` override and the neutral
+ * `environment` selector (#2174), with the former winning when both are
+ * present. Stubs `global.fetch` to assert the constructed
  * `InfaktInvoicingAdapter`'s HTTP client hits the resolved base URL with the
  * resolved API key.
  *
  * @module libs/integrations/infakt/src/application/__tests__
  */
 import type { LoggerPort } from '@openlinker/shared/logging';
+import type { FetchLike } from '@openlinker/shared/http';
 import type { CredentialsResolverPort } from '@openlinker/core/integrations';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import { BuyerProfile } from '@openlinker/core/invoicing';
-import { INFAKT_DEFAULT_BASE_URL } from '../../infrastructure/http/infakt-http-client';
+import { INFAKT_DEFAULT_BASE_URL, INFAKT_SANDBOX_BASE_URL } from '../../domain/policies/infakt-base-url.policy';
 import { InfaktAdapterFactory } from '../infakt-adapter.factory';
 
 function connection(overrides: Partial<Connection> = {}): Connection {
@@ -73,14 +76,19 @@ describe('InfaktAdapterFactory', () => {
 
   it('should resolve the apiKey from the credentials resolver via connection.credentialsRef', async () => {
     const resolver = resolverFor({ apiKey: 'resolved-key' });
-    await factory.createInvoicingAdapter(connection(), resolver, logger);
+    await factory.createInvoicingAdapter(connection(), resolver, logger, fetchMock as unknown as FetchLike);
 
     expect(resolver.get).toHaveBeenCalledWith('ref-1');
   });
 
   it('should default to INFAKT_DEFAULT_BASE_URL when connection.config has no baseUrl', async () => {
     const resolver = resolverFor({ apiKey: 'k' });
-    const adapter = await factory.createInvoicingAdapter(connection(), resolver, logger);
+    const adapter = await factory.createInvoicingAdapter(
+      connection(),
+      resolver,
+      logger,
+      fetchMock as unknown as FetchLike,
+    );
 
     await adapter.getInvoice({ providerInvoiceId: 'inv-1' }).catch(() => undefined);
 
@@ -91,11 +99,12 @@ describe('InfaktAdapterFactory', () => {
 
   it('should use the sandbox baseUrl override from connection.config when present', async () => {
     const resolver = resolverFor({ apiKey: 'k' });
-    const sandboxUrl = 'https://api.sandbox.infakt.pl/api/v3';
+    const sandboxUrl = 'https://api.sandbox-infakt.pl/api/v3';
     const adapter = await factory.createInvoicingAdapter(
       connection({ config: { baseUrl: sandboxUrl } }),
       resolver,
       logger,
+      fetchMock as unknown as FetchLike,
     );
 
     await adapter.getInvoice({ providerInvoiceId: 'inv-1' }).catch(() => undefined);
@@ -104,10 +113,47 @@ describe('InfaktAdapterFactory', () => {
     expect(url).toContain(sandboxUrl);
   });
 
+  it('should resolve INFAKT_SANDBOX_BASE_URL when connection.config.environment is sandbox (#2174)', async () => {
+    const resolver = resolverFor({ apiKey: 'k' });
+    const adapter = await factory.createInvoicingAdapter(
+      connection({ config: { environment: 'sandbox' } }),
+      resolver,
+      logger,
+      fetchMock as unknown as FetchLike,
+    );
+
+    await adapter.getInvoice({ providerInvoiceId: 'inv-1' }).catch(() => undefined);
+
+    const [url] = lastFetchCall();
+    expect(url).toContain(INFAKT_SANDBOX_BASE_URL);
+  });
+
+  it('should let an explicit baseUrl win over environment when both are present (#2174)', async () => {
+    const resolver = resolverFor({ apiKey: 'k' });
+    const overrideUrl = 'https://api.infakt.example/api/v3';
+    const adapter = await factory.createInvoicingAdapter(
+      connection({ config: { environment: 'sandbox', baseUrl: overrideUrl } }),
+      resolver,
+      logger,
+      fetchMock as unknown as FetchLike,
+    );
+
+    await adapter.getInvoice({ providerInvoiceId: 'inv-1' }).catch(() => undefined);
+
+    const [url] = lastFetchCall();
+    expect(url).toContain(overrideUrl);
+    expect(url).not.toContain(INFAKT_SANDBOX_BASE_URL);
+  });
+
   it('should throw when the connection has no credentialsRef', async () => {
     const resolver = resolverFor({ apiKey: 'k' });
     await expect(
-      factory.createInvoicingAdapter(connection({ credentialsRef: '' }), resolver, logger),
+      factory.createInvoicingAdapter(
+        connection({ credentialsRef: '' }),
+        resolver,
+        logger,
+        fetchMock as unknown as FetchLike,
+      ),
     ).rejects.toThrow(/no credentialsRef/);
   });
 
@@ -120,6 +166,7 @@ describe('InfaktAdapterFactory', () => {
       connection({ config: { defaultPaymentMethod: 'transfer' } }),
       resolver,
       logger,
+      fetchMock as unknown as FetchLike,
     );
     await adapter
       .issueInvoice({

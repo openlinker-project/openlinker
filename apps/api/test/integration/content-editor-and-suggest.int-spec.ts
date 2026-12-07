@@ -43,6 +43,22 @@ async function loginAsViewer(
   return response.body.access_token as string;
 }
 
+async function loginAsOperator(
+  harness: IntegrationTestHarness,
+  username = 'operator',
+): Promise<string> {
+  const passwordHash = await bcrypt.hash('operator-pass', 4);
+  await harness.getDataSource().query(
+    `INSERT INTO users (username, email, password_hash, role) VALUES ($1, $2, $3, 'operator')`,
+    [username, `${username}@example.com`, passwordHash],
+  );
+  const response = await harness.getHttp()
+    .post('/v1/auth/login')
+    .send({ username, password: 'operator-pass' })
+    .expect(200);
+  return response.body.access_token as string;
+}
+
 async function seedProduct(ds: DataSource, suffix: string): Promise<string> {
   const productId = `ol_product_content_int_${suffix}`;
   const repo = ds.getRepository(ProductOrmEntity);
@@ -149,31 +165,22 @@ describe('Content Editor + AI Suggest Integration', () => {
   });
 
   describe('POST /suggest', () => {
-    it('returns a deterministic suggestion from the fake provider', async () => {
+    it('answers 422 when no ProductMaster connection claims the product', async () => {
       const http = harness.getHttp();
       const dataSource = harness.getDataSource();
       const token = await loginAsAdmin(http, dataSource);
       const productId = await seedProduct(dataSource, 'suggest-1');
 
-      // No ProductMaster adapter is registered in this harness (no active
-      // PrestaShop connection), so the suggest endpoint short-circuits with
-      // NoProductMasterAdapter → in the controller this surfaces as the
-      // domain exception bubbling up (500). To exercise the happy-path we
-      // rely on the fact that the adapter registry does have a Fake AI
-      // provider, but ProductMaster only binds to an active connection.
-      //
-      // For MVP we assert the 500-path bubble when no master exists; end-to-end
-      // with a live PrestaShop adapter is covered by manual QA + the existing
-      // integration-test pattern (live-creds gap).
-      const response = await http
+      // The harness has no ProductMaster connection, so nothing claims the
+      // seeded product. The suggestion reads the product's OWN master (#4068),
+      // finds none, and the controller maps NoProductMasterAdapterException to
+      // a 422 - a configuration the operator can fix, never a 500. The happy
+      // path with a live master is covered by the unit specs.
+      await http
         .post(`/v1/products/${productId}/content/suggest`)
         .set('Authorization', `Bearer ${token}`)
-        .send({ channel: 'allegro', tone: 'casual' });
-
-      // Either 500 (NoProductMasterAdapterException, harness has no active
-      // PrestaShop connection) or 200 if a future test seed provisions one.
-      // Accept both and let the unit tests carry the detailed assertion.
-      expect([200, 500]).toContain(response.status);
+        .send({ channel: 'allegro', tone: 'casual' })
+        .expect(422);
     });
 
     it('validates DTO: tone capped at 64 chars', async () => {
@@ -218,8 +225,8 @@ describe('Content Editor + AI Suggest Integration', () => {
     });
   });
 
-  describe('role guard', () => {
-    it('returns 403 to non-admin callers on every endpoint', async () => {
+  describe('role guard (#1873)', () => {
+    it('allows viewer to read content state, but returns 403 on every mutating endpoint', async () => {
       const http = harness.getHttp();
       const dataSource = harness.getDataSource();
       const productId = await seedProduct(dataSource, 'rbac');
@@ -228,7 +235,7 @@ describe('Content Editor + AI Suggest Integration', () => {
       await http
         .get(`/v1/products/${productId}/content`)
         .set('Authorization', `Bearer ${viewerToken}`)
-        .expect(403);
+        .expect(200);
 
       await http
         .post(`/v1/products/${productId}/content/draft`)
@@ -251,6 +258,36 @@ describe('Content Editor + AI Suggest Integration', () => {
       await http
         .post(`/v1/products/${productId}/content/suggest`)
         .set('Authorization', `Bearer ${viewerToken}`)
+        .send({ channel: 'allegro' })
+        .expect(403);
+    });
+
+    it('allows operator to read and save/discard/publish drafts, but keeps suggest admin-only', async () => {
+      const http = harness.getHttp();
+      const dataSource = harness.getDataSource();
+      const productId = await seedProduct(dataSource, 'rbac-operator');
+      const operatorToken = await loginAsOperator(harness);
+
+      await http
+        .get(`/v1/products/${productId}/content`)
+        .set('Authorization', `Bearer ${operatorToken}`)
+        .expect(200);
+
+      await http
+        .post(`/v1/products/${productId}/content/draft`)
+        .set('Authorization', `Bearer ${operatorToken}`)
+        .send({ connectionId: null, fieldKey: 'description', value: 'operator draft' })
+        .expect(200);
+
+      await http
+        .post(`/v1/products/${productId}/content/discard`)
+        .set('Authorization', `Bearer ${operatorToken}`)
+        .send({ connectionId: null, fieldKey: 'description' })
+        .expect(204);
+
+      await http
+        .post(`/v1/products/${productId}/content/suggest`)
+        .set('Authorization', `Bearer ${operatorToken}`)
         .send({ channel: 'allegro' })
         .expect(403);
     });

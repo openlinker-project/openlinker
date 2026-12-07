@@ -7,6 +7,33 @@
  *
  * @module libs/integrations/prestashop/src/infrastructure/http
  */
+import type { PrestashopPriceField, PrestashopSort } from './prestashop-query.builder';
+import type { FetchLike } from '@openlinker/shared/http';
+
+/**
+ * Retry configuration for the WebService client's transport.
+ */
+export interface RetryConfig {
+  maxRetries: number;
+  initialDelayMs: number;
+  maxDelayMs: number;
+  backoffMultiplier: number;
+}
+
+/**
+ * Optional constructor knobs, grouped so adding a future option never forces
+ * every caller to thread an `undefined` positional placeholder through the
+ * ones it doesn't need (#1810 review follow-up).
+ */
+export interface PrestashopWebserviceClientOptions {
+  retryConfig?: Partial<RetryConfig>;
+  /**
+   * Connection-bound outbound transport (#1810) — defaults to bare fetch so
+   * existing call sites that predate the rate-limit mechanism (test
+   * harnesses, other-package callers) keep working unchanged.
+   */
+  fetchImpl?: FetchLike;
+}
 
 /**
  * PrestaShop query filters for list operations
@@ -15,9 +42,20 @@ export interface PrestashopQueryFilters {
   ids?: (string | number)[];
   dateFrom?: Date;
   dateTo?: Date;
-  updatedSince?: Date;
+  /** `date_upd` lower bound, exclusive, as the shop's own `YYYY-MM-DD HH:MM:SS`. */
+  updatedAfter?: string;
+  /** `date_add` window, both ends inclusive, as the shop's own `YYYY-MM-DD HH:MM:SS`; an end may be omitted. */
+  dateAddBetween?: { from?: string; to?: string };
+  /** `id` lower bound, exclusive - the id-only fallback pagination key (#2877). */
+  idAfter?: number;
+  /** `id` upper bound, exclusive - newest-first keyset paging (#4228). */
+  idBefore?: number;
+  /** Result ordering, e.g. `['date_upd_ASC', 'id_ASC']`. */
+  sort?: PrestashopSort[];
   status?: string | string[];
   custom?: Record<string, string | number | (string | number)[]>;
+  /** Virtual price fields PrestaShop computes per row (ADR-077). */
+  priceFields?: readonly PrestashopPriceField[];
   /**
    * Field selection override (defaults to `'full'`). Use e.g. `'[id]'` for
    * enumeration-only paths to skip full body payload.
@@ -41,6 +79,20 @@ export interface PrestashopQueryFilters {
  */
 export interface PrestashopWriteOptions {
   sendEmail?: boolean;
+  /**
+   * Whether a `createResource` (POST) call is safe to auto-retry on an
+   * ambiguous 5xx / network failure (#3469) — `false` by default, since a
+   * create is non-idempotent and a blind retry after a committed-but-lost
+   * response risks a duplicate row. Has no effect on `updateResource` (PUT),
+   * which is always retried — idempotent by HTTP semantics.
+   */
+  idempotent?: boolean;
+}
+
+/** Optional extras for a single-resource read. */
+export interface PrestashopResourceReadOptions {
+  /** Virtual price fields PrestaShop computes on the row (ADR-077). */
+  priceFields?: readonly PrestashopPriceField[];
 }
 
 export interface IPrestashopWebserviceClient {
@@ -54,7 +106,11 @@ export interface IPrestashopWebserviceClient {
    * @throws PrestashopAuthenticationException if authentication fails
    * @throws PrestashopApiException for other API errors
    */
-  getResource<T = unknown>(resource: string, id: string | number): Promise<T>;
+  getResource<T = unknown>(
+    resource: string,
+    id: string | number,
+    options?: PrestashopResourceReadOptions
+  ): Promise<T>;
 
   /**
    * List resources with optional filters
@@ -73,6 +129,15 @@ export interface IPrestashopWebserviceClient {
     limit?: number,
     offset?: number,
   ): Promise<T[]>;
+
+  /**
+   * The connection's configured collection page size.
+   *
+   * Optional so a test double or an out-of-tree client compiled against the
+   * older shape still satisfies this interface; a caller that needs the value
+   * reads it through `prestashopPageSizeOf`.
+   */
+  getPageSize?(): number;
 
   /**
    * Create a new resource

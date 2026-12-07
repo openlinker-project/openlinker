@@ -224,6 +224,8 @@ describe('Fulfillment Routing Integration', () => {
         processorKind: 'ol_managed_carrier',
         processorConnectionId: inpostId,
         source: 'rule',
+        processorAvailable: true,
+        parcelProfile: null,
       });
     });
 
@@ -240,6 +242,8 @@ describe('Fulfillment Routing Integration', () => {
         processorKind: 'omp_fulfilled',
         processorConnectionId: null,
         source: 'default',
+        processorAvailable: true,
+        parcelProfile: null,
       });
     });
   });

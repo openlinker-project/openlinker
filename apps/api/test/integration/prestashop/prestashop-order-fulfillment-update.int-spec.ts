@@ -43,11 +43,12 @@ import {
   isOrderFulfillmentUpdater,
 } from '@openlinker/core/orders';
 import { ProductOrmEntity, ProductVariantOrmEntity } from '@openlinker/core/products/orm-entities';
-import { destinationOrderIdFromRef } from '../helpers/order-ref.helper';
-import { getTestHarness, IntegrationTestHarness } from '../setup';
+import { describeUnsuccessfulSync, destinationOrderIdFromRef } from '../helpers/order-ref.helper';
+import { getTestHarness, IntegrationTestHarness, resetTestHarness } from '../setup';
 import {
   PrestashopTestContainer,
   startPrestashopContainer,
+  startSharedPrestashopContainer,
 } from '../helpers/prestashop-container.helper';
 import {
   DefaultPrestashopCarriers,
@@ -122,9 +123,10 @@ async function fetchPsListByOrder<T>(
 }
 
 /**
- * Seed one orderable PS product + the OL Product/ProductVariant rows + the two
- * identifier_mappings (source Offer mapping + destination Product mapping) the
- * ingest path needs. Mirrors `seedScenario` in the carrier-mapping spec.
+ * Seed one orderable PS product + the OL Product/ProductVariant rows + the
+ * three identifier_mappings (source Offer mapping + destination Product and
+ * synthetic ProductVariant mappings) the ingest path needs. Mirrors
+ * `seedScenario` in the carrier-mapping spec.
  */
 async function seedOrderableProduct(opts: {
   harness: IntegrationTestHarness;
@@ -156,6 +158,15 @@ async function seedOrderableProduct(opts: {
     'Offer',
     opts.externalOfferId,
     opts.allegroConnectionId,
+    internalVariantId
+  );
+  // Synthetic simple-product variant mapping, as the PS product sync mints it
+  // (#923) — the adapter refuses an order line whose variant has no
+  // destination mapping (#3472).
+  await identifierMapping.createMapping(
+    'ProductVariant',
+    `product:${psProduct.idProduct}`,
+    opts.prestashopConnectionId,
     internalVariantId
   );
 
@@ -214,7 +225,12 @@ describe('PrestaShop order fulfillment update (#858)', () => {
     // Order creation now goes through the module's importorder → validateOrder
     // endpoint (ADR-016), so seeding the order to transition requires the module
     // installed + the webhook secret wired. #716 keeps this path enabled in CI.
-    ps = await startPrestashopContainer({ installOlModule: INSTALL_OL_MODULE });
+    // Shared across the PS specs (#1920). The escape hatch still works: with
+    // OL_SKIP_PS_MODULE_INSTALL=true this spec takes its own module-less
+    // container instead of the shared module-installed one.
+    ps = INSTALL_OL_MODULE
+      ? await startSharedPrestashopContainer()
+      : await startPrestashopContainer({ installOlModule: false });
     if (INSTALL_OL_MODULE) {
       priorWebhookSecretEnv = process.env[WEBHOOK_SECRET_ENV_KEY];
       process.env[WEBHOOK_SECRET_ENV_KEY] = ps.webhookSharedSecret;
@@ -263,7 +279,7 @@ describe('PrestaShop order fulfillment update (#858)', () => {
       const results = await ingestion.syncOrderFromSource(allegroConnectionId, 'ALG-858');
       if (results[0]?.status !== 'success') {
         throw new Error(
-          `Order seed failed: ${results[0] ? results[0].error.message : 'no result'}`
+          `Order seed failed: ${results[0] ? describeUnsuccessfulSync(results[0]) : 'no result'}`
         );
       }
       // orderRef.orderId is the destination-native PrestaShop order id (#909).
@@ -283,6 +299,10 @@ describe('PrestaShop order fulfillment update (#858)', () => {
       if (prestashopConnectionId) {
         await deleteTestConnection(harness.getDataSource(), prestashopConnectionId);
       }
+      // The orders this suite ingested would otherwise stay in the shared
+      // database for whichever spec the worker runs next: order-dispatch-sla
+      // read four of them as deadline-less rows and failed on main.
+      await resetTestHarness();
     }
     // Restore the env var the suite mutated (maxWorkers:1 → leakage otherwise).
     if (INSTALL_OL_MODULE) {

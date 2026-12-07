@@ -23,29 +23,42 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { IntegrationsModule } from '@openlinker/core/integrations';
+import { FulfillmentModule } from '@openlinker/core/fulfillment';
 import { MappingsModule } from '@openlinker/core/mappings';
-import { OrdersModule } from '@openlinker/core/orders';
+import { ORDER_LABEL_VOIDER_TOKEN, OrdersModule } from '@openlinker/core/orders';
 import { IdentifierMappingModule } from '@openlinker/core/identifier-mapping';
+import { SyncModule } from '@openlinker/core/sync';
+import { InventoryModule } from '@openlinker/core/inventory';
 
 import { ShipmentOrmEntity } from './infrastructure/persistence/entities/shipment.orm-entity';
 import { ShipmentRepository } from './infrastructure/persistence/repositories/shipment.repository';
+import { ShipmentLineOrmEntity } from './infrastructure/persistence/entities/shipment-line.orm-entity';
+import { ShipmentLineEventOrmEntity } from './infrastructure/persistence/entities/shipment-line-event.orm-entity';
+import { ShipmentLineRepository } from './infrastructure/persistence/repositories/shipment-line.repository';
 import { RedisPickupPointCacheAdapter } from './infrastructure/adapters/redis-pickup-point-cache.adapter';
 import { RedisPickupPointSearchCacheAdapter } from './infrastructure/adapters/redis-pickup-point-search-cache.adapter';
 import { RedisPickupPointQueryStatsAdapter } from './infrastructure/adapters/redis-pickup-point-query-stats.adapter';
 import { ShipmentDispatchService } from './application/services/shipment-dispatch.service';
 import { BulkShipmentDispatchService } from './application/services/bulk-shipment-dispatch.service';
 import { ShipmentQueryService } from './application/services/shipment-query.service';
+import { OrderLabelVoiderService } from './application/services/order-label-voider.service';
 import { ShipmentCancellationService } from './application/services/shipment-cancellation.service';
 import { PickupPointLookupService } from './application/services/pickup-point-lookup.service';
 import { PickupPointRefreshService } from './application/services/pickup-point-refresh.service';
 import { ShipmentDispatchNotificationService } from './application/services/shipment-dispatch-notification.service';
 import { ShipmentStatusSyncService } from './application/services/shipment-status-sync.service';
 import { FulfillmentStatusSyncService } from './application/services/fulfillment-status-sync.service';
+import { SourceFulfillmentStatusSyncService } from './application/services/source-fulfillment-status-sync.service';
 import { ShipmentLabelService } from './application/services/shipment-label.service';
 import { OrderFulfillmentProjectionService } from './application/services/order-fulfillment-projection.service';
+import { ShipmentLineService } from './application/services/shipment-line.service';
+import { ShipmentReservationConsumeService } from './application/services/shipment-reservation-consume.service';
+import { FulfillmentWorkDispatchRouterService } from './application/services/fulfillment-work-dispatch-router.service';
 import {
   BULK_SHIPMENT_DISPATCH_SERVICE_TOKEN,
   FULFILLMENT_STATUS_SYNC_SERVICE_TOKEN,
+  FULFILLMENT_WORK_DISPATCH_ROUTER_SERVICE_TOKEN,
+  SOURCE_FULFILLMENT_STATUS_SYNC_SERVICE_TOKEN,
   ORDER_FULFILLMENT_PROJECTION_SERVICE_TOKEN,
   PICKUP_POINT_CACHE_TOKEN,
   PICKUP_POINT_LOOKUP_SERVICE_TOKEN,
@@ -56,14 +69,21 @@ import {
   SHIPMENT_DISPATCH_NOTIFICATION_SERVICE_TOKEN,
   SHIPMENT_DISPATCH_SERVICE_TOKEN,
   SHIPMENT_LABEL_SERVICE_TOKEN,
+  SHIPMENT_LINE_REPOSITORY_TOKEN,
+  SHIPMENT_LINE_SERVICE_TOKEN,
   SHIPMENT_QUERY_SERVICE_TOKEN,
   SHIPMENT_REPOSITORY_TOKEN,
+  SHIPMENT_RESERVATION_CONSUME_SERVICE_TOKEN,
   SHIPMENT_STATUS_SYNC_SERVICE_TOKEN,
 } from './shipping.tokens';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([ShipmentOrmEntity]),
+    // #2727: BOTH shipment-line entities are registered here. `synchronize`
+    // builds the harness schema from the registered set, so an entity left out
+    // simply has no table under test while production (which runs migrations)
+    // has one.
+    TypeOrmModule.forFeature([ShipmentOrmEntity, ShipmentLineOrmEntity, ShipmentLineEventOrmEntity]),
     // #835 dispatch seam: resolve the processor via the routing model
     // (MappingsModule) and dispatch to the resolved connection's
     // ShippingProviderManager adapter (IntegrationsModule). No cycle — nothing
@@ -75,6 +95,25 @@ import {
     // (IdentifierMappingModule). Acyclic — OrdersModule does not import ShippingModule.
     OrdersModule,
     IdentifierMappingModule,
+    // #2402 shipment bridge: resolve the FulfillmentWork an observed shipment
+    // satisfies, via IFulfillmentWorkQueryService. Acyclic and one-way —
+    // FulfillmentModule imports NO sibling context at all (it is a
+    // zero-sibling-edge leaf, pinned by barrel-purity.spec.ts), so it can never
+    // import ShippingModule back.
+    FulfillmentModule,
+    // #1917 per-order dispatch serialization: SYNC_LOCK_TOKEN / SyncLockPort.
+    // Acyclic — SyncModule depends on events/listings/orders, never on shipping.
+    SyncModule,
+    // #2347 reservation consume: the shipped-goods half of the advisory ledger.
+    // ShipmentReservationConsumeService injects IReservationService to close an
+    // order's holds once its shipment has actually shipped.
+    //
+    // STANDING CONSTRAINT, stated because this edge creates it: `inventory` must
+    // never import `shipping`. That holds today only by accident (there is not a
+    // single `@openlinker/core/shipping` import under libs/core/src/inventory),
+    // and this import is what would turn a future one into a real cycle rather
+    // than an unused possibility.
+    InventoryModule,
   ],
   providers: [
     ShipmentRepository,
@@ -103,6 +142,14 @@ import {
     {
       provide: SHIPMENT_CANCELLATION_SERVICE_TOKEN,
       useExisting: ShipmentCancellationService,
+    },
+    // #3540 (4a): the labels half of the observed-cancel cleanup. Bound to an
+    // orders-owned token that `OrderCancellationEffectsService` resolves lazily -
+    // it cannot inject it, because this module imports OrdersModule.
+    OrderLabelVoiderService,
+    {
+      provide: ORDER_LABEL_VOIDER_TOKEN,
+      useExisting: OrderLabelVoiderService,
     },
     RedisPickupPointCacheAdapter,
     {
@@ -148,12 +195,34 @@ import {
       provide: FULFILLMENT_STATUS_SYNC_SERVICE_TOKEN,
       useExisting: FulfillmentStatusSyncService,
     },
+    // Source-side twin of the branch-1 read-back: records a waybill the order's
+    // SOURCE reports when somebody other than OL shipped it there, and relays it
+    // to the order's destinations (ADR-012 amendment).
+    SourceFulfillmentStatusSyncService,
+    {
+      provide: SOURCE_FULFILLMENT_STATUS_SYNC_SERVICE_TOKEN,
+      useExisting: SourceFulfillmentStatusSyncService,
+    },
     // #884 label-document fetch seam: resolves the shipment's provider adapter
     // and narrows the LabelDocumentReader sub-capability. Read-only.
     ShipmentLabelService,
     {
       provide: SHIPMENT_LABEL_SERVICE_TOKEN,
       useExisting: ShipmentLabelService,
+    },
+    // #2727 line-grain read model: the ONE writer of `shipment_lines` and its
+    // append-only act ledger, plus the coverage derivation the rollup reads.
+    // Provided BEFORE the projection service that consumes it purely for
+    // readability; Nest resolves providers by token, not by order.
+    ShipmentLineRepository,
+    {
+      provide: SHIPMENT_LINE_REPOSITORY_TOKEN,
+      useExisting: ShipmentLineRepository,
+    },
+    ShipmentLineService,
+    {
+      provide: SHIPMENT_LINE_SERVICE_TOKEN,
+      useExisting: ShipmentLineService,
     },
     // #1108 fulfillment-rollup projection: pushes a per-order rollup onto the
     // orders context after any shipment-status mutation (best-effort).
@@ -162,6 +231,22 @@ import {
       provide: ORDER_FULFILLMENT_PROJECTION_SERVICE_TOKEN,
       useExisting: OrderFulfillmentProjectionService,
     },
+    // #2347 reservation consume sweep: closes an order's held reservations once
+    // its shipment shipped, claimed at-most-once via Shipment.reservationConsumedAt.
+    ShipmentReservationConsumeService,
+    {
+      provide: SHIPMENT_RESERVATION_CONSUME_SERVICE_TOKEN,
+      useExisting: ShipmentReservationConsumeService,
+    },
+    // #3506 (G02-4) shipment-first dispatch routing for a fulfilment work,
+    // shared by the API's parcel-closure notifier and the worker's relay
+    // sweep. Composes the work-grain relay (OrdersModule) and the relay gate
+    // (FulfillmentModule) — both already imported above, so no new edge.
+    FulfillmentWorkDispatchRouterService,
+    {
+      provide: FULFILLMENT_WORK_DISPATCH_ROUTER_SERVICE_TOKEN,
+      useExisting: FulfillmentWorkDispatchRouterService,
+    },
   ],
   exports: [
     SHIPMENT_REPOSITORY_TOKEN,
@@ -169,6 +254,7 @@ import {
     BULK_SHIPMENT_DISPATCH_SERVICE_TOKEN,
     SHIPMENT_QUERY_SERVICE_TOKEN,
     SHIPMENT_CANCELLATION_SERVICE_TOKEN,
+    SHIPMENT_RESERVATION_CONSUME_SERVICE_TOKEN,
     PICKUP_POINT_CACHE_TOKEN,
     PICKUP_POINT_LOOKUP_SERVICE_TOKEN,
     PICKUP_POINT_SEARCH_CACHE_TOKEN,
@@ -177,7 +263,9 @@ import {
     SHIPMENT_DISPATCH_NOTIFICATION_SERVICE_TOKEN,
     SHIPMENT_STATUS_SYNC_SERVICE_TOKEN,
     FULFILLMENT_STATUS_SYNC_SERVICE_TOKEN,
+    SOURCE_FULFILLMENT_STATUS_SYNC_SERVICE_TOKEN,
     SHIPMENT_LABEL_SERVICE_TOKEN,
+    FULFILLMENT_WORK_DISPATCH_ROUTER_SERVICE_TOKEN,
   ],
 })
 export class ShippingModule {}

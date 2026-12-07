@@ -10,6 +10,14 @@
  * wizard's review-table edit modal (#740) can emit one row at a time and
  * the validator rejects malformed overrides at the boundary.
  *
+ * `categoryId` is accepted at BOTH the family (`perProductOverrides`) and
+ * variant (`perVariantOverrides`) tiers (#1924) — the same `CreateOfferOverridesDto`
+ * shape backs both maps. Whether a per-variant `categoryId` actually survives
+ * to the built offer is a destination-shape question the HTTP boundary has no
+ * visibility into (it doesn't know the resolved connection's adapter); that
+ * enforcement lives in `BulkListingSubmitService.stripVariantCategoryId`,
+ * conditional on the destination's declared `variantGrouping` model.
+ *
  * @module apps/api/src/listings/http/dto
  */
 import {
@@ -34,6 +42,7 @@ import {
   CreateOfferOverridesDto,
   CreateOfferPriceDto,
 } from './create-offer.dto';
+import { ValidateRecordValues } from './validate-record-values.decorator';
 
 import { OfferDescriptionToneValues } from '@openlinker/core/sync';
 
@@ -80,12 +89,33 @@ export class BulkSharedConfigDto {
   descriptionTone?: (typeof OfferDescriptionToneValues)[number];
 }
 
-export class PerProductOverrideDto {
+/**
+ * Per-product / per-variant override value (#1741, #1924). Same shape as the
+ * batch shared config's overrides, `categoryId` included at both tiers — a
+ * per-variant `categoryId` is only meaningful for a destination whose
+ * declared `variantGrouping` model permits it, which is a service-layer
+ * concern (`stripVariantCategoryId`), not something this HTTP-boundary shape
+ * can decide (it validates shape, not cross-field business rules against a
+ * resolved connection). Used as the nested value type validated by
+ * `@ValidateRecordValues` on BOTH override maps below.
+ */
+export class PerOverrideDto {
   @ApiPropertyOptional({ minimum: 0 })
   @IsOptional()
   @IsInt()
   @Min(0)
   stock?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Set when `stock` was resolved from master inventory rather than chosen by the operator ' +
+      '(#3851). Read on a single-variant offer only: the offer is left out of the batch when ' +
+      'OpenLinker holds no inventory position for the variant or cannot resolve its ' +
+      'availability, instead of listing at the submitted figure.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  stockFromMaster?: boolean;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -132,18 +162,48 @@ export class BulkOfferCreateRequestDto {
   sharedConfig!: BulkSharedConfigDto;
 
   /**
-   * Per-product overrides keyed by `productIds[i]`. Each value is the
-   * narrow `PerProductOverrideDto` shape; class-validator does not
-   * support nested validation of `Record<>` values, so we accept any
-   * object here and the service treats unknown keys as a no-op. The
-   * wizard already lints rows on the client.
+   * Per-product (family) overrides keyed by `productIds[i]`. Each value is the
+   * `PerOverrideDto` shape; class-validator does not recurse into `Record<>`
+   * values, so `@ValidateRecordValues` validates each one (title MaxLength,
+   * imageUrls IsUrl, price positivity, ean digit-shape, …). Key-shape
+   * (`ol_variant_{hex}`), currency divergence, and effective-identifier
+   * enforcement are applied in `BulkListingSubmitService` at submit (#1741).
    */
   @ApiPropertyOptional({
     description:
       'Optional per-product overrides keyed by productId. Unknown keys are ignored.',
-    additionalProperties: { $ref: '#/components/schemas/PerProductOverrideDto' },
+    additionalProperties: { $ref: '#/components/schemas/PerOverrideDto' },
   })
   @IsOptional()
   @IsObject()
-  perProductOverrides?: Record<string, PerProductOverrideDto>;
+  @ValidateRecordValues(() => PerOverrideDto)
+  perProductOverrides?: Record<string, PerOverrideDto>;
+
+  /**
+   * Per-variant overrides keyed by the actual variant id (#1741). Same
+   * `PerOverrideDto` shape; wins over `perProductOverrides` per field in the
+   * service. Value-level validation via `@ValidateRecordValues`; key-shape /
+   * currency / GS1 / uniqueness enforcement, and destination-aware
+   * `categoryId` enforcement, are in `BulkListingSubmitService`.
+   */
+  @ApiPropertyOptional({
+    description: 'Optional per-variant overrides keyed by variant id. Unknown keys ignored.',
+    additionalProperties: { $ref: '#/components/schemas/PerOverrideDto' },
+  })
+  @IsOptional()
+  @IsObject()
+  @ValidateRecordValues(() => PerOverrideDto)
+  perVariantOverrides?: Record<string, PerOverrideDto>;
+
+  /**
+   * Variant ids to exclude from the fan-out (#1741). Capped generously above
+   * the expanded-offer ceiling; the service enforces the hard ceiling.
+   */
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(1000)
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  excludedVariantIds?: string[];
 }

@@ -51,11 +51,12 @@ jobs:
 
       - uses: pnpm/action-setup@v2
         with:
-          version: 9
+          version: 10
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
+          check-latest: true # a cached 22.x on self-hosted runners would skip security releases (#3781)
           cache: 'pnpm'
 
       - name: Install root dependencies

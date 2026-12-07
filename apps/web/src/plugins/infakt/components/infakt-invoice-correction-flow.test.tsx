@@ -10,7 +10,7 @@ import {
   renderWithProviders,
   sampleConnection,
 } from '../../../test/test-utils';
-import type { InvoiceRecord } from '../../../features/invoicing/api/invoicing.types';
+import type { InvoiceRecord } from '../../../features/invoicing';
 import { InfaktInvoiceCorrectionFlow } from './infakt-invoice-correction-flow';
 
 const infaktConnection = { ...sampleConnection, platformType: 'infakt' };
@@ -34,6 +34,7 @@ function makeInvoice(overrides: Partial<InvoiceRecord> = {}): InvoiceRecord {
     issuedAt: '2026-06-25T10:00:00.000Z',
     createdAt: '2026-06-25T09:59:00.000Z',
     updatedAt: '2026-06-25T10:00:00.000Z',
+    orderSummary: null,
     ...overrides,
   };
 }
@@ -170,7 +171,7 @@ describe('InfaktInvoiceCorrectionFlow', () => {
     fireEvent.change(lineInput, { target: { value: '1' } });
     const qtyInput = await screen.findByLabelText(/New qty, line 1/i);
     fireEvent.change(qtyInput, { target: { value: '0' } });
-    const priceInput = await screen.findByLabelText(/New price, line 1/i);
+    const priceInput = await screen.findByLabelText(/New gross, line 1/i);
     fireEvent.change(priceInput, { target: { value: '34.84' } });
 
     fireEvent.click(await screen.findByRole('button', { name: /Issue KOR/i }));
@@ -212,6 +213,10 @@ describe('InfaktInvoiceCorrectionFlow', () => {
     const qtyInputs = await screen.findAllByLabelText(/New qty, line/i);
     fireEvent.change(qtyInputs[0], { target: { value: '3' } });
 
+    fireEvent.change(await screen.findByLabelText(/Reason for correction/i), {
+      target: { value: 'partial return' },
+    });
+
     fireEvent.click(await screen.findByRole('button', { name: /Issue KOR/i }));
 
     await waitFor(() => {
@@ -247,4 +252,48 @@ describe('InfaktInvoiceCorrectionFlow', () => {
     ).toBeInTheDocument();
     expect(issueCorrection).not.toHaveBeenCalled();
   });
+  it('#3090: renders the grid — one row per invoice line, submitted against its 1-based position', async () => {
+    const issueCorrection = vi.fn().mockResolvedValue(makeInvoice({ id: 'ol_invoice_picked' }));
+    // Two lines of the SAME product at different prices — the #2076 defect
+    // this used to exercise (an operator typing a number blind can't tell them
+    // apart) cannot occur here: the grid renders each as its OWN row, by
+    // position, so there is nothing to type or disambiguate.
+    const getContent = vi.fn().mockResolvedValue({
+      linesIndexedByCorrection: true,
+      lines: [
+        { name: 'Widget', quantity: 1, unitNet: 81.3, taxRate: '23', net: 81.3, tax: 18.7, gross: 100 },
+        { name: 'Widget', quantity: 1, unitNet: 65.04, taxRate: '23', net: 65.04, tax: 14.96, gross: 80 },
+      ],
+    });
+
+    renderWithProviders(
+      <InfaktInvoiceCorrectionFlow
+        invoice={makeInvoice()}
+        connection={infaktConnection}
+        onClose={vi.fn()}
+        onCorrectionIssued={vi.fn()}
+      />,
+      { apiClient: createMockApiClient({ invoicing: { issueCorrection, getContent } }) },
+    );
+
+    const qtyInputs = await screen.findAllByLabelText(/Quantity after correction, line/i);
+    expect(qtyInputs).toHaveLength(2);
+    fireEvent.change(qtyInputs[1], { target: { value: '0' } });
+
+    fireEvent.change(await screen.findByLabelText(/Reason for correction/i), {
+      target: { value: 'Partial return' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /Issue KOR/i }));
+
+    await waitFor(() => {
+      const call = issueCorrection.mock.calls[0] as [
+        string,
+        { lines: { originalLineNumber: number; newQuantity?: number }[] },
+      ];
+      expect(call[1].lines).toHaveLength(1);
+      expect(call[1].lines[0].originalLineNumber).toBe(2);
+      expect(call[1].lines[0].newQuantity).toBe(0);
+    });
+  });
+
 });

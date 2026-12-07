@@ -28,7 +28,7 @@ name: ${COMPOSE_PROJECT_NAME:-openlinker}
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     container_name: ${COMPOSE_PROJECT_NAME:-openlinker}-postgres
     environment:
       POSTGRES_USER: postgres
@@ -40,20 +40,91 @@ services:
     ports:
       - '${OL_BIND_ADDRESS:-127.0.0.1}:${POSTGRES_HOST_PORT:-5432}:5432'
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres-data:/var/lib/postgresql/data
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U postgres']
       interval: 10s
       timeout: 5s
       retries: 5
 
+  # Automated nightly backup (#3618, D36). A pilot install with real orders
+  # cannot rely on an operator remembering to run a manual `pg_dump` — see
+  # docs/operations/backup-and-restore.md for the runbook this service backs.
+  # Same `postgres:17-alpine` image as the `postgres` service above (so
+  # `pg_dump`'s major version always matches the server it's dumping,
+  # avoiding the cross-version dump-format warnings a mismatched client
+  # produces) but running as a scheduler, never serving traffic.
+  #
+  # Reads DB credentials from the SAME environment the `api`/`migrate`
+  # services already read (POSTGRES_PASSWORD) — never a committed file. The
+  # scripts are bind-mounted read-only rather than baked into a custom image,
+  # so no extra image build/publish step is needed for this service to exist.
+  backup:
+    image: postgres:17-alpine
+    container_name: ${COMPOSE_PROJECT_NAME:-openlinker}-backup
+    entrypoint: ['/bin/bash', '/scripts/backup-scheduler.sh']
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: '${POSTGRES_PASSWORD:-postgres}'
+      PGDATABASE: openlinker
+      # HH:MM, UTC. Configurable per D36 / #3618's acceptance criteria.
+      OL_BACKUP_TIME: '${OL_BACKUP_TIME:-03:00}'
+      OL_BACKUP_DIR: /backups
+      OL_BACKUP_DAILY_RETENTION: '${OL_BACKUP_DAILY_RETENTION:-7}'
+      OL_BACKUP_WEEKLY_RETENTION: '${OL_BACKUP_WEEKLY_RETENTION:-4}'
+      OL_BACKUP_WEEKLY_DAY: '${OL_BACKUP_WEEKLY_DAY:-7}'
+    volumes:
+      - postgres-backups:/backups
+      - ./scripts/backup:/scripts:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
   redis:
-    image: redis:7-alpine
+    # 8.4 is the version the container standard pins; the `-alpine` variant is
+    # ours, to stay consistent with every other slim base in this file
+    # (postgres:17-alpine, caddy:2.11-alpine, node:…-alpine3.24) and keep the
+    # one-command demo pull small. The standard names the version, not the base.
+    image: redis:8.4-alpine
     container_name: ${COMPOSE_PROJECT_NAME:-openlinker}-redis
+    # Both settings are required, and the policy alone would be inert (#2163):
+    # with the upstream default `maxmemory 0` there is no eviction cycle, so
+    # `maxmemory-policy` is never consulted and Redis simply grows until the OS
+    # OOM-killer takes the container — losing the whole dataset, including every
+    # consumer group and Pending Entries List.
+    #
+    # `noeviction` is a deliberate decision, not a default. Under any `allkeys-*`
+    # policy Redis can evict a WHOLE stream key, taking its consumer groups and
+    # PELs with it, and no consumer receives an error — silent total loss. Failing
+    # the write instead is the correct direction for a queue: back-pressure over
+    # data loss, and the enqueue path already treats a failed XADD as retryable.
+    #
+    # ⚠️ UPGRADING AN EXISTING STACK whose streams grew before retention existed:
+    # run the one-time cleanup in docs/operations/redis-stream-retention.md FIRST.
+    # Retention is applied lazily, on write, so a Redis that boots already above
+    # the cap refuses the very XADD that would trim it — a state it cannot leave
+    # on its own. `XTRIM` is not a `denyoom` command and is the way out.
+    #
+    # Sizing: `jobs.sync` is bounded by AGE, not count, so total footprint cannot
+    # be derived from the caps table — at 50k jobs/day its 14-day horizon is
+    # ~700k entries (~350 MB) by itself, and it dominates the total. 2 GB is a
+    # floor with headroom, not a measured value; raise it before widening any
+    # `maxAgeMs` in libs/shared/src/redis/stream-retention.ts.
+    # (`events.inbound.webhooks` counted toward this floor until #2300 retired
+    # it; a stack that never ran the one-time `DEL` still holds that residue.)
+    command:
+      - redis-server
+      - --maxmemory
+      - ${REDIS_MAXMEMORY:-2gb}
+      - --maxmemory-policy
+      - noeviction
     ports:
       - '${OL_BIND_ADDRESS:-127.0.0.1}:${REDIS_HOST_PORT:-6379}:6379'
     volumes:
-      - redis_data:/data
+      - redis-data:/data
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
       interval: 10s
@@ -61,7 +132,7 @@ services:
       retries: 5
 
   mysql:
-    image: mysql:8.4.7
+    image: mysql:8.4.7-oraclelinux9
     container_name: ${COMPOSE_PROJECT_NAME:-openlinker}-mysql
     environment:
       # Overridable in .env (#1403) — both default to today's literal values.
@@ -74,7 +145,7 @@ services:
     ports:
       - '${OL_BIND_ADDRESS:-127.0.0.1}:${MYSQL_HOST_PORT:-3306}:3306'
     volumes:
-      - mysql_data:/var/lib/mysql
+      - mysql-data:/var/lib/mysql
     healthcheck:
       test:
         [
@@ -96,9 +167,15 @@ services:
       start_period: 180s
 
   phpmyadmin:
-    image: phpmyadmin/phpmyadmin:latest
+    image: phpmyadmin/phpmyadmin:5.2.3
     platform: linux/amd64
     container_name: ${COMPOSE_PROJECT_NAME:-openlinker}-phpmyadmin
+    # Devtools-only service (#1411) — not part of the always-on stack, matches
+    # the standard's guidance for DB-browser tools. Opt in with:
+    #   docker compose --profile devtools up -d phpmyadmin
+    # `pnpm dev:stack:up` never requests it by name, so a plain dev/demo boot
+    # is unaffected; see README.md for the opt-in command.
+    profiles: ['devtools']
     environment:
       PMA_HOST: mysql
       PMA_PORT: 3306
@@ -119,7 +196,7 @@ services:
       retries: 5
 
   woocommerce-mysql:
-    image: mysql:8.4.7
+    image: mysql:8.4.7-oraclelinux9
     container_name: ${COMPOSE_PROJECT_NAME:-openlinker}-woocommerce-mysql
     environment:
       # Overridable in .env (#1403), separate from the PrestaShop MySQL
@@ -133,7 +210,7 @@ services:
     ports:
       - '${OL_BIND_ADDRESS:-127.0.0.1}:${WOOCOMMERCE_MYSQL_HOST_PORT:-3307}:3306'
     volumes:
-      - woocommerce_mysql_data:/var/lib/mysql
+      - woocommerce-mysql-data:/var/lib/mysql
     healthcheck:
       # -p<password>: no space between flag and password.
       test:
@@ -165,9 +242,11 @@ services:
       WORDPRESS_DATABASE_USER: woocommerce
       # Must match woocommerce-mysql's MYSQL_PASSWORD above (#1403).
       WORDPRESS_DATABASE_PASSWORD: '${WOOCOMMERCE_MYSQL_PASSWORD:-woocommerce}'
-      WORDPRESS_USERNAME: admin
-      WORDPRESS_PASSWORD: admin123
-      WORDPRESS_EMAIL: admin@openlinker.local
+      # Overridable in .env (#1411, mirroring the #1403 pattern) — the
+      # defaults reproduce today's exact literal values.
+      WORDPRESS_USERNAME: '${WOOCOMMERCE_ADMIN_USERNAME:-admin}'
+      WORDPRESS_PASSWORD: '${WOOCOMMERCE_ADMIN_PASSWORD:-admin123}'
+      WORDPRESS_EMAIL: '${WOOCOMMERCE_ADMIN_EMAIL:-admin@openlinker.local}'
       WORDPRESS_SITE_TITLE: OpenLinker WC Dev
       # Pinned by URL: latest WooCommerce (>=10.8) requires WP 6.9, but the
       # bitnamilegacy image is frozen at 6.7.1 — an unpinned 'woocommerce' slug
@@ -177,7 +256,7 @@ services:
       # 8082: avoids collision with PrestaShop on 8080
       - '${OL_BIND_ADDRESS:-127.0.0.1}:${WOOCOMMERCE_HOST_PORT:-8082}:8080'
     volumes:
-      - woocommerce_data:/bitnami/wordpress
+      - woocommerce-data:/bitnami/wordpress
       - ./docker/woocommerce:/docker-entrypoint-initdb.d:ro
     healthcheck:
       # /wp-json/wc/v3/ = WC namespace index, returns 200 without auth once WC is active.
@@ -222,14 +301,16 @@ services:
       DB_USER: prestashop
       DB_PASSWD: '${PRESTASHOP_MYSQL_PASSWORD:-prestashop}'
       DB_PREFIX: ps_
-      ADMIN_MAIL: demo@prestashop.com
+      # Overridable in .env (#1411, mirroring ADMIN_PASSWD below) — default
+      # reproduces today's exact literal value.
+      ADMIN_MAIL: '${ADMIN_MAIL:-demo@prestashop.com}'
       # The seeded PrestaShop admin login password (#1403) — override before
       # exposing this beyond localhost, same as OL_BOOTSTRAP_ADMIN_PASSWORD.
       ADMIN_PASSWD: '${ADMIN_PASSWD:-prestashop_demo}'
     ports:
       - '${OL_BIND_ADDRESS:-127.0.0.1}:${PRESTASHOP_HOST_PORT:-8080}:80'
     volumes:
-      - prestashop_data:/var/www/html
+      - prestashop-data:/var/www/html
       # Bind-mount module source for fast dev iteration
       - ./apps/prestashop-module/openlinker:/var/www/html/modules/openlinker
       # Post-install scripts: rename randomized admin folder, seed currency + products
@@ -298,11 +379,34 @@ services:
       - ./apps/api:/app/apps/api
       - ./libs:/app/libs
 
+  shopify-tools:
+    # Same image as apps/web/Dockerfile, so the repo pins one Node build.
+    image: node:22.23.4-alpine3.24
+    container_name: ${COMPOSE_PROJECT_NAME:-openlinker}-shopify-tools
+    # Shopify is SaaS only - there is no Shopify server to run here (#3928).
+    # This is a one-shot tooling container that seeds YOUR Shopify development
+    # store over the Admin GraphQL API (#3983). Opt-in profile, so a plain
+    # `docker compose up` is unaffected. Run it with:
+    #   pnpm dev:stack:seed-shopify
+    # Setup (store, app, credentials): docker/shopify/README.md
+    profiles: ['shopify']
+    working_dir: /tools
+    environment:
+      SHOPIFY_STORE_DOMAIN: '${SHOPIFY_STORE_DOMAIN:-}'
+      SHOPIFY_API_VERSION: '${SHOPIFY_API_VERSION:-2026-10}'
+      SHOPIFY_ACCESS_TOKEN: '${SHOPIFY_ACCESS_TOKEN:-}'
+      SHOPIFY_CLIENT_ID: '${SHOPIFY_CLIENT_ID:-}'
+      SHOPIFY_CLIENT_SECRET: '${SHOPIFY_CLIENT_SECRET:-}'
+    volumes:
+      - ./docker/shopify:/tools:ro
+    command: ['node', 'seed.mjs']
+
 volumes:
-  postgres_data:
-  redis_data:
-  mysql_data:
-  prestashop_data:
-  woocommerce_mysql_data:
-  woocommerce_data:
+  postgres-data:
+  postgres-backups:
+  redis-data:
+  mysql-data:
+  prestashop-data:
+  woocommerce-mysql-data:
+  woocommerce-data:
 

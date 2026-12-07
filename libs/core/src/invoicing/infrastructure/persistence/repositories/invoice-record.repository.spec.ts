@@ -27,7 +27,7 @@ function ormRow(overrides: Partial<InvoiceRecordOrmEntity> = {}): InvoiceRecordO
       id: 'ol_invoice_1',
       connectionId: 'conn_1',
       orderId: 'ol_order_1',
-      providerType: 'subiekt',
+      providerType: 'subiekt-gt',
       documentType: 'invoice',
       status: 'pending',
       providerInvoiceId: null,
@@ -50,7 +50,7 @@ function ormRow(overrides: Partial<InvoiceRecordOrmEntity> = {}): InvoiceRecordO
 const createInput: CreateInvoiceRecordInput = {
   connectionId: 'conn_1',
   orderId: 'ol_order_1',
-  providerType: 'subiekt',
+  providerType: 'subiekt-gt',
   documentType: 'invoice',
   status: 'pending',
   idempotencyKey: 'idem-1',
@@ -61,23 +61,30 @@ describe('InvoiceRecordRepository', () => {
   let repository: InvoiceRecordRepository;
 
   let qb: {
+    where: jest.Mock;
     andWhere: jest.Mock;
     orderBy: jest.Mock;
+    addOrderBy: jest.Mock;
     skip: jest.Mock;
     take: jest.Mock;
+    getMany: jest.Mock;
     getManyAndCount: jest.Mock;
   };
 
   beforeEach(() => {
     qb = {
+      where: jest.fn().mockReturnThis(),
       andWhere: jest.fn().mockReturnThis(),
       orderBy: jest.fn().mockReturnThis(),
+      addOrderBy: jest.fn().mockReturnThis(),
       skip: jest.fn().mockReturnThis(),
       take: jest.fn().mockReturnThis(),
+      getMany: jest.fn().mockResolvedValue([]),
       getManyAndCount: jest.fn().mockResolvedValue([[], 0]),
     };
     ormRepo = {
       findOne: jest.fn(),
+      find: jest.fn().mockResolvedValue([]),
       save: jest.fn(),
       // `create` hydrates a RETURNING raw row into an entity (#1200 claimForIssue);
       // the real impl copies fields, so a pass-through is faithful enough here.
@@ -297,14 +304,14 @@ describe('InvoiceRecordRepository', () => {
 
       const result = await repository.updateOutcome('ol_invoice_1', {
         status: 'issued',
-        providerType: 'subiekt',
+        providerType: 'subiekt-gt',
         documentType: 'invoice',
       });
 
       const saved = ormRepo.save.mock.calls[0][0] as InvoiceRecordOrmEntity;
-      expect(saved.providerType).toBe('subiekt');
+      expect(saved.providerType).toBe('subiekt-gt');
       expect(saved.documentType).toBe('invoice');
-      expect(result.providerType).toBe('subiekt');
+      expect(result.providerType).toBe('subiekt-gt');
       expect(result.documentType).toBe('invoice');
     });
 
@@ -555,6 +562,53 @@ describe('InvoiceRecordRepository', () => {
       expect(result.items).toHaveLength(2);
       expect(result.items[0]).toBeInstanceOf(InvoiceRecord);
       expect(result.items[1].id).toBe('ol_invoice_2');
+    });
+  });
+
+  describe('findRecentByConnectionId (#3179)', () => {
+    it('reads the newest N records for one connection without computing a total', async () => {
+      ormRepo.find.mockResolvedValue([ormRow(), ormRow({ id: 'ol_invoice_2' })]);
+
+      const records = await repository.findRecentByConnectionId('conn_1', 10);
+
+      expect(ormRepo.find).toHaveBeenCalledWith({
+        where: { connectionId: 'conn_1' },
+        order: { createdAt: 'DESC', id: 'DESC' },
+        take: 10,
+      });
+      // The COUNT `getManyAndCount` always runs is exactly what this read
+      // exists to avoid, so the query builder must not be touched at all.
+      expect(ormRepo.createQueryBuilder).not.toHaveBeenCalled();
+      expect(records.map((record) => record.id)).toEqual(['ol_invoice_1', 'ol_invoice_2']);
+    });
+
+    it('returns an empty array for a connection with no records', async () => {
+      ormRepo.find.mockResolvedValue([]);
+
+      await expect(repository.findRecentByConnectionId('conn_empty', 10)).resolves.toEqual([]);
+    });
+  });
+
+  describe('findAllByOrderIds (#2516)', () => {
+    it('reads nothing for an empty input', async () => {
+      await expect(repository.findAllByOrderIds([])).resolves.toEqual([]);
+      expect(ormRepo.createQueryBuilder).not.toHaveBeenCalled();
+    });
+
+    it('issues ONE query for the whole page and keeps every record per order', async () => {
+      qb.getMany.mockResolvedValue([
+        ormRow({ id: 'inv-a', orderId: 'ol_order_1' }),
+        ormRow({ id: 'inv-b', orderId: 'ol_order_1', connectionId: 'conn_2' }),
+        ormRow({ id: 'inv-c', orderId: 'ol_order_2' }),
+      ]);
+
+      const records = await repository.findAllByOrderIds(['ol_order_1', 'ol_order_2']);
+
+      expect(ormRepo.createQueryBuilder).toHaveBeenCalledTimes(1);
+      expect(qb.where).toHaveBeenCalledWith('record.orderId IN (:...orderIds)', {
+        orderIds: ['ol_order_1', 'ol_order_2'],
+      });
+      expect(records.map((record) => record.id)).toEqual(['inv-a', 'inv-b', 'inv-c']);
     });
   });
 });

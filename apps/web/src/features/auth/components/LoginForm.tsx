@@ -1,101 +1,86 @@
-import type { ReactElement } from 'react';
+/**
+ * Login Form
+ *
+ * A stand-alone account sign-in, drawn with the login page's own `SignInForm`
+ * so it looks exactly like `/login`. Used where a session has to be started in
+ * place, without leaving the screen (the pack bench's lock screen). It has no
+ * password-reset link: that flow leaves the page.
+ *
+ * @module features/auth/components
+ */
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useId, type ReactElement } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
-import { useLogin } from '../hooks/use-login';
-import { loginFormSchema, type LoginFormValues } from './login-form.schema';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
-import { FormField } from '../../../shared/ui/form-field';
+import { describeApiError } from '../../../shared/api/describe-api-error';
+import { useMessages } from '../../../shared/i18n';
 import { Input } from '../../../shared/ui/input';
+import { useLogin } from '../hooks/use-login';
+import {
+  loginStageSchema,
+  type AuthErrorKey,
+  type AuthStageFormSubmission,
+  type AuthStageFormValues,
+} from './login-stage/auth-card.schema';
+import { PasswordInput } from './login-stage/password-input';
+import { SignInForm } from './login-stage/sign-in-form';
 
-const DEFAULT_VALUES: LoginFormValues = {
-  username: '',
-  password: '',
-};
+const EMPTY: AuthStageFormValues = { username: '', email: '', password: '', confirm: '' };
 
 interface LoginFormProps {
-  demoMode?: boolean;
+  /** Field labels when the caller words them its own way (the bench's "Login"). */
+  labels?: { readonly username: string; readonly password: string };
 }
 
-export function LoginForm({ demoMode = false }: LoginFormProps): ReactElement {
+export function LoginForm({ labels }: LoginFormProps): ReactElement {
   const login = useLogin();
-  const form = useForm<LoginFormValues>({
-    defaultValues: DEFAULT_VALUES,
-    resolver: zodResolver(loginFormSchema),
+  const ui = useMessages('login').ui;
+  const copy = useMessages('auth').login;
+  const form = useForm<AuthStageFormValues, unknown, AuthStageFormSubmission>({
+    defaultValues: EMPTY,
+    resolver: zodResolver(loginStageSchema),
+    reValidateMode: 'onSubmit',
   });
-
-  const validationMessages = Object.values(form.formState.errors).flatMap((error) =>
-    error?.message ? [String(error.message)] : [],
-  );
+  const { errors } = form.formState;
+  const usernameId = useId();
+  const passwordId = useId();
+  const errorText = (field: 'username' | 'password'): string | undefined => {
+    const key = errors[field]?.message as AuthErrorKey | undefined;
+    return key ? ui.v[key] ?? key : undefined;
+  };
 
   const onSubmit = form.handleSubmit(async (values) => {
     try {
-      await login.mutateAsync(values);
+      await login.mutateAsync({ username: values.username.trim(), password: values.password });
     } catch {
       return;
     }
   });
 
   return (
-    <form className="form-card guest-form" onSubmit={(event) => void onSubmit(event)} noValidate>
-      {demoMode ? (
-        <div className="guest-form__demo-bar">
-          <strong>🔗 OpenLinker Demo</strong>
-          <span>Explore a live sandbox with read-only access</span>
-        </div>
-      ) : null}
-
-      {form.formState.submitCount > 0 ? <FormErrorSummary errors={validationMessages} /> : null}
-      {login.error ? (
-        <Alert tone="error" title="Login failed">
-          {login.error.message}
-        </Alert>
-      ) : null}
-
-      <FormField
-        label="Username or email"
-        name="username"
-        error={form.formState.errors.username?.message}
-      >
-        <Input
-          {...form.register('username')}
-          placeholder="Username or email"
-          autoComplete="username"
-          invalid={Boolean(form.formState.errors.username)}
-        />
-      </FormField>
-
-      <FormField label="Password" name="password" error={form.formState.errors.password?.message}>
-        <Input
+    <SignInForm
+      usernameId={usernameId}
+      passwordId={passwordId}
+      usernameLabel={labels?.username ?? ui.usernameOrEmail}
+      passwordLabel={labels?.password ?? ui.password}
+      usernameError={errorText('username')}
+      passwordError={errorText('password')}
+      renderUsername={(fp) => (
+        <Input {...form.register('username')} {...fp} autoComplete="username" />
+      )}
+      renderPassword={(fp) => (
+        <PasswordInput
           {...form.register('password')}
-          type="password"
-          placeholder="Enter your password"
+          {...fp}
+          labels={{ show: ui.show, hide: ui.hide, showPw: ui.showPw, hidePw: ui.hidePw }}
           autoComplete="current-password"
-          invalid={Boolean(form.formState.errors.password)}
         />
-      </FormField>
-
-      <div className="form-actions">
-        <Button className="guest-form__submit" type="submit" disabled={login.isPending}>
-          {login.isPending ? 'Signing in...' : 'Sign in'}
-        </Button>
-        <Link className="guest-form__secondary" to="/forgot-password">
-          Forgot password?
-        </Link>
-      </div>
-
-      {demoMode ? (
-        <>
-          <div className="guest-form__divider" aria-hidden="true">
-            new here?
-          </div>
-          <Link to="/register" className="button button--secondary guest-form__demo-register">
-            Create a free demo account →
-          </Link>
-        </>
-      ) : null}
-    </form>
+      )}
+      submitLabel={copy.submit}
+      pendingLabel={copy.submitting}
+      pending={login.isPending}
+      failureTitle={ui.loginFailedTitle}
+      failureMessage={login.error ? describeApiError(login.error, 'auth') : null}
+      onSubmit={(event) => void onSubmit(event)}
+    />
   );
 }

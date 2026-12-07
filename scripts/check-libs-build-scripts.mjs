@@ -3,8 +3,9 @@
  * Libs Build-Script Invariant (#602)
  *
  * Asserts every workspace package under `libs/*` and `libs/integrations/*`
- * declares a non-empty `scripts.build`. Closes the silent-skip gap in
- * `pnpm -r --filter "./libs/**" build`:
+ * declares a non-empty `scripts.build`, `scripts.lint`, `scripts.type-check`
+ * and `scripts.test` (#2390 widened the original `build`-only rule). Closes
+ * the silent-skip gap in `pnpm -r <script>`:
  *
  *   $ pnpm -r --filter "./libs/**" run nonexistent-script
  *   Scope: 7 of 11 workspace projects
@@ -36,6 +37,25 @@ const REPO_ROOT = resolve(__dirname, '..');
 // Order matters for the diagnostic message — top-level libs first, then
 // nested integration packages.
 const LIBS_PARENTS = ['libs', 'libs/integrations'];
+
+/**
+ * Every script the root recursive commands drive. `build` was the original
+ * #602 subject; the other three were added by #2390 on the same reasoning —
+ * `pnpm -r <script>` silently no-ops for a package that lacks the script, so
+ * a package shipping `build` but not `lint` is silently unlinted in CI and in
+ * every local gate. All 16 packages under these parents already declared all
+ * four when the check was widened, so this closes a latent gap rather than
+ * grandfathering an existing one.
+ */
+const REQUIRED_SCRIPTS = ['build', 'lint', 'type-check', 'test'];
+
+/**
+ * A floor on how many workspace packages a run must have discovered
+ * (#2792). 17 exist under `LIBS_PARENTS` today; a small floor still catches
+ * the glob drifting (a typo, a moved directory) without needing a bump on
+ * every routine package addition or removal.
+ */
+const MIN_PACKAGES_CHECKED = 5;
 
 const errors = [];
 
@@ -72,15 +92,14 @@ async function main() {
         throw err;
       }
       packagesChecked++;
-      const buildScript = pkg.scripts?.build;
-      if (
-        !buildScript ||
-        typeof buildScript !== 'string' ||
-        buildScript.trim() === ''
-      ) {
-        errors.push(
-          `${child}/package.json: missing or empty "scripts.build" — pnpm -r --filter "./libs/**" build will silently skip this package`,
-        );
+      for (const scriptName of REQUIRED_SCRIPTS) {
+        const declared = pkg.scripts?.[scriptName];
+        if (!declared || typeof declared !== 'string' || declared.trim() === '') {
+          errors.push(
+            `${child}/package.json: missing or empty "scripts.${scriptName}" — ` +
+              `pnpm -r ${scriptName} will silently skip this package`,
+          );
+        }
       }
     }
   }
@@ -89,6 +108,20 @@ async function main() {
     for (const msg of errors) {
       process.stderr.write(`check-libs-build-scripts: ${msg}\n`);
     }
+    process.exit(1);
+  }
+
+  // A run that discovered almost no packages is a broken run, not a clean
+  // tree (#2792) — most likely LIBS_PARENTS drifted from
+  // `pnpm-workspace.yaml`'s globs. 17 packages exist under these parents
+  // today; a floor well below that still catches a discovery that silently
+  // found next to nothing.
+  if (packagesChecked < MIN_PACKAGES_CHECKED) {
+    process.stderr.write(
+      `check-libs-build-scripts: only ${packagesChecked} package(s) were discovered under ` +
+        `${LIBS_PARENTS.join(', ')} (expected at least ${MIN_PACKAGES_CHECKED}). Re-sync ` +
+        `LIBS_PARENTS with pnpm-workspace.yaml.\n`,
+    );
     process.exit(1);
   }
 

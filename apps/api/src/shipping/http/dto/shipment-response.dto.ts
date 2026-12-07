@@ -6,11 +6,61 @@
  * `connectionId` is a UUID reference, not a credential. Timestamps are
  * serialized as ISO-8601 strings.
  *
+ * `errorMessage` redaction (#1826): the raw carrier rejection text may embed
+ * address fragments (a rejected sender/recipient postcode), which the
+ * `viewer` role is not trusted to see (see `PermissionValues['shipments:write']`
+ * in `@openlinker/core/users`). The FE's own redaction of this field is
+ * enforced HERE too — not just client-side — because a `viewer` session can
+ * otherwise read the raw value directly off this endpoint's JSON regardless
+ * of what the UI hides. `fromDomain`'s `canWrite` parameter (resolved by the
+ * controller from the requester's role) is the single choke point every read
+ * path goes through.
+ *
  * @module apps/api/src/shipping/http/dto
  */
 import { ApiProperty } from '@nestjs/swagger';
-import { ShipmentStatusValues, ShippingMethodValues , ShipmentStatus, ShippingMethod } from '@openlinker/core/shipping';
-import type { Shipment } from '@openlinker/core/shipping';
+import {
+  ShipmentDirectionValues,
+  ShipmentStatusValues,
+  ShippingMethodValues,
+  DeliveryIntentValues,
+  ShipmentStatus,
+  ShippingMethod,
+ ShipmentDirection } from '@openlinker/core/shipping';
+import type { Shipment, DeliveryIntent } from '@openlinker/core/shipping';
+import type { OrderSummary } from '@openlinker/core/orders';
+import { OrderSummaryProjectionDto } from '../../../orders/http/dto/order-summary-projection.dto';
+import { WaybillRelayResponseDto } from './waybill-relay-response.dto';
+
+/** Mirrors the FE's redaction placeholder (`shipments-page.tsx`,
+ *  `shipment-row-detail.tsx`) so the copy is identical regardless of which
+ *  layer ends up doing the redacting for a given caller. */
+export const REDACTED_ERROR_MESSAGE = 'Details hidden for this role.';
+
+export class ShipmentParcelResponseDto {
+  @ApiProperty({ nullable: true, type: String, description: 'Carrier size code (locker shipments).' })
+  template!: string | null;
+
+  @ApiProperty({ nullable: true, type: Number, description: 'Millimetres.' })
+  lengthMm!: number | null;
+
+  @ApiProperty({ nullable: true, type: Number, description: 'Millimetres.' })
+  widthMm!: number | null;
+
+  @ApiProperty({ nullable: true, type: Number, description: 'Millimetres.' })
+  heightMm!: number | null;
+
+  @ApiProperty({ nullable: true, type: Number })
+  weightGrams!: number | null;
+}
+
+export class ShipmentCashOnDeliveryResponseDto {
+  @ApiProperty({ type: Number, description: 'Amount to collect, in the currency below.' })
+  amount!: number;
+
+  @ApiProperty({ description: 'ISO 4217 currency code.' })
+  currency!: string;
+}
 
 export class ShipmentResponseDto {
   @ApiProperty({ description: 'Internal shipment id (ol_shipment_*)' })
@@ -29,6 +79,12 @@ export class ShipmentResponseDto {
   @ApiProperty({ description: 'Shipping-provider connection id (UUID)' })
   connectionId!: string;
 
+  @ApiProperty({
+    enum: ShipmentDirectionValues,
+    description: "Which way the goods travel. 'outbound' is a seller-to-buyer shipment.",
+  })
+  direction!: ShipmentDirection;
+
   @ApiProperty({ enum: ShippingMethodValues })
   shippingMethod!: ShippingMethod;
 
@@ -46,6 +102,14 @@ export class ShipmentResponseDto {
     description: 'Source marketplace delivery-method id this shipment was routed from',
   })
   sourceDeliveryMethodId!: string | null;
+
+  @ApiProperty({
+    enum: DeliveryIntentValues,
+    nullable: true,
+    description:
+      'Carrier-neutral delivery intent the dispatch was requested with (#979, ADR-020). Null for branch-1/omp projection rows (no label, no intent).',
+  })
+  deliveryIntent!: DeliveryIntent | null;
 
   @ApiProperty({ nullable: true })
   trackingNumber!: string | null;
@@ -69,11 +133,49 @@ export class ShipmentResponseDto {
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   cancelledAt!: string | null;
 
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description: 'When a void the carrier did not confirm was recorded. The label must not be trusted while this is set.',
+  })
+  voidInDoubtAt!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: () => ShipmentParcelResponseDto,
+    description:
+      'The parcel the label was bought with. Null for a shipment created before it was stored; nothing is backfilled.',
+  })
+  parcel!: ShipmentParcelResponseDto | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      "The carrier service the label was bought for, as the carrier names it. Null when the carrier reported none, or for a shipment created before it was stored.",
+  })
+  serviceCode!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: () => ShipmentCashOnDeliveryResponseDto,
+    description: 'The cash on delivery the label was bought with. Null when none.',
+  })
+  cashOnDelivery!: ShipmentCashOnDeliveryResponseDto | null;
+
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   failedAt!: string | null;
 
   @ApiProperty({ nullable: true, description: 'Last provider/dispatch failure message' })
   errorMessage!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    description:
+      'Structured rejection-code discriminator (#1918) from the same provider rejection that produced `errorMessage` — e.g. `preflight.missing-parcel-template`, `api.http-503`, or a carrier-surfaced code. Unlike `errorMessage`, this is NOT redacted for the `viewer` role: it is a short discriminator, not carrier prose that could embed address fragments.',
+  })
+  providerCode!: string | null;
 
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: string;
@@ -81,27 +183,82 @@ export class ShipmentResponseDto {
   @ApiProperty({ type: String, format: 'date-time' })
   updatedAt!: string;
 
-  static fromDomain(shipment: Shipment, customerId: string | null = null): ShipmentResponseDto {
+  @ApiProperty({
+    nullable: true,
+    type: OrderSummaryProjectionDto,
+    description:
+      "Order-identity projection (#1995) for the unified Order cell — null when no order record resolves for `orderId`, or its snapshot has no parseable items. Only populated on the list endpoint (`GET /shipments`); single-shipment reads pass null (not fetched there).",
+  })
+  orderSummary!: OrderSummaryProjectionDto | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: WaybillRelayResponseDto,
+    description:
+      "Consecutive waybill-relay failures (#2073) — null when this shipment's relay has never failed, or when a successful relay cleared the history. Carries a server-derived `stuck` flag; filter the escalated bucket with `?waybillRelayStuck=true`.",
+  })
+  waybillRelay!: WaybillRelayResponseDto | null;
+
+  /**
+   * @param canWrite Whether the requester holds `shipments:write` (resolved
+   *   by the controller from `@CurrentUser()`'s role via `ROLE_PERMISSIONS`).
+   *   Deliberately REQUIRED and un-defaulted: a default would make "forgot to
+   *   thread the requester through a new read endpoint" a silent disclosure
+   *   instead of a compile error.
+   * @param orderSummary Batched order-identity projection (#1995), or `null`
+   *   when not resolved for this call site. Also required (not defaulted) so
+   *   a future read path can't silently omit it.
+   */
+  /**
+   * `waybillRelayAlertThreshold` is REQUIRED (#2073), like `canWrite` beside
+   * it and for the same reason: an optional parameter with a default would let
+   * a call site silently render a different escalation rule from the one the
+   * list filter selected rows with. Every caller resolves it through
+   * `resolveWaybillRelayThresholdFromEnv()`, the single reader of the variable.
+   */
+  static fromDomain(
+    shipment: Shipment,
+    customerId: string | null,
+    canWrite: boolean,
+    orderSummary: OrderSummary | null,
+    waybillRelayAlertThreshold: number,
+  ): ShipmentResponseDto {
     const dto = new ShipmentResponseDto();
     dto.id = shipment.id;
     dto.orderId = shipment.orderId;
     dto.customerId = customerId;
     dto.connectionId = shipment.connectionId;
+    dto.direction = shipment.direction;
     dto.shippingMethod = shipment.shippingMethod;
     dto.status = shipment.status;
     dto.providerShipmentId = shipment.providerShipmentId;
     dto.paczkomatId = shipment.paczkomatId;
     dto.sourceDeliveryMethodId = shipment.sourceDeliveryMethodId;
+    dto.deliveryIntent = shipment.deliveryIntent;
     dto.trackingNumber = shipment.trackingNumber;
     dto.carrier = shipment.carrier;
     dto.labelPdfRef = shipment.labelPdfRef;
     dto.dispatchedAt = shipment.dispatchedAt?.toISOString() ?? null;
     dto.deliveredAt = shipment.deliveredAt?.toISOString() ?? null;
     dto.cancelledAt = shipment.cancelledAt?.toISOString() ?? null;
+    dto.voidInDoubtAt = shipment.voidInDoubtAt?.toISOString() ?? null;
+    dto.parcel = shipment.parcel === null ? null : { ...shipment.parcel };
+    dto.serviceCode = shipment.serviceCode;
+    dto.cashOnDelivery =
+      shipment.cod === null
+        ? null
+        : { amount: Number(shipment.cod.amount), currency: shipment.cod.currency };
     dto.failedAt = shipment.failedAt?.toISOString() ?? null;
-    dto.errorMessage = shipment.errorMessage;
+    dto.errorMessage =
+      canWrite || shipment.errorMessage === null ? shipment.errorMessage : REDACTED_ERROR_MESSAGE;
+    dto.providerCode = shipment.providerCode;
     dto.createdAt = shipment.createdAt.toISOString();
     dto.updatedAt = shipment.updatedAt.toISOString();
+    dto.orderSummary = orderSummary ? OrderSummaryProjectionDto.fromSummary(orderSummary) : null;
+    dto.waybillRelay = WaybillRelayResponseDto.fromDomain(
+      shipment.waybillRelayFailure,
+      waybillRelayAlertThreshold,
+    );
     return dto;
   }
 }

@@ -9,66 +9,41 @@
  * visibility via the `.copyable-id__copy` rule — the copy button stays
  * hidden until hover/focus to keep dense tables clean.
  */
-import {
-  forwardRef,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ComponentPropsWithoutRef,
-  type ReactElement,
-} from 'react';
+import { forwardRef, type ComponentPropsWithoutRef, type ReactElement } from 'react';
+import { CopyButton } from './copy-button';
 
 interface CopyableIdProps extends Omit<ComponentPropsWithoutRef<'span'>, 'children'> {
   /** The full identifier to copy to the clipboard. */
   id: string;
   /** Optional shorter display label. Defaults to the full id. */
   label?: string;
+  /**
+   * Accessible name of the copy button. Defaults to `Copy {id}`, which reads
+   * as a spelled-out UUID; a caller that can resolve the id to something
+   * human ("Copy connection ID for Erli Demo") should pass it (#1996).
+   */
+  copyLabel?: string;
+  /** Accessible name once the copy succeeded. Defaults to `Copied {id}`. */
+  copiedLabel?: string;
 }
 
 export const CopyableId = forwardRef<HTMLSpanElement, CopyableIdProps>(function CopyableId(
-  { id, label, className = '', ...props },
+  { id, label, copyLabel, copiedLabel, className = '', ...props },
   ref,
 ): ReactElement {
-  const [copied, setCopied] = useState(false);
-  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(
-    () => () => {
-      if (resetTimerRef.current !== null) {
-        clearTimeout(resetTimerRef.current);
-        resetTimerRef.current = null;
-      }
-    },
-    [],
-  );
-
-  const handleCopy = useCallback(() => {
-    void navigator.clipboard?.writeText(id).then(() => {
-      setCopied(true);
-      if (resetTimerRef.current !== null) clearTimeout(resetTimerRef.current);
-      resetTimerRef.current = setTimeout(() => {
-        setCopied(false);
-        resetTimerRef.current = null;
-      }, 1500);
-    });
-  }, [id]);
-
   const classes = ['copyable-id', className].filter(Boolean).join(' ');
 
   return (
-    <span ref={ref} className={classes} {...props}>
-      <code className="copyable-id__value mono-text" title={id}>
-        {label ?? id}
-      </code>
-      <button
-        type="button"
-        className="copyable-id__copy"
-        onClick={handleCopy}
-        aria-label={copied ? `Copied ${id}` : `Copy ${id}`}
-      >
-        {copied ? 'Copied' : 'Copy'}
-      </button>
-    </span>
+    <CopyButton
+      ref={ref}
+      className={classes}
+      valueClassName="copyable-id__value"
+      value={id}
+      display={label ?? id}
+      title={id}
+      ariaLabel={copyLabel}
+      copiedAriaLabel={copiedLabel}
+      {...props}
+    />
   );
 });

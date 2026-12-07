@@ -2,10 +2,10 @@
  * Unit tests for AttributeProjectionService (#1038).
  */
 import { AttributeProjectionService } from '../attribute-projection.service';
-import { AttributeMapping, AttributeValueMapping } from '@openlinker/core/mappings';
-import type { IMappingConfigService } from '@openlinker/core/mappings';
+import { AttributeMapping, AttributeValueMapping, AttributeMappingRule } from '@openlinker/core/mappings';
+import type { IMappingConfigService, AttributeMappingRuleConfig } from '@openlinker/core/mappings';
 import type { IIntegrationsService } from '@openlinker/core/integrations';
-import type { CategoryParameter } from '@openlinker/core/listings';
+import type { CategoryParameter, AttributeProjectionMetadata } from '@openlinker/core/listings';
 
 const SRC = 'conn-source';
 const DEST = 'conn-dest';
@@ -56,17 +56,44 @@ describe('AttributeProjectionService', () => {
 
   function build(
     adapter: unknown,
-    mappings: AttributeMapping[]
+    mappings: AttributeMapping[],
+    rules: AttributeMappingRule[] = []
   ): AttributeProjectionService {
     integrations = {
       getCapabilityAdapter: jest.fn().mockResolvedValue(adapter),
     } as jest.Mocked<Pick<IIntegrationsService, 'getCapabilityAdapter'>>;
     mappingConfig = {
       getAttributeMappings: jest.fn().mockResolvedValue(mappings),
-    } as jest.Mocked<Pick<IMappingConfigService, 'getAttributeMappings'>>;
+      getAttributeMappingRules: jest.fn().mockResolvedValue(rules),
+    } as jest.Mocked<Pick<IMappingConfigService, 'getAttributeMappings' | 'getAttributeMappingRules'>>;
     return new AttributeProjectionService(
       integrations as unknown as IIntegrationsService,
       mappingConfig as unknown as IMappingConfigService
+    );
+  }
+
+  function rule(
+    destinationParameterName: string,
+    config: AttributeMappingRuleConfig,
+    opts: {
+      priority?: number;
+      id?: string;
+      sourceConnectionId?: string | null;
+      destinationCategoryId?: string | null;
+      manufacturerMatch?: string | null;
+      phraseMatch?: string | null;
+    } = {}
+  ): AttributeMappingRule {
+    return new AttributeMappingRule(
+      opts.id ?? `r-${destinationParameterName}-${opts.priority ?? 0}`,
+      DEST,
+      destinationParameterName,
+      config,
+      opts.priority ?? 0,
+      opts.sourceConnectionId ?? null,
+      opts.destinationCategoryId ?? null,
+      opts.manufacturerMatch ?? null,
+      opts.phraseMatch ?? null
     );
   }
 
@@ -168,6 +195,7 @@ describe('AttributeProjectionService', () => {
     const mappingConfigMock = {
       getAttributeMappings: jest.fn().mockResolvedValue([]),
       getAttributeMappingsByProvenance,
+      getAttributeMappingRules: jest.fn().mockResolvedValue([]),
     } as unknown as IMappingConfigService;
     const svc = new AttributeProjectionService(integrationsMock, mappingConfigMock);
 
@@ -185,6 +213,7 @@ describe('AttributeProjectionService', () => {
     const mappingConfigMock = {
       getAttributeMappings: jest.fn().mockResolvedValue([mapping('Color', 'colour')]),
       getAttributeMappingsByProvenance,
+      getAttributeMappingRules: jest.fn().mockResolvedValue([]),
     } as unknown as IMappingConfigService;
     const svc = new AttributeProjectionService(integrationsMock, mappingConfigMock);
 
@@ -224,5 +253,402 @@ describe('AttributeProjectionService', () => {
 
     expect(result.parameters).toEqual([]);
     expect(result.unmappedSourceKeys).toEqual(['Fabric']);
+  });
+
+  describe('operator attribute mapping rules (#1841)', () => {
+    const inputWith = (
+      attributes: Record<string, string>,
+      metadata?: AttributeProjectionMetadata
+    ) => ({ ...input(attributes), ...(metadata ? { metadata } : {}) });
+
+    it('applies a fixed-value rule (owns dictionary param)', async () => {
+      const params = [
+        param({
+          id: 'p-brand',
+          name: 'Marka',
+          type: 'dictionary',
+          required: true,
+          dictionary: [{ id: 'd-acme', value: 'ACME' }],
+        }),
+      ];
+      service = build(ownsAdapter(params), [], [rule('Marka', { kind: 'fixed', value: 'ACME' })]);
+
+      const result = await service.project(input({}));
+
+      expect(result.parameters).toEqual([{ id: 'p-brand', valuesIds: ['d-acme'], section: 'offer' }]);
+      expect(result.unresolvedRequired).toEqual([]);
+    });
+
+    it('applies a fixed-value rule on the borrows/pass-through path', async () => {
+      service = build(passthroughAdapter(), [], [rule('Brand', { kind: 'fixed', value: 'ACME' })]);
+
+      const result = await service.project(input({}));
+
+      expect(result.parameters).toEqual([{ id: 'Brand', values: ['ACME'], section: 'offer' }]);
+    });
+
+    it('applies a copy-remap rule (36S -> 36) and marks the source key used', async () => {
+      const params = [param({ id: 'p-size', name: 'Rozmiar' })];
+      service = build(
+        ownsAdapter(params),
+        [],
+        [
+          rule('Rozmiar', {
+            kind: 'copy-remap',
+            sourceAttributeKey: 'Size',
+            valueRemap: [{ sourceValue: '36S', destinationValue: '36' }],
+          }),
+        ]
+      );
+
+      const result = await service.project(input({ Size: '36S' }));
+
+      expect(result.parameters).toEqual([{ id: 'p-size', values: ['36'], section: 'offer' }]);
+      expect(result.unmappedSourceKeys).toEqual([]);
+    });
+
+    it('copy-remap passes the source value through when no remap entry matches', async () => {
+      service = build(
+        passthroughAdapter(),
+        [],
+        [rule('Rozmiar', { kind: 'copy-remap', sourceAttributeKey: 'Size', valueRemap: [] })]
+      );
+
+      const result = await service.project(input({ Size: '42' }));
+
+      expect(result.parameters).toEqual([{ id: 'Rozmiar', values: ['42'], section: 'offer' }]);
+    });
+
+    it('skips a copy-remap rule whose source attribute is absent', async () => {
+      const params = [param({ id: 'p-size', name: 'Rozmiar' })];
+      service = build(
+        ownsAdapter(params),
+        [],
+        [rule('Rozmiar', { kind: 'copy-remap', sourceAttributeKey: 'Size', valueRemap: [] })]
+      );
+
+      const result = await service.project(input({}));
+
+      expect(result.parameters).toEqual([]);
+    });
+
+    it.each([
+      ['name', { productName: 'Widget Pro' }, 'Widget Pro'],
+      ['variant', { variantName: 'Red / M' }, 'Red / M'],
+      ['manufacturer', { manufacturer: 'ACME' }, 'ACME'],
+      ['ean', { ean: '5901234123457' }, '5901234123457'],
+      ['sku', { sku: 'SKU-1' }, 'SKU-1'],
+      ['weight', { weight: '1.5' }, '1.5'],
+    ] as const)('fills a place-value rule from metadata.%s', async (source, metadata, expected) => {
+      service = build(
+        passthroughAdapter(),
+        [],
+        [rule('Field', { kind: 'place-value', source })]
+      );
+
+      const result = await service.project(inputWith({}, metadata));
+
+      expect(result.parameters).toEqual([{ id: 'Field', values: [expected], section: 'offer' }]);
+    });
+
+    it('skips a place-value rule when the metadata field is missing', async () => {
+      service = build(passthroughAdapter(), [], [rule('Field', { kind: 'place-value', source: 'sku' })]);
+
+      const result = await service.project(input({}));
+
+      expect(result.parameters).toEqual([]);
+    });
+
+    it('applies rules in priority order, later rule wins for the same parameter', async () => {
+      service = build(
+        passthroughAdapter(),
+        [],
+        [
+          rule('Brand', { kind: 'fixed', value: 'first' }, { priority: 10, id: 'r-a' }),
+          rule('Brand', { kind: 'fixed', value: 'second' }, { priority: 20, id: 'r-b' }),
+        ]
+      );
+
+      const result = await service.project(input({}));
+
+      expect(result.parameters).toEqual([{ id: 'Brand', values: ['second'], section: 'offer' }]);
+    });
+
+    it('a rule wins over a legacy attribute mapping for the same destination parameter', async () => {
+      const params = [param({ id: 'p-mat', name: 'Material' })];
+      service = build(
+        ownsAdapter(params),
+        [mapping('Fabric', 'Material', { values: [{ sourceValue: 'C', destinationValue: 'from-mapping' }] })],
+        [rule('Material', { kind: 'fixed', value: 'from-rule' })]
+      );
+
+      const result = await service.project(input({ Fabric: 'C' }));
+
+      expect(result.parameters).toEqual([{ id: 'p-mat', values: ['from-rule'], section: 'offer' }]);
+    });
+
+    it('filters a rule out by destination category scope', async () => {
+      service = build(
+        passthroughAdapter(),
+        [],
+        [rule('Brand', { kind: 'fixed', value: 'X' }, { destinationCategoryId: 'other-cat' })]
+      );
+
+      const result = await service.project(input({}));
+
+      expect(result.parameters).toEqual([]);
+    });
+
+    it('filters a rule by manufacturer scope (case-insensitive)', async () => {
+      service = build(
+        passthroughAdapter(),
+        [],
+        [
+          rule('Brand', { kind: 'fixed', value: 'match' }, { manufacturerMatch: 'acme' }),
+          rule('Other', { kind: 'fixed', value: 'nomatch' }, { manufacturerMatch: 'nike' }),
+        ]
+      );
+
+      const result = await service.project(inputWith({}, { manufacturer: 'ACME' }));
+
+      expect(result.parameters).toEqual([{ id: 'Brand', values: ['match'], section: 'offer' }]);
+    });
+
+    it('filters a rule by product-name phrase scope (substring, case-insensitive)', async () => {
+      service = build(
+        passthroughAdapter(),
+        [],
+        [
+          rule('Brand', { kind: 'fixed', value: 'match' }, { phraseMatch: 'pro' }),
+          rule('Other', { kind: 'fixed', value: 'nomatch' }, { phraseMatch: 'lite' }),
+        ]
+      );
+
+      const result = await service.project(inputWith({}, { productName: 'Widget PRO Max' }));
+
+      expect(result.parameters).toEqual([{ id: 'Brand', values: ['match'], section: 'offer' }]);
+    });
+
+    it('honours source-connection scope on a rule', async () => {
+      service = build(
+        passthroughAdapter(),
+        [],
+        [rule('Brand', { kind: 'fixed', value: 'X' }, { sourceConnectionId: 'other-source' })]
+      );
+
+      const result = await service.project(input({}));
+
+      expect(result.parameters).toEqual([]);
+    });
+  });
+
+  describe('restriction reporting (#2243)', () => {
+    it('reports a mapped value that breaks a declared bound, and still emits it', async () => {
+      // The operator never sees this value - it comes from a mapping rule - so
+      // this is the only place it can be checked before Allegro answers.
+      const params = [
+        param({ id: '250792', name: 'Kod taryfy celnej', restrictions: { minLength: 8 } }),
+      ];
+      service = build(ownsAdapter(params), [mapping('CN', 'Kod taryfy celnej')]);
+
+      const result = await service.project(input({ CN: '250792' }));
+
+      expect(result.parameters).toEqual([
+        { id: '250792', values: ['250792'], section: 'offer' },
+      ]);
+      expect(result.restrictionIssues).toHaveLength(1);
+      expect(result.restrictionIssues[0]).toMatchObject({
+        code: 'VALUE_TOO_SHORT',
+        severity: 'block',
+        parameterId: '250792',
+        parameterName: 'Kod taryfy celnej',
+      });
+    });
+
+    it('reports nothing when the mapped value is inside the declared bound', async () => {
+      const params = [
+        param({ id: '250792', name: 'Kod taryfy celnej', restrictions: { minLength: 8 } }),
+      ];
+      service = build(ownsAdapter(params), [mapping('CN', 'Kod taryfy celnej')]);
+
+      const result = await service.project(input({ CN: '25079200' }));
+
+      expect(result.restrictionIssues).toEqual([]);
+    });
+
+    it('reports a dictionary miss instead of dropping the parameter silently', async () => {
+      const params = [
+        param({
+          id: 'p-color',
+          name: 'Kolor',
+          type: 'dictionary',
+          dictionary: [{ id: 'd-beige', value: 'Beżowy' }],
+        }),
+      ];
+      service = build(ownsAdapter(params), [mapping('Color', 'Kolor')]);
+
+      const result = await service.project(input({ Color: 'Cappuccino' }));
+
+      // Still dropped - an unknown id is its own rejection - but no longer only
+      // a debug line: an offer published WITHOUT the value looks fine and is not.
+      expect(result.parameters).toEqual([]);
+      expect(result.restrictionIssues).toHaveLength(1);
+      expect(result.restrictionIssues[0]).toMatchObject({
+        code: 'VALUE_NOT_IN_DICTIONARY',
+        parameterName: 'Kolor',
+      });
+      expect(result.restrictionIssues[0].message).toContain('Cappuccino');
+    });
+
+    it('does NOT claim a dictionary miss on a parameter that accepts custom values', async () => {
+      // The parameter is still dropped (`toResolvedParameter` returns null for
+      // any dictionary non-match, pre-existing), but Allegro would have accepted
+      // this value - so reporting it as VALUE_NOT_IN_DICTIONARY would upgrade a
+      // silent drop into a positive false claim. The miss goes through the same
+      // checker as every other value, which is what keeps the guard in one place.
+      const params = [
+        param({
+          id: 'p-color',
+          name: 'Kolor',
+          type: 'dictionary',
+          dictionary: [{ id: 'd-beige', value: 'Beżowy' }],
+          restrictions: { customValuesEnabled: true },
+        }),
+      ];
+      service = build(ownsAdapter(params), [mapping('Color', 'Kolor')]);
+
+      const result = await service.project(input({ Color: 'Cappuccino' }));
+
+      expect(result.parameters).toEqual([]);
+      expect(result.restrictionIssues).toEqual([]);
+    });
+
+    it('does NOT claim a dictionary miss when the destination enumerated no entries', async () => {
+      // A dictionary the destination did not enumerate cannot be checked against.
+      const params = [param({ id: 'p-color', name: 'Kolor', type: 'dictionary', dictionary: [] })];
+      service = build(ownsAdapter(params), [mapping('Color', 'Kolor')]);
+
+      const result = await service.project(input({ Color: 'Cappuccino' }));
+
+      expect(result.restrictionIssues).toEqual([]);
+    });
+
+    it('reports nothing on the pass-through branch, which has no schema to check against', async () => {
+      service = build(passthroughAdapter(), [mapping('CN', 'Kod taryfy celnej')]);
+
+      const result = await service.project(input({ CN: '250792' }));
+
+      expect(result.parameters).toHaveLength(1);
+      expect(result.restrictionIssues).toEqual([]);
+    });
+  });
+
+  describe('origins (#3995)', () => {
+    const colorParam = param({
+      id: 'p-color',
+      name: 'Kolor',
+      type: 'dictionary',
+      required: true,
+      section: 'product',
+      dictionary: [
+        { id: 'd-black', value: 'czarny' },
+        { id: 'd-white', value: 'biały' },
+      ],
+    });
+
+    it('should report a rule-produced value the dictionary accepts, with the rule that produced it', async () => {
+      service = build(
+        ownsAdapter([colorParam]),
+        [],
+        [
+          rule(
+            'Kolor',
+            {
+              kind: 'copy-remap',
+              sourceAttributeKey: 'Color',
+              valueRemap: [{ sourceValue: 'Black', destinationValue: 'czarny' }],
+            },
+            { id: 'rule-color' }
+          ),
+        ]
+      );
+
+      const result = await service.project(input({ Color: 'Black' }));
+
+      expect(result.origins).toEqual([
+        {
+          parameterId: 'p-color',
+          parameterName: 'Kolor',
+          section: 'product',
+          source: 'rule',
+          rawValue: 'czarny',
+          outcome: 'accepted',
+          rule: { id: 'rule-color', kind: 'copy-remap', sourceAttributeKey: 'Color', remapped: true },
+        },
+      ]);
+    });
+
+    it('should report a rule value the dictionary rejects, which never reaches parameters', async () => {
+      service = build(
+        ownsAdapter([colorParam]),
+        [],
+        [rule('Kolor', { kind: 'copy-remap', sourceAttributeKey: 'Color', valueRemap: [] }, { id: 'rule-color' })]
+      );
+
+      const result = await service.project(input({ Color: 'Navy' }));
+
+      expect(result.parameters).toEqual([]);
+      expect(result.unresolvedRequired).toEqual([{ id: 'p-color', name: 'Kolor', section: 'product' }]);
+      expect(result.origins).toEqual([
+        expect.objectContaining({
+          parameterId: 'p-color',
+          source: 'rule',
+          rawValue: 'Navy',
+          outcome: 'rejected',
+          rule: expect.objectContaining({ remapped: false }),
+        }),
+      ]);
+    });
+
+    it('should attribute a mapping-produced value to the mapping', async () => {
+      service = build(
+        ownsAdapter([param({ id: 'p-size', name: 'Rozmiar' })]),
+        [mapping('Size', 'Rozmiar')]
+      );
+
+      const result = await service.project(input({ Size: 'M' }));
+
+      expect(result.origins).toEqual([
+        expect.objectContaining({ parameterId: 'p-size', source: 'mapping', outcome: 'accepted' }),
+      ]);
+      expect(result.origins[0]).not.toHaveProperty('rule');
+    });
+
+    it('should attribute a place-value rule to the product field it placed from', async () => {
+      service = build(
+        passthroughAdapter(),
+        [],
+        [rule('EAN', { kind: 'place-value', source: 'ean' }, { id: 'rule-ean' })]
+      );
+
+      const result = await service.project({ ...input({}), metadata: { ean: '5901234123457' } });
+
+      expect(result.origins).toEqual([
+        expect.objectContaining({
+          parameterId: 'EAN',
+          source: 'rule',
+          rawValue: '5901234123457',
+          rule: { id: 'rule-ean', kind: 'place-value', placeSource: 'ean' },
+        }),
+      ]);
+    });
+
+    it('should report no origin for a parameter nothing filled', async () => {
+      service = build(ownsAdapter([colorParam]), []);
+
+      const result = await service.project(input({}));
+
+      expect(result.origins).toEqual([]);
+    });
   });
 });

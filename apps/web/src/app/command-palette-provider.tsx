@@ -35,8 +35,16 @@ import { CommandPalette } from '../shared/ui/command-palette';
 import type { PaletteGroup, PaletteItem } from '../shared/ui/command-palette';
 import { useSession } from '../shared/auth/use-session';
 import { useDemoMode } from '../features/system';
-import { BASE_NAV_GROUPS } from './nav-registry';
-import type { LiveNavGroup } from './nav-registry.types';
+import { captureDemoEvent } from '../features/demo';
+import { useOmsRoutingState } from '../features/fulfillment-authority';
+import {
+  BASE_NAV_GROUPS,
+  isNavItemVisible,
+  isOmsNavItemVisible,
+  navRoleOf,
+  sessionNeedsOmsRouting,
+} from './nav-registry';
+import { useMessages } from '../shared/i18n';
 
 // ── Recents ──────────────────────────────────────────────────────────
 
@@ -81,6 +89,17 @@ function pushRecent(entry: RecentEntry, current: RecentEntry[]): RecentEntry[] {
   return [entry, ...deduped].slice(0, MAX_RECENTS);
 }
 
+// ── Result-source attribution ────────────────────────────────────────
+
+const SOURCE_BY_PREFIX: Record<string, string> = {
+  nav: 'navigation',
+  conn: 'connections',
+  order: 'orders',
+  product: 'products',
+  job: 'sync_jobs',
+  recent: 'recent',
+};
+
 // ── Context ───────────────────────────────────────────────────────────
 
 interface CommandPaletteContextValue {
@@ -119,7 +138,11 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
     function handleKeyDown(event: KeyboardEvent): void {
       if ((event.metaKey || event.ctrlKey) && event.key === 'k') {
         event.preventDefault();
-        setIsOpen((prev) => !prev);
+        setIsOpen((prev) => {
+          const next = !prev;
+          if (next) captureDemoEvent('demo_command_palette_opened', { trigger: 'keyboard' });
+          return next;
+        });
       }
     }
     document.addEventListener('keydown', handleKeyDown);
@@ -135,6 +158,10 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
 
   const handleSelect = useCallback(
     (entry: RecentEntry, isRecentClick = false): void => {
+      const prefix = entry.id.split(':')[0] ?? '';
+      captureDemoEvent('demo_command_palette_result_selected', {
+        source: SOURCE_BY_PREFIX[prefix] ?? 'unknown',
+      });
       if (!isRecentClick) {
         const next = pushRecent(entry, recents);
         setRecents(next);
@@ -143,7 +170,7 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
       setIsOpen(false);
       void navigate(entry.to);
     },
-    [navigate, recents],
+    [navigate, recents]
   );
 
   // ── Data queries (unconditional — served from TanStack Query cache) ──
@@ -155,41 +182,71 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
   const ordersQuery = useOrdersQuery(undefined, { limit: 20 });
   const productsQuery = useProductsQuery(
     searchTerm.length >= 2 ? { search: debouncedQuery } : undefined,
-    { limit: 10 },
+    { limit: 10 }
   );
   const syncJobsQuery = useSyncJobsQuery(undefined, { limit: 20 });
   const demoMode = useDemoMode();
+  const copy = useMessages('app');
   const isAdmin = session.status === 'authenticated' && session.user?.role === 'admin';
+  // Same `requiresOms` gate as the sidebar (#3505) — and the same cached read.
+  const omsRouting = useOmsRoutingState({
+    enabled: sessionNeedsOmsRouting(session.user?.permissions, navRoleOf(session)),
+  });
 
   // ── Navigation source ─────────────────────────────────────────────
 
   const navItems = useMemo<PaletteItem[]>(() => {
     const items: PaletteItem[] = [];
-    for (const group of BASE_NAV_GROUPS) {
-      if (group.kind !== 'live') continue;
-      const liveGroup = group as LiveNavGroup;
+    for (const liveGroup of BASE_NAV_GROUPS) {
       // In demo mode the admin areas are locked in the sidebar for non-admins —
       // keep them out of the command palette too, so ⌘K can't bypass the lock.
       // Admins keep full access in every mode (#1379).
       if (demoMode && !isAdmin && liveGroup.requiresRole !== undefined) continue;
       for (const item of liveGroup.items) {
+        // Same per-item permission AND role gates the sidebar applies
+        // (#2358 review I5, #3108) via the shared `isNavItemVisible` — two
+        // independent implementations of this check is how ⌘K became a way
+        // around whichever one drifted.
+        if (
+          !isNavItemVisible(item, {
+            permissions: session.user?.permissions,
+            role: navRoleOf(session),
+          })
+        ) {
+          continue;
+        }
+        // …and the sidebar's routing gate, so ⌘K cannot surface an entry the
+        // sidebar hides for a routing-off install.
+        if (!isOmsNavItemVisible(item, omsRouting)) {
+          continue;
+        }
+        const label = copy.pages[item.page];
         if (
           searchTerm.length === 0 ||
-          item.label.toLowerCase().includes(searchTerm) ||
+          label.toLowerCase().includes(searchTerm) ||
           item.to.toLowerCase().includes(searchTerm)
         ) {
           items.push({
             id: 'nav:' + item.to,
-            label: item.label,
+            label,
             description: item.to,
-            onSelect: () =>
-              handleSelect({ id: 'nav:' + item.to, label: item.label, to: item.to }),
+            onSelect: () => handleSelect({ id: 'nav:' + item.to, label, to: item.to }),
           });
         }
       }
     }
     return items;
-  }, [searchTerm, handleSelect, demoMode, isAdmin]);
+  }, [
+    searchTerm,
+    handleSelect,
+    demoMode,
+    isAdmin,
+    session.status,
+    session.user?.permissions,
+    session.user?.role,
+    omsRouting,
+    copy,
+  ]);
 
   // ── Connection source ─────────────────────────────────────────────
 
@@ -200,7 +257,7 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
         (c) =>
           searchTerm.length === 0 ||
           c.name.toLowerCase().includes(searchTerm) ||
-          c.platformType.toLowerCase().includes(searchTerm),
+          c.platformType.toLowerCase().includes(searchTerm)
       )
       .slice(0, 5)
       .map((c) => ({
@@ -272,8 +329,7 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
       .filter((j) => {
         if (searchTerm.length === 0) return true;
         return (
-          j.jobType.toLowerCase().includes(searchTerm) ||
-          j.id.toLowerCase().includes(searchTerm)
+          j.jobType.toLowerCase().includes(searchTerm) || j.id.toLowerCase().includes(searchTerm)
         );
       })
       .slice(0, 5)
@@ -307,19 +363,16 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
 
   const groups = useMemo<PaletteGroup[]>(() => {
     const out: PaletteGroup[] = [];
-    if (recentItems.length > 0)
-      out.push({ key: 'recents', heading: 'Recent', items: recentItems });
-    if (navItems.length > 0) out.push({ key: 'nav', heading: 'Navigation', items: navItems });
+    if (recentItems.length > 0) out.push({ key: 'recents', heading: copy.palette.recent, items: recentItems });
+    if (navItems.length > 0) out.push({ key: 'nav', heading: copy.palette.navigation, items: navItems });
     if (connectionItems.length > 0)
-      out.push({ key: 'connections', heading: 'Connections', items: connectionItems });
-    if (orderItems.length > 0)
-      out.push({ key: 'orders', heading: 'Orders', items: orderItems });
+      out.push({ key: 'connections', heading: copy.palette.connections, items: connectionItems });
+    if (orderItems.length > 0) out.push({ key: 'orders', heading: copy.palette.orders, items: orderItems });
     if (productItems.length > 0)
-      out.push({ key: 'products', heading: 'Products', items: productItems });
-    if (syncJobItems.length > 0)
-      out.push({ key: 'jobs', heading: 'Jobs', items: syncJobItems });
+      out.push({ key: 'products', heading: copy.palette.products, items: productItems });
+    if (syncJobItems.length > 0) out.push({ key: 'jobs', heading: copy.palette.jobs, items: syncJobItems });
     return out;
-  }, [recentItems, navItems, connectionItems, orderItems, productItems, syncJobItems]);
+  }, [recentItems, navItems, connectionItems, orderItems, productItems, syncJobItems, copy]);
 
   const isLoading =
     connectionsQuery.isLoading ||
@@ -327,7 +380,15 @@ export function CommandPaletteProvider({ children }: PropsWithChildren): ReactEl
     productsQuery.isFetching ||
     syncJobsQuery.isLoading;
 
-  const ctx = useMemo<CommandPaletteContextValue>(() => ({ open: () => setIsOpen(true) }), []);
+  const ctx = useMemo<CommandPaletteContextValue>(
+    () => ({
+      open: () => {
+        captureDemoEvent('demo_command_palette_opened', { trigger: 'click' });
+        setIsOpen(true);
+      },
+    }),
+    []
+  );
 
   return (
     <CommandPaletteContext.Provider value={ctx}>

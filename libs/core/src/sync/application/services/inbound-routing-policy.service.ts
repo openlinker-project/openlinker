@@ -5,7 +5,8 @@
  * gated on the connection's resolved capabilities (ADR-015). This is the
  * single place that decides "which job does this inbound event become?" —
  * a deterministic, platform-agnostic table keyed on the event's `domain`.
- * The inbound webhook dispatcher (`WebhookToJobHandler`) carries zero
+ * The inbound webhook ingress (`InboundWebhookRoutingService` in `apps/api`,
+ * since #2280 — previously the async `WebhookToJobHandler`) carries zero
  * platform knowledge and delegates here.
  *
  * Gate = the adapter's `supportedCapabilities` (passed in by the dispatcher,
@@ -24,7 +25,10 @@ import type { CanonicalInboundEvent } from '@openlinker/core/integrations';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import type { OrderFeedEventType } from '@openlinker/core/orders';
 import type { IInboundRoutingPolicyService } from '../interfaces/inbound-routing-policy.service.interface';
-import type { RoutingOutcome } from '../types/inbound-routing-policy.types';
+import type {
+  InboundRouteResolution,
+  RoutingOutcome,
+} from '../types/inbound-routing-policy.types';
 import { JobEnqueuePort } from '../../domain/ports/job-enqueue.port';
 import { JOB_ENQUEUE_TOKEN } from '../../sync.tokens';
 import { buildInboundJobIdempotencyKey } from './inbound-job-idempotency-key';
@@ -44,6 +48,18 @@ import type {
   PaymentStatusRefreshByExternalIdPayloadV1,
   RegulatoryStatusReconcilePayloadV1,
 } from '../../domain/types/invoicing-job-payloads.types';
+import type { FulfillmentWorkStatusSyncPayloadV1 } from '../../domain/types/fulfillment-job-payloads.types';
+import type { MarketplaceReturnSyncPayloadV1 } from '../../domain/types/returns-job-payloads.types';
+
+/**
+ * Open-world OMS capability (#2403) — the `fulfillment` domain's gate (#2400).
+ *
+ * Named as a constant beside `SHIPPING_PROVIDER_MANAGER_CAPABILITY` rather than
+ * inlined, for the same reason: it is a capability STRING, and the routing
+ * table is the one place a typo in it would silently make every delivery
+ * `ungated` instead of failing loudly.
+ */
+const FULFILLMENT_EXECUTOR_CAPABILITY = 'FulfillmentExecutor';
 
 /**
  * Page size for the reconcile job a webhook-triggered `invoicing` event
@@ -77,12 +93,12 @@ export class InboundRoutingPolicyService implements IInboundRoutingPolicyService
     private readonly jobEnqueue: JobEnqueuePort
   ) {}
 
-  async route(
+  resolve(
     event: CanonicalInboundEvent,
     connection: Connection,
     supportedCapabilities: readonly string[],
     sourceEventId: string
-  ): Promise<RoutingOutcome> {
+  ): InboundRouteResolution {
     const { jobType, requiredCapability, payload } = this.resolveRoute(event, sourceEventId);
 
     const supported = supportedCapabilities.includes(requiredCapability);
@@ -95,22 +111,39 @@ export class InboundRoutingPolicyService implements IInboundRoutingPolicyService
       return { status: 'ungated', domain: event.domain, requiredCapability };
     }
 
-    const job: SyncJobRequest = {
-      jobType,
-      connectionId: connection.id,
-      payload,
-      idempotencyKey: buildInboundJobIdempotencyKey(
-        connection.platformType,
-        connection.id,
-        sourceEventId
-      ),
+    return {
+      status: 'resolved',
+      job: {
+        jobType,
+        connectionId: connection.id,
+        payload,
+        idempotencyKey: buildInboundJobIdempotencyKey(
+          connection.platformType,
+          connection.id,
+          sourceEventId
+        ),
+      },
     };
+  }
+
+  async route(
+    event: CanonicalInboundEvent,
+    connection: Connection,
+    supportedCapabilities: readonly string[],
+    sourceEventId: string
+  ): Promise<RoutingOutcome> {
+    const resolution = this.resolve(event, connection, supportedCapabilities, sourceEventId);
+    if (resolution.status === 'ungated') {
+      return resolution;
+    }
+
+    const job: SyncJobRequest = resolution.job;
     const { jobId } = await this.jobEnqueue.enqueueJob(job);
     this.logger.log(
       `Routed inbound ${event.domain} event (externalId=${event.externalId}) for connection ` +
-        `${connection.id} → ${jobType} (job ${jobId})`
+        `${connection.id} → ${job.jobType} (job ${jobId})`
     );
-    return { status: 'enqueued', jobId, jobType };
+    return { status: 'enqueued', jobId, jobType: job.jobType };
   }
 
   /**
@@ -197,6 +230,51 @@ export class InboundRoutingPolicyService implements IInboundRoutingPolicyService
             schemaVersion: 1,
             externalInvoiceId: event.externalId,
           } satisfies PaymentStatusRefreshByExternalIdPayloadV1,
+        };
+      case 'fulfillment':
+        // Webhook-as-trigger, authoritative pull (#904): the body is advisory,
+        // so the payload carries a REFERENCE and the job re-reads. See
+        // `FulfillmentWorkStatusSyncPayloadV1` for why it deliberately carries
+        // no deltas — writing counters from a non-authoritative hint is the
+        // failure this discipline exists to prevent.
+        //
+        // This arm resolved `ungated` on every shipped deployment until #2409,
+        // because no adapter manifest advertised `FulfillmentExecutor`.
+        // `openlinker.oms.v1` advertises it now, so the gate can bind — but only
+        // on a connection whose operator has ALSO enabled the capability, which
+        // is why an install that has not created an OMS connection is unchanged.
+        return {
+          jobType: 'fulfillment.work.statusSync',
+          requiredCapability: FULFILLMENT_EXECUTOR_CAPABILITY,
+          payload: {
+            schemaVersion: 1,
+            externalWorkId: event.externalId,
+            sourceEventId,
+            eventType: event.eventType,
+            occurredAt: event.occurredAt,
+          } satisfies FulfillmentWorkStatusSyncPayloadV1,
+        };
+      case 'return':
+        // Routes to the EXISTING per-return child (#2330); no new return job.
+        //
+        // Gated on `OrderSource`, never `ReturnSourceReader` — see the union
+        // member's comment for the #2085 reasoning. The cost of that correct
+        // choice is that this gate is over-permissive in the other direction: a
+        // plain `OrderSource` connection with no return reader passes it. That
+        // is handled where it can be handled honestly, at the point the narrow
+        // actually fails — `ReturnIngestionService` raises the named
+        // `ReturnSourceNotReadableError` and the handler answers a TERMINAL
+        // `business_failure` (ADR-007), rather than burning ten attempts on a
+        // structural condition no retry can change.
+        return {
+          jobType: 'marketplace.return.sync',
+          requiredCapability: 'OrderSource',
+          payload: {
+            schemaVersion: 1,
+            externalReturnId: event.externalId,
+            eventKey: sourceEventId,
+            occurredAt: event.occurredAt,
+          } satisfies MarketplaceReturnSyncPayloadV1,
         };
       default: {
         // Exhaustive — `domain` is a closed union; this guards future additions.

@@ -1,351 +1,1189 @@
-import { useState, type ReactElement, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+/**
+ * Listings List Page
+ *
+ * Operator-facing cockpit over offer-to-variant mappings (epic #2023, mockup
+ * #1965), on the orders list system since #4046: a view switch in the page
+ * head (All listings / Price changes), ONE lifecycle tab row (Active / Invalid
+ * / Draft / Ended / Unsynced) with live filter-aware counts, "Needs a look"
+ * (price changes, blocked by shop, selling deleted) from #4045, a toolbar
+ * (search `/` + a Channel dropdown with counts) with applied pills, fixed
+ * column widths, and a peek a row opens instead of leaving the page. Backed
+ * entirely by `GET /listings` (#2025/#2026) - no client-side filtering of a
+ * bucket's own page.
+ *
+ * @module apps/web/src/pages/listings
+ */
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { Link } from 'react-router-dom';
 import { PageLayout } from '../../shared/ui/page-layout';
 import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
-import { useTableSort } from '../../shared/ui/use-table-sort';
 import { ErrorState, EmptyState } from '../../shared/ui/feedback-state';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { Button } from '../../shared/ui/button';
+import { AbsentValue } from '../../shared/ui/absent-value';
+import { EmptyValue } from '../../shared/ui/empty-value';
 import { Input } from '../../shared/ui/input';
+import { ActiveFilterChips, type ActiveFilterChip } from '../../shared/ui/active-filter-chips';
+import { PeekArrow } from '../../shared/ui/capped-badges';
+import { FilterDropdown, FilterGroup } from '../../shared/ui/filter-dropdown';
+import { SegmentedControl } from '../../shared/ui/segmented-control';
+import { KeyValueList } from '../../shared/ui/key-value-list';
+import { ProductThumbnail } from '../../shared/ui/product-thumbnail';
+import { StatusBadge } from '../../shared/ui/status-badge';
 import { TimeDisplay } from '../../shared/ui/time-display';
-import { useDebouncedValue } from '../../shared/hooks/use-debounced-value';
-import { useListingsQuery } from '../../features/listings/hooks/use-listings-query';
-import { OfferCreationLauncher } from '../../features/listings/components/OfferCreationLauncher';
-import { OfferCreationTracker } from '../../features/listings/components/OfferCreationTracker';
 import {
-  ShopPublishLauncher,
-  selectShopPublishConnections,
-} from '../../features/listings/components/ShopPublishLauncher';
-import { useConnectionsQuery } from '../../features/connections';
+  interpolate,
+  type Messages,
+  type ResolvedCopy,
+  useFormat,
+  useMessages,
+  usePlural,
+} from '../../shared/i18n';
+import { usePlatforms } from '../../shared/plugins';
+import {
+  ConnectionCell,
+  useConnectionsQuery,
+  type ConnectionCellFacts,
+} from '../../features/connections';
+import { resolvePlatformLabel } from '../../features/mappings';
+import { useProductsQuery, type Product } from '../../features/products';
+import { useListingRowsQuery } from '../../features/listings/hooks/use-listings-query';
+import { useListingsTotal } from '../../features/listings/hooks/use-listings-total';
+import { ListPagination } from '../../shared/ui/list-pagination';
+import { OfferProductPickerModal } from '../../features/listings/components/offer-product-picker-modal';
+import {
+  listingRowAlert,
+  listingRowBadges,
+  type ListingRowBadge,
+} from '../../features/listings/lib/listing-row-state';
+import { readListingProblems } from '../../features/listings/lib/listing-problems';
+import { ListingAttentionSummary } from '../../features/listings/components/listing-attention-summary';
+import { EditOfferDrawer } from '../../features/listings/components/edit-offer-drawer';
+import { useRefreshListingStatusMutation } from '../../features/listings/hooks/use-refresh-listing-status-mutation';
+import { useListingChannelCounts } from '../../features/listings/hooks/use-listing-channel-counts';
+import { useListingsListFilters } from '../../features/listings/hooks/use-listings-list-filters';
+import {
+  LIFECYCLE_TABS,
+  SELLING_DELETED_VIEW_ID,
+  SHOP_BLOCKED_VIEW_ID,
+  createListingsListRegistry,
+  type LifecycleTab,
+} from '../../features/listings/lib/listings.list-config';
+import {
+  ColumnsPanel,
+  EditedBar,
+  RepairBanner,
+  ViewDialogs,
+  ViewsBar,
+  useListView,
+} from '../../features/saved-views';
+import { ListingPeek, type ListingPeekView } from './listing-peek';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { useDemoMode } from '../../features/system';
+import { PriceChangesQueueTable, usePriceChangesQuery } from '../../features/price-changes';
 import type {
-  CreateOfferRequest,
-  ListingsFilters,
-  OfferCreationStatusResponse,
+  OfferLifecycle,
   OfferMapping,
 } from '../../features/listings/api/listings.types';
+import { describeApiError } from '../../shared/api/describe-api-error';
+
+
+/** The bundle mark a product list row carries; the feature barrel does not export it by name. */
+type ProductBundleMark = NonNullable<Product['bundle']>;
+
+type ListingsListCopy = ResolvedCopy<Messages['listings']>['listingsListPage'];
 
 const PAGE_SIZE = 20;
-const SEARCH_DEBOUNCE_MS = 300;
 
-const COLUMNS: DataTableColumn<OfferMapping>[] = [
-  {
-    id: 'externalId',
-    header: 'External ID',
-    cell: (m): ReactNode => (
-      <span className="mono-text" title={m.externalId}>
-        {m.externalId}
+/** The operator's word for a lifecycle bucket; an unknown value is shown as sent. */
+function lifecycleLabel(lifecycle: string, copy: ListingsListCopy): string {
+  const def = LIFECYCLE_TABS.find((entry) => entry.lifecycle === lifecycle);
+  return def ? copy.lifecycleTabs[def.key].label : lifecycle;
+}
+
+/**
+ * Column heading that names whose number the column carries. Price and quantity
+ * are what the CHANNEL reports - already the output of the connection's
+ * pricing rule and already net of its stock safety buffer - so a bare "Price"
+ * would read as OL's own catalog price and a correctly-configured buffer would
+ * look like a bug (#1843 / #1844). "Updated" needs the same qualifier for the
+ * opposite reason: it is when OL last READ the channel, not when the listing
+ * last changed, and a days-old value otherwise reads as a stalled sync.
+ */
+function ColumnHead({
+  label,
+  note,
+  align,
+}: {
+  label: string;
+  note: string;
+  align?: 'right';
+}): ReactElement {
+  return (
+    <span
+      className={
+        align === 'right' ? 'listings-col-head listings-col-head--right' : 'listings-col-head'
+      }
+    >
+      {label}
+      <span className="listings-col-head__note">{note}</span>
+    </span>
+  );
+}
+
+function RowBadge({ badge }: { badge: ListingRowBadge }): ReactElement {
+  return (
+    <StatusBadge
+      tone={badge.tone}
+      compact
+      withDot
+      pulse={badge.pulse ?? false}
+      solid={badge.solid ?? false}
+      className="listing-cell__badge"
+    >
+      {/* StatusBadge takes no native props, so the hover nuance rides a span -
+          and repeats visually-hidden, because a two-word label whose meaning
+          lives only in a tooltip is meaning a keyboard user cannot reach. */}
+      <span title={badge.title}>{badge.label}</span>
+      {badge.title ? <span className="sr-only">. {badge.title}</span> : null}
+    </StatusBadge>
+  );
+}
+
+/**
+ * Thumbnail + product name + variant + conditional badges, over a line that
+ * groups the three identifiers (external offer id, SKU, EAN). The product name
+ * is deliberately NOT its own link: `DataTable` already wraps the first cell in
+ * the row link, and an anchor inside an anchor is invalid markup.
+ *
+ * The `card` shape is frame 05's own reshape for 360px, not the table cell
+ * squeezed: name + badges lead, then variant and SKU only. The offer id and EAN
+ * move to the card's disclosure - at that width they would take the product
+ * name's room, and the name is what the card is about.
+ */
+function ListingCell({
+  row,
+  shape = 'row',
+  activeLifecycle,
+  bundle = null,
+}: {
+  row: OfferMapping;
+  shape?: 'row' | 'card';
+  activeLifecycle?: OfferLifecycle;
+  bundle?: ProductBundleMark | null;
+}): ReactElement {
+  const copy = useMessages('listings').listingsListPage.listingCell;
+  const plural = usePlural();
+  const identity = row.identity ?? null;
+  const badges = listingRowBadges(row, activeLifecycle);
+  const alert = listingRowAlert(row);
+  const name = identity?.productName ?? null;
+  const isCard = shape === 'card';
+
+  return (
+    <span className={isCard ? 'listing-cell listing-cell--card' : 'listing-cell'}>
+      <ProductThumbnail name={name ?? row.externalId} src={identity?.imageUrl ?? null} size="md" />
+      <span className="listing-cell__body">
+        <span className="listing-cell__head">
+          {name ? (
+            <span className="listing-cell__name" title={name}>
+              {name}
+            </span>
+          ) : (
+            <span className="listing-cell__name listing-cell__name--missing">
+              {identity ? copy.unnamedProduct : copy.noLinkedVariant}
+            </span>
+          )}
+          {!isCard && identity?.variantLabel ? (
+            <span className="listing-cell__variant">{identity.variantLabel}</span>
+          ) : null}
+          {bundle ? (
+            <span
+              className={`listing-cell__bundle${bundle.componentCount === 1 ? ' listing-cell__bundle--pack' : ''}`}
+              title={copy.bundleTitle}
+              data-testid="listing-bundle-badge"
+            >
+              {bundle.componentCount === 1
+                ? copy.bundlePack
+                : plural(bundle.componentCount, copy.bundleSet)}
+            </span>
+          ) : null}
+          {badges.map((badge) => (
+            <RowBadge key={badge.id} badge={badge} />
+          ))}
+        </span>
+        <span className="listing-cell__meta">
+          {isCard ? (
+            identity?.variantLabel ? (
+              <span>{identity.variantLabel}</span>
+            ) : null
+          ) : (
+            <span className="listing-cell__offerid" title={row.externalId}>
+              {row.externalId}
+            </span>
+          )}
+          {identity?.sku ? (
+            <span title={interpolate(copy.skuTitle, { sku: identity.sku })}>
+              {copy.skuLabel} <em>{identity.sku}</em>
+            </span>
+          ) : null}
+          {!isCard && identity?.ean ? (
+            <span title={interpolate(copy.eanTitle, { ean: identity.ean })}>
+              {copy.eanLabel} <em>{identity.ean}</em>
+            </span>
+          ) : null}
+        </span>
+        {alert ? (
+          <span
+            // Muted when the line reports a state rather than outstanding work,
+            // so the red treatment keeps meaning "someone has to act" (#2231).
+            className={
+              alert.muted
+                ? 'listing-cell__reason listing-cell__reason--muted'
+                : 'listing-cell__reason'
+            }
+            title={alert.title}
+          >
+            {alert.text}
+          </span>
+        ) : null}
       </span>
-    ),
-  },
-  {
-    id: 'internalId',
-    header: 'Internal ID',
-    cell: (m): ReactNode => <span className="mono-text">{m.internalId}</span>,
-    hideBelow: 1024,
-  },
-  {
-    id: 'platformType',
-    header: 'Platform',
-    cell: (m): ReactNode => <span className="mono-text">{m.platformType}</span>,
-    accessor: (m): string => m.platformType,
-    sortable: true,
-  },
-  {
-    id: 'entityType',
-    header: 'Entity Type',
-    cell: (m): ReactNode => <span className="mono-text">{m.entityType}</span>,
-    hideBelow: 768,
-  },
-  {
-    id: 'connectionId',
-    header: 'Connection',
-    cell: (m): ReactNode => <span className="mono-text">{m.connectionId}</span>,
-    hideBelow: 768,
-  },
-  {
-    id: 'createdAt',
-    header: 'Created',
-    cell: (m): ReactNode => <TimeDisplay iso={m.createdAt} format="date" />,
-    accessor: (m): string => m.createdAt,
-    sortable: true,
-  },
-];
+    </span>
+  );
+}
+
+function ChannelPill({ row, label }: { row: OfferMapping; label: string }): ReactElement {
+  return (
+    <span className="channel-pill" data-channel={row.platformType}>
+      {label}
+    </span>
+  );
+}
+
+/**
+ * The commercial snapshot's own reading can go stale independently of the
+ * "Updated" column: `upsertCommercialSnapshot` returns `'skipped'`/`'failed'`
+ * on a status pass that otherwise succeeds (offer-status-sync.service.ts), so
+ * the status clock advances while the price's own clock does not (#2032
+ * review thread 7). One hour of slack absorbs the ordinary case where both
+ * were written by the same pass a few seconds apart.
+ */
+const COMMERCIAL_STALE_THRESHOLD_MS = 60 * 60 * 1000;
+
+function isCommercialReadingStale(row: OfferMapping): boolean {
+  const commercial = row.commercial;
+  const statusReadAt = row.channelStatus?.lastStatusSyncedAt ?? null;
+  if (!commercial || !statusReadAt) return false;
+  const drift =
+    new Date(statusReadAt).getTime() - new Date(commercial.lastCommercialSyncedAt).getTime();
+  return drift > COMMERCIAL_STALE_THRESHOLD_MS;
+}
+
+/**
+ * The channel's own price, on one mono/tabular line. The reading's age used to
+ * ride only the cell's `title` - invisible on touch, unreachable by keyboard,
+ * with no screen-reader counterpart (#2032 review thread 7) - and the visible
+ * "Updated" column prints `channelStatus.lastStatusSyncedAt`, the STATUS
+ * clock, which diverges from the price's own clock exactly when the price is
+ * stalest (a commercial write can fail while the status write it rode in on
+ * succeeds). The age is now paired with an `sr-only` copy mirroring
+ * `RowBadge`, and a divergence past the threshold earns its own visible badge
+ * rather than staying silent in a tooltip.
+ */
+function PriceCell({ row }: { row: OfferMapping }): ReactElement {
+  const copy = useMessages('listings').listingsListPage.cells;
+  const format = useFormat();
+  const commercial = row.commercial ?? null;
+  if (!commercial) return <AbsentValue label={copy.noReadingYet} />;
+
+  const readAt = interpolate(copy.priceReadAt, {
+    readAt: format.dateTime(commercial.lastCommercialSyncedAt),
+  });
+  const stale = isCommercialReadingStale(row);
+
+  return (
+    <span className="price-cell" title={readAt}>
+      <span className="price-cell__value">
+        {commercial.price == null ? (
+          <AbsentValue label={copy.priceNotReported} />
+        ) : (
+          format.money(Number(commercial.price), commercial.currency ?? undefined)
+        )}
+      </span>
+      <span className="sr-only">. {readAt}</span>
+      {stale ? (
+        <StatusBadge tone="warning" compact withDot className="price-cell__stale">
+          <span title={copy.staleTitle}>{copy.stale}</span>
+          <span className="sr-only">. {copy.staleTitle}</span>
+        </StatusBadge>
+      ) : null}
+    </span>
+  );
+}
+
+function QuantityCell({
+  row,
+  bundle = null,
+}: {
+  row: OfferMapping;
+  bundle?: ProductBundleMark | null;
+}): ReactElement {
+  const copy = useMessages('listings').listingsListPage.cells;
+  const format = useFormat();
+  const commercial = row.commercial ?? null;
+  // An ended offer sells nothing whatever number the last read left behind, so
+  // showing that number beside an "ended" badge contradicts it.
+  if (row.channelStatus?.lifecycle === 'Ended') return <AbsentValue label={copy.endedNoQuantity} />;
+  // Nothing was ever persisted for this offer, so no reading was taken - which
+  // is a different fact from a channel that answered and withheld the number.
+  // On a connection whose status-sync task is off this is every row.
+  if (!commercial) return <AbsentValue label={copy.noReadingYet} />;
+
+  const quantity = commercial.availableQuantity;
+  // Absence is not zero: a marketplace that reported no quantity says nothing
+  // about whether the offer has stock.
+  if (quantity == null) return <AbsentValue label={copy.quantityNotReported} />;
+
+  return (
+    <span
+      className="qty-cell"
+      title={
+        bundle?.limitedBy?.name
+          ? interpolate(copy.limitedBy, { name: bundle.limitedBy.name })
+          : undefined
+      }
+    >
+      <span className="qty-cell__value">{format.number(quantity)}</span>
+      {bundle?.limitedBy?.name ? (
+        <small className="qty-cell__limit">
+          {interpolate(copy.limitedBy, { name: bundle.limitedBy.name })}
+        </small>
+      ) : null}
+      {quantity === 0 ? (
+        <StatusBadge tone="error" compact withDot>
+          {copy.outOfStock}
+        </StatusBadge>
+      ) : null}
+    </span>
+  );
+}
+
+function UpdatedCell({ row }: { row: OfferMapping }): ReactElement {
+  const copy = useMessages('listings').listingsListPage.cells;
+  const syncedAt = row.channelStatus?.lastStatusSyncedAt;
+  if (!syncedAt) return <AbsentValue label={copy.statusNeverRead} />;
+  return <TimeDisplay className="time-cell" iso={syncedAt} format="datetime" />;
+}
 
 export function ListingsListPage(): ReactElement {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { sort, setSort } = useTableSort([{ id: 'createdAt', desc: true }]);
+  const copy = useMessages('listings').listingsListPage;
+  const plural = usePlural();
+  const format = useFormat();
+  const f = useListingsListFilters();
+  const {
+    urlConnectionId,
+    sellingDeleted,
+    shopBlocked,
+    offset,
+    tab,
+    activeTabDef,
+    searchInput,
+    filters,
+    hasFilters,
+    setParam,
+    setOffset,
+    clearFilters,
+    clearPills,
+  } = f;
+  const activeTabCopy = copy.lifecycleTabs[activeTabDef.key];
 
-  const urlSearch = searchParams.get('search') ?? '';
-  const urlConnectionId = searchParams.get('connectionId') ?? '';
-  const urlPlatformType = searchParams.get('platformType') ?? '';
-  const offset = Number(searchParams.get('offset') ?? '0');
+  // Top-level mode switch (#3147): "All listings" (everything below) vs
+  // "Price changes" (the review queue). A mode of the page, never part of a
+  // saved view - which is why the applied view's id rides its own param.
+  const view = f.mode;
+  // The badge needs a real count on every visit (including the default "all
+  // listings" tab), so the read itself stays enabled — but the standing 30s
+  // BACKGROUND POLL only runs while the "Price changes" tab is actually on
+  // screen (#3164 review): unconditionally passing the default interval here
+  // meant every visit to `/listings` polled an unbounded, opt-in,
+  // default-off feature's endpoint every 30s regardless of which tab was
+  // showing.
+  const priceChangesCountQuery = usePriceChangesQuery(undefined, {
+    refetchIntervalMs: view === 'queue' ? undefined : false,
+  });
+  // `total` (from `countOpen`) is the strictly-open count a badge should
+  // show — `items.length` also carries recently-ignored rows within their
+  // 15-minute Undo window (#3162), which would overcount "needs your
+  // attention" work.
+  const priceChangesOpenCount = priceChangesCountQuery.data?.total ?? null;
+  const priceChangesCountUnavailable = priceChangesCountQuery.isError;
 
-  const [searchInput, setSearchInput] = useState(urlSearch);
-  const [connectionIdInput, setConnectionIdInput] = useState(urlConnectionId);
-  const [platformTypeInput, setPlatformTypeInput] = useState(urlPlatformType);
-
-  const debouncedSearch = useDebouncedValue(searchInput, SEARCH_DEBOUNCE_MS);
-  const debouncedConnectionId = useDebouncedValue(connectionIdInput, SEARCH_DEBOUNCE_MS);
-  const debouncedPlatformType = useDebouncedValue(platformTypeInput, SEARCH_DEBOUNCE_MS);
-
-  const filters: ListingsFilters = {
-    search: debouncedSearch || undefined,
-    connectionId: debouncedConnectionId || undefined,
-    platformType: debouncedPlatformType || undefined,
-  };
   const pagination = { limit: PAGE_SIZE, offset };
 
-  const query = useListingsQuery(filters, pagination);
+  // Two-stage read (#2947): the rows do not wait for either aggregate over
+  // this list's four-way join and `ILIKE` search.
+  const query = useListingRowsQuery(filters, pagination);
+  const totalStage = useListingsTotal(filters, query.data, query.isPlaceholderData);
 
-  function handleFilterChange(key: string, value: string): void {
-    if (key === 'search') setSearchInput(value);
-    if (key === 'connectionId') setConnectionIdInput(value);
-    if (key === 'platformType') setPlatformTypeInput(value);
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      if (value) {
-        next.set(key, value);
-      } else {
-        next.delete(key);
-      }
-      next.delete('offset');
-      return next;
-    });
-  }
+  /**
+   * The tab-bar buckets (#2947).
+   *
+   * The hand-rolled ref + fingerprint this replaced existed because the rows
+   * and the counts shared ONE query under `placeholderData: keepPreviousData`,
+   * which cannot tell "switched tabs" (keep the counts - they do not change)
+   * from "changed search or connection" (drop them - they now describe a
+   * filter set that no longer applies). They are separate queries now, and the
+   * counts query is keyed WITHOUT `lifecycle`, so TanStack gives both
+   * behaviours for free: a tab switch is a cache hit, and a search change is a
+   * new key with no data.
+   *
+   * `null` while unknown, and rendered as a skeleton - never as zeroes, which
+   * would state that every bucket is empty.
+   */
+  const lifecycleCounts = totalStage.lifecycleCounts;
+  // The buckets are not merely late, they are not coming. Distinct from `null`,
+  // which is "not yet" - see `lifecycleCountsState` (#2957 review, I2).
+  const countsUnavailable =
+    lifecycleCounts === null && totalStage.lifecycleCountsState === 'unavailable';
 
-  function setOffset(next: number): void {
-    setSearchParams((prev) => {
-      const p = new URLSearchParams(prev);
-      if (next === 0) {
-        p.delete('offset');
-      } else {
-        p.set('offset', String(next));
-      }
-      return p;
-    });
-  }
+  /**
+   * Are the rows on screen the PREVIOUS tab's? (#2957 review round 3, I3.)
+   *
+   * `keepPreviousData` holds the old page during every transition, but only one
+   * of them is a hazard for the summary. The count query is keyed without
+   * `lifecycle` and without pagination, so:
+   *
+   * - paging: the total is already correct, and suppressing it blanks
+   *   "of 1,234" to "50+" and back on every click - the flicker this epic
+   *   exists to remove, one layer up;
+   * - search / channel change: the count key changes too, so the total is
+   *   `null` on its own and suppression is a no-op;
+   * - TAB SWITCH: the total re-derives for the NEW tab from buckets already in
+   *   hand, while the rows are still the old tab's - so the summary would read
+   *   "Showing 1-25 of 3", a range wider than its own total.
+   *
+   * Only the third is suppressed. The lifecycle the rows were fetched for is
+   * tracked rather than inferred, because the rows page carries no lifecycle of
+   * its own.
+   */
+  const rowsLifecycleRef = useRef(activeTabDef.lifecycle);
+  useEffect(() => {
+    if (!query.isPlaceholderData) rowsLifecycleRef.current = activeTabDef.lifecycle;
+  }, [query.isPlaceholderData, activeTabDef.lifecycle]);
+  const rowsAreForAnotherTab =
+    query.isPlaceholderData && rowsLifecycleRef.current !== activeTabDef.lifecycle;
 
-  function clearFilters(): void {
-    setSearchInput('');
-    setConnectionIdInput('');
-    setPlatformTypeInput('');
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.delete('search');
-      next.delete('connectionId');
-      next.delete('platformType');
-      next.delete('offset');
-      return next;
-    });
-  }
-
-  const hasFilters = !!(debouncedSearch || debouncedConnectionId || debouncedPlatformType);
-  const total = query.data?.total ?? 0;
-  const hasPrev = offset > 0;
-  const hasNext = offset + PAGE_SIZE < total;
-
-  const trackedRecordId = searchParams.get('offerCreationRecordId') ?? '';
-  const trackedConnectionId = searchParams.get('trackedConnectionId') ?? '';
-  const hasTracker = Boolean(trackedRecordId && trackedConnectionId);
-
+  const platforms = usePlatforms();
+  // One batched read for the whole page - the Connection column must never cost
+  // a request per row (#1996).
   const connectionsQuery = useConnectionsQuery();
-  const shopPublishConnections = selectShopPublishConnections(connectionsQuery.data ?? []);
-  const canPublishToShop = shopPublishConnections.length > 0;
+  const connectionsById = useMemo(() => {
+    const map = new Map<string, ConnectionCellFacts>();
+    for (const connection of connectionsQuery.data ?? []) {
+      map.set(connection.id, { name: connection.name, status: connection.status });
+    }
+    return map;
+  }, [connectionsQuery.data]);
+
+  // The row a peek is open on, and the offer the Edit drawer edits (#4046).
+  const [peekId, setPeekId] = useState<string | null>(null);
+  const [editTarget, setEditTarget] = useState<OfferMapping | null>(null);
+  const refreshStatus = useRefreshListingStatusMutation();
+
+  // Which listed products are sets or multipacks. The listings payload carries no
+  // bundle mark, so ask the catalogue once for its bundles (a short list) and
+  // look rows up by product; past the cap a row simply shows no badge. The cap is
+  // the products API's page maximum (100): a larger limit is refused with a 400 and
+  // the page then shows no badge at all.
+  const bundlesQuery = useProductsQuery({ bundles: 'only' }, { limit: 100, offset: 0 });
+  const bundleByProduct = useMemo(() => {
+    const map = new Map<string, ProductBundleMark>();
+    for (const product of bundlesQuery.data?.items ?? []) {
+      if (product.bundle) map.set(product.id, product.bundle);
+    }
+    return map;
+  }, [bundlesQuery.data]);
+  const bundleOf = useCallback(
+    (row: OfferMapping): ProductBundleMark | null =>
+      row.identity ? (bundleByProduct.get(row.identity.productId) ?? null) : null,
+    [bundleByProduct],
+  );
+
+  const channelLabel = useCallback(
+    (row: OfferMapping): string => resolvePlatformLabel(platforms, row),
+    [platforms],
+  );
+
+  // Saved views (#4241): the registry carries this page's cells, so it is
+  // rebuilt only when what they read changes. The lifecycle tabs ARE the
+  // built-in views; the page's own `view` mode switch never enters a view.
+  const registry = useMemo(
+    () =>
+      createListingsListRegistry({
+        labels: {
+          listing: copy.columns.listing,
+          listingFields: copy.savedViews.listingFields,
+          channel: copy.columns.channel,
+          connection: copy.columns.connection,
+          price: copy.savedViews.price,
+          quantity: copy.savedViews.quantity,
+          updated: copy.savedViews.updated,
+        },
+        viewNames: {
+          active: copy.lifecycleTabs.active.label,
+          invalid: copy.lifecycleTabs.invalid.label,
+          draft: copy.lifecycleTabs.draft.label,
+          ended: copy.lifecycleTabs.ended.label,
+          unsynced: copy.lifecycleTabs.unsynced.label,
+          sellingDeleted: copy.pills.sellingDeleted,
+          shopBlocked: copy.pills.shopBlocked,
+        },
+        headers: {
+          listing: copy.columns.listing,
+          channel: copy.columns.channel,
+          connection: copy.columns.connection,
+          price: <ColumnHead label={copy.columns.price} note={copy.columns.onChannel} align="right" />,
+          quantity: <ColumnHead label={copy.columns.quantity} note={copy.columns.onChannel} align="right" />,
+          // Not "when this listing changed" - when OL last read the channel. The
+          // hourly scan makes a days-old value ordinary, and the mobile card
+          // already calls the identical value "Status read".
+          updated: <ColumnHead label={copy.columns.updated} note={copy.columns.statusRead} />,
+        },
+        cells: {
+          listing: (row): ReactNode => (
+            <ListingCell row={row} activeLifecycle={activeTabDef.lifecycle} bundle={bundleOf(row)} />
+          ),
+          channel: (row): ReactNode => <ChannelPill row={row} label={channelLabel(row)} />,
+          // `.get()` returns undefined on a miss, which ConnectionCell reads as
+          // "resolve it yourself" and would turn back into a per-row fetch -
+          // coalesce to null and hand it the batched query's loading state.
+          connection: (row): ReactNode => (
+            <ConnectionCell
+              connectionId={row.connectionId}
+              connection={connectionsById.get(row.connectionId) ?? null}
+              loading={connectionsQuery.isLoading}
+            />
+          ),
+          price: (row): ReactNode => <PriceCell row={row} />,
+          quantity: (row): ReactNode => <QuantityCell row={row} bundle={bundleOf(row)} />,
+          updated: (row): ReactNode => <UpdatedCell row={row} />,
+        },
+      }),
+    [channelLabel, connectionsById, connectionsQuery.isLoading, activeTabDef.lifecycle, bundleOf, copy],
+  );
+
+  const viewCounts = useMemo<Record<string, number | undefined>>(() => {
+    const counts: Record<string, number | undefined> = {
+      [SELLING_DELETED_VIEW_ID]: totalStage.attentionCounts?.sellingDeletedProduct,
+      [SHOP_BLOCKED_VIEW_ID]: totalStage.attentionCounts?.shopBlocked,
+    };
+    for (const def of LIFECYCLE_TABS) counts[def.key] = lifecycleCounts?.[def.lifecycle] ?? undefined;
+    return counts;
+  }, [lifecycleCounts, totalStage.attentionCounts]);
+
+  const savedViews = useListView({ registry, pageTitle: copy.title, counts: viewCounts });
+  const { toColumns } = savedViews;
+
+  const columns = useMemo<DataTableColumn<OfferMapping>[]>(
+    () => [
+      ...toColumns(),
+      ...(activeTabDef.lifecycle === 'Ended'
+        ? [
+            {
+              id: 'relist',
+              width: '9rem',
+              header: <span className="sr-only">{copy.columns.relist}</span>,
+              cell: (row: OfferMapping): ReactNode =>
+                row.identity ? (
+                  <Link
+                    className="button button--secondary button--sm listing-relist"
+                    to={`/listings/bulk-create/wizard?${new URLSearchParams({
+                      productIds: row.identity.productId,
+                      variantIds: row.internalId,
+                      connectionId: row.connectionId,
+                    }).toString()}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                    }}
+                  >
+                    {copy.relist}
+                  </Link>
+                ) : null,
+            } satisfies DataTableColumn<OfferMapping>,
+          ]
+        : []),
+      {
+        id: 'peek',
+        width: '3rem',
+        // #4046 - the arrow says the row opens a panel from the right.
+        header: <span className="sr-only">{copy.peek.details}</span>,
+        cell: (row): ReactNode => (
+          <PeekArrow
+            label={interpolate(copy.peek.detailsAria, {
+              name: row.identity?.productName ?? row.externalId,
+            })}
+            onOpen={() => {
+              setPeekId(row.id);
+            }}
+          />
+        ),
+      },
+    ],
+    [toColumns, copy.peek, copy.columns.relist, copy.relist, activeTabDef.lifecycle],
+  );
+
+  /** A lifecycle tab is a built-in view whose id is the tab token. */
+  function setTab(next: LifecycleTab): void {
+    savedViews.viewsBar.onSelect(next);
+  }
+
+  // /listings is backed exclusively by OfferManager-capable connections (the
+  // channel <Select> below filters on the same capability) - a shop with only
+  // ProductMaster/ProductPublisher connections has zero of these and would
+  // otherwise fall through to the generic "not synced yet" empty state
+  // (#2032 review round 2, finding 1), which reads as a broken feature rather
+  // than "connect a marketplace to use this page".
+  const offerManagerConnections = (connectionsQuery.data ?? []).filter((connection) =>
+    connection.enabledCapabilities.includes('OfferManager'),
+  );
+  // Distinct from the generic "connections exist but this bucket is empty"
+  // case (#2029) - clearing filters can't help an operator with zero
+  // connections configured, so it gets its own empty state + CTA.
+  const noConnectionsConfigured = !connectionsQuery.isLoading && offerManagerConnections.length === 0;
+
+  const channelCounts = useListingChannelCounts(
+    filters,
+    offerManagerConnections.map((connection) => connection.id),
+  );
+
+  const peekIndex = peekId ? (query.data?.items ?? []).findIndex((row) => row.id === peekId) : -1;
+  const peekRow = peekIndex >= 0 ? query.data?.items[peekIndex] : undefined;
+  const navigatePeek = useCallback(
+    (step: -1 | 1): void => {
+      const next = query.data?.items[peekIndex + step];
+      if (next) setPeekId(next.id);
+    },
+    [query.data?.items, peekIndex],
+  );
+
   const demoMode = useDemoMode();
-  // "Create offer" and "Publish to shop" both open a wizard first — visible
+  // The unified "Publish products" entry opens a picker first — visible
   // (enabled) for a demo viewer per the useWriteAccess + ReadOnlyLock pattern
-  // (#1615/#1613); the wizards themselves gate their own final submit (#1663).
+  // (#1615/#1613); the downstream wizard gates its own final submit (#1663).
   const write = useWriteAccess('listings:write', demoMode);
 
   const [isWizardOpen, setIsWizardOpen] = useState(false);
-  const [isShopPublishOpen, setIsShopPublishOpen] = useState(false);
-  // Retry-path hints passed to the wizard when the operator clicks Retry
-  // on a failed OfferCreationTracker. These mirror the record's snapshot
-  // so the wizard can pre-fill on open and land directly on Step 2.
-  const [retryInitialValues, setRetryInitialValues] = useState<CreateOfferRequest | undefined>(
-    undefined,
-  );
-  const [retryDefaultConnectionId, setRetryDefaultConnectionId] = useState<string | undefined>(
-    undefined,
-  );
 
-  function dismissTracker(): void {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.delete('offerCreationRecordId');
-      next.delete('trackedConnectionId');
-      return next;
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    function onKeydown(e: KeyboardEvent): void {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.key !== '/') return;
+      const target = e.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      searchRef.current?.focus();
+    }
+    document.addEventListener('keydown', onKeydown);
+    return () => {
+      document.removeEventListener('keydown', onKeydown);
+    };
+  }, []);
+
+  const connectionName = (connectionId: string): string | null =>
+    connectionsById.get(connectionId)?.name ?? null;
+
+  const chips: ActiveFilterChip[] = [];
+  if (searchInput) {
+    const text = `“${searchInput}”`;
+    chips.push({
+      key: 'search',
+      label: copy.pills.search,
+      value: text,
+      valueText: text,
+      onRemove: () => {
+        f.setSearch('');
+      },
+    });
+  }
+  if (urlConnectionId) {
+    const text = connectionName(urlConnectionId) ?? urlConnectionId;
+    chips.push({
+      key: 'channel',
+      label: copy.pills.channel,
+      value: text,
+      valueText: text,
+      onRemove: () => {
+        setParam('connectionId', null);
+      },
+    });
+  }
+  if (shopBlocked) {
+    chips.push({
+      key: 'shopBlocked',
+      label: copy.pills.needsALook,
+      value: copy.pills.shopBlocked,
+      valueText: copy.pills.shopBlocked,
+      onRemove: () => {
+        setParam('shopBlocked', null);
+      },
+    });
+  }
+  if (sellingDeleted) {
+    chips.push({
+      key: 'sellingDeleted',
+      label: copy.pills.needsALook,
+      value: copy.pills.sellingDeleted,
+      valueText: copy.pills.sellingDeleted,
+      onRemove: () => {
+        setParam('staleSignal', null);
+      },
     });
   }
 
-  function handleOfferSubmitted(offerCreationRecordId: string, connectionId: string): void {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.set('offerCreationRecordId', offerCreationRecordId);
-      next.set('trackedConnectionId', connectionId);
-      return next;
-    });
-  }
-
-  function handleRetry(record: OfferCreationStatusResponse): void {
-    if (!record.request) return;
-    setRetryInitialValues(record.request);
-    setRetryDefaultConnectionId(record.connectionId);
-    setIsWizardOpen(true);
-    // Drop the old tracker from the URL — the new submit will re-install
-    // a fresh tracker for the new OfferCreationRecord via onSubmitted.
-    dismissTracker();
-  }
-
-  function closeWizard(): void {
-    setIsWizardOpen(false);
-    setRetryInitialValues(undefined);
-    setRetryDefaultConnectionId(undefined);
-  }
+  const peekView: ListingPeekView | null = peekRow
+    ? {
+        row: peekRow,
+        title: peekRow.identity?.productName ?? copy.listingCell.noLinkedVariant,
+        thumbnail: (
+          <ProductThumbnail
+            name={peekRow.identity?.productName ?? peekRow.externalId}
+            src={peekRow.identity?.imageUrl ?? null}
+            size="sm"
+          />
+        ),
+        variant: peekRow.identity?.variantLabel ?? null,
+        connection: (
+          <ConnectionCell
+            connectionId={peekRow.connectionId}
+            connection={connectionsById.get(peekRow.connectionId) ?? null}
+            loading={connectionsQuery.isLoading}
+          />
+        ),
+        price: <PriceCell row={peekRow} />,
+        lifecycle: (
+          <span className="listing-peek__badges">
+            {peekRow.channelStatus?.lifecycle ? (
+              <StatusBadge tone="neutral" compact withDot>
+                {lifecycleLabel(peekRow.channelStatus.lifecycle, copy)}
+              </StatusBadge>
+            ) : null}
+            {listingRowBadges(peekRow).map((badge) => (
+              <RowBadge key={badge.id} badge={badge} />
+            ))}
+          </span>
+        ),
+        onChannel: (
+          <span className="listing-peek__on-channel">
+            <PriceCell row={peekRow} />
+            <span className="text-muted" aria-hidden="true">
+              ·
+            </span>
+            <QuantityCell row={peekRow} />
+          </span>
+        ),
+        statusRead: <UpdatedCell row={peekRow} />,
+        channel: channelLabel(peekRow),
+        reason: listingRowAlert(peekRow),
+        onEdit: write.visible
+          ? (): void => {
+              setEditTarget(peekRow);
+            }
+          : undefined,
+        onCheckStatus: write.visible
+          ? (): void => {
+              refreshStatus.mutate(peekRow);
+            }
+          : undefined,
+        checkingStatus: refreshStatus.isPending,
+      }
+    : null;
 
   return (
     <PageLayout
-      eyebrow="Operations"
-      title="Listings"
-      description="Offer mapping workbench — browse offer-to-variant identifier mappings across platforms."
+      eyebrow={copy.eyebrow}
+      title={copy.title}
+      description={copy.description}
       actions={
-        write.visible ? (
-          <>
-            <Button onClick={() => setIsWizardOpen(true)}>Create offer</Button>
-            {canPublishToShop ? (
-              <Button tone="secondary" onClick={() => setIsShopPublishOpen(true)}>
-                Publish to shop
-              </Button>
-            ) : null}
-          </>
-        ) : null
+        <span className="button-group listings-head-actions">
+          {/* The view switch (#3147) moved here from a tab row of its own
+              (#4046), so the lifecycle row is the page's ONLY tab row. */}
+          <SegmentedControl<'all' | 'queue'>
+            aria-label={copy.views.ariaLabel}
+            value={view}
+            onChange={f.setMode}
+            options={[
+              { value: 'all', label: copy.views.all },
+              {
+                value: 'queue',
+                label: (
+                  <>
+                    {copy.views.priceChanges}{' '}
+                    <span className="seg-count tabular">
+                      {/* Never a placeholder 0, and a FAILED read never 0
+                          either (#3164 review): unknown is a skeleton,
+                          unavailable a dash. */}
+                      {priceChangesCountUnavailable ? (
+                        <span
+                          role="img"
+                          aria-label={copy.views.countUnavailable}
+                          title={copy.views.countUnavailable}
+                        >
+                          -
+                        </span>
+                      ) : priceChangesOpenCount === null ? (
+                        <span className="tabs__count-skeleton" aria-hidden="true" />
+                      ) : (
+                        format.number(priceChangesOpenCount)
+                      )}
+                    </span>
+                  </>
+                ),
+              },
+            ]}
+          />
+          {write.visible ? (
+            <Button onClick={() => setIsWizardOpen(true)}>{copy.publishProducts}</Button>
+          ) : null}
+        </span>
       }
     >
-      {hasTracker ? (
-        <OfferCreationTracker
-          connectionId={trackedConnectionId}
-          offerCreationRecordId={trackedRecordId}
-          onDismiss={dismissTracker}
-          onRetry={handleRetry}
-        />
-      ) : null}
-
-      <div className="toolbar toolbar--compact">
-        <Input
-          aria-label="Search by external ID"
-          placeholder="External ID…"
-          value={searchInput}
-          onChange={(e) => {
-            handleFilterChange('search', e.target.value);
-          }}
-        />
-        <Input
-          aria-label="Filter by connection ID"
-          placeholder="Connection ID…"
-          value={connectionIdInput}
-          onChange={(e) => {
-            handleFilterChange('connectionId', e.target.value);
-          }}
-        />
-        <Input
-          aria-label="Filter by platform type"
-          placeholder="Platform type…"
-          value={platformTypeInput}
-          onChange={(e) => {
-            handleFilterChange('platformType', e.target.value);
-          }}
-        />
-      </div>
-
-      {query.isLoading ? (
-        <DataTableSkeleton columns={COLUMNS} />
-      ) : query.error ? (
-        <ErrorState
-          title="Unable to load listings"
-          message={query.error.message}
-          action={
-            <Button
-              onClick={() => {
-                void query.refetch();
-              }}
-            >
-              Retry
-            </Button>
-          }
-        />
-      ) : (query.data?.items.length ?? 0) === 0 ? (
-        <EmptyState
-          liveRegion="off"
-          title="No offer mappings found"
-          message={
-            hasFilters
-              ? 'No offer mappings match the current filters.'
-              : 'No offer mappings have been synced yet.'
-          }
-          action={
-            hasFilters ? (
-              <Button onClick={clearFilters}>Clear filters</Button>
-            ) : (
-              <Link className="button button--primary" to="/connections">
-                Manage connections
-              </Link>
-            )
-          }
-        />
+      {view === 'queue' ? (
+        <PriceChangesQueueTable />
       ) : (
         <>
-          <DataTable
-            caption="Offer mappings"
-            columns={COLUMNS}
-            rows={query.data?.items ?? []}
-            rowKey={(m) => m.id}
-            rowHref={(m) => m.id}
-            sort={sort}
-            onSortChange={setSort}
-            cardView={{
-              title: (m) => m.externalId,
-              subtitle: (m) => `${m.platformType} · ${m.entityType}`,
-              meta: (m) => <TimeDisplay iso={m.createdAt} format="date" />,
+          <div className="list-statusbar list-statusbar--views">
+            <ViewsBar {...savedViews.viewsBar} />
+            <ListingAttentionSummary
+              priceChanges={priceChangesCountUnavailable ? null : priceChangesOpenCount}
+              onReviewPriceChanges={() => {
+                f.setMode('queue');
+              }}
+              attention={totalStage.attentionCounts}
+              shopBlocked={shopBlocked}
+              onShowShopBlocked={f.showShopBlocked}
+              onClearShopBlocked={() => {
+                setParam('shopBlocked', null);
+              }}
+              sellingDeleted={sellingDeleted}
+              onSellingDeletedChange={(on) => {
+                setParam('staleSignal', on ? 'selling' : null);
+              }}
+              connectionName={connectionName}
+            />
+          </div>
+
+          {/* Screen-reader counterpart to the tab counts and the refetch line:
+              ONE shared `role="status"` region (#2032 review round 2). */}
+          <span className="sr-only" role="status" aria-live="polite">
+            {query.isFetching && !query.isPending
+              ? copy.status.refreshing
+              : lifecycleCounts
+                ? copy.status.countsLoaded
+                : countsUnavailable
+                  ? copy.status.countsUnavailable
+                  : copy.status.countsLoading}
+          </span>
+
+          <div className="list-filters">
+            <div className="list-toolbar">
+              <div className="list-search">
+                <span className="list-search__glyph" aria-hidden="true">
+                  ⌕
+                </span>
+                <Input
+                  ref={searchRef}
+                  type="search"
+                  aria-label={copy.toolbar.searchAriaLabel}
+                  placeholder={copy.toolbar.searchPlaceholder}
+                  value={searchInput}
+                  onChange={(e) => {
+                    f.setSearch(e.target.value);
+                  }}
+                />
+                <span className="button__shortcut list-search__kbd" aria-hidden="true">
+                  /
+                </span>
+              </div>
+              {/* Scoped to OfferManager-capable connections: /listings is
+                  backed exclusively by offer mappings, so any other connection
+                  could never produce a row here (#2030). */}
+              <FilterGroup aria-label={copy.toolbar.filterGroupAria}>
+                <FilterDropdown
+                  label={copy.toolbar.channel}
+                  anyLabel={copy.toolbar.allChannels}
+                  value={urlConnectionId || null}
+                  options={offerManagerConnections.map((connection) => ({
+                    value: connection.id,
+                    label: connection.name,
+                    count: channelCounts.get(connection.id),
+                  }))}
+                  onChange={(next) => {
+                    setParam('connectionId', next);
+                  }}
+                />
+              </FilterGroup>
+              <ColumnsPanel {...savedViews.columnsPanel} />
+              <span className="list-toolbar__spacer" />
+              <span className="text-muted mono tabular list-results" aria-live="polite">
+                {totalStage.total === null || rowsAreForAnotherTab
+                  ? null
+                  : plural(totalStage.total, copy.toolbar.results, { total: format.number(totalStage.total) })}
+              </span>
+              {query.isFetching && !query.isPending ? (
+                <span className="listings-refetch-indicator" aria-hidden="true" />
+              ) : null}
+            </div>
+            <ActiveFilterChips chips={chips} onClearAll={clearPills} clearAllLabel={copy.toolbar.clearAll} />
+            {savedViews.editedBar ? (
+              <div className="sv-applied">
+                <EditedBar {...savedViews.editedBar} />
+              </div>
+            ) : null}
+          </div>
+          {savedViews.repairBanner ? <RepairBanner {...savedViews.repairBanner} /> : null}
+
+          {/* `isPending`, not `isLoading` (#2032 review thread 12.5): with
+              `placeholderData: keepPreviousData` a tab/search/page change
+              keeps `isLoading` momentarily true too, and gating the skeleton
+              on it would blank the table on every one of them. */}
+          {query.isPending ? (
+            <DataTableSkeleton columns={columns} label={copy.loading} />
+          ) : query.error ? (
+            <ErrorState
+              title={copy.errorTitle}
+              message={describeApiError(query.error, 'listings')}
+              action={
+                <Button
+                  onClick={() => {
+                    void query.refetch();
+                  }}
+                >
+                  {copy.retry}
+                </Button>
+              }
+            />
+          ) : (query.data?.items.length ?? 0) === 0 ? (
+            hasFilters ? (
+              <EmptyState
+                liveRegion="off"
+                title={copy.empty.filteredTitle}
+                message={copy.empty.filteredMessage}
+                action={<Button onClick={clearFilters}>{copy.empty.clearFilters}</Button>}
+              />
+            ) : noConnectionsConfigured ? (
+              <EmptyState
+                liveRegion="off"
+                title={copy.empty.noChannelsTitle}
+                message={copy.empty.noChannelsMessage}
+                action={
+                  <Link className="button button--primary" to="/connections">
+                    {copy.empty.connectChannel}
+                  </Link>
+                }
+              />
+            ) : // The default `Active` tab lands empty on a fresh install and
+            // permanently on an Erli-only one (#2032 review thread 8), so a
+            // non-Unsynced empty tab whose Unsynced bucket holds the catalogue
+            // offers a direct way there instead of a dead end.
+            tab !== 'unsynced' && (lifecycleCounts?.Unsynced ?? 0) > 0 ? (
+              <EmptyState
+                liveRegion="off"
+                title={activeTabCopy.emptyTitle}
+                message={`${activeTabCopy.emptyMessage} ${plural(
+                  lifecycleCounts?.Unsynced ?? 0,
+                  copy.empty.unsyncedHint,
+                )}`}
+                action={
+                  <Button onClick={() => setTab('unsynced')}>
+                    {interpolate(copy.empty.showUnsynced, {
+                      count: format.number(lifecycleCounts?.Unsynced ?? 0),
+                    })}
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState liveRegion="off" title={activeTabCopy.emptyTitle} message={activeTabCopy.emptyMessage} />
+            )
+          ) : (
+            <>
+              <DataTable
+                caption={copy.title}
+                // `listings-table` scopes the identity column's floor (#2028);
+                // fixed widths keep every column still across tabs (#4046).
+                className="listings-table list-table--fixed list-table--peek"
+                // Listing is the sole identity anchor; the peek arrow is pinned right.
+                stickyLeftColumns={1}
+                stickyRightColumns={1}
+                columns={columns}
+                rows={query.data?.items ?? []}
+                rowKey={(m) => m.id}
+                onRowClick={(m) => {
+                  setPeekId(m.id);
+                }}
+                rowClassName={(m) => (m.id === peekId ? 'list-row--peek' : undefined)}
+                cardView={{
+                  title: (m) => (
+                    <ListingCell
+                      row={m}
+                      shape="card"
+                      activeLifecycle={activeTabDef.lifecycle}
+                      bundle={bundleOf(m)}
+                    />
+                  ),
+                  // Channel / Connection / Price / Quantity as a two-column fact
+                  // list — the four columns the fold drops (#1965 frame 05).
+                  summary: (m) => (
+                    <dl className="listings-card-facts">
+                      <div>
+                        <dt>{copy.card.channel}</dt>
+                        <dd>
+                          <ChannelPill row={m} label={channelLabel(m)} />
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{copy.card.connection}</dt>
+                        <dd>
+                          <ConnectionCell
+                            connectionId={m.connectionId}
+                            connection={connectionsById.get(m.connectionId) ?? null}
+                            loading={connectionsQuery.isLoading}
+                          />
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{copy.card.priceOnChannel}</dt>
+                        <dd>
+                          <PriceCell row={m} />
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{copy.card.quantityOnChannel}</dt>
+                        <dd>
+                          <QuantityCell row={m} />
+                        </dd>
+                      </div>
+                    </dl>
+                  ),
+                  // The long-form fields stay behind a disclosure so the card leads
+                  // with the four facts above rather than a wall of identifiers.
+                  collapsibleDetail: true,
+                  detail: (m) => (
+                    <KeyValueList
+                      items={[
+                        {
+                          id: 'lifecycle',
+                          label: copy.card.lifecycle,
+                          value: m.channelStatus?.lifecycle ? (
+                            lifecycleLabel(m.channelStatus.lifecycle, copy)
+                          ) : (
+                            <EmptyValue />
+                          ),
+                        },
+                        {
+                          id: 'publicationStatus',
+                          label: copy.card.channelStatus,
+                          value: m.channelStatus?.publicationStatus ?? <EmptyValue />,
+                          mono: true,
+                        },
+                        {
+                          id: 'updated',
+                          label: copy.card.statusRead,
+                          value: <UpdatedCell row={m} />,
+                        },
+                        {
+                          id: 'externalId',
+                          label: copy.card.offerId,
+                          value: m.externalId,
+                          mono: true,
+                        },
+                        {
+                          id: 'ean',
+                          label: copy.card.ean,
+                          value: m.identity?.ean ?? <EmptyValue label={copy.card.noEan} />,
+                          mono: true,
+                        },
+                        {
+                          id: 'internalId',
+                          label: copy.card.variantId,
+                          value: m.internalId,
+                          mono: true,
+                        },
+                        {
+                          id: 'validation',
+                          label: copy.card.channelProblems,
+                          // Every reason, shop-level ones included (#2231).
+                          value: readListingProblems(m.channelStatus).length ? (
+                            <ul className="listings-card-messages">
+                              {readListingProblems(m.channelStatus).map((problem, index) => (
+                                <li key={`${problem.code ?? problem.message}:${index}`}>
+                                  {problem.message}
+                                  {problem.code !== undefined ? (
+                                    <span className="problem-line__code mono-text">{problem.code}</span>
+                                  ) : null}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <EmptyValue label={copy.card.noProblems} />
+                          ),
+                        },
+                      ]}
+                    />
+                  ),
+                }}
+              />
+
+              {/* For a tab switch the rows may still be the PREVIOUS tab's
+                  while the total already describes the new one (#2957 review,
+                  I1) - see `rowsAreForAnotherTab`. */}
+              <ListPagination
+                offset={offset}
+                limit={PAGE_SIZE}
+                rowCount={query.data?.items.length ?? 0}
+                total={rowsAreForAnotherTab ? null : totalStage.total}
+                totalState={rowsAreForAnotherTab ? 'settling' : totalStage.state}
+                showTotalLoader={totalStage.showLoader}
+                rowsArePlaceholder={query.isPlaceholderData}
+                onOffsetChange={setOffset}
+              />
+            </>
+          )}
+
+          <ViewDialogs {...savedViews.dialogs} />
+          <ListingPeek
+            view={peekView}
+            position={peekIndex + 1}
+            count={query.data?.items.length ?? 0}
+            onNavigate={navigatePeek}
+            onOpenChange={(open) => {
+              if (!open) setPeekId(null);
             }}
           />
-
-          <div className="pagination">
-            <span className="text-muted">
-              Showing {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} of {total}
-            </span>
-            <div className="pagination__actions">
-              <Button
-                disabled={!hasPrev}
-                onClick={() => {
-                  setOffset(offset - PAGE_SIZE);
-                }}
-              >
-                Previous
-              </Button>
-              <Button
-                disabled={!hasNext}
-                onClick={() => {
-                  setOffset(offset + PAGE_SIZE);
-                }}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
+          {editTarget ? (
+            <EditOfferDrawer
+              isOpen
+              mapping={editTarget}
+              onClose={() => {
+                setEditTarget(null);
+              }}
+            />
+          ) : null}
         </>
       )}
-
-      <OfferCreationLauncher
-        isOpen={isWizardOpen}
-        onClose={closeWizard}
-        defaultConnectionId={retryDefaultConnectionId ?? (debouncedConnectionId || undefined)}
-        initialValues={retryInitialValues}
-        onSubmitted={handleOfferSubmitted}
-      />
-
-      <ShopPublishLauncher open={isShopPublishOpen} onOpenChange={setIsShopPublishOpen} />
+      <OfferProductPickerModal isOpen={isWizardOpen} onClose={() => setIsWizardOpen(false)} />
     </PageLayout>
   );
 }

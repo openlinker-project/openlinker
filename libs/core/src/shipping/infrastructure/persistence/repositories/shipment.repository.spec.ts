@@ -11,7 +11,7 @@
 import type { TestingModule } from '@nestjs/testing';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { In, Not, type Repository, type UpdateResult } from 'typeorm';
+import { In, IsNull, MoreThan, Not, type Repository, type UpdateResult } from 'typeorm';
 
 import { ShipmentNotFoundException } from '../../../domain/exceptions/shipment-not-found.exception';
 import { TerminalShipmentStatusValues } from '../../../domain/types/shipment-status.types';
@@ -28,6 +28,7 @@ describe('ShipmentRepository', () => {
     id: 'ol_shipment_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
     orderId: 'ol_order_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
     connectionId: '00000000-0000-0000-0000-000000000001',
+    direction: 'outbound',
     shippingMethod: 'paczkomat',
     deliveryIntent: 'pickup_point',
     status: 'draft',
@@ -41,9 +42,32 @@ describe('ShipmentRepository', () => {
     deliveredAt: null,
     cancelledAt: null,
     failedAt: null,
+    voidInDoubtAt: null,
+    parcelTemplate: null,
+    parcelLengthMm: null,
+    parcelWidthMm: null,
+    parcelHeightMm: null,
+    parcelWeightGrams: null,
+    serviceCode: null,
+    codAmount: null,
+    codCurrency: null,
     errorMessage: null,
+    providerCode: null,
+    waybillRelayedAt: null,
+    reservationConsumedAt: null,
     createdAt: now,
     updatedAt: now,
+    fulfillmentWorkId: null,
+    // #2073 waybill-relay failure history — a fresh row has none.
+    waybillRelayFailureCount: 0,
+    waybillRelayFirstFailedAt: null,
+    waybillRelayLastFailedAt: null,
+    waybillRelayLastFailureReason: null,
+    waybillRelayLastFailureConnectionId: null,
+    // #3506 delivered-relay tracking — a fresh row has none.
+    deliveredRelayedAt: null,
+    deliveredRelayFailureCount: 0,
+    deliveredRelayLastFailureAt: null,
     ...overrides,
   });
 
@@ -54,8 +78,12 @@ describe('ShipmentRepository', () => {
     const mockOrmRepo = {
       findOne: jest.fn(),
       find: jest.fn(),
+      findAndCount: jest.fn(),
       save: jest.fn(),
       update: jest.fn(),
+      // #2073 — `releaseWaybillRelay` is raw parameterized SQL (the increment
+      // and the COALESCE are expressions the object form cannot carry).
+      query: jest.fn(),
     } as unknown as jest.Mocked<Repository<ShipmentOrmEntity>>;
 
     const module: TestingModule = await Test.createTestingModule({
@@ -161,11 +189,46 @@ describe('ShipmentRepository', () => {
     });
   });
 
+  describe('findByFulfillmentWorkIds', () => {
+    it('should short-circuit an empty ask without issuing a query', async () => {
+      // `IN ()` is a Postgres syntax error rather than an empty set, so the
+      // absence of the round trip is the assertion, not a nicety.
+      const result = await repository.findByFulfillmentWorkIds([], 'outbound');
+
+      expect(result).toEqual([]);
+      expect(ormRepository.find).not.toHaveBeenCalled();
+    });
+
+    it('should filter by the requested direction as well as the work ids', async () => {
+      // Since #2373 a return label shares this table and may name the same
+      // work; an unscoped read would let it answer "this parcel shipped".
+      ormRepository.find.mockResolvedValue([]);
+
+      await repository.findByFulfillmentWorkIds(['w1', 'w2'], 'outbound');
+
+      expect(ormRepository.find).toHaveBeenCalledWith({
+        where: { fulfillmentWorkId: In(['w1', 'w2']), direction: 'outbound' },
+        order: { createdAt: 'ASC' },
+      });
+    });
+
+    it('should map every matching row to a domain shipment', async () => {
+      ormRepository.find.mockResolvedValue([
+        buildOrm({ id: 'ol_shipment_1', fulfillmentWorkId: 'w1' }),
+        buildOrm({ id: 'ol_shipment_2', fulfillmentWorkId: 'w2' }),
+      ]);
+
+      const result = await repository.findByFulfillmentWorkIds(['w1', 'w2'], 'outbound');
+
+      expect(result.map((shipment) => shipment.fulfillmentWorkId)).toEqual(['w1', 'w2']);
+    });
+  });
+
   describe('findByOrderId', () => {
     it('should return an empty array when the order has no shipments', async () => {
       ormRepository.find.mockResolvedValue([]);
 
-      const result = await repository.findByOrderId('ol_order_none');
+      const result = await repository.findByOrderId('ol_order_none', 'outbound');
 
       expect(result).toEqual([]);
     });
@@ -173,11 +236,11 @@ describe('ShipmentRepository', () => {
     it('should return a single shipment when there is only one', async () => {
       ormRepository.find.mockResolvedValue([buildOrm()]);
 
-      const result = await repository.findByOrderId('ol_order_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+      const result = await repository.findByOrderId('ol_order_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'outbound');
 
       expect(result).toHaveLength(1);
       expect(ormRepository.find).toHaveBeenCalledWith({
-        where: { orderId: 'ol_order_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' },
+        where: { orderId: 'ol_order_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', direction: 'outbound' },
         order: { createdAt: 'ASC' },
       });
     });
@@ -201,7 +264,7 @@ describe('ShipmentRepository', () => {
       });
       ormRepository.find.mockResolvedValue([cancelled, reissued]);
 
-      const result = await repository.findByOrderId('ol_order_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+      const result = await repository.findByOrderId('ol_order_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'outbound');
 
       expect(result).toHaveLength(2);
       expect(result[0]?.status).toBe('cancelled');
@@ -211,11 +274,57 @@ describe('ShipmentRepository', () => {
     });
   });
 
+  describe('direction (#2373)', () => {
+    it('should default an unstated direction to outbound on create', async () => {
+      ormRepository.save.mockImplementation((e) => Promise.resolve(e as ShipmentOrmEntity));
+
+      const result = await repository.create({
+        orderId: 'ol_order_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        connectionId: '00000000-0000-0000-0000-000000000001',
+        shippingMethod: 'kurier',
+      });
+
+      // The ONE application-side default — the DB column carries none, so this
+      // is what keeps every pre-#2373 caller byte-for-byte unchanged.
+      expect(result.direction).toBe('outbound');
+    });
+
+    it('should persist an explicitly requested return direction', async () => {
+      ormRepository.save.mockImplementation((e) => Promise.resolve(e as ShipmentOrmEntity));
+
+      const result = await repository.create({
+        orderId: 'ol_order_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        connectionId: '00000000-0000-0000-0000-000000000001',
+        direction: 'return',
+        shippingMethod: 'kurier',
+      });
+
+      expect(result.direction).toBe('return');
+    });
+
+    it('should apply the direction filter on findMany, and omit it when unset', async () => {
+      ormRepository.findAndCount.mockResolvedValue([[buildOrm()], 1]);
+
+      await repository.findMany({ direction: 'return' }, { limit: 10, offset: 0 });
+      expect(ormRepository.findAndCount.mock.calls[0][0]?.where).toMatchObject({
+        direction: 'return',
+      });
+
+      await repository.findMany({}, { limit: 10, offset: 0 });
+      // Deliberately absent rather than defaulted: the operator-facing
+      // `/shipments` list must show both cohorts unless asked otherwise.
+      expect(ormRepository.findAndCount.mock.calls[1][0]?.where).not.toHaveProperty('direction');
+    });
+  });
+
   describe('findActiveByOrderId', () => {
     it('should query with the terminal-status filter and most-recent ordering, then return the row', async () => {
       ormRepository.findOne.mockResolvedValue(buildOrm({ status: 'generated' }));
 
-      const result = await repository.findActiveByOrderId('ol_order_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+      const result = await repository.findActiveByOrderId(
+        'ol_order_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        'outbound',
+      );
 
       expect(result?.status).toBe('generated');
       // Pin the full query shape — both the WHERE clause (orderId + status
@@ -225,6 +334,7 @@ describe('ShipmentRepository', () => {
       expect(ormRepository.findOne).toHaveBeenCalledWith({
         where: {
           orderId: 'ol_order_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+          direction: 'outbound',
           status: Not(In([...TerminalShipmentStatusValues])),
         },
         order: { createdAt: 'DESC' },
@@ -234,7 +344,7 @@ describe('ShipmentRepository', () => {
     it('should return null when the query returns no rows (no shipments, or every shipment terminal)', async () => {
       ormRepository.findOne.mockResolvedValue(null);
 
-      const result = await repository.findActiveByOrderId('ol_order_none');
+      const result = await repository.findActiveByOrderId('ol_order_none', 'outbound');
 
       expect(result).toBeNull();
     });
@@ -267,6 +377,7 @@ describe('ShipmentRepository', () => {
       const result = await repository.findBranchOneByOrderAndConnection(
         'ol_order_b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1',
         '00000000-0000-0000-0000-000000000001',
+        'outbound',
       );
 
       expect(result?.providerShipmentId).toBeNull();
@@ -274,6 +385,10 @@ describe('ShipmentRepository', () => {
       expect(args.where).toMatchObject({
         orderId: 'ol_order_b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1',
         connectionId: '00000000-0000-0000-0000-000000000001',
+        // #2373: `direction` is part of the widened partial-unique index KEY,
+        // so the lookup must carry it or it would match a sibling row the
+        // index deliberately permits.
+        direction: 'outbound',
       });
       // providerShipmentId is filtered via TypeORM's IsNull() — verify the
       // type-of marker rather than asserting the raw shape.
@@ -287,6 +402,7 @@ describe('ShipmentRepository', () => {
       const result = await repository.findBranchOneByOrderAndConnection(
         'ol_order_none',
         '00000000-0000-0000-0000-000000000001',
+        'outbound',
       );
 
       expect(result).toBeNull();
@@ -333,6 +449,41 @@ describe('ShipmentRepository', () => {
       );
     });
 
+    it('should write the carrier service and the COD columns, and read the COD back as a decimal string (#4337)', async () => {
+      ormRepository.update.mockResolvedValue(buildUpdateResult(1));
+      ormRepository.findOne.mockResolvedValue(
+        buildOrm({ serviceCode: 'inpost_locker_standard', codAmount: '39.99', codCurrency: 'PLN' }),
+      );
+
+      const result = await repository.update('ol_shipment_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', {
+        serviceCode: 'inpost_locker_standard',
+        cod: { amount: '39.99', currency: 'PLN' },
+      });
+
+      expect(ormRepository.update).toHaveBeenCalledWith(
+        { id: 'ol_shipment_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+        { serviceCode: 'inpost_locker_standard', codAmount: '39.99', codCurrency: 'PLN' },
+      );
+      expect(result.serviceCode).toBe('inpost_locker_standard');
+      expect(result.cod).toEqual({ amount: '39.99', currency: 'PLN' });
+    });
+
+    it('should clear the COD columns on an explicit null and read a row without them as no COD', async () => {
+      ormRepository.update.mockResolvedValue(buildUpdateResult(1));
+      ormRepository.findOne.mockResolvedValue(buildOrm({}));
+
+      const result = await repository.update('ol_shipment_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', {
+        cod: null,
+      });
+
+      expect(ormRepository.update).toHaveBeenCalledWith(
+        { id: 'ol_shipment_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+        { codAmount: null, codCurrency: null },
+      );
+      expect(result.cod).toBeNull();
+      expect(result.serviceCode).toBeNull();
+    });
+
     it('should allow clearing errorMessage via explicit null', async () => {
       ormRepository.update.mockResolvedValue(buildUpdateResult(1));
       ormRepository.findOne.mockResolvedValue(buildOrm({ errorMessage: null }));
@@ -365,6 +516,162 @@ describe('ShipmentRepository', () => {
     });
   });
 
+  describe('reservation-consume claim (#2347)', () => {
+    const ID = 'ol_shipment_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    const at = new Date('2026-08-26T10:00:00Z');
+
+    it('should claim conditionally on the marker still being NULL', async () => {
+      ormRepository.update.mockResolvedValue(buildUpdateResult(1));
+
+      const won = await repository.claimReservationConsume(ID, at);
+
+      expect(won).toBe(true);
+      expect(ormRepository.update).toHaveBeenCalledWith(
+        { id: ID, reservationConsumedAt: IsNull() },
+        { reservationConsumedAt: at },
+      );
+    });
+
+    it('should report the claim lost when another caller already holds it', async () => {
+      ormRepository.update.mockResolvedValue(buildUpdateResult(0));
+
+      await expect(repository.claimReservationConsume(ID, at)).resolves.toBe(false);
+    });
+
+    it('should report the claim lost when affected is undefined', async () => {
+      // node-postgres returns `[rows, affectedCount]`, and an `undefined`
+      // affected count coercing to a truthy claim is the silent double-consume
+      // shape. `?? 0` is what keeps that from happening.
+      ormRepository.update.mockResolvedValue({
+        raw: [],
+        generatedMaps: [],
+      } as unknown as UpdateResult);
+
+      await expect(repository.claimReservationConsume(ID, at)).resolves.toBe(false);
+    });
+
+    it('should read candidates by the shipped statuses and a NULL marker, oldest first', async () => {
+      // Frontier-as-query: no offset, because a consumed shipment leaves the
+      // set. `createdAt ASC` so the longest-outstanding row is examined first
+      // and a failing tail cannot starve it.
+      ormRepository.find.mockResolvedValue([buildOrm({ status: 'dispatched' })]);
+
+      const result = await repository.listDispatchedAwaitingReservationConsume(50);
+
+      expect(result).toHaveLength(1);
+      expect(ormRepository.find).toHaveBeenCalledWith({
+        where: {
+          direction: 'outbound',
+          status: In(['dispatched', 'in-transit', 'delivered']),
+          reservationConsumedAt: IsNull(),
+        },
+        order: { createdAt: 'ASC' },
+        take: 50,
+      });
+    });
+
+    it('should never offer an inbound return label as a consume candidate', async () => {
+      // #2347 was written when every row here was a seller-to-buyer dispatch.
+      // #2373 put return labels in the same table and they reach the very
+      // statuses this predicate selects on, so without the direction arm an
+      // arriving return would close the order's holds — "the goods left the
+      // building", concluded from a parcel coming back. Asserted separately
+      // from the shape test above so the reason survives a future edit to it.
+      ormRepository.find.mockResolvedValue([]);
+
+      await repository.listDispatchedAwaitingReservationConsume(50);
+
+      expect(ormRepository.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ direction: 'outbound' }),
+        }),
+      );
+    });
+  });
+
+  describe('waybill-relay claim (#1947)', () => {
+    const ID = 'ol_shipment_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    const at = new Date('2026-05-19T11:00:00Z');
+
+    it('should claim conditionally on the marker still being NULL', async () => {
+      // The `IsNull()` predicate in the WHERE is what makes this atomic under two
+      // concurrent triggers (status-sync poll + carrier webhook): exactly one
+      // UPDATE can affect the row.
+      ormRepository.update.mockResolvedValue(buildUpdateResult(1));
+
+      const won = await repository.claimWaybillRelay(ID, at);
+
+      expect(won).toBe(true);
+      expect(ormRepository.update).toHaveBeenCalledWith(
+        { id: ID, waybillRelayedAt: IsNull() },
+        { waybillRelayedAt: at },
+      );
+    });
+
+    it('should report the claim lost when another caller already holds it', async () => {
+      ormRepository.update.mockResolvedValue(buildUpdateResult(0));
+
+      await expect(repository.claimWaybillRelay(ID, at)).resolves.toBe(false);
+    });
+
+    it('should release the claim and record the failure in ONE statement', async () => {
+      // #2073. The point of the assertion is the *conjunction*: the release and
+      // the count must not be separable, or a future edit could drop one and
+      // leave a permanently-failing relay invisible again.
+      ormRepository.query.mockResolvedValue([]);
+      const failedAt = new Date('2026-05-19T11:00:00Z');
+
+      await repository.releaseWaybillRelay(ID, {
+        reason: 'rejected',
+        connectionId: '00000000-0000-0000-0000-0000000000aa',
+        failedAt,
+      });
+
+      expect(ormRepository.query).toHaveBeenCalledTimes(1);
+      const [sql, params] = ormRepository.query.mock.calls[0] as [string, unknown[]];
+      expect(sql).toContain('"waybillRelayedAt" = NULL');
+      expect(sql).toContain('"waybillRelayFailureCount" = "waybillRelayFailureCount" + 1');
+      // COALESCE, not assignment: `firstFailedAt` marks the start of the run.
+      expect(sql).toContain('COALESCE("waybillRelayFirstFailedAt", $2)');
+      expect(params).toEqual([ID, failedAt, 'rejected', '00000000-0000-0000-0000-0000000000aa']);
+    });
+
+    it('should count the failure but keep the claim when the relay is given up on (#3506)', async () => {
+      ormRepository.query.mockResolvedValue([]);
+      const failedAt = new Date('2026-10-05T11:00:00Z');
+
+      await repository.giveUpWaybillRelay(ID, {
+        reason: 'rejected',
+        connectionId: '00000000-0000-0000-0000-0000000000aa',
+        failedAt,
+      });
+
+      const [sql, params] = ormRepository.query.mock.calls[0] as [string, unknown[]];
+      // The whole point: the claim stays taken, so no later tick re-drives it.
+      expect(sql).not.toContain('"waybillRelayedAt"');
+      expect(sql).toContain('"waybillRelayFailureCount" = "waybillRelayFailureCount" + 1');
+      expect(params).toEqual([ID, failedAt, 'rejected', '00000000-0000-0000-0000-0000000000aa']);
+    });
+
+    it('should clear the failure history only when a run is in progress', async () => {
+      // Guarded on `> 0`, so a relay that has never failed writes nothing.
+      ormRepository.update.mockResolvedValue(buildUpdateResult(0));
+
+      await repository.clearWaybillRelayFailures(ID);
+
+      expect(ormRepository.update).toHaveBeenCalledWith(
+        { id: ID, waybillRelayFailureCount: MoreThan(0) },
+        {
+          waybillRelayFailureCount: 0,
+          waybillRelayFirstFailedAt: null,
+          waybillRelayLastFailedAt: null,
+          waybillRelayLastFailureReason: null,
+          waybillRelayLastFailureConnectionId: null,
+        },
+      );
+    });
+  });
+
   describe('mapper round-trip', () => {
     it('should preserve every field including nullables', async () => {
       const fullyPopulated = buildOrm({
@@ -378,6 +685,24 @@ describe('ShipmentRepository', () => {
         cancelledAt: null,
         failedAt: null,
         errorMessage: null,
+        providerCode: 'preflight.missing-parcel-template',
+        // Non-null so the round-trip proves the marker is actually carried,
+        // rather than passing on a `null === null` coincidence (#2347).
+        reservationConsumedAt: new Date('2026-05-21T16:00:00Z'),
+        fulfillmentWorkId: 'ol_fulfillmentwork_aaaaaaaaaaaaaaaaaaaaaaaa',
+        // Non-null for the same reason as `reservationConsumedAt` above: a
+        // `null === null` round trip would pass against a mapper that dropped
+        // the projection entirely (#2073).
+        waybillRelayFailureCount: 4,
+        waybillRelayFirstFailedAt: new Date('2026-05-21T10:00:00Z'),
+        waybillRelayLastFailedAt: new Date('2026-05-21T15:00:00Z'),
+        waybillRelayLastFailureReason: 'adapter-unresolved',
+        waybillRelayLastFailureConnectionId: '00000000-0000-0000-0000-0000000000aa',
+        // Non-null for the same reason again: the delivered-relay state (#3506)
+        // is three columns that must all reach the value object.
+        deliveredRelayedAt: new Date('2026-05-21T17:00:00Z'),
+        deliveredRelayFailureCount: 2,
+        deliveredRelayLastFailureAt: new Date('2026-05-21T16:30:00Z'),
         status: 'delivered',
       });
       ormRepository.findOne.mockResolvedValue(fullyPopulated);
@@ -402,6 +727,30 @@ describe('ShipmentRepository', () => {
         cancelledAt: fullyPopulated.cancelledAt,
         failedAt: fullyPopulated.failedAt,
         errorMessage: fullyPopulated.errorMessage,
+        providerCode: fullyPopulated.providerCode,
+        waybillRelayedAt: fullyPopulated.waybillRelayedAt,
+        direction: fullyPopulated.direction,
+        reservationConsumedAt: fullyPopulated.reservationConsumedAt,
+        fulfillmentWorkId: fullyPopulated.fulfillmentWorkId,
+        // Nothing recorded for these on a plain row: all four read as absent.
+        voidInDoubtAt: null,
+        parcel: null,
+        serviceCode: null,
+        cod: null,
+        // The five columns collapse into ONE value object; `null` is the single
+        // representation of healthy, so a caller tests one thing.
+        waybillRelayFailure: {
+          count: 4,
+          firstFailedAt: fullyPopulated.waybillRelayFirstFailedAt,
+          lastFailedAt: fullyPopulated.waybillRelayLastFailedAt,
+          reason: 'adapter-unresolved',
+          connectionId: '00000000-0000-0000-0000-0000000000aa',
+        },
+        deliveredRelay: {
+          relayedAt: fullyPopulated.deliveredRelayedAt,
+          failureCount: 2,
+          lastFailureAt: fullyPopulated.deliveredRelayLastFailureAt,
+        },
         createdAt: fullyPopulated.createdAt,
         updatedAt: fullyPopulated.updatedAt,
       });

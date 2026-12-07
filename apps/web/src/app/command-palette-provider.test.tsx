@@ -6,15 +6,22 @@
  *
  * @module app
  */
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createAuthenticatedSessionAdapter,
+  createMockApiClient,
   renderWithProviders,
   sampleConnection,
 } from '../test/test-utils';
+import type { SessionUser } from '../shared/auth/session.types';
 import { CommandPaletteProvider, useCommandPalette } from './command-palette-provider';
+
+const captureDemoEvent = vi.fn();
+vi.mock('../features/demo', () => ({
+  captureDemoEvent: (...args: unknown[]): unknown => captureDemoEvent(...args),
+}));
 
 const RECENTS_KEY = 'ol:palette:recent';
 
@@ -27,19 +34,30 @@ function OpenButton() {
   );
 }
 
-function renderPalette() {
+function renderPalette(user?: SessionUser) {
   return renderWithProviders(
     <CommandPaletteProvider>
       <OpenButton />
     </CommandPaletteProvider>,
-    { sessionAdapter: createAuthenticatedSessionAdapter() },
+    { sessionAdapter: createAuthenticatedSessionAdapter(user) }
   );
+}
+
+function userWithRole(role: string, permissions: SessionUser['permissions'] = []): SessionUser {
+  return {
+    id: 'user_role_fixture',
+    username: role,
+    email: role + '@example.com',
+    role,
+    permissions,
+  };
 }
 
 describe('CommandPaletteProvider', () => {
   afterEach(() => {
     cleanup();
     localStorage.removeItem(RECENTS_KEY);
+    captureDemoEvent.mockClear();
   });
 
   describe('keyboard shortcut', () => {
@@ -63,6 +81,18 @@ describe('CommandPaletteProvider', () => {
       fireEvent.keyDown(document, { key: 'k', metaKey: true });
       expect(screen.queryByRole('combobox')).toBeNull();
     });
+
+    it('fires demo_command_palette_opened with trigger="keyboard" on open, but not on the closing toggle (#1790)', () => {
+      renderPalette();
+      fireEvent.keyDown(document, { key: 'k', metaKey: true });
+      expect(captureDemoEvent).toHaveBeenCalledWith('demo_command_palette_opened', {
+        trigger: 'keyboard',
+      });
+      expect(captureDemoEvent).toHaveBeenCalledTimes(1);
+
+      fireEvent.keyDown(document, { key: 'k', metaKey: true });
+      expect(captureDemoEvent).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('context open()', () => {
@@ -71,6 +101,15 @@ describe('CommandPaletteProvider', () => {
       renderPalette();
       await user.click(screen.getByRole('button', { name: 'open palette' }));
       expect(screen.getByRole('combobox')).toBeInTheDocument();
+    });
+
+    it('fires demo_command_palette_opened with trigger="click" (#1790)', async () => {
+      const user = userEvent.setup();
+      renderPalette();
+      await user.click(screen.getByRole('button', { name: 'open palette' }));
+      expect(captureDemoEvent).toHaveBeenCalledWith('demo_command_palette_opened', {
+        trigger: 'click',
+      });
     });
   });
 
@@ -148,6 +187,178 @@ describe('CommandPaletteProvider', () => {
 
       const recents = JSON.parse(localStorage.getItem(RECENTS_KEY)!) as unknown[];
       expect(recents).toHaveLength(1);
+    });
+
+    it('fires demo_command_palette_result_selected with source derived from the entry id prefix (#1790)', async () => {
+      const user = userEvent.setup();
+      renderPalette();
+
+      fireEvent.keyDown(document, { key: 'k', metaKey: true });
+      const item = await screen.findByText(sampleConnection.name);
+      await user.click(item);
+
+      expect(captureDemoEvent).toHaveBeenCalledWith('demo_command_palette_result_selected', {
+        source: 'connections',
+      });
+    });
+
+    it('attributes a Recent-group click to its original source, not a flat "recent" bucket (#1790)', async () => {
+      // A recent entry's id still carries its original source prefix (e.g.
+      // 'conn:...') — clicking it from the Recent group re-navigates via that
+      // same id, so the richer original-source attribution is expected here.
+      const stored = [
+        { id: 'conn:c_fixture', label: 'Fixture Connection', to: '/connections/c_fixture' },
+      ];
+      localStorage.setItem(RECENTS_KEY, JSON.stringify(stored));
+
+      const user = userEvent.setup();
+      renderPalette();
+
+      fireEvent.keyDown(document, { key: 'k', metaKey: true });
+      await user.click(await screen.findByText('Fixture Connection'));
+
+      expect(captureDemoEvent).toHaveBeenCalledWith('demo_command_palette_result_selected', {
+        source: 'connections',
+      });
+    });
+  });
+
+  // #3505 — ⌘K must not surface the routing-only entries the sidebar hides.
+  describe('routing-gated navigation', () => {
+    const OPERATOR: SessionUser = {
+      id: 'user_op',
+      username: 'operator',
+      email: 'operator@example.com',
+      role: 'operator',
+      permissions: ['orders:read', 'orders:write', 'fulfillment:read', 'bench:write', 'bench:read'],
+    };
+
+    function renderWithRouting(getStatus: ReturnType<typeof vi.fn>): void {
+      renderWithProviders(
+        <CommandPaletteProvider>
+          <OpenButton />
+        </CommandPaletteProvider>,
+        {
+          apiClient: createMockApiClient({ fulfillmentAuthority: { getStatus } as never }),
+          sessionAdapter: createAuthenticatedSessionAdapter(OPERATOR),
+        }
+      );
+    }
+
+    function sourcingStatus(state: 'default' | 'resolved'): unknown {
+      return {
+        rows: [
+          {
+            question: 'sourcing',
+            state,
+            answer: { kind: 'nobody-to-route' },
+            why: { kind: 'default', code: 'a2-single-origin-nothing-to-choose' },
+            source: state === 'default' ? 'default' : 'operator-config',
+            inactiveClaimantConnectionIds: [],
+          },
+        ],
+        attention: { counted: [], routine: [], affectedOrderCount: 0 },
+        presets: [],
+        applied: null,
+      };
+    }
+
+    it('should hide Fulfilment and Pack bench when routing is off', async () => {
+      const getStatus = vi.fn().mockResolvedValue(sourcingStatus('default'));
+      renderWithRouting(getStatus);
+
+      fireEvent.keyDown(document, { key: 'k', metaKey: true });
+      await waitFor(() => {
+        expect(getStatus).toHaveBeenCalled();
+      });
+      expect((await screen.findAllByText('Shipments')).length).toBeGreaterThan(0);
+      expect(screen.queryByText('Fulfilment')).toBeNull();
+      expect(screen.queryByText('Pack bench')).toBeNull();
+    });
+
+    it('should list Fulfilment and Pack bench when routing is on', async () => {
+      renderWithRouting(vi.fn().mockResolvedValue(sourcingStatus('resolved')));
+
+      fireEvent.keyDown(document, { key: 'k', metaKey: true });
+
+      expect(await screen.findByText('Fulfilment')).toBeInTheDocument();
+      expect(screen.getByText('Pack bench')).toBeInTheDocument();
+    });
+
+    it('should list them when the routing state cannot be read', async () => {
+      renderWithRouting(vi.fn().mockRejectedValue(new Error('status down')));
+
+      fireEvent.keyDown(document, { key: 'k', metaKey: true });
+
+      expect(await screen.findByText('Fulfilment')).toBeInTheDocument();
+    });
+  });
+
+  describe('role- and permission-gated nav items (#3108/#3439)', () => {
+    // `SessionProvider` starts at the anonymous session and resolves the real
+    // one asynchronously (`isReady` starts `false`) — nav items gated on
+    // `session.user?.role` are therefore absent on the very first render
+    // regardless of which role is about to load. `findByText` waits for that
+    // resolution; a bare synchronous `getByText`/`queryByText` right after
+    // `keyDown` would read the pre-resolution state and hide every
+    // role-gated item no matter the fixture. For the negative case, first
+    // await the connections source (an existing, independent async signal
+    // this file already uses) to know the whole provider has settled before
+    // asserting an absence — otherwise "not found yet" and "correctly
+    // excluded" are indistinguishable.
+    it('shows "Pack bench" for a packer session holding bench:write', async () => {
+      renderPalette(userWithRole('packer', ['bench:write', 'bench:read']));
+      fireEvent.keyDown(document, { key: 'k', metaKey: true });
+      expect(await screen.findByText('Pack bench')).toBeInTheDocument();
+    });
+
+    it('shows "Pack bench" for an operator session holding bench:write', async () => {
+      renderPalette(userWithRole('operator', ['bench:write', 'bench:read']));
+      fireEvent.keyDown(document, { key: 'k', metaKey: true });
+      expect(await screen.findByText('Pack bench')).toBeInTheDocument();
+    });
+
+    it('shows "Pack bench" for a viewer session holding bench:read (#3734)', async () => {
+      renderPalette(userWithRole('viewer', ['bench:read']));
+      fireEvent.keyDown(document, { key: 'k', metaKey: true });
+      expect(await screen.findByText('Pack bench')).toBeInTheDocument();
+    });
+
+    it('does not show "Pack bench" for a session without bench:read', async () => {
+      renderPalette(userWithRole('viewer'));
+      fireEvent.keyDown(document, { key: 'k', metaKey: true });
+      await screen.findByText(sampleConnection.name);
+      expect(screen.queryByText('Pack bench')).toBeNull();
+    });
+  });
+
+  // #3221 — the same item-level `requiresRole` gate #3108 built for
+  // "Pack bench" is applied to the five Operations entries whose primary API
+  // read excludes `packer` (Analytics, Insights, Orders, Customers, Sales
+  // documents). Both the sidebar (`nav-registry.test.ts`) and ⌘K read the
+  // shared `isNavItemVisible`, but ⌘K used to have no role check at all — the
+  // issue names this as the "documented bypass" a sidebar-only test would
+  // leave open, so it is asserted here too.
+  describe('packer role-gated Operations entries (#3221)', () => {
+    it('does not show a role-gated entry for a packer session', async () => {
+      // `bench:write` matches a real packer session (`ROLE_PERMISSIONS.packer`)
+      // and is what makes "Pack bench" a reliable settle-signal here — without
+      // it, the item would also be hidden, for the unrelated reason that its
+      // own permission gate (#3439) never received one.
+      renderPalette(userWithRole('packer', ['bench:write', 'bench:read']));
+      fireEvent.keyDown(document, { key: 'k', metaKey: true });
+      // A visible, non-gated item confirms the whole provider has settled
+      // (see the #3108 note above) before asserting the gated one's absence.
+      await screen.findByText('Pack bench');
+      expect(screen.queryByText('Orders')).toBeNull();
+      expect(screen.queryByText('Sales documents')).toBeNull();
+    });
+
+    it('shows the role-gated entries for an operator session', async () => {
+      renderPalette(userWithRole('operator'));
+      fireEvent.keyDown(document, { key: 'k', metaKey: true });
+      expect(await screen.findByText('Orders')).toBeInTheDocument();
+      expect(screen.getByText('Sales documents')).toBeInTheDocument();
     });
   });
 });

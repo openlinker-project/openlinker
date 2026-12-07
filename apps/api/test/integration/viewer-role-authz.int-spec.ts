@@ -226,6 +226,21 @@ describe('Viewer Role Authorization', () => {
       expect(res.status).not.toBe(403);
     });
 
+    // #2209 — the NDJSON sibling of resolve-batch. The wizard's Resolve step
+    // calls this route, not the batch one, so a viewer blocked here cannot walk
+    // the wizard at all. A real item is sent (rather than the empty array its
+    // batch sibling above uses) so the request gets past the ValidationPipe and
+    // the 404 comes from the handler's connection gate — which is what the
+    // describe block claims it is asserting.
+    it('POST /listings/connections/:connectionId/categories/resolve-stream', async () => {
+      const { http, viewerToken } = await seeds();
+      const res = await http
+        .post(`/v1/listings/connections/${FAKE_CONNECTION_ID}/categories/resolve-stream`)
+        .set('Authorization', `Bearer ${viewerToken}`)
+        .send({ items: [{ variantId: 'ol_variant_a', ean: '5901234123457' }] });
+      expect(res.status).not.toBe(403);
+    });
+
     it('POST /listings/connections/:connectionId/products/find-by-barcode', async () => {
       const { http, viewerToken } = await seeds();
       const res = await http
@@ -284,6 +299,58 @@ describe('Viewer Role Authorization', () => {
         .patch(`/v1/connections/${conn.id as string}`)
         .set('Authorization', `Bearer ${viewerToken}`)
         .send({ name: 'should-be-blocked' })
+        .expect(403);
+    });
+
+    it('GET /inventory/duplicate-positions (#2319 — admin-only diagnostic)', async () => {
+      const { http, viewerToken } = await seeds();
+      // A read, but an admin-only one: it enumerates raw row ids for a manual
+      // DELETE remediation, so it lives with the writes here rather than with
+      // the viewer-readable reads above.
+      await http
+        .get('/v1/inventory/duplicate-positions')
+        .set('Authorization', `Bearer ${viewerToken}`)
+        .expect(403);
+    });
+
+    it('GET /inventory/provenance-backfill-status (#3240 — admin-only #2325 readiness gate)', async () => {
+      const { http, viewerToken } = await seeds();
+      // Same admin-only posture as its sibling diagnostic above — it is the
+      // second, independent readiness condition for the #2325 migration.
+      await http
+        .get('/v1/inventory/provenance-backfill-status')
+        .set('Authorization', `Bearer ${viewerToken}`)
+        .expect(403);
+    });
+
+    // #2316 — all three location writes, not the create alone. RolesGuard is
+    // declared per HANDLER here, so asserting one method says nothing about
+    // the other two: a missing @Roles('admin') on PATCH or DELETE would let a
+    // viewer rename or delete a warehouse with the suite still green.
+    it('POST /inventory/locations', async () => {
+      const { http, viewerToken } = await seeds();
+      await http
+        .post('/v1/inventory/locations')
+        .set('Authorization', `Bearer ${viewerToken}`)
+        .send({ code: 'WH-BLOCKED', name: 'blocked', kind: 'warehouse' })
+        .expect(403);
+    });
+
+    it('PATCH /inventory/locations/:id', async () => {
+      const { http, viewerToken } = await seeds();
+      // Guard fires before the handler body, so the id need not exist.
+      await http
+        .patch('/v1/inventory/locations/ol_location_doesnotexist')
+        .set('Authorization', `Bearer ${viewerToken}`)
+        .send({ name: 'should-be-blocked' })
+        .expect(403);
+    });
+
+    it('DELETE /inventory/locations/:id', async () => {
+      const { http, viewerToken } = await seeds();
+      await http
+        .delete('/v1/inventory/locations/ol_location_doesnotexist')
+        .set('Authorization', `Bearer ${viewerToken}`)
         .expect(403);
     });
 

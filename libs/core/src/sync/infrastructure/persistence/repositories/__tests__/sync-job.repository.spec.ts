@@ -44,6 +44,7 @@ describe('SyncJobRepository', () => {
       findOne: jest.fn(),
       update: jest.fn(),
       createQueryBuilder: jest.fn(),
+      query: jest.fn(),
       manager: {
         connection: mockDataSource,
       },
@@ -336,6 +337,106 @@ describe('SyncJobRepository', () => {
     });
   });
 
+  describe('findAndLockDueJobsForLane (ADR-050, #2278)', () => {
+    const makeManager = (rows: unknown[]): jest.Mocked<EntityManager> =>
+      ({
+        query: jest.fn().mockResolvedValue(rows),
+        createQueryBuilder: jest.fn().mockReturnValue({
+          update: jest.fn().mockReturnThis(),
+          set: jest.fn().mockReturnThis(),
+          where: jest.fn().mockReturnThis(),
+          execute: jest.fn().mockResolvedValue({ affected: rows.length }),
+        }),
+        find: jest.fn().mockResolvedValue(rows),
+      }) as unknown as jest.Mocked<EntityManager>;
+
+    const runInManager = (manager: EntityManager): void => {
+      dataSource.transaction = jest
+        .fn()
+        .mockImplementation(
+          async <T>(runInTransaction: (entityManager: EntityManager) => Promise<T>): Promise<T> => {
+            return runInTransaction(manager);
+          }
+        );
+    };
+
+    it('should restrict the claim to the lane job types', async () => {
+      const manager = makeManager([]);
+      runInManager(manager);
+
+      await repository.findAndLockDueJobsForLane({
+        jobTypes: ['marketplace.order.sync'],
+        limit: 3,
+        workerId: 'worker-1',
+      });
+
+      expect(manager.query).toHaveBeenCalledWith(
+        expect.stringContaining('"jobType" = ANY($3)'),
+        ['queued', expect.any(Date), ['marketplace.order.sync'], 3]
+      );
+      expect(manager.query).toHaveBeenCalledWith(
+        expect.stringContaining('FOR UPDATE SKIP LOCKED'),
+        expect.any(Array)
+      );
+    });
+
+    it('should exclude capped scopes in the claim when excludedScopes is non-empty', async () => {
+      const manager = makeManager([]);
+      runInManager(manager);
+
+      await repository.findAndLockDueJobsForLane({
+        jobTypes: ['marketplace.order.sync'],
+        limit: 2,
+        workerId: 'worker-1',
+        excludedScopes: ['conn-at-cap'],
+      });
+
+      expect(manager.query).toHaveBeenCalledWith(
+        expect.stringContaining('::text END) != ALL($8)'),
+        [
+          'queued',
+          expect.any(Date),
+          ['marketplace.order.sync'],
+          'master.product.syncByExternalId',
+          ':hook-sync',
+          'master.inventory.syncByExternalId',
+          ':hook-sync-inventory',
+          ['conn-at-cap'],
+          2,
+        ]
+      );
+    });
+
+    it('should add no scope arm when excludedScopes is empty', async () => {
+      const manager = makeManager([]);
+      runInManager(manager);
+
+      await repository.findAndLockDueJobsForLane({
+        jobTypes: ['marketplace.order.sync'],
+        limit: 2,
+        workerId: 'worker-1',
+        excludedScopes: [],
+      });
+
+      const [sql] = (manager.query as jest.Mock).mock.calls[0] as [string];
+      expect(sql).not.toContain('!= ALL');
+    });
+
+    it('should return empty without querying when the lane has no job types', async () => {
+      const manager = makeManager([]);
+      runInManager(manager);
+
+      const result = await repository.findAndLockDueJobsForLane({
+        jobTypes: [],
+        limit: 5,
+        workerId: 'worker-1',
+      });
+
+      expect(result).toEqual([]);
+      expect(dataSource.transaction).not.toHaveBeenCalled();
+    });
+  });
+
   describe('markSucceeded', () => {
     it('should update job status to succeeded with outcome=ok and clear lock', async () => {
       const jobId = randomUUID();
@@ -347,6 +448,7 @@ describe('SyncJobRepository', () => {
       expect(ormRepository.update).toHaveBeenCalledWith(jobId, {
         status: 'succeeded',
         outcome: 'ok',
+        outcomeReason: null,
         lockedAt: null,
         lockedBy: null,
         lastError: null,
@@ -363,6 +465,24 @@ describe('SyncJobRepository', () => {
       expect(ormRepository.update).toHaveBeenCalledWith(jobId, {
         status: 'succeeded',
         outcome: 'business_failure',
+        outcomeReason: null,
+        lockedAt: null,
+        lockedBy: null,
+        lastError: null,
+      });
+    });
+
+    it('should persist outcomeReason alongside outcome when the handler supplies one (#1689)', async () => {
+      const jobId = randomUUID();
+
+      ormRepository.update.mockResolvedValue({ affected: 1, generatedMaps: [], raw: [] });
+
+      await repository.markSucceeded(jobId, 'business_failure', 'master_deleted');
+
+      expect(ormRepository.update).toHaveBeenCalledWith(jobId, {
+        status: 'succeeded',
+        outcome: 'business_failure',
+        outcomeReason: 'master_deleted',
         lockedAt: null,
         lockedBy: null,
         lastError: null,
@@ -468,6 +588,77 @@ describe('SyncJobRepository', () => {
     });
   });
 
+  describe('requeueWithoutPenalty (#1810 review follow-up)', () => {
+    it('should requeue without incrementing attempts', async () => {
+      const jobId = randomUUID();
+      const errorMessage = 'Timed out after waiting 120000ms for a rate-limit slot';
+      const nextRunAt = new Date(Date.now() + 30000);
+
+      ormRepository.update.mockResolvedValue({ affected: 1, generatedMaps: [], raw: [] });
+
+      await repository.requeueWithoutPenalty(jobId, errorMessage, nextRunAt);
+
+      expect(ormRepository.update).toHaveBeenCalledWith(jobId, {
+        status: 'queued',
+        nextRunAt,
+        lockedAt: null,
+        lockedBy: null,
+        lastError: errorMessage,
+      });
+      // Distinguishing behaviour vs markFailed: no findOne + attempts read/increment.
+      expect(ormRepository.findOne).not.toHaveBeenCalled();
+    });
+
+    it('should write the deferral budget and the attempt duration when supplied (#2613)', async () => {
+      const jobId = randomUUID();
+      const nextRunAt = new Date();
+
+      ormRepository.update.mockResolvedValue({ affected: 1, generatedMaps: [], raw: [] });
+
+      await repository.requeueWithoutPenalty(jobId, 'deferred', nextRunAt, {
+        lastAttemptDurationMs: 1234,
+        deferredTotalMs: 300_000,
+      });
+
+      expect(ormRepository.update).toHaveBeenCalledWith(
+        jobId,
+        expect.objectContaining({ lastAttemptDurationMs: 1234, deferredTotalMs: 300_000 })
+      );
+    });
+
+    it('should clear a stale attempt duration on an explicit null (#2611 review)', async () => {
+      const jobId = randomUUID();
+
+      ormRepository.update.mockResolvedValue({ affected: 1, generatedMaps: [], raw: [] });
+
+      await repository.requeueWithoutPenalty(jobId, 'waited for a slot', new Date(), {
+        lastAttemptDurationMs: null,
+      });
+
+      expect(ormRepository.update).toHaveBeenCalledWith(
+        jobId,
+        expect.objectContaining({ lastAttemptDurationMs: null })
+      );
+    });
+
+    it('should truncate error message if longer than 1000 characters', async () => {
+      const jobId = randomUUID();
+      const longErrorMessage = 'x'.repeat(2000);
+      const nextRunAt = new Date();
+
+      ormRepository.update.mockResolvedValue({ affected: 1, generatedMaps: [], raw: [] });
+
+      await repository.requeueWithoutPenalty(jobId, longErrorMessage, nextRunAt);
+
+      expect(ormRepository.update).toHaveBeenCalledWith(
+        jobId,
+        expect.objectContaining({
+          lastError: 'x'.repeat(1000), // Truncated
+        })
+      );
+    });
+  });
+
   describe('requeueStuckJobs', () => {
     it('should requeue jobs stuck in running status longer than timeout', async () => {
       const lockTimeoutMinutes = 15;
@@ -555,6 +746,200 @@ describe('SyncJobRepository', () => {
     });
   });
 
+  describe('pruneTerminalJobs (#2946)', () => {
+    it('should delete a batch of matching rows via the oldest-first sub-select and return the affected count', async () => {
+      const olderThan = new Date('2026-08-01T00:00:00Z');
+      ormRepository.query.mockResolvedValue([[], 7]);
+
+      const result = await repository.pruneTerminalJobs('succeeded', olderThan, 500);
+
+      expect(ormRepository.query).toHaveBeenCalledWith(
+        expect.stringContaining('DELETE FROM "sync_jobs"'),
+        ['succeeded', olderThan, 500]
+      );
+      expect(result).toBe(7);
+    });
+
+    it('should return 0 when nothing is eligible, never null/undefined', async () => {
+      ormRepository.query.mockResolvedValue([[], 0]);
+
+      const result = await repository.pruneTerminalJobs('dead', new Date(), 100);
+
+      expect(result).toBe(0);
+    });
+
+    it('should reject a status outside the succeeded|dead whitelist even if the type system is bypassed', async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- deliberately bypassing SyncJobRetentionStatus to prove the runtime guard, not just the compile-time type
+      const bypassedStatus = 'queued' as any;
+
+      await expect(
+        repository.pruneTerminalJobs(bypassedStatus, new Date(), 100)
+      ).rejects.toThrow(/succeeded, dead/);
+      expect(ormRepository.query).not.toHaveBeenCalled();
+    });
+
+    it('should reject a non-positive batchSize', async () => {
+      await expect(repository.pruneTerminalJobs('succeeded', new Date(), 0)).rejects.toThrow(
+        /batchSize must be a positive integer/
+      );
+      expect(ormRepository.query).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('heartbeat (#1810)', () => {
+    it('should refresh lockedAt for a running job held by the calling worker', async () => {
+      const id = randomUUID();
+      const workerId = 'worker-abc';
+
+      const updateQueryBuilder = {
+        update: jest.fn().mockReturnThis(),
+        set: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        execute: jest.fn().mockResolvedValue({ affected: 1 }),
+      };
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test mock: explicit any narrows the dynamic spy / fixture shape
+      ormRepository.createQueryBuilder.mockReturnValue(updateQueryBuilder as any);
+
+      await repository.heartbeat(id, workerId);
+
+      expect(updateQueryBuilder.update).toHaveBeenCalledWith(SyncJobOrmEntity);
+      expect(updateQueryBuilder.set).toHaveBeenCalledWith({
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- test mock: narrowing dynamic spy / fixture / response shape
+        lockedAt: expect.any(Date),
+      });
+      expect(updateQueryBuilder.where).toHaveBeenCalledWith(
+        'id = :id AND status = :status AND "lockedBy" = :workerId',
+        { id, status: 'running', workerId }
+      );
+    });
+
+    it('is a no-op when the calling worker no longer holds the lock (#1810)', async () => {
+      const id = randomUUID();
+
+      const updateQueryBuilder = {
+        update: jest.fn().mockReturnThis(),
+        set: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        // No row matched — a different worker requeued and re-picked the job.
+        execute: jest.fn().mockResolvedValue({ affected: 0 }),
+      };
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test mock: explicit any narrows the dynamic spy / fixture shape
+      ormRepository.createQueryBuilder.mockReturnValue(updateQueryBuilder as any);
+
+      await expect(repository.heartbeat(id, 'stale-worker')).resolves.toBeUndefined();
+    });
+  });
+
+  describe('lastAttemptDurationMs (#2611)', () => {
+    beforeEach(() => {
+      ormRepository.update.mockResolvedValue({ affected: 1, generatedMaps: [], raw: [] });
+    });
+
+    it('should write the duration in the same update as the succeeded status flip when a measurement is supplied', async () => {
+      const jobId = randomUUID();
+
+      await repository.markSucceeded(jobId, 'ok', undefined, 1234);
+
+      expect(ormRepository.update).toHaveBeenCalledTimes(1);
+      expect(ormRepository.update).toHaveBeenCalledWith(jobId, {
+        status: 'succeeded',
+        outcome: 'ok',
+        outcomeReason: null,
+        lockedAt: null,
+        lockedBy: null,
+        lastError: null,
+        lastAttemptDurationMs: 1234,
+      });
+    });
+
+    it('should write the duration in the same update as the dead status flip when a job dies', async () => {
+      const jobId = randomUUID();
+
+      await repository.markDead(jobId, 'boom', 9876);
+
+      expect(ormRepository.update).toHaveBeenCalledTimes(1);
+      expect(ormRepository.update).toHaveBeenCalledWith(
+        jobId,
+        expect.objectContaining({ status: 'dead', lastAttemptDurationMs: 9876 })
+      );
+    });
+
+    it('should overwrite the duration on each retry so it always describes the latest attempt', async () => {
+      const jobId = randomUUID();
+      ormRepository.findOne.mockResolvedValue(
+        createMockOrmEntity({ id: jobId, attempts: 3, status: 'running', lastAttemptDurationMs: 50 })
+      );
+
+      await repository.markFailed(jobId, 'boom', new Date(), 700);
+
+      expect(ormRepository.update).toHaveBeenCalledWith(
+        jobId,
+        expect.objectContaining({ attempts: 4, lastAttemptDurationMs: 700 })
+      );
+    });
+
+    it('should leave the column untouched when no measurement is supplied', async () => {
+      const jobId = randomUUID();
+
+      await repository.markSucceeded(jobId, 'ok');
+      await repository.markDead(jobId, 'never ran');
+
+      for (const call of ormRepository.update.mock.calls) {
+        expect(call[1]).not.toHaveProperty('lastAttemptDurationMs');
+      }
+    });
+
+    // #2611 review: an earlier attempt may have recorded a number, so a caller
+    // that knows nothing ran clears the column rather than omitting it.
+    it('should clear the column on an explicit null', async () => {
+      const jobId = randomUUID();
+
+      await repository.markDead(jobId, 'no handler registered', null);
+
+      expect(ormRepository.update).toHaveBeenCalledWith(
+        jobId,
+        expect.objectContaining({ lastAttemptDurationMs: null })
+      );
+    });
+
+    it('should drop a negative or non-finite measurement rather than persisting it as a duration', async () => {
+      const jobId = randomUUID();
+
+      await repository.markSucceeded(jobId, 'ok', undefined, -1);
+      await repository.markSucceeded(jobId, 'ok', undefined, Number.NaN);
+
+      for (const call of ormRepository.update.mock.calls) {
+        expect(call[1]).not.toHaveProperty('lastAttemptDurationMs');
+      }
+    });
+
+    it('should persist a zero measurement, which is a real answer and not an absence', async () => {
+      const jobId = randomUUID();
+
+      await repository.markSucceeded(jobId, 'ok', undefined, 0);
+
+      expect(ormRepository.update).toHaveBeenCalledWith(
+        jobId,
+        expect.objectContaining({ lastAttemptDurationMs: 0 })
+      );
+    });
+
+    it('should map a null column to null on the domain entity, never to zero', () => {
+      const withDuration = createMockOrmEntity({ lastAttemptDurationMs: 4200 });
+      const withoutDuration = createMockOrmEntity({ lastAttemptDurationMs: null });
+
+      // toDomain is private; exercised through the public findById path.
+      const toDomain = (
+        repository as unknown as { toDomain: (e: SyncJobOrmEntity) => SyncJob }
+      ).toDomain.bind(repository);
+
+      expect(toDomain(withDuration).lastAttemptDurationMs).toBe(4200);
+      expect(toDomain(withoutDuration).lastAttemptDurationMs).toBeNull();
+    });
+  });
+
   describe('toDomain', () => {
     it('should convert ORM entity to domain entity', () => {
       const ormEntity = createMockOrmEntity({
@@ -609,6 +994,138 @@ describe('SyncJobRepository', () => {
       expect(() => (repository as any).toDomain(ormEntity)).toThrow('Invalid sync job status');
     });
   });
+
+  describe('getConnectionBacklogStats', () => {
+    const connectionId = randomUUID();
+    const windowStart = new Date('2026-08-27T09:00:00.000Z');
+    const historyStart = new Date('2026-08-20T10:00:00.000Z');
+    const now = new Date('2026-08-27T10:00:00.000Z');
+
+    function mockRows(live: Record<string, unknown>, history: Record<string, unknown>): void {
+      dataSource.query = jest.fn().mockImplementation((sql: string) => {
+        return Promise.resolve(sql.includes('due_count') ? [live] : [history]);
+      });
+    }
+
+    it('should exclude rows with no recorded attempt duration from both the mean and its sample size', async () => {
+      mockRows(
+        {
+          due_count: 15066,
+          deferred_count: 3,
+          running_count: 2,
+          oldest_due_at: new Date('2026-08-24T10:00:00.000Z'),
+        },
+        {
+          dead_count: 4,
+          arrived_in_window: 200,
+          succeeded_in_window: 55,
+          dead_in_window: 0,
+          last_succeeded_at: new Date('2026-08-27T09:30:00.000Z'),
+          avg_attempt_duration_ms: '4200.5',
+          attempt_duration_sample_size: 40,
+        }
+      );
+
+      const result = await repository.getConnectionBacklogStats(
+        connectionId,
+        windowStart,
+        historyStart,
+        now
+      );
+
+      // 55 jobs succeeded, only 40 carried a duration - the sample size is the
+      // non-null count, never the completed count.
+      expect(result.attemptDurationSampleSize).toBe(40);
+      expect(result.averageAttemptDurationMs).toBe(4200.5);
+
+      const sqlTexts = (dataSource.query as jest.Mock).mock.calls.map(
+        (call) => (call as [string, unknown[]])[0]
+      );
+      const historySql = sqlTexts.find((sql) => sql.includes('AVG("lastAttemptDurationMs")'));
+      expect(historySql).toBeDefined();
+      expect(historySql).toContain('"lastAttemptDurationMs" IS NOT NULL');
+      // No SUM anywhere: the column describes one attempt, so a total time
+      // spent syncing must not be derivable from this read.
+      expect(historySql).not.toContain('SUM("lastAttemptDurationMs")');
+    });
+
+    it('should report a null mean rather than zero when no row carried a duration', async () => {
+      mockRows(
+        { due_count: 0, deferred_count: 0, running_count: 0, oldest_due_at: null },
+        {
+          dead_count: 0,
+          arrived_in_window: 0,
+          succeeded_in_window: 3,
+          dead_in_window: 0,
+          last_succeeded_at: null,
+          avg_attempt_duration_ms: null,
+          attempt_duration_sample_size: 0,
+        }
+      );
+
+      const result = await repository.getConnectionBacklogStats(
+        connectionId,
+        windowStart,
+        historyStart,
+        now
+      );
+
+      expect(result.averageAttemptDurationMs).toBeNull();
+      expect(result.attemptDurationSampleSize).toBe(0);
+    });
+
+    it('should count only due jobs as queue depth and report backing-off jobs separately', async () => {
+      mockRows(
+        { due_count: 4, deferred_count: 11, running_count: 1, oldest_due_at: null },
+        {
+          dead_count: 0,
+          arrived_in_window: 0,
+          succeeded_in_window: 0,
+          dead_in_window: 0,
+          last_succeeded_at: null,
+          avg_attempt_duration_ms: null,
+          attempt_duration_sample_size: 0,
+        }
+      );
+
+      const result = await repository.getConnectionBacklogStats(
+        connectionId,
+        windowStart,
+        historyStart,
+        now
+      );
+
+      expect(result.queuedCount).toBe(4);
+      expect(result.deferredCount).toBe(11);
+
+      const liveSql = ((dataSource.query as jest.Mock).mock.calls as Array<[string, unknown[]]>)
+        .map((call) => call[0])
+        .find((sql) => sql.includes('due_count'));
+      expect(liveSql).toContain('"nextRunAt" <= $2');
+      expect(liveSql).toContain("status IN ('queued', 'running')");
+    });
+
+    it('should bound the historical aggregate so it does not read the whole job history', async () => {
+      dataSource.query = jest.fn().mockResolvedValue([]);
+
+      const result = await repository.getConnectionBacklogStats(
+        connectionId,
+        windowStart,
+        historyStart,
+        now
+      );
+
+      const calls = (dataSource.query as jest.Mock).mock.calls as Array<[string, unknown[]]>;
+      const history = calls.find((call) => call[0].includes('arrived_in_window'));
+      expect(history).toBeDefined();
+      expect(history?.[0]).toContain('"createdAt" >= $2');
+      expect(history?.[1]).toEqual([connectionId, historyStart, windowStart]);
+      expect(result.queuedCount).toBe(0);
+      expect(result.oldestQueuedAt).toBeNull();
+    });
+
+  });
+
 });
 
 /**
@@ -629,6 +1146,7 @@ function createMockOrmEntity(overrides?: Partial<SyncJobOrmEntity>): SyncJobOrmE
     lockedAt: null,
     lockedBy: null,
     lastError: null,
+    lastAttemptDurationMs: null,
     createdAt: now,
     updatedAt: now,
     ...overrides,

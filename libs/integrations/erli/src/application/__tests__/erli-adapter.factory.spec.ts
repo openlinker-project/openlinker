@@ -9,11 +9,13 @@
  */
 import type { CredentialsResolverPort } from '@openlinker/core/integrations';
 import type { Connection, IdentifierMappingPort } from '@openlinker/core/identifier-mapping';
+import type { FetchLike } from '@openlinker/shared/http';
 import {
   isCategoryBrowser,
   isCategoryParametersReader,
   isOfferCreator,
   isOfferFieldUpdater,
+  isTaxonomyBorrower,
 } from '@openlinker/core/listings';
 import { ErliConfigException } from '../../domain/exceptions/erli-config.exception';
 import { ErliAdapterFactory } from '../erli-adapter.factory';
@@ -80,6 +82,7 @@ describe('ErliAdapterFactory', () => {
     const client = await factory.createHttpClient(
       connection(),
       resolverFor({ apiKey: 'k-123' }),
+      fetchMock as unknown as FetchLike
     );
     await client.get('/probe');
 
@@ -91,6 +94,7 @@ describe('ErliAdapterFactory', () => {
     const client = await factory.createHttpClient(
       connection({ config: { environment: 'sandbox' } }),
       resolverFor({ apiKey: 'k-123' }),
+      fetchMock as unknown as FetchLike
     );
     await client.get('/probe');
 
@@ -101,6 +105,7 @@ describe('ErliAdapterFactory', () => {
     const client = await factory.createHttpClient(
       connection({ config: { environment: 'production' } }),
       resolverFor({ apiKey: 'k-123' }),
+      fetchMock as unknown as FetchLike
     );
     await client.get('/probe');
 
@@ -116,6 +121,7 @@ describe('ErliAdapterFactory', () => {
         config: { baseUrl: 'https://sandbox.erli.dev/svc/shop-api', environment: 'production' },
       }),
       resolverFor({ apiKey: 'k-123' }),
+      fetchMock as unknown as FetchLike
     );
     await client.get('/probe');
 
@@ -126,6 +132,7 @@ describe('ErliAdapterFactory', () => {
     const client = await factory.createHttpClient(
       connection({ config: { baseUrl: 'https://sandbox.erli.dev/svc/shop-api' } }),
       resolverFor({ apiKey: 'k-123' }),
+      fetchMock as unknown as FetchLike
     );
     await client.get('/probe');
 
@@ -137,13 +144,18 @@ describe('ErliAdapterFactory', () => {
       factory.createHttpClient(
         connection({ credentialsRef: undefined }),
         resolverFor({ apiKey: 'k' }),
-      ),
+        fetchMock as unknown as FetchLike
+      )
     ).rejects.toBeInstanceOf(ErliConfigException);
   });
 
   it('should throw ErliConfigException when the resolved apiKey is empty', async () => {
     await expect(
-      factory.createHttpClient(connection(), resolverFor({ apiKey: '  ' })),
+      factory.createHttpClient(
+        connection(),
+        resolverFor({ apiKey: '  ' }),
+        fetchMock as unknown as FetchLike
+      )
     ).rejects.toBeInstanceOf(ErliConfigException);
   });
 
@@ -156,7 +168,8 @@ describe('ErliAdapterFactory', () => {
       factory.createHttpClient(
         connection({ config: { baseUrl: 'http://sandbox.erli.dev/svc/shop-api' } }),
         resolverFor({ apiKey: 'k-123' }),
-      ),
+        fetchMock as unknown as FetchLike
+      )
     ).rejects.toBeInstanceOf(ErliConfigException);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -168,7 +181,8 @@ describe('ErliAdapterFactory', () => {
       factory.createHttpClient(
         connection({ config: { baseUrl: 'https://evil.example.com/svc/shop-api' } }),
         resolverFor({ apiKey: 'k-123' }),
-      ),
+        fetchMock as unknown as FetchLike
+      )
     ).rejects.toBeInstanceOf(ErliConfigException);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -179,6 +193,7 @@ describe('ErliAdapterFactory', () => {
         connection(),
         {} as IdentifierMappingPort,
         resolverFor({ apiKey: 'k-123' }),
+        fetchMock as unknown as FetchLike
       );
 
       expect(isOfferCreator(adapters.offerManager)).toBe(true);
@@ -190,6 +205,7 @@ describe('ErliAdapterFactory', () => {
         connection(),
         {} as IdentifierMappingPort,
         resolverFor({ apiKey: 'k-123' }),
+        fetchMock as unknown as FetchLike
       );
 
       expect(typeof adapters.orderSource.listOrderFeed).toBe('function');
@@ -202,7 +218,8 @@ describe('ErliAdapterFactory', () => {
           connection({ credentialsRef: undefined }),
           {} as IdentifierMappingPort,
           resolverFor({ apiKey: 'k' }),
-        ),
+          fetchMock as unknown as FetchLike
+        )
       ).rejects.toBeInstanceOf(ErliConfigException);
     });
 
@@ -213,17 +230,62 @@ describe('ErliAdapterFactory', () => {
         allegroClientSecret: 'secret-1',
       });
 
-      await factory.createAdapters(connection(), {} as IdentifierMappingPort, resolver);
+      await factory.createAdapters(
+        connection(),
+        {} as IdentifierMappingPort,
+        resolver,
+        fetchMock as unknown as FetchLike
+      );
 
       expect(resolver.get).toHaveBeenCalledTimes(1);
     });
 
     describe('Allegro category-catalog wiring (#1382/#1383, ADR-031)', () => {
+      // #1934/F10 - the operator-facing "Allegro category access" toggle used to
+      // be decorative: unchecking it wrote `allegroCategoryAccessEnabled: false`
+      // as a CONFIG update while the credentials object merely omitted the
+      // Allegro keys, so the stored keys survived and the catalogue stayed
+      // wired. The backend's category gate therefore stayed armed on a
+      // connection the UI reported as having category access off - every row
+      // went green and every child died on `overrides.categoryId / REQUIRED`.
+      it('should NOT wire the catalogue when the operator toggle is explicitly false', async () => {
+        const adapters = await factory.createAdapters(
+          connection({ config: { allegroCategoryAccessEnabled: false } }),
+          {} as IdentifierMappingPort,
+          resolverFor({
+            apiKey: 'k-123',
+            allegroClientId: 'client-1',
+            allegroClientSecret: 'secret-1',
+          }),
+          fetchMock as unknown as FetchLike
+        );
+
+        expect(isCategoryBrowser(adapters.offerManager)).toBe(false);
+        expect(isCategoryParametersReader(adapters.offerManager)).toBe(false);
+      });
+
+      it('should still wire the catalogue when the toggle is absent (pre-toggle connections)', async () => {
+        const adapters = await factory.createAdapters(
+          connection(),
+          {} as IdentifierMappingPort,
+          resolverFor({
+            apiKey: 'k-123',
+            allegroClientId: 'client-1',
+            allegroClientSecret: 'secret-1',
+          }),
+          fetchMock as unknown as FetchLike
+        );
+
+        expect(isCategoryBrowser(adapters.offerManager)).toBe(true);
+        expect(isCategoryParametersReader(adapters.offerManager)).toBe(true);
+      });
+
       it('should NOT wire CategoryBrowser/CategoryParametersReader when Allegro credentials are absent', async () => {
         const adapters = await factory.createAdapters(
           connection(),
           {} as IdentifierMappingPort,
           resolverFor({ apiKey: 'k-123' }),
+          fetchMock as unknown as FetchLike
         );
 
         expect(isCategoryBrowser(adapters.offerManager)).toBe(false);
@@ -235,6 +297,7 @@ describe('ErliAdapterFactory', () => {
           connection(),
           {} as IdentifierMappingPort,
           resolverFor({ apiKey: 'k-123', allegroClientId: 'client-1' }),
+          fetchMock as unknown as FetchLike
         );
 
         expect(isCategoryBrowser(adapters.offerManager)).toBe(false);
@@ -250,6 +313,7 @@ describe('ErliAdapterFactory', () => {
             allegroClientId: 'client-1',
             allegroClientSecret: 'secret-1',
           }),
+          fetchMock as unknown as FetchLike
         );
 
         expect(isCategoryBrowser(adapters.offerManager)).toBe(true);
@@ -265,6 +329,7 @@ describe('ErliAdapterFactory', () => {
             allegroClientId: 'client-1',
             allegroClientSecret: 'secret-1',
           }),
+          fetchMock as unknown as FetchLike
         );
         expect(isCategoryBrowser(adapters.offerManager)).toBe(true);
 
@@ -274,8 +339,124 @@ describe('ErliAdapterFactory', () => {
 
         expect(fetchMock).toHaveBeenCalledWith(
           expect.stringContaining('allegrosandbox.pl'),
-          expect.anything(),
+          expect.anything()
         );
+      });
+
+      it('should declare the sandbox taxonomy owner when config.allegroEnvironment is sandbox (#2210)', async () => {
+        const adapters = await factory.createAdapters(
+          connection({ config: { allegroEnvironment: 'sandbox' } }),
+          {} as IdentifierMappingPort,
+          resolverFor({ apiKey: 'k-123' }),
+          fetchMock as unknown as FetchLike
+        );
+
+        // Must match what an Allegro sandbox connection reports (#2063), or the
+        // borrowed catalogue lookup finds no owner at all.
+        expect(isTaxonomyBorrower(adapters.offerManager)).toBe(true);
+        if (isTaxonomyBorrower(adapters.offerManager)) {
+          expect(adapters.offerManager.getBorrowedTaxonomy()).toBe('allegro:sandbox');
+        }
+      });
+
+      it('should declare the PRODUCTION owner for an Erli sandbox connection with no Allegro environment (#2210)', async () => {
+        // The two environments are different axes that only type-check together
+        // because both are `'sandbox' | 'production'`. This connection - Erli
+        // sandbox, borrowing the real Allegro catalogue - is the ordinary test
+        // topology, and deriving the owner from `config.environment` made it
+        // declare `'allegro:sandbox'`, which no production Allegro connection
+        // answers to: every variant then degraded to `no-match` with no error.
+        const adapters = await factory.createAdapters(
+          connection({ config: { environment: 'sandbox' } }),
+          {} as IdentifierMappingPort,
+          resolverFor({ apiKey: 'k-123' }),
+          fetchMock as unknown as FetchLike
+        );
+
+        expect(isTaxonomyBorrower(adapters.offerManager)).toBe(true);
+        if (isTaxonomyBorrower(adapters.offerManager)) {
+          expect(adapters.offerManager.getBorrowedTaxonomy()).toBe('allegro');
+        }
+      });
+
+      it('should declare the owner the borrowed catalogue client actually reads (#2210)', async () => {
+        // The declared owner and the catalogue host are resolved by one helper,
+        // so this pins the property rather than the two values separately.
+        const adapters = await factory.createAdapters(
+          connection({
+            config: { environment: 'sandbox', allegroEnvironment: 'sandbox' },
+          }),
+          {} as IdentifierMappingPort,
+          resolverFor({
+            apiKey: 'k-123',
+            allegroClientId: 'cid',
+            allegroClientSecret: 'secret',
+          }),
+          fetchMock as unknown as FetchLike
+        );
+
+        if (isCategoryBrowser(adapters.offerManager)) {
+          await adapters.offerManager.fetchCategories();
+        }
+        expect(fetchMock).toHaveBeenCalledWith(
+          expect.stringContaining('allegrosandbox.pl'),
+          expect.anything()
+        );
+        if (isTaxonomyBorrower(adapters.offerManager)) {
+          expect(adapters.offerManager.getBorrowedTaxonomy()).toBe('allegro:sandbox');
+        }
+      });
+
+      it('should decline a borrowed catalogue lookup when Allegro category access is off (#2210)', async () => {
+        // Borrowing spends a PEER connection's credentials and rate-limit budget,
+        // so it is a different mechanism from this connection's own browsing -
+        // and slipped the operator's opt-out while producing the effect they
+        // switched off (#1934/F10).
+        const adapters = await factory.createAdapters(
+          connection({ config: { allegroCategoryAccessEnabled: false } }),
+          {} as IdentifierMappingPort,
+          resolverFor({
+            apiKey: 'k-123',
+            allegroClientId: 'cid',
+            allegroClientSecret: 'secret',
+          }),
+          fetchMock as unknown as FetchLike
+        );
+
+        expect(isTaxonomyBorrower(adapters.offerManager)).toBe(true);
+        if (isTaxonomyBorrower(adapters.offerManager)) {
+          expect(adapters.offerManager.allowsBorrowedCatalogueLookup?.()).toBe(false);
+          // The taxonomy it borrows is unchanged: mapping reuse (#1045) makes no
+          // network call and is not what the operator opted out of.
+          expect(adapters.offerManager.getBorrowedTaxonomy()).toBe('allegro');
+        }
+      });
+
+      it('should allow a borrowed catalogue lookup when the operator never set the toggle (#2210)', async () => {
+        const adapters = await factory.createAdapters(
+          connection(),
+          {} as IdentifierMappingPort,
+          resolverFor({ apiKey: 'k-123' }),
+          fetchMock as unknown as FetchLike
+        );
+
+        if (isTaxonomyBorrower(adapters.offerManager)) {
+          expect(adapters.offerManager.allowsBorrowedCatalogueLookup?.()).toBe(true);
+        }
+      });
+
+      it('should declare the production taxonomy owner when no Allegro environment is set (#2210)', async () => {
+        const adapters = await factory.createAdapters(
+          connection(),
+          {} as IdentifierMappingPort,
+          resolverFor({ apiKey: 'k-123' }),
+          fetchMock as unknown as FetchLike
+        );
+
+        expect(isTaxonomyBorrower(adapters.offerManager)).toBe(true);
+        if (isTaxonomyBorrower(adapters.offerManager)) {
+          expect(adapters.offerManager.getBorrowedTaxonomy()).toBe('allegro');
+        }
       });
     });
   });

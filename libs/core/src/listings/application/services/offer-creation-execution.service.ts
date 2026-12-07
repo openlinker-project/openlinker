@@ -39,6 +39,12 @@ import {
   OFFER_CREATION_STATUS,
 } from '@openlinker/core/listings';
 import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
+import {
+  IProductsService,
+  ITaxRateJournalService,
+  PRODUCTS_SERVICE_TOKEN,
+  TAX_RATE_JOURNAL_SERVICE_TOKEN,
+} from '@openlinker/core/products';
 import type {
   CreateOfferCommand,
   CreateOfferResult,
@@ -55,7 +61,11 @@ import { OfferBuilderValidationException } from '../../domain/exceptions/offer-b
 import { OfferCreationInvariantException } from '../../domain/exceptions/offer-creation-invariant.exception';
 import { OfferCreationRecordNotFoundException } from '../../domain/exceptions/offer-creation-record-not-found.exception';
 import { OfferCreationRecordRepositoryPort } from '../../domain/ports/offer-creation-record-repository.port';
-import type { OfferCreationError } from '../../domain/types/offer-creation-record.types';
+import { OfferMappingRepositoryPort } from '../../domain/ports/offer-mapping-repository.port';
+import {
+  OFFER_CREATION_JOB_DEAD_ERROR_CODE,
+  type OfferCreationError,
+} from '../../domain/types/offer-creation-record.types';
 import type {
   ExecuteOfferCreationInput,
   ExecuteOfferCreationResult,
@@ -63,11 +73,14 @@ import type {
 import {
   OFFER_BUILDER_SERVICE_TOKEN,
   OFFER_CREATION_RECORD_REPOSITORY_TOKEN,
+  OFFER_MAPPING_REPOSITORY_TOKEN,
   OFFER_STATUS_POLL_SERVICE_TOKEN,
+  OFFER_STATUS_SYNC_SERVICE_TOKEN,
 } from '../../listings.tokens';
 import { IOfferBuilderService } from '../interfaces/offer-builder.service.interface';
 import type { IOfferCreationExecutionService } from '../interfaces/offer-creation-execution.service.interface';
 import { IOfferStatusPollService } from '../interfaces/offer-status-poll.service.interface';
+import { IOfferStatusSyncService } from './offer-status-sync.service.interface';
 
 @Injectable()
 export class OfferCreationExecutionService implements IOfferCreationExecutionService {
@@ -83,7 +96,17 @@ export class OfferCreationExecutionService implements IOfferCreationExecutionSer
     @Inject(INTEGRATIONS_SERVICE_TOKEN)
     private readonly integrationsService: IIntegrationsService,
     @Inject(OFFER_STATUS_POLL_SERVICE_TOKEN)
-    private readonly offerStatusPoll: IOfferStatusPollService
+    private readonly offerStatusPoll: IOfferStatusPollService,
+    @Inject(OFFER_STATUS_SYNC_SERVICE_TOKEN)
+    private readonly offerStatusSync: IOfferStatusSyncService,
+    // #2250 - the offer's owning product, needed because the journal is
+    // product-scoped while an offer is keyed to a variant.
+    @Inject(PRODUCTS_SERVICE_TOKEN)
+    private readonly productsService: IProductsService,
+    @Inject(TAX_RATE_JOURNAL_SERVICE_TOKEN)
+    private readonly taxRateJournal: ITaxRateJournalService,
+    @Inject(OFFER_MAPPING_REPOSITORY_TOKEN)
+    private readonly offerMappings: OfferMappingRepositoryPort
   ) {}
 
   async executeCreation(input: ExecuteOfferCreationInput): Promise<ExecuteOfferCreationResult> {
@@ -125,8 +148,13 @@ export class OfferCreationExecutionService implements IOfferCreationExecutionSer
     }
 
     let result: CreateOfferResult;
+    let observedAt: Date;
     try {
       result = await adapter.createOffer(command);
+      // When the create response carries a publication status, this is the
+      // instant it was observed — the snapshot's freshness guard compares
+      // observation instants, not write times.
+      observedAt = new Date();
     } catch (error) {
       if (error instanceof OfferCreateRejectedException) {
         const updated = await this.offerCreationRecords.updateStatus(
@@ -190,6 +218,30 @@ export class OfferCreationExecutionService implements IOfferCreationExecutionSer
       persistedErrors
     );
 
+    // Persist the marketplace's own publication status, when the create
+    // response reported one (#2039). Unconditional on the record status: every
+    // create terminal previously left `offer_status_snapshots` empty, so a
+    // freshly published offer had no live status until the hourly rolling scan
+    // reached it (~40 h worst case on a 4,000-offer catalog). Doing it here
+    // rather than inside the `validating` branch below also covers the case
+    // where `scheduleFirstPoll` fails and no poll ever runs.
+    //
+    // An adapter that learned nothing authoritative omits the field, and we
+    // write nothing rather than guessing a status the operator would act on.
+    await this.recordObservedStatus(input, result, observedAt);
+
+    // #2250 (ADR-063 § 4) - record that OpenLinker put this rate on the channel.
+    // Placed after the create returned, never before it: the journal's
+    // `written-by-us` entry is the claim a write HAPPENED, and a claim about an
+    // attempt would make a later channel disagreement unattributable.
+    await this.journalWrittenTaxRate(input, command, observedAt);
+
+    // E2E-25 - the variant may have been listed again because its previous
+    // offer was refused by the marketplace at creation and is dead. Drop that
+    // offer's mapping now that a replacement exists, so stock and price writes
+    // target the new offer only.
+    await this.retireDeadOfferMappings(input, result.externalOfferId);
+
     if (finalRecord.status === 'validating') {
       try {
         await this.offerStatusPoll.scheduleFirstPoll({
@@ -216,6 +268,175 @@ export class OfferCreationExecutionService implements IOfferCreationExecutionSer
     }
 
     return this.buildResult(finalRecord, input.connectionId);
+  }
+
+  async abandonCreation(recordId: string, reason: string): Promise<OfferCreationRecord | null> {
+    // The message names the uncertainty on purpose: a job that died on an
+    // ambiguous write (a lost POST response) cannot know whether the offer
+    // exists, and "failed" alone would invite a blind retry that duplicates it.
+    const abandoned = await this.offerCreationRecords.markFailedIfPending(recordId, [
+      {
+        code: OFFER_CREATION_JOB_DEAD_ERROR_CODE,
+        message:
+          `Offer creation job died: ${reason}. The marketplace may already have received ` +
+          `the request — check the listing before retrying.`,
+      },
+    ]);
+    if (abandoned) {
+      this.logger.warn(
+        `Offer creation record ${recordId} abandoned after its job died: ${reason}`
+      );
+    } else {
+      this.logger.debug(
+        `Offer creation record ${recordId} not abandoned — unknown or no longer pending`
+      );
+    }
+    return abandoned;
+  }
+
+  /**
+   * Retire the variant's mappings to offers the marketplace refused at
+   * creation (E2E-25).
+   *
+   * Such an offer stays `inactive` on the marketplace for good - Allegro will
+   * neither end nor delete it - and the duplicate guard already lets its
+   * variant be listed again. Once that happens the variant has two Offer
+   * mappings on the connection, and every reader resolving a variant's offers
+   * (`getExternalIds`: inventory propagation, price changes, field updates,
+   * the stale-offer pause) would keep writing to the dead one beside the new
+   * one. Deleting the dead mapping here fixes all of them at once, instead of
+   * teaching each reader the predicate.
+   *
+   * Only after a replacement offer exists: until then the dead offer is the
+   * variant's only trace on the channel, and the listings page keeps showing
+   * it. The creation record keeps the dead offer id and its refusal reason.
+   * The offer itself is left on the marketplace - the operator removes it in
+   * the seller panel.
+   *
+   * **Never throws.** The new offer already exists and `loadOrCreateRecord`
+   * carries no terminal-state guard, so a throw here would let a retry call
+   * `createOffer` again - a duplicate live offer. A mapping left behind only
+   * costs extra writes to a dead offer.
+   */
+  private async retireDeadOfferMappings(
+    input: ExecuteOfferCreationInput,
+    newExternalOfferId: string
+  ): Promise<void> {
+    try {
+      const deadOfferIds = await this.offerMappings.findDeadFailedCreationOfferIds(
+        input.connectionId,
+        input.internalVariantId
+      );
+      for (const deadOfferId of deadOfferIds) {
+        if (deadOfferId === newExternalOfferId) continue;
+        await this.identifierMapping.deleteMapping(
+          CORE_ENTITY_TYPE.Offer,
+          deadOfferId,
+          input.connectionId
+        );
+        this.logger.log(
+          `Retired the mapping to offer ${deadOfferId}, refused by the marketplace at creation, ` +
+            `after offer ${newExternalOfferId} replaced it. The dead offer still exists on the ` +
+            `marketplace and must be removed in the seller panel. ` +
+            `variantId=${input.internalVariantId} connectionId=${input.connectionId}`
+        );
+      }
+    } catch (err) {
+      this.logger.warn(
+        `Offer ${newExternalOfferId} created, but retiring the variant's dead offer mappings failed - ` +
+          `stock and price writes may still reach the dead offer. ` +
+          `variantId=${input.internalVariantId} connectionId=${input.connectionId} ` +
+          `error=${(err as Error).message}`
+      );
+    }
+  }
+
+  /**
+   * Journal the rate this create actually wrote onto the channel (#2250,
+   * ADR-063 § 4).
+   *
+   * Two rules, both load-bearing.
+   *
+   * **Only when the command carried one.** A publish with no rate wrote no
+   * rate, so an entry here would claim a write that never happened - and the
+   * journal exists precisely so a later channel observation can be attributed.
+   *
+   * **Never throws.** By this point the offer exists on the marketplace and
+   * `loadOrCreateRecord` carries no terminal-state guard, so a throw would let
+   * a retry call `createOffer` again - trading a missing provenance row for a
+   * duplicate live offer. Same posture as `recordObservedStatus`.
+   */
+  private async journalWrittenTaxRate(
+    input: ExecuteOfferCreationInput,
+    command: CreateOfferCommand,
+    observedAt: Date
+  ): Promise<void> {
+    if (!command.taxRate) {
+      return;
+    }
+    try {
+      const variant = await this.productsService.getVariant(input.internalVariantId);
+      if (!variant) {
+        this.logger.warn(
+          `Offer created but its variant could not be read, so the tax-rate journal entry was skipped. ` +
+            `variantId=${input.internalVariantId} connectionId=${input.connectionId}`
+        );
+        return;
+      }
+      await this.taxRateJournal.record({
+        productId: variant.productId,
+        variantId: input.internalVariantId,
+        connectionId: input.connectionId,
+        origin: 'written-by-us',
+        taxRate: command.taxRate,
+        observedAt,
+      });
+    } catch (err) {
+      this.logger.warn(
+        `Offer created but its tax-rate journal entry failed (provenance only, the offer is unaffected). ` +
+          `variantId=${input.internalVariantId} connectionId=${input.connectionId} error=${(err as Error).message}`
+      );
+    }
+  }
+
+  /**
+   * Persist the create response's publication status into
+   * `offer_status_snapshots` (#2039).
+   *
+   * **Never throws.** By the time this runs the offer exists on the
+   * marketplace, and `loadOrCreateRecord` carries no terminal-state guard — a
+   * re-run of this job would call `adapter.createOffer` again, which Allegro
+   * does not deduplicate. So a throw here would trade a missing status row for
+   * a duplicate live offer. Same posture as the mapping-conflict handling, the
+   * poll scheduling and the Smart readback in this method.
+   */
+  private async recordObservedStatus(
+    input: ExecuteOfferCreationInput,
+    result: CreateOfferResult,
+    observedAt: Date
+  ): Promise<void> {
+    if (result.publicationStatus === undefined) {
+      return;
+    }
+    try {
+      await this.offerStatusSync.recordObservedStatus(
+        input.connectionId,
+        {
+          externalOfferId: result.externalOfferId,
+          internalVariantId: input.internalVariantId,
+        },
+        {
+          publicationStatus: result.publicationStatus,
+          validationMessages: (result.validationErrors ?? []).map((error) => error.message),
+          observedAt,
+        }
+      );
+    } catch (err) {
+      this.logger.warn(
+        `Offer created but failed to persist its status snapshot — the hourly status sync will heal it. ` +
+          `externalOfferId=${result.externalOfferId} connectionId=${input.connectionId} error=${(err as Error).message}`
+      );
+    }
   }
 
   /**

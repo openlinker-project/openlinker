@@ -7,21 +7,34 @@
  *
  * @module apps/api/src/products/http/dto
  */
-import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
-import { Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+import { Type, Transform } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ProductBundleFilterValues,
   ProductListSortDirectionValues,
   ProductListSortFieldValues,
   ProductStockFilterValues,
 } from '@openlinker/core/products';
 import {
+  ProductBundleFilter,
   ProductListSortDirection,
   ProductListSortField,
   ProductStockFilter,
 } from '@openlinker/core/products';
+import { PaginatedReadQueryDto } from '../../../common/dto/paginated-read-query.dto';
 
-export class ListProductsQueryDto {
+export class ListProductsQueryDto extends PaginatedReadQueryDto {
   @ApiPropertyOptional({ description: 'Case-insensitive search on product name or SKU' })
   @IsOptional()
   @IsString()
@@ -54,6 +67,18 @@ export class ListProductsQueryDto {
   stock?: ProductStockFilter;
 
   @ApiPropertyOptional({
+    enum: ['missing', 'not-checked', 'known'],
+    description:
+      'Tax-rate read state (#2255): "missing" = the shop was asked and has no rate (the ' +
+      'population that holds documents), "not-checked" = nobody has asked yet (needs a product ' +
+      'sync, not a catalogue edit), "known" = a rate is on record, including a deliberate zero. ' +
+      'Keeping the first two apart is what stops day one reading as a catalogue-wide failure.',
+  })
+  @IsOptional()
+  @IsIn(['missing', 'not-checked', 'known'])
+  taxRateState?: 'missing' | 'not-checked' | 'known';
+
+  @ApiPropertyOptional({
     description:
       'CSV of connection IDs (#1720). Matches products having at least one variant with no ' +
       'Offer mapping for at least one of the given connections. Capped at 20 IDs.',
@@ -70,6 +95,42 @@ export class ListProductsQueryDto {
   @IsOptional()
   @IsUUID()
   connectionId?: string;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'Hide products where every variant is deleted at the master (#1599/#2447). A product ' +
+      'with at least one live variant, or with no variants at all, is always kept.',
+  })
+  @IsOptional()
+  // Query params arrive as strings — mirror list-orders-query.dto.ts's boolean coercion so a
+  // stray value 400s instead of silently returning the unfiltered list.
+  @Transform(({ value }): unknown => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  hideFullyStale?: boolean;
+
+  @ApiPropertyOptional({
+    enum: ProductBundleFilterValues,
+    description:
+      'Bundle filter (#3624): `only` shows products with a variant that has a current bundle ' +
+      'definition, `exclude` hides them. `true` is an alias for `only`; `false` or absent applies no filter.',
+  })
+  @IsOptional()
+  @Transform(({ value }): unknown =>
+    value === 'true' ? 'only' : value === 'false' ? undefined : value
+  )
+  @IsIn(ProductBundleFilterValues)
+  bundles?: ProductBundleFilter;
+
+  @ApiPropertyOptional({
+    description:
+      'Exactly this product (internal id, ol_product_...). Opens one product with the list-shaped ' +
+      'row (stock aggregates, listings coverage) the single-product detail read does not carry.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  productId?: string;
 
   @ApiPropertyOptional({ default: 20, minimum: 1, maximum: 100, description: 'Page size' })
   @IsOptional()

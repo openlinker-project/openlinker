@@ -13,6 +13,7 @@
  * @module libs/integrations/erli/src/infrastructure/adapters/__tests__
  */
 import type { ErliOrder } from '../erli-order.types';
+import { checkPaymentFactsConsistency } from '@openlinker/core/orders';
 import { mapErliOrderToIncomingOrder } from '../erli-order.mapper';
 
 function buildErliOrder(overrides: Partial<ErliOrder> = {}): ErliOrder {
@@ -82,6 +83,30 @@ describe('mapErliOrderToIncomingOrder', () => {
     expect(result.shipping).toEqual({ methodId: 'dpd' });
   });
 
+  it('should map methodName from delivery.name so the delivery-method label populates (#1776)', () => {
+    const result = mapErliOrderToIncomingOrder(
+      buildErliOrder({ delivery: { name: 'DPD Kurier', typeId: 'dpd', cod: false } }),
+    );
+
+    expect(result.shipping?.methodName).toBe('DPD Kurier');
+  });
+
+  describe('ship-by derivation moved out of the pure mapper (#1776)', () => {
+    // Ship-by is now derived in ErliOrderSourceAdapter.getOrder (needs per-offer
+    // GETs → I/O), so the pure mapper never sets dispatchTime — regardless of
+    // whether purchasedAt is present. See the order-source adapter spec for the
+    // per-offer + MAX + estimated + graceful-degrade coverage.
+    it('should never set dispatchTime (derivation lives in the order-source adapter)', () => {
+      expect(
+        mapErliOrderToIncomingOrder(buildErliOrder({ purchasedAt: '2026-06-16T09:59:00.000Z' }))
+          .dispatchTime,
+      ).toBeUndefined();
+      expect(
+        mapErliOrderToIncomingOrder(buildErliOrder({ purchasedAt: undefined })).dispatchTime,
+      ).toBeUndefined();
+    });
+  });
+
   it('should map a COD purchased order to processing + paymentStatus cod', () => {
     const result = mapErliOrderToIncomingOrder(
       buildErliOrder({ status: 'purchased', delivery: { cod: true } }),
@@ -98,6 +123,70 @@ describe('mapErliOrderToIncomingOrder', () => {
 
     expect(result.status).toBe('processing');
     expect(result.paymentStatus).toBe('paid');
+  });
+
+  it.each([
+    ['a text', '  Leave it with the neighbour ', 'Leave it with the neighbour'],
+    ['an absent comment', undefined, null],
+    ['a blank comment', '  ', null],
+  ])('should report the buyer note from comment: %s (#3538)', (_label, comment, expected) => {
+    const result = mapErliOrderToIncomingOrder(buildErliOrder({ comment }));
+
+    expect(result.buyerNote).toBe(expected);
+  });
+
+  it('should report cash on delivery for a COD order and unknown for any other (#3294)', () => {
+    const cod = mapErliOrderToIncomingOrder(
+      buildErliOrder({ status: 'purchased', delivery: { cod: true } }),
+    );
+    const prepaid = mapErliOrderToIncomingOrder(
+      buildErliOrder({ status: 'purchased', delivery: { cod: false } }),
+    );
+
+    expect(cod.paymentMethod).toBe('cash_on_delivery');
+    expect(prepaid.paymentMethod).toBe('unknown');
+  });
+
+  it.each(['pending', 'purchased', 'cancelled', 'returned'] as const)(
+    'should keep method, status and amount consistent for a COD order in status %s (#3294)',
+    (status) => {
+      const result = mapErliOrderToIncomingOrder(buildErliOrder({ status, delivery: { cod: true } }));
+
+      expect(checkPaymentFactsConsistency(result)).toEqual([]);
+    },
+  );
+
+  it.each(['pending', 'purchased', 'cancelled', 'returned'] as const)(
+    'should keep method, status and amount consistent for a non-COD order in status %s (#3294)',
+    (status) => {
+      const result = mapErliOrderToIncomingOrder(buildErliOrder({ status, delivery: { cod: false } }));
+
+      expect(checkPaymentFactsConsistency(result)).toEqual([]);
+    },
+  );
+
+  it('should state the order total as the COD amount for a committed COD order (#3294)', () => {
+    const result = mapErliOrderToIncomingOrder(
+      buildErliOrder({ status: 'purchased', delivery: { cod: true } }),
+    );
+
+    expect(result.paymentStatus).toBe('cod');
+    expect(result.codToCollect).toEqual({
+      amount: result.totals.total.toFixed(2),
+      currency: 'PLN',
+    });
+    expect(result.totals.total).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['a non-COD order', 'purchased', false],
+    ['a COD order still pending', 'pending', true],
+    ['a cancelled COD order', 'cancelled', true],
+    ['a returned COD order', 'returned', true],
+  ] as const)('should state no COD amount for %s (#3294)', (_label, status, cod) => {
+    const result = mapErliOrderToIncomingOrder(buildErliOrder({ status, delivery: { cod } }));
+
+    expect(result).not.toHaveProperty('codToCollect');
   });
 
   it('should map a pending order to pending + paymentStatus awaiting', () => {
@@ -246,6 +335,64 @@ describe('mapErliOrderToIncomingOrder', () => {
       country: 'PL',
       phone: '+48111111111',
     });
+  });
+
+  it('should read the buyer tax id from invoiceAddress.nip (#2822)', () => {
+    const result = mapErliOrderToIncomingOrder(
+      buildErliOrder({
+        user: {
+          email: 'b@example.test',
+          invoiceAddress: {
+            companyName: 'Test Sp. z o.o.',
+            nip: '5252674798',
+          },
+        },
+      }),
+    );
+
+    expect(result.billingAddress?.taxId).toBe('5252674798');
+  });
+
+  it('should leave taxId undefined when invoiceAddress carries no nip (#2822)', () => {
+    const result = mapErliOrderToIncomingOrder(
+      buildErliOrder({
+        user: {
+          email: 'b@example.test',
+          invoiceAddress: {
+            firstName: 'Anna',
+            lastName: 'Przykład',
+          },
+        },
+      }),
+    );
+
+    expect(result.billingAddress?.taxId).toBeUndefined();
+  });
+
+  it('should never carry a tax id on the shipping address, only invoiceAddress (#2822)', () => {
+    const result = mapErliOrderToIncomingOrder(buildErliOrder());
+
+    expect(result.shippingAddress?.taxId).toBeUndefined();
+  });
+
+  it('should ignore a nip on deliveryAddress even if the wire carries one (#2822)', () => {
+    // Erli's schema declares `nip` on invoiceAddress only, but mapAddress is
+    // shared — the delivery-side call must never surface it, even in the
+    // hypothetical case of a malformed/future payload that populates it.
+    const result = mapErliOrderToIncomingOrder(
+      buildErliOrder({
+        user: {
+          email: 'b@example.test',
+          deliveryAddress: {
+            firstName: 'Anna',
+            lastName: 'Przykład',
+            nip: '5252674798',
+          },
+        },
+      }),
+    );
+
+    expect(result.shippingAddress?.taxId).toBeUndefined();
   });
 
   it('should return undefined for an absent address', () => {

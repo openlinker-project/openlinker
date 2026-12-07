@@ -1,12 +1,18 @@
 /**
  * Demo Types
  *
- * Visitor consent for demo-only analytics (PostHog session recording) is a
- * client-owned preference persisted to localStorage, mirroring the theme
- * preference in `shared/theme/theme.types.ts`.
+ * Consent to demo session recording lives on the account and arrives on the
+ * session (#1743, #1938) — no browser-side consent state is left. The old
+ * `openlinker.demoAnalyticsConsent` key, its same-tab change event, and its
+ * `accepted | declined` union are gone: they existed only because consent used
+ * to be an anonymous pre-login banner choice with nowhere else to live, and they
+ * had become a second source of truth able to disagree with the database.
  */
 
-export const DEMO_ANALYTICS_CONSENT_STORAGE_KEY = 'openlinker.demoAnalyticsConsent';
-
-export const DemoAnalyticsConsentValues = ['accepted', 'declined'] as const;
-export type DemoAnalyticsConsent = (typeof DemoAnalyticsConsentValues)[number];
+/**
+ * Per-tab de-dup flag for the consent-independent `captureMarketingLanding`
+ * marketing-UTM capture. Session-scoped (not localStorage) — a fresh tab
+ * re-evaluates the landing URL, but repeated renders within the same tab
+ * don't re-fire.
+ */
+export const MARKETING_LANDING_CAPTURED_STORAGE_KEY = 'openlinker.marketingLandingCaptured';

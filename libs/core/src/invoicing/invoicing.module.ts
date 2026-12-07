@@ -16,6 +16,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { IntegrationsModule } from '@openlinker/core/integrations';
 import { IdentifierMappingModule } from '@openlinker/core/identifier-mapping';
 import { SyncModule } from '@openlinker/core/sync';
+import { SalesDocumentsModule } from '@openlinker/core/sales-documents';
 
 import { InvoiceService } from './application/services/invoice.service';
 import { InvoiceRecordOrmEntity } from './infrastructure/persistence/entities/invoice-record.orm-entity';
@@ -28,6 +29,7 @@ import { InvoiceNumberGapNoteRepository } from './infrastructure/persistence/rep
 import { AutoIssueTriggerService } from './application/services/auto-issue-trigger.service';
 import { RegulatoryStatusReconciliationService } from './application/services/regulatory-status-reconciliation.service';
 import { OfflineResubmissionService } from './application/services/offline-resubmission.service';
+import { InvoiceAttachmentService } from './application/services/invoice-attachment.service';
 import { PendingRecoveryService } from './application/services/pending-recovery.service';
 import { PaymentStatusRefreshService } from './application/services/payment-status-refresh.service';
 import { NumberingAuditService } from './application/services/numbering-audit.service';
@@ -39,6 +41,7 @@ import {
   AUTO_ISSUE_TRIGGER_SERVICE_TOKEN,
   REGULATORY_STATUS_RECONCILIATION_SERVICE_TOKEN,
   OFFLINE_RESUBMISSION_SERVICE_TOKEN,
+  INVOICE_ATTACHMENT_SERVICE_TOKEN,
   PENDING_RECOVERY_SERVICE_TOKEN,
   PAYMENT_STATUS_REFRESH_SERVICE_TOKEN,
   INVOICE_NUMBER_GAP_NOTE_REPOSITORY_TOKEN,
@@ -53,6 +56,7 @@ export {
   AUTO_ISSUE_TRIGGER_SERVICE_TOKEN,
   REGULATORY_STATUS_RECONCILIATION_SERVICE_TOKEN,
   OFFLINE_RESUBMISSION_SERVICE_TOKEN,
+  INVOICE_ATTACHMENT_SERVICE_TOKEN,
   PENDING_RECOVERY_SERVICE_TOKEN,
   PAYMENT_STATUS_REFRESH_SERVICE_TOKEN,
   INVOICE_NUMBER_GAP_NOTE_REPOSITORY_TOKEN,
@@ -74,11 +78,20 @@ export {
     // ShippingModule). No cycle — integrations does not reference invoicing.
     IntegrationsModule,
     // AutoIssueTriggerService (OL #1120) injects CONNECTION_PORT_TOKEN
-    // (identifier-mapping) and SYNC_JOBS_SERVICE_TOKEN (sync). Neither module
-    // references invoicing → no DI cycle (verified at runtime by the boot gate:
+    // (identifier-mapping) and SYNC_JOBS_SERVICE_TOKEN (sync); InvoiceService
+    // additionally injects SYNC_LOCK_TOKEN (sync) for the per-order issuance
+    // lock (#2047). Neither module references invoicing → no DI cycle (verified
+    // at runtime by the boot gate:
     // apps/worker/test/integration/invoicing-auto-issue-boot.int-spec.ts).
     IdentifierMappingModule,
     SyncModule,
+    // #2173: AutoIssueTriggerService injects SALES_DOCUMENT_RULES_SERVICE_TOKEN
+    // to consult the country-agnostic rule engine before falling back to the
+    // single-primary resolver. `sales-documents` is a dependency-free leaf
+    // concern with zero outbound core-context edges of its own (see
+    // docs/architecture-overview.md § Cross-context dependencies in core), so
+    // this cannot introduce a DI cycle.
+    SalesDocumentsModule,
   ],
   providers: [
     InvoiceRecordRepository,
@@ -110,6 +123,11 @@ export {
     {
       provide: OFFLINE_RESUBMISSION_SERVICE_TOKEN,
       useExisting: OfflineResubmissionService,
+    },
+    InvoiceAttachmentService,
+    {
+      provide: INVOICE_ATTACHMENT_SERVICE_TOKEN,
+      useExisting: InvoiceAttachmentService,
     },
     PendingRecoveryService,
     {
@@ -152,6 +170,9 @@ export {
     // Exported so the worker's SyncWorkerModule can inject the service into
     // OfflineResubmitHandler (#1702) — same reason as the reconciliation token.
     OFFLINE_RESUBMISSION_SERVICE_TOKEN,
+    // Exported so the API's invoicing controller and the upload/email consumers
+    // (#3549/#3550) resolve an attachment through the one read (#3548).
+    INVOICE_ATTACHMENT_SERVICE_TOKEN,
     // Exported so the worker's SyncWorkerModule can inject the service into
     // PendingRecoveryHandler (#1703) — same reason as the reconciliation token.
     PENDING_RECOVERY_SERVICE_TOKEN,

@@ -16,14 +16,19 @@ import {
   type IFulfillmentRoutingService,
 } from '@openlinker/core/mappings';
 import { type IOrderRecordService, OrderRecord, type PaymentStatus } from '@openlinker/core/orders';
+import type { SyncLockPort } from '@openlinker/core/sync';
 import { ShipmentDispatchService } from './shipment-dispatch.service';
 import type { ShipmentDispatchInput } from '../types/shipment-dispatch.types';
 import { Shipment } from '../../domain/entities/shipment.entity';
 import type { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
 import type { ShippingProviderManagerPort } from '../../domain/ports/shipping-provider-manager.port';
 import { UndispatchableResolutionException } from '../../domain/exceptions/undispatchable-resolution.exception';
+import type { IOrderHoldService, OrderHold } from '@openlinker/core/orders';
+import { OrderNotDispatchableHeldException } from '../../domain/exceptions/order-not-dispatchable-held.exception';
 import { OrderNotDispatchablePaymentStatusException } from '../../domain/exceptions/order-not-dispatchable-payment-status.exception';
 import { ShippingProviderRejectionException } from '../../domain/exceptions/shipping-provider-rejection.exception';
+import { ShipmentDispatchContendedException } from '../../domain/exceptions/shipment-dispatch-contended.exception';
+import { FulfillmentWorkDispatchConflictException } from '../../domain/exceptions/fulfillment-work-dispatch-conflict.exception';
 import { Logger } from '@openlinker/shared/logging';
 
 /**
@@ -97,6 +102,15 @@ function makeShipment(overrides: Partial<Shipment> = {}): Shipment {
     overrides.sourceDeliveryMethodId ?? null,
     overrides.carrier ?? null,
     overrides.deliveryIntent ?? null,
+    overrides.providerCode ?? null,
+    overrides.waybillRelayedAt ?? null,
+    overrides.direction ?? 'outbound',
+    overrides.reservationConsumedAt ?? null,
+    overrides.fulfillmentWorkId ?? null,
+    // #2073 waybill-relay failure history — none by default.
+    overrides.waybillRelayFailure ?? null,
+    // #3506 delivered-relay bookkeeping — nothing owed by default.
+    overrides.deliveredRelay ?? { relayedAt: null, failureCount: 0, lastFailureAt: null },
   );
 }
 
@@ -108,7 +122,32 @@ function resolution(
     processorConnectionId:
       overrides.processorConnectionId === undefined ? INPOST : overrides.processorConnectionId,
     source: overrides.source ?? 'rule',
+    processorAvailable: overrides.processorAvailable ?? true,
+    parcelProfile: null,
   };
+}
+
+/**
+ * A `getAdapter` answer carrying just the `config` the dispatch path reads. Cast
+ * because the real return type carries a full `Connection` plus adapter
+ * metadata, and none of it is consulted here - the opt-in read touches
+ * `connection.config` and nothing else.
+ */
+function connectionWithConfig(
+  config: Record<string, unknown>
+): Awaited<ReturnType<IIntegrationsService['getAdapter']>> {
+  return { connection: { id: 'conn-1', config } } as unknown as Awaited<
+    ReturnType<IIntegrationsService['getAdapter']>
+  >;
+}
+
+/**
+ * A connection that HAS opted into notifying the marketplace when a label is
+ * bought (#3365 review). The default mock deliberately does not, because that is
+ * what every existing install looks like.
+ */
+function optedInConnection(): Awaited<ReturnType<IIntegrationsService['getAdapter']>> {
+  return connectionWithConfig({ shipping: { notifyMarketplaceOnLabelPurchase: true } });
 }
 
 describe('ShipmentDispatchService', () => {
@@ -117,24 +156,48 @@ describe('ShipmentDispatchService', () => {
   let integrations: jest.Mocked<IIntegrationsService>;
   let adapter: jest.Mocked<ShippingProviderManagerPort>;
   let orders: jest.Mocked<IOrderRecordService>;
+  let dispatchLock: jest.Mocked<SyncLockPort>;
+  let orderHolds: jest.Mocked<IOrderHoldService>;
+  let fulfillmentWorks: {
+    resolveLinkForOrder: jest.Mock;
+    listBlockingRejectionConnectionIds: jest.Mock;
+    findWorkById: jest.Mock;
+    summarizeWorkForOrders: jest.Mock;
+    listBuyerNoteAcknowledgements: jest.Mock;
+  };
+  let jobQueue: { enqueue: jest.Mock; enqueueBulk: jest.Mock; enqueueDetailed: jest.Mock };
   let service: ShipmentDispatchService;
 
   beforeEach(() => {
     repository = {
       create: jest.fn(),
       findMany: jest.fn(),
+      count: jest.fn(),
+      listConnectionIds: jest.fn(),
       findById: jest.fn(),
       findByOrderId: jest.fn(),
       findActiveByOrderId: jest.fn(),
       findByProviderShipmentId: jest.fn(),
       findBranchOneByOrderAndConnection: jest.fn(),
       update: jest.fn(),
+      claimWaybillRelay: jest.fn(),
+      releaseWaybillRelay: jest.fn(),
+      giveUpWaybillRelay: jest.fn(),
+      clearWaybillRelayFailures: jest.fn(),
+      listDispatchedAwaitingReservationConsume: jest.fn(),
+      claimReservationConsume: jest.fn(),
+      claimFulfillmentWorkLink: jest.fn(),
+      findByFulfillmentWorkIds: jest.fn(),
+      findDeliveredRelayPending: jest.fn(),
+      markDeliveredRelayed: jest.fn(),
+      recordDeliveredRelayFailure: jest.fn(),
     };
     routing = {
       getRules: jest.fn(),
       getCandidateProcessors: jest.fn(),
       replaceRules: jest.fn(),
       resolve: jest.fn(),
+      resolveBatch: jest.fn(),
     };
     adapter = {
       generateLabel: jest.fn(),
@@ -143,7 +206,10 @@ describe('ShipmentDispatchService', () => {
       getSupportedMethods: jest.fn().mockReturnValue(['paczkomat', 'kurier']),
     };
     integrations = {
-      getAdapter: jest.fn(),
+      // #3365 review: the notification is opt-in, so the DEFAULT connection here
+      // carries no `config.shipping.notifyMarketplaceOnLabelPurchase` - which is
+      // what every existing install looks like.
+      getAdapter: jest.fn().mockResolvedValue(connectionWithConfig({})),
       getCapabilityAdapter: jest.fn().mockResolvedValue(adapter),
       resolveAdapterMetadata: jest.fn(),
       listCapabilityAdapters: jest.fn(),
@@ -154,33 +220,333 @@ describe('ShipmentDispatchService', () => {
       updateSyncStatus: jest.fn(),
       getOrderRecord: jest.fn().mockResolvedValue(null),
       findMany: jest.fn(),
+      findByIds: jest.fn(),
+      findInternalIdsByOrderNumber: jest.fn(),
       updateFulfillmentState: jest.fn(),
+      markItemResolutionFailure: jest.fn(),
+      getFailedSyncValueSummary: jest.fn(),
+      markCancelled: jest.fn(),
+      recordEarlyCancellationSignal: jest.fn(),
+      markSalesDocumentBlock: jest.fn(),
+      markFulfillmentBlock: jest.fn(),
+      markDestinationRoutingBlock: jest.fn(),
+      markFulfillmentRoutingSkip: jest.fn(),
+      listOrderIdsByFulfillmentBlockReasons: jest.fn(),
+      listOrderIdsHeldForVariant: jest.fn(),
+      markPacked: jest.fn(),
+      markBuyerNoteRead: jest.fn(),
+      setGiftOrder: jest.fn(),
+      clearPacked: jest.fn(),
+      applyOrderEdit: jest.fn(),
+      recordAmendment: jest.fn(),
+      getEarliestOrderDateByConnection: jest.fn(),
+      getSalesAndChannelAnalytics: jest.fn(),
+      getTopProducts: jest.fn(),
+      findDispatchDeadlineCandidates: jest.fn(),
+      countOrdersWithOmsAttention: jest.fn(),
+      markOmsAttention: jest.fn(),
+      getTopProductVariantSales: jest.fn(),
+      discoverSalesDocumentMarkets: jest.fn(),
+      getDeliveryCountryFacts: jest.fn(),
+      getCurrencyMismatchOrders: jest.fn(),
+      getCurrencyMismatchOrdersByConnection: jest.fn(),
+      getProductMatchingErrorOrders: jest.fn(),
+      notifyOrderReceived: jest.fn(),
+      notifyDocumentIssued: jest.fn(),
+      notifyShippedIfPending: jest.fn(),
+      freezeLineExpansion: jest.fn(),
+      countOpenOrdersByBundleVersion: jest.fn(),
+      countOrdersForSkusSince: jest.fn(),
     };
-    const fulfillmentProjection = { recompute: jest.fn() };
+    const fulfillmentProjection = { recompute: jest.fn(), announceShippedWithoutTracking: jest.fn() };
+    // Unheld by default (#2339): as with the lock below, every pre-existing test
+    // asserts the dispatch path itself, so the hold gate must not change their
+    // behaviour.
+    orderHolds = {
+      getOpenHold: jest.fn().mockResolvedValue(null),
+      place: jest.fn(),
+      release: jest.fn(),
+      listHolds: jest.fn(),
+    } as unknown as jest.Mocked<IOrderHoldService>;
+    // Uncontended by default (#1917): every pre-existing test asserts the
+    // dispatch path itself, so the lock must not change their behaviour.
+    dispatchLock = {
+      acquire: jest.fn().mockResolvedValue('lock-token'),
+      release: jest.fn().mockResolvedValue(true),
+      extend: jest.fn().mockResolvedValue(true),
+    };
+    // #2402: by default the order is unrouted, so no work links — every
+    // pre-existing assertion in this file then holds byte for byte.
+    fulfillmentWorks = {
+      resolveLinkForOrder: jest.fn().mockResolvedValue({ kind: 'none' }),
+      listBlockingRejectionConnectionIds: jest.fn().mockResolvedValue([]),
+      findWorkById: jest.fn().mockResolvedValue(null),
+      summarizeWorkForOrders: jest.fn().mockResolvedValue(new Map()),
+      listBuyerNoteAcknowledgements: jest.fn().mockResolvedValue([]),
+    };
+    // #3365: every successful label buy enqueues the dispatch notification, so
+    // the queue is present on every pre-existing test. Resolving by default
+    // keeps them byte-identical; the enqueue is best-effort, so a rejection
+    // would be swallowed rather than changing any assertion here.
+    jobQueue = {
+      enqueue: jest.fn().mockResolvedValue('job-1'),
+      enqueueBulk: jest.fn().mockResolvedValue([]),
+      enqueueDetailed: jest.fn(),
+    };
     service = new ShipmentDispatchService(
       repository,
       routing,
       integrations,
       orders,
       fulfillmentProjection,
+      dispatchLock,
+      orderHolds,
+      fulfillmentWorks,
+      jobQueue,
     );
   });
 
-  describe('payment-status dispatch gate (#938)', () => {
-    /** Arrange the ol_managed_carrier happy path so a permitted status dispatches. */
-    function arrangeHappyPath(): void {
-      routing.resolve.mockResolvedValue(
-        resolution({ processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier, processorConnectionId: INPOST }),
-      );
-      repository.findActiveByOrderId.mockResolvedValue(null);
-      repository.create.mockResolvedValue(makeShipment({ status: 'draft' }));
+  /**
+   * Arrange the `ol_managed_carrier` happy path so a permitted order dispatches.
+   * Shared by both gate suites — the two gates differ in what they refuse, not
+   * in what a permitted dispatch looks like.
+   */
+  function arrangeOlManagedCarrierHappyPath(): void {
+    routing.resolve.mockResolvedValue(
+      resolution({ processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier, processorConnectionId: INPOST }),
+    );
+    repository.findActiveByOrderId.mockResolvedValue(null);
+    repository.create.mockResolvedValue(makeShipment({ status: 'draft' }));
+    adapter.generateLabel.mockResolvedValue({
+      providerShipmentId: 'shipx-1',
+      trackingNumber: null,
+      labelPdfRef: 'shipx:label:shipx-1',
+    });
+    repository.update.mockResolvedValue(makeShipment({ status: 'generated', providerShipmentId: 'shipx-1' }));
+  }
+
+  describe('the carrier service is stored on the shipment (#4337)', () => {
+    it('should persist the service the carrier reports', async () => {
+      arrangeOlManagedCarrierHappyPath();
       adapter.generateLabel.mockResolvedValue({
         providerShipmentId: 'shipx-1',
         trackingNumber: null,
         labelPdfRef: 'shipx:label:shipx-1',
+        serviceCode: 'inpost_locker_standard',
       });
-      repository.update.mockResolvedValue(makeShipment({ status: 'generated', providerShipmentId: 'shipx-1' }));
-    }
+
+      await service.dispatch(makeInput());
+
+      expect(repository.update).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ serviceCode: 'inpost_locker_standard' }),
+      );
+    });
+
+    it('should leave serviceCode null when the carrier reports none', async () => {
+      arrangeOlManagedCarrierHappyPath();
+
+      await service.dispatch(makeInput());
+
+      expect(repository.update).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ serviceCode: null }),
+      );
+    });
+  });
+
+  describe('the parcel is stored on the shipment (#4336)', () => {
+    it.each([
+      [{ template: 'medium' }],
+      [{ dimensions: { length: 380, width: 190, height: 640 }, weightGrams: 2500 }],
+    ])('should pass the parcel (%#) to create so it is persisted', async (parcel) => {
+      arrangeOlManagedCarrierHappyPath();
+
+      await service.dispatch(makeInput({ parcel }));
+
+      expect(repository.create).toHaveBeenCalledWith(expect.objectContaining({ parcel }));
+    });
+  });
+
+  describe('hold dispatch gate (#2339)', () => {
+    const openHold = { id: 'hold-1', reason: 'fraud-review' } as unknown as OrderHold;
+
+    it('should refuse dispatch terminally when the order carries an open hold', async () => {
+      routing.resolve.mockResolvedValue(resolution());
+      orderHolds.getOpenHold.mockResolvedValue(openHold);
+
+      await expect(service.dispatch(makeInput())).rejects.toBeInstanceOf(
+        OrderNotDispatchableHeldException,
+      );
+
+      // No carrier work happens once the gate blocks — nothing was charged.
+      expect(repository.findActiveByOrderId).not.toHaveBeenCalled();
+      expect(repository.create).not.toHaveBeenCalled();
+      expect(adapter.generateLabel).not.toHaveBeenCalled();
+    });
+
+    it('should name the hold and its reason so the refusal is actionable', async () => {
+      routing.resolve.mockResolvedValue(resolution());
+      orderHolds.getOpenHold.mockResolvedValue(openHold);
+
+      await expect(service.dispatch(makeInput())).rejects.toMatchObject({
+        holdId: 'hold-1',
+        holdReason: 'fraud-review',
+      });
+    });
+
+    it('should dispatch once the hold is released, with no manual step', async () => {
+      arrangeOlManagedCarrierHappyPath();
+      orderHolds.getOpenHold.mockResolvedValue(null);
+
+      const result = await service.dispatch(makeInput());
+
+      expect(result.kind).toBe('dispatched');
+      expect(adapter.generateLabel).toHaveBeenCalled();
+    });
+
+    it('should fail closed when the hold read throws', async () => {
+      routing.resolve.mockResolvedValue(resolution());
+      orderHolds.getOpenHold.mockRejectedValue(new Error('db down'));
+
+      await expect(service.dispatch(makeInput())).rejects.toThrow('db down');
+      expect(adapter.generateLabel).not.toHaveBeenCalled();
+    });
+  });
+
+  // #3365. Before this, `notifyDispatched` had one caller - the "Mark
+  // dispatched" button - so a marketplace learned a tracking number only if
+  // somebody clicked, and a label bought by `fulfillment.work.autoDispatch`
+  // told nobody at all. Both paths reach `dispatch()`, so the enqueue lives
+  // here and covers both.
+  describe('automatic dispatch notification (#3365)', () => {
+    it('enqueues the notification once a label is bought, when the connection opted in', async () => {
+      arrangeOlManagedCarrierHappyPath();
+      integrations.getAdapter.mockResolvedValue(optedInConnection());
+
+      await service.dispatch(makeInput());
+
+      expect(jobQueue.enqueue).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'shipping.shipment.notifyDispatched',
+          payload: expect.objectContaining({ schemaVersion: 1 }),
+          // Per SHIPMENT, so the retry path - which reuses the same row after
+          // a failed label - does not enqueue a second notification for one
+          // parcel.
+          options: expect.objectContaining({
+            dedupeKey: expect.stringContaining('shipment:notifyDispatched:') as unknown as string,
+          }),
+        }),
+      );
+    });
+
+    // The label is bought and the carrier has committed. A queue that is
+    // momentarily unreachable must not turn that into a failed dispatch - the
+    // operator's manual action is the remaining route, and the warn names it.
+    it('still reports the dispatch when the enqueue fails', async () => {
+      arrangeOlManagedCarrierHappyPath();
+      jobQueue.enqueue.mockRejectedValue(new Error('redis down'));
+
+      const result = await service.dispatch(makeInput());
+
+      expect(result.kind).toBe('dispatched');
+    });
+
+    // THE PATH THAT TOLD NOBODY (#3365 audit). A retry that finds the carrier
+    // already minted a label ADOPTS it and used to `return` straight out,
+    // short-circuiting past the only `enqueueDispatchNotification` in the file.
+    // The parcel shipped, the marketplace was never told, and permanently:
+    // `waybillRelayedAt` stayed null so the failure counter stayed 0 and the
+    // "Tracking not sent" badge could never render, while
+    // `ShipmentStatusSyncService`'s push gate opens only from
+    // `dispatched`/`in-transit` and nothing else moves a row off `generated`.
+    it('enqueues the notification for a label ADOPTED on the retry path', async () => {
+      routing.resolve.mockResolvedValue(
+        resolution({
+          processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier,
+          processorConnectionId: INPOST,
+        }),
+      );
+      // An existing row from a prior attempt, with no provider reference yet -
+      // which is what sends `dispatch` down the reconciliation branch.
+      const prior = makeShipment({ status: 'failed', providerShipmentId: null });
+      repository.findActiveByOrderId.mockResolvedValue(null);
+      repository.findBranchOneByOrderAndConnection.mockResolvedValue(prior);
+      const adopted = makeShipment({ status: 'generated', providerShipmentId: 'shipx-adopted' });
+      repository.update.mockResolvedValue(adopted);
+      (adapter as unknown as { findShipmentByReference: jest.Mock }).findShipmentByReference =
+        jest.fn().mockResolvedValue({
+          providerShipmentId: 'shipx-adopted',
+          trackingNumber: 'TRACK-ADOPTED',
+          labelPdfRef: 'shipx:label:shipx-adopted',
+        });
+
+      integrations.getAdapter.mockResolvedValue(optedInConnection());
+
+      integrations.getAdapter.mockResolvedValue(optedInConnection());
+
+      await service.dispatch(makeInput());
+
+      expect(jobQueue.enqueue).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'shipping.shipment.notifyDispatched' }),
+      );
+    });
+
+    it('enqueues nothing when the connection did not opt in', async () => {
+      // The default state of every install. Buying a label and dispatching a
+      // parcel are two acts, and telling the buyer "your order shipped" the
+      // moment a label prints is a claim the operator has to choose to make.
+      routing.resolve.mockResolvedValue(resolution());
+      const generated = makeShipment({ status: 'generated' });
+      repository.create.mockResolvedValue(makeShipment());
+      repository.update.mockResolvedValue(generated);
+      adapter.generateLabel.mockResolvedValue({
+        providerShipmentId: 'shipx-1',
+        trackingNumber: 'TRACK-1',
+        labelPdfRef: 'shipx:label:shipx-1',
+      });
+
+      await service.dispatch(makeInput());
+
+      expect(jobQueue.enqueue).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'shipping.shipment.notifyDispatched' }),
+      );
+    });
+
+    it('does not notify when the opt-in cannot be read, and does not fail the dispatch', async () => {
+      // The label is bought by this point. A config read that fails must not
+      // turn a completed dispatch into an error, and must not send a notice on
+      // a guess either.
+      routing.resolve.mockResolvedValue(resolution());
+      const generated = makeShipment({ status: 'generated' });
+      repository.create.mockResolvedValue(makeShipment());
+      repository.update.mockResolvedValue(generated);
+      adapter.generateLabel.mockResolvedValue({
+        providerShipmentId: 'shipx-1',
+        trackingNumber: 'TRACK-1',
+        labelPdfRef: 'shipx:label:shipx-1',
+      });
+      integrations.getAdapter.mockRejectedValue(new Error('connection vanished'));
+
+      await expect(service.dispatch(makeInput())).resolves.toBeDefined();
+
+      expect(jobQueue.enqueue).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'shipping.shipment.notifyDispatched' }),
+      );
+    });
+
+    it('enqueues nothing when the label was never bought', async () => {
+      routing.resolve.mockResolvedValue(resolution());
+      orderHolds.getOpenHold.mockRejectedValue(new Error('db down'));
+
+      await expect(service.dispatch(makeInput())).rejects.toThrow('db down');
+
+      expect(jobQueue.enqueue).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('payment-status dispatch gate (#938)', () => {
+    const arrangeHappyPath = arrangeOlManagedCarrierHappyPath;
 
     it.each(['awaiting', 'refunded'] as const)(
       'should reject dispatch with OrderNotDispatchablePaymentStatusException when payment status is %s',
@@ -266,6 +632,32 @@ describe('ShipmentDispatchService', () => {
       expect(result).toEqual({ kind: 'omp_fulfilled' });
       expect(repository.create).not.toHaveBeenCalled();
     });
+
+    it('REGRESSION PIN — resolve() is the only routing mechanism; a work id does not steer it (AC-3)', async () => {
+      // A PIN, not evidence: this path returns at `omp_fulfilled` before it ever
+      // reads `fulfillmentWorkId`, so it passes identically with the field
+      // deleted. It exists to fail if someone later makes routing consult a
+      // work-carried value.
+      //
+      // #2402 AC-3 is worded as "`resolve()` still wins over a work's processor
+      // hint". There IS no such hint: no field on `FulfillmentWork` proposes a
+      // processor, so the AC is already held on `main` — `ShipmentDispatchService`
+      // owns the `resolve()` call precisely so "there is no parallel routing
+      // mechanism by construction". This pins that, rather than testing an
+      // invented composer that would make the test unable to fail for the
+      // reason it claims.
+      routing.resolve.mockResolvedValue(
+        resolution({ processorKind: FULFILLMENT_PROCESSOR_KIND.OmpFulfilled, processorConnectionId: null, source: 'default' }),
+      );
+
+      const result = await service.dispatch(makeInput());
+
+      // The work id changes nothing about routing: the resolved kind still
+      // decides, and a 3PL still mints no shipment and no providerShipmentId.
+      expect(routing.resolve).toHaveBeenCalled();
+      expect(result).toEqual({ kind: 'omp_fulfilled' });
+      expect(repository.create).not.toHaveBeenCalled();
+    });
   });
 
   describe('label-generating dispatch', () => {
@@ -291,6 +683,10 @@ describe('ShipmentDispatchService', () => {
       expect(repository.create).toHaveBeenCalledWith({
         orderId: 'ol_order_1',
         connectionId: INPOST,
+        // The parcel the label is bought with is stored with it (#4336); no work
+        // link resolved here, so the column is left unset.
+        parcel: input.parcel,
+        fulfillmentWorkId: undefined,
         // pickup_point intent resolves to InPost's point method via getSupportedMethods (#979).
         shippingMethod: 'paczkomat',
         deliveryIntent: 'pickup_point',
@@ -352,6 +748,32 @@ describe('ShipmentDispatchService', () => {
       );
     });
 
+    it('should persist the COD that was actually sent with the label (#4337)', async () => {
+      primeCodDispatch();
+      orders.getOrderRecord.mockResolvedValue(
+        makeOrderRecord('cod', { amount: '510.94', currency: 'PLN' }),
+      );
+
+      await service.dispatch(makeInput({ cod: { amount: '1.00', currency: 'PLN' } }));
+
+      expect(repository.update).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ cod: { amount: '510.94', currency: 'PLN' } }),
+      );
+    });
+
+    it('should persist no COD for a prepaid order whose caller COD was stripped (#4337)', async () => {
+      primeCodDispatch();
+      orders.getOrderRecord.mockResolvedValue(makeOrderRecord('paid'));
+
+      await service.dispatch(makeInput({ cod: { amount: '39.99', currency: 'PLN' } }));
+
+      expect(repository.update).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ cod: null }),
+      );
+    });
+
     it('should fall back to the caller COD amount for a cod order with no sourced amount (#1435)', async () => {
       primeCodDispatch();
       orders.getOrderRecord.mockResolvedValue(makeOrderRecord('cod'));
@@ -395,6 +817,35 @@ describe('ShipmentDispatchService', () => {
       await service.dispatch(makeInput({ cod }));
 
       expect(adapter.generateLabel).toHaveBeenCalledWith(expect.objectContaining({ cod }));
+    });
+
+    // An order that says nothing about how it is paid (an unrecognised plugin
+    // gateway, say) must never pre-fill a COD amount from the order record, even
+    // if one were present on the snapshot: only an order REPORTED cash-on-delivery
+    // may supply it (#3294). The operator's own figure stays authoritative.
+    it('should not take a COD amount from the order when its payment status is unreported (#3294)', async () => {
+      primeCodDispatch();
+      orders.getOrderRecord.mockResolvedValue(
+        makeOrderRecord(undefined, { amount: '510.94', currency: 'PLN' }),
+      );
+
+      const cod = { amount: '39.99', currency: 'PLN' };
+      await service.dispatch(makeInput({ cod }));
+
+      expect(adapter.generateLabel).toHaveBeenCalledWith(expect.objectContaining({ cod }));
+    });
+
+    it('should send no COD at all when the order is unreported and the caller supplies none (#3294)', async () => {
+      primeCodDispatch();
+      orders.getOrderRecord.mockResolvedValue(
+        makeOrderRecord(undefined, { amount: '510.94', currency: 'PLN' }),
+      );
+
+      await service.dispatch(makeInput());
+
+      expect(adapter.generateLabel).toHaveBeenCalledWith(
+        expect.objectContaining({ cod: undefined }),
+      );
     });
 
     it('should forward cod as undefined when the caller omits it', async () => {
@@ -536,7 +987,11 @@ describe('ShipmentDispatchService', () => {
 
       expect(repository.update).toHaveBeenCalledWith(
         draft.id,
-        expect.objectContaining({ status: 'failed', errorMessage: 'paczkomat unavailable' }),
+        expect.objectContaining({
+          status: 'failed',
+          errorMessage: 'paczkomat unavailable',
+          providerCode: null,
+        }),
       );
     });
 
@@ -560,6 +1015,30 @@ describe('ShipmentDispatchService', () => {
       expect(logged).toContain('code=target_point');
       expect(logged).toContain('does_not_exist');
       warn.mockRestore();
+    });
+
+    it('should persist the structured providerCode on a ShippingProviderRejectionException (#1918)', async () => {
+      routing.resolve.mockResolvedValue(resolution());
+      repository.findActiveByOrderId.mockResolvedValue(null);
+      const draft = makeShipment({ status: 'draft' });
+      repository.create.mockResolvedValue(draft);
+      repository.update.mockResolvedValue(makeShipment({ status: 'failed' }));
+      const rejection = new ShippingProviderRejectionException(
+        'inpost',
+        'preflight.missing-parcel-template',
+        'validation errors',
+      );
+      adapter.generateLabel.mockRejectedValue(rejection);
+
+      await expect(service.dispatch(makeInput())).rejects.toBe(rejection);
+
+      expect(repository.update).toHaveBeenCalledWith(
+        draft.id,
+        expect.objectContaining({
+          status: 'failed',
+          providerCode: 'preflight.missing-parcel-template',
+        }),
+      );
     });
   });
 
@@ -646,6 +1125,584 @@ describe('ShipmentDispatchService', () => {
         UndispatchableResolutionException,
       );
       expect(repository.create).not.toHaveBeenCalled();
+    });
+  });
+  // ── #1917 per-order dispatch serialization ─────────────────────────────────
+
+  describe('per-order dispatch lock (#1917)', () => {
+    /** Arrange the ol_managed_carrier happy path so a dispatch reaches the carrier. */
+    function arrangeCarrierPath(): void {
+      routing.resolve.mockResolvedValue(
+        resolution({
+          processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier,
+          processorConnectionId: INPOST,
+        }),
+      );
+      repository.findActiveByOrderId.mockResolvedValue(null);
+      repository.findBranchOneByOrderAndConnection.mockResolvedValue(null);
+      repository.create.mockResolvedValue(makeShipment());
+      repository.update.mockResolvedValue(makeShipment({ status: 'generated' }));
+      adapter.generateLabel.mockResolvedValue({
+        providerShipmentId: 'shipx-1',
+        trackingNumber: '620000000000000000000001',
+        labelPdfRef: 'ref-1',
+      });
+    }
+
+    it('should acquire the lock keyed on the order before dispatching', async () => {
+      arrangeCarrierPath();
+
+      await service.dispatch(makeInput());
+
+      expect(dispatchLock.acquire).toHaveBeenCalledWith(
+        'shipment:dispatch:ol_order_1',
+        expect.any(Number),
+      );
+    });
+
+    it('should release the lock after a successful dispatch', async () => {
+      arrangeCarrierPath();
+
+      await service.dispatch(makeInput());
+
+      expect(dispatchLock.release).toHaveBeenCalledWith('shipment:dispatch:ol_order_1', 'lock-token');
+    });
+
+    it('should release the lock when the dispatch throws', async () => {
+      arrangeCarrierPath();
+      adapter.generateLabel.mockRejectedValue(new Error('carrier down'));
+
+      await expect(service.dispatch(makeInput())).rejects.toThrow('carrier down');
+
+      expect(dispatchLock.release).toHaveBeenCalledWith('shipment:dispatch:ol_order_1', 'lock-token');
+    });
+
+    it('should not let a release failure mask the dispatch result', async () => {
+      arrangeCarrierPath();
+      dispatchLock.release.mockRejectedValue(new Error('redis gone'));
+
+      // A label may already be paid for at this point — surfacing the release
+      // error instead of the result would lose it.
+      await expect(service.dispatch(makeInput())).resolves.toEqual({
+        kind: 'dispatched',
+        shipment: expect.objectContaining({ status: 'generated' }),
+      });
+    });
+
+    it('should return the concurrent dispatch\'s shipment when contended and the peer finished', async () => {
+      const winner = makeShipment({
+        id: 'ol_shipment_winner',
+        status: 'generated',
+        providerShipmentId: 'shipx-winner',
+      });
+      dispatchLock.acquire.mockResolvedValue(null);
+      repository.findActiveByOrderId.mockResolvedValue(winner);
+
+      await expect(service.dispatch(makeInput())).resolves.toEqual({
+        kind: 'dispatched',
+        shipment: winner,
+      });
+      // The whole point: the loser must not reach the carrier.
+      expect(adapter.generateLabel).not.toHaveBeenCalled();
+      expect(repository.create).not.toHaveBeenCalled();
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
+    it('should throw contended when the peer has only persisted a draft with no provider id', async () => {
+      // The peer persists its draft row BEFORE calling generateLabel, so a row
+      // existing is not a label existing. Reporting that draft as `dispatched`
+      // would advertise a waybill the operator cannot download; the retryable
+      // contended exception is the honest answer.
+      dispatchLock.acquire.mockResolvedValue(null);
+      repository.findActiveByOrderId.mockResolvedValue(
+        makeShipment({ id: 'ol_shipment_inflight', status: 'draft', providerShipmentId: null }),
+      );
+
+      await expect(service.dispatch(makeInput())).rejects.toBeInstanceOf(
+        ShipmentDispatchContendedException,
+      );
+      expect(adapter.generateLabel).not.toHaveBeenCalled();
+      expect(repository.create).not.toHaveBeenCalled();
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
+    it('should throw contended when the lock is held and no shipment exists yet', async () => {
+      dispatchLock.acquire.mockResolvedValue(null);
+      repository.findActiveByOrderId.mockResolvedValue(null);
+
+      await expect(service.dispatch(makeInput())).rejects.toBeInstanceOf(
+        ShipmentDispatchContendedException,
+      );
+      expect(adapter.generateLabel).not.toHaveBeenCalled();
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it('should not release a lock it never acquired', async () => {
+      dispatchLock.acquire.mockResolvedValue(null);
+      repository.findActiveByOrderId.mockResolvedValue(null);
+
+      await expect(service.dispatch(makeInput())).rejects.toBeInstanceOf(
+        ShipmentDispatchContendedException,
+      );
+      expect(dispatchLock.release).not.toHaveBeenCalled();
+    });
+  });
+
+  // ── #1917 lost-carrier-response adoption ───────────────────────────────────
+
+  describe('reference reconciliation on retry (#1917)', () => {
+    /**
+     * Arrange a RETRY: a prior attempt left a terminal branch-one row with no
+     * provider id — the shape a lost `generateLabel` response leaves behind.
+     */
+    function arrangeRetry(priorOverrides: Partial<Shipment> = {}): Shipment {
+      const priorRow = makeShipment({
+        id: 'ol_shipment_c7b2',
+        status: 'failed',
+        errorMessage: 'socket hang up',
+        // The prior attempt used exactly the parameters `makeInput()` sends, so
+        // adoption is describing the same label the operator is asking for.
+        shippingMethod: 'kurier',
+        deliveryIntent: 'address',
+        sourceDeliveryMethodId: 'allegro-courier',
+        ...priorOverrides,
+      });
+      routing.resolve.mockResolvedValue(
+        resolution({
+          processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier,
+          processorConnectionId: INPOST,
+        }),
+      );
+      repository.findActiveByOrderId.mockResolvedValue(null); // `failed` is terminal
+      repository.findBranchOneByOrderAndConnection.mockResolvedValue(priorRow);
+      repository.update.mockImplementation((id, patch) =>
+        // `patch.parcel` is the dispatch shape, `Shipment.parcel` the stored record.
+        Promise.resolve(makeShipment({ id, ...patch, parcel: undefined })),
+      );
+      return priorRow;
+    }
+
+    describe('work linkage on the retry branch (#2402)', () => {
+      it('should CLAIM the link on the reused row — the create path never runs here', async () => {
+        // The retry branch reuses a prior row via `update()`, so it never passes
+        // through `CreateShipmentInput`. Without this claim, a branch-1 row
+        // minted by the status poll before its order was routed could never
+        // acquire a link at all.
+        arrangeRetry();
+        fulfillmentWorks.resolveLinkForOrder.mockResolvedValue({
+          kind: 'unique',
+          workId: 'ol_fulfillmentwork_1',
+        });
+        adapter.generateLabel.mockResolvedValue({
+          providerShipmentId: 'shipx-2402',
+          trackingNumber: null,
+          labelPdfRef: 'ref-2402',
+        });
+        integrations.getCapabilityAdapter.mockResolvedValue(adapter);
+
+        await service.dispatch(makeInput());
+
+        expect(repository.claimFulfillmentWorkLink).toHaveBeenCalledWith(
+          'ol_shipment_c7b2',
+          'ol_fulfillmentwork_1',
+        );
+        // The row already exists; creating one would be a duplicate label.
+        expect(repository.create).not.toHaveBeenCalled();
+      });
+
+      it('should not claim when the order resolves to no work', async () => {
+        arrangeRetry();
+        adapter.generateLabel.mockResolvedValue({
+          providerShipmentId: 'shipx-2402',
+          trackingNumber: null,
+          labelPdfRef: 'ref-2402',
+        });
+        integrations.getCapabilityAdapter.mockResolvedValue(adapter);
+
+        await service.dispatch(makeInput());
+
+        expect(repository.claimFulfillmentWorkLink).not.toHaveBeenCalled();
+      });
+
+      it('should leave the link unset when the order resolves to several works', async () => {
+        // Attributing one parcel across N works needs line grain (#2727); an
+        // unset link is recoverable, a wrong one is not.
+        arrangeRetry();
+        fulfillmentWorks.resolveLinkForOrder.mockResolvedValue({
+          kind: 'ambiguous',
+          workIds: ['ol_fulfillmentwork_1', 'ol_fulfillmentwork_2'],
+        });
+        adapter.generateLabel.mockResolvedValue({
+          providerShipmentId: 'shipx-2402',
+          trackingNumber: null,
+          labelPdfRef: 'ref-2402',
+        });
+        integrations.getCapabilityAdapter.mockResolvedValue(adapter);
+
+        await service.dispatch(makeInput());
+
+        expect(repository.claimFulfillmentWorkLink).not.toHaveBeenCalled();
+      });
+
+      it('should still dispatch when the work lookup throws', async () => {
+        // The link is provenance; the label is the operator-facing act. A
+        // hiccup in the fulfilment context must never fail a dispatch that
+        // would otherwise succeed — and a thrown lookup would, unguarded.
+        arrangeRetry();
+        fulfillmentWorks.resolveLinkForOrder.mockRejectedValue(new Error('db down'));
+        adapter.generateLabel.mockResolvedValue({
+          providerShipmentId: 'shipx-2402',
+          trackingNumber: null,
+          labelPdfRef: 'ref-2402',
+        });
+        integrations.getCapabilityAdapter.mockResolvedValue(adapter);
+
+        const result = await service.dispatch(makeInput());
+
+        expect(result.kind).toBe('dispatched');
+        expect(repository.claimFulfillmentWorkLink).not.toHaveBeenCalled();
+      });
+
+      it('should NOT claim on the create branch — the create input already carried it', async () => {
+        // Claiming here too would be a redundant second write against a row
+        // whose link was just set in the INSERT.
+        routing.resolve.mockResolvedValue(
+          resolution({
+            processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier,
+            processorConnectionId: INPOST,
+          }),
+        );
+        repository.findActiveByOrderId.mockResolvedValue(null);
+        repository.findBranchOneByOrderAndConnection.mockResolvedValue(null);
+        repository.create.mockResolvedValue(makeShipment());
+        repository.update.mockResolvedValue(makeShipment({ status: 'generated' }));
+        fulfillmentWorks.resolveLinkForOrder.mockResolvedValue({
+          kind: 'unique',
+          workId: 'ol_fulfillmentwork_1',
+        });
+        adapter.generateLabel.mockResolvedValue({
+          providerShipmentId: 'shipx-2402',
+          trackingNumber: null,
+          labelPdfRef: 'ref-2402',
+        });
+        integrations.getCapabilityAdapter.mockResolvedValue(adapter);
+
+        await service.dispatch(makeInput());
+
+        expect(repository.create).toHaveBeenCalledWith(
+          expect.objectContaining({ fulfillmentWorkId: 'ol_fulfillmentwork_1' }),
+        );
+        expect(repository.claimFulfillmentWorkLink).not.toHaveBeenCalled();
+      });
+    });
+
+    it('should adopt the carrier shipment instead of creating a second one', async () => {
+      arrangeRetry();
+      const reconciling = {
+        ...adapter,
+        findShipmentByReference: jest.fn().mockResolvedValue({
+          providerShipmentId: 'shipx-first',
+          trackingNumber: '620000000000000000000088',
+        }),
+      };
+      integrations.getCapabilityAdapter.mockResolvedValue(reconciling);
+
+      const result = await service.dispatch(makeInput());
+
+      expect(reconciling.findShipmentByReference).toHaveBeenCalledWith({
+        reference: 'ol_shipment_c7b2',
+      });
+      // No second paid label.
+      expect(reconciling.generateLabel).not.toHaveBeenCalled();
+      expect(repository.update).toHaveBeenLastCalledWith('ol_shipment_c7b2', {
+        status: 'generated',
+        providerShipmentId: 'shipx-first',
+        trackingNumber: '620000000000000000000088',
+      });
+      expect(result).toEqual({
+        kind: 'dispatched',
+        shipment: expect.objectContaining({ providerShipmentId: 'shipx-first' }),
+      });
+    });
+
+    it('should generate a label when the carrier holds nothing under the reference', async () => {
+      arrangeRetry();
+      const reconciling = {
+        ...adapter,
+        findShipmentByReference: jest.fn().mockResolvedValue(null),
+      };
+      reconciling.generateLabel.mockResolvedValue({
+        providerShipmentId: 'shipx-2',
+        trackingNumber: null,
+        labelPdfRef: 'ref-2',
+      });
+      integrations.getCapabilityAdapter.mockResolvedValue(reconciling);
+
+      await service.dispatch(makeInput());
+
+      expect(reconciling.generateLabel).toHaveBeenCalled();
+    });
+
+    it('should retry, not report as dispatched, a waybill-less draft an earlier attempt abandoned', async () => {
+      // The attempt reset the row to `draft`, then died before its `failed`
+      // write landed. `draft` is non-terminal, so it reads as active; returning
+      // it claimed a label that was never bought.
+      const abandoned = arrangeRetry({ status: 'draft', errorMessage: null });
+      repository.findActiveByOrderId.mockResolvedValue(abandoned);
+      const reconciling = {
+        ...adapter,
+        findShipmentByReference: jest.fn().mockResolvedValue(null),
+      };
+      reconciling.generateLabel.mockResolvedValue({
+        providerShipmentId: 'shipx-3',
+        trackingNumber: '620000000000000000000099',
+        labelPdfRef: 'ref-3',
+      });
+      integrations.getCapabilityAdapter.mockResolvedValue(reconciling);
+
+      const result = await service.dispatch(makeInput());
+
+      expect(reconciling.findShipmentByReference).toHaveBeenCalledWith({
+        reference: 'ol_shipment_c7b2',
+      });
+      expect(reconciling.generateLabel).toHaveBeenCalledWith(
+        expect.objectContaining({ shipmentId: 'ol_shipment_c7b2' }),
+      );
+      expect(repository.create).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        kind: 'dispatched',
+        shipment: expect.objectContaining({ providerShipmentId: 'shipx-3' }),
+      });
+    });
+
+    it('should fall through to generateLabel when the lookup throws', async () => {
+      arrangeRetry();
+      const reconciling = {
+        ...adapter,
+        findShipmentByReference: jest.fn().mockRejectedValue(new Error('404 not found')),
+      };
+      reconciling.generateLabel.mockResolvedValue({
+        providerShipmentId: 'shipx-3',
+        trackingNumber: null,
+        labelPdfRef: 'ref-3',
+      });
+      integrations.getCapabilityAdapter.mockResolvedValue(reconciling);
+
+      // Non-fatal by design: a reconciler that cannot answer must never block a
+      // dispatch the operator explicitly asked for.
+      await expect(service.dispatch(makeInput())).resolves.toEqual({
+        kind: 'dispatched',
+        shipment: expect.anything(),
+      });
+      expect(reconciling.generateLabel).toHaveBeenCalled();
+    });
+
+    it('should not look up when the adapter does not implement the capability', async () => {
+      arrangeRetry();
+      adapter.generateLabel.mockResolvedValue({
+        providerShipmentId: 'shipx-4',
+        trackingNumber: null,
+        labelPdfRef: 'ref-4',
+      });
+
+      await service.dispatch(makeInput());
+
+      // DPD-shaped adapter: unchanged, pre-#1917 behaviour.
+      expect(adapter.generateLabel).toHaveBeenCalled();
+    });
+
+    it('should not look up on a first dispatch', async () => {
+      routing.resolve.mockResolvedValue(
+        resolution({
+          processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier,
+          processorConnectionId: INPOST,
+        }),
+      );
+      repository.findActiveByOrderId.mockResolvedValue(null);
+      repository.findBranchOneByOrderAndConnection.mockResolvedValue(null); // no prior attempt
+      repository.create.mockResolvedValue(makeShipment());
+      repository.update.mockResolvedValue(makeShipment({ status: 'generated' }));
+      const reconciling = {
+        ...adapter,
+        findShipmentByReference: jest.fn(),
+      };
+      reconciling.generateLabel.mockResolvedValue({
+        providerShipmentId: 'shipx-5',
+        trackingNumber: null,
+        labelPdfRef: 'ref-5',
+      });
+      integrations.getCapabilityAdapter.mockResolvedValue(reconciling);
+
+      await service.dispatch(makeInput());
+
+      // The reference has never been sent to the carrier, so the lookup is
+      // guaranteed-empty and would only add latency.
+      expect(reconciling.findShipmentByReference).not.toHaveBeenCalled();
+    });
+
+    it('should not adopt when the retry changes the label parameters', async () => {
+      // The operator deliberately switched from a courier delivery to a locker.
+      // A label minted under the previous parameters is NOT what they asked for,
+      // and adopting it would leave the row describing a paczkomat shipment that
+      // was actually paid for as a courier one.
+      arrangeRetry();
+      const reconciling = {
+        ...adapter,
+        findShipmentByReference: jest.fn(),
+      };
+      reconciling.generateLabel.mockResolvedValue({
+        providerShipmentId: 'shipx-6',
+        trackingNumber: null,
+        labelPdfRef: 'ref-6',
+      });
+      integrations.getCapabilityAdapter.mockResolvedValue(reconciling);
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+      await service.dispatch(makeInput({ deliveryIntent: 'pickup_point', paczkomatId: 'POZ08A' }));
+
+      expect(reconciling.findShipmentByReference).not.toHaveBeenCalled();
+      expect(reconciling.generateLabel).toHaveBeenCalled();
+      // Silent divergence would be undebuggable from the row alone.
+      const logged = warn.mock.calls.map((call) => String(call[0])).join('\n');
+      expect(logged).toContain('shippingMethod');
+      expect(logged).toContain('paczkomatId');
+      expect(logged).toContain('deliveryIntent');
+      warn.mockRestore();
+    });
+
+    it('should still adopt when the prior row predates the nullable parameter columns', async () => {
+      // A NULL `deliveryIntent` / `sourceDeliveryMethodId` on the prior row means
+      // "not recorded" (columns added after the first shipping release), not
+      // "different" — the material change would show up in `shippingMethod`.
+      arrangeRetry({ deliveryIntent: null, sourceDeliveryMethodId: null });
+      const reconciling = {
+        ...adapter,
+        findShipmentByReference: jest.fn().mockResolvedValue({
+          providerShipmentId: 'shipx-legacy',
+          trackingNumber: null,
+        }),
+      };
+      integrations.getCapabilityAdapter.mockResolvedValue(reconciling);
+
+      await service.dispatch(makeInput());
+
+      expect(reconciling.findShipmentByReference).toHaveBeenCalled();
+      expect(reconciling.generateLabel).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a split order never reports another work\'s shipment as its own (#3340 follow-up)', () => {
+    it('should throw when an active shipment already exists, the order is ambiguous, and it is not linked to THIS work', async () => {
+      routing.resolve.mockResolvedValue(resolution());
+      // Work A's own shipment, created while the order already had >1 live
+      // work, so #2402's own rule left its link NULL — reproducing the
+      // reported bug exactly: the active row cannot be told apart from "mine"
+      // by its `fulfillmentWorkId` alone.
+      const workASShipment = makeShipment({
+        id: 'ol_shipment_work_a',
+        status: 'generated',
+        providerShipmentId: 'shipx-work-a',
+        fulfillmentWorkId: null,
+      });
+      repository.findActiveByOrderId.mockResolvedValue(workASShipment);
+      fulfillmentWorks.resolveLinkForOrder.mockResolvedValue({
+        kind: 'ambiguous',
+        workIds: ['ol_fulfillmentwork_a', 'ol_fulfillmentwork_b'],
+      });
+
+      await expect(
+        service.dispatch(makeInput({ fulfillmentWorkId: 'ol_fulfillmentwork_b' })),
+      ).rejects.toBeInstanceOf(FulfillmentWorkDispatchConflictException);
+
+      // Never a false success naming another parcel's shipment.
+      expect(adapter.generateLabel).not.toHaveBeenCalled();
+    });
+
+    it('should NOT throw when the caller supplies no fulfillmentWorkId — the manual route is unaffected', async () => {
+      routing.resolve.mockResolvedValue(resolution());
+      const existing = makeShipment({ status: 'generated', providerShipmentId: 'shipx-existing' });
+      repository.findActiveByOrderId.mockResolvedValue(existing);
+      fulfillmentWorks.resolveLinkForOrder.mockResolvedValue({
+        kind: 'ambiguous',
+        workIds: ['ol_fulfillmentwork_a', 'ol_fulfillmentwork_b'],
+      });
+
+      const result = await service.dispatch(makeInput());
+
+      expect(result).toEqual({ kind: 'dispatched', shipment: existing });
+    });
+
+    it('should NOT throw when the order has only ONE live work, even though the active row is unlinked', async () => {
+      // A legitimate branch-1 row the status poll minted before this order was
+      // routed. No ambiguity exists, so nothing else could own this shipment.
+      routing.resolve.mockResolvedValue(resolution());
+      const existing = makeShipment({
+        status: 'generated',
+        providerShipmentId: 'shipx-single-work',
+        fulfillmentWorkId: null,
+      });
+      repository.findActiveByOrderId.mockResolvedValue(existing);
+      fulfillmentWorks.resolveLinkForOrder.mockResolvedValue({
+        kind: 'unique',
+        workId: 'ol_fulfillmentwork_only',
+      });
+
+      const result = await service.dispatch(
+        makeInput({ fulfillmentWorkId: 'ol_fulfillmentwork_only' }),
+      );
+
+      expect(result).toEqual({ kind: 'dispatched', shipment: existing });
+    });
+
+    it('should NOT throw when the active shipment is already linked to THIS caller\'s work — an idempotent retry', async () => {
+      routing.resolve.mockResolvedValue(resolution());
+      const own = makeShipment({
+        status: 'generated',
+        providerShipmentId: 'shipx-own',
+        fulfillmentWorkId: 'ol_fulfillmentwork_b',
+      });
+      repository.findActiveByOrderId.mockResolvedValue(own);
+      fulfillmentWorks.resolveLinkForOrder.mockResolvedValue({
+        kind: 'ambiguous',
+        workIds: ['ol_fulfillmentwork_a', 'ol_fulfillmentwork_b'],
+      });
+
+      const result = await service.dispatch(
+        makeInput({ fulfillmentWorkId: 'ol_fulfillmentwork_b' }),
+      );
+
+      expect(result).toEqual({ kind: 'dispatched', shipment: own });
+    });
+
+    it('should stamp the caller-supplied fulfillmentWorkId on a genuinely NEW shipment, preferred over the ambiguous guess', async () => {
+      routing.resolve.mockResolvedValue(
+        resolution({
+          processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier,
+          processorConnectionId: INPOST,
+        }),
+      );
+      repository.findActiveByOrderId.mockResolvedValue(null);
+      repository.findBranchOneByOrderAndConnection.mockResolvedValue(null);
+      repository.create.mockResolvedValue(makeShipment());
+      repository.update.mockResolvedValue(makeShipment({ status: 'generated' }));
+      // Even though the per-order guess is ambiguous, the caller KNOWS which
+      // work this dispatch is for.
+      fulfillmentWorks.resolveLinkForOrder.mockResolvedValue({
+        kind: 'ambiguous',
+        workIds: ['ol_fulfillmentwork_a', 'ol_fulfillmentwork_b'],
+      });
+      adapter.generateLabel.mockResolvedValue({
+        providerShipmentId: 'shipx-new',
+        trackingNumber: null,
+        labelPdfRef: 'ref-new',
+      });
+      integrations.getCapabilityAdapter.mockResolvedValue(adapter);
+
+      await service.dispatch(makeInput({ fulfillmentWorkId: 'ol_fulfillmentwork_b' }));
+
+      expect(repository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ fulfillmentWorkId: 'ol_fulfillmentwork_b' }),
+      );
     });
   });
 });

@@ -59,7 +59,7 @@ describe('PrestashopOrderProcessorManagerAdapter — getFulfillmentStatus', () =
             return Promise.resolve([
               { id: '4', name: 'Awaiting payment', deleted: '0' },
               { id: '5', name: 'Shipped', deleted: '0', shipped: '1' },
-              { id: '6', name: 'Delivered', deleted: '0', delivered: '1', shipped: '1' },
+              { id: '6', name: 'Delivered', deleted: '0', delivery: '1', shipped: '1' },
               { id: '7', name: 'Cancelled', deleted: '0' },
             ]);
           }
@@ -144,8 +144,8 @@ describe('PrestashopOrderProcessorManagerAdapter — getFulfillmentStatus', () =
       expect(mockHttpClient.getResource).toHaveBeenCalledWith('orders', PS_ORDER_ID);
       expect(mockHttpClient.listResources).toHaveBeenCalledWith(
         'order_states',
-        { custom: { deleted: '0' } },
-        1000,
+        { sort: ['id_ASC'] },
+        100,
         0
       );
       // order_carriers is NOT called here — shipping_number was set on the order.

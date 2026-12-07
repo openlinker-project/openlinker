@@ -36,7 +36,14 @@ import { WooCommerceIntegrationModule } from '@openlinker/integrations-woocommer
 import { ErliIntegrationModule } from '@openlinker/integrations-erli';
 import { KsefIntegrationModule } from '@openlinker/integrations-ksef';
 import { SubiektIntegrationModule } from '@openlinker/integrations-subiekt';
+import { SubiektIntegrationModule as SubiektNexoIntegrationModule } from '@openlinker/integrations-subiekt-nexo';
 import { InfaktIntegrationModule } from '@openlinker/integrations-infakt';
+import { EparagonyIntegrationModule } from '@openlinker/integrations-eparagony';
+import { ShoperIntegrationModule } from '@openlinker/integrations-shoper';
+import { AmazonIntegrationModule } from '@openlinker/integrations-amazon';
+import { ShopifyIntegrationModule } from '@openlinker/integrations-shopify';
+import { FxIntegrationModule } from '@openlinker/integrations-fx';
+import { OmsModule } from '@openlinker/oms';
 
 export const apiPlugins: PluginEntry[] = [
   PrestashopIntegrationModule,
@@ -47,9 +54,50 @@ export const apiPlugins: PluginEntry[] = [
   WooCommerceIntegrationModule,
   ErliIntegrationModule,
   KsefIntegrationModule,
-  // #753: Subiekt nexo invoicing adapter — registered so the host can resolve
-  // the 'Invoicing' capability for subiekt connections.
+  // #753: Subiekt GT adapter (Sfera GT bridge) — registered so the host can
+  // resolve the capabilities of `subiekt-gt` connections. Subiekt GT and
+  // Subiekt nexo are two separate products with two separate bridges and two
+  // separate wire contracts; each registers its own module, and neither
+  // routes through the other.
   SubiektIntegrationModule,
+  // Subiekt nexo (Sfera bridge) invoicing adapter — `subiekt-nexo` /
+  // `subiekt.nexo.v1`, capability `Invoicing`. See the note above: this is
+  // NOT the same product as Subiekt GT and must never share an identifier
+  // with it.
+  SubiektNexoIntegrationModule,
   // #1281: Infakt accounting invoicing adapter (KSeF submitted via Infakt).
   InfaktIntegrationModule,
+  // #1908 / ADR-042: eparagony.pl fiscalization adapter - resolves the
+  // 'Fiscalization' capability so an operator can register a completed sale
+  // as a Polish fiscal e-receipt.
+  EparagonyIntegrationModule,
+  // #3639: Shoper shop platform - ProductMaster, InventoryMaster, ProductPublisher,
+  // CategoryProvisioner, OrderProcessorManager and OrderSource, plus signed
+  // webhooks and one request budget shared by every connection to a shop.
+  ShoperIntegrationModule,
+  // #3741: Amazon SP-API - connection, LWA credentials, tester and classifiers,
+  // plus OrderSource, OfferManager, ProductMaster, InventoryMaster, returns
+  // and refunds (catalogue, stock, orders, offers).
+  AmazonIntegrationModule,
+  // #3974: Shopify - connection, token (client credentials, pre-issued token or
+  // OAuth install), tester and classifiers, plus ProductMaster, InventoryMaster,
+  // OrderSource, OrderProcessorManager, ProductPublisher, CategoryProvisioner
+  // and OfferManager, and signed webhooks.
+  ShopifyIntegrationModule,
+  // #2123: reference exchange-rate providers (NBP, ECB). NOT a plugin - it
+  // registers no adapter manifest and exposes no capability; it appears here
+  // purely as a module-composition seam, exactly as AiIntegrationModule does.
+  // Registered API-side as well as worker-side so a future API restamp
+  // endpoint fails at boot rather than at runtime against an empty registry.
+  FxIntegrationModule,
+  // #2405 / ADR-055: OpenLinker's own OMS, registered through the same seam as
+  // any third-party plugin — no privileged path in core. Its manifest declares
+  // `requiresCredentials: false`, which is what lets an operator create the
+  // credential-less connection ADR-055 specifies; the row is created on enable
+  // and is NEVER seeded by a migration, because a seeded row would enter every
+  // existing install's authority candidate sets and flip previously-single
+  // candidate selections to `ambiguous`. `.register()` (the shipped
+  // `AiIntegrationModule` shape) keeps `OmsModule` a named class while handing
+  // back the descriptor-backed DynamicModule.
+  OmsModule.register(),
 ];

@@ -42,13 +42,12 @@
  * reconciliation-first / eventual-consistency posture of ADR-025 §1 (window
  * bounded by the cron cadence, not the cache TTL).
  *
- * CAVEAT — inert in the default config (#1063 review): the PRIMARY cache writer,
- * the `erli-offer-status-sync` reconciliation, is opt-in / default-OFF until #992
- * (`OL_ERLI_OFFER_STATUS_SYNC_SCHEDULER_ENABLED=true`). Until it's enabled the only
- * active writer is `updateOfferFields` (content-publish), so most offers never get
- * a cached flag and `updateOfferQuantity` fails open (pushes) — i.e. frozen-stock
- * is NOT effectively honored in the out-of-the-box config. Accepted as a pre-#992
- * limitation; full honoring activates together with the reconciliation task.
+ * The PRIMARY cache writer, the `erli-offer-status-sync` reconciliation, runs by
+ * DEFAULT since #2230 (it was opt-in / default-OFF under review #1063, which left
+ * frozen-stock effectively unhonored out of the box because `updateOfferFields`
+ * was then the only active writer). A deployment that sets
+ * `OL_ERLI_OFFER_STATUS_SYNC_SCHEDULER_ENABLED=false` re-enters that state: most
+ * offers never get a cached flag and `updateOfferQuantity` fails open (pushes).
  *
  * Stock-restore-on-cancel (#997 Half B / ADR-025 §4a, wired by #1146): the
  * MECHANISM lands here as `restoreStockOnCancellation` (the #1146
@@ -100,6 +99,7 @@
  * @see {@link OfferManagerPort}
  */
 import {
+  type DescriptionFormat,
   OfferCreateRejectedException,
   OfferNotFoundOnMarketplaceException,
   type CategoryParameter,
@@ -110,12 +110,15 @@ import {
   type DeliveryPriceListReader,
   type MarketplaceOffer,
   type OfferCategory,
+  type OfferCommercialObservation,
   type OfferCondition,
   type OfferCreator,
   type OfferDescriptionUpdate,
   type OfferFieldUpdate,
   type OfferFieldUpdater,
   type OfferManagerPort,
+  type OfferCurrencyDeclarer,
+  type FrozenOfferField,
   type OfferReader,
   type OfferStatusReadResult,
   type OfferStatusReader,
@@ -126,14 +129,22 @@ import {
   type TaxonomyBorrower,
   type TaxonomyOwner,
   type UpdateOfferFieldsCommand,
+  type UpdateOfferFieldsReport,
   type UpdateOfferQuantityCommand,
 } from '@openlinker/core/listings';
+import { supportedErliTaxRates, toErliTaxRate } from './erli-tax-rate.mapper';
+import { isTaxRateStrictEnabled } from '@openlinker/core/sales-documents';
+
+import { ERLI_DESCRIPTION_FORMAT } from './erli-description-format';
 import type { CachePort } from '@openlinker/shared';
 import { Logger } from '@openlinker/shared/logging';
 import { ErliApiException } from '../../domain/exceptions/erli-api.exception';
 import { ErliConfigException } from '../../domain/exceptions/erli-config.exception';
-import { ERLI_PRODUCT_ID_PATTERN } from '../../erli.constants';
-import type { ErliDispatchTime } from '../../domain/types/erli-connection.types';
+import { ERLI_PRODUCT_ID_PATTERN, erliProductPath } from '../../erli.constants';
+import type {
+  AllegroCatalogEnvironment,
+  ErliDispatchTime,
+} from '../../domain/types/erli-connection.types';
 import type { AllegroCategoryCatalogClient } from '../http/allegro-category-catalog-client';
 import type { IErliHttpClient } from '../http/erli-http-client.interface';
 import type {
@@ -146,6 +157,7 @@ import type {
   ErliProductResource,
   ErliResponsibleProducerItem,
 } from './erli-product.types';
+import { mapErliBuyableProblems } from './erli-buyable-problem.mapper';
 
 /** Erli prices are PLN-only integers in minor units (grosze) — no currency field on the wire. */
 const ERLI_CURRENCY = 'PLN';
@@ -168,6 +180,26 @@ const PATCH_KEY_TO_ERLI_FROZEN_NAME: Partial<Record<keyof ErliProductPatchBody, 
   price: 'price',
   name: 'name',
   description: 'description',
+  // #2249: Erli sets `frozen.taxRate` the moment the seller edits the field in
+  // their panel. That is the signal a PERSON chose the value, so OL skips the
+  // write - and `force` stays deliberately unused, because overriding a
+  // deliberate human tax decision is the one write worth getting wrong least.
+  taxRate: 'taxRate',
+};
+
+/**
+ * Erli patch-body key -> the neutral `OfferFieldUpdate` key it came from
+ * (#2262). Needed because the two vocabularies differ on exactly one field
+ * (`title` -> `name`), and the frozen-field report speaks the NEUTRAL name: a
+ * core caller must not have to know Erli's wire spelling to read it.
+ */
+const PATCH_KEY_TO_OFFER_FIELD: Partial<
+  Record<keyof ErliProductPatchBody, keyof OfferFieldUpdate>
+> = {
+  price: 'price',
+  name: 'title',
+  description: 'description',
+  taxRate: 'taxRate',
 };
 
 /**
@@ -229,9 +261,40 @@ export class ErliOfferManagerAdapter
     OfferStockRestorer,
     TaxonomyBorrower,
     ResponsibleProducerReader,
-    DeliveryPriceListReader
+    DeliveryPriceListReader,
+    OfferCurrencyDeclarer
 {
+  /**
+   * Connections already told that their Erli tax rate is seller-frozen (#2249).
+   * A module-level `Set` on the instance rather than a per-call log, so one
+   * deliberate seller decision is reported once instead of on every propagation.
+   */
+  private readonly frozenTaxRateReported = new Set<string>();
+
   private readonly logger = new Logger(ErliOfferManagerAdapter.name);
+
+  /**
+   * Erli accepts nine tags, PUBLISHED in its own API doc
+   * (`erli.pl/svc/shop-api/doc/`, sections "Opisy" and "Opisy HTML"):
+   * "W elemencie tekstowym można wykorzystywać wyłącznie określone znaczniki
+   * HTML". Attributes forbidden, headings unformatted. Differences from
+   * Allegro: `h3` is allowed, and `<br/>` is allowed but MUST be
+   * self-closing - a bare `<br>` is not. The doc states no length limit; the
+   * swagger says 80 000 characters, declared here as bytes with that caveat.
+   *
+   * Why declare a format at all when Erli never rejects: the same doc
+   * describes a second path - "HTML przesłany w polu description jako tekst
+   * nie ma żadnych ograniczeń wobec przesyłanych znaczników i obrazków. Po
+   * przesłaniu zostanie skonwertowany do opisanej powyżej struktury" - warning
+   * that the result "będzie wyglądał inaczej" and that images end up alone,
+   * each in a new paragraph. We send a flat string, so we are on that path:
+   * without this declaration the cost is silent fidelity loss the operator is
+   * never told about, not a 4xx (ADR-046).
+   */
+  getDescriptionFormat(): DescriptionFormat {
+    return ERLI_DESCRIPTION_FORMAT;
+  }
+
 
   /**
    * Erli borrows Allegro's taxonomy (ADR-025 §3): it accepts Allegro
@@ -239,9 +302,52 @@ export class ErliOfferManagerAdapter
    * `CategoryBrowser` / `CategoryParametersReader` of its own. Declaring this
    * lets core reuse an operator's existing PrestaShop→Allegro category/attribute
    * mappings for an Erli destination with zero re-authoring (#1045).
+   *
+   * The value is ENVIRONMENT-QUALIFIED (#2210), because Allegro publishes a
+   * different tree per environment and an Allegro connection declares itself
+   * accordingly (`'allegro:sandbox'` for a sandbox connection, #2063). Returning
+   * a bare `'allegro'` from a connection that borrows the SANDBOX catalogue
+   * would name an owner no sandbox connection answers to, so every borrowed
+   * lookup would silently find nothing.
+   *
+   * The environment is resolved by `resolveErliAllegroTaxonomyEnvironment`, the
+   * same helper the factory uses to build the catalogue client, so the owner
+   * declared here always names the tree this connection actually reads. It is
+   * NOT derived from Erli's own `config.environment`: that selects the Erli Shop
+   * API host, a different axis, and an Erli sandbox connection borrowing the
+   * real Allegro catalogue is the ordinary test topology - the one that broke
+   * when the two values were derived independently.
    */
   getBorrowedTaxonomy(): TaxonomyOwner {
-    return 'allegro';
+    return this.allegroEnvironment === 'sandbox' ? 'allegro:sandbox' : 'allegro';
+  }
+
+  /**
+   * The currency this connection settles in (#3203, `OfferCurrencyDeclarer`).
+   * Erli is PLN-only, no currency field on the wire (see `ERLI_CURRENCY`
+   * above), so this is a fixed value rather than a live read. Consumed by
+   * `DestinationCurrencyResolutionService` to answer
+   * `price-change-block.types.ts`'s currency-mismatch guard.
+   */
+  getDestinationCurrency(): string | null {
+    return ERLI_CURRENCY;
+  }
+
+  /**
+   * `TaxonomyBorrower.allowsBorrowedCatalogueLookup` - whether core may resolve
+   * this destination's EAN lookups through a PEER connection that owns the
+   * borrowed taxonomy (#2210).
+   *
+   * `false` is the operator's ADR-031 "Allegro category access" opt-out
+   * (#1934/F10). Borrowing is a different mechanism from this connection's own
+   * category browsing - it spends the peer's OAuth credentials and the peer's
+   * rate-limit budget, not this connection's Allegro keys - so it slips that
+   * toggle unless it is answered here. It is still the effect the operator
+   * switched off: up to one Allegro catalogue call per variant, caused by this
+   * connection.
+   */
+  allowsBorrowedCatalogueLookup(): boolean {
+    return this.allegroCatalogueAccessAllowed;
   }
 
   /**
@@ -296,6 +402,23 @@ export class ErliOfferManagerAdapter
      * pre-fix behaviour.
      */
     private readonly webBaseUrl?: string,
+    /**
+     * Which Allegro environment this connection borrows its taxonomy from
+     * (`config.allegroEnvironment`, ADR-031). Read by
+     * {@link getBorrowedTaxonomy} so the declared owner matches the identity the
+     * corresponding Allegro connection reports (#2210). Optional: absent means
+     * production, the pre-#2210 behaviour.
+     */
+    private readonly allegroEnvironment?: AllegroCatalogEnvironment,
+    /**
+     * Whether the operator left ADR-031 Allegro category access enabled for this
+     * connection (#1934/F10). Read by
+     * {@link allowsBorrowedCatalogueLookup} so the opt-out also covers the
+     * borrowed EAN lookup core performs through a peer Allegro connection
+     * (#2210). Defaults to `true`: absent means "not opted out", which is what
+     * every caller predating the flag means.
+     */
+    private readonly allegroCatalogueAccessAllowed: boolean = true,
   ) {
     if (allegroCategoryCatalog) {
       this.fetchCategories = (parentId?: string): Promise<OfferCategory[]> =>
@@ -307,7 +430,24 @@ export class ErliOfferManagerAdapter
 
   async createOffer(cmd: CreateOfferCommand): Promise<CreateOfferResult> {
     const externalOfferId = this.resolveErliProductId(cmd);
-    const body = this.buildCreateBody(cmd);
+    // Body assembly fails closed on incomplete offer data (no safe https image,
+    // blank title, unusable dispatch time, non-finite price). Those are terminal
+    // BUSINESS rejections, not transport faults, so they must surface as the
+    // neutral `OfferCreateRejectedException` (#1934/F6). Left as a bare
+    // `ErliConfigException` they are classified by nothing in
+    // `OfferCreationExecutionService`, get rethrown, and the record stays
+    // `pending` forever - `advanceBatchStatus` is never reached, so the BATCH
+    // never terminates either and the operator reads "Queued" indefinitely,
+    // with the only trace in `sync_jobs.lastError`.
+    let body: ErliProductCreateBody;
+    try {
+      body = this.buildCreateBody(cmd);
+    } catch (error) {
+      if (error instanceof ErliConfigException) {
+        throw this.toCreateRejectedFromConfig(error);
+      }
+      throw error;
+    }
     try {
       // `POST /products/{id}` is create-only and seller-keyed by the resource id
       // (the OL variant id). It is NOT a silent upsert — a duplicate id 409s
@@ -342,7 +482,7 @@ export class ErliOfferManagerAdapter
     return { externalOfferId, status: 'draft' };
   }
 
-  async updateOfferFields(cmd: UpdateOfferFieldsCommand): Promise<void> {
+  async updateOfferFields(cmd: UpdateOfferFieldsCommand): Promise<UpdateOfferFieldsReport> {
     const body = this.buildPatchFromFields(cmd.fields);
     // #988 / ADR-025 §4b: never overwrite a field the seller froze in the panel.
     // Read the live product, drop frozen keys per-field; an empty body is a no-op.
@@ -364,14 +504,23 @@ export class ErliOfferManagerAdapter
     // is already in hand from the read above. On the 404 fail-open branch `current`
     // is `{}` so `frozen` is undefined and the helper no-ops.
     await this.writeFrozenStockFlag(cmd.externalOfferId, current.frozen);
-    const filtered = this.dropFrozenFields(body, current.frozen);
+    const { body: filtered, frozenFields } = this.dropFrozenFields(
+      body,
+      current.frozen,
+      current,
+    );
     if (Object.keys(filtered).length === 0) {
       this.logger.debug(
         `Erli field-update is a no-op — all supplied fields are frozen [connectionId=${this.connectionId}]`,
       );
-      return;
+      // #2262: still a report, not silence. An all-frozen update is exactly the
+      // case a caller most needs to hear about - returning nothing here would
+      // read as "the destination declared nothing" and the tax-rate journal
+      // would record a write that never left this method.
+      return { frozenFields };
     }
     await this.httpClient.patch(this.productPath(cmd.externalOfferId), filtered);
+    return { frozenFields };
   }
 
   /**
@@ -572,23 +721,54 @@ export class ErliOfferManagerAdapter
   private dropFrozenFields(
     body: ErliProductPatchBody,
     frozen: Record<string, boolean> | undefined,
-  ): ErliProductPatchBody {
+    current: ErliProductResource,
+  ): { body: ErliProductPatchBody; frozenFields: FrozenOfferField[] } {
     if (!frozen) {
-      return body;
+      // `frozen` absent means the read carried no frozen info (bodyless 2xx or
+      // the 404 fail-open branch), which is UNKNOWN, not "nothing frozen" - so
+      // the report names nothing rather than asserting an empty freeze set.
+      return { body, frozenFields: [] };
     }
+    const frozenFields: FrozenOfferField[] = [];
     // Shallow-copy then delete frozen keys — avoids a per-key index-write cast
     // while preserving each value's own type.
     const result: ErliProductPatchBody = { ...body };
     for (const key of Object.keys(result) as (keyof ErliProductPatchBody)[]) {
       const erliName = PATCH_KEY_TO_ERLI_FROZEN_NAME[key];
       if (erliName !== undefined && frozen[erliName] === true) {
-        this.logger.debug(
-          `Skipping frozen Erli field "${erliName}" on field-update [connectionId=${this.connectionId}]`,
-        );
+        if (key === 'taxRate') {
+          // #2249: a frozen tax rate is INFORMATION, not an error - the seller
+          // set it in their panel deliberately, and that is exactly the signal
+          // that makes a later shop-versus-channel disagreement attributable to
+          // a person. Logged once per connection so a nightly propagation pass
+          // does not turn one deliberate decision into a recurring complaint,
+          // and `force` is never sent.
+          if (!this.frozenTaxRateReported.has(this.connectionId)) {
+            this.frozenTaxRateReported.add(this.connectionId);
+            this.logger.log(
+              `Erli tax rate is seller-frozen on this connection; OpenLinker will not overwrite it ` +
+                `[connectionId=${this.connectionId}]`,
+            );
+          }
+        } else {
+          this.logger.debug(
+            `Skipping frozen Erli field "${erliName}" on field-update [connectionId=${this.connectionId}]`,
+          );
+        }
+        const offerField = PATCH_KEY_TO_OFFER_FIELD[key];
+        if (offerField !== undefined) {
+          // #2262: `currentValue` is only ever the rate, because that is the
+          // only frozen value Erli's read carries and the only one a caller
+          // (the tax-rate journal) has anywhere to put.
+          const currentValue = offerField === 'taxRate' ? current.taxRate : undefined;
+          frozenFields.push(
+            currentValue === undefined ? { field: offerField } : { field: offerField, currentValue },
+          );
+        }
         delete result[key];
       }
     }
-    return result;
+    return { body: result, frozenFields };
   }
 
   async updateOfferQuantity(cmd: UpdateOfferQuantityCommand): Promise<void> {
@@ -746,7 +926,63 @@ export class ErliOfferManagerAdapter
         this.connectionId,
       );
     }
-    return `products/${encodeURIComponent(rawId)}`;
+    return erliProductPath(rawId);
+  }
+
+  /**
+   * The Erli enum value for the command's neutral rate (#2249), or `undefined`
+   * when there is no rate and strict enforcement is off.
+   *
+   * Refuses rather than omitting, in both failure directions, because an
+   * omitted rate is the worse outcome on this platform: Erli publishes the
+   * product and then marks it not-buyable with `missingTaxRate`, which nobody
+   * sees until an operator wonders why the listing gets no orders.
+   *
+   * The no-rate refusal is gated on `OL_TAX_RATE_STRICT_ENABLED` (#2245
+   * review). Catalogue coverage is zero on deploy, so refusing every rate-less
+   * publish on day one fails every child of every bulk batch, and unlike
+   * issuance there is no badge or counter to read that from. With the switch
+   * off the field is omitted exactly as it was before this epic, and Erli's own
+   * `missingTaxRate` remains the signal. The not-expressible refusal is NOT
+   * gated: there the shop DID name a rate Erli cannot carry, which is a real
+   * conflict at any coverage level.
+   */
+  private resolveErliTaxRate(cmd: CreateOfferCommand): string | undefined {
+    if (!cmd.taxRate) {
+      if (!isTaxRateStrictEnabled()) {
+        this.logger.warn(
+          `Publishing an Erli product with no tax rate because ` +
+            `OL_TAX_RATE_STRICT_ENABLED is off. Erli will mark it not-buyable ` +
+            `("missingTaxRate") until the rate is added in the shop's catalogue and the ` +
+            `product is re-synced.`,
+        );
+        return undefined;
+      }
+      throw new OfferCreateRejectedException(this.adapterKey, 0, [
+        {
+          field: 'taxRate',
+          code: 'TAX_RATE_MISSING',
+          message:
+            `No tax rate is known for this product, and Erli blocks a product without one ` +
+            `("missingTaxRate"). Add the rate in the shop's catalogue and re-sync the product; ` +
+            `OpenLinker does not substitute one.`,
+        },
+      ]);
+    }
+    const erliTaxRate = toErliTaxRate(cmd.taxRate);
+    if (erliTaxRate === null) {
+      throw new OfferCreateRejectedException(this.adapterKey, 0, [
+        {
+          field: 'taxRate',
+          code: 'TAX_RATE_NOT_EXPRESSIBLE',
+          message:
+            `Erli has no tax value for "${cmd.taxRate}". Supported: ` +
+            `${supportedErliTaxRates().join(', ')}. Set one of those on the product in the shop, ` +
+            `or list it on a channel that supports the code.`,
+        },
+      ]);
+    }
+    return erliTaxRate;
   }
 
   private buildCreateBody(cmd: CreateOfferCommand): ErliProductCreateBody {
@@ -784,6 +1020,16 @@ export class ErliOfferManagerAdapter
     }
     if (cmd.variantBarcode != null) {
       body.ean = cmd.variantBarcode;
+    }
+    // #2249 (ADR-063) — the shop's rate, propagated onto the Erli product.
+    // Refused rather than omitted: Erli's own `buyableProblems.missingTaxRate`
+    // blocks a rate-less product server-side, so omitting it trades an
+    // actionable error here for a silently not-buyable listing an operator has
+    // to go and discover. `oo` has no Erli equivalent and is refused for the
+    // same reason - a nearest-looking token would be a real sale taxed wrongly.
+    const erliTaxRate = this.resolveErliTaxRate(cmd);
+    if (erliTaxRate !== undefined) {
+      body.taxRate = erliTaxRate;
     }
     // Taxonomy (#985 / #1096): prefer the resolved Allegro id, else the master
     // shop's own categories (`source:"shop"`), else omit — Erli's API makes
@@ -896,6 +1142,22 @@ export class ErliOfferManagerAdapter
     if (fields.description !== undefined) {
       body.description = flattenDescription(fields.description);
     }
+    // #2249: propagate a rate change onto the live product. An unmappable code
+    // is DROPPED rather than throwing, unlike on the create path: a create that
+    // cannot state its tax must not happen at all, while an update that cannot
+    // is a partial update of an offer that already exists and already sells.
+    // Throwing here would take a title or price fix down with it.
+    if (fields.taxRate !== undefined) {
+      const erliTaxRate = toErliTaxRate(fields.taxRate);
+      if (erliTaxRate === null) {
+        this.logger.warn(
+          `Erli has no tax value for "${fields.taxRate}"; leaving the offer's rate unchanged ` +
+            `[connectionId=${this.connectionId}]`,
+        );
+      } else {
+        body.taxRate = erliTaxRate;
+      }
+    }
     return body;
   }
 
@@ -918,6 +1180,27 @@ export class ErliOfferManagerAdapter
       },
     ];
     return new OfferCreateRejectedException(this.adapterKey, error.statusCode ?? 0, errors);
+  }
+
+  /**
+   * Map a fail-closed body-assembly error to the neutral create-rejection
+   * (#1934/F6).
+   *
+   * `ErliConfigException` means the offer data cannot produce a valid Erli
+   * product (no safe public-https image, blank title, unusable dispatch time,
+   * non-finite price). That is deterministic and terminal - retrying the same
+   * command cannot succeed - so it belongs on the record as a business failure
+   * with a readable reason, not as an unclassified throw that strands the
+   * record and its batch. Status `0`: nothing was ever sent to Erli.
+   */
+  private toCreateRejectedFromConfig(error: ErliConfigException): OfferCreateRejectedException {
+    const errors: CreateOfferValidationError[] = [
+      {
+        code: 'ERLI_OFFER_DATA_INCOMPLETE',
+        message: error.message,
+      },
+    ];
+    return new OfferCreateRejectedException(this.adapterKey, 0, errors);
   }
 
   /**
@@ -1054,30 +1337,72 @@ function readDeliveryPriceListParam(
 }
 
 /**
- * Map Erli's native product status onto the neutral closed `OfferPublicationStatus`
- * union (#989). Erli has no `'rejected'` member in OL's union, so a rejection is
- * surfaced as `'inactive'` carrying the reason in `validationErrors` (no core enum
- * change — additive-only per offer-status-read.types ADR-009 note). `'accepted'`
- * (stored but still propagating through Erli's ~20-min cache) → `'activating'`.
- * Unknown/absent → `'inactive'` (conservative; never claims live).
+ * Map Erli's native product read onto the neutral `OfferStatusReadResult` (#989,
+ * corrected by #2231).
+ *
+ * Erli reports two independent things and OL needs both. `status` is publication
+ * (`active` | `inactive`, nullable), and `buyableProblems` is WHY the offer
+ * cannot be bought. Before #2231 only `status` was read, so `validationErrors`
+ * was always empty and every blocked Erli offer landed in the neutral `Draft`
+ * bucket - the one an operator has no reason to open - while `Invalid` stayed
+ * permanently empty. The reasons now ride along as neutral validation errors,
+ * which is all it takes: `resolveOfferLifecycle` already splits `inactive` on
+ * whether messages are present.
+ *
+ * Three deliberate mapping decisions:
+ *
+ * - `archived: true` reports `'ended'`, not `'inactive'`. Erli's own description
+ *   is that an archived product cannot be bought and disappears from the seller
+ *   panel, which is what `'ended'` means - and it is also the only status the
+ *   duplicate guard (`countByConnectionAndVariants`) treats as re-listable, so
+ *   an archived offer becomes fixable through the wizard instead of being
+ *   silently skipped.
+ * - `status: 'active'` stays `'active'` even when problems are present. Erli is
+ *   the authority on whether it published the offer; inventing `'inactive'`
+ *   because OL judged the offer unbuyable would put words in the marketplace's
+ *   mouth. The problems still ride along, so the row still carries its reason.
+ * - Absent/unrecognised `status` keeps the conservative `'inactive'` (never
+ *   claims live). The field is `nullable`, so this arm is reachable.
+ *
+ * `commercial` (#2024) is read off this SAME already-fetched `product` resource
+ * (the identical `price`/`stock` fields `toMarketplaceOffer` maps for `getOffer`)
+ * — no second `GET /products/{externalId}` call.
  */
 function mapErliStatusToReadResult(product: ErliProductResource): OfferStatusReadResult {
+  const commercial = toErliCommercialObservation(product);
+  const validationErrors = mapErliBuyableProblems(product.buyableProblems);
+  if (product.archived === true) {
+    return { publicationStatus: 'ended', validationErrors, commercial };
+  }
   switch (product.status) {
     case 'active':
-      return { publicationStatus: 'active', validationErrors: [] };
-    case 'accepted':
-      return { publicationStatus: 'activating', validationErrors: [] };
-    case 'rejected':
-      return {
-        publicationStatus: 'inactive',
-        validationErrors: [
-          { code: 'ERLI_REJECTED', message: product.statusReason ?? 'Erli rejected the offer.' },
-        ],
-      };
+      return { publicationStatus: 'active', validationErrors, commercial };
     case 'inactive':
     default:
-      return { publicationStatus: 'inactive', validationErrors: [] };
+      return { publicationStatus: 'inactive', validationErrors, commercial };
   }
+}
+
+/**
+ * Read-only projection of price + available quantity off an already-fetched
+ * `ErliProductResource` (#2024). Each axis reports `null` independently when
+ * the read does not carry a usable number - never fabricated as zero, since a
+ * persisted `0.00` / `0` is indistinguishable from a free item or a genuine
+ * sell-out. The guards are `typeof` + `Number.isFinite` rather than
+ * `!== undefined` because the values come off untyped wire JSON: a JSON `null`
+ * would divide to `"0.00"`, and a non-numeric would yield `"NaN"`, which
+ * Postgres `numeric` accepts and stores silently. Money conversion mirrors
+ * `toMarketplaceOffer` (grosze integer → decimal string, PLN-only).
+ */
+function toErliCommercialObservation(product: ErliProductResource): OfferCommercialObservation {
+  const { price, stock } = product;
+  return {
+    price:
+      typeof price === 'number' && Number.isFinite(price)
+        ? { amount: (price / 100).toFixed(2), currency: ERLI_CURRENCY }
+        : null,
+    availableQuantity: typeof stock === 'number' && Number.isFinite(stock) ? stock : null,
+  };
 }
 
 /**

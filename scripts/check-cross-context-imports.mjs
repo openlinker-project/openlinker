@@ -7,7 +7,7 @@
  *
  * Rule. When a file imports from `@openlinker/core/<ctx>` and the file
  * is in a scope this script walks (`libs/core/src/<ctx>/**`,
- * `libs/integrations/**`, `apps/{api,worker}/**`), the imported symbols
+ * `libs/integrations/**`, `libs/oms/src/**`, `apps/{api,worker}/**`), the imported symbols
  * MUST be on the published-contract surface:
  *
  *   - `I*Service` service interfaces                  (e.g. IIntegrationsService)
@@ -31,17 +31,20 @@
  *     wildcard introspection is reserved for the barrel-purity spec.
  *
  * The matcher fires ONLY on bare `@openlinker/core/<ctx>` (no subpath).
- * Documented sub-barrels (`/services`, `/orm-entities`, `/testing`) are
- * governed by separate ESLint rules in `.eslintrc.js` and are out of
- * scope here.
+ * Documented sub-barrels are out of scope here and governed elsewhere:
+ * `/services`, `/orm-entities` and `/testing` by ESLint rules in
+ * `.eslintrc.js`, and the `/types` cycle-breaker family by
+ * `scripts/check-types-sub-barrels.mjs`, which bounds what those files may
+ * re-export at the source instead of policing every consumer.
  *
  * Scope. The walker descends into:
  *   - `libs/core/src/<ctx>/**`                          (#713/#721)
  *   - `libs/integrations/<plugin>/**`                   (#719)
+ *   - `libs/oms/src/**`                                 (#2390)
  *   - `apps/{api,worker}/**` (covers src + integration tests)  (#719)
  *
  * Same-context skip applies ONLY when the importer is under
- * `libs/core/src/<ctx>/` — plugins and host apps have no "context" they
+ * `libs/core/src/<ctx>/` — plugins, `libs/oms` and host apps have no "context" they
  * could match against, so every `@openlinker/core/<ctx>` import from
  * those scopes is by definition cross-context and is always checked.
  *
@@ -74,6 +77,7 @@ const repoRoot = join(__dirname, '..');
 const WALKER_ROOTS = [
   ['libs', 'core', 'src'],
   ['libs', 'integrations'],
+  ['libs', 'oms', 'src'],
   ['apps', 'api'],
   ['apps', 'worker'],
 ];
@@ -100,44 +104,6 @@ const ALLOW_LIST = new Map([
   // (Slice 1 of #718 — products repository-port callers — rewired via
   // IProductsService and dropped from this list. See PR for #718.)
   // ─── Core-scope (#713/#721) — tracked in #718 ───────────────────────
-
-  // inventory → products.ProductRepositoryPort — rewire via IProductsService
-  [
-    'libs/core/src/inventory/application/services/inventory-query.service.ts',
-    new Set(['ProductRepositoryPort']),
-  ],
-  [
-    'libs/core/src/inventory/application/services/__tests__/inventory-query.service.spec.ts',
-    new Set(['ProductRepositoryPort']),
-  ],
-
-  // orders → products.ProductVariantRepositoryPort — rewire via IProductsService
-  [
-    'libs/core/src/orders/application/services/order-item-ref-resolver.service.ts',
-    new Set(['ProductVariantRepositoryPort']),
-  ],
-  [
-    'libs/core/src/orders/application/services/__tests__/order-item-ref-resolver.service.spec.ts',
-    new Set(['ProductVariantRepositoryPort']),
-  ],
-
-  // listings → products.ProductVariantRepositoryPort — rewire via IProductsService
-  [
-    'libs/core/src/listings/application/services/offer-mapping-sync.service.ts',
-    new Set(['ProductVariantRepositoryPort']),
-  ],
-  [
-    'libs/core/src/listings/application/services/__tests__/offer-mapping-sync.service.spec.ts',
-    new Set(['ProductVariantRepositoryPort']),
-  ],
-  [
-    'libs/core/src/listings/application/services/offer-builder.service.ts',
-    new Set(['ProductVariantRepositoryPort']),
-  ],
-  [
-    'libs/core/src/listings/application/services/__tests__/offer-builder.service.spec.ts',
-    new Set(['ProductVariantRepositoryPort']),
-  ],
 
   // (Slice 2 of #718 — sync repository-port callers — rewired via
   // ISyncJobsService + ISyncCursorsService and dropped from this list.
@@ -203,9 +169,14 @@ const ALLOW_LIST = new Map([
   ],
 
   // apps + worker → sync.SyncJobRepositoryPort — rewire via ISyncJobsService
-  ['apps/api/src/integrations/http/connection.controller.ts', new Set(['SyncJobRepositoryPort'])],
+  // (#3179 moved the connection diagnostics fan-out off the controller and into
+  // ConnectionDiagnosticsService, so the coupling moved with it.)
   [
-    'apps/api/src/integrations/http/connection.controller.spec.ts',
+    'apps/api/src/integrations/application/services/connection-diagnostics.service.ts',
+    new Set(['SyncJobRepositoryPort']),
+  ],
+  [
+    'apps/api/src/integrations/application/services/connection-diagnostics.service.spec.ts',
     new Set(['SyncJobRepositoryPort']),
   ],
   ['apps/api/src/sync/http/sync.controller.ts', new Set(['SyncJobRepositoryPort'])],
@@ -216,9 +187,20 @@ const ALLOW_LIST = new Map([
     new Set(['SyncJobRepositoryPort']),
   ],
   ['apps/worker/src/sync/sync-job.runner.ts', new Set(['SyncJobRepositoryPort'])],
+  // #3986: the webhook drain claims queued peer jobs through the same port the runner uses.
+  ['apps/worker/src/sync/handlers/master-product-sync.handler.ts', new Set(['SyncJobRepositoryPort'])],
+  [
+    'apps/worker/src/sync/handlers/__tests__/master-product-sync.handler.spec.ts',
+    new Set(['SyncJobRepositoryPort']),
+  ],
+  ['apps/worker/test/integration/hook-sync-scope-claim.int-spec.ts', new Set(['SyncJobRepositoryPort'])],
   ['apps/worker/src/sync/__tests__/sync-job.runner.spec.ts', new Set(['SyncJobRepositoryPort'])],
   [
     'apps/worker/test/integration/allegro-offer-quantity-update-e2e.int-spec.ts',
+    new Set(['SyncJobRepositoryPort']),
+  ],
+  [
+    'apps/worker/test/integration/inventory-propagate-offer-key-e2e.int-spec.ts',
     new Set(['SyncJobRepositoryPort']),
   ],
   [
@@ -265,6 +247,43 @@ const ALLOW_LIST = new Map([
     'apps/worker/src/sync/handlers/__tests__/marketplace-offer-status-sync.handler.spec.ts',
     new Set(['ConnectionCursorRepositoryPort']),
   ],
+  // #2330 returns pass 2 — the same scan-offset dance as its
+  // `marketplace.offer.statusSync` sibling directly above, and listed for the
+  // same reason: the handler owns a numeric page pointer, not a marketplace
+  // cursor, so `ISyncCursorsService` is the wrong seam for it. Both rewire
+  // together under #722, or neither.
+  [
+    'apps/worker/src/sync/handlers/marketplace-returns-status-sync.handler.ts',
+    new Set(['ConnectionCursorRepositoryPort']),
+  ],
+  // #2332 orphan re-attribution — the third handler on the same scan-offset dance,
+  // listed for the identical reason and rewired with the other two under #722.
+  [
+    'apps/worker/src/sync/handlers/returns-orphan-reconcile.handler.ts',
+    new Set(['ConnectionCursorRepositoryPort']),
+  ],
+  // #2332 — ONE int-spec case reaches `ReturnRepositoryPort` directly, because the
+  // property it asserts is unreachable through the service seam by construction: the
+  // claim's `WHERE "internalOrderId" IS NULL` arm guards a CONCURRENT writer, and the
+  // pass only ever claims rows its own candidate query already filtered to orphans.
+  // Deleting the arm left every service-level test green, so without this the
+  // monotonicity guarantee has no falsifiable coverage anywhere.
+  [
+    'apps/api/test/integration/returns-ingestion.int-spec.ts',
+    new Set(['ReturnRepositoryPort']),
+  ],
+  [
+    'apps/worker/test/integration/allegro-returns-cursor-safety.int-spec.ts',
+    new Set(['ConnectionCursorRepositoryPort']),
+  ],
+  [
+    'apps/worker/test/integration/allegro-returns-status-sync.int-spec.ts',
+    new Set(['ConnectionCursorRepositoryPort']),
+  ],
+  [
+    'apps/worker/src/sync/handlers/shop-product-status-sync.handler.ts',
+    new Set(['ConnectionCursorRepositoryPort']),
+  ],
   [
     'apps/worker/src/sync/handlers/marketplace-shipment-status-sync.handler.ts',
     new Set(['ConnectionCursorRepositoryPort']),
@@ -281,6 +300,14 @@ const ALLOW_LIST = new Map([
     'apps/worker/src/sync/handlers/__tests__/marketplace-fulfillment-status-sync.handler.spec.ts',
     new Set(['ConnectionCursorRepositoryPort']),
   ],
+  [
+    'apps/worker/src/sync/handlers/orders-tax-rate-backfill.handler.ts',
+    new Set(['ConnectionCursorRepositoryPort']),
+  ],
+  [
+    'apps/worker/src/sync/handlers/__tests__/orders-tax-rate-backfill.handler.spec.ts',
+    new Set(['ConnectionCursorRepositoryPort']),
+  ],
 
   // worker → sync.{SyncJobRepositoryPort + ConnectionCursorRepositoryPort} — rewire via ISyncJobsService + ISyncCursorsService
   [
@@ -293,10 +320,12 @@ const ALLOW_LIST = new Map([
   ],
 
   // apps → webhooks.WebhookDeliveryRepositoryPort — rewire via IWebhooksService
-  [
-    'apps/api/src/webhooks/application/handlers/webhook-to-job.handler.ts',
-    new Set(['WebhookDeliveryRepositoryPort']),
-  ],
+  //
+  // `webhook-to-job.handler.ts` was deleted by #2280 (routing moved to ingress)
+  // and its coupling transferred to the one-shot upgrade drain that replaced
+  // it. #2300 deleted that drain too, so both of those rows are gone — the
+  // remaining pair below is the delivery-query read surface, which is a real
+  // rewire target rather than a scheduled deletion.
   [
     'apps/api/src/webhooks/application/services/webhook-delivery-query.service.ts',
     new Set(['WebhookDeliveryRepositoryPort']),
@@ -305,13 +334,27 @@ const ALLOW_LIST = new Map([
     'apps/api/src/webhooks/application/services/__tests__/webhook-delivery-query.service.spec.ts',
     new Set(['WebhookDeliveryRepositoryPort']),
   ],
+  // WebhookAuthRejectionRepositoryPort added for the auth-failing signal (#1814).
+  // `WebhookDeliveryRepositoryPort` was DROPPED from both entries by #2280:
+  // `WebhookService` no longer touches the delivery repository (the gate owns
+  // that write), and the per-symbol gate means leaving the stale symbol here
+  // would silently permit its reintroduction.
   [
     'apps/api/src/webhooks/application/services/webhook.service.ts',
-    new Set(['WebhookDeliveryRepositoryPort']),
+    new Set(['WebhookAuthRejectionRepositoryPort']),
   ],
   [
     'apps/api/src/webhooks/application/services/webhook.service.spec.ts',
-    new Set(['WebhookDeliveryRepositoryPort']),
+    new Set(['WebhookAuthRejectionRepositoryPort']),
+  ],
+  // apps → webhooks.WebhookAuthRejectionRepositoryPort (#1814) — rewire via IWebhooksService
+  [
+    'apps/api/src/integrations/application/services/webhook-status.service.ts',
+    new Set(['WebhookAuthRejectionRepositoryPort']),
+  ],
+  [
+    'apps/api/src/integrations/application/services/webhook-status.service.spec.ts',
+    new Set(['WebhookAuthRejectionRepositoryPort']),
   ],
 
   // apps + plugin → customers.CustomerProjectionRepositoryPort — rewire via ICustomersService
@@ -394,6 +437,46 @@ const ALLOW_LIST = new Map([
     new Set(['CustomerProjectionRepositoryPort']),
   ],
 
+  // #2944 — ONE int-spec asserts, for all five split reads, that `countMany`
+  // and `findManyRows` describe the same set as `findMany`. It reaches the
+  // repository ports on purpose: the claim IS about repository behaviour under
+  // real SQL, so unlike the rewire debt below this entry has no rewire target
+  // and must NOT be dropped when #722 lands.
+  // #4289: the retention int-spec asserts on stored rows (erase survives
+  // re-ingestion), so it reads the order repository port directly. Permanent.
+  [
+    'apps/api/test/integration/buyer-data-retention.int-spec.ts',
+    new Set(['OrderRecordRepositoryPort']),
+  ],
+  [
+    'apps/api/test/integration/paginated-total-split.int-spec.ts',
+    new Set([
+      'OrderRecordRepositoryPort',
+      'CustomerProjectionRepositoryPort',
+      'ProductRepositoryPort',
+      'ProductVariantRepositoryPort',
+      'OfferMappingRepositoryPort',
+    ]),
+  ],
+
+  // The release-center persistence int-spec (#4141) proves partial-index
+  // ON CONFLICT predicates, the cursor row comparison and the per-user row
+  // limit under concurrency, all repository SQL. Like the entry above it has
+  // no rewire target and must NOT be dropped when #722 lands.
+  [
+    'apps/api/test/integration/release-center-persistence.int-spec.ts',
+    new Set(['ReleaseCursorRepositoryPort', 'ReleaseItemStateRepositoryPort']),
+  ],
+
+  // The dead failed-creation guard is a SQL predicate over a LEFT join, so the
+  // int-spec must drive the repository against real Postgres - a service-level
+  // read would not exercise the negated-NULL case it exists to pin. Like the
+  // #2944 row above, it has no rewire target and must NOT be dropped with #722.
+  [
+    'apps/api/test/integration/offer-dead-failed-creation.int-spec.ts',
+    new Set(['OfferMappingRepositoryPort']),
+  ],
+
   // apps → orders.OrderRecordRepositoryPort — rewire via IOrdersService
   ['apps/api/src/orders/http/orders.controller.ts', new Set(['OrderRecordRepositoryPort'])],
   ['apps/api/src/orders/http/orders.controller.spec.ts', new Set(['OrderRecordRepositoryPort'])],
@@ -405,13 +488,59 @@ const ALLOW_LIST = new Map([
     'apps/api/test/integration/order-health-summary.int-spec.ts',
     new Set(['OrderRecordRepositoryPort']),
   ],
+  // #2703/#2704 — asserts the real raw-SQL UPDATE and the `COALESCE ... NOT IN`
+  // filter arm against Postgres, which only the repository reaches.
+  [
+    'apps/api/test/integration/order-destination-routing-block.int-spec.ts',
+    new Set(['OrderRecordRepositoryPort']),
+  ],
+  // #3527/#3528 — trigram search + diacritic folding + the tracking-number OR
+  // arm are claims about the repository's real SQL predicate, not about
+  // anything IOrderRecordService exposes distinctly. Like the #2944 row above,
+  // this has no rewire target and must NOT be swept when #722 lands.
+  [
+    'apps/api/test/integration/order-search-text.int-spec.ts',
+    new Set(['OrderRecordRepositoryPort']),
+  ],
   [
     'apps/api/test/integration/order-dispatch-sla.int-spec.ts',
     new Set(['OrderRecordRepositoryPort']),
   ],
   [
+    'apps/api/test/integration/order-lifecycle-phase.int-spec.ts',
+    new Set(['OrderRecordRepositoryPort']),
+  ],
+  [
     'apps/api/test/integration/order-column-sort.int-spec.ts',
     new Set(['OrderRecordRepositoryPort']),
+  ],
+  [
+    'apps/api/test/integration/failed-sync-value-summary.int-spec.ts',
+    new Set(['OrderRecordRepositoryPort']),
+  ],
+  [
+    'apps/api/test/integration/earliest-order-date.int-spec.ts',
+    new Set(['OrderRecordRepositoryPort']),
+  ],
+  [
+    'apps/api/test/integration/order-line-items-write.int-spec.ts',
+    new Set(['OrderRecordRepositoryPort']),
+  ],
+  [
+    'apps/api/test/integration/sales-analytics-aggregates.int-spec.ts',
+    new Set(['OrderRecordRepositoryPort']),
+  ],
+  [
+    'apps/api/test/integration/orders/tax-coverage-net-excluded.int-spec.ts',
+    new Set(['OrderRecordRepositoryPort']),
+  ],
+  [
+    'apps/api/test/integration/analytics/tax-inclusion-setting.int-spec.ts',
+    new Set(['OrderRecordRepositoryPort']),
+  ],
+  [
+    'apps/api/test/integration/find-recently-listed-variant-ids.int-spec.ts',
+    new Set(['OfferMappingRepositoryPort', 'ShopProductMappingRepositoryPort']),
   ],
 
   // apps → products.{ProductRepositoryPort, ProductVariantRepositoryPort} — rewire via IProductsService
@@ -430,6 +559,27 @@ const ALLOW_LIST = new Map([
   [
     'apps/api/test/integration/erli/erli-offers-vertical-slice.int-spec.ts',
     new Set(['OfferStatusSnapshotRepositoryPort']),
+  ],
+
+  // apps → listings.PriceChangeEpisodeRepositoryPort (#3142, ADR-072) — the vertical
+  // slice asserts the episode-pattern conflict-arm write (`upsertOpen`'s
+  // `ON CONFLICT DO UPDATE` against the partial `UQ_price_change_episodes_open`
+  // index) and the reopen-vs-rival-episode race, both of which only the repository
+  // can drive against a real Postgres. Rewire via a read/application service once
+  // #3162's `PriceChangesService` lands (#722).
+  [
+    'apps/api/test/integration/listings-price-change-episode.int-spec.ts',
+    new Set(['PriceChangeEpisodeRepositoryPort']),
+  ],
+
+  // apps → webhooks.WebhookDeliveryRepositoryPort (#1916) - the status
+  // non-regression guard is a SQL CASE inside the upsert's ON CONFLICT clause,
+  // so the int-spec drives the repository directly to force both writer
+  // orderings; no service seam can order the ingress and consumer writes.
+  // Same sanctioned round-trip pattern as #816 / #991 above.
+  [
+    'apps/api/test/integration/webhook-delivery-status-monotonic.int-spec.ts',
+    new Set(['WebhookDeliveryRepositoryPort']),
   ],
 
   // apps → listings.{OfferMappingRepositoryPort, OfferCreationRecordRepositoryPort} +
@@ -584,6 +734,7 @@ async function walk(dir) {
  * Classify the importer's scope. Returns:
  *   - `{ kind: 'core', ctx }`         — `libs/core/src/<ctx>/...`
  *   - `{ kind: 'integration', plugin }` — `libs/integrations/<plugin>/...`
+ *   - `{ kind: 'product', pkg }`      — `libs/oms/...`
  *   - `{ kind: 'app', app }`          — `apps/api/...` or `apps/worker/...`
  *   - `null`                          — file is outside any walked scope
  *
@@ -596,6 +747,15 @@ function importerScope(repoRelPath) {
   }
   if (parts.length >= 3 && parts[0] === 'libs' && parts[1] === 'integrations') {
     return { kind: 'integration', plugin: parts[2] };
+  }
+  // `libs/oms` is a first-party product package, not an entry under
+  // `libs/integrations/` (ADR-055) — but it is an integration-SHAPED
+  // consumer of core and is held to the identical contract. It has no
+  // counterpart core context, so, exactly like a plugin, every
+  // `@openlinker/core/<ctx>` import from it is cross-context and is
+  // always checked (the same-context skip is gated on `kind === 'core'`).
+  if (parts.length >= 2 && parts[0] === 'libs' && parts[1] === 'oms') {
+    return { kind: 'product', pkg: 'oms' };
   }
   if (parts.length >= 2 && parts[0] === 'apps' && (parts[1] === 'api' || parts[1] === 'worker')) {
     return { kind: 'app', app: parts[1] };
@@ -676,6 +836,39 @@ async function main() {
     (sum, set) => sum + set.size,
     0,
   );
+
+  // A stale allow-list row permits nothing today and silently RE-permits the
+  // coupling the moment someone reintroduces it (#2791). Eight rows sat here
+  // after their services were rewired under #718, so four core services were
+  // free to re-acquire a `products` repository port with the gate still green.
+  // The row is the licence; an expired licence must be surrendered, not filed.
+  const staleAllowRows = [];
+  for (const [file, symbols] of ALLOW_LIST) {
+    let source;
+    try {
+      source = await readFile(join(repoRoot, file), 'utf8');
+    } catch {
+      staleAllowRows.push({ file, symbols: [...symbols], why: 'the file does not exist' });
+      continue;
+    }
+    const unused = [...symbols].filter((symbol) => !new RegExp(`\\b${symbol}\\b`).test(source));
+    if (unused.length > 0) {
+      staleAllowRows.push({ file, symbols: unused, why: 'the file no longer names the symbol' });
+    }
+  }
+
+  if (staleAllowRows.length > 0) {
+    console.error('✗ check-cross-context-imports: stale ALLOW_LIST row(s).\n');
+    for (const { file, symbols, why } of staleAllowRows) {
+      console.error(`  ${file}`);
+      console.error(`    ${symbols.join(', ')} — ${why}`);
+    }
+    console.error(
+      '\n  Drop the row. While it stands it approves nothing and would silently re-approve\n' +
+        '  the coupling if it came back, which is how the rewire under #718 went unnoticed.',
+    );
+    process.exit(1);
+  }
 
   if (violations.length === 0) {
     console.log(

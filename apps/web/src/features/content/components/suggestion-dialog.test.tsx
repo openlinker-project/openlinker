@@ -8,7 +8,7 @@
  * `useWriteAccess` + `ReadOnlyLock` pattern (#1668): visible-but-disabled
  * for a demo viewer, hidden for a genuinely unauthorized non-demo session.
  */
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SuggestionDialog } from './suggestion-dialog';
@@ -18,9 +18,15 @@ import {
   renderWithProviders,
 } from '../../../test/test-utils';
 import { ApiError } from '../../../shared/api/api-error';
-import { DEMO_READ_ONLY_ACTION_MESSAGE } from '../../../shared/config/demo-mode';
+import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import type { SessionUser } from '../../../shared/auth/session.types';
 import type { SuggestionResponse } from '../api/content.types';
+import { getMessages } from '../../../shared/i18n';
+
+const captureDemoEvent = vi.fn();
+vi.mock('../../demo', () => ({
+  captureDemoEvent: (...args: unknown[]): unknown => captureDemoEvent(...args),
+}));
 
 const viewerUser: SessionUser = {
   id: 'user_viewer',
@@ -66,7 +72,10 @@ async function waitForEnabledTrigger(): Promise<void> {
 }
 
 describe('SuggestionDialog', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    captureDemoEvent.mockClear();
+  });
 
   it('opens the dialog when the trigger is clicked', async () => {
     const mockApi = createMockApiClient();
@@ -144,7 +153,7 @@ describe('SuggestionDialog', () => {
         'Prompt template not found: key=offer.description.suggest, channel=master, version=1. ' +
           'Seed a template with channel=null for this key, or use a channel-specific template.',
         404,
-        { statusCode: 404, message: 'Prompt template not found: ...' },
+        { statusCode: 404, code: 'PROMPT_TEMPLATE_NOT_FOUND', message: 'Prompt template not found: ...' },
       ),
     );
     const mockApi = createMockApiClient({ content: { suggest } });
@@ -164,7 +173,7 @@ describe('SuggestionDialog', () => {
 
     // The error body shows up inside the dialog's Alert.
     expect(
-      await within_.findByText(/Prompt template not found/),
+      await within_.findByText(getMessages('content').apiErrors.PROMPT_TEMPLATE_NOT_FOUND),
     ).toBeInTheDocument();
     // And it carries the actionable deep link to the admin UI.
     const deepLink = within_.getByRole('link', { name: /Open prompt templates/ });
@@ -190,7 +199,7 @@ describe('SuggestionDialog', () => {
 
     await user.click(within_.getByRole('button', { name: 'Generate' }));
 
-    expect(await within_.findByText('Server exploded')).toBeInTheDocument();
+    expect(await within_.findByText(getMessages('errors').status['5xx'])).toBeInTheDocument();
     expect(within_.queryByRole('link', { name: /Open prompt templates/ })).toBeNull();
   });
 
@@ -248,7 +257,14 @@ describe('SuggestionDialog', () => {
         expect(screen.getByRole('button', { name: /Suggest with AI/ })).toBeDisabled(),
       );
 
-      await user.click(screen.getByRole('button', { name: /Suggest with AI/ }));
+      // A natively-disabled <button> emits no pointer events at all — the
+      // click never bubbles to the wrapping `.read-only-lock` span — so the
+      // intent-click signal is only reachable via the wrapper itself. Uses
+      // `fireEvent` (not `userEvent.click`) to avoid userEvent's own
+      // hover/unhover choreography interfering with the explicit `user.hover`
+      // below, same as the bulk-confirm-modal precedent (#1788).
+      const lockWrapper = document.querySelector('.read-only-lock') as HTMLElement;
+      fireEvent.click(lockWrapper);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(suggest).not.toHaveBeenCalled();
 
@@ -259,7 +275,10 @@ describe('SuggestionDialog', () => {
       // hidden `role="tooltip"` a11y duplicate) — `findByText` would match
       // both and throw. Query the unique `role="tooltip"` node instead.
       const tooltip = await screen.findByRole('tooltip');
-      expect(tooltip).toHaveTextContent(DEMO_READ_ONLY_ACTION_MESSAGE);
+      expect(tooltip).toHaveTextContent(demoReadOnlyActionMessage());
+      expect(captureDemoEvent).toHaveBeenCalledWith('demo_ai_suggest_attempted', {
+        channel: 'master',
+      });
     });
 
     it('keeps the trigger enabled for an admin session even when the deployment is in demo mode', async () => {

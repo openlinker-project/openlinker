@@ -24,9 +24,11 @@ import { EmailNormalizerRegistryService } from './infrastructure/adapters/email-
 import { ConnectionConfigShapeValidatorRegistryService } from './infrastructure/adapters/connection-config-shape-validator-registry.service';
 import { ConnectionCredentialsShapeValidatorRegistryService } from './infrastructure/adapters/connection-credentials-shape-validator-registry.service';
 import { ConnectionCredentialsRewriterRegistryService } from './infrastructure/adapters/connection-credentials-rewriter-registry.service';
+import { ConnectionArchiveHookRegistryService } from './infrastructure/adapters/connection-archive-hook-registry.service';
 import { OAuthCompletionRegistryService } from './infrastructure/adapters/oauth-completion-registry.service';
 import { CredentialsWebhookSecretAdapter } from './infrastructure/adapters/credentials-webhook-secret.adapter';
 import { WebhookSecretService } from './application/services/webhook-secret.service';
+import { EntityClaimService } from './application/services/entity-claim.service';
 import { CryptoService } from '@openlinker/shared';
 import { IntegrationCredentialOrmEntity } from './infrastructure/persistence/entities/integration-credential.orm-entity';
 import { IntegrationCredentialRepository } from './infrastructure/persistence/repositories/integration-credential.repository';
@@ -47,7 +49,9 @@ import {
   CONNECTION_CONFIG_SHAPE_VALIDATOR_REGISTRY_TOKEN,
   CONNECTION_CREDENTIALS_SHAPE_VALIDATOR_REGISTRY_TOKEN,
   CONNECTION_CREDENTIALS_REWRITER_REGISTRY_TOKEN,
+  CONNECTION_ARCHIVE_HOOK_REGISTRY_TOKEN,
   INTEGRATIONS_OAUTH_COMPLETION_REGISTRY_TOKEN,
+  ENTITY_CLAIM_SERVICE_TOKEN,
 } from './integrations.tokens';
 
 // Re-export tokens for convenience
@@ -68,7 +72,9 @@ export {
   CONNECTION_CONFIG_SHAPE_VALIDATOR_REGISTRY_TOKEN,
   CONNECTION_CREDENTIALS_SHAPE_VALIDATOR_REGISTRY_TOKEN,
   CONNECTION_CREDENTIALS_REWRITER_REGISTRY_TOKEN,
+  CONNECTION_ARCHIVE_HOOK_REGISTRY_TOKEN,
   INTEGRATIONS_OAUTH_COMPLETION_REGISTRY_TOKEN,
+  ENTITY_CLAIM_SERVICE_TOKEN,
 } from './integrations.tokens';
 
 @Module({
@@ -90,12 +96,14 @@ export {
     ConnectionConfigShapeValidatorRegistryService,
     ConnectionCredentialsShapeValidatorRegistryService,
     ConnectionCredentialsRewriterRegistryService,
+    ConnectionArchiveHookRegistryService,
     OAuthCompletionRegistryService,
     CredentialsWebhookSecretAdapter,
     WebhookSecretService,
     CryptoService,
     IntegrationCredentialRepository,
     CredentialsService,
+    EntityClaimService,
     {
       provide: ADAPTER_REGISTRY_TOKEN,
       useExisting: AdapterRegistryService,
@@ -145,6 +153,10 @@ export {
       useExisting: ConnectionCredentialsRewriterRegistryService,
     },
     {
+      provide: CONNECTION_ARCHIVE_HOOK_REGISTRY_TOKEN,
+      useExisting: ConnectionArchiveHookRegistryService,
+    },
+    {
       provide: INTEGRATIONS_OAUTH_COMPLETION_REGISTRY_TOKEN,
       useExisting: OAuthCompletionRegistryService,
     },
@@ -164,6 +176,10 @@ export {
       provide: CREDENTIALS_SERVICE_TOKEN,
       useExisting: CredentialsService,
     },
+    {
+      provide: ENTITY_CLAIM_SERVICE_TOKEN,
+      useExisting: EntityClaimService,
+    },
   ],
   exports: [
     ADAPTER_REGISTRY_TOKEN,
@@ -178,11 +194,13 @@ export {
     CONNECTION_CONFIG_SHAPE_VALIDATOR_REGISTRY_TOKEN,
     CONNECTION_CREDENTIALS_SHAPE_VALIDATOR_REGISTRY_TOKEN,
     CONNECTION_CREDENTIALS_REWRITER_REGISTRY_TOKEN,
+    CONNECTION_ARCHIVE_HOOK_REGISTRY_TOKEN,
     INTEGRATIONS_OAUTH_COMPLETION_REGISTRY_TOKEN,
     WEBHOOK_SECRET_PROVIDER_TOKEN,
     WEBHOOK_SECRET_SERVICE_TOKEN,
     INTEGRATION_CREDENTIAL_REPOSITORY_TOKEN,
     CREDENTIALS_SERVICE_TOKEN,
+    ENTITY_CLAIM_SERVICE_TOKEN,
     IntegrationsService,
     CredentialsResolverService,
     AdapterFactoryResolverService,
@@ -194,6 +212,7 @@ export {
     ConnectionConfigShapeValidatorRegistryService,
     ConnectionCredentialsShapeValidatorRegistryService,
     ConnectionCredentialsRewriterRegistryService,
+    ConnectionArchiveHookRegistryService,
     OAuthCompletionRegistryService,
     WebhookSecretService,
   ],

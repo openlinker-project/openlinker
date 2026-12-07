@@ -17,6 +17,7 @@ import { dispatchCapability, type AdapterPlugin, type HostServices } from '@open
 import type { AdapterMetadata } from '@openlinker/core/integrations';
 import type { Connection } from '@openlinker/core/identifier-mapping';
 import type { CustomerProjectionRepositoryPort } from '@openlinker/core/customers';
+import type { IMappingConfigService } from '@openlinker/core/mappings';
 import type { WooCommerceCustomerProvisioner } from './infrastructure/provisioners/woocommerce-customer-provisioner';
 import type { WooCommerceAddressProvisioner } from './infrastructure/provisioners/woocommerce-address-provisioner';
 import { WooCommerceConnectionTesterAdapter } from './infrastructure/adapters/woocommerce-connection-tester.adapter';
@@ -34,6 +35,7 @@ import { WooCommerceOrderSourceAdapter } from './infrastructure/adapters/woocomm
 import { WooCommerceProductPublisherAdapter } from './infrastructure/adapters/product-publisher/woocommerce-product-publisher.adapter';
 import { WooCommerceOfferManagerAdapter } from './infrastructure/adapters/offer-manager/woocommerce-offer-manager.adapter';
 import { WooCommerceAuthFailureClassifierAdapter } from './infrastructure/adapters/woocommerce-auth-failure-classifier.adapter';
+import { WooCommerceRetryClassifierAdapter } from './infrastructure/adapters/woocommerce-retry-classifier.adapter';
 import { WooCommerceWebhookEventTranslatorAdapter } from './infrastructure/adapters/woocommerce-webhook-event-translator.adapter';
 import { WooCommerceInboundWebhookDecoderAdapter } from './infrastructure/adapters/woocommerce-inbound-webhook-decoder.adapter';
 import { buildWooCommerceSchedulerTasks } from './infrastructure/scheduler/woocommerce-scheduler-tasks';
@@ -57,6 +59,30 @@ export const woocommerceAdapterManifest: AdapterMetadata = {
     'OrderSource',
     'ProductPublisher',
     'CategoryProvisioner',
+    // Shop-side category browse (#1834). Advertised-without-dispatch: declared
+    // here for host/FE discovery, resolved by narrowing the dispatched
+    // ProductPublisher adapter with `isShopCategoryBrowser` (never via
+    // getCapabilityAdapter('ShopCategoryBrowser')). Backs the publish edit
+    // flow's destination-category picker.
+    'ShopCategoryBrowser',
+    // Shop-side global attribute read (#1835). Advertised-without-dispatch:
+    // declared here for host/FE discovery, resolved by narrowing the dispatched
+    // ProductPublisher adapter with `isShopAttributeReader` (never via
+    // getCapabilityAdapter('ShopAttributeReader')). Backs the publish edit flow's
+    // structured attribute picker (global attribute + terms; custom free-text
+    // fallback).
+    'ShopAttributeReader',
+    // Shop-side publication status read (#1845). Advertised-without-dispatch:
+    // declared here for host/FE discovery, resolved by narrowing the dispatched
+    // ProductPublisher adapter with `isShopProductStatusReader` (never via
+    // getCapabilityAdapter('ShopProductStatusReader')). Backs the steady-state
+    // `ShopStatusSyncService` reconcile scheduler.
+    'ShopProductStatusReader',
+    // Shop-side visibility write (#3962). Advertised-without-dispatch: resolved
+    // by narrowing the dispatched ProductPublisher adapter with
+    // `isShopProductVisibilityWriter`. Takes a product deleted at the master
+    // off sale (draft) instead of relying on a stock write.
+    'ShopProductVisibilityWriter',
     // Inventory write-back to published products (#1498). Quantity-only —
     // WooCommerce is a destination shop, not a marketplace: no OfferCreator /
     // OfferLister sub-capabilities, so offer-creation flows (gated on
@@ -66,9 +92,21 @@ export const woocommerceAdapterManifest: AdapterMetadata = {
     // the inventory master must never be a write-back target.
     'OfferManager',
   ],
+  // WooCommerce filters orders by modified-after, so a start date is honourable (OrderFeedDateBootstrap, #4228).
+  orderSyncStartModes: ['now', 'from', 'all'],
   displayName: 'WooCommerce REST API v3',
   version: '1.0.0',
   isDefault: true,
+  // A WC product variation has no `categories` field in the REST API (#1924)
+  // - category is structurally parent-only, not a policy choice. Also the
+  // locked default any undeclared adapter resolves to.
+  variantGrouping: 'parent-child',
+  // #1810 Phase 5 (#1970): WooCommerceHttpClient now goes through
+  // `HttpTransportFactoryPort`, so this default is real — mirrors
+  // PrestaShop's conservative merchant-hosted default (the same "no
+  // documented req/min cap" home.pl scenario applies to any self-hosted
+  // WooCommerce install).
+  defaultRateLimit: { requestsPerMinute: 60, maxConcurrent: 4 },
 };
 
 /** Short brand label for domain-exception prefixes (manifest.displayName is too long). */
@@ -90,6 +128,13 @@ export interface CreateWooCommercePluginDeps {
   readonly customerProvisioner: WooCommerceCustomerProvisioner;
   readonly addressProvisioner: WooCommerceAddressProvisioner;
   readonly customerProjectionRepository: CustomerProjectionRepositoryPort;
+  /**
+   * Resolves an operator-configured carrier mapping for `createOrder`'s
+   * shipping line (#3471). Optional so the static / unit-test path
+   * (`createWooCommercePlugin()`) keeps working; when absent, carrier
+   * resolution falls back to the pre-#3471 hardcoded `flat_rate` default.
+   */
+  readonly mappingConfigService?: IMappingConfigService;
 }
 
 export function createWooCommercePlugin(deps?: CreateWooCommercePluginDeps): AdapterPlugin {
@@ -99,7 +144,7 @@ export function createWooCommercePlugin(deps?: CreateWooCommercePluginDeps): Ada
     register(host: HostServices): void {
       host.connectionTesterRegistry.register(
         woocommerceAdapterManifest.adapterKey,
-        new WooCommerceConnectionTesterAdapter(),
+        new WooCommerceConnectionTesterAdapter(host.http, woocommerceAdapterManifest.defaultRateLimit),
       );
       host.connectionConfigShapeValidatorRegistry.register(
         woocommerceAdapterManifest.adapterKey,
@@ -112,6 +157,10 @@ export function createWooCommercePlugin(deps?: CreateWooCommercePluginDeps): Ada
       host.authFailureClassifierRegistry.register(
         woocommerceAdapterManifest.adapterKey,
         new WooCommerceAuthFailureClassifierAdapter(),
+      );
+      host.retryClassifierRegistry.register(
+        woocommerceAdapterManifest.adapterKey,
+        new WooCommerceRetryClassifierAdapter(),
       );
       // Inbound webhook decoder (ADR-021 / #1563), provider-keyed by
       // platformType: authenticates the base64 HMAC-SHA256 `X-WC-Webhook-Signature`
@@ -159,6 +208,7 @@ export function createWooCommercePlugin(deps?: CreateWooCommercePluginDeps): Ada
         config.siteUrl,
         credentials.consumerKey,
         credentials.consumerSecret,
+        host.http.forConnection(connection, woocommerceAdapterManifest.defaultRateLimit),
       );
       const mapper = new WooCommerceProductMapper({});
       try {
@@ -178,6 +228,7 @@ export function createWooCommercePlugin(deps?: CreateWooCommercePluginDeps): Ada
                   httpClient,
                   host.identifierMapping,
                   connection,
+                  host.cache,
                 ),
               OrderProcessorManager: () => {
                 if (!deps) {
@@ -194,6 +245,7 @@ export function createWooCommercePlugin(deps?: CreateWooCommercePluginDeps): Ada
                   deps.customerProvisioner,
                   deps.addressProvisioner,
                   deps.customerProjectionRepository,
+                  deps.mappingConfigService,
                 );
               },
               OrderSource: () => new WooCommerceOrderSourceAdapter(httpClient, connection),
@@ -204,7 +256,12 @@ export function createWooCommercePlugin(deps?: CreateWooCommercePluginDeps): Ada
                 new WooCommerceProductPublisherAdapter(httpClient, connection),
               CategoryProvisioner: () =>
                 new WooCommerceProductPublisherAdapter(httpClient, connection),
-              OfferManager: () => new WooCommerceOfferManagerAdapter(httpClient, connection),
+              OfferManager: () =>
+                new WooCommerceOfferManagerAdapter(
+                  httpClient,
+                  connection,
+                  host.identifierMapping,
+                ),
             },
             WOOCOMMERCE_BRAND,
           ),

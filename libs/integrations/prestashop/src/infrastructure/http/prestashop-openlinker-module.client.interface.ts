@@ -49,6 +49,18 @@ export interface WriteCartShippingInput {
  * (the controller derives `delivery_option` from them) and its sidecar row +
  * `specific_prices` already written.
  */
+export interface ImportOrderLinePrice {
+  /** PrestaShop `id_product` of the line. */
+  idProduct: number;
+  /** PrestaShop `id_product_attribute`, or 0 for a simple product. */
+  idProductAttribute: number;
+  /**
+   * Buyer-paid tax-EXCLUSIVE unit price, already converted and rounded here.
+   * Sent as a string so the sixth decimal survives JSON and the PHP side.
+   */
+  price: string;
+}
+
 export interface ImportOrderInput {
   /** PrestaShop cart id the order is created from. */
   idCart: number;
@@ -58,13 +70,30 @@ export interface ImportOrderInput {
   amountPaid: number;
   /**
    * Payment-method label recorded on the order's `payment` field. The adapter
-   * sends `'Check payment'` to match the actual payment module the endpoint
-   * delegates to (`ps_checkpayment`), keeping provenance consistent with the
-   * pre-ADR-016 WS path. The controller falls back to `'OpenLinker'` if absent.
+   * sends the operator's payment mapping for the source payment type (#3474)
+   * and otherwise `'Check payment'`, which matches the payment module the
+   * endpoint delegates to (`ps_checkpayment`) and the pre-ADR-016 WS path. It
+   * is only a label; the module comes from {@link paymentModule}. The controller falls
+   * back to `'OpenLinker'` if absent.
    */
   paymentMethod: string;
+  /**
+   * Payment module technical name (e.g. `ps_wirepayment`) the order is imported
+   * with (#3988); the endpoint then records it as `orders.module` and replaces
+   * the label with the module's display name. Omit for the default
+   * `ps_checkpayment`. A module build that predates the field ignores it.
+   */
+  paymentModule?: string;
   /** OL order reference, used as the PS order `reference` + retry dedup key. */
   orderReference: string;
+  /**
+   * Buyer-paid line prices for the module to pin itself (#2597), replacing two
+   * Webservice calls per line. Send only when
+   * {@link IPrestashopOpenLinkerModuleClient.supportsLinePrices} is true - an
+   * older module ignores the field and would create the order at the catalogue
+   * price.
+   */
+  linePrices?: ImportOrderLinePrice[];
 }
 
 /**
@@ -77,6 +106,8 @@ export interface ImportOrderResult {
   reference: string;
   /** True when an order already existed for the cart (idempotent re-entry). */
   alreadyExisted: boolean;
+  /** Feature names the module advertised on this response. */
+  features: string[];
 }
 
 /**
@@ -89,7 +120,9 @@ export interface IPrestashopOpenLinkerModuleClient {
    * (idCart, amounts) tuple is a no-op modulo `updated_at`.
    *
    * @param input — cart id + tax-incl/tax-excl amounts + optional source
-   * @throws PrestashopOlModuleException on non-2xx response. NOT best-effort —
+   * @throws PrestashopOlModuleException when the shop did not answer the
+   *         module's success envelope - a non-2xx status, a body that is not
+   *         the envelope, or `ok` other than true (#2601). NOT best-effort:
    *         order creation must abort so we don't ship at zero.
    */
   writeCartShipping(input: WriteCartShippingInput): Promise<void>;
@@ -102,7 +135,21 @@ export interface IPrestashopOpenLinkerModuleClient {
    *
    * @param input — cart id + target state + authoritative paid total + payment label + reference
    * @returns the created (or pre-existing) order id + reference
-   * @throws PrestashopOlModuleException on non-2xx response.
+   * @throws PrestashopOlModuleException when the shop did not answer the
+   *         module's success envelope - a non-2xx status, a body that is not
+   *         the envelope, or `ok` other than true (#2601).
    */
   importOrder(input: ImportOrderInput): Promise<ImportOrderResult>;
+
+  /**
+   * Whether this shop's module has been observed to accept `linePrices`.
+   *
+   * There is no capability endpoint to ask, and adding one would cost a request
+   * per order to save two per line. Instead the module advertises the feature
+   * on every successful `importOrder`, and this answers from what the last one
+   * said. It is therefore false until the first order on a fresh process, which
+   * pays the old per-line cost once and then never again. A module that stops
+   * advertising - a downgrade - flips it back on its next response.
+   */
+  supportsLinePrices(): boolean;
 }

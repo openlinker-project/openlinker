@@ -28,7 +28,7 @@ const baseOrder: OrderRecord = {
 
 function renderDetail(order: OrderRecord): ReturnType<typeof render> {
   return render(
-    <LocaleProvider>
+    <LocaleProvider locale="en">
       <MemoryRouter>
         <OrderRowDetail
           order={order}
@@ -43,6 +43,21 @@ function renderDetail(order: OrderRecord): ReturnType<typeof render> {
 describe('OrderRowDetail', () => {
   afterEach(cleanup);
 
+  it('says quietly that the channel could not tell about a note when the state is unknown (#3539)', () => {
+    renderDetail({ ...baseOrder, hasBuyerNote: false, buyerNoteState: 'unknown' });
+
+    expect(screen.getByTestId('order-row-buyer-note-unknown')).toHaveTextContent(
+      'The channel did not say whether the buyer left a note.',
+    );
+  });
+
+  it('renders no buyer note field when the source said there was none (#3539)', () => {
+    renderDetail({ ...baseOrder, hasBuyerNote: false, buyerNoteState: 'none' });
+
+    expect(screen.queryByTestId('order-row-buyer-note-unknown')).not.toBeInTheDocument();
+    expect(screen.queryByText('Buyer note')).not.toBeInTheDocument();
+  });
+
   it('renders "-" for every empty long-form field when the snapshot has no data', () => {
     renderDetail(baseOrder);
 
@@ -50,6 +65,32 @@ describe('OrderRowDetail', () => {
     // Order reference, placed, destination, ship-by, items, shipping address,
     // billing address — every optional slot falls back (internal id always shows).
     expect(placeholders.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('renders an "est." qualifier on the Ship-by field only when the deadline is estimated (#1776)', () => {
+    const { rerender } = renderDetail({
+      ...baseOrder,
+      dispatchByAt: '2026-02-01T12:00:00.000Z',
+      dispatchByEstimated: true,
+    });
+    expect(screen.getByLabelText('Estimated')).toBeInTheDocument();
+
+    rerender(
+      <LocaleProvider locale="en">
+        <MemoryRouter>
+          <OrderRowDetail
+            order={{
+              ...baseOrder,
+              dispatchByAt: '2026-02-01T12:00:00.000Z',
+              dispatchByEstimated: false,
+            }}
+            channelLabel={() => undefined}
+            platformByConnection={new Map()}
+          />
+        </MemoryRouter>
+      </LocaleProvider>,
+    );
+    expect(screen.queryByLabelText('Estimated')).not.toBeInTheDocument();
   });
 
   it('always renders the internal id and the OpenLinker order-details link', () => {

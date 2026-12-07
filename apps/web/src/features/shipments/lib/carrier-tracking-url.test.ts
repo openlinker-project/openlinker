@@ -19,6 +19,8 @@ function makeShipment(overrides: Partial<Shipment> = {}): Shipment {
     status: 'dispatched',
     providerShipmentId: 'prov-1',
     paczkomatId: 'POZ08A',
+    sourceDeliveryMethodId: null,
+    deliveryIntent: null,
     trackingNumber: '6800000001',
     carrier: 'inpost',
     labelPdfRef: null,
@@ -27,8 +29,12 @@ function makeShipment(overrides: Partial<Shipment> = {}): Shipment {
     cancelledAt: null,
     failedAt: null,
     errorMessage: null,
+    providerCode: null,
     createdAt: '2026-05-28T09:00:00.000Z',
     updatedAt: '2026-05-28T10:00:00.000Z',
+    orderSummary: null,
+    // #2073 waybill-relay failure history — none by default.
+    waybillRelay: null,
     ...overrides,
   };
 }

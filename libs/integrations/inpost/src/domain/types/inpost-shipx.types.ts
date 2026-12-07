@@ -93,6 +93,27 @@ export interface ShipXShipment {
   id: number;
   status: string;
   tracking_number: string | null;
+  /**
+   * Echo of the `reference` supplied at creation. Optional because the
+   * create-shipment and by-id responses are not documented to guarantee it;
+   * the #1917 reconciler treats an absent value as "not a match" rather than
+   * assuming the server-side filter did its job.
+   */
+  reference?: string | null;
+  /**
+   * The ShipX service the shipment was created under (`inpost_locker_standard`,
+   * `inpost_courier_standard`, ...). Optional: a response that omits it leaves
+   * the shipment's service unrecorded rather than guessed (#4337).
+   */
+  service?: string | null;
+}
+
+/**
+ * Organization shipment collection (`GET /v1/organizations/:id/shipments`).
+ * Same paged envelope shape as `ShipXPointsResponse`.
+ */
+export interface ShipXShipmentsResponse {
+  items?: readonly ShipXShipment[];
 }
 
 export interface ShipXTrackingDetail {
@@ -134,10 +155,19 @@ export interface ShipXPointsResponse {
   items: readonly ShipXPoint[];
 }
 
-/** ShipX error body — `error` is the machine key (`validation_failed`, `unauthorized`, …). */
+/**
+ * ShipX error body — `error` is the machine key (`validation_failed`, `unauthorized`, …).
+ *
+ * `details` carries two confirmed shapes (#1807 — live-reproduced against the
+ * sandbox): a **flat** per-field map (`{ name: ["required"] }`) for simple
+ * top-level fields, and a **nested** array-of-objects map
+ * (`{ custom_attributes: [{ target_point: ["does_not_exist"] }] }`) for
+ * compound/nested request fields. `flattenShipXFieldErrors` in
+ * `inpost-http-client.ts` normalises both into one flat leaf-keyed map.
+ */
 export interface ShipXErrorBody {
   status?: number;
   error?: string;
   message?: string;
-  details?: Record<string, readonly string[]>;
+  details?: Record<string, readonly string[] | ReadonlyArray<Record<string, readonly string[]>>>;
 }

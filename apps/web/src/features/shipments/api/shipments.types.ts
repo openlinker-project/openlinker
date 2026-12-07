@@ -8,6 +8,10 @@
  * @module apps/web/src/features/shipments/api
  */
 
+import { getMessages } from '../../../shared/i18n';
+import type { OrderSummary } from '../../../shared/types/order-summary.types';
+import { labelGetters } from '../lib/label-getters';
+
 /**
  * Maximum page size accepted by `GET /shipments` (backend `@Max(100)` on the
  * list query DTO). Requesting a higher `limit` returns HTTP 400. Keep in sync
@@ -63,17 +67,45 @@ export const DELIVERY_INTENT_VALUES = ['pickup_point', 'address'] as const;
 export type DeliveryIntent = (typeof DELIVERY_INTENT_VALUES)[number];
 
 /**
+ * Operator-readable label per delivery intent (#1826). `Record<DeliveryIntent,
+ * string>` (not `Partial<>`) so a new intent fails type-check until labelled —
+ * same discipline as `SHIPPING_METHOD_LABEL`.
+ */
+export const DELIVERY_INTENT_LABEL: Record<DeliveryIntent, string> = labelGetters(
+  DELIVERY_INTENT_VALUES,
+  () => getMessages('shipments').shipmentsTypes.deliveryIntents,
+);
+
+/**
  * Operator-readable label per shipping method. Used by the `/shipments`
  * Method column and the method-filter dropdown so the UI doesn't surface raw
  * enum values. `Record<ShippingMethod, string>` (not `Partial<>`) so a new
  * method addition fails type-check until the label is supplied.
  */
-export const SHIPPING_METHOD_LABEL: Record<ShippingMethod, string> = {
-  paczkomat: 'Paczkomat',
-  kurier: 'Kurier',
-  pickup: 'Pickup point',
-  omp: 'OMP-fulfilled',
-};
+export const SHIPPING_METHOD_LABEL: Record<ShippingMethod, string> = labelGetters(
+  SHIPPING_METHOD_VALUES,
+  () => getMessages('shipments').shipmentsTypes.shippingMethods,
+);
+
+/**
+ * Mirrors the API's REDACTED_ERROR_MESSAGE (apps/api/src/shipping/http/dto/shipment-response.dto.ts).
+ *
+ * The API substitutes this exact string for `errorMessage` when the requesting
+ * session lacks `shipments:write` (#1826), so it is a real wire value the FE
+ * receives — not FE-side decoration. Every FE surface that renders or groups
+ * `errorMessage` compares against this constant instead of re-typing the
+ * literal, so a wording change on the backend surfaces as one edit here.
+ */
+export const REDACTED_ERROR_MESSAGE = 'Details hidden for this role.';
+
+/** Mirror of the BE `ShipmentParcelResponseDto` (mm / g, carrier size code). */
+export interface ShipmentParcel {
+  template: string | null;
+  lengthMm: number | null;
+  widthMm: number | null;
+  heightMm: number | null;
+  weightGrams: number | null;
+}
 
 export interface Shipment {
   id: string;
@@ -87,7 +119,20 @@ export interface Shipment {
   status: ShipmentStatus;
   providerShipmentId: string | null;
   paczkomatId: string | null;
+  /** Source marketplace delivery-method id this shipment was routed from (#1826). */
+  sourceDeliveryMethodId: string | null;
+  /** Carrier-neutral delivery intent the dispatch was requested with (#979, ADR-020, #1826).
+   * Null for branch-1/omp projection rows (no label, no intent). */
+  deliveryIntent: DeliveryIntent | null;
   trackingNumber: string | null;
+  /**
+   * Structured rejection-code discriminator (#1918) from the same provider
+   * rejection that produced `errorMessage` — e.g.
+   * `preflight.missing-parcel-template`, `api.http-503`, or a carrier-
+   * surfaced code. Unlike `errorMessage`, never redacted for `viewer` (short
+   * discriminator, not carrier prose).
+   */
+  providerCode: string | null;
   /**
    * Actual carrier-of-record (#769) — distinct from the dispatcher
    * (`connectionId.platformType`). Lowercase-kebab canonical form (see
@@ -102,10 +147,100 @@ export interface Shipment {
   deliveredAt: string | null;
   cancelledAt: string | null;
   failedAt: string | null;
+  /**
+   * When a void the carrier did not confirm was recorded (#4334). Optional
+   * until the backend sends it: absent reads as "no in-doubt void".
+   */
+  voidInDoubtAt?: string | null;
+  /**
+   * The carrier service the label was bought with (#4337), e.g. an InPost ShipX
+   * service code. `null`/absent when not stored.
+   */
+  serviceCode?: string | null;
+  /** Cash on delivery the label was bought with (#4337); `null` when none. */
+  cashOnDelivery?: { amount: number; currency: string } | null;
+  /**
+   * The parcel the label was bought with (#4336). `null` for a shipment created
+   * before it was stored; absent on an older API.
+   */
+  parcel?: ShipmentParcel | null;
   errorMessage: string | null;
   createdAt: string;
   updatedAt: string;
+  /**
+   * Batched order-identity projection (#1995). Only populated by `GET
+   * /shipments` (the list endpoint) — single-shipment reads carry `null`
+   * (not fetched there).
+   */
+  orderSummary: OrderSummary | null;
+  /**
+   * Consecutive waybill-relay failures (#2073), or `null` when this shipment's
+   * relay has never failed / a successful relay cleared the history.
+   *
+   * `stuck` is derived SERVER-SIDE and rendered here as-is. The threshold that
+   * produces it deliberately has no frontend copy: `apps/web` cannot import
+   * `@openlinker/core` (#591), so a browser-side comparison would be a mirror
+   * needing a `check:invariants` guard, and shipping the boolean means there is
+   * no shared rule to mirror at all. Do not reintroduce the comparison here.
+   */
+  waybillRelay: WaybillRelay | null;
 }
+
+/**
+ * What `POST /shipments/:id/cancel` answers with (#3365).
+ *
+ * A result rather than the row, because cancelling after dispatch leaves
+ * something outstanding that the row cannot express.
+ */
+export interface CancelShipmentResult {
+  shipment: Shipment;
+  /**
+   * The shipment had already been marked dispatched when it was cancelled, so
+   * the sales channel was told the parcel shipped. OpenLinker sends nothing to
+   * withdraw that: the only cancellation event it has says the CUSTOMER'S
+   * ORDER was cancelled, which is a different claim and usually untrue here.
+   *
+   * Reports what the shipment can attest to, not what the channel received -
+   * the dispatch notification advances the row both when a channel applied the
+   * event and when there was no channel to apply it.
+   */
+  cancelledAfterDispatch: boolean;
+}
+
+/**
+ * FE mirror of the BE `WaybillRelayResponseDto` (#2073). Hand-maintained under
+ * the FE-001 hand-written-contract strategy.
+ *
+ * `lastFailureReason` is a closed BE vocabulary and is typed as a union so an
+ * unlabelled new member fails type-check at `WAYBILL_RELAY_REASON_LABEL` below
+ * rather than rendering a raw code. It is nullable because the backend coerces
+ * an unrecognised stored value to null rather than asserting it onward.
+ */
+export interface WaybillRelay {
+  failureCount: number;
+  stuck: boolean;
+  firstFailedAt: string;
+  lastFailedAt: string;
+  lastFailureReason: WaybillRelayFailureReason | null;
+  lastFailureConnectionId: string | null;
+}
+
+export const WAYBILL_RELAY_FAILURE_REASON_VALUES = [
+  'rejected',
+  'adapter-unresolved',
+  'threw',
+] as const;
+export type WaybillRelayFailureReason = (typeof WAYBILL_RELAY_FAILURE_REASON_VALUES)[number];
+
+/**
+ * Operator-readable label per failure reason. `Record<Reason, string>` (not
+ * `Partial<>`) so a new BE member fails type-check until labelled — the same
+ * FE↔BE drift discipline as `SHIPPING_METHOD_LABEL`.
+ */
+export const WAYBILL_RELAY_REASON_LABEL: Record<WaybillRelayFailureReason, string> = labelGetters(
+  WAYBILL_RELAY_FAILURE_REASON_VALUES,
+  () => getMessages('shipments').shipmentsTypes.waybillRelayReasons,
+);
 
 /**
  * Known carrier-of-record vocabulary (#769) — mirrors `KnownCarrierValues` in
@@ -225,7 +360,7 @@ export interface BulkDispatchResult {
 /** `POST /shipments/:id/notify-dispatched` response (#769). */
 export interface NotifyDispatchedResult {
   shipmentId: string;
-  outcome: 'notified' | 'skipped-not-generated';
+  outcome: 'notified' | 'skipped-not-generated' | 'skipped-inbound' | 'shipment-not-found';
   source: 'ok' | 'failed' | 'absent';
   destinations: ReadonlyArray<{
     connectionId: string;
@@ -248,6 +383,15 @@ export interface ShipmentFilters {
    * "OMP-fulfilled" rows.
    */
   hasProviderShipmentId?: boolean;
+  /**
+   * `true` → only shipments whose waybill relay has failed enough times in a
+   * row to escalate (#2073). The threshold lives server-side; this filter says
+   * "give me the escalated ones" without the browser knowing the number.
+   *
+   * `false` is never sent — there is no meaningful "not stuck" cohort, since a
+   * shipment with no failures and one with two are equally not-escalated.
+   */
+  waybillRelayStuck?: boolean;
   /** Inclusive lower bound on createdAt (ISO 8601 / `YYYY-MM-DD`). */
   createdFrom?: string;
   /** Inclusive upper bound on createdAt (ISO 8601 / `YYYY-MM-DD`). */
@@ -264,4 +408,29 @@ export interface PaginatedShipments {
   total: number;
   limit: number;
   offset: number;
+}
+
+/** One shared cause among failed shipments, across every page (#4043). */
+export interface ShipmentFailedCauseGroupSummary {
+  connectionId: string;
+  providerCode: string | null;
+  /** One member's carrier message; `REDACTED_ERROR_MESSAGE` for a viewer. */
+  sampleReason: string;
+  count: number;
+}
+
+/**
+ * `GET /shipments/summary` (#4043): the list's counts for the same filters,
+ * each axis counted with its own filter removed.
+ */
+export interface ShipmentSummary {
+  total: number;
+  byStatus: Record<ShipmentStatus, number>;
+  byProcessor: { omp: number; carrier: number };
+  byMethod: Record<ShippingMethod, number>;
+  /** Connections with no shipments are left out, not reported as 0. */
+  byConnection: Record<string, number>;
+  waybillRelayStuck: number;
+  toSend: number;
+  failedCauseGroups: ShipmentFailedCauseGroupSummary[];
 }

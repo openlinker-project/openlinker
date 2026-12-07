@@ -1,0 +1,347 @@
+/**
+ * eparagony.pl Fiscalization Adapter
+ *
+ * First implementation of `FiscalizationPort` (ADR-042). eparagony.pl is an
+ * e-receipt distribution hub fronting vendor software that drives the seller's
+ * own online fiscal printer, so this adapter hands a completed sale to a
+ * registering mechanism somebody else operates - it never performs the fiscal
+ * registration itself, and OpenLinker is never the issuer.
+ *
+ * It also implements `FiscalRegistrationLocator`, which is only possible because
+ * the adapter supplies its OWN deterministic `documentToken` on the create (see
+ * `document-token.policy.ts`). The vendor publishes no search by order id or
+ * registration key; without the derived token an indeterminate call would leave
+ * nothing to look the registration up by.
+ *
+ * TWO BEHAVIOURS DESERVE THE READER'S ATTENTION.
+ *
+ * 1. **`registerTransaction` blocks on a bounded status poll.** The create
+ *    returns `202 Accepted` - the device has not printed or registered anything
+ *    yet, and may still fail. Returning at `202` would report a completed fiscal
+ *    registration that does not exist, and `registered` is TERMINAL in core.
+ *    So the call polls `GET /documents/{token}/status` to a terminal status,
+ *    inside a wall-clock budget kept under core's supported provider round-trip
+ *    ceiling. This mirrors `InfaktInvoicingAdapter`'s async-task poll (#1763).
+ *
+ * 2. **Every failure is classified towards `in-doubt`.** A wrong `rejected`
+ *    invites a resend, and a sale registered twice is a legal event for the
+ *    seller. Only an outcome where the provider demonstrably created no fiscal
+ *    registration is reported as `rejected`.
+ *
+ * The adapter is a PURE MECHANISM: it never deduplicates and holds no state.
+ * Idempotency, persistence and the exactly-once guarantee belong to core.
+ *
+ * @module libs/integrations/eparagony/src/infrastructure/adapters
+ */
+import type { LoggerPort } from '@openlinker/shared/logging';
+import type {
+  FiscalizationPort,
+  FiscalLocateAnswer,
+  FiscalLocateCriteria,
+  FiscalRegistrationLocator,
+  ReceiptLineNameBudget,
+  RegisterTransactionCommand,
+  RegisterTransactionResult,
+} from '@openlinker/core/fiscalization';
+
+import {
+  EPARAGONY_RECEIPT_LINE_NAME_MAX_LENGTH,
+  EPARAGONY_REGISTER_DEADLINE_MS,
+} from '../../eparagony.constants';
+import { EparagonyApiError } from '../../domain/exceptions/eparagony-api.error';
+import { EparagonyNetworkError } from '../../domain/exceptions/eparagony-network.error';
+import {
+  deriveDocumentToken,
+  deriveTransactionToken,
+} from '../../domain/policies/document-token.policy';
+import { readFiscalDeviceError } from '../../domain/policies/fiscal-device-error.policy';
+import {
+  EPARAGONY_STATUS_CONFIRMED,
+  EPARAGONY_STATUS_ERROR,
+  type EparagonyDocumentStatusResponse,
+} from '../../domain/types/eparagony-api.types';
+import type { EparagonyConnectionConfig } from '../../domain/types/eparagony-config.types';
+import {
+  MAX_STATUS_POLL_TIMEOUT_MS,
+  STATUS_POLL_BACKOFF_MULTIPLIER,
+  STATUS_POLL_INITIAL_DELAY_MS,
+  STATUS_POLL_MAX_DELAY_MS,
+  readEparagonyDocumentStatus,
+  resolveStatusPollTimeoutMs,
+  sleep,
+} from '../http/eparagony-document-status.reader';
+import { createEparagonyDocument } from '../http/eparagony-document-create';
+import type { IEparagonyHttpClient } from '../http/eparagony-http-client.interface';
+import {
+  readDocumentStatus,
+  toCreateReceiptRequest,
+  toLocateResult,
+  toRegisterTransactionResult,
+} from './eparagony-document.mapper';
+import type { ZeroValueLineSupport } from '@openlinker/core/sales-documents';
+
+/**
+ * Default ceiling on the status poll. THIS LANE'S OWN BUDGET - a device needs
+ * seconds to answer, and the invoicing lane budgets differently, so the default
+ * stayed here while the floor, the ceiling and the backoff moved to the shared
+ * reader. Deliberately well under {@link EPARAGONY_REGISTER_DEADLINE_MS} so the
+ * create (with its own retries) fits inside the same budget.
+ */
+const DEFAULT_STATUS_POLL_TIMEOUT_MS = 60_000;
+
+// Fail loud at module load if the poll ceiling is ever raised past the whole-call
+// deadline, which would let one registration outlive core's in-flight lease. The
+// ceiling is shared with the invoicing lane; THIS assertion is not - each adapter
+// checks it against its own deadline.
+if (MAX_STATUS_POLL_TIMEOUT_MS >= EPARAGONY_REGISTER_DEADLINE_MS) {
+  throw new Error(
+    `eparagony.pl fiscal-safety invariant violated: MAX_STATUS_POLL_TIMEOUT_MS ` +
+      `(${MAX_STATUS_POLL_TIMEOUT_MS}ms) must stay below EPARAGONY_REGISTER_DEADLINE_MS ` +
+      `(${EPARAGONY_REGISTER_DEADLINE_MS}ms).`,
+  );
+}
+
+export class EparagonyFiscalizationAdapter
+  implements FiscalizationPort, FiscalRegistrationLocator, ReceiptLineNameBudget, ZeroValueLineSupport
+{
+  constructor(
+    private readonly connectionId: string,
+    private readonly http: IEparagonyHttpClient,
+    private readonly logger: LoggerPort,
+    private readonly config: EparagonyConnectionConfig,
+  ) {}
+
+  getReceiptLineNameMaxLength(): number {
+    return EPARAGONY_RECEIPT_LINE_NAME_MAX_LENGTH;
+  }
+
+  /**
+   * The provider does not accept a 0,00 line; a gift shown on its documents takes 0,01 from a paid line of the same rate instead.
+   * Read by the document mappers through `readZeroValueLineSupport` (#3930).
+   */
+  acceptsZeroValueLine(): boolean {
+    return false;
+  }
+
+  async registerTransaction(
+    cmd: RegisterTransactionCommand,
+  ): Promise<RegisterTransactionResult> {
+    const documentToken = deriveDocumentToken(this.connectionId, cmd.idempotencyKey);
+    const transactionToken = deriveTransactionToken(this.connectionId, cmd.idempotencyKey);
+
+    // Composition failures (unresolvable rate, non-registrable amount) throw
+    // `EparagonyConfigException` with `failureMode: 'rejected'` BEFORE anything
+    // crosses the boundary - nothing was sent, so nothing was registered.
+    const body = toCreateReceiptRequest({
+      command: cmd,
+      config: this.config,
+      documentToken,
+      transactionToken,
+    });
+
+    if (body.eReceipt.metadata.currency !== undefined && body.eReceipt.metadata.currency !== 'PLN') {
+      // The vendor field is the REGISTER's ledger currency. A device programmed
+      // in PLN will reject or mis-book anything else, and OL cannot observe how
+      // the device is programmed - so this is surfaced rather than silently
+      // normalised or dropped.
+      this.logger.warn(
+        `eparagony.pl registration for order ${cmd.orderId} declares currency ` +
+          `${body.eReceipt.metadata.currency}; the fiscal device may not be programmed for it ` +
+          `[connectionId=${this.connectionId}]`,
+      );
+    }
+
+    const deadline = Date.now() + EPARAGONY_REGISTER_DEADLINE_MS;
+
+    await this.createDocument(body, cmd.orderId);
+
+    const status = await this.pollToTerminalStatus(documentToken, deadline, cmd.orderId);
+    return toRegisterTransactionResult(status, documentToken);
+  }
+
+  async locateByQuery(criteria: FiscalLocateCriteria): Promise<FiscalLocateAnswer> {
+    const key = criteria.idempotencyKey?.trim() ?? '';
+    if (key.length === 0) {
+      // The vendor's ONLY document lookup is by its path token, and our token is
+      // derived from the registration key. Without the key there is nothing to
+      // derive, and neither `orderId` nor a date range is queryable here.
+      this.logger.warn(
+        `eparagony.pl cannot locate a registration without an idempotency key ` +
+          `[connectionId=${this.connectionId}]`,
+      );
+      return { status: 'not-found' };
+    }
+
+    const documentToken = deriveDocumentToken(this.connectionId, key);
+    const status = await readEparagonyDocumentStatus(this.http, documentToken, {
+      treatUnknownDocumentAsMissing: true,
+    });
+
+    if (status === null) {
+      // The provider holds no document under our token.
+      return { status: 'not-found' };
+    }
+
+    const reported = readDocumentStatus(status);
+
+    if (reported === EPARAGONY_STATUS_ERROR) {
+      // The vendor holds a document and reports that it FAILED, so there is no
+      // registration and there will not be one under this token. That is an
+      // absence of a registration, not work in progress - reporting it as
+      // `held` would tell the operator to wait for something that will never
+      // arrive.
+      //
+      // `not-found` is safe even though a document demonstrably EXISTS, because
+      // the outcome is about the REGISTRATION and licenses nothing: core never
+      // resends on it, the record stays in doubt for an operator, and
+      // `blocksFurtherRegistration` still refuses a second originating
+      // registration of the sale. Read it as "no registration exists for these
+      // coordinates", never as "the provider holds nothing" - here it holds a
+      // document and reports it failed.
+      this.logger.warn(
+        `eparagony.pl holds document ${documentToken} and reports it in error; no registration ` +
+          `exists for these coordinates [connectionId=${this.connectionId}]`,
+      );
+      return { status: 'not-found' };
+    }
+
+    if (reported !== EPARAGONY_STATUS_CONFIRMED) {
+      // The provider HAS the document and has not registered it yet - the third
+      // outcome added by ADR-042 amendment #2502 (decision 1). Before it, this
+      // branch had to answer `null`, and the operator surface reported a sale
+      // being handled normally as one the provider did not have. An unrecognised
+      // status lands here too, which is the fiscal-safe reading: core must not
+      // terminalise a record on a status this build cannot interpret.
+      return { status: 'held', detail: reported ?? 'unknown' };
+    }
+
+    return { status: 'registered', registration: toLocateResult(status, documentToken) };
+  }
+
+  // -------------------------------------------------------------------------
+  // Create
+  // -------------------------------------------------------------------------
+
+  private async createDocument(
+    body: ReturnType<typeof toCreateReceiptRequest>,
+    orderId: string,
+  ): Promise<void> {
+    // The shared create derives the per-request `Idempotency-Key` from the
+    // token plus the exact body, and settles "already exists" and a replayed
+    // request key against the token; see `eparagony-document-create.ts`.
+    await createEparagonyDocument({
+      http: this.http,
+      logger: this.logger,
+      connectionId: this.connectionId,
+      body,
+      orderId,
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Status poll
+  // -------------------------------------------------------------------------
+
+  /**
+   * Poll until the document reaches a terminal status, or the budget runs out.
+   *
+   * `CONFIRMED` is the only success. `ERROR` is the one definite rejection the
+   * provider ever reports. `READY` means the printer processed the commands but
+   * the e-document has not reached the repository yet, so it is NOT terminal -
+   * treating it as success would claim a registration the repository has not
+   * accepted.
+   */
+  private async pollToTerminalStatus(
+    documentToken: string,
+    deadline: number,
+    orderId: string,
+  ): Promise<EparagonyDocumentStatusResponse> {
+    let delay = STATUS_POLL_INITIAL_DELAY_MS;
+    const pollUntil = Math.min(deadline, Date.now() + this.resolvePollTimeoutMs());
+    let lastStatus: string | null = null;
+
+    for (;;) {
+      const body = await readEparagonyDocumentStatus(this.http, documentToken, {
+        treatUnknownDocumentAsMissing: false,
+      });
+      // `treatUnknownDocumentAsMissing: false` never returns null.
+      const status = body === null ? null : readDocumentStatus(body);
+      lastStatus = status ?? lastStatus;
+
+      if (body !== null && status === EPARAGONY_STATUS_CONFIRMED) {
+        return body;
+      }
+      if (body !== null && status === EPARAGONY_STATUS_ERROR) {
+        throw this.toTerminalRejection(body, documentToken, orderId);
+      }
+
+      const remaining = pollUntil - Date.now();
+      if (remaining <= 0) {
+        // The device may still complete. Never a rejection.
+        throw new EparagonyNetworkError(
+          `eparagony.pl did not confirm document ${documentToken} for order ${orderId} within the ` +
+            `poll budget (last status "${lastStatus ?? 'unknown'}")`,
+        );
+      }
+      await sleep(Math.min(delay, remaining));
+      delay = Math.min(delay * STATUS_POLL_BACKOFF_MULTIPLIER, STATUS_POLL_MAX_DELAY_MS);
+    }
+  }
+
+  /**
+   * Terminal `ERROR`: the provider explicitly reports the fiscalization failed,
+   * so no fiscal registration exists. `rejected` is safe here for a reason
+   * specific to this vendor - every request for the sale carries the same
+   * deterministic `documentToken`, and the vendor never lets one token hold a
+   * second document, so re-crossing the boundary cannot produce a second
+   * registration of the sale, which is exactly what the neutral definition of
+   * `rejected` requires.
+   *
+   * The operational consequence: because the vendor keeps the failed document
+   * under the token, a re-attempt under the same registration key meets that
+   * same failed document. Core therefore treats a refusal as final under its
+   * key and asks again as a NEW attempt under a new key (#3960), which this
+   * adapter turns into a new token with no change of its own.
+   */
+  private toTerminalRejection(
+    body: EparagonyDocumentStatusResponse,
+    documentToken: string,
+    orderId: string,
+  ): EparagonyApiError {
+    const errorCode = typeof body.errorCode === 'number' ? body.errorCode : null;
+    // The vendor's `errorDescription` quotes the printer and can echo a product
+    // name, so it is logged but never promoted into anything core persists. What
+    // the operator sees is derived from it by `readFiscalDeviceError`: digits
+    // and OpenLinker's own sentences only (#3843).
+    const description =
+      typeof body.errorDescription === 'string' ? body.errorDescription : 'no description';
+    const reading = readFiscalDeviceError(errorCode, body.errorDescription);
+    this.logger.warn(
+      `eparagony.pl reported a terminal error for document ${documentToken} (order ${orderId}, ` +
+        `code ${errorCode ?? 'none'}): ${description} [connectionId=${this.connectionId}]`,
+    );
+    return new EparagonyApiError(
+      `eparagony.pl reported a terminal fiscalization error for document ${documentToken} ` +
+        `(code ${errorCode ?? 'none'})`,
+      // Not an HTTP status - the read itself succeeded. Recorded as the vendor's
+      // own code so a support conversation has something to key on.
+      200,
+      { errorCode },
+      {
+        failureMode: 'rejected',
+        reason: reading.reason,
+        documentToken,
+        deviceErrorCode: reading.deviceErrorCode,
+        errorHint: reading.hint,
+      },
+    );
+  }
+
+  /** Clamp the operator's poll timeout into the range the deadline invariant allows. */
+  private resolvePollTimeoutMs(): number {
+    return resolveStatusPollTimeoutMs(
+      this.config.statusPollTimeoutMs,
+      DEFAULT_STATUS_POLL_TIMEOUT_MS,
+    );
+  }
+}

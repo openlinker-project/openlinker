@@ -40,10 +40,29 @@ export { PrestashopConfigException } from './domain/exceptions/prestashop-config
 export { PrestashopAuthenticationException } from './domain/exceptions/prestashop-authentication.exception';
 export { PrestashopResourceNotFoundException } from './domain/exceptions/prestashop-resource-not-found.exception';
 export { PrestashopApiException } from './domain/exceptions/prestashop-api.exception';
+export { PrestashopAmbiguousWriteException } from './domain/exceptions/prestashop-ambiguous-write.exception';
 export { PrestashopNotSupportedException } from './domain/exceptions/prestashop-not-supported.exception';
 export { PrestashopParseException } from './domain/exceptions/prestashop-parse.exception';
 export { PrestashopCountryNotFoundException } from './domain/exceptions/prestashop-country-not-found.exception';
 export { PrestashopProvisioningException } from './domain/exceptions/prestashop-provisioning.exception';
+export { PrestashopInvalidFilterException } from './domain/exceptions/prestashop-invalid-filter.exception';
+export { PrestashopTruncatedReadException } from './domain/exceptions/prestashop-truncated-read.exception';
+export { PrestashopPackFilterIgnoredException } from './domain/exceptions/prestashop-pack-filter-ignored.exception';
+export { PrestashopOrFilterIgnoredException } from './domain/exceptions/prestashop-or-filter-ignored.exception';
+// #2052 — raised when a gross→net conversion needs a tax rate the shop's tax
+// configuration cannot supply. Exported because it is the input the retry
+// classifier keys on (a configuration error must not be retried).
+export { PrestashopTaxRateUnknownException } from './domain/exceptions/prestashop-tax-rate-unknown.exception';
+// #2139 - raised when the destination currency for an order cannot be
+// determined (no source currency, ISO absent from the shop, unusable row id).
+// Exported for the same reason as the tax-rate class: the retry classifier keys
+// on it, and a shop-configuration gap must not be retried.
+export { PrestashopCurrencyUnknownException } from './domain/exceptions/prestashop-currency-unknown.exception';
+export { PrestashopOrderStateUnresolvedException } from './domain/exceptions/prestashop-order-state-unresolved.exception';
+
+// Retry classification (#581 / #2052) — registered by the plugin descriptor;
+// exported so specs can exercise the real classifier instead of a mock.
+export { PrestashopRetryClassifierAdapter } from './infrastructure/adapters/prestashop-retry-classifier.adapter';
 
 // Shape validators (#586 / #587) — exported so the host-side
 // `connection.service.spec.ts` can register the real validators in its

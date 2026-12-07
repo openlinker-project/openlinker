@@ -10,6 +10,7 @@
  *
  * @module libs/integrations/allegro/src/infrastructure/http/__tests__
  */
+import type { FetchLike } from '@openlinker/shared/http';
 import { AllegroHttpClient } from '../allegro-http-client';
 import { AllegroConnectionTokenState } from '../allegro-connection-token-state';
 import type { AllegroCredentials } from '@openlinker/integrations-allegro';
@@ -18,10 +19,19 @@ import {
   AllegroAuthenticationException,
   AllegroNetworkException,
   AllegroRateLimitException,
+  AllegroAmbiguousWriteException,
 } from '@openlinker/integrations-allegro';
 
 // Mock fetch globally
 global.fetch = jest.fn();
+
+// The transport injected into every client built below. `fetchImpl` is a
+// required constructor arg (#1968 review — no silent globalThis.fetch
+// fallback), so the suite supplies one explicitly. It *delegates* to the
+// global mock at call time rather than capturing it, so the
+// `(global.fetch as jest.Mock).mockResolvedValueOnce(...)` setup each test
+// already uses keeps driving every client.
+const mockFetch: FetchLike = (...args: Parameters<FetchLike>) => global.fetch(...args);
 
 describe('AllegroHttpClient', () => {
   let client: AllegroHttpClient;
@@ -42,12 +52,14 @@ describe('AllegroHttpClient', () => {
     client = new AllegroHttpClient(
       connectionId,
       baseUrl,
-      new AllegroConnectionTokenState(connectionId, credentials)
+      new AllegroConnectionTokenState(connectionId, credentials),
+      mockFetch
     );
     noRetryClient = new AllegroHttpClient(
       connectionId,
       baseUrl,
       new AllegroConnectionTokenState(connectionId, credentials),
+      mockFetch,
       { maxRetries: 0 }
     );
     jest.useFakeTimers();
@@ -63,7 +75,8 @@ describe('AllegroHttpClient', () => {
       const clientWithSlash = new AllegroHttpClient(
         connectionId,
         'https://api.allegro.pl/',
-        new AllegroConnectionTokenState(connectionId, credentials)
+        new AllegroConnectionTokenState(connectionId, credentials),
+        mockFetch
       );
       // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access -- test mock: explicit any narrows the dynamic spy / fixture shape
       expect((clientWithSlash as any).baseUrl).toBe('https://api.allegro.pl');
@@ -94,6 +107,7 @@ describe('AllegroHttpClient', () => {
         connectionId,
         baseUrl,
         new AllegroConnectionTokenState(connectionId, credentials),
+        mockFetch,
         customRetryConfig
       );
       // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access -- test mock: explicit any narrows the dynamic spy / fixture shape
@@ -250,28 +264,22 @@ describe('AllegroHttpClient', () => {
       expect(headers.authorization).toBe('Bearer test-access-token-12345');
     });
 
-    it('inherits 5xx retry from the request loop', async () => {
-      const responseData = { location: 'https://images.allegrostatic.com/ok.jpg' };
-      (global.fetch as jest.Mock)
-        .mockResolvedValueOnce({
-          ok: false,
-          status: 500,
-          headers: new Headers(),
-          text: () => Promise.resolve('Internal Server Error'),
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          status: 201,
-          headers: new Headers({ 'content-type': 'application/json' }),
-          text: () => Promise.resolve(JSON.stringify(responseData)),
-        });
+    it('does NOT retry an ambiguous 5xx — postBinary is a non-idempotent POST (#3469)', async () => {
+      // A committed-but-lost 5xx on an image upload may have already created
+      // the image; blindly retrying is exactly the duplicate-write class
+      // #3469 closes. Only `idempotent: true` (not exercised by any current
+      // call site) would opt back in.
+      (global.fetch as jest.Mock).mockResolvedValue({
+        ok: false,
+        status: 500,
+        headers: new Headers(),
+        text: () => Promise.resolve('Internal Server Error'),
+      });
 
-      const promise = client.postBinary('/sale/images', 'image/jpeg', new Uint8Array([0xff]));
-      await jest.advanceTimersByTimeAsync(1_000);
-      const response = await promise;
-
-      expect(response.data).toEqual(responseData);
-      expect(global.fetch).toHaveBeenCalledTimes(2);
+      await expect(
+        client.postBinary('/sale/images', 'image/jpeg', new Uint8Array([0xff])),
+      ).rejects.toThrow(AllegroApiException);
+      expect(global.fetch).toHaveBeenCalledTimes(1);
     });
 
     it('inherits 401 reactive token-refresh from the request loop', async () => {
@@ -285,7 +293,7 @@ describe('AllegroHttpClient', () => {
         { accessToken: 'stale-token' },
         refreshCallback
       );
-      const refreshClient = new AllegroHttpClient(connectionId, baseUrl, tokenState);
+      const refreshClient = new AllegroHttpClient(connectionId, baseUrl, tokenState, mockFetch);
 
       (global.fetch as jest.Mock)
         .mockResolvedValueOnce({
@@ -535,7 +543,7 @@ describe('AllegroHttpClient', () => {
       // maxRetries: 0 keeps the assertion focused on the single-attempt
       // throw shape; the request-loop's retry-on-network-error behavior is
       // covered separately and would just delay this test under fake timers.
-      const networkClient = new AllegroHttpClient(connectionId, baseUrl, tokenState, {
+      const networkClient = new AllegroHttpClient(connectionId, baseUrl, tokenState, mockFetch, {
         maxRetries: 0,
       });
 
@@ -569,7 +577,7 @@ describe('AllegroHttpClient', () => {
         { accessToken: 'stale-token' },
         refreshCallback
       );
-      const credentialClient = new AllegroHttpClient(connectionId, baseUrl, tokenState);
+      const credentialClient = new AllegroHttpClient(connectionId, baseUrl, tokenState, mockFetch);
 
       (global.fetch as jest.Mock).mockResolvedValueOnce({
         ok: false,
@@ -858,6 +866,107 @@ describe('AllegroHttpClient', () => {
     });
   });
 
+  describe('non-idempotent POST/PATCH retry gating (#3469 — guards duplicate offers)', () => {
+    it('should NOT retry an ambiguous 5xx on POST /sale/product-offers (exactly one request)', async () => {
+      (global.fetch as jest.Mock).mockResolvedValue({
+        ok: false,
+        status: 500,
+        headers: new Headers(),
+        text: () => Promise.resolve('Internal Server Error'),
+      });
+
+      const error = await client
+        .post('/sale/product-offers', { id: 'offer-1' })
+        .then(() => null)
+        .catch((e: unknown) => e);
+
+      // #3469 IMPORTANT-1 review: raised as the distinguishable
+      // AllegroAmbiguousWriteException (a subclass of AllegroApiException,
+      // so every existing `instanceof AllegroApiException` consumer still
+      // matches it) — AllegroRetryClassifierAdapter keys on this type so a
+      // job-level retry does not re-send the same POST.
+      expect(error).toBeInstanceOf(AllegroApiException);
+      expect(error).toBeInstanceOf(AllegroAmbiguousWriteException);
+      expect(error).toMatchObject({ method: 'POST', path: '/sale/product-offers', statusCode: 500 });
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('should NOT retry a network error on POST (exactly one request)', async () => {
+      (global.fetch as jest.Mock).mockRejectedValue(new Error('ECONNRESET'));
+
+      const error = await client
+        .post('/sale/product-offers', { id: 'offer-1' })
+        .then(() => null)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(AllegroAmbiguousWriteException);
+      expect((error as AllegroAmbiguousWriteException).statusCode).toBeUndefined();
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('should still retry a 429 on POST (Allegro never processed the request)', async () => {
+      const headers = new Headers();
+      headers.set('Retry-After', '1');
+      (global.fetch as jest.Mock)
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 429,
+          headers,
+          text: () => Promise.resolve('Rate Limit Exceeded'),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 201,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          text: () => Promise.resolve('{"id":"offer-1"}'),
+        });
+
+      const promise = client.post('/sale/product-offers', { id: 'offer-1' });
+      await jest.advanceTimersByTimeAsync(1_000);
+      const response = await promise;
+
+      expect(response.data).toEqual({ id: 'offer-1' });
+      expect(global.fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('should NOT retry an ambiguous 5xx on PATCH without an idempotent opt-in', async () => {
+      (global.fetch as jest.Mock).mockResolvedValue({
+        ok: false,
+        status: 502,
+        headers: new Headers(),
+        text: () => Promise.resolve('Bad Gateway'),
+      });
+
+      await expect(client.patch('/sale/offers/1', { price: '10.00' })).rejects.toThrow(
+        AllegroApiException,
+      );
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('should retry an ambiguous 5xx on POST when the caller opts in via idempotent: true', async () => {
+      (global.fetch as jest.Mock)
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 500,
+          headers: new Headers(),
+          text: () => Promise.resolve('Internal Server Error'),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          text: () => Promise.resolve('{"ok":true}'),
+        });
+
+      const promise = client.post('/some/safe-op', {}, { idempotent: true });
+      await jest.advanceTimersByTimeAsync(1_000);
+      const response = await promise;
+
+      expect(response.data).toEqual({ ok: true });
+      expect(global.fetch).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe('proactive token refresh', () => {
     const NOW = new Date('2026-04-22T10:00:00.000Z').getTime();
     // Cooldown constant mirrors AllegroHttpClient.PROACTIVE_REFRESH_FAILURE_COOLDOWN_MS.
@@ -886,7 +995,7 @@ describe('AllegroHttpClient', () => {
         { accessToken: opts.accessToken ?? 'initial-token', expiresAt: opts.expiresAt },
         opts.callback
       );
-      return new AllegroHttpClient(connectionId, baseUrl, tokenState, {
+      return new AllegroHttpClient(connectionId, baseUrl, tokenState, mockFetch, {
         maxRetries: 0,
         initialDelayMs: 0,
         maxDelayMs: 0,
@@ -1062,7 +1171,8 @@ describe('AllegroHttpClient', () => {
           connectionId,
           { accessToken: 'initial-token', expiresAt: new Date(NOW + 30_000) },
           refreshCallback
-        )
+        ),
+        mockFetch
       );
 
       const response = await client.get('/test');

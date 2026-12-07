@@ -9,15 +9,15 @@
  * @implements {IInfaktHttpClient}
  */
 import type { LoggerPort } from '@openlinker/shared/logging';
+import type { FetchLike } from '@openlinker/shared/http';
 import { InfaktApiError } from '../../domain/exceptions/infakt-api.error';
+import { INFAKT_DEFAULT_BASE_URL } from '../../domain/policies/infakt-base-url.policy';
 import type { IInfaktHttpClient, InfaktBinaryResponse } from './infakt-http-client.interface';
 
 export interface InfaktHttpClientConfig {
   apiKey: string;
   baseUrl?: string;
 }
-
-export const INFAKT_DEFAULT_BASE_URL = 'https://api.infakt.pl/api/v3';
 
 /**
  * Cap on a binary response body (e.g. an invoice PDF). Mirrors the KSeF HTTP
@@ -29,23 +29,35 @@ const MAX_BINARY_RESPONSE_BYTES = 10 * 1024 * 1024;
 
 export class InfaktHttpClient implements IInfaktHttpClient {
   private readonly baseUrl: string;
+  private readonly fetchImpl: FetchLike;
 
+  /**
+   * `fetchImpl` is **required**, deliberately (mirrors AllegroHttpClient /
+   * KsefHttpClient, #1810 follow-up). An optional `fetchImpl ?? globalThis.fetch`
+   * default would satisfy the type checker but reintroduce an unmetered escape
+   * hatch the moment a caller forgets to pass one — silently bypassing the
+   * connection-bound rate limiter. Every production call site (the adapter
+   * factory, the connection tester) already injects a transport; only tests
+   * need to pass a fake explicitly.
+   */
   constructor(
     private readonly config: InfaktHttpClientConfig,
     private readonly logger: LoggerPort,
+    fetchImpl: FetchLike,
   ) {
     this.baseUrl = config.baseUrl?.replace(/\/$/, '') ?? INFAKT_DEFAULT_BASE_URL;
+    this.fetchImpl = fetchImpl;
   }
 
   async get<T>(path: string, query?: Record<string, string>): Promise<T> {
     const url = this.buildUrl(path, query);
-    const res = await fetch(url, { headers: this.headers() });
+    const res = await this.fetchImpl(url, { headers: this.headers() });
     return this.parse<T>(res, 'GET', path);
   }
 
   async post<T>(path: string, body: unknown): Promise<T> {
     const url = this.buildUrl(path);
-    const res = await fetch(url, {
+    const res = await this.fetchImpl(url, {
       method: 'POST',
       headers: { ...this.headers(), 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -55,7 +67,7 @@ export class InfaktHttpClient implements IInfaktHttpClient {
 
   async put<T>(path: string, body: unknown): Promise<T> {
     const url = this.buildUrl(path);
-    const res = await fetch(url, {
+    const res = await this.fetchImpl(url, {
       method: 'PUT',
       headers: { ...this.headers(), 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -63,9 +75,46 @@ export class InfaktHttpClient implements IInfaktHttpClient {
     return this.parse<T>(res, 'PUT', path);
   }
 
+  /**
+   * POST that triggers a provider-side effect with no meaningful response
+   * body to deserialize (#1797) — e.g. `deliver_via_email.json`, a
+   * fire-and-forget async trigger that replies `202 Accepted` with an empty
+   * body. Unlike `post<T>()`, this never attempts to JSON-parse a successful
+   * response (whatever shape/emptiness it has), so `IInfaktHttpClient`'s
+   * typed `get`/`post`/`put` keep their honest `Promise<T>` (never
+   * `undefined`) contract for endpoints that really do return content. A
+   * non-2xx response still throws `InfaktApiError` with the same shape
+   * `parse()` produces (JSON body when parseable, else the raw text).
+   */
+  async postForEffect(path: string, body: unknown): Promise<void> {
+    const url = this.buildUrl(path);
+    const res = await this.fetchImpl(url, {
+      method: 'POST',
+      headers: { ...this.headers(), 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (res.ok) {
+      return;
+    }
+    const text = await res.text();
+    let parsedBody: unknown = text;
+    try {
+      parsedBody = JSON.parse(text);
+    } catch {
+      // Keep the raw text — Infakt error bodies aren't guaranteed JSON.
+    }
+    // Don't log the response body — see the same note in `parse()`.
+    this.logger.warn(`Infakt API POST ${path} → ${res.status}`);
+    throw new InfaktApiError(
+      `Infakt API POST ${path} failed with status ${res.status}`,
+      res.status,
+      parsedBody,
+    );
+  }
+
   async getBinary(path: string, query?: Record<string, string>): Promise<InfaktBinaryResponse> {
     const url = this.buildUrl(path, query);
-    const res = await fetch(url, { headers: this.headers() });
+    const res = await this.fetchImpl(url, { headers: this.headers() });
     if (!res.ok) {
       const text = await res.text();
       this.logger.warn(`Infakt API GET ${path} → ${res.status}`);

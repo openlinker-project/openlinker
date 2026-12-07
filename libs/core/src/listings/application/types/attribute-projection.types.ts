@@ -10,6 +10,8 @@
 
 import type { CategoryParameterSection } from '../../domain/types/category-parameter.types';
 import type { OfferParameter } from '../../domain/types/offer-parameter.types';
+import type { ParameterRestrictionIssue } from '../../domain/types/parameter-restriction.types';
+import type { AttributeMappingRuleKind, PlaceValueSource } from '@openlinker/core/mappings';
 
 /**
  * Projection input. `sourceConnectionId` selects the source-scoped attribute
@@ -42,6 +44,28 @@ export interface AttributeProjectionInput {
    * Absent for `owns` / `open` destinations.
    */
   borrowedTaxonomy?: string;
+  /**
+   * Product-derived metadata for operator-authored attribute mapping rules
+   * (#1841): `place-value` rules read from these fields and `manufacturer` /
+   * `productName` scope rule matching. Absent ⇒ place-value rules that need a
+   * missing field skip, and manufacturer/phrase-scoped rules don't match.
+   */
+  metadata?: AttributeProjectionMetadata;
+}
+
+/**
+ * Product-derived values a `place-value` rule can fill from, plus the scope
+ * inputs (`manufacturer`, `productName`) rule matching reads (#1841). Assembled
+ * by the caller from the master product + variant.
+ */
+export interface AttributeProjectionMetadata {
+  productName?: string;
+  /** The variant's distinguishing attribute values, e.g. `"Red / M"`. */
+  variantName?: string;
+  manufacturer?: string;
+  ean?: string;
+  sku?: string;
+  weight?: string;
 }
 
 /**
@@ -69,4 +93,69 @@ export interface AttributeProjectionResult {
   parameters: ResolvedParameter[];
   unmappedSourceKeys: string[];
   unresolvedRequired: { id: string; name: string; section: CategoryParameterSection }[];
+  /**
+   * Declared bounds a projected value breaks (#2243) — reported, never
+   * corrected. These values come from attribute mappings and the #1841 operator
+   * rule layer, so they never pass through any UI: the browser cannot see them
+   * and therefore cannot warn about them. Before this the marketplace was the
+   * first thing to notice, one rejected record at a time.
+   *
+   * A dictionary miss is in here too - routed through the same checker, so a
+   * parameter that accepts custom values is never reported as breaking its own
+   * dictionary. It used to be a debug log and a dropped parameter, which
+   * published an offer that was silently MISSING the value rather than one that
+   * was visibly wrong.
+   *
+   * **Reported-only for now: no caller gates on this.** Neither
+   * `OfferBuilderService` nor `ProductPublishBuilderService` reads the field, so
+   * a populated array means "observed and logged", never "publish refused". A
+   * consumer that starts gating is a deliberate follow-up, not an
+   * implementation detail.
+   */
+  restrictionIssues: ParameterRestrictionIssue[];
+  /**
+   * Where each produced value came from (#3995), one entry per destination
+   * parameter a rule or mapping produced a value for - INCLUDING a value the
+   * destination's dictionary then rejected (`outcome: 'rejected'`), which is
+   * otherwise invisible because it never reaches `parameters`. The offer wizard
+   * reads this to say which values the operator's rules fill and which of them
+   * the marketplace will not accept; a publish ignores it.
+   */
+  origins: ProjectedParameterOrigin[];
+}
+
+export const ProjectedParameterSourceValues = ['rule', 'mapping'] as const;
+/** `rule` = an operator-authored #1841 rule; `mapping` = the #1038 attribute mapping. */
+export type ProjectedParameterSource = (typeof ProjectedParameterSourceValues)[number];
+
+export const ProjectedParameterOutcomeValues = ['accepted', 'rejected'] as const;
+/**
+ * `accepted` = the value is in `parameters` and will be sent; `rejected` = the
+ * destination's dictionary has no such entry, so the parameter is dropped.
+ */
+export type ProjectedParameterOutcome = (typeof ProjectedParameterOutcomeValues)[number];
+
+/** The rule that produced a value - enough for an operator-facing explanation. */
+export interface ProjectedParameterRuleRef {
+  id: string;
+  kind: AttributeMappingRuleKind;
+  /** `copy-remap` only: the source attribute the value was copied from. */
+  sourceAttributeKey?: string;
+  /** `copy-remap` only: true when a value remap entry rewrote the copied value. */
+  remapped?: boolean;
+  /** `place-value` only: the product field the value was placed from. */
+  placeSource?: PlaceValueSource;
+}
+
+export interface ProjectedParameterOrigin {
+  /** The destination's parameter id (the name on the pass-through path, which has no ids). */
+  parameterId: string;
+  parameterName: string;
+  section: CategoryParameterSection;
+  source: ProjectedParameterSource;
+  /** The value the rule or mapping produced, before dictionary resolution. */
+  rawValue: string;
+  outcome: ProjectedParameterOutcome;
+  /** Present when `source === 'rule'`. */
+  rule?: ProjectedParameterRuleRef;
 }

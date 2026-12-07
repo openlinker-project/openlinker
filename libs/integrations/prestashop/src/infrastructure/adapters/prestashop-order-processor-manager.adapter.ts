@@ -11,8 +11,14 @@
  * external order id. PS-side duplicate-key recovery (recover the existing order
  * id by reference) is retained as defense-in-depth.
  *
+ * Stock effect (`OrderCreateStockEffect`): PrestaShop lowers stock as
+ * `validateOrder` creates the order, except in `PS_OS_CANCELED` / `PS_OS_ERROR`
+ * - a fact about the created order, answered for it by
+ * `PrestashopOrderStockEffectResolver`.
+ *
  * @module libs/integrations/prestashop/src/infrastructure/adapters
  * @implements {OrderProcessorManagerPort}
+ * @implements {OrderCreateStockEffect}
  */
 import type { OrderProcessorManagerPort, OrderCreate, OrderRef } from '@openlinker/core/orders';
 import type {
@@ -27,6 +33,7 @@ import type {
 import type {
   FulfillmentStatusReader,
   FulfillmentStatusSnapshot,
+  OrderCreateStockEffect,
 } from '@openlinker/core/orders';
 import {
   extractTrackingFromCarriers,
@@ -34,10 +41,13 @@ import {
   mapToFulfillmentStatusSnapshot,
 } from '../mappers/prestashop-fulfillment-status.mapper';
 import type { IdentifierMappingPort, Connection } from '@openlinker/core/identifier-mapping';
-import { CORE_ENTITY_TYPE } from '@openlinker/core/identifier-mapping';
+import { CORE_ENTITY_TYPE, readPaymentWritebackConfig } from '@openlinker/core/identifier-mapping';
 import type { IMappingConfigService } from '@openlinker/core/mappings';
 import type { IPrestashopWebserviceClient } from '../http/prestashop-webservice.client.interface';
-import type { IPrestashopOpenLinkerModuleClient } from '../http/prestashop-openlinker-module.client.interface';
+import type {
+  IPrestashopOpenLinkerModuleClient,
+  ImportOrderLinePrice,
+} from '../http/prestashop-openlinker-module.client.interface';
 import type {
   IPrestashopOrderMapper,
   PrestashopOrder,
@@ -52,18 +62,51 @@ import {
   PrestashopResourceNotFoundException,
   PrestashopApiException,
   PrestashopProvisioningException,
+  PrestashopTaxRateUnknownException,
+  PrestashopCurrencyUnknownException,
 } from '@openlinker/integrations-prestashop';
 import { Logger, formatBodyForLog } from '@openlinker/shared/logging';
 import type { PrestashopCustomerProvisioner } from '../provisioners/prestashop-customer-provisioner';
 import type { PrestashopAddressProvisioner } from '../provisioners/prestashop-address-provisioner';
 import type { PrestashopCurrencyResolver } from '../provisioners/prestashop-currency-resolver';
 import type { PrestashopTaxRateResolver } from '../provisioners/prestashop-tax-rate.resolver';
+import type { PrestashopTaxRateUnknown } from '../provisioners/prestashop-tax-rate.types';
 import { allocateByLargestRemainder } from '@openlinker/shared/money';
+import { isTruthyStateFlag } from '../mappers/prestashop-order-state-semantics';
 import { toPrestashopProductAttributeId } from '../mappers/prestashop-variant-id';
+import { derivePrestashopOrderReference } from '../mappers/prestashop-order-reference';
 import type { CustomerProjectionRepositoryPort } from '@openlinker/core/customers';
 import type { PrestashopConnectionConfig } from '../../domain/types/prestashop-config.types';
-import { PrestashopOlCarrierMissingException } from '../../domain/exceptions/prestashop-ol-module.exception';
+import {
+  PrestashopOlCarrierMissingException,
+  PrestashopOlModuleException,
+} from '../../domain/exceptions/prestashop-ol-module.exception';
+import { PrestashopAmbiguousWriteException } from '../../domain/exceptions/prestashop-ambiguous-write.exception';
+import { PrestashopOrderStateUnresolvedException } from '../../domain/exceptions/prestashop-order-state-unresolved.exception';
+import {
+  PrestashopOrderStateCatalog,
+  type PrestashopOrderStateSnapshot,
+} from '../provisioners/prestashop-order-state.catalog';
+import { PrestashopOrderStockEffectResolver } from '../provisioners/prestashop-order-stock-effect.resolver';
 import { hashEmail } from '@openlinker/shared/config';
+
+/**
+ * Whether a caught `importOrder` failure is AMBIGUOUS — a network-level
+ * failure (`PrestashopOpenLinkerModuleClient.signedPost` stamps `status: 0`
+ * with a `'network: ...'` reason) or a `5xx`-shaped module response — either
+ * of which may mean PrestaShop already committed the order despite the
+ * client-side failure (#3469 IMPORTANT-1 review). A deterministic 4xx-shaped
+ * refusal (bad signature, invalid body, payment module unavailable, …) is
+ * NOT ambiguous — PrestaShop's own answer says nothing was created, so no
+ * recovery lookup is warranted and the original error should propagate
+ * unchanged.
+ */
+function isAmbiguousModuleFailure(error: unknown): error is PrestashopOlModuleException {
+  if (!(error instanceof PrestashopOlModuleException)) {
+    return false;
+  }
+  return error.status === 0 || error.status >= 500;
+}
 
 /**
  * Subset of PS `/api/carriers` row fields used by `discoverDynamicCarrierId`.
@@ -84,6 +127,34 @@ interface PrestashopCarrierRow {
  */
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
+/** PrestaShop module technical names are lowercase `[a-z0-9_]` identifiers. */
+const PAYMENT_MODULE_NAME_PATTERN = /^[a-z0-9_]{1,64}$/;
+
+interface ResolvedPayment {
+  label: string;
+  /** Set only when the mapped value names a payment module (#3988). */
+  module?: string;
+}
+
+/**
+ * The `payment_method` label sent when no payment mapping applies (#3474). It
+ * matches the payment module the OL endpoint actually delegates to
+ * (`ps_checkpayment`) and is what OpenLinker has always recorded, so an
+ * unmapped order is byte-identical to before.
+ */
+export const DEFAULT_PAYMENT_METHOD_LABEL = 'Check payment';
+
+/**
+ * Labels for the neutral payment methods (#3294). Only the three methods the
+ * source positively identified have one; `unknown` deliberately has none so it
+ * falls through to {@link DEFAULT_PAYMENT_METHOD_LABEL} unchanged.
+ */
+export const PAYMENT_METHOD_LABELS: Readonly<Record<string, string>> = {
+  cash_on_delivery: 'Cash on delivery',
+  bank_transfer: 'Bank transfer',
+  online: 'Online payment',
+};
+
 /**
  * PrestaShop Order Processor Manager Adapter
  *
@@ -95,29 +166,43 @@ export class PrestashopOrderProcessorManagerAdapter
     DestinationOptionsReader,
     OrderFulfillmentUpdater,
     OrderStatusWriteback,
-    FulfillmentStatusReader
+    FulfillmentStatusReader,
+    OrderCreateStockEffect
 {
   private readonly logger = new Logger(PrestashopOrderProcessorManagerAdapter.name);
 
+  private readonly stockEffect: PrestashopOrderStockEffectResolver;
+
   /**
-   * Per-instance lazy cache of `GET /api/order_states` rows keyed by id —
-   * used by `getFulfillmentStatus` to look up the order's current state
-   * row by `current_state` (#834). One PS WS list call per adapter
-   * instance.
+   * The order this instance last created (or recovered) and its PrestaShop
+   * product ids - what {@link lowersStockOnOrderCreate} answers about. Per
+   * instance because core asks the very adapter it created the order with,
+   * and a fresh adapter is built per resolution (see `orderStates` below).
+   */
+  private lastCreatedOrder: { orderId: string; productIds: string[] } | null = null;
+
+  /** The answer for {@link lastCreatedOrder}, read once. */
+  private lastCreatedOrderLowersStock: Promise<boolean> | null = null;
+
+  /**
+   * Per-instance cache of the shop's own `order_states` rows (#2607), used in
+   * both directions: reading what an order's `current_state` means (#834) and
+   * choosing which state to write for a neutral status. No default-install id
+   * is assumed in either direction.
    *
    * Lifetime contract (verified against
    * `libs/core/src/integrations/application/services/integrations.service.ts`):
    * `IntegrationsService.getCapabilityAdapter` constructs a fresh adapter
-   * via the factory resolver on every call — no instance cache. The
+   * via the factory resolver on every call - no instance cache. The
    * branch-1 sync service (#834) resolves this adapter once per page and
    * reuses it for every record in the page, so this cache amortises one
    * `order_states` WS call across the whole page and is discarded when
    * the sync invocation returns. If a future refactor of
    * `getCapabilityAdapter` introduces adapter-instance caching across
-   * ticks, revisit this cache — operator-added PS states would persist
+   * ticks, revisit this cache - operator-added PS states would persist
    * stale here.
    */
-  private orderStatesById: Map<string, PrestashopOrderState> | null = null;
+  private readonly orderStates: PrestashopOrderStateCatalog;
 
   constructor(
     private readonly httpClient: IPrestashopWebserviceClient,
@@ -134,15 +219,88 @@ export class PrestashopOrderProcessorManagerAdapter
     // prices can be pinned net via `specific_prices` (#895 / ADR-014).
     private readonly taxRateResolver: PrestashopTaxRateResolver,
     private readonly mappingConfigService?: IMappingConfigService
-  ) {}
+  ) {
+    this.orderStates = new PrestashopOrderStateCatalog(httpClient, connection.id);
+    this.stockEffect = new PrestashopOrderStockEffectResolver(httpClient, connection.id);
+  }
+
+  /**
+   * `OrderCreateStockEffect`: whether the order this adapter just created
+   * lowered PrestaShop's stock. Answered for that order, from the state
+   * PrestaShop actually created it in, because the shop has no setting that
+   * decides it (`PS_STOCK_MANAGEMENT` does not gate the decrement).
+   *
+   * `false` when this instance created no order - core also asks after a
+   * skipped create (the order already existed from an earlier run), and this
+   * instance has no record of that order, so its holds stay until dispatch
+   * rather than being consumed on a guess.
+   */
+  async lowersStockOnOrderCreate(): Promise<boolean> {
+    const created = this.lastCreatedOrder;
+    if (created === null) {
+      return false;
+    }
+    this.lastCreatedOrderLowersStock ??= this.stockEffect.lowersStock(
+      created.orderId,
+      created.productIds
+    );
+    return this.lastCreatedOrderLowersStock;
+  }
 
   async createOrder(order: OrderCreate): Promise<OrderRef> {
+    // Cleared first so a create that fails part-way can never leave an earlier
+    // order's answer standing.
+    this.lastCreatedOrder = null;
+    this.lastCreatedOrderLowersStock = null;
+
     this.logger.log(
       `Creating PrestaShop order: orderNumber=${order.orderNumber || 'N/A'}, ` +
         `status=${order.status}, items=${order.items.length}, total=${order.totals.total} ${order.totals.currency}`
     );
 
-    this.logger.debug(`order: ${JSON.stringify(order)}`);
+    // #3474 — this used to log the WHOLE order via JSON.stringify(order),
+    // which includes buyer name, street address, phone and tax id, and did
+    // so unconditionally (OL_STORE_PII governs what OpenLinker PERSISTS, not
+    // what an adapter may log). Log a redacted projection instead — ids,
+    // counts and totals are enough to diagnose a create without ever writing
+    // a name, address, phone or tax id to the log.
+    this.logger.debug(
+      `order (redacted): customerId=${order.customerId ?? '<none>'} ` +
+        `items=${order.items.length} productIds=${JSON.stringify(order.items.map((i) => i.productId))} ` +
+        `hasShippingAddress=${Boolean(order.shippingAddress)} hasBillingAddress=${Boolean(order.billingAddress)} ` +
+        `totals=${JSON.stringify(order.totals)}`
+    );
+
+    // Step 0: Refuse an order that carries no currency, before ANY PrestaShop
+    // write (#2139).
+    //
+    // This used to read `order.totals.currency || 'EUR'`, while the snapshot
+    // path defaults the field to `''` (`order-from-ready-snapshot.ts`) - so an
+    // order that carried no currency asked the shop for EUR, and on a shop
+    // where EUR is active that resolved to a real-but-wrong id without ever
+    // reaching the resolver's own guards. The line amounts pinned downstream
+    // are the buyer-paid source numerals (#895 / ADR-014), so the order would
+    // be booked with the right numbers under the wrong denomination.
+    //
+    // The check is pure - it reads only fields this method already holds on
+    // entry - so it sits ahead of guest-customer provisioning (Step 1) and
+    // address provisioning (Step 3). Both create real PrestaShop rows, and a
+    // refusal must not leave any behind. The resolver-side refusal cannot be
+    // hoisted the same way: it needs the shop read, so it stays at Step 4.
+    //
+    // `?? ''` before `.trim()` is defensive against untyped snapshot JSON;
+    // `OrderTotals.currency` is a required `string` and the real-world value
+    // is `''`, not `undefined`.
+    const currencyCode = (order.totals.currency ?? '').trim();
+    if (currencyCode === '') {
+      throw new PrestashopCurrencyUnknownException(
+        `Order ${order.orderNumber || '(no reference)'}: no currency - the source ` +
+          `order carries no ISO 4217 code, so its PrestaShop currency cannot be ` +
+          `resolved. No order was created.`,
+        undefined,
+        this.connection.id
+      );
+    }
 
     // Cart-scoped `specific_prices` rows created to pin line prices (#895).
     // Declared outside the try so the success path and the catch can both
@@ -260,10 +418,25 @@ export class PrestashopOrderProcessorManagerAdapter
             (e: { connectionId: string }) => e.connectionId === this.connection.id
           );
 
-          if (prestashopVariantId) {
-            externalVariantIds.set(item.variantId, prestashopVariantId.externalId);
+          if (!prestashopVariantId) {
+            // #3472 — a genuinely missing mapping used to fall through silently
+            // and `toPrestashopProductAttributeId(undefined)` collapsed it to 0
+            // ("no combination"), so a size-M order for a product WITH
+            // combinations was created against the base/default combination:
+            // the wrong item, the wrong stock decrement, possibly the wrong
+            // price, with no error raised. `0` is legitimate only for the
+            // synthetic simple-product marker (#923, `product:<n>`), which
+            // always HAS a mapping — this branch is reached only when no
+            // mapping exists at all, so it is always the error case.
+            throw new PrestashopApiException(
+              `Variant not found in PrestaShop: ${item.variantId} (no external ID mapping ` +
+                `for connection ${this.connection.id}) — refusing to create the order against ` +
+                `the base product instead of the requested combination.`,
+              undefined,
+              undefined
+            );
           }
-          // If variant mapping not found, we'll use 0 (no variant) in the mapper
+          externalVariantIds.set(item.variantId, prestashopVariantId.externalId);
         }
       }
 
@@ -309,8 +482,9 @@ export class PrestashopOrderProcessorManagerAdapter
         this.logger.debug(`Resolved billing address ID: ${externalBillingAddressId}`);
       }
 
-      // Step 4: Resolve currency ID
-      const currencyCode = order.totals.currency || 'EUR'; // Default to EUR if not specified
+      // Step 4: Resolve the currency ID. `currencyCode` is non-empty by the
+      // Step 0 guard above; an ISO the shop does not carry, or a row with an
+      // unusable id, is refused by the resolver itself (#2139).
       const externalCurrencyId = await this.currencyResolver.resolveCurrencyId(
         currencyCode,
         this.connection.id,
@@ -341,118 +515,26 @@ export class PrestashopOrderProcessorManagerAdapter
         olDynamicCarrierId
       );
 
-      // Step 6: Create cart in PrestaShop (required for order creation).
-      // The carrier MUST be set on the cart, not just the order body — PS
-      // resolves the order's id_carrier from the cart at POST /orders time
-      // and ignores the order body's field (#503).
-      this.logger.debug(`Creating cart in PrestaShop for order creation`);
-      const prestashopCartData = this.orderMapper.mapCartCreate(
-        order,
-        externalCustomerId,
-        externalProductIds,
-        externalVariantIds,
-        externalShippingAddressId,
-        externalBillingAddressId,
-        externalCurrencyId,
-        externalLangId,
-        externalCarrierId
-      );
+      // Step 5d: derive the PrestaShop-safe order reference (#3473) — at most
+      // `PRESTASHOP_ORDER_REFERENCE_MAX_LENGTH` characters, so what is SENT to
+      // `importorder` and what the recovery lookup below SEARCHES BY can never
+      // disagree. A 36-character Allegro checkoutFormId sent verbatim is
+      // stored truncated by `ps_orders.reference` (VARCHAR(9), non-strict
+      // MySQL), so an exact lookup on the full value never matched it.
+      const referenceKey = order.orderNumber
+        ? derivePrestashopOrderReference(order.orderNumber)
+        : undefined;
 
-      let externalCartId: string | number;
-      try {
-        const createdCart = await this.httpClient.createResource<{ id: string | number }>(
-          'carts',
-          prestashopCartData
-        );
-        externalCartId = createdCart.id;
-        this.logger.debug(`PrestaShop cart created successfully: cartId=${externalCartId}`);
-      } catch (cartError) {
-        const errorMessage = cartError instanceof Error ? cartError.message : String(cartError);
-        this.logger.error(`Failed to create cart in PrestaShop: ${errorMessage}`);
-        throw new PrestashopProvisioningException(
-          `Failed to create cart in PrestaShop: ${errorMessage}`
-        );
-      }
-
-      // Step 6.5: Sidecar write for the OL Dynamic carrier path (#516).
-      // When the resolved carrier matches the OL Dynamic carrier id, write
-      // the buyer-paid amount into the module's sidecar table BEFORE
-      // POST /orders so PS can read the authoritative value via
-      // getOrderShippingCostExternal() at order-total time. Static PS
-      // carriers don't need this — PS computes shipping from their own
-      // range tables. Throws PrestashopOlModuleException on non-2xx
-      // (NOT best-effort; abort before order create rather than ship at
-      // zero).
-      if (externalCarrierId === olDynamicCarrierId) {
-        const idCart = Number.parseInt(String(externalCartId), 10);
-        // Free-text debug label — not load-bearing. We don't know the source
-        // platform type from OrderSourceRef (only `connectionId` + `eventId`),
-        // so the label leans on whichever neutral identifier is available.
-        const sourceLabel = order.source
-          ? `connection:${order.source.connectionId}` +
-            (order.source.eventId ? `:event:${order.source.eventId}` : '') +
-            (order.orderNumber ? `:order:${order.orderNumber}` : '')
-          : order.orderNumber
-            ? `order:${order.orderNumber}`
-            : undefined;
-        await this.openlinkerModuleClient.writeCartShipping({
-          idCart,
-          amountTaxExcl: order.totals.shipping,
-          amountTaxIncl: order.totals.shipping,
-          source: sourceLabel,
-        });
-        this.logger.debug(
-          `OL sidecar written: idCart=${idCart} amountTaxIncl=${order.totals.shipping} ` +
-            `source=${sourceLabel ?? '<none>'}`
-        );
-      }
-
-      // Step 6.6: Pin line prices to the buyer-paid (source-authoritative)
-      // amount via cart-scoped `specific_prices` BEFORE POST /orders (#895 /
-      // ADR-014). PS prices the order's `order_detail` from the cart; without
-      // this it would use the catalog price and land the order in
-      // `Payment error`. Per the createOrder invariant, a line we cannot pin
-      // MUST fail (throw) rather than silently mis-price — `pinLinePrices`
-      // records created ids into `pinnedPriceIds` as it goes, so the outer
-      // catch cleans up any partial pins before the error propagates.
-      await this.pinLinePrices(
-        order,
-        externalCartId,
-        externalCustomerId,
-        externalCurrencyId,
-        externalProductIds,
-        externalVariantIds,
-        pinnedPriceIds
-      );
-
-      // Step 7+8: Create the order through PrestaShop's canonical flow —
-      // PaymentModule::validateOrder via the OL module's `importorder` endpoint
-      // (ADR-016 / #905), NOT the raw WS POST /orders, which bypasses
-      // validateOrder and silently drops the carrier + recomputes shipping
-      // (root of #503/#467/#513/#898). The cart (carrier + delivery address),
-      // the OL sidecar (#516), and the cart-scoped specific_prices (#895) are
-      // already in place; the module sets the cart's delivery_option then calls
-      // validateOrder with $dont_touch_amount so OL's total is authoritative.
-      const stateId = await this.resolveStateId(order.status);
-      let externalOrderId: string;
-      let resolvedReference: string;
-
-      // Reconciliation sanity-check (ADR-016): `amountPaid` is sent with
-      // `$dont_touch_amount=true`, so PS records it verbatim as `total_paid_real`
-      // while `total_paid` is recomputed from the cart (pinned lines + sidecar
-      // shipping). If the two diverge, validateOrder re-raises the exact
-      // "X paid instead of Y" Payment-error banner #898 set out to kill. We
-      // can't see the PS-side cart total without a round-trip, but we CAN catch
-      // the common cause — an order-level discount/adjustment not represented in
-      // `subtotal + shipping` — from OrderCreate's own totals. Warn (not throw):
-      // this is observability, the int-spec is the hard gate.
-      const expectedCartTotal = order.totals.subtotal + order.totals.shipping;
-      if (Math.abs(expectedCartTotal - order.totals.total) > 0.01) {
+      // Without an orderNumber the reference recovery below is unavailable AND
+      // validateOrder mints its own random reference. Source orders always carry
+      // an orderNumber (e.g. Allegro checkoutFormId), so this is a
+      // should-not-happen guard — warn so the drift is detectable. The
+      // OrderSyncService lock + source-id mapping remain the primary idempotency.
+      if (!order.orderNumber) {
         this.logger.warn(
-          `Order total reconciliation drift for orderNumber=${order.orderNumber ?? 'N/A'}: ` +
-            `subtotal(${order.totals.subtotal}) + shipping(${order.totals.shipping}) = ${expectedCartTotal} ` +
-            `≠ total(${order.totals.total}). validateOrder may flag a payment mismatch — ` +
-            `an order-level discount/adjustment is likely not reflected in the rebuilt cart.`
+          `createOrder invoked without order.orderNumber (connection=${this.connection.id}) ` +
+            `— reference-based duplicate recovery is unavailable; relying on OrderSyncService ` +
+            `lock + source-id mapping for idempotency.`
         );
       }
 
@@ -460,42 +542,212 @@ export class PrestashopOrderProcessorManagerAdapter
       // adapter creates unconditionally — idempotency proper (skip-if-exists +
       // the external↔internal mapping write) is owned by OrderSyncService under
       // a per-(order, destination) lock. This reference lookup only recovers the
-      // existing order on a retry that rebuilt the cart (new id_cart, so the
-      // endpoint's own cart-keyed idempotency can't see the prior order).
-      const preexistingOrder = order.orderNumber
-        ? await this.findExistingOrderByReference(order.orderNumber)
+      // existing order on a retry whose earlier attempt's response was lost
+      // after PrestaShop already committed it.
+      //
+      // Runs BEFORE cart, sidecar and pin creation (#3473) — moved here from
+      // just ahead of the import call, where every retry that found nothing
+      // (because the earlier attempt's exact-reference lookup missed a
+      // truncated match) had already created — and abandoned — a fresh cart,
+      // sidecar row and set of `specific_prices` pins on its way to
+      // discovering the reuse candidate too late to avoid them.
+      const preexistingOrder = referenceKey
+        ? await this.findExistingOrderByReference(referenceKey)
         : null;
 
-      // Without an orderNumber the reference recovery above is unavailable AND
-      // validateOrder mints its own random reference. Source orders always carry
-      // an orderNumber (e.g. Allegro checkoutFormId), so this is a
-      // should-not-happen guard — warn so the drift is detectable. The
-      // OrderSyncService lock + source-id mapping remain the primary idempotency.
-      if (!order.orderNumber) {
-        this.logger.warn(
-          `createOrder invoked without order.orderNumber for externalCartId=${externalCartId} ` +
-            `connection=${this.connection.id} — reference-based duplicate recovery is unavailable; ` +
-            `relying on OrderSyncService lock + source-id mapping for idempotency.`
-        );
-      }
+      let externalOrderId: string;
+      let resolvedReference: string;
 
       if (preexistingOrder) {
         externalOrderId = String(preexistingOrder.id);
-        resolvedReference = preexistingOrder.reference || order.orderNumber || externalOrderId;
+        resolvedReference = preexistingOrder.reference || referenceKey || externalOrderId;
         this.logger.log(
-          `Reusing existing PrestaShop order by reference=${order.orderNumber}: externalOrderId=${externalOrderId}`
+          `Reusing existing PrestaShop order by reference=${referenceKey}: externalOrderId=${externalOrderId}`
         );
       } else {
+        // Step 6: Create cart in PrestaShop (required for order creation).
+        // The carrier MUST be set on the cart, not just the order body — PS
+        // resolves the order's id_carrier from the cart at POST /orders time
+        // and ignores the order body's field (#503).
+        this.logger.debug(`Creating cart in PrestaShop for order creation`);
+        const prestashopCartData = this.orderMapper.mapCartCreate(
+          order,
+          externalCustomerId,
+          externalProductIds,
+          externalVariantIds,
+          externalShippingAddressId,
+          externalBillingAddressId,
+          externalCurrencyId,
+          externalLangId,
+          externalCarrierId
+        );
+
+        let externalCartId: string | number;
+        try {
+          const createdCart = await this.httpClient.createResource<{ id: string | number }>(
+            'carts',
+            prestashopCartData
+          );
+          externalCartId = createdCart.id;
+          this.logger.debug(`PrestaShop cart created successfully: cartId=${externalCartId}`);
+        } catch (cartError) {
+          const errorMessage = cartError instanceof Error ? cartError.message : String(cartError);
+          this.logger.error(`Failed to create cart in PrestaShop: ${errorMessage}`);
+          // The cause keeps the status so the retry classifier can defer a
+          // throttled or unavailable shop (#3984). A cart is a pre-order
+          // artefact (a repeat leaves at most an orphan cart, and order
+          // duplication is guarded by the reference lookup), so the client's
+          // "ambiguous write" marker is deliberately dropped here: it would
+          // otherwise veto the deferral for a write that is safe to repeat. The
+          // response body is left out on purpose too: classification needs only
+          // the status and Retry-After, and the body (already logged by the
+          // client) is shop-controlled text we do not copy onto a second error.
+          throw new PrestashopProvisioningException(
+            `Failed to create cart in PrestaShop: ${errorMessage}`,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            cartError instanceof PrestashopApiException
+              ? new PrestashopApiException(
+                  cartError.message,
+                  cartError.statusCode,
+                  undefined,
+                  cartError.connectionId,
+                  cartError.retryAfterSeconds
+                )
+              : undefined
+          );
+        }
+
+        // Step 6.5: Sidecar write for the OL Dynamic carrier path (#516).
+        // When the resolved carrier matches the OL Dynamic carrier id, write
+        // the buyer-paid amount into the module's sidecar table BEFORE
+        // POST /orders so PS can read the authoritative value via
+        // getOrderShippingCostExternal() at order-total time. Static PS
+        // carriers don't need this — PS computes shipping from their own
+        // range tables. Throws PrestashopOlModuleException on non-2xx
+        // (NOT best-effort; abort before order create rather than ship at
+        // zero).
+        if (externalCarrierId === olDynamicCarrierId) {
+          const idCart = Number.parseInt(String(externalCartId), 10);
+          // Free-text debug label — not load-bearing. We don't know the source
+          // platform type from OrderSourceRef (only `connectionId` + `eventId`),
+          // so the label leans on whichever neutral identifier is available.
+          const sourceLabel = order.source
+            ? `connection:${order.source.connectionId}` +
+              (order.source.eventId ? `:event:${order.source.eventId}` : '') +
+              (order.orderNumber ? `:order:${order.orderNumber}` : '')
+            : order.orderNumber
+              ? `order:${order.orderNumber}`
+              : undefined;
+          // The OL Dynamic carrier carries no tax group, so PrestaShop adds no
+          // tax to this amount: it must be what the buyer PAID for shipping.
+          // A net-priced source (WooCommerce, PrestaShop) states that in
+          // `shippingGross`; writing its net `shipping` here booked the order
+          // short by the shipping VAT (ADR-077 audit).
+          const buyerPaidShipping =
+            order.totals.shippingGross ??
+            (order.totals.taxTreatment === 'exclusive' ? null : order.totals.shipping);
+          if (buyerPaidShipping === null) {
+            throw new PrestashopTaxRateUnknownException(
+              `Cannot create PrestaShop order: the source reports shipping without tax and no ` +
+                `tax-included shipping amount, so the price the buyer paid for shipping is ` +
+                `unknown. No order was created.`,
+              undefined,
+              this.connection.id
+            );
+          }
+          await this.openlinkerModuleClient.writeCartShipping({
+            idCart,
+            amountTaxExcl: buyerPaidShipping,
+            amountTaxIncl: buyerPaidShipping,
+            source: sourceLabel,
+          });
+          this.logger.debug(
+            `OL sidecar written: idCart=${idCart} amountTaxIncl=${buyerPaidShipping} ` +
+              `source=${sourceLabel ?? '<none>'}`
+          );
+        }
+
+        // Step 6.6: Resolve every line's buyer-paid (source-authoritative) net
+        // unit price, to be pinned as cart-scoped `specific_prices` before the
+        // order is created (#895 / ADR-014). PS prices the order's
+        // `order_detail` from the cart; without
+        // this it would use the catalog price and land the order in
+        // `Payment error`. Per the createOrder invariant, a line we cannot pin
+        // MUST fail (throw) rather than silently mis-price — `pinLinePrices`
+        // records created ids into `pinnedPriceIds` as it goes, so the outer
+        // catch cleans up any partial pins before the error propagates.
+        const linePins = await this.resolveLinePins(order, externalProductIds, externalVariantIds);
+
+        // A module that advertises `line_prices` pins the whole set inside the
+        // order-import request below, which is two fewer Webservice calls per
+        // line - sixteen of twenty-seven on an eight-line order (#2597). The
+        // capability is learned from a previous import response, so the first
+        // order after a restart still takes this path.
+        const moduleWritesLinePins =
+          linePins.length > 0 && this.openlinkerModuleClient.supportsLinePrices();
+        if (linePins.length > 0 && !moduleWritesLinePins) {
+          await this.postLinePins(
+            linePins,
+            externalCartId,
+            externalCustomerId,
+            externalCurrencyId,
+            pinnedPriceIds
+          );
+        }
+
+        // Step 7+8: Create the order through PrestaShop's canonical flow —
+        // PaymentModule::validateOrder via the OL module's `importorder` endpoint
+        // (ADR-016 / #905), NOT the raw WS POST /orders, which bypasses
+        // validateOrder and silently drops the carrier + recomputes shipping
+        // (root of #503/#467/#513/#898). The cart (carrier + delivery address),
+        // the OL sidecar (#516), and the cart-scoped specific_prices (#895) are
+        // already in place; the module sets the cart's delivery_option then calls
+        // validateOrder with $dont_touch_amount so OL's total is authoritative.
+        const stateId = await this.resolveStateId(order.status);
+        await this.warnIfUnpaidOrderBooksAsSettled(order, stateId);
+
+        // Reconciliation sanity-check (ADR-016): `amountPaid` is sent with
+        // `$dont_touch_amount=true`, so PS records it verbatim as `total_paid_real`
+        // while `total_paid` is recomputed from the cart (pinned lines + sidecar
+        // shipping). If the two diverge, validateOrder re-raises the exact
+        // "X paid instead of Y" Payment-error banner #898 set out to kill. We
+        // can't see the PS-side cart total without a round-trip, but we CAN catch
+        // the common cause — an order-level discount/adjustment not represented in
+        // `subtotal + shipping` — from OrderCreate's own totals. Warn (not throw):
+        // this is observability, the int-spec is the hard gate.
+        const expectedCartTotal = order.totals.subtotal + order.totals.shipping;
+        if (Math.abs(expectedCartTotal - order.totals.total) > 0.01) {
+          this.logger.warn(
+            `Order total reconciliation drift for orderNumber=${order.orderNumber ?? 'N/A'}: ` +
+              `subtotal(${order.totals.subtotal}) + shipping(${order.totals.shipping}) = ${expectedCartTotal} ` +
+              `≠ total(${order.totals.total}). validateOrder may flag a payment mismatch — ` +
+              `an order-level discount/adjustment is likely not reflected in the rebuilt cart.`
+          );
+        }
+
+        // Resolved BEFORE the try: it never throws, and a lookup failure must
+        // not be mistaken for an import failure by the ambiguous-write handling.
+        const payment = await this.resolvePayment(order);
+
         this.logger.debug(`Submitting order import (validateOrder) request to PrestaShop`);
         try {
           const imported = await this.openlinkerModuleClient.importOrder({
             idCart: Number.parseInt(String(externalCartId), 10),
             idOrderState: stateId,
             amountPaid: order.totals.total,
-            // Matches the payment provenance the WS path recorded — the module
-            // delegates to ps_checkpayment::validateOrder.
-            paymentMethod: 'Check payment',
-            orderReference: order.orderNumber ?? '',
+            // The order's display label (`orders.payment`). The operator's
+            // payment mapping (#3474) decides it; `DEFAULT_PAYMENT_METHOD_LABEL`
+            // is what the WS path recorded.
+            paymentMethod: payment.label,
+            // The mapped payment MODULE (#3988), so `orders.module` is it and
+            // not the endpoint's `ps_checkpayment` default. An older OL module
+            // ignores the field and keeps the default module.
+            ...(payment.module ? { paymentModule: payment.module } : {}),
+            orderReference: referenceKey ?? '',
+            ...(moduleWritesLinePins ? { linePrices: linePins } : {}),
           });
           externalOrderId = String(imported.idOrder);
           resolvedReference = imported.reference;
@@ -505,8 +757,51 @@ export class PrestashopOrderProcessorManagerAdapter
           );
         } catch (createError) {
           const msg = createError instanceof Error ? createError.message : String(createError);
-          this.logger.error(`Failed to create order via OL module importOrder: ${formatBodyForLog(msg)}`);
-          throw createError;
+          this.logger.error(
+            `Failed to create order via OL module importOrder: ${formatBodyForLog(msg)}`
+          );
+
+          // #3469 IMPORTANT-1 review — importOrder is a non-idempotent write
+          // with no internal retry (PrestashopOpenLinkerModuleClient.signedPost
+          // makes exactly one attempt). An AMBIGUOUS failure (network, or a
+          // 5xx-shaped module response) may mean PrestaShop already
+          // committed the order — the same condition #3473's recovery
+          // lookup exists to resolve, just discovered a moment later than
+          // the pre-cart-creation check. Try it again, once, before giving
+          // up: this call's own importOrder may be the one that actually
+          // created the order, not merely a retry of an earlier attempt.
+          if (isAmbiguousModuleFailure(createError) && referenceKey) {
+            const recovered = await this.findExistingOrderByReference(referenceKey);
+            if (recovered) {
+              this.logger.log(
+                `Recovered PrestaShop order after an ambiguous importOrder failure: ` +
+                  `reference=${referenceKey} externalOrderId=${recovered.id}`
+              );
+              externalOrderId = String(recovered.id);
+              resolvedReference = recovered.reference || referenceKey || externalOrderId;
+              // Deliberately does NOT throw — falls through past this
+              // try/catch to the post-creation cleanup + return below,
+              // exactly as the pre-existing `if (preexistingOrder)` branch
+              // does.
+            } else {
+              // Recovery failed too — raised non-retryable (not the bare
+              // createError) so a job-level retry does not re-send the same
+              // importOrder call: it already tried to recover once here, and
+              // a blind repeat can only either duplicate the order (if it DID
+              // commit and the lookup missed it — e.g. a transient read
+              // failure) or fail identically (if it genuinely never
+              // committed). Either way this needs an operator, not another
+              // attempt.
+              throw new PrestashopAmbiguousWriteException(
+                msg,
+                'POST',
+                'importorder',
+                createError instanceof PrestashopOlModuleException ? createError.status : undefined
+              );
+            }
+          } else {
+            throw createError;
+          }
         }
       }
 
@@ -520,6 +815,11 @@ export class PrestashopOrderProcessorManagerAdapter
       // have served their purpose. Best-effort cleanup (never throws).
       await this.cleanupPinnedPrices(pinnedPriceIds);
 
+      this.lastCreatedOrder = {
+        orderId: externalOrderId,
+        productIds: [...externalProductIds.values()].map(String),
+      };
+
       // Step 9: Return the destination-native external order id (#909).
       return {
         orderId: externalOrderId,
@@ -532,7 +832,25 @@ export class PrestashopOrderProcessorManagerAdapter
       if (
         error instanceof PrestashopResourceNotFoundException ||
         error instanceof PrestashopApiException ||
-        error instanceof PrestashopProvisioningException
+        error instanceof PrestashopProvisioningException ||
+        // Re-thrown unchanged so the operator-facing message reaches
+        // `syncStatus[].error` verbatim: the wrapping below would prepend 35
+        // characters and push the product identity out of every truncated
+        // surface that renders it (#2052 — see `taxRateUnknownError`).
+        error instanceof PrestashopTaxRateUnknownException ||
+        // Same reason as in `updateFulfillment`: the classifier keys on the
+        // class, so wrapping it would cost the refusal its terminal handling.
+        error instanceof PrestashopOrderStateUnresolvedException ||
+        // Same contract for the currency refusal (#2139). What it buys today is
+        // the operator-facing message: wrapping prepends 35 characters and
+        // pushes the currency identity out of the truncated surfaces. It also
+        // preserves the class the retry classifier keys on - which the shipped
+        // caller chain does not currently consult, since `OrderSyncService`
+        // reduces a per-destination create rejection to its message under
+        // `Promise.allSettled` and `OrderIngestionService` records it without
+        // rethrowing, so the job succeeds and is never retried. Preserved for
+        // correctness, and for the day the failure does reach the retry path.
+        error instanceof PrestashopCurrencyUnknownException
       ) {
         throw error;
       }
@@ -542,7 +860,10 @@ export class PrestashopOrderProcessorManagerAdapter
       throw new PrestashopApiException(
         `Failed to create PrestaShop order: ${errorMessage}`,
         undefined,
-        undefined
+        undefined,
+        undefined,
+        undefined,
+        error
       );
     }
   }
@@ -556,28 +877,34 @@ export class PrestashopOrderProcessorManagerAdapter
    * `specific_prices.price` is tax-EXCLUDED. When the source reports GROSS
    * prices (`taxTreatment` `inclusive`, or unset — the marketplace default) the
    * gross is converted to net using the destination product's own tax rate, so
-   * PS re-grosses it back to the buyer-paid amount. When the source reports NET
-   * (`exclusive`) the price is pinned as-is. The buyer-paid product subtotal is
-   * apportioned across lines with a largest-remainder allocation so the pinned
-   * lines sum exactly to the authoritative total under rounding.
+   * PS re-grosses it back to the buyer-paid amount. A rate the resolver cannot
+   * determine throws (#2052) — see {@link taxRateUnknownError}; pinning
+   * `net = gross` in that case lets PS add its own VAT on top and creates an
+   * order costing more than the buyer paid. When the source reports NET
+   * (`exclusive`) the price is pinned as-is and no rate is read at all. The
+   * buyer-paid product subtotal is apportioned across lines with a
+   * largest-remainder allocation so the pinned lines sum exactly to the
+   * authoritative total under rounding.
    *
-   * Records created `specific_prices` ids into `createdIds` (for caller-side
-   * cleanup). Per the createOrder invariant (ADR-014), a line that cannot be
-   * pinned throws — a silently-unpinned line would be priced from the catalog
-   * and land the order in `Payment error`, which is the bug this fixes.
+   * This resolves the net unit price of every line and returns it. Who writes
+   * it depends on the shop's module: a build that advertises `line_prices`
+   * takes the whole set inside the order-import request it already receives
+   * (#2597), and only an older one needs the two Webservice calls per line that
+   * {@link postLinePins} makes. Per the createOrder invariant (ADR-014), a line
+   * whose price cannot be resolved throws either way — a silently-unpinned line
+   * would be priced from the catalog and land the order in `Payment error`,
+   * which is the bug this fixes.
    */
-  private async pinLinePrices(
+  private async resolveLinePins(
     order: OrderCreate,
-    externalCartId: string | number,
-    externalCustomerId: string | number,
-    externalCurrencyId: number | undefined,
     externalProductIds: Map<string, string | number>,
-    externalVariantIds: Map<string, string | number>,
-    createdIds: Array<string | number>
-  ): Promise<void> {
+    externalVariantIds: Map<string, string | number>
+  ): Promise<ImportOrderLinePrice[]> {
     if (order.items.length === 0) {
-      return;
+      return [];
     }
+
+    const pins: ImportOrderLinePrice[] = [];
 
     // `exclusive` → already net; everything else (`inclusive`/unset) → gross,
     // convert to net. Marketplace orders are gross, so unset defaults to gross.
@@ -585,7 +912,6 @@ export class PrestashopOrderProcessorManagerAdapter
     // tracked as the deferred `tax?`/treatment hardening in ADR-014.
     const convertGrossToNet = order.totals.taxTreatment !== 'exclusive';
     const deliveryCountryIso = order.shippingAddress?.country;
-    const toExpiry = this.formatPsDateTime(new Date(Date.now() + ONE_DAY_MS));
 
     // Apportion the gross product subtotal across lines (minor units) so the
     // pinned lines sum exactly to the authoritative total. NOTE: the pinned
@@ -597,6 +923,21 @@ export class PrestashopOrderProcessorManagerAdapter
     const weightsMinor = order.items.map((item) => Math.round(item.price * item.quantity * 100));
     const lineGrossMinor = allocateByLargestRemainder(subtotalMinor, weightsMinor);
 
+    // PrestaShop prices a cart by (product, combination), so two order lines
+    // sharing that key (a free gift of a product the buyer also paid for) are
+    // ONE cart row and can carry only ONE pin. They are merged here into one
+    // group whose unit price is the quantity-weighted mean: group gross / group
+    // quantity. When that does not divide exactly in minor units, the six-decimal
+    // net unit price carries the remainder (error under qty * 5e-7), which PS
+    // rounds away when it re-grosses unit * quantity at the currency precision.
+    interface PinGroup {
+      productId: string | number;
+      variantId: number;
+      quantity: number;
+      grossMinor: number;
+      sku?: string;
+    }
+    const groups = new Map<string, PinGroup>();
     for (let index = 0; index < order.items.length; index++) {
       const item = order.items[index];
       if (item.quantity <= 0) {
@@ -611,28 +952,97 @@ export class PrestashopOrderProcessorManagerAdapter
       // marker (`product:<n>`), which PS 400-rejects as a non-numeric
       // `id_product_attribute` — collapse it (and any unmapped variant) to 0,
       // matching the order/cart mapper (#923).
-      const externalVariantId = toPrestashopProductAttributeId(
-        item.variantId ? externalVariantIds.get(item.variantId) : undefined
+      const externalVariantId = Number(
+        toPrestashopProductAttributeId(
+          item.variantId ? externalVariantIds.get(item.variantId) : undefined
+        )
       );
+      const key = `${String(externalProductId)}:${externalVariantId}`;
+      const existing = groups.get(key);
+      if (existing === undefined) {
+        groups.set(key, {
+          productId: externalProductId,
+          variantId: externalVariantId,
+          quantity: item.quantity,
+          grossMinor: lineGrossMinor[index],
+          ...(item.sku !== undefined ? { sku: item.sku } : {}),
+        });
+      } else {
+        existing.quantity += item.quantity;
+        existing.grossMinor += lineGrossMinor[index];
+      }
+    }
 
-      const grossUnit = lineGrossMinor[index] / 100 / item.quantity;
+    for (const group of groups.values()) {
+      const externalProductId = group.productId;
+      const externalVariantId = group.variantId;
+      const grossUnit = group.grossMinor / 100 / group.quantity;
       let rate = 0;
       if (convertGrossToNet) {
-        rate = await this.taxRateResolver.resolveProductTaxRate(
+        const resolution = await this.taxRateResolver.resolveProductTaxRate(
           externalProductId,
           deliveryCountryIso,
           this.connection.id,
           this.httpClient
         );
+        if (resolution.kind === 'unknown') {
+          // Fail loudly (createOrder invariant, ADR-014 / #2052). Pinning
+          // `net = gross` here is what made PrestaShop add its own VAT on top
+          // and create an order costing more than the buyer paid — a wrong
+          // order is worse than no order, and no order was created yet.
+          throw this.taxRateUnknownError(
+            resolution,
+            order.totals.currency,
+            grossUnit,
+            externalProductId,
+            group.sku
+          );
+        }
+        rate = resolution.rate;
       }
       const netUnit = grossUnit / (1 + rate);
 
+      pins.push({
+        idProduct: Number(externalProductId),
+        idProductAttribute: Number(externalVariantId),
+        // Six decimals, the same precision the Webservice path pinned with, so
+        // the module and the fallback price a line identically.
+        price: netUnit.toFixed(6),
+      });
+      this.logger.debug(
+        `Resolved line price: product=${externalProductId} variant=${externalVariantId} ` +
+          `grossUnit=${grossUnit.toFixed(4)} rate=${rate} netUnit=${netUnit.toFixed(6)}`
+      );
+    }
+
+    return pins;
+  }
+
+  /**
+   * Write the resolved pins as cart-scoped `specific_prices` over the
+   * Webservice — the fallback for a shop whose module predates #2597, and two
+   * requests per line.
+   *
+   * Records created ids into `createdIds` so the caller can delete them.
+   */
+  private async postLinePins(
+    pins: ImportOrderLinePrice[],
+    externalCartId: string | number,
+    externalCustomerId: string | number,
+    externalCurrencyId: number | undefined,
+    createdIds: Array<string | number>
+  ): Promise<void> {
+    const toExpiry = this.formatPsDateTime(new Date(Date.now() + ONE_DAY_MS));
+
+    for (const pin of pins) {
       try {
         const createdPrice = await this.httpClient.createResource<{ id: string | number }>(
           'specific_prices',
           {
-            id_product: externalProductId,
-            id_product_attribute: externalVariantId,
+            // Stringified because that is the shape this resource has always
+            // been sent, and the Webservice XML is untyped either way.
+            id_product: String(pin.idProduct),
+            id_product_attribute: pin.idProductAttribute,
             id_shop: 0,
             id_shop_group: 0,
             id_cart: externalCartId,
@@ -641,25 +1051,28 @@ export class PrestashopOrderProcessorManagerAdapter
             id_group: 0,
             id_customer: externalCustomerId,
             from_quantity: 1,
-            price: netUnit.toFixed(6),
+            price: pin.price,
             reduction: '0',
             reduction_type: 'amount',
             reduction_tax: '0',
-            from: '0000-00-00 00:00:00',
+            // Not the zero date: a strict MySQL stores it as NULL, and
+            // PrestaShop's lookup (`from = zero OR now >= from`) then never
+            // matches the row, so the pin is silently ignored and the line is
+            // priced from the catalogue. Same value as the module's PIN_FROM.
+            from: '2000-01-01 00:00:01',
             to: toExpiry,
           }
         );
         if (createdPrice?.id !== undefined) {
           createdIds.push(createdPrice.id);
         }
-        this.logger.debug(
-          `Pinned line price: product=${externalProductId} variant=${externalVariantId} ` +
-            `grossUnit=${grossUnit.toFixed(4)} rate=${rate} netUnit=${netUnit.toFixed(6)}`
-        );
       } catch (error) {
         // Fail loudly (createOrder invariant, ADR-014): do NOT let the order be
-        // created at the catalog price. Throw so the idempotency-guarded retry
-        // re-attempts; the caller's catch cleans up any pins created so far.
+        // created at the catalog price. Throw so the caller's catch cleans up
+        // any pins created so far; this is NOT retried automatically (#3474)
+        // — `OrderSyncService.syncOrder` isolates a per-destination
+        // `createOrder` failure and reports the sync job as succeeded, so the
+        // operator must use the destination Retry action.
         // Surface the upstream PrestaShop body (the real validation reason lives
         // in `responseBody`, not `message`) — capped via `formatBodyForLog` (#923).
         const detail =
@@ -669,12 +1082,81 @@ export class PrestashopOrderProcessorManagerAdapter
               ? error.message
               : String(error);
         throw new PrestashopApiException(
-          `Failed to pin source-authoritative price for product ${externalProductId}: ${detail}`,
+          `Failed to pin source-authoritative price for product ${pin.idProduct}: ${detail}`,
           undefined,
           undefined
         );
       }
     }
+  }
+
+  /**
+   * Build the exception a caller gets when the destination tax rate is unknown
+   * and the buyer-paid gross must be converted to net (#2052).
+   *
+   * **The message is interface copy, not a log line.** `OrderSyncService`
+   * stores `exception.message` verbatim in `syncStatus[].error`, and the
+   * frontend renders that string in three places with no translation layer:
+   *
+   * | Surface | Budget |
+   * |---|---|
+   * | orders list, Status sub-line (`.orders-status-reason`) | CSS-clipped at 220 px, ~40 characters; full text only in `title=` |
+   * | order detail, failed-destination banner | 160 characters |
+   * | order detail, Activity timeline | none |
+   *
+   * The tightest of the three is the *triage* surface, so the product identity
+   * leads the sentence — an operator scanning the list has to know WHICH
+   * product before knowing what is wrong with it. The product NAME is
+   * deliberately left out in favour of the SKU and the PrestaShop product
+   * number: those are the two identifiers that lead to the right record in the
+   * shop's admin, and a name can eat the whole visible budget on its own.
+   * (The 60-character truncation in the jobs list is NOT one of these budgets:
+   * a per-destination create failure never reaches a sync job — see
+   * `OrderSyncService.syncOrder`, which re-throws only
+   * `OrderCreateContendedException`.)
+   *
+   * The exception CLASS carries the retry decision (see
+   * `PrestashopRetryClassifierAdapter`): a `configuration` unknown will not fix
+   * itself, so it raises the non-retryable
+   * `PrestashopTaxRateUnknownException`; a `transport` unknown is a failed call
+   * to PrestaShop and stays a retryable `PrestashopApiException`, carrying the
+   * status code the resolver saw so it still classifies downstream.
+   */
+  private taxRateUnknownError(
+    resolution: PrestashopTaxRateUnknown,
+    currency: string,
+    grossUnit: number,
+    externalProductId: string | number,
+    sku: string | undefined
+  ): Error {
+    const productLabel = sku
+      ? `PrestaShop product #${externalProductId} (${sku})`
+      : `PrestaShop product #${externalProductId}`;
+
+    if (resolution.reason === 'transport') {
+      // #3474 — this used to claim "the sync job retries on its own", which
+      // is false: `OrderSyncService.syncOrder` isolates a per-destination
+      // `createOrder` failure under `Promise.allSettled` and reports the
+      // overall sync job as succeeded, so nothing here re-invokes
+      // `createOrder` automatically. An operator reading the old message
+      // waited for a retry that was never going to happen.
+      return new PrestashopApiException(
+        `${productLabel}: tax rate could not be read - ${resolution.evidence}. ` +
+          `No order was created. This is not retried automatically — use the destination ` +
+          `Retry action on the order once the read succeeds.`,
+        resolution.statusCode,
+        undefined,
+        this.connection.id
+      );
+    }
+
+    return new PrestashopTaxRateUnknownException(
+      `${productLabel}: tax rate unknown - ${resolution.evidence}. Refusing to pin ` +
+        `${currency} ${grossUnit.toFixed(2)} gross as net; no order was created. ` +
+        `Fix the tax configuration in PrestaShop, then retry.`,
+      externalProductId,
+      this.connection.id
+    );
   }
 
   /**
@@ -758,7 +1240,11 @@ export class PrestashopOrderProcessorManagerAdapter
     } catch (error) {
       if (
         error instanceof PrestashopResourceNotFoundException ||
-        error instanceof PrestashopApiException
+        error instanceof PrestashopApiException ||
+        // The shop has no state for the requested status (#2607). Wrapping it
+        // made the retry classifier see a generic API failure and spend the
+        // whole retry ladder on a refusal only an operator can clear.
+        error instanceof PrestashopOrderStateUnresolvedException
       ) {
         throw error;
       }
@@ -790,43 +1276,96 @@ export class PrestashopOrderProcessorManagerAdapter
    */
   async write(event: OrderLifecycleEvent): Promise<OrderWritebackResult> {
     try {
-      if (event.type === 'dispatched') {
-        await this.updateFulfillment({
-          externalOrderId: event.externalOrderId,
-          status: 'shipped',
-          trackingNumber: event.trackingNumber,
-        });
-        return { outcome: 'applied' };
-      }
+      switch (event.type) {
+        case 'dispatched': {
+          await this.updateFulfillment({
+            externalOrderId: event.externalOrderId,
+            status: 'shipped',
+            trackingNumber: event.trackingNumber,
+          });
+          return { outcome: 'applied' };
+        }
 
-      // event.type === 'cancelled' — refuse if the shop already shipped/delivered.
-      // One read here; the cancel carries no tracking, so we reuse the fetched
-      // state for the transition instead of re-reading via updateFulfillment.
-      const order = await this.httpClient.getResource<PrestashopOrder>(
-        'orders',
-        event.externalOrderId
-      );
-      const currentStateId = Number(order.current_state);
-      const [shippedStateId, deliveredStateId, cancelledStateId] = await Promise.all([
-        this.resolveStateId('shipped'),
-        this.resolveStateId('delivered'),
-        this.resolveStateId('cancelled'),
-      ]);
-      if (currentStateId === shippedStateId || currentStateId === deliveredStateId) {
-        this.logger.warn(
-          `PrestaShop order ${event.externalOrderId} already in state ${currentStateId} ` +
-            `(shipped/delivered) — refusing cancel writeback (connection: ${this.connection.id})`
-        );
-        return { outcome: 'rejected', detail: 'order already shipped' };
-      }
+        // The cancel reason stays in OpenLinker (#3540): an `order_histories` row
+        // records a state change and carries no reason field, so `event.reason`
+        // is deliberately not sent.
+        case 'cancelled': {
+          // Refuse if the shop already shipped/delivered. One read here; the
+          // cancel carries no tracking, so we reuse the fetched state for the
+          // transition instead of re-reading via updateFulfillment.
+          const order = await this.httpClient.getResource<PrestashopOrder>(
+            'orders',
+            event.externalOrderId
+          );
+          const currentStateId = Number(order.current_state);
+          // Compared by what the shop's current state MEANS, not against one id
+          // (#2607). A shop may well carry several states that ship - "Handed to
+          // courier" beside "Shipped" - and an id equality check would refuse the
+          // cancel on only one of them and happily cancel a parcel already gone.
+          const states = await this.orderStates.load();
+          const currentStatus = states.statusOf(order.current_state);
+          const cancelledStateId = await this.resolveStateId('cancelled');
+          if (currentStatus === 'shipped' || currentStatus === 'delivered') {
+            this.logger.warn(
+              `PrestaShop order ${event.externalOrderId} already in state ${currentStateId} ` +
+                `(shipped/delivered) — refusing cancel writeback (connection: ${this.connection.id})`
+            );
+            return { outcome: 'rejected', detail: 'order already shipped' };
+          }
 
-      await this.applyOrderStateTransition(
-        event.externalOrderId,
-        currentStateId,
-        cancelledStateId,
-        'cancelled'
-      );
-      return { outcome: 'applied' };
+          await this.applyOrderStateTransition(
+            event.externalOrderId,
+            currentStateId,
+            cancelledStateId,
+            'cancelled'
+          );
+          return { outcome: 'applied' };
+        }
+
+        case 'delivered': {
+          // `OrderStatusValues` already carries `'delivered'` natively (the
+          // very status `cancelled` above reads to refuse a regressive
+          // transition), so the shop CAN express it — through the same
+          // operator-configured `order_state_mappings` every other status
+          // uses. An unresolvable mapping surfaces via the SAME
+          // `PrestashopOrderStateUnresolvedException` path `dispatched`
+          // already takes, which the outer catch reports as `rejected` — an
+          // operator-actionable configuration gap, never `unsupported`,
+          // because the shop's own vocabulary already has a slot for this.
+          await this.updateFulfillment({
+            externalOrderId: event.externalOrderId,
+            status: 'delivered',
+          });
+          return { outcome: 'applied' };
+        }
+
+        case 'in-progress': {
+          // The neutral "work accepted / picking" fact maps to PrestaShop's
+          // native `processing` status — the same reasoning as `delivered`
+          // above.
+          await this.updateFulfillment({
+            externalOrderId: event.externalOrderId,
+            status: 'processing',
+          });
+          return { outcome: 'applied' };
+        }
+
+        case 'paid':
+          return await this.writePaid(event.externalOrderId);
+
+        default: {
+          // Unreachable in-tree: the binding is the compile break when an
+          // `OrderLifecycleEvent` member is added without an arm here (#2286).
+          // It returns rather than throwing so a caller compiled against a
+          // widened union gets a surfaced no-op, not a `rejected` from the
+          // enclosing catch (ADR-055 forward-compat).
+          const unhandled: never = event;
+          return {
+            outcome: 'unsupported',
+            detail: `unsupported order lifecycle event: ${JSON.stringify(unhandled)}`,
+          };
+        }
+      }
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       this.logger.error(
@@ -845,6 +1384,90 @@ export class PrestashopOrderProcessorManagerAdapter
    * by `updateFulfillment` (dispatch / provisioning) and the `OrderStatusWriteback`
    * cancel path so the latter doesn't re-fetch the order it already read.
    */
+  /**
+   * The `paid` arm (#3963): move an order the shop holds as unpaid into a
+   * state flagged as paid. That is the configured `paymentWriteback.paidStateId`
+   * when the operator chose one, otherwise the shop's first active state that
+   * means "processing, paid" ("Payment accepted" on a default install).
+   *
+   * Never moves an order backwards: one already shipped, delivered, cancelled
+   * or refunded is refused, so a late payment cannot reopen a finished order.
+   * One already in a paid state is reported as applied, because the shop
+   * already shows what OpenLinker would have written.
+   *
+   * A transport failure (no answer, 5xx) is reported as `transient` so the
+   * writeback job retries it instead of giving up; any other failure is a real
+   * refusal.
+   */
+  private async writePaid(externalOrderId: string): Promise<OrderWritebackResult> {
+    try {
+      const order = await this.httpClient.getResource<PrestashopOrder>('orders', externalOrderId);
+      const states = await this.orderStates.load();
+      const currentStatus = states.statusOf(order.current_state);
+      if (
+        currentStatus === 'shipped' ||
+        currentStatus === 'delivered' ||
+        currentStatus === 'cancelled' ||
+        currentStatus === 'refunded'
+      ) {
+        return { outcome: 'rejected', detail: `order is already ${currentStatus} in the shop` };
+      }
+      if (states.paymentStatusOf(order.current_state) === 'paid') {
+        return { outcome: 'applied', detail: 'already paid in the shop' };
+      }
+
+      const configured = readPaymentWritebackConfig(this.connection.config).paidStateId;
+      let targetStateId: number | null;
+      if (configured !== null) {
+        const state = states.find(configured);
+        if (state === null || states.paymentStatusOf(configured) !== 'paid') {
+          return {
+            outcome: 'rejected',
+            detail: `the paid order state ${configured} chosen in OpenLinker does not exist in the shop or is not marked as paid`,
+          };
+        }
+        targetStateId = Number(state.id);
+      } else {
+        targetStateId = this.defaultPaidStateId(states);
+      }
+      if (targetStateId === null) {
+        return { outcome: 'rejected', detail: 'the shop has no order state marked as paid' };
+      }
+
+      await this.applyOrderStateTransition(
+        externalOrderId,
+        Number(order.current_state),
+        targetStateId,
+        'processing'
+      );
+      return { outcome: 'applied' };
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      const transient =
+        error instanceof PrestashopApiException &&
+        (error.statusCode === undefined || error.statusCode >= 500);
+      this.logger.warn(
+        `OrderStatusWriteback 'paid' failed for PrestaShop order ${externalOrderId}: ${detail} ` +
+          `(connection: ${this.connection.id})`
+      );
+      return { outcome: 'rejected', detail, ...(transient ? { transient: true } : {}) };
+    }
+  }
+
+  /** The first active state that reads as "processing, paid" - "Payment accepted" on a default install. */
+  private defaultPaidStateId(states: PrestashopOrderStateSnapshot): number | null {
+    for (const state of states.active()) {
+      if (
+        states.statusOf(state.id) === 'processing' &&
+        states.paymentStatusOf(state.id) === 'paid'
+      ) {
+        const id = Number(state.id);
+        if (Number.isFinite(id) && id > 0) return id;
+      }
+    }
+    return null;
+  }
+
   private async applyOrderStateTransition(
     externalOrderId: string,
     currentStateId: number,
@@ -887,10 +1510,7 @@ export class PrestashopOrderProcessorManagerAdapter
   }): Promise<FulfillmentStatusSnapshot> {
     const { externalOrderId } = input;
     try {
-      const order = await this.httpClient.getResource<PrestashopOrder>(
-        'orders',
-        externalOrderId,
-      );
+      const order = await this.httpClient.getResource<PrestashopOrder>('orders', externalOrderId);
       const stateId = order.current_state !== undefined ? String(order.current_state) : null;
       const state = stateId !== null ? await this.lookupOrderState(stateId) : null;
       // Lazy carriers fetch: most PS configurations populate `shipping_number`
@@ -900,10 +1520,11 @@ export class PrestashopOrderProcessorManagerAdapter
       // scale without changing observable behaviour.
       const trackingFromOrder = extractTrackingFromOrder(order);
       const trackingNumber =
-        trackingFromOrder ?? extractTrackingFromCarriers(
+        trackingFromOrder ??
+        extractTrackingFromCarriers(
           await this.httpClient.listResources<PrestashopOrderCarrier>('order_carriers', {
             custom: { id_order: externalOrderId },
-          }),
+          })
         );
       return mapToFulfillmentStatusSnapshot(order, state, trackingNumber);
     } catch (error) {
@@ -914,7 +1535,7 @@ export class PrestashopOrderProcessorManagerAdapter
         // order through the dispatch-notify failure path (#871) if any
         // branch-2/3 sibling exists.
         this.logger.warn(
-          `PrestaShop order ${externalOrderId} not found during fulfillment-status read (connection: ${this.connection.id})`,
+          `PrestaShop order ${externalOrderId} not found during fulfillment-status read (connection: ${this.connection.id})`
         );
         return { status: null, trackingNumber: null, deliveredAt: null };
       }
@@ -923,25 +1544,13 @@ export class PrestashopOrderProcessorManagerAdapter
   }
 
   /**
-   * Look up an `order_state` row by id, lazy-loading the full map on first
-   * call. Returns `null` for unknown ids (orphaned `current_state` — treat
-   * as "not yet acted" per the mapper's `state === null` branch).
+   * Look up an `order_state` row by id. Returns `null` for unknown ids
+   * (orphaned `current_state` - treat as "not yet acted" per the mapper's
+   * `state === null` branch).
    */
   private async lookupOrderState(stateId: string): Promise<PrestashopOrderState | null> {
-    if (this.orderStatesById === null) {
-      const rows = await this.httpClient.listResources<PrestashopOrderState>(
-        'order_states',
-        { custom: { deleted: '0' } },
-        1000,
-        0,
-      );
-      const map = new Map<string, PrestashopOrderState>();
-      for (const row of rows) {
-        map.set(String(row.id), row);
-      }
-      this.orderStatesById = map;
-    }
-    return this.orderStatesById.get(stateId) ?? null;
+    const states = await this.orderStates.load();
+    return states.find(stateId);
   }
 
   /**
@@ -1044,12 +1653,18 @@ export class PrestashopOrderProcessorManagerAdapter
 
   /**
    * Best-effort lookup of an existing PrestaShop order by its `reference`
-   * (the OL order number). Returns the first match, or null when none / on
-   * error. Dedup net on the validateOrder create path (ADR-016 / #905): a job
-   * retry that rebuilds the cart gets a new `id_cart`, so the endpoint's
-   * cart-keyed idempotency can't see the prior order — this reference check
-   * (plus Step 0's identifier-mapping guard) prevents a duplicate. Never
-   * throws: a lookup failure falls through to create.
+   * (the derived, PrestaShop-safe order reference — #3473, see
+   * `derivePrestashopOrderReference`). Returns the first match, or null when
+   * none / on error. Dedup net on the validateOrder create path (ADR-016 /
+   * #905): a job retry that rebuilds the cart gets a new `id_cart`, so the
+   * endpoint's cart-keyed idempotency can't see the prior order — this
+   * reference check is what recovers it instead. Real idempotency (skip-if-
+   * exists + the external↔internal mapping write) is owned by
+   * `OrderSyncService`'s per-(order, destination) lock (#906) and its
+   * update-or-create mapping check (#909); this lookup is defense-in-depth,
+   * called from `createOrder` BEFORE cart/sidecar/pin creation (#3473) so a
+   * successful recovery leaves no abandoned rows behind. Never throws: a
+   * lookup failure falls through to create.
    */
   private async findExistingOrderByReference(reference: string): Promise<PrestashopOrder | null> {
     try {
@@ -1067,6 +1682,74 @@ export class PrestashopOrderProcessorManagerAdapter
       );
       return null;
     }
+  }
+
+  /**
+   * The `payment_method` label to send with the order import (#3474).
+   *
+   * Resolution chain:
+   *   1. `MappingConfigService.resolvePaymentMapping(sourceConnectionId, sourcePaymentMethod)`
+   *   2. the label of the neutral `order.paymentMethod` (#3294), when the source identified one
+   *   3. {@link DEFAULT_PAYMENT_METHOD_LABEL}
+   *
+   * The mapping is source-scoped (the Payments tab stores its rows under the
+   * source connection), so both the source connection and the source's own
+   * payment type must be present; either missing is the ordinary "nothing to
+   * map" case, not a fault.
+   *
+   * Never throws. A payment label is not worth an order: a failed or unusable
+   * lookup logs and falls back, so the order is still created exactly as it was
+   * before the mapping was honoured. Logs carry ids and the source payment type
+   * only - no buyer data.
+   */
+  private async resolvePayment(order: OrderCreate): Promise<ResolvedPayment> {
+    const mapped = await this.resolvePaymentMethodLabel(order);
+    if (!PAYMENT_MODULE_NAME_PATTERN.test(mapped)) {
+      return { label: mapped };
+    }
+    // A module-shaped mapped value (what the Payments tab offers) names the
+    // module; the label is its readable curated name. Anything else is a
+    // free-text label from an older mapping and stays a label only.
+    const curated = PRESTASHOP_PAYMENT_MODULES.find((m) => m.value === mapped);
+    const label = curated ? curated.label.replace(/\s*\([a-z0-9_]+\)$/, '') : mapped;
+    return { label, module: mapped };
+  }
+
+  private async resolvePaymentMethodLabel(order: OrderCreate): Promise<string> {
+    const sourceConnectionId = order.source?.connectionId;
+    const sourcePaymentMethod = order.sourcePaymentMethod;
+    const neutralLabel =
+      (order.paymentMethod && PAYMENT_METHOD_LABELS[order.paymentMethod]) ||
+      DEFAULT_PAYMENT_METHOD_LABEL;
+
+    if (!this.mappingConfigService || !sourceConnectionId || !sourcePaymentMethod) {
+      return neutralLabel;
+    }
+
+    let mapped: string | null;
+    try {
+      mapped = await this.mappingConfigService.resolvePaymentMapping(
+        sourceConnectionId,
+        sourcePaymentMethod
+      );
+    } catch (err) {
+      this.logger.warn(
+        `Payment mapping lookup failed for sourcePaymentMethod=${sourcePaymentMethod} ` +
+          `(sourceConnectionId=${sourceConnectionId}, destinationConnectionId=${this.connection.id}); ` +
+          `using "${neutralLabel}": ${err instanceof Error ? err.message : String(err)}`
+      );
+      return neutralLabel;
+    }
+
+    const label = mapped?.trim();
+    if (!label) {
+      return neutralLabel;
+    }
+    this.logger.debug(
+      `Resolved payment mapping: sourcePaymentMethod=${sourcePaymentMethod} → "${label}" ` +
+        `(sourceConnectionId=${sourceConnectionId}, destinationConnectionId=${this.connection.id})`
+    );
+    return label;
   }
 
   /**
@@ -1147,8 +1830,9 @@ export class PrestashopOrderProcessorManagerAdapter
    * Resolution chain (mirrors `resolveExternalCarrierId`):
    *   1. `MappingConfigService.resolveOrderStateMapping(this.connection.id, status)`
    *      — operator override for THIS destination connection.
-   *   2. `orderMapper.mapStatusToPrestashopStateId(status)` — the hardcoded
-   *      default-install map (#858 tier); vanilla shops need no config.
+   *   2. the shop's own order-state catalogue, matched on what each state
+   *      MEANS (#2607) - so a vanilla shop needs no config and a shop with
+   *      custom states is no longer written a default-install id.
    *
    * Destination-scoped: the override belongs to this PrestaShop connection's
    * customised state catalogue (`this.connection.id`), NOT the source — unlike
@@ -1173,11 +1857,73 @@ export class PrestashopOrderProcessorManagerAdapter
         }
         this.logger.warn(
           `Order-state mapping resolved to non-positive "${mapped}" for status='${status}' ` +
-            `(connection ${this.connection.id}) — ignoring; falling back to default-install map.`
+            `(connection ${this.connection.id}) — ignoring; falling back to the shop's own ` +
+            `state catalogue (#2607, the default-install map was removed).`
         );
       }
     }
-    return this.orderMapper.mapStatusToPrestashopStateId(status);
+    const states = await this.orderStates.load();
+    const derived = states.stateIdFor(status);
+    if (derived === null) {
+      // Refusing beats writing a guessed id. A state write moves a real order
+      // and can send the buyer an email, so the wrong state is worse than a
+      // failed job the operator can see and fix (#2607).
+      throw new PrestashopOrderStateUnresolvedException(status, this.connection.id);
+    }
+    this.logger.debug(
+      `Derived order state from the shop's catalogue: status='${status}' -> ` +
+        `id_order_state=${derived} (connection=${this.connection.id})`
+    );
+    return derived;
+  }
+
+  /**
+   * Warn when the source says the buyer has not paid yet but the state the
+   * order is about to be imported into makes PrestaShop book it as settled
+   * (#2600 review).
+   *
+   * `amount_paid` cannot express "nothing has arrived". PrestaShop starts
+   * `total_paid_real` at 0 and raises it only from `addOrderPayment`, which
+   * `PaymentModule::validateOrder` calls only for a `logable` state. So on a
+   * non-logable state the figure is already 0 whatever OpenLinker sends, and on
+   * a logable state an amount that differs from the cart total makes
+   * validateOrder discard the requested state and use "Payment error" instead.
+   * Sending 0 therefore never records an unpaid order correctly; it only turns
+   * a correct state into a wrong one.
+   *
+   * What actually decides the outcome is the state, and the state is the
+   * operator's to choose - it comes from their own order-state mapping, or from
+   * the shop's catalogue when they have not mapped it. OpenLinker will not
+   * silently move an order somewhere else than asked, so it reports the
+   * mismatch instead of hiding it.
+   */
+  private async warnIfUnpaidOrderBooksAsSettled(
+    order: OrderCreate,
+    stateId: number
+  ): Promise<void> {
+    if (order.paymentStatus !== 'cod' && order.paymentStatus !== 'awaiting') {
+      return;
+    }
+    let state: PrestashopOrderState | null;
+    try {
+      state = await this.lookupOrderState(String(stateId));
+    } catch {
+      // The catalogue read is already logged where it fails, and an
+      // observability warning must never be the thing that fails an import.
+      return;
+    }
+    if (state === null || !isTruthyStateFlag(state.logable)) {
+      return;
+    }
+    this.logger.warn(
+      `Order will be booked as settled although the source reports it unpaid: ` +
+        `paymentStatus='${order.paymentStatus}' orderNumber=${order.orderNumber ?? 'N/A'} ` +
+        `id_order_state=${stateId} value=${order.totals.total}. That state counts as a real ` +
+        `sale in PrestaShop, so the shop records the full value as received. Map this status to ` +
+        `a state that does not count as a sale (for example "Awaiting cash on delivery ` +
+        `validation") on this connection to record it as outstanding ` +
+        `(connection: ${this.connection.id}).`
+    );
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -1214,17 +1960,34 @@ export class PrestashopOrderProcessorManagerAdapter
     });
   }
 
+  /**
+   * Every order state the shop has, each carrying the neutral status OpenLinker
+   * derives for it (#2607).
+   *
+   * `derivedValue` is what makes this list actionable rather than decorative.
+   * A state with none is a state OpenLinker cannot read, so an order sitting in
+   * it reads `pending` and a status write will never target it - which is
+   * precisely the row an operator needs to map by hand. Reading through the
+   * catalogue also guarantees the list agrees with what the write path does,
+   * instead of describing it from a second copy of the rules.
+   */
   async listOrderStatuses(): Promise<MappingOption[]> {
-    const rows = await this.httpClient.listResources<PrestashopOrderState>(
-      'order_states',
-      { custom: { deleted: '0' } },
-      1000,
-      0
-    );
-    return rows.map((row) => ({
-      value: String(row.id),
-      label: this.flattenLanguageField(row.name),
-    }));
+    const states = await this.orderStates.load();
+    // `active`, not `all`: the catalogue reads soft-deleted states too so an
+    // order sitting in one can still be understood (#2627 review), but a state
+    // the merchant retired must not be offered as something to map TO -
+    // `stateIdFor` will never target it.
+    return states.active().map((row) => {
+      const option: MappingOption = {
+        value: String(row.id),
+        label: this.flattenLanguageField(row.name),
+      };
+      const derived = states.statusOf(row.id);
+      if (derived !== null) {
+        option.derivedValue = derived;
+      }
+      return option;
+    });
   }
 
   // PS Webservice keys are not granted access to `/api/modules` by default

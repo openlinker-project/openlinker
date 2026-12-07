@@ -40,7 +40,14 @@ export interface AllegroCheckoutForm {
    * order-ingestion transition-gate (`priorStatus !== 'cancelled'`) already
    * suppresses a re-fire once OL's own record is cancelled.
    */
-  fulfillment?: { status?: string };
+  fulfillment?: {
+    status?: string;
+    /**
+     * Who manages the order (`CheckoutFormFulfillmentProvider.id` in the
+     * Allegro swagger): `SELLER` or `ALLEGRO` (One Fulfillment).
+     */
+    provider?: { id?: string };
+  };
   messageToSeller?: string;
   buyer: {
     id: string;
@@ -70,6 +77,15 @@ export interface AllegroCheckoutForm {
     offer: {
       id: string;
       name: string;
+      /**
+       * Present only when the offer is a product set (swagger
+       * `OfferProductSetReference`). `products[].quantity` counts that product
+       * inside ONE set, while `quantity` below counts sets sold, so the units of
+       * a product per sold unit is the per-set count (#3929).
+       */
+      productSet?: {
+        products?: Array<{ id?: string; quantity?: number }>;
+      } | null;
     };
     quantity: number;
     price: {
@@ -77,6 +93,25 @@ export interface AllegroCheckoutForm {
       currency: string;
     };
     boughtAt?: string;
+    /**
+     * Per-line tax as Allegro reports it (live since 28 Mar 2024, #2249).
+     *
+     * EVERY field is nullable, including the object itself, and a null must
+     * stay a null: an offer published without tax settings reports nothing
+     * here, and reading that as `0` would state a zero-rated sale that never
+     * happened. Offers OpenLinker itself published before this epic carry no
+     * rate at all - verified on the live sandbox, 24 lines across 11 offers all
+     * returned `tax: null`.
+     *
+     * `rate` is a percent string (`"23.00"`). `subject` and `exemption` are
+     * Allegro's own vocabulary for a non-percentage regime and are read only as
+     * provenance - core never learns them.
+     */
+    tax?: {
+      rate?: string | null;
+      subject?: string | null;
+      exemption?: string | null;
+    } | null;
   }>;
   summary: {
     totalToPay: {
@@ -138,6 +173,26 @@ export interface AllegroCheckoutForm {
    * on `lineItems[].boughtAt` (#926).
    */
   updatedAt?: string;
+  /**
+   * Present only when the buyer requested a VAT invoice at checkout. Carries
+   * the buyer's company tax-id (#2822). Allegro is mid-migration between two
+   * shapes (allegro/allegro-api#9222): the new `ids[]` array
+   * (`{ type: 'PL_NIP' | 'CZ_ICO' | 'CZ_DIC' | 'OTHER' | ..., value }`, plus
+   * `vatPayerStatus`) and the older flat `taxId` string (Deprecated, still
+   * returned for back-compat). Both may be absent on a private (non-VAT-
+   * invoice) checkout — never guess a value from anything else on the order.
+   */
+  invoice?: {
+    address?: {
+      company?: {
+        name?: string;
+        ids?: Array<{ type: string; value: string }>;
+        vatPayerStatus?: string;
+        /** @deprecated superseded by `ids[]`; still returned for back-compat. */
+        taxId?: string;
+      };
+    };
+  };
 }
 
 /**
@@ -163,6 +218,20 @@ export interface AllegroOrderEvent {
 export interface AllegroOrderEventsResponse {
   events: AllegroOrderEvent[];
   lastEventId?: string;
+}
+
+/**
+ * Allegro order event statistics (from GET /order/event-stats, #4228).
+ * `latestEvent` is absent when the seller has no order events yet.
+ */
+export interface AllegroCheckoutFormsResponse {
+  checkoutForms?: AllegroCheckoutForm[];
+  count?: number;
+  totalCount?: number;
+}
+
+export interface AllegroOrderEventStatsResponse {
+  latestEvent?: { id: string; occurredAt: string };
 }
 
 /**
@@ -207,6 +276,15 @@ export interface AllegroOfferQuantityChangeCommand {
 }
 
 /**
+ * Allegro's `{code, message}` error shape, shared by the quantity-change
+ * command's synchronous rejection and by each polled task's own errors.
+ */
+export interface AllegroTaskError {
+  code: string;
+  message: string;
+}
+
+/**
  * Allegro offer quantity change command response
  *
  * Response from PUT /sale/offer-quantity-change-commands/{commandId} endpoint.
@@ -214,10 +292,7 @@ export interface AllegroOfferQuantityChangeCommand {
 export interface AllegroOfferQuantityChangeCommandResponse {
   id: string;
   status: 'QUEUED' | 'ACCEPTED' | 'REJECTED';
-  errors?: Array<{
-    code: string;
-    message: string;
-  }>;
+  errors?: AllegroTaskError[];
 }
 
 /**
@@ -236,10 +311,7 @@ export interface AllegroQuantityChangeCommandStatusResponse {
     offerId: string;
     status: AllegroCommandTaskStatus;
     message?: string;
-    errors?: Array<{
-      code: string;
-      message: string;
-    }>;
+    errors?: AllegroTaskError[];
   }>;
 }
 
@@ -311,14 +383,23 @@ export interface AllegroProductSetEntry {
      */
     id?: string;
     name?: string;
+    /** Inline products only: the product's own category (bundle components). */
+    category?: { id: string };
     parameters?: AllegroOfferParameter[];
     images?: string[];
+    /**
+     * Read-side only: the product card's own state. Allegro sets `REMOVED`
+     * when its asynchronous processing of an inline product rejected it
+     * (E2E-11) - the offer then stays INACTIVE with an empty
+     * `validation.errors`, so this is the only trace left on the offer.
+     */
+    publication?: { status?: string };
   };
   /**
    * How many units of the catalog product one offer item contains
    * (`quantity.value`, default 1 - Allegro uses it for bundles/sets).
-   * Read-side field consumed by `getOffer` (#1482); the create path never
-   * sets it.
+   * Read by `getOffer` (#1482); written on create only for a bundle's
+   * product-set entries (#3520).
    */
   quantity?: { value?: number };
   /**
@@ -516,6 +597,19 @@ export interface AllegroCategoryParametersResponse {
  */
 export interface AllegroOfferFieldsPatchBody extends Record<string, unknown> {
   name?: string;
+  /**
+   * Per-country tax rates (#2249). Patched so an offer's rate follows the
+   * catalogue instead of freezing at whatever it was when the offer was first
+   * published - the same reason price and stock are propagated.
+   */
+  taxSettings?: {
+    /**
+     * A STRING, not a number (#2249). Allegro matches it against the seller's
+     * configured VAT settings exactly, so `23` is rejected where `"23.00"` is
+     * accepted - verified live, 422 `SETTING_NOT_FOUND`.
+     */
+    rates: Array<{ rate: string; countryCode: string }>;
+  };
   sellingMode?: {
     price?: {
       amount: string;
@@ -610,13 +704,34 @@ export interface AllegroProductOfferCreateRequest extends Record<string, unknown
     warranty?: { id: string };
   };
   payments?: { invoice?: 'VAT' | 'NO_INVOICE' | 'VAT_MARGIN' };
+  /**
+   * Per-country tax rates for the offer (#2249, ADR-063).
+   *
+   * OpenLinker wrote nothing here before this epic, which is why every offer it
+   * published reported `tax: null` on the resulting order lines - verified on
+   * the live sandbox: 24 lines across 11 offers, and a `PATCH` setting this
+   * field made the next purchase report `tax: {"rate": "23.00"}`.
+   *
+   * `rate` is a percent NUMBER (Allegro's own shape), not the neutral
+   * percent-as-string code; the adapter converts. Which rates a category allows
+   * is Allegro's own rule, readable at
+   * `GET /sale/tax-settings?category.id=&countryCode=`.
+   */
+  taxSettings?: {
+    /**
+     * A STRING, not a number (#2249). Allegro matches it against the seller's
+     * configured VAT settings exactly, so `23` is rejected where `"23.00"` is
+     * accepted - verified live, 422 `SETTING_NOT_FOUND`.
+     */
+    rates: Array<{ rate: string; countryCode: string }>;
+  };
   publication?: { status: 'INACTIVE' | 'ACTIVE' };
   external?: { id: string };
   /**
    * Ship-from address. Required for every offer regardless of inline vs
    * smart-link path (#430 — sandbox 422 on `location.state` was the
-   * original trigger). Sourced from `Connection.config.allegro
-   * .sellerDefaults.location` at offer-build time.
+   * original trigger). Sourced from `Connection.config.sellerDefaults
+   * (config ROOT).location` at offer-build time.
    */
   location?: {
     countryCode: string;
@@ -698,6 +813,19 @@ export interface AllegroProductDtoParameter {
 /**
  * Response from `POST /sale/product-offers`.
  */
+/**
+ * Body of `GET /sale/product-offers/{offerId}/operations/{operationId}` while
+ * Allegro is still processing an asynchronous create (HTTP 202). A finished
+ * operation does not answer with this shape: a failed one answers 4xx with
+ * the usual `{ errors: [...] }` envelope (observed live: 422
+ * `GtinNotExistsInGtinParameter`), a successful one redirects (303) to the
+ * offer itself.
+ */
+export interface AllegroProductOfferOperationResponse {
+  offer?: { id?: string };
+  operation?: { id?: string; status?: string; startedAt?: string };
+}
+
 export interface AllegroProductOfferCreateResponse {
   id: string;
   name?: string;
@@ -727,6 +855,12 @@ export interface AllegroResponsibleProducerEntry {
   id: string;
   name?: string;
   type?: 'PRODUCER' | 'IMPORTER' | 'AUTHORIZED_REPRESENTATIVE' | 'FULFILLMENT_SERVICE_PROVIDER';
+  /**
+   * The producer's registered details. Only `tradeName` is read: it is the
+   * legal name the seller entered, which is what a product's GPSR producer
+   * name is matched against alongside the seller's own label (`name`).
+   */
+  producerData?: { tradeName?: string };
 }
 
 export interface AllegroResponsibleProducersResponse {
@@ -845,5 +979,36 @@ export interface AllegroSmartOfferClassificationReport {
     name: string;
     description: string;
     fulfilled: boolean;
+  }>;
+}
+
+/**
+ * `GET /sale/tax-settings?category.id=&countryCode=` (#2249) - what tax rates a
+ * category permits in a country. Read only to turn an Allegro rejection into an
+ * actionable OpenLinker error naming the permitted values.
+ *
+ * The shape is verified against the live sandbox (21 Aug 2026), because the
+ * first version of this type was a guess and was wrong: rates are nested one
+ * level deeper than `taxSettings[].rates[]`, so the parser silently produced an
+ * empty list and the category check never fired.
+ *
+ * ```
+ * GET /sale/tax-settings?category.id=257366&countryCode=PL
+ * {"subjects":[…],
+ *  "rates":[{"countryCode":"PL",
+ *            "values":[{"label":"23%","value":"23.00","exemptionRequired":false},
+ *                      {"label":"Select","value":null,"exemptionRequired":false}]}],
+ *  "exemptions":[…]}
+ * ```
+ *
+ * Two details the live probe settled. A `null` `value` is the UI's "Select"
+ * placeholder and is not a rate. And a category with no tax options at all
+ * answers **404** with an `errors` array, not an empty 200 - which the caller's
+ * catch already degrades to "could not read", the correct outcome.
+ */
+export interface AllegroTaxSettingsResponse {
+  rates?: Array<{
+    countryCode?: string;
+    values?: Array<{ label?: string; value?: string | null; exemptionRequired?: boolean }>;
   }>;
 }

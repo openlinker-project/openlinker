@@ -18,7 +18,10 @@ import {
 } from '../../../__tests__/mocks/prestashop-order-processor-manager.factory';
 import { PrestashopOrderProcessorManagerAdapter } from '../prestashop-order-processor-manager.adapter';
 import { createTestConnection } from '../../../__tests__/fixtures/connection.fixture';
-import { PrestashopApiException } from '@openlinker/integrations-prestashop';
+import {
+  PrestashopApiException,
+  PrestashopTaxRateUnknownException,
+} from '@openlinker/integrations-prestashop';
 import { PrestashopOlModuleException } from '../../../domain/exceptions/prestashop-ol-module.exception';
 import type { OrderCreate } from '@openlinker/core/orders';
 import type { IMappingConfigService } from '@openlinker/core/mappings';
@@ -96,12 +99,6 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder resolution', ()
           return Promise.resolve([]);
         });
 
-      mockOrderMapper.mapOrderCreate.mockReturnValue({
-        id_customer: externalCustomerId,
-        current_state: 1,
-        associations: { order_rows: { order_row: [] } },
-      });
-
       setCreateResourceDispatch({ id: '123' }, {
         id: '999',
         reference: 'TEST-ORDER-001',
@@ -110,7 +107,7 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder resolution', ()
       mockIdentifierMapping.createMapping = jest.fn().mockResolvedValue(undefined);
     };
 
-    it('passes mapped externalCarrierId to mapOrderCreate when MappingConfigService resolves', async () => {
+    it('passes mapped externalCarrierId to mapCartCreate when MappingConfigService resolves', async () => {
       wireSuccessfulMappings('42');
       const resolveCarrierMapping = jest.fn().mockResolvedValue('4');
       const mockMappingConfig = {
@@ -133,9 +130,8 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder resolution', ()
 
       await adapterWithMapping.createOrder(buildOrderWithShipping());
 
-      // 9th arg = externalCarrierId — passed to BOTH mappers (#503).
-      // Cart-side is the load-bearing assertion: PS resolves the order's
-      // id_carrier from the cart, ignoring the order body's value.
+      // 9th arg = externalCarrierId (#503): PS resolves the order's id_carrier
+      // from the cart.
       expect(mockOrderMapper.mapCartCreate).toHaveBeenCalledWith(
         expect.anything(),
         expect.anything(),
@@ -309,12 +305,6 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder resolution', ()
         return Promise.resolve([]);
       });
 
-      mockOrderMapper.mapOrderCreate.mockReturnValue({
-        id_customer: '42',
-        current_state: 1,
-        associations: { order_rows: { order_row: [] } },
-      });
-
       setCreateResourceDispatch({ id: '123' }, {
         id: '999',
         reference: 'TEST-ORDER-001',
@@ -425,6 +415,105 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder resolution', ()
           amountTaxIncl: 8.0,
         })
       );
+    });
+
+    /**
+     * The OL Dynamic carrier carries no tax group, so PrestaShop adds nothing
+     * to the sidecar amount: it must be what the buyer PAID for shipping
+     * (ADR-077). A net-priced source states that in `shippingGross`.
+     */
+    describe('buyer-paid shipping amount (ADR-077)', () => {
+      const orderWithTotals = (totals: Partial<OrderCreate['totals']>): OrderCreate => {
+        const base = buildOrderForSidecar(10.0);
+        return { ...base, totals: { ...base.totals, ...totals } };
+      };
+
+      it.each<[string, OrderCreate['totals']['taxTreatment']]>([
+        ['a net-priced source', 'exclusive'],
+        ['a gross-priced source', 'inclusive'],
+        ['a source asserting no treatment', undefined],
+      ])(
+        'should write the gross shipping as both amounts when %s reports it',
+        async (_label, taxTreatment) => {
+          wireSuccessfulCreatePath();
+
+          await adapter.createOrder(
+            orderWithTotals({ shipping: 10.0, shippingGross: 12.3, taxTreatment })
+          );
+
+          expect(mockOpenLinkerModuleClient.writeCartShipping).toHaveBeenCalledTimes(1);
+          expect(mockOpenLinkerModuleClient.writeCartShipping).toHaveBeenCalledWith(
+            expect.objectContaining({ idCart: 123, amountTaxExcl: 12.3, amountTaxIncl: 12.3 })
+          );
+        }
+      );
+
+      it('should write the shipping as stated when a gross-priced source reports no separate gross shipping', async () => {
+        wireSuccessfulCreatePath();
+
+        await adapter.createOrder(orderWithTotals({ shipping: 12.5, taxTreatment: 'inclusive' }));
+
+        expect(mockOpenLinkerModuleClient.writeCartShipping).toHaveBeenCalledWith(
+          expect.objectContaining({ idCart: 123, amountTaxExcl: 12.5, amountTaxIncl: 12.5 })
+        );
+        expect(mockOpenLinkerModuleClient.importOrder).toHaveBeenCalled();
+      });
+
+      it('should refuse the order before writing the sidecar when a net-priced source reports no gross shipping', async () => {
+        wireSuccessfulCreatePath();
+
+        const error = await adapter
+          .createOrder(orderWithTotals({ shipping: 10.0, taxTreatment: 'exclusive' }))
+          .then(
+            () => null,
+            (e: unknown) => e
+          );
+
+        // A terminal refusal, re-thrown unchanged: wrapping it into the
+        // retryable API exception would retry a condition no retry can fix.
+        expect(error).toBeInstanceOf(PrestashopTaxRateUnknownException);
+        expect(error).not.toBeInstanceOf(PrestashopApiException);
+        expect((error as PrestashopTaxRateUnknownException).message).toContain(
+          'the source reports shipping without tax and no tax-included shipping amount'
+        );
+        expect((error as PrestashopTaxRateUnknownException).connectionId).toBe(connection.id);
+        // The net shipping was never written as if it were what the buyer paid,
+        // and the order was never submitted.
+        expect(mockOpenLinkerModuleClient.writeCartShipping).not.toHaveBeenCalled();
+        expect(mockOpenLinkerModuleClient.importOrder).not.toHaveBeenCalled();
+        expect(mockHttpClient.createResource).not.toHaveBeenCalledWith(
+          'specific_prices',
+          expect.anything()
+        );
+      });
+
+      it('should not need a gross shipping amount when a static carrier prices the shipping itself', async () => {
+        wireSuccessfulCreatePath();
+        const mockMappingConfig = {
+          resolveCarrierMapping: jest.fn().mockResolvedValue(String(STATIC_CARRIER_ID)),
+          resolveOrderStateMapping: jest.fn().mockResolvedValue(null),
+        } as unknown as IMappingConfigService;
+        const adapterUnderTest = new PrestashopOrderProcessorManagerAdapter(
+          mockHttpClient,
+          mockIdentifierMapping,
+          mockOrderMapper,
+          connection,
+          mockCustomerProvisioner,
+          mockAddressProvisioner,
+          mockCurrencyResolver,
+          mockCustomerProjectionRepository,
+          mockOpenLinkerModuleClient,
+          mockTaxRateResolver,
+          mockMappingConfig
+        );
+
+        await adapterUnderTest.createOrder(
+          orderWithTotals({ shipping: 10.0, taxTreatment: 'exclusive' })
+        );
+
+        expect(mockOpenLinkerModuleClient.writeCartShipping).not.toHaveBeenCalled();
+        expect(mockOpenLinkerModuleClient.importOrder).toHaveBeenCalled();
+      });
     });
 
     it('aborts order creation (does NOT POST /orders) when the sidecar write throws', async () => {
@@ -572,11 +661,6 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder resolution', ()
       });
       mockAddressProvisioner.resolveOrCreateAddress = jest.fn().mockResolvedValue('800');
 
-      mockOrderMapper.mapOrderCreate.mockReturnValue({
-        id_customer: '42',
-        current_state: 1,
-        associations: { order_rows: { order_row: [] } },
-      });
       setCreateResourceDispatch({ id: '123' }, {
         id: '999',
         reference: 'TEST-ORDER-001',
@@ -699,25 +783,31 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder resolution', ()
     });
 
     describe('listOrderStatuses', () => {
-      it('returns non-deleted order_states keyed by id', async () => {
-        mockHttpClient.listResources = jest.fn().mockResolvedValueOnce([
-          { id: '1', name: 'Awaiting check payment', deleted: '0' },
-          { id: '2', name: 'Payment accepted', deleted: '0' },
-          { id: '5', name: 'Delivered', deleted: '0' },
+      it('returns non-deleted order_states with the status OpenLinker derives for each', async () => {
+        mockHttpClient.listResources = jest.fn().mockResolvedValue([
+          { id: '1', name: 'Awaiting check payment', deleted: '0', paid: '0' },
+          { id: '2', name: 'Payment accepted', deleted: '0', paid: '1' },
+          { id: '5', name: 'Delivered', deleted: '0', paid: '1', shipped: '1', delivery: '1' },
         ]);
 
         const result = await adapter.listOrderStatuses();
 
         expect(mockHttpClient.listResources).toHaveBeenCalledWith(
           'order_states',
-          { custom: { deleted: '0' } },
-          1000,
+          // No `deleted` filter: the catalogue reads soft-deleted states too so
+          // an order sitting in one is still understood (#2627 review). The
+          // flag is applied to the OUTBOUND direction and to this list, in the
+          // adapter, not to the read.
+          { sort: ['id_ASC'] },
+          100,
           0
         );
+        // `derivedValue` is read through the same catalogue the write path uses
+        // (#2607), so the list cannot describe a mapping the writes do not do.
         expect(result).toEqual([
-          { value: '1', label: 'Awaiting check payment' },
-          { value: '2', label: 'Payment accepted' },
-          { value: '5', label: 'Delivered' },
+          { value: '1', label: 'Awaiting check payment', derivedValue: 'pending' },
+          { value: '2', label: 'Payment accepted', derivedValue: 'processing' },
+          { value: '5', label: 'Delivered', derivedValue: 'delivered' },
         ]);
       });
     });
@@ -835,7 +925,6 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder resolution', ()
     }
 
     beforeEach(() => {
-      mockOrderMapper.mapStatusToPrestashopStateId = jest.fn().mockReturnValue(DEFAULT_SHIPPED_ID);
       mockHttpClient.getResource = jest
         .fn()
         .mockResolvedValue({ id: PS_ORDER_ID, current_state: '2', id_carrier: 7 });
@@ -856,12 +945,11 @@ describe('PrestashopOrderProcessorManagerAdapter — createOrder resolution', ()
       );
     });
 
-    it('falls back to the hardcoded default-install map when no override is configured', async () => {
+    it("falls back to the shop's own state catalogue when no override is configured", async () => {
       const adapterWithMapping = buildAdapterWithStateMapping(jest.fn().mockResolvedValue(null));
 
       await adapterWithMapping.updateFulfillment({ externalOrderId: PS_ORDER_ID, status: 'shipped' });
 
-      expect(mockOrderMapper.mapStatusToPrestashopStateId).toHaveBeenCalledWith('shipped');
       expect(mockHttpClient.createResource).toHaveBeenCalledWith(
         'order_histories',
         { id_order: PS_ORDER_ID, id_order_state: DEFAULT_SHIPPED_ID },

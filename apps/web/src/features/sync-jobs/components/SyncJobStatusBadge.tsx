@@ -19,7 +19,8 @@
  */
 import type { ReactElement } from 'react';
 import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
-import type { JobOutcome, JobStatus } from '../api/sync-jobs.types';
+import { getMessages } from '../../../shared/i18n';
+import type { JobOutcome, JobOutcomeReason, JobStatus } from '../api/sync-jobs.types';
 
 const BASE_TONE: Record<JobStatus, StatusBadgeTone> = {
   queued: 'info',
@@ -31,6 +32,7 @@ const BASE_TONE: Record<JobStatus, StatusBadgeTone> = {
 interface SyncJobStatusBadgeProps {
   status: string;
   outcome?: JobOutcome | null;
+  outcomeReason?: JobOutcomeReason | null;
 }
 
 function deriveTone(status: string, outcome: JobOutcome | null | undefined): StatusBadgeTone {
@@ -40,14 +42,38 @@ function deriveTone(status: string, outcome: JobOutcome | null | undefined): Sta
   return BASE_TONE[status as JobStatus] ?? 'neutral';
 }
 
-export function SyncJobStatusBadge({ status, outcome = null }: SyncJobStatusBadgeProps): ReactElement {
-  // Label stays the literal status word — the warning tone alone carries the
-  // succeeded-with-business-failure signal. The outcome chip on the detail
-  // page (Plan A's OfferCreationTracker) provides the explicit narrative.
+/**
+ * Human label per `outcomeReason` code (#1689) - resolved only on the
+ * succeeded + business_failure path. An unknown/absent code falls back to
+ * the generic "business failure" label rather than a raw status word, so a
+ * deletion-caused failure reads distinctly from any other business
+ * rejection. Typed as an exhaustive Record on purpose: a new code cannot ship
+ * without a label in the `sync-jobs` namespace.
+ */
+function deriveLabel(
+  status: string,
+  outcome: JobOutcome | null | undefined,
+  outcomeReason: JobOutcomeReason | null | undefined,
+): string {
+  const copy = getMessages('sync-jobs').syncJobStatusBadge;
+  if (status === 'succeeded' && outcome === 'business_failure') {
+    const reasonLabels: Record<JobOutcomeReason, string> = copy.outcomeReasons;
+    return (outcomeReason && reasonLabels[outcomeReason]) ?? copy.businessFailure;
+  }
+  const statusLabels: Record<string, string | undefined> = copy.statuses;
+  return statusLabels[status] ?? status;
+}
+
+export function SyncJobStatusBadge({
+  status,
+  outcome = null,
+  outcomeReason = null,
+}: SyncJobStatusBadgeProps): ReactElement {
   const tone = deriveTone(status, outcome);
+  const label = deriveLabel(status, outcome, outcomeReason);
   return (
     <StatusBadge tone={tone} withDot>
-      {status}
+      {label}
     </StatusBadge>
   );
 }

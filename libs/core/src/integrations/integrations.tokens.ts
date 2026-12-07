@@ -17,6 +17,7 @@ export const WEBHOOK_SECRET_PROVIDER_TOKEN = Symbol('WebhookSecretProviderPort')
 export const WEBHOOK_SECRET_SERVICE_TOKEN = Symbol('IWebhookSecretService');
 export const INTEGRATION_CREDENTIAL_REPOSITORY_TOKEN = Symbol('IntegrationCredentialRepositoryPort');
 export const CREDENTIALS_SERVICE_TOKEN = Symbol('ICredentialsService');
+export const ENTITY_CLAIM_SERVICE_TOKEN = Symbol('IEntityClaimService');
 export const CONNECTION_TESTER_REGISTRY_TOKEN = Symbol('ConnectionTesterRegistryService');
 export const WEBHOOK_PROVISIONING_REGISTRY_TOKEN = Symbol('WebhookProvisioningRegistryService');
 export const WEBHOOK_EVENT_TRANSLATOR_REGISTRY_TOKEN = Symbol(
@@ -40,3 +41,6 @@ export const CONNECTION_CREDENTIALS_REWRITER_REGISTRY_TOKEN = Symbol(
   'ConnectionCredentialsRewriterRegistryService',
 );
 
+export const CONNECTION_ARCHIVE_HOOK_REGISTRY_TOKEN = Symbol(
+  'ConnectionArchiveHookRegistryService',
+);

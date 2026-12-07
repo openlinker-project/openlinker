@@ -5,6 +5,11 @@
  * enqueuing sync jobs manually and querying job status.
  *
  * @module apps/api/src/sync/http
+ *
+ * **The job reads are `@Roles('admin', 'operator', 'viewer')`, not `@AnyRole()`
+ * (#2413).** A job row carries payload and error detail from connection
+ * configuration; the `packer` role has no business in one. Behaviourally
+ * identical for every role that exists today.
  */
 import {
   Controller,
@@ -15,14 +20,11 @@ import {
   Param,
   HttpCode,
   HttpStatus,
-  BadRequestException,
-  ConflictException,
-  NotFoundException,
   Inject,
   ParseUUIDPipe,
+  type HttpException,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { Roles } from '../../auth/decorators/roles.decorator';
 import {
   JobEnqueuePort,
   JOB_ENQUEUE_TOKEN,
@@ -46,6 +48,8 @@ import { GroupedSyncJobsResponseDto } from './dto/grouped-sync-jobs-response.dto
 import { RetryGroupedSyncJobsDto } from './dto/retry-grouped-sync-jobs.dto';
 import { RetryGroupedSyncJobsResponseDto } from './dto/retry-grouped-sync-jobs-response.dto';
 import { Logger } from '@openlinker/shared/logging';
+import { codedHttpError } from '../../common/errors/coded-http.exception';
+import { Roles } from '../../auth/decorators/roles.decorator';
 
 @ApiBearerAuth()
 @ApiTags('sync')
@@ -115,13 +119,24 @@ export class SyncController {
       );
 
       if (error instanceof Error) {
-        throw new BadRequestException(`Failed to enqueue job: ${error.message}`);
+        throw codedHttpError(
+          HttpStatus.BAD_REQUEST,
+          'SYNC_JOB_ENQUEUE_FAILED',
+          `Failed to enqueue job: ${error.message}`,
+          { jobType: dto.jobType, connectionId: dto.connectionId }
+        );
       }
 
-      throw new BadRequestException('Failed to enqueue job: Unknown error');
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'SYNC_JOB_ENQUEUE_FAILED',
+        'Failed to enqueue job: Unknown error',
+        { jobType: dto.jobType, connectionId: dto.connectionId }
+      );
     }
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Get('jobs')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -150,6 +165,7 @@ export class SyncController {
     };
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Get('jobs/grouped')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -187,6 +203,7 @@ export class SyncController {
     };
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Get('jobs/lookup')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -207,14 +224,26 @@ export class SyncController {
       !connectionId?.trim() ||
       !eventId?.trim()
     ) {
-      throw new BadRequestException(
-        'platformType, connectionId, and eventId query parameters are required'
+      const missing = Object.entries({ platformType, connectionId, eventId })
+        .filter(([, value]) => !value?.trim())
+        .map(([path]) => ({ path, code: 'isNotEmpty' }));
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'VALIDATION_FAILED',
+        'platformType, connectionId, and eventId query parameters are required',
+        undefined,
+        { fields: missing }
       );
     }
     const idempotencyKey = buildInboundJobIdempotencyKey(platformType, connectionId, eventId);
     const job = await this.syncJobRepository.findByIdempotencyKey(idempotencyKey);
     if (!job) {
-      throw new NotFoundException(`Sync job not found for idempotency key: ${idempotencyKey}`);
+      throw codedHttpError(
+        HttpStatus.NOT_FOUND,
+        'SYNC_JOB_NOT_FOUND_FOR_EVENT',
+        `Sync job not found for idempotency key: ${idempotencyKey}`,
+        { platformType, connectionId, eventId }
+      );
     }
     return this.toDto(job);
   }
@@ -225,7 +254,7 @@ export class SyncController {
   @ApiOperation({
     summary: 'Re-queue every dead job in a (connectionId, jobType) group',
     description:
-      'Re-queues every dead sync job matching the group selector, capped at a server-side batch size. Jobs that flipped out of dead between our selection and the update are counted as skipped. Emits one sync.job.bulk-retry-requested event when at least one job is re-queued.',
+      'Re-queues every dead sync job matching the group selector, capped at a server-side batch size. Jobs that flipped out of dead between our selection and the update are counted as skipped.',
   })
   @ApiResponse({
     status: 200,
@@ -245,6 +274,7 @@ export class SyncController {
     };
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Get('jobs/:id')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get sync job by ID' })
@@ -253,7 +283,7 @@ export class SyncController {
   async getJob(@Param('id', ParseUUIDPipe) id: string): Promise<SyncJobResponseDto> {
     const job = await this.syncJobRepository.findById(id);
     if (!job) {
-      throw new NotFoundException(`Sync job not found: ${id}`);
+      throw syncJobNotFound(id);
     }
     return this.toDto(job);
   }
@@ -276,10 +306,15 @@ export class SyncController {
       return this.toDto(job);
     } catch (error) {
       if (error instanceof SyncJobNotFoundError) {
-        throw new NotFoundException(`Sync job not found: ${id}`);
+        throw syncJobNotFound(id);
       }
       if (error instanceof InvalidSyncJobStateError) {
-        throw new ConflictException(`Job cannot be retried: ${error.message}`);
+        throw codedHttpError(
+          HttpStatus.CONFLICT,
+          'SYNC_JOB_NOT_RETRYABLE',
+          `Job cannot be retried: ${error.message}`,
+          { jobId: id, field: error.field, value: error.value }
+        );
       }
       throw error;
     }
@@ -292,6 +327,7 @@ export class SyncController {
       connectionId: job.connectionId,
       status: job.status,
       outcome: job.outcome ?? null,
+      outcomeReason: job.outcomeReason ?? null,
       attempts: job.attempts,
       maxAttempts: job.maxAttempts,
       nextRunAt: job.nextRunAt instanceof Date ? job.nextRunAt.toISOString() : job.nextRunAt,
@@ -302,6 +338,14 @@ export class SyncController {
       idempotencyKey: job.idempotencyKey ?? null,
       lockedAt: job.lockedAt instanceof Date ? job.lockedAt.toISOString() : job.lockedAt ?? null,
       lockedBy: job.lockedBy ?? null,
+      lastAttemptDurationMs: job.lastAttemptDurationMs ?? null,
+      deferredTotalMs: job.deferredTotalMs ?? null,
     };
   }
+}
+
+function syncJobNotFound(jobId: string): HttpException {
+  return codedHttpError(HttpStatus.NOT_FOUND, 'SYNC_JOB_NOT_FOUND', `Sync job not found: ${jobId}`, {
+    jobId,
+  });
 }

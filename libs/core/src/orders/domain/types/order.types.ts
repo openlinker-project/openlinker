@@ -9,9 +9,12 @@
  * @module libs/core/src/orders/domain/types
  */
 import type { PickupPointType } from '@openlinker/core/shipping';
+import type { TaxRateSource } from '@openlinker/core/products';
 
+import type { PaymentMethod } from './payment-method.types';
 import type { PaymentStatus } from './payment-status.types';
 import type { CodToCollect } from './cod-to-collect.types';
+import type { LineGift } from './incoming-order.types';
 
 /**
  * Order status values
@@ -122,8 +125,27 @@ export interface Order {
    * predating the Smart! program.
    */
   deliverySmart?: boolean;
+  /**
+   * The source says it ships this order itself (#3636), carried through from
+   * `IncomingOrder`. Absent means "not asserted", never "the seller ships".
+   */
+  fulfilledBySource?: true;
   /** Source-reported payment status (#928); absent when the source did not report it. */
   paymentStatus?: PaymentStatus;
+  /** How the buyer pays (#3294); see `IncomingOrder.paymentMethod`. Absent = not reported. */
+  paymentMethod?: PaymentMethod;
+  /** Carried through from `IncomingOrder` (#4368); only ever `true`. */
+  isGiftOrder?: true;
+  /**
+   * Carried through from `IncomingOrder`. The buyer's checkout message to the seller (#3538). Three states, like
+   * `buyerTaxId` (#2599): a string is the note verbatim, `null` means the
+   * source asserted the buyer left none, absent means the adapter could not
+   * read the field - never "no note". Coerce a raw source value with
+   * `readSourceBuyerNote`. Free text, so it is PII-gated at persistence.
+   */
+  buyerNote?: string | null;
+  /** Source's own opaque payment-method id (#3474); see `IncomingOrder.sourcePaymentMethod`. */
+  sourcePaymentMethod?: string;
   /**
    * Marketplace-sourced cash-on-delivery collect amount (#1435). Present only
    * for a cash-on-delivery order whose source exposes the collectable amount
@@ -174,6 +196,15 @@ export interface OrderShipping {
 export interface OrderDispatchWindow {
   from?: string;
   to?: string;
+  /**
+   * True when the deadline is an OL-side ESTIMATE rather than a
+   * marketplace-authoritative commitment (#1776). Erli derives its window from
+   * per-offer (falling back to connection-default) handling time and marks it
+   * `estimated: true`; Allegro carries the platform-authoritative
+   * `delivery.time.dispatch` and leaves this absent. Rides the JSONB snapshot
+   * verbatim; the API surfaces it as the derived `dispatchByEstimated` flag.
+   */
+  estimated?: boolean;
 }
 
 /**
@@ -232,6 +263,33 @@ export interface OrderItem {
   sku?: string;
 
   /**
+   * The gross (tax-inclusive) UNIT price the SOURCE itself reported for this
+   * line, when it reports one. Absent means the source did not.
+   *
+   * It exists because a document's lines are gross by contract
+   * (`InvoiceLine.unitPriceGross`, `FiscalTransactionLine.unitPriceGross`) and
+   * `price` is net on a net-priced source, so without a carrier those sources
+   * could not produce a document at all. `describeNetPricedOrderRefusal`
+   * (`@openlinker/core/sales-documents`) names this exact escape hatch: the
+   * refusal "clears only if the source adapter itself starts reporting gross
+   * line prices". This field is how an adapter reports them.
+   *
+   * **Carrying a reported figure is not computing tax.** ADR-063 § 5 forbids
+   * core from `net * (1 + rate)`; nothing here multiplies by a rate. An adapter
+   * reads the value its platform already stores (PrestaShop
+   * `order_detail.unit_price_tax_incl`) or sums components the platform already
+   * reported (WooCommerce `total + total_tax`, divided by quantity) - summing
+   * and dividing are exactly what ADR-063 permits.
+   *
+   * It is a SECOND field rather than a change to `price` on purpose. `price`
+   * and `totals.taxTreatment` describe each other, and `taxTreatment` also
+   * drives destination-side net conversion (PrestaShop `specific_price`
+   * pinning, the ADR-063 net-sales path). Moving gross into `price` would
+   * silently re-price those paths; adding a field beside it cannot.
+   */
+  unitPriceGross?: number;
+
+  /**
    * Source-reported display label, propagated from `IncomingOrderItem.name`
    * by `OrderIngestionService.buildUnifiedOrder`. Optional because not every
    * order-source adapter populates it.
@@ -243,6 +301,70 @@ export interface OrderItem {
    * future enrichment — no current adapter sets this on ingestion.
    */
   imageUrl?: string;
+
+  /**
+   * The tax rate this line carries, as a neutral percent-as-string code
+   * (`'23'`, `'8'`, `'5'`, `'0'`, `'zw'`, `'np'`, `'oo'`) — #2054, ADR-063.
+   *
+   * **The stored order snapshot is the only place a rate is settled.** It is
+   * resolved once at ingestion from OpenLinker's own catalogue projection
+   * (variant override first, then the product), so issuance never depends on
+   * the shop being reachable and re-reading the order cannot move a figure a
+   * document was already issued against.
+   *
+   * Absent means the rate was never established, which HOLDS the document
+   * rather than defaulting it. `'0'` is a rate, not an absence.
+   */
+  taxRate?: string;
+
+  /**
+   * ISO 3166-1 alpha-2 the rate was resolved against. **Provenance only** — it
+   * is never compared with the buyer's country and blocks nothing.
+   */
+  taxRateCountry?: string;
+
+  /**
+   * Which system stated the rate: the shop (ProductMaster) or the sales
+   * channel. Absent alongside an absent `taxRate` means it was never read.
+   *
+   * Carried on the line rather than derived downstream (#2245 F3): without it
+   * *no rate*, *never read* and *pre-rollout* all reach a reader as the same
+   * `undefined`, and a provenance caption has nothing to render.
+   */
+  taxSource?: TaxRateSource;
+
+  /**
+   * When the rate was read from that system, ISO 8601. Shown rather than
+   * enforced — there is no freshness rule, because rate changes are announced
+   * ahead and do not apply retroactively (ADR-063 § 4).
+   */
+  taxRateReadAt?: string;
+
+  /**
+   * The rate the CHANNEL reported, recorded ONLY when it disagreed with the
+   * shop's (#2254, epic F1).
+   *
+   * Present means a conflict: the shop won, the document was issued on its
+   * rate, and this is the other number so the operator can see both and decide
+   * which system to correct. Absent means the two agreed, or only one of them
+   * answered - neither of which is a conflict.
+   *
+   * It is deliberately NOT a gate reason. `invoicingBlockedBadge` suppresses a
+   * badge whenever an invoice exists, and a non-blocking conflict always has
+   * one, so routing this through the block machinery would make it unrenderable
+   * on the very rows it describes.
+   */
+  taxRateChannel?: string;
+
+  /** Present when the line is a gift. Absent means an ordinary line. */
+  gift?: LineGift;
+
+  /**
+   * Units of the mapped variant per sold unit (e.g. an Allegro multipack).
+   * Absent means 1. A value above 1 on a variant with no bundle definition
+   * holds the order, since reserving or shipping one unit would under-deliver.
+   */
+  packQuantity?: number;
 }
 
 /**
@@ -268,13 +390,107 @@ export interface OrderTotals {
    * source-uniform: absent means "not asserted by the source", and a
    * destination falls back to its prior assumption. Destinations that price
    * net (e.g. PrestaShop `specific_price`) use this to decide whether the
-   * buyer-paid amount must be converted to net before pinning — the tax *rate*
-   * itself stays destination-side, never on the order contract.
+   * buyer-paid amount must be converted to net before pinning.
+   *
+   * **This is the order-wide inclusivity flag, and it is all it is.** It used
+   * to add that "the tax *rate* itself stays destination-side, never on the
+   * order contract"; ADR-063 reverses that half (adopting ADR-014's own
+   * amendment), because one aggregate `tax` plus one order-wide treatment
+   * cannot describe a mixed-rate basket. The per-line rate now lives on
+   * `OrderItem.taxRate`. The inclusivity half is unchanged: it really is
+   * source-uniform, and it stays here.
    */
   taxTreatment?: PriceTaxTreatment;
+
+  /**
+   * How `total` ALONE expresses tax, when that diverges from `taxTreatment`
+   * (#2829). `taxTreatment` is source-uniform by design (it also governs
+   * per-line/`subtotal` net-conversion, e.g. PrestaShop's `specific_price`
+   * pinning and the ADR-063 net-sales tax-rate resolution) and MUST NOT be
+   * repurposed to describe `total` alone — a source whose line prices are
+   * genuinely net but whose `total` is genuinely gross (PrestaShop:
+   * `order_details.product_price` is net per #2440, `total_paid_tax_incl` is
+   * gross) cannot express that with one flag.
+   *
+   * Absent means "same as `taxTreatment`" — every consumer of `total`'s own
+   * inclusivity (today: the sales-document `orderTotalGross` rule condition
+   * via `toSalesDocumentOrderFacts`, and its operator-facing projection
+   * counterpart `SalesDocumentViewService.toOrderFacts`, both of which read
+   * `totalTaxTreatment ?? taxTreatment` — the two must agree, or an order
+   * could be ROUTED as gross while the surface that reports which document it
+   * gets still evaluates it as net-priced) falls back to `taxTreatment` when
+   * this is unset, so a source that doesn't set it behaves exactly as before.
+   * Never read by `convertGrossToNet` or the net-sales tax-rate path — those
+   * describe the per-line/subtotal treatment and must keep reading
+   * `taxTreatment`.
+   *
+   * WooCommerce has the identical structural split (net line prices, genuinely
+   * gross `total`) and sets this field too (#2836), mirroring PrestaShop.
+   */
+  totalTaxTreatment?: PriceTaxTreatment;
+
+  /**
+   * Gross (tax-inclusive) shipping as the SOURCE reported it, when it reports
+   * it. Absent means it did not; `shipping` stays whatever `taxTreatment` says
+   * it is and is untouched by this field.
+   *
+   * The per-line counterpart of `OrderItem.unitPriceGross`, and needed for the
+   * same reason: a document's shipping line is gross, so on a net-priced source
+   * composing it from `shipping` would mislabel a net figure. PrestaShop reports
+   * `total_shipping_tax_incl`; WooCommerce reports `shipping_total` and
+   * `shipping_tax` separately and the adapter sums them.
+   *
+   * Distinct from `totalTaxTreatment`, which says how `total` ALONE expresses
+   * tax and carries no shipping figure of its own.
+   */
+  shippingGross?: number;
+
+  /**
+   * The VAT rate the SOURCE charged on delivery, as a percent-as-string code
+   * (`'23'`, `'8'`, `'0'`; ADR-063 vocabulary). Absent means the source did not
+   * report exactly one rate - never `0`. Carried, never computed (ADR-063): it
+   * only lets a document state the delivery rate when the basket's items carry
+   * none, and an operator `fixed` delivery rate always wins over it.
+   */
+  shippingTaxRate?: string;
+
+  /**
+   * A whole-order discount the SOURCE applied and did NOT put on any line,
+   * as the source itself reports it. Absent means it reported none - never
+   * that there was none, and never `0`.
+   *
+   * It exists because such a discount is otherwise invisible in an order's own
+   * arithmetic: PrestaShop applies a `CartRule` outside
+   * `OrderDetail::setSpecificPrice()`, so the per-line `reduction_*` fields
+   * read `0.00` while `total` is net of it. The lines then sum to more than the
+   * total, and a document composed from them asks the buyer for more than they
+   * were charged.
+   *
+   * Carried, never acted on. OpenLinker does not apportion it across the lines:
+   * it does not know which lines it belonged to, and FA(3) can only express a
+   * discount per line (`P_10`, inside `FaWiersz`), so folding it in would mean
+   * inventing an attribution for a legal document. What it does is let a
+   * refusal say WHY the figures disagree instead of only that they do.
+   *
+   * The source's own figure, on the same terms as `shippingGross` - gross when
+   * the source reports it gross, and never derived here.
+   */
+  discountTotal?: number;
 }
 
 export interface Address {
+  /**
+   * Buyer tax identifier as the source reported it (#2599). Three states, and
+   * they are not interchangeable: absent = the source asserted nothing, `null`
+   * = the source asserted the buyer has none, a string = the id verbatim.
+   *
+   * Carried unvalidated, and normalised only by trimming surrounding
+   * whitespace - no national format is applied here
+   * (ADR-026 keeps country specifics in the provider adapter). Read it through
+   * `readBuyerTaxId` rather than reaching for the field, so billing-first
+   * precedence lives in one place.
+   */
+  taxId?: string | null;
   firstName?: string;
   lastName?: string;
   company?: string;

@@ -20,21 +20,63 @@ export type {
   RecentJobSummary,
   InstallWebhooksResult,
   RotateWebhookSecretResult,
+  WebhookStatus,
+  WebhookActivation,
+  WebhookSignatureState,
+  RateLimitStatus,
   CreateConnectionInput,
+  OrderSyncStart,
+  OrderSyncStartMode,
   UpdateConnectionInput,
   PlatformType,
   CoreCapability,
+  VariantGroupingModel,
+  ConnectionRateLimit,
 } from './api/connections.types';
-export { CORE_PLATFORM_TYPES, CORE_CAPABILITY_VALUES } from './api/connections.types';
+export {
+  CORE_PLATFORM_TYPES,
+  CORE_CAPABILITY_VALUES,
+  VARIANT_GROUPING_MODEL_VALUES,
+  resolveVariantGroupingModel,
+  SYSTEM_CONNECTION_ID,
+} from './api/connections.types';
 
+// #3457 — the packing onboarding wizard writes connections through its own
+// orchestrating mutation and invalidates this family afterwards.
+export { connectionsQueryKeys } from './api/connections.query-keys';
 export { useConnectionsQuery } from './hooks/use-connections-query';
 export { useConnectionQuery } from './hooks/use-connection-query';
 export { useCreateConnectionMutation } from './hooks/use-create-connection-mutation';
+// #4228 - the order-history choice, shared with the Allegro wizard (its flow leaves for OAuth).
+export { OrderSyncStartField } from './components/order-sync-start-field';
+export { OrderSyncStartSection } from './components/order-sync-start-section';
+export { collectFormErrorMessages } from './lib/collect-form-error-messages';
+export {
+  ORDER_SYNC_START_DEFAULT_MODES,
+  ORDER_SYNC_START_DEFAULT_VALUE,
+  describeOrderSyncStart,
+  addOrderSyncStartIssues,
+  orderSyncStartSchema,
+  orderSyncStartShape,
+  readsOrders,
+  toOrderSyncStart,
+  type OrderSyncStartValue,
+} from './lib/order-sync-start';
 export { useProductMasterConnections } from './hooks/use-product-master-connections';
 export { useConfigureWebhooksMutation } from './hooks/use-configure-webhooks-mutation';
 export { useRotateWebhookSecretMutation } from './hooks/use-rotate-webhook-secret-mutation';
+export { useSetWebhookSecretMutation } from './hooks/use-set-webhook-secret-mutation';
+export { useWebhookStatusQuery } from './hooks/use-webhook-status-query';
+export { useRateLimitStatusQuery } from './hooks/use-rate-limit-status-query';
+// #2118 - which connections the operator declared as packing and shipping by themselves.
+export { readFulfilmentOwnedByDestination } from './lib/fulfilment-ownership';
 export { useUpdateConnectionCredentialsMutation } from './hooks/use-update-connection-credentials-mutation';
-export { useUpdateConnectionMutation } from './hooks/use-update-connection-mutation';
+export {
+  useUpdateConnectionMutation,
+  UPDATE_CONNECTION_MUTATION_KEY,
+} from './hooks/use-update-connection-mutation';
+export { useTestConnectionMutation } from './hooks/use-test-connection-mutation';
+export { describeConnectionTestFailure } from './lib/describe-connection-test-failure';
 export { useBankAccountsQuery } from './hooks/use-bank-accounts-query';
 export { useSetDefaultBankAccountMutation } from './hooks/use-set-default-bank-account-mutation';
 export { usePickBankAccount } from './hooks/use-pick-bank-account';
@@ -46,6 +88,14 @@ export {
   INVOICE_TRIGGER_MODEL_LABELS,
 } from './types/invoice-trigger-model.types';
 export type { InvoiceTriggerModel } from './types/invoice-trigger-model.types';
+export {
+  resolveTriggerModelForKind,
+  writeTriggerModelForKind,
+} from './lib/resolve-trigger-model-for-kind';
+export type {
+  ResolvedTriggerModel,
+  TriggerModelSource,
+} from './lib/resolve-trigger-model-for-kind';
 
 // Edit-connection schema seam (#1330) — composed by the host with a platform's
 // `ConnectionConfigContribution`; exported so plugin-local tests can exercise
@@ -59,7 +109,43 @@ export type {
   EditConnectionFormValues,
 } from './components/edit-connection.schema';
 
+// Subiekt product identity (#3464) — the two guided-setup routes live in
+// `plugins/subiekt-gt` and `plugins/subiekt-nexo` and each passes its OWN
+// identity into the shared wizard page, so the constants have to cross the
+// feature boundary. They are re-exported here rather than deep-imported
+// because a plugin reaching into `components/` is banned (#609), and the
+// distinction they carry is load-bearing: a connection created under the
+// wrong identity points at an adapter that cannot talk to its bridge.
+export {
+  SUBIEKT_GT_IDENTITY,
+  SUBIEKT_NEXO_IDENTITY,
+} from './components/subiekt-setup.schema';
+export type { SubiektProductIdentity } from './components/subiekt-setup.schema';
+
 export { ConnectionEntityLabel } from './components/ConnectionEntityLabel';
+export { ConnectionCell } from './components/ConnectionCell';
+export { ConnectionFold } from './components/ConnectionFold';
+export { ConnectionChip } from './components/ConnectionChip';
+export type { ConnectionChipChannel, ConnectionChipProps } from './components/ConnectionChip';
+export { readConnectionEnvironment } from './lib/connection-environment';
+export type { ConnectionEnvironment } from './lib/connection-environment';
+export type { ConnectionFoldProps } from './components/ConnectionFold';
+export type { ConnectionCellProps, ConnectionCellFacts } from './components/ConnectionCell';
+export { PrestashopRateLimitReadout } from './components/prestashop-rate-limit-readout';
 export { AllegroSellerDefaultsSection } from './components/allegro-seller-defaults-section';
 export { CapabilityTogglesSection } from './components/CapabilityTogglesSection';
+// #4281 - the setup wizards of marketplace plugins ask the same catalogue question as the edit page.
+export { CatalogueModeFieldset } from './components/catalogue-mode-fieldset';
+export { CatalogueModeValues } from './lib/catalogue-mode';
+export type { CatalogueMode } from './lib/catalogue-mode';
 export type { CapabilityTogglesSectionProps } from './components/CapabilityTogglesSection';
+export {
+  hasPricingSyncPage,
+  isPricingDestination,
+  PRICING_DESTINATION_CAPABILITIES,
+} from './lib/pricing-destination';
+
+// #3567 - the stock correction dialog previews what each channel will publish
+// with the same browser-side mirror of the publish policy the connection form
+// uses, rather than keeping a second copy of the arithmetic.
+export { applyStockSafetyBuffer } from './lib/stock-and-pricing-preview';

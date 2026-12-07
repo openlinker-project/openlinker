@@ -199,6 +199,30 @@ describe('IntegrationsService', () => {
       );
     });
 
+    it('should throw ConnectionDisabledException when connection is archived (#3657)', async () => {
+      const archivedConnection = new Connection(
+        'connection-123',
+        'prestashop',
+        'Test Connection',
+        'archived',
+        {},
+        '',
+        new Date(),
+        new Date(),
+        undefined,
+        ['ProductMaster']
+      );
+
+      connectionPort.get.mockResolvedValue(archivedConnection);
+
+      await expect(service.getAdapter('connection-123')).rejects.toThrow(
+        'Connection is archived: connection-123'
+      );
+      await expect(service.getAdapter('connection-123')).rejects.toBeInstanceOf(
+        ConnectionDisabledException
+      );
+    });
+
     it('should throw AdapterNotFoundException when adapter key not found', async () => {
       connectionPort.get.mockResolvedValue(mockConnection);
       adapterRegistry.getAdapterMetadata.mockRejectedValue(
@@ -397,6 +421,43 @@ describe('IntegrationsService', () => {
       expect(result).toHaveLength(1);
       expect(result[0].connectionId).toBe('connection-1');
       expect(connectionPort.list).toHaveBeenCalledWith({ status: 'active' });
+    });
+
+    it('should omit the status filter entirely when includeAllStatuses is set', async () => {
+      const needsReauthConnection = new Connection(
+        'connection-2',
+        'allegro',
+        'Needs Reauth Store',
+        'needs_reauth',
+        {},
+        'cred_2',
+        new Date(),
+        new Date(),
+        undefined,
+        ['OrderSource']
+      );
+
+      connectionPort.list.mockResolvedValue([needsReauthConnection]);
+
+      const metadata: AdapterMetadata = {
+        adapterKey: 'allegro.publicapi.v1',
+        platformType: 'allegro',
+        supportedCapabilities: ['OrderSource'],
+      };
+      adapterRegistry.getAdapterMetadata.mockResolvedValue(metadata);
+      factoryResolver.createCapabilityAdapter.mockResolvedValue(mockCapabilityAdapter);
+
+      const result = await service.listCapabilityAdapters<unknown>({
+        capability: 'OrderSource',
+        includeAllStatuses: true,
+        lazy: true,
+      });
+
+      expect(result).toHaveLength(1);
+      expect(result[0].connectionId).toBe('connection-2');
+      // No `status` key at all — not `status: undefined` — so a non-active
+      // connection is not filtered out by connectionPort.list.
+      expect(connectionPort.list).toHaveBeenCalledWith({});
     });
 
     it('should skip connections with invalid adapter keys', async () => {

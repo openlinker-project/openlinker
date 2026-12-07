@@ -19,8 +19,10 @@
 import { lazy } from 'react';
 
 import { erliBulkConfigIsComplete, erliOfferValidation } from '../../features/listings';
+import { publicApiBaseUrl } from '../../shared/config/public-api-base-url';
 import type { OpenLinkerPlugin } from '../../shared/plugins';
 import { definePlugin } from '../define-plugin';
+import { erliMessages, getErliMessages } from './messages';
 import { ErliConnectionActions } from './components/erli-connection-actions';
 import { ErliCredentialsPanel } from './components/erli-credentials-panel';
 import { ErliStructuredSection } from './components/erli-structured-section';
@@ -30,9 +32,6 @@ import { erliSetupRoute } from './erli-setup.route';
 // Component-lazy (NOT route-lazy); the host render sites provide the
 // `<Suspense>` boundary. The contribution holds a `LazyExoticComponent`,
 // assignable to `ComponentType<…>`.
-const ErliCreateOfferWizardLazy = lazy(() =>
-  import('../../features/listings').then((m) => ({ default: m.ErliCreateOfferWizard })),
-);
 const ErliBulkConfigSectionLazy = lazy(() =>
   import('../../features/listings').then((m) => ({ default: m.ErliBulkConfigSection })),
 );
@@ -42,26 +41,28 @@ const ErliBulkRowSectionLazy = lazy(() =>
 
 export const erliPlugin: OpenLinkerPlugin = definePlugin({
   id: 'erli',
+  messages: erliMessages,
   platformType: 'erli',
   build: {
     routes: [erliSetupRoute],
-    // Capability-shaped single-offer creation (#608/#1096): the launcher
-    // resolves this via `useOfferCreationWizard('erli')`.
-    offerCreationWizard: {
-      platformType: 'erli',
-      component: ErliCreateOfferWizardLazy,
-    },
   },
   platform: {
     displayName: 'Erli',
+    // Erli takes Allegro category IDs (borrowed taxonomy, #1045).
+    categoryIdSource: 'Allegro',
     setupCard: {
       title: 'Erli',
-      description: 'Connect your Erli seller account with your Shop API key.',
+      // Getters, not values: the card is read at render, so the copy follows
+      // the active language instead of freezing at module load.
+      get description(): string {
+        return getErliMessages().plugin.setupCard.description;
+      },
       to: '/connections/new/erli',
-      badge: 'API key',
+      get badge(): string {
+        return getErliMessages().plugin.setupCard.badge;
+      },
     },
-    getCallbackUrlDefault: () =>
-      typeof window !== 'undefined' ? window.location.origin : undefined,
+    getCallbackUrlDefault: publicApiBaseUrl,
     StructuredConfigSection: ErliStructuredSection,
     CredentialsPanel: ErliCredentialsPanel,
     ConnectionActions: ErliConnectionActions,
@@ -80,9 +81,7 @@ export const erliPlugin: OpenLinkerPlugin = definePlugin({
     // deliberately never declares `CategoryBrowser` (most Erli connections
     // don't have Allegro category access configured). Without this, the
     // bulk edit modal always falls back to the manual Allegro-category-id
-    // input even when the operator *has* configured category access; the
-    // single-offer `ErliCreateOfferWizard` already reads the same config
-    // flag directly.
+    // input even when the operator *has* configured category access.
     bulkCategoryBrowsingEnabled: (connection) =>
       connection.config.allegroCategoryAccessEnabled === true,
     // Listing-detail: opt into the generic "Edit offer" drawer (#1215). The BE

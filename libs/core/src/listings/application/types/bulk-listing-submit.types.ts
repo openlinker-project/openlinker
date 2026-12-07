@@ -52,6 +52,16 @@ export interface BulkSharedConfig {
  */
 export interface PerProductOverride {
   stock?: number;
+  /**
+   * `stock` was resolved from master inventory by the client, not chosen by the
+   * operator (#3851). Read on a single-variant job only: the server re-checks
+   * master availability for it and leaves the offer out of the batch when
+   * OpenLinker holds no inventory position for the variant or cannot resolve
+   * its availability, instead of publishing the client's figure - which for an
+   * unsynced variant is a 0-stock draft nobody asked for. Absent means the
+   * stock is the operator's own and is published as given.
+   */
+  stockFromMaster?: boolean;
   publishImmediately?: boolean;
   price?: { amount: number; currency: string };
   overrides?: CreateOfferOverrides;
@@ -74,19 +84,41 @@ export interface BulkListingSubmitInput {
    */
   initiatedBy: string;
   /**
-   * OL internal variant ids to fan out across. Validated by the
-   * controller DTO (length 1..100 + UUID-each); the service throws
-   * `EmptyBulkSubmissionException` if the array is empty as a second
-   * line of defense.
+   * OL internal variant ids (`ol_variant_*`) to fan out across. Validated
+   * by the controller DTO (length 1..100 + non-empty string each — NOT
+   * UUIDs); the service throws `EmptyBulkSubmissionException` if the array
+   * is empty as a second line of defense.
    */
   productIds: string[];
   /** Shared submission config applied to every product. */
   sharedConfig: BulkSharedConfig;
   /**
-   * Optional per-product overrides keyed by `productIds[i]`. Entries with
-   * unrecognised keys are ignored.
+   * Optional per-product overrides keyed by `productIds[i]` (the submitted
+   * primary/seed variant id). Applied to the whole variant family as the
+   * family-default layer. Entries with unrecognised keys are ignored.
    */
   perProductOverrides?: Record<string, PerProductOverride>;
+  /**
+   * Optional per-variant overrides keyed by the **actual** variant id of any
+   * sibling (#1741). Wins over the family layer field-by-field in
+   * `buildEnqueueInput`. Entries with unrecognised keys are ignored.
+   */
+  perVariantOverrides?: Record<string, PerProductOverride>;
+  /**
+   * Variant ids to exclude from the fan-out (#1741). `expandVariantJobs`
+   * skips these siblings (and never resurrects an excluded seed); `totalCount`
+   * reflects the post-exclusion count. A product whose every variant is
+   * excluded contributes zero jobs.
+   */
+  excludedVariantIds?: string[];
+  /**
+   * Client idempotency key (the `x-idempotency-key` header). When set, a
+   * submit whose `(connectionId, idempotencyKey)` already names a batch
+   * returns that batch (`deduplicated: true`) and persists / enqueues nothing,
+   * including when two submits race in the same millisecond. Absent keeps the
+   * pre-key behaviour: every submit creates a new batch.
+   */
+  idempotencyKey?: string;
 }
 
 /**
@@ -120,6 +152,14 @@ export interface ExpandedVariantJob {
    */
   useMasterStock: boolean;
   /**
+   * A single-variant job whose submitted stock the client resolved from master
+   * inventory (`PerProductOverride.stockFromMaster`, #3851). The submitted
+   * figure is still the one published; the flag only makes the job refuse an
+   * unknown master stock - no position or unresolved availability - the way
+   * `useMasterStock` jobs refuse an unresolved one.
+   */
+  stockFromMaster?: boolean;
+  /**
    * Strip the FE-resolved `productCardId` so this variant self-links to its
    * own catalog product by its own barcode. Set for expanded siblings (the
    * card the wizard resolved belongs to the selected variant only).
@@ -141,6 +181,45 @@ export interface BulkListingSubmitResult {
    * (#824).
    */
   jobIds: string[];
+  /**
+   * Count of expanded jobs dropped by `filterAlreadyListed` because the
+   * variant already carries an active offer mapping on the destination
+   * connection (#1933). Zero when nothing was skipped. Lets the caller
+   * report the actually-submitted count instead of the pre-filter selection
+   * count.
+   */
+  skippedAlreadyListedCount: number;
+  /**
+   * Count of expanded jobs dropped because OpenLinker could not resolve the
+   * variant's availability (#2323). Zero when nothing was skipped.
+   *
+   * Reported for the reason `skippedAlreadyListedCount` is (#1933 precedent):
+   * a partial exclusion silently shrinks the batch, so a caller that reports
+   * its own pre-filter selection count tells the operator more offers were
+   * submitted than really were. Unlike the already-listed skip this one is
+   * TRANSIENT — the excluded variants are worth re-submitting once the read
+   * recovers.
+   */
+  skippedAvailabilityUnknownCount: number;
+  /**
+   * Count of expanded jobs dropped because the effective EAN failed the GS1
+   * check digit and the operator did not set `eanOverrideAcknowledged`
+   * (#3492). Zero when nothing was skipped. Mirrors `skippedAlreadyListedCount`
+   * / `skippedAvailabilityUnknownCount` - reported, not fatal, unless the
+   * exclusion emptied the whole batch (see `enforceIdentifierRules`, which
+   * throws `InvalidEanException` in that case instead).
+   */
+  skippedInvalidEanCount: number;
+  /**
+   * True when the submit carried an idempotency key that already named a
+   * batch, so `batchId` is that earlier batch and nothing was persisted or
+   * enqueued by THIS call. In that case `jobIds` is empty and the three
+   * skipped counts are zero: they describe work this call did, and it did
+   * none (the counts of the original submit were never persisted, so they
+   * cannot be replayed). The batch page reads the real state by `batchId`.
+   * Absent or false on an ordinary submit.
+   */
+  deduplicated?: boolean;
 }
 
 /**
@@ -155,4 +234,12 @@ export interface BulkBatchSummary {
    * review table renders rows in submission order even after retries.
    */
   records: OfferCreationRecord[];
+  /**
+   * Owning product id per record variant id (#2234). Resolved with one batched
+   * variant lookup rather than a per-record fan-out, and carried beside
+   * `records` so `OfferCreationRecord` (which has no product column, nor one on
+   * its request snapshot) stays untouched. A variant that no longer resolves is
+   * simply absent from the map.
+   */
+  productIdByVariantId: Record<string, string>;
 }

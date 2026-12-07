@@ -1,21 +1,52 @@
-import type { ReactElement } from 'react';
+/**
+ * Shipments Page
+ *
+ * Cross-order shipment rollup on the orders list system (#4044): status tabs
+ * and "Needs a look" with counts from the summary endpoint (#4043), one
+ * joined Processor / Method / Connection / Filters group, applied pills, a
+ * Sort menu, fixed column widths, and a peek (side panel, bottom sheet on
+ * phones) carrying the recovery actions the expanded row used to hold
+ * (#727 / #839 / #1826). Cause-first triage strips show on the Failed tab.
+ *
+ * Permission note (#1826, deliberate): both flags here come from
+ * `usePermission`, NOT `useWriteAccess` (#1615), so this flow's write
+ * affordances are absent — not disabled-with-tooltip — for a public-demo
+ * read-only viewer. §7 of
+ * `docs/plans/implementation-plan-shipments-inline-retry.md` chose that
+ * deliberately, because the carrier `errorMessage` these affordances sit
+ * beside is itself role-redacted server-side. Do not "fix" this by swapping in
+ * `useWriteAccess` without revisiting that decision.
+ *
+ * @module apps/web/src/pages/shipments
+ */
+import { useCallback, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
 import { PageLayout } from '../../shared/ui/page-layout';
 import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
-import { useTableSort } from '../../shared/ui/use-table-sort';
 import { ErrorState, EmptyState } from '../../shared/ui/feedback-state';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { Button } from '../../shared/ui/button';
-import { Select } from '../../shared/ui/select';
-import { Input } from '../../shared/ui/input';
+import { PeekArrow } from '../../shared/ui/capped-badges';
+import { shortenId } from '../../shared/ui/entity-label';
 import { TimeDisplay } from '../../shared/ui/time-display';
-import { EntityLabel } from '../../shared/ui/entity-label';
+import { usePermission } from '../../shared/auth/use-permission';
 import { ShipmentStatusBadge } from '../../features/shipments/components/shipment-status-badge';
+import { WaybillRelayStuckBadge } from '../../features/shipments/components/waybill-relay-stuck-badge';
 import { ProcessorBadge } from '../../features/shipments/components/processor-badge';
+import { ShipmentTriageStrip } from '../../features/shipments/components/shipment-triage-strip';
+import { ShipmentRowDetail } from '../../features/shipments/components/shipment-row-detail';
+import { ShipmentAttentionSummary } from '../../features/shipments/components/shipment-attention-summary';
+import { useShipmentsSummaryQuery } from '../../features/shipments/hooks/use-shipments-summary-query';
+import { groupFailedShipmentsByCause } from '../../features/shipments/lib/group-failed-shipments-by-cause';
 import { useShipmentsQuery } from '../../features/shipments/hooks/use-shipments-query';
 import { useConnectionsQuery } from '../../features/connections/hooks/use-connections-query';
+import { ConnectionCell, ConnectionFold } from '../../features/connections';
 import { CustomerEntityLabel } from '../../features/customers/components/CustomerEntityLabel';
-import { ConnectionEntityLabel } from '../../features/connections/components/ConnectionEntityLabel';
+import { ConnectionDot, OrderIdentityCell } from '../../features/orders';
+// Pure view-model helpers + the wire-mirrored redaction constant live in the
+// owning feature (they're unit-tested there); the page only composes them.
+import { REDACTED_ERROR_MESSAGE, ShipmentSeverityLabel } from '../../features/shipments';
 import type { Shipment, ShipmentFilters, ShipmentStatus, ShippingMethod } from '../../features/shipments/api/shipments.types';
 import {
   SHIPMENT_STATUS_VALUES,
@@ -24,19 +55,54 @@ import {
   SHIPMENTS_PAGE_SIZE,
 } from '../../features/shipments/api/shipments.types';
 import {
-  PROCESSOR_FILTER_VALUES,
-  PROCESSOR_KIND_LABEL,
   deriveProcessor,
   parseProcessorFilter,
   toShipmentProcessorFilters,
 } from '../../features/shipments/lib/processor';
+import { describeApiError } from '../../shared/api/describe-api-error';
+import {
+  ColumnsPanel,
+  EditedBar,
+  RepairBanner,
+  ViewDialogs,
+  ViewsBar,
+  useListView,
+  type ViewSort,
+} from '../../features/saved-views';
+import { createShipmentsListRegistry } from '../../features/shipments/lib/shipments.list-config';
+import { ShipmentsFilterBar } from './shipments-filter-bar';
+import { ShipmentPeek, type ShipmentPeekView } from './shipment-peek';
 
 const PAGE_SIZE = SHIPMENTS_PAGE_SIZE;
 
-/** Capability a connection must declare for shipping-method-specific columns to
- * render (the #727 spec's `paczkomat-shipment` / `kurier-domestic-shipment` map
- * to this single capability on the connection). */
-const SHIPPING_CAPABILITY = 'ShippingProviderManager';
+function isShipmentStatus(raw: string | null): raw is ShipmentStatus {
+  return raw !== null && (SHIPMENT_STATUS_VALUES as readonly string[]).includes(raw);
+}
+
+function isShippingMethod(raw: string | null): raw is ShippingMethod {
+  return raw !== null && (SHIPPING_METHOD_VALUES as readonly string[]).includes(raw);
+}
+
+/**
+ * Rows are one server page, sorted here: `GET /shipments` takes no sort, so a
+ * view's sort orders the page on screen and never the whole list. Status
+ * follows the lifecycle order, not the alphabet, so "draft" sits before
+ * "delivered".
+ */
+function sortShipments(rows: readonly Shipment[], sort: ViewSort): Shipment[] {
+  const sign = sort.dir === 'desc' ? -1 : 1;
+  const value = (s: Shipment): number | string => {
+    if (sort.key === 'status') return SHIPMENT_STATUS_VALUES.indexOf(s.status);
+    if (sort.key === 'shippingMethod') return SHIPPING_METHOD_LABEL[s.shippingMethod];
+    return s.createdAt;
+  };
+  return [...rows].sort((a, b) => {
+    const x = value(a);
+    const y = value(b);
+    if (x === y) return b.createdAt.localeCompare(a.createdAt);
+    return (x < y ? -1 : 1) * sign;
+  });
+}
 
 function parseHasTracking(raw: string | null): boolean | undefined {
   if (raw === 'true') return true;
@@ -56,21 +122,89 @@ function inclusiveEndOfDay(dateOnly: string): string {
   return dateOnly.includes('T') ? dateOnly : `${dateOnly}T23:59:59.999Z`;
 }
 
-export function ShipmentsPage(): ReactElement {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { sort, setSort } = useTableSort([{ id: 'createdAt', desc: true }]);
+/**
+ * Cap on rendered triage strips (#1905). Each strip is a `role="status"` live
+ * region; one per qualifying group on a 20-row page could push the table below
+ * the fold and announce a wall of text. The remainder collapses to a one-line
+ * count.
+ */
+const MAX_TRIAGE_STRIPS = 2;
 
-  const status = (searchParams.get('status') as ShipmentStatus | null) ?? undefined;
-  const shippingMethod = (searchParams.get('shippingMethod') as ShippingMethod | null) ?? undefined;
+/**
+ * Status cell (#1800). The status badge, plus — for a `failed` shipment that
+ * persisted a rejection — a compact one-line `errorMessage` (full text on
+ * hover) and the `failedAt` time, so an operator scanning the list sees which
+ * shipments failed and why without opening each order. Non-failed rows render
+ * the badge alone.
+ *
+ * Viewer-role redaction (#1826): the raw carrier `errorMessage` may embed
+ * address fragments (a rejected postcode/street), so a `viewer` session sees
+ * a generic placeholder instead — same copy as `<ShipmentRowDetail>`'s
+ * redacted state, both title and text, so there's no unredacted tooltip leak.
+ * This is UI-decluttering on top of a REAL server-side redaction
+ * (`ShipmentResponseDto.fromDomain`'s `canWrite` param, gated on the
+ * requester's `shipments:write` permission) — the API itself never returns
+ * the raw message to a viewer session, so this isn't the only enforcement
+ * boundary.
+ */
+function ShipmentStatusCell({ shipment, canWrite }: { shipment: Shipment; canWrite: boolean }): ReactElement {
+  const showError = shipment.status === 'failed' && Boolean(shipment.errorMessage);
+  const errorText = canWrite ? shipment.errorMessage : REDACTED_ERROR_MESSAGE;
+  return (
+    <div className="shipment-status-cell">
+      <ShipmentStatusBadge status={shipment.status} />
+      {/* #2073. BESIDE the status badge, never folded into it or into the
+          severity word: a stuck relay is orthogonal to both, and a `delivered`
+          shipment can carry one - the parcel arrived and the channel was still
+          never told. Renders nothing unless the backend says `stuck`. */}
+      <WaybillRelayStuckBadge waybillRelay={shipment.waybillRelay} />
+      {showError ? (
+        <span className="shipment-status-cell__error">
+          <span className="shipment-status-cell__error-message" title={canWrite ? (shipment.errorMessage ?? undefined) : undefined}>
+            {errorText}
+          </span>
+          {shipment.failedAt ? (
+            <span className="shipment-status-cell__error-time">
+              <TimeDisplay iso={shipment.failedAt} />
+            </span>
+          ) : null}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+export function ShipmentsPage(): ReactElement {
+  const copy = useMessages('shipments').shipmentsPage;
+  const plural = usePlural();
+  const format = useFormat();
+  const retryLabel = useMessages('ui').common.retry;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [peekId, setPeekId] = useState<string | null>(null);
+  // Gates the triage strips and the "to fix" cause groups, the recovery
+  // actions in the peek, and the raw errorMessage text in the status cell
+  // (#1826) — a `viewer` session sees a generic redaction instead of the
+  // carrier's raw (possibly address-bearing) rejection message.
+  const canWrite = usePermission('shipments:write');
+  // Distinct from `canWrite` on purpose: the triage strip's "Review connection
+  // settings" CTA edits a CONNECTION, so it follows `connections:write`. An
+  // operator who may retry shipments is not automatically allowed to reconfigure
+  // the carrier account.
+  const canReviewConnection = usePermission('connections:write');
+
+  const rawStatus = searchParams.get('status');
+  const status = isShipmentStatus(rawStatus) ? rawStatus : undefined;
+  const rawMethod = searchParams.get('shippingMethod');
+  const shippingMethod = isShippingMethod(rawMethod) ? rawMethod : undefined;
   const connectionId = searchParams.get('connectionId') ?? undefined;
   const hasTracking = parseHasTracking(searchParams.get('hasTracking'));
-  // Processor filter (#839) is independent URL state — when present it
-  // overrides the shippingMethod / hasProviderShipmentId slice via
-  // `toShipmentProcessorFilters` below. The two URL params are mutually
-  // exclusive at the toolbar level (the Method dropdown is hidden when a
-  // processor filter is set) so users can't put the BE filters in a
-  // contradictory state.
+  // Processor filter (#839). A processor implies a method slice, so it
+  // overrides any `shippingMethod` via `toShipmentProcessorFilters` below and
+  // the Method dropdown is locked (with a reason) while it is set.
   const processor = parseProcessorFilter(searchParams.get('processor'));
+  // #2073. Present-and-'true' is the only meaningful state: there is no "not
+  // stuck" cohort worth selecting, so the param is either on or absent.
+  const waybillRelayStuck = searchParams.get('waybillRelayStuck') === 'true';
   const createdFrom = searchParams.get('createdFrom') ?? undefined;
   const createdTo = searchParams.get('createdTo') ?? undefined;
   const offset = Number(searchParams.get('offset') ?? '0');
@@ -79,66 +213,221 @@ export function ShipmentsPage(): ReactElement {
     status,
     connectionId,
     hasTracking,
+    waybillRelayStuck: waybillRelayStuck ? true : undefined,
     createdFrom,
     createdTo: createdTo ? inclusiveEndOfDay(createdTo) : undefined,
     // Spread the processor filter LAST so it overrides any raw `shippingMethod`
-    // URL state when both are present — a defence against stale links where
-    // a previous toolbar layout left both params on the URL.
+    // URL state when both are present — a defence against stale links.
     ...(processor === undefined ? { shippingMethod } : toShipmentProcessorFilters(processor)),
   };
   const pagination = { limit: PAGE_SIZE, offset };
 
   const query = useShipmentsQuery(filters, pagination);
+  const summaryQuery = useShipmentsSummaryQuery(filters);
+  const summary = summaryQuery.data;
   const connectionsQuery = useConnectionsQuery();
-  const connections = connectionsQuery.data ?? [];
-
-  // Capability-conditional rendering (#727 AC): hide shipping-method-specific
-  // columns when no connection declares the shipping capability.
-  const showMethodColumns = connections.some((c) =>
-    c.supportedCapabilities.includes(SHIPPING_CAPABILITY),
+  const connections = useMemo(() => connectionsQuery.data ?? [], [connectionsQuery.data]);
+  // One batched read, indexed once — `ConnectionCell` must never fetch per row
+  // (#1996). `.get()` returns `undefined` on a miss, which the cell reads as
+  // "resolve it yourself", so every lookup coalesces to `null`.
+  const connectionsById = useMemo(
+    () => new Map(connections.map((c) => [c.id, c])),
+    [connections],
   );
 
-  function setFilter(key: string, value: string): void {
+  // The registry is rebuilt only when what its cells read changes: `useListView` keys its
+  // memoised state on the registry's identity, so a fresh object per render would re-derive
+  // every view each time.
+  const cells = useMemo(() => {
+    // ONE renderer for the desktop Order column and the mobile card title (#2089).
+    const renderOrderCell = (s: Shipment): ReactElement => (
+      <OrderIdentityCell
+        orderId={s.orderId}
+        orderNumber={s.orderSummary?.orderNumber}
+        firstItemName={s.orderSummary?.firstItemName}
+        firstItemImageUrl={s.orderSummary?.firstItemImageUrl}
+        itemCount={s.orderSummary?.itemCount}
+      />
+    );
+
+    const renderConnectionDot = (s: Shipment): ReactElement => {
+      const connection = connectionsById.get(s.connectionId) ?? null;
+      return (
+        <span aria-hidden="true">
+          <ConnectionDot
+            name={connection?.name ?? null}
+            platformType={connection?.platformType}
+            variant={s.shippingMethod === 'omp' ? 'shop' : 'carrier'}
+          />
+        </span>
+      );
+    };
+
+    // Processor with the method (and Paczkomat) folded under it (#4044): one
+    // question, "who ships this and how", in one cell.
+    const renderProcessor = (s: Shipment): ReactElement => (
+      <span className="shipments-processor-cell">
+        <ProcessorBadge processor={deriveProcessor(s)} />
+        <span className="shipments-processor-cell__method">
+          {SHIPPING_METHOD_LABEL[s.shippingMethod]}
+          {s.paczkomatId ? ` · ${s.paczkomatId}` : null}
+        </span>
+      </span>
+    );
+    return { renderOrderCell, renderConnectionDot, renderProcessor };
+  }, [connectionsById]);
+  const { renderOrderCell, renderConnectionDot, renderProcessor } = cells;
+
+  const registry = useMemo(
+    () =>
+      createShipmentsListRegistry(copy, {
+        status: (s): ReactNode => <ShipmentStatusCell shipment={s} canWrite={canWrite} />,
+        // Status + Order are the frozen pane (#1905): the row's identity.
+        order: renderOrderCell,
+        action: (s): ReactNode => <ShipmentSeverityLabel shipment={s} canWrite={canWrite} />,
+        // The Connection column is `hideBelow: 1024`, so below that width the
+        // carrier connection folds here instead (#2094); `display: none` above
+        // the breakpoint, so exactly one rendering is exposed.
+        processor: (s): ReactNode => (
+          <span className="shipments-processor-stack">
+            {renderProcessor(s)}
+            <ConnectionFold
+              connectionId={s.connectionId}
+              connection={connectionsById.get(s.connectionId) ?? null}
+              loading={connectionsQuery.isLoading}
+              adornment={renderConnectionDot(s)}
+            />
+          </span>
+        ),
+        customer: (s): ReactNode =>
+          s.customerId ? (
+            <CustomerEntityLabel customerId={s.customerId} showId={false} />
+          ) : (
+            <span className="text-muted">—</span>
+          ),
+        // For a carrier-dispatched shipment `connectionId` is the carrier
+        // connection; for an `omp`/branch-1 row it is the destination SHOP
+        // connection (no OL dispatch exists), hence the `variant` split.
+        // Header stays "Connection" (#1905), the vocabulary of every table.
+        connection: (s): ReactNode => (
+          <ConnectionCell
+            connectionId={s.connectionId}
+            connection={connectionsById.get(s.connectionId) ?? null}
+            loading={connectionsQuery.isLoading}
+            adornment={renderConnectionDot(s)}
+          />
+        ),
+        created: (s): ReactNode => (
+          <span className="shipments-created tabular text-muted">
+            <TimeDisplay iso={s.createdAt} />
+          </span>
+        ),
+      }),
+    [
+      copy,
+      canWrite,
+      connectionsById,
+      connectionsQuery.isLoading,
+      renderOrderCell,
+      renderConnectionDot,
+      renderProcessor,
+    ],
+  );
+  const view = useListView<Shipment>({
+    registry,
+    pageTitle: copy.title,
+    counts: {
+      all: summary?.total,
+      ...Object.fromEntries(SHIPMENT_STATUS_VALUES.map((value) => [value, summary?.byStatus[value]])),
+    },
+  });
+  const sort = view.sort;
+
+  const rows = useMemo(() => sortShipments(query.data?.items ?? [], sort), [query.data, sort]);
+  const peekIndex = peekId ? rows.findIndex((s) => s.id === peekId) : -1;
+  const peekShipment = peekIndex >= 0 ? rows[peekIndex] : undefined;
+  const navigatePeek = useCallback(
+    (step: -1 | 1): void => {
+      const next = rows[peekIndex + step];
+      if (next) setPeekId(next.id);
+    },
+    [rows, peekIndex],
+  );
+
+  const pageCauseGroups = useMemo(
+    () => (status === 'failed' ? groupFailedShipmentsByCause(rows) : []),
+    [rows, status],
+  );
+
+  function updateParams(mutate: (next: URLSearchParams) => void): void {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
-      if (value) {
-        next.set(key, value);
-      } else {
-        next.delete(key);
-      }
+      mutate(next);
       next.delete('offset'); // reset pagination on filter change
       return next;
+    });
+  }
+
+  function setFilter(key: string, value: string | null | undefined): void {
+    updateParams((next) => {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    });
+  }
+
+  /**
+   * A click that changes the filters from outside the views strip (the attention summary, a cause
+   * group). The applied view id goes with it: left in place, the list would read as an edited
+   * version of whichever view it was on, when the address now names its own state.
+   */
+  function setFilterOutsideViews(key: string, value: string | null | undefined): void {
+    updateParams((next) => {
+      next.delete('view');
+      if (value) next.set(key, value);
+      else next.delete(key);
     });
   }
 
   function setOffset(next: number): void {
     setSearchParams((prev) => {
       const p = new URLSearchParams(prev);
-      if (next === 0) {
-        p.delete('offset');
-      } else {
-        p.set('offset', String(next));
-      }
+      if (next === 0) p.delete('offset');
+      else p.set('offset', String(next));
       return p;
     });
   }
 
+  const FILTER_KEYS = [
+    'shippingMethod',
+    'processor',
+    'connectionId',
+    'hasTracking',
+    'waybillRelayStuck',
+    'createdFrom',
+    'createdTo',
+  ] as const;
+
+  /** Clears every filter but status: the tabs own it. */
   function clearFilters(): void {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      for (const key of [
-        'status',
-        'shippingMethod',
-        'processor',
-        'connectionId',
-        'hasTracking',
-        'createdFrom',
-        'createdTo',
-        'offset',
-      ]) {
-        next.delete(key);
-      }
-      return next;
+    updateParams((next) => {
+      for (const key of FILTER_KEYS) next.delete(key);
+    });
+  }
+
+  /** The empty state's way out: everything, status included. */
+  function clearEverything(): void {
+    updateParams((next) => {
+      for (const key of FILTER_KEYS) next.delete(key);
+      next.delete('status');
+    });
+  }
+
+  function showCause(causeConnectionId: string): void {
+    updateParams((next) => {
+      for (const key of FILTER_KEYS) next.delete(key);
+      next.delete('view');
+      next.set('status', 'failed');
+      next.set('connectionId', causeConnectionId);
     });
   }
 
@@ -148,6 +437,7 @@ export function ShipmentsPage(): ReactElement {
       processor ||
       connectionId ||
       hasTracking !== undefined ||
+      waybillRelayStuck ||
       createdFrom ||
       createdTo,
   );
@@ -155,267 +445,243 @@ export function ShipmentsPage(): ReactElement {
   const hasPrev = offset > 0;
   const hasNext = offset + PAGE_SIZE < total;
 
-  // Shipping-method-specific columns, gated on capability (#727 AC). Typed as
-  // DataTableColumn<Shipment>[] so the `hideBelow` literals narrow correctly.
-  // Method renders the operator-readable label (`SHIPPING_METHOD_LABEL`) so
-  // branch-1 rows show "OMP-fulfilled" instead of the raw `'omp'` enum
-  // value the BE stores (#839).
-  const methodColumns: DataTableColumn<Shipment>[] = showMethodColumns
-    ? [
-        {
-          id: 'shippingMethod',
-          header: 'Method',
-          cell: (s) => <span className="mono-text">{SHIPPING_METHOD_LABEL[s.shippingMethod]}</span>,
-          accessor: (s) => s.shippingMethod,
-          sortable: true,
-        },
-        {
-          id: 'paczkomatId',
-          header: 'Paczkomat',
-          cell: (s) =>
-            s.paczkomatId ? (
-              <span className="mono-text">{s.paczkomatId}</span>
-            ) : (
-              <span className="text-muted">—</span>
-            ),
-          hideBelow: 1024,
-        },
-      ]
-    : [];
-
+  const peekColumn: DataTableColumn<Shipment> = {
+    id: 'peek',
+    width: '3rem',
+    // #4044 - the arrow says the row opens a panel from the right.
+    header: <span className="sr-only">{copy.peek.details}</span>,
+    cell: (s): ReactNode => (
+      <PeekArrow
+        label={interpolate(copy.peek.detailsAria, { id: s.orderSummary?.orderNumber ?? shortenId(s.id) })}
+        onOpen={() => {
+          setPeekId(s.id);
+        }}
+      />
+    ),
+  };
   const columns: DataTableColumn<Shipment>[] = [
-    {
-      id: 'status',
-      header: 'Status',
-      cell: (s) => <ShipmentStatusBadge status={s.status} />,
-      accessor: (s) => s.status,
-      sortable: true,
-    },
-    {
-      id: 'processor',
-      header: 'Processor',
-      // FE-derived from (shippingMethod, providerShipmentId) — see
-      // `features/shipments/lib/processor.ts`. Branch-2 vs. branch-3
-      // disambiguation needs the order's source platformType and is deferred
-      // per #839 plan §5; this column is the two-bucket v1.
-      //
-      // Not sortable — alphabetical sort over ('carrier' / 'omp' / 'pending')
-      // isn't a meaningful operator axis. If a sort comparator becomes
-      // useful (e.g. branch-priority), set `sortable: true` and define an
-      // explicit comparator at that point. Consistent with the existing
-      // Connection / Tracking columns (also non-sortable).
-      cell: (s) => <ProcessorBadge processor={deriveProcessor(s)} />,
-    },
-    {
-      id: 'createdAt',
-      header: 'Created',
-      cell: (s) => <TimeDisplay iso={s.createdAt} />,
-      accessor: (s) => s.createdAt,
-      sortable: true,
-    },
-    {
-      id: 'orderId',
-      header: 'Order',
-      cell: (s) => <EntityLabel id={s.orderId} to={`/orders/${s.orderId}`} showId />,
-    },
-    {
-      id: 'customerId',
-      header: 'Customer',
-      cell: (s) =>
-        s.customerId ? (
-          <CustomerEntityLabel customerId={s.customerId} showId={false} />
-        ) : (
-          <span className="text-muted">—</span>
-        ),
-      hideBelow: 768,
-    },
-    ...methodColumns,
-    {
-      id: 'connectionId',
-      header: 'Connection',
-      cell: (s) => <ConnectionEntityLabel connectionId={s.connectionId} linkToDetail={false} showId={false} />,
-      hideBelow: 1024,
-    },
-    {
-      id: 'trackingNumber',
-      header: 'Tracking',
-      cell: (s) =>
-        s.trackingNumber ? (
-          <span className="mono-text">{s.trackingNumber}</span>
-        ) : (
-          <span className="text-muted">—</span>
-        ),
-      hideBelow: 768,
-    },
+    ...view.toColumns(),
+    peekColumn,
   ];
+  // The frozen pane is Status plus Order, but only while Order sits right after Status.
+  const stickyLeft = view.current.columns[0] === 'orderId' ? 2 : 1;
+
+  const renderDetail = (s: Shipment): ReactNode => (
+    <ShipmentRowDetail shipment={s} canWrite={canWrite} canReviewConnection={canReviewConnection} />
+  );
+
+  const peekView: ShipmentPeekView | null = peekShipment
+    ? {
+        shipment: peekShipment,
+        orderRef: peekShipment.orderSummary?.orderNumber ?? shortenId(peekShipment.orderId),
+        meta: (
+          <>
+            {peekShipment.orderSummary?.firstItemName ? <span>{peekShipment.orderSummary.firstItemName}</span> : null}
+            {peekShipment.customerId ? (
+              <CustomerEntityLabel customerId={peekShipment.customerId} showId={false} />
+            ) : null}
+            <ConnectionCell
+              connectionId={peekShipment.connectionId}
+              connection={connectionsById.get(peekShipment.connectionId) ?? null}
+              loading={connectionsQuery.isLoading}
+              adornment={renderConnectionDot(peekShipment)}
+            />
+          </>
+        ),
+        status: (
+          <span className="shipments-peek-status">
+            <ShipmentStatusBadge status={peekShipment.status} />
+            <WaybillRelayStuckBadge waybillRelay={peekShipment.waybillRelay} />
+          </span>
+        ),
+        severity: <ShipmentSeverityLabel shipment={peekShipment} canWrite={canWrite} />,
+        processor: renderProcessor(peekShipment),
+        detail: renderDetail(peekShipment),
+      }
+    : null;
 
   return (
     <PageLayout
-      eyebrow="Operations"
-      title="Shipments"
-      description="Cross-order rollup of every shipment — filter by status, method, connection, or date."
+      eyebrow={copy.eyebrow}
+      title={copy.title}
+      description={copy.description}
     >
-      <div className="toolbar">
-        <Select
-          aria-label="Filter by status"
-          value={status ?? ''}
-          onChange={(e) => { setFilter('status', e.target.value); }}
-        >
-          <option value="">All statuses</option>
-          {SHIPMENT_STATUS_VALUES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </Select>
-
-        {/* Processor filter (#839 AC-7) — the cross-branch dimension. v1
-            exposes the two confidently-filterable buckets ('omp' /
-            'carrier'); pending is derived but not filterable. Mutually
-            exclusive with the Method dropdown below — when Processor is
-            set, the Method dropdown is hidden so the BE filter slice can't
-            contradict itself (the Processor selector implies a method
-            slice; the user picks one OR the other, not both). */}
-        <Select
-          aria-label="Filter by processor"
-          value={processor ?? ''}
-          onChange={(e) => {
-            // Batch the processor + shippingMethod + offset reset in one
-            // setSearchParams transaction so the URL never enters an
-            // intermediate state (processor set but stale shippingMethod
-            // still present). Tech-review SUGGESTION fix.
-            const value = e.target.value;
-            setSearchParams((prev) => {
-              const next = new URLSearchParams(prev);
-              if (value) {
-                next.set('processor', value);
-                // Deep-links could carry both params; clear the method when
-                // Processor takes over.
-                next.delete('shippingMethod');
-              } else {
-                next.delete('processor');
-              }
-              next.delete('offset');
-              return next;
-            });
+      <div className="list-statusbar list-statusbar--views">
+        <ViewsBar {...view.viewsBar} />
+        <ShipmentAttentionSummary
+          summary={summary}
+          status={status}
+          waybillRelayStuck={waybillRelayStuck}
+          onStatusChange={(next) => {
+            setFilterOutsideViews('status', next);
           }}
-        >
-          <option value="">All processors</option>
-          {PROCESSOR_FILTER_VALUES.map((p) => (
-            <option key={p} value={p}>
-              {PROCESSOR_KIND_LABEL[p]}
-            </option>
-          ))}
-        </Select>
-
-        {showMethodColumns && processor === undefined ? (
-          <Select
-            aria-label="Filter by shipping method"
-            value={shippingMethod ?? ''}
-            onChange={(e) => { setFilter('shippingMethod', e.target.value); }}
-          >
-            <option value="">All methods</option>
-            {SHIPPING_METHOD_VALUES.map((m) => (
-              <option key={m} value={m}>
-                {SHIPPING_METHOD_LABEL[m]}
-              </option>
-            ))}
-          </Select>
-        ) : null}
-
-        <Select
-          aria-label="Filter by tracking"
-          value={hasTracking === undefined ? '' : String(hasTracking)}
-          onChange={(e) => { setFilter('hasTracking', e.target.value); }}
-        >
-          <option value="">Any tracking</option>
-          <option value="true">With tracking</option>
-          <option value="false">Without tracking</option>
-        </Select>
-
-        <Select
-          aria-label="Filter by connection"
-          value={connectionId ?? ''}
-          onChange={(e) => { setFilter('connectionId', e.target.value); }}
-        >
-          <option value="">All connections</option>
-          {connections.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
-
-        <Input
-          type="date"
-          aria-label="Created from"
-          value={createdFrom ?? ''}
-          onChange={(e) => { setFilter('createdFrom', e.target.value); }}
-        />
-        <Input
-          type="date"
-          aria-label="Created to"
-          value={createdTo ?? ''}
-          onChange={(e) => { setFilter('createdTo', e.target.value); }}
+          onRelayChange={(on) => {
+            setFilterOutsideViews('waybillRelayStuck', on ? 'true' : null);
+          }}
+          onShowCause={showCause}
+          connectionName={(id) => connectionsById.get(id)?.name ?? null}
+          canSeeCauses={canWrite}
+          canReviewConnection={canReviewConnection}
         />
       </div>
 
+      <ShipmentsFilterBar
+        processor={processor}
+        processorCounts={{ omp: summary?.byProcessor.omp, carrier: summary?.byProcessor.carrier }}
+        onProcessorChange={(next) => {
+          // One transaction: a processor picks the method, so a stale method goes.
+          updateParams((p) => {
+            if (next) {
+              p.set('processor', next);
+              p.delete('shippingMethod');
+            } else {
+              p.delete('processor');
+            }
+          });
+        }}
+        shippingMethod={processor === undefined ? shippingMethod : undefined}
+        methodCounts={{
+          paczkomat: summary?.byMethod.paczkomat,
+          kurier: summary?.byMethod.kurier,
+          pickup: summary?.byMethod.pickup,
+          omp: summary?.byMethod.omp,
+        }}
+        onMethodChange={(next) => {
+          setFilter('shippingMethod', next);
+        }}
+        connections={connections}
+        connectionCounts={(id) => (summary ? (summary.byConnection[id] ?? 0) : undefined)}
+        connectionId={connectionId}
+        onConnectionChange={(next) => {
+          setFilter('connectionId', next);
+        }}
+        hasTracking={hasTracking}
+        onTrackingChange={(next) => {
+          setFilter('hasTracking', next === undefined ? null : String(next));
+        }}
+        waybillRelayStuck={waybillRelayStuck}
+        onRelayChange={(on) => {
+          setFilter('waybillRelayStuck', on ? 'true' : null);
+        }}
+        createdFrom={createdFrom}
+        createdTo={createdTo}
+        onCreatedChange={(key, value) => {
+          setFilter(key, value);
+        }}
+        resultCount={query.data ? total : null}
+        onClearAll={clearFilters}
+        trailing={<ColumnsPanel {...view.columnsPanel} />}
+      />
+
+      {view.editedBar ? (
+        <div className="sv-applied">
+          <EditedBar {...view.editedBar} />
+        </div>
+      ) : null}
+      {view.repairBanner ? <RepairBanner {...view.repairBanner} /> : null}
+      <ViewDialogs {...view.dialogs} />
+
+      {/* Cause-first triage (#1826) on the Failed tab only (#4044): the
+          strips no longer push every list down; "to fix" carries the same
+          groups everywhere. admin/operator only — the cause text is the
+          carrier content redacted for viewer. Page-local by design; the
+          summary's groups cover every page. */}
+      {canWrite && status === 'failed' ? (
+        <>
+          {pageCauseGroups.slice(0, MAX_TRIAGE_STRIPS).map((group) => (
+            <ShipmentTriageStrip
+              key={`${group.connectionId}::${group.cause}`}
+              group={group}
+              connectionName={connectionsById.get(group.connectionId)?.name ?? null}
+              canReviewConnection={canReviewConnection}
+            />
+          ))}
+          {pageCauseGroups.length > MAX_TRIAGE_STRIPS ? (
+            <p className="text-muted shipments-page__triage-overflow">
+              {plural(pageCauseGroups.length - MAX_TRIAGE_STRIPS, copy.triageOverflow)}
+            </p>
+          ) : null}
+        </>
+      ) : null}
+
       {query.isLoading ? (
-        <DataTableSkeleton columns={columns} />
+        <DataTableSkeleton columns={columns} label={copy.loading} />
       ) : query.error ? (
         <ErrorState
-          title="Unable to load shipments"
-          message={query.error.message}
-          action={<Button onClick={() => { void query.refetch(); }}>Retry</Button>}
+          title={copy.error.title}
+          message={describeApiError(query.error, 'shipments')}
+          action={
+            <Button
+              onClick={() => {
+                void query.refetch();
+              }}
+            >
+              {retryLabel}
+            </Button>
+          }
         />
-      ) : (query.data?.items.length ?? 0) === 0 ? (
+      ) : rows.length === 0 ? (
         <EmptyState
           liveRegion="off"
-          title="No shipments found"
-          message={
-            filtersActive
-              ? 'No shipments match the current filters.'
-              : 'No shipments have been created yet.'
-          }
-          action={filtersActive ? <Button onClick={clearFilters}>Clear filters</Button> : undefined}
+          title={copy.empty.title}
+          message={filtersActive ? copy.empty.filtered : copy.empty.none}
+          action={filtersActive ? <Button onClick={clearEverything}>{copy.empty.clearFilters}</Button> : undefined}
         />
       ) : (
         <>
           <DataTable
-            caption="Shipments"
+            caption={copy.tableCaption}
             columns={columns}
-            rows={query.data?.items ?? []}
+            rows={rows}
             rowKey={(s) => s.id}
-            rowHref={(s) => `/orders/${s.orderId}`}
-            sort={sort}
-            onSortChange={setSort}
+            // Opts this table into the 11rem frozen-pane cap for
+            // `.order-cell__body` (#2089, re-scoped by #2091).
+            className="shipments-table list-table--fixed list-table--peek"
+            // Frozen anchor = Status + Order (#1905) — the row's identity.
+            stickyLeftColumns={stickyLeft}
+            stickyRightColumns={1}
+            onRowClick={(s) => {
+              setPeekId(s.id);
+            }}
+            rowClassName={(s) => (s.id === peekId ? 'list-row--peek' : undefined)}
             cardView={{
-              title: (s) => s.status,
+              title: renderOrderCell,
               subtitle: (s) =>
-                s.customerId ? (
-                  <CustomerEntityLabel customerId={s.customerId} showId={false} />
-                ) : (
-                  <EntityLabel id={s.orderId} to={`/orders/${s.orderId}`} showId />
-                ),
-              meta: (s) => <ShipmentStatusBadge status={s.status} />,
+                s.customerId ? <CustomerEntityLabel customerId={s.customerId} showId={false} /> : null,
+              meta: (s) => <ShipmentStatusCell shipment={s} canWrite={canWrite} />,
+              summary: (s) => <ShipmentSeverityLabel shipment={s} canWrite={canWrite} />,
             }}
           />
 
           <div className="pagination">
             <span className="text-muted">
-              Showing {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} of {total}
+              {interpolate(copy.pagination.showing, {
+                from: format.number(offset + 1),
+                to: format.number(Math.min(offset + PAGE_SIZE, total)),
+                total: format.number(total),
+              })}
             </span>
             <div className="pagination__actions">
               <Button disabled={!hasPrev} onClick={() => { setOffset(offset - PAGE_SIZE); }}>
-                Previous
+                {copy.pagination.previous}
               </Button>
               <Button disabled={!hasNext} onClick={() => { setOffset(offset + PAGE_SIZE); }}>
-                Next
+                {copy.pagination.next}
               </Button>
             </div>
           </div>
         </>
       )}
+
+      <ShipmentPeek
+        view={peekView}
+        position={peekIndex + 1}
+        count={rows.length}
+        onNavigate={navigatePeek}
+        onOpenChange={(open) => {
+          if (!open) setPeekId(null);
+        }}
+      />
     </PageLayout>
   );
 }

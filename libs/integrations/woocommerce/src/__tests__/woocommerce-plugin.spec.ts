@@ -23,6 +23,7 @@ interface HostStub {
   configRegistry: { register: jest.Mock };
   credentialsRegistry: { register: jest.Mock };
   authFailureRegistry: { register: jest.Mock };
+  retryClassifierRegistry: { register: jest.Mock };
   schedulerRegistry: { register: jest.Mock };
   translatorRegistry: { register: jest.Mock };
   decoderRegistry: { register: jest.Mock };
@@ -33,6 +34,7 @@ function makeHostStub(): HostStub {
   const configRegistry = { register: jest.fn() };
   const credentialsRegistry = { register: jest.fn() };
   const authFailureRegistry = { register: jest.fn() };
+  const retryClassifierRegistry = { register: jest.fn() };
   const schedulerRegistry = { register: jest.fn() };
   const translatorRegistry = { register: jest.fn() };
   const decoderRegistry = { register: jest.fn() };
@@ -42,7 +44,7 @@ function makeHostStub(): HostStub {
     connectionConfigShapeValidatorRegistry: configRegistry,
     connectionCredentialsShapeValidatorRegistry: credentialsRegistry,
     emailNormalizerRegistry: { register: jest.fn() },
-    retryClassifierRegistry: { register: jest.fn() },
+    retryClassifierRegistry,
     authFailureClassifierRegistry: authFailureRegistry,
     schedulerTaskRegistry: schedulerRegistry,
     webhookProvisioningRegistry: { register: jest.fn() },
@@ -59,6 +61,11 @@ function makeHostStub(): HostStub {
         consumerSecret: 'cs_test',
       }),
     } as unknown as HostServices['credentialsResolver'],
+    // Connection-bound outbound transport (#1810) — `createCapabilityAdapter`
+    // calls `host.http.forConnection(connection, defaultRateLimit)` unconditionally,
+    // so this stub needs a bare `.forConnection()` even though no test here
+    // asserts on it.
+    http: { forConnection: jest.fn().mockReturnValue(jest.fn()) } as unknown as HostServices['http'],
   } as unknown as HostServices;
 
   return {
@@ -67,6 +74,7 @@ function makeHostStub(): HostStub {
     configRegistry,
     credentialsRegistry,
     authFailureRegistry,
+    retryClassifierRegistry,
     schedulerRegistry,
     translatorRegistry,
     decoderRegistry,
@@ -115,6 +123,14 @@ describe('woocommerceAdapterManifest', () => {
     expect(woocommerceAdapterManifest.supportedCapabilities).toContain('OfferManager');
   });
 
+  it('should include ShopCategoryBrowser in supportedCapabilities (#1834)', () => {
+    expect(woocommerceAdapterManifest.supportedCapabilities).toContain('ShopCategoryBrowser');
+  });
+
+  it('should include ShopAttributeReader in supportedCapabilities (#1835)', () => {
+    expect(woocommerceAdapterManifest.supportedCapabilities).toContain('ShopAttributeReader');
+  });
+
   it('should NOT declare offer-creation sub-capabilities (WC is a destination shop, #1498)', () => {
     expect(woocommerceAdapterManifest.supportedCapabilities).not.toContain('OfferCreator');
     expect(woocommerceAdapterManifest.supportedCapabilities).not.toContain('OfferEventReader');
@@ -122,6 +138,10 @@ describe('woocommerceAdapterManifest', () => {
 
   it('should be marked as the default adapter for the platform', () => {
     expect(woocommerceAdapterManifest.isDefault).toBe(true);
+  });
+
+  it('should declare parent-child variant grouping so a variation cannot carry its own category (#1924)', () => {
+    expect(woocommerceAdapterManifest.variantGrouping).toBe('parent-child');
   });
 });
 
@@ -150,6 +170,15 @@ describe('createWooCommercePlugin → register(host)', () => {
     expect(credentialsRegistry.register).toHaveBeenCalledWith(
       'woocommerce.restapi.v3',
       expect.objectContaining({ validate: expect.any(Function) }),
+    );
+  });
+
+  it('should register a retry classifier at the plugin adapterKey (#3469)', () => {
+    const { host, retryClassifierRegistry } = makeHostStub();
+    createWooCommercePlugin().register!(host);
+    expect(retryClassifierRegistry.register).toHaveBeenCalledWith(
+      'woocommerce.restapi.v3',
+      expect.objectContaining({ isNonRetryable: expect.any(Function) }),
     );
   });
 });
@@ -251,5 +280,15 @@ describe('WooCommerceIntegrationModule', () => {
   it('is a NestJS module class implementing onModuleInit', () => {
     expect(typeof WooCommerceIntegrationModule).toBe('function');
     expect(typeof WooCommerceIntegrationModule.prototype.onModuleInit).toBe('function');
+  });
+});
+
+describe('woocommerce order sync start declarations (#4265)', () => {
+  // Declared statically so the UI reads them without constructing an adapter:
+  // it can seed from the newest order and from a date, but has no window reader.
+  // check-order-source-start-declarations.mjs ties them to the adapter's methods.
+  it('should declare the start modes and window import exactly as the adapter supports them', () => {
+    expect(woocommerceAdapterManifest.orderSyncStartModes).toEqual(['now', 'from', 'all']);
+    expect(woocommerceAdapterManifest.orderWindowImport).toBeUndefined();
   });
 });

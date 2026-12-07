@@ -13,6 +13,15 @@ import {
 } from '@openlinker/core/identifier-mapping';
 import type { IIdentifierMappingService } from '@openlinker/core/identifier-mapping';
 import { INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/core/integrations';
+import {
+  PRODUCTS_SERVICE_TOKEN,
+  TAX_RATE_JOURNAL_SERVICE_TOKEN,
+} from '@openlinker/core/products';
+import type {
+  IProductsService,
+  ITaxRateJournalService,
+  ProductVariant,
+} from '@openlinker/core/products';
 import { OfferCreateRejectedException } from '@openlinker/core/listings';
 import type {
   OfferManagerPort,
@@ -23,16 +32,20 @@ import type { IIntegrationsService } from '@openlinker/core/integrations';
 import { Logger } from '@openlinker/shared/logging';
 
 import { OfferCreationExecutionService } from '../offer-creation-execution.service';
+import type { IOfferStatusSyncService } from '../offer-status-sync.service.interface';
 import { OfferCreationRecord } from '../../../domain/entities/offer-creation-record.entity';
 import { MasterCatalogConnectionNotConfiguredException } from '../../../domain/exceptions/master-catalog-connection-not-configured.exception';
 import { OfferBuilderValidationException } from '../../../domain/exceptions/offer-builder-validation.exception';
 import { OfferCreationInvariantException } from '../../../domain/exceptions/offer-creation-invariant.exception';
 import { OfferCreationRecordNotFoundException } from '../../../domain/exceptions/offer-creation-record-not-found.exception';
 import type { OfferCreationRecordRepositoryPort } from '../../../domain/ports/offer-creation-record-repository.port';
+import type { OfferMappingRepositoryPort } from '../../../domain/ports/offer-mapping-repository.port';
 import {
   OFFER_BUILDER_SERVICE_TOKEN,
   OFFER_CREATION_RECORD_REPOSITORY_TOKEN,
+  OFFER_MAPPING_REPOSITORY_TOKEN,
   OFFER_STATUS_POLL_SERVICE_TOKEN,
+  OFFER_STATUS_SYNC_SERVICE_TOKEN,
 } from '../../../listings.tokens';
 import type { IOfferBuilderService } from '../../interfaces/offer-builder.service.interface';
 import type { IOfferStatusPollService } from '../../interfaces/offer-status-poll.service.interface';
@@ -40,17 +53,24 @@ import type { IOfferStatusPollService } from '../../interfaces/offer-status-poll
 const VARIANT_ID = 'ol_variant_123';
 const CONNECTION_ID = 'conn-allegro';
 const EXTERNAL_OFFER_ID = 'allegro-offer-42';
+const PRODUCT_ID = 'ol_product_9';
 
 describe('OfferCreationExecutionService', () => {
   let service: OfferCreationExecutionService;
   let builder: jest.Mocked<Pick<IOfferBuilderService, 'buildCreateOfferCommand'>>;
   let records: jest.Mocked<OfferCreationRecordRepositoryPort>;
   let identifierMapping: jest.Mocked<
-    Pick<IIdentifierMappingService, 'createMapping' | 'getInternalId'>
+    Pick<IIdentifierMappingService, 'createMapping' | 'getInternalId' | 'deleteMapping'>
+  >;
+  let offerMappings: jest.Mocked<
+    Pick<OfferMappingRepositoryPort, 'findDeadFailedCreationOfferIds'>
   >;
   let integrationsService: jest.Mocked<Pick<IIntegrationsService, 'getCapabilityAdapter'>>;
   let adapter: { createOffer: jest.Mock };
   let offerStatusPoll: jest.Mocked<IOfferStatusPollService>;
+  let offerStatusSync: jest.Mocked<Pick<IOfferStatusSyncService, 'recordObservedStatus'>>;
+  let productsService: jest.Mocked<Pick<IProductsService, 'getVariant'>>;
+  let taxRateJournal: jest.Mocked<ITaxRateJournalService>;
 
   const builtCommand: CreateOfferCommand = {
     internalVariantId: VARIANT_ID,
@@ -102,11 +122,17 @@ describe('OfferCreationExecutionService', () => {
       findByBulkBatchId: jest.fn(),
       updateClassificationReport: jest.fn(),
       resetForRetry: jest.fn(),
+      deleteById: jest.fn(),
+      markFailedIfPending: jest.fn(),
     };
     identifierMapping = {
       createMapping: jest.fn().mockResolvedValue(undefined),
       // Default: the winning row (when a duplicate conflict resolves) is ours.
       getInternalId: jest.fn().mockResolvedValue(VARIANT_ID),
+      deleteMapping: jest.fn().mockResolvedValue(undefined),
+    };
+    offerMappings = {
+      findDeadFailedCreationOfferIds: jest.fn().mockResolvedValue([]),
     };
     adapter = {
       createOffer: jest.fn().mockResolvedValue({
@@ -121,6 +147,21 @@ describe('OfferCreationExecutionService', () => {
       scheduleFirstPoll: jest.fn().mockResolvedValue(undefined),
       pollOnce: jest.fn(),
     };
+    offerStatusSync = {
+      recordObservedStatus: jest.fn().mockResolvedValue(undefined),
+    };
+    productsService = {
+      getVariant: jest.fn().mockResolvedValue({
+        id: VARIANT_ID,
+        productId: PRODUCT_ID,
+        sku: 'SKU-1',
+        attributes: {},
+      } as ProductVariant),
+    };
+    taxRateJournal = {
+      record: jest.fn().mockResolvedValue(null),
+      getLatestPerConnection: jest.fn().mockResolvedValue([]),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -130,6 +171,10 @@ describe('OfferCreationExecutionService', () => {
         { provide: IDENTIFIER_MAPPING_SERVICE_TOKEN, useValue: identifierMapping },
         { provide: INTEGRATIONS_SERVICE_TOKEN, useValue: integrationsService },
         { provide: OFFER_STATUS_POLL_SERVICE_TOKEN, useValue: offerStatusPoll },
+        { provide: OFFER_STATUS_SYNC_SERVICE_TOKEN, useValue: offerStatusSync },
+        { provide: PRODUCTS_SERVICE_TOKEN, useValue: productsService },
+        { provide: TAX_RATE_JOURNAL_SERVICE_TOKEN, useValue: taxRateJournal },
+        { provide: OFFER_MAPPING_REPOSITORY_TOKEN, useValue: offerMappings },
       ],
     }).compile();
 
@@ -177,6 +222,35 @@ describe('OfferCreationExecutionService', () => {
     expect(records.updateExternalOfferId).not.toHaveBeenCalled();
     expect(records.updateStatus).not.toHaveBeenCalled();
     expect(offerCreationRecord.status).toBe('draft');
+  });
+
+  // #3505 (G01-2) — a dead job used to leave its record `pending` for ever.
+  describe('abandonCreation', () => {
+    it('should move a pending record to failed with an error naming the uncertainty', async () => {
+      const failed = buildRecord({ status: 'failed' });
+      records.markFailedIfPending.mockResolvedValue(failed);
+
+      const result = await service.abandonCreation('rec-1', 'socket hang up');
+
+      expect(result).toBe(failed);
+      expect(records.markFailedIfPending).toHaveBeenCalledWith('rec-1', [
+        {
+          code: 'OFFER_CREATION_JOB_DEAD',
+          message: expect.stringContaining('Offer creation job died: socket hang up'),
+        },
+      ]);
+      const [[, errors]] = records.markFailedIfPending.mock.calls;
+      expect(errors[0].message).toContain('may already have received the request');
+    });
+
+    it('should leave a record that is no longer pending untouched', async () => {
+      records.markFailedIfPending.mockResolvedValue(null);
+
+      const result = await service.abandonCreation('rec-1', 'socket hang up');
+
+      expect(result).toBeNull();
+      expect(records.updateStatus).not.toHaveBeenCalled();
+    });
   });
 
   describe('condition threading (#1500)', () => {
@@ -700,6 +774,237 @@ describe('OfferCreationExecutionService', () => {
       await service.executeCreation(baseInput);
 
       expect(records.updateClassificationReport).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('status snapshot on the create path (#2039)', () => {
+    it('persists the publication status the create response reported', async () => {
+      adapter.createOffer.mockResolvedValue({
+        externalOfferId: EXTERNAL_OFFER_ID,
+        status: 'active',
+        publicationStatus: 'active',
+      } satisfies CreateOfferResult);
+
+      await service.executeCreation(baseInput);
+
+      expect(offerStatusSync.recordObservedStatus).toHaveBeenCalledWith(
+        CONNECTION_ID,
+        { externalOfferId: EXTERNAL_OFFER_ID, internalVariantId: VARIANT_ID },
+        { publicationStatus: 'active', validationMessages: [], observedAt: expect.any(Date) }
+      );
+    });
+
+    it('persists an ACTIVATING create too, so the majority path is not left without a row', async () => {
+      adapter.createOffer.mockResolvedValue({
+        externalOfferId: EXTERNAL_OFFER_ID,
+        status: 'validating',
+        publicationStatus: 'activating',
+      } satisfies CreateOfferResult);
+
+      await service.executeCreation(baseInput);
+
+      expect(offerStatusSync.recordObservedStatus).toHaveBeenCalledWith(
+        CONNECTION_ID,
+        expect.anything(),
+        expect.objectContaining({ publicationStatus: 'activating' })
+      );
+    });
+
+    it('carries the reported validation messages onto the snapshot', async () => {
+      adapter.createOffer.mockResolvedValue({
+        externalOfferId: EXTERNAL_OFFER_ID,
+        status: 'draft',
+        publicationStatus: 'inactive',
+        validationErrors: [{ code: 'X', message: 'Missing parameter' }],
+      } satisfies CreateOfferResult);
+
+      await service.executeCreation(baseInput);
+
+      expect(offerStatusSync.recordObservedStatus).toHaveBeenCalledWith(
+        CONNECTION_ID,
+        expect.anything(),
+        {
+          publicationStatus: 'inactive',
+          validationMessages: ['Missing parameter'],
+          observedAt: expect.any(Date),
+        }
+      );
+    });
+
+    it('writes nothing when the adapter reported no publication status', async () => {
+      adapter.createOffer.mockResolvedValue({
+        externalOfferId: EXTERNAL_OFFER_ID,
+        status: 'draft',
+      } satisfies CreateOfferResult);
+
+      await service.executeCreation(baseInput);
+
+      expect(offerStatusSync.recordObservedStatus).not.toHaveBeenCalled();
+    });
+
+    it('never lets a snapshot-write failure re-enter createOffer or fail the job', async () => {
+      adapter.createOffer.mockResolvedValue({
+        externalOfferId: EXTERNAL_OFFER_ID,
+        status: 'active',
+        publicationStatus: 'active',
+      } satisfies CreateOfferResult);
+      offerStatusSync.recordObservedStatus.mockRejectedValue(new Error('db down'));
+
+      const result = await service.executeCreation(baseInput);
+
+      expect(result.outcome).toBe('ok');
+      expect(adapter.createOffer).toHaveBeenCalledTimes(1);
+    });
+
+    it('still writes the snapshot when the poll enqueue fails', async () => {
+      adapter.createOffer.mockResolvedValue({
+        externalOfferId: EXTERNAL_OFFER_ID,
+        status: 'validating',
+        publicationStatus: 'activating',
+      } satisfies CreateOfferResult);
+      offerStatusPoll.scheduleFirstPoll.mockRejectedValue(new Error('stream down'));
+
+      const result = await service.executeCreation(baseInput);
+
+      expect(result.outcome).toBe('ok');
+      expect(offerStatusSync.recordObservedStatus).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('tax-rate journal (#2250, ADR-063 § 4)', () => {
+    const commandWithRate: CreateOfferCommand = { ...builtCommand, taxRate: '8' };
+
+    it('records a written-by-us entry when the create carried a rate', async () => {
+      builder.buildCreateOfferCommand.mockResolvedValue(commandWithRate);
+
+      await service.executeCreation(baseInput);
+
+      expect(productsService.getVariant).toHaveBeenCalledWith(VARIANT_ID);
+      expect(taxRateJournal.record).toHaveBeenCalledWith({
+        productId: PRODUCT_ID,
+        variantId: VARIANT_ID,
+        connectionId: CONNECTION_ID,
+        origin: 'written-by-us',
+        taxRate: '8',
+        observedAt: expect.any(Date),
+      });
+    });
+
+    it('records nothing when the command carried no rate', async () => {
+      // A publish with no rate wrote no rate - an entry would claim a write
+      // that never happened and misattribute a later channel disagreement.
+      await service.executeCreation(baseInput);
+
+      expect(taxRateJournal.record).not.toHaveBeenCalled();
+      expect(productsService.getVariant).not.toHaveBeenCalled();
+    });
+
+    it('records nothing when the create was rejected by the marketplace', async () => {
+      builder.buildCreateOfferCommand.mockResolvedValue(commandWithRate);
+      adapter.createOffer.mockRejectedValue(
+        new OfferCreateRejectedException('allegro.publicapi.v1', 422, [
+          { field: 'taxRate', code: 'NOT_ALLOWED', message: 'rate not allowed in category' },
+        ])
+      );
+
+      const result = await service.executeCreation(baseInput);
+
+      expect(result.outcome).toBe('business_failure');
+      expect(taxRateJournal.record).not.toHaveBeenCalled();
+    });
+
+    it('never fails the create when the journal write throws', async () => {
+      builder.buildCreateOfferCommand.mockResolvedValue(commandWithRate);
+      taxRateJournal.record.mockRejectedValue(new Error('journal down'));
+
+      const result = await service.executeCreation(baseInput);
+
+      expect(result.outcome).toBe('ok');
+      expect(result.offerCreationRecord.externalOfferId).toBe(EXTERNAL_OFFER_ID);
+    });
+
+    it('skips the entry when the variant cannot be read', async () => {
+      builder.buildCreateOfferCommand.mockResolvedValue(commandWithRate);
+      productsService.getVariant.mockResolvedValue(null);
+
+      const result = await service.executeCreation(baseInput);
+
+      expect(result.outcome).toBe('ok');
+      expect(taxRateJournal.record).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('retiring a dead offer after a re-list (E2E-25)', () => {
+    const DEAD_OFFER_ID = 'allegro-offer-dead-7';
+
+    it('should delete the mapping to the refused offer once a replacement offer exists', async () => {
+      offerMappings.findDeadFailedCreationOfferIds.mockResolvedValue([DEAD_OFFER_ID]);
+
+      const result = await service.executeCreation(baseInput);
+
+      expect(result.outcome).toBe('ok');
+      expect(offerMappings.findDeadFailedCreationOfferIds).toHaveBeenCalledWith(
+        CONNECTION_ID,
+        VARIANT_ID
+      );
+      expect(identifierMapping.deleteMapping).toHaveBeenCalledTimes(1);
+      expect(identifierMapping.deleteMapping).toHaveBeenCalledWith(
+        'Offer',
+        DEAD_OFFER_ID,
+        CONNECTION_ID
+      );
+      // The new mapping is written before the dead one is dropped, so the
+      // variant is never left without a mapping on the connection.
+      expect(identifierMapping.createMapping.mock.invocationCallOrder[0]).toBeLessThan(
+        identifierMapping.deleteMapping.mock.invocationCallOrder[0]
+      );
+    });
+
+    it('should never delete the mapping of the offer it just created', async () => {
+      offerMappings.findDeadFailedCreationOfferIds.mockResolvedValue([
+        EXTERNAL_OFFER_ID,
+        DEAD_OFFER_ID,
+      ]);
+
+      await service.executeCreation(baseInput);
+
+      expect(identifierMapping.deleteMapping).toHaveBeenCalledTimes(1);
+      expect(identifierMapping.deleteMapping).toHaveBeenCalledWith(
+        'Offer',
+        DEAD_OFFER_ID,
+        CONNECTION_ID
+      );
+    });
+
+    it('should delete nothing when the variant has no dead offer', async () => {
+      await service.executeCreation(baseInput);
+
+      expect(identifierMapping.deleteMapping).not.toHaveBeenCalled();
+    });
+
+    it('should delete nothing when the marketplace refused the new create', async () => {
+      offerMappings.findDeadFailedCreationOfferIds.mockResolvedValue([DEAD_OFFER_ID]);
+      adapter.createOffer.mockRejectedValue(
+        new OfferCreateRejectedException('allegro.publicapi.v1', 422, [
+          { code: 'GtinNotExistsInGtinParameter', message: 'Unknown GTIN' },
+        ])
+      );
+
+      await service.executeCreation(baseInput);
+
+      expect(offerMappings.findDeadFailedCreationOfferIds).not.toHaveBeenCalled();
+      expect(identifierMapping.deleteMapping).not.toHaveBeenCalled();
+    });
+
+    it('should never fail the create when retiring the dead mapping throws', async () => {
+      offerMappings.findDeadFailedCreationOfferIds.mockResolvedValue([DEAD_OFFER_ID]);
+      identifierMapping.deleteMapping.mockRejectedValue(new Error('db down'));
+
+      const result = await service.executeCreation(baseInput);
+
+      expect(result.outcome).toBe('ok');
+      expect(result.offerCreationRecord.externalOfferId).toBe(EXTERNAL_OFFER_ID);
+      expect(adapter.createOffer).toHaveBeenCalledTimes(1);
     });
   });
 });

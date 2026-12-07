@@ -1,30 +1,76 @@
 /**
  * Master Inventory Sync All Handler
  *
- * Handles jobs of type 'master.inventory.syncAll'. Enumerates all known product
- * external IDs for a connection and enqueues per-product 'master.inventory.syncByExternalId'
- * sub-jobs. Acts as a fan-out mechanism for periodic inventory synchronization.
+ * Handles jobs of type 'master.inventory.syncAll'. Enumerates known product
+ * external IDs for a connection and enqueues 'master.inventory.syncBatch'
+ * sub-jobs, each covering a page of products (#2648 - it used to fan out one
+ * 'master.inventory.syncFromSweep' per product, which built a fresh adapter
+ * instance per product and so could never share a bulk stock read; measured at
+ * 100 requests per 100 stock positions).
  *
- * Fan-out resilience: individual sub-job enqueue failures are logged but do not
- * fail the outer job — partial fan-out is preferred over dropping the entire sweep.
- * Only failure to enumerate mappings (e.g., DB outage) propagates as a job failure.
+ * BOUNDED AND RESUMABLE since #2219 (ADR-048 decisions 4-6) — same shape as the
+ * product sweep (`runBoundedSweep`), with one difference that matters: this sweep
+ * does not read the platform at all. It enumerates OL's own identifier mappings,
+ * which until #2219 was a bare unbounded `find({ entityType, connectionId })` —
+ * every mapped product row for the connection loaded into memory every 15 minutes,
+ * then fanned out one child per row with no cap.
  *
- * Sub-job idempotency key is derived from the outer job ID, so retries of the same
- * outer job produce the same sub-job keys and dedupe against the queue.
+ * **This sweep carries more weight than it looks.** `inventory.propagateToMarketplaces`
+ * has no cron of its own — it fires from `InventoryService.setInventory` when a
+ * quantity actually changed — so on a master with no stock webhook (WooCommerce,
+ * whose translator handles only `order`) this is the ONLY thing that discovers
+ * stock drift. It is paced, deliberately not slowed to a crawl, and never disabled.
+ *
+ * Stock is not on the catalog's modified-since rung on either shipped master
+ * (ADR-048 decision 7), so this stays a full enumeration; a delta path is #2220.
  *
  * @module apps/worker/src/sync/handlers
+ * @see {@link runBoundedSweep} for the shared shape, also used by the product sweep
  */
 
+import { randomUUID } from 'node:crypto';
 import { Injectable, Inject } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type {
   SyncJobHandler,
   SyncJobHandlerResult,
   SyncJob as SyncJobEntity,
   SyncJobRequest,
+  MasterInventorySyncAllPayloadV1
 } from '@openlinker/core/sync';
-import { SyncJobExecutionError, JobEnqueuePort, JOB_ENQUEUE_TOKEN } from '@openlinker/core/sync';
-import { IdentifierMappingQueryPort, IDENTIFIER_MAPPING_SERVICE_TOKEN, CORE_ENTITY_TYPE } from '@openlinker/core/identifier-mapping';
+import {
+  SyncJobExecutionError,
+  JobEnqueuePort,
+  JOB_ENQUEUE_TOKEN,
+  SYNC_CURSORS_SERVICE_TOKEN,
+  SYNC_LOCK_TOKEN,
+
+  ISyncCursorsService,
+  SyncLockPort} from '@openlinker/core/sync';
+import {
+  OPERATIONAL_SETTING_BOUNDS,
+  OPERATIONAL_SETTINGS_SERVICE_TOKEN,
+  type IOperationalSettingsService,
+  type OperationalSettingsView,
+} from '@openlinker/core/operational-settings';
+import {
+  IdentifierMappingQueryPort,
+  IDENTIFIER_MAPPING_SERVICE_TOKEN,
+  CORE_ENTITY_TYPE,
+} from '@openlinker/core/identifier-mapping';
 import { Logger } from '@openlinker/shared/logging';
+import {
+  SWEEP_BATCH_SIZE_DEFAULT,
+  SWEEP_BATCH_SIZE_MAX,
+  formatSweepCursor,
+  parseSweepCursor,
+  resolveRunBudget,
+  resolveSweepLockTtlMs,
+  runBoundedSweep,
+  sweepCursorKey,
+  sweepLockKey,
+  readMappingPage,
+} from '../bounded-sweep';
 
 type SyncJob = SyncJobEntity;
 
@@ -36,73 +82,86 @@ export class MasterInventorySyncAllHandler implements SyncJobHandler {
     @Inject(IDENTIFIER_MAPPING_SERVICE_TOKEN)
     private readonly identifierMapping: IdentifierMappingQueryPort,
     @Inject(JOB_ENQUEUE_TOKEN)
-    private readonly jobEnqueue: JobEnqueuePort
+    private readonly jobEnqueue: JobEnqueuePort,
+    @Inject(SYNC_CURSORS_SERVICE_TOKEN)
+    private readonly cursors: ISyncCursorsService,
+    @Inject(SYNC_LOCK_TOKEN)
+    private readonly syncLock: SyncLockPort,
+    @Inject(OPERATIONAL_SETTINGS_SERVICE_TOKEN)
+    private readonly operationalSettings: IOperationalSettingsService,
+    private readonly configService: ConfigService
   ) {}
 
   async execute(job: SyncJob): Promise<SyncJobHandlerResult> {
-    this.logger.log(
-      `Executing master.inventory.syncAll job ${job.id} for connection ${job.connectionId}`
+    // Deliberately still the per-item budget (100), NOT the product sweep's
+    // batched 500. #2648 makes the CHILD cheap; choosing what the run may then
+    // afford is a separate decision, taken together with the same question for
+    // the deletion audit and with a measurement to back it. So this run still
+    // covers the same 100 products it covered before - in one child issuing a
+    // handful of requests instead of a hundred children issuing one each.
+    //
+    // What the run may afford is now the OPERATOR's answer rather than a
+    // constant (#2651), resolved per tick so a change needs no restart. The
+    // default is unchanged at 100, so an install that sets nothing sweeps
+    // exactly the same 100 products it swept before.
+    const settings = await this.operationalSettings.resolve();
+    const budget = resolveRunBudget(
+      this.getPayload(job).pageLimit,
+      settings.inventorySweepBudget.value,
+      OPERATIONAL_SETTING_BOUNDS.inventorySweepBudget
+    );
+    const batchSize = this.getBatchSize(settings);
+    const lockKey = sweepLockKey('inventory', job.connectionId);
+    const lockTtlMs = resolveSweepLockTtlMs(
+      this.configService.get<string>('OL_MASTER_SWEEP_LOCK_TTL_MS')
     );
 
-    try {
-      const externalIds = await this.identifierMapping.listExternalIdsByConnection(
-        CORE_ENTITY_TYPE.Product,
-        job.connectionId
-      );
-
-      // Filter out synthetic variant external IDs (e.g. `product:13`).
-      // These are created by the PrestaShop adapter as stable offer-link targets for
-      // simple products; their internal ID is a variant ID, not a product ID, so
-      // trying to insert inventory for them violates the inventory_items.productId FK.
-      // Inventory for simple products is covered by the plain numeric externalId.
-      const productExternalIds = externalIds.filter((id) => !id.startsWith('product:'));
-
-      if (productExternalIds.length === 0) {
-        this.logger.log(
-          `No product mappings found for connection ${job.connectionId}. Skipping inventory sync.`
-        );
-        return { outcome: 'ok' };
-      }
-
+    const lockToken = await this.syncLock.acquire(lockKey, lockTtlMs);
+    if (lockToken === null) {
       this.logger.log(
-        `Found ${productExternalIds.length} product(s) for connection ${job.connectionId}. Enqueuing inventory sync jobs.`
+        `master.inventory.syncAll skipped for connection ${job.connectionId}: ${lockKey} already in progress`
       );
+      return { outcome: 'ok' };
+    }
 
-      const enqueuePromises = productExternalIds.map(async (externalId) => {
-        const jobRequest: SyncJobRequest = {
-          jobType: 'master.inventory.syncByExternalId',
-          connectionId: job.connectionId,
-          payload: {
-            schemaVersion: 1,
-            externalId,
-            objectType: CORE_ENTITY_TYPE.Product,
-          },
-          // Derive from outer job id so retries of this outer job produce the same
-          // sub-job keys and dedupe against the queue.
-          idempotencyKey: `master:${job.connectionId}:inventory:sync:${externalId}:${job.id}`,
-        };
-        return this.jobEnqueue.enqueueJob(jobRequest);
+    try {
+      const cursorKey = sweepCursorKey('inventory', job.connectionId);
+      const cursor = parseSweepCursor(await this.cursors.getCursor(job.connectionId, cursorKey));
+
+      const result = await runBoundedSweep({
+        cursor,
+        budget,
+        readPage: (offset, pageBudget) =>
+          readMappingPage(
+            (page) =>
+              this.identifierMapping.listExternalIdsByConnection(
+                CORE_ENTITY_TYPE.Product,
+                job.connectionId,
+                page
+              ),
+            offset,
+            pageBudget
+          ),
+        groupSize: batchSize,
+        enqueue: (externalIds, cycleId) => this.enqueueChild(job, externalIds, cycleId),
+        newCycleId: () => randomUUID(),
       });
 
-      const results = await Promise.allSettled(enqueuePromises);
+      await this.cursors.advanceCursor(
+        job.connectionId,
+        cursorKey,
+        result.nextCursor === null ? '' : formatSweepCursor(result.nextCursor)
+      );
 
-      const succeeded = results.filter((r) => r.status === 'fulfilled').length;
-      const failed = results.filter((r) => r.status === 'rejected').length;
-
-      if (failed > 0) {
-        this.logger.warn(
-          `master.inventory.syncAll for connection ${job.connectionId}: ${succeeded} enqueued, ${failed} failed`
+      if (result.failed > 0) {
+        this.logger.error(
+          `master.inventory.syncAll for connection ${job.connectionId}: ${result.enqueued} enqueued, ` +
+            `${result.failed} failed; cursor held at offset ${String(result.nextCursor?.offset ?? 0)} so the page retries next tick`
         );
-        results.forEach((result, index) => {
-          if (result.status === 'rejected') {
-            this.logger.error(
-              `Failed to enqueue inventory sync for externalId ${productExternalIds[index]} (connection: ${job.connectionId}): ${String(result.reason)}`
-            );
-          }
-        });
       } else {
         this.logger.log(
-          `master.inventory.syncAll for connection ${job.connectionId}: ${succeeded} inventory sync job(s) enqueued (${externalIds.length - productExternalIds.length} synthetic variant IDs skipped)`
+          `master.inventory.syncAll for connection ${job.connectionId}: ${result.enqueued} inventory sync job(s) enqueued ` +
+            `(cycle ${result.cycleId}, ${result.completed ? 'cycle complete' : `resuming at offset ${String(result.nextCursor?.offset ?? 0)}`})`
         );
       }
 
@@ -116,6 +175,91 @@ export class MasterInventorySyncAllHandler implements SyncJobHandler {
         job.connectionId,
         error instanceof Error ? error : undefined
       );
+    } finally {
+      try {
+        await this.syncLock.release(lockKey, lockToken);
+      } catch (releaseError) {
+        this.logger.warn(
+          `Failed to release ${lockKey}: ${releaseError instanceof Error ? releaseError.message : String(releaseError)}`
+        );
+      }
     }
+  }
+
+  /**
+   * Enqueue one child covering a whole batch of products (#2648).
+   *
+   * The child is `master.inventory.syncBatch`, not one
+   * `master.inventory.syncFromSweep` per id: a per-product child builds its own
+   * adapter instance, so it cannot benefit from a bulk read no matter how cheap
+   * the read is. The per-product job survives as the fallback for a failed
+   * batch member and as the webhook-driven path's sweep twin.
+   */
+  private async enqueueChild(
+    job: SyncJob,
+    externalIds: readonly string[],
+    cycleId: string
+  ): Promise<unknown> {
+    const jobRequest: SyncJobRequest = {
+      jobType: 'master.inventory.syncBatch',
+      connectionId: job.connectionId,
+      payload: {
+        schemaVersion: 1,
+        externalIds: [...externalIds],
+        syncRunId: cycleId,
+      },
+      // Keyed on the CYCLE and on the batch's FIRST id, exactly as the product
+      // sweep is: a resuming tick is a different job, so a job-scoped key would
+      // re-enqueue the same child under a fresh key on every overlapping page.
+      // Cycle-scoping also makes a crash between enqueue and cursor write safe -
+      // the retry produces identical keys, since the same offset yields the
+      // same batch boundaries.
+      idempotencyKey: `master:${job.connectionId}:inventory:syncBatch:${externalIds[0]}:${cycleId}`,
+    };
+    return this.jobEnqueue.enqueueJob(jobRequest);
+  }
+
+  /**
+   * Products per batch child.
+   *
+   * Precedence, and the reason for each step:
+   *
+   * 1. The shared setting when a row OR `OL_SWEEP_PAGE_SIZE` supplied it - used
+   *    VERBATIM. It has already been clamped to the setting's absolute ceiling,
+   *    and narrowing it again here would silently undo a value the operator was
+   *    shown and acknowledged.
+   * 2. Otherwise `OL_INVENTORY_SYNC_BATCH_SIZE`, which survives as a narrower,
+   *    sweep-specific override and keeps its own legacy clamp so an install
+   *    that had tuned only this one is unchanged. Collapsing it into the shared
+   *    setting would silently move the other sweep's page size too.
+   * 3. Otherwise the built-in default.
+   */
+  private getBatchSize(settings: OperationalSettingsView): number {
+    if (settings.sweepPageSize.source !== 'default') {
+      return settings.sweepPageSize.value;
+    }
+    const raw = this.configService.get<string>('OL_INVENTORY_SYNC_BATCH_SIZE');
+    if (raw === undefined) {
+      return settings.sweepPageSize.value;
+    }
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed) || parsed <= 0) return SWEEP_BATCH_SIZE_DEFAULT;
+    return Math.min(Math.floor(parsed), SWEEP_BATCH_SIZE_MAX);
+  }
+
+  /**
+   * Defaults rather than throwing on a malformed payload, unlike the taxonomy
+   * handler this pattern otherwise follows (`destination-taxonomy-sync.handler.ts`
+   * raises on a missing payload). A sweep's payload carries nothing the run needs
+   * — only an optional budget override — so refusing to run a scheduled sweep
+   * over a malformed one would trade a healthy default for a dead job.
+   */
+  private getPayload(job: SyncJob): MasterInventorySyncAllPayloadV1 {
+    const payload = job.payload as unknown as Partial<MasterInventorySyncAllPayloadV1> | null;
+    return {
+      schemaVersion: 1,
+      pageLimit:
+        payload && typeof payload.pageLimit === 'number' ? payload.pageLimit : undefined,
+    };
   }
 }
