@@ -63,7 +63,7 @@ export type {
 } from './api/sales-document-list.types';
 
 // #3584 — batch issuing screen (mockup M15) and the one spelling of its URL.
-export { BATCH_SCREEN_ROUTE_PATH, batchScreenPath } from './lib/batch-screen-path';
+export { BATCH_SCREEN_ROUTE_PATH } from './lib/batch-screen-path';
 
 // #4321 - the one resolver every sales document card reads (bench and order detail).
 export { resolveSalesDocumentCardState } from './lib/sales-document-card-state';
