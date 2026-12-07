@@ -325,7 +325,11 @@ function orderSnapshot(order: SeedOrder): string {
         price: order.total,
       },
     ],
-    totals: { subtotal: order.total, shipping: 0, total: order.total, currency: 'PLN' },
+    // The whole totals section (tax included) and the payment method, as an ingested order carries
+    // them: the order page parses the snapshot strictly, and a partial one reads as 0 zł / unknown.
+    totals: { subtotal: order.total, tax: 0, shipping: 0, total: order.total, currency: 'PLN' },
+    ...(order.payment ? { paymentMethod: order.payment } : {}),
+    ...(order.source !== NO_CHANNEL ? { buyerWantsInvoice: false } : {}),
     createdAt: now,
     updatedAt: now,
     placedAt: now,
@@ -374,7 +378,17 @@ export async function seedSalesDocumentChannelFixture(): Promise<void> {
         { salesDocument: { triggerModels: { 'fiscal-receipt': 'auto-on-paid' } } },
         ['Fiscalization'],
       ],
-      [C.invoices, { salesDocument: { triggerModels: { invoice: 'manual' } } }, ['Invoicing']],
+      [
+        C.invoices,
+        {
+          salesDocument: {
+            triggerModels: { invoice: 'manual' },
+            // A daily slot, so switching it to batches can say when the next batch runs.
+            batchSchedules: { invoice: { frequency: 'daily', time: '23:00', timeZone: 'Europe/Warsaw' } },
+          },
+        },
+        ['Invoicing'],
+      ],
     ] as const;
     for (const [c, config, capabilities] of connections) {
       await client.query(
@@ -422,8 +436,9 @@ export async function seedSalesDocumentChannelFixture(): Promise<void> {
       await client.query(
         `INSERT INTO order_records
            ("internalOrderId", "sourceConnectionId", "orderSnapshot", "recordStatus", "placedAt",
-            "currency", "totalAmount", "buyerTaxId", "paymentMethod", "createdAt", "updatedAt")
-         VALUES ($1, $2, $3::jsonb, 'ready', now(), 'PLN', $4, $5, $6, now(), now())`,
+            "currency", "totalAmount", "buyerTaxId", "paymentMethod", "buyerWantsInvoice",
+            "salesDocumentMatchedRuleId", "createdAt", "updatedAt")
+         VALUES ($1, $2, $3::jsonb, 'ready', now(), 'PLN', $4, $5, $6, $7, $8, now(), now())`,
         [
           CHANNEL_SEED_ORDERS[order.key].id,
           order.source,
@@ -431,6 +446,9 @@ export async function seedSalesDocumentChannelFixture(): Promise<void> {
           order.total,
           order.taxId,
           order.payment,
+          order.source !== NO_CHANNEL ? false : null,
+          // The issued invoice came from the Allegro rule, as the auto-issue gate records it.
+          order.key === 'skIssued' ? R.allegroInvoice : null,
         ]
       );
     }

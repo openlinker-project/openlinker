@@ -128,6 +128,7 @@ const withoutMatchedRule = (view: SalesDocumentView): Record<string, unknown> =>
   const rest: Record<string, unknown> = { ...view };
   delete rest.matchedRule;
   delete rest.trace;
+  delete rest.traceFacts;
   return rest;
 };
 
@@ -765,6 +766,8 @@ describe('SalesDocumentViewService', () => {
       const view = await service.getForOrder('ol_order_1');
 
       expect(view?.trace).toEqual(trace);
+      // The facts the trace was evaluated on travel with it, so the order page quotes the same ones.
+      expect(view?.traceFacts).toEqual(rules.traceRoutingBatch.mock.calls[0][0][0]);
       expect(rules.traceRoutingBatch).toHaveBeenCalledWith(
         [expect.objectContaining({ country: 'PL', totalGross: 123, currency: 'PLN' })],
         undefined,
@@ -780,7 +783,9 @@ describe('SalesDocumentViewService', () => {
       ]);
 
       expect(single?.trace).toBeNull();
+      expect(single?.traceFacts).toBeNull();
       expect(batched.get('ol_order_1')).not.toHaveProperty('trace');
+      expect(batched.get('ol_order_1')).not.toHaveProperty('traceFacts');
     });
   });
 

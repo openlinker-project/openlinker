@@ -348,7 +348,9 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
           ),
           winner?.blocksFurtherIssuance === true,
         ),
-        ...(includeMatchedRule ? { trace: traces.get(record.internalOrderId) ?? null } : {}),
+        ...(includeMatchedRule
+          ? { trace: traces.get(record.internalOrderId) ?? null, traceFacts: toOrderFacts(record) }
+          : {}),
       });
     }
     return views;

@@ -13,6 +13,7 @@ import type {
   SalesDocumentOrderCheckItem,
   SalesDocumentOrderCheckPage,
 } from '@openlinker/core/orders';
+import type { SalesDocumentOrderFacts } from '@openlinker/core/sales-documents';
 import { SalesDocumentDecisionDto, SalesDocumentRoutingTraceDto } from './sales-document-dry-run-result-response.dto';
 
 export class SalesDocumentOrderCheckFactsDto {
@@ -39,6 +40,19 @@ export class SalesDocumentOrderCheckFactsDto {
 
   @ApiProperty({ description: 'ISO-8601; when the order was placed, else when OpenLinker stored it.' })
   placedAt!: string;
+
+  static fromFacts(facts: SalesDocumentOrderFacts, placedAt: Date): SalesDocumentOrderCheckFactsDto {
+    return {
+      country: facts.country,
+      sourceConnectionId: facts.sourceConnectionId ?? null,
+      ...(facts.buyerHasTaxId !== undefined ? { buyerHasTaxId: facts.buyerHasTaxId } : {}),
+      ...(facts.buyerWantsInvoice !== undefined ? { buyerWantsInvoice: facts.buyerWantsInvoice } : {}),
+      totalGross: String(facts.totalGross),
+      currency: facts.currency,
+      paymentMethod: facts.paymentMethod ?? null,
+      placedAt: placedAt.toISOString(),
+    };
+  }
 }
 
 export class SalesDocumentOrderCheckIssuedDto {
@@ -72,21 +86,11 @@ export class SalesDocumentOrderCheckItemDto {
   issued!: SalesDocumentOrderCheckIssuedDto | null;
 
   static fromDomain(item: SalesDocumentOrderCheckItem): SalesDocumentOrderCheckItemDto {
-    const { facts } = item;
     return {
       orderId: item.orderId,
       orderNumber: item.orderNumber,
       buyer: item.buyer,
-      facts: {
-        country: facts.country,
-        sourceConnectionId: facts.sourceConnectionId ?? null,
-        ...(facts.buyerHasTaxId !== undefined ? { buyerHasTaxId: facts.buyerHasTaxId } : {}),
-        ...(facts.buyerWantsInvoice !== undefined ? { buyerWantsInvoice: facts.buyerWantsInvoice } : {}),
-        totalGross: String(facts.totalGross),
-        currency: facts.currency,
-        paymentMethod: facts.paymentMethod ?? null,
-        placedAt: item.placedAt.toISOString(),
-      },
+      facts: SalesDocumentOrderCheckFactsDto.fromFacts(item.facts, item.placedAt),
       trace: SalesDocumentRoutingTraceDto.fromDomain(item.trace),
       issued: item.issued === null ? null : { ...item.issued },
     };
