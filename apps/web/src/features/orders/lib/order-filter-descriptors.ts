@@ -31,6 +31,7 @@ import {
 import { getMessages, interpolate, type Messages, type ResolvedCopy } from '../../../shared/i18n';
 import { holdReasonLabel, isHoldReason, type HoldReason } from './order-hold.types';
 import { isOrderLifecyclePhase } from './order-lifecycle-phase';
+import { PaymentStatusValues, type PaymentStatus } from '../api/order-snapshot.schema';
 import type { OrderLifecyclePhaseValue } from './order-lifecycle-phase.types';
 
 type OrdersCopy = ResolvedCopy<Messages['orders']>;
@@ -54,13 +55,14 @@ export const FULFILLMENT_FILTER_VALUES: readonly FulfillmentRollupStateValue[] =
  * Every `OrderFilters` key this list can narrow by.
  *
  * Excluded deliberately: `sort` / `dir` change presentation, not membership;
- * `syncStatus` / `customerId` / `recordStatus` / `cancelled` are query-only
- * filters this page exposes no control for (the dispatch-risk page pins
- * `cancelled`).
+ * `syncStatus` / `customerId` / `recordStatus` are query-only filters this
+ * page exposes no control for. `cancelled` is offered in its `false` form only
+ * ("Hide cancelled orders", #4440), so a "paid or COD, to fulfil" view can
+ * leave cancelled orders out.
  */
 export type NarrowingOrderFilterKey = Exclude<
   keyof OrderFilters,
-  'sort' | 'dir' | 'syncStatus' | 'customerId' | 'recordStatus' | 'cancelled'
+  'sort' | 'dir' | 'syncStatus' | 'customerId' | 'recordStatus'
 >;
 
 /**
@@ -106,6 +108,10 @@ export interface OrderListFilterState {
   paymentNotSent: boolean;
   /** `true` packed only, `false` not packed yet, `undefined` any. */
   packed?: boolean;
+  /** #4440 - `?paymentStatus=paid,cod`, canonical order, valid values only. */
+  paymentStatus?: PaymentStatus[];
+  /** #4440 - `?cancelled=false`, leave cancelled orders out. */
+  hideCancelled: boolean;
   openReturn: boolean;
   /** `?hasBuyerNote=true` - only orders whose source reported a note (#3539). */
   hasBuyerNote: boolean;
@@ -277,6 +283,26 @@ export const ORDER_FILTER_DESCRIPTORS: Record<NarrowingOrderFilterKey, OrderFilt
         ctx.copy.listFilters.chips.packing,
         s.packed === undefined ? null : s.packed ? ctx.copy.listFilters.packedYes : ctx.copy.listFilters.packedNo,
       ),
+  },
+  paymentStatus: {
+    param: 'paymentStatus',
+    group: 'shipment',
+    analyticsName: 'payment_status',
+    isActive: (s) => s.paymentStatus !== undefined,
+    chip: (s, ctx) =>
+      single(
+        'paymentStatus',
+        ctx.copy.listFilters.chips.payment,
+        s.paymentStatus ? paymentStatusText(s.paymentStatus, ctx.copy) : null,
+      ),
+  },
+  cancelled: {
+    param: 'cancelled',
+    group: 'shipment',
+    analyticsName: 'hide_cancelled',
+    isActive: (s) => s.hideCancelled,
+    chip: (s, ctx) =>
+      single('cancelled', ctx.copy.listFilters.chips.cancelled, s.hideCancelled ? ctx.copy.listFilters.chips.cancelledHidden : null),
   },
   holdReason: {
     param: 'hold',
@@ -510,6 +536,8 @@ export function parseOrderListFilterState(params: URLSearchParams): OrderListFil
     shopChanged: params.get('attentionReason') === SHOP_CHANGED_REASON,
     paymentNotSent: params.get('paymentNotSent') === 'true',
     packed: rawPacked === 'true' ? true : rawPacked === 'false' ? false : undefined,
+    paymentStatus: parsePaymentStatusParam(params.get('paymentStatus')),
+    hideCancelled: params.get('cancelled') === 'false',
     openReturn: params.get('openReturn') === 'true',
     hasBuyerNote: params.get('hasBuyerNote') === 'true',
     hidden: params.get('hidden') === 'true',
@@ -538,6 +566,7 @@ export const ORDER_TOGGLE_FILTER_VALUES = {
   attention: 'true',
   attentionReason: 'source-change-unapplied',
   paymentNotSent: 'true',
+  cancelled: 'false',
   openReturn: 'true',
   hasBuyerNote: 'true',
   hidden: 'true',
@@ -575,6 +604,10 @@ export function toOrderQueryFilters(
     attentionReason: state.shopChanged ? SHOP_CHANGED_REASON : undefined,
     paymentNotSent: state.paymentNotSent ? true : undefined,
     packed: state.packed,
+    paymentStatus: state.paymentStatus,
+    // The API answers 400 for `cancelled=false` with `phase=cancelled`; the
+    // phase chip wins, as it does when the operator picks it after the check.
+    cancelled: state.hideCancelled && state.phase !== 'cancelled' ? false : undefined,
     search: derived.search || undefined,
     openReturn: state.openReturn ? true : undefined,
     hasBuyerNote: state.hasBuyerNote ? true : undefined,
@@ -586,6 +619,40 @@ export function toOrderQueryFilters(
     tag: state.tag,
     untagged: state.untagged ? true : undefined,
   };
+}
+
+/**
+ * `?paymentStatus=` as a list (#4440): valid values only, deduplicated, in
+ * `PaymentStatusValues` order so `cod,paid` and `paid,cod` are one state.
+ * Nothing valid left = unfiltered, like every other stale enum value here.
+ */
+export function parsePaymentStatusParam(raw: string | null): PaymentStatus[] | undefined {
+  if (!raw) return undefined;
+  const wanted = new Set(raw.split(',').map((part) => part.trim()));
+  const list = PaymentStatusValues.filter((value) => wanted.has(value));
+  return list.length > 0 ? list : undefined;
+}
+
+/** The "paid or cash on delivery" choice the filter offers as one option. */
+export const PAID_OR_COD_PAYMENT_PARAM = 'paid,cod';
+
+/**
+ * Is the "paid or cash on delivery, to fulfil" shortcut applied (#4439)?
+ * Other filters may sit beside it; the three it owns must match. The payment
+ * list is canonical (see `parsePaymentStatusParam`), so `cod,paid` matches too.
+ */
+export function isToFulfilPresetActive(state: OrderListFilterState): boolean {
+  return (
+    state.packed === false &&
+    state.hideCancelled &&
+    state.paymentStatus?.join(',') === PAID_OR_COD_PAYMENT_PARAM
+  );
+}
+
+/** Name a payment-state list in operator words. */
+export function paymentStatusText(list: readonly PaymentStatus[], copy: OrdersCopy): string {
+  if (list.join(',') === PAID_OR_COD_PAYMENT_PARAM) return copy.listFilters.paidOrCod;
+  return list.map((value) => copy.orderRow.payment[value]).join(', ');
 }
 
 /** The keys narrowing the set right now, in descriptor order. */
