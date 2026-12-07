@@ -34,6 +34,7 @@ import type {
   ApproveUserInput,
   UserSummary,
   BulkBatchSummary,
+  ProductOfferStatus,
   DescriptionFormatView,
   BulkIssueInvoicesInput,
   BulkIssueInvoicesResult,
@@ -652,6 +653,19 @@ export class ApiClient {
           externalOfferId,
         )}/refresh-status`,
         { method: 'POST', body: JSON.stringify({ internalVariantId }) },
+      ),
+
+    /**
+     * The persisted live status of every offer mapped to a product's variants,
+     * with the refusals the channel reported (#1760/#2231). Read after
+     * `refreshOfferStatus` to see what the channel said, not only its status.
+     */
+    productOfferStatus: (
+      productId: string,
+      connectionId: string,
+    ): Promise<ProductOfferStatus[]> =>
+      this.request<ProductOfferStatus[]>(
+        `/listings/products/${encodeURIComponent(productId)}/offer-status?connectionId=${connectionId}`,
       ),
 
     /**

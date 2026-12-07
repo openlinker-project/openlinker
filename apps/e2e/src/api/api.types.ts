@@ -1378,3 +1378,12 @@ export interface DocumentEmailDeliveryView {
   failureReason: string | null;
   createdAt: string;
 }
+
+/** One offer's persisted live status and the channel's refusals (#2231). */
+export interface ProductOfferStatus {
+  externalOfferId: string;
+  internalVariantId: string;
+  publicationStatus: string | null;
+  /** Omitted when the channel reported nothing. */
+  validationProblems?: Array<{ code: string; summary?: string; message: string }>;
+}
