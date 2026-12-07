@@ -2,7 +2,8 @@
  * SalesDocumentMatrix (#4437) - "Co dostanie zamówienie"
  *
  * One row per group of channels the same rules apply to, one line per rule, then "other orders"
- * for the default. A line opens the order check filtered to the orders it speaks about. Past eight
+ * for the default. A line opens the order check with an example order it speaks about, traced by
+ * the server; a clashing line's example is one both rules match. Past eight
  * rows the table gets a search, a "rules overlap" filter and paging, for a 3PL's hundred channels.
  *
  * @module apps/web/src/features/sales-documents/components
@@ -16,7 +17,7 @@ import type {
   SalesDocumentDecision,
 } from '../api/sales-document-channel.types';
 import { buildMatrixRows } from '../lib/matrix-rows';
-import { ruleCheckSearch } from '../lib/rule-conditions';
+import { exampleSample, type PickedExample, type RuleSample } from '../lib/rule-sample';
 import { capitalize, type RuleCopy } from '../lib/use-rule-copy';
 import type { SalesDocumentConnections } from '../lib/use-sales-document-connections';
 import type { SalesDocumentDefaultValue } from './sales-document-default-row';
@@ -37,12 +38,11 @@ export interface SalesDocumentMatrixProps {
   /** What an order no rule matches gets; `null` is held. */
   fallback: SalesDocumentDefaultValue | null;
   country: string;
-  /** The channel page's connection; a line's filters keep to it. */
-  scope: string | null;
   showUnknown: boolean;
   connections: SalesDocumentConnections;
   text: RuleCopy;
-  onPick: (search: URLSearchParams) => void;
+  /** Open the order check with this line's example order. */
+  onPick: (example: PickedExample) => void;
   /** Open a channel's page; absent on the channel page itself. */
   onScope?: (connectionId: string) => void;
 }
@@ -52,7 +52,6 @@ export function SalesDocumentMatrix({
   channelIds,
   fallback,
   country,
-  scope,
   showUnknown,
   connections,
   text,
@@ -163,16 +162,12 @@ export function SalesDocumentMatrix({
                 : channel.connection.platformLabel
               : m.unknownSourceHint
             : text.list(names, 'comma', 2);
-          const filtersFor = (rule: SalesDocumentChannelRule | null): URLSearchParams => {
-            const search = ruleCheckSearch(rule, country, scope ?? ch);
-            if (!ch && !scope) search.set('sourceUnknown', 'true');
-            return search;
-          };
+          const lineChannel = ch ?? null;
           const line = (
             lineKey: string,
             when: string,
             decision: SalesDocumentDecision,
-            search: URLSearchParams | null,
+            example: RuleSample | null,
             extra?: ReactElement | null,
             quiet?: boolean
           ): ReactElement => {
@@ -199,9 +194,16 @@ export function SalesDocumentMatrix({
                 ]
                   .filter(Boolean)
                   .join(' ')}
-                disabled={!search}
+                disabled={!example}
                 aria-label={interpolate(m.cellAria, { title, when, decision: decisionText })}
-                onClick={() => search && onPick(search)}
+                onClick={() =>
+                  example &&
+                  onPick({
+                    sample: example,
+                    country,
+                    label: `${title}, ${when.charAt(0).toLowerCase()}${when.slice(1)}`,
+                  })
+                }
               >
                 <span className="sd-mline__when">
                   {when}
@@ -221,7 +223,7 @@ export function SalesDocumentMatrix({
               rule.id,
               when ? capitalize(when) : copy.common.everyOrder,
               decision,
-              filtersFor(rule),
+              exampleSample(other ? [rule, other] : [rule], lineChannel),
               other ? (
                 <SalesDocumentTag
                   tone="err"
@@ -238,7 +240,7 @@ export function SalesDocumentMatrix({
                 'rest',
                 rs.length ? m.otherOrders : copy.common.everyOrder,
                 fallbackDecision,
-                fallback ? filtersFor(null) : null,
+                fallback ? { ...exampleSample([], lineChannel), pay: '' } : null,
                 null,
                 rs.length > 0
               )

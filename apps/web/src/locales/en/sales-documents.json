@@ -752,6 +752,7 @@
         "toIssue": "{kind} to issue"
       },
       "picked": "Example from the table: {label}",
+      "pickedError": "This example could not be traced.",
       "retry": "Try again",
       "search": "Order number or buyer",
       "searchAria": "Search orders by number or buyer",

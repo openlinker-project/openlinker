@@ -35,6 +35,8 @@ export interface OrderCheckFilters {
   outcome: string | null;
   /** The order shown in the detail pane. */
   order: string | null;
+  /** A matrix line's example (`encodePickedExample`), traced in its own card; kept as sent. */
+  example: string | null;
 }
 
 export const EMPTY_ORDER_CHECK_FILTERS: OrderCheckFilters = {
@@ -51,6 +53,7 @@ export const EMPTY_ORDER_CHECK_FILTERS: OrderCheckFilters = {
   tab: 'waiting',
   outcome: null,
   order: null,
+  example: null,
 };
 
 function oneOf<T extends string>(value: string | null, values: readonly T[]): T | null {
@@ -74,6 +77,7 @@ export function parseOrderCheckSearch(search: URLSearchParams): OrderCheckFilter
     tab: oneOf(search.get('tab'), SALES_DOCUMENT_ORDER_CHECK_TAB_VALUES) ?? 'waiting',
     outcome: search.get('outcome') || null,
     order: search.get('order') || null,
+    example: search.get('example') || null,
   };
 }
 
@@ -95,6 +99,7 @@ export function toOrderCheckSearch(filters: OrderCheckFilters): URLSearchParams 
   put('tab', filters.tab !== 'waiting' && filters.tab);
   put('outcome', filters.outcome);
   put('order', filters.order);
+  put('example', filters.example);
   return out;
 }
 

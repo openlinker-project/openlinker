@@ -5,7 +5,8 @@
  * A bar of the waiting orders' outcomes whose legend filters the list, tabs for waiting / issued /
  * all, the facts filters with removable chips, two-line rows, and a sticky pane with the routing
  * trace of the chosen order (on a phone the trace opens under the row instead). Every filter and
- * the chosen order live in the URL.
+ * the chosen order live in the URL. A matrix line opens it with an example order (`example`), traced
+ * by the server under the saved rules in its own card above the list.
  *
  * The outcome filter narrows the loaded waiting orders on the client: the API filters by facts,
  * not by verdict, so "Show next" keeps fetching until the server has no more pages.
@@ -30,6 +31,7 @@ import type {
 import type { ConcreteDocumentKind } from '../api/sales-documents.types';
 import { useSalesDocumentMarketsQuery } from '../hooks/use-sales-document-markets-query';
 import { useSalesDocumentOrderCheckPagesQuery } from '../hooks/use-sales-document-order-check-query';
+import { useSalesDocumentRuleDryRunQuery } from '../hooks/use-sales-document-rule-dry-run-query';
 import {
   EMPTY_ORDER_CHECK_FILTERS,
   activeOrderCheckChips,
@@ -41,6 +43,7 @@ import {
   type OrderCheckChip,
   type OrderCheckFilters,
 } from '../lib/order-check-search';
+import { decodePickedExample, sampleFacts, savedRulesDryRun, type PickedExample } from '../lib/rule-sample';
 import { salesDocumentsPaths } from '../lib/sales-documents-paths';
 import { useSalesDocumentConnections, type SalesDocumentConnections } from '../lib/use-sales-document-connections';
 import { useSalesDocumentsGuide } from '../lib/use-sales-documents-guide';
@@ -134,6 +137,48 @@ function OrderDetail({
   );
 }
 
+/** "Example from the table": a matrix line's example order, traced under the saved rules. */
+function PickedExampleCard({
+  example,
+  connections,
+}: {
+  example: PickedExample;
+  connections: SalesDocumentConnections;
+}): ReactElement {
+  const c = useMessages('sales-documents').perChannel.check;
+  const [placedAt] = useState(() => new Date().toISOString());
+  // Any issuing connection: the trace-only candidate never applies, it only satisfies the endpoint.
+  const anyProvider = connections.providers[0];
+  const dryRun = useSalesDocumentRuleDryRunQuery(
+    savedRulesDryRun(example.sample, example.country, anyProvider?.id ?? '', anyProvider?.kinds[0] ?? 'invoice'),
+    !!anyProvider
+  );
+  const trace = dryRun.query.data?.trace;
+  return (
+    <section className="sd-card sd-picked">
+      <header className="sd-card__head">
+        <div>
+          <h2>{interpolate(c.picked, { label: example.label })}</h2>
+        </div>
+      </header>
+      {trace ? (
+        <RoutingTrace facts={sampleFacts(example.sample, example.country, placedAt)} trace={trace} showDecisionOrder={false} />
+      ) : dryRun.query.isError ? (
+        <p className="sd-t2-empty">
+          {c.pickedError}{' '}
+          <button type="button" className="sd-link sd-linkbtn" onClick={() => void dryRun.query.refetch()}>
+            {c.retry}
+          </button>
+        </p>
+      ) : (
+        <p className="sd-t2-empty">
+          <span className="sd-spin" />
+        </p>
+      )}
+    </section>
+  );
+}
+
 interface OutcomeBucket {
   key: string;
   decision: SalesDocumentDecision;
@@ -155,6 +200,7 @@ export function SalesDocumentOrderCheck(): ReactElement {
   const [panel, setPanel] = useState(false);
   const [tapped, setTapped] = useState<string | null>(null);
   const [q, setQ] = useState(filters.q);
+  const picked = useMemo(() => decodePickedExample(filters.example), [filters.example]);
   const debouncedQ = useDebouncedValue(q, 250);
 
   const update = (next: Partial<OrderCheckFilters>): void => {
@@ -207,7 +253,7 @@ export function SalesDocumentOrderCheck(): ReactElement {
 
   const clearAll = (): void => {
     setQ('');
-    update({ ...EMPTY_ORDER_CHECK_FILTERS, country: filters.country });
+    update({ ...EMPTY_ORDER_CHECK_FILTERS, country: filters.country, example: filters.example });
   };
   const choose = (id: string): void => {
     update({ order: id });
@@ -401,6 +447,7 @@ export function SalesDocumentOrderCheck(): ReactElement {
                       country: filters.country,
                       connectionId: filters.connectionId,
                       tab: filters.tab,
+                      example: filters.example,
                     })
                   }
                 >
@@ -408,6 +455,8 @@ export function SalesDocumentOrderCheck(): ReactElement {
                 </button>
               </div>
             )}
+
+            {picked ? <PickedExampleCard example={picked} connections={connections} /> : null}
 
             {query.isError && !query.data ? (
               <ErrorState

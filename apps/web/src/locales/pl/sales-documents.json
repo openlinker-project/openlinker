@@ -804,6 +804,7 @@
         "toIssue": "{kind} do wystawienia"
       },
       "picked": "Przykład z tabeli: {label}",
+      "pickedError": "Nie udało się prześledzić tego przykładu.",
       "retry": "Spróbuj ponownie",
       "search": "Numer zamówienia lub klient",
       "searchAria": "Szukaj zamówienia po numerze lub kliencie",

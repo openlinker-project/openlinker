@@ -17,6 +17,7 @@ import type {
 } from '../api/sales-document-channel.types';
 import { CONNECTIONS, KASA, RULE_ALLEGRO, RULE_ERLI, sessionAs } from './per-channel-test-fixtures';
 import { FACTS, ROUTED } from './routing-trace-test-fixtures';
+import { encodePickedExample } from '../lib/rule-sample';
 import { SalesDocumentOrderCheck } from './sales-document-order-check';
 
 const item = (id: string, extra: Partial<SalesDocumentOrderCheckItem> = {}): SalesDocumentOrderCheckItem => ({
@@ -60,6 +61,7 @@ function LocationProbe(): React.ReactElement {
 
 interface Setup {
   orderCheck?: (params: SalesDocumentOrderCheckParams) => Promise<SalesDocumentOrderCheckPage>;
+  dryRunRule?: ReturnType<typeof vi.fn>;
   route?: string;
   role?: 'admin' | 'operator' | 'viewer';
   connections?: Connection[];
@@ -70,6 +72,7 @@ function setup({
   route = '/settings/sales-documents/check',
   role = 'admin',
   connections = CONNECTIONS,
+  dryRunRule = vi.fn(),
 }: Setup = {}): { orderCheckSpy: ReturnType<typeof vi.fn> } {
   const orderCheckSpy = vi.fn(orderCheck);
   const apiClient = createMockApiClient({
@@ -77,6 +80,7 @@ function setup({
     salesDocumentRules: {
       orderCheck: orderCheckSpy,
       listRules: vi.fn().mockResolvedValue([RULE_ALLEGRO, RULE_ERLI]),
+      dryRunRule,
     },
   });
   renderWithProviders(
@@ -249,5 +253,32 @@ describe('SalesDocumentOrderCheck', () => {
     setup({ role });
     expect(await screen.findByText('3 orders wait for a document.')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Open order' }).length).toBeGreaterThan(0);
+  });
+
+  it('should trace the example picked in the table in its own card', async () => {
+    const dryRunRule = vi.fn().mockResolvedValue({ kind: 'route', documentKind: 'invoice', connectionId: 'kasa', trace: ROUTED });
+    const example = encodePickedExample({
+      sample: { ch: 'allegro', tax: 'yes', wants: 'unknown', total: '600', cur: 'PLN', pay: 'online' },
+      country: 'PL',
+      label: 'Sklep główny, every order',
+    });
+    setup({ dryRunRule, route: `/settings/sales-documents/check?country=PL&example=${encodeURIComponent(example)}` });
+    const card = await screen.findByRole('heading', { name: 'Example from the table: Sklep główny, every order' });
+    await waitFor(() =>
+      expect(dryRunRule).toHaveBeenCalledWith(
+        expect.objectContaining({
+          country: 'ZZ',
+          sampleOrder: expect.objectContaining({ country: 'PL', sourceConnectionId: 'allegro', totalGross: 600 }),
+        })
+      )
+    );
+    const section = card.closest('section') as HTMLElement;
+    await waitFor(() => expect(section.querySelector('.sd-trace, .sd-steps2, .sd-dec')).not.toBeNull());
+  });
+
+  it('should ignore a malformed example', async () => {
+    setup({ route: '/settings/sales-documents/check?example=%7Bbroken' });
+    await screen.findAllByText('OL-1');
+    expect(screen.queryByRole('heading', { name: /Example from the table/ })).not.toBeInTheDocument();
   });
 });

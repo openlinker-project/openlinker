@@ -11,6 +11,7 @@
  * @module features/sales-documents/lib
  */
 import type { PaymentMethod } from '../../orders';
+import type { SalesDocumentOrderFacts } from '../api/sales-document-channel.types';
 import type {
   DryRunSalesDocumentRuleInput,
   SalesDocumentConditionInput,
@@ -91,6 +92,25 @@ export function sampleOrderOf(
   if (sample.ch) out.sourceConnectionId = sample.ch;
   if (sample.pay) out.paymentMethod = sample.pay;
   return out;
+}
+
+/** The sample as the routing trace reads an order's facts. */
+export function sampleFacts(
+  sample: RuleSample,
+  country: string,
+  placedAt: string
+): SalesDocumentOrderFacts {
+  const order = sampleOrderOf(sample, country);
+  return {
+    country: order.country,
+    sourceConnectionId: order.sourceConnectionId ?? null,
+    buyerHasTaxId: order.buyerHasTaxId,
+    buyerWantsInvoice: order.buyerWantsInvoice,
+    totalGross: String(order.totalGross),
+    currency: order.currency,
+    paymentMethod: order.paymentMethod ?? null,
+    placedAt,
+  };
 }
 
 /**

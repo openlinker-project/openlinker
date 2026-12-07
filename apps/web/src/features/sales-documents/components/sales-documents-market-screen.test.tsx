@@ -7,7 +7,7 @@
  */
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../../shared/api/api-error';
 import { createMockApiClient, renderWithProviders } from '../../../test/test-utils';
@@ -17,6 +17,7 @@ import type {
   SalesDocumentCountryDefault,
   SalesDocumentStarterTemplate,
 } from '../api/sales-document-rules.types';
+import { decodePickedExample } from '../lib/rule-sample';
 import { SalesDocumentsMarketScreen } from './sales-documents-market-screen';
 import {
   AFTER_RULES,
@@ -31,6 +32,11 @@ import {
   makeRule,
   sessionAs,
 } from './per-channel-test-fixtures';
+
+function CheckProbe(): React.ReactElement {
+  const location = useLocation();
+  return <p data-testid="check-search">check page {location.search}</p>;
+}
 
 interface Setup {
   rules?: SalesDocumentChannelRule[];
@@ -89,7 +95,7 @@ function setup({
         path="/settings/sales-documents/channels/:connectionId"
         element={<SalesDocumentsMarketScreen scope="allegro" />}
       />
-      <Route path="/settings/sales-documents/check" element={<p>check page</p>} />
+      <Route path="/settings/sales-documents/check" element={<CheckProbe />} />
     </Routes>,
     { apiClient, route, sessionAdapter: sessionAs(role) }
   );
@@ -232,7 +238,7 @@ describe('SalesDocumentsMarketScreen', () => {
     const user = userEvent.setup();
     setup({ rules: [RULE_ALLEGRO] });
     await user.click(await screen.findByRole('button', { name: 'Check on orders' }));
-    expect(await screen.findByText('check page')).toBeInTheDocument();
+    expect(await screen.findByTestId('check-search')).toHaveTextContent('check page');
   });
 
   it('should search and page a hundred channels with their own rules', async () => {
@@ -278,6 +284,21 @@ describe('SalesDocumentsMarketScreen', () => {
     expect(screen.getAllByRole('button', { name: 'Check on orders' }).length).toBeGreaterThan(0);
     expect(screen.getByText('Rules are changed by an administrator.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'New rule' })).not.toBeInTheDocument();
+  });
+
+  it('should open the order check with the clicked line as an example', async () => {
+    const user = userEvent.setup();
+    setup({ rules: [RULE_ALLEGRO] });
+    const table = await screen.findByRole('table', { name: 'What an order gets' });
+    const line = within(table)
+      .getAllByRole('button')
+      .find((b) => b.classList.contains('sd-mline') && !(b as HTMLButtonElement).disabled);
+    await user.click(line as HTMLElement);
+    const search = new URLSearchParams((await screen.findByTestId('check-search')).textContent?.replace('check page ', '') ?? '');
+    expect(search.get('country')).toBe('PL');
+    const example = decodePickedExample(search.get('example'));
+    expect(example?.sample.ch).toBe('allegro');
+    expect(example?.label).toMatch(/^Sklep główny, /);
   });
 
   it('should count the waiting orders of the channel itself on its page', async () => {

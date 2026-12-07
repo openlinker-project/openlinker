@@ -50,6 +50,7 @@ import {
   touchesChannel,
 } from '../lib/rule-conditions';
 import { rememberMarketCountry } from '../lib/last-market-country';
+import { encodePickedExample } from '../lib/rule-sample';
 import { salesDocumentsPaths } from '../lib/sales-documents-paths';
 import { useCountryPhrase } from '../lib/use-country-phrase';
 import { useRuleCopy } from '../lib/use-rule-copy';
@@ -462,11 +463,14 @@ export function SalesDocumentsMarketScreen({
                         channelIds={channelIds}
                         fallback={fallback}
                         country={country}
-                        scope={scope}
                         showUnknown={!scope}
                         connections={connections}
                         text={text}
-                        onPick={toCheck}
+                        onPick={(example) =>
+                          toCheck(
+                            new URLSearchParams({ country, example: encodePickedExample(example) })
+                          )
+                        }
                         onScope={scope ? undefined : toScope}
                       />
                     </section>
