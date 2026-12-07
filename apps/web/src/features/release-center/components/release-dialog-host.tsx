@@ -35,6 +35,7 @@ export function stepPath(row: ReleaseStepRow): string {
       ? { id: row.connection.id, platformType: '', capabilities: [], config: {} }
       : null,
     unassignedCarrierMethods: null,
+    omsRouting: 'unknown',
   }));
 }
 

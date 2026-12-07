@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type CSSProperties, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useConnectionQuery } from '../../features/connections/hooks/use-connection-query';
 import { hasPricingSyncPage } from '../../features/connections/lib/pricing-destination';
@@ -8,6 +8,7 @@ import { ConnectionPlatformMark } from '../../features/connections/components/co
 import { EnableConnectionButton } from '../../features/connections/components/EnableConnectionButton';
 import { RestoreConnectionButton } from '../../features/connections/components/restore-connection-button';
 import { ConnectionCapabilitiesPanel } from '../../features/connections/components/ConnectionCapabilitiesPanel';
+import { useOmsRoutingState } from '../../features/fulfillment-authority';
 import { ConnectionConfigPanel } from '../../features/connections/components/ConnectionConfigPanel';
 import { ConnectionDiagnosticsPanel } from '../../features/connections/components/ConnectionDiagnosticsPanel';
 import { CatalogTrustPanel } from '../../features/connections/components/catalog-trust-panel';
@@ -44,6 +45,8 @@ import { TimeDisplay } from '../../shared/ui/time-display';
 import { isOmsRoutingUiEnabled } from '../../shared/config/oms-routing-ui';
 import { StatusBadge, type StatusBadgeTone } from '../../shared/ui/status-badge';
 import { Alert } from '../../shared/ui/alert';
+import { Button } from '../../shared/ui/button';
+import { CataloguePickerDialog } from '../../features/connections/components/catalogue-picker-dialog';
 import { readCatalogueMode } from '../../features/connections/lib/catalogue-mode';
 import { usePlatform, usePlatforms } from '../../shared/plugins';
 import { resolvePlatformLabel } from '../../features/mappings';
@@ -228,6 +231,8 @@ function isTabValue(value: string | null): value is TabValue {
 }
 
 interface ProductCatalogLinkBannerProps {
+  /** Every connection, to show which ones already read from each catalogue. */
+  allConnections: Connection[];
   connection: Connection;
   candidates: Connection[];
   isLoading: boolean;
@@ -235,6 +240,7 @@ interface ProductCatalogLinkBannerProps {
 }
 
 function ProductCatalogLinkBanner({
+  allConnections,
   connection,
   candidates,
   isLoading,
@@ -279,18 +285,6 @@ function ProductCatalogLinkBanner({
   if (isLoading) return null;
   if (hasError) return null;
 
-  if (candidates.length === 1) {
-    return (
-      <Alert tone="info" title={copy.autoLinkedTitle}>
-        {renderRich(
-          copy.autoLinkedBody,
-          { strong: (text) => <strong>{text}</strong>, link: editLink },
-          { name: candidates[0].name },
-        )}
-      </Alert>
-    );
-  }
-
   if (candidates.length === 0) {
     return (
       <Alert tone="warning" title={copy.notLinkedTitle}>
@@ -302,9 +296,60 @@ function ProductCatalogLinkBanner({
   }
 
   return (
-    <Alert tone="warning" title={copy.notLinkedTitle}>
-      {renderRich(copy.ambiguousBody, { link: editLink })}
-    </Alert>
+    <CatalogueChoiceAlert
+      connection={connection}
+      candidates={candidates}
+      allConnections={allConnections}
+    />
+  );
+}
+
+interface CatalogueChoiceAlertProps {
+  connection: Connection;
+  candidates: Connection[];
+  allConnections: Connection[];
+}
+
+/**
+ * #4457: the key is unset, so every offer this connection creates fails. Say
+ * that plainly and let the operator pick the catalogue in place. A picker,
+ * not a one-click "use X": an install can run several marketplace
+ * connections and several catalogues at once, and which one feeds which is
+ * the operator's call. The only candidate is preselected, never saved unasked.
+ */
+function CatalogueChoiceAlert({
+  connection,
+  candidates,
+  allConnections,
+}: CatalogueChoiceAlertProps): ReactElement {
+  const copy = useMessages('connections').connectionDetailPage.catalogBanner;
+  const demoMode = useDemoMode();
+  const write = useWriteAccess('connections:write', demoMode);
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <Alert
+        tone="warning"
+        title={copy.unlinkedTitle}
+        action={write.canWrite ? <Button onClick={() => setOpen(true)}>{copy.choose}</Button> : undefined}
+      >
+        {candidates.length === 1
+          ? renderRich(
+              copy.singleCandidateBody,
+              { strong: (text) => <strong>{text}</strong> },
+              { name: candidates[0].name },
+            )
+          : copy.multipleCandidatesBody}
+      </Alert>
+      <CataloguePickerDialog
+        open={open}
+        onOpenChange={setOpen}
+        connection={connection}
+        candidates={candidates}
+        allConnections={allConnections}
+      />
+    </>
   );
 }
 
@@ -367,6 +412,8 @@ export function ConnectionDetailPage(): ReactElement {
   const guideCopy = useGiftDocumentsGuide();
   const promotions = usePromotionsQuery();
   const connectionQuery = useConnectionQuery(connectionId);
+  // #4452 - the own-shop packing question is shown only while OpenLinker routes orders.
+  const omsRouting = useOmsRoutingState();
   // The plugin registry is what turns a `platformType` slug into the product
   // name an operator recognises. Rendering the raw slug was tolerable while
   // one slug meant one product; it stopped being so when two products can
@@ -573,6 +620,7 @@ export function ConnectionDetailPage(): ReactElement {
       ) : null}
       {connection ? (
         <ProductCatalogLinkBanner
+          allConnections={productMasterConnectionsQuery.data ?? []}
           connection={connection}
           candidates={productMasterConnections.filter((c) => c.id !== connection.id)}
           isLoading={productMasterConnectionsQuery.isLoading}
@@ -618,7 +666,11 @@ export function ConnectionDetailPage(): ReactElement {
             {/* Roles first, where the decisions are; the facts sit beside them (#4451). */}
             <div className="connection-overview">
               <div className="connection-overview__main">
-                <ConnectionCapabilitiesPanel connection={connection} readOnly={isOms} />
+                <ConnectionCapabilitiesPanel
+                  connection={connection}
+                  readOnly={isOms}
+                  omsRoutingOn={omsRouting === 'on'}
+                />
               </div>
               <div className="connection-overview__side">
                 <div className="panel panel--dense">

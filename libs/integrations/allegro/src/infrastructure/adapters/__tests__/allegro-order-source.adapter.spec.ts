@@ -911,6 +911,38 @@ describe('AllegroOrderSourceAdapter', () => {
       expect(incoming.billingAddress).toBeUndefined();
     });
 
+    it('should hydrate a BOUGHT checkout with payment null as pending and awaiting (#4454)', async () => {
+      // Allegro sends `payment: null` until the buyer fills in the checkout
+      // form. Every read of `payment.*` used to throw here, so the order sync
+      // job died ten times and the order never reached OpenLinker.
+      const checkoutForm: AllegroCheckoutForm = {
+        id: 'e01a5111-eead-11f1-bdba-a97fa060b581',
+        status: 'BOUGHT',
+        updatedAt: '2026-12-03T00:06:45.890Z',
+        buyer: { id: 'b-null', email: 'b-null@example.com', login: 'bnull' },
+        lineItems: [
+          {
+            id: 'l1',
+            offer: { id: 'o1', name: 'O1' },
+            quantity: 1,
+            price: { amount: '10.00', currency: 'PLN' },
+          },
+        ],
+        summary: { totalToPay: { amount: '10.00', currency: 'PLN' } },
+        payment: null,
+      };
+      httpClient.get.mockResolvedValueOnce({ data: checkoutForm, status: 200, headers: {} });
+
+      const incoming = await adapter.getOrder({ externalOrderId: checkoutForm.id });
+
+      expect(incoming.status).toBe('pending');
+      expect(incoming.paymentStatus).toBe('awaiting');
+      expect(incoming.paymentMethod).toBe('unknown');
+      expect(incoming.codToCollect).toBeUndefined();
+      expect(incoming).not.toHaveProperty('sourcePaymentMethod');
+      expect(checkPaymentFactsConsistency(incoming)).toEqual([]);
+    });
+
     it('should report pending status when the buyer has not yet completed payment', async () => {
       const checkoutForm: AllegroCheckoutForm = {
         id: 'checkout-2',

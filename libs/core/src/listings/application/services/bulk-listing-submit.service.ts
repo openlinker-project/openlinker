@@ -66,6 +66,8 @@ import {
 } from '@openlinker/core/inventory';
 
 import { EmptyBulkSubmissionException } from '../../domain/exceptions/empty-bulk-submission.exception';
+import { MasterCatalogConnectionNotConfiguredException } from '../../domain/exceptions/master-catalog-connection-not-configured.exception';
+import { readMasterCatalogConnectionId } from './read-master-catalog-connection-id';
 import { AllVariantsAlreadyListedException } from '../../domain/exceptions/all-variants-already-listed.exception';
 import { InvalidEanException } from '../../domain/exceptions/invalid-ean.exception';
 import { DuplicateBatchEanException } from '../../domain/exceptions/duplicate-batch-ean.exception';
@@ -199,8 +201,17 @@ export class BulkListingSubmitService implements IBulkListingSubmitService {
     // never dispatched through `getCapabilityAdapter`. Drives whether a
     // per-variant categoryId survives to the built offer (buildEnqueueInput →
     // stripVariantCategoryId below).
-    const { metadata } = await this.integrationsService.getAdapter(input.connectionId);
+    const { metadata, connection } = await this.integrationsService.getAdapter(input.connectionId);
     const variantGroupingModel = resolveVariantGroupingModel(metadata);
+
+    // Every child resolves its product data through the master catalogue, and
+    // the builder throws for each one when the key is missing (#4457). Refuse
+    // here, before the batch row exists, instead of persisting a batch whose
+    // every child is bound to fail. Same reader as the builder, so the two can
+    // never disagree. The wizard checks this too, but not for API callers.
+    if (readMasterCatalogConnectionId(connection.config) === null) {
+      throw new MasterCatalogConnectionNotConfiguredException(input.connectionId);
+    }
 
     // 2. Expand submitted primary-variant ids into the per-offer job list.
     //    A multi-variant product fans out into one job per sibling variant

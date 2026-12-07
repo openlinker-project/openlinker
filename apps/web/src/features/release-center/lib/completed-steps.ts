@@ -52,6 +52,8 @@ export function completedStepItemKeys(
     const ctx: ReleaseStepContext = {
       connection: step.scope === 'connection' ? (observed.before ?? null) : null,
       unassignedCarrierMethods: null,
+      // A save that did what the step asks completes it whatever the routing state.
+      omsRouting: 'unknown',
     };
     if (step.scope === 'connection' && ctx.connection === null) continue;
     if (!step.appliesWhen(ctx)) continue;

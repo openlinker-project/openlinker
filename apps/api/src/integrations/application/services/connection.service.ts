@@ -44,6 +44,7 @@ import type {
 } from '../interfaces/connection.service.types';
 import type {
   Connection,
+  ConnectionConfig,
   ConnectionFilters,
   ConnectionReferrer,
 } from '@openlinker/core/identifier-mapping';
@@ -56,6 +57,7 @@ import {
   CATALOGUE_MODE_CONFIG_KEY,
   CatalogueModeValues,
   isPresentButInvalidCatalogueMode,
+  readCatalogueMode,
   describeInvalidPaymentWritebackConfig,
   PaymentWritebackModeValues,
   ConnectionInUseException,
@@ -1612,32 +1614,38 @@ export class ConnectionService implements IConnectionService {
         );
       }
 
+      // #4457 — a new publishing connection with exactly one catalogue to
+      // read from gets it filled in, so it does not start life unable to
+      // create a single offer. Before validation, so the filled key is
+      // validated like any other.
+      const config = await this.withDefaultMasterCatalog(rest.config, enabledCapabilities);
+
       // #509 / #587 — validate the platform-specific config shape on create
       // (was platformType-keyed static record; now adapterKey-keyed registry
       // populated by each plugin's `register(host)`). Runs *before*
       // credentials are persisted so a 400 from validation doesn't leave an
       // orphan credential row. Absence of a registered validator is a
       // deliberate skip — plugins with no fixed shape don't register one.
-      if (rest.config !== undefined) {
-        this.validateRateLimitConfig(rest.config);
-        this.validateStockAndPricingConfig(rest.config);
-        this.validateBuyerDataRetentionConfig(rest.config);
-        this.validateFulfilmentOwnedByDestinationConfig(rest.config);
-        this.validatePaymentWritebackConfig(rest.config);
-        this.validateCatalogueModeConfig(rest.config);
-        this.validateAutoDispatchConfig(rest.config);
-        await this.validateDeliveryOnDocumentsConfig(rest.config);
-        this.validateGiftOnDocumentsConfig(rest.config);
-        this.validateBuyerEmailsConfig(rest.config, enabledCapabilities, undefined);
-        this.validateSalesDocumentBatchConfig(rest.config);
-        await this.validateStockLocationOverride(rest.config, undefined);
-        await this.validateConfigShape(metadata.adapterKey, rest.config);
+      if (config !== undefined) {
+        this.validateRateLimitConfig(config);
+        this.validateStockAndPricingConfig(config);
+        this.validateBuyerDataRetentionConfig(config);
+        this.validateFulfilmentOwnedByDestinationConfig(config);
+        this.validatePaymentWritebackConfig(config);
+        this.validateCatalogueModeConfig(config);
+        this.validateAutoDispatchConfig(config);
+        await this.validateDeliveryOnDocumentsConfig(config);
+        this.validateGiftOnDocumentsConfig(config);
+        this.validateBuyerEmailsConfig(config, enabledCapabilities, undefined);
+        this.validateSalesDocumentBatchConfig(config);
+        await this.validateStockLocationOverride(config, undefined);
+        await this.validateConfigShape(metadata.adapterKey, config);
         // #2407 — above the credential-persistence block below, which requires
         // that a 400 from validation never leaves an orphan credential row.
         // No previous config exists on create, so every claim is a transition.
-        await this.assertRouterEnablementPreconditions(rest.config, undefined);
+        await this.assertRouterEnablementPreconditions(config, undefined);
         // #3391 — no existing connection id to exclude on create.
-        await this.assertUniqueConfigKeys(metadata, rest.config, undefined);
+        await this.assertUniqueConfigKeys(metadata, config, undefined);
       }
 
       // Persist credentials if the caller supplied raw values. We write the
@@ -1666,6 +1674,7 @@ export class ConnectionService implements IConnectionService {
       try {
         connection = await this.connectionPort.create({
           ...rest,
+          config,
           // `''`, never `undefined`: the column is `character varying NOT
           // NULL`, and a credential-less adapter legitimately reaches here
           // with nothing resolved (#2405). `''` is the shipped Subiekt
@@ -1707,6 +1716,48 @@ export class ConnectionService implements IConnectionService {
       this.logger.error(`Failed to create connection: ${rest.name}`, error);
       throw error;
     }
+  }
+
+  /**
+   * Fill `config.masterCatalogConnectionId` for a new publishing connection
+   * when the choice is not a choice: exactly one active connection holds the
+   * product catalogue (#4457). Every offer build reads product data through
+   * that key, and the builder has no fallback, so a connection created
+   * without it fails every offer it ever creates.
+   *
+   * Left alone when the caller already said something (any present value,
+   * including `''` = explicitly none), when the connection declares it has
+   * no catalogue (`catalogueMode: 'none'`, #4281), and when there are 0 or 2+
+   * candidates - picking one of two shops is the operator's call. Capability
+   * driven, so it covers every marketplace and shop target, not only Allegro.
+   * Best-effort: a failed lookup creates the connection unlinked, as before.
+   */
+  private async withDefaultMasterCatalog(
+    config: ConnectionConfig,
+    enabledCapabilities: readonly string[]
+  ): Promise<ConnectionConfig> {
+    const publishes =
+      enabledCapabilities.includes('OfferManager') ||
+      enabledCapabilities.includes('ProductPublisher');
+    const present = config['masterCatalogConnectionId'];
+    if (!publishes || (present !== undefined && present !== null)) return config;
+    if (readCatalogueMode(config) === 'none') return config;
+
+    let candidates: Connection[];
+    try {
+      candidates = (await this.connectionPort.list({ status: 'active' })).filter((c) =>
+        c.enabledCapabilities.includes('ProductMaster')
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Master catalogue default skipped: ${error instanceof Error ? error.message : String(error)}`
+      );
+      return config;
+    }
+    if (candidates.length !== 1) return config;
+
+    this.logger.log(`Linking the new connection to its only catalogue: ${candidates[0].id}`);
+    return { ...config, masterCatalogConnectionId: candidates[0].id };
   }
 
   /**
@@ -2088,6 +2139,19 @@ export class ConnectionService implements IConnectionService {
     await this.validateCredentialsShape(metadata.adapterKey, mergedCredentials);
     await this.credentials.update(ref, { credentialsJson: mergedCredentials });
     this.logger.log(`Rotated credentials for connection ${connectionId}`);
+    // #4446 - a rotation is the operator's statement that the auth problem is
+    // fixed. Only the runner's `needs_reauth` flag is cleared: `disabled` is an
+    // operator decision. The new credentials are not tested here; a wrong one
+    // fails the next job and the runner flags the connection again.
+    // OAuth re-auth calls update(status: 'active') after this, so its
+    // becameActive bootstrap no longer fires on reconnect; harmless, as the
+    // taxonomy/catalog bootstrap keys are run-once per connection.
+    if (connection.status === 'needs_reauth') {
+      await this.connectionPort.update(connectionId, { status: 'active' });
+      this.logger.log(
+        `Cleared needs_reauth for connection ${connectionId} after credential rotation`
+      );
+    }
   }
 
   /**

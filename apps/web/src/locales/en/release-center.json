@@ -254,6 +254,13 @@
       "viewBody": "Here you set when the marketplace is told \"shipped\" after an InPost label is bought.",
       "why": "Buying a label does not mean the parcel has been handed over, so by default the marketplace is told \"shipped\" only after you click \"Mark dispatched\". If you prefer, it is told shortly after the label is bought."
     },
+    "own-shop-packing": {
+      "title": "Say where you pack orders from this shop",
+      "tourBody": "Choose where orders from this shop are packed: in OpenLinker or in the shop itself.",
+      "tourTitle": "Where do you pack these orders?",
+      "viewBody": "Here you set where orders from this shop are packed: in OpenLinker or in the shop itself.",
+      "why": "OpenLinker no longer assumes your catalogue shop is the shop you pack in. If you pack this shop's orders in its own panel, choose that, or they will also appear on the pack bench."
+    },
     "packing-owner": {
       "title": "Say whether another system packs parcels",
       "tourBody": "Choose who packs orders that arrive in this system. This changes only what OpenLinker shows. Nothing gets blocked.",

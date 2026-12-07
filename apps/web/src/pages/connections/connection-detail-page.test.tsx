@@ -203,7 +203,7 @@ describe('ConnectionDetailPage', () => {
       const apiClient = apiClientForBanner(sampleConnection, [candidatePrestashop]);
       await renderDetailPage(sampleConnection, apiClient);
 
-      expect(screen.queryByText('Product catalogue auto-linked')).toBeNull();
+      expect(screen.queryByText('Offers will fail: no product catalogue')).toBeNull();
       expect(screen.queryByText('Product catalogue not linked')).toBeNull();
       expect(screen.queryByText('Barcode linking disabled')).toBeNull();
     });
@@ -215,7 +215,7 @@ describe('ConnectionDetailPage', () => {
       const apiClient = apiClientForBanner(connection, [candidatePrestashop]);
       await renderDetailPage(connection, apiClient);
 
-      expect(screen.queryByText('Product catalogue auto-linked')).toBeNull();
+      expect(screen.queryByText('Offers will fail: no product catalogue')).toBeNull();
       expect(screen.queryByText('Product catalogue not linked')).toBeNull();
       expect(screen.queryByText('Barcode linking disabled')).toBeNull();
     });
@@ -228,32 +228,93 @@ describe('ConnectionDetailPage', () => {
       await renderDetailPage(connection, apiClient);
 
       expect(await screen.findByText('Barcode linking disabled')).toBeInTheDocument();
-      expect(screen.queryByText('Product catalogue auto-linked')).toBeNull();
+      expect(screen.queryByText('Offers will fail: no product catalogue')).toBeNull();
     });
 
-    it('renders the auto-linked info banner when exactly one ProductMaster candidate exists', async () => {
-      const connection = makeAllegro();
-      const apiClient = apiClientForBanner(connection, [candidatePrestashop]);
-      await renderDetailPage(connection, apiClient);
+    const renderAsAdmin = (
+      connection: Connection,
+      apiClient: ReturnType<typeof createMockApiClient>,
+    ): ReturnType<typeof renderWithProviders> =>
+      renderWithProviders(
+        <Routes>
+          <Route path="/connections/:connectionId" element={<ConnectionDetailPage />} />
+        </Routes>,
+        {
+          apiClient,
+          route: `/connections/${connection.id}`,
+          sessionAdapter: createAuthenticatedSessionAdapter(),
+        },
+      );
 
-      const banner = await screen.findByText('Product catalogue auto-linked');
-      expect(banner).toBeInTheDocument();
-      // Candidate name is surfaced in the banner body.
-      expect(screen.getByText(candidatePrestashop.name)).toBeInTheDocument();
-      // Linked-state banners should NOT appear simultaneously.
-      expect(screen.queryByText('Product catalogue not linked')).toBeNull();
+    it('warns that offers will fail and saves the only candidate from the picker (#4457)', async () => {
+      const connection = makeAllegro();
+      const update = vi.fn().mockResolvedValue(connection);
+      const apiClient = apiClientForBanner(connection, [candidatePrestashop], {
+        connections: { update },
+      });
+      renderAsAdmin(connection, apiClient);
+
+      // The key is unset, so the banner must not claim the catalogue is linked.
+      expect(await screen.findByText('Offers will fail: no product catalogue')).toBeInTheDocument();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Choose catalogue' }));
+
+      // The only candidate is preselected, but nothing is saved until the operator confirms.
+      expect(await screen.findByRole('radio', { name: new RegExp(candidatePrestashop.name) })).toBeChecked();
+      expect(update).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: 'Save catalogue' }));
+      await waitFor(() =>
+        expect(update).toHaveBeenCalledWith(connection.id, {
+          config: { ...connection.config, masterCatalogConnectionId: candidatePrestashop.id },
+        }),
+      );
     });
 
-    it('renders the ambiguous warning when 2+ candidates exist', async () => {
+    it('lets the operator pick one of several catalogues (#4457)', async () => {
       const connection = makeAllegro();
-      const apiClient = apiClientForBanner(connection, [candidatePrestashop, secondPrestashop]);
-      await renderDetailPage(connection, apiClient);
+      const update = vi.fn().mockResolvedValue(connection);
+      const apiClient = apiClientForBanner(connection, [candidatePrestashop, secondPrestashop], {
+        connections: { update },
+      });
+      renderAsAdmin(connection, apiClient);
 
-      expect(await screen.findByText('Product catalogue not linked')).toBeInTheDocument();
-      expect(
-        screen.getByText(/Multiple product catalogue connections exist/i),
-      ).toBeInTheDocument();
-      expect(screen.queryByText('Product catalogue auto-linked')).toBeNull();
+      expect(await screen.findByText(/You have several shops with a catalogue/)).toBeInTheDocument();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Choose catalogue' }));
+
+      // Nothing is preselected when there is a real choice to make.
+      const save = await screen.findByRole('button', { name: 'Save catalogue' });
+      expect(save).toBeDisabled();
+      await user.click(screen.getByRole('radio', { name: new RegExp(secondPrestashop.name) }));
+      await user.click(save);
+      await waitFor(() =>
+        expect(update).toHaveBeenCalledWith(connection.id, {
+          config: { ...connection.config, masterCatalogConnectionId: secondPrestashop.id },
+        }),
+      );
+    });
+
+    it('offers a search when there are many catalogues to choose from (#4457)', async () => {
+      const connection = makeAllegro();
+      const many = Array.from({ length: 8 }, (_, i) => ({
+        ...candidatePrestashop,
+        id: `00000000-0000-4000-8000-00000000000${i}`,
+        name: i === 5 ? 'Warehouse North' : `Shop ${i}`,
+      }));
+      renderAsAdmin(connection, apiClientForBanner(connection, many));
+
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole('button', { name: 'Choose catalogue' }));
+      expect(await screen.findAllByRole('radio')).toHaveLength(8);
+
+      await user.type(screen.getByRole('searchbox', { name: 'Search shops' }), 'north');
+      expect(screen.getAllByRole('radio')).toHaveLength(1);
+      expect(screen.getByRole('radio', { name: /Warehouse North/ })).toBeInTheDocument();
+
+      await user.clear(screen.getByRole('searchbox', { name: 'Search shops' }));
+      await user.type(screen.getByRole('searchbox', { name: 'Search shops' }), 'nothing like this');
+      expect(screen.queryAllByRole('radio')).toHaveLength(0);
+      expect(screen.getByText(/No shop matches/)).toBeInTheDocument();
     });
 
     it('renders the no-candidates warning with a "create PrestaShop" CTA when 0 candidates exist', async () => {
@@ -285,7 +346,7 @@ describe('ConnectionDetailPage', () => {
       await screen.findByRole('heading', { name: 'Connection details' });
 
       // Neither auto-resolved nor ambiguous banner should flash during loading.
-      expect(screen.queryByText('Product catalogue auto-linked')).toBeNull();
+      expect(screen.queryByText('Offers will fail: no product catalogue')).toBeNull();
       expect(screen.queryByText('Product catalogue not linked')).toBeNull();
     });
 
@@ -309,7 +370,7 @@ describe('ConnectionDetailPage', () => {
       await waitFor(() => {
         expect((apiClient.connections.list as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(0);
       });
-      expect(screen.queryByText('Product catalogue auto-linked')).toBeNull();
+      expect(screen.queryByText('Offers will fail: no product catalogue')).toBeNull();
       expect(screen.queryByText('Product catalogue not linked')).toBeNull();
     });
 
@@ -325,7 +386,7 @@ describe('ConnectionDetailPage', () => {
 
       // After filtering self, candidates = 0 → no-candidates warning, not auto-linked.
       expect(await screen.findByText('Product catalogue not linked')).toBeInTheDocument();
-      expect(screen.queryByText('Product catalogue auto-linked')).toBeNull();
+      expect(screen.queryByText('Offers will fail: no product catalogue')).toBeNull();
     });
   });
 

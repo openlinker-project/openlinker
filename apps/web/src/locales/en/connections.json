@@ -207,6 +207,7 @@
     "title": "Actions"
   },
   "connectionCapabilitiesPanel": {
+    "catalogueElsewhereHelp": "Off: products, prices and descriptions do not come from {connection}.",
     "count": "{enabled} of {total} enabled",
     "disabledToast": "{capability} disabled.",
     "enabledToast": "{capability} enabled.",
@@ -286,13 +287,24 @@
     },
     "backLabel": "Connections",
     "catalogBanner": {
-      "ambiguousBody": "Multiple product catalogue connections exist - pick one explicitly or barcode sync will be skipped. <link>Edit connection</link>.",
-      "autoLinkedBody": "Barcode linking will use <strong>{name}</strong> (the only product catalogue connection). <link>Edit connection</link> to pin this explicitly.",
-      "autoLinkedTitle": "Product catalogue auto-linked",
+      "cancel": "Cancel",
+      "choose": "Choose catalogue",
+      "dialogDescription": "Offers on <strong>{name}</strong> get names, descriptions, images and prices from the shop you choose.",
+      "dialogNote": "You can change this later in the connection settings.",
+      "dialogOptionsLabel": "Shops with a product catalogue",
+      "dialogTitle": "Where should product data come from?",
       "disabledBody": "Barcode linking is turned off for this connection. <link>Edit connection</link> to select a catalogue.",
       "disabledTitle": "Barcode linking disabled",
+      "multipleCandidatesBody": "Without a catalogue every offer you create fails. You have several shops with a catalogue; choose which one supplies product data.",
       "noCandidatesBody": "No active product catalogue connections to link to. <link>Add a shop connection</link> first.",
-      "notLinkedTitle": "Product catalogue not linked"
+      "notLinkedTitle": "Product catalogue not linked",
+      "save": "Save catalogue",
+      "searchEmpty": "No shop matches “{query}”.",
+      "searchLabel": "Search shops",
+      "singleCandidateBody": "Without a catalogue every offer you create fails. The only shop with a catalogue is <strong>{name}</strong>.",
+      "unlinkedTitle": "Offers will fail: no product catalogue",
+      "unused": "Not used by any connection yet",
+      "usedBy": "Used by: {names}"
     },
     "created": "Created <date></date>",
     "credentialsBanner": {
@@ -1418,6 +1430,22 @@
     "dateInvalid": "Enter a valid date",
     "dateRequired": "Choose the first day to import",
     "dateTooOld": "Choose a day within the last 5 years"
+  },
+  "ownShopPacking": {
+    "errorTitle": "Unable to save",
+    "inOpenLinker": {
+      "hint": "Orders go to the pack bench.",
+      "title": "I pack in OpenLinker"
+    },
+    "inShop": {
+      "hint": "OpenLinker keeps them off the pack bench, so a parcel never ships twice.",
+      "title": "I pack in the shop's panel"
+    },
+    "note": "Applies to orders that arrive from now on.",
+    "saved": "Saved",
+    "saving": "Saving…",
+    "title": "Where do you pack orders from this shop?",
+    "unanswered": "Not chosen yet. Until you choose, orders go to the pack bench."
   },
   "paymentWriteback": {
     "description": "Controls whether OpenLinker marks an order as paid in this shop after the buyer pays. It does not change packing or shipping.",
