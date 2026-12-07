@@ -53,8 +53,12 @@ test.describe('furgonetka - waybill reaches the marketplace', () => {
       const pickupPoint = raw?.pickupPoint?.id;
       const method = raw?.shipping?.methodName ?? readShippingOrderSnapshot(order).shipping?.methodId ?? 'order';
 
-      let shipment: Shipment | null = await api.shipments.active(orderId);
-      if (!shipment || !shipment.trackingNumber) {
+      // A delivered parcel is no longer "active"; reuse any live label instead of buying a second one.
+      const existing = (await api.shipments.listForOrder(orderId)).find(
+        (s) => s.trackingNumber && !['cancelled', 'draft'].includes(s.status),
+      );
+      let shipment: Shipment | null = existing ?? null;
+      if (!shipment) {
         const result = await api.shipments.generateLabel({
           sourceConnectionId: order.sourceConnectionId,
           sourceDeliveryMethodId: resolveOrderDeliveryMethodId(order),

@@ -834,6 +834,19 @@ describe('ShipmentDispatchService', () => {
       );
     });
 
+    it('should read the default declared value from the snapshot when the order is not ready yet', async () => {
+      primeCodDispatch();
+      const awaitingMapping = makeOrderRecord('paid');
+      awaitingMapping.orderSnapshot.totals = { total: 647.95, currency: 'PLN' };
+      orders.getOrderRecord.mockResolvedValue(awaitingMapping);
+
+      await service.dispatch(makeInput());
+
+      expect(adapter.generateLabel).toHaveBeenCalledWith(
+        expect.objectContaining({ orderValue: { amount: '647.95', currency: 'PLN' } }),
+      );
+    });
+
     it('should hand no default declared value when the order carries no total', async () => {
       primeCodDispatch();
       orders.getOrderRecord.mockResolvedValue(makeOrderRecord('paid'));

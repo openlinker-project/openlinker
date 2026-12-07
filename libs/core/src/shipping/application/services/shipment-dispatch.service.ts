@@ -909,8 +909,13 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
 
 /** The order total as the parcel's default declared value, or nothing when the order carries none. */
 function toOrderValue(order: OrderRecord | null): ShipmentInsuredValue | undefined {
-  if (order === null || order.totalAmount === null || order.currency === null || !(order.totalAmount > 0)) {
-    return undefined;
-  }
-  return { amount: order.totalAmount.toFixed(2), currency: order.currency };
+  if (order === null) return undefined;
+  // The denormalized columns are filled only once the order is `ready`; an
+  // `awaiting_mapping` order can still be shipped, so fall back to the snapshot.
+  const total =
+    order.totalAmount !== null && order.currency !== null
+      ? { amount: order.totalAmount, currency: order.currency }
+      : order.nativeTotals;
+  if (total === undefined || !(total.amount > 0)) return undefined;
+  return { amount: total.amount.toFixed(2), currency: total.currency };
 }
