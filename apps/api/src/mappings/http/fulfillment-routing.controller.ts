@@ -31,6 +31,7 @@ import {
   DuplicateRoutingRuleException,
   InvalidParcelProfileException,
   UnknownProviderServiceException,
+  ProviderServiceCatalogUnavailableException,
 } from '@openlinker/core/mappings';
 import { UpsertRoutingRulesDto } from './dto/upsert-routing-rules.dto';
 import { RoutingRuleResponseDto } from './dto/routing-rule-response.dto';
@@ -91,6 +92,10 @@ export class FulfillmentRoutingController {
   @ApiResponse({ status: 404, description: 'Connection not found' })
   @ApiResponse({ status: 409, description: 'Connection disabled' })
   @ApiResponse({ status: 403, description: 'Insufficient permissions' })
+  @ApiResponse({
+    status: 502,
+    description: "A new or changed provider service could not be checked: the processor's catalog read failed",
+  })
   async replaceRules(
     @Param('connectionId') connectionId: string,
     @Body() dto: UpsertRoutingRulesDto,
@@ -134,6 +139,15 @@ export class FulfillmentRoutingController {
         processorConnectionId: error.processorConnectionId,
         providerServiceId: error.providerServiceId,
       });
+    }
+    if (error instanceof ProviderServiceCatalogUnavailableException) {
+      // The provider's words are logged by the service, never echoed here.
+      return codedHttpError(
+        HttpStatus.BAD_GATEWAY,
+        'SHIPPING_SERVICE_CATALOG_FAILED',
+        'Shipping provider failed to list its services',
+        { connectionId: error.processorConnectionId },
+      );
     }
     return error instanceof Error ? error : new Error(String(error));
   }

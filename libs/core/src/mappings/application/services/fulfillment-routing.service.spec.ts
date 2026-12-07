@@ -21,6 +21,7 @@ import { IncompatibleProcessorException } from '../../domain/exceptions/incompat
 import { DuplicateRoutingRuleException } from '../../domain/exceptions/duplicate-routing-rule.exception';
 import { InvalidParcelProfileException } from '../../domain/exceptions/invalid-parcel-profile.exception';
 import { UnknownProviderServiceException } from '../../domain/exceptions/unknown-provider-service.exception';
+import { ProviderServiceCatalogUnavailableException } from '../../domain/exceptions/provider-service-catalog-unavailable.exception';
 
 const SOURCE = 'conn-allegro';
 const PS = 'conn-prestashop';
@@ -73,7 +74,8 @@ describe('FulfillmentRoutingService', () => {
 
   beforeEach(() => {
     repository = {
-      findBySourceConnectionId: jest.fn(),
+      // No saved rules unless a test says otherwise: every named service is "changed".
+      findBySourceConnectionId: jest.fn().mockResolvedValue([]),
       findRule: jest.fn(),
       replaceForConnection: jest.fn(),
     };
@@ -383,6 +385,50 @@ describe('FulfillmentRoutingService', () => {
         ]),
       ).rejects.toBeInstanceOf(UnknownProviderServiceException);
       expect(integrations.getCapabilityAdapter).not.toHaveBeenCalled();
+    });
+
+    it('should raise a retryable catalog-unavailable error, not an unknown-service one, when the catalog read fails', async () => {
+      declareCapabilities(BROKER, ['ShippingProviderManager']);
+      integrations.getCapabilityAdapter.mockResolvedValue({
+        listShippingServices: jest.fn().mockRejectedValue(new Error('token refused')),
+      });
+
+      await expect(service.replaceRules(SOURCE, [brokerRule('svc-dpd')])).rejects.toBeInstanceOf(
+        ProviderServiceCatalogUnavailableException,
+      );
+      expect(repository.replaceForConnection).not.toHaveBeenCalled();
+    });
+
+    it('should skip the live catalog read for a rule whose service did not change', async () => {
+      declareCapabilities(BROKER, ['ShippingProviderManager']);
+      repository.findBySourceConnectionId.mockResolvedValue([
+        makeRule({
+          processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier,
+          processorConnectionId: BROKER,
+          providerServiceId: 'svc-dpd',
+        }),
+      ]);
+      repository.replaceForConnection.mockResolvedValue([]);
+
+      await service.replaceRules(SOURCE, [brokerRule('svc-dpd')]);
+
+      expect(integrations.getCapabilityAdapter).not.toHaveBeenCalled();
+      expect(repository.replaceForConnection).toHaveBeenCalled();
+    });
+
+    it('should read one processor catalog once per replace, however many rules name a service', async () => {
+      declareCapabilities(BROKER, ['ShippingProviderManager']);
+      const listShippingServices = jest.fn().mockResolvedValue(catalog);
+      integrations.getCapabilityAdapter.mockResolvedValue({ listShippingServices });
+      repository.replaceForConnection.mockResolvedValue([]);
+
+      await service.replaceRules(SOURCE, [
+        brokerRule('svc-dpd'),
+        { ...brokerRule('svc-inpost'), sourceDeliveryMethodId: 'method-y' },
+      ]);
+
+      expect(integrations.getCapabilityAdapter).toHaveBeenCalledTimes(1);
+      expect(listShippingServices).toHaveBeenCalledTimes(1);
     });
 
     it('should not read the catalog for a rule without a providerServiceId', async () => {

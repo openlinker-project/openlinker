@@ -6,13 +6,14 @@
  * propagate untouched to the global `ConnectionExceptionFilter` (#1087).
  */
 
-import { BadRequestException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException } from '@nestjs/common';
 import {
   type IFulfillmentRoutingService,
   FulfillmentRoutingRule,
   IncompatibleProcessorException,
   DuplicateRoutingRuleException,
   UnknownProviderServiceException,
+  ProviderServiceCatalogUnavailableException,
 } from '@openlinker/core/mappings';
 import {
   ConnectionNotFoundException,
@@ -119,6 +120,17 @@ describe('FulfillmentRoutingController', () => {
       );
 
       await expect(controller.replaceRules(SOURCE, dto())).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('should map ProviderServiceCatalogUnavailableException to 502 without echoing the provider', async () => {
+      routing.replaceRules.mockRejectedValue(
+        new ProviderServiceCatalogUnavailableException('method-x', 'conn-broker', new Error('token refused')),
+      );
+
+      const error = await controller.replaceRules(SOURCE, dto()).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(BadGatewayException);
+      expect(JSON.stringify((error as BadGatewayException).getResponse())).not.toContain('token refused');
     });
 
     it('should round-trip a rule providerServiceId (#4497)', async () => {

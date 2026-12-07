@@ -48,6 +48,7 @@ export { IncompatibleProcessorException } from './domain/exceptions/incompatible
 export { DuplicateRoutingRuleException } from './domain/exceptions/duplicate-routing-rule.exception';
 export { InvalidParcelProfileException } from './domain/exceptions/invalid-parcel-profile.exception';
 export { UnknownProviderServiceException } from './domain/exceptions/unknown-provider-service.exception';
+export { ProviderServiceCatalogUnavailableException } from './domain/exceptions/provider-service-catalog-unavailable.exception';
 export { CategoryMappingReassignSameConnectionException } from './domain/exceptions/category-mapping-reassign-same-connection.exception';
 export {
   FulfillmentProcessorKindValues,
