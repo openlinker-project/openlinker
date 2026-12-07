@@ -21,12 +21,17 @@ export interface ScopeSwitchChannel {
 
 export interface ScopeSwitchProps {
   channels: readonly ScopeSwitchChannel[];
-  /** The chosen channel id; `null` is all channels. */
+  /** The chosen channel id; `null` is every channel, `SCOPE_NO_CHANNEL` the orders with none. */
   scope: string | null;
   onScope: (connectionId: string | null) => void;
+  /** Offers "No channel" (orders added by hand or from an unknown channel) as the last option. */
+  none?: boolean;
 }
 
-export function ScopeSwitch({ channels, scope, onScope }: ScopeSwitchProps): ReactElement {
+/** The scope of the orders with no channel; never a connection id, which is a UUID. */
+export const SCOPE_NO_CHANNEL = 'none';
+
+export function ScopeSwitch({ channels, scope, onScope, none = false }: ScopeSwitchProps): ReactElement {
   const copy = useMessages('sales-documents').perChannel;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -87,8 +92,14 @@ export function ScopeSwitch({ channels, scope, onScope }: ScopeSwitchProps): Rea
         onClick={() => (open ? close(false) : setOpen(true))}
       >
         <ConnectionLogo connection={chosen?.connection ?? null} size={20} />
-        <b>{chosen ? chosen.connection.name : copy.common.allChannels}</b>
-        {chosen ? null : <small>{channels.length}</small>}
+        <b>
+          {chosen
+            ? chosen.connection.name
+            : scope === SCOPE_NO_CHANNEL
+              ? copy.common.unknownSource
+              : copy.common.everyChannel}
+        </b>
+        {chosen || scope === SCOPE_NO_CHANNEL ? null : <small>{channels.length}</small>}
         <ChevronGlyph size={14} />
       </button>
       <div
@@ -118,7 +129,7 @@ export function ScopeSwitch({ channels, scope, onScope }: ScopeSwitchProps): Rea
               onClick={() => choose(null)}
             >
               <ConnectionLogo connection={null} size={20} />
-              <b>{copy.common.allChannels}</b>
+              <b>{copy.common.everyChannel}</b>
             </button>
           </li>
           {shown.map(({ id, connection }) => (
@@ -135,6 +146,20 @@ export function ScopeSwitch({ channels, scope, onScope }: ScopeSwitchProps): Rea
               </button>
             </li>
           ))}
+          {none && !query ? (
+            <li>
+              <button
+                type="button"
+                className="sd-scope__opt"
+                aria-current={scope === SCOPE_NO_CHANNEL ? 'true' : undefined}
+                onClick={() => choose(SCOPE_NO_CHANNEL)}
+              >
+                <ConnectionLogo connection={null} size={20} />
+                <b>{copy.common.unknownSource}</b>
+                <small>{copy.scopeSwitch.noneHint}</small>
+              </button>
+            </li>
+          ) : null}
           {shown.length === 0 ? (
             <li className="sd-chpick__none">{interpolate(copy.common.noChannelMatch, { query })}</li>
           ) : null}

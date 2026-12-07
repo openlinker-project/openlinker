@@ -15,6 +15,7 @@ import {
   type SalesDocumentOrderCheckParams,
   type SalesDocumentOrderCheckTab,
 } from '../api/sales-document-channel.types';
+import { heldStateOf } from './routing-trace-text';
 
 const FACT_VALUES: readonly SalesDocumentFactFilter[] = ['yes', 'no', 'unknown'];
 const DECIMAL = /^\d+([.,]\d{1,2})?$/;
@@ -122,17 +123,26 @@ export function toOrderCheckParams(filters: OrderCheckFilters): SalesDocumentOrd
   return params;
 }
 
-/** One key per outcome: every held reason shares the single "held" bucket, as the bar shows it. */
+/** The outcome filter of every held order, both held states together (the market header's link). */
+export const OUTCOME_HELD = 'held';
+
+/** One key per outcome: a document and its issuer, or one of the two held states. */
 export function outcomeKey(decision: SalesDocumentDecision): string {
-  return decision.kind === 'unresolved' ? 'held' : `${decision.documentKind}:${decision.connectionId}`;
+  return decision.kind === 'unresolved'
+    ? `${OUTCOME_HELD}:${heldStateOf(decision) ?? 'no-setting'}`
+    : `${decision.documentKind}:${decision.connectionId}`;
 }
 
-/** The facts filters as removable chips; the country has its own select and is not repeated. */
-export type OrderCheckChip = 'sourceUnknown' | 'tax' | 'wants' | 'amount' | 'currency' | 'payment';
+/** Whether a decision falls under an outcome filter; `held` takes both held states. */
+export function outcomeMatches(filter: string, decision: SalesDocumentDecision): boolean {
+  return filter === OUTCOME_HELD ? decision.kind === 'unresolved' : outcomeKey(decision) === filter;
+}
+
+/** The facts filters as removable chips; the country and the channel have their own switches. */
+export type OrderCheckChip = 'tax' | 'wants' | 'amount' | 'currency' | 'payment';
 
 export function activeOrderCheckChips(filters: OrderCheckFilters): OrderCheckChip[] {
   const chips: OrderCheckChip[] = [];
-  if (filters.sourceUnknown) chips.push('sourceUnknown');
   if (filters.tax) chips.push('tax');
   if (filters.wants) chips.push('wants');
   if (filters.amountFrom || filters.amountBelow) chips.push('amount');
@@ -143,8 +153,6 @@ export function activeOrderCheckChips(filters: OrderCheckFilters): OrderCheckChi
 
 export function clearOrderCheckChip(filters: OrderCheckFilters, chip: OrderCheckChip): OrderCheckFilters {
   switch (chip) {
-    case 'sourceUnknown':
-      return { ...filters, sourceUnknown: false };
     case 'amount':
       return { ...filters, amountFrom: '', amountBelow: '' };
     default:

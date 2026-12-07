@@ -10,6 +10,7 @@
  */
 import { interpolate } from '../../../shared/i18n';
 import type {
+  SalesDocumentDecision,
   SalesDocumentOrderFacts,
   SalesDocumentTraceCondition,
   SalesDocumentTraceRule,
@@ -36,7 +37,7 @@ export interface RoutingTraceCopy {
       | 'paymentUnknown'
       | 'no'
       | 'unknown'
-      | 'unknownSourceGenitive',
+      | 'channelNone',
       string
     >;
     missReason: Record<
@@ -82,8 +83,9 @@ function mismatchText(
 ): string {
   const t = deps.copy.trace.cond;
   if (field === 'sourceConnection') {
-    const source = facts.sourceConnectionId ? deps.connectionName(facts.sourceConnectionId) : t.unknownSourceGenitive;
-    return interpolate(t.channelMismatch, { condition: base, source });
+    return facts.sourceConnectionId
+      ? interpolate(t.channelMismatch, { condition: base, source: deps.connectionName(facts.sourceConnectionId) })
+      : interpolate(t.channelNone, { condition: base });
   }
   if (field === 'orderTotalGross') {
     if (notes.includes('currency-mismatch')) {
@@ -165,4 +167,24 @@ export function topMissReason(missed: readonly SalesDocumentTraceRule[], deps: T
     counts.set(reason, (counts.get(reason) ?? 0) + 1);
   }
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+
+/** The two held states, named by their fix: two rules at once, or nothing set for the order. */
+export type SalesDocumentHeldState = 'two-rules' | 'no-setting';
+
+export function heldStateOf(decision: SalesDocumentDecision): SalesDocumentHeldState | null {
+  if (decision.kind !== 'unresolved') return null;
+  return decision.reason === 'conflicting-rules-equal-priority' ? 'two-rules' : 'no-setting';
+}
+
+/**
+ * Whether a rule can ever reach an order from this channel (`null` is an order with no channel):
+ * a rule with no channel condition reaches every order; one with a channel list reaches only those
+ * channels (or, for "every channel except", the rest), and never an order with no channel.
+ */
+export function ruleTouchesChannel(rule: SalesDocumentRule, channelId: string | null): boolean {
+  const cond = rule.conditions.find((c) => c.field === 'sourceConnection');
+  if (!cond) return true;
+  if (!channelId) return false;
+  return (cond.values ?? []).includes(channelId) !== (cond.op === 'notIn');
 }

@@ -7,6 +7,7 @@ import {
   activeOrderCheckChips,
   clearOrderCheckChip,
   outcomeKey,
+  outcomeMatches,
   parseOrderCheckSearch,
   toOrderCheckParams,
   toOrderCheckSearch,
@@ -54,15 +55,18 @@ describe('order check search', () => {
 
   it('should list the facts filters as chips and clear one at a time', () => {
     const filters = { ...EMPTY_ORDER_CHECK_FILTERS, country: 'PL', sourceUnknown: true, tax: 'no' as const, amountBelow: '450', payment: 'online' as const };
-    expect(activeOrderCheckChips(filters)).toEqual(['sourceUnknown', 'tax', 'amount', 'payment']);
+    expect(activeOrderCheckChips(filters)).toEqual(['tax', 'amount', 'payment']);
     expect(clearOrderCheckChip(filters, 'amount')).toMatchObject({ amountFrom: '', amountBelow: '' });
-    expect(clearOrderCheckChip(filters, 'sourceUnknown').sourceUnknown).toBe(false);
     expect(clearOrderCheckChip(filters, 'tax').tax).toBeNull();
   });
 
-  it('should put every held reason into one held bucket', () => {
-    expect(outcomeKey({ kind: 'unresolved', reason: 'conflicting-rules-equal-priority' })).toBe('held');
-    expect(outcomeKey({ kind: 'unresolved', reason: 'no-configuration-for-country' })).toBe('held');
+  it('should split the held orders into the two held states, and let "held" take both', () => {
+    expect(outcomeKey({ kind: 'unresolved', reason: 'conflicting-rules-equal-priority' })).toBe('held:two-rules');
+    expect(outcomeKey({ kind: 'unresolved', reason: 'no-configuration-for-country' })).toBe('held:no-setting');
+    expect(outcomeKey({ kind: 'unresolved', reason: 'country-set-to-hold' })).toBe('held:no-setting');
+    expect(outcomeMatches('held', { kind: 'unresolved', reason: 'country-set-to-hold' })).toBe(true);
+    expect(outcomeMatches('held:two-rules', { kind: 'unresolved', reason: 'country-set-to-hold' })).toBe(false);
+    expect(outcomeMatches('held', { kind: 'route', documentKind: 'invoice', connectionId: 'kasa' })).toBe(false);
     expect(outcomeKey({ kind: 'route', documentKind: 'invoice', connectionId: 'kasa' })).toBe('invoice:kasa');
   });
 });

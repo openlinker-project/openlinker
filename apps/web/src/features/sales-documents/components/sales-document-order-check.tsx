@@ -2,7 +2,8 @@
  * SalesDocumentOrderCheck (#4437 S7)
  *
  * "Check orders": what real orders get under today's rules, and why. Nothing is issued from here.
- * A bar of the waiting orders' outcomes whose legend filters the list, tabs for waiting / issued /
+ * One proportional row per outcome of the waiting orders (the two held states always listed, last),
+ * each a filter of the list, tabs for waiting / issued /
  * all, the facts filters with removable chips, two-line rows, and a sticky pane with the routing
  * trace of the chosen order (on a phone the trace opens under the row instead). Every filter and
  * the chosen order live in the URL. A matrix line opens it with an example order (`example`), traced
@@ -13,7 +14,7 @@
  *
  * @module features/sales-documents/components
  */
-import { useEffect, useMemo, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type ReactElement } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { PaymentMethodValues, type PaymentMethod } from '../../orders';
 import { useDebouncedValue } from '../../../shared/hooks/use-debounced-value';
@@ -34,9 +35,11 @@ import { useSalesDocumentOrderCheckPagesQuery } from '../hooks/use-sales-documen
 import { useSalesDocumentRuleDryRunQuery } from '../hooks/use-sales-document-rule-dry-run-query';
 import {
   EMPTY_ORDER_CHECK_FILTERS,
+  OUTCOME_HELD,
   activeOrderCheckChips,
   clearOrderCheckChip,
   outcomeKey,
+  outcomeMatches,
   parseOrderCheckSearch,
   toOrderCheckParams,
   toOrderCheckSearch,
@@ -44,16 +47,17 @@ import {
   type OrderCheckFilters,
 } from '../lib/order-check-search';
 import { decodePickedExample, sampleFacts, savedRulesDryRun, type PickedExample } from '../lib/rule-sample';
+import { heldStateOf } from '../lib/routing-trace-text';
 import { salesDocumentsPaths } from '../lib/sales-documents-paths';
 import { useSalesDocumentConnections, type SalesDocumentConnections } from '../lib/use-sales-document-connections';
 import { useSalesDocumentsGuide } from '../lib/use-sales-documents-guide';
 import { Reveal } from './reveal';
 import { RoutingTrace, useTraceTextDeps } from './routing-trace';
-import { BackGlyph, CheckGlyph, CloseGlyph, SearchGlyph, SlidersGlyph } from './sales-document-glyphs';
-import { ScopeSwitch } from './scope-switch';
+import { CountryPicker } from './country-picker';
+import { BackGlyph, CheckGlyph, CloseGlyph, PauseGlyph, SearchGlyph, SlidersGlyph } from './sales-document-glyphs';
+import { SCOPE_NO_CHANNEL, ScopeSwitch } from './scope-switch';
 
 const cx = (...c: (string | false | null | undefined)[]): string => c.filter(Boolean).join(' ');
-const SEG_TONES = 4;
 const PAGE = 30;
 const CURRENCIES = ['PLN', 'EUR'];
 /** The query param the order page reads to offer the way back here. */
@@ -84,20 +88,29 @@ function OutcomeText({
       </span>
     );
   }
-  if (d.kind === 'unresolved') return <span className="sd-t2-out is-held">{copy.common.held}</span>;
+  const held = heldStateOf(d);
+  if (held || d.kind === 'unresolved') {
+    return (
+      <span className="sd-t2-out is-held">
+        {held === 'two-rules' ? copy.common.heldTwoRules : copy.common.heldNoSetting}
+      </span>
+    );
+  }
   const provider = connections.providerOf(d.connectionId);
   const kind = kindLabel(d.documentKind, copy);
   const mode = provider.modeFor(d.documentKind);
-  if (mode === 'manual') {
-    return <span className="sd-t2-out is-act">{interpolate(copy.check.outcome.toIssue, { kind })}</span>;
+  if (mode === 'manual') return <span className="sd-t2-out">{interpolate(copy.check.outcome.manual, { kind })}</span>;
+  if (mode === 'batch') {
+    const time = provider.batchTimeFor(d.documentKind);
+    return (
+      <span className="sd-t2-out">
+        {time ? interpolate(copy.check.outcome.batch, { kind, time }) : interpolate(copy.check.outcome.batchNoTime, { kind })}
+      </span>
+    );
   }
-  const connection = provider.connection.name;
-  const time = mode === 'batch' ? provider.batchTimeFor(d.documentKind) : '';
   return (
     <span className="sd-t2-out">
-      {time
-        ? interpolate(copy.check.outcome.batch, { kind, connection, time })
-        : interpolate(copy.check.outcome.route, { kind, connection })}
+      {interpolate(copy.check.outcome.route, { kind, connection: provider.connection.name })}
     </span>
   );
 }
@@ -189,7 +202,6 @@ export function SalesDocumentOrderCheck(): ReactElement {
   const copy = useMessages('sales-documents').perChannel;
   const c = copy.check;
   const plural = usePlural();
-  const format = useFormat();
   const navigate = useNavigate();
   const [search, setSearch] = useSearchParams();
   const filters = useMemo(() => parseOrderCheckSearch(search), [search]);
@@ -217,7 +229,7 @@ export function SalesDocumentOrderCheck(): ReactElement {
   const summary = pages[0]?.summary;
   const loaded = pages.flatMap((p) => p.items);
 
-  /* outcomes under today's rules, biggest first, held last so red never hides inside the bar */
+  /* outcomes under today's rules, biggest first; both held states always listed, last */
   const outcomes = useMemo<OutcomeBucket[]>(() => {
     const merged = new Map<string, OutcomeBucket>();
     for (const o of summary?.outcomes ?? []) {
@@ -225,31 +237,52 @@ export function SalesDocumentOrderCheck(): ReactElement {
       const prev = merged.get(key);
       merged.set(key, { key, decision: prev?.decision ?? o.decision, count: (prev?.count ?? 0) + o.count });
     }
-    const held = merged.get('held') ?? { key: 'held', decision: { kind: 'unresolved', reason: '' }, count: 0 };
-    merged.delete('held');
-    return [...[...merged.values()].sort((a, b) => b.count - a.count), held];
+    const held = (state: 'two-rules' | 'no-setting', reason: string): OutcomeBucket => {
+      const key = `${OUTCOME_HELD}:${state}`;
+      const bucket = merged.get(key) ?? { key, decision: { kind: 'unresolved', reason }, count: 0 };
+      merged.delete(key);
+      return bucket;
+    };
+    const two = held('two-rules', 'conflicting-rules-equal-priority');
+    const none = held('no-setting', 'no-matching-rule');
+    return [...[...merged.values()].sort((a, b) => b.count - a.count), two, none];
   }, [summary]);
 
-  const outcome = filters.outcome ? outcomes.find((o) => o.key === filters.outcome) : undefined;
   const nWait = summary?.waiting ?? 0;
   const nIssued = summary?.issued ?? 0;
+  const outcomeCount = filters.outcome
+    ? outcomes.filter((o) => outcomeMatches(filters.outcome ?? '', o.decision)).reduce((n, o) => n + o.count, 0)
+    : 0;
   const list = filters.outcome
-    ? loaded.filter((i) => !i.issued && outcomeKey(i.trace.decision) === filters.outcome)
+    ? loaded.filter((i) => !i.issued && outcomeMatches(filters.outcome ?? '', i.trace.decision))
     : loaded;
   const current = list.find((i) => i.orderId === filters.order) ?? list[0];
   const tabCount = (tab: SalesDocumentOrderCheckTab): number => {
-    if (filters.outcome) return tab === 'issued' ? 0 : (outcome?.count ?? 0);
+    if (filters.outcome) return tab === 'issued' ? 0 : outcomeCount;
     return tab === 'waiting' ? nWait : tab === 'issued' ? nIssued : nWait + nIssued;
   };
   const activeTab: SalesDocumentOrderCheckTab = filters.outcome ? 'waiting' : filters.tab;
   const remaining = tabCount(activeTab) - list.length;
   const chips = activeOrderCheckChips(filters);
-  const total = nWait || 1;
+  const max = Math.max(1, ...outcomes.map((o) => o.count));
+  const configured = useMemo(
+    () =>
+      new Set(
+        (markets.data?.markets ?? [])
+          .filter((m) => m.ruleCount > 0 || (m.lastRowMode ?? 'inherit') !== 'inherit')
+          .map((m) => m.country)
+      ),
+    [markets.data]
+  );
+  const orderCounts = useMemo(
+    () => Object.fromEntries((markets.data?.markets ?? []).map((m) => [m.country, m.orderCount ?? 0])),
+    [markets.data]
+  );
   const countries = useMemo(() => {
     const codes = new Set((markets.data?.markets ?? []).map((m) => m.country).filter((code) => code !== '*'));
     if (filters.country) codes.add(filters.country);
-    return [...codes].sort((a, b) => format.country(a).localeCompare(format.country(b)));
-  }, [markets.data, filters.country, format]);
+    return [...codes];
+  }, [markets.data, filters.country]);
 
   const clearAll = (): void => {
     setQ('');
@@ -263,12 +296,20 @@ export function SalesDocumentOrderCheck(): ReactElement {
     void navigate(`/orders/${encodeURIComponent(id)}?from=${ORDER_CHECK_FROM}`, { state: { checkSearch: search.toString() } });
   };
   const factLabel = (v: SalesDocumentFactFilter, given?: boolean): string =>
-    v === 'yes' ? (given ? c.filter.given : c.filter.yes) : v === 'no' ? (given ? c.filter.notGiven : c.filter.no) : c.filter.unknown;
-  const paymentLabel = (p: PaymentMethod): string => (p === 'unknown' ? c.filter.unknown : copy.common.payment[p]);
+    v === 'yes'
+      ? given
+        ? c.filter.given
+        : c.filter.yes
+      : v === 'no'
+        ? given
+          ? c.filter.notGiven
+          : c.filter.no
+        : given
+          ? c.filter.unknown
+          : c.filter.unknownNeuter;
+  const paymentLabel = (p: PaymentMethod): string => (p === 'unknown' ? c.filter.unknownFeminine : copy.common.payment[p]);
   const chipLabel = (chip: OrderCheckChip): string => {
     switch (chip) {
-      case 'sourceUnknown':
-        return copy.common.unknownSource;
       case 'tax':
         return interpolate(c.chip.taxId, { value: factLabel(filters.tax ?? 'unknown', true).toLowerCase() });
       case 'wants':
@@ -285,13 +326,6 @@ export function SalesDocumentOrderCheck(): ReactElement {
         return interpolate(c.chip.payment, { value: paymentLabel(filters.payment ?? 'unknown').toLowerCase() });
     }
   };
-  const legendLabel = (o: OutcomeBucket): string =>
-    o.decision.kind === 'unresolved'
-      ? copy.common.held
-      : interpolate(c.outcome.route, {
-          kind: kindLabel(o.decision.documentKind, copy),
-          connection: connections.providerOf(o.decision.connectionId).connection.name,
-        });
   const tabs: [SalesDocumentOrderCheckTab, string][] = [
     ['waiting', c.tab.waiting],
     ['issued', c.tab.issued],
@@ -324,24 +358,24 @@ export function SalesDocumentOrderCheck(): ReactElement {
               </label>
               <ScopeSwitch
                 channels={connections.channels}
-                scope={filters.sourceUnknown ? null : filters.connectionId}
-                onScope={(id) => update({ connectionId: id, sourceUnknown: false, order: null })}
+                none
+                scope={filters.sourceUnknown ? SCOPE_NO_CHANNEL : filters.connectionId}
+                onScope={(id) =>
+                  update(
+                    id === SCOPE_NO_CHANNEL
+                      ? { connectionId: null, sourceUnknown: true, order: null }
+                      : { connectionId: id, sourceUnknown: false, order: null }
+                  )
+                }
               />
-              <label className="sd-t2-country">
-                <span className="sr-only">{c.country}</span>
-                <Select
-                  value={filters.country ?? 'any'}
-                  onChange={(e) => update({ country: e.target.value === 'any' ? null : e.target.value, order: null })}
-                  aria-label={c.country}
-                >
-                  <option value="any">{c.allCountries}</option>
-                  {countries.map((code) => (
-                    <option key={code} value={code}>
-                      {format.country(code)}
-                    </option>
-                  ))}
-                </Select>
-              </label>
+              <CountryPicker
+                value={filters.country ?? undefined}
+                onPick={(code) => update({ country: code || null, order: null })}
+                configured={configured}
+                orderCounts={orderCounts}
+                allowAny
+                codes={countries}
+              />
               <Button
                 tone="secondary"
                 className={cx('sd-filterbtn', chips.length > 0 && 'is-on')}
@@ -371,7 +405,7 @@ export function SalesDocumentOrderCheck(): ReactElement {
                     <option value="any">{c.filter.any}</option>
                     <option value="yes">{c.filter.yes}</option>
                     <option value="no">{c.filter.no}</option>
-                    <option value="unknown">{c.filter.unknown}</option>
+                    <option value="unknown">{c.filter.unknownNeuter}</option>
                   </Select>
                 </label>
                 <div className="sd-sf">
@@ -411,13 +445,6 @@ export function SalesDocumentOrderCheck(): ReactElement {
                     ))}
                   </Select>
                 </label>
-                <label className="sd-sf">
-                  <span>{c.filter.source}</span>
-                  <Select value={filters.sourceUnknown ? 'none' : 'any'} onChange={(e) => update({ sourceUnknown: e.target.value === 'none', connectionId: null, order: null })}>
-                    <option value="any">{c.filter.anyNeuter}</option>
-                    <option value="none">{copy.common.unknownSource}</option>
-                  </Select>
-                </label>
               </div>
             </Reveal>
             {chips.length > 0 && (
@@ -446,6 +473,7 @@ export function SalesDocumentOrderCheck(): ReactElement {
                       q: filters.q,
                       country: filters.country,
                       connectionId: filters.connectionId,
+                      sourceUnknown: filters.sourceUnknown,
                       tab: filters.tab,
                       example: filters.example,
                     })
@@ -472,35 +500,50 @@ export function SalesDocumentOrderCheck(): ReactElement {
                   <p className="sd-t2-mix__t">
                     <b>{plural(nWait, c.mixWaiting)}</b> {c.mixLead}
                   </p>
-                  <div className="sd-t2-bar" aria-hidden="true">
-                    {outcomes.map((o, i) => {
-                      const t = o.key === 'held' ? 'is-held' : `t${Math.min(i, SEG_TONES - 1)}`;
-                      return o.count > 0 ? (
-                        <span
-                          key={o.key}
-                          className={cx('sd-t2-bar__seg', t, filters.outcome && filters.outcome !== o.key && 'is-dim')}
-                          style={{ flexGrow: o.count / total }}
-                        />
-                      ) : null;
+                  <ul className="sd-dist sd-dist--btn" role="group" aria-label={c.legendAria}>
+                    {outcomes.map((o) => {
+                      const held = heldStateOf(o.decision);
+                      return (
+                        <li key={o.key}>
+                          <button
+                            type="button"
+                            aria-pressed={filters.outcome === o.key}
+                            disabled={!o.count && filters.outcome !== o.key}
+                            className={cx(held && 'is-held', !o.count && 'is-zero')}
+                            onClick={() =>
+                              update(
+                                filters.outcome === o.key
+                                  ? { outcome: null, order: null }
+                                  : { outcome: o.key, tab: 'waiting', order: null }
+                              )
+                            }
+                          >
+                            <span className="sd-dist__l">
+                              {o.decision.kind === 'unresolved' ? (
+                                <>
+                                  <PauseGlyph size={14} />
+                                  {interpolate(copy.trace.heldTitle, {
+                                    state: (held === 'two-rules'
+                                      ? copy.common.heldTwoRules
+                                      : copy.common.heldNoSetting
+                                    ).toLowerCase(),
+                                  })}
+                                </>
+                              ) : (
+                                <>
+                                  {kindLabel(o.decision.documentKind, copy)}
+                                  <small>{connections.providerOf(o.decision.connectionId).connection.name}</small>
+                                </>
+                              )}
+                            </span>
+                            <span className="sd-dist__bar">
+                              <i style={{ '--w': o.count / max } as CSSProperties} />
+                            </span>
+                            <b>{o.count}</b>
+                          </button>
+                        </li>
+                      );
                     })}
-                  </div>
-                  <ul className="sd-t2-legend" role="group" aria-label={c.legendAria}>
-                    {outcomes.map((o, i) => (
-                      <li key={o.key}>
-                        <button
-                          type="button"
-                          aria-pressed={filters.outcome === o.key}
-                          disabled={!o.count && filters.outcome !== o.key}
-                          onClick={() =>
-                            update(filters.outcome === o.key ? { outcome: null, order: null } : { outcome: o.key, tab: 'waiting', order: null })
-                          }
-                        >
-                          <i className={cx('sd-t2-sw', o.key === 'held' ? 'is-held' : `t${Math.min(i, SEG_TONES - 1)}`)} aria-hidden="true" />
-                          <span>{legendLabel(o)}</span>
-                          <em>{o.count}</em>
-                        </button>
-                      </li>
-                    ))}
                   </ul>
                 </div>
 

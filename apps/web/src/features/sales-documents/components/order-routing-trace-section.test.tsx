@@ -2,7 +2,8 @@
  * OrderRoutingTraceSection tests (#4437 S7)
  *
  * The order page's line under the document card: by hand (with and without the right to issue), in
- * the next batch, on its own once paid; the "Why this document" disclosure; a held order; an issued one.
+ * the next batch, on its own once paid; the "Why this document" disclosure; the two held states and
+ * their fixes; an issued one.
  */
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -65,8 +66,9 @@ function setup({
 describe('OrderRoutingTraceSection', () => {
   it('should say the document waits for the Issue button when the connection issues by hand', async () => {
     setup();
-    expect(await screen.findByText('It waits until someone clicks Issue in the order.')).toBeInTheDocument();
+    expect(await screen.findByText('It waits for you to issue it by hand.')).toBeInTheDocument();
     expect(screen.getByText('to issue')).toBeInTheDocument();
+    expect(document.querySelector('.sd-doccard__who .sd-logo--prov')).not.toBeNull();
   });
 
   it('should say who may issue when the reader cannot', async () => {
@@ -76,22 +78,19 @@ describe('OrderRoutingTraceSection', () => {
 
   it('should name the batch time when the connection issues in batches', async () => {
     setup({ connections: kasaWith('batched', '23:00') });
-    expect(await screen.findByText('It joins the batch that issues at 23:00.')).toBeInTheDocument();
-    expect(screen.getByText('in the 23:00 batch')).toBeInTheDocument();
+    expect(await screen.findByText('in the 23:00 batch')).toBeInTheDocument();
   });
 
   it('should say the document issues on its own when the connection issues once paid', async () => {
     setup({ connections: kasaWith('auto-on-paid') });
-    expect(await screen.findByText('It issues on its own once paid.')).toBeInTheDocument();
-    expect(screen.getByText('issues on its own')).toBeInTheDocument();
+    expect(await screen.findByText('issues on its own')).toBeInTheDocument();
   });
 
   it.each(['viewer', 'operator'] as const)(
     'should tell a %s the document issues on its own, as an admin is told, though its config is redacted',
     async (role) => {
       setup({ connections: kasaWith('auto-on-paid'), role, redacted: true });
-      expect(await screen.findByText('It issues on its own once paid.')).toBeInTheDocument();
-      expect(screen.getByText('issues on its own')).toBeInTheDocument();
+      expect(await screen.findByText('issues on its own')).toBeInTheDocument();
       expect(screen.queryByText('to issue')).toBeNull();
     }
   );
@@ -102,7 +101,7 @@ describe('OrderRoutingTraceSection', () => {
     expect(why).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(why);
     expect(why).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('list', { name: 'Order facts' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Order details' })).toBeInTheDocument();
   });
 
   it('should ask "Why held" and say nothing about issuing when routing could not decide', async () => {
@@ -113,7 +112,7 @@ describe('OrderRoutingTraceSection', () => {
     expect(screen.queryByText('Will issue')).not.toBeInTheDocument();
   });
 
-  it('should list the colliding rules and link to the market page when two rules match', async () => {
+  it('should list the colliding rules and open the composer on one with the other highlighted', async () => {
     setup({
       trace: {
         decision: { kind: 'unresolved', reason: 'conflicting-rules-equal-priority' },
@@ -122,14 +121,45 @@ describe('OrderRoutingTraceSection', () => {
         rules: [hitAllegro, { ...hitAllegro, ruleId: 'a2' }],
       },
     });
-    expect(await screen.findByText('Document held')).toBeInTheDocument();
+    expect(await screen.findByText('Order held')).toBeInTheDocument();
+    expect(screen.getByText('Rules overlap')).toBeInTheDocument();
+    expect(screen.getByText('2 rules match at once, so none chooses the document. Change one of them.')).toBeInTheDocument();
     await vi.waitFor(() =>
       expect(document.querySelectorAll('.sd-order-trace .sd-clash li')).toHaveLength(2)
     );
-    expect(screen.getByRole('link', { name: 'Fix the rules' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Fix the rule' })).toHaveAttribute(
       'href',
-      '/settings/sales-documents?country=PL'
+      '/settings/sales-documents?country=PL&rule=a1&hl=a2'
     );
+  });
+
+  it('should open the country\'s last row when the order is held because it is set to hold', async () => {
+    setup({
+      trace: { decision: { kind: 'unresolved', reason: 'country-set-to-hold' }, tier: 'held-none', restOfWorldSkipped: true, rules: [] },
+    });
+    expect(await screen.findByText('Nothing set')).toBeInTheDocument();
+    expect(screen.getByText('No rule matches, and the rest of the orders from Poland are set to “hold”.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Set the rest of the orders from Poland' })).toHaveAttribute(
+      'href',
+      '/settings/sales-documents?country=PL&lastRow=1'
+    );
+  });
+
+  it('should name the rest of the world when that is what holds the order', async () => {
+    setup({
+      trace: { decision: { kind: 'unresolved', reason: 'country-set-to-hold' }, tier: 'held-none', restOfWorldSkipped: false, rules: [] },
+    });
+    expect(await screen.findByText('No rule matches, and the rest of the world is set to hold.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Set the rest of the world' })).toBeInTheDocument();
+  });
+
+  it('should not offer a fix to a reader who cannot change the rules', async () => {
+    setup({
+      role: 'viewer',
+      trace: { decision: { kind: 'unresolved', reason: 'country-set-to-hold' }, tier: 'held-none', restOfWorldSkipped: true, rules: [] },
+    });
+    expect(await screen.findByText('Order held')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('should drop the who-and-when line once the document is issued', async () => {

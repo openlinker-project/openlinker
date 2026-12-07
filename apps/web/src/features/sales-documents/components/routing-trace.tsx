@@ -1,10 +1,13 @@
 /**
  * RoutingTrace (#4437 S7)
  *
- * Why an order gets the document it gets, verdict first: the document (or "Held"), then the facts
- * it was decided on, then the three steps of the country fallback - the country's rules, its
- * default, the rest of the world - each marked used, skipped or where it stopped. One component for
- * the order check's detail pane and the order page, so both explain a decision the same way.
+ * Why an order gets the document it gets, verdict first: the document (or one of the two held
+ * states), then the facts it was decided on, then the steps of the country fallback - the
+ * country's rules, its last row ("the rest of the orders"), the rest of the world - each marked
+ * used, skipped or where it stopped. Only the rules that can reach the order's channel are listed;
+ * the others collapse into one line, and the rest-of-the-world step is shown only when the country
+ * hands over to it. One component for the order check's detail pane and the order page, so both
+ * explain a decision the same way.
  *
  * Everything comes from the server's trace; the browser evaluates nothing. Rule wording is read
  * from the rules list, so a rule deleted since still shows its results, named only by field.
@@ -14,6 +17,7 @@
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
 import { Button } from '../../../shared/ui/button';
+import { HelpHint } from '../../../shared/ui/help-hint';
 import { useGuide } from '../../../shared/ui/guide-drawer';
 import type {
   SalesDocumentIssuedRef,
@@ -24,7 +28,12 @@ import type {
 } from '../api/sales-document-channel.types';
 import { SALES_DOCUMENT_REST_OF_WORLD_COUNTRY, type SalesDocumentRule } from '../api/sales-document-rules.types';
 import { useSalesDocumentRulesQuery } from '../hooks/use-sales-document-rules-query';
+import { useSalesDocumentCountryDefaultsQuery } from '../hooks/use-sales-document-country-defaults-query';
+import { lastRowOf, type SalesDocumentLastRowValue } from '../lib/last-row';
 import {
+  heldStateOf,
+  missReason,
+  ruleTouchesChannel,
   topMissReason,
   traceConditionItems,
   type TraceTextDeps,
@@ -60,7 +69,9 @@ export function useWhenSentence(
     if (decision.kind === 'unresolved') return '';
     const provider = connections.providerOf(decision.connectionId);
     const mode = provider.modeFor(decision.documentKind);
-    if (mode !== 'batch') return common.whenSentence[mode];
+    // Faktura is feminine and paragon masculine, so the sentence follows the document.
+    const kind = decision.documentKind === 'invoice' ? 'invoice' : 'receipt';
+    if (mode !== 'batch') return common.whenSentence[mode][kind];
     const time = provider.batchTimeFor(decision.documentKind);
     return time
       ? interpolate(common.whenSentence.batch, { when: interpolate(common.batchAt, { time }) })
@@ -102,6 +113,7 @@ export function RoutingTrace({ facts, trace, issued, onOpen, showDecisionOrder =
 
   const countryRules = useSalesDocumentRulesQuery(country);
   const worldRules = useSalesDocumentRulesQuery(SALES_DOCUMENT_REST_OF_WORLD_COUNTRY);
+  const countryDefaults = useSalesDocumentCountryDefaultsQuery(country);
   const ruleById = useMemo(() => {
     const map = new Map<string, SalesDocumentRule>();
     for (const r of [...(countryRules.data ?? []), ...(worldRules.data ?? [])]) map.set(r.id, r);
@@ -111,16 +123,36 @@ export function RoutingTrace({ facts, trace, issued, onOpen, showDecisionOrder =
   const { decision, tier, restOfWorldSkipped } = trace;
   const act = trace.rules.filter((r) => r.scope === 'country');
   const hit = act.filter((r) => r.matched);
-  const miss = act.filter((r) => !r.matched);
-  // The country has settings of its own unless the rest of the world answered, or nobody did.
-  const set = tier !== 'world' && (tier !== 'held-none' || restOfWorldSkipped);
+  // Only the rules that could ever reach this order's channel are worth reading; the rest are one line.
+  const near = act.filter((r) => {
+    const def = ruleById.get(r.ruleId);
+    return !r.matched && (!def || ruleTouchesChannel(def, facts.sourceConnectionId));
+  });
+  const far = act.length - hit.length - near.length;
+  // The last row as the trace proves it, else as stored: falling through to the rest of the world
+  // means "jak pozostałe kraje", and the default tier means a document.
+  const lastRow: SalesDocumentLastRowValue['mode'] = !restOfWorldSkipped
+    ? 'inherit'
+    : tier === 'default'
+      ? 'document'
+      : decision.kind === 'unresolved' && decision.reason === 'country-set-to-hold'
+        ? 'hold'
+        : lastRowOf(countryDefaults.data ?? []).mode;
+  // The country has settings of its own: a rule (any state) or a last row other than "inherit".
+  const set = restOfWorldSkipped || act.length > 0 || (countryRules.data?.length ?? 0) > 0 || lastRow !== 'inherit';
+  const usesWorld = !set || lastRow === 'inherit';
+  const heldState = issued ? null : heldStateOf(decision);
   const held = decision.kind === 'unresolved';
   const same =
     !!issued && !held && issued.kind === decision.documentKind && issued.connectionId === decision.connectionId;
-  const top = topMissReason(miss, deps);
-  const missedLabel = plural(miss.length, t.missed);
+  const top = topMissReason(near, deps);
+  const reasons = new Set(near.map((r) => missReason(r, deps))).size;
+  const missedLabel = plural(near.length, t.missed);
   const decidedId = decision.kind === 'route' ? decision.ruleId : undefined;
   const decided = decidedId ? trace.rules.find((r) => r.ruleId === decidedId) : undefined;
+  const provider = (id: string): ReactElement => (
+    <ConnectionName connection={connections.providerOf(id).connection} small prov />
+  );
 
   const ruleHead = (r: SalesDocumentTraceRule): ReactElement | null => {
     const def = ruleById.get(r.ruleId);
@@ -128,7 +160,7 @@ export function RoutingTrace({ facts, trace, issued, onOpen, showDecisionOrder =
     return (
       <span className="sd-steps2__rule">
         <DocumentKindChip kind={def.documentKind} size="sm" />
-        <ConnectionName connection={connections.providerOf(def.connectionId).connection} small />
+        {provider(def.connectionId)}
       </span>
     );
   };
@@ -144,7 +176,7 @@ export function RoutingTrace({ facts, trace, issued, onOpen, showDecisionOrder =
   );
 
   const ruleStepNote = !set
-    ? t.step.noRules
+    ? t.step.skippedNothingSet
     : !act.length
       ? t.step.noActiveRules
       : hit.length === 0
@@ -152,29 +184,41 @@ export function RoutingTrace({ facts, trace, issued, onOpen, showDecisionOrder =
         : hit.length === 1
           ? t.step.oneMatches
           : interpolate(t.step.manyMatch, { count: hit.length });
-  const defaultStepNote =
-    tier === 'default'
-      ? t.step.defaultUsed
-      : tier === 'rule'
-        ? t.step.defaultNotCheckedRule
-        : tier === 'held-two'
-          ? t.step.defaultNotCheckedTwo
-          : set
-            ? t.step.noDefaultDocument
-            : t.step.none;
+  const defaultStepNote = !set
+    ? t.step.skippedNothingSet
+    : tier === 'rule'
+      ? t.step.defaultSkippedRule
+      : tier === 'held-two'
+        ? t.step.defaultSkippedTwo
+        : lastRow === 'document'
+          ? t.step.defaultUsed
+          : lastRow === 'hold'
+            ? t.step.defaultHold
+            : t.step.defaultInherit;
   const worldStepNote =
     tier === 'world'
-      ? interpolate(t.step.worldUsed, { in: ci.in })
-      : set
-        ? interpolate(t.step.worldSkipped, { country: ci.name, has: ci.has })
-        : t.step.noDocument;
+      ? set
+        ? t.step.worldUsedRow
+        : interpolate(t.step.worldUsed, { in: ci.in })
+      : tier === 'held-none'
+        ? t.step.worldHeld
+        : interpolate(t.step.worldSkipped, { country: ci.name, has: ci.has });
   const paymentValue =
     facts.paymentMethod && facts.paymentMethod !== 'unknown'
       ? facts.paymentMethod === 'online'
         ? pc.common.paymentInSentence.online
         : pc.common.payment[facts.paymentMethod]
-      : t.value.unknown;
-  const yesNo = (v: boolean | undefined, yes: string, no: string): string => (v === undefined ? t.value.unknown : v ? yes : no);
+      : t.value.unknownFeminine;
+  const yesNo = (v: boolean | undefined, yes: string, no: string, unknown: string): string =>
+    v === undefined ? unknown : v ? yes : no;
+  const heldSentence =
+    heldState === 'two-rules'
+      ? plural(hit.length, t.heldTwo)
+      : lastRow === 'hold'
+        ? interpolate(t.heldCountryHold, { from: ci.from })
+        : set
+          ? t.heldWorldHold
+          : cap(interpolate(t.heldNothingSet, { in: ci.in }));
 
   return (
     <div className="sd-trace2">
@@ -184,14 +228,14 @@ export function RoutingTrace({ facts, trace, issued, onOpen, showDecisionOrder =
             <p className="sd-verdict__big">
               <DocumentKindChip kind={issued.kind} />
               {issued.number && <b className="sd-verdict__no">{issued.number}</b>}
-              <ConnectionName connection={connections.providerOf(issued.connectionId).connection} small />
+              {provider(issued.connectionId)}
             </p>
             <p>
               {same ? (
                 t.issuedSame
               ) : (
                 <>
-                  {t.issuedDiffers}{' '}
+                  {t.issuedDiffers[issued.kind === 'invoice' ? 'invoice' : 'receipt']}{' '}
                   <DecisionLine
                     decision={decision}
                     connection={held ? null : connections.providerOf(decision.connectionId).connection}
@@ -200,25 +244,21 @@ export function RoutingTrace({ facts, trace, issued, onOpen, showDecisionOrder =
               )}
             </p>
           </>
-        ) : held ? (
+        ) : heldState ? (
           <>
             <p className="sd-verdict__big">
               <PauseGlyph size={18} />
-              {pc.common.held}
+              {interpolate(t.heldTitle, {
+                state: (heldState === 'two-rules' ? pc.common.heldTwoRules : pc.common.heldNoSetting).toLowerCase(),
+              })}
             </p>
-            <p>
-              {tier === 'held-two'
-                ? plural(hit.length, t.heldTwo)
-                : set
-                  ? interpolate(t.heldNoDefault, { in: ci.in })
-                  : cap(interpolate(t.heldNothingSet, { in: ci.in }))}
-            </p>
+            <p>{heldSentence}</p>
           </>
-        ) : (
+        ) : decision.kind !== 'unresolved' ? (
           <>
             <p className="sd-verdict__big">
               <DocumentKindChip kind={decision.documentKind} />
-              <ConnectionName connection={connections.providerOf(decision.connectionId).connection} small />
+              {provider(decision.connectionId)}
             </p>
             <p>
               {tier === 'rule' && decided
@@ -228,12 +268,14 @@ export function RoutingTrace({ facts, trace, issued, onOpen, showDecisionOrder =
                       .join(', '),
                   })
                 : tier === 'default'
-                  ? interpolate(t.defaultUsed, { in: ci.in })
-                  : cap(interpolate(t.worldUsed, { in: ci.in }))}{' '}
+                  ? interpolate(t.defaultUsed, { from: ci.from })
+                  : set
+                    ? t.worldInherit
+                    : cap(interpolate(t.worldUsed, { in: ci.in }))}{' '}
               {whenSentence(decision)}
             </p>
           </>
-        )}
+        ) : null}
       </div>
 
       <ul className="sd-facts" aria-label={t.factsAria}>
@@ -247,11 +289,16 @@ export function RoutingTrace({ facts, trace, issued, onOpen, showDecisionOrder =
         </li>
         <li>
           <span>{t.fact.taxId}</span>
-          <b>{yesNo(facts.buyerHasTaxId, t.value.given, t.value.notGiven)}</b>
+          <b>
+            {yesNo(facts.buyerHasTaxId, t.value.given, t.value.notGiven, t.value.unknown)}
+            {facts.buyerHasTaxId === undefined && (
+              <HelpHint guide={SALES_DOCUMENTS_GUIDE_ANCHORS.unknown} label={t.unknownTaxHelp} />
+            )}
+          </b>
         </li>
         <li>
           <span>{t.fact.wantsInvoice}</span>
-          <b>{yesNo(facts.buyerWantsInvoice, t.value.yes, t.value.no)}</b>
+          <b>{yesNo(facts.buyerWantsInvoice, t.value.yes, t.value.no, t.value.unknownNeuter)}</b>
         </li>
         <li>
           <span>{t.fact.amount}</span>
@@ -275,7 +322,7 @@ export function RoutingTrace({ facts, trace, issued, onOpen, showDecisionOrder =
               {condsOf(r)}
             </div>
           ))}
-          {miss.length > 0 && (
+          {near.length > 0 && (
             <>
               <button
                 type="button"
@@ -285,12 +332,15 @@ export function RoutingTrace({ facts, trace, issued, onOpen, showDecisionOrder =
               >
                 <ChevronGlyph size={13} />
                 {top
-                  ? interpolate(miss.length > 1 ? t.missedMost : t.missedOne, { missed: missedLabel, reason: top })
+                  ? interpolate(near.length > 1 && reasons > 1 ? t.missedMost : t.missedOne, {
+                      missed: missedLabel,
+                      reason: top,
+                    })
                   : missedLabel}
               </button>
               <Reveal open={showMiss}>
                 <ul className="sd-steps2__miss">
-                  {miss.map((r) => (
+                  {near.map((r) => (
                     <li key={r.ruleId}>
                       {ruleHead(r)}
                       {condsOf(r)}
@@ -300,25 +350,28 @@ export function RoutingTrace({ facts, trace, issued, onOpen, showDecisionOrder =
               </Reveal>
             </>
           )}
+          {far > 0 && <p className="sd-steps2__far">{plural(far, t.otherChannels)}</p>}
         </li>
         <li
           className={cx(
             tier === 'default' && 'is-used',
-            tier === 'held-none' && set && 'is-stop',
+            tier === 'held-none' && set && lastRow === 'hold' && 'is-stop',
             (!set || tier === 'rule' || tier === 'held-two') && 'is-skip'
           )}
         >
           <p className="sd-steps2__t">
-            {interpolate(t.step.default, { in: ci.in })}
+            {interpolate(t.step.default, { from: ci.from })}
             <small>{defaultStepNote}</small>
           </p>
         </li>
-        <li className={cx(tier === 'world' && 'is-used', !set && tier === 'held-none' && 'is-stop', set && 'is-skip')}>
-          <p className="sd-steps2__t">
-            {t.step.world}
-            <small>{worldStepNote}</small>
-          </p>
-        </li>
+        {usesWorld && (
+          <li className={cx(tier === 'world' && 'is-used', tier === 'held-none' && 'is-stop')}>
+            <p className="sd-steps2__t">
+              {t.step.world}
+              <small>{worldStepNote}</small>
+            </p>
+          </li>
+        )}
       </ol>
       {(onOpen || (showDecisionOrder && openGuide)) && (
         <p className="sd-trace2__foot">
@@ -331,7 +384,7 @@ export function RoutingTrace({ facts, trace, issued, onOpen, showDecisionOrder =
             <button
               type="button"
               className="sd-link sd-linkbtn"
-              onClick={() => openGuide(SALES_DOCUMENTS_GUIDE_ANCHORS.orderSection)}
+              onClick={() => openGuide(SALES_DOCUMENTS_GUIDE_ANCHORS.order)}
             >
               {t.decisionOrder}
             </button>

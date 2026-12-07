@@ -572,7 +572,6 @@
     },
     "check": {
       "activeFilters": "Active filters",
-      "allCountries": "All countries",
       "chip": {
         "amountBelow": "Amount below {below} PLN",
         "amountBetween": "Amount from {from} PLN, below {below} PLN",
@@ -585,7 +584,6 @@
         "wantsInvoice": "Wants an invoice: {value}"
       },
       "clearFilters": "Clear filters",
-      "country": "Delivery country",
       "detailMeta": "{source}, {when}",
       "empty": "No order matches the filters.",
       "errorMessage": "Try again in a moment.",
@@ -598,20 +596,20 @@
         "amountFromAria": "Amount from",
         "any": "Any",
         "anyFeminine": "Any",
-        "anyNeuter": "Any",
         "currency": "Currency",
         "given": "Given",
         "no": "No",
         "notGiven": "Not given",
         "payment": "Payment",
-        "source": "Source",
         "taxId": "Tax number",
         "unknown": "Unknown",
+        "unknownFeminine": "Unknown",
+        "unknownNeuter": "Unknown",
         "wantsInvoice": "Wants an invoice",
         "yes": "Yes"
       },
       "filters": "Filters",
-      "lead": "What orders get under the current rules. Nothing is issued.",
+      "lead": "A preview: what orders would get under the current rules. Nothing is issued here.",
       "legendAria": "Filter by outcome",
       "loading": "Loading orders",
       "loadingMessage": "Checking what they get under the current rules.",
@@ -621,11 +619,12 @@
         "other": "{n} orders wait for a document."
       },
       "outcome": {
-        "batch": "{kind}, {connection}, batch at {time}",
-        "route": "{kind}, {connection}",
-        "toIssue": "{kind} to issue"
+        "batch": "{kind}, {time} batch",
+        "batchNoTime": "{kind}, in batches",
+        "manual": "{kind}, by hand",
+        "route": "{kind}, {connection}"
       },
-      "picked": "Example from the table: {label}",
+      "picked": "Example from the list: {label}",
       "pickedError": "This example could not be traced.",
       "retry": "Try again",
       "search": "Order number or buyer",
@@ -635,13 +634,12 @@
       "tab": {
         "all": "All",
         "issued": "Issued",
-        "waiting": "Waiting"
+        "waiting": "Waiting for a document"
       },
       "tabsAria": "Document state",
       "title": "Check orders"
     },
     "common": {
-      "allChannels": "All channels",
       "batchAt": "at {time}",
       "cancel": "Cancel",
       "change": "Change",
@@ -769,10 +767,16 @@
       "unknownSource": "No channel",
       "unknownSourceLower": "no channel",
       "whenSentence": {
-        "auto": "It issues on its own once paid.",
+        "auto": {
+          "invoice": "It issues on its own once paid.",
+          "receipt": "It issues on its own once paid."
+        },
         "batch": "It joins the batch that issues {when}.",
         "batchNoTime": "It joins the next batch.",
-        "manual": "It waits until someone clicks Issue in the order."
+        "manual": {
+          "invoice": "It waits for you to issue it by hand in the order.",
+          "receipt": "It waits for you to issue it by hand in the order."
+        }
       }
     },
     "composer": {
@@ -1173,6 +1177,7 @@
     "countryPicker": {
       "add": "Add country",
       "all": "All countries",
+      "any": "Every country",
       "choose": "Choose a country",
       "dialog": "Choose a delivery country",
       "label": "Delivery country",
@@ -1248,56 +1253,66 @@
     "guide": {
       "eyebrow": "Guide",
       "footer": "Press <kbd>?</kbd> on this page to open the guide, <kbd>Esc</kbd> closes it.",
+      "held": {
+        "noSetting": "Nothing set",
+        "noSettingBody": "No rule matches, and the rest of the orders from the country (or the rest of the world) are set to “hold”. The fix: set the last row, or add a rule that covers the order.",
+        "summary": "two reasons, two fixes",
+        "title": "Held orders",
+        "twoRules": "Rules overlap",
+        "twoRulesBody": "The order matches two enabled rules at once. The fix: “Fix the rule” opens one of them with the other one marked beside it. Narrow a condition and the order gets a document.",
+        "waiting": "Waiting for a document",
+        "waitingBody": "An order with no document yet that will still get one: it waits for payment, for a batch or to be issued by hand. Held is different: without a change to the settings it gets nothing."
+      },
       "lede": "Where an order gets its receipt or invoice from, and when it gets it.",
       "order": {
-        "default": "The country's default document",
-        "defaultBody": "When no rule matches, the order gets the country's default document. Without a default document it is held.",
-        "held": "Held",
-        "heldBody": "The order waits without a document. Fix the rules or set a default document, and the order is evaluated again.",
+        "default": "The rest of the orders",
+        "defaultBody": "The last row under a country’s rules. It decides when no rule matches. It has three settings: a document and its issuer, “as the rest of the world”, or “hold”. A new country starts on “as the rest of the world”. Adding a rule does not change this row.",
+        "hold": "Hold",
+        "holdBody": "A deliberate choice: orders no rule matches wait without a document until you deal with them. Before you save, you see how many orders it affects.",
         "rules": "Rules of the delivery country",
-        "rulesBody": "First the rules of the country the parcel goes to. One matches: the order gets its document. Two match: the order is held, because neither is more important.",
+        "rulesBody": "First the rules of the country the parcel goes to. One matches: the order gets its document from its issuer. Two or more match: the order is held, because none of them chooses.",
         "summary": "top to bottom",
         "title": "Order of decisions",
         "world": "Rest of the world",
-        "worldBody": "Only for a country that has neither rules nor a default document. A country with even one rule never lands here."
+        "worldBody": "One setting, on the Countries page. It covers the countries where nothing is set and the countries whose last row is “as the rest of the world”. A country with a document of its own or “hold” does not use it."
       },
       "rules": {
         "and": "All conditions match at once",
-        "andBody": "A rule with a channel and an amount applies only to orders from that channel and at that amount.",
-        "draft": "Draft",
-        "draftBody": "A draft issues no documents and overlaps with no other rule. You can enable it once it no longer overlaps with them.",
-        "from": "From when",
-        "fromBody": "The rule covers orders placed from this date, including earlier ones that have no document yet. Issued documents do not change.",
-        "overlap": "Rules that overlap",
-        "overlapBody": "When one order matches two rules, it is held. The composer shows this before the save and lets you save the rule as a draft.",
-        "summary": "conditions and dates",
+        "andBody": "A rule with a channel and an amount works only for orders from that channel and in that amount range. A condition you do not add matches every order.",
+        "draft": "Enabled, draft, disabled",
+        "draftBody": "An enabled rule issues documents. A draft does not work yet and does not block other rules; you enable it once nothing overlaps with it. A disabled rule worked before and was stopped; you can enable it again.",
+        "from": "Since when",
+        "fromBody": "A rule covers orders placed from this date, including earlier ones still waiting for a document. Issued documents do not change.",
+        "overlap": "Overlaps",
+        "overlapBody": "Two rules can match the same order. The composer says so before you save and does not let you enable such a rule. You can save it as a draft.",
+        "summary": "conditions, states and dates",
+        "template": "Template for Poland",
+        "templateBody": "Three questions: who issues receipts, who issues invoices, and what a business buyer gets under 450 zł. Before you adopt it, you see how many waiting orders get a receipt, an invoice, or are held.",
         "title": "Rules",
-        "unknown": "No data means no match",
-        "unknownBody": "If the sales channel sent no tax number, the condition \"the buyer gave a tax number\" is not met."
+        "unknown": "Tax number: unknown",
+        "unknownBody": "The channel did not say whether the buyer gave a tax number. Such an order matches neither “tax number given” nor “not given”, so the last row decides. Some channels never send it; the composer marks them in the channel picker."
       },
       "table": {
-        "clash": "overlaps",
-        "clashBody": "Two rules may match the same order. Click the line to see an example.",
         "lines": "A line is a rule",
-        "linesBody": "A line shows the condition and the document. \"Other orders\" are those no rule matches.",
-        "row": "A row is a channel",
-        "rowBody": "Channels the same rules apply to share one row.",
-        "source": "Unknown source",
-        "sourceBody": "An order added by hand or from a channel we do not know. Only rules without a channel condition match it.",
+        "linesBody": "A line shows a condition and a document. “The rest of the orders” are the ones no rule matches. Click a line to see an example order and the path of the decision.",
+        "noChannel": "No channel",
+        "noChannelBody": "An order added by hand or from a channel we do not know. Only rules with no channel condition match it.",
         "summary": "how to read it",
-        "title": "The \"What an order gets\" table"
+        "title": "View by channel",
+        "view": "The same rules, another layout",
+        "viewBody": "The rule list and the view by channel show the same thing. The list says what is set. The view by channel says what an order from each channel gets."
       },
       "title": "Sales documents",
       "when": {
+        "batch": "In batches",
+        "batchBody": "Invoices only. The issuer issues them once a day at a set time, all at once. A receipt goes out at the sale, so it has no batches.",
         "conn": "Where to set it",
-        "connBody": "In the settings of the connection that issues the document. It applies to every document of that connection.",
+        "connBody": "On the Connections page, beside the issuer. A change covers all of its documents and says, before you save, how many waiting orders it affects.",
         "manual": "By hand",
-        "manualBody": "The document waits in the order until someone clicks \"Issue\".",
+        "manualBody": "The document waits in the order until someone clicks “Issue”.",
         "paid": "Once paid",
-        "paidBody": "The document issues on its own once the order is paid.",
-        "shipped": "Once shipped",
-        "shippedBody": "The document issues on its own once the parcel is sent.",
-        "summary": "a connection setting",
+        "paidBody": "The issuer issues the document once the order is paid.",
+        "summary": "an issuer setting",
         "title": "When the document goes out"
       }
     },
@@ -1456,9 +1471,17 @@
     "order": {
       "cashOnDelivery": "cash on delivery",
       "delivery": "Delivery: {country}",
-      "documentHeld": "Document held",
       "documentTitle": "{kind} {number}",
-      "fixRules": "Fix the rules",
+      "fixLastRow": "Set the rest of the orders {from}",
+      "fixRule": "Fix the rule",
+      "fixWorld": "Set the rest of the world",
+      "heldCountryHold": "No rule matches, and the rest of the orders {from} are set to “hold”.",
+      "heldTitle": "Order held",
+      "heldTwo": {
+        "one": "{n} rule matches at once, so none chooses the document. Change one of them.",
+        "other": "{n} rules match at once, so none chooses the document. Change one of them."
+      },
+      "heldWorldHold": "No rule matches, and the rest of the world is set to hold.",
       "issue": {
         "invoice": "Issue invoice",
         "receipt": "Issue receipt"
@@ -1474,13 +1497,20 @@
       "paid": "paid",
       "paymentUnknown": "payment unknown",
       "products": "Products",
-      "tagAuto": "issues on its own",
+      "tagAuto": {
+        "invoice": "issues on its own",
+        "receipt": "issues on its own"
+      },
       "tagBatch": "in a batch",
       "tagInBatch": "in the {time} batch",
       "tagToIssue": "to issue",
       "title": "Order {id}",
       "toIssue": "{kind} to issue",
       "total": "Total",
+      "waitsManual": {
+        "invoice": "It waits for you to issue it by hand.",
+        "receipt": "It waits for you to issue it by hand."
+      },
       "whyDocument": "Why this document",
       "whyHeld": "Why held",
       "willIssue": "Will issue"
@@ -1488,7 +1518,8 @@
     "restOfWorld": "Other countries",
     "scopeSwitch": {
       "dialog": "Choose a channel",
-      "label": "Channel"
+      "label": "Channel",
+      "noneHint": "added by hand or from an unknown channel"
     },
     "subNav": {
       "connections": "Connections",
@@ -1568,16 +1599,16 @@
         "amountMismatch": "{condition}, but the order is {amount}",
         "channel": "channel {channels}",
         "channelMismatch": "{condition}, but the order is from {source}",
+        "channelNone": "{condition}, but the order has no channel",
         "currencyMismatch": "{condition}, but the order is in {currency}",
         "netPriced": "{condition}: the order is priced net",
         "no": "{condition}: no",
         "paymentMismatch": "{condition}, but the payment is {payment}",
         "paymentUnknown": "unknown",
-        "unknown": "{field}: unknown",
-        "unknownSourceGenitive": "an unknown source"
+        "unknown": "{field}: unknown"
       },
       "decisionOrder": "Order of decisions",
-      "defaultUsed": "No rule matches, so the default document {in}.",
+      "defaultUsed": "No rule matches, so the document of the row “the rest of the orders {from}”.",
       "fact": {
         "amount": "Amount",
         "channel": "Channel",
@@ -1586,14 +1617,19 @@
         "taxId": "Tax number",
         "wantsInvoice": "Wants an invoice"
       },
-      "factsAria": "Order facts",
-      "heldNoDefault": "No rule matches, and there is no default document {in}.",
-      "heldNothingSet": "Nothing is set {in}, and the rest of the world has no document.",
+      "factsAria": "Order details",
+      "heldCountryHold": "No rule matches, and the rest of the orders {from} are set to hold.",
+      "heldNothingSet": "Nothing is set {in}, and the rest of the world is set to hold.",
+      "heldTitle": "Held: {state}",
       "heldTwo": {
         "one": "{n} rule matches at once. Change one of them and the order gets a document.",
         "other": "{n} rules match at once. Change one of them and the order gets a document."
       },
-      "issuedDiffers": "Issued earlier. Under the current rules it would get:",
+      "heldWorldHold": "No rule matches, and the rest of the world is set to hold.",
+      "issuedDiffers": {
+        "invoice": "Issued earlier. Under the current rules it would be:",
+        "receipt": "Issued earlier. Under the current rules it would be:"
+      },
       "issuedSame": "Issued. The current rules give the same document.",
       "missReason": {
         "amount": "other amount",
@@ -1612,32 +1648,41 @@
       },
       "missedMost": "{missed}, mostly: {reason}",
       "missedOne": "{missed}: {reason}",
+      "otherChannels": {
+        "one": "{n} rule is about other channels.",
+        "other": "{n} rules are about other channels."
+      },
       "ruleMatched": "A rule matches: {conditions}.",
       "step": {
-        "default": "Default {in}",
-        "defaultNotCheckedRule": "not checked, because a rule matches",
-        "defaultNotCheckedTwo": "not checked, because two rules match",
+        "default": "The rest of the orders {from}",
+        "defaultHold": "holds, because it is set to",
+        "defaultInherit": "hands over to the rest of the world",
+        "defaultSkippedRule": "skipped, because a rule matches",
+        "defaultSkippedTwo": "skipped, because the rules overlap",
         "defaultUsed": "used, because no rule matches",
-        "manyMatch": "{count} match",
+        "manyMatch": "{count} match at once",
         "noActiveRules": "no enabled rules",
-        "noDefaultDocument": "no default document",
-        "noDocument": "no document",
-        "noRules": "no rules",
-        "none": "none",
         "noneMatch": "none matches",
         "oneMatches": "one matches",
         "rules": "Rules {in}",
+        "skippedNothingSet": "skipped, because nothing is set",
         "world": "Rest of the world",
+        "worldHeld": "no document, held",
         "worldSkipped": "skipped, because {country} {has} its own settings",
-        "worldUsed": "used, because nothing is set {in}"
+        "worldUsed": "used, because nothing is set {in}",
+        "worldUsedRow": "used, because the last row says so"
       },
+      "unknownTaxHelp": "Help: why the tax number is unknown",
       "value": {
         "given": "given",
         "no": "no",
         "notGiven": "not given",
         "unknown": "unknown",
+        "unknownFeminine": "unknown",
+        "unknownNeuter": "unknown",
         "yes": "yes"
       },
+      "worldInherit": "No rule matches, and the last row says: as the rest of the world.",
       "worldUsed": "Nothing is set {in}, so the rest of the world document."
     }
   },

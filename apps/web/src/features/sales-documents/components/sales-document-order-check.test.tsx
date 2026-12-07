@@ -1,8 +1,8 @@
 /**
  * SalesDocumentOrderCheck tests (#4437 S7)
  *
- * Loading, error, empty, the three tabs, the outcome legend filter, each facts filter and its chip,
- * unknown source, held orders, an issued order, the phone's inline trace, paging and read-only roles.
+ * Loading, error, empty, the three tabs, the outcome filter (both held states always listed), each
+ * facts filter and its chip, the orders with no channel, held orders, an issued order, the phone's inline trace, paging and read-only roles.
  */
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -135,8 +135,11 @@ describe('SalesDocumentOrderCheck', () => {
     expect(orderCheckSpy).toHaveBeenCalledWith({ tab: 'waiting' });
     const legend = screen.getByRole('group', { name: 'Filter by outcome' });
     const buttons = within(legend).getAllByRole('button');
-    // Held always comes last, so red never hides inside the bar.
-    expect(buttons[buttons.length - 1]).toHaveTextContent('Held1');
+    // Both held states are always listed, last, each with its own count.
+    expect(buttons[0]).toHaveTextContent('InvoiceKasa sklep2');
+    expect(buttons[buttons.length - 2]).toHaveTextContent('Held: rules overlap1');
+    expect(buttons[buttons.length - 1]).toHaveTextContent('Held: nothing set0');
+    expect(buttons[buttons.length - 1]).toBeDisabled();
   });
 
   it('should switch tabs through the URL and ask the server for that tab', async () => {
@@ -152,10 +155,12 @@ describe('SalesDocumentOrderCheck', () => {
   it('should narrow the list to one outcome when its legend entry is pressed, and undo it on a second press', async () => {
     setup();
     await screen.findByText('3 orders wait for a document.');
-    const held = within(screen.getByRole('group', { name: 'Filter by outcome' })).getByRole('button', { name: /Held/ });
+    const held = within(screen.getByRole('group', { name: 'Filter by outcome' })).getByRole('button', {
+      name: /Held: rules overlap/,
+    });
     await userEvent.click(held);
     expect(held).toHaveAttribute('aria-pressed', 'true');
-    expect(location()).toContain('outcome=held');
+    expect(location()).toContain('outcome=held%3Atwo-rules');
     const list = document.querySelector('.sd-t2-list') as HTMLElement;
     expect(within(list).getAllByRole('button', { name: /OL-/ })).toHaveLength(1);
     expect(tab(/Waiting/)).toHaveTextContent('1');
@@ -164,12 +169,27 @@ describe('SalesDocumentOrderCheck', () => {
     expect(location()).not.toContain('outcome=');
   });
 
-  it('should mark rows by what they need: held, to issue by hand, issued', async () => {
+  it('should take every held order from the header link, both held states together', async () => {
+    const NONE = item('none', {
+      trace: { decision: { kind: 'unresolved', reason: 'country-set-to-hold' }, tier: 'held-none', restOfWorldSkipped: true, rules: [] },
+    });
+    setup({
+      route: '/settings/sales-documents/check?outcome=held',
+      orderCheck: () => Promise.resolve(page([item('1'), HELD, NONE])),
+    });
+    await screen.findByText('3 orders wait for a document.');
+    const list = document.querySelector('.sd-t2-list') as HTMLElement;
+    expect(within(list).getAllByRole('button', { name: /OL-/ })).toHaveLength(2);
+    expect(within(list).getByText('Rules overlap')).toHaveClass('is-held');
+    expect(within(list).getByText('Nothing set')).toHaveClass('is-held');
+  });
+
+  it('should mark rows by what they get: the held state, by hand, issued', async () => {
     setup({ orderCheck: () => Promise.resolve(page([item('1'), HELD, ISSUED])) });
     await screen.findByText('3 orders wait for a document.');
     const list = document.querySelector('.sd-t2-list') as HTMLElement;
-    expect(within(list).getByText('Held')).toHaveClass('is-held');
-    expect(within(list).getByText('Invoice to issue')).toHaveClass('is-act');
+    expect(within(list).getByText('Rules overlap')).toHaveClass('is-held');
+    expect(within(list).getByText('Invoice, by hand')).not.toHaveClass('is-act');
     expect(within(list).getByText('FV 7/2026')).toHaveClass('is-done');
   });
 
@@ -181,7 +201,7 @@ describe('SalesDocumentOrderCheck', () => {
     setup({ connections: [...CONNECTIONS.filter((c) => c.id !== 'kasa'), batchKasa] });
     const list = await waitFor(() => {
       const node = document.querySelector('.sd-t2-list') as HTMLElement;
-      expect(within(node).getAllByText('Invoice, Kasa sklep, batch at 23:00').length).toBeGreaterThan(0);
+      expect(within(node).getAllByText('Invoice, 23:00 batch').length).toBeGreaterThan(0);
       return node;
     });
     expect(list).toBeInTheDocument();
@@ -217,7 +237,6 @@ describe('SalesDocumentOrderCheck', () => {
     ['Wants an invoice', 'no', 'wants=no', 'Wants an invoice: no', { wants: 'no' }],
     ['Currency', 'EUR', 'currency=EUR', 'Currency EUR', { currency: 'EUR' }],
     ['Payment', 'cash_on_delivery', 'payment=cash_on_delivery', 'Payment: cash on delivery', { payment: 'cash_on_delivery' }],
-    ['Source', 'none', 'sourceUnknown=1', 'No channel', { sourceUnknown: true }],
   ])('should filter by %s and show it as a removable chip', async (field, value, param, chip, apiParam) => {
     const { orderCheckSpy } = setup();
     await screen.findByText('3 orders wait for a document.');
@@ -228,6 +247,18 @@ describe('SalesDocumentOrderCheck', () => {
     const remove = screen.getByRole('button', { name: `Remove filter: ${chip}` });
     await userEvent.click(remove);
     expect(location()).not.toContain(param);
+  });
+
+  it('should filter the orders with no channel from the channel switch', async () => {
+    const { orderCheckSpy } = setup();
+    await screen.findByText('3 orders wait for a document.');
+    const trigger = document.querySelector('.sd-t2-tools .sd-scope:not(.sd-cpick) .sd-scope__btn') as HTMLElement;
+    expect(trigger).toHaveTextContent(/Every channel/);
+    await userEvent.click(trigger);
+    await userEvent.click(screen.getByRole('button', { name: /No channel/ }));
+    expect(trigger).toHaveTextContent(/No channel/);
+    expect(location()).toContain('sourceUnknown=1');
+    await waitFor(() => expect(orderCheckSpy).toHaveBeenCalledWith({ tab: 'waiting', sourceUnknown: true }));
   });
 
   it('should filter by an amount band and show it as one chip', async () => {
@@ -264,7 +295,7 @@ describe('SalesDocumentOrderCheck', () => {
       label: 'Sklep główny, every order',
     });
     setup({ dryRunRule, route: `/settings/sales-documents/check?country=PL&example=${encodeURIComponent(example)}` });
-    const card = await screen.findByRole('heading', { name: 'Example from the table: Sklep główny, every order' });
+    const card = await screen.findByRole('heading', { name: 'Example from the list: Sklep główny, every order' });
     await waitFor(() =>
       expect(dryRunRule).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -280,6 +311,6 @@ describe('SalesDocumentOrderCheck', () => {
   it('should ignore a malformed example', async () => {
     setup({ route: '/settings/sales-documents/check?example=%7Bbroken' });
     await screen.findAllByText('OL-1');
-    expect(screen.queryByRole('heading', { name: /Example from the table/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Example from the list/ })).not.toBeInTheDocument();
   });
 });

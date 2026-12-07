@@ -26,10 +26,11 @@ describe('useSalesDocumentsGuide', () => {
   it('should run the sections and the table entries in the mockup order', () => {
     renderWithProviders(<Probe />);
     expect(screen.getAllByTestId('section').map((el) => el.textContent)).toEqual([
-      '01 g-order: g-rules,g-default,g-world,g-held',
-      '02 g-rules-s: g-and,g-unknown,g-overlap,g-draft,g-from',
-      '03 g-when: g-paid,g-shipped,g-manual,g-conn',
-      '04 g-table-s: g-table,g-lines,g-clash,g-source',
+      '01 g-order: g-rules,g-default,g-world,g-hold',
+      '02 g-held-s: g-held,g-nosetting,g-waiting',
+      '03 g-rules-s: g-and,g-unknown,g-overlap,g-draft,g-from,g-template',
+      '04 g-when: g-paid,g-manual,g-batch,g-conn',
+      '05 g-table-s: g-table,g-lines,g-nochannel',
     ]);
   });
 });

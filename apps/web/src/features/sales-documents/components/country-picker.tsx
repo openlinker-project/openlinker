@@ -41,6 +41,10 @@ export interface CountryPickerProps {
   /** Orders per delivery country in the last 30 days; a missing country shows no count. */
   orderCounts?: Readonly<Record<string, number>>;
   mode?: CountryPickerMode;
+  /** Adds "every country" as the first option (picked as `''`) and drops the countries link. */
+  allowAny?: boolean;
+  /** Offer only these countries, in one list with no suggested group (the order check's markets). */
+  codes?: readonly string[];
 }
 
 /** Case- and accent-insensitive, so "slowacja" finds "Słowacja". */
@@ -58,6 +62,8 @@ export function CountryPicker({
   configured,
   orderCounts = {},
   mode = 'switch',
+  allowAny = false,
+  codes,
 }: CountryPickerProps): ReactElement {
   const copy = useMessages('sales-documents').perChannel;
   const plural = usePlural();
@@ -101,8 +107,9 @@ export function CountryPicker({
   }, [open]);
 
   const needle = fold(query.trim());
+  const pool = codes ? countries.filter((c) => codes.includes(c.code)) : countries;
   const hits = needle
-    ? countries.filter((c) => fold(c.name).includes(needle) || c.code.toLowerCase() === needle)
+    ? pool.filter((c) => fold(c.name).includes(needle) || c.code.toLowerCase() === needle)
     : [];
   const suggested = SUGGESTED_COUNTRY_CODES.map((code) => byCode.get(code)).filter(
     (c): c is Iso3166Country => c !== undefined
@@ -167,8 +174,8 @@ export function CountryPicker({
             aria-haspopup="dialog"
             onClick={toggle}
           >
-            {current ? <CodeTile code={current.code} /> : null}
-            <b>{current?.name ?? copy.countryPicker.choose}</b>
+            {current ? <CodeTile code={current.code} /> : allowAny ? <CodeTile world /> : null}
+            <b>{current?.name ?? (allowAny ? copy.countryPicker.any : copy.countryPicker.choose)}</b>
             <ChevronGlyph size={14} />
           </button>
         </>
@@ -208,6 +215,23 @@ export function CountryPicker({
               <li className="sd-chpick__none">{interpolate(copy.countryPicker.noMatch, { query })}</li>
             ) : null}
           </ul>
+        ) : codes ? (
+          <ul>
+            {allowAny ? (
+              <li>
+                <button
+                  type="button"
+                  className="sd-scope__opt"
+                  aria-current={!current ? 'true' : undefined}
+                  onClick={() => pick('')}
+                >
+                  <CodeTile world />
+                  <b>{copy.countryPicker.any}</b>
+                </button>
+              </li>
+            ) : null}
+            {pool.map(option)}
+          </ul>
         ) : (
           <>
             <p className="sd-cpick__group">{copy.countryPicker.suggested}</p>
@@ -216,7 +240,7 @@ export function CountryPicker({
             <ul className="sd-cpick__list">{rest.map(option)}</ul>
           </>
         )}
-        {mode === 'switch' ? (
+        {mode === 'switch' && !allowAny ? (
           <Link className="sd-cpick__all" to={salesDocumentsPaths.countries()} onClick={() => close(false)}>
             <RestOfWorldGlyph size={16} />
             {copy.countryPicker.all}
