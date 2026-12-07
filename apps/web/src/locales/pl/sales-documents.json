@@ -900,13 +900,13 @@
       "savedDraft": "Szkic zapisany.",
       "sentence": {
         "and": " i ",
-        "everyOrder": "Każde zamówienie",
-        "fromChannel": "Zamówienie z kanału <tok>{channels}</tok>",
-        "fromChannelEmpty": "Zamówienie z kanału <empty>(wybierz)</empty>",
+        "everyOrder": "Każde zamówienie {from}",
+        "fromChannel": "Zamówienie {from} z kanału <tok>{channels}</tok>",
+        "fromChannelEmpty": "Zamówienie {from} z kanału <empty>(wybierz)</empty>",
         "gets": " dostanie <tok>{kind}</tok>",
         "issuedByInvoice": ", którą wystawi <tok>{connection}</tok>",
         "issuedByReceipt": ", który wystawi <tok>{connection}</tok>",
-        "order": "Zamówienie",
+        "order": "Zamówienie {from}",
         "otherThan": "innego niż {names}",
         "when": ", gdy {conditions},"
       },
@@ -919,10 +919,10 @@
           "other": "Porównuję z {n} regułami…"
         },
         "conflict": {
-          "few": "Pokrywa się z {n} regułami. Zapiszesz ją jako szkic.",
-          "many": "Pokrywa się z {n} regułami. Zapiszesz ją jako szkic.",
-          "one": "Pokrywa się z {n} regułą. Zapiszesz ją jako szkic.",
-          "other": "Pokrywa się z {n} regułami. Zapiszesz ją jako szkic."
+          "few": "Pokrywa się z {n} regułami. Możesz ją zapisać tylko jako szkic. Zawęź kanał albo zmień tamte reguły, żeby ją włączyć.",
+          "many": "Pokrywa się z {n} regułami. Możesz ją zapisać tylko jako szkic. Zawęź kanał albo zmień tamte reguły, żeby ją włączyć.",
+          "one": "Pokrywa się z {n} regułą. Możesz ją zapisać tylko jako szkic. Zawęź kanał albo zmień tamtą regułę, żeby ją włączyć.",
+          "other": "Pokrywa się z {n} regułami. Możesz ją zapisać tylko jako szkic. Zawęź kanał albo zmień tamte reguły, żeby ją włączyć."
         },
         "duplicate": "Taka reguła już istnieje.",
         "error": "Nie udało się porównać z innymi regułami.",
@@ -992,17 +992,18 @@
       "hint": {
         "auto": "Wystawia sam, gdy zamówienie jest opłacone.",
         "batch": "Następna partia {when}.",
+        "batchDaily": "Wystawia raz dziennie o {time}.",
         "batchShort": "Wystawia w zaplanowanych partiach.",
         "batchUnscheduled": "Harmonogram partii nie jest jeszcze ustawiony.",
+        "slotOn": "{date} o {time}",
+        "slotToday": "dziś o {time}",
+        "slotTomorrow": "jutro o {time}",
         "manual": "Czeka w zamówieniu, aż ktoś kliknie Wystaw.",
         "mixed": "Faktury: {invoice}, paragony: {receipt}. Wybierz tryb, by ustawić jeden dla obu."
       },
       "howHeading": "Kiedy wystawia",
       "howLabel": "Kiedy wystawia {name}",
       "howSaved": "{name} wystawia teraz {what} {how}.",
-      "kindsLabel": "Co wystawia {name}",
-      "kindsNone": "Zaznacz, co wystawia. Bez tego partie pominą to połączenie.",
-      "kindsSaved": "{name}: {kinds}.",
       "lead": "Wystawcy, którzy wystawiają faktury i paragony. Który z nich wystawi dokument dla zamówienia, decydują reguły i wiersz pozostałych zamówień kraju.",
       "listAria": "Połączenia wystawiające dokumenty",
       "mixed": "Mieszane",

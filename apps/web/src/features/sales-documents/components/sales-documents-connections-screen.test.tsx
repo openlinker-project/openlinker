@@ -276,14 +276,22 @@ describe('SalesDocumentsConnectionsScreen', () => {
     expect(within(kasa).getByText(/Invoices: manually, receipts: after payment/)).toBeTruthy();
   });
 
-  it('should save what a connection issues as its document kind', async () => {
-    const update = vi.fn().mockResolvedValue(KASA);
-    render(api({ update }));
+  it('should show what a connection can issue as plain labels, not toggles', async () => {
+    render();
     const kasa = await rowOf('Kasa sklep');
-    const group = within(kasa).getByRole('group', { name: 'What Kasa sklep issues' });
-    fireEvent.click(within(group).getAllByRole('checkbox')[0]);
-    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
-    const config = (update.mock.calls[0][1] as { config: { salesDocument: { documentKind: string } } }).config;
-    expect(config.salesDocument.documentKind).toBe('fiscal-receipt');
+    expect(within(kasa).getByText('Receipt')).toBeTruthy();
+    expect(within(kasa).queryByRole('checkbox')).toBeNull();
+  });
+
+  it('should declare invoices before it puts an issuer on batches, so the batch run picks it up', async () => {
+    const update = vi.fn().mockResolvedValue(BIURO);
+    render(api({ update }));
+    const biuro = await rowOf('Biuro Nowak');
+    fireEvent.click(within(biuro).getByRole('radio', { name: 'In batches' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Biuro Nowak: in batches?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Change to: in batches' }));
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+    const first = (update.mock.calls[0][1] as { config: { salesDocument: { documentKind: string } } }).config;
+    expect(first.salesDocument.documentKind).toBe('invoice');
   });
 });

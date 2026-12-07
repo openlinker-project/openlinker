@@ -17,6 +17,7 @@ import { useSalesDocumentBatchOverviewQuery } from '../hooks/use-sales-document-
 import { useSalesDocumentOrderCheckQuery } from '../hooks/use-sales-document-order-check-query';
 import { useModal } from '../lib/use-modal';
 import type { SalesDocumentProvider } from '../lib/use-sales-document-connections';
+import { batchSlotWhen } from '../lib/batch-slot-when';
 
 export interface SalesDocumentModeDialogProps {
   provider: SalesDocumentProvider;
@@ -44,10 +45,13 @@ export function SalesDocumentModeDialog({
   const n = (waitingQ.data?.summary.outcomes ?? [])
     .filter((o) => o.decision.kind !== 'unresolved' && o.decision.connectionId === provider.id)
     .reduce((sum, o) => sum + o.count, 0);
-  const next = (overview.data?.schedules ?? [])
+  const schedules = overview.data?.schedules ?? [];
+  const next = schedules
     .flatMap((s) => s.nextSlots)
     .map((s) => s.slotAt)
     .sort()[0];
+  // A daily schedule is said as the mockup says it ("raz dziennie o 23:00"); others keep the general line.
+  const daily = schedules.find((s) => s.frequency === 'daily' && s.time);
   const name = provider.connection.name;
   const how = copy.common.issueModeShort[to].toLowerCase();
   const b = { b: (chunk: string) => <b>{chunk}</b> };
@@ -66,7 +70,7 @@ export function SalesDocumentModeDialog({
                   ? plural(n, md.batch)
                   : md.batchNone,
               b,
-              { when: next ? format.dateTime(next) : '' }
+              { when: next ? batchSlotWhen(next, new Date(), copy.connections.hint, format) : '' }
             )
           : renderRich(n ? plural(n, md.auto) : md.autoNone, b, {});
 
@@ -88,7 +92,14 @@ export function SalesDocumentModeDialog({
         >
           <h2 id="sd-mode-t">{interpolate(md.title, { name, how })}</h2>
           <p id="sd-mode-d">{effect}</p>
-          <p className="sd-dialog__hint">{interpolate(md.hint, { hint: copy.connections.hint[to === 'batch' ? 'batchShort' : to] })}</p>
+          <p className="sd-dialog__hint">
+            {interpolate(md.hint, {
+              hint:
+                to === 'batch' && daily?.time
+                  ? interpolate(copy.connections.hint.batchDaily, { time: daily.time })
+                  : copy.connections.hint[to === 'batch' ? 'batchShort' : to],
+            })}
+          </p>
           <div className="sd-dialog__act">
             <Button tone="secondary" onClick={onClose} data-autofocus>
               {copy.common.cancel}

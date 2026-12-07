@@ -117,12 +117,19 @@ export function SalesDocumentTemplateWizard({
     (id) => connections.providerOf(id).connection.name
   );
   const used = [...new Set(rules.map((r) => r.connectionId))];
+  // Only an active issuer is preselected: a disabled or lapsed one would issue nothing and hold the orders.
+  const live = new Set((connections.query.data ?? []).filter((c) => c.status === 'active').map((c) => c.id));
+  const able = connections.providers.filter((p) => live.has(p.id));
   const firstOf = (kind: ConcreteDocumentKind): string =>
-    connections.providers.find((p) => p.kinds.includes(kind) && used.includes(p.id))?.id ??
-    connections.providers.find((p) => p.kinds.includes(kind))?.id ??
+    able.find((p) => p.kinds.includes(kind) && used.includes(p.id))?.id ??
+    able.find((p) => p.kinds.includes(kind))?.id ??
     '';
   const [receiptBy, setReceiptBy] = useState(() =>
-    lastRow.mode === 'document' && lastRow.kind === 'fiscal-receipt' ? lastRow.connectionId : firstOf('fiscal-receipt')
+    lastRow.mode === 'document' &&
+    lastRow.kind === 'fiscal-receipt' &&
+    able.some((p) => p.id === lastRow.connectionId)
+      ? lastRow.connectionId
+      : firstOf('fiscal-receipt')
   );
   const [invoiceBy, setInvoiceBy] = useState(() => firstOf('invoice'));
   const [b2b, setB2b] = useState<B2b>('receipt');

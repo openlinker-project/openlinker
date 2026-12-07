@@ -73,7 +73,7 @@ describe('SalesDocumentRuleComposer', () => {
     const dialog = await pickChannelAndConnection(user);
     await findStatus(dialog, 'Does not overlap with any rule.');
     expect(dialog.querySelector('.sd-sentence')).toHaveTextContent(
-      'An order from the channel Sklep główny gets an invoice, issued by Kasa sklep.'
+      'An order from Poland from the channel Sklep główny gets an invoice, issued by Kasa sklep.'
     );
     await user.click(within(dialog).getByRole('button', { name: 'Save and enable' }));
     await waitFor(() =>
@@ -102,7 +102,10 @@ describe('SalesDocumentRuleComposer', () => {
         }),
     });
     const dialog = await pickChannelAndConnection(user);
-    await findStatus(dialog, 'Overlaps with 1 rule. You will save it as a draft.');
+    await findStatus(
+      dialog,
+      'Overlaps with 1 rule. You can only save it as a draft. Narrow the channel or change that rule to enable it.'
+    );
     const enable = within(dialog).getByRole('button', { name: 'Save and enable' });
     expect(enable).toBeDisabled();
     expect(document.getElementById(enable.getAttribute('aria-describedby') ?? '')).toHaveTextContent(

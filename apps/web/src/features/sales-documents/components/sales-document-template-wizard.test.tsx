@@ -11,13 +11,16 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { createMockApiClient, renderWithProviders } from '../../../test/test-utils';
 import { SalesDocumentsMarketScreen } from './sales-documents-market-screen';
-import { CONNECTIONS, PL_DEFAULT, RULE_ALLEGRO, sessionAs } from './per-channel-test-fixtures';
+import { BIURO, CONNECTIONS, KASA, PL_DEFAULT, RULE_ALLEGRO, sessionAs } from './per-channel-test-fixtures';
 
 const NO_OVERLAP = { overlapping: [], disjoint: [], undecided: [] };
 
-function setup(overrides: Record<string, unknown> = {}): ReturnType<typeof createMockApiClient> {
+function setup(
+  overrides: Record<string, unknown> = {},
+  connections = CONNECTIONS
+): ReturnType<typeof createMockApiClient> {
   const apiClient = createMockApiClient({
-    connections: { list: vi.fn().mockResolvedValue(CONNECTIONS) },
+    connections: { list: vi.fn().mockResolvedValue(connections) },
     salesDocumentRules: {
       listRules: vi.fn().mockResolvedValue([RULE_ALLEGRO]),
       listCountryDefaults: vi.fn().mockResolvedValue([PL_DEFAULT]),
@@ -55,6 +58,16 @@ describe('SalesDocumentTemplateWizard', () => {
     expect(preview.closest('.sd-tplw__preview')).toHaveTextContent('receipt 13');
     expect(preview.closest('.sd-tplw__preview')).toHaveTextContent('invoice 3');
     expect(within(dialog).getByRole('button', { name: 'Accept 3 rules' })).toBeEnabled();
+  });
+
+  it('should preselect only an active issuer when the one in use is disabled', async () => {
+    setup({}, CONNECTIONS.map((c) => (c.id === KASA.id ? { ...c, status: 'disabled' as const } : c)));
+    const dialog = await screen.findByRole('dialog', { name: 'Template for Poland' });
+    const invoices = await within(dialog).findByRole('radiogroup', { name: 'Who issues the invoice' });
+    await waitFor(() =>
+      expect(within(invoices).getByRole('radio', { name: new RegExp(BIURO.name) })).toHaveAttribute('aria-checked', 'true')
+    );
+    expect(within(dialog).queryByRole('radio', { name: new RegExp(KASA.name), checked: true })).toBeNull();
   });
 
   it('should give two rules when a business under 450 PLN gets an invoice', async () => {

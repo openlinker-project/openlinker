@@ -852,13 +852,13 @@
       "savedDraft": "Draft saved.",
       "sentence": {
         "and": " and ",
-        "everyOrder": "Every order",
-        "fromChannel": "An order from the channel <tok>{channels}</tok>",
-        "fromChannelEmpty": "An order from the channel <empty>(choose)</empty>",
+        "everyOrder": "Every order {from}",
+        "fromChannel": "An order {from} from the channel <tok>{channels}</tok>",
+        "fromChannelEmpty": "An order {from} from the channel <empty>(choose)</empty>",
         "gets": " gets <tok>{kind}</tok>",
         "issuedByInvoice": ", issued by <tok>{connection}</tok>",
         "issuedByReceipt": ", issued by <tok>{connection}</tok>",
-        "order": "An order",
+        "order": "An order {from}",
         "otherThan": "other than {names}",
         "when": ", when {conditions},"
       },
@@ -869,8 +869,8 @@
           "other": "Comparing with {n} rules…"
         },
         "conflict": {
-          "one": "Overlaps with {n} rule. You will save it as a draft.",
-          "other": "Overlaps with {n} rules. You will save it as a draft."
+          "one": "Overlaps with {n} rule. You can only save it as a draft. Narrow the channel or change that rule to enable it.",
+          "other": "Overlaps with {n} rules. You can only save it as a draft. Narrow the channel or change those rules to enable it."
         },
         "duplicate": "This rule already exists.",
         "error": "Could not compare with the other rules.",
@@ -936,17 +936,18 @@
       "hint": {
         "auto": "It issues by itself once the order is paid.",
         "batch": "Next batch {when}.",
+        "batchDaily": "It issues once a day at {time}.",
         "batchShort": "It issues in scheduled batches.",
         "batchUnscheduled": "No batch schedule is set yet.",
+        "slotOn": "{date} at {time}",
+        "slotToday": "today at {time}",
+        "slotTomorrow": "tomorrow at {time}",
         "manual": "It waits in the order until someone clicks Issue.",
         "mixed": "Invoices: {invoice}, receipts: {receipt}. Pick a mode to set one for both."
       },
       "howHeading": "When it issues",
       "howLabel": "When {name} issues",
       "howSaved": "{name} now issues {what} {how}.",
-      "kindsLabel": "What {name} issues",
-      "kindsNone": "Tick what it issues. Without it, batches skip this connection.",
-      "kindsSaved": "{name}: {kinds}.",
       "lead": "The issuers that issue invoices and receipts. Which of them issues the document for an order is decided by the rules and the country's last row.",
       "listAria": "Connections that issue documents",
       "mixed": "Mixed",

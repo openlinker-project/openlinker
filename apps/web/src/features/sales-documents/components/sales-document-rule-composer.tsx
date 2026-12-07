@@ -416,15 +416,18 @@ export function SalesDocumentRuleComposer({
                             ),
                           })
                         : text.condText(chC),
+                      from: phrase.from,
                     }
                   )
                 : chMissing
-                  ? renderRich(c.sentence.fromChannelEmpty, {
-                      empty: (chunk) => <span className="sd-tok sd-tok--empty">{chunk}</span>,
-                    })
-                  : rest.length
-                    ? c.sentence.order
-                    : c.sentence.everyOrder}
+                  ? renderRich(
+                      c.sentence.fromChannelEmpty,
+                      { empty: (chunk) => <span className="sd-tok sd-tok--empty">{chunk}</span> },
+                      { from: phrase.from }
+                    )
+                  : interpolate(rest.length ? c.sentence.order : c.sentence.everyOrder, {
+                      from: phrase.from,
+                    })}
               {rest.length > 0 ? (
                 <>
                   {whenHead}
