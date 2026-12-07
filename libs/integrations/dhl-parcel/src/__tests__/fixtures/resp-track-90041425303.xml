@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ns1="https://sandbox.dhl24.com.pl/webapi2/provider/service.html?ws=1"><SOAP-ENV:Body><ns1:getTrackAndTraceInfoResponse><getTrackAndTraceInfoResult><shipmentId>90041425303</shipmentId><receivedBy></receivedBy><events/></getTrackAndTraceInfoResult></ns1:getTrackAndTraceInfoResponse></SOAP-ENV:Body></SOAP-ENV:Envelope>

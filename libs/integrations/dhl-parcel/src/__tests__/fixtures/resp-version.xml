@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ns1="https://sandbox.dhl24.com.pl/webapi2/provider/service.html?ws=1"><SOAP-ENV:Body><ns1:getVersionResponse><getVersionResult>4.20.69 - serwer testowy</getVersionResult></ns1:getVersionResponse></SOAP-ENV:Body></SOAP-ENV:Envelope>
