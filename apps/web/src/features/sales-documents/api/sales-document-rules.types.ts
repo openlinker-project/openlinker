@@ -13,6 +13,8 @@
  *
  * @module apps/web/src/features/sales-documents/api
  */
+import type { PaymentMethod } from '../../orders';
+import type { SalesDocumentRoutingTrace } from './sales-document-channel.types';
 import type { ConcreteDocumentKind, SalesDocumentKind } from './sales-documents.types';
 
 /** The `★ Rest of world` pseudo-country literal (mirrors `SALES_DOCUMENT_REST_OF_WORLD_COUNTRY`). */
@@ -180,6 +182,12 @@ export interface SalesDocumentDryRunSampleOrderInput {
   currency: string;
   taxTreatment?: 'inclusive' | 'exclusive';
   buyerHasTaxId?: boolean;
+  /** The order's source; absent is unknown (#4437). */
+  sourceConnectionId?: string;
+  /** Absent is unknown (#4437). */
+  paymentMethod?: Exclude<PaymentMethod, 'unknown'>;
+  /** Absent is unknown, never a defaulted `false` (#4437). */
+  buyerWantsInvoice?: boolean;
 }
 
 /**
@@ -216,4 +224,9 @@ export interface SalesDocumentDryRunResult {
   reason?: string;
   /** Set when `kind === 'route'` - see the field-level rationale above. */
   decidedBy?: 'candidate' | 'saved-rule' | 'country-default';
+  /** How the ladder reached the decision, condition by condition (#4437). */
+  trace?: SalesDocumentRoutingTrace;
 }
+
+/** The id a dry run gives the candidate rule inside its trace (core `SALES_DOCUMENT_DRY_RUN_CANDIDATE_RULE_ID`). */
+export const SALES_DOCUMENT_DRY_RUN_CANDIDATE_RULE_ID = '__dry-run-candidate__';

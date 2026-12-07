@@ -911,7 +911,10 @@
       "backfill": {
         "confirm": "Save and cover them",
         "confirmBody": "These orders get a document under this rule right after the save.",
-        "confirmTitle": "It also covers {count} orders without a document",
+        "confirmTitle": {
+          "one": "It also covers {count} order without a document",
+          "other": "It also covers {count} orders without a document"
+        },
         "more": "and {count} more",
         "none": "No order from this period waits for a document.",
         "showOrders": "Show orders",
@@ -1007,7 +1010,11 @@
         "pickChannel": "Select at least one channel.",
         "pickConnection": "Choose who issues the document.",
         "pickPayment": "Select at least one payment method.",
-        "retry": "Check again"
+        "retry": "Check again",
+        "undecided": {
+          "one": "Could not tell whether it overlaps {n} rule. You will save it as a draft.",
+          "other": "Could not tell whether it overlaps {n} rules. You will save it as a draft."
+        }
       },
       "step": {
         "conditions": "Conditions",
@@ -1021,6 +1028,7 @@
       "titleDraft": "Rule draft",
       "titleNew": "New rule",
       "try": {
+        "error": "The example could not be checked.",
         "manual": "Set the facts by hand",
         "matches": "The rule matches",
         "mismatch": "does not match: {fields}",

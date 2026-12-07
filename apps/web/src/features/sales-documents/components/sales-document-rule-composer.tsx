@@ -54,10 +54,10 @@ import {
 import { useCountryPhrase } from '../lib/use-country-phrase';
 import type { RuleCopy } from '../lib/use-rule-copy';
 import type { SalesDocumentConnections } from '../lib/use-sales-document-connections';
-import { ConnectionLogo } from './connection-name';
 import { Reveal } from './reveal';
 import { SalesDocumentChannelPicker } from './sales-document-channel-picker';
 import { SalesDocumentProviderPicker } from './sales-document-provider-picker';
+import { SalesDocumentRuleTry } from './sales-document-rule-try';
 import {
   CheckGlyph,
   ChevronGlyph,
@@ -84,7 +84,7 @@ const WIRE_FIELD: Record<RuleField, SalesDocumentConditionInput['field']> = {
   pay: 'paymentMethod',
 };
 
-type Status = 'checking' | 'error' | 'invalid' | 'dup' | 'conflict' | 'ok';
+type Status = 'checking' | 'error' | 'invalid' | 'dup' | 'conflict' | 'undecided' | 'ok';
 
 export interface SalesDocumentRuleComposerProps {
   country: string;
@@ -209,6 +209,10 @@ export function SalesDocumentRuleComposer({
   const conflicts = (overlap.verdict?.overlapping ?? [])
     .map((hit) => rules.find((x) => x.id === hit.ruleId))
     .filter((x): x is SalesDocumentChannelRule => !!x);
+  // The server could not decide for these: never folded into "no conflict" (#3190).
+  const undecided = (overlap.verdict?.undecided ?? [])
+    .map((hit) => rules.find((x) => x.id === hit.ruleId))
+    .filter((x): x is SalesDocumentChannelRule => !!x);
   const status: Status =
     issue !== null
       ? 'invalid'
@@ -222,7 +226,9 @@ export function SalesDocumentRuleComposer({
             ? 'dup'
             : conflicts.length
               ? 'conflict'
-              : 'ok';
+              : undecided.length
+                ? 'undecided'
+                : 'ok';
   const pending = overlap.state === 'settling' && !!overlap.verdict;
 
   const statusLine: Record<Status, ReactNode> = {
@@ -254,6 +260,12 @@ export function SalesDocumentRuleComposer({
       <>
         <WarningGlyph size={16} />
         {plural(conflicts.length, c.status.conflict)}
+      </>
+    ),
+    undecided: (
+      <>
+        <WarningGlyph size={16} />
+        {plural(undecided.length, c.status.undecided)}
       </>
     ),
     ok: (
@@ -406,12 +418,17 @@ export function SalesDocumentRuleComposer({
               .
             </p>
             <div
-              className={['sd-status', `sd-status--${status}`, pending ? 'is-pending' : '']
+              className={[
+                'sd-status',
+                // Undecided has no look of its own: it reads as a problem, never as "ok".
+                `sd-status--${status === 'undecided' ? 'error' : status}`,
+                pending ? 'is-pending' : '',
+              ]
                 .filter(Boolean)
                 .join(' ')}
             >
               <p id="sd-comp-status">{statusLine[status]}</p>
-              {status === 'conflict' || status === 'dup' ? (
+              {status === 'conflict' || status === 'dup' || status === 'undecided' ? (
                 <button
                   type="button"
                   className="sd-disclose"
@@ -439,11 +456,18 @@ export function SalesDocumentRuleComposer({
             <span className="sr-only" role="status">
               {pending || status === 'checking' ? '' : statusLine[status]}
             </span>
-            <Reveal open={details && (status === 'conflict' || status === 'dup')}>
+            <Reveal
+              open={
+                details && (status === 'conflict' || status === 'dup' || status === 'undecided')
+              }
+            >
               <ul className="sd-clash">
                 {status === 'dup' && duplicate ? <li>{text.ruleText(duplicate)}</li> : null}
                 {status === 'conflict'
                   ? conflicts.map((x) => <li key={x.id}>{text.ruleText(x)}</li>)
+                  : null}
+                {status === 'undecided'
+                  ? undecided.map((x) => <li key={x.id}>{text.ruleText(x)}</li>)
                   : null}
               </ul>
             </Reveal>
@@ -689,7 +713,6 @@ export function SalesDocumentRuleComposer({
                         <ul className="sd-mini">
                           {preview.data.sample.map((id) => (
                             <li key={id}>
-                              <ConnectionLogo connection={null} size={18} />
                               <b>
                                 <Link to={`/orders/${encodeURIComponent(id)}`}>{id}</Link>
                               </b>
@@ -717,6 +740,17 @@ export function SalesDocumentRuleComposer({
                 </div>
               ) : null}
             </section>
+            <SalesDocumentRuleTry
+              country={country}
+              candidate={
+                issue === null && provider
+                  ? { conditions, documentKind: d.kind, connectionId: d.prov }
+                  : null
+              }
+              editingId={editing?.id ?? null}
+              connections={connections}
+              text={text}
+            />
           </div>
 
           <footer className="sd-drawer__foot">
@@ -740,7 +774,9 @@ export function SalesDocumentRuleComposer({
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}
-        title={interpolate(c.backfill.confirmTitle, { count: countText })}
+        title={interpolate(selectPluralForm(count, c.backfill.confirmTitle, locale), {
+          count: countText,
+        })}
         description={c.backfill.confirmBody}
         confirmLabel={c.backfill.confirm}
         cancelLabel={copy.common.cancel}

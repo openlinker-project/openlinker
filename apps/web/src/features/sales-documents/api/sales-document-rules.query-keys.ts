@@ -7,7 +7,10 @@ import type {
   PreviewSalesDocumentRuleInput,
   SalesDocumentOrderCheckParams,
 } from './sales-document-channel.types';
-import type { CheckSalesDocumentRuleOverlapInput } from './sales-document-rules.types';
+import type {
+  CheckSalesDocumentRuleOverlapInput,
+  DryRunSalesDocumentRuleInput,
+} from './sales-document-rules.types';
 
 export const salesDocumentRulesQueryKeys = {
   all: ['sales-document-rules'] as const,
@@ -33,6 +36,9 @@ export const salesDocumentRulesQueryKeys = {
   /** #4437 S3 - keyed on the draft object for the same reason as `overlapCheck`. */
   rulePreview: (draft: PreviewSalesDocumentRuleInput) =>
     ['sales-document-rules', 'rule-preview', draft] as const,
+  /** #4437 - a sample order traced under a candidate rule; keyed on the input object. */
+  dryRun: (input: DryRunSalesDocumentRuleInput) =>
+    ['sales-document-rules', 'dry-run', input] as const,
   /** #4437 S4 - under `all` so a rule save also refreshes the order check. */
   orderCheck: (params: SalesDocumentOrderCheckParams) =>
     ['sales-document-rules', 'order-check', params] as const,

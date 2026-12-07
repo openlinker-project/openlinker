@@ -971,7 +971,12 @@
       "backfill": {
         "confirm": "Zapisz i obejmij",
         "confirmBody": "Te zamówienia dostaną dokument według tej reguły od razu po zapisie.",
-        "confirmTitle": "Obejmie też {count} zamówień bez dokumentu",
+        "confirmTitle": {
+          "few": "Obejmie też {count} zamówienia bez dokumentu",
+          "many": "Obejmie też {count} zamówień bez dokumentu",
+          "one": "Obejmie też {count} zamówienie bez dokumentu",
+          "other": "Obejmie też {count} zamówienia bez dokumentu"
+        },
         "more": "i {count} więcej",
         "none": "Żadne zamówienie z tego okresu nie czeka na dokument.",
         "showOrders": "Pokaż zamówienia",
@@ -1073,7 +1078,13 @@
         "pickChannel": "Zaznacz co najmniej jeden kanał.",
         "pickConnection": "Wybierz, kto wystawia dokument.",
         "pickPayment": "Zaznacz co najmniej jedną metodę płatności.",
-        "retry": "Sprawdź ponownie"
+        "retry": "Sprawdź ponownie",
+        "undecided": {
+          "few": "Nie udało się ustalić, czy pokrywa się z {n} regułami. Zapiszesz ją jako szkic.",
+          "many": "Nie udało się ustalić, czy pokrywa się z {n} regułami. Zapiszesz ją jako szkic.",
+          "one": "Nie udało się ustalić, czy pokrywa się z {n} regułą. Zapiszesz ją jako szkic.",
+          "other": "Nie udało się ustalić, czy pokrywa się z {n} regułami. Zapiszesz ją jako szkic."
+        }
       },
       "step": {
         "conditions": "Warunki",
@@ -1087,6 +1098,7 @@
       "titleDraft": "Szkic reguły",
       "titleNew": "Nowa reguła",
       "try": {
+        "error": "Nie udało się sprawdzić przykładu.",
         "manual": "Ustaw cechy ręcznie",
         "matches": "Reguła pasuje",
         "mismatch": "nie zgadza się: {fields}",

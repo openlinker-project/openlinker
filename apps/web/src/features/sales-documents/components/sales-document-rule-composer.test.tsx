@@ -214,4 +214,80 @@ describe('SalesDocumentRuleComposer', () => {
       expect.objectContaining({ excludeRuleId: 'a1' })
     );
   });
+
+  it('should not offer to enable a rule the overlap check could not decide', async () => {
+    const user = userEvent.setup();
+    setup('new', {
+      checkRuleOverlap: vi.fn().mockResolvedValue({
+        overlapping: [],
+        disjoint: [],
+        undecided: [{ ruleId: 'a1', reason: 'multi-currency-rule' }],
+      }),
+    });
+    const dialog = await pickChannelAndConnection(user);
+    await findStatus(dialog, 'Could not tell whether it overlaps 1 rule. You will save it as a draft.');
+    expect(dialog.querySelector('.sd-status--error')).not.toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Save and enable' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Save draft' })).toBeEnabled();
+  });
+
+  it('should check the draft on a sample order through the dry run', async () => {
+    const user = userEvent.setup();
+    const dryRunRule = vi.fn().mockResolvedValue({
+      kind: 'route',
+      documentKind: 'fiscal-receipt',
+      connectionId: 'kasa',
+      decidedBy: 'country-default',
+      trace: {
+        decision: { kind: 'route', documentKind: 'fiscal-receipt', connectionId: 'kasa' },
+        tier: 'default',
+        restOfWorldSkipped: true,
+        rules: [
+          {
+            ruleId: '__dry-run-candidate__',
+            scope: 'country',
+            inForce: true,
+            matched: false,
+            conditions: [
+              { index: 0, field: 'sourceConnection', result: 'no' },
+              { index: 1, field: 'buyerHasTaxId', result: 'unknown' },
+            ],
+          },
+        ],
+      },
+    });
+    setup('new', { dryRunRule });
+    const dialog = await pickChannelAndConnection(user);
+    await waitFor(() =>
+      expect(dryRunRule).toHaveBeenCalledWith(
+        expect.objectContaining({
+          country: 'PL',
+          connectionId: 'kasa',
+          sampleOrder: expect.objectContaining({
+            country: 'PL',
+            totalGross: 600,
+            sourceConnectionId: 'allegro',
+            buyerHasTaxId: true,
+            paymentMethod: 'online',
+          }),
+        })
+      )
+    );
+    const tryCard = await waitFor(() => {
+      const el = dialog.querySelector('.sd-try');
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    expect(tryCard).toHaveTextContent('The rule does not match');
+    expect(tryCard).toHaveTextContent('does not match: sales channel; unknown: tax number');
+    expect(tryCard).toHaveTextContent('Kasa sklep');
+    await user.click(within(dialog).getByRole('button', { name: /^Unknown source/ }));
+    await waitFor(() =>
+      expect(dryRunRule).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          sampleOrder: expect.not.objectContaining({ sourceConnectionId: expect.anything() }),
+        })
+      )
+    );
+  });
 });
