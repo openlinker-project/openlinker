@@ -108,7 +108,7 @@ describe('SalesDocumentsCountriesScreen', () => {
 
   it('should animate the page in like every per-channel screen', () => {
     render();
-    expect(document.querySelector('.sd-view > main.sd-page')).not.toBeNull();
+    expect(document.querySelector('.sd-view > div.sd-page')).not.toBeNull();
   });
 
   it('should show an error state when the markets fail to load, and retry them', async () => {

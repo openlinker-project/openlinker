@@ -357,7 +357,7 @@ export function SalesDocumentsMarketScreen({
     >
       <div className="sd-root">
         <div className="sd-view" key={`${scope ?? 'all'}:${country}`}>
-          <main className="sd-page">
+          <div className="sd-page">
             <p className="sd-back">
               {scope ? (
                 <button type="button" className="sd-backbtn" onClick={() => toScope(null)}>
@@ -750,7 +750,7 @@ export function SalesDocumentsMarketScreen({
                 </div>
               </>
             )}
-          </main>
+          </div>
         </div>
         <div role="status" aria-live="polite">
           {ruleParam && !canWrite ? (

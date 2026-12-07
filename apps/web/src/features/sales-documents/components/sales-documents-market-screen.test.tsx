@@ -354,7 +354,7 @@ describe('SalesDocumentsMarketScreen', () => {
   it('should animate the page in, keyed on the channel and the country', async () => {
     setup();
     await screen.findByRole('table', { name: 'What an order gets' });
-    expect(document.querySelector('.sd-view > main.sd-page')).not.toBeNull();
+    expect(document.querySelector('.sd-view > div.sd-page')).not.toBeNull();
   });
 
   it('should remember the country for the rules tab of the other places', async () => {

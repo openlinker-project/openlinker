@@ -302,7 +302,7 @@ export function SalesDocumentOrderCheck(): ReactElement {
     <PageGuide title={guide.title} lede={guide.lede} sections={guide.sections} defaultOpen={guide.defaultOpen}>
       <div className="sd-root">
         <div className="sd-view">
-          <main className="sd-page sd-t2">
+          <div className="sd-page sd-t2">
             <p className="sd-back">
               <BackGlyph size={14} />
               <Link to={salesDocumentsPaths.market(filters.country ?? undefined)}>{copy.common.pageTitle}</Link>
@@ -542,7 +542,7 @@ export function SalesDocumentOrderCheck(): ReactElement {
                             >
                               <span className="sd-t2-row__id">
                                 <b>{item.orderNumber ?? item.orderId}</b>
-                                {!filters.country && item.facts.country && <small>{item.facts.country}</small>}
+                                {!filters.country && item.facts.country && <small>{item.facts.country.toUpperCase()}</small>}
                               </span>
                               <span className="sd-t2-row__amt">{money(item.facts.totalGross, item.facts.currency)}</span>
                               <span className="sd-t2-row__who">{item.buyer}</span>
@@ -584,7 +584,7 @@ export function SalesDocumentOrderCheck(): ReactElement {
                 </div>
               </section>
             )}
-          </main>
+          </div>
         </div>
       </div>
     </PageGuide>

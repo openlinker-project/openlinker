@@ -82,7 +82,7 @@ export function SalesDocumentsFrame({
     >
       <div className="sd-root">
         <div className="sd-view">
-          <main className={['sd-page', className].filter(Boolean).join(' ')}>
+          <div className={['sd-page', className].filter(Boolean).join(' ')}>
             <p className="sd-back">
               <Link to={back?.to ?? '/settings'} className="sd-backbtn">
                 <BackGlyph size={14} />
@@ -103,7 +103,7 @@ export function SalesDocumentsFrame({
             </header>
             {subNav ? <SalesDocumentsSubNav current={subNav} /> : null}
             {children}
-          </main>
+          </div>
         </div>
         <div role="status" aria-live="polite">
           {toast ? (
