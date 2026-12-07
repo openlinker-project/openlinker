@@ -2,11 +2,11 @@
  * Retire the primary sales-document connection (#4488) - the selection that
  * decides which `'*'` default the migration writes, and the no-op guards.
  */
+import { RetirePrimarySalesDocumentConnection1966500000001 } from '../../migrations/1966500000001-retire-primary-sales-document-connection';
 import {
   pickRestOfWorldDefaultFromPrimary,
-  RetirePrimarySalesDocumentConnection1966500000001,
   type PrimaryRetirementConnectionRow,
-} from '../../migrations/1966500000001-retire-primary-sales-document-connection';
+} from '../retire-primary-sales-document-connection.selection';
 import type { QueryRunner } from 'typeorm';
 
 function row(overrides: Partial<PrimaryRetirementConnectionRow> = {}): PrimaryRetirementConnectionRow {
