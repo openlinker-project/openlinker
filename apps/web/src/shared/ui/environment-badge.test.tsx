@@ -16,6 +16,12 @@ describe('getEnvironmentMeta', () => {
       shortLabel: 'Prod',
       tone: 'success',
     });
+
+    expect(getEnvironmentMeta('demo')).toEqual({
+      label: 'Demo',
+      shortLabel: 'Demo',
+      tone: 'review',
+    });
   });
 
   it('humanizes custom environments', () => {

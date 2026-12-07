@@ -225,13 +225,13 @@ function blockerLabels(): ResolvedCopy<Messages['listings']>['allegroOfferValida
 /** Allegro's "Stan" parameter: the adapter sends "new" when it is empty, so it never blocks. */
 const ALLEGRO_CONDITION_PARAMETER_ID = '11323';
 
-type SectionedParameter = CategoryParameterLike & { section?: string; dependsOn?: unknown };
+type SectionedParameter = CategoryParameterLike & { section?: string };
 
 /**
  * A set publishes only its OWN (offer-section) parameters - the product-section
  * ones come from the components' cards - so those are the only ones a set row
- * can be missing. The schema reaches here with `section`/`dependsOn` even though
- * the neutral `CategoryParameterLike` does not declare them.
+ * can be missing. The schema reaches here with `section` even though the
+ * neutral `CategoryParameterLike` does not declare it.
  */
 function hasMissingRequiredOfferParameter(input: OfferRowValidationInput): boolean {
   const schema = input.categoryParameters as readonly SectionedParameter[] | undefined;

@@ -961,6 +961,7 @@
     "anyFulfilment": "Any fulfilment",
     "anyHold": "Any hold reason",
     "anyPacking": "Any packing",
+    "anyPayment": "Any payment",
     "anyPhase": "Any stage",
     "anySla": "Any",
     "anyStatus": "All orders",
@@ -1044,6 +1045,7 @@
     "checks": {
       "buyerNote": "With buyer note",
       "hidden": "Hidden orders",
+      "hideCancelled": "Hide cancelled orders",
       "omsStopped": "OpenLinker stopped",
       "openReturn": "Open return",
       "packBench": "On pack bench",
@@ -1057,6 +1059,8 @@
       "blocked": "Blocked",
       "buyerNote": "Buyer note",
       "buyerNoteValue": "Present",
+      "cancelled": "Cancelled",
+      "cancelledHidden": "Hidden",
       "conflict": "Conflict",
       "created": "Created",
       "createdFrom": "from {date}",
@@ -1074,6 +1078,7 @@
       "packBench": "Pack bench",
       "packBenchValue": "To pack or packing",
       "packing": "Packing",
+      "payment": "Payment",
       "phase": "Stage",
       "return": "Return",
       "routing": "Routing",
@@ -1104,6 +1109,7 @@
       "fulfilment": "Fulfilment",
       "hold": "Hold reason",
       "packing": "Packing",
+      "payment": "Payment",
       "shipBy": "Ship-by",
       "source": "Source"
     },
@@ -1148,6 +1154,7 @@
     },
     "packedNo": "Not packed yet",
     "packedYes": "Packed",
+    "paidOrCod": "Paid or cash on delivery",
     "panelHint": "Filters apply as you change them and stay in the address bar.",
     "quick": {
       "aria": "Quick filters",
@@ -1166,6 +1173,7 @@
         "other": "{n} more are issued on request - waiting for you by configuration, not blocked."
       },
       "shopChanged": "Changed by the shop",
+      "toFulfil": "Paid or cash on delivery, to fulfil",
       "waiting": "Waiting in OpenLinker"
     },
     "results": {
@@ -2609,12 +2617,15 @@
     "total": "Total"
   },
   "packedControl": {
+    "changeWhere": "Change where you pack",
     "clearing": "Clearing…",
     "markPacked": "Mark packed",
     "marking": "Marking…",
     "notPacked": "Not packed yet.",
     "packedAt": "Packed <time></time>",
     "packedAtBy": "Packed <time></time> by <user></user>",
+    "packedInShop": "You pack this order in the {connection} panel.",
+    "packedInShopUnnamed": "You pack this order in the shop's panel.",
     "title": "Packing",
     "toasts": {
       "cleared": "Packed mark cleared.",

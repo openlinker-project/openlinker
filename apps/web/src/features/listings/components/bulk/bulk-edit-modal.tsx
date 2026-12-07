@@ -277,8 +277,9 @@ interface BulkEditModalProps {
   /**
    * Whether the destination exposes a browsable category tree (`CategoryBrowser`,
    * #1096). True -> the tree picker + category-parameter step. False -> a manual
-   * marketplace-category-id input and no parameter step (Erli borrows the Allegro
-   * id, ADR-025 §3).
+   * marketplace-category-id input (Erli borrows the Allegro id, ADR-025 §3); the
+   * parameter step then shows only when the platform asks for the category
+   * schema (`offerValidation.needsCategoryParameterSchema`, #4456).
    */
   canBrowseCategories: boolean;
   /** Batch-wide listing currency (read-only in the editor; set on the Config step). */
@@ -686,6 +687,20 @@ function BulkEditModalForm({
     [row, projectionSummaries, platformName, editorRulesCopy, plural],
   );
   const platformSection = platform?.bulkOfferRowSection;
+  // Reading a category's parameters is a different capability from browsing its
+  // tree (#4456). Erli borrows Allegro ids and has no tree to browse, yet its
+  // Review blocks a row on the category's required parameters - so the editor
+  // must show those fields, or the blocker would name something the operator
+  // has nowhere to fill in. The platform says so through the same flag that
+  // makes the host fetch the schema for Review.
+  const readsCategoryParameters =
+    canBrowseCategories || platform?.offerValidation?.needsCategoryParameterSchema === true;
+  // A destination that borrows another platform's tree (Erli takes Allegro ids,
+  // #1045) has no tree of its own, but the taxonomy read model serves the
+  // borrowed one for its connection - so the operator can pick from it instead
+  // of typing an id. Choosing stays optional there: the category still resolves
+  // from the mappings at submit when left blank.
+  const canPickCategory = canBrowseCategories || platform?.categoryIdSource !== undefined;
   // The same neutral + platform merge the Review step reads (#4003), so a
   // blocker the row chip names is never nameless in here.
   const platformBlockers = platform?.offerValidation?.blockers;
@@ -829,7 +844,9 @@ function BulkEditModalForm({
 
   const categoryParametersQuery = useCategoryParametersQuery(
     connectionId,
-    canBrowseCategories && typeof baseValues.categoryId === 'string' && baseValues.categoryId.length > 0
+    readsCategoryParameters &&
+      typeof baseValues.categoryId === 'string' &&
+      baseValues.categoryId.length > 0
       ? baseValues.categoryId
       : '',
   );
@@ -860,7 +877,7 @@ function BulkEditModalForm({
   // schema is ready must not be held back by one that is not, so the per-sibling
   // signal is `variantParamSchema` returning `null`.
   const { schemasByCategory, failedCategoryIds, retryCategory } = useCategoryParameterSchemas(
-    canBrowseCategories ? connectionId : undefined,
+    readsCategoryParameters ? connectionId : undefined,
     variantCategoryIds,
   );
   /**
@@ -1058,7 +1075,7 @@ function BulkEditModalForm({
     // from the same connection, guarded by the same flag) making this
     // unreachable - but the block must never be able to outlive the queries that
     // clear it, so the invariant is enforced here rather than assumed.
-    if (isMultiVariant && canBrowseCategories && categoryParameters.length > 0) {
+    if (isMultiVariant && readsCategoryParameters && categoryParameters.length > 0) {
       const unresolved = row.variants.find(
         (v) => variantParamSchema(variantEdits[v.variantId]) === null,
       );
@@ -1302,13 +1319,15 @@ function BulkEditModalForm({
 
   const effectiveCategoryId = baseValues.categoryId || row.resolvedCategoryId || '';
 
-  // For a browsable destination with a resolved category but NO locally-captured
-  // breadcrumb (the pre-resolved / EAN-auto-match case), resolve the id -> path
-  // via the marketplace `CategoryPathReader`. Manual picks already carry
-  // `categoryPathNames` (captured on select, no flicker), so we skip the fetch
-  // there by passing an empty id (which disables the query).
+  // For a resolved category with NO locally-captured breadcrumb (the
+  // pre-resolved / EAN-auto-match / typed-id case), resolve the id -> path from
+  // the taxonomy read model. That works for a borrowing destination too (the
+  // Review table's category cell reads the same path), so it is not gated on
+  // browsing. Manual picks already carry `categoryPathNames` (captured on
+  // select, no flicker), so we skip the fetch there by passing an empty id
+  // (which disables the query).
   const hasCapturedPath = Boolean(categoryPathNames && categoryPathNames.length > 0);
-  const shouldResolvePath = canBrowseCategories && !hasCapturedPath;
+  const shouldResolvePath = !hasCapturedPath;
   const categoryPathQuery = useCategoryPathQuery(
     connectionId,
     shouldResolvePath ? effectiveCategoryId : '',
@@ -1328,7 +1347,12 @@ function BulkEditModalForm({
         </Fragment>
       ))
     ) : effectiveCategoryId ? (
-      <span className="mono-text">{effectiveCategoryId}</span>
+      <>
+        <span className="mono-text">{effectiveCategoryId}</span>
+        {categoryPathQuery.isSuccess ? (
+          <span className="bulk-editor__cat-unsynced">{copy.category.pathNotSynced}</span>
+        ) : null}
+      </>
     ) : (
       <span className="bulk-editor__cat-missing">{copy.category.notSet}</span>
     );
@@ -1381,7 +1405,7 @@ function BulkEditModalForm({
       </DialogDescription>
 
       <div className="bulk-editor__cat-chip" data-focus-field="category">
-        {canBrowseCategories ? (
+        {canPickCategory ? (
           <Button
             tone="ghost"
             type="button"
@@ -1394,7 +1418,7 @@ function BulkEditModalForm({
           </Button>
         ) : null}
         <span className="eyebrow">{copy.category.eyebrow}</span>
-        {canBrowseCategories ? (
+        {canPickCategory ? (
           <button
             type="button"
             className="bulk-editor__cat-crumb crumb"
@@ -1498,6 +1522,7 @@ function BulkEditModalForm({
             connectionId={connectionId}
             connection={connection}
             canBrowseCategories={canBrowseCategories}
+            readsCategoryParameters={readsCategoryParameters}
             currency={currency}
             platformName={platformName}
             categoryIdSource={platform?.categoryIdSource ?? platformName}
@@ -1640,7 +1665,7 @@ function BulkEditModalForm({
         </ReadOnlyLock>
       </div>
 
-      {canBrowseCategories ? (
+      {canPickCategory ? (
         <BulkCategoryChooseModal
           open={catModalOpen}
           onOpenChange={setCatModalOpen}
@@ -1925,6 +1950,8 @@ interface BaseScopeFormProps {
   connectionId: string;
   connection: Connection;
   canBrowseCategories: boolean;
+  /** Whether the category-parameter fields render (#4456) - see the parent. */
+  readsCategoryParameters: boolean;
   currency: string;
   platformName: string;
   /** The platform whose category IDs the manual category field takes. */
@@ -1977,6 +2004,7 @@ function BaseScopeForm({
   connectionId,
   connection,
   canBrowseCategories,
+  readsCategoryParameters,
   currency,
   platformName,
   categoryIdSource,
@@ -2401,7 +2429,7 @@ function BaseScopeForm({
           </div>
         </div>
 
-        {canBrowseCategories ? (
+        {readsCategoryParameters ? (
           <BaseParameterSection
             watchedCategoryId={watchedCategoryId}
             parametersQuery={categoryParametersQuery}

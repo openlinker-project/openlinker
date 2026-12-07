@@ -19,9 +19,14 @@
  * they can never use. The packed FACT is read-only information, so it renders
  * for everyone; only the button is gated.
  *
+ * An order the operator packs in the shop's own panel (#4452) says so here, with
+ * the way to change it, and its button drops to secondary: the shop can still
+ * report the order packed, but OpenLinker is not where it is packed.
+ *
  * @module apps/web/src/features/orders/components
  */
 import type { ReactElement } from 'react';
+import { Link } from 'react-router-dom';
 import { Button } from '../../../shared/ui/button';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { TimeDisplay } from '../../../shared/ui/time-display';
@@ -29,7 +34,7 @@ import { useToast } from '../../../shared/ui/toast-provider';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { useDemoMode } from '../../system';
-import { renderRich, useMessages } from '../../../shared/i18n';
+import { interpolate, renderRich, useMessages } from '../../../shared/i18n';
 import { useMarkPackedMutation } from '../hooks/use-mark-packed-mutation';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 
@@ -37,12 +42,23 @@ export interface OrderPackedControlProps {
   internalOrderId: string;
   packedAt: string | null | undefined;
   packedByUserId: string | null | undefined;
+  /** Set when the operator packs this order in the shop's panel (#4452). */
+  packedInShop?: PackedInShop | null;
+}
+
+/** Where an own-shop order is packed, and the way to change it (#4452). */
+export interface PackedInShop {
+  /** The shop's name, or `null` while connections are unknown. */
+  connectionName: string | null;
+  /** The shop's packing question. */
+  changeHref: string;
 }
 
 export function OrderPackedControl({
   internalOrderId,
   packedAt,
   packedByUserId,
+  packedInShop = null,
 }: OrderPackedControlProps): ReactElement {
   const { showToast } = useToast();
   const demoMode = useDemoMode();
@@ -95,13 +111,20 @@ export function OrderPackedControl({
               user: () => <span className="mono-text">{packedByUserId}</span>,
             })}
           </span>
+        ) : packedInShop ? (
+          <span className="order-packed-control__elsewhere" data-testid="packed-in-shop">
+            {packedInShop.connectionName
+              ? interpolate(copy.packedInShop, { connection: packedInShop.connectionName })
+              : copy.packedInShopUnnamed}{' '}
+            <Link to={packedInShop.changeHref}>{copy.changeWhere}</Link>
+          </span>
         ) : (
           <span className="text-muted">{copy.notPacked}</span>
         )}
         {packWrite.visible ? (
           <ReadOnlyLock active={packWrite.demoReadOnly} message={demoReadOnlyActionMessage()}>
             <Button
-              tone={packed ? 'ghost' : 'primary'}
+              tone={packed ? 'ghost' : packedInShop ? 'secondary' : 'primary'}
               className="button--sm"
               disabled={markPacked.isPending || packWrite.demoReadOnly}
               onClick={handleToggle}

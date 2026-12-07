@@ -542,6 +542,12 @@ export interface CategoryParameterLike {
   name: string;
   type: 'string' | 'integer' | 'float' | 'dictionary';
   required: boolean;
+  /**
+   * Present when the parameter only applies once another one holds a value
+   * (#4456). A validator that asks "is every required parameter filled?" skips
+   * these, the same way the host's own required-parameter rule does.
+   */
+  dependsOn?: unknown;
   dictionary?: readonly { id: string; value: string }[];
   restrictions: {
     min?: number;
@@ -937,6 +943,14 @@ export interface PlatformContribution {
    * order payload.
    */
   pickupPointResolvesAsync?: boolean;
+  /**
+   * `true` when the platform is a shipping BROKER (#4501): one connection
+   * buys labels from several carriers. A shipment then names its real carrier
+   * (`shipment.carrier`), and surfaces show that carrier first with the
+   * connection as secondary text ("DPD via ..."), instead of the connection
+   * name alone. Omit for a single-carrier platform.
+   */
+  isShippingBroker?: boolean;
   /**
    * Content feature: optional platform-specific structured-error extractor
    * for content-publish failures (#613). Given an unknown error thrown by

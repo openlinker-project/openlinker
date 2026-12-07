@@ -20,6 +20,8 @@ import {
 import { IncompatibleProcessorException } from '../../domain/exceptions/incompatible-processor.exception';
 import { DuplicateRoutingRuleException } from '../../domain/exceptions/duplicate-routing-rule.exception';
 import { InvalidParcelProfileException } from '../../domain/exceptions/invalid-parcel-profile.exception';
+import { UnknownProviderServiceException } from '../../domain/exceptions/unknown-provider-service.exception';
+import { ProviderServiceCatalogUnavailableException } from '../../domain/exceptions/provider-service-catalog-unavailable.exception';
 
 const SOURCE = 'conn-allegro';
 const PS = 'conn-prestashop';
@@ -35,6 +37,7 @@ function makeRule(overrides: Partial<FulfillmentRoutingRule> = {}): FulfillmentR
     overrides.createdAt ?? new Date(),
     overrides.updatedAt ?? new Date(),
     overrides.parcelProfile ?? null,
+    overrides.providerServiceId ?? null,
   );
 }
 
@@ -71,7 +74,8 @@ describe('FulfillmentRoutingService', () => {
 
   beforeEach(() => {
     repository = {
-      findBySourceConnectionId: jest.fn(),
+      // No saved rules unless a test says otherwise: every named service is "changed".
+      findBySourceConnectionId: jest.fn().mockResolvedValue([]),
       findRule: jest.fn(),
       replaceForConnection: jest.fn(),
     };
@@ -112,6 +116,7 @@ describe('FulfillmentRoutingService', () => {
         source: 'rule',
         processorAvailable: true,
         parcelProfile: null,
+        providerServiceId: null,
       });
     });
 
@@ -133,6 +138,7 @@ describe('FulfillmentRoutingService', () => {
         source: 'rule',
         processorAvailable: false,
         parcelProfile: null,
+        providerServiceId: null,
       });
     });
 
@@ -150,6 +156,7 @@ describe('FulfillmentRoutingService', () => {
         source: 'default',
         processorAvailable: true,
         parcelProfile: null,
+        providerServiceId: null,
       });
     });
 
@@ -183,9 +190,9 @@ describe('FulfillmentRoutingService', () => {
       ]);
 
       expect(results).toEqual([
-        { processorKind: 'ol_managed_carrier', processorConnectionId: INPOST, source: 'rule', processorAvailable: true, parcelProfile: null },
-        { processorKind: 'omp_fulfilled', processorConnectionId: null, source: 'default', processorAvailable: true, parcelProfile: null },
-        { processorKind: 'omp_fulfilled', processorConnectionId: null, source: 'default', processorAvailable: true, parcelProfile: null },
+        { processorKind: 'ol_managed_carrier', processorConnectionId: INPOST, source: 'rule', processorAvailable: true, parcelProfile: null, providerServiceId: null },
+        { processorKind: 'omp_fulfilled', processorConnectionId: null, source: 'default', processorAvailable: true, parcelProfile: null, providerServiceId: null },
+        { processorKind: 'omp_fulfilled', processorConnectionId: null, source: 'default', processorAvailable: true, parcelProfile: null, providerServiceId: null },
       ]);
     });
 
@@ -205,7 +212,7 @@ describe('FulfillmentRoutingService', () => {
       ]);
 
       expect(results).toEqual([
-        { processorKind: 'ol_managed_carrier', processorConnectionId: INPOST, source: 'rule', processorAvailable: false, parcelProfile: null },
+        { processorKind: 'ol_managed_carrier', processorConnectionId: INPOST, source: 'rule', processorAvailable: false, parcelProfile: null, providerServiceId: null },
       ]);
       // The active set is loaded once for the whole batch, not per order.
       expect(connectionPort.list).toHaveBeenCalledTimes(1);
@@ -238,7 +245,7 @@ describe('FulfillmentRoutingService', () => {
         { sourceConnectionId: SOURCE, sourceDeliveryMethodId: null },
       ]);
 
-      expect(results).toEqual([{ processorKind: 'omp_fulfilled', processorConnectionId: null, source: 'default', processorAvailable: true, parcelProfile: null }]);
+      expect(results).toEqual([{ processorKind: 'omp_fulfilled', processorConnectionId: null, source: 'default', processorAvailable: true, parcelProfile: null, providerServiceId: null }]);
       expect(repository.findBySourceConnectionId).not.toHaveBeenCalled();
     });
   });
@@ -292,6 +299,145 @@ describe('FulfillmentRoutingService', () => {
         },
       ]);
 
+      expect(repository.replaceForConnection).toHaveBeenCalled();
+    });
+  });
+
+  describe('provider service (#4497)', () => {
+    const BROKER = 'conn-broker';
+    const catalog = [
+      { id: 'svc-dpd', name: 'DPD Classic', carrier: 'dpd', methods: ['kurier' as const] },
+      { id: 'svc-inpost', name: 'InPost Paczkomat', carrier: 'inpost', methods: ['paczkomat' as const] },
+    ];
+    const brokerRule = (providerServiceId: string | null) => ({
+      sourceDeliveryMethodId: 'method-x',
+      processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier,
+      processorConnectionId: BROKER,
+      providerServiceId,
+    });
+
+    it('should carry the matched rule providerServiceId on the resolution', async () => {
+      repository.findRule.mockResolvedValue(
+        makeRule({
+          processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier,
+          processorConnectionId: INPOST,
+          providerServiceId: 'svc-dpd',
+        }),
+      );
+
+      const result = await service.resolve({ sourceConnectionId: SOURCE, sourceDeliveryMethodId: 'method-x' });
+
+      expect(result.providerServiceId).toBe('svc-dpd');
+    });
+
+    it('should resolve a null providerServiceId for the default fallback', async () => {
+      const result = await service.resolve({ sourceConnectionId: SOURCE, sourceDeliveryMethodId: null });
+
+      expect(result.providerServiceId).toBeNull();
+    });
+
+    it('should accept a providerServiceId that is in the processor catalog', async () => {
+      declareCapabilities(BROKER, ['ShippingProviderManager']);
+      integrations.getCapabilityAdapter.mockResolvedValue({
+        listShippingServices: jest.fn().mockResolvedValue(catalog),
+      });
+      repository.replaceForConnection.mockResolvedValue([]);
+
+      await service.replaceRules(SOURCE, [brokerRule('svc-inpost')]);
+
+      expect(integrations.getCapabilityAdapter).toHaveBeenCalledWith(BROKER, 'ShippingProviderManager');
+      expect(repository.replaceForConnection).toHaveBeenCalledWith(SOURCE, [brokerRule('svc-inpost')]);
+    });
+
+    it('should reject a providerServiceId outside the processor catalog before writing anything', async () => {
+      declareCapabilities(BROKER, ['ShippingProviderManager']);
+      integrations.getCapabilityAdapter.mockResolvedValue({
+        listShippingServices: jest.fn().mockResolvedValue(catalog),
+      });
+
+      await expect(service.replaceRules(SOURCE, [brokerRule('svc-ups')])).rejects.toBeInstanceOf(
+        UnknownProviderServiceException,
+      );
+      expect(repository.replaceForConnection).not.toHaveBeenCalled();
+    });
+
+    it('should reject a providerServiceId when the processor exposes no catalog', async () => {
+      declareCapabilities(BROKER, ['ShippingProviderManager']);
+      integrations.getCapabilityAdapter.mockResolvedValue({ generateLabel: jest.fn() });
+
+      await expect(service.replaceRules(SOURCE, [brokerRule('svc-dpd')])).rejects.toBeInstanceOf(
+        UnknownProviderServiceException,
+      );
+      expect(repository.replaceForConnection).not.toHaveBeenCalled();
+    });
+
+    it('should reject a providerServiceId on an omp_fulfilled rule without resolving an adapter', async () => {
+      declareCapabilities(PS, ['OrderProcessorManager']);
+
+      await expect(
+        service.replaceRules(SOURCE, [
+          {
+            sourceDeliveryMethodId: 'method-x',
+            processorKind: FULFILLMENT_PROCESSOR_KIND.OmpFulfilled,
+            processorConnectionId: PS,
+            providerServiceId: 'svc-dpd',
+          },
+        ]),
+      ).rejects.toBeInstanceOf(UnknownProviderServiceException);
+      expect(integrations.getCapabilityAdapter).not.toHaveBeenCalled();
+    });
+
+    it('should raise a retryable catalog-unavailable error, not an unknown-service one, when the catalog read fails', async () => {
+      declareCapabilities(BROKER, ['ShippingProviderManager']);
+      integrations.getCapabilityAdapter.mockResolvedValue({
+        listShippingServices: jest.fn().mockRejectedValue(new Error('token refused')),
+      });
+
+      await expect(service.replaceRules(SOURCE, [brokerRule('svc-dpd')])).rejects.toBeInstanceOf(
+        ProviderServiceCatalogUnavailableException,
+      );
+      expect(repository.replaceForConnection).not.toHaveBeenCalled();
+    });
+
+    it('should skip the live catalog read for a rule whose service did not change', async () => {
+      declareCapabilities(BROKER, ['ShippingProviderManager']);
+      repository.findBySourceConnectionId.mockResolvedValue([
+        makeRule({
+          processorKind: FULFILLMENT_PROCESSOR_KIND.OlManagedCarrier,
+          processorConnectionId: BROKER,
+          providerServiceId: 'svc-dpd',
+        }),
+      ]);
+      repository.replaceForConnection.mockResolvedValue([]);
+
+      await service.replaceRules(SOURCE, [brokerRule('svc-dpd')]);
+
+      expect(integrations.getCapabilityAdapter).not.toHaveBeenCalled();
+      expect(repository.replaceForConnection).toHaveBeenCalled();
+    });
+
+    it('should read one processor catalog once per replace, however many rules name a service', async () => {
+      declareCapabilities(BROKER, ['ShippingProviderManager']);
+      const listShippingServices = jest.fn().mockResolvedValue(catalog);
+      integrations.getCapabilityAdapter.mockResolvedValue({ listShippingServices });
+      repository.replaceForConnection.mockResolvedValue([]);
+
+      await service.replaceRules(SOURCE, [
+        brokerRule('svc-dpd'),
+        { ...brokerRule('svc-inpost'), sourceDeliveryMethodId: 'method-y' },
+      ]);
+
+      expect(integrations.getCapabilityAdapter).toHaveBeenCalledTimes(1);
+      expect(listShippingServices).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not read the catalog for a rule without a providerServiceId', async () => {
+      declareCapabilities(BROKER, ['ShippingProviderManager']);
+      repository.replaceForConnection.mockResolvedValue([]);
+
+      await service.replaceRules(SOURCE, [brokerRule(null)]);
+
+      expect(integrations.getCapabilityAdapter).not.toHaveBeenCalled();
       expect(repository.replaceForConnection).toHaveBeenCalled();
     });
   });

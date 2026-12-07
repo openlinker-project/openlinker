@@ -1411,6 +1411,8 @@ export function createMockApiClient(
       downloadLabel: vi.fn().mockResolvedValue(new Blob([new Uint8Array([0x25, 0x50])])),
       bulkGenerateLabels: vi.fn().mockResolvedValue({ results: [] }),
       downloadProtocol: vi.fn().mockResolvedValue(new Blob([new Uint8Array([0x25, 0x50])])),
+      // An empty catalog: the service picker renders nothing unless a test supplies one.
+      listShippingServices: vi.fn().mockResolvedValue([]),
       ...overrides.shipments,
     } as ApiClient['shipments'],
     syncJobs: {

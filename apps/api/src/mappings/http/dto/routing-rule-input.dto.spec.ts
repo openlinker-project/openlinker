@@ -71,3 +71,17 @@ describe('RoutingRuleInputDto parcelProfile', () => {
     ).toBeGreaterThan(0);
   });
 });
+
+describe('RoutingRuleInputDto providerServiceId (#4497)', () => {
+  it('should accept an absent, null, or 64-character id', async () => {
+    expect(await errorsFor(base)).toBe(0);
+    expect(await errorsFor({ ...base, providerServiceId: null })).toBe(0);
+    expect(await errorsFor({ ...base, providerServiceId: 'x'.repeat(64) })).toBe(0);
+  });
+
+  it('should reject an empty, over-long, or non-string id', async () => {
+    expect(await errorsFor({ ...base, providerServiceId: '' })).toBeGreaterThan(0);
+    expect(await errorsFor({ ...base, providerServiceId: 'x'.repeat(65) })).toBeGreaterThan(0);
+    expect(await errorsFor({ ...base, providerServiceId: 42 })).toBeGreaterThan(0);
+  });
+});

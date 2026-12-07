@@ -180,6 +180,9 @@ export type { DispatchProtocolReader } from './domain/ports/capabilities/dispatc
 export { isDispatchProtocolReader } from './domain/ports/capabilities/dispatch-protocol-reader.capability';
 export type { ShipmentReferenceReconciler } from './domain/ports/capabilities/shipment-reference-reconciler.capability';
 export { isShipmentReferenceReconciler } from './domain/ports/capabilities/shipment-reference-reconciler.capability';
+export type { ShippingServiceCatalogReader } from './domain/ports/capabilities/shipping-service-catalog-reader.capability';
+export { isShippingServiceCatalogReader } from './domain/ports/capabilities/shipping-service-catalog-reader.capability';
+export type { ShippingServiceOption } from './domain/types/shipping-service.types';
 export type { ReconciledShipment } from './domain/types/reconciled-shipment.types';
 export type { LabelDocument } from './domain/types/label-document.types';
 

@@ -17252,6 +17252,7 @@ a.kpi-card:focus-visible {
 .connection-chip[data-channel='shopify']     { --chip-hue: var(--channel-shopify); }
 .connection-chip[data-channel='inpost']        { --chip-hue: oklch(78% 0.15 85); }
 .connection-chip[data-channel='dpd']           { --chip-hue: oklch(55% 0.2 25); }
+.connection-chip[data-channel='furgonetka']    { --chip-hue: oklch(62% 0.17 45); }
 .connection-chip[data-channel='eparagony']     { --chip-hue: oklch(62% 0.12 200); }
 .connection-chip[data-channel='infakt']        { --chip-hue: oklch(60% 0.15 280); }
 .connection-chip[data-channel='ksef']          { --chip-hue: oklch(55% 0.13 250); }
@@ -19729,6 +19730,20 @@ input.bulk-dispatch__num--wide {
   text-decoration: underline;
 }
 
+/* ── A created offer that still carries a note (#4456) ──
+   e.g. a parameter the destination could not take. Warning ink, not the red
+   of a failure: the offer exists, the note says what did not reach it. */
+.bulk-batch__note {
+  display: block;
+  max-width: 320px;
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--status-warning-fg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ── Bulk batch record failure detail (#806) ──────────────────────── */
 .bulk-batch__err-cell {
   display: inline-flex;
@@ -20427,6 +20442,7 @@ button.bulk-chip:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--acce
 }
 /* Missing category ("Not set") - warning-toned with a small triangle marker. */
 .bulk-editor__cat-missing { color: var(--status-warning-fg); font-weight: 600; }
+.bulk-editor__cat-unsynced { margin-left: var(--space-2); color: var(--text-secondary); font-size: 12px; }
 .bulk-editor__warn-tri { color: var(--status-warning-fg); font-size: 10px; cursor: default; }
 /* Small info glyph that reveals help text in a tooltip (e.g. Publish immediately). */
 .bulk-editor__infotip { color: var(--text-muted); cursor: help; font-size: 13px; vertical-align: middle; }
@@ -36004,7 +36020,7 @@ textarea.auto-in { resize: vertical; font-family: var(--font-sans); }
 }
 
 .stock-movement-row--promised {
-  background: var(--bg-subtle);
+  background: var(--bg-surface-muted);
 }
 
 .stock-history__summary {
@@ -48396,6 +48412,15 @@ html .bench-sim .bench-hseg button { padding: 3px 8px; font-size: 12px; }
 .bench-noaccess { display: grid; justify-items: center; align-content: start; gap: 8px; width: 100%; max-width: 1180px; margin: 80px auto; padding: 28px 32px; text-align: center; color: var(--text-secondary); }
 .bench-noaccess h1 { margin: 0; font-size: 20px; }
 .bench-noaccess p { margin: 16px 0; font-size: 16px; }
+
+/* ── Bench: packing switched off (#4444) ──
+   The not-set-up card is the station's only child, so it is centred and capped
+   like the app's other empty states instead of filling the whole column. */
+/* safe: a card taller than the station (phone landscape) would otherwise clip its top, unscrollable. */
+.bench-station--off { align-items: center; justify-content: safe center; padding: var(--space-6) var(--space-4) calc(10 * var(--ui-dvh, 1dvh)); overflow: auto; }
+.bench-station--off > .bench-block { width: 100%; max-width: 560px; justify-items: center; text-align: center; }
+/* The bench button reset targets <button> only; a link-button needs the same box. */
+a.bench-btn { display: inline-flex; align-items: center; text-decoration: none; }
 /* ── Bench motion (#4361) ── */
 .bench-blocker--quiet { min-height: 96px; background: transparent; box-shadow: none; }
 /* View transitions: the page root never moves; only the named parts animate.
@@ -48982,4 +49007,194 @@ html[data-density='compact'] .shell--bench .bench-station .bench-closed__hero { 
 @media (prefers-reduced-motion: reduce) {
   .shell--bench .bench-tiles__row .bench-tile.on { animation: none; }
   .shell--bench .bench-btn, :is(.shell--bench, .order-detail__tab--bare) .card-actions__btn, :is(.auto-page, .side-panel.auto-composer) .button.auto-btn, .packing-rules :is(.packing-rules__quiet-button, .packing-opt), .dialog__content.auto-confirm .auto-confirm__foot .button { transition: none !important; }
+}
+
+/* ── Own-shop packing question (#4452) ── */
+/* A setting of the "Order source" row: it unfolds right under that checkbox,
+   indented to the row's help text, only while it has an effect. Height via grid
+   rows, so the list grows smoothly instead of jumping; the negative margin
+   cancels the row's gap while collapsed. One motion, no overshoot. */
+.own-shop-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-top: -0.25rem;
+  opacity: 0;
+  transition:
+    grid-template-rows 200ms cubic-bezier(0.4, 0, 1, 1),
+    margin-top 200ms cubic-bezier(0.4, 0, 1, 1),
+    opacity 120ms ease-in;
+}
+.own-shop-reveal--open {
+  grid-template-rows: 1fr;
+  margin-top: 0;
+  opacity: 1;
+  transition:
+    grid-template-rows 320ms var(--ease-out),
+    margin-top 320ms var(--ease-out),
+    opacity 240ms ease-out 80ms;
+}
+.own-shop-reveal__clip { min-height: 0; overflow: hidden; padding: 4px; margin: -4px; }
+.own-shop-field {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 var(--space-1) 1.5rem;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-muted);
+}
+.own-shop-field__legend { margin: 0; font-weight: 600; font-size: 0.875rem; }
+.own-shop-field__hint { margin: 0; font-size: 0.8125rem; line-height: 1.5; }
+.own-shop-field__status { color: var(--text-secondary); font-weight: 600; }
+.own-shop-choice { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.own-shop-choice__option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.own-shop-choice__option--on { border-color: var(--text-primary); font-weight: 600; }
+.own-shop-choice__option input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent-primary); }
+.own-shop-choice__option:has(input:focus-visible) { box-shadow: var(--shadow-focus); }
+.own-shop-choice__option:has(input:disabled) { cursor: default; }
+.own-shop-skip { display: grid; gap: var(--space-2); }
+.own-shop-skip p { margin: 0; }
+.order-packed-control__elsewhere a { white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
+  .own-shop-reveal, .own-shop-reveal--open { transition: none; }
+}
+
+/* ── Catalogue picker (#4457) ── which shop feeds product data to a
+   marketplace connection. One grouped list rather than a grid of cards:
+   rows of uneven text length stay aligned, and the radio sits on the right
+   like the publish-destination rail, so a single choice reads the same way
+   across the app. */
+.catalogue-picker__search {
+  margin-bottom: var(--space-3);
+}
+.catalogue-picker__list {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  max-height: min(22rem, 45vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--bg-surface);
+}
+.catalogue-picker__option {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.catalogue-picker__option + .catalogue-picker__option {
+  border-top: 1px solid var(--border-subtle);
+}
+.catalogue-picker__option:hover {
+  background: var(--bg-surface-hover);
+}
+.catalogue-picker__option--selected,
+.catalogue-picker__option--selected:hover {
+  background: var(--accent-primary-soft);
+  box-shadow: inset 3px 0 0 var(--accent-primary);
+}
+.catalogue-picker__option:has(:focus-visible) {
+  box-shadow: inset 0 0 0 2px var(--accent-ring), inset 3px 0 0 var(--accent-primary);
+}
+.catalogue-picker__tile {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.catalogue-picker__option--selected .catalogue-picker__tile {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--text-on-primary);
+}
+.catalogue-picker__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.catalogue-picker__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.catalogue-picker__platform {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.catalogue-picker__usage {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+/* Beats the global `input[type='radio']` reset (width 0.875rem, border 0). */
+input[type='radio'].catalogue-picker__radio {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  cursor: pointer;
+}
+input[type='radio'].catalogue-picker__radio:checked {
+  border-color: var(--accent-primary);
+  background: radial-gradient(circle, var(--accent-primary) 0 4px, var(--bg-surface) 4.5px);
+}
+input[type='radio'].catalogue-picker__radio:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.catalogue-picker__empty {
+  margin: 0;
+  padding: var(--space-4);
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+.catalogue-picker__note {
+  margin: var(--space-3) 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+/* A phone has no room for the names on one line; wrap to two instead of
+   cutting them to a few letters. */
+@media (max-width: 640px) {
+  .catalogue-picker__usage {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .catalogue-picker__option { transition: none; }
 }
