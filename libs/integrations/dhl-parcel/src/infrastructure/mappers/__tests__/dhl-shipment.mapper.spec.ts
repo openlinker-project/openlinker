@@ -260,7 +260,17 @@ describe('buildPointSearchBody', () => {
     );
   });
 
-  it('should return null when neither postcode nor city is known', () => {
+  it('should send an empty city when only a postcode is known (DHL faults 101 on an absent element)', () => {
+    expect(buildPointSearchBody({ postalCode: '30-001' })).toBe(
+      '<structure><country>PL</country><postcode>30001</postcode><city></city><radius>5</radius></structure>',
+    );
+  });
+
+  it('should return null for a city-only query (DHL refuses a search without a postcode)', () => {
+    expect(buildPointSearchBody({ city: 'Kraków' })).toBeNull();
+  });
+
+  it('should return null when no postcode is known', () => {
     expect(buildPointSearchBody({})).toBeNull();
   });
 

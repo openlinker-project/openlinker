@@ -34,7 +34,7 @@ import {
   type DhlLabel,
   type DhlServicePoint,
 } from '../../domain/types/dhl-soap.types';
-import { el, wrap } from '../http/dhl-xml';
+import { el, escapeXml, wrap } from '../http/dhl-xml';
 
 const DHL = 'dhl';
 
@@ -347,18 +347,26 @@ export function toPickupPoint(point: DhlServicePoint): PickupPoint | null {
 const POINT_SEARCH_RADIUS_KM = 5;
 
 /**
- * Body for `getNearestServicepoints`, or `null` when the query names neither a
- * postcode nor a city (DHL would answer fault 101).
+ * Body for `getNearestServicepoints`, or `null` when the query carries no
+ * postcode. DHL searches by postcode only: a city alone is refused as an
+ * invalid postcode (verified live on the sandbox), so a city-only query cannot
+ * be answered and is not sent.
  */
 export function buildPointSearchBody(query: FindPickupPointsQuery): string | null {
   const postcode = query.postalCode ? toDhlPostcode(query.postalCode) : undefined;
   const city = query.city || query.searchText;
-  if (!postcode && !city) {
+  if (!postcode) {
     return null;
   }
   return wrap(
     'structure',
-    // `country` is mandatory here (fault 101 without it).
-    el('country', 'PL') + el('postcode', postcode) + el('city', city) + el('radius', POINT_SEARCH_RADIUS_KM),
+    // `country` is mandatory, and DHL also answers fault 101 unless BOTH
+    // `postcode` and `city` are present - an empty element is accepted, an
+    // absent one is not (verified live on the sandbox), so `el()` cannot be
+    // used for them because it drops empty values.
+    el('country', 'PL') +
+      `<postcode>${escapeXml(postcode)}</postcode>` +
+      `<city>${escapeXml(city ?? '')}</city>` +
+      el('radius', POINT_SEARCH_RADIUS_KM),
   );
 }
