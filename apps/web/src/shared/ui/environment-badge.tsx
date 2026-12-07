@@ -52,8 +52,8 @@ export function getEnvironmentMeta(appEnv: string): EnvironmentMeta {
       };
     case 'demo':
       return {
-        label: 'Demo',
-        shortLabel: 'Demo',
+        label: copy.demo,
+        shortLabel: copy.demo,
         tone: 'review',
       };
     case 'preview':
