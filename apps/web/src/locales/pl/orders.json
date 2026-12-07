@@ -1686,6 +1686,7 @@
   "orderDetailPage": {
     "activityTitle": "Aktywność",
     "backToOrders": "Zamówienia",
+    "backToSalesDocumentsCheck": "Sprawdź zamówienia",
     "backToShipments": "Przesyłki",
     "eyebrow": "Zamówienia",
     "failedDestinations": {

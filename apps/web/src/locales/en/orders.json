@@ -1598,6 +1598,7 @@
   "orderDetailPage": {
     "activityTitle": "Activity",
     "backToOrders": "Orders",
+    "backToSalesDocumentsCheck": "Check orders",
     "backToShipments": "Shipments",
     "eyebrow": "Orders",
     "failedDestinations": {

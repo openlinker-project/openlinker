@@ -111,6 +111,7 @@ import {
   resolveSalesDocumentCardState,
   resolveSalesDocumentReasonCopy,
   useDocumentCardCopy,
+  OrderRoutingTraceSection,
   SalesDocumentCard,
   type SalesDocumentCardActionId,
   type SalesDocumentCardInput,
@@ -177,6 +178,7 @@ import type { ResolvedDeliveryLine } from '../../delivery-on-documents/lib/deliv
 import type { OrderRecord } from '../api/orders.types';
 import { parseOrderSnapshot } from '../api/order-snapshot.schema';
 import { humanizeExtraKey } from '../lib/humanize-extra-key';
+import { issuedRefOf, orderRoutingFacts } from '../lib/order-routing-facts';
 import type { ParsedOrderItem, ParsedOrderTotals } from '../api/order-snapshot.schema';
 
 interface SalesDocumentPanelProps {
@@ -1853,6 +1855,14 @@ export function SalesDocumentPanel({ order, technicalSlot }: SalesDocumentPanelP
             </details>
           ) : null}
         </div>
+      ) : null}
+      {/* #4437 - who issues the document and when, and why this document (the routing trace). */}
+      {order.salesDocument?.trace ? (
+        <OrderRoutingTraceSection
+          facts={orderRoutingFacts(order)}
+          trace={order.salesDocument.trace}
+          issued={issuedRefOf(order.salesDocument)}
+        />
       ) : null}
       {issueAcknowledgement.dialog}
       <Dialog open={emailOpen} onOpenChange={setEmailOpen}>
