@@ -7,25 +7,30 @@
  * and never on a rule. A connection that needs reconnecting issues nothing, and says so instead.
  *
  * The issue mode writes the existing per-kind trigger model (`salesDocument.triggerModels[kind]`),
- * every kind the connection issues at once: these screens show one mode per connection.
+ * every kind the connection issues at once. When the kinds were set apart elsewhere the control
+ * checks nothing and says what each kind does, so a click never rewrites a mode it did not show.
+ *
+ * What a connection issues (`salesDocument.documentKind`) is ticked here too: routing decides per
+ * rule, but a batch run issues only the kinds a connection declares, so a batched connection that
+ * declares none would never issue anything.
  *
  * @module features/sales-documents/components
  */
 import { useState, type ReactElement } from 'react';
-import { useQueries } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { useApiClient } from '../../../app/api/api-client-provider';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { interpolate, renderRich, useFormat, useMessages, usePlural } from '../../../shared/i18n';
 import { EmptyState, ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
 import { useDemoMode } from '../../system';
 import type { SalesDocumentIssueMode } from '../api/sales-document-channel.types';
-import { salesDocumentRulesQueryKeys } from '../api/sales-document-rules.query-keys';
 import { SALES_DOCUMENT_REST_OF_WORLD_COUNTRY } from '../api/sales-document-rules.types';
+import type { ConcreteDocumentKind, SalesDocumentKind } from '../api/sales-documents.types';
 import { useSalesDocumentBatchOverviewQuery } from '../hooks/use-sales-document-batch-overview-query';
 import { useSalesDocumentMarketsQuery } from '../hooks/use-sales-document-markets-query';
+import { useSalesDocumentRulesForCountriesQuery } from '../hooks/use-sales-document-rules-for-countries-query';
 import { useUpdateSalesDocumentMutation } from '../hooks/use-update-sales-document-mutation';
+import { isSalesDocumentKind, issuedDocumentKinds } from '../lib/derive-sales-document-rows';
 import { salesDocumentsPaths } from '../lib/sales-documents-paths';
 import {
   useSalesDocumentConnections,
@@ -39,6 +44,25 @@ import { SalesDocumentsFrame, useSalesDocumentsToast } from './sales-documents-f
 import { Seg } from './seg';
 
 const MODES: readonly SalesDocumentIssueMode[] = ['auto', 'manual', 'batch'];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+/** The kinds a connection declares it issues, limited to what its capabilities allow. */
+export function declaredKinds(
+  config: Record<string, unknown> | undefined,
+  capable: readonly ConcreteDocumentKind[]
+): ConcreteDocumentKind[] {
+  const sd = config && isRecord(config.salesDocument) ? config.salesDocument : {};
+  const kind = isSalesDocumentKind(sd.documentKind) ? sd.documentKind : null;
+  return issuedDocumentKinds(kind).filter((k) => capable.includes(k));
+}
+
+function documentKindOf(kinds: readonly ConcreteDocumentKind[]): SalesDocumentKind | '' {
+  if (kinds.length === 2) return 'both';
+  return kinds[0] ?? '';
+}
 
 /** The trigger model a mode writes; an automatic connection already on "shipped" keeps it. */
 export const TRIGGER_MODEL_FOR_MODE: Record<SalesDocumentIssueMode, string> = {
@@ -73,7 +97,6 @@ export function SalesDocumentsConnectionsScreen(): ReactElement {
   const cc = copy.connections;
   const empty = useMessages('sales-documents').salesDocumentsPanel.empty;
   const plural = usePlural();
-  const apiClient = useApiClient();
   const canWrite = useWriteAccess('connections:write', useDemoMode()).canWrite;
   const { toast, say } = useSalesDocumentsToast();
   const connections = useSalesDocumentConnections();
@@ -85,13 +108,7 @@ export function SalesDocumentsConnectionsScreen(): ReactElement {
 
   const markets = marketsQ.data?.markets ?? [];
   const ruleCountries = markets.filter((m) => m.ruleCount > 0).map((m) => m.country);
-  const rulesQs = useQueries({
-    queries: ruleCountries.map((country) => ({
-      queryKey: salesDocumentRulesQueryKeys.rules(country),
-      queryFn: () => apiClient.salesDocumentRules.listRules(country),
-    })),
-  });
-  const rules = rulesQs.flatMap((q) => q.data ?? []);
+  const rules = useSalesDocumentRulesForCountriesQuery(ruleCountries);
 
   const usage = (id: string): string[] => {
     const out: string[] = [];
@@ -140,6 +157,28 @@ export function SalesDocumentsConnectionsScreen(): ReactElement {
     }
   };
 
+  const setKinds = async (
+    p: SalesDocumentProvider,
+    kinds: readonly ConcreteDocumentKind[]
+  ): Promise<void> => {
+    setPending(p.id);
+    try {
+      await updateField({ connectionId: p.id, patch: { documentKind: documentKindOf(kinds) } });
+      say(
+        interpolate(cc.kindsSaved, {
+          name: p.connection.name,
+          kinds: kinds.map((k) => kindName(k).toLowerCase()).join(', '),
+        })
+      );
+    } catch (error) {
+      say(describeApiError(error, 'sales-documents'), true);
+    } finally {
+      setPending(null);
+    }
+  };
+  const kindName = (k: ConcreteDocumentKind): string =>
+    k === 'invoice' ? copy.common.kind.invoice : copy.common.kind.receipt;
+
   const raw = new Map((connections.query.data ?? []).map((c) => [c.id, c]));
   const loading = connections.query.isLoading || marketsQ.isLoading;
   const failed = connections.query.isError || marketsQ.isError;
@@ -165,7 +204,18 @@ export function SalesDocumentsConnectionsScreen(): ReactElement {
             <ul className="sd-pconns" aria-label={cc.listAria}>
               {connections.providers.map((p) => {
                 const used = usage(p.id);
-                const how = optimistic[p.id] ?? (p.kinds.length ? p.modeFor(p.kinds[0]) : 'manual');
+                const declared = declaredKinds(raw.get(p.id)?.config, p.kinds);
+                const modeKinds = declared.length ? declared : p.kinds;
+                const modes = [...new Set(modeKinds.map((k) => p.modeFor(k)))];
+                const how: SalesDocumentIssueMode | null =
+                  optimistic[p.id] ?? (modes.length === 1 ? modes[0] : modes.length ? null : 'manual');
+                const mixedHint =
+                  how === null
+                    ? interpolate(cc.hint.mixed, {
+                        invoice: copy.common.issueModeShort[p.modeFor('invoice')].toLowerCase(),
+                        receipt: copy.common.issueModeShort[p.modeFor('fiscal-receipt')].toLowerCase(),
+                      })
+                    : '';
                 const reauth = raw.get(p.id)?.status === 'needs_reauth';
                 return (
                   <li
@@ -175,11 +225,47 @@ export function SalesDocumentsConnectionsScreen(): ReactElement {
                     <div className="sd-pconn__who">
                       <ConnectionName connection={p.connection} />
                     </div>
-                    <div className="sd-pconn__docs">
-                      {p.kinds.map((k) => (
-                        <DocumentKindChip key={k} kind={k} size="sm" />
-                      ))}
-                    </div>
+                    {canWrite && !reauth ? (
+                      <div
+                        className="sd-pconn__docs sd-checks"
+                        role="group"
+                        aria-label={interpolate(cc.kindsLabel, { name: p.connection.name })}
+                      >
+                        {p.kinds.map((k) => {
+                          const on = declared.includes(k);
+                          return (
+                            <label
+                              key={k}
+                              className={['sd-check-pill', on ? 'is-on' : ''].filter(Boolean).join(' ')}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={on}
+                                disabled={pending === p.id || (on && declared.length === 1)}
+                                onChange={() =>
+                                  void setKinds(
+                                    p,
+                                    on
+                                      ? declared.filter((x) => x !== k)
+                                      : p.kinds.filter((x) => x === k || declared.includes(x))
+                                  )
+                                }
+                              />
+                              <DocumentKindChip kind={k} size="sm" />
+                            </label>
+                          );
+                        })}
+                        {declared.length === 0 ? (
+                          <small className="sd-pconn__hint">{cc.kindsNone}</small>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <div className="sd-pconn__docs">
+                        {(declared.length ? declared : p.kinds).map((k) => (
+                          <DocumentKindChip key={k} kind={k} size="sm" />
+                        ))}
+                      </div>
+                    )}
                     <div className="sd-pconn__used">
                       {used.length ? (
                         <span>{used.join(', ')}</span>
@@ -208,17 +294,24 @@ export function SalesDocumentsConnectionsScreen(): ReactElement {
                           onChange={(v) => {
                             if (pending !== p.id && v !== how) void setMode(p, v);
                           }}
+                          selectOnArrow={false}
                           options={MODES.map((m) => [m, copy.common.issueModeShort[m]] as const)}
                         />
                       ) : (
                         <span className="sd-pconn__ro">
                           <LockGlyph size={13} />
-                          {copy.common.issueModeShort[how]}
+                          {how === null ? cc.mixed : copy.common.issueModeShort[how]}
                         </span>
                       )}
                       {!reauth ? (
                         <small className="sd-pconn__hint">
-                          {how === 'batch' ? <BatchHint connectionId={p.id} /> : cc.hint[how]}
+                          {how === null ? (
+                            mixedHint
+                          ) : how === 'batch' ? (
+                            <BatchHint connectionId={p.id} />
+                          ) : (
+                            cc.hint[how]
+                          )}
                         </small>
                       ) : null}
                     </div>

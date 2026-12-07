@@ -52,4 +52,19 @@ describe('Seg', () => {
     fireEvent.keyDown(screen.getByRole('radio', { name: 'Unknown' }), { key: 'ArrowRight' });
     expect(screen.getByRole('radio', { name: 'Yes' })).toHaveAttribute('aria-checked', 'true');
   });
+
+  it('should move focus only, never the choice, on arrows when selectOnArrow is off', () => {
+    const onChange = vi.fn();
+    render(<Seg label="Mode" value="yes" onChange={onChange} options={OPTIONS} selectOnArrow={false} />);
+    const yes = screen.getByRole('radio', { name: 'Yes' });
+    yes.focus();
+    fireEvent.keyDown(yes, { key: 'ArrowRight' });
+    const no = screen.getByRole('radio', { name: 'No' });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(no).toHaveFocus();
+    expect(no).toHaveAttribute('tabindex', '0');
+    expect(yes).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(no);
+    expect(onChange).toHaveBeenCalledWith('no');
+  });
 });

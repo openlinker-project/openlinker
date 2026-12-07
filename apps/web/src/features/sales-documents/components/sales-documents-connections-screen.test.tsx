@@ -192,4 +192,42 @@ describe('SalesDocumentsConnectionsScreen', () => {
     expect(within(biuro).queryByRole('radiogroup')).toBeNull();
     expect(within(biuro).getByText('With a button')).toBeTruthy();
   });
+
+  it('should not write anything when arrows sweep across the issue modes', async () => {
+    const update = vi.fn().mockResolvedValue(BIURO);
+    render(api({ update }));
+    const biuro = await rowOf('Biuro Nowak');
+    const button = within(biuro).getByRole('radio', { name: 'With a button' });
+    button.focus();
+    fireEvent.keyDown(button, { key: 'ArrowRight' });
+    fireEvent.keyDown(within(biuro).getByRole('radio', { name: 'In batches' }), { key: 'ArrowRight' });
+    expect(update).not.toHaveBeenCalled();
+    expect(within(biuro).getByRole('radio', { name: 'Once paid' })).toHaveFocus();
+  });
+
+  it('should check no mode and name each kind when the two kinds issue differently', async () => {
+    const mixed = connection({
+      ...KASA,
+      config: {
+        salesDocument: { documentKind: 'both', triggerModels: { invoice: 'manual', 'fiscal-receipt': 'auto-on-paid' } },
+      },
+    });
+    render(api({ connections: [mixed] }));
+    const kasa = await rowOf('Kasa sklep');
+    for (const radio of within(kasa).getAllByRole('radio')) {
+      expect(radio.getAttribute('aria-checked')).toBe('false');
+    }
+    expect(within(kasa).getByText(/Invoices: with a button, receipts: once paid/)).toBeTruthy();
+  });
+
+  it('should save what a connection issues as its document kind', async () => {
+    const update = vi.fn().mockResolvedValue(KASA);
+    render(api({ update }));
+    const kasa = await rowOf('Kasa sklep');
+    const group = within(kasa).getByRole('group', { name: 'What Kasa sklep issues' });
+    fireEvent.click(within(group).getAllByRole('checkbox')[0]);
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    const config = (update.mock.calls[0][1] as { config: { salesDocument: { documentKind: string } } }).config;
+    expect(config.salesDocument.documentKind).toBe('fiscal-receipt');
+  });
 });

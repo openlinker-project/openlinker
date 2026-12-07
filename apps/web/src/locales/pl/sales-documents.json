@@ -1105,12 +1105,17 @@
         "auto": "Dokument powstaje sam, gdy zamówienie jest opłacone.",
         "batch": "Następna partia {when}.",
         "batchUnscheduled": "Harmonogram partii nie jest jeszcze ustawiony.",
-        "manual": "Czeka w zamówieniu, aż ktoś kliknie Wystaw."
+        "manual": "Czeka w zamówieniu, aż ktoś kliknie Wystaw.",
+        "mixed": "Faktury: {invoice}, paragony: {receipt}. Wybierz tryb, by ustawić jeden dla obu."
       },
       "howLabel": "Kiedy wystawia {name}",
       "howSaved": "{name}: {how}.",
+      "kindsLabel": "Co wystawia {name}",
+      "kindsNone": "Zaznacz, co wystawia. Bez tego partie pominą to połączenie.",
+      "kindsSaved": "{name}: {kinds}.",
       "lead": "Połączenia, które wystawiają faktury i paragony. Które z nich wystawia dla zamówienia, ustalają reguły i dokumenty domyślne.",
       "listAria": "Połączenia wystawiające dokumenty",
+      "mixed": "Mieszane",
       "reauthText": "Nie wystawia nic, dopóki nie odnowisz połączenia.",
       "renew": "Odnów",
       "renewOpened": "Otwarto odnawianie połączenia.",

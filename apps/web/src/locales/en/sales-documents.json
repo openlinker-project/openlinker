@@ -1039,12 +1039,17 @@
         "auto": "The document is made on its own once the order is paid.",
         "batch": "Next batch {when}.",
         "batchUnscheduled": "No batch schedule is set yet.",
-        "manual": "It waits in the order until someone clicks Issue."
+        "manual": "It waits in the order until someone clicks Issue.",
+        "mixed": "Invoices: {invoice}, receipts: {receipt}. Pick a mode to set one for both."
       },
       "howLabel": "When {name} issues",
       "howSaved": "{name}: {how}.",
+      "kindsLabel": "What {name} issues",
+      "kindsNone": "Tick what it issues. Without it, batches skip this connection.",
+      "kindsSaved": "{name}: {kinds}.",
       "lead": "The connections that issue invoices and receipts. Which of them issues for an order is decided by the rules and the default documents.",
       "listAria": "Connections that issue documents",
+      "mixed": "Mixed",
       "reauthText": "Issues nothing until you renew the connection.",
       "renew": "Renew",
       "renewOpened": "Opened the connection renewal.",

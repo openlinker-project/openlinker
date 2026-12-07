@@ -2,25 +2,39 @@
  * Seg
  *
  * A small segmented radio group: two to four short options on one line. Arrow keys move the choice,
- * as a native radio group does, and only the chosen option is a tab stop.
+ * as a native radio group does, and only the chosen option is a tab stop. Where a choice writes to
+ * the server at once, `selectOnArrow={false}` makes arrows move focus only, so a sweep across the
+ * group never fires a write per option; Space or Enter then chooses.
  *
  * @module features/sales-documents/components
  */
-import { useRef, type CSSProperties, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 
 export interface SegProps<V extends string> {
-  value: V;
+  /** `null` checks nothing, e.g. when the options a control stands for disagree. */
+  value: V | null;
   onChange: (value: V) => void;
   options: readonly (readonly [V, ReactNode])[];
   /** Accessible name of the group. */
   label: string;
+  /** Arrows move the choice (the radio-group default); `false` moves focus only. */
+  selectOnArrow?: boolean;
 }
 
-export function Seg<V extends string>({ value, onChange, options, label }: SegProps<V>): ReactElement {
+export function Seg<V extends string>({
+  value,
+  onChange,
+  options,
+  label,
+  selectOnArrow = true,
+}: SegProps<V>): ReactElement {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const checkedIndex = options.findIndex(([v]) => v === value);
   // With nothing chosen the first option takes the tab stop, or the group is unreachable.
-  const tabStop = checkedIndex === -1 ? 0 : checkedIndex;
+  const chosenStop = checkedIndex === -1 ? 0 : checkedIndex;
+  // Focus without a choice (`selectOnArrow` off) carries the tab stop until the value moves.
+  const [focused, setFocused] = useState<{ index: number; for: V | null } | null>(null);
+  const tabStop = !selectOnArrow && focused && focused.for === value ? focused.index : chosenStop;
 
   const move = (event: KeyboardEvent<HTMLSpanElement>): void => {
     const last = options.length - 1;
@@ -31,7 +45,8 @@ export function Seg<V extends string>({ value, onChange, options, label }: SegPr
     else if (event.key === 'End') next = last;
     else return;
     event.preventDefault();
-    onChange(options[next][0]);
+    if (selectOnArrow) onChange(options[next][0]);
+    else setFocused({ index: next, for: value });
     buttons.current[next]?.focus();
   };
 
