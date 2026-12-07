@@ -16,6 +16,7 @@ import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { describeApiError } from '../../../shared/api/describe-api-error';
+import { holdInert } from '../../../shared/lib/hold-inert';
 import {
   interpolate,
   renderRich,
@@ -148,8 +149,7 @@ export function SalesDocumentRuleComposer({
   /* modal: the page behind goes inert, Tab stays inside, focus returns where it came from */
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    const shell = document.getElementById('root');
-    shell?.setAttribute('inert', '');
+    const release = holdInert(document.getElementById('root'));
     box.current?.querySelector<HTMLElement>('#sd-comp-t')?.focus();
     const onKey = (event: KeyboardEvent): void => {
       if (
@@ -179,7 +179,7 @@ export function SalesDocumentRuleComposer({
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      shell?.removeAttribute('inert');
+      release();
       prev?.focus();
     };
   }, []);
