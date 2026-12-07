@@ -111,9 +111,15 @@ describe('SalesDocumentsCountriesScreen', () => {
     expect(document.querySelector('.sd-view > main.sd-page')).not.toBeNull();
   });
 
-  it('should show an error state when the markets fail to load', async () => {
-    render(api({ failMarkets: true }));
+  it('should show an error state when the markets fail to load, and retry them', async () => {
+    const apiClient = api({ failMarkets: true });
+    render(apiClient);
     expect(await screen.findByText('Sales documents could not be loaded')).toBeTruthy();
+    const calls = vi.mocked(apiClient.salesDocumentRules.listMarkets).mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() =>
+      expect(vi.mocked(apiClient.salesDocumentRules.listMarkets).mock.calls.length).toBe(calls + 1)
+    );
   });
 
   it('should list configured countries by order count with their rules and default', async () => {

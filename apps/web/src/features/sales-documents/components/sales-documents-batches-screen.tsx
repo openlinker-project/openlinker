@@ -70,6 +70,7 @@ import { Reveal } from './reveal';
 import { SalesDocumentTag } from './sales-document-tag';
 import { SalesDocumentsFrame, useSalesDocumentsToast } from './sales-documents-frame';
 import { Seg } from './seg';
+import { SalesDocumentsLoadError } from './sales-documents-load-error';
 
 /** How long the screen waits for a requested run to appear before giving the button back. */
 const AWAIT_RUN_TIMEOUT_MS = 2 * 60 * 1000;
@@ -186,7 +187,7 @@ export function SalesDocumentsBatchesScreen({
           message={copy.market.state.loadingBody}
         />
       ) : failed ? (
-        <ErrorState title={copy.market.state.errorTitle} message={copy.market.state.errorBody} />
+        <SalesDocumentsLoadError />
       ) : (
         <>
           {reauth || inactive ? (

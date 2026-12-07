@@ -19,7 +19,7 @@ import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
 import { Button } from '../../../shared/ui/button';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
+import { LoadingState } from '../../../shared/ui/feedback-state';
 import { GuideButton, PageGuide } from '../../../shared/ui/guide-drawer';
 import { HelpHint } from '../../../shared/ui/help-hint';
 import { TestRunIcon } from '../../../shared/ui/icons';
@@ -80,6 +80,7 @@ import { SalesDocumentTag } from './sales-document-tag';
 import { SalesDocumentTemplateCard } from './sales-document-template-card';
 import { SalesDocumentsSubNav } from './sales-documents-sub-nav';
 import { ScopeSwitch } from './scope-switch';
+import { SalesDocumentsLoadError } from './sales-documents-load-error';
 
 const DEFAULT_COUNTRY = 'PL';
 const GROUPS_FIRST_PAGE = 6;
@@ -425,7 +426,7 @@ export function SalesDocumentsMarketScreen({
             {loading ? (
               <LoadingState title={mk.state.loadingTitle} message={mk.state.loadingBody} />
             ) : failed ? (
-              <ErrorState title={mk.state.errorTitle} message={mk.state.errorBody} />
+              <SalesDocumentsLoadError />
             ) : (
               <>
                 {showTemplate && templateQ.data ? (

@@ -17,7 +17,7 @@ import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { formatCountryName } from '../../../shared/format/format-country';
 import { interpolate, useActiveLocale, useMessages, usePlural } from '../../../shared/i18n';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
+import { LoadingState } from '../../../shared/ui/feedback-state';
 import { HelpHint } from '../../../shared/ui/help-hint';
 import { useDemoMode } from '../../system';
 import type { SalesDocumentMarketRow } from '../api/sales-document-markets.types';
@@ -42,6 +42,7 @@ import {
 } from './sales-document-default-row';
 import { ChevronGlyph, PauseGlyph } from './sales-document-glyphs';
 import { SalesDocumentsFrame, useSalesDocumentsToast } from './sales-documents-frame';
+import { SalesDocumentsLoadError } from './sales-documents-load-error';
 
 const WORLD = SALES_DOCUMENT_REST_OF_WORLD_COUNTRY;
 
@@ -225,7 +226,7 @@ export function SalesDocumentsCountriesScreen(): ReactElement {
           message={copy.market.state.loadingBody}
         />
       ) : failed ? (
-        <ErrorState title={copy.market.state.errorTitle} message={copy.market.state.errorBody} />
+        <SalesDocumentsLoadError />
       ) : (
         <>
           {configured.length > 0 ? (
