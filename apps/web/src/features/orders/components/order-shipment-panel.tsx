@@ -392,6 +392,11 @@ export function OrderShipmentPanel({
         <LabelCard
           variant="panel"
           input={labelInput}
+          carrierDetail={
+            shippingPlatform?.isShippingBroker === true
+              ? getCarrierDisplayName(activeShipment?.carrier ?? null)
+              : null
+          }
           connection={
             labelConnection === undefined ? (
               labelInput.carrierName === null ? null : (
