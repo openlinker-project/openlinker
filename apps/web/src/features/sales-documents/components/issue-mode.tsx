@@ -2,8 +2,7 @@
  * IssueMode
  *
  * When a connection issues: a property of the connection, so it is said where connections are and
- * never on a rule. A manual connection reads in the warning colour, because nothing happens until
- * someone clicks.
+ * never on a rule. Every mode reads in the same quiet colour, as the approved mockup draws it.
  *
  * @module features/sales-documents/components
  */
@@ -23,5 +22,5 @@ export function IssueMode({ mode, batchTime = '', quietAuto }: IssueModeProps): 
   const copy = useMessages('sales-documents').perChannel.common.issueMode;
   if (quietAuto && mode === 'auto') return null;
   const text = mode === 'batch' ? interpolate(copy.batch, { time: batchTime }) : copy[mode];
-  return <small className={['sd-mode', mode === 'manual' ? 'is-manual' : ''].filter(Boolean).join(' ')}>{text}</small>;
+  return <small className="sd-mode">{text}</small>;
 }

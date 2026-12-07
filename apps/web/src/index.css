@@ -49149,7 +49149,9 @@ button.sd-olist__row { cursor: pointer; transition: background-color 160ms var(-
 
 
 /* round 3: many connections, a page per channel */
-.sd-conn b { white-space: nowrap; }
+.sd-conn { max-width: 100%; }
+.sd-conn b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sd-conn > span:last-child:not(.sd-logo) { flex: none; white-space: nowrap; }
 .sd-head__ctl { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
 .sd-h1-ch { display: flex; align-items: center; gap: 12px; }
 .sd-scope { position: relative; display: grid; gap: 4px; }
@@ -49473,7 +49475,6 @@ html[data-theme='dark'] .sd-root .sd-seg button[aria-checked='true'] { backgroun
 .sd-ladder:has(.is-skipped) .sd-ladder__note { margin-left: 0; }
 /* when a connection issues, said once beside the connection */
 .sd-mode { display: block; font-size: 12px; font-weight: 400; color: var(--text-secondary); }
-.sd-mode.is-manual { color: var(--status-warning-fg); }
 .sd-feeds__name { display: grid; min-width: 0; }
 .sd-prov__t { display: grid; min-width: 0; }
 
@@ -49597,7 +49598,8 @@ html[data-theme='dark'] .sd-root .sd-seg button[aria-checked='true'] { backgroun
 .sd-pconn__ro { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary); }
 .sd-pconn__stop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0; font-size: 13px; color: var(--text-secondary); }
 .sd-pconn.is-reauth { background: var(--status-error-soft); }
-@container sd-page (max-width: 1036px) { .sd-pconn { grid-template-columns: minmax(0, 1fr) auto; } .sd-pconn__used { grid-column: 1 / -1; } .sd-pconn__how { grid-column: 1 / -1; } }
+/* the four columns' minimums plus gaps and padding: one row per connection while they fit */
+@container sd-page (max-width: 920px) { .sd-pconn { grid-template-columns: minmax(0, 1fr) auto; } .sd-pconn__used { grid-column: 1 / -1; } .sd-pconn__how { grid-column: 1 / -1; } }
 @container sd-page (max-width: 608px) { .sd-pconn { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px 12px; } }
 
 /* batches */

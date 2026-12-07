@@ -68,7 +68,7 @@ export function ConnectionName({ connection, small, off, prov }: ConnectionNameP
   return (
     <span className={['sd-conn', small ? 'sd-conn--sm' : ''].filter(Boolean).join(' ')} title={connection.platformLabel}>
       <ConnectionLogo connection={connection} size={small ? 20 : 24} off={off} prov={prov} />
-      <b>{connection.name}</b>
+      <b title={connection.name}>{connection.name}</b>
       {small ? null : <span>{connection.platformLabel}</span>}
     </span>
   );

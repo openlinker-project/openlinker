@@ -10,7 +10,6 @@ import type { ReactElement } from 'react';
 import { useMessages } from '../../../shared/i18n';
 import type { SalesDocumentDecision, SalesDocumentIssueMode } from '../api/sales-document-channel.types';
 import type { SalesDocumentConnectionRef } from '../lib/connection-mark';
-import { ConnectionLogo } from './connection-name';
 import { DocumentKindChip } from './document-kind-chip';
 import { PauseGlyph } from './sales-document-glyphs';
 
@@ -36,7 +35,6 @@ export function DecisionLine({ decision, connection, mode }: DecisionLineProps):
     <span className="sd-dec">
       <DocumentKindChip kind={decision.documentKind} size="sm" />
       <span className="sd-dec__prov" title={connection?.platformLabel}>
-        <ConnectionLogo connection={connection ?? null} size={16} prov />
         {connection?.name ?? decision.connectionId}
         {mode && mode !== 'auto' ? `, ${copy.issueModeShort[mode].toLowerCase()}` : ''}
       </span>
