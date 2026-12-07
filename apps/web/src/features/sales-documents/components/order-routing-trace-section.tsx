@@ -8,7 +8,8 @@
  *
  * A held order says which of the two held states it is in, each with its own fix: "Rules overlap"
  * opens the composer on one of the rules with the other highlighted (`rule=&hl=`), "Nothing set"
- * opens the country's last row (`lastRow=1`).
+ * opens the country's last row (`lastRow=1`). Held, the section IS the order's document card (one
+ * red card with the state, its sentence, the fix and "why held"), and the panel shows nothing else.
  *
  * @module features/sales-documents/components
  */
@@ -76,7 +77,12 @@ export function OrderRoutingTraceSection({ facts, trace, issued }: OrderRoutingT
     `${salesDocumentsPaths.market(country || undefined)}${country ? '&' : '?'}${new URLSearchParams(params).toString()}`;
 
   return (
-    <div className="sd-root sd-order-trace" data-testid="sales-document-routing-trace">
+    <div
+      className={['sd-root sd-order-trace', heldState ? 'sd-card sd-doccard sd-doccard--held' : '']
+        .filter(Boolean)
+        .join(' ')}
+      data-testid="sales-document-routing-trace"
+    >
       {pending && mode && (
         <>
           <p className="sd-doccard__who">
@@ -105,7 +111,7 @@ export function OrderRoutingTraceSection({ facts, trace, issued }: OrderRoutingT
         </>
       )}
       {heldState && (
-        <div className="sd-doccard">
+        <>
           <header className="sd-card__head">
             <h2>{o.heldTitle}</h2>
             <SalesDocumentTag tone="err">
@@ -123,14 +129,12 @@ export function OrderRoutingTraceSection({ facts, trace, issued }: OrderRoutingT
                 </ul>
               )}
               {canFix && clash[0] ? (
-                <p>
-                  <Link
-                    className="button button--primary"
-                    to={fixLink(clash[1] ? { rule: clash[0].id, hl: clash[1].id } : { rule: clash[0].id })}
-                  >
-                    {o.fixRule}
-                  </Link>
-                </p>
+                <Link
+                  className="button button--primary"
+                  to={fixLink(clash[1] ? { rule: clash[0].id, hl: clash[1].id } : { rule: clash[0].id })}
+                >
+                  {o.fixRule}
+                </Link>
               ) : null}
             </>
           ) : (
@@ -139,15 +143,13 @@ export function OrderRoutingTraceSection({ facts, trace, issued }: OrderRoutingT
                 {countryHolds ? interpolate(o.heldCountryHold, { from: ci.from }) : o.heldWorldHold}
               </p>
               {canFix ? (
-                <p>
-                  <Link className="button button--primary" to={fixLink({ lastRow: '1' })}>
-                    {countryHolds ? interpolate(o.fixLastRow, { from: ci.from }) : o.fixWorld}
-                  </Link>
-                </p>
+                <Link className="button button--primary" to={fixLink({ lastRow: '1' })}>
+                  {countryHolds ? interpolate(o.fixLastRow, { from: ci.from }) : o.fixWorld}
+                </Link>
               ) : null}
             </>
           )}
-        </div>
+        </>
       )}
       <button type="button" className="sd-disclose" aria-expanded={why} onClick={() => setWhy((v) => !v)}>
         <ChevronGlyph size={14} />

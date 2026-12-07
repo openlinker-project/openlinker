@@ -111,6 +111,7 @@ import {
   resolveSalesDocumentCardState,
   resolveSalesDocumentReasonCopy,
   useDocumentCardCopy,
+  heldStateOf,
   OrderRoutingTraceSection,
   SalesDocumentCard,
   type SalesDocumentCardActionId,
@@ -585,6 +586,14 @@ export function SalesDocumentPanel({ order, technicalSlot }: SalesDocumentPanelP
       contended ||
       fiscalProgress === 'stalled');
   const showEmptyState = !showInvoiceSlot && !showFiscalSlot;
+  // #4437: a held order is told by the routing section's one red card (state, sentence, fix); the
+  // empty card's "no document / issue by hand" would contradict it.
+  const routingTrace = order.salesDocument?.trace ?? null;
+  const routingHeld =
+    showEmptyState &&
+    routingTrace !== null &&
+    issuedRefOf(order.salesDocument) === null &&
+    heldStateOf(routingTrace.decision) !== null;
 
   const showConnectionPicker = !invoice && invoicingConnections.length > 1;
   const requiresConnectionPick = showConnectionPicker && issuableConnection === null;
@@ -1566,7 +1575,7 @@ export function SalesDocumentPanel({ order, technicalSlot }: SalesDocumentPanelP
       ) : null}
 
       {/* ══════════════════════ EMPTY: reason + available actions ══════════════════════ */}
-      {showEmptyState ? (
+      {showEmptyState && !routingHeld ? (
         <div className="doc-slot">
           {invoicingConnections.length === 0 && reauthConnections.length > 0 ? (
             <Alert tone="warning" title={copy.invoice.panel.reauthTitle}>
@@ -1859,7 +1868,7 @@ export function SalesDocumentPanel({ order, technicalSlot }: SalesDocumentPanelP
       {/* #4437 - who issues the document and when, and why this document (the routing trace). */}
       {order.salesDocument?.trace ? (
         <OrderRoutingTraceSection
-          facts={orderRoutingFacts(order)}
+          facts={order.salesDocument.traceFacts ?? orderRoutingFacts(order)}
           trace={order.salesDocument.trace}
           issued={issuedRefOf(order.salesDocument)}
         />

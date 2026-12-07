@@ -147,6 +147,7 @@ export type { RoutingTraceProps } from './components/routing-trace';
 export { SALES_DOCUMENTS_GUIDE_ANCHORS, useSalesDocumentsGuide } from './lib/use-sales-documents-guide';
 export type { SalesDocumentsGuideAnchor } from './lib/use-sales-documents-guide';
 export { OrderRoutingTraceSection } from './components/order-routing-trace-section';
+export { heldStateOf } from './lib/routing-trace-text';
 export type { OrderRoutingTraceSectionProps } from './components/order-routing-trace-section';
 export { parseOrderCheckSearch, toOrderCheckSearch } from './lib/order-check-search';
 export type { OrderCheckFilters } from './lib/order-check-search';
