@@ -49270,20 +49270,10 @@ html[data-theme='dark'] .sd-root .sd-seg button[aria-checked='true'] { backgroun
 .sd-head__ctl .pm-helpbtn { align-self: flex-end; height: 38px; }
 .sd-root .sd-world > span > b.sd-h2-help { display: inline-flex; }
 
-/* row actions: 32px targets, 18px marks, a lift that answers the pointer; the panel above says what the click does */
-.action-icon { position: relative; display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--radius-lg); background: transparent; box-shadow: none; color: var(--text-secondary); cursor: pointer; transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out); }
-.action-icon svg { width: 18px; height: 18px; transition: transform 220ms cubic-bezier(.3, 1.6, .5, 1); }
-.action-icon:hover { background: var(--bg-hover-soft); color: var(--text-primary); }
-.action-icon:hover svg { transform: translateY(-1px) scale(1.08); }
-.action-icon:active svg { transform: scale(0.92); transition-duration: 80ms; }
-.action-icon--danger:hover { background: var(--status-error-soft); color: var(--status-error-fg); }
-.action-icon[aria-disabled='true'], .action-icon--text[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
 .sd-root .sd-rule__act { gap: 2px; }
 .sd-rule__warn .icon-tip { margin: -4px 0 -4px -4px; }
 .sd-headbtn { display: inline-flex; align-items: center; gap: 8px; height: 38px; }
 .sd-headbtn svg { width: 16px; height: 16px; }
-@media (max-width: 640px) { .action-icon { width: 44px; height: 44px; } }
-@media (prefers-reduced-motion: reduce) { .action-icon svg { transition: none; } }
 /* a big table: find a channel, see the clashes first, page through the rest */
 .sd-matrix__table { display: grid; gap: 10px; }
 .sd-mtools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; }
@@ -49708,3 +49698,14 @@ html[data-theme='dark'] .sd-root .sd-seg button[aria-checked='true'] { backgroun
 .sd-root .sd-tabs button:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
 
 /* ── end Sales documents per channel (#4437) ── */
+
+/* ── ActionIcon (shared/ui/action-icon.tsx): row actions with 32px targets, 18px marks, a lift that answers the pointer ── */
+.action-icon { position: relative; display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--radius-lg); background: transparent; box-shadow: none; color: var(--text-secondary); cursor: pointer; transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out); }
+.action-icon svg { width: 18px; height: 18px; transition: transform 220ms cubic-bezier(.3, 1.6, .5, 1); }
+.action-icon:hover { background: var(--bg-hover-soft); color: var(--text-primary); }
+.action-icon:hover svg { transform: translateY(-1px) scale(1.08); }
+.action-icon:active svg { transform: scale(0.92); transition-duration: 80ms; }
+.action-icon--danger:hover { background: var(--status-error-soft); color: var(--status-error-fg); }
+.action-icon[aria-disabled='true'], .action-icon--text[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
+@media (max-width: 640px) { .action-icon { width: 44px; height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .action-icon svg { transition: none; } }
