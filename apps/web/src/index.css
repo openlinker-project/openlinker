@@ -4685,6 +4685,12 @@ body.side-panel-sheet-open .dashboard-glow {
 /* Health: each error once with a count, full text behind a disclosure (#4451). */
 .action-list__icon { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--radius-md); background: var(--bg-surface-muted); color: var(--text-secondary); align-self: flex-start; }
 .action-list__icon + div { flex: 1; min-width: 0; }
+/* On a phone the button moves under the text, so neither is squeezed. */
+@media (max-width: 640px) {
+  .action-list__item:has(> .action-list__icon) { flex-wrap: wrap; align-items: flex-start; }
+  .action-list__item:has(> .action-list__icon) > .action-list__icon + div { flex-basis: calc(100% - 3.25rem); }
+  .action-list__item:has(> .action-list__icon) > :last-child { margin-left: 3.25rem; }
+}
 .action-danger .action-list__icon { color: var(--status-error-fg, var(--status-error)); background: var(--status-error-soft, var(--bg-surface-muted)); }
 .diagnostics-errors__remedy { display: block; flex-basis: 100%; margin-top: var(--space-1); color: var(--text-secondary); font-size: 0.8125rem; }
 .diagnostics-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--space-3); }
