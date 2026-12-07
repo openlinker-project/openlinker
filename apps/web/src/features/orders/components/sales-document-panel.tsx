@@ -113,6 +113,7 @@ import {
   useDocumentCardCopy,
   heldStateOf,
   OrderRoutingTraceSection,
+  useRuleCopy,
   SalesDocumentCard,
   type SalesDocumentCardActionId,
   type SalesDocumentCardInput,
@@ -122,7 +123,6 @@ import { toCardRole } from '../../../shared/types/card-role.types';
 import { PlatformChip, ProviderDetails } from '../../../shared/ui';
 import {
   describeMatchedSalesDocumentRule,
-  describeMatchedSalesDocumentRuleName,
 } from '../lib/describe-matched-sales-document-rule';
 import { resolveAfterIssueAttentionCopy } from '../lib/after-issue-attention';
 
@@ -434,7 +434,12 @@ export function SalesDocumentPanel({ order, technicalSlot }: SalesDocumentPanelP
     matchedRule !== null
       ? (allConnections.find((c) => c.id === matchedRule.connectionId)?.name ?? matchedRule.connectionId)
       : '';
-  // The card's "why" row names the rule by what it tests and issues.
+  // The card's "why" row names the rule in the rules page's own words (channel, conditions, kind, issuer).
+  const connectionName = useCallback(
+    (id: string): string => allConnections.find((c) => c.id === id)?.name ?? id,
+    [allConnections],
+  );
+  const ruleCopy = useRuleCopy(connectionName, connectionName);
   const whyText =
     matchedRule !== null
       ? (
@@ -447,7 +452,16 @@ export function SalesDocumentPanel({ order, technicalSlot }: SalesDocumentPanelP
               ordersCopy.matchedSalesDocumentRule,
             )}
           >
-            {describeMatchedSalesDocumentRuleName(matchedRule, ordersCopy.matchedSalesDocumentRule)}
+            {interpolate(ordersCopy.matchedSalesDocumentRule.name.rule, {
+              name: ruleCopy.ruleText({
+                conditions: matchedRule.conditions.map(({ values, ...c }) => ({
+                  ...c,
+                  ...(values ? { values: [...values] } : {}),
+                })),
+                documentKind: matchedRule.documentKind === 'invoice' ? 'invoice' : 'fiscal-receipt',
+                connectionId: matchedRule.connectionId,
+              }),
+            })}
           </span>
         )
       : null;

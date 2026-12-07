@@ -325,9 +325,10 @@ function orderSnapshot(order: SeedOrder): string {
         price: order.total,
       },
     ],
-    // The whole totals section (tax included) and the payment method, as an ingested order carries
-    // them: the order page parses the snapshot strictly, and a partial one reads as 0 zł / unknown.
-    totals: { subtotal: order.total, tax: 0, shipping: 0, total: order.total, currency: 'PLN' },
+    // The whole totals section (tax included, gross) and the payment method, as an ingested order
+    // carries them: the order page parses the snapshot strictly, and a partial one reads as 0 zł /
+    // unknown; an amount rule cannot compare a total whose tax treatment is not asserted.
+    totals: { subtotal: order.total, tax: 0, shipping: 0, total: order.total, currency: 'PLN', taxTreatment: 'inclusive' },
     ...(order.payment ? { paymentMethod: order.payment } : {}),
     ...(order.source !== NO_CHANNEL ? { buyerWantsInvoice: false } : {}),
     createdAt: now,
@@ -436,9 +437,9 @@ export async function seedSalesDocumentChannelFixture(): Promise<void> {
       await client.query(
         `INSERT INTO order_records
            ("internalOrderId", "sourceConnectionId", "orderSnapshot", "recordStatus", "placedAt",
-            "currency", "totalAmount", "buyerTaxId", "paymentMethod", "buyerWantsInvoice",
+            "currency", "totalAmount", "taxTreatment", "buyerTaxId", "paymentMethod", "buyerWantsInvoice",
             "salesDocumentMatchedRuleId", "createdAt", "updatedAt")
-         VALUES ($1, $2, $3::jsonb, 'ready', now(), 'PLN', $4, $5, $6, $7, $8, now(), now())`,
+         VALUES ($1, $2, $3::jsonb, 'ready', now(), 'PLN', $4, 'inclusive', $5, $6, $7, $8, now(), now())`,
         [
           CHANNEL_SEED_ORDERS[order.key].id,
           order.source,
