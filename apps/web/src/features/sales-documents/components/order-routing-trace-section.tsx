@@ -9,6 +9,7 @@
  * @module features/sales-documents/components
  */
 import { useState, type ReactElement } from 'react';
+import { Link } from 'react-router-dom';
 import { usePermission } from '../../../shared/auth/use-permission';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import type {
@@ -16,6 +17,10 @@ import type {
   SalesDocumentOrderFacts,
   SalesDocumentRoutingTrace,
 } from '../api/sales-document-channel.types';
+import { SALES_DOCUMENT_REST_OF_WORLD_COUNTRY } from '../api/sales-document-rules.types';
+import { useSalesDocumentRulesQuery } from '../hooks/use-sales-document-rules-query';
+import { salesDocumentsPaths } from '../lib/sales-documents-paths';
+import { useRuleCopy } from '../lib/use-rule-copy';
 import { useSalesDocumentConnections } from '../lib/use-sales-document-connections';
 import { ConnectionName } from './connection-name';
 import { Reveal } from './reveal';
@@ -42,6 +47,19 @@ export function OrderRoutingTraceSection({ facts, trace, issued }: OrderRoutingT
   const provider = pending ? connections.providerOf(pending.connectionId) : null;
   const mode = pending && provider ? provider.modeFor(pending.documentKind) : null;
   const batchTime = pending && provider && mode === 'batch' ? provider.batchTimeFor(pending.documentKind) : '';
+  const held = d.kind === 'unresolved' && !issued;
+  const rule = useRuleCopy(
+    (id) => connections.channelOf(id).connection.name,
+    (id) => connections.providerOf(id).connection.name
+  );
+  const country = facts.country ?? '';
+  const countryRules = useSalesDocumentRulesQuery(country);
+  const worldRules = useSalesDocumentRulesQuery(SALES_DOCUMENT_REST_OF_WORLD_COUNTRY);
+  // The rules that collided; a rule deleted since the trace has no wording and is left out.
+  const ruleById = new Map([...(countryRules.data ?? []), ...(worldRules.data ?? [])].map((x) => [x.id, x]));
+  const clash = held
+    ? trace.rules.filter((r) => r.matched).flatMap((r) => ruleById.get(r.ruleId) ?? [])
+    : [];
 
   return (
     <div className="sd-root sd-order-trace" data-testid="sales-document-routing-trace">
@@ -70,9 +88,28 @@ export function OrderRoutingTraceSection({ facts, trace, issued }: OrderRoutingT
           )}
         </>
       )}
+      {held && (
+        <>
+          <p className="sd-doccard__who">
+            <b>{o.documentHeld}</b>
+          </p>
+          {clash.length > 0 && (
+            <ul className="sd-clash">
+              {clash.map((x) => (
+                <li key={x.id}>{rule.ruleText(x)}</li>
+              ))}
+            </ul>
+          )}
+          <p>
+            <Link className="button button--secondary" to={salesDocumentsPaths.market(country || undefined)}>
+              {o.fixRules}
+            </Link>
+          </p>
+        </>
+      )}
       <button type="button" className="sd-disclose" aria-expanded={why} onClick={() => setWhy((v) => !v)}>
         <ChevronGlyph size={14} />
-        {d.kind === 'unresolved' && !issued ? o.whyHeld : o.whyDocument}
+        {held ? o.whyHeld : o.whyDocument}
       </button>
       <Reveal open={why}>
         <div className="sd-why">

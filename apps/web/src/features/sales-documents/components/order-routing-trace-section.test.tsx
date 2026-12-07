@@ -12,7 +12,7 @@ import type { Connection } from '../../connections';
 import type { SalesDocumentIssuedRef, SalesDocumentRoutingTrace } from '../api/sales-document-channel.types';
 import { OrderRoutingTraceSection } from './order-routing-trace-section';
 import { CONNECTIONS, KASA, RULE_ALLEGRO, RULE_ERLI, sessionAs } from './per-channel-test-fixtures';
-import { FACTS, ROUTED } from './routing-trace-test-fixtures';
+import { FACTS, ROUTED, hitAllegro } from './routing-trace-test-fixtures';
 
 function kasaWith(triggerModel: string, time?: string): Connection[] {
   const kasa: Connection = {
@@ -87,6 +87,25 @@ describe('OrderRoutingTraceSection', () => {
     });
     expect(await screen.findByRole('button', { name: 'Why held' })).toBeInTheDocument();
     expect(screen.queryByText('Will issue')).not.toBeInTheDocument();
+  });
+
+  it('should list the colliding rules and link to the market page when two rules match', async () => {
+    setup({
+      trace: {
+        decision: { kind: 'unresolved', reason: 'conflicting-rules-equal-priority' },
+        tier: 'held-two',
+        restOfWorldSkipped: true,
+        rules: [hitAllegro, { ...hitAllegro, ruleId: 'a2' }],
+      },
+    });
+    expect(await screen.findByText('Document held')).toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('.sd-order-trace .sd-clash li')).toHaveLength(2)
+    );
+    expect(screen.getByRole('link', { name: 'Fix the rules' })).toHaveAttribute(
+      'href',
+      '/settings/sales-documents?country=PL'
+    );
   });
 
   it('should drop the who-and-when line once the document is issued', async () => {
