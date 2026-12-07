@@ -1404,6 +1404,51 @@ describe('ErliOfferManagerAdapter', () => {
         ]);
       });
 
+      // Seen live on the Erli sandbox: every required parameter was sent, yet
+      // Erli kept `category` and placed the product nowhere, while the same
+      // flow in a category Erli knows became buyable.
+      it('should say Erli has no category for the borrowed one when every required parameter was sent', async () => {
+        const catalogClient = {
+          fetchCategories: jest.fn(),
+          fetchCategoryParameters: jest.fn().mockResolvedValue([
+            { id: '11323', name: 'Stan', required: true, section: 'offer' },
+            { id: '248811', name: 'Marka', required: true, section: 'product' },
+            { id: '17448', name: 'Waga', required: false, section: 'product' },
+          ]),
+        } as unknown as jest.Mocked<AllegroCategoryCatalogClient>;
+        const wired = new ErliOfferManagerAdapter(
+          'conn-1',
+          ERLI_ADAPTER_KEY,
+          httpClient,
+          { period: 2, unit: 'day' },
+          undefined,
+          catalogClient,
+        );
+        httpClient.get.mockResolvedValueOnce({
+          status: 200,
+          data: {
+            status: 'active',
+            buyableProblems: ['category'],
+            categories: [],
+            externalCategories: [{ source: 'allegro', breadcrumb: [{ id: '317641' }] }],
+            externalAttributes: [
+              { source: 'allegro', id: '11323' },
+              { source: 'allegro', id: '248811' },
+            ],
+          },
+        });
+
+        const result = await wired.getOfferStatus(VALID_ID);
+
+        expect(result.validationErrors).toEqual([
+          expect.objectContaining({
+            code: 'category',
+            summary: 'Category not supported on Erli',
+            message: expect.stringContaining('no category of its own for the Allegro category 317641'),
+          }),
+        ]);
+      });
+
       it('should read the attribute list from the cache when one is wired', async () => {
         const cache = {
           get: jest.fn().mockResolvedValue([{ id: 10897, name: 'Marka', required: true }]),
