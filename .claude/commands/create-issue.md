@@ -104,6 +104,7 @@ The canonical routing map for the central reference docs is the **Reference Docu
 - `docs/migrations.md` - schema change / new migration workflow step
 - `docs/frontend-architecture.md` - new FE state-ownership or module pattern
 - `docs/frontend-ui-style-guide.md` - new shared UI/interaction pattern
+- `docs/i18n-glossary.md` - a new Polish UI term, or a changed translation of an existing one
 - `docs/testing-guide.md` - new test harness or pattern
 - `docs/lessons.md` - a recurring *empirical* pitfall/gotcha worth recording. If what you'd record is actually an architectural *rule*, put it in the canonical doc above (e.g. `engineering-standards.md`) and leave only a pointer here - don't graduate a rule into the regression ledger (matches `lessons.md`'s own preamble).
 

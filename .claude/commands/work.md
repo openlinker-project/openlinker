@@ -151,6 +151,7 @@ Reference docs drift because this step gets silently omitted. Before shipping, p
    | a schema change / new migration workflow step | `docs/migrations.md` |
    | a FE state-ownership or module pattern | `docs/frontend-architecture.md` |
    | a shared UI/interaction pattern | `docs/frontend-ui-style-guide.md` |
+   | a new Polish UI term, or a changed translation of an existing one | `docs/i18n-glossary.md` |
    | a new test harness or pattern | `docs/testing-guide.md` |
    | a recurring *empirical* pitfall / correction worth recording | `docs/lessons.md` - but if it's actually an architectural *rule*, record it in the canonical doc (e.g. `engineering-standards.md`) and leave only a pointer here; don't graduate a rule into the regression ledger (matches `lessons.md`'s own preamble) |
 
