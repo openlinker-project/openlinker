@@ -4,7 +4,7 @@
  * One card on a detail page: a bordered, raised surface with an optional small
  * muted title. It is the box model of the reviewed detail mockups
  * (`docs/plans/mockups/fulfillment-work-detail-3096.html`, `.detail-section`):
- * `--border-default`, `--radius-lg`, `--shadow-xs`, `--bg-surface`, 20 px by
+ * `--border-default`, `--radius-surface`, `--shadow-xs`, `--bg-surface`, 20 px by
  * 24 px of padding, and a 12 px / 700 uppercase title in `--text-muted`.
  *
  * ## Why a primitive rather than a class on each page

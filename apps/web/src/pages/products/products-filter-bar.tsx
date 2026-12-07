@@ -19,7 +19,7 @@ import { FilterCheck, FilterChecks } from '../../shared/ui/filter-check';
 import { FilterDropdown, FilterGroup } from '../../shared/ui/filter-dropdown';
 import { FilterSection } from '../../shared/ui/filter-sheet';
 import { Input } from '../../shared/ui/input';
-import { Select } from '../../shared/ui/select';
+import { SearchableSelect } from '../../shared/ui/searchable-select';
 import { SidePanel } from '../../shared/ui/side-panel';
 import type { ProductGapConnection, ProductStockFilter } from '../../features/products';
 
@@ -224,7 +224,7 @@ export function ProductsFilterBar(props: ProductsFilterBarProps): ReactElement {
       title: COPY.groups.source,
       summary: summary(sourceConnectionId ? sourceName(sourceConnectionId) : null),
       body: (
-        <Select
+        <SearchableSelect
           aria-label={page.filters.sourceLabel}
           value={sourceConnectionId ?? ''}
           onChange={(e) => {
@@ -237,7 +237,7 @@ export function ProductsFilterBar(props: ProductsFilterBarProps): ReactElement {
               {c.name}
             </option>
           ))}
-        </Select>
+        </SearchableSelect>
       ),
     },
   ];

@@ -203,7 +203,7 @@ operator cancel or edit is a core service rather than an adapter method. See
 [#1032](https://github.com/openlinker-project/openlinker/issues/1032) for the
 original scope.
 
-### `ShippingProviderManagerPort` (shipping) - 6
+### `ShippingProviderManagerPort` (shipping) - 7
 
 | Sub-capability | What it does | Method(s) | Guard |
 |---|---|---|---|
@@ -213,6 +213,7 @@ original scope.
 | `ShipmentCanceller` | Cancel / void a registered shipment. | `cancelShipment` | `isShipmentCanceller` |
 | `ParcelRequirementsReader` | Declare what parcel data the carrier requires (explicit dimensions, a size template, or weight only), so core needs no carrier names. Synchronous. | `getParcelRequirements` | `isParcelRequirementsReader` |
 | `ShipmentReferenceReconciler` | Look a shipment up at the carrier by the reference OpenLinker stamped at creation, to recover a label whose `generateLabel` response was lost instead of buying a second one. | `findShipmentByReference` | `isShipmentReferenceReconciler` |
+| `ShippingServiceCatalogReader` | List the carrier services a broker connection can buy labels for, so a routing rule can name one (`providerServiceId`, #4497). Own-contract carriers do not implement it. | `listShippingServices` | `isShippingServiceCatalogReader` |
 
 **Adapter coverage:** `LabelDocumentReader` - Allegro, InPost and DPD.
 `DispatchProtocolReader` and `PickupPointFinder` - InPost and DPD.

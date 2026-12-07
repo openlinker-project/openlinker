@@ -121,10 +121,14 @@
     "toAria": "Order date to"
   },
   "analyticsDegradationBanner": {
+    "affected": "Not syncing: {names}.",
+    "affectedMore": "Not syncing: {names} and {count} more.",
     "body": "This is a gap in imported orders, not a drop in sales.",
     "neverPolled": "{connection} has never been polled",
     "notPolledSince": "{connection} has not been polled since {date}",
-    "viewSync": "View sync"
+    "summary": "{count} connections are not syncing",
+    "viewSync": "View sync",
+    "viewSyncProgress": "View sync progress"
   },
   "analyticsKpiCard": {
     "defaultDeltaGap": "Period-over-period needs a full previous-period range covered by order history.",
@@ -428,6 +432,7 @@
     "dataFrom": "data from <date>{date}</date>",
     "neverPolled": "never polled",
     "noOrders": "no orders yet",
+    "showAll": "Show all {count} connections",
     "status": {
       "disconnected": "Disconnected",
       "fresh": "Up to date",
@@ -476,6 +481,8 @@
       "label": "Partial history",
       "title": "This channel's earliest ingested order postdates the start of the selected range - its figures cover less than the full period."
     },
+    "showAllChannels": "Show all {count} channels",
+    "showFewer": "Show fewer channels",
     "total": "Total · {currency}",
     "trendAria": "Channel revenue trend",
     "unconverted": {
@@ -688,7 +695,9 @@
         "one": "{n} failed job on {name}",
         "other": "{n} failed jobs on {name}"
       },
+      "filterLabel": "Filter connections by health",
       "legend": {
+        "all": "All {n}",
         "attention": {
           "one": "{n} needs attention",
           "other": "{n} need attention"
@@ -702,7 +711,10 @@
           "other": "{n} healthy"
         }
       },
+      "noMatches": "No connections match.",
       "none": "None",
+      "searchLabel": "Search connections",
+      "searchPlaceholder": "Name, platform or ID",
       "status": {
         "active": "Active",
         "archived": "Archived",
@@ -724,6 +736,12 @@
           "one": "{n} of {total} connections has jobs that stopped retrying.",
           "other": "{n} of {total} connections have jobs that stopped retrying."
         }
+      },
+      "tabs": {
+        "all": "All",
+        "attention": "Needs attention",
+        "disabled": "Disabled",
+        "healthy": "Healthy"
       }
     },
     "connections": {
@@ -760,6 +778,19 @@
       "empty": "No failed jobs. All clear.",
       "errorTitle": "Unable to load failures",
       "eyebrow": "Incidents",
+      "filters": {
+        "all": "All",
+        "allConnections": "All connections",
+        "allJobTypes": "All job types",
+        "capped": "Showing the 100 most recent of {total} failure signatures.",
+        "clear": "Clear filters",
+        "connection": "Connection",
+        "jobType": "Job type",
+        "label": "Filters",
+        "noMatches": "No failures match these filters.",
+        "search": "Search failures",
+        "searchPlaceholder": "Job type, connection or error"
+      },
       "loadingMessage": "Collecting dead jobs…",
       "loadingTitle": "Loading failures",
       "signatures": {
@@ -834,6 +865,10 @@
       "warning": "warning"
     },
     "systemHealth": {
+      "columns": {
+        "status": "Status",
+        "system": "System"
+      },
       "connectedSystems": "Connected systems",
       "coreServices": "Core services",
       "legend": {
@@ -850,6 +885,11 @@
           "other": "{n} warnings"
         }
       },
+      "noMatches": "No systems match.",
+      "notProbed": "Not tested",
+      "probeNote": "Only systems that hold products or stock are tested live. The rest show their stored connection status.",
+      "searchLabel": "Search connected systems",
+      "searchPlaceholder": "Name, platform or ID",
       "status": {
         "error": "Error",
         "ok": "OK",
@@ -872,6 +912,11 @@
           "one": "{warning} of {n} check with a warning.",
           "other": "{warning} of {n} checks with a warning."
         }
+      },
+      "tabs": {
+        "notTested": "Not tested",
+        "problems": "Problems",
+        "tested": "Tested OK"
       }
     },
     "title": "Operations overview",

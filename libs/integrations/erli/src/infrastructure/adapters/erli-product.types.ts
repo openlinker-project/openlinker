@@ -34,7 +34,17 @@ export interface ErliProductImage {
  * `valuesIds` → `dictionary` and free-text `values` → `string`; `number` is
  * reserved (single change point if #992 confirms Erli wants `integer`/`float`).
  */
-export type ErliExternalAttributeType = 'dictionary' | 'string' | 'number';
+export type ErliExternalAttributeType = 'dictionary' | 'string' | 'number' | 'range';
+
+/**
+ * A `type: "range"` attribute value (#4456). Erli takes `{ from, to }` as numbers,
+ * not the strings Allegro's `rangeValue` carries, so the adapter converts and
+ * reports a value it cannot read rather than sending it.
+ */
+export interface ErliRangeAttributeValue {
+  from: number;
+  to: number;
+}
 
 /** One node of an Erli `externalCategories` breadcrumb path (`name` optional). */
 export interface ErliCategoryBreadcrumbNode {
@@ -83,7 +93,7 @@ export interface ErliExternalAttribute {
   id: string;
   name?: string;
   type: ErliExternalAttributeType;
-  values: string[] | ErliDictionaryAttributeValue[];
+  values: string[] | ErliDictionaryAttributeValue[] | ErliRangeAttributeValue;
   index?: number;
   unit?: string;
 }
@@ -345,6 +355,21 @@ export interface ErliProductResource {
   /** Category breadcrumb paths; the first path's leaf is the offer's category. */
   categories?: ErliProductCategoryNode[][];
   /**
+   * The attributes Erli itself resolved for the product, in its own (native) ids
+   * (#4456). Read when Erli reports `buyableProblems: ['category']`, to tell
+   * which of the category's required attributes it never received. Read
+   * defensively: absent means "not reported", never "none".
+   */
+  attributes?: ErliProductAttribute[];
+  /**
+   * What OpenLinker sent, echoed back (#4456). When Erli placed the product in
+   * none of its own categories (`categories` empty - the usual case), these are
+   * the only way to tell which of the borrowed Allegro category's required
+   * parameters never reached Erli. Read defensively, like the fields above.
+   */
+  externalCategories?: ErliExternalCategory[];
+  externalAttributes?: Pick<ErliExternalAttribute, 'source' | 'id'>[];
+  /**
    * Per-offer handling (dispatch) time (#1776). Read DEFENSIVELY off
    * `GET /products/{externalId}`: the create body sets it, but whether the read
    * echoes it back is not guaranteed on every Erli deployment. When present it
@@ -364,4 +389,21 @@ export interface ErliProductResource {
   slug?: string;
   /** Numeric Erli marketplace offer id (distinct from the seller-keyed `externalId`). */
   marketplaceId?: number;
+}
+
+/** One attribute on a product read back from Erli (#4456), native ids. */
+export interface ErliProductAttribute {
+  id?: number | string;
+  name?: string;
+}
+
+/**
+ * One attribute definition of an Erli category - `POST /dictionaries/attributes/_search`
+ * with `{ categoryId }` (#4456). `required` is only ever `true` or absent in the
+ * swagger (`enum: [true]`), so absent means optional.
+ */
+export interface ErliCategoryAttributeDefinition {
+  id?: number | string;
+  name?: string;
+  required?: boolean;
 }

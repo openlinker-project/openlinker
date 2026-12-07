@@ -180,6 +180,11 @@
     "loadFailed": "Nie udało się wczytać zadań realizacji tego zamówienia.",
     "loading": "Wczytywanie zadań realizacji…",
     "noOrder": "Brak zamówienia, dla którego można wyszukać zadania realizacji.",
+    "ownShop": {
+      "empty": "Brak zadań realizacji: to zamówienie pakujesz w panelu {connection}.",
+      "emptyUnnamed": "Brak zadań realizacji: to zamówienie pakujesz w panelu sklepu.",
+      "noLongerMarked": "Zamówienia z tego sklepu pakujesz teraz w OpenLinker. Kolejne trafią na stanowisko pakowania; to zostaje bez zmian."
+    },
     "retry": "Ponów",
     "showing": "Wyświetlono {shown} z {total} zadań realizacji tego zamówienia.",
     "title": "Zadania realizacji"

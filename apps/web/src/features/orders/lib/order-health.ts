@@ -131,6 +131,13 @@ export interface SyncRollup {
    * leave the order reading as stuck forever).
    */
   skipped: number;
+  /**
+   * `skipped_unmapped` (#4455) — the destination has none of the order's
+   * products, so no copy was attempted. Kept apart from `skipped` because an
+   * order that went NOWHERE must not read "synced" (#2284 keeps cancelled-only
+   * orders `healthy`, which stays as it is).
+   */
+  notApplicable: number;
 }
 
 export function rollupSyncStatus(syncStatus: readonly OrderSyncStatus[]): SyncRollup {
@@ -138,6 +145,7 @@ export function rollupSyncStatus(syncStatus: readonly OrderSyncStatus[]): SyncRo
   let synced = 0;
   let pending = 0;
   let skipped = 0;
+  let notApplicable = 0;
   for (const s of syncStatus) {
     if (s.status === 'failed') failed += 1;
     else if (s.status === 'synced') synced += 1;
@@ -145,12 +153,19 @@ export function rollupSyncStatus(syncStatus: readonly OrderSyncStatus[]): SyncRo
     // compiler-guarded, so a widened union would silently land here and be
     // counted as pending.
     else if (s.status === 'skipped_cancelled') skipped += 1;
+    else if (s.status === 'skipped_unmapped') notApplicable += 1;
     else pending += 1;
   }
-  return { total: syncStatus.length, failed, synced, pending, skipped };
+  return { total: syncStatus.length, failed, synced, pending, skipped, notApplicable };
 }
 
-export const OrderHealthLevelValues = ['attention', 'pending', 'healthy', 'unknown'] as const;
+export const OrderHealthLevelValues = [
+  'attention',
+  'pending',
+  'healthy',
+  'not_applicable',
+  'unknown',
+] as const;
 export type OrderHealthLevel = (typeof OrderHealthLevelValues)[number];
 
 /**
@@ -163,6 +178,9 @@ export function deriveHealthLevel(rollup: SyncRollup): OrderHealthLevel {
   if (rollup.total === 0) return 'unknown';
   if (rollup.failed > 0) return 'attention';
   if (rollup.pending > 0) return 'pending';
+  // #4455 — every destination lacks the order's products: nothing was copied
+  // anywhere, and nothing is wrong either.
+  if (rollup.notApplicable === rollup.total) return 'not_applicable';
   return 'healthy';
 }
 
@@ -180,6 +198,8 @@ export function healthLabel(
       return levels.pending;
     case 'healthy':
       return levels.healthy;
+    case 'not_applicable':
+      return levels.notApplicable;
     case 'unknown':
       return isHandledInOpenLinker({ handledInOpenLinker: handled })
         ? copy.handledInOpenLinker.syncLabel
@@ -221,11 +241,12 @@ export function syncCellLabel(
   }
   const cell = copy.orderHealth.syncCell;
   if (rollup.failed > 0) return interpolate(cell.failed, { failed: rollup.failed, total: rollup.total });
-  if (rollup.skipped > 0)
+  if (rollup.notApplicable === rollup.total) return cell.notApplicable;
+  if (rollup.skipped + rollup.notApplicable > 0)
     return interpolate(cell.syncedSkipped, {
       synced: rollup.synced,
       total: rollup.total,
-      skipped: rollup.skipped,
+      skipped: rollup.skipped + rollup.notApplicable,
     });
   return interpolate(cell.synced, { synced: rollup.synced, total: rollup.total });
 }

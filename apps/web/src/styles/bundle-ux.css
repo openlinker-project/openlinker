@@ -8,13 +8,13 @@
 
 .bf-skip {
   position: absolute; left: var(--space-3); top: var(--space-2); z-index: 50;
-  padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-control);
   background: var(--bg-surface-elevated); border: 1px solid var(--border-default);
   color: var(--text-primary); font-size: 0.875rem; transform: translateY(-300%);
 }
 .bf-skip:focus-visible { transform: none; outline: 2px solid var(--accent-focus); outline-offset: 2px; }
 .bf-card__t:focus { outline: none; }
-.bf-card__t:focus-visible { outline: 2px solid var(--accent-focus); outline-offset: 4px; border-radius: var(--radius-sm); }
+.bf-card__t:focus-visible { outline: 2px solid var(--accent-focus); outline-offset: 4px; border-radius: var(--radius-control); }
 .bf-focusbox { display: grid; gap: var(--space-2); }
 .bf-focusbox:focus, .bf-saved:focus { outline: none; }
 .bf-saved:focus-visible { outline: 2px solid var(--accent-focus); outline-offset: 2px; }
@@ -24,7 +24,7 @@
 @media (min-width: 768px) {
   .bf-stepper .setup-stepper__list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
   .bf-stepper .setup-stepper__step { min-width: 0; flex: none; align-items: flex-start; }
-  .bf-stepper .setup-stepper__button { min-width: 0; align-items: flex-start; padding: 4px 8px; margin: -4px -8px; border-radius: var(--radius-md); text-align: left; }
+  .bf-stepper .setup-stepper__button { min-width: 0; align-items: flex-start; padding: 4px 8px; margin: -4px -8px; border-radius: var(--radius-control); text-align: left; }
   .bf-stepper .setup-stepper__text { min-width: 0; }
   .bf-stepper .setup-stepper__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bf-stepper .setup-stepper__meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -64,11 +64,11 @@
 }
 .bf-stepper .setup-stepper__dot-button[aria-disabled='true'] { cursor: not-allowed; }
 .bf-stepper .setup-stepper__dot-button:focus-visible { outline: 2px solid var(--accent-focus); outline-offset: 2px; }
-.bf-stepper .setup-stepper__progress { display: block; height: 3px; margin-top: var(--space-2); border-radius: 2px; background: var(--border-subtle); overflow: hidden; }
+.bf-stepper .setup-stepper__progress { display: block; height: 3px; margin-top: var(--space-2); border-radius: var(--radius-inner); background: var(--border-subtle); overflow: hidden; }
 .bf-stepper .setup-stepper__progress > span { display: block; height: 100%; background: var(--accent-primary); transition: width 240ms var(--ux-ease); }
 .bf-draftnote { margin: 0 0 var(--space-3); font-size: 0.75rem; color: var(--text-muted); }
 .bf-blockednote {
-  margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
+  margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-control);
   border: 1px solid var(--status-warning-border); background: var(--status-warning-soft);
   font-size: 0.8125rem; color: var(--text-primary);
 }
@@ -135,7 +135,7 @@
 /* Skeletons shimmer, and stand still when motion is reduced. */
 .bf-skeleton { display: grid; gap: var(--space-3); }
 .bf-skeleton__row {
-  display: block; height: 3rem; border-radius: var(--radius-md);
+  display: block; height: 3rem; border-radius: var(--radius-control);
   background: linear-gradient(90deg, var(--bg-surface-muted) 25%, var(--bg-surface-hover) 50%, var(--bg-surface-muted) 75%);
   background-size: 200% 100%; animation: bf-shimmer 1.2s linear infinite;
 }
@@ -151,7 +151,7 @@
 
 /* History as a timeline: a dot per version, the current one filled. */
 .pm-log { position: relative; }
-.pm-log > li { position: relative; transition: background-color var(--ux-dur-fast) var(--ux-ease); border-radius: var(--radius-md); }
+.pm-log > li { position: relative; transition: background-color var(--ux-dur-fast) var(--ux-ease); border-radius: var(--radius-control); }
 .pm-log > li:hover { background: var(--bg-surface-hover); }
 .bf-history__current { background: var(--accent-primary-soft); }
 .bf-history__badge { margin-left: var(--space-2); }
@@ -200,7 +200,7 @@
   .bundle-form .pm-actionbar {
     display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; align-items: stretch;
     padding: 6px var(--space-3) calc(6px + env(safe-area-inset-bottom)); min-height: 0;
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-surface);
   }
   .bundle-form .pm-missing { font-size: 0.75rem; line-height: 1.25; }
   .bundle-form .pm-actionbar__btns {
@@ -257,7 +257,7 @@
 .bpick__sets { font-size: 0.6875rem; color: var(--text-muted); text-align: right; }
 .bpick__empty {
   display: grid; gap: var(--space-1); padding: var(--space-4); margin-top: var(--space-2);
-  border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); background: var(--bg-surface);
+  border: 1px dashed var(--border-strong); border-radius: var(--radius-surface); background: var(--bg-surface);
 }
 .bpick__empty-t { margin: 0; font-weight: 600; font-size: 0.875rem; }
 .bpick__empty-d { margin: 0; font-size: 0.8125rem; color: var(--text-secondary); }
@@ -274,10 +274,10 @@
 .bpick__skel-side { justify-items: end; }
 .bpick__skel-name { font-size: 0.875rem; font-weight: 600; color: var(--text-muted); }
 .bpick__skel {
-  display: block; border-radius: var(--radius-sm); background: var(--bg-surface-muted);
+  display: block; border-radius: var(--radius-control); background: var(--bg-surface-muted);
   animation: bx-pulse 1.2s ease-in-out infinite;
 }
-.bpick__skel--thumb { width: 2.5rem; height: 2.5rem; border-radius: var(--radius-md); }
+.bpick__skel--thumb { width: 2.5rem; height: 2.5rem; border-radius: var(--radius-control); }
 .bpick__skel--l1 { width: 60%; height: 0.8rem; }
 .bpick__skel--l2 { width: 35%; height: 0.65rem; }
 .bpick__skel--s1 { width: 4rem; height: 0.7rem; }
@@ -295,7 +295,7 @@
 
 /* --- component rows --- */
 .bf-qtyhelp { margin: 0; font-size: 0.75rem; color: var(--text-muted); }
-.bf-example { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--bg-surface-muted); font-size: 0.8125rem; color: var(--text-secondary); line-height: 1.45; }
+.bf-example { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--bg-surface-muted); font-size: 0.8125rem; color: var(--text-secondary); line-height: 1.45; }
 .bf-multipack { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .bf-multipack__l { font-size: 0.8125rem; color: var(--text-secondary); }
 .bf-multipack__btn {
@@ -326,7 +326,7 @@
 .bf-comp__ord { display: grid; gap: 2px; }
 .bf-icon { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .bf-mv, .bf-trash, .bf-qty__btn {
-  display: grid; place-items: center; padding: 0; border: 1px solid transparent; border-radius: var(--radius-md);
+  display: grid; place-items: center; padding: 0; border: 1px solid transparent; border-radius: var(--radius-control);
   background: transparent; color: var(--text-secondary); box-shadow: none;
   transition: background var(--ux-dur-fast) var(--ux-ease), color var(--ux-dur-fast) var(--ux-ease),
     border-color var(--ux-dur-fast) var(--ux-ease), transform var(--ux-dur-fast) var(--ux-ease);
@@ -367,7 +367,7 @@
 }
 
 /* --- R3 A2: step 1 --- */
-.bf-compnote { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--status-warning-border); background: var(--status-warning-soft); color: var(--text-primary); font-size: 0.8125rem; }
+.bf-compnote { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); border: 1px solid var(--status-warning-border); background: var(--status-warning-soft); color: var(--text-primary); font-size: 0.8125rem; }
 .bf-compnote.is-error { border-color: var(--status-error-border); background: var(--status-error-soft); color: var(--status-error); }
 .bpick__bulk { margin: var(--space-1) 0 0; font-size: 0.8125rem; font-weight: 600; color: var(--text-primary); }
 /* The list never drops below a floor while it loads, so the page below it does not hop. */
@@ -494,7 +494,7 @@
   text-align: center;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-surface);
   background: var(--bg-surface);
   color: var(--text-secondary);
   font-size: 0.8125rem;
@@ -521,7 +521,7 @@
 }
 .s2-panel { animation: s2-rise var(--ux-dur) var(--ux-ease) both; }
 .s2-switch { justify-self: start; font-size: 0.8125rem; }
-.s2-master__static { margin: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-surface-muted); font-size: 0.875rem; }
+.s2-master__static { margin: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: var(--bg-surface-muted); font-size: 0.875rem; }
 .s2-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3) var(--space-4); align-items: start; }
 .s2-grid .bf-labelrow { min-height: 1.5rem; }
 .s2-pricenote { align-content: start; gap: var(--space-1); padding-top: 1.5rem; }
@@ -536,7 +536,7 @@
   font-weight: 500;
 }
 .s2-restore { margin-left: var(--space-2); font-size: 0.75rem; font-weight: 400; }
-.s2-more > summary { cursor: pointer; font-size: 0.8125rem; color: var(--text-link); padding: var(--space-1) 0; border-radius: var(--radius-sm); }
+.s2-more > summary { cursor: pointer; font-size: 0.8125rem; color: var(--text-link); padding: var(--space-1) 0; border-radius: var(--radius-control); }
 .s2-more > summary:focus-visible { outline: 2px solid var(--accent-focus); outline-offset: 2px; }
 .s2-more__body { display: grid; gap: var(--space-3); padding-top: var(--space-2); }
 .s2-error:focus { outline: none; }
@@ -552,7 +552,7 @@
   width: 100%;
   padding: var(--space-2) var(--space-3);
   border: 1px solid transparent;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-primary);
   text-align: left;
@@ -567,7 +567,7 @@
 /* Step 3: rules, document card, gifts */
 .s3-rules { display: grid; gap: var(--space-2); }
 .s3-rules__list { margin: 0; padding-left: 1.25rem; display: grid; gap: var(--space-1); font-size: 0.875rem; color: var(--text-secondary); line-height: 1.45; }
-.s3-doc { display: grid; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-surface); }
+.s3-doc { display: grid; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-surface); background: var(--bg-surface); }
 .s3-doc .bf-h3 { margin: 0; font-size: 0.9375rem; }
 .s3-doc__minis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .s3-doc__mini { display: grid; gap: 4px; align-content: start; }
@@ -576,7 +576,7 @@
 .s3-who { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .s3-who__col { display: grid; gap: 4px; align-content: start; }
 .s3-who__plain { margin: 0; font-size: 0.875rem; color: var(--text-primary); line-height: 1.5; }
-.s3-vat > summary { cursor: pointer; font-size: 0.8125rem; color: var(--text-secondary); padding: var(--space-1) 0; border-radius: var(--radius-sm); }
+.s3-vat > summary { cursor: pointer; font-size: 0.8125rem; color: var(--text-secondary); padding: var(--space-1) 0; border-radius: var(--radius-control); }
 .s3-vat > summary:hover { color: var(--text-primary); }
 .s3-vat > summary:focus-visible { outline: 2px solid var(--accent-focus); outline-offset: 2px; }
 .s3-vat[open] { display: grid; gap: var(--space-2); }
@@ -588,10 +588,10 @@
 @media (width <= 640px) { .s3-doc__minis { grid-template-columns: minmax(0, 1fr); } }
 
 /* Step 4: what happens on save, review rows */
-.s4-happens { display: grid; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-surface-muted); }
+.s4-happens { display: grid; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-surface); background: var(--bg-surface-muted); }
 .s4-happens .bf-h3 { margin: 0; font-size: 0.9375rem; }
 .s4-happens__list { margin: 0; padding-left: 1.25rem; display: grid; gap: var(--space-1); font-size: 0.875rem; color: var(--text-secondary); line-height: 1.45; }
-.bf-review > div { transition: background-color var(--ux-dur-fast) var(--ux-ease); border-radius: var(--radius-md); }
+.bf-review > div { transition: background-color var(--ux-dur-fast) var(--ux-ease); border-radius: var(--radius-control); }
 .bf-review > div:hover { background: var(--bg-surface-muted); }
 .bf-sendon:focus { outline: none; }
 .bf-sendon { animation: s2-rise 0.22s var(--ux-ease) both; }
@@ -602,7 +602,7 @@
   gap: var(--space-1);
   padding: var(--space-4);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-surface);
   background: var(--bg-surface-muted);
   transition: background-color var(--ux-dur) var(--ux-ease), border-color var(--ux-dur) var(--ux-ease);
 }
@@ -622,7 +622,7 @@
 .bf-summary__name.is-unnamed { font-style: italic; font-weight: 400; color: var(--text-muted); }
 .bf-summary__list > li {
   grid-template-columns: auto minmax(0, 1fr) auto;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   padding: var(--space-1) var(--space-2);
   border: 1px solid transparent;
   border-left: 3px solid transparent;
@@ -633,8 +633,8 @@
 .bf-summary__list > li.is-lim .bf-summary__who > span:first-child { font-weight: 600; }
 .s-side { display: grid; justify-items: end; gap: 2px; }
 .s-limit-tag { border-color: var(--status-warning-border); background: var(--status-warning-soft); color: var(--status-warning-fg); }
-.s-bar { display: block; height: 4px; margin-top: 3px; border-radius: 2px; background: var(--border-subtle); overflow: hidden; }
-.s-bar > span { display: block; height: 100%; border-radius: 2px; background: var(--accent-primary); transition: width var(--ux-dur) var(--ux-ease); }
+.s-bar { display: block; height: 4px; margin-top: 3px; border-radius: var(--radius-inner); background: var(--border-subtle); overflow: hidden; }
+.s-bar > span { display: block; height: 100%; border-radius: var(--radius-inner); background: var(--accent-primary); transition: width var(--ux-dur) var(--ux-ease); }
 .is-lim .s-bar > span { background: var(--status-warning); }
 .s-unk { color: var(--status-warning-fg); }
 
@@ -642,14 +642,14 @@
 /* The explainer is folded by default; the form is the point of the step. */
 .s2-explainer { display: grid; gap: var(--space-2); }
 .s2-explainer__toggle { justify-self: start; font-size: 0.8125rem; }
-.s2-explainer[data-open='true'] { padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-surface-muted); }
+.s2-explainer[data-open='true'] { padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-surface); background: var(--bg-surface-muted); }
 /* "Restore the suggestion" is a quiet text link, not a pill competing with the primary action. */
 button.s2-restore, .s2-restore {
   display: inline; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none;
   color: var(--text-link); font-size: 0.75rem; font-weight: 400; text-decoration: none; cursor: pointer;
 }
 button.s2-restore:hover, .s2-restore:hover { background: none; text-decoration: underline; text-underline-offset: 2px; transform: none; }
-button.s2-restore:focus-visible, .s2-restore:focus-visible { outline: 2px solid var(--accent-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+button.s2-restore:focus-visible, .s2-restore:focus-visible { outline: 2px solid var(--accent-focus); outline-offset: 2px; border-radius: var(--radius-control); }
 .s2-grid .bf-labelrow { min-height: 1.5rem; }
 .s2-namehelp { display: flex; justify-content: space-between; gap: var(--space-2); }
 .s2-counter { flex: none; color: var(--text-muted); }
@@ -660,7 +660,7 @@ button.s2-restore:focus-visible, .s2-restore:focus-visible { outline: 2px solid 
   .s2-model { display: none; }
 }
 .s3-nogift { display: grid; gap: var(--space-3); justify-items: start; }
-.s3-nogift__more > summary { cursor: pointer; font-size: 0.8125rem; color: var(--text-link); padding: var(--space-1) 0; border-radius: var(--radius-sm); min-height: 44px; display: flex; align-items: center; }
+.s3-nogift__more > summary { cursor: pointer; font-size: 0.8125rem; color: var(--text-link); padding: var(--space-1) 0; border-radius: var(--radius-control); min-height: 44px; display: flex; align-items: center; }
 .s3-nogift__more > summary:focus-visible { outline: 2px solid var(--accent-focus); outline-offset: 2px; }
 .s3-nogift__more[open] > summary { margin-bottom: var(--space-2); }
 .bf-targets .button { white-space: normal; }
@@ -931,7 +931,7 @@ button.s2-restore:focus-visible, .s2-restore:focus-visible { outline: 2px solid 
   align-items: center;
   gap: var(--space-1);
   text-decoration: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   transition:
     transform var(--ux-dur-fast) var(--ux-ease),
     box-shadow var(--ux-dur-fast) var(--ux-ease);
@@ -961,7 +961,7 @@ button.s2-restore:focus-visible, .s2-restore:focus-visible { outline: 2px solid 
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border-subtle);
   border-left: 3px solid var(--accent);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   background: var(--bg-shell);
   font-size: 0.8125rem;
   animation: ux-fade-rise var(--ux-dur) var(--ux-ease) both;
@@ -1019,7 +1019,7 @@ button.s2-restore:focus-visible, .s2-restore:focus-visible { outline: 2px solid 
   gap: var(--space-2);
   align-items: center;
   padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   font-size: 0.875rem;
@@ -1082,7 +1082,7 @@ button.s2-restore:focus-visible, .s2-restore:focus-visible { outline: 2px solid 
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   background: var(--bg-shell);
 }
 .ux-pack-list ul {
@@ -1232,7 +1232,7 @@ button.s2-restore:focus-visible, .s2-restore:focus-visible { outline: 2px solid 
   gap: var(--space-2);
   padding: var(--space-3);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-surface);
   background: var(--bg-surface);
   animation: ux-fade-rise var(--ux-dur) var(--ux-ease) both;
   transition:
@@ -1305,7 +1305,7 @@ button.s2-restore:focus-visible, .s2-restore:focus-visible { outline: 2px solid 
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--status-warning-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-surface);
   background: var(--status-warning-soft);
   font-size: 0.8125rem;
   animation: ux-fade-rise var(--ux-dur) var(--ux-ease) both;
@@ -1316,7 +1316,7 @@ button.s2-restore:focus-visible, .s2-restore:focus-visible { outline: 2px solid 
   justify-items: start;
   padding: var(--space-4);
   border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-surface);
   background: var(--bg-shell);
   font-size: 0.8125rem;
 }
@@ -1345,7 +1345,7 @@ button.s2-restore:focus-visible, .s2-restore:focus-visible { outline: 2px solid 
   gap: 2px;
   padding: var(--space-3) var(--space-3) var(--space-3) 2.5rem;
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   background: var(--bg-surface);
   animation: ux-fade-rise var(--ux-dur) var(--ux-ease) both;
 }
@@ -1398,7 +1398,7 @@ button.s2-restore:focus-visible, .s2-restore:focus-visible { outline: 2px solid 
 .pm-name__link:focus-visible {
   outline: 2px solid var(--border-focus);
   outline-offset: 2px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
 }
 .pm-mv {
   transition:
@@ -1451,7 +1451,7 @@ button.s2-restore:focus-visible, .s2-restore:focus-visible { outline: 2px solid 
   text-decoration: none;
 }
 .s2-explainer__toggle:hover { background: none; text-decoration: underline; }
-.s2-explainer__toggle:focus-visible { outline: 2px solid var(--focus-ring, var(--text-link)); outline-offset: 2px; border-radius: var(--radius-sm); }
+.s2-explainer__toggle:focus-visible { outline: 2px solid var(--focus-ring, var(--text-link)); outline-offset: 2px; border-radius: var(--radius-control); }
 
 /* The order pricing table has seven columns; in the ~720px content width of a 1024px window it
    scrolled sideways and hid Total. Tighter cells and a bounded product column keep it in view. */
@@ -1471,7 +1471,7 @@ button.s2-restore:focus-visible, .s2-restore:focus-visible { outline: 2px solid 
 .bundle-form .pm-actionbar::before {
   content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 1.5rem; pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--bg-shell));
-  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  border-radius: var(--radius-surface) var(--radius-surface) 0 0;
 }
 .bundle-form .bf-grid { padding-bottom: 6rem; }
 
@@ -1480,7 +1480,7 @@ button.s2-restore:focus-visible, .s2-restore:focus-visible { outline: 2px solid 
 .bundle-form .s-hero.is-empty .s-hero__note { display: flex; align-items: center; gap: var(--space-2); }
 .bundle-form .s-hero.is-empty .s-hero__note::before {
   content: ''; flex: none; width: 1rem; height: 1rem; box-sizing: border-box;
-  border: 1.5px solid var(--text-muted); border-radius: var(--radius-xs);
+  border: 1.5px solid var(--text-muted); border-radius: var(--radius-inner);
   background: linear-gradient(var(--text-muted), var(--text-muted)) center / 100% 1.5px no-repeat;
 }
 .bundle-form .s-hero.is-ok .s-hero__num { color: var(--status-success-strong); font-variant-numeric: tabular-nums; }
@@ -1591,7 +1591,7 @@ button.s2-restore:focus-visible, .s2-restore:focus-visible { outline: 2px solid 
 .bf-examples__t { grid-column: 1 / -1; margin: 0; font-weight: 600; color: var(--text-strong, inherit); }
 .bf-example-card {
   display: grid; gap: 2px; text-align: left; padding: 10px 12px; cursor: pointer;
-  border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--surface, transparent); color: inherit;
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-surface); background: var(--surface, transparent); color: inherit;
   transition: transform var(--ux-dur) var(--ux-ease), border-color var(--ux-dur) var(--ux-ease), background-color var(--ux-dur) var(--ux-ease);
 }
 .bf-example-card span { font-size: 0.875rem; color: var(--text-muted, inherit); }
@@ -1624,7 +1624,7 @@ button.s2-restore:focus-visible, .s2-restore:focus-visible { outline: 2px solid 
 .ux-removed-banner {
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--status-error-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-surface);
   background: var(--status-error-soft);
   color: var(--status-error-fg);
 }
@@ -1665,7 +1665,7 @@ button.s2-restore:focus-visible, .s2-restore:focus-visible { outline: 2px solid 
 .bulk-pack__lead { margin: 4px 0 0; color: var(--text-muted, inherit); max-width: 64ch; }
 .bulk-pack__shop { display: grid; gap: 4px; max-width: 360px; margin: 0; }
 .bulk-pack__skipped { margin: 0; padding-left: 18px; }
-.bulk-pack__scroll { overflow-x: auto; border: 1px solid var(--border-subtle); border-radius: 10px; }
+.bulk-pack__scroll { overflow-x: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-surface); }
 .bulk-pack__table { width: 100%; border-collapse: collapse; min-width: 880px; }
 .bulk-pack__table th, .bulk-pack__table td { padding: 8px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border-subtle); }
 .bulk-pack__table thead th { font-size: 0.8125rem; font-weight: 600; color: var(--text-muted, inherit); background: var(--bg-surface-muted, transparent); }
@@ -1686,7 +1686,7 @@ button.s2-restore:focus-visible, .s2-restore:focus-visible { outline: 2px solid 
 .bulk-pack__error { display: block; margin-top: 4px; color: var(--status-error-strong, var(--status-error-fg)); font-size: 0.8125rem; max-width: 32ch; }
 .bulk-pack__open { display: block; margin-top: 4px; font-size: 0.8125rem; }
 .bulk-pack__remove {
-  width: 32px; height: 32px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; font-size: 1.25rem; line-height: 1;
+  width: 32px; height: 32px; border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: inherit; cursor: pointer; font-size: 1.25rem; line-height: 1;
   transition: transform var(--ux-dur) var(--ux-ease), background-color var(--ux-dur) var(--ux-ease);
 }
 .bulk-pack__remove:hover:not(:disabled) { background: var(--status-error-soft); transform: translateY(var(--hover-lift)); }
@@ -1710,7 +1710,7 @@ button.s2-restore:focus-visible, .s2-restore:focus-visible { outline: 2px solid 
   padding: var(--space-2);
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-surface);
   box-shadow: var(--shadow-lg);
   animation: bx-rise var(--ux-dur) var(--ux-ease) both;
 }
@@ -1781,7 +1781,7 @@ html[data-theme='dark'] {
 .cx-tag {
   height: auto;
   padding: 1px var(--space-2);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   font-family: var(--font-mono);
   font-size: 0.6875rem;
   font-weight: 500;
@@ -1811,7 +1811,7 @@ html[data-theme='dark'] {
 .s3-doc .bf-h3, .s4-happens .bf-h3 { font-size: 0.875rem; }
 
 /* Tokens instead of hard-coded radii. */
-.bf-stepper .setup-stepper__progress, .s-bar, .s-bar > span { border-radius: var(--radius-xs); }
+.bf-stepper .setup-stepper__progress, .s-bar, .s-bar > span { border-radius: var(--radius-inner); }
 
 /* Placeholder initial reads as a letter, not as a zero. */
 .product-thumbnail { font-family: var(--font-sans); font-weight: 600; }
@@ -1857,7 +1857,7 @@ html[data-theme='dark'] {
 /* Step 1 example cards: a full bordered card, content left-aligned in one column (no empty icon gutter). */
 .bf-examples .bf-example-card {
   display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: start; gap: 4px;
-  padding: 12px 14px; border: 1px solid var(--border-default, var(--border-subtle)); border-radius: var(--radius-lg, 10px);
+  padding: 12px 14px; border: 1px solid var(--border-default, var(--border-subtle)); border-radius: var(--radius-surface);
   background: var(--surface, var(--bg-surface)); box-shadow: none; min-height: 0; height: auto; text-align: left;
 }
 .bf-examples .bf-example-card b { font-weight: 600; color: var(--text-primary); }
@@ -1868,7 +1868,7 @@ html[data-theme='dark'] {
   text-transform: uppercase; letter-spacing: var(--tracking-caps);
 }
 .status-badge--compact { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.coverage-pill { border-radius: var(--radius-sm); }
+.coverage-pill { border-radius: var(--radius-control); }
 
 /* Sticky action bar height as one variable, so the picker list and its rows stay clear of it. */
 .bundle-form { --bf-bar-h: 5rem; }
@@ -1906,7 +1906,7 @@ html[data-theme='dark'] {
 
 /* Round 9: three screens read as sketches or as a different app. Real tokens, one surface per screen,
    dividers instead of boxes, and the listing wizard's bundle chip back to the app's regular chip. */
-.bulk-pack__scroll { background: var(--bg-surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-xs); }
+.bulk-pack__scroll { background: var(--bg-surface); border-radius: var(--radius-surface); box-shadow: var(--shadow-xs); }
 .bulk-pack__table thead th {
   font-size: 0.75rem; font-weight: 500; letter-spacing: 0; text-transform: none;
   color: var(--text-secondary); background: var(--bg-surface-muted); border-bottom: 1px solid var(--border-subtle);
@@ -1922,7 +1922,7 @@ html[data-theme='dark'] {
 .bulk-pack__status--failed { background: transparent; }
 .bulk-pack__status--creating { background: transparent; }
 .bulk-pack__row--failed { background: transparent; }
-.bulk-pack__remove { color: var(--text-muted); border-radius: var(--radius-md); }
+.bulk-pack__remove { color: var(--text-muted); border-radius: var(--radius-control); }
 .bulk-pack__remove:hover:not(:disabled) { background: var(--bg-surface-hover); color: var(--text-primary); transform: none; }
 .bulk-pack__actions {
   position: sticky; bottom: 0; padding: 12px 0; background: var(--bg-shell);
@@ -1933,17 +1933,17 @@ html[data-theme='dark'] {
 /* Step 4 and "Send it on": one grouped list with hairlines, one focal point (the action button). */
 .bf-review > div { border: 0; border-radius: 0; background: transparent; padding: 10px 0; }
 .bf-review > div + div { border-top: 1px solid var(--border-subtle); }
-.bf-review { border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-surface); padding: 4px 16px; }
+.bf-review { border: 1px solid var(--border-subtle); border-radius: var(--radius-surface); background: var(--bg-surface); padding: 4px 16px; }
 .bf-targets > li { border: 0; border-radius: 0; background: transparent; box-shadow: none; padding: 10px 0; }
 .bf-targets > li + li { border-top: 1px solid var(--border-subtle); }
-.bf-targets { border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-surface); padding: 4px 16px; }
+.bf-targets { border: 1px solid var(--border-subtle); border-radius: var(--radius-surface); background: var(--bg-surface); padding: 4px 16px; }
 .bf-sendon { border: 0; background: transparent; box-shadow: none; padding: 0; }
 
 /* Listing wizard: the bundle marker is an ordinary quiet chip, not a mono-caps badge. */
 .bundle-row-tag, .bundle-row-tag--pack {
   font-family: inherit; text-transform: none; letter-spacing: 0; font-size: 0.75rem; font-weight: 500;
   border: 1px solid var(--border-subtle); background: var(--bg-surface-muted); color: var(--text-secondary);
-  border-radius: var(--radius-md); padding: 1px 8px;
+  border-radius: var(--radius-control); padding: 1px 8px;
 }
 .bulk-review__c-product .t small { font-family: inherit; text-transform: none; letter-spacing: 0; color: var(--text-muted); }
 .bulk-pack__table td:nth-child(3) .control { min-width: 12rem; }

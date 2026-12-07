@@ -4,7 +4,7 @@
  * A `<button>` that wraps a card is a reset button: it exists for the click
  * target, and the card inside it does the drawing. The global `button, .button`
  * rule in `index.css` is written for an ordinary control — it pins
- * `height: 2rem`, centres with `inline-flex`, and paints its own
+ * `height: var(--control-h)`, centres with `inline-flex`, and paints its own
  * `box-shadow` / `border-radius`. None of that survives contact with an 88px
  * card, and a wrapper that undoes only *some* of it is the bug this guards.
  *
@@ -100,7 +100,7 @@ describe('card-button reset', () => {
     const withHeight = bodies.filter((b) => /(^|;)\s*height\s*:/.test(b));
 
     expect(withHeight.length).toBeGreaterThan(0);
-    expect(withHeight.some((b) => /height\s*:\s*2rem/.test(b))).toBe(true);
+    expect(withHeight.some((b) => /height\s*:\s*var\(--control-h\)/.test(b))).toBe(true);
   });
 
   it('.card-button-reset undoes every property the global button rule imposes', () => {

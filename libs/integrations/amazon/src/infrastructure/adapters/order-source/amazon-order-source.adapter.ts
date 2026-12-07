@@ -43,6 +43,7 @@
  * @implements {OrderSourcePort}
  */
 import type {
+  DispatchCarrierHint,
   IncomingOrder,
   MappingOption,
   OrderFeedBootstrap,
@@ -317,7 +318,7 @@ export class AmazonOrderSourceAdapter
           if (order.fulfillment?.fulfilledBy === 'AMAZON') {
             return { outcome: 'unsupported', detail: 'Amazon ships this order itself (FBA)' };
           }
-          await this.confirmShipment(order, event.trackingNumber, event.carrier?.platformType);
+          await this.confirmShipment(order, event.trackingNumber, event.carrier);
           return { outcome: 'applied' };
         }
         case 'cancelled':
@@ -393,10 +394,10 @@ export class AmazonOrderSourceAdapter
   private async confirmShipment(
     order: AmazonOrder,
     trackingNumber: string,
-    carrierPlatformType: string | undefined,
+    carrierHint: DispatchCarrierHint | undefined,
   ): Promise<void> {
     const marketplaceId = order.salesChannel.marketplaceId ?? this.config.marketplaceIds[0];
-    const carrier = resolveAmazonCarrier(carrierPlatformType);
+    const carrier = resolveAmazonCarrier(carrierHint);
     const body: AmazonConfirmShipmentRequest = {
       marketplaceId,
       packageDetail: {
