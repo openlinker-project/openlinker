@@ -1,16 +1,13 @@
 /**
- * SalesDocumentsCheckPage (#4437 S5)
+ * SalesDocumentsCheckPage (#4437 S7)
  *
- * Route skeleton for a sales-documents-per-channel screen; the screen itself lands in a later
- * sub-issue of the epic.
+ * "Check orders": what real orders get under today's sales-document rules, and why.
  *
  * @module apps/web/src/pages/settings
  */
 import type { ReactElement } from 'react';
-import { useMessages } from '../../shared/i18n';
-import { SalesDocumentsPlaceholder } from '../../features/sales-documents';
+import { SalesDocumentOrderCheck } from '../../features/sales-documents';
 
 export function SalesDocumentsCheckPage(): ReactElement {
-  const pages = useMessages('app').pages;
-  return <SalesDocumentsPlaceholder current="rules" title={pages.salesDocumentsCheck} />;
+  return <SalesDocumentOrderCheck />;
 }
