@@ -49266,7 +49266,7 @@ button.sd-olist__row { cursor: pointer; transition: background-color 160ms var(-
 
 /* review round 4: one control height (38px, as .button), selection as an inset ring so it never reads as focus */
 /* the mockup's `b7-select` is the native control (its own arrow), not the app's drawn chevron */
-.sd-root select { width: auto; height: 38px; padding: 0 10px; border-radius: var(--sd-row); font-size: 14px; appearance: auto; background-image: none; }
+.sd-root select { height: 38px; padding: 0 10px; border-radius: var(--sd-row); font-size: 14px; appearance: auto; background-image: none; }
 .sd-root .sd-sf select { width: 100%; }
 .sd-date input { width: 200px; }
 .sd-status.is-pending { opacity: 0.55; }
