@@ -174,7 +174,11 @@ export type {
   PopoverAlign,
 } from './motion-popover';
 export { PopoverOnHover } from './popover-on-hover';
-export type { PopoverOnHoverProps, PopoverOnHoverTriggerProps } from './popover-on-hover';
+export type {
+  PopoverOnHoverPanelApi,
+  PopoverOnHoverProps,
+  PopoverOnHoverTriggerProps,
+} from './popover-on-hover';
 export { IconWithOnHoverPopoverTooltip } from './icon-with-popover-tooltip';
 export type {
   IconWithOnHoverPopoverTooltipProps,
@@ -182,9 +186,11 @@ export type {
 } from './icon-with-popover-tooltip';
 export { WarningPopoverTooltip } from './warning-popover-tooltip';
 export type { WarningPopoverTooltipProps } from './warning-popover-tooltip';
+export { ErrorPopoverTooltip } from './error-popover-tooltip';
+export type { ErrorPopoverTooltipProps } from './error-popover-tooltip';
 export { PopoverCard } from './popover-card';
 export type { PopoverCardProps, PopoverCardTone } from './popover-card';
-export { WarningIcon, InfoIcon, ChevronRightIcon, MoreIcon, LabelTagIcon, NoteIcon, PrinterIcon, TruckIcon, EditIcon } from './icons';
+export { WarningIcon, ErrorIcon, InfoIcon, ChevronRightIcon, MoreIcon, LabelTagIcon, NoteIcon, PrinterIcon, TruckIcon, EditIcon } from './icons';
 export type { IconProps } from './icons';
 export { OptionList } from './option-list';
 export type { OptionListItem, OptionListProps } from './option-list';

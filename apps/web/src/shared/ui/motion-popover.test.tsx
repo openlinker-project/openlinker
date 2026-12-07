@@ -76,6 +76,13 @@ describe('anchoredPosition', () => {
   });
 });
 
+describe('anchoredPosition with align start', () => {
+  it('should put the panel left edge on the trigger left edge', () => {
+    const trigger = { left: 500, width: 40, top: 10, bottom: 50 } as DOMRect;
+    expect(anchoredPosition(trigger, 200, 'down', 'start')).toEqual({ left: 600, top: 58 });
+  });
+});
+
 describe('anchoredPosition under zoom', () => {
   it('divides screen-pixel measurements by the zoom', () => {
     const trigger = { left: 405, width: 90, top: 100, bottom: 136 } as DOMRect;

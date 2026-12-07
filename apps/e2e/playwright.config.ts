@@ -404,6 +404,17 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
     },
     {
+      // Live Erli sandbox (#4456/#4493): publishes real offers and reads their
+      // status back after Erli's ~20 min lag. Opt-in (`E2E_TEST_ERLI_LIVE`),
+      // never retried - a retry would publish a second set of offers.
+      name: 'erli-live',
+      testMatch: /erli\/.*\.spec\.ts/,
+      retries: 0,
+      timeout: 60 * 60_000,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    },
+    {
       // Category-blocker states in the bulk publish wizard (#2240). Every OL
       // route the wizard touches is stubbed in-test, so it needs no seeded
       // catalogue and no Allegro connection. `retries: 1` (nothing is mutated).

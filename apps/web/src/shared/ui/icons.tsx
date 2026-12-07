@@ -51,6 +51,21 @@ export function WarningIcon(props: IconProps): ReactElement {
   );
 }
 
+/**
+ * An octagon with an exclamation mark: something that stops the action. A
+ * different shape from the warning triangle, so an error and a warning stay
+ * apart even without their colours.
+ */
+export function ErrorIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph {...props}>
+      <path d="M5.5 1.8h5l3.7 3.7v5l-3.7 3.7h-5l-3.7-3.7v-5z" />
+      <path d="M8 4.9v3.6" />
+      <path d="M8 11v.1" />
+    </Glyph>
+  );
+}
+
 /** A circle with an "i": background information. */
 export function InfoIcon(props: IconProps): ReactElement {
   return (
