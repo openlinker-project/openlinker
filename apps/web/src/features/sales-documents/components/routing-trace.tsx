@@ -211,7 +211,7 @@ export function RoutingTrace({ facts, trace, issued, onOpen, showDecisionOrder =
                 ? plural(hit.length, t.heldTwo)
                 : set
                   ? interpolate(t.heldNoDefault, { in: ci.in })
-                  : interpolate(t.heldNothingSet, { in: cap(ci.in) })}
+                  : cap(interpolate(t.heldNothingSet, { in: ci.in }))}
             </p>
           </>
         ) : (
@@ -229,7 +229,7 @@ export function RoutingTrace({ facts, trace, issued, onOpen, showDecisionOrder =
                   })
                 : tier === 'default'
                   ? interpolate(t.defaultUsed, { in: ci.in })
-                  : interpolate(t.worldUsed, { in: cap(ci.in) })}{' '}
+                  : cap(interpolate(t.worldUsed, { in: ci.in }))}{' '}
               {whenSentence(decision)}
             </p>
           </>
