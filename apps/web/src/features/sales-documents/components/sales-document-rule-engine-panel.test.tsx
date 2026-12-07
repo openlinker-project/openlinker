@@ -91,7 +91,9 @@ describe('SalesDocumentRuleEnginePanel — Reset country reflects everywhere (#2
 
     const apiClient = createMockApiClient({
       salesDocumentRules: {
-        listRules: vi.fn(() => Promise.resolve(rules)),
+        listRules: vi.fn(() =>
+          Promise.resolve(rules.map((r) => ({ ...r, status: 'active' as const, overlapsWith: [] })))
+        ),
         listCountryDefaults: vi.fn(() => Promise.resolve(defaults)),
         listMarkets,
         deleteRule,

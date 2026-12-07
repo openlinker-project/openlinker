@@ -622,7 +622,9 @@ describe('SalesDocumentCountryRoutingDialog — Reset country (#2189)', () => {
     const clearAcknowledgment = vi.fn().mockResolvedValue(undefined);
     const apiClient = createMockApiClient({
       salesDocumentRules: {
-        listRules: vi.fn(() => Promise.resolve(rules)),
+        listRules: vi.fn(() =>
+          Promise.resolve(rules.map((r) => ({ ...r, status: 'active' as const, overlapsWith: [] })))
+        ),
         listCountryDefaults: vi.fn(() => Promise.resolve(defaults)),
         listConfiguredCountries: vi.fn(() =>
           Promise.resolve(
