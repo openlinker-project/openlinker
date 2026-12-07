@@ -48,6 +48,13 @@ import { buildFurgonetkaClient, type FurgonetkaClientRuntime } from '../http/fur
 export const FURGONETKA_WEBHOOK_CHECK_COMMAND_PATH = '/account/settings/notification/webhook/check-command';
 export const FURGONETKA_NOTIFICATION_SETTINGS_PATH = '/account/settings/notification';
 
+/**
+ * Longest `webhookUrl` Furgonetka accepts: 100 characters passes, 101 answers
+ * 400 "Podana wartość jest za długa" (sandbox, 2026-12-07). The path and the
+ * connection id take 57 of them, so the callback base may be 43 at most.
+ */
+export const FURGONETKA_WEBHOOK_URL_MAX_LENGTH = 100;
+
 /** Tracking states the notification endpoint accepts (sandbox, 2026-12-07). */
 export const FURGONETKA_WEBHOOK_TRACKING_STATES = [
   'collected',
@@ -90,6 +97,16 @@ export class FurgonetkaWebhookProvisioningAdapter implements WebhookProvisioning
           'Furgonetka needs a public OpenLinker URL to POST tracking updates to.',
       );
     }
+    const url = `${base.replace(/\/+$/, '')}/webhooks/${FURGONETKA_PLATFORM_TYPE}/${connectionId}`;
+    // Checked before the secret is rotated, so a refused install leaves the
+    // stored secret unchanged.
+    if (url.length > FURGONETKA_WEBHOOK_URL_MAX_LENGTH) {
+      throw new BadRequestException(
+        `Furgonetka accepts a webhook URL of at most ${FURGONETKA_WEBHOOK_URL_MAX_LENGTH} characters, ` +
+          `and ${url} has ${url.length}. Use a shorter OpenLinker callback URL ` +
+          `(at most ${FURGONETKA_WEBHOOK_URL_MAX_LENGTH - (url.length - base.replace(/\/+$/, '').length)} characters).`,
+      );
+    }
     const { client } = await buildFurgonetkaClient(
       connection,
       this.credentialsResolver,
@@ -97,7 +114,6 @@ export class FurgonetkaWebhookProvisioningAdapter implements WebhookProvisioning
       this.runtime,
     );
     const { secret } = await this.webhookSecretService.rotate(FURGONETKA_PLATFORM_TYPE, connectionId, actorUserId);
-    const url = `${base.replace(/\/+$/, '')}/webhooks/${FURGONETKA_PLATFORM_TYPE}/${connectionId}`;
     const webhook = { webhookUrl: url, webhookToken: secret, webhookFormat: 'json' };
     // The secret must rotate before the check, since the test delivery is signed
     // with the new one. So a failed re-install has already broken the webhook

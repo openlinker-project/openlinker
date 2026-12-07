@@ -66,7 +66,9 @@ Cancelling an ordered package makes Furgonetka put a `waiting` copy in the cart;
 - Status poll `furgonetka-shipment-status-sync` every 30 minutes
   (`OL_FURGONETKA_SHIPMENT_STATUS_SYNC_SCHEDULER_ENABLED`, `..._INTERVAL_CRON`, `..._PAGE_LIMIT`).
 - Webhook at `/webhooks/furgonetka/<connectionId>`, verified by the `control` md5. *Install webhooks* needs
-  `openlinkerCallbackBaseUrl` in the connection config. Furgonetka holds one webhook per account, so a
+  `openlinkerCallbackBaseUrl` in the connection config. Furgonetka accepts a webhook URL of at most 100
+  characters and the path with the connection id takes 57, so the callback base URL may be 43 characters at
+  most (for example `https://openlinker.example-shop.pl`). Furgonetka holds one webhook per account, so a
   second connection on the same account takes it over. Install first runs Furgonetka's check-command
   (Furgonetka POSTs a test delivery to the URL, which must be public and answer 200), then saves the
   notification settings. Saving replaces the account's notification settings: the webhook is switched on

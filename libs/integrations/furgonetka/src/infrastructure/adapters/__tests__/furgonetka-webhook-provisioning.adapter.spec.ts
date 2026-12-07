@@ -126,6 +126,17 @@ describe('FurgonetkaWebhookProvisioningAdapter', () => {
     expect((error as BadRequestException).message).not.toContain('no longer works');
   });
 
+  it('should refuse a webhook URL longer than Furgonetka accepts before rotating the secret', async () => {
+    const { adapter, fetchMock, secrets } = setup({
+      environment: 'sandbox',
+      // 81 + `/webhooks/furgonetka/c1` (23) = 104 characters.
+      openlinkerCallbackBaseUrl: `https://${'a'.repeat(61)}.example.com`,
+    });
+    await expect(adapter.install('c1')).rejects.toThrow(/at most 100 characters/);
+    expect(secrets.rotate).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('should refuse without a callback URL and rotate nothing', async () => {
     const { adapter, secrets } = setup({ environment: 'sandbox' });
     await expect(adapter.install('c1')).rejects.toBeInstanceOf(BadRequestException);
