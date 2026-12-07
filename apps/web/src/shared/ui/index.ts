@@ -174,7 +174,11 @@ export type {
   PopoverAlign,
 } from '@openlinker/ui';
 export { PopoverOnHover } from '@openlinker/ui';
-export type { PopoverOnHoverProps, PopoverOnHoverTriggerProps } from '@openlinker/ui';
+export type {
+  PopoverOnHoverPanelApi,
+  PopoverOnHoverProps,
+  PopoverOnHoverTriggerProps,
+} from '@openlinker/ui';
 export { IconWithOnHoverPopoverTooltip } from '@openlinker/ui';
 export type {
   IconWithOnHoverPopoverTooltipProps,
@@ -182,9 +186,11 @@ export type {
 } from '@openlinker/ui';
 export { WarningPopoverTooltip } from '@openlinker/ui';
 export type { WarningPopoverTooltipProps } from '@openlinker/ui';
+export { ErrorPopoverTooltip } from '@openlinker/ui';
+export type { ErrorPopoverTooltipProps } from '@openlinker/ui';
 export { PopoverCard } from '@openlinker/ui';
 export type { PopoverCardProps, PopoverCardTone } from '@openlinker/ui';
-export { WarningIcon, InfoIcon, ChevronRightIcon, MoreIcon, LabelTagIcon, NoteIcon, PrinterIcon, TruckIcon, EditIcon } from '@openlinker/ui';
+export { WarningIcon, ErrorIcon, InfoIcon, ChevronRightIcon, MoreIcon, LabelTagIcon, NoteIcon, PrinterIcon, TruckIcon, EditIcon } from '@openlinker/ui';
 export type { IconProps } from '@openlinker/ui';
 export { OptionList } from '@openlinker/ui';
 export type { OptionListItem, OptionListProps } from '@openlinker/ui';
@@ -218,6 +224,8 @@ export { StageRail } from '@openlinker/ui';
 export type { StageRailProps, StageRailStep } from '@openlinker/ui';
 export { FactList } from '@openlinker/ui';
 export type { FactListProps, FactRow } from '@openlinker/ui';
+export { Fold } from '@openlinker/ui';
+export type { FoldProps } from '@openlinker/ui';
 export { Callout } from '@openlinker/ui';
 export type { CalloutProps } from '@openlinker/ui';
 export { CardActions } from '@openlinker/ui';

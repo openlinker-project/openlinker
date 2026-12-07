@@ -889,6 +889,7 @@ module.exports = {
         'libs/integrations/shoper/**/*.ts',
         'libs/integrations/amazon/**/*.ts',
         'libs/integrations/shopify/**/*.ts',
+        'libs/integrations/furgonetka/**/*.ts',
         // #2390 / ADR-055: `libs/oms` ships no HTTP client by design — the
         // OL-OMS answers from OpenLinker's own tables. Banned here (and
         // scanned by scripts/check-outbound-http.mjs) so that stays enforced.

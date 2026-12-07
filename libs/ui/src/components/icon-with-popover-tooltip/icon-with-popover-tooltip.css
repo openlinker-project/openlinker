@@ -5,3 +5,10 @@
     animation: icon-tip-nudge 420ms ease-out;
   }
 }
+.icon-tip__count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}

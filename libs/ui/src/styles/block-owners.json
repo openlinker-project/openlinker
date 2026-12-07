@@ -33,6 +33,7 @@
   "filter-range": "filter-panel",
   "filter-section": "filter-sheet",
   "filter-toggle": "filter-toggle-button",
+  "fold": "fold",
   "form-error-summary": "form-error-summary",
   "form-field": "form-field",
   "icon-tip": "icon-with-popover-tooltip",

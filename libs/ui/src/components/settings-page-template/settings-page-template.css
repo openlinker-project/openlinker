@@ -331,3 +331,4 @@
 }
 .settings-page[data-single] .settings-page__layout { grid-template-columns: minmax(0, 1fr); }
 .settings-page[data-single] .settings-page__toc { display: none; }
+.settings-page__mark--sm { width: 2.25rem; height: 2.25rem; font-size: 0.8125rem; }

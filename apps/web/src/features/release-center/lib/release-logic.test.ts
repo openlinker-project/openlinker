@@ -104,6 +104,7 @@ describe('RELEASE_STEPS', () => {
       config: {},
     },
     unassignedCarrierMethods: unassigned,
+    omsRouting: 'unknown' as const,
   });
 
   it('should make shipping routing required only while carrier methods are unassigned', () => {
@@ -111,6 +112,30 @@ describe('RELEASE_STEPS', () => {
     expect(routing?.importance(ctx(3))).toBe('required');
     expect(routing?.importance(ctx(0))).toBe('optional');
   });
+
+  it.each([
+    ['on', true, 'required'],
+    ['unknown', true, 'optional'],
+    ['unreadable', true, 'optional'],
+    ['off', false, 'optional'],
+  ] as const)(
+    'should apply the own-shop packing step and set its importance when OMS routing is %s',
+    (omsRouting, applies, importance) => {
+      const step = RELEASE_STEPS.find((s) => s.id === 'own-shop-packing');
+      const shopCtx = {
+        connection: {
+          id: 'c1',
+          platformType: 'prestashop',
+          capabilities: ['ProductMaster', 'OrderSource'],
+          config: {},
+        },
+        unassignedCarrierMethods: null,
+        omsRouting,
+      };
+      expect(step?.appliesWhen(shopCtx)).toBe(applies);
+      expect(step?.importance(shopCtx)).toBe(importance);
+    }
+  );
 
   it('should have unique ids', () => {
     const ids = RELEASE_STEPS.map((s) => s.id);

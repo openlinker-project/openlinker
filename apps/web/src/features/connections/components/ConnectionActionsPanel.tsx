@@ -10,7 +10,17 @@ import { ArchiveConnectionButton } from './archive-connection-button';
 import { RestoreConnectionButton } from './restore-connection-button';
 import { usePlatform } from '../../../shared/plugins';
 import { TriggerSyncDialog } from '../../sync-jobs';
-import { Alert, Button, ConfirmDialog } from '@openlinker/ui';
+import {
+  Alert,
+  Button,
+  ConfirmDialog,
+  ArchiveIcon,
+  EditIcon,
+  PauseIcon,
+  PlayIcon,
+  PlugIcon,
+  SyncIcon,
+} from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
@@ -196,6 +206,7 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
       <div className="action-list">
         {write.visible ? (
           <div className="action-list__item">
+            <span className="action-list__icon"><PlugIcon size={18} /></span>
             <div>
               <strong>{copy.test.title}</strong>
               <p className="muted-text">
@@ -222,6 +233,7 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
 
         {write.visible && settingsLink ? (
           <div className="action-list__item">
+            <span className="action-list__icon"><EditIcon size={18} /></span>
             <div>
               <strong>{settingsLink.label}</strong>
               <p className="muted-text">{copy.settings.help}</p>
@@ -234,6 +246,7 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
 
         {write.visible && !settingsLink ? (
           <div className="action-list__item">
+            <span className="action-list__icon"><EditIcon size={18} /></span>
             <div>
               <strong>{copy.edit.title}</strong>
               <p className="muted-text">{copy.edit.help}</p>
@@ -250,6 +263,7 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
 
         {sync.visible && !isDisabled ? (
           <div className="action-list__item">
+            <span className="action-list__icon"><SyncIcon size={18} /></span>
             <div>
               <strong>{copy.sync.title}</strong>
               <p className="muted-text">
@@ -270,26 +284,9 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
           </div>
         ) : null}
 
-        {write.visible && !isDisabled ? (
-          <div className="action-list__item">
-            <div>
-              <strong>{copy.disable.title}</strong>
-              <p className="muted-text">{copy.disable.help}</p>
-            </div>
-            <ReadOnlyLock active={write.demoReadOnly} message={demoReadOnlyActionMessage()}>
-              <Button
-                tone="danger"
-                onClick={() => setIsDisableDialogOpen(true)}
-                disabled={disableConnection.isPending || write.demoReadOnly}
-              >
-                {disableConnection.isPending ? copy.disable.disabling : copy.disable.action}
-              </Button>
-            </ReadOnlyLock>
-          </div>
-        ) : null}
-
         {write.visible && isDisabled && !hasMissingCredentials(connection) ? (
           <div className="action-list__item">
+            <span className="action-list__icon"><PlayIcon size={18} /></span>
             <div>
               <strong>{copy.enable.title}</strong>
               <p className="muted-text">
@@ -299,26 +296,56 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
             <EnableConnectionButton connection={connection} />
           </div>
         ) : null}
-
-        {write.visible && isDisabled && !canArchive(connection) ? (
-          <div className="action-list__item">
-            <div>
-              <strong>{copy.archive.title}</strong>
-              <p className="muted-text">{copy.archive.notArchivable}</p>
-            </div>
-          </div>
-        ) : null}
-
-        {write.visible && canArchive(connection) ? (
-          <div className="action-list__item">
-            <div>
-              <strong>{copy.archive.title}</strong>
-              <p className="muted-text">{copy.archive.help}</p>
-            </div>
-            <ArchiveConnectionButton connection={connection} />
-          </div>
-        ) : null}
       </div>
+
+      {/* Destructive actions sit apart, so nothing irreversible shares a row
+          with everyday work (#4451). */}
+      {write.visible ? (
+        <div className="action-danger">
+          <h4 className="action-danger__title">{copy.dangerTitle}</h4>
+          <div className="action-list">
+            {write.visible && !isDisabled ? (
+              <div className="action-list__item">
+                <span className="action-list__icon"><PauseIcon size={18} /></span>
+                <div>
+                  <strong>{copy.disable.title}</strong>
+                  <p className="muted-text">{copy.disable.help}</p>
+                </div>
+                <ReadOnlyLock active={write.demoReadOnly} message={demoReadOnlyActionMessage()}>
+                  <Button
+                    tone="danger"
+                    onClick={() => setIsDisableDialogOpen(true)}
+                    disabled={disableConnection.isPending || write.demoReadOnly}
+                  >
+                    {disableConnection.isPending ? copy.disable.disabling : copy.disable.action}
+                  </Button>
+                </ReadOnlyLock>
+              </div>
+            ) : null}
+
+            {write.visible && isDisabled && !canArchive(connection) ? (
+              <div className="action-list__item">
+                <span className="action-list__icon"><ArchiveIcon size={18} /></span>
+                <div>
+                  <strong>{copy.archive.title}</strong>
+                  <p className="muted-text">{copy.archive.notArchivable}</p>
+                </div>
+              </div>
+            ) : null}
+
+            {write.visible && canArchive(connection) ? (
+              <div className="action-list__item">
+                <span className="action-list__icon"><ArchiveIcon size={18} /></span>
+                <div>
+                  <strong>{copy.archive.title}</strong>
+                  <p className="muted-text">{copy.archive.help}</p>
+                </div>
+                <ArchiveConnectionButton connection={connection} />
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       <TriggerSyncDialog
         connection={connection}

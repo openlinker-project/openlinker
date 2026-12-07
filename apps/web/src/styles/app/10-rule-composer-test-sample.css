@@ -126,7 +126,7 @@
   bottom: 1rem;
   display: grid;
   gap: 0.75rem;
-  width: min(24rem, calc(calc(100 * var(--ui-vw)) - 2rem));
+  width: min(26rem, calc(calc(100 * var(--ui-vw)) - 2rem));
   z-index: 70;
 }
 
@@ -135,10 +135,13 @@
  * and alerts share visual vocabulary across the cockpit.
  */
 .toast {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
+  /* Message on the left, dismiss top-right, actions on their own row below
+     (#4451): one non-wrapping row squeezed a long title into ~9rem. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--space-3);
+  row-gap: var(--space-2);
   border: 1px solid var(--border-subtle);
   border-left: 3px solid var(--status-disabled-border);
   border-radius: var(--radius-surface);
@@ -172,16 +175,26 @@
    inline action button (#3148's "Undo") sits crushed up against it rather
    than the dismiss button at the far end (#3148 review, finding 11). */
 .toast__content {
-  flex: 1;
+  grid-column: 1;
+  grid-row: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
+/* The controls dissolve into the toast grid: dismiss beside the message,
+   action on the row below, aligned right. */
 .toast__controls {
-  display: flex;
-  align-items: center;
-  flex: none;
-  gap: var(--space-1);
-  align-self: center;
+  display: contents;
+}
+.toast .toast__dismiss {
+  grid-column: 2;
+  grid-row: 1;
+}
+.toast .toast__action {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: end;
+  height: auto;
 }
 
 /* Quiet by design: the message is the content, the controls only answer it.
@@ -233,6 +246,8 @@
 /* Release center confirmation toast (ADR-086): the mockup's dark pill under the
    topbar. It is fixed to the screen rather than stacked in the corner region. */
 .toast.toast--inverse {
+  /* A one-line pill: keep the row layout the default toast grid replaced (#4451). */
+  display: flex;
   position: fixed;
   left: 50%;
   top: calc(var(--shell-topbar-height) + 12px);
@@ -281,6 +296,8 @@
 
 /* The pack bench's done toast (the mockup's `b7-toast`): bottom centre, rises in. */
 .toast.toast--bench {
+  /* A one-line pill: keep the row layout the default toast grid replaced (#4451). */
+  display: flex;
   position: fixed;
   left: 50%;
   top: auto;

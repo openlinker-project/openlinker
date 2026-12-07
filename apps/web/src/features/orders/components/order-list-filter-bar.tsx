@@ -41,10 +41,14 @@ import {
   ORDER_TOOLBAR_PINNED_FILTER_KEYS,
   FULFILLMENT_FILTER_VALUES,
   SLA_FILTER_VALUES,
+  PAID_OR_COD_PAYMENT_PARAM,
+  isToFulfilPresetActive,
   buildOrderFilterChips,
+  paymentStatusText,
   type OrderFilterChipContext,
   type OrderFilterGroup,
 } from '../lib/order-filter-descriptors';
+import { PaymentStatusValues } from '../api/order-snapshot.schema';
 import { HoldReasonValues, holdReasonLabel } from '../lib/order-hold.types';
 import { ORDER_LIFECYCLE_PHASE_TONE, OrderLifecyclePhaseValues } from '../lib/order-lifecycle-phase';
 import type { OrderLifecyclePhaseValue } from '../lib/order-lifecycle-phase.types';
@@ -210,6 +214,17 @@ export function OrderListFilterBar({
     ...SLA_FILTER_VALUES.map((value) => ({ value, label: COPY.slaOptions[value] })),
   ];
   const packingValue = state.packed === undefined ? '' : String(state.packed);
+  // #4440 - one select: "paid or cash on delivery" is the choice operators
+  // asked for, the single states follow. A list hand-typed into the URL that
+  // matches no option still shows, under its own name.
+  const paymentValue = state.paymentStatus?.join(',') ?? '';
+  const paymentOptions: { value: string; label: string }[] = [
+    { value: PAID_OR_COD_PAYMENT_PARAM, label: COPY.paidOrCod },
+    ...PaymentStatusValues.map((value) => ({ value, label: orders.orderRow.payment[value] })),
+  ];
+  if (state.paymentStatus && !paymentOptions.some((o) => o.value === paymentValue)) {
+    paymentOptions.push({ value: paymentValue, label: paymentStatusText(state.paymentStatus, orders) });
+  }
   const tagRadioValue = state.untagged ? '__untagged__' : (state.tag ?? '');
   const visibleTags =
     tagFind.trim().length > 0
@@ -309,6 +324,22 @@ export function OrderListFilterBar({
           />
         </FilterChecks>
       </FilterField>
+      <FilterField label={COPY.fields.payment}>
+        <Select
+          aria-label={COPY.fields.payment}
+          value={paymentValue}
+          onChange={(e) => {
+            filtersApi.setFilter('paymentStatus', e.target.value);
+          }}
+        >
+          <option value="">{COPY.anyPayment}</option>
+          {paymentOptions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </Select>
+      </FilterField>
       <FilterField label={COPY.fields.packing}>
         <Select
           aria-label={COPY.fields.packing}
@@ -324,11 +355,25 @@ export function OrderListFilterBar({
       </FilterField>
       <FilterChecks>
         <FilterCheck
+          label={COPY.quick.toFulfil}
+          checked={isToFulfilPresetActive(state)}
+          onChange={() => {
+            filtersApi.toggleToFulfilPreset();
+          }}
+        />
+        <FilterCheck
           label={COPY.checks.packBench}
           checked={state.onPackBench}
           count={summary?.onPackBench}
           onChange={() => {
             filtersApi.toggle('onPackBench');
+          }}
+        />
+        <FilterCheck
+          label={COPY.checks.hideCancelled}
+          checked={state.hideCancelled}
+          onChange={() => {
+            filtersApi.toggle('cancelled');
           }}
         />
       </FilterChecks>

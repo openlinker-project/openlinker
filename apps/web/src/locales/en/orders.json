@@ -16,6 +16,7 @@
       "failed": "Order failed to sync to <connection></connection>",
       "pending": "Order queued for <connection></connection>",
       "skipped_cancelled": "Order skipped (cancelled at source) for <connection></connection>",
+      "skipped_unmapped": "Not applicable to <connection></connection> - none of this order's products are there",
       "synced": "Order synced to <connection></connection>",
       "syncing": "Order syncing to <connection></connection>",
       "unknown": "Order {status} <connection></connection>",
@@ -681,9 +682,11 @@
     "heading": "Generate label",
     "insurance": {
       "amountAria": "Declared value to insure",
-      "badge": "Insurance",
       "currencyAria": "Insurance currency",
-      "note": "Declared value to insure the parcel for. Leave blank for the carrier default."
+      "none": "carrier default",
+      "note": "Declared value to insure the parcel for. Leave blank for the carrier default.",
+      "optional": "optional",
+      "summary": "Insurance: {value}"
     },
     "lockerSize": {
       "description": "Locker size template - required for a locker shipment.",
@@ -725,7 +728,8 @@
       "noPrefill": "Could not extract from order - operator must contact buyer.",
       "phone": "Phone",
       "sectionLabel": "Recipient",
-      "street": "Street"
+      "street": "Street",
+      "summary": "Recipient: {who}"
     },
     "slowNotice": "Your label is being processed. This typically takes 10-30 seconds.",
     "submit": "Generate label",
@@ -962,6 +966,7 @@
     "anyFulfilment": "Any fulfilment",
     "anyHold": "Any hold reason",
     "anyPacking": "Any packing",
+    "anyPayment": "Any payment",
     "anyPhase": "Any stage",
     "anySla": "Any",
     "anyStatus": "All orders",
@@ -1045,6 +1050,7 @@
     "checks": {
       "buyerNote": "With buyer note",
       "hidden": "Hidden orders",
+      "hideCancelled": "Hide cancelled orders",
       "omsStopped": "OpenLinker stopped",
       "openReturn": "Open return",
       "packBench": "On pack bench",
@@ -1058,6 +1064,8 @@
       "blocked": "Blocked",
       "buyerNote": "Buyer note",
       "buyerNoteValue": "Present",
+      "cancelled": "Cancelled",
+      "cancelledHidden": "Hidden",
       "conflict": "Conflict",
       "created": "Created",
       "createdFrom": "from {date}",
@@ -1075,6 +1083,7 @@
       "packBench": "Pack bench",
       "packBenchValue": "To pack or packing",
       "packing": "Packing",
+      "payment": "Payment",
       "phase": "Stage",
       "return": "Return",
       "routing": "Routing",
@@ -1105,6 +1114,7 @@
       "fulfilment": "Fulfilment",
       "hold": "Hold reason",
       "packing": "Packing",
+      "payment": "Payment",
       "shipBy": "Ship-by",
       "source": "Source"
     },
@@ -1149,6 +1159,7 @@
     },
     "packedNo": "Not packed yet",
     "packedYes": "Packed",
+    "paidOrCod": "Paid or cash on delivery",
     "panelHint": "Filters apply as you change them and stay in the address bar.",
     "quick": {
       "aria": "Quick filters",
@@ -1167,6 +1178,7 @@
         "other": "{n} more are issued on request - waiting for you by configuration, not blocked."
       },
       "shopChanged": "Changed by the shop",
+      "toFulfil": "Paid or cash on delivery, to fulfil",
       "waiting": "Waiting in OpenLinker"
     },
     "results": {
@@ -1633,6 +1645,12 @@
       },
       "showAll": "Show all"
     },
+    "notApplicableDestinations": {
+      "one": "{n} destination does not apply to this order",
+      "other": "{n} destinations do not apply to this order"
+    },
+    "notApplicableReason": "None of this order's products exist in this shop, so OpenLinker does not create a copy there. This is not an error. After you publish these products to this shop, use Check again to create the order.",
+    "notApplicableRecheck": "Check again",
     "notFound": "Order not found",
     "parseWarnings": {
       "label": {
@@ -1655,7 +1673,7 @@
     "rawSnapshotTitle": "Order Snapshot",
     "retry": "Retry",
     "retryFailedTitle": "Retry failed",
-    "retryQueuedDescription": "Sync queued for the failed destination.",
+    "retryQueuedDescription": "Sync queued for this destination.",
     "retryQueuedTitle": "Retry queued",
     "retrying": "Retrying…",
     "routedNote": "This order is handled by OMS routing, so it is not copied to destinations and cannot be retried here.",
@@ -1693,6 +1711,7 @@
         "failed": "failed",
         "pending": "pending",
         "skipped_cancelled": "skipped (cancelled)",
+        "skipped_unmapped": "not applicable",
         "synced": "synced",
         "syncing": "syncing"
       },
@@ -2237,6 +2256,7 @@
       "attention": "Needs attention",
       "healthy": "Synced",
       "noDestinations": "No destinations",
+      "notApplicable": "Not applicable",
       "pending": "In progress"
     },
     "sla": {
@@ -2246,6 +2266,7 @@
     },
     "syncCell": {
       "failed": "{failed} of {total} failed",
+      "notApplicable": "Not applicable",
       "synced": "{synced} of {total} synced",
       "syncedSkipped": "{synced} of {total} synced ({skipped} skipped)"
     },
@@ -2610,12 +2631,15 @@
     "total": "Total"
   },
   "packedControl": {
+    "changeWhere": "Change where you pack",
     "clearing": "Clearing…",
     "markPacked": "Mark packed",
     "marking": "Marking…",
     "notPacked": "Not packed yet.",
     "packedAt": "Packed <time></time>",
     "packedAtBy": "Packed <time></time> by <user></user>",
+    "packedInShop": "You pack this order in the {connection} panel.",
+    "packedInShopUnnamed": "You pack this order in the shop's panel.",
     "title": "Packing",
     "toasts": {
       "cleared": "Packed mark cleared.",

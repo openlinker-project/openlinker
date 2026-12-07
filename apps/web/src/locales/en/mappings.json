@@ -271,6 +271,13 @@
     "processorSelectLabel": "Fulfilment processor for {method}",
     "save": "Save assignment",
     "saving": "Saving…",
+    "service": {
+      "connectionDefault": "Connection default service",
+      "loadFailed": "Carrier services could not be loaded. The saved choice is kept.",
+      "option": "{carrier} · {name}",
+      "selectLabel": "Carrier service for {method}",
+      "unavailable": "{id} (no longer offered)"
+    },
     "title": "Who ships each delivery method",
     "tryAgain": "Try again",
     "unavailableBucket": "{name} (unavailable)",

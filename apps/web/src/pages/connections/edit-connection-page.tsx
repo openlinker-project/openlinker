@@ -12,6 +12,9 @@ import { resolvePlatformLabel } from '../../features/mappings';
 import { readConnectionEnvironment } from '../../features/connections/lib/connection-environment';
 import { describeConnectionStatus } from '../oms/oms-connection';
 import type { ConnectionStatus } from '../../features/connections/api/connections.types';
+import {
+  ConnectionPlatformMark,
+} from '../../features/connections/components/connection-platform-mark';
 
 const STATUS_TONE: Record<ConnectionStatus, StatusBadgeTone> = {
   active: 'success',
@@ -20,15 +23,6 @@ const STATUS_TONE: Record<ConnectionStatus, StatusBadgeTone> = {
   needs_reauth: 'warning',
   archived: 'neutral',
 };
-
-/** Platforms with a hue of their own; the rest get a neutral tile. */
-const KNOWN_HUES = new Set(['allegro', 'prestashop', 'erli', 'woocommerce', 'amazon', 'shopify']);
-
-function initials(label: string): string {
-  const words = label.split(/[\s-]+/).filter(Boolean);
-  const letters = words.length > 1 ? words.slice(0, 2).map((w) => w[0]) : [label.slice(0, 2)];
-  return letters.join('').toUpperCase();
-}
 
 export function EditConnectionPage(): ReactElement {
   const { connectionId = '' } = useParams();
@@ -45,15 +39,7 @@ export function EditConnectionPage(): ReactElement {
   const status = connection ? describeConnectionStatus(connection, STATUS_TONE[connection.status]) : null;
 
   if (connection && status && canWrite) {
-    const mark = (
-      <span
-        className="settings-page__mark"
-        data-channel={KNOWN_HUES.has(connection.platformType) ? connection.platformType : undefined}
-        aria-hidden="true"
-      >
-        {initials(platformLabel)}
-      </span>
-    );
+    const mark = <ConnectionPlatformMark platformType={connection.platformType} label={platformLabel} />;
     return (
       <EditConnectionForm
         connection={connection}

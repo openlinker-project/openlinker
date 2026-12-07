@@ -292,12 +292,18 @@ export interface RoutingRule extends ParcelProfileFields {
   sourceDeliveryMethodId: string;
   processorKind: FulfillmentProcessorKind;
   processorConnectionId: string;
+  /** Broker service the label is bought for (#4497); null = none. Optional so the
+   * client works against an API that predates the field. */
+  providerServiceId?: string | null;
 }
 
 export interface RoutingRuleInput extends ParcelProfileFields {
   sourceDeliveryMethodId: string;
   processorKind: FulfillmentProcessorKind;
   processorConnectionId: string;
+  /** An id from the processor's shipping-service catalog; null clears it. The PUT
+   * replaces every rule, so a save that omits it clears a stored service. */
+  providerServiceId?: string | null;
 }
 
 export interface UpsertRoutingRulesPayload {

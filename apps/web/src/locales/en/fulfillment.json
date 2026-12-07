@@ -176,6 +176,11 @@
     "loadFailed": "Could not load this order's fulfilment tasks.",
     "loading": "Loading fulfilment tasks…",
     "noOrder": "No order to look fulfilment tasks up for.",
+    "ownShop": {
+      "empty": "No fulfilment tasks: you pack this order in the {connection} panel.",
+      "emptyUnnamed": "No fulfilment tasks: you pack this order in the shop's panel.",
+      "noLongerMarked": "You now pack this shop's orders in OpenLinker. Later orders reach the pack bench; this one stays as it is."
+    },
     "retry": "Retry",
     "showing": "Showing {shown} of {total} fulfilment tasks for this order.",
     "title": "Fulfilment tasks"

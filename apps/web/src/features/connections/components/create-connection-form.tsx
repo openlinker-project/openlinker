@@ -6,7 +6,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { usePlatform, usePlatforms } from '../../../shared/plugins';
 import { useCreateConnectionMutation } from '../hooks/use-create-connection-mutation';
-import { useAdaptersQuery } from '../../adapters';
+import { findPlatformAdapter, useAdaptersQuery } from '../../adapters';
 import {
   buildCreateConnectionSchema,
   toCreateConnectionInput,
@@ -44,7 +44,6 @@ const DEFAULT_VALUES: CreateConnectionFormValues = {
 const CREDENTIALS_REF_EXAMPLE = 'db:cred_123';
 const CREDENTIALS_JSON_EXAMPLE = '{ "bridgeToken": "dev-bridge-key-2026" }';
 const CAPABILITIES_EXAMPLE = 'Invoicing';
-const ADAPTER_KEY_EXAMPLE = 'prestashop.webservice.v1';
 
 export function CreateConnectionForm(): ReactElement {
   const copy = useMessages('connections').createConnectionForm;
@@ -96,10 +95,7 @@ export function CreateConnectionForm(): ReactElement {
   // Prefer the platform DEFAULT, because that is what the backend resolves when
   // the form omits `adapterKey` (`getDefaultAdapterKey`). First-match-wins would
   // read a non-default sibling if a platform ever ships two adapters.
-  const platformAdapters =
-    adaptersQuery.data?.filter((adapter) => adapter.platformType === watchedPlatformType) ?? [];
-  const selectedAdapter =
-    platformAdapters.find((adapter) => adapter.isDefault === true) ?? platformAdapters[0];
+  const selectedAdapter = findPlatformAdapter(adaptersQuery.data, watchedPlatformType);
   const requiresCredentials = selectedAdapter?.requiresCredentials !== false;
   const credentialSchema = useMemo(
     () => buildCreateConnectionSchema({ requiresCredentials }),
@@ -259,7 +255,7 @@ export function CreateConnectionForm(): ReactElement {
             >
               <Input
                 {...form.register('adapterKey')}
-                placeholder={ADAPTER_KEY_EXAMPLE}
+                placeholder={selectedAdapter?.adapterKey}
                 invalid={Boolean(form.formState.errors.adapterKey)}
               />
             </FormField>

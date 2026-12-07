@@ -86,6 +86,28 @@
   padding: 0;
   margin-bottom: 0.25rem;
 }
+/* The count of required fields still empty (#4456), beside the heading. Its
+   tip lists them by name and says why they stop the offer. */
+.category-parameters-step__missing {
+  display: inline-flex;
+  margin-left: var(--space-2);
+  vertical-align: middle;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.category-parameters-step__missing-list {
+  margin: 0;
+  padding-left: 1.1em;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .category-parameters-step input,
+  .category-parameters-step select,
+  .category-parameters-step .combobox__trigger {
+    transition: border-color 150ms ease-out;
+  }
+}
 
 .category-parameters-step__group--optional {
   margin-top: 0.5rem;

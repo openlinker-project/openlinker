@@ -16,3 +16,4 @@ export {
   type OrderRangeValue,
 } from './lib/order-range';
 export { syncJobsQueryKeys } from './api/sync.query-keys';
+export { jobTypeLabel } from './lib/job-type-label';

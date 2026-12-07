@@ -22,7 +22,7 @@ import { benchChipChannel } from '../lib/bench-chip-channel';
 import { PlatformChip } from '../../../shared/ui';
 import { ConnectionChip, useConnectionsQuery } from '../../connections';
 import { ShippingNoticeList } from '../../orders';
-import { LabelPreview } from '../../shipments';
+import { LabelPreview, resolveShipmentCarrierName } from '../../shipments';
 import { useBenchLabelPreviewQuery } from '../hooks/use-bench-label-preview-query';
 import { toNoticeRows } from '../lib/bench-notice-rows';
 import { Alert } from '@openlinker/ui';
@@ -225,7 +225,16 @@ export function BenchClosed({
   const labelPrinted = sent.label || parcel.labelPrintedAt !== null;
   const labelPreview = useBenchLabelPreviewQuery(workId, label?.shipmentId ?? null, labelLive);
   // The connection's own name first, as the label card beside it says it; the carrier code is the fallback.
-  const labelChipName = parcel.route?.processorName ?? label?.carrier ?? null;
+  // A broker connection names the real carrier first (#4501).
+  const labelPlatform = usePlatform(label?.carrierPlatformType ?? undefined);
+  const labelChipName =
+    labelPlatform?.isShippingBroker === true && label?.carrier
+      ? resolveShipmentCarrierName({
+          carrier: label.carrier,
+          connectionName: parcel.route?.processorName ?? null,
+          broker: true,
+        })
+      : (parcel.route?.processorName ?? label?.carrier ?? null);
   const connectionsQuery = useConnectionsQuery();
   // The document's own connection, named as the operator named it (the mock's "Kasa online"); the platform
   // chip is the fallback when the record carries no connection id.

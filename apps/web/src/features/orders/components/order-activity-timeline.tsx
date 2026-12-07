@@ -207,6 +207,7 @@ const TONE_FOR_STATUS: Record<OrderSyncStatusValue, TimelineEvent['tone']> = {
   failed: 'error',
   // Terminal, and not a failure — a deliberate withholding reads neutral (#2284).
   skipped_cancelled: 'default',
+  skipped_unmapped: 'default',
 };
 
 /**

@@ -18,6 +18,7 @@
 @import '../components/back-link/back-link.css' layer(ol.components);
 @import '../components/list-pagination/list-pagination.css' layer(ol.components);
 @import '../components/form-field/form-field.css' layer(ol.components);
+@import '../components/fold/fold.css' layer(ol.components);
 @import '../components/form-error-summary/form-error-summary.css' layer(ol.components);
 @import '../components/status-badge/status-badge.css' layer(ol.components);
 @import '../components/detail-section/detail-section.css' layer(ol.components);

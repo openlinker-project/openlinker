@@ -542,6 +542,12 @@ export interface CategoryParameterLike {
   name: string;
   type: 'string' | 'integer' | 'float' | 'dictionary';
   required: boolean;
+  /**
+   * Present when the parameter only applies once another one holds a value
+   * (#4456). A validator that asks "is every required parameter filled?" skips
+   * these, the same way the host's own required-parameter rule does.
+   */
+  dependsOn?: unknown;
   dictionary?: readonly { id: string; value: string }[];
   restrictions: {
     min?: number;
@@ -637,6 +643,24 @@ export interface OfferValidationContribution {
    * flag rather than on a `platformType` string. Absent ⇒ treated as `false`.
    */
   needsCategoryParameterSchema?: boolean;
+  /**
+   * Category parameter ids the platform's adapter writes itself (#4456): Erli
+   * sends "Stan" from the offer's condition. The editor never marks such a
+   * parameter as missing, so it does not ask for a value the publish always
+   * carries. Absent = none.
+   */
+  adapterSuppliedParameterIds?: readonly string[];
+  /**
+   * Names of the category parameters this platform's own missing-parameter
+   * blocker counts, for a row's schema and supplied values (#4456). Lets the
+   * Review step name them where the blocker is raised instead of only in the
+   * editor. Absent = the host passes no names, and the blocker's `describe`
+   * says the list is shown in the editor.
+   */
+  missingParameterNames?: (
+    schema: readonly CategoryParameterLike[],
+    supplied: readonly SuppliedParameterLike[],
+  ) => readonly string[];
   /**
    * Error codes with which this marketplace refuses an offer because of the
    * SELLER ACCOUNT rather than the offer (#4004), plus the sentence the batch
@@ -857,8 +881,21 @@ export interface PlatformContribution {
    * link, device-code) can opt into the same UX.
    */
   requiresExternalAuthRedirect?: boolean;
+  /**
+   * Connection-detail: label of the button that sends an operator to enter a
+   * credential again when the connection needs re-authentication and the
+   * platform has no external redirect (#4447), e.g. "Paste a new token".
+   * Already resolved in the operator's language (use a getter, like
+   * `setupCard.description`). Omitted, the generic "Update credentials" is used.
+   */
+  reauthActionLabel?: string;
   /** Edit-connection: default value for the OL callback URL field. */
   getCallbackUrlDefault?: () => string | undefined;
+  /**
+   * Edit-connection: the config key `getCallbackUrlDefault` fills (#4451).
+   * Omitted means `openlinkerCallbackBaseUrl`; Erli stores it as `callbackBaseUrl`.
+   */
+  callbackUrlConfigKey?: 'openlinkerCallbackBaseUrl' | 'callbackBaseUrl';
   /**
    * Edit-connection: name of this plugin's settings in the page contents
    * (#4133). Already resolved in the operator's language, from the plugin's
@@ -924,6 +961,14 @@ export interface PlatformContribution {
    * order payload.
    */
   pickupPointResolvesAsync?: boolean;
+  /**
+   * `true` when the platform is a shipping BROKER (#4501): one connection
+   * buys labels from several carriers. A shipment then names its real carrier
+   * (`shipment.carrier`), and surfaces show that carrier first with the
+   * connection as secondary text ("DPD via ..."), instead of the connection
+   * name alone. Omit for a single-carrier platform.
+   */
+  isShippingBroker?: boolean;
   /**
    * Content feature: optional platform-specific structured-error extractor
    * for content-publish failures (#613). Given an unknown error thrown by

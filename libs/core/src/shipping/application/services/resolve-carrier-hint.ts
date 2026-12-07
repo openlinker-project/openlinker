@@ -34,15 +34,23 @@ import type { LoggerPort } from '@openlinker/shared/logging';
 /**
  * Resolve the carrier hint for `connectionId`, or `undefined` when the
  * connection's adapter metadata cannot be read.
+ *
+ * `carrier` is the shipment's carrier-of-record (`Shipment.carrier`) when
+ * known. A broker connection's `platformType` names the broker, not the
+ * carrier, so the real carrier rides next to it for the source adapter to
+ * prefer (#4496). With no carrier the hint is exactly `{ platformType }`.
  */
 export async function resolveCarrierHint(
   integrations: IIntegrationsService,
   connectionId: string,
   logger: LoggerPort,
+  carrier?: string | null,
 ): Promise<DispatchCarrierHint | undefined> {
   try {
     const { metadata } = await integrations.getAdapter(connectionId);
-    return { platformType: metadata.platformType };
+    return carrier
+      ? { platformType: metadata.platformType, carrier }
+      : { platformType: metadata.platformType };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     logger.debug(

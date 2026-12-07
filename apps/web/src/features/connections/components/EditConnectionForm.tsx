@@ -28,6 +28,7 @@ import { useProductMasterConnections } from '../hooks/use-product-master-connect
 import {
   buildEditConnectionSchema,
   mergeStructuredIntoConfig,
+  seedCallbackUrlDefault,
   toUpdateConnectionInput,
   type EditConnectionFormSubmission,
   type EditConnectionFormValues,
@@ -54,8 +55,11 @@ import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { useSession } from '../../../shared/auth/use-session';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { useDemoMode } from '../../system';
+import { resolvePlatformLabel } from '../../mappings';
+import { findPlatformAdapter, useAdaptersQuery } from '../../adapters';
 import {
   usePlatform,
+  usePlatforms,
   readConfigString,
   type PluginEditConnectionFields,
 } from '../../../shared/plugins';
@@ -69,9 +73,6 @@ import { isStockLocationOverrideValidationError } from '../lib/stock-location-ov
 import { collectFormErrorMessages } from '../lib/collect-form-error-messages';
 import { isOmsRoutingUiEnabled } from '../../../shared/config/oms-routing-ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
-
-// A technical example, not prose: the same in every language.
-const ADAPTER_KEY_EXAMPLE = 'prestashop.webservice.v1';
 
 interface EditConnectionFormProps {
   connection: Connection;
@@ -468,6 +469,15 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
     setEmptySlots((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
   }, []);
   const plugin = usePlatform(connection.platformType);
+  // The placeholder names THIS platform's default adapter, the one the backend
+  // uses when the field is empty. A fixed example named PrestaShop's on every
+  // platform, which read as a misconfigured connection (#4447).
+  const adaptersQuery = useAdaptersQuery();
+  const defaultAdapterKey = findPlatformAdapter(
+    adaptersQuery.data,
+    connection.platformType
+  )?.adapterKey;
+  const platforms = usePlatforms();
   // #1330 — the platform's non-render structured-config half: Zod schema
   // fragment, read-side hydration, write-side assembly. Memoized on the plugin
   // reference (stable from the registry) so the RHF resolver isn't rebuilt per
@@ -478,6 +488,8 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
     [connectionConfig],
   );
 
+  const callbackKey = plugin?.callbackUrlConfigKey ?? 'openlinkerCallbackBaseUrl';
+  const callbackDefault = plugin?.getCallbackUrlDefault?.() ?? '';
   const buildDefaultValues = (): EditConnectionFormValues => ({
       name: connection.name,
       baseUrl: readConfigString(connection.config, 'baseUrl'),
@@ -488,16 +500,17 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
       // connection has none yet. Browser-context value, not server-trusted; the
       // BE doesn't derive this from request headers (host-header injection risk),
       // so the FE owns the convenience default. Operator can override for dev
-      // (e.g. http://host.docker.internal:3000) by editing the field.
+      // (e.g. http://host.docker.internal:3000) by editing the field. Only the
+      // key the platform actually uses is pre-filled, and `configText` below is
+      // seeded with the same value so Save persists it (#4451).
       openlinkerCallbackBaseUrl:
         readConfigString(connection.config, 'openlinkerCallbackBaseUrl') ||
-        plugin?.getCallbackUrlDefault?.() ||
+        (callbackKey === 'openlinkerCallbackBaseUrl' ? callbackDefault : '') ||
         '',
-      // Erli's own callback-URL config key (#1454 follow-up) — same
-      // pre-fill convenience as PrestaShop's `openlinkerCallbackBaseUrl`.
+      // Erli's own callback-URL config key (#1454 follow-up).
       callbackBaseUrl:
         readConfigString(connection.config, 'callbackBaseUrl') ||
-        plugin?.getCallbackUrlDefault?.() ||
+        (callbackKey === 'callbackBaseUrl' ? callbackDefault : '') ||
         '',
       masterCatalogConnectionId: readConfigString(connection.config, 'masterCatalogConnectionId'),
       catalogueMode: readCatalogueMode(connection.config),
@@ -513,7 +526,11 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
       unmanagedStockQuantity: readUnmanagedStockQuantity(connection.config),
       inpostPsModuleType:
         connection.config.inpostPsModuleType === 'official_inpost' ? 'official_inpost' : '',
-      configText: JSON.stringify(connection.config, null, 2),
+      configText: JSON.stringify(
+        seedCallbackUrlDefault(connection.config, callbackKey, callbackDefault),
+        null,
+        2,
+      ),
       adapterKey: connection.adapterKey ?? '',
       sellerDefaults: readSellerDefaults(connection.config),
       // #759 — symmetric read-side hydration for the Subiekt fields, or an
@@ -928,6 +945,22 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
     );
   });
 
+  // The raw JSON mirrors every structured edit, so it counts on its own only
+  // when it is the one thing that changed (an edit made in the JSON editor).
+  const dirtyKeys = Object.keys(form.formState.dirtyFields);
+  // A pre-filled callback URL that is not stored yet sits in the default values,
+  // so RHF never marks it dirty; count it, or the save bar says nothing is
+  // unsaved while the value is not on the server (#4451). A field the operator
+  // edited is already counted as dirty.
+  const callbackSeedPending =
+    readConfigString(connection.config, callbackKey) === '' &&
+    !dirtyKeys.includes(callbackKey) &&
+    configIsParseable &&
+    readConfigString(JSON.parse(configText) as Record<string, unknown>, callbackKey) !== '';
+  const unsavedCount =
+    (dirtyKeys.length === 1 && dirtyKeys[0] === 'configText'
+      ? 1
+      : dirtyKeys.filter((key) => key !== 'configText').length) + (callbackSeedPending ? 1 : 0);
   const platformSectionLabel = plugin?.sectionTitle || copy.sections.platform;
   const sections: SettingsPageSection[] = [
     {
@@ -935,47 +968,40 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
       label: copy.sections.general,
       children: (
         <>
-          <FormField label={copy.fields.name.label} name="name" error={form.formState.errors.name?.message}>
-            <Input
-              {...form.register('name')}
-              placeholder={copy.fields.name.placeholder}
-              invalid={Boolean(form.formState.errors.name)}
-            />
-          </FormField>
-
-          <FormField label={copy.fields.platformType} name="platformType">
-            <Input value={connection.platformType} disabled />
-          </FormField>
-
-          {PluginCredentialsPanel ? (
-            <PluginCredentialsPanel connection={connection} />
-          ) : (
-            <FormField label={copy.fields.credentials.label} name="credentials">
+          <div className="form-rows">
+            <FormField label={copy.fields.name.label} name="name" error={form.formState.errors.name?.message}>
               <Input
-                value={
-                  hasMissingCredentials(connection)
-                    ? copy.fields.credentials.removed
-                    : connection.credentialsBacked
-                      ? copy.fields.credentials.stored
-                      : copy.fields.credentials.environment
-                }
-                disabled
+                {...form.register('name')}
+                placeholder={copy.fields.name.placeholder}
+                invalid={Boolean(form.formState.errors.name)}
               />
             </FormField>
-          )}
 
-          <FormField
-            label={copy.fields.adapterKey.label}
-            name="adapterKey"
-            error={form.formState.errors.adapterKey?.message}
-            description={copy.fields.adapterKey.description}
-          >
-            <Input
-              {...form.register('adapterKey')}
-              placeholder={ADAPTER_KEY_EXAMPLE}
-              invalid={Boolean(form.formState.errors.adapterKey)}
-            />
-          </FormField>
+            {/* The platform cannot change after create, so it reads as a value,
+                not a disabled field that looks like it is waiting for input (#4451). */}
+            <FormField label={copy.fields.platformType} name="platformType">
+              <output className="form-value" title={connection.platformType}>
+                {resolvePlatformLabel(platforms, connection)}
+              </output>
+            </FormField>
+
+            {PluginCredentialsPanel ? (
+              <PluginCredentialsPanel connection={connection} />
+            ) : (
+              <FormField label={copy.fields.credentials.label} name="credentials">
+                <Input
+                  value={
+                    hasMissingCredentials(connection)
+                      ? copy.fields.credentials.removed
+                      : connection.credentialsBacked
+                        ? copy.fields.credentials.stored
+                        : copy.fields.credentials.environment
+                  }
+                  disabled
+                />
+              </FormField>
+            )}
+          </div>
         </>
       ),
     },
@@ -1169,6 +1195,21 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
     label: copy.sections.advanced,
     children: (
       <>
+        {/* Rarely changed and easy to misread as broken, so it lives with the
+            raw config rather than among the everyday fields (#4451). */}
+        <FormField
+          label={copy.fields.adapterKey.label}
+          name="adapterKey"
+          error={form.formState.errors.adapterKey?.message}
+          description={copy.fields.adapterKey.description}
+        >
+          <Input
+            {...form.register('adapterKey')}
+            placeholder={defaultAdapterKey}
+            invalid={Boolean(form.formState.errors.adapterKey)}
+          />
+        </FormField>
+
         <div className="config-panel__toggle">
           <Button
             tone="secondary"
@@ -1234,7 +1275,12 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
         sections={sections.filter((section) => !emptySlots.has(section.id))}
         readOnly={readOnly}
         actions={
-          <div className="form-actions">
+          <div className="form-actions edit-connection__savebar">
+            <span className="edit-connection__dirty" aria-live="polite">
+              {unsavedCount === 0
+                ? copy.unsaved.none
+                : plural(unsavedCount, copy.unsaved.some, { n: unsavedCount })}
+            </span>
             <ReadOnlyLock active={write.demoReadOnly} message={demoReadOnlyActionMessage()}>
               <Button
                 type="submit"

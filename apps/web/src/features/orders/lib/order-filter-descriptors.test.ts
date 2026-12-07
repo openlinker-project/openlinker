@@ -10,7 +10,9 @@ import {
   countActiveOrderFilters,
   describeOrderFilterScope,
   isCountedFilter,
+  isToFulfilPresetActive,
   parseOrderListFilterState,
+  parsePaymentStatusParam,
   toOrderQueryFilters,
   type OrderFilterChipContext,
 } from './order-filter-descriptors';
@@ -58,6 +60,9 @@ describe('ORDER_FILTER_DESCRIPTORS', () => {
         'packBench',
         'packed',
         'paymentNotSent',
+        // #4440 - the payment-state filter, and "Hide cancelled" for the to-fulfil view.
+        'paymentStatus',
+        'cancelled',
         'phase',
         'routing',
         'search',
@@ -112,6 +117,8 @@ describe('ORDER_FILTER_DESCRIPTORS', () => {
       tag: 'tag=tag-vip',
       untagged: 'untagged=true',
       paymentNotSent: 'paymentNotSent=true',
+      paymentStatus: 'paymentStatus=paid,cod',
+      cancelled: 'cancelled=false',
     };
     for (const key of NARROWING_ORDER_FILTER_KEYS) {
       const qs = qsByKey[key];
@@ -128,6 +135,37 @@ describe('parseOrderListFilterState', () => {
     expect(parse('packed=false').packed).toBe(false);
     expect(parse('packed=true').packed).toBe(true);
     expect(parse('').packed).toBeUndefined();
+  });
+
+  it('should read paymentStatus as a canonical list when the URL carries it', () => {
+    expect(parse('paymentStatus=cod,paid').paymentStatus).toEqual(['paid', 'cod']);
+    expect(parse('paymentStatus=awaiting').paymentStatus).toEqual(['awaiting']);
+    expect(parse('').paymentStatus).toBeUndefined();
+  });
+
+  it('should drop unknown payment states and go unfiltered when none is left', () => {
+    expect(parsePaymentStatusParam('paid,bogus,paid')).toEqual(['paid']);
+    expect(parsePaymentStatusParam('bogus')).toBeUndefined();
+    expect(parsePaymentStatusParam(',')).toBeUndefined();
+  });
+
+  it('should name paid-or-COD as one choice in the chip when both are set', () => {
+    const chip = ORDER_FILTER_DESCRIPTORS.paymentStatus.chip(parse('paymentStatus=paid,cod'), ctx);
+    expect(chip?.valueText).toBe(ctx.copy.listFilters.paidOrCod);
+    expect(toOrderQueryFilters(parse('paymentStatus=paid,cod'), { dueBefore: undefined, search: '' }).paymentStatus).toEqual([
+      'paid',
+      'cod',
+    ]);
+  });
+
+  it('should send cancelled=false only when Hide cancelled is on and the phase is not cancelled', () => {
+    const q = (qs: string) => toOrderQueryFilters(parse(qs), { dueBefore: undefined, search: '' }).cancelled;
+    expect(parse('cancelled=false').hideCancelled).toBe(true);
+    expect(parse('cancelled=true').hideCancelled).toBe(false);
+    expect(q('paymentStatus=paid,cod&packed=false&cancelled=false')).toBe(false);
+    expect(q('')).toBeUndefined();
+    // The API answers 400 for the pair, so a hand-typed URL must not send it.
+    expect(q('cancelled=false&phase=cancelled')).toBeUndefined();
   });
 
   it('should drop an unrecognised enum value when the bookmark is stale', () => {
@@ -212,5 +250,18 @@ describe('describeOrderFilterScope', () => {
 
   it('should return an empty string when the view is unfiltered', () => {
     expect(describeOrderFilterScope(parse(''), ctx)).toBe('');
+  });
+});
+
+describe('isToFulfilPresetActive', () => {
+  it('should be active in either payment order when all three of its filters match', () => {
+    expect(isToFulfilPresetActive(parse('paymentStatus=paid,cod&packed=false&cancelled=false'))).toBe(true);
+    expect(isToFulfilPresetActive(parse('paymentStatus=cod,paid&packed=false&cancelled=false'))).toBe(true);
+  });
+
+  it('should be inactive when one of its three filters differs', () => {
+    expect(isToFulfilPresetActive(parse('paymentStatus=paid&packed=false&cancelled=false'))).toBe(false);
+    expect(isToFulfilPresetActive(parse('paymentStatus=paid,cod&packed=false'))).toBe(false);
+    expect(isToFulfilPresetActive(parse('paymentStatus=paid,cod&packed=true&cancelled=false'))).toBe(false);
   });
 });

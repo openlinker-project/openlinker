@@ -167,6 +167,7 @@
     "ariaLabelVersion": "Environment {env}, version {version}",
     "names": {
       "custom": "Custom",
+      "demo": "Demo",
       "development": "Development",
       "developmentShort": "Dev",
       "preview": "Preview",

@@ -126,12 +126,26 @@ export function BulkBatchProgressTable({
               return <span className="dim">-</span>;
             }
             const url = buildExternalOfferUrl?.(record.externalOfferId);
-            return url ? (
+            const offer = url ? (
               <a className="bulk-batch__ext-link" href={url} target="_blank" rel="noreferrer">
                 {record.externalOfferId} ↗
               </a>
             ) : (
               <span className="mono-text">{record.externalOfferId}</span>
+            );
+            // A created offer can still carry notes, e.g. a parameter the
+            // destination could not take (#4456). Shown, not dropped: the offer
+            // looks finished otherwise.
+            const notes = record.errors ?? [];
+            if (notes.length === 0) return offer;
+            const all = notes.map((n) => n.message).join('\n');
+            return (
+              <span>
+                {offer}
+                <span className="bulk-batch__note" title={all}>
+                  {notes[0]?.message}
+                </span>
+              </span>
             );
           }
           if (record.status === 'failed') {

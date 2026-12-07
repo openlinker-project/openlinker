@@ -32,7 +32,6 @@ import { useToast } from '../../../shared/ui/toast-provider';
 import {
   useBulkGenerateLabelsMutation,
   useProtocolDownload,
-  getCarrierDisplayName,
   type BulkDispatchItem,
   type PerOrderDispatchResult,
   type Shipment,
@@ -54,6 +53,7 @@ import {
 } from '../lib/routed-parcel-profile';
 import { createParcelSchema, type ParcelSubmission } from './bulk-dispatch-dialog.schema';
 import { describeApiError } from '../../../shared/api/describe-api-error';
+import { describeProtocolCarriers } from '../lib/protocol-carrier-label';
 
 type BulkDispatchCopy = ResolvedCopy<Messages['orders']>['bulkDispatchDialog'];
 
@@ -562,8 +562,10 @@ function ResultView({
       .map((r) => ({ orderId: r.orderId, shipment: r.shipment }));
     return Array.from(groupBy(dr, (d) => d.shipment.connectionId).entries()).map(([connectionId, group]) => ({
       connectionId,
-      carrierLabel:
-        getCarrierDisplayName(group[0]?.shipment.carrier ?? null) ?? copy.protocolCarrierFallback,
+      carrierLabel: describeProtocolCarriers(
+        group.map((g) => g.shipment.carrier),
+        copy.protocolCarrierFallback,
+      ),
       shipmentIds: group.map((g) => g.shipment.id),
     }));
   }, [results, copy]);

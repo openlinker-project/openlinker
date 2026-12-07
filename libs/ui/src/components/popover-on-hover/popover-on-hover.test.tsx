@@ -7,6 +7,7 @@ import { IconWithOnHoverPopoverTooltip } from '../icon-with-popover-tooltip/icon
 import { InfoIcon } from '../icons/icons';
 import { PopoverOnHover } from './popover-on-hover';
 import { WarningPopoverTooltip } from '../warning-popover-tooltip/warning-popover-tooltip';
+import { ErrorPopoverTooltip } from '../error-popover-tooltip/error-popover-tooltip';
 
 afterEach(cleanup);
 
@@ -116,5 +117,42 @@ describe('WarningPopoverTooltip', () => {
     expect(button).toHaveClass('icon-tip--warning');
     fireEvent.focus(button);
     expect(await screen.findByText('careful')).toBeInTheDocument();
+  });
+});
+
+describe('ErrorPopoverTooltip', () => {
+  it('is an icon tooltip in the error tone that shows its count', async () => {
+    render(
+      <ErrorPopoverTooltip label="2 errors" count={2}>
+        what is wrong
+      </ErrorPopoverTooltip>,
+    );
+    const button = screen.getByRole('button', { name: '2 errors' });
+    expect(button).toHaveClass('icon-tip--error', 'icon-tip--count');
+    expect(button).toHaveTextContent('2');
+    fireEvent.focus(button);
+    expect(await screen.findByText('what is wrong')).toBeInTheDocument();
+  });
+
+  it('has no count when none is given', () => {
+    render(<ErrorPopoverTooltip label="Blocked">why</ErrorPopoverTooltip>);
+    expect(screen.getByRole('button', { name: 'Blocked' })).not.toHaveClass('icon-tip--count');
+  });
+});
+
+describe('PopoverOnHover panel api', () => {
+  it('lets the content close the panel, for an action that opens something else', async () => {
+    render(
+      <WarningPopoverTooltip label="Read this">
+        {({ close }) => (
+          <button type="button" onClick={close}>
+            Go
+          </button>
+        )}
+      </WarningPopoverTooltip>,
+    );
+    fireEvent.focus(screen.getByRole('button', { name: 'Read this' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Go' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Go' })).not.toBeInTheDocument());
   });
 });

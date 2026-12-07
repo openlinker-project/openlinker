@@ -91,6 +91,10 @@ export const PARCEL_PROFILE_BOUNDS = {
   parcelTemplateMaxLength: 32,
 } as const;
 
+/** Max length of a routing rule's `providerServiceId` (#4497), shared by the DTO
+ * and the column width. */
+export const PROVIDER_SERVICE_ID_MAX_LENGTH = 64;
+
 /**
  * Collapse a profile to `null` when it carries nothing, so "no profile" has ONE
  * representation and a rule saved with an all-null profile behaves byte-for-byte
@@ -136,6 +140,9 @@ export interface FulfillmentRoutingRuleInput {
   processorConnectionId: string;
   /** Optional parcel profile (#3651). Absent/null/all-null = no profile. */
   parcelProfile?: Partial<FulfillmentParcelProfile> | null;
+  /** Broker service to buy the label for (#4497): an id from the processor's
+   * shipping-service catalog. Absent/null = none (own-contract carriers). */
+  providerServiceId?: string | null;
 }
 
 /**
@@ -176,6 +183,12 @@ export interface FulfillmentRoutingResolution {
    * read it; it never affects which processor is chosen.
    */
   parcelProfile: FulfillmentParcelProfile | null;
+  /**
+   * The matched rule's broker service id (#4497), carried to
+   * `GenerateLabelCommand.providerServiceId`; `null` for the `default` source
+   * and for a rule that names none.
+   */
+  providerServiceId: string | null;
 }
 
 /**

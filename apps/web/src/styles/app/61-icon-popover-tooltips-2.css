@@ -19,6 +19,22 @@
   background: var(--status-warning-soft);
   color: var(--status-warning-strong);
 }
+.icon-tip--error.button--bare.button--bare:hover,
+.icon-tip--error.button--bare.button--bare[aria-expanded='true'] {
+  background: var(--status-error-soft);
+  color: var(--status-error-strong);
+}
+/* Icon + count (#4456 follow-up): the trigger grows to fit the number, so a
+   Review row can say "2 errors" in the space of one chip. */
+.icon-tip--count.button--bare.button--bare {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-width: 1.5rem;
+  padding: 0 6px;
+  gap: 3px;
+  border-radius: var(--radius-pill);
+}
 @media (prefers-reduced-motion: no-preference) {
   /* Once, when the card is chosen: the mark says "there is something to read here"
      without opening a panel over the confirm button. */
@@ -42,6 +58,9 @@
 }
 .motion-popover.popover-on-hover--warning {
   border-color: var(--status-warning-border);
+}
+.motion-popover.popover-on-hover--error {
+  border-color: var(--status-error-border);
 }
 .popover-on-hover__body {
   margin: -6px;

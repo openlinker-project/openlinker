@@ -930,7 +930,7 @@
 }
 
 .stock-movement-row--promised {
-  background: var(--bg-subtle);
+  background: var(--bg-surface-muted);
 }
 
 .stock-history__summary {

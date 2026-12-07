@@ -71,6 +71,7 @@ export class FulfillmentRoutingRepository implements FulfillmentRoutingRepositor
         entity.parcelWidthMm = profile?.widthMm ?? null;
         entity.parcelHeightMm = profile?.heightMm ?? null;
         entity.parcelDefaultWeightGrams = profile?.defaultWeightGrams ?? null;
+        entity.providerServiceId = item.providerServiceId ?? null;
         return entity;
       });
 
@@ -89,6 +90,7 @@ export class FulfillmentRoutingRepository implements FulfillmentRoutingRepositor
       entity.createdAt,
       entity.updatedAt,
       this.toParcelProfile(entity),
+      entity.providerServiceId ?? null,
     );
   }
 

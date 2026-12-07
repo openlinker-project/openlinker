@@ -70,6 +70,8 @@ const SYNC_STATUS_TONES: Record<OrderSyncStatusValue, StatusBadgeTone> = {
   failed: 'error',
   // #2284 — provisioning withheld because the source cancelled; never an error.
   skipped_cancelled: 'neutral',
+  // #4455 — the destination has none of the order's products; never an error.
+  skipped_unmapped: 'neutral',
 };
 
 function buildOrderColumns(copy: CustomerDetailCopy['orders']): DataTableColumn<OrderRecord>[] {

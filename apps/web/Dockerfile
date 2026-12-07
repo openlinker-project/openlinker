@@ -55,6 +55,11 @@ COPY CHANGELOG.md ./CHANGELOG.md
 ARG VITE_API_BASE_URL=http://localhost:3000
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 
+# Labels the top-bar environment badge (#4432). Defaults to development so a
+# plain local build and staging keep the Dev badge; the demo deploy passes demo.
+ARG VITE_APP_ENV=development
+ENV VITE_APP_ENV=$VITE_APP_ENV
+
 ARG VITE_OG_TITLE_PREFIX=
 ENV VITE_OG_TITLE_PREFIX=$VITE_OG_TITLE_PREFIX
 ARG VITE_OG_BADGE_TEXT=

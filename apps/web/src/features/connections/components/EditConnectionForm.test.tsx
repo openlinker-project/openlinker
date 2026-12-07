@@ -17,6 +17,10 @@ import type * as ReactRouterDom from 'react-router-dom';
 import { getMessages } from '../../../shared/i18n';
 import type { ReactElement } from 'react';
 import type { OpenLinkerPlugin } from '../../../shared/plugins';
+import { publicApiBaseUrl } from '../../../shared/config/public-api-base-url';
+
+/** What the PrestaShop plugin pre-fills the callback URL with; Save persists it (#4451). */
+const CALLBACK_DEFAULT = publicApiBaseUrl();
 
 // The form is now read-only without `connections:write`, so these tests must act as an admin
 // (the default noop session holds no permissions) to exercise the editable form.
@@ -104,18 +108,33 @@ describe('EditConnectionForm', () => {
     renderAsAdmin(<EditConnectionForm connection={sampleConnection} />);
 
     expect(screen.getByDisplayValue(sampleConnection.name)).toBeInTheDocument();
-    expect(screen.getByDisplayValue(sampleConnection.platformType)).toBeInTheDocument();
+    expect(screen.getByLabelText('Platform type')).toHaveTextContent('PrestaShop');
     expect(screen.getByText('Rotate webservice key')).toBeInTheDocument();
   });
 
-  it('shows platform type as disabled and credentials behind a rotate button', () => {
+  it('shows the platform as a read-only value and credentials behind a rotate button', () => {
     renderAsAdmin(<EditConnectionForm connection={sampleConnection} />);
 
-    const platformInput = screen.getByDisplayValue(sampleConnection.platformType);
-    expect(platformInput).toBeDisabled();
+    // The platform cannot change, so it is a value, not a disabled input (#4451).
+    expect(screen.queryByDisplayValue(sampleConnection.platformType)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Platform type').tagName).toBe('OUTPUT');
     expect(screen.getByText('Rotate webservice key')).toBeInTheDocument();
     // The internal credential reference must not be exposed in the UI.
     expect(screen.queryByDisplayValue('db:')).not.toBeInTheDocument();
+  });
+
+  it("shows this platform's default adapter as the adapter key placeholder, not PrestaShop's (#4447)", async () => {
+    const list = vi.fn().mockResolvedValue([
+      { adapterKey: 'prestashop.webservice.v1', platformType: 'prestashop', isDefault: true, supportedCapabilities: [] },
+      { adapterKey: 'shoper.restapi.v1', platformType: 'shoper', isDefault: true, supportedCapabilities: [] },
+    ]);
+    renderAsAdmin(<EditConnectionForm connection={{ ...sampleConnection, platformType: 'shoper' }} />, {
+      apiClient: createMockApiClient({ adapters: { list } }),
+    });
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Adapter key')).toHaveAttribute('placeholder', 'shoper.restapi.v1')
+    );
   });
 
   it('submits the update with changed values', async () => {
@@ -135,6 +154,93 @@ describe('EditConnectionForm', () => {
         name: 'Updated Store',
       }));
     });
+  });
+
+  it('says how many changes are unsaved in the save bar (#4451)', () => {
+    const stored: Connection = {
+      ...sampleConnection,
+      config: { ...sampleConnection.config, openlinkerCallbackBaseUrl: 'https://api.shop.example' },
+    };
+    renderAsAdmin(<EditConnectionForm connection={stored} />);
+
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
+    fireEvent.change(screen.getByDisplayValue(stored.name), { target: { value: 'Renamed' } });
+    expect(screen.getByText('1 unsaved change')).toBeInTheDocument();
+  });
+
+  it('counts a pre-filled callback URL that is not stored yet as unsaved (#4451)', () => {
+    renderAsAdmin(<EditConnectionForm connection={sampleConnection} />);
+
+    expect(screen.getByText('1 unsaved change')).toBeInTheDocument();
+    fireEvent.change(screen.getByDisplayValue(sampleConnection.name), { target: { value: 'Renamed' } });
+    expect(screen.getByText('2 unsaved changes')).toBeInTheDocument();
+  });
+
+  it('saves the pre-filled callback URL even when the operator never touches the field (#4451)', async () => {
+    const updateFn = vi.fn().mockResolvedValue(sampleConnection);
+    const apiClient = createMockApiClient({ connections: { update: updateFn } });
+    renderAsAdmin(<EditConnectionForm connection={sampleConnection} />, { apiClient });
+
+    fireEvent.change(screen.getByDisplayValue(sampleConnection.name), { target: { value: 'Renamed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(updateFn).toHaveBeenCalled());
+    const [, payload] = updateFn.mock.calls[0] as [string, { config: Record<string, unknown> }];
+    expect(payload.config.openlinkerCallbackBaseUrl).toBe(CALLBACK_DEFAULT);
+  });
+
+  it('keeps a stored callback URL instead of replacing it with the default (#4451)', async () => {
+    const stored: Connection = {
+      ...sampleConnection,
+      config: { ...sampleConnection.config, openlinkerCallbackBaseUrl: 'https://api.shop.example' },
+    };
+    const updateFn = vi.fn().mockResolvedValue(stored);
+    const apiClient = createMockApiClient({ connections: { update: updateFn } });
+    renderAsAdmin(<EditConnectionForm connection={stored} />, { apiClient });
+
+    fireEvent.change(screen.getByDisplayValue(stored.name), { target: { value: 'Renamed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(updateFn).toHaveBeenCalled());
+    const [, payload] = updateFn.mock.calls[0] as [string, { config: Record<string, unknown> }];
+    expect(payload.config.openlinkerCallbackBaseUrl).toBe('https://api.shop.example');
+  });
+
+  it('removes the callback URL key from config when the operator clears the field (#4451)', async () => {
+    const stored: Connection = {
+      ...sampleConnection,
+      config: { ...sampleConnection.config, openlinkerCallbackBaseUrl: 'https://api.shop.example' },
+    };
+    const updateFn = vi.fn().mockResolvedValue(stored);
+    const apiClient = createMockApiClient({ connections: { update: updateFn } });
+    renderAsAdmin(<EditConnectionForm connection={stored} />, { apiClient });
+
+    fireEvent.change(screen.getByLabelText('OL callback URL'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(updateFn).toHaveBeenCalled());
+    const [, payload] = updateFn.mock.calls[0] as [string, { config: Record<string, unknown> }];
+    expect('openlinkerCallbackBaseUrl' in payload.config).toBe(false);
+  });
+
+  it('seeds Erli under its own key, callbackBaseUrl, and never under the PrestaShop one (#4451)', async () => {
+    const erli: Connection = {
+      ...sampleConnection,
+      platformType: 'erli',
+      adapterKey: 'erli.shopapi.v1',
+      config: {},
+    };
+    const updateFn = vi.fn().mockResolvedValue(erli);
+    const apiClient = createMockApiClient({ connections: { update: updateFn } });
+    renderAsAdmin(<EditConnectionForm connection={erli} />, { apiClient });
+
+    fireEvent.change(screen.getByDisplayValue(erli.name), { target: { value: 'Renamed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(updateFn).toHaveBeenCalled());
+    const [, payload] = updateFn.mock.calls[0] as [string, { config: Record<string, unknown> }];
+    expect(payload.config.callbackBaseUrl).toBe(CALLBACK_DEFAULT);
+    expect('openlinkerCallbackBaseUrl' in payload.config).toBe(false);
   });
 
   it('shows validation errors in summary after submit attempt', async () => {
@@ -655,6 +761,7 @@ describe('EditConnectionForm', () => {
             config: {
               baseUrl: 'https://api.example.com',
               storefrontBaseUrl: 'https://new-storefront.example.com',
+              openlinkerCallbackBaseUrl: CALLBACK_DEFAULT,
             },
           }),
         );
@@ -679,7 +786,10 @@ describe('EditConnectionForm', () => {
         expect(updateFn).toHaveBeenCalled();
       });
       const [, payload] = updateFn.mock.calls[0] as [string, { config: Record<string, unknown> }];
-      expect(payload.config).toEqual({ baseUrl: 'https://api.example.com' });
+      expect(payload.config).toEqual({
+        baseUrl: 'https://api.example.com',
+        openlinkerCallbackBaseUrl: CALLBACK_DEFAULT,
+      });
       expect('storefrontBaseUrl' in payload.config).toBe(false);
     });
 
@@ -700,7 +810,11 @@ describe('EditConnectionForm', () => {
         expect(updateFn).toHaveBeenCalledWith(
           sampleConnection.id,
           expect.objectContaining({
-            config: { baseUrl: 'https://new.example.com', shopId: '7' },
+            config: {
+              baseUrl: 'https://new.example.com',
+              shopId: '7',
+              openlinkerCallbackBaseUrl: CALLBACK_DEFAULT,
+            },
           }),
         );
       });
@@ -728,6 +842,7 @@ describe('EditConnectionForm', () => {
               baseUrl: 'https://rotated.example.com',
               customFlag: true,
               nested: { ok: 1 },
+              openlinkerCallbackBaseUrl: CALLBACK_DEFAULT,
             },
           }),
         );
