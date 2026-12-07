@@ -1407,7 +1407,7 @@ describe('ErliOfferManagerAdapter', () => {
       // Seen live on the Erli sandbox: every required parameter was sent, yet
       // Erli kept `category` and placed the product nowhere, while the same
       // flow in a category Erli knows became buyable.
-      it('should say Erli has no category for the borrowed one when every required parameter was sent', async () => {
+      it('should say Erli placed the offer in no category when every required parameter was sent', async () => {
         const catalogClient = {
           fetchCategories: jest.fn(),
           fetchCategoryParameters: jest.fn().mockResolvedValue([
@@ -1443,8 +1443,8 @@ describe('ErliOfferManagerAdapter', () => {
         expect(result.validationErrors).toEqual([
           expect.objectContaining({
             code: 'category',
-            summary: 'Category not supported on Erli',
-            message: expect.stringContaining('no category of its own for the Allegro category 317641'),
+            summary: 'Category not placed on Erli',
+            message: expect.stringContaining('none of its own categories for the Allegro category 317641'),
           }),
         ]);
       });

@@ -658,10 +658,12 @@ export class ErliOfferManagerAdapter
    * in OpenLinker's own editor, which is where they get filled in.
    *
    * When every required parameter WAS sent, the attributes are not what Erli
-   * is waiting for: Erli has no category of its own for the borrowed one (seen
-   * live on the sandbox - an offer with everything filled stays at `category`
-   * with `categories: []`, while the same offer in a category Erli knows is
-   * placed and becomes buyable). That is reported as `unmapped`.
+   * is waiting for: Erli did not place the product in any category of its own
+   * (seen live on the sandbox - offers with every parameter sent stayed at
+   * `category` with `categories: []` for days, even where Erli has a category
+   * of the same name, while an offer in another category was placed and became
+   * buyable within minutes). Erli gives no reason, so this reports only what
+   * is observable, as `unmapped`.
    *
    * Needs the Allegro catalogue (`fetchCategoryParameters`, only wired when the
    * connection carries Allegro credentials); without it, `null`.
@@ -1616,8 +1618,8 @@ function describeCategoryFinding(
   if (finding.kind === 'unmapped') {
     return {
       ...error,
-      summary: 'Category not supported on Erli',
-      message: `Erli has no category of its own for the Allegro category ${finding.allegroCategoryId}, so it cannot list the offer, although every required parameter was sent. Choose another category for this product (usually a more specific one) and publish again. An offer published in the last few minutes may still be in Erli's processing; check again later.`,
+      summary: 'Category not placed on Erli',
+      message: `Erli placed the offer in none of its own categories for the Allegro category ${finding.allegroCategoryId}, although every required parameter was sent, so it cannot be bought. Erli does not say why; choose another category for this product and publish again. An offer published in the last few minutes may still be in Erli's processing, so check again later first.`,
     };
   }
   const missing = finding;
