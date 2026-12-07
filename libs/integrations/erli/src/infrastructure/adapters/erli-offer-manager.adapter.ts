@@ -594,14 +594,14 @@ export class ErliOfferManagerAdapter
     // (handled above → OfferNotFoundOnMarketplaceException) never reaches here.
     await this.writeFrozenStockFlag(externalOfferId, product.frozen);
     const result = mapErliStatusToReadResult(product);
-    const missing = await this.findMissingCategoryAttributes(product, result.validationErrors);
-    if (missing === null) {
+    const finding = await this.findMissingCategoryAttributes(product, result.validationErrors);
+    if (finding === null) {
       return result;
     }
     return {
       ...result,
       validationErrors: result.validationErrors.map((error) =>
-        error.code === 'category' ? describeMissingCategoryAttributes(error, missing) : error,
+        error.code === 'category' ? describeCategoryFinding(error, finding) : error,
       ),
     };
   }
@@ -615,14 +615,14 @@ export class ErliOfferManagerAdapter
    * in one of its own categories, this reads that category's attribute list and
    * names the required ones missing from the product's own `attributes`.
    *
-   * Returns `null` whenever there is nothing to say - no category problem, no
-   * Erli category on the product, nothing missing, or a failed lookup. A status
-   * read never fails over this: the generic sentence still stands.
+   * Returns `null` whenever there is nothing to say - no category problem,
+   * nothing missing from Erli's own category, or a failed lookup. A status read
+   * never fails over this: the generic sentence still stands.
    */
   private async findMissingCategoryAttributes(
     product: ErliProductResource,
     validationErrors: readonly CreateOfferValidationError[],
-  ): Promise<{ categoryName: string | undefined; names: string[] } | null> {
+  ): Promise<CategoryFinding | null> {
     if (!validationErrors.some((error) => error.code === 'category')) {
       return null;
     }
@@ -646,7 +646,7 @@ export class ErliOfferManagerAdapter
     const names = definitions
       .filter((d) => d.required === true && d.id !== undefined && !present.has(String(d.id)))
       .map((d) => d.name ?? String(d.id));
-    return names.length > 0 ? { categoryName: leaf.name, names } : null;
+    return names.length > 0 ? { kind: 'missing', categoryName: leaf.name, names } : null;
   }
 
   /**
@@ -657,12 +657,20 @@ export class ErliOfferManagerAdapter
    * parameters that are not among them. These are the names the operator sees
    * in OpenLinker's own editor, which is where they get filled in.
    *
+   * When every required parameter WAS sent, the attributes are not what Erli
+   * is waiting for: Erli did not place the product in any category of its own
+   * (seen live on the sandbox - offers with every parameter sent stayed at
+   * `category` with `categories: []` for days, even where Erli has a category
+   * of the same name, while an offer in another category was placed and became
+   * buyable within minutes). Erli gives no reason, so this reports only what
+   * is observable, as `unmapped`.
+   *
    * Needs the Allegro catalogue (`fetchCategoryParameters`, only wired when the
    * connection carries Allegro credentials); without it, `null`.
    */
   private async findMissingBorrowedParameters(
     product: ErliProductResource,
-  ): Promise<{ categoryName: string | undefined; names: string[] } | null> {
+  ): Promise<CategoryFinding | null> {
     const allegroCategory = product.externalCategories?.find((c) => c.source === 'allegro');
     const crumbs = allegroCategory?.breadcrumb ?? [];
     const categoryId = crumbs[crumbs.length - 1]?.id;
@@ -697,7 +705,9 @@ export class ErliOfferManagerAdapter
           !(hasEan && ERLI_EAN_PARAMETER_NAMES.has(p.name.trim().toLowerCase())),
       )
       .map((p) => p.name);
-    return names.length > 0 ? { categoryName: undefined, names } : null;
+    return names.length > 0
+      ? { kind: 'missing', categoryName: undefined, names }
+      : { kind: 'unmapped', allegroCategoryId: String(categoryId) };
   }
 
   /**
@@ -1591,15 +1601,28 @@ function mapErliStatusToReadResult(product: ErliProductResource): OfferStatusRea
   }
 }
 
+/** What the status read could find out about Erli's `category` problem (#4456). */
+type CategoryFinding =
+  | { kind: 'missing'; categoryName: string | undefined; names: string[] }
+  | { kind: 'unmapped'; allegroCategoryId: string };
+
 /**
  * The `category` problem, rewritten to name what Erli is waiting for (#4456).
  * Keeps the code and scope, so the lifecycle bucket and the shop/offer split
  * are unchanged; only the words become actionable.
  */
-function describeMissingCategoryAttributes(
+function describeCategoryFinding(
   error: CreateOfferValidationError,
-  missing: { categoryName: string | undefined; names: string[] },
+  finding: CategoryFinding,
 ): CreateOfferValidationError {
+  if (finding.kind === 'unmapped') {
+    return {
+      ...error,
+      summary: 'Category not placed on Erli',
+      message: `Erli placed the offer in none of its own categories for the Allegro category ${finding.allegroCategoryId}, although every required parameter was sent, so it cannot be bought. Erli does not say why; choose another category for this product and publish again. An offer published in the last few minutes may still be in Erli's processing, so check again later first.`,
+    };
+  }
+  const missing = finding;
   const list = missing.names.join(', ');
   const message =
     missing.categoryName !== undefined
