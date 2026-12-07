@@ -60,7 +60,7 @@ test.describe('sales documents per channel: rule composer (round 11)', () => {
     await dropChannel(composer);
     await pickInvoices(composer);
     await expect(composer.locator('#sd-comp-status')).toContainText(
-      /Pokrywa się z 3 regułami\. Zapiszesz ją jako szkic\./
+      /Pokrywa się z 3 regułami\. Możesz ją zapisać tylko jako szkic\. Zawęź kanał albo zmień tamte reguły, żeby ją włączyć\./
     );
     await expect(composer.getByRole('button', { name: 'Zapisz i włącz' })).toBeDisabled();
     await expect(composer.getByRole('button', { name: 'Zapisz szkic' })).toBeEnabled();

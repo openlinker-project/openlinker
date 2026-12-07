@@ -336,7 +336,7 @@ test.describe('sales documents per channel: Połączenia (round 11)', () => {
     const dialog = page.getByRole('dialog', { name: `${C.invoices.name}: partiami?` });
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText(
-      /Do tego czasu nic się nie wystawi\.|Teraz nic nie czeka na partię\./
+      /Najbliższa partia (dziś|jutro) o \d{2}:\d{2}(: |\. Teraz nic na nią nie czeka\.)/
     );
     await expect(dialog.getByRole('button', { name: 'Zmień na: partiami' })).toBeVisible();
     await capture(page, testInfo, 'connections-mode-dialog-batch');

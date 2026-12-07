@@ -3,8 +3,8 @@
  *
  * `documentKind: 'both'` is a connection-role config sentinel: a connection
  * with BOTH `Invoicing` and `Fiscalization` enabled may be told it issues
- * either kind. Since round 11 (#4437) that is two ticked boxes on the
- * Connections page, and such a connection is offered in a country's last row
+ * either kind. Since round 11 (#4437) the Connections page shows both kinds as
+ * plain labels, and such a connection is offered in a country's last row
  * under each kind, since a routing decision always names exactly one.
  *
  * FIXTURE: `seedDualRoleConnection` (`dual-role-connection-seed.ts`) writes
@@ -33,34 +33,17 @@ test.describe('sales documents: dual-role connection ("Both")', () => {
     await seedDualRoleConnection();
   });
 
-  test('a connection with both capabilities offers, and persists, both kinds in Connections', async ({
+  test('a connection with both capabilities shows both kinds it can issue in Connections', async ({
     page,
   }) => {
-    // Round 11 (#4437) moved what a connection issues onto the Connections page: one checkbox per
-    // kind the connection's capabilities allow. Both ticked is the `'both'` role (#3195).
+    // The round-11 mockup (#4437) draws what a connection issues as plain labels from its
+    // capabilities; the kind is chosen per rule and per last row, not ticked here.
     await page.goto('/settings/sales-documents/connections');
-    const kinds = page.getByRole('group', { name: `What ${DUAL_ROLE_CONNECTION_NAME} issues` });
-    await expect(kinds).toBeVisible({ timeout: 30_000 });
-    // The dual-role vocabulary: a box per concrete kind, never the single-capability set.
-    await expect(kinds.getByRole('checkbox')).toHaveCount(2);
-
-    // The input sits under its kind chip, so the click goes to the pill label it belongs to.
-    for (const pill of await kinds.locator('label').all()) {
-      const box = pill.getByRole('checkbox');
-      if (!(await box.isChecked())) {
-        await expect(box).toBeEnabled();
-        await pill.click();
-        await expect(box).toBeChecked();
-      }
-    }
-
-    // Persisted, not merely local React state - reload and re-read.
-    await page.reload();
-    const reloaded = page.getByRole('group', { name: `What ${DUAL_ROLE_CONNECTION_NAME} issues` });
-    await expect(reloaded.getByRole('checkbox')).toHaveCount(2);
-    for (const box of await reloaded.getByRole('checkbox').all()) {
-      await expect(box).toBeChecked();
-    }
+    const row = page.locator('.sd-pconn', { hasText: DUAL_ROLE_CONNECTION_NAME });
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    await expect(row.locator('.sd-pconn__docs')).toContainText('Receipt');
+    await expect(row.locator('.sd-pconn__docs')).toContainText('Invoice');
+    await expect(row.getByRole('checkbox')).toHaveCount(0);
   });
 
   test('a "Both" connection is offered in a country\'s last row once per concrete kind', async ({
