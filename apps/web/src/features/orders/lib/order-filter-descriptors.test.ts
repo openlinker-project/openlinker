@@ -10,6 +10,7 @@ import {
   countActiveOrderFilters,
   describeOrderFilterScope,
   isCountedFilter,
+  isToFulfilPresetActive,
   parseOrderListFilterState,
   parsePaymentStatusParam,
   toOrderQueryFilters,
@@ -249,5 +250,18 @@ describe('describeOrderFilterScope', () => {
 
   it('should return an empty string when the view is unfiltered', () => {
     expect(describeOrderFilterScope(parse(''), ctx)).toBe('');
+  });
+});
+
+describe('isToFulfilPresetActive', () => {
+  it('should be active in either payment order when all three of its filters match', () => {
+    expect(isToFulfilPresetActive(parse('paymentStatus=paid,cod&packed=false&cancelled=false'))).toBe(true);
+    expect(isToFulfilPresetActive(parse('paymentStatus=cod,paid&packed=false&cancelled=false'))).toBe(true);
+  });
+
+  it('should be inactive when one of its three filters differs', () => {
+    expect(isToFulfilPresetActive(parse('paymentStatus=paid&packed=false&cancelled=false'))).toBe(false);
+    expect(isToFulfilPresetActive(parse('paymentStatus=paid,cod&packed=false'))).toBe(false);
+    expect(isToFulfilPresetActive(parse('paymentStatus=paid,cod&packed=true&cancelled=false'))).toBe(false);
   });
 });

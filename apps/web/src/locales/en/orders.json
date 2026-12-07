@@ -1044,8 +1044,8 @@
     },
     "checks": {
       "buyerNote": "With buyer note",
-      "hideCancelled": "Hide cancelled orders",
       "hidden": "Hidden orders",
+      "hideCancelled": "Hide cancelled orders",
       "omsStopped": "OpenLinker stopped",
       "openReturn": "Open return",
       "packBench": "On pack bench",
@@ -1173,6 +1173,7 @@
         "other": "{n} more are issued on request - waiting for you by configuration, not blocked."
       },
       "shopChanged": "Changed by the shop",
+      "toFulfil": "Paid or cash on delivery, to fulfil",
       "waiting": "Waiting in OpenLinker"
     },
     "results": {

@@ -1108,8 +1108,8 @@
     },
     "checks": {
       "buyerNote": "Z notatką kupującego",
-      "hideCancelled": "Ukryj anulowane zamówienia",
       "hidden": "Ukryte zamówienia",
+      "hideCancelled": "Ukryj anulowane zamówienia",
       "omsStopped": "Zatrzymane przez OpenLinker",
       "openReturn": "Otwarty zwrot",
       "packBench": "Na stanowisku pakowania",
@@ -1241,6 +1241,7 @@
         "other": "Jeszcze {n} jest wystawiane na żądanie - czekają na Ciebie zgodnie z konfiguracją, nie są zablokowane."
       },
       "shopChanged": "Zmienione w sklepie",
+      "toFulfil": "Opłacone lub za pobraniem, do realizacji",
       "waiting": "Czeka w OpenLinker"
     },
     "results": {

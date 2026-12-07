@@ -49,6 +49,7 @@ import {
   FULFILLMENT_FILTER_VALUES,
   SLA_FILTER_VALUES,
   PAID_OR_COD_PAYMENT_PARAM,
+  isToFulfilPresetActive,
   buildOrderFilterChips,
   paymentStatusText,
   type OrderFilterChipContext,
@@ -360,6 +361,13 @@ export function OrderListFilterBar({
         </Select>
       </FilterField>
       <FilterChecks>
+        <FilterCheck
+          label={COPY.quick.toFulfil}
+          checked={isToFulfilPresetActive(state)}
+          onChange={() => {
+            filtersApi.toggleToFulfilPreset();
+          }}
+        />
         <FilterCheck
           label={COPY.checks.packBench}
           checked={state.onPackBench}

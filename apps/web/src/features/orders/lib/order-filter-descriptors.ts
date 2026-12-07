@@ -636,6 +636,19 @@ export function parsePaymentStatusParam(raw: string | null): PaymentStatus[] | u
 /** The "paid or cash on delivery" choice the filter offers as one option. */
 export const PAID_OR_COD_PAYMENT_PARAM = 'paid,cod';
 
+/**
+ * Is the "paid or cash on delivery, to fulfil" shortcut applied (#4439)?
+ * Other filters may sit beside it; the three it owns must match. The payment
+ * list is canonical (see `parsePaymentStatusParam`), so `cod,paid` matches too.
+ */
+export function isToFulfilPresetActive(state: OrderListFilterState): boolean {
+  return (
+    state.packed === false &&
+    state.hideCancelled &&
+    state.paymentStatus?.join(',') === PAID_OR_COD_PAYMENT_PARAM
+  );
+}
+
 /** Name a payment-state list in operator words. */
 export function paymentStatusText(list: readonly PaymentStatus[], copy: OrdersCopy): string {
   if (list.join(',') === PAID_OR_COD_PAYMENT_PARAM) return copy.listFilters.paidOrCod;
