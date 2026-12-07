@@ -21,6 +21,7 @@ export type {
   BulkGenerateLabelsInput,
   BulkDispatchResult,
   PerOrderDispatchResult,
+  ShippingServiceOption,
 } from './api/shipments.types';
 export {
   KNOWN_CARRIER_VALUES,
