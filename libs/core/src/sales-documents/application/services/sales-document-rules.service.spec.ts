@@ -33,7 +33,8 @@ import {
 function makeRuleRepo(): jest.Mocked<SalesDocumentRuleRepositoryPort> {
   return {
     findById: jest.fn(),
-    findByCountry: jest.fn(),
+    // No peers unless a case says otherwise: an active create reads them for the overlap gate.
+    findByCountry: jest.fn().mockResolvedValue([]),
     findByCountries: jest.fn(),
     findByIds: jest.fn(),
     findByCountryAndConditionsHash: jest.fn(),
@@ -182,6 +183,24 @@ describe('SalesDocumentRulesService (#2170, #2186)', () => {
       expect(ruleRepo.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'active' }));
     });
 
+    it('should refuse to create an ACTIVE rule that overlaps an active one, as enable would', async () => {
+      ruleRepo.findByCountry.mockResolvedValue([rule('active-1', 'active')]);
+
+      const error = await service.createRule(baseInput()).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(SalesDocumentRuleOverlapException);
+      expect((error as SalesDocumentRuleOverlapException).ruleId).toBeNull();
+      expect((error as SalesDocumentRuleOverlapException).overlapsWith).toEqual(['active-1']);
+      expect(ruleRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('should save the same overlapping rule as a draft', async () => {
+      ruleRepo.findByCountry.mockResolvedValue([rule('active-1', 'active')]);
+      ruleRepo.create.mockResolvedValue(rule('new', 'draft'));
+
+      await expect(service.createRule(baseInput({ status: 'draft' }))).resolves.toMatchObject({ status: 'draft' });
+    });
+
     it('should refuse to enable a draft while it collides, naming the active rival', async () => {
       ruleRepo.findById.mockResolvedValue(rule('draft-1', 'draft', 'conn-b'));
       ruleRepo.findByCountry.mockResolvedValue([rule('draft-1', 'draft', 'conn-b'), rule('active-1', 'active')]);
@@ -280,6 +299,26 @@ describe('SalesDocumentRulesService (#2170, #2186)', () => {
       });
 
       expect(verdict.overlapping).toEqual([]);
+    });
+
+    it('should fold a preview candidate into the batched TRACE too (the method the resolve delegates to)', async () => {
+      ruleRepo.findByCountries.mockResolvedValue([]);
+      countryDefaultRepo.findByCountries.mockResolvedValue([]);
+
+      const [trace] = await service.traceRoutingBatch(
+        [{ country: 'PL', totalGross: 10, currency: 'PLN', buyerHasTaxId: false }],
+        new Date('2026-01-01'),
+        {
+          country: 'PL',
+          conditions: [],
+          documentKind: 'invoice',
+          connectionId: 'conn-new',
+          effectiveFrom: new Date('2020-01-01'),
+          effectiveTo: null,
+        },
+      );
+
+      expect(trace.decision).toMatchObject({ kind: 'route', ruleId: SALES_DOCUMENT_DRY_RUN_CANDIDATE_RULE_ID });
     });
 
     it('should fold a preview candidate into the batched resolve, replacing the rule it edits', async () => {
@@ -419,9 +458,10 @@ describe('SalesDocumentRulesService (#2170, #2186)', () => {
   });
 
   describe('deleteRule', () => {
-    it('should delete an existing rule', async () => {
-      ruleRepo.findById.mockResolvedValue(existingRule());
-      await service.deleteRule('existing-rule-id');
+    it('should delete an existing rule and return it, so its country can be re-decided', async () => {
+      const existing = existingRule();
+      ruleRepo.findById.mockResolvedValue(existing);
+      await expect(service.deleteRule('existing-rule-id')).resolves.toBe(existing);
       expect(ruleRepo.delete).toHaveBeenCalledWith('existing-rule-id');
     });
 
