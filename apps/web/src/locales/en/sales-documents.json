@@ -705,6 +705,7 @@
         "amountFrom": "Amount from {from} PLN",
         "country": "Country: {name}",
         "currency": "Currency {currency}",
+        "payment": "Payment: {value}",
         "remove": "Remove filter: {label}",
         "taxId": "Tax number: {value}",
         "wantsInvoice": "Wants an invoice: {value}"
@@ -713,6 +714,8 @@
       "country": "Delivery country",
       "detailMeta": "{source}, {when}",
       "empty": "No order matches the filters.",
+      "errorMessage": "Try again in a moment.",
+      "errorTitle": "Couldn't load the orders",
       "filter": {
         "amount": "Gross amount",
         "amountBelow": "below",
@@ -736,6 +739,8 @@
       "filters": "Filters",
       "lead": "What orders get under the current rules. Nothing is issued.",
       "legendAria": "Filter by outcome",
+      "loading": "Loading orders",
+      "loadingMessage": "Checking what they get under the current rules.",
       "mixLead": "Under the current rules they get:",
       "mixWaiting": {
         "one": "{n} order waits for a document.",
@@ -747,6 +752,7 @@
         "toIssue": "{kind} to issue"
       },
       "picked": "Example from the table: {label}",
+      "retry": "Try again",
       "search": "Order number or buyer",
       "searchAria": "Search orders by number or buyer",
       "selectOrder": "Choose an order from the list.",
@@ -761,6 +767,7 @@
     },
     "common": {
       "allChannels": "All channels",
+      "batchAt": "at {time}",
       "cancel": "Cancel",
       "change": "Change",
       "channels": {
@@ -893,6 +900,7 @@
       "whenSentence": {
         "auto": "It issues on its own once paid.",
         "batch": "It joins the batch that issues {when}.",
+        "batchNoTime": "It joins the next batch.",
         "manual": "It waits until someone clicks Issue in the order."
       }
     },
@@ -1511,6 +1519,7 @@
       "paymentUnknown": "payment unknown",
       "products": "Products",
       "tagAuto": "issues on its own",
+      "tagBatch": "in a batch",
       "tagInBatch": "in the {time} batch",
       "tagToIssue": "to issue",
       "taxNumber": "Tax no. {number}",
@@ -1563,6 +1572,7 @@
         "channel": "channel {channels}",
         "channelMismatch": "{condition}, but the order is from {source}",
         "currencyMismatch": "{condition}, but the order is in {currency}",
+        "netPriced": "{condition}: the order is priced net",
         "no": "{condition}: no",
         "paymentMismatch": "{condition}, but the payment is {payment}",
         "paymentUnknown": "unknown",

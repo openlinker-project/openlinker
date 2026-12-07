@@ -755,6 +755,7 @@
         "amountFrom": "Kwota od {from} zł",
         "country": "Kraj: {name}",
         "currency": "Waluta {currency}",
+        "payment": "Płatność: {value}",
         "remove": "Usuń filtr: {label}",
         "taxId": "Numer podatkowy: {value}",
         "wantsInvoice": "Chce fakturę: {value}"
@@ -763,6 +764,8 @@
       "country": "Kraj dostawy",
       "detailMeta": "{source}, {when}",
       "empty": "Żadne zamówienie nie pasuje do filtrów.",
+      "errorMessage": "Spróbuj ponownie za chwilę.",
+      "errorTitle": "Nie udało się wczytać zamówień",
       "filter": {
         "amount": "Kwota brutto",
         "amountBelow": "poniżej",
@@ -786,6 +789,8 @@
       "filters": "Filtry",
       "lead": "Co dostają zamówienia przy obecnych regułach. Nic się nie wystawia.",
       "legendAria": "Filtruj według wyniku",
+      "loading": "Wczytujemy zamówienia",
+      "loadingMessage": "Sprawdzamy, co dostaną przy obecnych regułach.",
       "mixLead": "Według obecnych reguł dostaną:",
       "mixWaiting": {
         "few": "{n} zamówienia czekają na dokument.",
@@ -799,6 +804,7 @@
         "toIssue": "{kind} do wystawienia"
       },
       "picked": "Przykład z tabeli: {label}",
+      "retry": "Spróbuj ponownie",
       "search": "Numer zamówienia lub klient",
       "searchAria": "Szukaj zamówienia po numerze lub kliencie",
       "selectOrder": "Wybierz zamówienie z listy.",
@@ -813,6 +819,7 @@
     },
     "common": {
       "allChannels": "Wszystkie kanały",
+      "batchAt": "o {time}",
       "cancel": "Anuluj",
       "change": "Zmień",
       "channels": {
@@ -953,6 +960,7 @@
       "whenSentence": {
         "auto": "Wystawi się samo po opłaceniu.",
         "batch": "Trafi do partii, która wystawi się {when}.",
+        "batchNoTime": "Trafi do najbliższej partii.",
         "manual": "Czeka, aż ktoś kliknie Wystaw w zamówieniu."
       }
     },
@@ -1591,6 +1599,7 @@
       "paymentUnknown": "płatność nieznana",
       "products": "Produkty",
       "tagAuto": "wystawi się samo",
+      "tagBatch": "w partii",
       "tagInBatch": "w partii o {time}",
       "tagToIssue": "do wystawienia",
       "taxNumber": "Nr podatkowy {number}",
@@ -1643,6 +1652,7 @@
         "channel": "kanał {channels}",
         "channelMismatch": "{condition}, a zamówienie jest z {source}",
         "currencyMismatch": "{condition}, a zamówienie jest w {currency}",
+        "netPriced": "{condition}: zamówienie ma ceny netto",
         "no": "{condition}: nie",
         "paymentMismatch": "{condition}, a płatność jest {payment}",
         "paymentUnknown": "nieznana",
