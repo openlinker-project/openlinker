@@ -326,6 +326,28 @@ describe('OAuthConnectionService', () => {
       expect(updateArg.config).toMatchObject({ oauthAccountId: 'acct-1' });
     });
 
+    it('rotates credentials before the status update (#4446: rotation already clears needs_reauth)', async () => {
+      connectionService.get.mockResolvedValue({
+        id: 'conn-1',
+        name: 'Existing',
+        platformType: 'allegro',
+        status: 'needs_reauth',
+        config: { environment: 'sandbox', oauthAccountId: 'acct-1' },
+      } as unknown as Connection);
+      connectionService.update.mockResolvedValue({
+        id: 'conn-1',
+        name: 'Existing',
+        status: 'active',
+      } as unknown as Connection);
+
+      await service.completeAuthorization('c', makeState({ connectionId: 'conn-1' }));
+
+      // Pins the order the becameActive note in ConnectionService.updateCredentials relies on.
+      expect(connectionService.updateCredentials.mock.invocationCallOrder[0]).toBeLessThan(
+        connectionService.update.mock.invocationCallOrder[0]
+      );
+    });
+
     it('rejects a different account BEFORE rotating credentials (OAUTH_ACCOUNT_MISMATCH)', async () => {
       connectionService.get.mockResolvedValue({
         id: 'conn-1',

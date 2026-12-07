@@ -18,13 +18,7 @@ import { useRetryGroupedSyncJobsMutation } from '../../features/sync-jobs/hooks/
 import { usePlatforms, type Platform } from '../../shared/plugins';
 import { useCostCoverageQuery } from '../../features/products/hooks/use-cost-coverage-query';
 import { useTrackMargin } from '../../features/analytics';
-import {
-  getMessages,
-  interpolate,
-  useFormat,
-  useMessages,
-  usePlural,
-} from '../../shared/i18n';
+import { getMessages, interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
 import { resolvePlatformLabel } from '../../features/mappings';
 import type {
   DevStackHealth,
@@ -44,12 +38,15 @@ import { INSIGHTS_HEALTH_INTERVAL_MS, INSIGHTS_JOBS_INTERVAL_MS } from './interv
 import { ConnectionHealthList } from './connection-health-list';
 import { SystemHealthList } from './system-health-list';
 import { Button } from '../../shared/ui/button';
-import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
+import { DataTable, type DataTableColumn, type DataTableSort } from '../../shared/ui/data-table';
 import { ErrorState, LoadingState } from '../../shared/ui/feedback-state';
 import { KpiCard } from '../../shared/ui/kpi-card';
 import { PageLayout } from '../../shared/ui/page-layout';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { TimeDisplay } from '../../shared/ui/time-display';
+import { Input } from '../../shared/ui/input';
+import { ListPagination } from '../../shared/ui/list-pagination';
+import { FilterDropdown, FilterGroup } from '../../shared/ui/filter-dropdown';
 import { useToast } from '../../shared/ui/toast-provider';
 
 type InsightsTone = 'success' | 'warning' | 'error' | 'neutral';
@@ -212,6 +209,10 @@ function rollUpConnectionHealth(
   });
 }
 
+/** Server cap for the grouped-failures read; the panel pages and filters within it. */
+const INCIDENT_GROUPS_FETCH_LIMIT = 100;
+const INCIDENT_PAGE_SIZE = 12;
+
 export function InsightsPage(): ReactElement {
   const copy = useMessages('analytics').insightsPage;
   const format = useFormat();
@@ -231,7 +232,7 @@ export function InsightsPage(): ReactElement {
     { refetchInterval: INSIGHTS_JOBS_INTERVAL_MS }
   );
   const deadGroupsQuery = useFailedJobGroupsQuery(
-    { status: 'dead' },
+    { status: 'dead', limit: INCIDENT_GROUPS_FETCH_LIMIT },
     { refetchInterval: INSIGHTS_JOBS_INTERVAL_MS }
   );
   const retryGrouped = useRetryGroupedSyncJobsMutation();
@@ -251,6 +252,11 @@ export function InsightsPage(): ReactElement {
     [deadGroupsQuery.data]
   );
   const failureSignals = useMemo(() => summarizeFailuresByConnection(failedGroups), [failedGroups]);
+  const [incidentSearch, setIncidentSearch] = useState('');
+  const [incidentConnection, setIncidentConnection] = useState('');
+  const [incidentJobType, setIncidentJobType] = useState('');
+  const [incidentOffset, setIncidentOffset] = useState(0);
+  const [incidentSort, setIncidentSort] = useState<DataTableSort>([{ id: 'count', desc: true }]);
   const rolledUpConnections = useMemo(
     () => rollUpConnectionHealth(connections, failureSignals),
     [connections, failureSignals]
@@ -304,6 +310,53 @@ export function InsightsPage(): ReactElement {
     return m;
   }, [connections]);
 
+  const incidentJobTypes = useMemo(
+    () => Array.from(new Set(failedGroups.map((g) => g.jobType))).sort(),
+    [failedGroups]
+  );
+  const incidentConnectionIds = useMemo(
+    () => Array.from(new Set(failedGroups.map((g) => g.connectionId))),
+    [failedGroups]
+  );
+  const filteredGroups = useMemo(() => {
+    const q = incidentSearch.trim().toLowerCase();
+    return failedGroups.filter((g) => {
+      if (incidentConnection && g.connectionId !== incidentConnection) return false;
+      if (incidentJobType && g.jobType !== incidentJobType) return false;
+      if (!q) return true;
+      const hay = `${formatJobType(g.jobType)} ${g.jobType} ${connectionNameById.get(g.connectionId) ?? g.connectionId} ${g.lastError ?? ''}`;
+      return hay.toLowerCase().includes(q);
+    });
+  }, [failedGroups, incidentSearch, incidentConnection, incidentJobType, connectionNameById]);
+  const sortedGroups = useMemo(() => {
+    const by = incidentSort[0];
+    if (!by) return filteredGroups;
+    const dir = by.desc ? -1 : 1;
+    const key = (g: SyncJobGroup): string | number =>
+      by.id === 'count'
+        ? g.count
+        : by.id === 'latest'
+          ? Date.parse(g.latestUpdatedAt)
+          : by.id === 'connection'
+            ? connectionNameById.get(g.connectionId) ?? g.connectionId
+            : formatJobType(g.jobType);
+    return [...filteredGroups].sort((a, b) => {
+      const ka = key(a);
+      const kb = key(b);
+      const cmp =
+        typeof ka === 'number' && typeof kb === 'number'
+          ? ka - kb
+          : String(ka).localeCompare(String(kb));
+      return cmp * dir;
+    });
+  }, [filteredGroups, incidentSort, connectionNameById]);
+  const incidentPageOffset = incidentOffset >= sortedGroups.length ? 0 : incidentOffset;
+  const pagedGroups = useMemo(
+    () => sortedGroups.slice(incidentPageOffset, incidentPageOffset + INCIDENT_PAGE_SIZE),
+    [sortedGroups, incidentPageOffset]
+  );
+  const incidentFiltersActive = Boolean(incidentSearch || incidentConnection || incidentJobType);
+
   const handleRetryGroup = useCallback(
     async (group: SyncJobGroup): Promise<void> => {
       const key = groupKey(group);
@@ -354,89 +407,101 @@ export function InsightsPage(): ReactElement {
     [copy, format, plural, retryGrouped, showToast]
   );
 
-  const failedGroupColumns: DataTableColumn<SyncJobGroup>[] = useMemo(
-    () => [
-      {
-        id: 'jobType',
-        header: copy.columns.jobType,
-        cell: (group) => <span className="mono-text">{formatJobType(group.jobType)}</span>,
-      },
-      {
-        id: 'connection',
-        header: copy.columns.connection,
-        cell: (group) => (
-          <span>{connectionNameById.get(group.connectionId) ?? group.connectionId}</span>
-        ),
-        hideBelow: 768,
-      },
-      {
-        id: 'count',
-        header: copy.columns.failures,
-        align: 'right',
-        cell: (group) => (
-          <StatusBadge tone="error" compact>
-            {group.count}
-          </StatusBadge>
-        ),
-      },
-      {
-        id: 'lastError',
-        header: copy.columns.lastError,
-        cell: (group) => (
-          <span className="muted-text" title={group.lastError ?? undefined}>
-            {group.lastError
-              ? group.lastError.length > 80
-                ? interpolate(copy.truncated, { text: group.lastError.slice(0, 80) })
-                : group.lastError
-              : '—'}
+  const incidentColumns: DataTableColumn<SyncJobGroup>[] = [
+    {
+      id: 'jobType',
+      header: copy.columns.jobType,
+      sortable: true,
+      accessor: (group) => formatJobType(group.jobType),
+      width: '29%',
+      cell: (group) => (
+        <span className="mono-text incidents-table__type" title={formatJobType(group.jobType)}>
+          {formatJobType(group.jobType)}
+        </span>
+      ),
+    },
+    {
+      id: 'connection',
+      header: copy.columns.connection,
+      sortable: true,
+      accessor: (group) => connectionNameById.get(group.connectionId) ?? group.connectionId,
+      width: '17%',
+      hideBelow: 768,
+      cell: (group) => {
+        const name = connectionNameById.get(group.connectionId) ?? group.connectionId;
+        return (
+          <span className="incidents-table__clip" title={name}>
+            {name}
           </span>
-        ),
-        hideBelow: 1024,
+        );
       },
-      {
-        id: 'updatedAt',
-        header: copy.columns.latest,
-        align: 'right',
-        cell: (group) => (
-          <TimeDisplay iso={group.latestUpdatedAt} format="relative" className="muted-text" />
-        ),
-        hideBelow: 768,
+    },
+    {
+      id: 'count',
+      header: copy.columns.failures,
+      sortable: true,
+      align: 'right',
+      accessor: (group) => group.count,
+      width: '8%',
+      cell: (group) => <span className="incidents-table__count">{format.number(group.count)}</span>,
+    },
+    {
+      id: 'lastError',
+      header: copy.columns.lastError,
+      width: '21%',
+      hideBelow: 1024,
+      cell: (group) => (
+        <span className="incidents-table__clip muted-text" title={group.lastError ?? undefined}>
+          {group.lastError ?? '-'}
+        </span>
+      ),
+    },
+    {
+      id: 'latest',
+      header: copy.columns.latest,
+      sortable: true,
+      align: 'right',
+      accessor: (group) => group.latestUpdatedAt,
+      width: '9%',
+      cell: (group) => (
+        <TimeDisplay iso={group.latestUpdatedAt} format="relative" className="muted-text" />
+      ),
+    },
+    {
+      id: 'actions',
+      header: <span className="sr-only">{copy.columns.actions}</span>,
+      align: 'right',
+      width: '16%',
+      cell: (group): ReactElement => {
+        const key = groupKey(group);
+        const connectionName = connectionNameById.get(group.connectionId) ?? group.connectionId;
+        const signature = interpolate(copy.signature, {
+          jobType: formatJobType(group.jobType),
+          connection: connectionName,
+        });
+        return (
+          <span className="insights-incidents__actions">
+            <Button
+              tone="secondary"
+              className="button--sm"
+              onClick={() => void handleRetryGroup(group)}
+              disabled={pendingGroupKey === key}
+              aria-label={interpolate(copy.retryAria, { signature })}
+            >
+              {pendingGroupKey === key ? copy.retrying : copy.retry}
+            </Button>
+            <Link
+              className="button button--ghost button--sm"
+              to={`/jobs-logs?status=dead&connectionId=${encodeURIComponent(group.connectionId)}&jobType=${encodeURIComponent(group.jobType)}`}
+              aria-label={interpolate(copy.viewJobsAria, { signature })}
+            >
+              {copy.viewJobs}
+            </Link>
+          </span>
+        );
       },
-      {
-        id: 'actions',
-        header: copy.columns.actions,
-        align: 'right',
-        cell: (group): ReactElement => {
-          const key = groupKey(group);
-          const connectionName = connectionNameById.get(group.connectionId) ?? group.connectionId;
-          const signature = interpolate(copy.signature, {
-            jobType: formatJobType(group.jobType),
-            connection: connectionName,
-          });
-          return (
-            <div className="insights-incidents__actions">
-              <Button
-                tone="secondary"
-                onClick={() => void handleRetryGroup(group)}
-                disabled={pendingGroupKey === key}
-                aria-label={interpolate(copy.retryAria, { signature })}
-              >
-                {pendingGroupKey === key ? copy.retrying : copy.retry}
-              </Button>
-              <Link
-                className="button button--ghost"
-                to={`/jobs-logs?status=dead&connectionId=${encodeURIComponent(group.connectionId)}&jobType=${encodeURIComponent(group.jobType)}`}
-                aria-label={interpolate(copy.viewJobsAria, { signature })}
-              >
-                {copy.viewJobs}
-              </Link>
-            </div>
-          );
-        },
-      },
-    ],
-    [connectionNameById, copy, handleRetryGroup, pendingGroupKey]
-  );
+    },
+  ];
 
   const recentJobColumns: DataTableColumn<SyncJob>[] = useMemo(
     () => [
@@ -629,28 +694,131 @@ export function InsightsPage(): ReactElement {
             action={<Button onClick={() => void deadGroupsQuery.refetch()}>{copy.retry}</Button>}
           />
         ) : (
-          <DataTable
-            caption={copy.incidents.caption}
-            columns={failedGroupColumns}
-            rows={failedGroups}
-            rowKey={(group) => groupKey(group)}
-            cardView={{
-              title: (group) => <span className="mono-text">{formatJobType(group.jobType)}</span>,
-              subtitle: (group) => (
-                <span>
-                  {plural(group.count, copy.incidents.cardSubtitle, {
-                    connection: connectionNameById.get(group.connectionId) ?? group.connectionId,
-                  })}
-                </span>
-              ),
-              meta: (group) => (
-                <StatusBadge tone="error" compact>
-                  {group.count}
-                </StatusBadge>
-              ),
-            }}
-            emptyState={<p className="muted-text">{copy.incidents.empty}</p>}
-          />
+          <>
+            {failedGroups.length > INCIDENT_PAGE_SIZE || incidentFiltersActive ? (
+              <div className="list-toolbar insights-incidents__toolbar">
+                <div className="list-search">
+                  <span className="list-search__glyph" aria-hidden="true">
+                    ⌕
+                  </span>
+                  <Input
+                    type="search"
+                    aria-label={copy.incidents.filters.search}
+                    placeholder={copy.incidents.filters.searchPlaceholder}
+                    value={incidentSearch}
+                    onChange={(e) => {
+                      setIncidentSearch(e.target.value);
+                      setIncidentOffset(0);
+                    }}
+                  />
+                </div>
+                <FilterGroup aria-label={copy.incidents.filters.label}>
+                  <FilterDropdown
+                    label={copy.incidents.filters.connection}
+                    anyLabel={copy.incidents.filters.allConnections}
+                    value={incidentConnection || null}
+                    options={incidentConnectionIds.map((id) => ({
+                      value: id,
+                      label: connectionNameById.get(id) ?? id,
+                      count: failedGroups.filter((g) => g.connectionId === id).length,
+                    }))}
+                    onChange={(next) => {
+                      setIncidentConnection(next ?? '');
+                      setIncidentOffset(0);
+                    }}
+                  />
+                  <FilterDropdown
+                    label={copy.incidents.filters.jobType}
+                    anyLabel={copy.incidents.filters.allJobTypes}
+                    value={incidentJobType || null}
+                    options={incidentJobTypes.map((t) => ({
+                      value: t,
+                      label: formatJobType(t),
+                      count: failedGroups.filter((g) => g.jobType === t).length,
+                    }))}
+                    onChange={(next) => {
+                      setIncidentJobType(next ?? '');
+                      setIncidentOffset(0);
+                    }}
+                  />
+                </FilterGroup>
+                {incidentFiltersActive ? (
+                  <Button
+                    tone="ghost"
+                    className="button--sm"
+                    onClick={() => {
+                      setIncidentSearch('');
+                      setIncidentConnection('');
+                      setIncidentJobType('');
+                      setIncidentOffset(0);
+                    }}
+                  >
+                    {copy.incidents.filters.clear}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+            <DataTable
+              key={`${incidentPageOffset}:${incidentConnection}:${incidentJobType}:${incidentSort[0]?.id ?? ''}${incidentSort[0]?.desc ? '-' : '+'}`}
+              className="incidents-table bounded-table"
+              rowClassName={() => 'bounded-table__row bounded-table__row--error'}
+              caption={copy.incidents.caption}
+              columns={incidentColumns}
+              rows={pagedGroups}
+              rowKey={(group) => groupKey(group)}
+              manualSorting
+              sort={incidentSort}
+              onSortChange={(updater) => {
+                setIncidentSort((prev) =>
+                  typeof updater === 'function' ? updater(prev) : updater
+                );
+                setIncidentOffset(0);
+              }}
+              cardView={{
+                title: (group) => <span className="mono-text">{formatJobType(group.jobType)}</span>,
+                subtitle: (group) => (
+                  <span>
+                    {plural(group.count, copy.incidents.cardSubtitle, {
+                      connection: connectionNameById.get(group.connectionId) ?? group.connectionId,
+                    })}
+                  </span>
+                ),
+                meta: (group) => (
+                  <StatusBadge tone="error" compact>
+                    {group.count}
+                  </StatusBadge>
+                ),
+              }}
+              emptyState={
+                <p className="muted-text">
+                  {incidentFiltersActive ? copy.incidents.filters.noMatches : copy.incidents.empty}
+                </p>
+              }
+            />
+            {sortedGroups.length > INCIDENT_PAGE_SIZE || totalGroups > failedGroups.length ? (
+              <div className="incidents-table__footer">
+                {sortedGroups.length > INCIDENT_PAGE_SIZE ? (
+                  <ListPagination
+                    variant="quiet"
+                    offset={incidentPageOffset}
+                    limit={INCIDENT_PAGE_SIZE}
+                    rowCount={pagedGroups.length}
+                    total={sortedGroups.length}
+                    totalState="known"
+                    showTotalLoader={false}
+                    onOffsetChange={setIncidentOffset}
+                  />
+                ) : null}
+                {totalGroups > failedGroups.length ? (
+                  <p className="incidents-table__capped">
+                    {interpolate(copy.incidents.filters.capped, {
+                      total: format.number(totalGroups),
+                    })}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </>
         )}
       </article>
 

@@ -55,6 +55,12 @@ export interface LabelCardProps {
    * has the connection id, a `PlatformChip` where it has only a name.
    */
   connection?: ReactNode;
+  /**
+   * Panel: what stands beside the carrier chip in place of the delivery method.
+   * A shipping broker sets the real carrier here ("DPD" beside the Furgonetka
+   * chip), because the chip alone names the broker and not who delivers.
+   */
+  carrierDetail?: string | null;
   failure?: LabelCardFailure | null;
   /** Panel: the delivery address line. */
   addressText?: string | null;
@@ -205,7 +211,9 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
       ) : (
         <span className="fact-list__row">
           {chip(props)}
-          {facts.carrier === 'connection' && input.methodLabel !== null ? (
+          {props.carrierDetail != null ? (
+            <span>{props.carrierDetail}</span>
+          ) : facts.carrier === 'connection' && input.methodLabel !== null ? (
             <span>{input.methodLabel}</span>
           ) : null}
         </span>

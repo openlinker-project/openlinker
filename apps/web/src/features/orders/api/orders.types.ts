@@ -12,7 +12,7 @@
 // transitively naming a component module.
 import type { OrderLifecyclePhaseValue } from '../lib/order-lifecycle-phase.types';
 import type { HoldReason, ProvisioningResume } from '../lib/order-hold.types';
-import type { PaymentMethod } from './order-snapshot.schema';
+import type { PaymentMethod, PaymentStatus } from './order-snapshot.schema';
 import type { OrderEditsView } from './order-edit.types';
 
 // Re-exported so a consumer of the orders transport types can name a hold's
@@ -1251,6 +1251,11 @@ export interface OrderFilters {
   attention?: boolean;
   /** #3963 - orders whose payment did not reach a shop (`?paymentNotSent=`). */
   paymentNotSent?: boolean;
+  /**
+   * #4440 - effective payment state, sent comma-separated as `?paymentStatus=`.
+   * `cod` also matches an order paid by cash on delivery. Empty = no filter.
+   */
+  paymentStatus?: PaymentStatus[];
   /**
    * Narrow to orders carrying ONE attention reason (#3961), sent as
    * `?attentionReason=`. Backs the "Changed by the shop" chip.

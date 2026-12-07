@@ -50,6 +50,12 @@ export function getEnvironmentMeta(appEnv: string): EnvironmentMeta {
         shortLabel: copy.stagingShort,
         tone: 'warning',
       };
+    case 'demo':
+      return {
+        label: copy.demo,
+        shortLabel: copy.demo,
+        tone: 'review',
+      };
     case 'preview':
       return {
         label: copy.preview,

@@ -18,6 +18,8 @@ import type {
   ShipmentFilters,
   ShipmentPagination,
   ShipmentSummary,
+  ShippingServiceOption,
+  ShippingServicesResponse,
 } from './shipments.types';
 
 export interface ShipmentsApi {
@@ -64,6 +66,11 @@ export interface ShipmentsApi {
    *  set of dispatched shipments as a Blob. The BE rejects mixed-carrier batches,
    *  so the caller passes shipment ids grouped by a single carrier connection. */
   downloadProtocol: (shipmentIds: string[]) => Promise<Blob>;
+
+  /** `GET /connections/:connectionId/shipping-services` (#4497) - the broker
+   *  service catalog a routing rule picks from. 422 (`SHIPPING_SERVICE_CATALOG_UNSUPPORTED`)
+   *  for a connection whose carrier has no catalog. */
+  listShippingServices: (connectionId: string) => Promise<ShippingServiceOption[]>;
 }
 
 interface ApiRequest {
@@ -130,6 +137,12 @@ export function createShipmentsApi(
     },
     downloadLabel(id): Promise<Blob> {
       return requestBlob(`/shipments/${encodeURIComponent(id)}/label`);
+    },
+    async listShippingServices(connectionId): Promise<ShippingServiceOption[]> {
+      const body = await request<ShippingServicesResponse>(
+        `/connections/${encodeURIComponent(connectionId)}/shipping-services`,
+      );
+      return body.services;
     },
     bulkGenerateLabels(input): Promise<BulkDispatchResult> {
       return request<BulkDispatchResult>('/shipments/bulk/generate-labels', {

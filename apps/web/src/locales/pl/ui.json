@@ -183,6 +183,7 @@
     "ariaLabelVersion": "Środowisko {env}, wersja {version}",
     "names": {
       "custom": "Custom",
+      "demo": "Demo",
       "development": "Development",
       "developmentShort": "Dev",
       "preview": "Preview",
@@ -239,6 +240,13 @@
     "betaHint": "Część zawartości może być jeszcze nieprzetłumaczona.",
     "current": "Język: {name}",
     "label": "Język"
+  },
+  "overflowList": {
+    "more": "+{count} więcej",
+    "moreAria": "Pokaż wszystkie ({total})",
+    "noMatches": "Brak wyników",
+    "search": "Szukaj…",
+    "showing": "{shown} z {total}"
   },
   "pagination": {
     "countUnavailable": "(liczba niedostępna)",

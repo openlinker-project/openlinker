@@ -328,6 +328,15 @@ export interface OrderRecord {
   createdAt: string;
   updatedAt: string;
   /**
+   * Why routing deliberately left this order alone (#3455, #3487, #4452);
+   * `own-shop-order` for an order from a shop the operator packs in.
+   */
+  fulfillmentRoutingSkipReason?: string | null;
+  /** Why OpenLinker holds the order instead of mirroring it (#3485). */
+  fulfillmentBlockReason?: string | null;
+  /** Present once OpenLinker holds live fulfilment work for the order (#3482). */
+  handledInOpenLinker?: { stage: string; workCount: number };
+  /**
    * Why OpenLinker issued no fiscal document for this order (#2100, ADR-041
    * decision 11). `null` = nothing blocking. Optional so the suite stays green
    * against an API that predates the field.
@@ -733,12 +742,24 @@ export interface RoutingRule {
   sourceDeliveryMethodId: string;
   processorKind: string;
   processorConnectionId: string;
+  /** Carrier service a broker connection should buy for this rule (#4497); null = the connection default. */
+  providerServiceId?: string | null;
+}
+
+/** `GET /connections/:id/shipping-services` entry: a carrier service a broker connection can buy. */
+export interface ShippingServiceOption {
+  id: string;
+  name: string;
+  carrier: string;
+  methods: string[];
 }
 
 export interface RoutingRuleInput {
   sourceDeliveryMethodId: string;
   processorKind: string;
   processorConnectionId: string;
+  /** Omitting it on a full-replace PUT clears it, so callers re-sending existing rules must carry it over. */
+  providerServiceId?: string | null;
 }
 
 /**
@@ -790,8 +811,12 @@ export interface UpdateConnectionInput {
   name?: string;
   status?: 'active' | 'disabled' | 'error';
   config?: Record<string, unknown>;
+  /** Top-level config keys merged into the stored config, keeping every other key (#4387). */
+  configPatch?: Record<string, unknown>;
   adapterKey?: string;
   enabledCapabilities?: string[];
+  /** Stored when order reading is being switched on (#4228). */
+  orderSyncStart?: { mode: 'now' } | { mode: 'from'; from: string };
 }
 
 /** POST /connections/:id/webhooks/install response (#583). */
@@ -1377,4 +1402,13 @@ export interface DocumentEmailDeliveryView {
   outcome: 'sent' | 'failed';
   failureReason: string | null;
   createdAt: string;
+}
+
+/** One offer's persisted live status and the channel's refusals (#2231). */
+export interface ProductOfferStatus {
+  externalOfferId: string;
+  internalVariantId: string;
+  publicationStatus: string | null;
+  /** Omitted when the channel reported nothing. */
+  validationProblems?: Array<{ code: string; summary?: string; message: string }>;
 }

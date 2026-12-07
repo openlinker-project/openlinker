@@ -43,7 +43,7 @@
     padding: 12px;
     margin-bottom: 12px;
     border: 1px solid var(--border-subtle);
-    border-radius: 10px;
+    border-radius: var(--radius-surface);
   }
   .bulk-pack__table th,
   .bulk-pack__table td { display: block; padding: 0; border: 0; width: auto; }

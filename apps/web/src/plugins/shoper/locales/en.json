@@ -1,5 +1,6 @@
 {
   "plugin": {
+    "reauthAction": "Paste a new token",
     "setupCard": {
       "badge": "API token",
       "description": "Connect your Shoper shop with its API token."
@@ -10,6 +11,8 @@
     "configuring": "Configuring...",
     "currentlyConfigured": "Currently configured ✓",
     "description": "Registers a webhook in Shoper so new and changed orders and products reach OpenLinker right away. Needs the OL callback URL and the Order source or Product master capability; run it again after enabling one of them.",
+    "endpoint": "Shoper will send events to",
+    "missingCallback": "The OL callback URL is missing, so webhooks cannot be set up yet.",
     "reconfigure": "Re-configure webhooks",
     "title": "Configure webhooks",
     "toast": {
@@ -18,6 +21,8 @@
         "title": "Webhooks configured"
       },
       "failed": {
+        "goToField": "Go to the field",
+        "missingCallback": "The connection has no saved OL callback URL. Add it in the connection settings and save your changes.",
         "notAccepted": "Shoper did not accept the webhook registration.",
         "title": "Webhook registration failed"
       }
@@ -33,7 +38,43 @@
       "shoperStatusId": "The order status id must be a positive whole number."
     }
   },
+  "shoperCredentialsPanel": {
+    "blank": "The token cannot be only spaces.",
+    "cancel": "Cancel",
+    "description": "Stored securely on the server and never shown after saving.",
+    "envBacked": "Set in a server environment variable (not editable here)",
+    "hide": "Hide",
+    "hideAria": "Hide the token",
+    "hint": "Only the token is saved. Other settings stay as they are.",
+    "how": "Where do I find the token?",
+    "howSteps": {
+      "step1": "In the Shoper admin panel, open Integrations, then Add integration.",
+      "step2": "Grant access to products, variants, stock, categories, tax rates, warehouses, orders, shipments, statuses, customers, webhooks, deliveries and payments.",
+      "step3": "Copy the API token and paste it above. You can delete the old token in Shoper afterwards."
+    },
+    "label": "API token",
+    "newLabel": "New API token",
+    "notes": {
+      "missing": "This connection has no token. Enter one to be able to enable it.",
+      "rejected": "Shoper rejected the saved token. Replace it to resume syncing."
+    },
+    "placeholder": "Paste the token issued in the Shoper admin panel",
+    "save": "Save token",
+    "saving": "Saving...",
+    "show": "Show",
+    "showAria": "Show the token",
+    "summary": {
+      "missing": "Missing",
+      "rejected": "Rejected",
+      "saved": "Saved"
+    },
+    "toast": {
+      "description": "Shoper will use the new token from the next sync.",
+      "title": "API token saved"
+    }
+  },
   "shoperOrderDefaultsSection": {
+    "description": "Shoper needs these values on every order OpenLinker creates in the shop. They are used when an order has no mapping of its own.",
     "fields": {
       "shoperCancelledStatusId": {
         "description": "The status an order moves to when OpenLinker cancels it in the shop. Not set: the first active cancelled-type status.",
@@ -60,22 +101,55 @@
         "label": "Default order status"
       }
     },
-    "loadFailed": "Could not load the list from Shoper",
-    "loading": "Loading from Shoper…",
+    "groups": {
+      "newOrders": "New orders",
+      "shipping": "Shipping and status changes"
+    },
+    "lists": {
+      "failed": {
+        "body": "The fields show the saved values and cannot be changed until the lists load.",
+        "title": "The lists could not be loaded from Shoper"
+      },
+      "json": {
+        "body": "Fix the syntax in the Advanced section. Until then we cannot tell which values are saved.",
+        "title": "The fields are locked by an error in the JSON configuration"
+      },
+      "loaded": "Delivery methods, payment methods and statuses were loaded from the shop.",
+      "loading": "Loading delivery methods, payment methods and statuses from Shoper.",
+      "refresh": "Reload lists",
+      "retry": "Try again"
+    },
+    "needsAttention": "Needs attention",
     "notReceivingOrders": {
       "body": "Delivery, payment and status defaults are needed only when this shop receives orders. Enable the Order processor capability to set them.",
       "title": "Order defaults"
     },
     "notSet": "Not set",
-    "storedId": "Saved id {id} (not in the shop's list)"
+    "storedId": "Saved id {id} (not in the shop's list)",
+    "summary": "{n} of {total} set",
+    "title": "Order defaults"
   },
   "shoperSetupRoute": {
     "crumb": "Connect Shoper"
   },
   "shoperStructuredSection": {
     "callbackUrl": {
-      "description": "OpenLinker's public URL as Shoper can reach it. Shoper calls it when an order or a product changes. Pre-filled with the API address this app uses; it must be reachable from the internet. Required for the 'Configure webhooks' action.",
-      "label": "OL callback URL"
+      "copyEndpoint": "Copy the webhook URL",
+      "description": "OpenLinker's API address, reachable from the internet, for example https://api.your-domain.com. It is not the address you see in the browser. Webhooks cannot be set up without it.",
+      "endpoint": "Shoper will send events to",
+      "endpointNone": "Enter an address to see the full webhook URL.",
+      "fieldLabel": "OpenLinker API address",
+      "foldDescription": "Pre-filled with this app's API address and saved with this form. Change it only if Shoper should send events to a different API address.",
+      "label": "OL callback URL",
+      "needsAttention": "Needs attention",
+      "notes": {
+        "app": "This is the address of the app in your browser. Shoper has to send events to the API, for example {api}.",
+        "empty": "An empty address removes the key from the configuration, and webhook setup will stop working.",
+        "saved": "Saved in the connection.",
+        "seeded": "This app's default API address. It will be saved with the form.",
+        "unsaved": "Unsaved change. Save the form to keep it."
+      },
+      "unsaved": "unsaved"
     },
     "noWebhookCapability": {
       "body": "Webhooks deliver orders when Order source is enabled on this connection and product changes when Product master is. Enable one of them first, then configure webhooks.",

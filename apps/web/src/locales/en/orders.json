@@ -59,7 +59,8 @@
       "sourceDeleted": "Item deleted at the source - this order references a product that was removed at the master.",
       "sourceDeletedRemedy": "It cannot be fulfilled until the product reappears or the line is cancelled.",
       "title": "Order received"
-    }
+    },
+    "showEarlier": "Show {count} earlier events"
   },
   "afterIssueAttention": {
     "cancelled": {
@@ -681,9 +682,11 @@
     "heading": "Generate label",
     "insurance": {
       "amountAria": "Declared value to insure",
-      "badge": "Insurance",
       "currencyAria": "Insurance currency",
-      "note": "Declared value to insure the parcel for. Leave blank for the carrier default."
+      "none": "carrier default",
+      "note": "Declared value to insure the parcel for. Leave blank for the carrier default.",
+      "optional": "optional",
+      "summary": "Insurance: {value}"
     },
     "lockerSize": {
       "description": "Locker size template - required for a locker shipment.",
@@ -725,7 +728,8 @@
       "noPrefill": "Could not extract from order - operator must contact buyer.",
       "phone": "Phone",
       "sectionLabel": "Recipient",
-      "street": "Street"
+      "street": "Street",
+      "summary": "Recipient: {who}"
     },
     "slowNotice": "Your label is being processed. This typically takes 10-30 seconds.",
     "submit": "Generate label",
@@ -962,6 +966,7 @@
     "anyFulfilment": "Any fulfilment",
     "anyHold": "Any hold reason",
     "anyPacking": "Any packing",
+    "anyPayment": "Any payment",
     "anyPhase": "Any stage",
     "anySla": "Any",
     "anyStatus": "All orders",
@@ -1045,6 +1050,7 @@
     "checks": {
       "buyerNote": "With buyer note",
       "hidden": "Hidden orders",
+      "hideCancelled": "Hide cancelled orders",
       "omsStopped": "OpenLinker stopped",
       "openReturn": "Open return",
       "packBench": "On pack bench",
@@ -1058,6 +1064,8 @@
       "blocked": "Blocked",
       "buyerNote": "Buyer note",
       "buyerNoteValue": "Present",
+      "cancelled": "Cancelled",
+      "cancelledHidden": "Hidden",
       "conflict": "Conflict",
       "created": "Created",
       "createdFrom": "from {date}",
@@ -1075,6 +1083,7 @@
       "packBench": "Pack bench",
       "packBenchValue": "To pack or packing",
       "packing": "Packing",
+      "payment": "Payment",
       "phase": "Stage",
       "return": "Return",
       "routing": "Routing",
@@ -1105,6 +1114,7 @@
       "fulfilment": "Fulfilment",
       "hold": "Hold reason",
       "packing": "Packing",
+      "payment": "Payment",
       "shipBy": "Ship-by",
       "source": "Source"
     },
@@ -1149,6 +1159,7 @@
     },
     "packedNo": "Not packed yet",
     "packedYes": "Packed",
+    "paidOrCod": "Paid or cash on delivery",
     "panelHint": "Filters apply as you change them and stay in the address bar.",
     "quick": {
       "aria": "Quick filters",
@@ -1167,6 +1178,7 @@
         "other": "{n} more are issued on request - waiting for you by configuration, not blocked."
       },
       "shopChanged": "Changed by the shop",
+      "toFulfil": "Paid or cash on delivery, to fulfil",
       "waiting": "Waiting in OpenLinker"
     },
     "results": {
@@ -2619,12 +2631,15 @@
     "total": "Total"
   },
   "packedControl": {
+    "changeWhere": "Change where you pack",
     "clearing": "Clearing…",
     "markPacked": "Mark packed",
     "marking": "Marking…",
     "notPacked": "Not packed yet.",
     "packedAt": "Packed <time></time>",
     "packedAtBy": "Packed <time></time> by <user></user>",
+    "packedInShop": "You pack this order in the {connection} panel.",
+    "packedInShopUnnamed": "You pack this order in the shop's panel.",
     "title": "Packing",
     "toasts": {
       "cleared": "Packed mark cleared.",

@@ -567,6 +567,26 @@ describe('ShipmentStatusSyncService', () => {
       expect(result.propagated).toBe(1);
     });
 
+    it('carries the carrier backfilled in the same tick on the relayed hint (#4496)', async () => {
+      const s = makeShipment({ status: 'dispatched', trackingNumber: null });
+      shipments.findMany.mockResolvedValue({ items: [s], total: 1 });
+      getTracking.mockResolvedValue(
+        snapshot({ status: 'dispatched', trackingNumber: 'NEW789', carrier: 'ups' }),
+      );
+
+      await service.sync(CARRIER, { limit: 50 });
+
+      expect(relay.relay).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: {
+            type: 'dispatched',
+            trackingNumber: 'NEW789',
+            carrier: { platformType: 'inpost', carrier: 'ups' },
+          },
+        }),
+      );
+    });
+
     it('DELIVERED still relays — a delivered parcel unambiguously shipped', async () => {
       // Regression guard: `delivered` is terminal, so a naive
       // "skip the relay on any terminal status" guard would consume the

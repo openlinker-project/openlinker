@@ -150,7 +150,7 @@ import { cancelRequestTargetRef } from '../../domain/types/order-change.types';
 import { compareOrderCursors } from '../../domain/types/order-cursor.types';
 import { withheldOnHoldError } from '../../domain/types/order-hold.types';
 import {
-  isOrderFromOwnProductMaster,
+  isOrderFromOwnShop,
   isOrderMirroredBeforeRouting,
   isOrderFulfilledBySource,
   isOrderShippedElsewhere,
@@ -2009,7 +2009,8 @@ export class OrderIngestionService implements IOrderIngestionService {
    * un-routes existing work.
    *
    * First match wins, cheapest first:
-   *  1. `own-shop-order` (#3487) — the source connection is a product master;
+   *  1. `own-shop-order` (#3487, #4452) — the source connection is a product
+   *     master the operator marked as packed in the shop;
    *     reads the connections already loaded.
    *  2. `mirrored-before-routing` (#3455) — the product master already has the
    *     order; a pre-read boolean.
@@ -2032,7 +2033,7 @@ export class OrderIngestionService implements IOrderIngestionService {
     fulfilledBySource: boolean,
     fulfillmentRouting: () => Promise<FulfillmentRoutingResolution | null>
   ): Promise<FulfillmentRoutingSkipReason | 'routing-unknown' | null> {
-    if (isOrderFromOwnProductMaster(connections, connectionId)) return 'own-shop-order';
+    if (isOrderFromOwnShop(connections, connectionId)) return 'own-shop-order';
     if (alreadyMirrored) return 'mirrored-before-routing';
     if (fulfilledBySource) return 'source-fulfilled';
     const routing = await fulfillmentRouting();

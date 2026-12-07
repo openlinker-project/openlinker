@@ -9,6 +9,7 @@
 import type { OrderRecord } from '../entities/order-record.entity';
 import type { SlaState } from './order-sla.types';
 import type { FulfillmentRollupState } from './order-fulfillment.types';
+import type { PaymentStatus } from './payment-status.types';
 import type { HoldReason, OrderLifecyclePhase } from '@openlinker/core/order-lifecycle';
 import type { AuthorityAttentionReason } from '@openlinker/core/fulfillment-authority';
 
@@ -521,6 +522,14 @@ export interface OrderRecordFilters {
    * folded into it. Reads the denormalised `paymentWritebackProblem` flag.
    */
   paymentNotSent?: boolean;
+  /**
+   * Restrict to orders whose effective payment state is one of these (#4440).
+   * Cash on delivery follows `isCashOnDeliveryOrder`: `cod` also matches an
+   * order whose `paymentMethod` is `cash_on_delivery`. An order whose source
+   * reported no payment state matches no value. `undefined` or empty means
+   * "don't filter".
+   */
+  paymentStatus?: readonly PaymentStatus[];
   /**
    * Restrict to orders whose OPEN hold carries this reason (#2342).
    * `undefined` means "don't filter".

@@ -70,6 +70,9 @@ function normalise(value: string): string {
   return value.trim().toLocaleLowerCase();
 }
 
+/** Rows rendered before 'show more'. */
+const TREE_PAGE = 100;
+
 export function CategoryMappingTree({
   categories,
   mappings,
@@ -81,6 +84,7 @@ export function CategoryMappingTree({
   unmappedOnly = false,
 }: CategoryMappingTreeProps): ReactElement {
   const copy = useMessages('mappings').categoryMappings;
+  const [shown, setShown] = useState(TREE_PAGE);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
   const tree = useMemo(() => buildTree(categories), [categories]);
@@ -153,7 +157,7 @@ export function CategoryMappingTree({
             : copy.treeAllMapped}
         </p>
       ) : (
-        visible.map(({ node, level }) => (
+        visible.slice(0, shown).map(({ node, level }) => (
           <CategoryMappingRow
             key={node.id}
             id={node.id}
@@ -169,6 +173,11 @@ export function CategoryMappingTree({
           />
         ))
       )}
+      {visible.length > shown ? (
+        <button type="button" className="button button--ghost button--sm" onClick={() => setShown((n) => n + TREE_PAGE)}>
+          {interpolate(copy.showMoreRows, { count: visible.length - shown })}
+        </button>
+      ) : null}
     </div>
   );
 }

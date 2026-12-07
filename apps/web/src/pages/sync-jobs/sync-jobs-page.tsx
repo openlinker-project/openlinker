@@ -10,6 +10,7 @@ import { ErrorState, EmptyState } from '../../shared/ui/feedback-state';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { Button } from '../../shared/ui/button';
 import { Select } from '../../shared/ui/select';
+import { SearchableSelect } from '../../shared/ui/searchable-select';
 import { TimeDisplay } from '../../shared/ui/time-display';
 import { EmptyValue } from '../../shared/ui/empty-value';
 import { formatDurationMs } from '../../shared/format/format-duration-ms';
@@ -592,7 +593,7 @@ export function SyncJobsPage(): ReactElement {
 
         <div className="sync-jobs-filters__field">
           <label htmlFor="sync-jobs-filter-connection">{copy.filters.connection}</label>
-          <Select
+          <SearchableSelect
             id="sync-jobs-filter-connection"
             className={connectionId ? 'control--active' : ''}
             value={connectionId ?? ''}
@@ -606,7 +607,7 @@ export function SyncJobsPage(): ReactElement {
                 {c.name}
               </option>
             ))}
-          </Select>
+          </SearchableSelect>
         </div>
 
         <ColumnsPanel {...view.columnsPanel} />

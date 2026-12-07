@@ -3099,3 +3099,39 @@ repositories.
 **Applies to**: `scripts/check-release-center-catalog.mjs`, `release-highlights.ts`, any invariant that reads generated files.
 
 **Source**: #4262, ADR-086 amendment
+
+## Build a list panel from the existing list primitives before writing a new pattern
+
+**Context**: the Insights panels and the dashboard "not syncing" banner were reworked for an install with 288 connections. The first passes invented their own tabs, row layout and pager (`.ledger*`, ~60 px two-line rows, a second "1 / 29" pager) beside `StatusTabs`, `DataTable`, `FilterDropdown`, `.list-search` and `ListPagination`.
+
+**Problem**: every invented part looked slightly different from the rest of the app, which is what reads as unprofessional: a row height the style guide does not list, a pager that is not the app's pager, tabs without the sliding underline and keyboard handling the real ones have. Three review rounds went into polishing the copies instead of using the originals.
+
+**Rule**: for a list or table, start from `docs/frontend-ui-style-guide.md` (Density & Row Heights, MVP Primitives) and `/dev/ui`, and compose `StatusTabs` + `.list-search` + `FilterDropdown` + `DataTable` (+ `ListPagination` AFTER the table) the way `/promotions` and `/orders` do. Two mechanics that are easy to get wrong: `DataTable`'s `footer` prop is the fixed bulk-action rail, not a place for pagination; and `.data-table td .mono-text` is capped at `20ch`, so a mono column that IS the row's content needs that cap lifted for its own class.
+
+**Applies to**: `apps/web` list and table surfaces, `pages/insights/*`.
+
+**Source**: list-overflow audit (branch `list-overflow-audit`)
+
+## Give a custom `<button>` its own hover, or the global primary hover takes it over
+
+**Context**: sort headers, the analytics info marks (ⓘ, †) and the `Copy` affordance beside ids are `<button>`s that reset their background at rest. On hover they turned into orange primary buttons.
+
+**Problem**: the global `button:hover` rule weighs one element plus one pseudo-class (0,1,1), which beats a component's single-class rest rule (0,1,0). Any component that only styled the rest state inherited the primary button's hover and active backgrounds. A screenshot at rest shows nothing wrong, so it survived review across the app.
+
+**Rule**: the bare-element hover/active rules are written as `:where(button):hover` / `:where(button):active`, so a component's own rest background wins by source order and `.button:hover` keeps the full primary treatment. When adding a custom `<button>`, check it in the hover and pressed states, not only at rest. To audit a page, hover every visible button and flag any whose background turns to the primary hover colour without being a `.button` primary.
+
+**Applies to**: `apps/web/src/index.css` base button rules; any component that renders a bare `<button>`.
+
+**Source**: list-overflow audit (branch `list-overflow-audit`)
+
+## Delete a component's old CSS in the change that rebuilds it on a shared primitive
+
+**Context**: the Insights "Connection health" panel was rebuilt from a hand-rolled table onto `DataTable`, and the new rows kept the old row class (`conn-health__row`) for tone.
+
+**Problem**: the old stylesheet still held a container query that turned `.conn-health__row` into a two-line grid below 620 px of panel width. The panel sits in a half-width column, so on a 1440 px screen the rebuilt table rendered with its header intact and every body row scattered into grid cells. The component's own tests passed, because jsdom applies no container query.
+
+**Rule**: when a component moves onto a shared primitive, grep its old class names and delete every rule the new markup no longer uses, in the same change. Do not reuse an old row or cell class on the new markup for a tone modifier; give the tone its own class. Check the rebuilt surface at the width it is actually laid out at, not only at the full window.
+
+**Applies to**: any `apps/web` component rebuilt onto `DataTable`, `StatusTabs`, `ListPagination` or another `shared/ui` primitive.
+
+**Source**: design-token pass on PR #4428
