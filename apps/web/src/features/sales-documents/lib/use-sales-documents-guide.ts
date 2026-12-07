@@ -2,7 +2,8 @@
  * useSalesDocumentsGuide (#4437)
  *
  * The help guide of the per-channel screens, in the shape `PageGuide` takes. The entry ids are what
- * a screen's `HelpHint` opens: `g-table`, `g-and`, `g-order`, `g-from`.
+ * a screen's `HelpHint` opens: `g-table`, `g-and`, `g-order` (the whole order-of-decisions
+ * section), `g-from`. Sections and entries run in the mockup's order.
  *
  * @module apps/web/src/features/sales-documents/lib
  */
@@ -11,12 +12,12 @@ import type { GuideSection } from '../../../shared/ui/guide-drawer';
 import { useMessages } from '../../../shared/i18n';
 
 /**
- * Entry and section ids of the guide; pass one to `<HelpHint guide={...} />`. `order` is the
- * "rules of the delivery country" entry, the first step of the order of decisions.
+ * Entry and section ids of the guide; pass one to `<HelpHint guide={...} />`. `orderSection` is the
+ * whole order of decisions; `order` is its first step, the delivery country's rules.
  */
 export const SALES_DOCUMENTS_GUIDE_ANCHORS = {
-  orderSection: 'g-order-s',
-  order: 'g-order',
+  orderSection: 'g-order',
+  order: 'g-rules',
   default: 'g-default',
   world: 'g-world',
   held: 'g-held',
@@ -31,7 +32,7 @@ export const SALES_DOCUMENTS_GUIDE_ANCHORS = {
   lines: 'g-lines',
   source: 'g-source',
   clash: 'g-clash',
-  whenSection: 'g-when-s',
+  whenSection: 'g-when',
   paid: 'g-paid',
   shipped: 'g-shipped',
   manual: 'g-manual',
@@ -82,20 +83,8 @@ export function useSalesDocumentsGuide(): SalesDocumentsGuide {
           ],
         },
         {
-          id: A.tableSection,
-          number: '03',
-          title: g.table.title,
-          summary: g.table.summary,
-          items: [
-            { id: A.table, name: g.table.row, body: g.table.rowBody },
-            { id: A.lines, name: g.table.lines, body: g.table.linesBody },
-            { id: A.source, name: g.table.source, body: g.table.sourceBody },
-            { id: A.clash, name: g.table.clash, body: g.table.clashBody },
-          ],
-        },
-        {
           id: A.whenSection,
-          number: '04',
+          number: '03',
           title: g.when.title,
           summary: g.when.summary,
           items: [
@@ -103,6 +92,18 @@ export function useSalesDocumentsGuide(): SalesDocumentsGuide {
             { id: A.shipped, name: g.when.shipped, body: g.when.shippedBody },
             { id: A.manual, name: g.when.manual, body: g.when.manualBody },
             { id: A.conn, name: g.when.conn, body: g.when.connBody },
+          ],
+        },
+        {
+          id: A.tableSection,
+          number: '04',
+          title: g.table.title,
+          summary: g.table.summary,
+          items: [
+            { id: A.table, name: g.table.row, body: g.table.rowBody },
+            { id: A.lines, name: g.table.lines, body: g.table.linesBody },
+            { id: A.clash, name: g.table.clash, body: g.table.clashBody },
+            { id: A.source, name: g.table.source, body: g.table.sourceBody },
           ],
         },
       ],

@@ -331,7 +331,7 @@ export function RoutingTrace({ facts, trace, issued, onOpen, showDecisionOrder =
             <button
               type="button"
               className="sd-link sd-linkbtn"
-              onClick={() => openGuide(SALES_DOCUMENTS_GUIDE_ANCHORS.order)}
+              onClick={() => openGuide(SALES_DOCUMENTS_GUIDE_ANCHORS.orderSection)}
             >
               {t.decisionOrder}
             </button>
