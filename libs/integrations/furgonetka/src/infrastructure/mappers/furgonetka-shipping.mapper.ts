@@ -43,6 +43,7 @@ import { describeFurgonetkaErrors } from '../../domain/policies/furgonetka-error
 import type { FurgonetkaConnectionConfig, FurgonetkaSenderAddress } from '../../domain/types/furgonetka-config.types';
 import type {
   FurgonetkaAccountService,
+  FurgonetkaCodRequest,
   FurgonetkaCommand,
   FurgonetkaCreatePackageRequest,
   FurgonetkaPackage,
@@ -270,7 +271,7 @@ export function buildCreatePackageRequest(
     ? plnAmount(cmd.insuredValue, 'the declared value', 'preflight.unsupported-insured-value')
     : undefined;
 
-  let cod: FurgonetkaCreatePackageRequest['cod'];
+  let cod: FurgonetkaCodRequest | undefined;
   if (cmd.cod) {
     const amount = plnAmount(cmd.cod, 'cash on delivery', 'preflight.unsupported-cod');
     if (!config.codIban) {
@@ -298,7 +299,7 @@ export function buildCreatePackageRequest(
       },
     ],
     user_reference_number: toShipmentReference(cmd.shipmentId),
-    ...(cod ? { cod } : {}),
+    ...(cod ? { additional_services: { cod } } : {}),
   };
 }
 

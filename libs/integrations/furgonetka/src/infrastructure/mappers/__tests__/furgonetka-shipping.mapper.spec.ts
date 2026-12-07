@@ -147,7 +147,8 @@ describe('buildCreatePackageRequest', () => {
 
   it('should map COD with the connection IBAN and the sender company', () => {
     const body = buildCreatePackageRequest(courierCommand({ cod: { amount: '39.99', currency: 'PLN' } }), config, 1);
-    expect(body.cod).toEqual({
+    expect(body).not.toHaveProperty('cod');
+    expect(body.additional_services?.cod).toEqual({
       amount: 39.99,
       express: false,
       iban: 'PL61109010140000071219812874',
