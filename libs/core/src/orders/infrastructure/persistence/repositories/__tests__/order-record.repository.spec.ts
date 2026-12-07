@@ -3718,7 +3718,9 @@ describe('OrderRecordRepository', () => {
       const [market] = await repository.countOrdersByRoutingCountrySince(new Date());
 
       expect(market.waitingCount).toBe(5);
-      const waitingSelect = parts.addSelect.mock.calls.find(([, alias]) => alias === 'waiting_count');
+      const waitingSelect = (parts.addSelect.mock.calls as [string, string][]).find(
+        ([, alias]) => alias === 'waiting_count'
+      );
       expect(waitingSelect?.[0]).toContain('"invoice_records"');
       expect(waitingSelect?.[0]).toContain('"fiscal_registration_records"');
       expect(waitingSelect?.[0]).toContain('"cancelledAt" IS NULL');

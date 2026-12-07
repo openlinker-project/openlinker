@@ -765,7 +765,7 @@ describe('SalesDocumentViewService', () => {
       rules: [],
     });
     const heldTrace = {
-      decision: { kind: 'unresolved', reason: 'no-default-for-country' },
+      decision: { kind: 'unresolved', reason: 'no-matching-rule' },
       tier: 'held-none',
       restOfWorldSkipped: true,
       rules: [],
@@ -779,7 +779,7 @@ describe('SalesDocumentViewService', () => {
         .mockResolvedValueOnce([first, second, extra])
         .mockResolvedValueOnce([first, second, extra]);
       orderRecords.countSalesDocumentOrderCheck.mockResolvedValue({ waiting: 3, issued: 4 });
-      rules.traceRoutingBatch.mockImplementation(async (facts: unknown[]) => facts.map(() => routeTrace('conn-a')));
+      rules.traceRoutingBatch.mockImplementation((facts: unknown[]) => Promise.resolve(facts.map(() => routeTrace('conn-a'))));
 
       const page = await service.checkOrders({ country: 'PL' }, { limit: 2 }, NOW);
 
@@ -802,7 +802,7 @@ describe('SalesDocumentViewService', () => {
 
     it('should return no next cursor on the last page', async () => {
       orderRecords.findSalesDocumentOrderCheckPage.mockResolvedValue([orderRecord()]);
-      rules.traceRoutingBatch.mockImplementation(async (facts: unknown[]) => facts.map(() => heldTrace));
+      rules.traceRoutingBatch.mockImplementation((facts: unknown[]) => Promise.resolve(facts.map(() => heldTrace)));
 
       const page = await service.checkOrders({}, { limit: 20 }, NOW);
 
@@ -827,8 +827,8 @@ describe('SalesDocumentViewService', () => {
       };
       // The page is evaluated first, then the waiting set, in one batch.
       const evaluationOrder = ['ol_order_1', 'ol_order_2', 'ol_order_3', 'ol_order_4'];
-      rules.traceRoutingBatch.mockImplementation(async (facts: unknown[]) =>
-        facts.map((_, index) => byOrder[evaluationOrder[index]]),
+      rules.traceRoutingBatch.mockImplementation((facts: unknown[]) =>
+        Promise.resolve(facts.map((_, index) => byOrder[evaluationOrder[index]])),
       );
 
       const page = await service.checkOrders({ tab: 'issued' }, { limit: 20 }, NOW);
@@ -859,7 +859,7 @@ describe('SalesDocumentViewService', () => {
     it('should flag the outcomes as capped when the waiting set overflows the cap', async () => {
       const many = Array.from({ length: 2001 }, (_, index) => orderRecord({ internalOrderId: `ol_order_${index}` }));
       orderRecords.findSalesDocumentOrderCheckPage.mockResolvedValueOnce([]).mockResolvedValueOnce(many);
-      rules.traceRoutingBatch.mockImplementation(async (facts: unknown[]) => facts.map(() => heldTrace));
+      rules.traceRoutingBatch.mockImplementation((facts: unknown[]) => Promise.resolve(facts.map(() => heldTrace)));
 
       const page = await service.checkOrders({}, { limit: 20 }, NOW);
 
