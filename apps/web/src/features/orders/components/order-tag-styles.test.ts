@@ -3,7 +3,7 @@
  *
  * The tag pill measured 38 px instead of 22 px on the live order header: its
  * `×` is a `<button>`, and every `<button>` inherits the global button box
- * (`height: 2rem`, padding, border, fill, shadow). A rendered jsdom tree has no
+ * (`height: var(--control-h)`, padding, border, fill, shadow). A rendered jsdom tree has no
  * cascade, so — the `responsive-containment-styles.test.ts` precedent — a test
  * over the stylesheet text is the only gate this can have. Asserted per
  * selector, never file-wide.

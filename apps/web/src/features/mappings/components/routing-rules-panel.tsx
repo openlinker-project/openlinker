@@ -11,6 +11,8 @@
  * @module apps/web/src/features/mappings/components
  */
 
+import { useClientList } from '../../../shared/hooks/use-client-list';
+import { ClientListNoMatches, ClientListSearch } from '../../../shared/ui/client-list-controls';
 import { useCallback, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Button } from '../../../shared/ui/button';
 import { DataTable, type DataTableColumn, type DataTableCardView } from '../../../shared/ui/data-table';
@@ -257,6 +259,8 @@ export function RoutingRulesPanel({
     // The method the operator came from goes first, so they never hunt for it.
     return [...rows.filter((m) => m.value === focusMethodId), ...rows.filter((m) => m.value !== focusMethodId)];
   }, [deliveryMethods, savedKeyByMethod, focusMethodId]);
+
+  const methodList = useClientList(rowMethods, (m) => `${m.label} ${m.value}`);
 
   const draftFor = useCallback(
     (methodId: string): ParcelProfileDraft => profileDrafts[methodId] ?? EMPTY_PARCEL_DRAFT,
@@ -590,6 +594,8 @@ export function RoutingRulesPanel({
       )}
 
       {rowMethods.length > 0 && <RoutingSplitBar buckets={splitBuckets} />}
+      <ClientListSearch list={methodList} total={rowMethods.length} />
+      <ClientListNoMatches list={methodList} />
 
       {rowMethods.length === 0 ? (
         <p className="muted-text" role="status" aria-live="polite">
@@ -602,7 +608,7 @@ export function RoutingRulesPanel({
         // is preserved without the raw-table `.data-table--stackable` transform.
         <DataTable
           caption={panelCopy.caption}
-          rows={rowMethods}
+          rows={methodList.filtered}
           rowKey={(m) => m.value}
           virtualize
           estimateRowHeight={ROUTING_ROW_HEIGHT}

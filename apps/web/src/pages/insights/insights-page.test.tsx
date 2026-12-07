@@ -89,39 +89,39 @@ describe('InsightsPage', () => {
   it('shows real connection count from API', async () => {
     const apiClient = createMockApiClient({
       connections: {
-        list: vi
-          .fn()
-          .mockResolvedValue([
-            makeConnection({
-              id: 'c1',
-              name: 'Store A',
-              status: 'active',
-              platformType: 'prestashop',
-            }),
-            makeConnection({ id: 'c2', name: 'Store B', status: 'error', platformType: 'allegro' }),
-          ]),
+        list: vi.fn().mockResolvedValue([
+          makeConnection({
+            id: 'c1',
+            name: 'Store A',
+            status: 'active',
+            platformType: 'prestashop',
+          }),
+          makeConnection({ id: 'c2', name: 'Store B', status: 'error', platformType: 'allegro' }),
+        ]),
       },
     });
     const { container } = renderWithProviders(<InsightsPage />, { apiClient });
 
     expect(await screen.findByText('1 / 2')).toBeInTheDocument();
-    // Each name renders twice by design - in the name cell and inside the
-    // ConnectionChip's slide-out - so read the name cells (#4016).
-    const names = [...container.querySelectorAll('.conn-health__name-text')].map(
-      (n) => n.textContent
+    // The name cell is the ConnectionChip itself, which leads with the
+    // connection name (the platform slides out on hover).
+    const cellText = [...container.querySelectorAll('.conn-health__name')].map(
+      (n) => n.textContent ?? ''
     );
-    expect(names).toEqual(expect.arrayContaining(['Store A', 'Store B']));
+    expect(cellText.some((t) => t.includes('Store A'))).toBe(true);
+    expect(cellText.some((t) => t.includes('Store B'))).toBe(true);
   });
 
   it('shows system health services from API', async () => {
     renderWithProviders(<InsightsPage />);
 
-    // Scoped to Core services: a PrestaShop connection's chip also reads
-    // "PrestaShop" in the Connection health panel (#4016).
+    // PrestaShop is a connected system, not a core service of OpenLinker itself.
     const core = await screen.findByRole('region', { name: 'Core services' });
     expect(within(core).getByText('PostgreSQL')).toBeInTheDocument();
     expect(within(core).getByText('Redis')).toBeInTheDocument();
-    expect(within(core).getByText('PrestaShop')).toBeInTheDocument();
+    expect(within(core).queryByText('PrestaShop')).not.toBeInTheDocument();
+    const connected = await screen.findByRole('region', { name: 'Connected systems' });
+    expect(within(connected).getAllByText('PrestaShop').length).toBeGreaterThan(0);
   });
 
   it('lists an infra-bearing connection (e.g. WooCommerce) in the Infrastructure panel (#1619)', async () => {
@@ -149,19 +149,20 @@ describe('InsightsPage', () => {
     });
     const { container } = renderWithProviders(<InsightsPage />, { apiClient });
 
-    // The connected system leads with its own name; the platform rides on
-    // the ConnectionChip beside it (#4016).
+    // The connected system is the ConnectionChip: it leads with the
+    // connection's own name and the platform slides out beside it.
     await waitFor(() => {
-      expect(container.querySelector('.sys-health__name')).not.toBeNull();
+      expect(container.querySelector('.sys-health .connection-chip')).not.toBeNull();
     });
-    const names = [...container.querySelectorAll('.sys-health__name')].map((n) => n.textContent);
-    expect(names).toContain('My WooCommerce Shop');
-    expect(container.querySelector('.sys-health .connection-chip')).not.toBeNull();
+    const chipText = [...container.querySelectorAll('.sys-health .connection-chip')].map(
+      (n) => n.textContent ?? ''
+    );
+    expect(chipText.some((t) => t.includes('My WooCommerce Shop'))).toBe(true);
     // Fixed core services still render alongside the connection row.
     const core = screen.getByRole('region', { name: 'Core services' });
     expect(within(core).getByText('PostgreSQL')).toBeInTheDocument();
     expect(within(core).getByText('Redis')).toBeInTheDocument();
-    expect(within(core).getByText('PrestaShop')).toBeInTheDocument();
+    expect(within(core).queryByText('PrestaShop')).not.toBeInTheDocument();
     expect(within(core).getByText('Worker')).toBeInTheDocument();
   });
 
@@ -195,9 +196,7 @@ describe('InsightsPage', () => {
     // The message sits under the name in the failing row, not beside a badge (#4016).
     expect(message).toHaveClass('sys-health__message');
     expect(message.closest('.sys-health__row')).toHaveClass('sys-health__row--error');
-    expect(screen.getByTestId('system-health-summary')).toHaveTextContent(
-      '1 of 5 checks failing.'
-    );
+    expect(screen.getByTestId('system-health-summary')).toHaveTextContent('1 of 5 checks failing.');
   });
 
   it('reflects the real node set (not a fixed string) in the System health KPI description', async () => {
@@ -344,17 +343,15 @@ describe('InsightsPage', () => {
   it('tints the Integration health card warning when a connection is in error', async () => {
     const apiClient = createMockApiClient({
       connections: {
-        list: vi
-          .fn()
-          .mockResolvedValue([
-            makeConnection({
-              id: 'c1',
-              name: 'Store A',
-              status: 'active',
-              platformType: 'prestashop',
-            }),
-            makeConnection({ id: 'c2', name: 'Store B', status: 'error', platformType: 'allegro' }),
-          ]),
+        list: vi.fn().mockResolvedValue([
+          makeConnection({
+            id: 'c1',
+            name: 'Store A',
+            status: 'active',
+            platformType: 'prestashop',
+          }),
+          makeConnection({ id: 'c2', name: 'Store B', status: 'error', platformType: 'allegro' }),
+        ]),
       },
     });
 
@@ -400,7 +397,7 @@ describe('InsightsPage', () => {
       renderWithProviders(<InsightsPage />, { apiClient });
 
       await waitFor(() => {
-        expect(listGrouped).toHaveBeenCalledWith({ status: 'dead' });
+        expect(listGrouped).toHaveBeenCalledWith({ status: 'dead', limit: 100 });
       });
     });
 

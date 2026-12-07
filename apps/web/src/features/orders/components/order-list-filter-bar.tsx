@@ -28,6 +28,7 @@ import { Input } from '../../../shared/ui/input';
 import { FilterDropdown, FilterGroup, type FilterOptionDot } from '../../../shared/ui/filter-dropdown';
 import { SegmentedControl } from '../../../shared/ui/segmented-control';
 import { Select } from '../../../shared/ui/select';
+import { SearchableSelect } from '../../../shared/ui/searchable-select';
 import { SidePanel } from '../../../shared/ui/side-panel';
 import { SortMenu } from '../../../shared/ui/sort-menu';
 import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
@@ -242,7 +243,7 @@ export function OrderListFilterBar({
   const sourceBody = (
     <>
       <FilterField label={COPY.fields.source}>
-        <Select
+        <SearchableSelect
           aria-label={COPY.fields.source}
           value={state.sourceConnectionId ?? ''}
           onChange={(e) => {
@@ -255,7 +256,7 @@ export function OrderListFilterBar({
               {c.name}
             </option>
           ))}
-        </Select>
+        </SearchableSelect>
       </FilterField>
       <FilterField label={COPY.fields.created} as="div">
         <FilterRange

@@ -694,6 +694,8 @@
       "allPlatforms": "Wszystkie platformy",
       "allStatuses": "Wszystkie statusy",
       "platform": "Filtruj według platformy",
+      "searchLabel": "Szukaj połączeń",
+      "searchPlaceholder": "Nazwa, platforma lub ID",
       "status": "Filtruj według statusu"
     },
     "loading": {
@@ -1698,6 +1700,7 @@
       "notFound": "Powiązane źródło nie należy do obecnych źródeł tego połączenia, więc nie ma tu nic do pokazania.",
       "ownMode": "Użyj innego trybu synchronizacji dla tego źródła",
       "ownRule": "Użyj innej reguły dla tego źródła",
+      "showMore": "Pokaż jeszcze {count} źródeł",
       "title": "Nadaj źródłu własne ustawienia",
       "usingDefault": "(domyślnie: {parts})"
     },

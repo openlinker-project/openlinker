@@ -18,6 +18,7 @@ import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-r
 import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
 import { PageLayout } from '../../shared/ui/page-layout';
 import { Alert } from '../../shared/ui/alert';
+import { CollapsibleList } from '../../shared/ui/overflow-list';
 import { StockAtRiskCallout } from '../../features/orders/components/stock-at-risk-callout';
 import { LoadingState, ErrorState } from '../../shared/ui/feedback-state';
 import { Button } from '../../shared/ui/button';
@@ -1006,9 +1007,12 @@ export function OrderDetailPage(): ReactElement {
             </Link>
           }
         >
-          <ul className="order-detail__failed-list">
-            {failedDestinations.map((status) => (
-              <li key={status.destinationConnectionId} className="order-detail__failed-row">
+          {(() => {
+            const rows = failedDestinations.map((status) => ({
+              key: status.destinationConnectionId,
+              searchText: `${status.destinationConnectionId} ${status.error ?? ''}`,
+              node: (
+                <div className="order-detail__failed-row" style={{ flex: 1 }}>
                 <div className="order-detail__failed-main">
                   <OrderConnectionChip connectionId={status.destinationConnectionId} />
                   {status.error ? (
@@ -1032,9 +1036,19 @@ export function OrderDetailPage(): ReactElement {
                     {pendingDestinationId === status.destinationConnectionId ? copy.retrying : copy.retry}
                   </Button>
                 )}
-              </li>
-            ))}
-          </ul>
+                </div>
+              ),
+            }));
+            return rows.length > 5 ? (
+              <CollapsibleList title={copy.syncStatus.title} items={rows} />
+            ) : (
+              <ul className="order-detail__failed-list">
+                {rows.map((r) => (
+                  <li key={r.key}>{r.node}</li>
+                ))}
+              </ul>
+            );
+          })()}
         </Alert>
       ) : null}
 
@@ -1300,9 +1314,12 @@ export function OrderDetailPage(): ReactElement {
                 : copy.syncStatus.title}
             </h3>
             {order.syncStatus.length > 0 ? (
-              <ul className="order-sync-list">
-                {order.syncStatus.map((status) => (
-                  <li key={status.destinationConnectionId} className="order-sync-row">
+              (() => {
+                const rows = order.syncStatus.map((status) => ({
+                  key: status.destinationConnectionId,
+                  searchText: `${status.destinationConnectionId} ${status.externalOrderId ?? ''} ${status.status}`,
+                  node: (
+                    <div className="order-sync-row">
                     <ConnectionEntityLabel connectionId={status.destinationConnectionId} showId={false} />
                     <StatusBadge tone={SYNC_STATUS_TONES[status.status]} compact>
                       {syncStatusLabel(status.status)}
@@ -1314,9 +1331,19 @@ export function OrderDetailPage(): ReactElement {
                         <span className="text-muted">{copy.syncStatus.noDestinationOrderId}</span>
                       )}
                     </span>
-                  </li>
-                ))}
-              </ul>
+                    </div>
+                  ),
+                }));
+                return rows.length > 10 ? (
+                  <CollapsibleList title={copy.syncStatus.title} items={rows} defaultOpen />
+                ) : (
+                  <ul className="order-sync-list">
+                    {rows.map((r) => (
+                      <li key={r.key}>{r.node}</li>
+                    ))}
+                  </ul>
+                );
+              })()
             ) : (
               <p className="text-muted">{copy.syncStatus.noDestinations}</p>
             )}

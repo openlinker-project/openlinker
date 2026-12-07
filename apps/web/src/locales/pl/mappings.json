@@ -144,6 +144,7 @@
     "selectMarketplaceTitle": "Wybierz marketplace",
     "sharedMapping": "Wspólne dla wszystkich katalogów",
     "sharedMappingHint": "Używane dla każdego katalogu bez własnego mapowania. Wybierz kategorię poniżej, żeby ustawić osobną tylko dla tego katalogu.",
+    "showMoreRows": "Pokaż więcej (pozostało: {count})",
     "sourceColumn": "Kategorie {platform}",
     "targetColumn": "Kategoria {marketplace}",
     "thisConnection": "To połączenie",

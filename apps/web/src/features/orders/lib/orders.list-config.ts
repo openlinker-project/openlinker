@@ -272,7 +272,7 @@ export function createOrdersListRegistry(input: OrdersListConfigInput): ListRegi
         id: 'customer',
         label: labels.customer,
         defaultVisible: true,
-        width: '13%',
+        width: '11%',
         parts: [
           { id: 'name', label: labels.customerName, sort: 'customer', headerLabel: labels.customer, render: cells.customerName },
           { id: 'city', label: labels.customerCity, render: cells.customerCity },
@@ -283,7 +283,7 @@ export function createOrdersListRegistry(input: OrdersListConfigInput): ListRegi
         id: 'channel',
         label: labels.channel,
         defaultVisible: true,
-        width: '13%',
+        width: '12%',
         // Folds under the order name below 1024px (#1713), which renders the chip inline instead.
         hideBelow: 1024,
         header: labels.channel,
@@ -306,7 +306,7 @@ export function createOrdersListRegistry(input: OrdersListConfigInput): ListRegi
         id: 'shipment',
         label: labels.shipment,
         defaultVisible: true,
-        width: '17%',
+        width: '18%',
         parts: [
           { id: 'state', label: labels.shipmentState, sort: 'fulfillment', headerLabel: labels.shipment, render: cells.shipmentState },
           { id: 'carrier', label: labels.shipmentCarrier, render: cells.shipmentCarrier },
@@ -318,7 +318,7 @@ export function createOrdersListRegistry(input: OrdersListConfigInput): ListRegi
         id: 'money',
         label: labels.money,
         defaultVisible: true,
-        width: '15%',
+        width: '17%',
         align: 'right',
         // #2538/#2555 - Total, payment, the document line, the dates.
         lines: 5,

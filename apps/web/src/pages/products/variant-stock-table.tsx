@@ -15,6 +15,7 @@
  * @module apps/web/src/pages/products
  */
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { CollapsibleList, OverflowChips } from '../../shared/ui/overflow-list';
 import { Link } from 'react-router-dom';
 import { ConnectionEntityLabel } from '../../features/connections/components/ConnectionEntityLabel';
 import type { Connection } from '../../features/connections';
@@ -83,15 +84,38 @@ interface VariantStockTableProps {
 }
 
 const MOBILE_QUERY = '(max-width: 639.98px)';
+/** Past this many variants the table shows a prefix and a toggle. */
+const VARIANT_COLLAPSE_LIMIT = 10;
+/** The listings fetch is capped here; a variant with more shows a truncation note. */
+const LISTINGS_FETCH_LIMIT = 50;
 
 export function VariantStockTable(props: VariantStockTableProps): ReactElement {
   const copy = useMessages('products').variantStockTable;
   const isMobile = useMediaQuery(MOBILE_QUERY);
+  const format = useFormat();
+  const [showAll, setShowAll] = useState(false);
+  const collapsible = props.variants.length > VARIANT_COLLAPSE_LIMIT;
+  // Unmounted rows run no listings query, so collapsing adds no requests.
+  const variants =
+    collapsible && !showAll ? props.variants.slice(0, VARIANT_COLLAPSE_LIMIT) : props.variants;
+  const toggle = collapsible ? (
+    <button
+      type="button"
+      className="button button--ghost button--sm"
+      onClick={() => {
+        setShowAll((v) => !v);
+      }}
+    >
+      {showAll
+        ? interpolate(copy.showFewerVariants, { n: VARIANT_COLLAPSE_LIMIT })
+        : interpolate(copy.showAllVariants, { n: format.number(props.variants.length) })}
+    </button>
+  ) : null;
 
   if (isMobile) {
     return (
       <div className="variant-cards">
-        {props.variants.map((variant) => (
+        {variants.map((variant) => (
           <VariantStockCard
             key={variant.id}
             variant={variant}
@@ -108,6 +132,7 @@ export function VariantStockTable(props: VariantStockTableProps): ReactElement {
             sourceName={props.sourceName ?? null}
           />
         ))}
+        {toggle}
       </div>
     );
   }
@@ -129,7 +154,7 @@ export function VariantStockTable(props: VariantStockTableProps): ReactElement {
           </tr>
         </thead>
         <tbody>
-          {props.variants.map((variant) => (
+          {variants.map((variant) => (
             <VariantStockRow
               key={variant.id}
               variant={variant}
@@ -146,6 +171,7 @@ export function VariantStockTable(props: VariantStockTableProps): ReactElement {
           ))}
         </tbody>
       </table>
+      {toggle}
     </div>
   );
 }
@@ -298,7 +324,10 @@ function useVariantListings(
   isLoading: boolean;
   isError: boolean;
 } {
-  const listingsQuery = useListingsQuery({ internalId: variant.id }, { limit: 50, offset: 0 });
+  const listingsQuery = useListingsQuery({ internalId: variant.id }, {
+    limit: LISTINGS_FETCH_LIMIT,
+    offset: 0,
+  });
   const listings = listingsQuery.data?.items ?? [];
   const total = listingsQuery.data?.total ?? 0;
 
@@ -365,11 +394,17 @@ function VariantCoverage({
 
   return (
     <div className="variant-stock-table__listings-cell">
-      {pills.map((pill) => (
-        <span key={pill.key} className="coverage-pill coverage-pill--full" data-channel={pill.channel}>
-          {pill.label}
-        </span>
-      ))}
+      <OverflowChips
+        items={pills.map((pill) => ({
+          key: pill.key,
+          searchText: pill.label,
+          node: (
+            <span className="coverage-pill coverage-pill--full" data-channel={pill.channel}>
+              {pill.label}
+            </span>
+          ),
+        }))}
+      />
       {canCreateOffers && hasGap ? (
         <button type="button" className="products-row-cta" onClick={onCreateOffers}>
           {copy.createOffer}
@@ -548,9 +583,13 @@ function VariantDetailBody({
     <>
       {listings.length > 0 ? (
         <div className="variant-drawer__links">
-          {listings.map((listing) => (
-            <DrawerChannelLink key={listing.id} listing={listing} enabled={open} />
-          ))}
+          <OverflowChips
+            items={listings.map((listing) => ({
+              key: listing.id,
+              searchText: `${listing.platformType} ${listing.externalId}`,
+              node: <DrawerChannelLink listing={listing} enabled={open} />,
+            }))}
+          />
         </div>
       ) : null}
 
@@ -588,19 +627,32 @@ function VariantDetailBody({
               </p>
             ) : (
               <>
-                <div
-                  className="variant-listing-cards"
-                  data-testid={stockRow ? `stock-channels-${stockRow.key}` : undefined}
-                >
-                  {listings.map((listing) => (
-                    <ListingDetailCard
-                      key={listing.id}
-                      listing={listing}
-                      enabled={open}
-                      stockRow={showsChannelFigures ? stockRow : undefined}
-                    />
-                  ))}
+                <div data-testid={stockRow ? `stock-channels-${stockRow.key}` : undefined}>
+                  <CollapsibleList
+                    title={copy.listings.accordionTitle}
+                    defaultOpen={listings.length <= 3}
+                    itemsClassName="variant-listing-cards"
+                    items={listings.map((listing) => ({
+                      key: listing.id,
+                      searchText: `${listing.platformType} ${listing.externalId}`,
+                      node: (
+                        <ListingDetailCard
+                          listing={listing}
+                          enabled={open}
+                          stockRow={showsChannelFigures ? stockRow : undefined}
+                        />
+                      ),
+                    }))}
+                  />
                 </div>
+                {total > listings.length ? (
+                  <p className="variant-listing-card__note">
+                    {interpolate(copy.listings.truncated, {
+                      shown: format.number(listings.length),
+                      total: format.number(total),
+                    })}
+                  </p>
+                ) : null}
                 {showsChannelFigures ? (
                   <p className="variant-drawer__note">
                     {copy.listings.legend}

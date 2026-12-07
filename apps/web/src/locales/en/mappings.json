@@ -138,6 +138,7 @@
     "selectMarketplaceTitle": "Select a marketplace",
     "sharedMapping": "Shared by every catalogue",
     "sharedMappingHint": "Used for every catalogue without its own mapping. Pick a category below to set one just for this catalogue.",
+    "showMoreRows": "Show more ({count} remaining)",
     "sourceColumn": "{platform} categories",
     "targetColumn": "{marketplace} category",
     "thisConnection": "This connection",
