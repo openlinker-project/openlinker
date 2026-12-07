@@ -43,15 +43,16 @@ import { shot } from '../../src/support/shot';
 const SHOTS = 'furgonetka';
 /** An InPost locker the sandbox accepts (measured with `POST /points/map`). */
 const INPOST_POINT = 'KRA80M';
+/** Furgonetka validates the sender: the name takes letters only and the e-mail domain must be real. */
 const SENDER = {
-  name: 'OpenLinker E2E',
-  company: 'OpenLinker E2E',
-  street: 'Długa 5',
-  postcode: '31-147',
-  city: 'Kraków',
+  name: 'Anna Nadawca',
+  company: 'Sklep Testowy Sp. z o.o.',
+  street: 'Marszałkowska 10',
+  postcode: '00-590',
+  city: 'Warszawa',
   countryCode: 'PL',
-  email: 'e2e@openlinker.example',
-  phone: '500100200',
+  email: 'nadawca@example.com',
+  phone: '500600700',
 };
 
 interface Dispatched {
@@ -193,20 +194,19 @@ test.describe('furgonetka - sandbox broker', () => {
     await expect(page.getByText(/Furgonetka/).first()).toBeVisible();
     await shot(page, testInfo, '01-connection', SHOTS);
 
-    await open(page, `/connections/${dpd!.order.sourceConnectionId}/mappings`);
-    await shot(page, testInfo, '02-routing-rules', SHOTS);
-
-    await open(page, `/orders/${dpd!.order.internalOrderId}`);
-    await expect(page.getByText(/via Furgonetka/i).first()).toBeVisible();
-    await shot(page, testInfo, '03-order-dpd-via-furgonetka', SHOTS);
+    await openShippingTab(page, dpd!.order.internalOrderId);
+    const dpdCard = page.getByTestId('label-card-panel');
+    await expect(dpdCard, 'the broker chip carries the real carrier').toContainText(/Furgonetka e2e.*DPD/);
+    await expect(dpdCard).toContainText(dpd!.shipment.trackingNumber!);
+    await shot(page, testInfo, '02-order-dpd-via-furgonetka', SHOTS);
 
     if (inpost) {
-      await open(page, `/orders/${inpost.order.internalOrderId}`);
-      await shot(page, testInfo, '04-order-inpost-cancelled', SHOTS);
+      await openShippingTab(page, inpost.order.internalOrderId);
+      await shot(page, testInfo, '03-order-inpost-cancelled', SHOTS);
     }
 
     await open(page, '/shipments');
-    await shot(page, testInfo, '05-shipments', SHOTS);
+    await shot(page, testInfo, '04-shipments', SHOTS);
   });
 
   async function dispatch(
@@ -220,8 +220,8 @@ test.describe('furgonetka - sandbox broker', () => {
     const service = catalogue.find((s) => s.carrier === carrier && s.methods.includes(method));
     expect(service, `${carrier} ${method} service in the catalogue`).toBeTruthy();
 
-    const order = await resolveShippingTestOrder(api, env);
-    test.skip(!order, 'no ready order left on the stack');
+    const order = await resolveOrderFromActiveSource(api, env);
+    test.skip(!order, 'no ready order from an active source connection left on the stack');
     const deliveryMethodId = resolveOrderDeliveryMethodId(order!);
     await ensureCarrierRouting(api, order!.sourceConnectionId, deliveryMethodId, connectionId, service!.id);
 
@@ -238,6 +238,30 @@ test.describe('furgonetka - sandbox broker', () => {
     return { order: order!, shipment: await resolveDispatchedShipment(api, result, order!.internalOrderId) };
   }
 });
+
+/**
+ * A ready order whose source connection is active. Routing rules refuse a
+ * disabled source (409), and a stack may keep marketplace sources disabled so
+ * a test run cannot spend their live tokens.
+ */
+async function resolveOrderFromActiveSource(
+  api: ApiClient,
+  env: Pick<E2eEnv, 'orderId'>,
+): Promise<OrderRecord | null> {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const order = await resolveShippingTestOrder(api, env);
+    if (!order) return null;
+    const source = await api.connections.getById(order.sourceConnectionId);
+    if (source.status === 'active') return order;
+  }
+  return null;
+}
+
+async function openShippingTab(page: Page, internalOrderId: string): Promise<void> {
+  await open(page, `/orders/${internalOrderId}`);
+  await page.getByRole('tab', { name: /Shipping and documents/ }).click();
+  await page.getByTestId('label-card-panel').waitFor();
+}
 
 async function open(page: Page, path: string): Promise<void> {
   await page.goto(path);
