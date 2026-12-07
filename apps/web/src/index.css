@@ -47902,13 +47902,20 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
   border-top: 1px solid var(--border-subtle);
 }
 .handover-protocol__list label {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: var(--space-3);
   align-items: center;
   min-height: 44px;
   border-bottom: 1px solid var(--border-subtle);
   cursor: pointer;
+}
+.handover-protocol__list code {
+  overflow-wrap: anywhere;
+}
+.handover-protocol__list .muted-text {
+  font-size: 0.8125rem;
+  white-space: nowrap;
 }
 .handover-protocol__footer {
   display: flex;
