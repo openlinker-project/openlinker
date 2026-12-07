@@ -1,0 +1,167 @@
+{
+  "dhlConnectionConfig": {
+    "environmentUnset": "Nie ustawiono",
+    "sectionTitle": "Ustawienia DHL Parcel",
+    "senderHeading": "Adres nadawcy"
+  },
+  "dhlCredentialsPanel": {
+    "cancel": "Anuluj",
+    "description": "Nazwa klucza API i hasło są bezpiecznie przechowywane na serwerze. Wymień je, aby zastąpić oba bez restartu API.",
+    "envBacked": "Zmienna środowiskowa (nie można edytować w interfejsie)",
+    "envBackedLabel": "Dane uwierzytelniające",
+    "label": "Dane uwierzytelniające DHL24 WebAPI",
+    "newPasswordPlaceholder": "Nowe hasło",
+    "newUsernamePlaceholder": "Nowa nazwa klucza API",
+    "rotate": "Wymień dane logowania",
+    "rotating": "Wymienianie...",
+    "save": "Zapisz dane logowania",
+    "toast": {
+      "description": "Nowa nazwa klucza API i hasło DHL są już w użyciu.",
+      "title": "Dane uwierzytelniające wymienione"
+    },
+    "usernameHint": "Nazwa klucza API z panelu DHL24 (Integracja, Klucze APIv2), a nie e-mail logowania do panelu. Wielkość liter ma znaczenie."
+  },
+  "dhlSetupForm": {
+    "back": "Wstecz",
+    "beforeYouStart": {
+      "body": "Potrzebujesz <strong>nazwy klucza API</strong> DHL24 i jego <strong>hasła</strong> (panel DHL24, Integracja, Klucze APIv2; hasło ustawisz przyciskiem Resetuj) oraz 7-cyfrowego <strong>numeru klienta</strong>. Przed przejściem na produkcję sprawdź wszystko w środowisku sandbox.",
+      "title": "Zanim zaczniesz"
+    },
+    "connections": "Połączenia",
+    "create": "Utwórz połączenie",
+    "createError": "Nie udało się utworzyć połączenia",
+    "createdDescription": "Utworzono połączenie {platform} „{name}”.",
+    "createdTitle": "Połączenie utworzone",
+    "creating": "Tworzenie...",
+    "environments": {
+      "production": "Produkcja",
+      "sandbox": "Sandbox"
+    },
+    "fields": {
+      "accountNumber": {
+        "description": "7-cyfrowy numer klienta widoczny w panelu DHL24 jako „Nr klienta (krajowy)”.",
+        "label": "Numer klienta"
+      },
+      "environment": {
+        "label": "Środowisko"
+      },
+      "labelType": {
+        "description": "Format, w jakim DHL zwraca etykiety. PDF dla drukarek biurowych, ZPL dla drukarek etykiet Zebra.",
+        "label": "Format etykiety"
+      },
+      "name": {
+        "label": "Nazwa połączenia",
+        "placeholder": "{platform} - magazyn główny"
+      },
+      "password": {
+        "description": "Przechowywane bezpiecznie na serwerze - po zapisaniu nie będzie ponownie wyświetlane.",
+        "label": "Hasło"
+      },
+      "senderApartmentNumber": {
+        "label": "Numer lokalu (opcjonalnie)"
+      },
+      "senderCity": {
+        "label": "Miejscowość",
+        "placeholder": "Warszawa"
+      },
+      "senderCompany": {
+        "label": "Firma (opcjonalnie)",
+        "placeholder": "Sklep ACME"
+      },
+      "senderEmail": {
+        "label": "E-mail (opcjonalnie)",
+        "placeholder": "magazyn@acme.pl"
+      },
+      "senderHouseNumber": {
+        "label": "Numer domu"
+      },
+      "senderName": {
+        "label": "Osoba kontaktowa (opcjonalnie)",
+        "placeholder": "Magazyn główny"
+      },
+      "senderPhone": {
+        "label": "Telefon"
+      },
+      "senderPostalCode": {
+        "description": "Polski kod pocztowy, np. 00-001.",
+        "label": "Kod pocztowy"
+      },
+      "senderStreet": {
+        "label": "Ulica",
+        "placeholder": "ul. Magazynowa"
+      },
+      "username": {
+        "description": "Nazwa klucza API z panelu DHL24 (Integracja, Klucze APIv2), np. OPENLINKER_test. To nie jest e-mail logowania do panelu. Wielkość liter ma znaczenie.",
+        "label": "Nazwa klucza API"
+      }
+    },
+    "labelTypes": {
+      "BLP": "BLP - etykieta PDF",
+      "LBLP": "LBLP - etykieta PDF na A4",
+      "LP": "LP - list przewozowy PDF",
+      "ZBLP": "ZBLP - Zebra ZPL (203 dpi)",
+      "ZBLP300": "ZBLP300 - Zebra ZPL (300 dpi)"
+    },
+    "next": "Dalej",
+    "platformFallback": "przewoźnik",
+    "review": {
+      "name": "Nazwa",
+      "sender": "Nadawca"
+    },
+    "senderAddress": {
+      "body": "Drukowany na każdej etykiecie {platform} jako adres nadawcy i adres zwrotny.",
+      "title": "Adres nadawcy"
+    },
+    "steps": {
+      "account": "Konto i dane dostępowe",
+      "review": "Sprawdź i połącz",
+      "sender": "Adres nadawcy"
+    },
+    "test": {
+      "error": "Nie udało się przetestować połączenia",
+      "failed": "Test połączenia nie powiódł się",
+      "fixHint": "Popraw nazwę klucza API, hasło lub numer klienta w ustawieniach połączenia i przetestuj ponownie.",
+      "latency": "({ms} ms)",
+      "passed": "Test połączenia udany",
+      "test": "Testuj połączenie",
+      "testing": "Testowanie..."
+    }
+  },
+  "dhlSetupPage": {
+    "backToOmsSetup": "Wróć do konfiguracji OMS",
+    "chip": "DHL24 WebAPI v2",
+    "description": "Podaj klucz API DHL24, numer klienta i adres nadawcy. OpenLinker używa ich do generowania etykiet kurierskich i do punktów odbioru oraz protokołów przekazania.",
+    "eyebrow": "Integracje",
+    "fallbackPlatform": "przewoźnik",
+    "guidedSetup": "Kreator konfiguracji",
+    "title": "Połącz z {platform}"
+  },
+  "dhlSetupRoute": {
+    "crumb": "Połącz DHL Parcel Polska"
+  },
+  "dhlSetupSchema": {
+    "accountNumberFormat": "Numer klienta musi mieć 7 cyfr",
+    "cityRequired": "Miejscowość nadawcy jest wymagana",
+    "emailInvalid": "Podaj prawidłowy adres e-mail",
+    "houseNumberRequired": "Numer domu nadawcy jest wymagany",
+    "nameRequired": "Nazwa połączenia jest wymagana",
+    "passwordRequired": "Hasło jest wymagane",
+    "phoneRequired": "Telefon nadawcy jest wymagany",
+    "postalCodeFormat": "Kod pocztowy musi mieć polski format NN-NNN",
+    "streetRequired": "Ulica nadawcy jest wymagana",
+    "usernameRequired": "Nazwa klucza API jest wymagana"
+  },
+  "dhlShipmentDetails": {
+    "cod": "Pobranie",
+    "none": "brak",
+    "notStored": "nie zapisano",
+    "reference": "Numer przesyłki",
+    "service": "Usługa"
+  },
+  "plugin": {
+    "setupCard": {
+      "badge": "DHL24 WebAPI v2",
+      "description": "Połącz konto kurierskie DHL Parcel Polska przez DHL24 WebAPI."
+    }
+  }
+}

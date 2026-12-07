@@ -1,0 +1,167 @@
+{
+  "dhlConnectionConfig": {
+    "environmentUnset": "Not set",
+    "sectionTitle": "DHL Parcel settings",
+    "senderHeading": "Sender address"
+  },
+  "dhlCredentialsPanel": {
+    "cancel": "Cancel",
+    "description": "API key name and password stored securely on the server. Rotate to replace both without restarting the API.",
+    "envBacked": "Environment variable (not editable via UI)",
+    "envBackedLabel": "Credentials",
+    "label": "DHL24 WebAPI credentials",
+    "newPasswordPlaceholder": "New password",
+    "newUsernamePlaceholder": "New API key name",
+    "rotate": "Rotate credentials",
+    "rotating": "Rotating...",
+    "save": "Save credentials",
+    "toast": {
+      "description": "The new DHL API key name and password are now in use.",
+      "title": "Credentials rotated"
+    },
+    "usernameHint": "The API key name from the DHL24 panel (Integracja, Klucze APIv2), not your panel login email. It is case-sensitive."
+  },
+  "dhlSetupForm": {
+    "back": "Back",
+    "beforeYouStart": {
+      "body": "You need a DHL24 <strong>API key name</strong> and its <strong>password</strong> (DHL24 panel, Integracja, Klucze APIv2; set the password with Resetuj) plus your 7-digit <strong>customer number</strong>. Use the sandbox environment to verify before switching to production.",
+      "title": "Before you start"
+    },
+    "connections": "Connections",
+    "create": "Create connection",
+    "createError": "Unable to create connection",
+    "createdDescription": "{platform} connection \"{name}\" was created.",
+    "createdTitle": "Connection created",
+    "creating": "Creating...",
+    "environments": {
+      "production": "Production",
+      "sandbox": "Sandbox"
+    },
+    "fields": {
+      "accountNumber": {
+        "description": "The 7-digit customer number shown in the DHL24 panel as \"Nr klienta (krajowy)\".",
+        "label": "Customer number"
+      },
+      "environment": {
+        "label": "Environment"
+      },
+      "labelType": {
+        "description": "The format DHL returns labels in. PDF for office printers, ZPL for Zebra label printers.",
+        "label": "Label format"
+      },
+      "name": {
+        "label": "Connection name",
+        "placeholder": "{platform} - main warehouse"
+      },
+      "password": {
+        "description": "Stored securely on the server - never shown again after save.",
+        "label": "Password"
+      },
+      "senderApartmentNumber": {
+        "label": "Apartment number (optional)"
+      },
+      "senderCity": {
+        "label": "City",
+        "placeholder": "Warszawa"
+      },
+      "senderCompany": {
+        "label": "Company (optional)",
+        "placeholder": "Sklep ACME"
+      },
+      "senderEmail": {
+        "label": "Email (optional)",
+        "placeholder": "magazyn@acme.pl"
+      },
+      "senderHouseNumber": {
+        "label": "House number"
+      },
+      "senderName": {
+        "label": "Contact name (optional)",
+        "placeholder": "Magazyn główny"
+      },
+      "senderPhone": {
+        "label": "Phone"
+      },
+      "senderPostalCode": {
+        "description": "Polish postal code, e.g. 00-001.",
+        "label": "Postal code"
+      },
+      "senderStreet": {
+        "label": "Street",
+        "placeholder": "ul. Magazynowa"
+      },
+      "username": {
+        "description": "The API key name from the DHL24 panel (Integracja, Klucze APIv2), e.g. OPENLINKER_test. Not your panel login email. It is case-sensitive.",
+        "label": "API key name"
+      }
+    },
+    "labelTypes": {
+      "BLP": "BLP - PDF label",
+      "LBLP": "LBLP - PDF label on A4",
+      "LP": "LP - PDF waybill",
+      "ZBLP": "ZBLP - Zebra ZPL (203 dpi)",
+      "ZBLP300": "ZBLP300 - Zebra ZPL (300 dpi)"
+    },
+    "next": "Next",
+    "platformFallback": "the carrier",
+    "review": {
+      "name": "Name",
+      "sender": "Sender"
+    },
+    "senderAddress": {
+      "body": "Printed on every {platform} label as the sender and return address.",
+      "title": "Sender address"
+    },
+    "steps": {
+      "account": "Account & credentials",
+      "review": "Review & connect",
+      "sender": "Sender address"
+    },
+    "test": {
+      "error": "Unable to test the connection",
+      "failed": "Connection test failed",
+      "fixHint": "Fix the API key name, password or customer number in the connection settings, then test again.",
+      "latency": "({ms} ms)",
+      "passed": "Connection test passed",
+      "test": "Test connection",
+      "testing": "Testing..."
+    }
+  },
+  "dhlSetupPage": {
+    "backToOmsSetup": "Back to OMS setup",
+    "chip": "DHL24 WebAPI v2",
+    "description": "Provide your DHL24 API key, customer number and sender address. OpenLinker uses them to generate courier and pickup point labels and dispatch protocols.",
+    "eyebrow": "Integrations",
+    "fallbackPlatform": "the carrier",
+    "guidedSetup": "Guided setup",
+    "title": "Connect {platform}"
+  },
+  "dhlSetupRoute": {
+    "crumb": "Connect DHL Parcel Polska"
+  },
+  "dhlSetupSchema": {
+    "accountNumberFormat": "Customer number must be 7 digits",
+    "cityRequired": "Sender city is required",
+    "emailInvalid": "Enter a valid email",
+    "houseNumberRequired": "Sender house number is required",
+    "nameRequired": "Connection name is required",
+    "passwordRequired": "Password is required",
+    "phoneRequired": "Sender phone is required",
+    "postalCodeFormat": "Postal code must use the PL format NN-NNN",
+    "streetRequired": "Sender street is required",
+    "usernameRequired": "API key name is required"
+  },
+  "dhlShipmentDetails": {
+    "cod": "Cash on delivery",
+    "none": "none",
+    "notStored": "not stored",
+    "reference": "Shipment number",
+    "service": "Service"
+  },
+  "plugin": {
+    "setupCard": {
+      "badge": "DHL24 WebAPI v2",
+      "description": "Connect a DHL Parcel Polska courier account via the DHL24 WebAPI."
+    }
+  }
+}
