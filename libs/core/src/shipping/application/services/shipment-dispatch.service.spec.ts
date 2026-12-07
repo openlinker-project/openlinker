@@ -355,6 +355,55 @@ describe('ShipmentDispatchService', () => {
     });
   });
 
+  describe('the carrier-of-record is stored at label time (#4496)', () => {
+    it('should persist the carrier the label result reports without waiting for a poll', async () => {
+      arrangeOlManagedCarrierHappyPath();
+      adapter.generateLabel.mockResolvedValue({
+        providerShipmentId: 'broker-1',
+        trackingNumber: '1Z999',
+        labelPdfRef: 'broker:label:1',
+        carrier: 'ups',
+      });
+
+      await service.dispatch(makeInput());
+
+      expect(repository.update).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ status: 'generated', carrier: 'ups' }),
+      );
+    });
+
+    it('should not write a carrier when the label result reports none', async () => {
+      arrangeOlManagedCarrierHappyPath();
+
+      await service.dispatch(makeInput());
+
+      const generatedPatch = repository.update.mock.calls
+        .map(([, patch]) => patch)
+        .find((patch) => patch.status === 'generated');
+      expect(generatedPatch).toBeDefined();
+      expect(generatedPatch).not.toHaveProperty('carrier');
+    });
+
+    it('should never overwrite a carrier already on the row', async () => {
+      arrangeOlManagedCarrierHappyPath();
+      repository.create.mockResolvedValue(makeShipment({ status: 'draft', carrier: 'dpd' }));
+      adapter.generateLabel.mockResolvedValue({
+        providerShipmentId: 'broker-1',
+        trackingNumber: null,
+        labelPdfRef: 'broker:label:1',
+        carrier: 'ups',
+      });
+
+      await service.dispatch(makeInput());
+
+      const generatedPatch = repository.update.mock.calls
+        .map(([, patch]) => patch)
+        .find((patch) => patch.status === 'generated');
+      expect(generatedPatch).not.toHaveProperty('carrier');
+    });
+  });
+
   describe('the parcel is stored on the shipment (#4336)', () => {
     it.each([
       [{ template: 'medium' }],
