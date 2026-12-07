@@ -329,8 +329,9 @@ function buildLockerRequest(cmd: GenerateLabelCommand, sender: ShipXPeer): ShipX
   if (cmd.cod) {
     request.cod = toShipXCod(cmd.cod);
   }
-  if (cmd.insuredValue) {
-    request.insurance = toShipXInsurance(cmd.insuredValue);
+  const insured = declaredValue(cmd);
+  if (insured) {
+    request.insurance = toShipXInsurance(insured);
   }
   return request;
 }
@@ -373,8 +374,9 @@ function buildCourierRequest(cmd: GenerateLabelCommand, sender: ShipXPeer): Ship
   if (cmd.cod) {
     request.cod = toShipXCod(cmd.cod);
   }
-  if (cmd.insuredValue) {
-    request.insurance = toShipXInsurance(cmd.insuredValue);
+  const insured = declaredValue(cmd);
+  if (insured) {
+    request.insurance = toShipXInsurance(insured);
   }
   return request;
 }
@@ -414,6 +416,18 @@ function toShipXCod(cod: ShipmentCod): ShipXCod {
  * number, so it is parsed here after validation. A malformed amount or an
  * unsupported currency is a preflight rejection.
  */
+/**
+ * What the parcel is insured for: the value the operator entered, otherwise the
+ * order value. The order value is a default, so a currency ShipX cannot insure
+ * drops it instead of refusing a label nobody asked to insure.
+ */
+function declaredValue(cmd: GenerateLabelCommand): ShipmentInsuredValue | undefined {
+  if (cmd.insuredValue) return cmd.insuredValue;
+  const order = cmd.orderValue;
+  if (!order || !(Number(order.amount) > 0)) return undefined;
+  return SHIPX_INSURANCE_CURRENCIES.includes(order.currency) ? order : undefined;
+}
+
 function toShipXInsurance(insured: ShipmentInsuredValue): ShipXInsurance {
   // Deliberate decimal-string -> JSON-number boundary (see toShipXCod). Safe for
   // 2-decimal PLN values, which round-trip cleanly through IEEE-754.

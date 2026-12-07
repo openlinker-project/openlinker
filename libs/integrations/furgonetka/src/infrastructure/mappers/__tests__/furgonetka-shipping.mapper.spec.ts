@@ -166,6 +166,14 @@ describe('buildCreatePackageRequest', () => {
     expect(valueOf({ insuredValue: undefined })).toBeUndefined();
   });
 
+  it('should insure for the order value by default, in PLN only', () => {
+    const valueOf = (overrides: Partial<GenerateLabelCommand>): number | undefined =>
+      buildCreatePackageRequest(courierCommand(overrides), config, 1).parcels[0]?.value;
+    expect(valueOf({ insuredValue: undefined, orderValue: { amount: '54.89', currency: 'PLN' } })).toBe(54.89);
+    expect(valueOf({ insuredValue: undefined, orderValue: { amount: '20.00', currency: 'EUR' } })).toBeUndefined();
+    expect(valueOf({ orderValue: { amount: '54.89', currency: 'PLN' } })).toBe(100);
+  });
+
   it('should refuse COD without an IBAN, in another currency, or a missing sender', () => {
     expectRejection(
       () => buildCreatePackageRequest(courierCommand({ cod: { amount: '10', currency: 'PLN' } }), { ...config, codIban: null }, 1),

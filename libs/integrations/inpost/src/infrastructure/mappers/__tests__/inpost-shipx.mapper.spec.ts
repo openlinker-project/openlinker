@@ -265,6 +265,27 @@ describe('inpost-shipx.mapper', () => {
       expect(request.insurance).toEqual({ amount: 150, currency: 'PLN' });
     });
 
+    it('should insure for the order value when no insured value was entered', () => {
+      const request = buildCreateShipmentRequest(
+        { ...courierCmd, orderValue: { amount: '54.89', currency: 'PLN' } },
+        config,
+      );
+      expect(request.insurance).toEqual({ amount: 54.89, currency: 'PLN' });
+    });
+
+    it('should prefer the entered insured value over the order value', () => {
+      const request = buildCreateShipmentRequest(
+        { ...paczkomatCmd, insuredValue: { amount: '300.00', currency: 'PLN' }, orderValue: { amount: '54.89', currency: 'PLN' } },
+        config,
+      );
+      expect(request.insurance).toEqual({ amount: 300, currency: 'PLN' });
+    });
+
+    it('should drop an order value in a currency ShipX cannot insure instead of refusing the label', () => {
+      const request = buildCreateShipmentRequest({ ...courierCmd, orderValue: { amount: '20.00', currency: 'EUR' } }, config);
+      expect(request.insurance).toBeUndefined();
+    });
+
     it('should omit insurance from the ShipX request when the command carries none (#1542)', () => {
       expect(buildCreateShipmentRequest(courierCmd, config).insurance).toBeUndefined();
       expect(buildCreateShipmentRequest(paczkomatCmd, config).insurance).toBeUndefined();

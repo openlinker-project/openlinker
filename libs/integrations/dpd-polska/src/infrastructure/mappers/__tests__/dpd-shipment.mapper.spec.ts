@@ -192,6 +192,41 @@ describe('buildCreatePackagesRequest', () => {
     ]);
   });
 
+  it('should declare the order value as a DECLARED_VALUE service by default', () => {
+    const req = buildCreatePackagesRequest(makeCmd({ orderValue: { amount: '54.89', currency: 'PLN' } }), makeConfig());
+    expect(req.packages[0].services).toEqual([
+      {
+        code: 'DECLARED_VALUE',
+        attributes: [
+          { code: 'AMOUNT', value: '54.89' },
+          { code: 'CURRENCY', value: 'PLN' },
+        ],
+      },
+    ]);
+  });
+
+  it('should declare the entered insured value over the order value, beside COD', () => {
+    const req = buildCreatePackagesRequest(
+      makeCmd({
+        cod: { amount: '39.99', currency: 'PLN' },
+        insuredValue: { amount: '300.00', currency: 'PLN' },
+        orderValue: { amount: '39.99', currency: 'PLN' },
+      }),
+      makeConfig(),
+    );
+    const declared = (req.packages[0].services ?? []).find((s) => s.code === 'DECLARED_VALUE');
+    expect(declared?.attributes).toContainEqual({ code: 'AMOUNT', value: '300.00' });
+  });
+
+  it('should drop an order value DPD cannot insure, and refuse an entered one', () => {
+    expect(
+      buildCreatePackagesRequest(makeCmd({ orderValue: { amount: '20.00', currency: 'EUR' } }), makeConfig()).packages[0].services,
+    ).toBeUndefined();
+    expect(() =>
+      buildCreatePackagesRequest(makeCmd({ insuredValue: { amount: '20.00', currency: 'EUR' } }), makeConfig()),
+    ).toThrow(ShippingProviderRejectionException);
+  });
+
   it('should reject a COD currency outside the DPD allow-list', () => {
     expect(() =>
       buildCreatePackagesRequest(makeCmd({ cod: { amount: '10.00', currency: 'USD' } }), makeConfig()),

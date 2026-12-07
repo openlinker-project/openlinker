@@ -267,9 +267,14 @@ export function buildCreatePackageRequest(
   };
 
   const weightGrams = cmd.parcel.weightGrams;
+  // The value the operator entered, otherwise the order value. The order value
+  // is a default, so one Furgonetka cannot insure (not PLN) is dropped rather
+  // than refusing a label nobody asked to insure.
   const value = cmd.insuredValue
     ? plnAmount(cmd.insuredValue, 'the declared value', 'preflight.unsupported-insured-value')
-    : undefined;
+    : cmd.orderValue && cmd.orderValue.currency === 'PLN' && Number(cmd.orderValue.amount) > 0
+      ? Number(cmd.orderValue.amount)
+      : undefined;
 
   let cod: FurgonetkaCodRequest | undefined;
   if (cmd.cod) {

@@ -77,6 +77,7 @@ import { SHIPMENT_STATUS } from '../../domain/types/shipment-status.types';
 import { readNotifyOnLabelPurchase } from '../../domain/types/dispatch-notification.types';
 import type { ShippingMethod } from '../../domain/types/shipping-method.types';
 import type { DeliveryIntent } from '../../domain/types/delivery-intent.types';
+import type { ShipmentInsuredValue } from '../../domain/types/shipment-insured-value.types';
 import { DISPATCH_BLOCKING_PAYMENT_STATUSES } from '../types/dispatch-payment-policy.types';
 import {
   ORDER_FULFILLMENT_PROJECTION_SERVICE_TOKEN,
@@ -283,6 +284,7 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
           resolution.processorConnectionId,
           cod,
           resolution.providerServiceId,
+          toOrderValue(order),
         );
         return { kind: 'dispatched', shipment };
       }
@@ -370,6 +372,7 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
     processorConnectionId: string | null,
     cod: CodToCollect | undefined,
     providerServiceId: string | null,
+    orderValue: ShipmentInsuredValue | undefined,
   ): Promise<Shipment> {
     if (!processorConnectionId) {
       // A label-generating rule always carries a processor connection (it can't
@@ -588,6 +591,9 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
         // not order-sourced (unlike COD below). Insurance-incapable adapters
         // ignore it; insurance-capable ones (InPost ShipX) translate it.
         insuredValue: input.insuredValue,
+        // Default insurance = the order value; adapters use it only when no
+        // insuredValue was given, and only in a currency they can insure.
+        orderValue,
         // Payment-status-authorized COD (#1435): stripped for non-COD orders,
         // sourced from the order when available, caller amount only as fallback.
         // COD-incapable adapters ignore it; COD-capable ones translate it.
@@ -899,4 +905,12 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
     await this.fulfillmentProjection.recompute(orderId);
     return adopted;
   }
+}
+
+/** The order total as the parcel's default declared value, or nothing when the order carries none. */
+function toOrderValue(order: OrderRecord | null): ShipmentInsuredValue | undefined {
+  if (order === null || order.totalAmount === null || order.currency === null || !(order.totalAmount > 0)) {
+    return undefined;
+  }
+  return { amount: order.totalAmount.toFixed(2), currency: order.currency };
 }

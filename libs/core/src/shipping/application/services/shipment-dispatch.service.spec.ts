@@ -821,6 +821,28 @@ describe('ShipmentDispatchService', () => {
       repository.update.mockResolvedValue(makeShipment({ status: 'generated' }));
     }
 
+    it('should hand the order total to the adapter as the default declared value', async () => {
+      primeCodDispatch();
+      orders.getOrderRecord.mockResolvedValue(
+        Object.assign(makeOrderRecord('paid'), { totalAmount: 54.89, currency: 'PLN' }),
+      );
+
+      await service.dispatch(makeInput());
+
+      expect(adapter.generateLabel).toHaveBeenCalledWith(
+        expect.objectContaining({ orderValue: { amount: '54.89', currency: 'PLN' } }),
+      );
+    });
+
+    it('should hand no default declared value when the order carries no total', async () => {
+      primeCodDispatch();
+      orders.getOrderRecord.mockResolvedValue(makeOrderRecord('paid'));
+
+      await service.dispatch(makeInput());
+
+      expect(adapter.generateLabel).toHaveBeenCalledWith(expect.objectContaining({ orderValue: undefined }));
+    });
+
     it('should apply the order-sourced COD amount for a cod order, ignoring the caller amount (#1435)', async () => {
       primeCodDispatch();
       orders.getOrderRecord.mockResolvedValue(
