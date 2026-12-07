@@ -202,7 +202,10 @@ test.describe('order ingestion: own-shop routing answer (#4452)', () => {
       `the order reaches the pack bench (block reason: ${settled.fulfillmentBlockReason ?? 'none'})`
     ).toBeTruthy();
     await expect(page.getByTestId('own-shop-packing-section')).toHaveAttribute('data-open', 'true');
-    await expect(page.getByRole('radio', { name: /I pack in OpenLinker/ })).toBeChecked();
+    // No answer is stored, so neither option is checked and the hint says what happens meanwhile.
+    await expect(page.getByRole('radio', { name: /I pack in OpenLinker/ })).not.toBeChecked();
+    await expect(page.getByRole('radio', { name: /I pack in the shop's panel/ })).not.toBeChecked();
+    await expect(page.getByText(/Until you choose, orders go to the pack bench\./)).toBeVisible();
   });
 
   test('skips an order from a shop marked as packed in the shop, and says so on the order', async ({

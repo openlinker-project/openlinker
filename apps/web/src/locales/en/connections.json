@@ -1384,7 +1384,8 @@
     "note": "Applies to orders that arrive from now on.",
     "saved": "Saved",
     "saving": "Saving…",
-    "title": "Where do you pack orders from this shop?"
+    "title": "Where do you pack orders from this shop?",
+    "unanswered": "Not chosen yet. Until you choose, orders go to the pack bench."
   },
   "paymentWriteback": {
     "description": "Controls whether OpenLinker marks an order as paid in this shop after the buyer pays. It does not change packing or shipping.",

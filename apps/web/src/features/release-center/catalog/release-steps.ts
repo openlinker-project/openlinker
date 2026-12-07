@@ -96,18 +96,20 @@ export const RELEASE_STEPS: readonly ReleaseStepEntry[] = [
   {
     // #4452: the own-shop routing rule stopped inferring "my own shop" from the
     // catalogue role, so an install that relied on it now routes those orders
-    // until the operator answers. Optional: the step context cannot tell
-    // whether OpenLinker routes orders on this installation.
+    // until the operator answers. Required while OpenLinker routes orders: an
+    // unanswered own shop would get its parcels packed twice. Left out when
+    // routing is known to be off, where the question stays collapsed.
     id: 'own-shop-packing',
     viewable: false,
     scope: 'connection',
     introducedIn: '0.23.0',
-    importance: () => 'optional',
+    importance: (ctx) => (ctx.omsRouting === 'on' ? 'required' : 'optional'),
     requires: 'connections:write',
     routePattern: 'connections/:connectionId',
     routeParams: (ctx) => ({ connectionId: ctx.connection?.id ?? '' }),
     target: 'own-shop-packing',
     appliesWhen: (ctx) =>
+      ctx.omsRouting !== 'off' &&
       ctx.connection !== null &&
       ctx.connection.capabilities.includes('ProductMaster') &&
       ctx.connection.capabilities.includes('OrderSource'),

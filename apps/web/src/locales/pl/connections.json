@@ -1412,7 +1412,8 @@
     "note": "Dotyczy zamówień, które wpłyną od teraz.",
     "saved": "Zapisano",
     "saving": "Zapisywanie…",
-    "title": "Gdzie pakujesz zamówienia z tego sklepu?"
+    "title": "Gdzie pakujesz zamówienia z tego sklepu?",
+    "unanswered": "Jeszcze nie wybrano. Dopóki nie wybierzesz, zamówienia trafiają na stanowisko pakowania."
   },
   "paymentWriteback": {
     "description": "Określa, czy OpenLinker oznacza zamówienie jako opłacone w tym sklepie po zapłacie kupującego. Nie zmienia pakowania ani wysyłki.",

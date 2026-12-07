@@ -68,12 +68,15 @@ export function OwnShopPackingSection({
   if (!supported.includes('ProductMaster') || !supported.includes('OrderSource')) return null;
 
   const stored = readOwnShopOrdersBypassRouting(connection.config);
-  const selected = pendingValue ?? stored;
+  const answered = hasOwnShopPackingAnswer(connection.config);
+  // Neither option is checked until an answer is stored: a pre-checked default
+  // could not be confirmed, because clicking a checked radio fires no change.
+  const selected = pendingValue ?? (answered ? stored : null);
   const disabled = !write.canWrite || update.isPending;
   const legendId = `own-shop-packing-${connection.id}`;
 
   async function choose(value: boolean): Promise<void> {
-    if (value === stored && hasOwnShopPackingAnswer(connection.config)) return;
+    if (answered && value === stored) return;
     setPendingValue(value);
     setSaved(false);
     try {
@@ -93,7 +96,7 @@ export function OwnShopPackingSection({
     { value: false, title: copy.inOpenLinker.title, hint: copy.inOpenLinker.hint },
     { value: true, title: copy.inShop.title, hint: copy.inShop.hint },
   ];
-  const selectedHint = options.find((option) => option.value === selected)?.hint;
+  const selectedHint = options.find((option) => option.value === selected)?.hint ?? copy.unanswered;
 
   return (
     <div
@@ -104,11 +107,14 @@ export function OwnShopPackingSection({
       data-open={open}
     >
       <div className="own-shop-reveal__clip">
+        {/* Tour target and anchor only while open: collapsed, the node keeps its
+            height inside the clip, so a tour would ring an invisible block. The
+            `? undefined :` order is the shape the release-center catalog check reads. */}
         <div
           ref={fieldRef}
           className="own-shop-field"
-          data-tour="own-shop-packing"
-          id={OWN_SHOP_PACKING_ANCHOR}
+          data-tour={!open ? undefined : 'own-shop-packing'}
+          id={open ? OWN_SHOP_PACKING_ANCHOR : undefined}
         >
           <p className="own-shop-field__legend" id={legendId}>
             {copy.title}
