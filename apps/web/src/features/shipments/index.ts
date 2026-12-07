@@ -50,6 +50,10 @@ export { useOrderShipmentsQuery } from './hooks/use-order-shipments-query';
 export { useGenerateLabelMutation } from './hooks/use-generate-label-mutation';
 export { useCancelShipmentMutation } from './hooks/use-cancel-shipment-mutation';
 export { useNotifyDispatchedMutation } from './hooks/use-notify-dispatched-mutation';
+export {
+  useShippingServicesQuery,
+  isShippingServiceCatalogUnsupported,
+} from './hooks/use-shipping-services-query';
 export { useLabelDownload } from './hooks/use-label-download';
 export type { LabelDownloadResult } from './hooks/use-label-download';
 // Shared blob-download trigger (#3534) — orders' export dialog downloads a
