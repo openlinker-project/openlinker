@@ -137,7 +137,8 @@ goods in the box, the label, and the receipt or invoice.
 
 Print what is still missing (**P** prints the label), seal the box, and press
 **Mark as done** (or **G**). The parcel leaves your queue. If something was
-not printed yet, the bench reminds you first.
+not printed yet, the bench reminds you first (an admin can turn the reminder
+off, but only for benches in kiosk mode).
 
 Marked it by mistake? **Undo mark as done** stays on screen until you finish
 the next parcel. If the box closed by mistake, **Reopen** clears its scans
@@ -204,7 +205,7 @@ settings**.
 
 | Setting | Options |
 |---|---|
-| **Printing method** | Print dialog (you confirm each print with Enter) or kiosk mode (prints at once; needs Chrome started with `--kiosk-printing`). |
+| **Printing method** | Print dialog (you confirm each print with Enter) or kiosk mode (prints at once; needs Chrome started with `--kiosk-printing`). **PrintNode** is shown greyed out with a "v2" tag: it is not available yet and cannot be selected. |
 | **Print automatically when the box closes** | Label, receipt or invoice, packing slip without prices. |
 | **Sound** | Every scan, errors only, or off. Errors are always shown on screen too. |
 
@@ -246,8 +247,9 @@ again to continue. Nothing is lost: the parcel is exactly as it was.
 ## For supervisors: the Fulfilment board
 
 Open **Fulfilment** under **Operations** in the sidebar (or `/fulfillment`).
-You need the `admin` or `operator` role. Here you decide who packs which
-parcel before anyone picks it up.
+Here you decide who packs which parcel before anyone picks it up. A
+`viewer` can open the board read-only; assigning, holding and moving parcels
+needs the `admin` or `operator` role.
 
 ![The Fulfilment board](./images/10-assign-packing-work-board.png)
 
@@ -280,7 +282,7 @@ immediately.
 | Rule | Choices |
 |---|---|
 | **Carrier label** | Generate by hand on the order, or as soon as the order is accepted (with the default locker size, weight and box size). |
-| **Before "Mark as done"** | Remind about printouts, or no reminder. |
+| **Before "Mark as done"** | Remind about printouts, or no reminder. "No reminder" applies only to benches in kiosk mode; benches that print through the browser dialog always show the reminder. |
 | **After "Mark as done"** | Open the next assigned parcel, take the next unassigned one, or stay on the packed parcel. |
 | **When a product cannot be found** | Hold the parcel, or report the missing item and keep packing. |
 
