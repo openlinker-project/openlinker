@@ -33,11 +33,20 @@ import { resolveEnv } from '../config/env';
 import { assertSeedableDatabase } from './assert-seedable-database';
 
 /** Fixed connection ids — stable across seed runs, distinct from anything a real install would mint. */
+// Version(4)/variant(a) nibbles kept valid: the rule and preview DTOs validate connection ids with
+// `@IsUUID()`, so a picker that offers one of these connections must be able to send it back.
 export const SEED_CONNECTION_IDS = {
-  ksef: '11111111-1111-1111-1111-111111111101',
-  eparagony: '11111111-1111-1111-1111-111111111102',
-  infakt: '11111111-1111-1111-1111-111111111103',
+  ksef: '11111111-1111-4111-a111-111111111101',
+  eparagony: '11111111-1111-4111-a111-111111111102',
+  infakt: '11111111-1111-4111-a111-111111111103',
 } as const;
+
+/** The ids before they were made valid, removed so an older run leaves no duplicate connections. */
+const LEGACY_SEED_CONNECTION_IDS = [
+  '11111111-1111-1111-1111-111111111101',
+  '11111111-1111-1111-1111-111111111102',
+  '11111111-1111-1111-1111-111111111103',
+];
 
 /** Fixed order ids, one per target `/orders` cell state (#2551/#2552/#2553). */
 export const SEED_ORDER_IDS = {
@@ -122,7 +131,7 @@ export async function seedSalesDocumentStates(): Promise<void> {
     await client.query(`DELETE FROM sales_document_rules WHERE country = '*'`);
     await client.query(`DELETE FROM sales_document_country_defaults WHERE country = '*'`);
     await client.query(`DELETE FROM connections WHERE id = ANY($1::uuid[])`, [
-      Object.values(SEED_CONNECTION_IDS),
+      [...Object.values(SEED_CONNECTION_IDS), ...LEGACY_SEED_CONNECTION_IDS],
     ]);
 
     await client.query(
