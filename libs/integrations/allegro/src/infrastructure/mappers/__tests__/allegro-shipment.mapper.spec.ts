@@ -333,6 +333,9 @@ describe('normalizeAllegroCarrierId (#769)', () => {
     ['POCZTA_POLSKA', 'poczta-polska'],
     ['UPS', 'ups'],
     ['PACKETA', 'packeta'],
+    ['GLS', 'gls'],
+    ['FEDEX', 'fedex'],
+    ['AMBRO_EXPRESS', 'ambro-express'],
   ])('should map %s to canonical %s', (raw, expected) => {
     expect(normalizeAllegroCarrierId(raw)).toBe(expected);
   });
