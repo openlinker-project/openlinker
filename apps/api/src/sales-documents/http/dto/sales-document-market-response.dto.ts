@@ -120,6 +120,14 @@ export class SalesDocumentMarketRowDto {
 
   @ApiProperty({ type: SalesDocumentMarketOutcomeDto })
   outcome!: SalesDocumentMarketOutcomeDto;
+
+  @ApiProperty({
+    description:
+      'Orders delivered to this country in the discovery window that are still waiting for a sales ' +
+      'document (#4489): no invoice or receipt record yet, not cancelled - the same scope the order ' +
+      'check counts as waiting. 0 for a configured-only market.',
+  })
+  waitingCount!: number;
 }
 
 export class SalesDocumentMarketsResponseDto {

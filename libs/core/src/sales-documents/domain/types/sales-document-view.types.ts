@@ -55,6 +55,7 @@ import type {
 } from '@openlinker/core/invoicing/types';
 
 import type { SalesDocumentKind } from './sales-document-kind.types';
+import type { SalesDocumentRoutingTrace } from './sales-document-routing-trace.types';
 import type {
   SalesDocumentGateBlockReason,
   SalesDocumentUnresolvedReason,
@@ -325,4 +326,11 @@ export interface SalesDocumentView {
    * only: whether a correction is due is the operator's call.
    */
   readonly afterIssueAttention: SalesDocumentAfterIssueAttention | null;
+  /**
+   * How the CURRENT rules answer this order (#4489), for an order with a
+   * document as well as one still waiting. `null` when the order carries too
+   * little to evaluate (no delivery country, total or currency). DETAIL-ONLY
+   * like {@link matchedRule}: absent on the batched list read.
+   */
+  readonly trace?: SalesDocumentRoutingTrace | null;
 }

@@ -25,15 +25,47 @@ import { IIntegrationsService, INTEGRATIONS_SERVICE_TOKEN } from '@openlinker/co
 import {
   isCoreSalesDocumentKind,
   REQUIRED_CAPABILITY_BY_CORE_KIND,
+  type SalesDocumentCondition,
   type SalesDocumentKind,
 } from '@openlinker/core/sales-documents';
+import {
+  CONNECTION_SERVICE_TOKEN,
+  IConnectionService,
+} from '../integrations/application/interfaces/connection.service.interface';
 
 @Injectable()
 export class SalesDocumentCapabilityGuardService {
   constructor(
     @Inject(INTEGRATIONS_SERVICE_TOKEN)
     private readonly integrations: IIntegrationsService,
+    @Inject(CONNECTION_SERVICE_TOKEN)
+    private readonly connections: IConnectionService,
   ) {}
+
+  /**
+   * Throws a coded 400 when a `sourceConnection` condition names a connection
+   * that does not exist (#4437). Without it a typo'd id in `notIn` matches
+   * every order and in `in` matches none, silently. A disabled connection
+   * still exists and passes: its orders keep their source id. One list read
+   * for the whole rule, never one per id.
+   */
+  async assertSourceConnectionsExist(conditions: readonly SalesDocumentCondition[]): Promise<void> {
+    const ids = conditions.flatMap((condition) =>
+      condition.field === 'sourceConnection' ? condition.values : [],
+    );
+    if (ids.length === 0) return;
+
+    const known = new Set((await this.connections.list()).map((connection) => connection.id));
+    const unknownIds = [...new Set(ids.filter((id) => !known.has(id)))];
+    if (unknownIds.length > 0) {
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'SALES_DOCUMENT_SOURCE_CONNECTION_UNKNOWN',
+        `Condition "sourceConnection" names connection(s) that do not exist: ${unknownIds.join(', ')}.`,
+        { connectionIds: unknownIds.join(', ') },
+      );
+    }
+  }
 
   /**
    * Throws `BadRequestException` when `connectionId` lacks the capability

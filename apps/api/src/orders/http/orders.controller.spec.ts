@@ -161,6 +161,8 @@ describe('OrdersController', () => {
       findInternalIdsByOrderNumber: jest.fn(),
       findEarliestOrderDateByConnection: jest.fn(),
       countOrdersByRoutingCountrySince: jest.fn(),
+      findSalesDocumentOrderCheckPage: jest.fn(),
+      countSalesDocumentOrderCheck: jest.fn(),
       getDeliveryCountryFacts: jest.fn(),
       upsert: jest.fn(),
       upsertWithLineItems: jest.fn(),
@@ -310,6 +312,7 @@ describe('OrdersController', () => {
       getForOrders: jest.fn().mockResolvedValue(new Map()),
       getForOrder: jest.fn().mockResolvedValue(null),
       getReceiptHandoverArtefact: jest.fn().mockResolvedValue(null),
+      checkOrders: jest.fn(),
       listSalesDocuments: jest.fn().mockResolvedValue({
         items: [],
         nextCursor: { invoice: null, fiscal: null },
@@ -2184,6 +2187,48 @@ describe('OrdersController', () => {
       expect(result.document).toBeNull();
       // Routing DID decide; the order is held, not unconfigured.
       expect(result.documentKind).toBe('invoice');
+    });
+
+    it('should carry the routing trace for a single order, and omit it when the view has none (#4489)', async () => {
+      salesDocumentView.getForOrder.mockResolvedValue(
+        view({
+          documentKind: 'invoice',
+          trace: {
+            decision: { kind: 'route', documentKind: 'invoice', connectionId: 'conn-ksef', ruleId: 'rule-1' },
+            tier: 'rule',
+            restOfWorldSkipped: true,
+            rules: [
+              {
+                ruleId: 'rule-1',
+                scope: 'country',
+                inForce: true,
+                matched: true,
+                conditions: [{ index: 0, field: 'buyerHasTaxId', result: 'yes' }],
+              },
+            ],
+          },
+        })
+      );
+
+      const result = await controller.getOrderSalesDocument('ol_order_001');
+
+      expect(result.trace).toEqual({
+        decision: { kind: 'route', documentKind: 'invoice', connectionId: 'conn-ksef', ruleId: 'rule-1' },
+        tier: 'rule',
+        restOfWorldSkipped: true,
+        rules: [
+          {
+            ruleId: 'rule-1',
+            scope: 'country',
+            inForce: true,
+            matched: true,
+            conditions: [{ index: 0, field: 'buyerHasTaxId', result: 'yes' }],
+          },
+        ],
+      });
+
+      salesDocumentView.getForOrder.mockResolvedValue(view({ documentKind: 'invoice', trace: null }));
+      expect((await controller.getOrderSalesDocument('ol_order_001')).trace).toBeNull();
     });
 
     it('should report a null kind plus the routing reason for an unresolved order', async () => {
