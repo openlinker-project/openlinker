@@ -1096,6 +1096,7 @@
       "hint": {
         "auto": "Dokument powstaje sam, gdy zamówienie jest opłacone.",
         "batch": "Następna partia {when}.",
+        "batchUnscheduled": "Harmonogram partii nie jest jeszcze ustawiony.",
         "manual": "Czeka w zamówieniu, aż ktoś kliknie Wystaw."
       },
       "howLabel": "Kiedy wystawia {name}",
@@ -1341,6 +1342,11 @@
       "preview": "Podgląd",
       "previewAria": "Podgląd dokumentu",
       "previewSeg": "Dokument",
+      "sample": {
+        "coffee": "Kawa ziarnista 1 kg",
+        "gift": "Kubek ceramiczny (gratis)",
+        "tea": "Herbata Earl Grey 100 g"
+      },
       "saved": "Ustawienia gratisów zapisane.",
       "step": {
         "channel": "Kanał sprzedaży",
@@ -1360,7 +1366,18 @@
       "unsaved": "Masz niezapisane zmiany",
       "unsavedAria": "Niezapisane zmiany",
       "wins": "wygrywa",
-      "zeroBody": "{takers} pokażą ją tak, jak ją dostały. {refusers} jej nie przyjmują, więc w kanałach, które wystawiają faktury przez nie, ta forma będzie niedostępna.",
+      "zeroRefusers": {
+        "few": "{names} jej nie przyjmują, więc w kanałach, które wystawiają faktury przez nie, ta forma będzie niedostępna.",
+        "many": "{names} jej nie przyjmują, więc w kanałach, które wystawiają faktury przez nie, ta forma będzie niedostępna.",
+        "one": "{names} jej nie przyjmuje, więc w kanałach, które wystawiają faktury przez niego, ta forma będzie niedostępna.",
+        "other": "{names} jej nie przyjmują, więc w kanałach, które wystawiają faktury przez nie, ta forma będzie niedostępna."
+      },
+      "zeroTakers": {
+        "few": "{names} pokażą ją tak, jak ją dostały.",
+        "many": "{names} pokażą ją tak, jak ją dostały.",
+        "one": "{names} pokaże ją tak, jak ją dostał.",
+        "other": "{names} pokażą ją tak, jak ją dostały."
+      },
       "zeroTitle": "Nie każdy dostawca przyjmie pozycję 0,00."
     },
     "guide": {

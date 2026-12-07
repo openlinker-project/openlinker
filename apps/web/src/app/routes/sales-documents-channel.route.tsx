@@ -2,8 +2,7 @@
  * Sales documents per channel - routes (#4437)
  *
  * The per-channel screens beside the market page at `settings/sales-documents`. Paths come from
- * the feature's one spelling of them. The batch screen reuses the existing batch page until its
- * redesign lands.
+ * the feature's one spelling of them.
  */
 import type { RouteObject } from 'react-router-dom';
 import { SALES_DOCUMENTS_ROUTE_PATHS } from '../../features/sales-documents';
@@ -51,8 +50,8 @@ export const salesDocumentsConnectionBatchesRoute: RouteObject = {
   path: SALES_DOCUMENTS_ROUTE_PATHS.connectionBatches,
   handle: { crumb: { group: 'settings', page: 'salesDocumentBatch' } } satisfies RouteCrumbHandle,
   lazy: async () => {
-    const { SalesDocumentBatchPage } = await import('../../pages/settings/sales-document-batch-page');
-    return { Component: SalesDocumentBatchPage };
+    const { SalesDocumentsBatchesPage } = await import('../../pages/settings/sales-documents-batches-page');
+    return { Component: SalesDocumentsBatchesPage };
   },
 };
 

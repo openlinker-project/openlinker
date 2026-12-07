@@ -6,8 +6,11 @@
  *
  * @module apps/web/src/features/sales-documents/lib
  */
+import { salesDocumentsPaths } from './sales-documents-paths';
+
 export const BATCH_SCREEN_ROUTE_PATH = 'settings/sales-documents/batches/:connectionId';
 
+/** The old URL redirects; links go straight to the connection's batches page (#4437). */
 export function batchScreenPath(connectionId: string): string {
-  return `/settings/sales-documents/batches/${encodeURIComponent(connectionId)}`;
+  return salesDocumentsPaths.connectionBatches(connectionId);
 }

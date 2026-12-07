@@ -135,3 +135,10 @@ export { useEnableSalesDocumentRuleMutation } from './hooks/use-enable-sales-doc
 export { useDisableSalesDocumentRuleMutation } from './hooks/use-disable-sales-document-rule-mutation';
 export { useSalesDocumentRulePreviewQuery } from './hooks/use-sales-document-rule-preview-query';
 export { useSalesDocumentOrderCheckQuery } from './hooks/use-sales-document-order-check-query';
+export { SalesDocumentsFrame, useSalesDocumentsToast } from './components/sales-documents-frame';
+export type { SalesDocumentsFrameProps, SalesDocumentsToast } from './components/sales-documents-frame';
+export { SalesDocumentsCountriesScreen } from './components/sales-documents-countries-screen';
+export { SalesDocumentsConnectionsScreen } from './components/sales-documents-connections-screen';
+export { SalesDocumentsBatchesScreen } from './components/sales-documents-batches-screen';
+export type { SalesDocumentsBatchesScreenProps } from './components/sales-documents-batches-screen';
+export { SalesDocumentsGiftsScreen } from './components/sales-documents-gifts-screen';

@@ -1,16 +1,13 @@
 /**
- * SalesDocumentsCountriesPage (#4437 S5)
+ * SalesDocumentsCountriesPage (#4437)
  *
- * Route skeleton for a sales-documents-per-channel screen; the screen itself lands in a later
- * sub-issue of the epic.
+ * The "countries" place of "Dokumenty sprzedaży"; the screen lives in the sales-documents feature.
  *
  * @module apps/web/src/pages/settings
  */
 import type { ReactElement } from 'react';
-import { useMessages } from '../../shared/i18n';
-import { SalesDocumentsPlaceholder } from '../../features/sales-documents';
+import { SalesDocumentsCountriesScreen } from '../../features/sales-documents';
 
 export function SalesDocumentsCountriesPage(): ReactElement {
-  const pages = useMessages('app').pages;
-  return <SalesDocumentsPlaceholder current="countries" title={pages.salesDocumentsCountries} />;
+  return <SalesDocumentsCountriesScreen />;
 }

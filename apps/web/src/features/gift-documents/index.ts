@@ -28,6 +28,7 @@ export {
   type GiftPresentationLine,
 } from './lib/gift-lines';
 export { useDocumentProvidersQuery } from './hooks/use-gift-documents-queries';
+export { useSaveGiftDocumentDefault } from './hooks/use-save-gift-documents';
 export { zeroAvailability } from './lib/zero-availability';
 export { GiftDocumentFormCards, type GiftDocumentCardValue } from './components/gift-document-form-cards';
 export { useGiftDocumentsGuide } from './lib/use-gift-documents-guide';

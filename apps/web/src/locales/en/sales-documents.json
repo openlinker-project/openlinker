@@ -1030,6 +1030,7 @@
       "hint": {
         "auto": "The document is made on its own once the order is paid.",
         "batch": "Next batch {when}.",
+        "batchUnscheduled": "No batch schedule is set yet.",
         "manual": "It waits in the order until someone clicks Issue."
       },
       "howLabel": "When {name} issues",
@@ -1271,6 +1272,11 @@
       "preview": "Preview",
       "previewAria": "Document preview",
       "previewSeg": "Document",
+      "sample": {
+        "coffee": "Coffee beans 1 kg",
+        "gift": "Ceramic mug (gift)",
+        "tea": "Earl Grey tea 100 g"
+      },
       "saved": "Gift settings saved.",
       "step": {
         "channel": "Sales channel",
@@ -1290,7 +1296,14 @@
       "unsaved": "You have unsaved changes",
       "unsavedAria": "Unsaved changes",
       "wins": "wins",
-      "zeroBody": "{takers} show it as they get it. {refusers} do not accept it, so in channels that issue invoices through them this form is unavailable.",
+      "zeroRefusers": {
+        "one": "{names} does not accept it, so in channels that issue invoices through it this form is unavailable.",
+        "other": "{names} do not accept it, so in channels that issue invoices through them this form is unavailable."
+      },
+      "zeroTakers": {
+        "one": "{names} shows it as it gets it.",
+        "other": "{names} show it as they get it."
+      },
       "zeroTitle": "Not every provider accepts a 0.00 line."
     },
     "guide": {
