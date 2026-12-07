@@ -89,7 +89,12 @@ describe('SalesDocumentRulesController - dry-run (#3191)', () => {
       documentKind: 'fiscal-receipt',
       connectionId: 'conn-1',
       decidedBy: 'candidate',
-      trace: { tier: 'held-none', restOfWorldSkipped: false, rules: [] },
+      trace: {
+        decision: expect.objectContaining({ kind: 'route', documentKind: 'fiscal-receipt', connectionId: 'conn-1' }),
+        tier: 'held-none',
+        restOfWorldSkipped: false,
+        rules: [],
+      },
     });
   });
 
@@ -128,7 +133,12 @@ describe('SalesDocumentRulesController - dry-run (#3191)', () => {
     expect(result).toEqual({
       kind: 'unresolved',
       reason: 'net-priced-order',
-      trace: { tier: 'held-none', restOfWorldSkipped: false, rules: [] },
+      trace: {
+        decision: { kind: 'unresolved', reason: 'net-priced-order' },
+        tier: 'held-none',
+        restOfWorldSkipped: false,
+        rules: [],
+      },
     });
   });
 
@@ -203,6 +213,7 @@ describe('SalesDocumentRulesController - dry-run (#3191)', () => {
       }),
     );
     expect(result.trace).toEqual({
+      decision: { kind: 'route', documentKind: 'invoice', connectionId: 'conn-1', ruleId: 'r-1' },
       tier: 'rule',
       restOfWorldSkipped: true,
       rules: [
