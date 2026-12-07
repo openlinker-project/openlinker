@@ -215,10 +215,11 @@ original scope.
 | `ShipmentReferenceReconciler` | Look a shipment up at the carrier by the reference OpenLinker stamped at creation, to recover a label whose `generateLabel` response was lost instead of buying a second one. | `findShipmentByReference` | `isShipmentReferenceReconciler` |
 | `ShippingServiceCatalogReader` | List the carrier services a broker connection can buy labels for, so a routing rule can name one (`providerServiceId`, #4497). Own-contract carriers do not implement it. | `listShippingServices` | `isShippingServiceCatalogReader` |
 
-**Adapter coverage:** `LabelDocumentReader` - Allegro, InPost and DPD.
-`DispatchProtocolReader` and `PickupPointFinder` - InPost and DPD.
-`ShipmentCanceller` - Allegro and InPost. `ParcelRequirementsReader` - Allegro.
-`ShipmentReferenceReconciler` - InPost.
+**Adapter coverage:** `LabelDocumentReader` - Allegro, InPost, DPD and Furgonetka.
+`DispatchProtocolReader` and `PickupPointFinder` - InPost, DPD and Furgonetka.
+`ShipmentCanceller` - Allegro, InPost and Furgonetka. `ParcelRequirementsReader` -
+Allegro and Furgonetka. `ShipmentReferenceReconciler` - InPost and Furgonetka.
+`ShippingServiceCatalogReader` - Furgonetka.
 
 ### `InvoicingPort` (invoicing) - 15
 
