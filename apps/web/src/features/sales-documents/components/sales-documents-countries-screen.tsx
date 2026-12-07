@@ -25,6 +25,7 @@ import { SALES_DOCUMENT_REST_OF_WORLD_COUNTRY } from '../api/sales-document-rule
 import { useDeleteSalesDocumentCountryDefaultMutation } from '../hooks/use-delete-sales-document-country-default-mutation';
 import { useSalesDocumentCountryDefaultsQuery } from '../hooks/use-sales-document-country-defaults-query';
 import { useSalesDocumentMarketsQuery } from '../hooks/use-sales-document-markets-query';
+import { useSalesDocumentRulesForCountriesQuery } from '../hooks/use-sales-document-rules-for-countries-query';
 import { useUpsertSalesDocumentCountryDefaultMutation } from '../hooks/use-upsert-sales-document-country-default-mutation';
 import { salesDocumentsPaths } from '../lib/sales-documents-paths';
 import {
@@ -97,6 +98,15 @@ export function SalesDocumentsCountriesScreen(): ReactElement {
   const deleteDefault = useDeleteSalesDocumentCountryDefaultMutation();
 
   const markets = (marketsQ.data?.markets ?? []).filter((m) => m.country !== WORLD);
+  // `ruleCount` counts drafts and retired rules too; the row says how many rules are in force.
+  const rulesByCountry = useSalesDocumentRulesForCountriesQuery(
+    markets.filter((m) => m.ruleCount > 0).map((m) => m.country)
+  );
+  const activeRules = (m: SalesDocumentMarketRow): number | null => {
+    if (m.ruleCount === 0) return 0;
+    const rules = rulesByCountry.get(m.country);
+    return rules ? rules.filter((r) => r.status === 'active').length : null;
+  };
   const name = (code: string): string => formatCountryName(code, locale);
   const byOrders = (a: SalesDocumentMarketRow, b: SalesDocumentMarketRow): number =>
     (b.orderCount ?? 0) - (a.orderCount ?? 0) ||
@@ -140,6 +150,8 @@ export function SalesDocumentsCountriesScreen(): ReactElement {
       {copy.common.held}
     </span>
   );
+  const ruleLabel = (n: number | null): string =>
+    n === null ? '' : n ? plural(n, copy.common.rules) : c.noRules;
   const row = (m: SalesDocumentMarketRow): ReactElement => {
     const set = isConfiguredMarket(m);
     const n = m.orderCount ?? 0;
@@ -158,7 +170,7 @@ export function SalesDocumentsCountriesScreen(): ReactElement {
             <small>{n ? plural(n, c.orders30d) : c.noOrders30d}</small>
           </span>
           <span className="sd-krow__rules">
-            {set ? (m.ruleCount ? plural(m.ruleCount, copy.common.rules) : c.noRules) : ''}
+            {set ? ruleLabel(activeRules(m)) : ''}
           </span>
           {set ? (
             defs.length ? (

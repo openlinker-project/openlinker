@@ -13,6 +13,7 @@ import {
   renderWithProviders,
 } from '../../../test/test-utils';
 import type { SalesDocumentMarketRow } from '../api/sales-document-markets.types';
+import { RULE_ALLEGRO, RULE_COD_DRAFT, RULE_ERLI } from './per-channel-test-fixtures';
 import { BIURO, KASA, SHOP, VIEWER } from './sales-documents-screens-test-fixtures';
 import { SalesDocumentsCountriesScreen } from './sales-documents-countries-screen';
 
@@ -33,7 +34,8 @@ function market(
 
 const MARKETS = [
   market({ country: 'PL', orderCount: 41, ruleCount: 3, receiptDefaultConnectionId: 'kasa' }),
-  market({ country: 'CZ', orderCount: 5, receiptDefaultConnectionId: 'kasa' }),
+  // A draft-only country: `ruleCount` says 1, the row says no rules in force.
+  market({ country: 'CZ', orderCount: 5, ruleCount: 1, receiptDefaultConnectionId: 'kasa' }),
   market({ country: 'DE', orderCount: 12 }),
   market({ country: 'SK', orderCount: 3 }),
   market({ country: '*', invoiceDefaultConnectionId: 'kasa' }),
@@ -54,6 +56,17 @@ function api(
               since: '2026-11-07T00:00:00.000Z',
               markets: options.markets ?? MARKETS,
             }),
+      listRules: vi
+        .fn()
+        .mockImplementation((country: string) =>
+          Promise.resolve(
+            country === 'PL'
+              ? [RULE_ALLEGRO, RULE_ERLI, RULE_COD_DRAFT]
+              : country === 'CZ'
+                ? [{ ...RULE_COD_DRAFT, id: 'cz1', country: 'CZ' }]
+                : []
+          )
+        ),
       listCountryDefaults: vi
         .fn()
         .mockImplementation((country: string) =>
@@ -111,8 +124,9 @@ describe('SalesDocumentsCountriesScreen', () => {
       'Poland: open rules',
       'Czechia: open rules',
     ]);
-    expect(within(rows[0]).getByText('3 rules')).toBeTruthy();
-    expect(within(rows[1]).getByText('no rules')).toBeTruthy();
+    // PL holds two active rules and a draft; CZ only a draft.
+    expect(await within(rows[0]).findByText('2 rules')).toBeTruthy();
+    expect(await within(rows[1]).findByText('no rules')).toBeTruthy();
     expect(within(rows[0]).getByText('Kasa sklep')).toBeTruthy();
   });
 

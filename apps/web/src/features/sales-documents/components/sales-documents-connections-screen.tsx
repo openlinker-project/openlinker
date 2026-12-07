@@ -108,7 +108,7 @@ export function SalesDocumentsConnectionsScreen(): ReactElement {
 
   const markets = marketsQ.data?.markets ?? [];
   const ruleCountries = markets.filter((m) => m.ruleCount > 0).map((m) => m.country);
-  const rules = useSalesDocumentRulesForCountriesQuery(ruleCountries);
+  const rules = [...useSalesDocumentRulesForCountriesQuery(ruleCountries).values()].flat();
 
   const usage = (id: string): string[] => {
     const out: string[] = [];
