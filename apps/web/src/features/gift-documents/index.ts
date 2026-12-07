@@ -7,7 +7,6 @@
  * from. The presenter in `lib/gift-lines.ts` is a mirror guarded by
  * `scripts/check-gift-lines-mirror.mjs`.
  */
-export { GiftDocumentsDefaultPanel } from './components/gift-documents-default-panel';
 export { GiftsOnDocumentsPanel, type OverridingGift } from './components/gifts-on-documents-panel';
 export { useGiftFormLabels, type GiftFormLabels } from './lib/use-gift-form-labels';
 export { resolveGiftDocumentForm, type GiftFormSource, type ResolvedGiftForm } from './lib/gift-lines';

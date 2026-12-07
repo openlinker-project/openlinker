@@ -9,7 +9,6 @@
 export { useDocumentCardCopy, useRegulatoryAuthorityName } from './lib/use-document-card-copy';
 export { SalesDocumentsPanel } from './components/sales-documents-panel';
 export { SalesDocumentsTile } from './components/sales-documents-tile';
-export { SalesDocumentRuleEnginePanel } from './components/sales-document-rule-engine-panel';
 
 export type {
   SalesDocumentCapability,
@@ -64,7 +63,6 @@ export type {
 } from './api/sales-document-list.types';
 
 // #3584 — batch issuing screen (mockup M15) and the one spelling of its URL.
-export { SalesDocumentBatchScreen } from './components/sales-document-batch-screen';
 export { BATCH_SCREEN_ROUTE_PATH, batchScreenPath } from './lib/batch-screen-path';
 
 // #4321 - the one resolver every sales document card reads (bench and order detail).
@@ -118,7 +116,6 @@ export { ScopeSwitch } from './components/scope-switch';
 export type { ScopeSwitchChannel, ScopeSwitchProps } from './components/scope-switch';
 export { SalesDocumentsSubNav, SALES_DOCUMENTS_SUB_NAV_VALUES } from './components/sales-documents-sub-nav';
 export type { SalesDocumentsSubNavId, SalesDocumentsSubNavProps } from './components/sales-documents-sub-nav';
-export { SalesDocumentsPlaceholder } from './components/sales-documents-placeholder';
 export { SalesDocumentsMarketScreen } from './components/sales-documents-market-screen';
 export type { SalesDocumentsMarketScreenProps } from './components/sales-documents-market-screen';
 export * from './components/sales-document-glyphs';
