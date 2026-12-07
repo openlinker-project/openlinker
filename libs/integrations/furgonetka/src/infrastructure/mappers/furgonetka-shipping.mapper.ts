@@ -282,6 +282,10 @@ export function buildCreatePackageRequest(
     }
     cod = { amount, express: false, iban: config.codIban, name: sender.company ?? sender.name ?? '' };
   }
+  // Furgonetka refuses COD above the declared value ("Kwota pobrania nie może
+  // być wyższa niż wartość ubezpieczenia", InPost, sandbox 2026-12-07), so a
+  // COD parcel is declared at no less than its COD amount.
+  const declaredValue = cod && (value === undefined || value < cod.amount) ? cod.amount : value;
 
   return {
     service_id: serviceId,
@@ -294,7 +298,7 @@ export function buildCreatePackageRequest(
         depth: dimensions.length / 10,
         height: dimensions.height / 10,
         ...(weightGrams && weightGrams > 0 ? { weight: weightGrams / 1000 } : {}),
-        ...(value !== undefined ? { value } : {}),
+        ...(declaredValue !== undefined ? { value: declaredValue } : {}),
         description: DEFAULT_PARCEL_DESCRIPTION,
       },
     ],

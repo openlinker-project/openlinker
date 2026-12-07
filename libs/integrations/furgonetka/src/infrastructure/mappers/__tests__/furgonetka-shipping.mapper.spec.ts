@@ -156,6 +156,16 @@ describe('buildCreatePackageRequest', () => {
     });
   });
 
+  it('should declare a COD parcel at no less than its COD amount', () => {
+    const cod = { amount: '55.29', currency: 'PLN' };
+    const valueOf = (overrides: Partial<GenerateLabelCommand>): number | undefined =>
+      buildCreatePackageRequest(courierCommand(overrides), config, 1).parcels[0]?.value;
+    expect(valueOf({ cod, insuredValue: undefined })).toBe(55.29);
+    expect(valueOf({ cod, insuredValue: { amount: '20', currency: 'PLN' } })).toBe(55.29);
+    expect(valueOf({ cod, insuredValue: { amount: '300', currency: 'PLN' } })).toBe(300);
+    expect(valueOf({ insuredValue: undefined })).toBeUndefined();
+  });
+
   it('should refuse COD without an IBAN, in another currency, or a missing sender', () => {
     expectRejection(
       () => buildCreatePackageRequest(courierCommand({ cod: { amount: '10', currency: 'PLN' } }), { ...config, codIban: null }, 1),
