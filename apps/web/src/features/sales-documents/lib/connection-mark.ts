@@ -28,7 +28,7 @@ const MARKS: Readonly<Record<string, ConnectionMark>> = {
   woocommerce: { color: 'var(--channel-woocommerce)', mark: 'W' },
   shopify: { color: 'var(--channel-shopify)', mark: 'S' },
   amazon: { color: 'var(--channel-amazon)', mark: 'A' },
-  eparagony: { color: 'var(--sd-prov-eparagony)', mark: 'e' },
+  eparagony: { color: 'var(--sd-prov-eparagony)', mark: 'eP' },
   infakt: { color: 'var(--sd-prov-infakt)', mark: 'iF' },
 };
 

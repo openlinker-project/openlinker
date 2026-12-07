@@ -67,4 +67,19 @@ describe('Seg', () => {
     fireEvent.click(no);
     expect(onChange).toHaveBeenCalledWith('no');
   });
+
+  it('should skip a disabled option with the arrows and never make it a tab stop', () => {
+    const onChange = vi.fn();
+    render(
+      <Seg label="Mode" value="yes" onChange={onChange} options={OPTIONS} disabled={(v) => v === 'no'} describedBy="why" />
+    );
+    expect(screen.getByRole('radiogroup', { name: 'Mode' })).toHaveAttribute('aria-describedby', 'why');
+    const no = screen.getByRole('radio', { name: 'No' });
+    expect(no).toBeDisabled();
+    const yes = screen.getByRole('radio', { name: 'Yes' });
+    yes.focus();
+    fireEvent.keyDown(yes, { key: 'ArrowRight' });
+    expect(onChange).toHaveBeenCalledWith('unknown');
+    expect(no).toHaveAttribute('tabindex', '-1');
+  });
 });

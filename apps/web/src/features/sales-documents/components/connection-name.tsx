@@ -16,10 +16,15 @@ export interface ConnectionLogoProps {
   size?: number;
   /** Greyed out: the connection is disabled or deleted. */
   off?: boolean;
+  /** An issuer (wystawca): drawn as a circle, a channel as a rounded square. */
+  prov?: boolean;
   className?: string;
 }
 
-export function ConnectionLogo({ connection, size = 28, off, className }: ConnectionLogoProps): ReactElement {
+/** The letter never drops below 11 px, so it stays readable at the smallest tile. */
+const MIN_MARK_PX = 11;
+
+export function ConnectionLogo({ connection, size = 28, off, prov, className }: ConnectionLogoProps): ReactElement {
   if (!connection) {
     return (
       <span
@@ -37,11 +42,11 @@ export function ConnectionLogo({ connection, size = 28, off, className }: Connec
     width: size,
     height: size,
     '--c': color,
-    fontSize: size * (mark.length > 1 ? 0.36 : 0.5),
+    fontSize: Math.max(MIN_MARK_PX, Math.round(size * (mark.length > 1 ? 0.42 : 0.55))),
   } as CSSProperties;
   return (
     <span
-      className={['sd-logo', off ? 'is-off' : '', className].filter(Boolean).join(' ')}
+      className={['sd-logo', prov ? 'sd-logo--prov' : '', off ? 'is-off' : '', className].filter(Boolean).join(' ')}
       style={style}
       aria-hidden="true"
     >
@@ -55,12 +60,14 @@ export interface ConnectionNameProps {
   /** Smaller tile and no platform text, for dense rows. */
   small?: boolean;
   off?: boolean;
+  /** An issuer, drawn as a circle. */
+  prov?: boolean;
 }
 
-export function ConnectionName({ connection, small, off }: ConnectionNameProps): ReactElement {
+export function ConnectionName({ connection, small, off, prov }: ConnectionNameProps): ReactElement {
   return (
     <span className={['sd-conn', small ? 'sd-conn--sm' : ''].filter(Boolean).join(' ')} title={connection.platformLabel}>
-      <ConnectionLogo connection={connection} size={small ? 18 : 22} off={off} />
+      <ConnectionLogo connection={connection} size={small ? 20 : 24} off={off} prov={prov} />
       <b>{connection.name}</b>
       {small ? null : <span>{connection.platformLabel}</span>}
     </span>

@@ -19,6 +19,14 @@ export interface SegProps<V extends string> {
   label: string;
   /** Arrows move the choice (the radio-group default); `false` moves focus only. */
   selectOnArrow?: boolean;
+  /** An option that cannot be chosen; arrows skip it. */
+  disabled?: (value: V) => boolean;
+  /** Stretch to the width of its column. */
+  fill?: boolean;
+  /** Replaces the `sd-seg` look, e.g. `sd-viewtoggle`. */
+  className?: string;
+  /** Id of the text that says why an option is disabled. */
+  describedBy?: string;
 }
 
 export function Seg<V extends string>({
@@ -27,22 +35,28 @@ export function Seg<V extends string>({
   options,
   label,
   selectOnArrow = true,
+  disabled = (): boolean => false,
+  fill,
+  className = 'sd-seg',
+  describedBy,
 }: SegProps<V>): ReactElement {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const checkedIndex = options.findIndex(([v]) => v === value);
-  // With nothing chosen the first option takes the tab stop, or the group is unreachable.
-  const chosenStop = checkedIndex === -1 ? 0 : checkedIndex;
+  const enabled = options.map(([v], index) => (disabled(v) ? -1 : index)).filter((i) => i >= 0);
+  // With nothing chosen (or a disabled choice) the first enabled option takes the tab stop, or the group is unreachable.
+  const chosenStop = enabled.includes(checkedIndex) ? checkedIndex : enabled[0] ?? 0;
   // Focus without a choice (`selectOnArrow` off) carries the tab stop until the value moves.
   const [focused, setFocused] = useState<{ index: number; for: V | null } | null>(null);
   const tabStop = !selectOnArrow && focused && focused.for === value ? focused.index : chosenStop;
 
   const move = (event: KeyboardEvent<HTMLSpanElement>): void => {
-    const last = options.length - 1;
+    if (!enabled.length) return;
     const step: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+    const at = Math.max(0, enabled.indexOf(tabStop));
     let next: number;
-    if (event.key in step) next = (tabStop + step[event.key] + options.length) % options.length;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = last;
+    if (event.key in step) next = enabled[(at + step[event.key] + enabled.length) % enabled.length];
+    else if (event.key === 'Home') next = enabled[0];
+    else if (event.key === 'End') next = enabled[enabled.length - 1];
     else return;
     event.preventDefault();
     if (selectOnArrow) onChange(options[next][0]);
@@ -52,9 +66,10 @@ export function Seg<V extends string>({
 
   return (
     <span
-      className="sd-seg"
+      className={[className, fill ? 'sd-seg--fill' : ''].filter(Boolean).join(' ')}
       role="radiogroup"
       aria-label={label}
+      aria-describedby={describedBy}
       style={{ '--n': options.length } as CSSProperties}
       onKeyDown={move}
     >
@@ -68,6 +83,7 @@ export function Seg<V extends string>({
           role="radio"
           aria-checked={value === v}
           tabIndex={index === tabStop ? 0 : -1}
+          disabled={disabled(v)}
           onClick={() => onChange(v)}
         >
           {text}
