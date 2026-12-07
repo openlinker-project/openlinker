@@ -11,6 +11,7 @@
  */
 import type { UpdateSalesDocumentRuleDto } from './dto/update-sales-document-rule.dto';
 import type { CreateSalesDocumentRuleDto } from './dto/create-sales-document-rule.dto';
+import { ROLES_KEY } from '../../auth/decorators/roles.decorator';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import type { ISalesDocumentRulesService } from '@openlinker/core/sales-documents';
 import {
@@ -683,6 +684,38 @@ describe('SalesDocumentRulesController', () => {
       service.deleteRule.mockRejectedValue(new SalesDocumentThresholdNotFoundException('some-ref'));
 
       await expect(controller.deleteRule('rule-1')).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+
+  describe('route roles', () => {
+    const roles = (method: keyof SalesDocumentRulesController): unknown =>
+      Reflect.getMetadata(ROLES_KEY, SalesDocumentRulesController.prototype[method]) ??
+      Reflect.getMetadata(ROLES_KEY, SalesDocumentRulesController);
+
+    it.each([
+      'listRules',
+      'previewRule',
+      'checkRuleOverlap',
+      'dryRunRule',
+      'listCountryDefaults',
+      'listThresholds',
+      'listConfiguredCountries',
+    ] as const)('should open the read %s to admin, operator and viewer', (method) => {
+      expect(roles(method)).toEqual(['admin', 'operator', 'viewer']);
+    });
+
+    it.each([
+      'createRule',
+      'updateRule',
+      'enableRule',
+      'disableRule',
+      'deleteRule',
+      'upsertCountryDefault',
+      'deleteCountryDefault',
+      'acknowledgeNoDocument',
+      'clearAcknowledgment',
+    ] as const)('should keep the write %s admin-only', (method) => {
+      expect(roles(method)).toEqual(['admin']);
     });
   });
 });

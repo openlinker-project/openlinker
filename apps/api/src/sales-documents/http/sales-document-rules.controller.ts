@@ -72,6 +72,9 @@ import { SalesDocumentCountryAcknowledgmentResponseDto } from './dto/sales-docum
 import { SalesDocumentCapabilityGuardService } from '../sales-document-capability-guard.service';
 import { codedHttpError } from '../../common/errors/coded-http.exception';
 
+// Writes are admin-only (class default). The reads - lists, preview,
+// overlap-check, dry-run - are also open to operator and viewer (method-level
+// override), so the read-only screens render a locked page instead of an error.
 @Roles('admin')
 @ApiBearerAuth()
 @ApiTags('sales-documents')
@@ -87,6 +90,7 @@ export class SalesDocumentRulesController {
     private readonly reevaluation: ISalesDocumentRuleReevaluationService,
   ) {}
 
+  @Roles('admin', 'operator', 'viewer')
   @Get('rules')
   @ApiOperation({ summary: 'List sales-document rules for one country (or Rest of world, "*")' })
   @ApiQuery({ name: 'country', required: true })
@@ -196,6 +200,7 @@ export class SalesDocumentRulesController {
     }
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Post('rules/preview')
   @HttpCode(200)
   @ApiOperation({
@@ -241,6 +246,7 @@ export class SalesDocumentRulesController {
     return SalesDocumentRuleResponseDto.fromDomain(rule, overlaps.get(rule.id) ?? []);
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Post('rules/overlap-check')
   @HttpCode(200)
   @ApiOperation({
@@ -279,6 +285,7 @@ export class SalesDocumentRulesController {
    * exists to keep a SAVED rule from pointing at a connection that cannot
    * issue its document kind, and a dry run persists nothing for it to protect.
    */
+  @Roles('admin', 'operator', 'viewer')
   @Post('rules/dry-run')
   @ApiOperation({
     summary: 'Dry-run a candidate rule against a sample order — answers "what would this order get" and persists nothing',
@@ -329,6 +336,7 @@ export class SalesDocumentRulesController {
     );
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Get('country-defaults')
   @ApiOperation({ summary: 'List sales-document country defaults for one country (or "*")' })
   @ApiQuery({ name: 'country', required: true })
@@ -396,6 +404,7 @@ export class SalesDocumentRulesController {
     }
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Get('thresholds')
   @ApiOperation({ summary: 'List every sales-document threshold ("regime pack") — read-only' })
   @ApiResponse({ status: 200, type: [SalesDocumentThresholdResponseDto] })
@@ -404,6 +413,7 @@ export class SalesDocumentRulesController {
     return thresholds.map((t) => SalesDocumentThresholdResponseDto.fromDomain(t));
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Get('countries')
   @ApiOperation({
     summary:

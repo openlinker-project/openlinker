@@ -71,6 +71,7 @@ export class SalesDocumentMarketsController {
     private readonly rules: ISalesDocumentRulesService,
   ) {}
 
+  @Roles('admin', 'operator', 'viewer')
   @Get('markets/detected')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -97,6 +98,7 @@ export class SalesDocumentMarketsController {
     };
   }
 
+  @Roles('admin', 'operator', 'viewer')
   @Get('markets')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
