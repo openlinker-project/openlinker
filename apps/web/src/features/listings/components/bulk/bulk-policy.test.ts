@@ -1243,9 +1243,10 @@ describe('computeBlockers for a bundle (#3520)', () => {
 
 import { variantMissingParameterNames } from './bulk-policy';
 import { erliOfferValidation } from '../erli/erli-offer-validation';
+import type { CategoryParameterLike } from '../../../../shared/plugins';
 
 describe('variantMissingParameterNames (#4456)', () => {
-  const schema = [
+  const schema: CategoryParameterLike[] = [
     { id: '11323', name: 'Stan', type: 'dictionary', required: true, restrictions: {} },
     { id: '1', name: 'Marka', type: 'string', required: true, restrictions: {} },
     { id: '2', name: 'Kod producenta', type: 'string', required: true, restrictions: {} },
@@ -1254,7 +1255,7 @@ describe('variantMissingParameterNames (#4456)', () => {
 
   it('names what the platform blocker counts, from the variant submit category', () => {
     const variant = makeVariant('v1', {
-      override: { overrides: { parameters: [{ id: '1', values: ['Silver Monkey'] }] } },
+      override: { overrides: { parameters: [{ id: '1', values: ['Silver Monkey'], section: 'product' }] } },
     });
     const names = variantMissingParameterNames(
       makeWizardRow([variant]),
