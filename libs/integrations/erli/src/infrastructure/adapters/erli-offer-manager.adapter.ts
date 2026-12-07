@@ -257,7 +257,9 @@ export const ERLI_DELIVERY_PRICE_LISTS_CACHE_TTL_SEC = 10 * 60;
  * Category-attribute cache TTL (#4456). An Erli category's attribute list does
  * not depend on the shop ("Wyniki nie są zależne od id sklepu") and changes rarely,
  * while the status sweep asks about the same few categories on every offer that
- * Erli reports with a category problem - so it is cached for a day.
+ * Erli reports with a category problem - so it is cached for a day. The borrowed
+ * Allegro category's parameter schema is asked for just as often and is cached
+ * for the same day.
  */
 export const ERLI_CATEGORY_ATTRIBUTES_CACHE_TTL_SEC = 24 * 60 * 60;
 
@@ -631,6 +633,11 @@ export class ErliOfferManagerAdapter
     if (leaf?.id === undefined) {
       return this.findMissingBorrowedParameters(product);
     }
+    // Absent means Erli did not report the attributes, not that there are none:
+    // listing every required one as missing would be a false claim.
+    if (product.attributes === undefined) {
+      return null;
+    }
     let definitions: ErliCategoryAttributeDefinition[];
     try {
       definitions = await this.fetchCategoryAttributeDefinitions(String(leaf.id));
@@ -642,7 +649,7 @@ export class ErliOfferManagerAdapter
       );
       return null;
     }
-    const present = new Set((product.attributes ?? []).map((a) => String(a.id)));
+    const present = new Set(product.attributes.map((a) => String(a.id)));
     const names = definitions
       .filter((d) => d.required === true && d.id !== undefined && !present.has(String(d.id)))
       .map((d) => d.name ?? String(d.id));
@@ -674,12 +681,23 @@ export class ErliOfferManagerAdapter
     const allegroCategory = product.externalCategories?.find((c) => c.source === 'allegro');
     const crumbs = allegroCategory?.breadcrumb ?? [];
     const categoryId = crumbs[crumbs.length - 1]?.id;
-    if (categoryId === undefined || this.fetchCategoryParameters === undefined) {
+    const fetchCategoryParameters = this.fetchCategoryParameters;
+    // An absent echo says nothing about what was sent - see the Erli branch above.
+    if (
+      categoryId === undefined ||
+      fetchCategoryParameters === undefined ||
+      product.externalAttributes === undefined
+    ) {
       return null;
     }
     let schema: CategoryParameter[];
     try {
-      schema = await this.fetchCategoryParameters({ categoryId: String(categoryId) });
+      // Per connection: it fixes which Allegro environment the catalogue reads.
+      schema = await this.readThroughCache(
+        `erli:allegro-category-parameters:${this.connectionId}:${categoryId}`,
+        ERLI_CATEGORY_ATTRIBUTES_CACHE_TTL_SEC,
+        () => fetchCategoryParameters({ categoryId: String(categoryId) }),
+      );
     } catch (error) {
       this.logger.debug(
         `Allegro category parameter lookup failed (generic copy kept) [connectionId=${this.connectionId}, categoryId=${categoryId}]: ${
@@ -689,7 +707,7 @@ export class ErliOfferManagerAdapter
       return null;
     }
     const sent = new Set(
-      (product.externalAttributes ?? [])
+      product.externalAttributes
         .filter((a) => a.source === 'allegro')
         .map((a) => String(a.id)),
     );
@@ -720,47 +738,66 @@ export class ErliOfferManagerAdapter
     categoryId: string,
   ): Promise<ErliCategoryAttributeDefinition[]> {
     // Per connection, not global: sandbox and production Erli are different trees.
-    const cacheKey = `erli:category-attributes:${this.connectionId}:${categoryId}`;
+    return this.readThroughCache(
+      `erli:category-attributes:${this.connectionId}:${categoryId}`,
+      ERLI_CATEGORY_ATTRIBUTES_CACHE_TTL_SEC,
+      async () => {
+        const numericId = Number(categoryId);
+        const res = await this.httpClient.post<unknown>('dictionaries/attributes/_search', {
+          categoryId: Number.isFinite(numericId) ? numericId : categoryId,
+        });
+        const raw: unknown[] = Array.isArray(res.data) ? (res.data as unknown[]) : [];
+        const definitions: ErliCategoryAttributeDefinition[] = [];
+        for (const item of raw) {
+          const entries: unknown[] = Array.isArray(item) ? (item as unknown[]) : [item];
+          for (const entry of entries) {
+            if (typeof entry === 'object' && entry !== null) {
+              definitions.push(entry as ErliCategoryAttributeDefinition);
+            }
+          }
+        }
+        return definitions;
+      },
+    );
+  }
+
+  /**
+   * Read-through cache for the category lookups the status sweep repeats
+   * (#4456). A cache failure never fails the lookup: a read error falls back to
+   * the live fetch and a write error is dropped.
+   */
+  private async readThroughCache<T>(
+    cacheKey: string,
+    ttlSec: number,
+    load: () => Promise<T>,
+  ): Promise<T> {
     if (this.cache) {
       try {
-        const cached = await this.cache.get<ErliCategoryAttributeDefinition[]>(cacheKey);
+        const cached = await this.cache.get<T>(cacheKey);
         if (cached) {
           return cached;
         }
       } catch (error) {
         this.logger.debug(
-          `Category-attribute cache read failed (live fetch) [categoryId=${categoryId}]: ${
+          `Category cache read failed (live fetch) [key=${cacheKey}]: ${
             error instanceof Error ? error.message : String(error)
           }`,
         );
       }
     }
-    const numericId = Number(categoryId);
-    const res = await this.httpClient.post<unknown>('dictionaries/attributes/_search', {
-      categoryId: Number.isFinite(numericId) ? numericId : categoryId,
-    });
-    const raw: unknown[] = Array.isArray(res.data) ? (res.data as unknown[]) : [];
-    const definitions: ErliCategoryAttributeDefinition[] = [];
-    for (const item of raw) {
-      const entries: unknown[] = Array.isArray(item) ? (item as unknown[]) : [item];
-      for (const entry of entries) {
-        if (typeof entry === 'object' && entry !== null) {
-          definitions.push(entry as ErliCategoryAttributeDefinition);
-        }
-      }
-    }
+    const value = await load();
     if (this.cache) {
       try {
-        await this.cache.set(cacheKey, definitions, ERLI_CATEGORY_ATTRIBUTES_CACHE_TTL_SEC);
+        await this.cache.set(cacheKey, value, ttlSec);
       } catch (error) {
         this.logger.debug(
-          `Category-attribute cache write failed (ignored) [categoryId=${categoryId}]: ${
+          `Category cache write failed (ignored) [key=${cacheKey}]: ${
             error instanceof Error ? error.message : String(error)
           }`,
         );
       }
     }
-    return definitions;
+    return value;
   }
 
   /**
