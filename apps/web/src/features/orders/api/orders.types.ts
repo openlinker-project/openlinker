@@ -28,8 +28,9 @@ export type { HoldReason, ProvisioningResume };
  * retryable.
  *
  * `'skipped_unmapped'` (#4455) is NOT terminal and NOT a failure: the destination
- * has no product of this order, so no copy was attempted there. It re-checks on
- * every sync and is never retryable from the UI either.
+ * has no product of this order, so no copy was attempted there. Publishing the
+ * products starts no sync, so the detail page offers "Check again", which uses
+ * the same destination retry endpoint as a failed row.
  */
 export const OrderSyncStatusValues = [
   'pending',

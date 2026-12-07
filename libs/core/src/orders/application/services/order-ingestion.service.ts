@@ -1529,9 +1529,9 @@ export class OrderIngestionService implements IOrderIngestionService {
             }
           );
         } else if (result.status === 'skipped_unmapped') {
-          // #4455 — the destination has no mapping for any line, so no create
-          // was attempted. Not a failure and not terminal: the next sync checks
-          // coverage again and creates the order once the products are mapped.
+          // #4455 - the destination has no mapping for any line, so no create
+          // was attempted. Not a failure and not terminal: a later sync (source
+          // change or the operator's "Check again") re-checks coverage.
           // `error` carries the human reason, as for `skipped_cancelled`.
           return this.orderRecordService.updateSyncStatus(
             order.id,

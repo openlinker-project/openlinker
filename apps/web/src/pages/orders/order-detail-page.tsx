@@ -427,8 +427,9 @@ export function OrderDetailPage(): ReactElement {
   const documentEmailEvents = mapDocumentEmailsToEvents(documentEmailsQuery.data ?? []);
   const buyerEmailEvents = mapBuyerEmailsToEvents(buyerEmailsQuery.data ?? []);
   const failedDestinations = order.syncStatus.filter((s) => s.status === 'failed');
-  // #4455 — destinations that have none of this order's products. Not an error,
-  // and never retryable: the next sync checks again on its own.
+  // #4455 - destinations that have none of this order's products. Not an error.
+  // Publishing the products starts no order sync, so the row offers "Check again"
+  // (the destination retry endpoint, which accepts this status).
   const notApplicableDestinations = order.syncStatus.filter((s) => s.status === 'skipped_unmapped');
   // Mirrors the backend refusal (#3990): a live work object or a persisted routing
   // block means routing owns the order, so a destination retry is a 409. The 409
@@ -1033,6 +1034,18 @@ export function OrderDetailPage(): ReactElement {
                   <OrderConnectionChip connectionId={status.destinationConnectionId} />
                   <span>{copy.notApplicableReason}</span>
                 </div>
+                {isRoutedOrder ? null : (
+                  <Button
+                    tone="secondary"
+                    className="button--sm"
+                    onClick={() => handleRetry(status.destinationConnectionId)}
+                    disabled={pendingDestinationId === status.destinationConnectionId}
+                  >
+                    {pendingDestinationId === status.destinationConnectionId
+                      ? copy.retrying
+                      : copy.notApplicableRecheck}
+                  </Button>
+                )}
               </li>
             ))}
           </ul>

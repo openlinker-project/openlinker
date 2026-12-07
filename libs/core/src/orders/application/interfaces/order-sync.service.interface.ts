@@ -107,8 +107,10 @@ export interface OrderSyncRequest {
  *
  * `status: 'skipped_unmapped'` (#4455) is a FIFTH arm: the destination has no
  * mapping for any of the order's lines, so `createOrder` was not called there.
- * Not a failure (nothing an operator can retry would change it) and not
- * terminal (mapping the products later makes the next run create the order).
+ * Not a failure (retrying cannot change it while the products stay unmapped)
+ * and not terminal: once the products are mapped, the next sync of the order
+ * creates it. Nothing starts that sync on mapping, so the operator re-runs it
+ * with "Check again" (`OrderDestinationRetryService`).
  * An order with SOME lines known to the destination never takes this arm; it is
  * dispatched and fails explicitly, so a partial order is never created.
  */

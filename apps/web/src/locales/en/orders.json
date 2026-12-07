@@ -1637,7 +1637,8 @@
       "one": "{n} destination does not apply to this order",
       "other": "{n} destinations do not apply to this order"
     },
-    "notApplicableReason": "None of this order's products exist in this shop, so OpenLinker does not create a copy there. This is not an error. Once you publish these products to this shop, the next sync creates the order by itself.",
+    "notApplicableReason": "None of this order's products exist in this shop, so OpenLinker does not create a copy there. This is not an error. After you publish these products to this shop, use Check again to create the order.",
+    "notApplicableRecheck": "Check again",
     "notFound": "Order not found",
     "parseWarnings": {
       "label": {
@@ -1660,7 +1661,7 @@
     "rawSnapshotTitle": "Order Snapshot",
     "retry": "Retry",
     "retryFailedTitle": "Retry failed",
-    "retryQueuedDescription": "Sync queued for the failed destination.",
+    "retryQueuedDescription": "Sync queued for this destination.",
     "retryQueuedTitle": "Retry queued",
     "retrying": "Retrying…",
     "routedNote": "This order is handled by OMS routing, so it is not copied to destinations and cannot be retried here.",
