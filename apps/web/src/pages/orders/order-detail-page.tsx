@@ -291,6 +291,7 @@ export function OrderDetailPage(): ReactElement {
   const technicalTargeted =
     searchParams.get('tab') === 'technical' || location.hash === `#${RAW_SNAPSHOT_ANCHOR_ID}`;
   const tabForTarget = (anchorId: string): OrderDetailTabId | null => tabForAnchor(anchorId);
+  const [labelFormSignal, setLabelFormSignal] = useState(0);
   const handleTabChange = useCallback(
     (value: string): void => {
       setRetryTabConsumed(true);
@@ -845,6 +846,7 @@ export function OrderDetailPage(): ReactElement {
         title={order.activeHold ? copy.nextStep.onHold.replace('{reason}', holdReasonLabel(order.activeHold.reason)) : undefined}
         onClick={() => {
           handleTabChange('shipping');
+          setLabelFormSignal((n) => n + 1);
         }}
       >
         {copy.generateLabel}
@@ -1205,8 +1207,7 @@ export function OrderDetailPage(): ReactElement {
                 />
               )}
               autoOpenForShipmentId={retryShipmentId}
-              // A held order's Generate button is disabled, so its form must not open by itself either.
-              defaultFormOpen={!isCancelledOrder && !order.activeHold}
+              openFormSignal={labelFormSignal}
             />
           }
           document={
