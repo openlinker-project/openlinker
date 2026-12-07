@@ -24,6 +24,19 @@
     "alsoOutstanding": "This shipment was already marked as dispatched, so the sales channel has been told the parcel is on its way. OpenLinker cannot take that back for you - tell the channel yourself after cancelling.",
     "effect": "The label will be voided with {carrier}. This cannot be undone - to ship this order again you'll need to generate a new label."
   },
+  "handoverProtocol": {
+    "close": "Close",
+    "description": "One protocol for the courier, for the parcels you hand over. Pick the days and the parcels.",
+    "dialogDescription": "Parcels from this connection with a label. Untick the ones the courier does not take.",
+    "download": "Download protocol ({n})",
+    "downloading": "Preparing…",
+    "empty": "No parcels with a label in these days.",
+    "from": "From",
+    "loading": "Loading parcels…",
+    "open": "Prepare protocol",
+    "title": "Handover protocol",
+    "to": "To"
+  },
   "labelCard": {
     "actions": {
       "assignCarrier": "Assign a carrier",

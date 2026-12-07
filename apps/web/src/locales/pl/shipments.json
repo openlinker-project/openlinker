@@ -24,6 +24,19 @@
     "alsoOutstanding": "Ta przesyłka była już oznaczona jako nadana, więc kanał sprzedaży otrzymał informację, że paczka jest w drodze. OpenLinker nie może tego cofnąć - po anulowaniu powiadom kanał samodzielnie.",
     "effect": "Etykieta zostanie unieważniona u przewoźnika {carrier}. Tej operacji nie można cofnąć - aby ponownie wysłać to zamówienie, trzeba wygenerować nową etykietę."
   },
+  "handoverProtocol": {
+    "close": "Zamknij",
+    "description": "Jeden protokół dla kuriera, na paczki, które przekazujesz. Wybierz dni i paczki.",
+    "dialogDescription": "Paczki z tego połączenia z etykietą. Odznacz te, których kurier nie zabiera.",
+    "download": "Pobierz protokół ({n})",
+    "downloading": "Przygotowuję…",
+    "empty": "Brak paczek z etykietą w tych dniach.",
+    "from": "Od",
+    "loading": "Wczytywanie paczek…",
+    "open": "Przygotuj protokół",
+    "title": "Protokół nadania",
+    "to": "Do"
+  },
   "labelCard": {
     "actions": {
       "assignCarrier": "Przypisz przewoźnika",

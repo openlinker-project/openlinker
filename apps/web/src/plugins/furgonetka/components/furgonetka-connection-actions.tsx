@@ -10,6 +10,7 @@
  */
 import type { ReactElement } from 'react';
 import { useConfigureWebhooksMutation } from '../../../features/connections';
+import { HandoverProtocolAction } from '../../../features/shipments';
 import type { Connection } from '../../../features/connections';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
@@ -54,6 +55,8 @@ export function FurgonetkaConnectionActions({
   }
 
   return (
+    <>
+    <HandoverProtocolAction connectionId={connection.id} carrierLabel="Furgonetka" readOnly={readOnly} />
     <div className="action-list__item">
       <div>
         <strong>{copy.title}</strong>
@@ -72,5 +75,6 @@ export function FurgonetkaConnectionActions({
         </Button>
       </ReadOnlyLock>
     </div>
+    </>
   );
 }

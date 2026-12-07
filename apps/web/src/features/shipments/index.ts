@@ -64,6 +64,7 @@ export { resolveLabelDownloadError } from './lib/label-download-error';
 export type { LabelDownloadError } from './lib/label-download-error';
 export { useBulkGenerateLabelsMutation } from './hooks/use-bulk-generate-labels-mutation';
 export { useProtocolDownload } from './hooks/use-protocol-download';
+export { HandoverProtocolAction } from './components/handover-protocol-action';
 export { ShipmentStatusBadge } from './components/shipment-status-badge';
 export { buildCarrierTrackingUrl, getCarrierDisplayName } from './lib/carrier-tracking-url';
 export { resolveShipmentCarrierName } from './lib/shipment-carrier-name';

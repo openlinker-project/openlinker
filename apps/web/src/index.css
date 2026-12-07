@@ -47887,6 +47887,35 @@ button.bench-pf__clear { display: grid; place-items: center; width: 36px; paddin
   margin: 4px 0 0;
   overflow-wrap: anywhere;
 }
+/* Handover protocol dialog (connection actions): a date range and a tickable parcel list. */
+.handover-protocol__range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.handover-protocol__list {
+  list-style: none;
+  margin: var(--space-3) 0;
+  padding: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  border-top: 1px solid var(--border-subtle);
+}
+.handover-protocol__list label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 1px solid var(--border-subtle);
+  cursor: pointer;
+}
+.handover-protocol__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
 /* Who buys the label and why: kept for the curious, folded away by default. */
 .status-card__more {
   border-top: 1px solid var(--border-subtle);
