@@ -4,6 +4,7 @@ import { useConnectionQuery } from '../../features/connections/hooks/use-connect
 import { hasPricingSyncPage } from '../../features/connections/lib/pricing-destination';
 import { useProductMasterConnections } from '../../features/connections/hooks/use-product-master-connections';
 import { ConnectionActionsPanel } from '../../features/connections/components/ConnectionActionsPanel';
+import { ConnectionPlatformMark } from '../../features/connections/components/connection-platform-mark';
 import { EnableConnectionButton } from '../../features/connections/components/EnableConnectionButton';
 import { RestoreConnectionButton } from '../../features/connections/components/restore-connection-button';
 import { ConnectionCapabilitiesPanel } from '../../features/connections/components/ConnectionCapabilitiesPanel';
@@ -452,6 +453,11 @@ export function ConnectionDetailPage(): ReactElement {
       title={
         connection ? (
           <span className="connection-title">
+            <ConnectionPlatformMark
+              platformType={connection.platformType}
+              label={resolvePlatformLabel(platforms, connection)}
+              size="sm"
+            />
             <span>{connection.name}</span>
             <ConnectionStatusBadge connection={connection} />
           </span>

@@ -22,9 +22,11 @@
  *
  * @module features/connections/components
  */
-import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
+import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
 import { useMemo, type ReactElement } from 'react';
 import { useConnectionDiagnosticsQuery } from '../hooks/use-connection-diagnostics-query';
+import { useConnectionSyncStatusQuery } from '../hooks/use-connection-sync-status-query';
+import { errorRemedyOf } from '../lib/error-remedy';
 import type { ConnectionDiagnosticsSource, RecentJobSummary } from '../api/connections.types';
 import { DataTable, type DataTableColumn } from '../../../shared/ui/data-table';
 import { Alert } from '../../../shared/ui/alert';
@@ -64,6 +66,12 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
   const copy = useMessages('connections').connectionDiagnosticsPanel;
   const format = useFormat();
   const diagnosticsQuery = useConnectionDiagnosticsQuery(connectionId);
+  // Same query as the summary and the tab dot, so the tile costs no request.
+  const syncStatus = useConnectionSyncStatusQuery(connectionId);
+  const plural = usePlural();
+  const waiting = syncStatus.data
+    ? syncStatus.data.queuedCount + syncStatus.data.runningCount + syncStatus.data.deferredCount
+    : null;
 
   // A missing timestamp says "Never" - unless a source could not be read, in
   // which case absence is not evidence and the honest answer is "Unknown".
@@ -161,6 +169,14 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
               value={formatActivityDate(diagnosticsQuery.data.lastFailedAt, hasUnreadableSources)}
               tone={diagnosticsQuery.data.lastFailedAt ? 'error' : 'neutral'}
             />
+            {/* Only once the queue is read: a missing read must not look like an empty queue. */}
+            {waiting !== null ? (
+              <MetricCard
+                label={copy.queue}
+                value={waiting === 0 ? copy.queueEmpty : plural(waiting, copy.queueWaiting, { n: waiting })}
+                tone={syncStatus.data?.alerting ? 'warning' : 'neutral'}
+              />
+            ) : null}
           </div>
 
           {diagnosticsQuery.data.recentErrors.length > 0 ? (
@@ -175,6 +191,11 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
                     {count > 1 ? (
                       <span className="diagnostics-errors__count">
                         {interpolate(copy.repeated, { count })}
+                      </span>
+                    ) : null}
+                    {errorRemedyOf(message) ? (
+                      <span className="diagnostics-errors__remedy">
+                        {copy.remedy[errorRemedyOf(message) ?? 'auth']}
                       </span>
                     ) : null}
                   </li>

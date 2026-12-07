@@ -7,6 +7,14 @@ import { useDisableConnectionMutation } from '../hooks/use-disable-connection-mu
 import { useTestConnectionMutation } from '../hooks/use-test-connection-mutation';
 import { EnableConnectionButton } from './EnableConnectionButton';
 import { ArchiveConnectionButton } from './archive-connection-button';
+import {
+  ArchiveIcon,
+  EditIcon,
+  PauseIcon,
+  PlayIcon,
+  PlugIcon,
+  SyncIcon,
+} from '../../../shared/ui/icons';
 import { RestoreConnectionButton } from './restore-connection-button';
 import { usePlatform } from '../../../shared/plugins';
 import { TriggerSyncDialog } from '../../sync-jobs';
@@ -198,6 +206,7 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
       <div className="action-list">
         {write.visible ? (
           <div className="action-list__item">
+            <span className="action-list__icon"><PlugIcon size={18} /></span>
             <div>
               <strong>{copy.test.title}</strong>
               <p className="muted-text">
@@ -224,6 +233,7 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
 
         {write.visible && settingsLink ? (
           <div className="action-list__item">
+            <span className="action-list__icon"><EditIcon size={18} /></span>
             <div>
               <strong>{settingsLink.label}</strong>
               <p className="muted-text">{copy.settings.help}</p>
@@ -236,6 +246,7 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
 
         {write.visible && !settingsLink ? (
           <div className="action-list__item">
+            <span className="action-list__icon"><EditIcon size={18} /></span>
             <div>
               <strong>{copy.edit.title}</strong>
               <p className="muted-text">{copy.edit.help}</p>
@@ -252,6 +263,7 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
 
         {sync.visible && !isDisabled ? (
           <div className="action-list__item">
+            <span className="action-list__icon"><SyncIcon size={18} /></span>
             <div>
               <strong>{copy.sync.title}</strong>
               <p className="muted-text">
@@ -274,6 +286,7 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
 
         {write.visible && isDisabled && !hasMissingCredentials(connection) ? (
           <div className="action-list__item">
+            <span className="action-list__icon"><PlayIcon size={18} /></span>
             <div>
               <strong>{copy.enable.title}</strong>
               <p className="muted-text">
@@ -293,6 +306,7 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
           <div className="action-list">
             {write.visible && !isDisabled ? (
               <div className="action-list__item">
+                <span className="action-list__icon"><PauseIcon size={18} /></span>
                 <div>
                   <strong>{copy.disable.title}</strong>
                   <p className="muted-text">{copy.disable.help}</p>
@@ -311,6 +325,7 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
 
             {write.visible && isDisabled && !canArchive(connection) ? (
               <div className="action-list__item">
+                <span className="action-list__icon"><ArchiveIcon size={18} /></span>
                 <div>
                   <strong>{copy.archive.title}</strong>
                   <p className="muted-text">{copy.archive.notArchivable}</p>
@@ -320,6 +335,7 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
 
             {write.visible && canArchive(connection) ? (
               <div className="action-list__item">
+                <span className="action-list__icon"><ArchiveIcon size={18} /></span>
                 <div>
                   <strong>{copy.archive.title}</strong>
                   <p className="muted-text">{copy.archive.help}</p>

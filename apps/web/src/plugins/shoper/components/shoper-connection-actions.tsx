@@ -21,6 +21,7 @@ import { useConfigureWebhooksMutation } from '../../../features/connections';
 import type { Connection } from '../../../features/connections';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { SHOPER_CALLBACK_FOCUS_STATE } from '../callback-focus';
+import { BoltIcon } from '../../../shared/ui/icons';
 
 interface ShoperConnectionActionsProps {
   connection: Connection;
@@ -96,6 +97,7 @@ export function ShoperConnectionActions({
 
   return (
     <div className="action-list__item">
+      <span className="action-list__icon"><BoltIcon size={18} /></span>
       <div>
         <strong>{copy.title}</strong>
         <p className="muted-text">

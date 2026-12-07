@@ -156,4 +156,20 @@ describe('ConnectionDiagnosticsPanel', () => {
       expect(screen.queryByText(/could not be checked/i)).not.toBeInTheDocument();
     });
   });
+
+  it('should show the queue as a tile and say what to do about a token error (#4451)', async () => {
+    const apiClient = createMockApiClient({
+      connections: {
+        getDiagnostics: vi.fn().mockResolvedValue({
+          ...diagnostics,
+          recentErrors: ['Shoper API returned HTTP 401: Provided access token is invalid'],
+        }),
+        getSyncStatus: vi.fn().mockResolvedValue({ queuedCount: 2, runningCount: 1, deferredCount: 0, alerting: false }),
+      },
+    });
+    renderWithProviders(<ConnectionDiagnosticsPanel connectionId="conn_1" />, { apiClient });
+
+    expect(await screen.findByText('3 jobs waiting')).toBeInTheDocument();
+    expect(screen.getByText(/The API token is invalid or has expired/)).toBeInTheDocument();
+  });
 });

@@ -180,6 +180,43 @@ describe('EditConnectionForm', () => {
     expect(payload.config.openlinkerCallbackBaseUrl).toBe('https://api.shop.example');
   });
 
+  it('removes the callback URL key from config when the operator clears the field (#4451)', async () => {
+    const stored: Connection = {
+      ...sampleConnection,
+      config: { ...sampleConnection.config, openlinkerCallbackBaseUrl: 'https://api.shop.example' },
+    };
+    const updateFn = vi.fn().mockResolvedValue(stored);
+    const apiClient = createMockApiClient({ connections: { update: updateFn } });
+    renderAsAdmin(<EditConnectionForm connection={stored} />, { apiClient });
+
+    fireEvent.change(screen.getByLabelText('OL callback URL'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(updateFn).toHaveBeenCalled());
+    const [, payload] = updateFn.mock.calls[0] as [string, { config: Record<string, unknown> }];
+    expect('openlinkerCallbackBaseUrl' in payload.config).toBe(false);
+  });
+
+  it('seeds Erli under its own key, callbackBaseUrl, and never under the PrestaShop one (#4451)', async () => {
+    const erli: Connection = {
+      ...sampleConnection,
+      platformType: 'erli',
+      adapterKey: 'erli.shopapi.v1',
+      config: {},
+    };
+    const updateFn = vi.fn().mockResolvedValue(erli);
+    const apiClient = createMockApiClient({ connections: { update: updateFn } });
+    renderAsAdmin(<EditConnectionForm connection={erli} />, { apiClient });
+
+    fireEvent.change(screen.getByDisplayValue(erli.name), { target: { value: 'Renamed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(updateFn).toHaveBeenCalled());
+    const [, payload] = updateFn.mock.calls[0] as [string, { config: Record<string, unknown> }];
+    expect(payload.config.callbackBaseUrl).toBe(CALLBACK_DEFAULT);
+    expect('openlinkerCallbackBaseUrl' in payload.config).toBe(false);
+  });
+
   it('shows validation errors in summary after submit attempt', async () => {
     const connectionWithBadConfig = { ...sampleConnection, config: {}, name: '' };
     renderAsAdmin(<EditConnectionForm connection={connectionWithBadConfig} />);

@@ -15,7 +15,7 @@
  * @module features/connections/components
  */
 import type { ReactElement, ReactNode } from 'react';
-import { useMessages } from '../../../shared/i18n';
+import { renderRich, useMessages } from '../../../shared/i18n';
 import { TimeDisplay } from '../../../shared/ui/time-display';
 import type { Connection } from '../api/connections.types';
 import { useCatalogTrustQuery } from '../hooks/use-catalog-trust-query';
@@ -49,6 +49,11 @@ export function ConnectionSyncSummary({
 
   const when = (iso: string | null | undefined, empty: string): ReactNode =>
     paused ? copy.paused : iso ? <TimeDisplay iso={iso} format="relative" /> : empty;
+  // The API keeps no status-change time, only updatedAt, which any later edit
+  // also moves - so this says "last changed", never "paused since".
+  const pausedSub = renderRich(copy.pausedSub, {
+    date: () => <TimeDisplay iso={connection.updatedAt} format="relative" />,
+  });
 
   const cells: Cell[] = [];
   if (isOrderSource) {
@@ -98,7 +103,7 @@ export function ConnectionSyncSummary({
         <div key={cell.key} className="connection-summary__cell" data-paused={paused || undefined}>
           <span className="connection-summary__name">{cell.name}</span>
           <span className="connection-summary__value">{cell.value}</span>
-          <span className="connection-summary__sub">{cell.sub}</span>
+          <span className="connection-summary__sub">{paused && cell.key !== 'webhooks' ? pausedSub : cell.sub}</span>
         </div>
       ))}
     </section>

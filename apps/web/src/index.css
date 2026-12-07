@@ -4636,6 +4636,7 @@ body.side-panel-sheet-open .dashboard-glow {
 }
 
 /* Connection detail header and exchange summary (#4451). */
+.settings-page__mark--sm { width: 2.25rem; height: 2.25rem; font-size: 0.8125rem; }
 .connection-title { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .connection-meta { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-4); row-gap: var(--space-1); }
 .connection-meta a { color: var(--text-link, var(--accent-primary)); overflow-wrap: anywhere; }
@@ -4682,7 +4683,11 @@ body.side-panel-sheet-open .dashboard-glow {
 .form-rows > .form-field > .form-value { grid-area: control; font-size: 0.875rem; color: var(--text-primary); }
 
 /* Health: each error once with a count, full text behind a disclosure (#4451). */
-.diagnostics-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.action-list__icon { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--radius-md); background: var(--bg-surface-muted); color: var(--text-secondary); align-self: flex-start; }
+.action-list__icon + div { flex: 1; min-width: 0; }
+.action-danger .action-list__icon { color: var(--status-error-fg, var(--status-error)); background: var(--status-error-soft, var(--bg-surface-muted)); }
+.diagnostics-errors__remedy { display: block; flex-basis: 100%; margin-top: var(--space-1); color: var(--text-secondary); font-size: 0.8125rem; }
+.diagnostics-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--space-3); }
 @media (max-width: 640px) { .diagnostics-tiles { grid-template-columns: minmax(0, 1fr); } }
 
 .diagnostics-errors__title { margin: 0 0 var(--space-2); font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); }

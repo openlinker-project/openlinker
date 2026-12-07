@@ -48,6 +48,7 @@ export { useConnectionsQuery } from './hooks/use-connections-query';
 export { useConnectionQuery } from './hooks/use-connection-query';
 export { useCreateConnectionMutation } from './hooks/use-create-connection-mutation';
 // #4228 - the order-history choice, shared with the Allegro wizard (its flow leaves for OAuth).
+export { ConnectionPlatformMark } from './components/connection-platform-mark';
 export { OrderSyncStartField } from './components/order-sync-start-field';
 export { OrderSyncStartSection } from './components/order-sync-start-section';
 export { collectFormErrorMessages } from './lib/collect-form-error-messages';

@@ -360,6 +360,7 @@
         "sub": "ostatni import"
       },
       "paused": "Wstrzymane",
+      "pausedSub": "połączenie zmieniono <date></date>",
       "title": "Wymiana danych ze sklepem",
       "webhooks": {
         "action": "Włącz",
@@ -403,8 +404,22 @@
     "loadingTitle": "Wczytywanie diagnostyki",
     "meta": "Ostatnia aktywność",
     "never": "Nigdy",
+    "queue": "Kolejka",
+    "queueEmpty": "Nic nie czeka",
+    "queueWaiting": {
+      "few": "{n} zadania czekają",
+      "many": "{n} zadań czeka",
+      "one": "{n} zadanie czeka",
+      "other": "{n} zadania czeka"
+    },
     "recentErrors": "Ostatnie błędy",
     "recentJobs": "Ostatnie zadania synchronizacji",
+    "remedy": {
+      "auth": "Token API jest nieprawidłowy albo wygasł. Wymień go w ustawieniach połączenia.",
+      "permission": "Token nie ma uprawnień do tej operacji. Wygeneruj w panelu sklepu token z potrzebnym dostępem i zapisz go w połączeniu.",
+      "rateLimit": "Sklep ogranicza liczbę zapytań. OpenLinker ponowi zadanie sam. Jeśli to się powtarza, zmniejsz limit zapytań w ustawieniach połączenia.",
+      "unavailable": "Sklep nie odpowiedział. Sprawdź, czy działa i czy adres sklepu jest poprawny. Zadanie ponowi się samo."
+    },
     "repeated": "powtórzone {count} razy",
     "retry": "Ponów",
     "showRaw": "Pokaż pełną treść błędów",
