@@ -49343,6 +49343,7 @@ button.sd-olist__row { cursor: pointer; transition: background-color 160ms var(-
 
 /* review round 4: one control height (38px, as .button), selection as an inset ring so it never reads as focus */
 .sd-root select { width: auto; height: 38px; padding: 0 var(--space-7) 0 10px; border-radius: var(--sd-row); font-size: 14px; }
+.sd-root .sd-sf select { width: 100%; }
 .sd-date input { width: 200px; }
 .sd-status.is-pending { opacity: 0.55; }
 body:has(.sd-scrim) { overflow: hidden; }
@@ -49530,7 +49531,8 @@ html[data-theme='dark'] .sd-root .sd-seg button[aria-checked='true'] { backgroun
 .sd-cpick__set { margin-right: 8px; padding: 1px 6px; border-radius: 999px; background: var(--status-success-soft); color: var(--status-success-fg); font-size: 11.5px; font-weight: 600; }
 .sd-krow__dec--world small { font-size: 12.5px; color: var(--text-muted); }
 .sd-root .sd-filter button.is-warn { color: var(--status-warning-fg); }
-.sd-root [tabindex='-1']:focus-visible, .sd-root [tabindex='-1']:focus { outline: none !important; box-shadow: none; }
+/* only a heading that takes focus programmatically drops its ring; a roving control never does */
+.sd-root :is(h1, h2, h3)[tabindex='-1']:focus-visible, .sd-root :is(h1, h2, h3)[tabindex='-1']:focus { outline: none !important; box-shadow: none; }
 .sd-waiting__n + span b { text-wrap: balance; }
 @media (max-width: 1024px) { .sd-grid { display: flex; flex-direction: column; } .sd-grid > .sd-aside { display: contents; } .sd-grid .sd-waiting { order: -1; } .sd-grid > .sd-aside > section { order: 10; } }
 .sd-testtools { display: grid; gap: 12px; }
