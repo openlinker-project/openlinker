@@ -17,6 +17,7 @@
  * @module libs/core/src/sales-documents/domain/types
  */
 import type { SalesDocumentCondition } from './sales-document-condition.types';
+import type { SalesDocumentCountryDefaultFact } from './sales-document-order-facts.types';
 
 /**
  * The reserved rule id the dry-run candidate is stamped with inside the
@@ -53,4 +54,26 @@ export interface SalesDocumentRulePreviewCandidate extends SalesDocumentDryRunCa
   readonly effectiveFrom: Date;
   readonly effectiveTo: Date | null;
   readonly excludeRuleId?: string;
+}
+
+/**
+ * A whole candidate set for one country (#4507) - the template wizard's
+ * "what would the waiting orders get" before it saves anything. The rules
+ * join the country's ACTIVE rules (always in force, like a dry run, and all
+ * under {@link SALES_DOCUMENT_DRY_RUN_CANDIDATE_RULE_ID}); `lastRow`, when
+ * given, replaces the country's stored last row, and `null` keeps it.
+ */
+export interface SalesDocumentRuleSetCandidate {
+  readonly country: string;
+  readonly rules: readonly Omit<SalesDocumentDryRunCandidate, 'country'>[];
+  readonly lastRow: (SalesDocumentCountryDefaultFact & { readonly mode: 'document' | 'inherit' | 'hold' }) | null;
+}
+
+/** Either preview shape the batched resolve folds in. */
+export type SalesDocumentPreviewCandidate = SalesDocumentRulePreviewCandidate | SalesDocumentRuleSetCandidate;
+
+export function isSalesDocumentRuleSetCandidate(
+  candidate: SalesDocumentPreviewCandidate,
+): candidate is SalesDocumentRuleSetCandidate {
+  return 'rules' in candidate;
 }

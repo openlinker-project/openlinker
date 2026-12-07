@@ -37,6 +37,8 @@ import {
   SalesDocumentCountryAlreadyConfiguredException,
   SalesDocumentCountryDefaultNotFoundException,
   SalesDocumentInvalidConditionException,
+  SalesDocumentInvalidCountryDefaultException,
+  assertSalesDocumentCountryDefaultHoldsTogether,
   SalesDocumentRuleConflictException,
   SalesDocumentRuleNotFoundException,
   SalesDocumentRuleOverlapException,
@@ -61,6 +63,10 @@ import {
   SalesDocumentRuleOverlapResponseDto,
 } from './dto/check-sales-document-rule-overlap.dto';
 import { DryRunSalesDocumentRuleDto } from './dto/dry-run-sales-document-rule.dto';
+import {
+  PreviewSalesDocumentRuleSetDto,
+  SalesDocumentRuleSetPreviewResponseDto,
+} from './dto/preview-sales-document-rule-set.dto';
 import { SalesDocumentDryRunResultDto } from './dto/sales-document-dry-run-result-response.dto';
 import { SalesDocumentConditionDto } from './dto/sales-document-condition.dto';
 import { SalesDocumentRuleResponseDto } from './dto/sales-document-rule-response.dto';
@@ -230,6 +236,52 @@ export class SalesDocumentRulesController {
   }
 
   /**
+   * #4507. Admin-only (the class default): it is the template wizard's step
+   * before a save, so only the role that can save asks it. Unlike
+   * `rules/preview` the candidates are evaluated as always in force, like a
+   * dry run - a template has no dates yet.
+   */
+  @Post('rules/preview-set')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'What the waiting orders of one country (last 30 days) would get under a candidate rule set (#4507)',
+    description:
+      'A READ despite the verb - it persists nothing. The candidates join the country\'s ACTIVE rules; ' +
+      '`lastRow`, when given, replaces the stored last row. Answers counts per outcome (a document ' +
+      'kind, or a hold reason) with up to five sample order ids each. Reading stops at a cap (`capped: true`).',
+  })
+  @ApiResponse({ status: 200, type: SalesDocumentRuleSetPreviewResponseDto })
+  @ApiResponse({ status: 400, description: 'A condition is malformed, or the last row does not hold together' })
+  async previewRuleSet(
+    @Body() dto: PreviewSalesDocumentRuleSetDto,
+  ): Promise<SalesDocumentRuleSetPreviewResponseDto> {
+    this.assertValidCountryParam(dto.country);
+    try {
+      const lastRow =
+        dto.lastRow === undefined || dto.lastRow === null
+          ? null
+          : {
+              mode: dto.lastRow.mode,
+              documentKind: dto.lastRow.documentKind ?? null,
+              connectionId: dto.lastRow.connectionId ?? null,
+            };
+      if (lastRow !== null) assertSalesDocumentCountryDefaultHoldsTogether({ country: dto.country, ...lastRow });
+      const preview = await this.reevaluation.previewRuleSet({
+        country: dto.country,
+        rules: dto.rules.map((rule) => ({
+          conditions: rule.conditions.map((c) => SalesDocumentConditionDto.toDomain(c)),
+          documentKind: rule.documentKind,
+          connectionId: rule.connectionId,
+        })),
+        lastRow,
+      });
+      return SalesDocumentRuleSetPreviewResponseDto.fromDomain(preview);
+    } catch (error) {
+      throw this.toHttpException(error);
+    }
+  }
+
+  /**
    * The response for a rule just written: its collisions, and the
    * re-evaluation of the orders already waiting that the write may have
    * changed - by the rule when it is active, by its country when it stopped
@@ -354,18 +406,34 @@ export class SalesDocumentRulesController {
   // structurally identical `acknowledgeNoDocument` a few lines below, which
   // already uses PUT.
   @Put('country-defaults')
-  @ApiOperation({ summary: 'Set (insert or replace) a country default for one document kind' })
+  @ApiOperation({
+    summary: "Set (insert or replace) a country's last row: a document, inherit Rest of world, or hold (#4507)",
+  })
   @ApiResponse({ status: 200, type: SalesDocumentCountryDefaultResponseDto })
-  @ApiResponse({ status: 400, description: 'Connection lacks the required capability' })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Connection lacks the required capability, or VALIDATION_FAILED: `fields[0].code` is ' +
+      '`required-for-document`, `not-allowed-for-mode` or `inherit-not-allowed-for-rest-of-world`',
+  })
   async upsertCountryDefault(
     @Body() dto: UpsertSalesDocumentCountryDefaultDto,
   ): Promise<SalesDocumentCountryDefaultResponseDto> {
-    await this.capabilityGuard.assertConnectionSupportsKind(dto.connectionId, dto.documentKind);
-    const countryDefault = await this.service.upsertCountryDefault({
-      country: dto.country,
-      documentKind: dto.documentKind,
-      connectionId: dto.connectionId,
-    });
+    const mode = dto.mode ?? 'document';
+    if (mode === 'document' && dto.connectionId && dto.documentKind) {
+      await this.capabilityGuard.assertConnectionSupportsKind(dto.connectionId, dto.documentKind);
+    }
+    let countryDefault: SalesDocumentCountryDefault;
+    try {
+      countryDefault = await this.service.upsertCountryDefault({
+        country: dto.country,
+        mode,
+        documentKind: dto.documentKind ?? null,
+        connectionId: dto.connectionId ?? null,
+      });
+    } catch (error) {
+      throw this.toHttpException(error);
+    }
     await this.bestEffortReevaluation(`country default ${countryDefault.id}`, () =>
       this.reevaluation.requestCountryDefaultReevaluation(countryDefault, 'set'),
     );
@@ -517,6 +585,11 @@ export class SalesDocumentRulesController {
         error.message,
         { conditionIndex: error.conditionIndex },
       );
+    }
+    if (error instanceof SalesDocumentInvalidCountryDefaultException) {
+      return codedHttpError(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', error.message, undefined, {
+        fields: [{ path: error.field, code: error.rule }],
+      });
     }
     if (error instanceof SalesDocumentRuleNotFoundException) {
       return codedHttpError(HttpStatus.NOT_FOUND, 'SALES_DOCUMENT_RULE_NOT_FOUND', error.message, {

@@ -60,10 +60,24 @@ export interface SalesDocumentRuleWrite {
   readonly status: SalesDocumentRuleStatus;
 }
 
+/**
+ * What a country's last row does when no rule matched (#4507).
+ *
+ * - `document` routes to the row's own kind and connection, as before #4507.
+ * - `inherit` falls through to `★ Rest of world`, which is also what a
+ *   country with NO row does, so adding a rule never changes the last row.
+ * - `hold` holds the order on purpose (`country-set-to-hold`).
+ */
+export const SalesDocumentCountryDefaultModeValues = ['document', 'inherit', 'hold'] as const;
+export type SalesDocumentCountryDefaultMode = (typeof SalesDocumentCountryDefaultModeValues)[number];
+
 export interface SalesDocumentCountryDefaultInput {
   readonly country: string;
-  readonly documentKind: string;
-  readonly connectionId: string;
+  /** Absent reads `document`, the only mode before #4507. */
+  readonly mode?: SalesDocumentCountryDefaultMode;
+  /** Required for `document`, absent or null for `inherit` and `hold`. */
+  readonly documentKind?: string | null;
+  readonly connectionId?: string | null;
 }
 
 export interface SalesDocumentThresholdInput {

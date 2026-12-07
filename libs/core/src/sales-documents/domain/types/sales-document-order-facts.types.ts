@@ -119,8 +119,11 @@ export interface SalesDocumentRuleFact {
 
 /** One country (or `*`) default, reduced to what the evaluator needs. */
 export interface SalesDocumentCountryDefaultFact {
-  readonly documentKind: string;
-  readonly connectionId: string;
+  /** #4507: absent reads `document` (a fact built before the mode existed). */
+  readonly mode?: 'document' | 'inherit' | 'hold';
+  /** Set for `document`, null for `inherit` and `hold`. */
+  readonly documentKind: string | null;
+  readonly connectionId: string | null;
 }
 
 /** One threshold ("regime pack" row), reduced to what the evaluator needs. */

@@ -1723,6 +1723,10 @@
       "detail": "Two or more rules matched this order. Rules have no order of priority, so nothing picks a winner and the order is held. Narrow the conditions until only one rule can match.",
       "short": "Two rules matched"
     },
+    "country-set-to-hold": {
+      "detail": "No rule matched, and this country is set to hold orders that no rule covers. Nothing is issued until you add a rule or change what happens to the remaining orders.",
+      "short": "Held by country setting"
+    },
     "net-priced-order": {
       "detail": "A rule compares the order total, but this order is priced net. The comparison cannot be made, so the order is held.",
       "short": "Order is net-priced"

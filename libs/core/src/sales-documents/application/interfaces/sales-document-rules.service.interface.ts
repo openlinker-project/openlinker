@@ -19,7 +19,7 @@ import type { SalesDocumentCountrySummary } from '../../domain/types/sales-docum
 import type { SalesDocumentRuleOverlapVerdict } from '../../domain/domain-services/detect-sales-document-rule-overlap';
 import type {
   SalesDocumentDryRunCandidate,
-  SalesDocumentRulePreviewCandidate,
+  SalesDocumentPreviewCandidate,
 } from '../../domain/types/sales-document-dry-run.types';
 import type { SalesDocumentRoutingTrace } from '../../domain/types/sales-document-routing-trace.types';
 
@@ -135,12 +135,13 @@ export interface ISalesDocumentRulesService {
   /**
    * `candidate` (#4488) folds an unsaved rule into its country's rules under
    * {@link SALES_DOCUMENT_DRY_RUN_CANDIDATE_RULE_ID}, so a decision routed by
-   * it carries that id - the preview counts those.
+   * it carries that id - the preview counts those. A candidate SET (#4507)
+   * folds several unsaved rules and, optionally, a replacement last row.
    */
   resolveRoutingBatch(
     orders: readonly SalesDocumentOrderFacts[],
     now?: Date,
-    candidate?: SalesDocumentRulePreviewCandidate
+    candidate?: SalesDocumentPreviewCandidate
   ): Promise<SalesDocumentDecision[]>;
 
   /**
@@ -151,7 +152,7 @@ export interface ISalesDocumentRulesService {
   traceRoutingBatch(
     orders: readonly SalesDocumentOrderFacts[],
     now?: Date,
-    candidate?: SalesDocumentRulePreviewCandidate
+    candidate?: SalesDocumentPreviewCandidate
   ): Promise<SalesDocumentRoutingTrace[]>;
 
   /**

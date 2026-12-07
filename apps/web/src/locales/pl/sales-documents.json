@@ -1803,6 +1803,10 @@
       "detail": "Do tego zamówienia pasują co najmniej dwie reguły. Reguły nie mają priorytetów, więc nic nie wybiera zwycięzcy i zamówienie jest wstrzymane. Zawęź warunki tak, aby pasować mogła tylko jedna reguła.",
       "short": "Pasują dwie reguły"
     },
+    "country-set-to-hold": {
+      "detail": "Żadna reguła nie pasuje, a ten kraj jest ustawiony tak, by wstrzymywać zamówienia bez pasującej reguły. Nic nie zostanie wystawione, dopóki nie dodasz reguły albo nie zmienisz tego, co dzieje się z pozostałymi zamówieniami.",
+      "short": "Wstrzymane ustawieniem kraju"
+    },
     "net-priced-order": {
       "detail": "Reguła porównuje sumę zamówienia, ale to zamówienie jest wycenione netto. Porównanie jest niemożliwe, więc zamówienie jest wstrzymane.",
       "short": "Zamówienie w cenach netto"

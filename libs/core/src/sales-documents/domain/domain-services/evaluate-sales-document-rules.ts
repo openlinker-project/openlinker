@@ -9,10 +9,14 @@
  * `(documentKind, connectionId)` pair through the four-tier fallback ladder:
  *
  *   1. A rule match for the order's own country.
- *   2. No match → the country's own default (when exactly one is configured).
- *   3. The country carries NO rules and NO defaults at all → fall through to
+ *   2. No match → the country's LAST ROW (#4507): `document` routes to its
+ *      kind and connection, `hold` holds the order (`country-set-to-hold`).
+ *   3. The last row is `inherit`, or the country has NO row (which reads the
+ *      same, so adding a rule never changes the last row) → fall through to
  *      `★ Rest of world`, evaluated by the identical two tiers.
- *   4. Nothing above applies → `unresolved`, `no-configuration-for-country`.
+ *   4. Nothing above applies → `unresolved`: `no-matching-rule` when either
+ *      scope carries a rule or a row, `no-configuration-for-country` when
+ *      neither does.
  *
  * Plain function, no NestJS, no I/O — the caller (a future application
  * service) is responsible for loading the country's rules/defaults, `★ Rest of
@@ -90,7 +94,8 @@ type ScopeResult =
   | { kind: 'no-match' }
   | { kind: 'ambiguous-rules' }
   | { kind: 'ambiguous-defaults' }
-  | { kind: 'net-priced' };
+  | { kind: 'net-priced' }
+  | { kind: 'hold' };
 
 function isEffective(rule: SalesDocumentRuleFact, at: Date): boolean {
   if (rule.effectiveFrom.getTime() > at.getTime()) return false;
@@ -217,22 +222,33 @@ function evaluateScope(
     return { kind: 'net-priced' };
   }
 
-  // Tier 2: the scope's own default, but only when exactly one documentKind
-  // has one configured. Two simultaneously-configured defaults (one per
-  // kind) with no rule to discriminate between them is a genuine ambiguity
-  // this mechanism does not silently resolve.
-  if (defaults.length === 1) {
-    return { kind: 'route', documentKind: defaults[0].documentKind, connectionId: defaults[0].connectionId };
+  return readLastRow(defaults);
+}
+
+/**
+ * Tier 2: the scope's last row (#4507). No row and `inherit` both read
+ * `no-match`, which sends a country on to `★ Rest of world`. Two rows (only a
+ * pre-#3177 install can hold them) stay a genuine ambiguity this mechanism
+ * does not silently resolve.
+ */
+function readLastRow(defaults: readonly SalesDocumentCountryDefaultFact[]): ScopeResult {
+  if (defaults.length > 1) return { kind: 'ambiguous-defaults' };
+  const row = defaults[0];
+  if (row === undefined) return { kind: 'no-match' };
+  const mode = row.mode ?? 'document';
+  if (mode === 'inherit') return { kind: 'no-match' };
+  if (mode === 'document' && row.documentKind !== null && row.connectionId !== null) {
+    return { kind: 'route', documentKind: row.documentKind, connectionId: row.connectionId };
   }
-  if (defaults.length > 1) {
-    return { kind: 'ambiguous-defaults' };
-  }
-  return { kind: 'no-match' };
+  // `hold`, or a `document` row missing its target (the CHECK forbids it):
+  // fail closed - a fiscal document is never routed on a guess.
+  return { kind: 'hold' };
 }
 
 /** Map a scope's non-route result to the decision it produces. */
 function unresolvedFor(result: Exclude<ScopeResult, { kind: 'route' }>, configured: boolean): SalesDocumentDecision {
   if (result.kind === 'net-priced') return { kind: 'unresolved', reason: 'net-priced-order' };
+  if (result.kind === 'hold') return { kind: 'unresolved', reason: 'country-set-to-hold' };
   if (result.kind === 'ambiguous-rules') {
     return { kind: 'unresolved', reason: 'conflicting-rules-equal-priority' };
   }
@@ -270,7 +286,6 @@ export function traceSalesDocumentRules(input: SalesDocumentRuleEngineInput): Sa
   const now = order.placedAt ?? input.now;
 
   const countryTraces = countryRules.map((rule) => traceRule(rule, 'country', order, now));
-  const countryConfigured = countryRules.length > 0 || countryDefaults.length > 0;
   const countryResult = evaluateScope(countryTraces, countryRules, countryDefaults);
 
   if (countryResult.kind === 'route') {
@@ -281,25 +296,30 @@ export function traceSalesDocumentRules(input: SalesDocumentRuleEngineInput): Sa
       rules: countryTraces,
     };
   }
-  // Tier 3 does NOT apply - the country carries SOME configuration, it simply
-  // did not resolve. Falling through to `★ Rest of world` here would silently
-  // override what the operator DID configure for this country.
-  if (countryConfigured) {
+  // Anything but a plain no-match is a decision this country made (two rules,
+  // a net-priced total, the last row's `hold`): `★ Rest of world` must not
+  // override it.
+  if (countryResult.kind !== 'no-match') {
     const decision = unresolvedFor(countryResult, true);
     return { decision, tier: heldTier(decision), restOfWorldSkipped: true, rules: countryTraces };
   }
 
-  // Tier 3: the country carried NOTHING at all - evaluate `★ Rest of world`
-  // by the identical ladder.
+  // Tier 3: no rule matched and the last row inherits (or there is none) -
+  // evaluate `★ Rest of world` by the identical ladder.
   const rowTraces = restOfWorldRules.map((rule) => traceRule(rule, 'rest-of-world', order, now));
-  const rowConfigured = restOfWorldRules.length > 0 || restOfWorldDefaults.length > 0;
+  // An `inherit` row configures nothing: it only says "ask Rest of world".
+  const configured =
+    countryRules.length > 0 ||
+    countryDefaults.some((row) => row.mode !== 'inherit') ||
+    restOfWorldRules.length > 0 ||
+    restOfWorldDefaults.some((row) => row.mode !== 'inherit');
   const rowResult = evaluateScope(rowTraces, restOfWorldRules, restOfWorldDefaults);
   const rules = [...countryTraces, ...rowTraces];
   if (rowResult.kind === 'route') {
     return { decision: routeFrom(rowResult), tier: 'world', restOfWorldSkipped: false, rules };
   }
   // Tier 4 is the unconfigured arm of `unresolvedFor`.
-  const decision = unresolvedFor(rowResult, rowConfigured);
+  const decision = unresolvedFor(rowResult, configured);
   return { decision, tier: heldTier(decision), restOfWorldSkipped: false, rules };
 }
 
