@@ -645,25 +645,32 @@
 /* A blocked row's status: an error mark and a warning mark, each with its
    count, each opening the causes as a list with a Fix action. */
 .blocker-icons { display: inline-flex; align-items: center; gap: var(--space-1); }
-.review-blockers { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.review-blockers { list-style: none; margin: 0; padding: 0; display: grid; }
 .review-blockers__item {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) auto;
-  align-items: start;
-  gap: var(--space-2);
-  padding: 6px 8px;
-  border-radius: var(--radius-control-lg);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-2);
+  position: relative;
+  border-radius: var(--radius-control);
+  transition: background-color 120ms ease;
 }
-.review-blockers__item + .review-blockers__item { border-top: 1px solid var(--border-subtle); }
-.review-blockers__icon { display: inline-grid; place-items: center; margin-top: 2px; }
-.review-blockers__item--error .review-blockers__icon { color: var(--status-error-fg); }
-.review-blockers__item--warning .review-blockers__icon { color: var(--status-warning-strong); }
-.review-blockers__text { min-width: 0; display: grid; gap: 2px; }
-.review-blockers__title { margin: 0; color: var(--text-primary); font-weight: 600; font-size: 13px; line-height: 1.35; }
+.review-blockers__item:hover { background: var(--bg-surface-hover); }
+/* The divider is inset, so it stays straight against the rounded hover fill. */
+.review-blockers__item + .review-blockers__item::before {
+  content: '';
+  position: absolute;
+  inset: 0 var(--space-2) auto;
+  border-top: 1px solid var(--border-subtle);
+}
+.review-blockers__text { min-width: 0; display: grid; gap: var(--space-1); }
+.review-blockers__title { margin: 0; color: var(--text-primary); font-weight: 600; font-size: 0.875rem; line-height: 1.35; }
 .review-blockers__items,
-.review-blockers__detail { margin: 0; color: var(--text-secondary); font-size: 12px; line-height: 1.4; }
-.review-blockers__items { font-weight: 500; color: var(--text-primary); }
-.review-blockers__fix.button--sm { align-self: center; color: var(--accent-primary); font-weight: 600; }
+.review-blockers__detail { margin: 0; color: var(--text-secondary); font-size: 0.8125rem; line-height: 1.45; }
+.review-blockers__items { overflow-wrap: anywhere; }
+.review-blockers__fix.button--sm { flex: none; }
+@media (prefers-reduced-motion: reduce) { .review-blockers__item { transition: none; } }
 .bulk-chip--success { background: var(--status-success-soft); border-color: var(--status-success-border); color: var(--status-success-fg); }
 .bulk-chip--success .bulk-chip__dot { background: var(--status-success); }
 .bulk-chip--error { background: var(--status-error-soft); border-color: var(--status-error-border); color: var(--status-error-fg); }

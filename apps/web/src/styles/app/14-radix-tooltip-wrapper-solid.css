@@ -95,12 +95,6 @@
   letter-spacing: normal;
   text-transform: none;
 }
-.category-parameters-step__missing-list {
-  margin: 0;
-  padding-left: 1.1em;
-  color: var(--text-primary);
-  font-weight: 500;
-}
 @media (prefers-reduced-motion: no-preference) {
   .category-parameters-step input,
   .category-parameters-step select,

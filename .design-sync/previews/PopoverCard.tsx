@@ -1,6 +1,6 @@
 // Ported from libs/ui/src/components/popover-card/popover-card.stories.tsx (the design book) for design-sync.
 import type { CSSProperties } from 'react';
-import { InfoIcon, NoteIcon, PopoverCard, WarningIcon } from '@openlinker/ui';
+import { Button, ErrorIcon, InfoIcon, NoteIcon, PopoverCard, WarningIcon } from '@openlinker/ui';
 
 const stack: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 320 };
 
@@ -23,5 +23,22 @@ export const WithItemsAndFooter = () => (
         items={['SKU PS-1042: missing EAN', 'SKU PS-2201: price below cost', 'SKU PS-3310: no photo']}
         footer="Open the listings page to fix them."
       />
+    </div>
+  );
+
+export const WithRows = () => (
+    <div style={stack}>
+      <PopoverCard icon={<ErrorIcon />} tone="error" title="What stops this offer">
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 4 }}>
+          <li style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px' }}>
+            <span>Erli needs 2 category parameters: Producent, Kod producenta</span>
+            <Button tone="secondary" className="button--sm">Fix</Button>
+          </li>
+          <li style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px' }}>
+            <span>No product image</span>
+            <Button tone="secondary" className="button--sm">Fix</Button>
+          </li>
+        </ul>
+      </PopoverCard>
     </div>
   );

@@ -8,7 +8,9 @@
  *
  * The tone only recolours the tile and the list markers, so a warning and a
  * piece of background information share one shape and read as the same kind of
- * object.
+ * object. Rows that carry their own icon or action (a cause with a Fix button)
+ * go in `children`, below the plain list, so they keep the card's padding
+ * without the list's bullets.
  *
  * @module shared/ui
  */
@@ -27,6 +29,8 @@ export interface PopoverCardProps {
   /** The trade-off or the upside, set apart from the details. */
   footer?: ReactNode;
   tone?: PopoverCardTone;
+  /** Rows of your own, below the list: for details that carry an action. */
+  children?: ReactNode;
 }
 
 export function PopoverCard({
@@ -36,6 +40,7 @@ export function PopoverCard({
   items,
   footer,
   tone = 'neutral',
+  children,
 }: PopoverCardProps): ReactElement {
   return (
     <div className={`popover-card popover-card--${tone}`}>
@@ -53,6 +58,7 @@ export function PopoverCard({
           ))}
         </ul>
       ) : null}
+      {children ? <div className="popover-card__body">{children}</div> : null}
       {footer ? <p className="popover-card__footer">{footer}</p> : null}
     </div>
   );

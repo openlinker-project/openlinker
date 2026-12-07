@@ -73,6 +73,13 @@
 .popover-card--info .popover-card__list li::before {
   background: var(--accent-primary);
 }
+.popover-card--error .popover-card__list li::before {
+  background: var(--status-error);
+}
+.popover-card__body {
+  margin: var(--space-3) 0 0;
+  padding: 0 var(--space-2);
+}
 .popover-card__footer {
   margin: var(--space-4) 0 0;
   padding: var(--space-3) var(--space-4);

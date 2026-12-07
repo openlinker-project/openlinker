@@ -29,7 +29,7 @@
 import { useEffect, useMemo, type ReactElement, type ReactNode } from 'react';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
 
-import { Combobox, FormField, ErrorPopoverTooltip } from '@openlinker/ui';
+import { Combobox, ErrorIcon, ErrorPopoverTooltip, FormField, PopoverCard } from '@openlinker/ui';
 import type { ComboboxOption, ComboboxValue } from '@openlinker/ui';
 import {
   interpolate,
@@ -185,17 +185,16 @@ export function CategoryParametersStep({
                 <ErrorPopoverTooltip
                   count={missingIds.size}
                   label={plural(missingIds.size, copy.missingCount)}
-                  title={markMissing.reason}
-                  width={300}
+                  width={320}
                   align="start"
                 >
-                  <ul className="category-parameters-step__missing-list">
-                    {required
-                      .filter((p) => missingIds.has(p.id))
-                      .map((p) => (
-                        <li key={p.id}>{p.name}</li>
-                      ))}
-                  </ul>
+                  <PopoverCard
+                    icon={<ErrorIcon />}
+                    tone="error"
+                    title={plural(missingIds.size, copy.missingCount)}
+                    summary={markMissing.reason}
+                    items={required.filter((p) => missingIds.has(p.id)).map((p) => p.name)}
+                  />
                 </ErrorPopoverTooltip>
               ) : null}
             </span>
