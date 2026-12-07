@@ -15,7 +15,7 @@
  *
  * @module plugins/shoper/components
  */
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { Connection } from '../../../features/connections';
 import {
@@ -27,11 +27,27 @@ import { describeApiError } from '../../../shared/api/describe-api-error';
 import { Alert } from '../../../shared/ui/alert';
 import { Button } from '../../../shared/ui/button';
 import { Fold } from '../../../shared/ui/fold';
-import { FormField } from '../../../shared/ui/form-field';
+import {
+  FormField,
+  useFormFieldControl,
+  type FormFieldControlProps,
+} from '../../../shared/ui/form-field';
 import { Input } from '../../../shared/ui/input';
 import { StatusBadge } from '../../../shared/ui/status-badge';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useShoperMessages } from '../messages';
+
+/**
+ * The token row is an input plus a show/hide button, so `FormField` cannot clone its wiring
+ * onto the input; the hook must run in a child of the field to reach it.
+ */
+function FieldControl({
+  children,
+}: {
+  children: (control: FormFieldControlProps) => ReactNode;
+}): ReactElement {
+  return <>{children(useFormFieldControl())}</>;
+}
 
 export function ShoperCredentialsPanel({ connection }: { connection: Connection }): ReactElement {
   const copy = useShoperMessages().shoperCredentialsPanel;
@@ -72,6 +88,7 @@ export function ShoperCredentialsPanel({ connection }: { connection: Connection 
 
   const trimmed = token.trim();
   const onlySpaces = token.length > 0 && trimmed.length === 0;
+  const invalid = Boolean(rotate.error) || onlySpaces;
   const canSubmit = trimmed.length > 0 && !rotate.isPending;
 
   const reset = (): void => {
@@ -122,48 +139,57 @@ export function ShoperCredentialsPanel({ connection }: { connection: Connection 
             {missing ? copy.notes.missing : copy.notes.rejected}
           </p>
         ) : null}
-        {rotate.error ? <Alert tone="error">{describeApiError(rotate.error, 'shoper')}</Alert> : null}
+        {rotate.error ? (
+          <Alert tone="error">{describeApiError(rotate.error, 'shoper')}</Alert>
+        ) : null}
         <FormField
           label={copy.newLabel}
           name="shoperToken"
           description={onlySpaces ? copy.blank : copy.hint}
         >
-          <div className="password-input">
-            <Input
-              ref={inputRef}
-              type={visible ? 'text' : 'password'}
-              autoComplete="off"
-              spellCheck={false}
-              placeholder={copy.placeholder}
-              value={token}
-              disabled={rotate.isPending}
-              invalid={Boolean(rotate.error) || onlySpaces}
-              onChange={(event) => {
-                setToken(event.target.value);
-                if (rotate.error) rotate.reset();
-              }}
-              onKeyDown={(event) => {
-                // The panel sits inside the edit form: Enter saves the token, never the form.
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  void save();
-                }
-                if (event.key === 'Escape') {
-                  event.preventDefault();
-                  close();
-                }
-              }}
-            />
-            <Button
-              tone="ghost"
-              type="button"
-              className="button--sm password-input__toggle"
-              onClick={() => setVisible((value) => !value)}
-              aria-label={visible ? copy.hideAria : copy.showAria}
-            >
-              {visible ? copy.hide : copy.show}
-            </Button>
-          </div>
+          <FieldControl>
+            {(control) => (
+              <div className="password-input">
+                <Input
+                  {...control}
+                  ref={inputRef}
+                  type={visible ? 'text' : 'password'}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder={copy.placeholder}
+                  value={token}
+                  disabled={rotate.isPending}
+                  invalid={invalid}
+                  // After the spread: the field's own aria-invalid only knows about `error`.
+                  aria-invalid={invalid}
+                  onChange={(event) => {
+                    setToken(event.target.value);
+                    if (rotate.error) rotate.reset();
+                  }}
+                  onKeyDown={(event) => {
+                    // The panel sits inside the edit form: Enter saves the token, never the form.
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      void save();
+                    }
+                    if (event.key === 'Escape') {
+                      event.preventDefault();
+                      close();
+                    }
+                  }}
+                />
+                <Button
+                  tone="ghost"
+                  type="button"
+                  className="button--sm password-input__toggle"
+                  onClick={() => setVisible((value) => !value)}
+                  aria-label={visible ? copy.hideAria : copy.showAria}
+                >
+                  {visible ? copy.hide : copy.show}
+                </Button>
+              </div>
+            )}
+          </FieldControl>
         </FormField>
         <details className="shoper-credentials__how">
           <summary>{copy.how}</summary>

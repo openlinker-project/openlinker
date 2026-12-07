@@ -18,7 +18,10 @@ import {
 import { ShoperCredentialsPanel } from './shoper-credentials-panel';
 
 const shoperConnection = { ...sampleConnection, platformType: 'shoper' };
-const PLACEHOLDER = 'Paste the token issued in the Shoper admin panel';
+/** Queried by its label: proves the field's <label> and aria wiring reach the input. */
+function tokenInput(): HTMLElement {
+  return screen.getByLabelText('New API token');
+}
 
 /** The fold header; a toast can carry "API token" in its own name too. */
 function head(): HTMLElement {
@@ -53,7 +56,7 @@ describe('ShoperCredentialsPanel', () => {
     renderWithProviders(<ShoperCredentialsPanel connection={shoperConnection} />, { apiClient });
 
     openPanel();
-    fireEvent.change(screen.getByPlaceholderText(PLACEHOLDER), {
+    fireEvent.change(tokenInput(), {
       target: { value: '  shp_new_token_123456789  ' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save token' }));
@@ -64,13 +67,8 @@ describe('ShoperCredentialsPanel', () => {
       })
     );
     expect(await findToastTitle('API token saved')).toBeInTheDocument();
-    await waitFor(() =>
-      expect(head()).toHaveAttribute(
-        'aria-expanded',
-        'false'
-      )
-    );
-    expect(screen.getByPlaceholderText(PLACEHOLDER)).toHaveValue('');
+    await waitFor(() => expect(head()).toHaveAttribute('aria-expanded', 'false'));
+    expect(tokenInput()).toHaveValue('');
   });
 
   it('cannot send an empty token or one made of spaces', () => {
@@ -78,9 +76,11 @@ describe('ShoperCredentialsPanel', () => {
     openPanel();
     const save = screen.getByRole('button', { name: 'Save token' });
     expect(save).toBeDisabled();
-    fireEvent.change(screen.getByPlaceholderText(PLACEHOLDER), { target: { value: '   ' } });
+    fireEvent.change(tokenInput(), { target: { value: '   ' } });
     expect(save).toBeDisabled();
-    expect(screen.getByText('The token cannot be only spaces.')).toBeInTheDocument();
+    const message = screen.getByText('The token cannot be only spaces.');
+    expect(tokenInput()).toHaveAttribute('aria-invalid', 'true');
+    expect(tokenInput().getAttribute('aria-describedby')).toContain(message.id);
   });
 
   it('keeps the value and shows an error when the server rejects the token', async () => {
@@ -91,13 +91,13 @@ describe('ShoperCredentialsPanel', () => {
     renderWithProviders(<ShoperCredentialsPanel connection={shoperConnection} />, { apiClient });
 
     openPanel();
-    fireEvent.change(screen.getByPlaceholderText(PLACEHOLDER), {
+    fireEvent.change(tokenInput(), {
       target: { value: 'shp_bad_token' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save token' }));
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText(PLACEHOLDER)).toHaveValue('shp_bad_token');
+    expect(tokenInput()).toHaveValue('shp_bad_token');
     expect(head()).toHaveAttribute('aria-expanded', 'true');
   });
 
@@ -118,7 +118,7 @@ describe('ShoperCredentialsPanel', () => {
       routeState: CREDENTIALS_FOCUS_STATE,
     });
     expect(head()).toHaveAttribute('aria-expanded', 'true');
-    await waitFor(() => expect(screen.getByPlaceholderText(PLACEHOLDER)).toHaveFocus(), {
+    await waitFor(() => expect(tokenInput()).toHaveFocus(), {
       timeout: 1500,
     });
   });

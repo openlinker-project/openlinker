@@ -63,7 +63,7 @@ import { useSession } from '../../../shared/auth/use-session';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { useDemoMode } from '../../system';
 import { resolvePlatformLabel } from '../../mappings';
-import { useAdaptersQuery } from '../../adapters';
+import { findPlatformAdapter, useAdaptersQuery } from '../../adapters';
 import {
   usePlatform,
   usePlatforms,
@@ -480,8 +480,9 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
   // uses when the field is empty. A fixed example named PrestaShop's on every
   // platform, which read as a misconfigured connection (#4447).
   const adaptersQuery = useAdaptersQuery();
-  const defaultAdapterKey = adaptersQuery.data?.find(
-    (adapter) => adapter.platformType === connection.platformType && adapter.isDefault === true
+  const defaultAdapterKey = findPlatformAdapter(
+    adaptersQuery.data,
+    connection.platformType
   )?.adapterKey;
   const platforms = usePlatforms();
   // #1330 — the platform's non-render structured-config half: Zod schema
