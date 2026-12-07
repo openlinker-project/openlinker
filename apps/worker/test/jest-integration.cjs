@@ -189,6 +189,14 @@ module.exports = {
       __dirname,
       '../../../libs/integrations/inpost/src/$1',
     ),
+    '^@openlinker/integrations-dhl-parcel$': path.resolve(
+      __dirname,
+      '../../../libs/integrations/dhl-parcel/src/index.ts',
+    ),
+    '^@openlinker/integrations-dhl-parcel/(.*)$': path.resolve(
+      __dirname,
+      '../../../libs/integrations/dhl-parcel/src/$1',
+    ),
     '^@openlinker/integrations-dpd-polska$': path.resolve(
       __dirname,
       '../../../libs/integrations/dpd-polska/src/index.ts',

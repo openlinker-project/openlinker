@@ -31,6 +31,7 @@ COPY libs/test-kit/package.json ./libs/test-kit/
 COPY libs/oms/package.json ./libs/oms/
 COPY libs/integrations/ai/package.json ./libs/integrations/ai/
 COPY libs/integrations/allegro/package.json ./libs/integrations/allegro/
+COPY libs/integrations/dhl-parcel/package.json ./libs/integrations/dhl-parcel/
 COPY libs/integrations/dpd-polska/package.json ./libs/integrations/dpd-polska/
 COPY libs/integrations/eparagony/package.json ./libs/integrations/eparagony/
 COPY libs/integrations/erli/package.json ./libs/integrations/erli/
@@ -89,6 +90,7 @@ COPY libs/test-kit/package.json ./libs/test-kit/
 COPY libs/oms/package.json ./libs/oms/
 COPY libs/integrations/ai/package.json ./libs/integrations/ai/
 COPY libs/integrations/allegro/package.json ./libs/integrations/allegro/
+COPY libs/integrations/dhl-parcel/package.json ./libs/integrations/dhl-parcel/
 COPY libs/integrations/dpd-polska/package.json ./libs/integrations/dpd-polska/
 COPY libs/integrations/eparagony/package.json ./libs/integrations/eparagony/
 COPY libs/integrations/erli/package.json ./libs/integrations/erli/
@@ -133,6 +135,7 @@ COPY --from=base --chown=node:node /app/libs/plugin-sdk/dist ./libs/plugin-sdk/d
 COPY --from=base --chown=node:node /app/libs/oms/dist ./libs/oms/dist
 COPY --from=base --chown=node:node /app/libs/integrations/ai/dist ./libs/integrations/ai/dist
 COPY --from=base --chown=node:node /app/libs/integrations/allegro/dist ./libs/integrations/allegro/dist
+COPY --from=base --chown=node:node /app/libs/integrations/dhl-parcel/dist ./libs/integrations/dhl-parcel/dist
 COPY --from=base --chown=node:node /app/libs/integrations/dpd-polska/dist ./libs/integrations/dpd-polska/dist
 COPY --from=base --chown=node:node /app/libs/integrations/eparagony/dist ./libs/integrations/eparagony/dist
 COPY --from=base --chown=node:node /app/libs/integrations/erli/dist ./libs/integrations/erli/dist
