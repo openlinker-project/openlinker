@@ -861,12 +861,6 @@ export function operatorPickedCategory(row: BulkWizardRow, variant: BulkVariantR
 }
 
 /**
- * The projected parameters a variant may be credited with (#3995): only when
- * the preview ran for the category the variant will actually submit under.
- * A preview for a stale category answers a different question - a rule scoped
- * to the old category may not apply to the new one.
- */
-/**
  * The names a platform's missing-parameter blocker counts for one variant
  * (#4456), read from the same schema and the same merged values the blocker
  * itself was decided on - so the Review popover lists exactly what blocks the
@@ -889,6 +883,12 @@ export function variantMissingParameterNames(
   return namesFor(schema, supplied ?? []);
 }
 
+/**
+ * The projected parameters a variant may be credited with (#3995): only when
+ * the preview ran for the category the variant will actually submit under.
+ * A preview for a stale category answers a different question - a rule scoped
+ * to the old category may not apply to the new one.
+ */
 export function projectedFor(
   context: PreflightContext,
   variantId: string,

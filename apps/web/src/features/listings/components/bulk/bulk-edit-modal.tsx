@@ -1360,11 +1360,15 @@ function BulkEditModalForm({
       <span className="bulk-editor__cat-missing">{copy.category.notSet}</span>
     );
   const categoryMissing = !effectiveCategoryId && !(displayPathNames && displayPathNames.length > 0);
-  // The sentence each marked parameter carries (#4456). A card-linked row
-  // inherits its product values, so the marks would contradict Review there.
+  // The sentence each marked parameter carries (#4456). Only a platform whose
+  // Review blocker counts missing parameters marks them: elsewhere (Allegro) the
+  // adapter fills some itself and Review does not block on the rest, so marks
+  // would contradict a Ready row. A card-linked row inherits its product
+  // values, so the marks would contradict Review there too.
+  const marksMissing = platform?.offerValidation?.missingParameterNames !== undefined;
   const cardLinked = row.variants.some((v) => v.included && v.resolvedProductCardId !== null);
   const categoryLeaf = displayPathNames?.[displayPathNames.length - 1];
-  const missingParameterReason = cardLinked
+  const missingParameterReason = !marksMissing || cardLinked
     ? undefined
     : categoryLeaf
       ? interpolate(copy.parameters.missingReasonCategory, { platform: platformName, category: categoryLeaf })

@@ -940,6 +940,27 @@ describe('BulkEditModal', () => {
     expect(screen.getByTestId('category-parameters-step')).toBeInTheDocument();
   });
 
+  // #4494: Allegro's Review does not count missing parameters (its adapter
+  // fills Stan itself), so the editor must not mark them either.
+  it('marks no missing parameter for a platform whose blocker does not count them (#4494)', () => {
+    mockCategoryParameters = [{ id: '11323', name: 'Stan', type: 'dictionary', required: true }];
+    renderWithProviders(
+      <BulkEditModal
+        open
+        onOpenChange={() => undefined}
+        row={{ ...makeRow(), resolvedCategoryId: 'cat-1' }}
+        connection={connection}
+        canBrowseCategories={true}
+        currency="PLN"
+        defaults={DEFAULTS}
+        onSave={() => undefined}
+      />,
+    );
+
+    const step = screen.getByTestId('category-parameters-step');
+    expect(step.querySelector('[aria-invalid="true"]')).toBeNull();
+  });
+
   it('hides the category-parameter step for a destination that neither browses nor reads its schema (#1367)', () => {
     mockCategoryParameters = [{ id: '11323', name: 'Stan', type: 'dictionary', required: true }];
     renderWithProviders(

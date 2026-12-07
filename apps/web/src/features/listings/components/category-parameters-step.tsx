@@ -165,15 +165,15 @@ export function CategoryParametersStep({
   const required = visibleParameters.filter((p) => p.required);
   const optional = visibleParameters.filter((p) => !p.required);
   const plural = usePlural();
-  const missingIds = useMemo(() => {
-    const ids = new Set<string>();
-    if (!markMissing) return ids;
+  // Not memoised: `required` and the caller's `markMissing` are new every
+  // render, and the loop is cheap.
+  const missingIds = new Set<string>();
+  if (markMissing) {
     for (const p of required) {
       if (p.dependsOn || markMissing.exemptIds.has(p.id) || isEanParameterName(p.name)) continue;
-      if (!hasParameterValue(formValues[p.id])) ids.add(p.id);
+      if (!hasParameterValue(formValues[p.id])) missingIds.add(p.id);
     }
-    return ids;
-  }, [markMissing, required, formValues]);
+  }
 
   return (
     <div className="category-parameters-step">
