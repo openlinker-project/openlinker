@@ -89,3 +89,34 @@ margin, CSV export) appear in the README only as "Planned".
 - That stock is split per warehouse, or that OpenLinker is a WMS.
 - That automation can issue a document, buy a label, or place or release a hold.
 - That marketplace returns flow in by default.
+
+## 7. Re-check against main, 2026-12-07
+
+Sections 1 to 6 record the state at `d92782c95`. Before leaving draft the README
+and `docs/capabilities.md` were checked again against `origin/main` at
+`5f2355383`. What had changed:
+
+- **Two new integrations, Shopify and Amazon,** are registered plugins with code.
+  The README listed both as planned or "in research, no code yet". Both now have
+  rows; #2878's research line names only eBay and TikTok Shop.
+- **Returns and refunds.** Amazon and Shopify also implement `ReturnSourceReader`
+  (Shopify also `ReturnDecliner`), each behind its own scheduler switch, off by
+  default. Shopify (`refundsThroughShopify`) and Amazon (`refundsEnabled`)
+  implement `RefundExecutor` as an opt-in, so "OpenLinker never moves money" is
+  no longer true as written. Allegro implements `RefundSourceReader`.
+- **Cancel from OpenLinker** now reaches Shoper and Shopify too; Amazon is not told.
+- **Invoice upload to Allegro** includes bulk-issued invoices; older ones go only
+  on an admin retry.
+- **Multi-location.** Amazon can report FBA stock at an operator-named location
+  (`fbaLocationId`); shop and ERP stock is still pooled.
+- **Automation** has a production emitter for all 11 triggers; only
+  `relay-status-to-source` and `send-email` run.
+- **No longer planned:** per-variant images, margin analytics, CSV export of
+  analytics reports. Bulk offer creation covers Allegro, Erli and Amazon; bulk
+  shop-publish covers WooCommerce, Shoper, Shopify and PrestaShop.
+- **OMS details:** the 15-minute re-route applies for 72 hours, then daily; the
+  bench closes a parcel on the last verified unit and prints, not buys, the
+  first label; a supervisor can lock an assignment.
+- **Capability counts.** `libs/core` now holds 84 `*.capability.ts` files and
+  `libs/oms` one; `docs/capabilities.md` lists all 85, plus `FulfillmentRouterPort`
+  and the `AvailabilityAuthority` row in the ports table.

@@ -51,8 +51,10 @@ By default OpenLinker mirrors each marketplace order into your shop and keeps th
 | **[PrestaShop](./libs/integrations/prestashop/)** | Shop *(source + destination)* | ✅ Live |
 | **[WooCommerce](./libs/integrations/woocommerce/)** *([guide](./libs/integrations/woocommerce/docs/setup-guide.md))* | Shop *(source + destination + inventory)* | ✅ Live |
 | **[Shoper](./libs/integrations/shoper/)** | Shop *(source + destination + inventory, product publish)* | ✅ Live |
+| **[Shopify](./libs/integrations/shopify/)** *([guide](./libs/integrations/shopify/docs/setup-guide.md))* | Shop *(source + destination + inventory, product publish, returns)* | ✅ Live |
 | **[Allegro](./libs/integrations/allegro/)** *([guide](./libs/integrations/allegro/docs/setup-guide.md))* | Marketplace *(source + offers + shipping + returns intake)* | ✅ Live |
 | **[Erli](./libs/integrations/erli/)** *([guide](./libs/integrations/erli/docs/setup-guide.md))* | Marketplace *(offers + source)* | ✅ Live |
+| **[Amazon](./libs/integrations/amazon/)** *([guide](./libs/integrations/amazon/docs/setup-guide.md))* | Marketplace *(source + offers + catalogue and FBA stock, returns intake, Multi-Channel Fulfillment)* | ✅ Live, early |
 | **[AI router](./libs/integrations/ai/)** *(Anthropic, OpenAI)* | Content suggestion | ✅ Live |
 | **[InPost](./libs/integrations/inpost/)** *([guide](./libs/integrations/inpost/docs/setup-guide.md))* | Shipping *(ShipX — paczkomat + kurier, labels, webhooks)* | ✅ Live |
 | **[DPD](./libs/integrations/dpd-polska/)** *([guide](./libs/integrations/dpd-polska/docs/setup-guide.md))* | Shipping *(REST labels + protocols, SOAP tracking)* | ✅ Live |
@@ -62,12 +64,12 @@ By default OpenLinker mirrors each marketplace order into your shop and keeps th
 | **[Infakt](./libs/integrations/infakt/)** *([guide](./libs/integrations/infakt/docs/setup-guide.md))* | Invoicing *(accounting SaaS — issues invoices and relays them to KSeF on the seller's behalf)* | ✅ Live |
 | **[eparagony.pl](./libs/integrations/eparagony/)** *([guide](./libs/integrations/eparagony/docs/setup-guide.md))* | Fiscal receipts · Invoicing *(the vendor drives the seller's fiscal printer and relays invoices to KSeF)* | ✅ Live |
 | **[OpenLinker OMS](./libs/oms/)** | Order management *(routing, fulfilment work, pack bench; off until an operator enables it)* | ✅ Live, opt-in |
-| Shopify · BigCommerce · Magento | Shop | 📋 Planned |
-| eBay · Amazon · OLX · Empik · Bol | Marketplace | 📋 Planned |
+| BigCommerce · Magento | Shop | 📋 Planned |
+| eBay · OLX · Empik · Bol | Marketplace | 📋 Planned |
 | DHL · FedEx · ORLEN Paczka · GLS | Shipping *(siblings under `ShippingProviderManagerPort`)* | 📋 Planned |
 | Fakturownia · iFirma · wFirma | Invoicing *(siblings under `InvoicingPort`)* | 📋 Planned |
 
-TikTok Shop, Amazon, eBay and Shopify are in research ([#2878](https://github.com/openlinker-project/openlinker/issues/2878)), with no code yet.
+eBay and TikTok Shop are in research ([#2878](https://github.com/openlinker-project/openlinker/issues/2878)), with no code yet.
 
 Planned items are open for community contributions — see [Adding your own integration](#adding-your-own-integration) below.
 
@@ -79,11 +81,11 @@ OpenLinker is built around a small set of capability ports. Each integration imp
 
 | Capability | What it does | Integrations |
 |---|---|---|
-| **Catalog & inventory** | Read products, variants, and stock from a master shop | PrestaShop · WooCommerce · Shoper · Subiekt GT |
-| **Orders** | Ingest from any source *(event journal or watermark)*; create + manage them in a destination shop | PrestaShop *(source + destination)* · WooCommerce *(source + destination)* · Shoper *(source + destination)* · Subiekt GT *(source + destination)* · Allegro *(source)* · Erli *(source)* |
-| **Offers / listings** | Manage marketplace offers: categories, prices, quantities, seller policies, GPSR data | Allegro · Erli · WooCommerce *(stock write-back only)* |
-| **Returns** | Read marketplace returns and their status; decline a return on the channel | Allegro |
-| **Fulfilment** | Take routed work, report it accepted, and record it shipped *(via `FulfillmentExecutorPort`)* | OpenLinker OMS |
+| **Catalog & inventory** | Read products, variants, and stock from a master shop | PrestaShop · WooCommerce · Shoper · Shopify · Subiekt GT · Amazon *(FBA stock)* |
+| **Orders** | Ingest from any source *(event journal or watermark)*; create + manage them in a destination shop | PrestaShop *(source + destination)* · WooCommerce *(source + destination)* · Shoper *(source + destination)* · Shopify *(source + destination)* · Subiekt GT *(source + destination)* · Allegro *(source)* · Erli *(source)* · Amazon *(source)* |
+| **Offers / listings** | Manage marketplace offers: categories, prices, quantities, seller policies, GPSR data | Allegro · Erli · Amazon · WooCommerce and Shopify *(stock write-back only)* |
+| **Returns** | Read returns and their status from the channel; decline a return on the channel | Allegro · Shopify · Amazon *(read only)* |
+| **Fulfilment** | Take routed work, report it accepted, and record it shipped *(via `FulfillmentExecutorPort`)* | OpenLinker OMS · Amazon *(Multi-Channel Fulfillment)* |
 | **Shipping** | Generate labels + handover protocols, fetch tracking *(via `ShippingProviderManagerPort`)* | Allegro · InPost · DPD |
 | **Invoicing** | Issue fiscal documents and, where supported, submit them to a tax authority for clearance *(via `InvoicingPort`)* | Subiekt GT · Subiekt nexo · KSeF · Infakt · eparagony.pl |
 | **Fiscal receipts** | Register a sale as a fiscal receipt through a provider that drives the fiscal device *(via `FiscalizationPort`)* | eparagony.pl |
@@ -100,7 +102,7 @@ See [`docs/capabilities.md`](./docs/capabilities.md) for the full, code-synced v
 
 OpenLinker ships its own order management system as an optional module, [`libs/oms`](./libs/oms/). It is off on a fresh install. Nothing changes until an operator turns it on.
 
-**Who owns the order.** With the OMS off, OpenLinker mirrors each marketplace order into your shop, and the shop is where the order lives. With the OMS on and OpenLinker doing the fulfilment, OpenLinker is the system of record for that order: it is not created in your shop or ERP, which only has its stock lowered (and given back if the order is cancelled). Orders that come from your shop itself, orders the marketplace ships for you, and orders already mirrored before the switch stay on the old path. The full rule is in [ADR-055](./docs/architecture/adrs/055-oms-as-credentialless-connection-plugin.md) and issue [#3483](https://github.com/openlinker-project/openlinker/issues/3483).
+**Who owns the order.** With the OMS off, OpenLinker mirrors each marketplace order into your shop, and the shop is where the order lives. With the OMS on and OpenLinker doing the fulfilment, OpenLinker is the system of record for that order: it is not created in your shop or ERP, which only has its stock lowered (and given back if the order is cancelled before dispatch). Orders that come from your shop itself, orders another system ships (the marketplace, or a carrier rule that hands shipping to it), and orders already mirrored before the switch stay on the old path. The full rule is in [ADR-055](./docs/architecture/adrs/055-oms-as-credentialless-connection-plugin.md) and issue [#3483](https://github.com/openlinker-project/openlinker/issues/3483).
 
 **How to turn it on.** Open **Connections**, pick the **OpenLinker OMS** setup card, and follow the **Pack orders in OpenLinker** wizard (`/settings/packing`). It creates the OMS connection and makes it the system that decides where orders are packed. You can see and change who decides what on **Settings > Who decides what**.
 
@@ -108,14 +110,14 @@ OpenLinker ships its own order management system as an optional module, [`libs/o
 
 | Area | What it does | Status |
 |---|---|---|
-| Routing | Each new order is assigned to a location and becomes packing work. An order that cannot be placed is held in OpenLinker, never sent to the shop. Held orders are retried when stock changes, every 15 minutes, and on an operator's **Retry routing** click; a routing call that never answered is closed after a time limit. | ⚠️ Preview. No shipped stock integration reports a location yet, so routing needs a manual stock location per connection. The routing-rules, locations and stock-location screens appear only when the web app is built with `VITE_OL_OMS_ROUTING_UI_ENABLED=true`; the API is always on. |
-| Pack bench | `/bench`: a packer scans items and closes the parcel. Closing a parcel records it as shipped and tells the sales channel. | ✅ |
-| Assign packing work | `/fulfillment`: a supervisor puts parcels in front of named packers. Assignment is a hint, not a lock. | ✅ |
-| Who decides what | `/settings/who-decides`: shows which system decides stock, routing, fulfilment, lifecycle and returns, with one-click presets. | ✅ |
-| Stock promises | Every order records a stock hold. Holds lower the stock you publish only for orders OpenLinker routes or ships itself. Holds are released on cancel and on dispatch; expiry does not release them yet. | ⚠️ |
-| Labels | Buy a label from the bench for a parcel. Automatic labels stay opt-in per connection. | ⚠️ |
+| Routing | Each new order is assigned to a location and becomes packing work. An order that cannot be placed is held in OpenLinker, never sent to the shop. Held orders are retried when stock changes, every 15 minutes for the first 72 hours (then once a day), and on an operator's **Retry routing** click; a routing call that never answered is closed after a time limit. | ⚠️ Preview. Shop and ERP integrations do not report a stock location, so routing needs a manual stock location per connection (Amazon can report its FBA stock at a location you name). The sourcing-rules, locations and stock-location screens appear only when the web app is built with `VITE_OL_OMS_ROUTING_UI_ENABLED=true`; the API is always on. |
+| Pack bench | `/bench`: a packer scans items and the parcel closes itself on the last verified unit. Closing a parcel records it as shipped and tells the sales channel. | ✅ |
+| Assign packing work | `/fulfillment`: a supervisor puts parcels in front of named packers. Assignment is a hint by default; a supervisor can lock a parcel to its packer. | ✅ |
+| Who decides what | `/settings/who-decides`: shows which system decides stock, routing, fulfilment, lifecycle and returns, with three presets, each previewed before it is applied. | ✅ |
+| Stock promises | Orders record a stock hold (unless reservations are switched off). Holds lower the stock you publish only for orders OpenLinker routes or ships itself. Holds are released on cancel and on dispatch; expiry does not release them yet. | ⚠️ |
+| Labels | The bench prints the parcel's label and can replace it with another size. The first label is bought from the order page or automatically; automatic labels stay opt-in per connection. | ⚠️ |
 
-**What it is not.** It is not a warehouse management system (no bin locations or pick paths), and in practice it runs one warehouse: stock is not split per location yet. It never moves money: refunds are recorded, not executed. It is not a tax engine: tax rates come from your shop.
+**What it is not.** It is not a warehouse management system (no bin locations or pick paths), and in practice it runs one warehouse (plus Amazon FBA stock, if you set that up): shop stock is not split per location yet. It does not move money on its own: refunds are recorded, and only Shopify and Amazon connections that opt in send the refund to the channel. It is not a tax engine: tax rates come from your shop.
 
 ---
 
@@ -133,7 +135,7 @@ OpenLinker's PrestaShop integration. Implements the full shop surface: catalog a
 
 **Role:** marketplace / source
 
-OpenLinker's Allegro integration. Implements every offer sub-capability the `OfferManager` port defines — `OfferLister`, `OfferEventReader`, `OfferFieldUpdater`, `CategoryBrowser`, `CategoryBarcodeMatcher`, `CategoryParametersReader`, `CatalogProductReader`, `OfferCreator`, `OfferStatusReader`, `OfferReader`, `SellerPoliciesReader`, `ResponsibleProducerReader`, `SafetyAttachmentUploader`. Order ingestion via the Allegro event journal with cursor persistence. Full OAuth flow with shared token state, refresh-on-401 retry, and a plugin-owned migration. Email normalization for Allegro's masked-buyer-email format.
+OpenLinker's Allegro integration. Implements every offer sub-capability the `OfferManager` port defines except `TaxonomyBorrower` (Allegro owns its taxonomy) and `DeliveryPriceListReader`, among them `OfferLister`, `OfferEventReader`, `OfferFieldUpdater`, `CategoryBrowser`, `CategoryBarcodeMatcher`, `CategoryParametersReader`, `CatalogProductReader`, `OfferCreator`, `OfferStatusReader`, `OfferReader`, `SellerPoliciesReader`, `ResponsibleProducerReader`, `SafetyAttachmentUploader`, `OfferQuantityBatchUpdater`, `ProductSetPlanner`. Order ingestion via the Allegro event journal with cursor persistence. Full OAuth flow with shared token state, refresh-on-401 retry, and a plugin-owned migration. Email normalization for Allegro's masked-buyer-email format.
 
 **~7.5k LOC source** · [`libs/integrations/allegro/`](./libs/integrations/allegro/) · *also a useful template for any marketplace plugin that needs OAuth*
 
@@ -168,23 +170,23 @@ How OpenLinker measures against the standard set of multichannel-orchestration f
 | Ingest orders from any source *(marketplace or shop)* | ✅ | `OrderSourcePort` |
 | Create + manage orders in destination shop | ✅ | `OrderProcessorManagerPort` |
 | Hold and release an order | ✅ | Admin only; order holds API + order page |
-| Cancel an order from OpenLinker | ✅ | Admin only. Allegro, PrestaShop, WooCommerce and Subiekt GT are told; Shoper is not; Erli gets its stock back only. The cancel reason stays in OpenLinker. |
+| Cancel an order from OpenLinker | ✅ | Admin only. Allegro, PrestaShop, WooCommerce, Shoper, Shopify and Subiekt GT are told; Amazon is not; Erli gets its stock back only. The cancel reason stays in OpenLinker. |
 | Edit an imported order *(address, lower quantities, delivery method, discount)* | ⚠️ | Admin only. The change lives in OpenLinker; no channel or shop is updated. |
 | Bulk order actions *(cancel, tag, mark read)* | ✅ | Up to 100 orders, with a result per order |
-| Buyer checkout note, confirmed at the pack bench | ✅ | Allegro, Erli, WooCommerce, PrestaShop; text kept only with PII storage on |
+| Buyer checkout note, confirmed at the pack bench | ✅ | Allegro, Erli, WooCommerce, PrestaShop, Shopify; text kept only with PII storage on |
 | Route orders to a location *(OMS)* | ⚠️ | Opt-in OMS module; preview, see [Order management](#order-management-oms) |
 | Pack bench + packing assignment *(OMS)* | ✅ | Opt-in OMS module |
 | Generate invoices / fiscal documents *(+ tax-authority clearance)* | ✅ | `InvoicingPort` — Subiekt GT, Subiekt nexo, KSeF, Infakt, eparagony.pl |
 | KSeF invoice as PDF | ✅ | Drawn by OpenLinker once KSeF clears the invoice, with KOD I. No KOD II, so an offline invoice has no PDF until it clears. |
-| Attach the invoice to the marketplace order | ⚠️ | Allegro only, automatic after issue; only PDF files are sent (KSeF, inFakt). Bulk-issued and older invoices are not sent. |
+| Attach the invoice to the marketplace order | ⚠️ | Allegro only, automatic after issue, bulk-issued invoices included; only PDF files are sent. Older invoices are sent only on an admin retry; receipts are never sent. |
 | Accounting export / GL / valuation | — | *Out of scope; integrate accounting separately* |
 | **Inventory & catalog** | | |
 | Read products, variants, attributes | ✅ | `ProductMasterPort` |
 | Read inventory levels | ✅ | `InventoryMasterPort` |
-| Multi-location / multi-warehouse stock | 🛣️ | Location records and a routing layer exist, but no shipped integration reports stock per location yet, so in practice one warehouse |
-| Stock promised to orders *(reservations)* | ⚠️ | Recorded for every order; lowers published stock only for orders OpenLinker routes or ships itself |
-| Per-variant product images | 🛣️ | Planned |
-| Bulk offer creation | ✅ | Bulk offer-creation batch *(Allegro)* + bulk shop-publish *(WooCommerce)* |
+| Multi-location / multi-warehouse stock | 🛣️ | Location records and a routing layer exist, but shop and ERP integrations report no stock location, so in practice one warehouse (plus Amazon FBA stock at a location you name) |
+| Stock promised to orders *(reservations)* | ⚠️ | Recorded for each order while reservations are on; lowers published stock only for orders OpenLinker routes or ships itself |
+| Per-variant product images | ✅ | A variant may carry its own images; otherwise the product gallery applies |
+| Bulk offer creation | ✅ | Bulk offer-creation batch *(Allegro, Erli, Amazon)* + bulk shop-publish *(WooCommerce, Shoper, Shopify, PrestaShop)* |
 | Bulk quantity batch-update | ✅ | `OfferQuantityBatchUpdater`: Allegro; other marketplaces write one offer at a time |
 | **Marketplace listings** | | |
 | Create + update offers *(categories, policies, GPSR)* | ✅ | `OfferManagerPort` + sub-capability ports |
@@ -204,8 +206,8 @@ How OpenLinker measures against the standard set of multichannel-orchestration f
 | **Payments** | | |
 | Payment status from order data | ✅ | Part of the `IncomingOrder` shape from `OrderSourcePort` |
 | Returns: record, receive, restock or scrap, draft credit note | ✅ | Returns workspace; restock goes back to your shop or ERP |
-| Returns pulled in from the marketplace | ⚠️ | Allegro only, off by default *(`OL_ALLEGRO_RETURNS_POLL_SCHEDULER_ENABLED`, `OL_ALLEGRO_RETURNS_STATUS_SYNC_SCHEDULER_ENABLED`)*; the Allegro endpoint is beta |
-| Refunds | ⚠️ | Recorded, never executed: you refund on the channel, OpenLinker records it. Capped at what the order was worth unless you override. |
+| Returns pulled in from the channel | ⚠️ | Allegro, Amazon and Shopify, each off by default *(`OL_ALLEGRO_RETURNS_POLL_SCHEDULER_ENABLED`, `OL_AMAZON_RETURNS_POLL_SCHEDULER_ENABLED`, `OL_SHOPIFY_RETURNS_POLL_SCHEDULER_ENABLED` and their `*_STATUS_SYNC_SCHEDULER_ENABLED` twins)*; the Allegro endpoint is beta |
+| Refunds | ⚠️ | Recorded by default: you refund on the channel, OpenLinker records it. Shopify and Amazon connections can opt in to have a return refund sent to the channel. Capped at what the order was worth unless you override. |
 | Payment provider integrations *(Stripe, P24, …)* | 🛣️ | `PaymentProcessorPort` planned |
 | **Operations** | | |
 | Multiple shops + marketplaces in one instance | ✅ | Host-provided connection model |
@@ -213,10 +215,10 @@ How OpenLinker measures against the standard set of multichannel-orchestration f
 | Encrypted credentials store | ✅ | Host-provided crypto service |
 | Webhooks *(HMAC + replay + dedup)* | ✅ | Host-provided webhook pipeline |
 | Sync-job retry + outcome tracking | ✅ | Host-provided sync-job service + plugin-provided retry classifier |
-| Workflow automation *("when X, do Y" rules)* | ⚠️ | Rule editor at `/automations`. Rules fire today when an order is packed or nears its dispatch deadline, and can relay the order status to the channel or send an email. |
-| Reporting / analytics dashboard | ✅ | Sales, channels, top products and data-coverage panels on the home page |
-| Cost price + margin analytics | 🛣️ | Planned |
-| CSV export of analytics reports | 🛣️ | Planned |
+| Workflow automation *("when X, do Y" rules)* | ⚠️ | Rule editor at `/automations`. Rules fire on order, hold, shipping, document, return and stock-shortfall events, and can relay the order status to the channel or send an email; issuing a document, buying a label and placing or releasing a hold are not available as actions yet. |
+| Reporting / analytics dashboard | ✅ | Sales, channels, top products, margin and data-coverage panels on the home page |
+| Cost price + margin analytics | ✅ | Margin panel on the home page, from a cost snapshot taken per order line |
+| CSV export of analytics reports | ✅ | Sales, top products, margin and gift reports |
 
 Spot a gap that's on your evaluation checklist? Open a [feature request](./.github/ISSUE_TEMPLATE/feature_request.md) — the table is a living scorecard, not a fixed roadmap.
 
@@ -269,7 +271,7 @@ A new integration is a workspace package under `libs/integrations/<name>/`. The 
 
 1. **Scaffold.** `pnpm create-adapter <your-platform>` generates the package skeleton — `package.json`, `tsconfig`, a stub plugin descriptor, and the canonical hexagonal layout.
 2. **Pick your roles.** Shop, marketplace, content suggestion, or something new entirely? That decides which capability ports you'll implement. Implement only the ports your platform supports; capability guards handle the rest at runtime.
-3. **Implement.** Each port has 1–10 methods. PrestaShop is the multi-port reference (~7.6k LOC across catalog, inventory, orders). Allegro is the OAuth + marketplace reference (~7.5k LOC, every offer sub-capability). The AI router is the thin single-port example (572 LOC). Effort scales with how much of a platform you cover.
+3. **Implement.** Each port has 1 to 12 methods. PrestaShop is the multi-port reference (~7.6k LOC across catalog, inventory, orders). Allegro is the OAuth + marketplace reference (~7.5k LOC, nearly every offer sub-capability). The AI router is the thin single-port example (572 LOC). Effort scales with how much of a platform you cover.
 4. **Register.** Add your plugin to `apps/api/src/plugins.ts` (and `apps/web/src/plugins/index.ts` for any FE contributions — routes, nav, wizards, error renderers).
 5. **Test.** Use [`@openlinker/test-kit`](./libs/test-kit/) for integration tests against real Postgres + Redis + a real shop install via Testcontainers. Use the in-memory fakes from each context's `/testing` subpath for unit tests.
 
