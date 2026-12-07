@@ -28,4 +28,14 @@ describe('SalesDocumentsSubNav', () => {
     expect(screen.getByRole('link', { name: 'Countries' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Rules' })).not.toHaveAttribute('aria-current');
   });
+
+  it('should send the rules tab to the country the market page last showed', () => {
+    window.sessionStorage.setItem('ol.salesDocuments.marketCountry', 'DE');
+    renderWithProviders(<SalesDocumentsSubNav current="connections" />);
+    expect(screen.getByRole('link', { name: 'Rules' })).toHaveAttribute(
+      'href',
+      '/settings/sales-documents?country=DE'
+    );
+    window.sessionStorage.clear();
+  });
 });
