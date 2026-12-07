@@ -439,3 +439,21 @@ export interface ShipmentSummary {
   toSend: number;
   failedCauseGroups: ShipmentFailedCauseGroupSummary[];
 }
+
+/**
+ * One entry of a shipping connection's service catalog (#4497), from
+ * `GET /connections/:connectionId/shipping-services`. A broker (e.g. Furgonetka)
+ * resells several carrier services; a routing rule names one by `id`.
+ */
+export interface ShippingServiceOption {
+  id: string;
+  name: string;
+  /** Kebab-case carrier (`'dpd'`, `'inpost'`), or null when the provider does not say. */
+  carrier: string | null;
+  methods: ShippingMethod[];
+}
+
+/** Wire envelope of `GET /connections/:connectionId/shipping-services`. */
+export interface ShippingServicesResponse {
+  services: ShippingServiceOption[];
+}

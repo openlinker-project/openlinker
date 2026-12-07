@@ -282,6 +282,7 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
           input,
           resolution.processorConnectionId,
           cod,
+          resolution.providerServiceId,
         );
         return { kind: 'dispatched', shipment };
       }
@@ -368,6 +369,7 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
     input: ShipmentDispatchInput,
     processorConnectionId: string | null,
     cod: CodToCollect | undefined,
+    providerServiceId: string | null,
   ): Promise<Shipment> {
     if (!processorConnectionId) {
       // A label-generating rule always carries a processor connection (it can't
@@ -578,6 +580,8 @@ export class ShipmentDispatchService implements IShipmentDispatchService {
         shippingMethod,
         paczkomatId: input.paczkomatId,
         deliveryMethodId: this.resolveProviderDeliveryMethodId(input),
+        // The routed rule's broker service (#4497); own-contract carriers ignore it.
+        providerServiceId: providerServiceId ?? undefined,
         recipient: input.recipient,
         parcel: input.parcel,
         // Declared-value / insurance (#1542) — caller-supplied pass-through,

@@ -40,6 +40,10 @@ import {
 import { IncompatibleProcessorException } from '../../domain/exceptions/incompatible-processor.exception';
 import { InvalidParcelProfileException } from '../../domain/exceptions/invalid-parcel-profile.exception';
 import { DuplicateRoutingRuleException } from '../../domain/exceptions/duplicate-routing-rule.exception';
+import { UnknownProviderServiceException } from '../../domain/exceptions/unknown-provider-service.exception';
+// Type-only: `shipping` value-imports this context (MappingsModule, tokens), so a
+// value import of its guard here would close a CJS module-load cycle.
+import type { ShippingServiceCatalogReader } from '@openlinker/core/shipping';
 
 /**
  * Capability a connection must declare to be an `omp_fulfilled` processor.
@@ -143,6 +147,10 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
     await this.integrations.getAdapter(sourceConnectionId);
     for (const item of items) {
       await this.assertCompatible(sourceConnectionId, item);
+      // Only rules naming a service pay for an adapter construction + catalog read.
+      if (item.providerServiceId != null) {
+        await this.assertKnownProviderService(item, item.providerServiceId);
+      }
     }
     return this.repository.replaceForConnection(sourceConnectionId, items);
   }
@@ -231,6 +239,7 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
       source: 'rule',
       processorAvailable: activeProcessorIds.has(rule.processorConnectionId),
       parcelProfile: rule.parcelProfile,
+      providerServiceId: rule.providerServiceId,
     };
   }
 
@@ -247,6 +256,7 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
       // No processor to gate on the default fallback — always available.
       processorAvailable: true,
       parcelProfile: null,
+      providerServiceId: null,
     };
   }
 
@@ -271,6 +281,44 @@ export class FulfillmentRoutingService implements IFulfillmentRoutingService {
     );
     if (!compatible) {
       throw new IncompatibleProcessorException(processorConnectionId, processorKind, reason);
+    }
+  }
+
+  /**
+   * A rule's `providerServiceId` must name a service in its processor's catalog
+   * (#4497). A processor with no catalog - an OMP, or an own-contract carrier
+   * that does not implement `ShippingServiceCatalogReader` - accepts none, since
+   * the id would be silently ignored at label time.
+   */
+  private async assertKnownProviderService(
+    item: FulfillmentRoutingRuleInput,
+    providerServiceId: string,
+  ): Promise<void> {
+    const { sourceDeliveryMethodId, processorKind, processorConnectionId } = item;
+    const unknownService = (reason: string): UnknownProviderServiceException =>
+      new UnknownProviderServiceException(
+        sourceDeliveryMethodId,
+        processorConnectionId,
+        providerServiceId,
+        reason,
+      );
+    if (processorKind === FULFILLMENT_PROCESSOR_KIND.OmpFulfilled) {
+      throw unknownService('an OMP-fulfilled processor generates no label and takes no service');
+    }
+    const adapter = await this.integrations.getCapabilityAdapter<unknown>(
+      processorConnectionId,
+      SHIPPING_PROVIDER_MANAGER_CAPABILITY,
+    );
+    // Inline method probe mirroring `isShippingServiceCatalogReader` - see the
+    // type-only import above for why the guard itself cannot be imported here.
+    const listShippingServices = (adapter as Partial<ShippingServiceCatalogReader> | null)
+      ?.listShippingServices;
+    if (typeof listShippingServices !== 'function') {
+      throw unknownService('the processor exposes no shipping-service catalog');
+    }
+    const services = await listShippingServices.call(adapter);
+    if (!services.some((service) => service.id === providerServiceId)) {
+      throw unknownService("the id is not in the processor's shipping-service catalog");
     }
   }
 

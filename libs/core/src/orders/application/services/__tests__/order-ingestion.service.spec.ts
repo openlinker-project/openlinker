@@ -232,6 +232,7 @@ describe('OrderIngestionService', () => {
         source: 'default',
         processorAvailable: true,
         parcelProfile: null,
+        providerServiceId: null,
       }),
     } as unknown as jest.Mocked<IFulfillmentRoutingService>;
 
@@ -574,6 +575,7 @@ describe('OrderIngestionService', () => {
         source: 'rule',
         processorAvailable: true,
         parcelProfile: null,
+        providerServiceId: null,
       });
 
       await service.syncOrderFromSource(connectionId, externalOrderId);
@@ -590,6 +592,7 @@ describe('OrderIngestionService', () => {
         source: 'rule',
         processorAvailable: false,
         parcelProfile: null,
+        providerServiceId: null,
       });
 
       await service.syncOrderFromSource(connectionId, externalOrderId);
@@ -4811,6 +4814,7 @@ describe('OrderIngestionService', () => {
           source: 'rule',
           processorAvailable: true,
           parcelProfile: null,
+          providerServiceId: null,
         });
 
         await service.syncOrderFromSource(connectionId, externalOrderId);

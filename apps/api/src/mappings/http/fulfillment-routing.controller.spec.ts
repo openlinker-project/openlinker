@@ -12,6 +12,7 @@ import {
   FulfillmentRoutingRule,
   IncompatibleProcessorException,
   DuplicateRoutingRuleException,
+  UnknownProviderServiceException,
 } from '@openlinker/core/mappings';
 import {
   ConnectionNotFoundException,
@@ -72,6 +73,7 @@ describe('FulfillmentRoutingController', () => {
           processorKind: 'ol_managed_carrier',
           processorConnectionId: 'conn-inpost',
           parcelProfile: null,
+          providerServiceId: null,
         },
       ]);
     });
@@ -109,6 +111,44 @@ describe('FulfillmentRoutingController', () => {
 
       expect(routing.replaceRules).toHaveBeenCalledWith(SOURCE, dto().items);
       expect(result).toHaveLength(1);
+    });
+
+    it('should map UnknownProviderServiceException to 400 (#4497)', async () => {
+      routing.replaceRules.mockRejectedValue(
+        new UnknownProviderServiceException('method-x', 'conn-broker', 'svc-x', 'not in catalog'),
+      );
+
+      await expect(controller.replaceRules(SOURCE, dto())).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('should round-trip a rule providerServiceId (#4497)', async () => {
+      routing.replaceRules.mockResolvedValue([
+        new FulfillmentRoutingRule(
+          'rule-1',
+          SOURCE,
+          'method-x',
+          'ol_managed_carrier',
+          'conn-broker',
+          new Date(),
+          new Date(),
+          null,
+          'svc-dpd',
+        ),
+      ]);
+      const body = new UpsertRoutingRulesDto();
+      body.items = [
+        {
+          sourceDeliveryMethodId: 'method-x',
+          processorKind: 'ol_managed_carrier',
+          processorConnectionId: 'conn-broker',
+          providerServiceId: 'svc-dpd',
+        },
+      ];
+
+      const result = await controller.replaceRules(SOURCE, body);
+
+      expect(routing.replaceRules).toHaveBeenCalledWith(SOURCE, body.items);
+      expect(result[0].providerServiceId).toBe('svc-dpd');
     });
 
     it('should map IncompatibleProcessorException to 400', async () => {

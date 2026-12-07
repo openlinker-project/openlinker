@@ -65,6 +65,11 @@ export interface GenerateLabelCommand {
    * don't support insurance ignore it; insurance-capable adapters (InPost ShipX
    * #1542) translate it to their provider's wire format. */
   insuredValue?: ShipmentInsuredValue;
+  /** Broker service the label should be bought for (#4497) - an id from the
+   * processor's `ShippingServiceCatalogReader` catalog, taken from the matched
+   * routing rule. Absent when the rule names none; own-contract carriers ignore
+   * it, and a broker that needs one fails its preflight readably. */
+  providerServiceId?: string;
 }
 
 export interface GenerateLabelResult {

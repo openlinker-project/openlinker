@@ -124,6 +124,7 @@ function resolution(
     source: overrides.source ?? 'rule',
     processorAvailable: overrides.processorAvailable ?? true,
     parcelProfile: null,
+    providerServiceId: overrides.providerServiceId ?? null,
   };
 }
 
@@ -767,6 +768,42 @@ describe('ShipmentDispatchService', () => {
         }),
       );
       expect(result).toEqual({ kind: 'dispatched', shipment: generated });
+    });
+
+    it('should pass the routed rule providerServiceId to generateLabel (#4497)', async () => {
+      routing.resolve.mockResolvedValue(resolution({ providerServiceId: 'svc-dpd-classic' }));
+      repository.findActiveByOrderId.mockResolvedValue(null);
+      repository.create.mockResolvedValue(makeShipment({ status: 'draft' }));
+      adapter.generateLabel.mockResolvedValue({
+        providerShipmentId: 'fg-1',
+        trackingNumber: null,
+        labelPdfRef: 'fg-1',
+      });
+      repository.update.mockResolvedValue(makeShipment({ status: 'generated' }));
+
+      await service.dispatch(makeInput());
+
+      expect(adapter.generateLabel).toHaveBeenCalledWith(
+        expect.objectContaining({ providerServiceId: 'svc-dpd-classic' }),
+      );
+    });
+
+    it('should leave providerServiceId unset when the routed rule names no service (#4497)', async () => {
+      routing.resolve.mockResolvedValue(resolution());
+      repository.findActiveByOrderId.mockResolvedValue(null);
+      repository.create.mockResolvedValue(makeShipment({ status: 'draft' }));
+      adapter.generateLabel.mockResolvedValue({
+        providerShipmentId: 'shipx-1',
+        trackingNumber: null,
+        labelPdfRef: 'shipx-1',
+      });
+      repository.update.mockResolvedValue(makeShipment({ status: 'generated' }));
+
+      await service.dispatch(makeInput());
+
+      expect(adapter.generateLabel).toHaveBeenCalledWith(
+        expect.objectContaining({ providerServiceId: undefined }),
+      );
     });
 
     /** Shared happy-path routing + repo mocks for the COD gate tests (#1435). */

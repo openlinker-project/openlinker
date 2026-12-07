@@ -47,12 +47,14 @@ export { FulfillmentRoutingRule } from './domain/entities/fulfillment-routing-ru
 export { IncompatibleProcessorException } from './domain/exceptions/incompatible-processor.exception';
 export { DuplicateRoutingRuleException } from './domain/exceptions/duplicate-routing-rule.exception';
 export { InvalidParcelProfileException } from './domain/exceptions/invalid-parcel-profile.exception';
+export { UnknownProviderServiceException } from './domain/exceptions/unknown-provider-service.exception';
 export { CategoryMappingReassignSameConnectionException } from './domain/exceptions/category-mapping-reassign-same-connection.exception';
 export {
   FulfillmentProcessorKindValues,
   FULFILLMENT_PROCESSOR_KIND,
   FulfillmentRoutingSourceValues,
   PARCEL_PROFILE_BOUNDS,
+  PROVIDER_SERVICE_ID_MAX_LENGTH,
   normalizeParcelProfile,
 } from './domain/types/fulfillment-routing.types';
 export type {
