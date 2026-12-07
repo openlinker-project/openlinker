@@ -185,21 +185,20 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
               {/* The same failure usually repeats; show each message once with a
                   count, and keep the full list one click away (#4451). */}
               <ul className="error-list">
-                {groupErrors(diagnosticsQuery.data.recentErrors).map(({ message, count }) => (
-                  <li key={message}>
-                    <span className="diagnostics-errors__message">{message}</span>
-                    {count > 1 ? (
-                      <span className="diagnostics-errors__count">
-                        {interpolate(copy.repeated, { count })}
-                      </span>
-                    ) : null}
-                    {errorRemedyOf(message) ? (
-                      <span className="diagnostics-errors__remedy">
-                        {copy.remedy[errorRemedyOf(message) ?? 'auth']}
-                      </span>
-                    ) : null}
-                  </li>
-                ))}
+                {groupErrors(diagnosticsQuery.data.recentErrors).map(({ message, count }) => {
+                  const remedy = errorRemedyOf(message);
+                  return (
+                    <li key={message}>
+                      <span className="diagnostics-errors__message">{message}</span>
+                      {count > 1 ? (
+                        <span className="diagnostics-errors__count">
+                          {interpolate(copy.repeated, { count })}
+                        </span>
+                      ) : null}
+                      {remedy ? <span className="diagnostics-errors__remedy">{copy.remedy[remedy]}</span> : null}
+                    </li>
+                  );
+                })}
               </ul>
               <details className="diagnostics-errors__raw">
                 <summary>{copy.showRaw}</summary>

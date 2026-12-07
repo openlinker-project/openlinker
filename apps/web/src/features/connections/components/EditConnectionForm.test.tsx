@@ -157,11 +157,23 @@ describe('EditConnectionForm', () => {
   });
 
   it('says how many changes are unsaved in the save bar (#4451)', () => {
-    renderAsAdmin(<EditConnectionForm connection={sampleConnection} />);
+    const stored: Connection = {
+      ...sampleConnection,
+      config: { ...sampleConnection.config, openlinkerCallbackBaseUrl: 'https://api.shop.example' },
+    };
+    renderAsAdmin(<EditConnectionForm connection={stored} />);
 
     expect(screen.getByText('No unsaved changes')).toBeInTheDocument();
-    fireEvent.change(screen.getByDisplayValue(sampleConnection.name), { target: { value: 'Renamed' } });
+    fireEvent.change(screen.getByDisplayValue(stored.name), { target: { value: 'Renamed' } });
     expect(screen.getByText('1 unsaved change')).toBeInTheDocument();
+  });
+
+  it('counts a pre-filled callback URL that is not stored yet as unsaved (#4451)', () => {
+    renderAsAdmin(<EditConnectionForm connection={sampleConnection} />);
+
+    expect(screen.getByText('1 unsaved change')).toBeInTheDocument();
+    fireEvent.change(screen.getByDisplayValue(sampleConnection.name), { target: { value: 'Renamed' } });
+    expect(screen.getByText('2 unsaved changes')).toBeInTheDocument();
   });
 
   it('saves the pre-filled callback URL even when the operator never touches the field (#4451)', async () => {

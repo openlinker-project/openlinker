@@ -139,7 +139,7 @@
       "endpoint": "Shoper will send events to",
       "endpointNone": "Enter an address to see the full webhook URL.",
       "fieldLabel": "OpenLinker API address",
-      "foldDescription": "Filled in automatically when you set up webhooks. Change it only if Shoper should send events to a different API address.",
+      "foldDescription": "Pre-filled with this app's API address and saved with this form. Change it only if Shoper should send events to a different API address.",
       "label": "OL callback URL",
       "needsAttention": "Needs attention",
       "notes": {

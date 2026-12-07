@@ -44,7 +44,8 @@ export function ConnectionSyncSummary({
   const isProductMaster = capabilities.includes('ProductMaster');
   const syncStatus = useConnectionSyncStatusQuery(connection.id);
   const catalogTrust = useCatalogTrustQuery(connection.id, { enabled: isProductMaster });
-  const paused = connection.status !== 'active';
+  // error and needs_reauth are not paused: their last times are what you diagnose them by.
+  const paused = connection.status === 'disabled' || connection.status === 'archived';
   const webhooks = connection.config.webhooksConfigured;
 
   const when = (iso: string | null | undefined, empty: string): ReactNode =>

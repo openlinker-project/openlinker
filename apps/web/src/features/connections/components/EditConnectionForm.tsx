@@ -954,10 +954,19 @@ export function EditConnectionForm({ connection, backTo, mark, subtitle }: EditC
   // The raw JSON mirrors every structured edit, so it counts on its own only
   // when it is the one thing that changed (an edit made in the JSON editor).
   const dirtyKeys = Object.keys(form.formState.dirtyFields);
+  // A pre-filled callback URL that is not stored yet sits in the default values,
+  // so RHF never marks it dirty; count it, or the save bar says nothing is
+  // unsaved while the value is not on the server (#4451). A field the operator
+  // edited is already counted as dirty.
+  const callbackSeedPending =
+    readConfigString(connection.config, callbackKey) === '' &&
+    !dirtyKeys.includes(callbackKey) &&
+    configIsParseable &&
+    readConfigString(JSON.parse(configText) as Record<string, unknown>, callbackKey) !== '';
   const unsavedCount =
-    dirtyKeys.length === 1 && dirtyKeys[0] === 'configText'
+    (dirtyKeys.length === 1 && dirtyKeys[0] === 'configText'
       ? 1
-      : dirtyKeys.filter((key) => key !== 'configText').length;
+      : dirtyKeys.filter((key) => key !== 'configText').length) + (callbackSeedPending ? 1 : 0);
   const platformSectionLabel = plugin?.sectionTitle || copy.sections.platform;
   const sections: SettingsPageSection[] = [
     {

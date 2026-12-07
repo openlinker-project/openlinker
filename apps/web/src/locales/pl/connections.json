@@ -239,7 +239,6 @@
       },
       "title": "Włączenie roli niczego do niej nie kieruje"
     },
-    "supported": "Obsługiwane możliwości",
     "title": "Włączone role",
     "updatedTitle": "Zaktualizowano możliwości"
   },
@@ -308,7 +307,6 @@
     "error": {
       "title": "Nie udało się wczytać połączenia"
     },
-    "eyebrow": "Szczegóły integracji",
     "fallbackTitle": "Połączenie {id}",
     "loading": {
       "message": "Pobieranie najnowszego podsumowania i diagnostyki połączenia.",
@@ -327,7 +325,6 @@
       "credentialsStored": "Zapisane w OpenLinker",
       "defaultAdapter": "adapter domyślny",
       "details": "Dane połączenia",
-      "eyebrow": "Podsumowanie połączenia",
       "lastUpdated": "Ostatnia zmiana",
       "name": "Nazwa",
       "platform": "Platforma",
@@ -415,10 +412,10 @@
     "recentErrors": "Ostatnie błędy",
     "recentJobs": "Ostatnie zadania synchronizacji",
     "remedy": {
-      "auth": "Token API jest nieprawidłowy albo wygasł. Wymień go w ustawieniach połączenia.",
-      "permission": "Token nie ma uprawnień do tej operacji. Wygeneruj w panelu sklepu token z potrzebnym dostępem i zapisz go w połączeniu.",
-      "rateLimit": "Sklep ogranicza liczbę zapytań. OpenLinker ponowi zadanie sam. Jeśli to się powtarza, zmniejsz limit zapytań w ustawieniach połączenia.",
-      "unavailable": "Sklep nie odpowiedział. Sprawdź, czy działa i czy adres sklepu jest poprawny. Zadanie ponowi się samo."
+      "auth": "Platforma odrzuciła zapisane dane logowania: są nieprawidłowe albo wygasły. Zaloguj się ponownie albo wpisz nowe dane w ustawieniach połączenia.",
+      "permission": "Platforma odmówiła tej operacji dla zapisanych danych logowania. Nadaj im potrzebny dostęp na platformie, a potem zaloguj się ponownie albo zapisz nowe dane w połączeniu.",
+      "rateLimit": "Platforma ogranicza liczbę zapytań. OpenLinker ponowi zadanie sam. Jeśli to się powtarza, zmniejsz limit zapytań w ustawieniach połączenia.",
+      "unavailable": "Platforma nie odpowiedziała. Sprawdź, czy działa, a w przypadku sklepu także, czy jego adres jest poprawny. Zadanie ponowi się samo."
     },
     "repeated": "powtórzone {count} razy",
     "retry": "Ponów",

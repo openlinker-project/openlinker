@@ -239,7 +239,6 @@
       },
       "title": "Enabling a role does not route anything to it"
     },
-    "supported": "Supported capabilities",
     "title": "Enabled roles",
     "updatedTitle": "Capabilities updated"
   },
@@ -306,7 +305,6 @@
     "error": {
       "title": "Unable to load connection"
     },
-    "eyebrow": "Integration detail",
     "fallbackTitle": "Connection {id}",
     "loading": {
       "message": "Fetching the latest connection summary and diagnostics.",
@@ -325,7 +323,6 @@
       "credentialsStored": "Stored in OpenLinker",
       "defaultAdapter": "default adapter",
       "details": "Connection details",
-      "eyebrow": "Connection summary",
       "lastUpdated": "Last updated",
       "name": "Name",
       "platform": "Platform",
@@ -411,10 +408,10 @@
     "recentErrors": "Recent errors",
     "recentJobs": "Recent sync jobs",
     "remedy": {
-      "auth": "The API token is invalid or has expired. Replace it in the connection settings.",
-      "permission": "The token is not allowed to do this. Generate a token with the access you need in the shop admin panel and save it in the connection.",
-      "rateLimit": "The shop is limiting requests. OpenLinker will retry the job on its own. If it keeps happening, lower the request limit in the connection settings.",
-      "unavailable": "The shop did not respond. Check that it is up and that the shop address is correct. The job will retry on its own."
+      "auth": "The platform rejected the stored credentials: they are invalid or have expired. Sign in again or enter new credentials in the connection settings.",
+      "permission": "The platform refused this operation for the stored credentials. Grant them the access this needs on the platform, then sign in again or save new credentials in the connection.",
+      "rateLimit": "The platform is limiting requests. OpenLinker will retry the job on its own. If it keeps happening, lower the request limit in the connection settings.",
+      "unavailable": "The platform did not respond. Check that it is up and, for a shop, that its address is correct. The job will retry on its own."
     },
     "repeated": "repeated {count} times",
     "retry": "Retry",
