@@ -869,6 +869,9 @@ interface ProductRowProps {
   onUseBundleCategory?: (productId: string, categoryId: string) => void;
 }
 
+/** Variants rendered under a product before 'show more'. */
+const VARIANT_PAGE = 10;
+
 function ProductRow({
   row,
   config,
@@ -893,6 +896,7 @@ function ProductRow({
   const plural = usePlural();
   const format = useFormat();
   const productName = row.product?.name ?? copy.row.productFallback;
+  const [variantsShown, setVariantsShown] = useState(VARIANT_PAGE);
   const isMulti = row.variants.length > 1;
   const isSimple = row.variants.length === 1;
   const noVariants = row.variants.length === 0;
@@ -1206,7 +1210,7 @@ function ProductRow({
 
       {isMulti && open ? (
         <div className="bulk-review__vrows">
-          {row.variants.map((variant, index) => (
+          {row.variants.slice(0, variantsShown).map((variant, index) => (
             <VariantRow
               key={variant.variantId}
               row={row}
@@ -1226,6 +1230,15 @@ function ProductRow({
               category={category}
             />
           ))}
+          {row.variants.length > variantsShown ? (
+            <button
+              type="button"
+              className="button button--ghost button--sm"
+              onClick={() => setVariantsShown((n) => n + VARIANT_PAGE)}
+            >
+              {interpolate(copy.row.showMoreVariants, { count: row.variants.length - variantsShown })}
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>

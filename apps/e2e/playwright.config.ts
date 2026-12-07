@@ -262,6 +262,17 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
     },
     {
+      // Furgonetka broker against its live sandbox (#4502). `retries: 0`: every
+      // case buys or cancels a real sandbox label.
+      name: 'furgonetka',
+      // Anchored on `tests/`: a checkout whose own path contains `furgonetka/`
+      // would otherwise match every spec in the suite.
+      testMatch: /tests\/furgonetka\/.*\.spec\.ts/,
+      retries: 0,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE, screenshot: 'on' },
+    },
+    {
       // Unattended InPost shipping coverage (#1572) — independent of the
       // golden-path/full-flow projects. `retries: 0`: each spec dispatches a
       // real ShipX label/cancel/protocol call, and a silent retry would

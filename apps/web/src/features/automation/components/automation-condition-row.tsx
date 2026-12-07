@@ -11,6 +11,7 @@ import type { ReactElement } from 'react';
 import type { UseFormRegister, UseFormSetValue } from 'react-hook-form';
 import { Button } from '../../../shared/ui/button';
 import { useMessages } from '../../../shared/i18n';
+import { SearchableSelect } from '../../../shared/ui/searchable-select';
 import type {
   AutomationComposerValues,
   AutomationConditionDraft,
@@ -70,7 +71,7 @@ export function AutomationConditionRow({
       </select>
 
       {draft.field === 'sourceConnection' ? (
-        <select
+        <SearchableSelect
           className="auto-select"
           aria-label={copy.chooseConnection}
           {...register(`conditions.${index}.value`)}
@@ -81,7 +82,7 @@ export function AutomationConditionRow({
               {connection.name}
             </option>
           ))}
-        </select>
+        </SearchableSelect>
       ) : null}
 
       {draft.field === 'orderCountry' ? (

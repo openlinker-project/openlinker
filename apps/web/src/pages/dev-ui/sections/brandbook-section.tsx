@@ -92,11 +92,9 @@ const SPACING_TOKENS: { name: string; value: string; width: string }[] = [
 ];
 
 const RADII_TOKENS: { name: string; value: string; rounded: string }[] = [
-  { name: '--radius-xs', value: '4px',  rounded: '4px'  },
-  { name: '--radius-sm', value: '6px',  rounded: '6px'  },
-  { name: '--radius-md', value: '8px',  rounded: '8px'  },
-  { name: '--radius-lg', value: '10px', rounded: '10px' },
-  { name: '--radius-xl', value: '14px', rounded: '14px' },
+  { name: '--radius-inner', value: '4px',  rounded: '4px'  },
+  { name: '--radius-control', value: '6px',  rounded: '6px'  },
+  { name: '--radius-surface', value: '10px', rounded: '10px' },
   { name: '--radius-pill', value: '9999px', rounded: '9999px' },
 ];
 

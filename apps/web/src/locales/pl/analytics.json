@@ -127,10 +127,14 @@
     "toAria": "Data zamówienia do"
   },
   "analyticsDegradationBanner": {
+    "affected": "Bez synchronizacji: {names}.",
+    "affectedMore": "Bez synchronizacji: {names} i {count} innych.",
     "body": "To luka w zaimportowanych zamówieniach, a nie spadek sprzedaży.",
-    "neverPolled": "{connection} nie zostało jeszcze nigdy odpytane",
+    "neverPolled": "{connection} nigdy nie było odpytywane",
     "notPolledSince": "{connection} nie było odpytywane od {date}",
-    "viewSync": "Zobacz synchronizację"
+    "summary": "{count} połączeń nie synchronizuje się",
+    "viewSync": "Zobacz synchronizację",
+    "viewSyncProgress": "Zobacz postęp synchronizacji"
   },
   "analyticsKpiCard": {
     "defaultDeltaGap": "Porównanie okres do okresu wymaga, aby historia zamówień obejmowała cały poprzedni okres.",
@@ -458,6 +462,7 @@
     "dataFrom": "dane od <date>{date}</date>",
     "neverPolled": "nigdy nie odpytano",
     "noOrders": "brak zamówień",
+    "showAll": "Pokaż wszystkie połączenia ({count})",
     "status": {
       "disconnected": "Rozłączone",
       "fresh": "Aktualne",
@@ -508,6 +513,8 @@
       "label": "Niepełna historia",
       "title": "Najwcześniejsze pobrane zamówienie tego kanału jest późniejsze niż początek wybranego zakresu - jego wartości obejmują mniej niż cały okres."
     },
+    "showAllChannels": "Pokaż wszystkie kanały ({count})",
+    "showFewer": "Pokaż mniej kanałów",
     "total": "Razem · {currency}",
     "trendAria": "Trend przychodu kanału",
     "unconverted": {
@@ -754,7 +761,9 @@
         "one": "{n} nieudane zadanie w tle w połączeniu {name}",
         "other": "{n} nieudanego zadania w tle w połączeniu {name}"
       },
+      "filterLabel": "Filtruj połączenia wg kondycji",
       "legend": {
+        "all": "Wszystkie {n}",
         "attention": {
           "few": "{n} wymagają uwagi",
           "many": "{n} wymaga uwagi",
@@ -774,7 +783,10 @@
           "other": "{n} sprawnego"
         }
       },
+      "noMatches": "Brak pasujących połączeń.",
       "none": "Brak",
+      "searchLabel": "Szukaj połączeń",
+      "searchPlaceholder": "Nazwa, platforma lub ID",
       "status": {
         "active": "Aktywne",
         "archived": "Zarchiwizowane",
@@ -802,6 +814,12 @@
           "one": "{n} z {total} połączeń ma zadania w tle, które przestały być ponawiane.",
           "other": "{n} z {total} połączeń ma zadania w tle, które przestały być ponawiane."
         }
+      },
+      "tabs": {
+        "all": "Wszystkie",
+        "attention": "Wymaga uwagi",
+        "disabled": "Wyłączone",
+        "healthy": "Sprawne"
       }
     },
     "connections": {
@@ -844,6 +862,19 @@
       "empty": "Brak nieudanych zadań w tle. Wszystko w porządku.",
       "errorTitle": "Nie udało się wczytać błędów",
       "eyebrow": "Incydenty",
+      "filters": {
+        "all": "Wszystkie",
+        "allConnections": "Wszystkie połączenia",
+        "allJobTypes": "Wszystkie typy zadań",
+        "capped": "Pokazuję 100 najnowszych z {total} sygnatur błędów.",
+        "clear": "Wyczyść filtry",
+        "connection": "Połączenie",
+        "jobType": "Typ zadania",
+        "label": "Filtry",
+        "noMatches": "Brak błędów pasujących do filtrów.",
+        "search": "Szukaj błędów",
+        "searchPlaceholder": "Typ zadania, połączenie lub błąd"
+      },
       "loadingMessage": "Zbieranie nieudanych zadań w tle…",
       "loadingTitle": "Wczytywanie błędów",
       "signatures": {
@@ -928,6 +959,10 @@
       "warning": "ostrzeżenie"
     },
     "systemHealth": {
+      "columns": {
+        "status": "Status",
+        "system": "System"
+      },
       "connectedSystems": "Połączone systemy",
       "coreServices": "Usługi podstawowe",
       "legend": {
@@ -950,6 +985,11 @@
           "other": "{n} z ostrzeżeniem"
         }
       },
+      "noMatches": "Brak pasujących systemów.",
+      "notProbed": "Nie testowano",
+      "probeNote": "Na żywo testujemy tylko systemy z produktami lub stanami magazynowymi. Pozostałe pokazują zapisany status połączenia.",
+      "searchLabel": "Szukaj połączonych systemów",
+      "searchPlaceholder": "Nazwa, platforma lub ID",
       "status": {
         "error": "Błąd",
         "ok": "OK",
@@ -980,6 +1020,11 @@
           "one": "Ostrzeżenia: {warning} z {n} kontroli.",
           "other": "Ostrzeżenia: {warning} z {n} kontroli."
         }
+      },
+      "tabs": {
+        "notTested": "Nietestowane",
+        "problems": "Problemy",
+        "tested": "Testowane, OK"
       }
     },
     "title": "Przegląd operacji",

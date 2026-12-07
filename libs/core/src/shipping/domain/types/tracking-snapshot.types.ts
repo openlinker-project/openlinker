@@ -53,6 +53,11 @@ export const KnownCarrierValues = [
   'poczta-polska',
   'ups',
   'packeta',
+  'gls',
+  'fedex',
+  'ambro-express',
+  'meest',
+  'novapost',
 ] as const;
 
 /**

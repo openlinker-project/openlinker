@@ -1,6 +1,10 @@
 {
+  "plugin.reauthAction": 28,
   "plugin.setupCard.badge": 18,
   "shoperConnectionActions.configure": 24,
   "shoperConnectionActions.configuring": 24,
-  "shoperConnectionActions.reconfigure": 30
+  "shoperConnectionActions.reconfigure": 30,
+  "shoperCredentialsPanel.cancel": 12,
+  "shoperCredentialsPanel.save": 24,
+  "shoperCredentialsPanel.saving": 24
 }

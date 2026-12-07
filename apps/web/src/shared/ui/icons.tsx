@@ -167,3 +167,62 @@ export function EditIcon(props: IconProps): ReactElement {
     </Glyph24>
   );
 }
+
+/** A plug: try the connection. */
+export function PlugIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph24 {...props}>
+      <path d="M9 3v5M15 3v5" />
+      <path d="M6 8h12v3a6 6 0 0 1-12 0z" />
+      <path d="M12 17v4" />
+    </Glyph24>
+  );
+}
+
+/** Two curved arrows: run a sync. */
+export function SyncIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph24 {...props}>
+      <path d="M20 11a8 8 0 0 0-14.6-4.5M4 13a8 8 0 0 0 14.6 4.5" />
+      <path d="M5 3v4h4M19 21v-4h-4" />
+    </Glyph24>
+  );
+}
+
+/** Two bars: pause something. */
+export function PauseIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph24 {...props}>
+      <path d="M9 5v14" />
+      <path d="M15 5v14" />
+    </Glyph24>
+  );
+}
+
+/** A triangle: start something again. */
+export function PlayIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph24 {...props}>
+      <path d="M7 5v14l11-7z" />
+    </Glyph24>
+  );
+}
+
+/** A box with a lid: put something away. */
+export function ArchiveIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph24 {...props}>
+      <rect x="3" y="4" width="18" height="5" rx="1" />
+      <path d="M5 9v10h14V9M10 13h4" />
+    </Glyph24>
+  );
+}
+
+/** A bolt: the shop pushes changes as they happen. */
+export function BoltIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph24 {...props}>
+      <path d="M13 3 5 14h6l-1 7 8-11h-6z" />
+    </Glyph24>
+  );
+}

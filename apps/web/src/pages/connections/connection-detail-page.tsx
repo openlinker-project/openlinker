@@ -1,17 +1,22 @@
-import { useCallback, useEffect, useRef, type CSSProperties, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useConnectionQuery } from '../../features/connections/hooks/use-connection-query';
 import { hasPricingSyncPage } from '../../features/connections/lib/pricing-destination';
 import { useProductMasterConnections } from '../../features/connections/hooks/use-product-master-connections';
 import { ConnectionActionsPanel } from '../../features/connections/components/ConnectionActionsPanel';
+import { ConnectionPlatformMark } from '../../features/connections/components/connection-platform-mark';
 import { EnableConnectionButton } from '../../features/connections/components/EnableConnectionButton';
 import { RestoreConnectionButton } from '../../features/connections/components/restore-connection-button';
 import { ConnectionCapabilitiesPanel } from '../../features/connections/components/ConnectionCapabilitiesPanel';
+import { useOmsRoutingState } from '../../features/fulfillment-authority';
 import { ConnectionConfigPanel } from '../../features/connections/components/ConnectionConfigPanel';
 import { ConnectionDiagnosticsPanel } from '../../features/connections/components/ConnectionDiagnosticsPanel';
 import { CatalogTrustPanel } from '../../features/connections/components/catalog-trust-panel';
 import { OrderSyncPanel } from '../../features/connections/components/order-sync-panel';
 import { ConnectionSyncStatusPanel } from '../../features/connections/components/connection-sync-status-panel';
+import { ConnectionSyncSummary } from '../../features/connections/components/connection-sync-summary';
+import { useConnectionSyncStatusQuery } from '../../features/connections/hooks/use-connection-sync-status-query';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../shared/ui/dropdown-menu';
 import { RouterReadinessPanel } from '../../features/connections/components/router-readiness-panel';
 import {
   CarrierCreatedNotice,
@@ -30,8 +35,8 @@ import {
 } from '../../features/connections/lib/oms-setup-return';
 import type { Connection, ConnectionStatus } from '../../features/connections/api/connections.types';
 import { hasMissingCredentials } from '../../features/connections/api/connections.types';
+import { CREDENTIALS_FOCUS_STATE } from '../../features/connections/lib/credentials-focus';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback-state';
-import { EntityLabel } from '../../shared/ui/entity-label';
 import { KeyValueList } from '../../shared/ui/key-value-list';
 import { PageLayout } from '../../shared/ui/page-layout';
 import { useGuidedTabTravel } from '../../features/connections/hooks/use-guided-tab-travel';
@@ -41,6 +46,8 @@ import { TimeDisplay } from '../../shared/ui/time-display';
 import { isOmsRoutingUiEnabled } from '../../shared/config/oms-routing-ui';
 import { StatusBadge, type StatusBadgeTone } from '../../shared/ui/status-badge';
 import { Alert } from '../../shared/ui/alert';
+import { Button } from '../../shared/ui/button';
+import { CataloguePickerDialog } from '../../features/connections/components/catalogue-picker-dialog';
 import { readCatalogueMode } from '../../features/connections/lib/catalogue-mode';
 import { usePlatform, usePlatforms } from '../../shared/plugins';
 import { resolvePlatformLabel } from '../../features/mappings';
@@ -78,7 +85,9 @@ function toStatusTone(status: ConnectionStatus): StatusBadgeTone {
  * credential rejection (the scheduler has paused syncing against it). For OAuth
  * platforms it links to the setup wizard in re-auth mode (`?reauth={id}`),
  * which rotates credentials in place and clears the flag. Non-OAuth platforms
- * fall back to editing the connection's credentials.
+ * fall back to editing the connection's credentials: the link opens the
+ * plugin's credentials panel with the caret in it (#4447), under the plugin's
+ * own label when it gives one ("Paste a new token").
  */
 function ReauthRequiredBanner({ connection }: { connection: Connection }): ReactElement | null {
   const platform = usePlatform(connection.platformType);
@@ -103,8 +112,12 @@ function ReauthRequiredBanner({ connection }: { connection: Connection }): React
             {copy.reauthenticate}
           </Link>
         ) : (
-          <Link className="button button--primary" to={`/connections/${connection.id}/edit`}>
-            {copy.reauthBanner.updateCredentials}
+          <Link
+            className="button button--primary"
+            to={`/connections/${connection.id}/edit`}
+            state={CREDENTIALS_FOCUS_STATE}
+          >
+            {platform?.reauthActionLabel ?? copy.reauthBanner.updateCredentials}
           </Link>
         )
       }
@@ -182,7 +195,11 @@ function CredentialsMissingBanner({ connection }: { connection: Connection }): R
               {copy.reauthenticate}
             </Link>
           ) : (
-            <Link className="button button--primary" to={`/connections/${connection.id}/edit`}>
+            <Link
+              className="button button--primary"
+              to={`/connections/${connection.id}/edit`}
+              state={CREDENTIALS_FOCUS_STATE}
+            >
               {copy.credentialsBanner.enter}
             </Link>
           )
@@ -225,6 +242,8 @@ function isTabValue(value: string | null): value is TabValue {
 }
 
 interface ProductCatalogLinkBannerProps {
+  /** Every connection, to show which ones already read from each catalogue. */
+  allConnections: Connection[];
   connection: Connection;
   candidates: Connection[];
   isLoading: boolean;
@@ -232,6 +251,7 @@ interface ProductCatalogLinkBannerProps {
 }
 
 function ProductCatalogLinkBanner({
+  allConnections,
   connection,
   candidates,
   isLoading,
@@ -276,18 +296,6 @@ function ProductCatalogLinkBanner({
   if (isLoading) return null;
   if (hasError) return null;
 
-  if (candidates.length === 1) {
-    return (
-      <Alert tone="info" title={copy.autoLinkedTitle}>
-        {renderRich(
-          copy.autoLinkedBody,
-          { strong: (text) => <strong>{text}</strong>, link: editLink },
-          { name: candidates[0].name },
-        )}
-      </Alert>
-    );
-  }
-
   if (candidates.length === 0) {
     return (
       <Alert tone="warning" title={copy.notLinkedTitle}>
@@ -299,10 +307,78 @@ function ProductCatalogLinkBanner({
   }
 
   return (
-    <Alert tone="warning" title={copy.notLinkedTitle}>
-      {renderRich(copy.ambiguousBody, { link: editLink })}
-    </Alert>
+    <CatalogueChoiceAlert
+      connection={connection}
+      candidates={candidates}
+      allConnections={allConnections}
+    />
   );
+}
+
+interface CatalogueChoiceAlertProps {
+  connection: Connection;
+  candidates: Connection[];
+  allConnections: Connection[];
+}
+
+/**
+ * #4457: the key is unset, so every offer this connection creates fails. Say
+ * that plainly and let the operator pick the catalogue in place. A picker,
+ * not a one-click "use X": an install can run several marketplace
+ * connections and several catalogues at once, and which one feeds which is
+ * the operator's call. The only candidate is preselected, never saved unasked.
+ */
+function CatalogueChoiceAlert({
+  connection,
+  candidates,
+  allConnections,
+}: CatalogueChoiceAlertProps): ReactElement {
+  const copy = useMessages('connections').connectionDetailPage.catalogBanner;
+  const demoMode = useDemoMode();
+  const write = useWriteAccess('connections:write', demoMode);
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <Alert
+        tone="warning"
+        title={copy.unlinkedTitle}
+        action={write.canWrite ? <Button onClick={() => setOpen(true)}>{copy.choose}</Button> : undefined}
+      >
+        {candidates.length === 1
+          ? renderRich(
+              copy.singleCandidateBody,
+              { strong: (text) => <strong>{text}</strong> },
+              { name: candidates[0].name },
+            )
+          : copy.multipleCandidatesBody}
+      </Alert>
+      <CataloguePickerDialog
+        open={open}
+        onOpenChange={setOpen}
+        connection={connection}
+        candidates={candidates}
+        allConnections={allConnections}
+      />
+    </>
+  );
+}
+
+/** The shop's own address, if the connection stores one, for the header link. */
+function shopUrlOf(connection: Connection): string | undefined {
+  for (const key of ['shopUrl', 'baseUrl', 'siteUrl', 'storefrontBaseUrl']) {
+    const value = connection.config[key];
+    if (typeof value === 'string' && /^https?:\/\//.test(value)) return value;
+  }
+  return undefined;
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
 }
 
 function ConnectionStatusBadge({ connection }: { connection: Connection }): ReactElement {
@@ -347,6 +423,8 @@ export function ConnectionDetailPage(): ReactElement {
   const guideCopy = useGiftDocumentsGuide();
   const promotions = usePromotionsQuery();
   const connectionQuery = useConnectionQuery(connectionId);
+  // #4452 - the own-shop packing question is shown only while OpenLinker routes orders.
+  const omsRouting = useOmsRoutingState();
   // The plugin registry is what turns a `platformType` slug into the product
   // name an operator recognises. Rendering the raw slug was tolerable while
   // one slug meant one product; it stopped being so when two products can
@@ -409,6 +487,9 @@ export function ConnectionDetailPage(): ReactElement {
   };
 
   const connection = connectionQuery.data;
+  // Same query the health panel and the summary read, so the dot costs no request.
+  const syncStatus = useConnectionSyncStatusQuery(connectionId, { enabled: connection !== undefined });
+  const healthAttention = (syncStatus.data?.deadInWindow ?? 0) > 0 || syncStatus.data?.alerting === true;
   // The OMS connection is a by-product of the packing setup: no credentials, no
   // adapter choice, no config to edit. It is managed from /settings/packing.
   const isOms = connection?.platformType === OMS_PLATFORM_TYPE;
@@ -427,18 +508,41 @@ export function ConnectionDetailPage(): ReactElement {
 
   return (
     <PageLayout
-      eyebrow={copy.eyebrow}
       title={
         connection ? (
-          <EntityLabel id={connection.id} name={connection.name} />
+          <span className="connection-title">
+            <ConnectionPlatformMark
+              platformType={connection.platformType}
+              label={resolvePlatformLabel(platforms, connection)}
+              size="sm"
+            />
+            <span>{connection.name}</span>
+            <ConnectionStatusBadge connection={connection} />
+          </span>
         ) : (
           interpolate(copy.fallbackTitle, { id: connectionId })
         )
       }
       description={
-        isOms
-          ? copy.descriptionOms
-          : copy.description
+        connection ? (
+          <span className="connection-meta">
+            <span title={connection.platformType}>{resolvePlatformLabel(platforms, connection)}</span>
+            {shopUrlOf(connection) ? (
+              <a href={shopUrlOf(connection)} target="_blank" rel="noreferrer">
+                {hostOf(shopUrlOf(connection) ?? '')}
+              </a>
+            ) : null}
+            <span>
+              {renderRich(copy.created, {
+                date: () => <TimeDisplay iso={connection.createdAt} format="date" />,
+              })}
+            </span>
+          </span>
+        ) : isOms ? (
+          copy.descriptionOms
+        ) : (
+          copy.description
+        )
       }
       backTo={backTo}
       actions={
@@ -457,45 +561,38 @@ export function ConnectionDetailPage(): ReactElement {
             <Link className="button button--secondary" to={`/connections/${connectionId}/mappings`}>
               {copy.actions.mappings}
             </Link>
-            {connection.enabledCapabilities.includes('ProductMaster') ? (
-              <Link className="button button--secondary" to={`/connections/${connectionId}/mappings/categories`}>
-                {copy.actions.categoryMappings}
-              </Link>
-            ) : null}
-            {/* Wider than the destination predicate: the page also carries a
-                SOURCE connection's read-only pricing rollup, so a
-                ProductMaster-only connection must be able to reach it from
-                here too (#3167 review). One definition, in
-                features/connections/lib. */}
-            {hasPricingSyncPage(connection) ? (
-              <Link
-                className="button button--secondary"
-                to={`/connections/${connectionId}/pricing-sync`}
-              >
-                {copy.actions.pricingSync}
-              </Link>
+            {connection.enabledCapabilities.includes('ProductMaster') || hasPricingSyncPage(connection) ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" className="button button--secondary">
+                    {copy.actions.more}
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {connection.enabledCapabilities.includes('ProductMaster') ? (
+                    <DropdownMenuItem asChild>
+                      <Link to={`/connections/${connectionId}/mappings/categories`}>
+                        {copy.actions.categoryMappings}
+                      </Link>
+                    </DropdownMenuItem>
+                  ) : null}
+                  {/* Wider than the destination predicate: the page also carries a
+                      SOURCE connection's read-only pricing rollup, so a
+                      ProductMaster-only connection must be able to reach it from
+                      here too (#3167 review). One definition, in
+                      features/connections/lib. */}
+                  {hasPricingSyncPage(connection) ? (
+                    <DropdownMenuItem asChild>
+                      <Link to={`/connections/${connectionId}/pricing-sync`}>
+                        {copy.actions.pricingSync}
+                      </Link>
+                    </DropdownMenuItem>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
             ) : null}
           </div>
           )
-        ) : undefined
-      }
-      summary={
-        connection ? (
-          <>
-            <div className="toolbar__group">
-              <span className="toolbar-chip" title={connection.platformType}>
-                {resolvePlatformLabel(platforms, connection)}
-              </span>
-              <ConnectionStatusBadge connection={connection} />
-            </div>
-            <div className="toolbar__group">
-              <span className="muted-text">
-                {renderRich(copy.created, {
-                  date: () => <TimeDisplay iso={connection.createdAt} format="date" />,
-                })}
-              </span>
-            </div>
-          </>
         ) : undefined
       }
     >
@@ -529,8 +626,12 @@ export function ConnectionDetailPage(): ReactElement {
       {connection && isCarrier && !isOms && justCreated ? (
         <CarrierCreatedNotice connection={connection} />
       ) : null}
+      {connection && !isOms ? (
+        <ConnectionSyncSummary connection={connection} onOpenActions={() => handleTabChange('actions')} />
+      ) : null}
       {connection ? (
         <ProductCatalogLinkBanner
+          allConnections={productMasterConnectionsQuery.data ?? []}
           connection={connection}
           candidates={productMasterConnections.filter((c) => c.id !== connection.id)}
           isLoading={productMasterConnectionsQuery.isLoading}
@@ -542,7 +643,7 @@ export function ConnectionDetailPage(): ReactElement {
           value={activeTab}
           onValueChange={handleTabChange}
           className={
-            guided ? (travel.ink ? 'tabs--guided tabs--guided-travel' : 'tabs--guided') : undefined
+            guided ? (travel.ink ? 'tabs--guided tabs--guided-travel' : 'tabs--guided') : 'tabs--fade'
           }
           style={guided ? ({ '--guided-dir': travel.direction } as CSSProperties) : undefined}
         >
@@ -551,7 +652,12 @@ export function ConnectionDetailPage(): ReactElement {
             {isOrderSource && !isOms ? (
               <TabsTrigger value="orders">{copy.tabs.orders}</TabsTrigger>
             ) : null}
-            <TabsTrigger value="health">{copy.tabs.health}</TabsTrigger>
+            <TabsTrigger value="health">
+              {copy.tabs.health}
+              {healthAttention ? (
+                <span className="tabs__dot" role="img" aria-label={copy.tabs.healthAttention} />
+              ) : null}
+            </TabsTrigger>
             {isOms ? null : <TabsTrigger value="actions">{copy.tabs.actions}</TabsTrigger>}
             {isOms ? null : <TabsTrigger value="config">{copy.tabs.config}</TabsTrigger>}
             {supportsGifts ? <TabsTrigger value="gifts">{copy.tabs.gifts}</TabsTrigger> : null}
@@ -568,63 +674,82 @@ export function ConnectionDetailPage(): ReactElement {
           </TabsList>
 
           <TabsContent value="overview">
-            <div className="panel panel--dense">
-              <div className="panel__header">
-                <div>
-                  <p className="eyebrow">{copy.overview.eyebrow}</p>
-                  <h3 className="section-title">{copy.tabs.overview}</h3>
-                </div>
-                <ConnectionStatusBadge connection={connection} />
+            {/* Roles first, where the decisions are; the facts sit beside them (#4451). */}
+            <div className="connection-overview">
+              <div className="connection-overview__main">
+                <ConnectionCapabilitiesPanel
+                  connection={connection}
+                  readOnly={isOms}
+                  omsRoutingOn={omsRouting === 'on'}
+                />
               </div>
+              <div className="connection-overview__side">
+                <div className="panel panel--dense">
+                  <div className="panel__header">
+                    <h3 className="section-title">{copy.overview.details}</h3>
+                  </div>
 
-              <KeyValueList
-                items={[
-                  { id: 'name', label: copy.overview.name, value: connection.name },
-                  {
-                    id: 'platform',
-                    label: copy.overview.platform,
-                    // Both, not one: the product name is what an operator
-                    // reads, and the raw slug is what they paste into a
-                    // support ticket or an API call. Replacing the slug
-                    // outright would take that away.
-                    value: (
-                      <>
-                        {resolvePlatformLabel(platforms, connection)}{' '}
-                        <span className="muted-text mono-text">{connection.platformType}</span>
-                      </>
-                    ),
-                  },
-                  ...(isOms ? [] : [
-                  {
-                    id: 'credentials',
-                    label: copy.overview.credentials,
-                    value: hasMissingCredentials(connection)
-                      ? copy.overview.credentialsNotSet
-                      : connection.credentialsBacked
-                        ? copy.overview.credentialsStored
-                        : copy.overview.credentialsServer,
-                  },
-                  {
-                    id: 'adapter',
-                    label: copy.overview.adapter,
-                    value: connection.adapterKey ?? copy.overview.defaultAdapter,
-                    mono: true,
-                  },
-                  ]),
-                  { id: 'id', label: copy.overview.connectionId, value: connection.id, mono: true },
-                  {
-                    id: 'updatedAt',
-                    label: copy.overview.lastUpdated,
-                    value: <TimeDisplay iso={connection.updatedAt} />,
-                  },
-                ]}
-              />
+                  <KeyValueList
+                    items={[
+                      { id: 'name', label: copy.overview.name, value: connection.name },
+                      {
+                        id: 'platform',
+                        label: copy.overview.platform,
+                        // Both, not one: the product name is what an operator
+                        // reads, and the raw slug is what they paste into a
+                        // support ticket or an API call. Replacing the slug
+                        // outright would take that away.
+                        value: (
+                          <>
+                            {resolvePlatformLabel(platforms, connection)}{' '}
+                            <span className="muted-text mono-text">{connection.platformType}</span>
+                          </>
+                        ),
+                      },
+                      ...(isOms ? [] : [
+                      {
+                        id: 'credentials',
+                        label: copy.overview.credentials,
+                        value: hasMissingCredentials(connection)
+                          ? copy.overview.credentialsNotSet
+                          : connection.credentialsBacked
+                            ? copy.overview.credentialsStored
+                            : copy.overview.credentialsServer,
+                      },
+                      {
+                        id: 'adapter',
+                        label: copy.overview.adapter,
+                        value: connection.adapterKey ?? copy.overview.defaultAdapter,
+                        mono: true,
+                      },
+                      ]),
+                      ...(shopUrlOf(connection)
+                        ? [
+                            {
+                              id: 'shop',
+                              label: copy.overview.shop,
+                              value: (
+                                <a href={shopUrlOf(connection)} target="_blank" rel="noreferrer">
+                                  {hostOf(shopUrlOf(connection) ?? '')}
+                                </a>
+                              ),
+                            },
+                          ]
+                        : []),
+                      { id: 'id', label: copy.overview.connectionId, value: connection.id, mono: true },
+                      {
+                        id: 'updatedAt',
+                        label: copy.overview.lastUpdated,
+                        value: <TimeDisplay iso={connection.updatedAt} />,
+                      },
+                    ]}
+                  />
+                </div>
+
+                {isCarrier && !isOms ? <CarrierShipsForCard connection={connection} /> : null}
+                {isOrderSource && !isOms ? <OrderSourceShippingCard connection={connection} /> : null}
+              </div>
             </div>
-
-            {isCarrier && !isOms ? <CarrierShipsForCard connection={connection} /> : null}
-            {isOrderSource && !isOms ? <OrderSourceShippingCard connection={connection} /> : null}
-
-            <ConnectionCapabilitiesPanel connection={connection} readOnly={isOms} />
           </TabsContent>
 
           {/* How orders come in: where the import started, how it is doing, and moving

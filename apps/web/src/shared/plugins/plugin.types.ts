@@ -881,8 +881,21 @@ export interface PlatformContribution {
    * link, device-code) can opt into the same UX.
    */
   requiresExternalAuthRedirect?: boolean;
+  /**
+   * Connection-detail: label of the button that sends an operator to enter a
+   * credential again when the connection needs re-authentication and the
+   * platform has no external redirect (#4447), e.g. "Paste a new token".
+   * Already resolved in the operator's language (use a getter, like
+   * `setupCard.description`). Omitted, the generic "Update credentials" is used.
+   */
+  reauthActionLabel?: string;
   /** Edit-connection: default value for the OL callback URL field. */
   getCallbackUrlDefault?: () => string | undefined;
+  /**
+   * Edit-connection: the config key `getCallbackUrlDefault` fills (#4451).
+   * Omitted means `openlinkerCallbackBaseUrl`; Erli stores it as `callbackBaseUrl`.
+   */
+  callbackUrlConfigKey?: 'openlinkerCallbackBaseUrl' | 'callbackBaseUrl';
   /**
    * Edit-connection: name of this plugin's settings in the page contents
    * (#4133). Already resolved in the operator's language, from the plugin's
@@ -948,6 +961,14 @@ export interface PlatformContribution {
    * order payload.
    */
   pickupPointResolvesAsync?: boolean;
+  /**
+   * `true` when the platform is a shipping BROKER (#4501): one connection
+   * buys labels from several carriers. A shipment then names its real carrier
+   * (`shipment.carrier`), and surfaces show that carrier first with the
+   * connection as secondary text ("DPD via ..."), instead of the connection
+   * name alone. Omit for a single-carrier platform.
+   */
+  isShippingBroker?: boolean;
   /**
    * Content feature: optional platform-specific structured-error extractor
    * for content-publish failures (#613). Given an unknown error thrown by

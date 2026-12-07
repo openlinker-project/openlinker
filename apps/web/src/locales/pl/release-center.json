@@ -258,6 +258,13 @@
       "viewBody": "Tu ustawia się, kiedy marketplace dostaje informację „wysłane\" po zakupie etykiety InPost.",
       "why": "Zakup etykiety nie znaczy jeszcze, że paczka została nadana, dlatego domyślnie marketplace dostaje „wysłano” dopiero po kliknięciu „Oznacz jako nadane”. Jeśli wolisz, dostanie je krótko po kupnie etykiety."
     },
+    "own-shop-packing": {
+      "title": "Wskaż, gdzie pakujesz zamówienia z tego sklepu",
+      "tourBody": "Wybierz, gdzie pakujesz zamówienia z tego sklepu: w OpenLinker czy w samym sklepie.",
+      "tourTitle": "Gdzie pakujesz te zamówienia?",
+      "viewBody": "Tu wskazujesz, gdzie pakujesz zamówienia z tego sklepu: w OpenLinker czy w samym sklepie.",
+      "why": "OpenLinker nie zakłada już, że sklep z katalogiem to sklep, w którym pakujesz. Jeśli pakujesz zamówienia tego sklepu w jego panelu, wybierz to, inaczej trafią też na stanowisko pakowania."
+    },
     "packing-owner": {
       "title": "Wskaż, kto pakuje zamówienia",
       "tourBody": "Wskaż, kto pakuje zamówienia z tego sklepu: OpenLinker czy inny system. Zmienia to tylko to, co widzisz w OpenLinkerze, niczego nie blokuje.",

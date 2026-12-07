@@ -11,6 +11,8 @@
  * @module apps/web/src/features/mappings/components
  */
 
+import { useClientList } from '../../../shared/hooks/use-client-list';
+import { ClientListNoMatches, ClientListSearch } from '../../../shared/ui/client-list-controls';
 import { useCallback, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Button } from '../../../shared/ui/button';
 import { DataTable, type DataTableColumn, type DataTableCardView } from '../../../shared/ui/data-table';
@@ -22,6 +24,7 @@ import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { RoutingParcelDialog } from './routing-parcel-dialog';
+import { RoutingServiceSelect } from './routing-service-select';
 import {
   EMPTY_PARCEL_DRAFT,
   draftFromFields,
@@ -78,6 +81,10 @@ const ROUTING_ROW_HEIGHT = 58;
 const ROUTING_MAX_CONTAINER_HEIGHT = 520;
 /** Extra height of a row that shows the default-parcel line under its select. */
 const ROUTING_PARCEL_LINE_HEIGHT = 30;
+/** Extra height of a row routed to a shipping connection, which may show a service picker. */
+const ROUTING_SERVICE_LINE_HEIGHT = 40;
+/** The capability whose connections may sell several carrier services (#4501). */
+const SHIPPING_CAPABILITY = 'ShippingProviderManager';
 
 
 const SHORT_VALUE_HEAD = 6;
@@ -158,6 +165,13 @@ export function RoutingRulesPanel({
     return map;
   }, [savedRules]);
 
+  // Persisted broker service per method (#4501); `''` = the connection's default service.
+  const savedServiceByMethod = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const rule of savedRules) map.set(rule.sourceDeliveryMethodId, rule.providerServiceId ?? '');
+    return map;
+  }, [savedRules]);
+
   const demoMode = useDemoMode();
   const write = useWriteAccess('connections:write', demoMode);
   const [profileDrafts, setProfileDrafts] = useState<Record<string, ParcelProfileDraft>>(() =>
@@ -168,6 +182,9 @@ export function RoutingRulesPanel({
   const [selections, setSelections] = useState<Record<string, string>>(() =>
     Object.fromEntries(savedKeyByMethod),
   );
+  const [services, setServices] = useState<Record<string, string>>(() =>
+    Object.fromEntries(savedServiceByMethod),
+  );
 
   // Resync local edits to server state after a successful save / refetch.
   useEffect(() => {
@@ -176,12 +193,26 @@ export function RoutingRulesPanel({
   useEffect(() => {
     setProfileDrafts(Object.fromEntries(savedDraftByMethod));
   }, [savedDraftByMethod]);
+  useEffect(() => {
+    setServices(Object.fromEntries(savedServiceByMethod));
+  }, [savedServiceByMethod]);
 
   const connectionNameById = useMemo(() => {
     const map = new Map<string, string>();
     for (const conn of connectionsQuery.data ?? []) map.set(conn.id, conn.name);
     return map;
   }, [connectionsQuery.data]);
+
+  // Connections that ship labels; only these can carry a carrier service.
+  const shippingConnectionIds = useMemo(
+    () =>
+      new Set(
+        (connectionsQuery.data ?? [])
+          .filter((conn) => conn.supportedCapabilities.includes(SHIPPING_CAPABILITY))
+          .map((conn) => conn.id),
+      ),
+    [connectionsQuery.data],
+  );
 
   const connName = useCallback(
     (id: string): string => connectionNameById.get(id) ?? shortValue(id),
@@ -229,6 +260,8 @@ export function RoutingRulesPanel({
     return [...rows.filter((m) => m.value === focusMethodId), ...rows.filter((m) => m.value !== focusMethodId)];
   }, [deliveryMethods, savedKeyByMethod, focusMethodId]);
 
+  const methodList = useClientList(rowMethods, (m) => `${m.label} ${m.value}`);
+
   const draftFor = useCallback(
     (methodId: string): ParcelProfileDraft => profileDrafts[methodId] ?? EMPTY_PARCEL_DRAFT,
     [profileDrafts],
@@ -240,7 +273,8 @@ export function RoutingRulesPanel({
       // A profile only persists on a diverted method, so a staged profile on a
       // default-routed row is not a pending change.
       ((selections[m.value] ?? DEFAULT_KEY) !== DEFAULT_KEY &&
-        !draftsEqual(draftFor(m.value), savedDraftByMethod.get(m.value) ?? EMPTY_PARCEL_DRAFT)),
+        (!draftsEqual(draftFor(m.value), savedDraftByMethod.get(m.value) ?? EMPTY_PARCEL_DRAFT) ||
+          (services[m.value] ?? '') !== (savedServiceByMethod.get(m.value) ?? ''))),
   );
 
   // Surface the dirty signal up for the page-level discard guard (#1784 I3).
@@ -314,6 +348,8 @@ export function RoutingRulesPanel({
 
   const handleSelect = useCallback((methodId: string, key: string): void => {
     setSelections((prev) => ({ ...prev, [methodId]: key }));
+    // A service belongs to one connection's catalog, so a new processor starts on its default.
+    setServices((prev) => ({ ...prev, [methodId]: '' }));
   }, []);
 
   function handleSave(): void {
@@ -327,11 +363,16 @@ export function RoutingRulesPanel({
       // Profile keys are sent only when there is something to set or clear, so
       // a save against an API that predates the profile carries no unknown keys.
       const profile = !isDraftEmpty(draft) || hadProfile ? draftToFields(draft) : {};
+      // The PUT replaces every rule, so a stored service is sent back on every
+      // save (even when its picker is hidden) or the save would wipe it (#4501).
+      const service = services[method.value] ?? '';
+      const hadService = (savedServiceByMethod.get(method.value) ?? '') !== '';
       items.push({
         sourceDeliveryMethodId: method.value,
         processorKind: parsed.kind,
         processorConnectionId: parsed.connectionId,
         ...profile,
+        ...(service !== '' || hadService ? { providerServiceId: service === '' ? null : service } : {}),
       });
     }
     replaceMutation.mutate({ items });
@@ -407,6 +448,24 @@ export function RoutingRulesPanel({
     [selections, optionsForRow, handleSelect, routeCopy],
   );
 
+  const renderService = useCallback(
+    (method: MappingOption): ReactNode => {
+      const parsed = parseSelectionKey(selections[method.value] ?? DEFAULT_KEY);
+      if (!parsed || !shippingConnectionIds.has(parsed.connectionId)) return null;
+      return (
+        <RoutingServiceSelect
+          connectionId={parsed.connectionId}
+          methodLabel={method.label}
+          value={services[method.value] ?? ''}
+          onChange={(serviceId) => {
+            setServices((prev) => ({ ...prev, [method.value]: serviceId }));
+          }}
+        />
+      );
+    },
+    [selections, services, shippingConnectionIds],
+  );
+
   const renderParcel = useCallback(
     (method: MappingOption): ReactNode => {
       if ((selections[method.value] ?? DEFAULT_KEY) === DEFAULT_KEY) return null;
@@ -450,12 +509,13 @@ export function RoutingRulesPanel({
         cell: (m) => (
           <div className="routing-route-cell">
             {renderProcessorSelect(m)}
+            {renderService(m)}
             {renderParcel(m)}
           </div>
         ),
       },
     ],
-    [sourceLabel, renderMethodLabel, renderProcessorSelect, renderParcel, routeCopy],
+    [sourceLabel, renderMethodLabel, renderProcessorSelect, renderService, renderParcel, routeCopy],
   );
 
   const cardView = useMemo<DataTableCardView<MappingOption>>(
@@ -464,11 +524,12 @@ export function RoutingRulesPanel({
       detail: (m) => (
         <>
           {renderProcessorSelect(m)}
+          {renderService(m)}
           {renderParcel(m)}
         </>
       ),
     }),
-    [renderMethodLabel, renderProcessorSelect, renderParcel],
+    [renderMethodLabel, renderProcessorSelect, renderService, renderParcel],
   );
 
   if (deliveryMethodsLoading || rulesQuery.isLoading || candidatesQuery.isLoading) {
@@ -489,9 +550,16 @@ export function RoutingRulesPanel({
   // A row whose route buys a label carries the default-parcel line under its
   // select, so it is taller; sizing every row the same clipped the last ones.
   const labelledRows = rowMethods.filter((m) => (selections[m.value] ?? DEFAULT_KEY) !== DEFAULT_KEY).length;
+  const serviceRows = rowMethods.filter((m) => {
+    const parsed = parseSelectionKey(selections[m.value] ?? DEFAULT_KEY);
+    return parsed !== null && shippingConnectionIds.has(parsed.connectionId);
+  }).length;
   const containerHeight = Math.min(
     ROUTING_MAX_CONTAINER_HEIGHT,
-    rowMethods.length * ROUTING_ROW_HEIGHT + labelledRows * ROUTING_PARCEL_LINE_HEIGHT + 8,
+    rowMethods.length * ROUTING_ROW_HEIGHT +
+      labelledRows * ROUTING_PARCEL_LINE_HEIGHT +
+      serviceRows * ROUTING_SERVICE_LINE_HEIGHT +
+      8,
   );
 
   const dirtyBadge = isDirty ? (
@@ -526,6 +594,8 @@ export function RoutingRulesPanel({
       )}
 
       {rowMethods.length > 0 && <RoutingSplitBar buckets={splitBuckets} />}
+      <ClientListSearch list={methodList} total={rowMethods.length} />
+      <ClientListNoMatches list={methodList} />
 
       {rowMethods.length === 0 ? (
         <p className="muted-text" role="status" aria-live="polite">
@@ -538,7 +608,7 @@ export function RoutingRulesPanel({
         // is preserved without the raw-table `.data-table--stackable` transform.
         <DataTable
           caption={panelCopy.caption}
-          rows={rowMethods}
+          rows={methodList.filtered}
           rowKey={(m) => m.value}
           virtualize
           estimateRowHeight={ROUTING_ROW_HEIGHT}

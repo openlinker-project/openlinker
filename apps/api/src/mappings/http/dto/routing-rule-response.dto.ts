@@ -60,6 +60,9 @@ export class RoutingRuleResponseDto {
   @ApiProperty({ type: ParcelProfileResponseDto, nullable: true })
   parcelProfile!: ParcelProfileResponseDto | null;
 
+  @ApiProperty({ type: String, nullable: true })
+  providerServiceId!: string | null;
+
   static fromDomain(rule: FulfillmentRoutingRule): RoutingRuleResponseDto {
     const dto = new RoutingRuleResponseDto();
     dto.id = rule.id;
@@ -70,6 +73,7 @@ export class RoutingRuleResponseDto {
     dto.parcelProfile = rule.parcelProfile
       ? ParcelProfileResponseDto.fromDomain(rule.parcelProfile)
       : null;
+    dto.providerServiceId = rule.providerServiceId;
     return dto;
   }
 }

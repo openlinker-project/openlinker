@@ -25,6 +25,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   FulfillmentProcessorKindValues,
   PARCEL_PROFILE_BOUNDS,
+  PROVIDER_SERVICE_ID_MAX_LENGTH,
   type FulfillmentProcessorKind,
 } from '@openlinker/core/mappings';
 
@@ -96,4 +97,17 @@ export class RoutingRuleInputDto {
   @ValidateNested()
   @Type(() => ParcelProfileInputDto)
   parcelProfile?: ParcelProfileInputDto | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    maxLength: PROVIDER_SERVICE_ID_MAX_LENGTH,
+    description:
+      "Broker service to buy the label for - an id from the processor's " +
+      '`GET /connections/:id/shipping-services` catalog. Null = none.',
+  })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(PROVIDER_SERVICE_ID_MAX_LENGTH)
+  providerServiceId?: string | null;
 }
