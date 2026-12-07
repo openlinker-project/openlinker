@@ -443,6 +443,16 @@
   --radius-2xl: var(--radius-18); /* the floating bench card, phone-width stage */
   --radius-stage: var(--radius-20); /* the packing stage and the lock card */
 
+  /* Deprecated: the size names v0.22.0 published in the token catalog.
+     Kept so plugin stylesheets that read them keep their corners, at the
+     same pixels as before. check-css-radius.mjs rejects them inside
+     apps/web, so only out-of-tree code can still use them. */
+  --radius-xs: var(--radius-inner);
+  --radius-sm: var(--radius-control);
+  --radius-md: var(--radius-control-lg);
+  --radius-lg: var(--radius-surface);
+  --radius-xl: var(--radius-panel);
+
   /* The size scale behind the roles. Write a role, not one of these: the
      raw steps exist so every radius already in the product has an exact
      token. The odd steps (2, 3, 7, 9) carry existing hairline bars and

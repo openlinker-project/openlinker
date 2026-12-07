@@ -14,6 +14,10 @@
  * plus the roles of the pack bench and automations family (#4340):
  * kbd 5, control-lg 8, callout 12, panel 14, dialog 16, 2xl 18, stage 20.
  *
+ * The deprecated aliases `--radius-xs` ... `--radius-xl` stay declared in
+ * index.css for plugin stylesheets built against v0.22.0, but are rejected
+ * here, so code under apps/web cannot reach for them again.
+ *
  * The raw size steps behind them (`--radius-2` ... `--radius-20`) are legal
  * too, because every radius that already shipped needed an exact token, but
  * their use is capped at RAW_STEP_BUDGET: new code must pick a role. When
@@ -134,7 +138,7 @@ function selfCheck() {
     'calc(var(--radius-surface) - 4px)', 'var(--radius-pill) !important',
     'var(--radius-panel)', 'var(--radius-9)', '0 var(--radius-3) var(--radius-3) 0', 'calc(var(--radius-stage) - 2px)',
   ];
-  const bad = ['8px', '999px', '0.5rem', 'var(--radius-md)', 'calc(8px - 2px)', 'var(--radius-surface) 4px', 'calc(var(--radius-lg) - 3px)', 'var(--radius-11)', 'var(--radius-xl)'];
+  const bad = ['8px', '999px', '0.5rem', 'var(--radius-md)', 'calc(8px - 2px)', 'var(--radius-surface) 4px', 'calc(var(--radius-lg) - 3px)', 'var(--radius-11)', 'var(--radius-xs)', 'var(--radius-sm)', 'var(--radius-lg)', 'var(--radius-xl)'];
   const failures = [
     ...ok.filter((v) => validateRadiusValue(v) !== null).map((v) => `should pass: ${v}`),
     ...bad.filter((v) => validateRadiusValue(v) === null).map((v) => `should fail: ${v}`),

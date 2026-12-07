@@ -449,6 +449,8 @@ The pack bench and automations (#4340) are drawn on a softer, larger scale and h
 | `var(--radius-2xl)` | 18 px | the floating bench card, the phone-width stage |
 | `var(--radius-stage)` | 20 px | the packing stage and the lock card |
 
+`--radius-xs`, `--radius-sm`, `--radius-md`, `--radius-lg` and `--radius-xl` (the size names v0.22.0 published) stay declared as deprecated aliases of `inner`, `control`, `control-lg`, `surface` and `panel`, at the same pixels, so a plugin stylesheet that reads them keeps its corners. `scripts/check-css-radius.mjs` rejects them inside `apps/web`.
+
 Every role points at a raw size step (`--radius-2` ... `--radius-20`). The steps exist so every radius that already shipped has an exact token; write a role, not a step. `scripts/check-css-radius.mjs` caps how many raw steps may appear (`RAW_STEP_BUDGET`), so the count can only go down.
 
 `0`, `50%` (circles), `1px` and `inherit` stay legal. A part that paints its own background inside a rounded container (a table header band, a card footer) takes the container's radius on its outer corners or is clipped by the container; it never shows a square corner inside a round one. `scripts/check-css-radius.mjs` (in `pnpm check:invariants`) fails the build on any other `border-radius` value, so the scale cannot drift back.

@@ -63,6 +63,17 @@ export const tokens = {
   'radius-dialog': 'var(--radius-dialog)',
   'radius-2xl': 'var(--radius-2xl)',
   'radius-stage': 'var(--radius-stage)',
+  // Deprecated aliases kept for plugins built against v0.22.0; write a role above instead.
+  /** @deprecated use `radius-inner` */
+  'radius-xs': 'var(--radius-xs)',
+  /** @deprecated use `radius-control` */
+  'radius-sm': 'var(--radius-sm)',
+  /** @deprecated use `radius-control-lg` */
+  'radius-md': 'var(--radius-md)',
+  /** @deprecated use `radius-surface` */
+  'radius-lg': 'var(--radius-lg)',
+  /** @deprecated use `radius-panel` */
+  'radius-xl': 'var(--radius-xl)',
 
   // ── Control heights ─────────────────────────────────────────────
   'control-h-xs': 'var(--control-h-xs)',
