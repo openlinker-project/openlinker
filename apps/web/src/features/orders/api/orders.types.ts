@@ -338,7 +338,6 @@ export type RoutedConnectionState = (typeof RoutedConnectionStateValues)[number]
 export interface SalesDocumentBlockParams {
   readonly candidateCount?: number;
   readonly eligibleCount?: number;
-  readonly primaryCount?: number;
   readonly poolKind?: 'invoice' | 'fiscal-receipt' | 'mixed';
   readonly connectionId?: string;
   readonly ruleId?: string;

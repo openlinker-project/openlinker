@@ -17,6 +17,7 @@
 import type { PaymentMethod } from '../../orders';
 import type { ConcreteDocumentKind } from './sales-documents.types';
 import type {
+  CheckSalesDocumentRuleOverlapInput,
   CreateSalesDocumentRuleInput,
   SalesDocumentConditionField,
   SalesDocumentRule,
@@ -72,38 +73,35 @@ export interface SalesDocumentChannelRule extends SalesDocumentRule {
   overlapsWith: string[];
 }
 
-/** PATCH /sales-documents/rules/:id - every field optional, the rule keeps its id. */
-export type UpdateSalesDocumentRuleInput = Partial<CreateSalesDocumentRuleInput> & {
-  status?: SalesDocumentRuleStatus;
-};
+/** PATCH /sales-documents/rules/:id - every field optional, the rule keeps its id and its country. */
+export type UpdateSalesDocumentRuleInput = Partial<Omit<CreateSalesDocumentRuleInput, 'country' | 'provenance'>>;
 
-/** The 409 body of POST /sales-documents/rules/:id/enable when active rules collide. */
-export interface SalesDocumentRuleEnableConflict {
-  collidingRuleIds: string[];
+/** The machine code of the 409 a write answers when an active result would collide (#4488). */
+export const SALES_DOCUMENT_RULE_OVERLAP_CODE = 'SALES_DOCUMENT_RULE_OVERLAP';
+
+/**
+ * The 409 body of enable, PATCH or create when the result would collide with active rules:
+ * the coded error envelope plus `overlapsWith`, a list the flat `params` cannot carry.
+ */
+export interface SalesDocumentRuleOverlapConflict {
+  code: typeof SALES_DOCUMENT_RULE_OVERLAP_CODE;
+  message: string;
+  overlapsWith: string[];
 }
 
-/** POST /sales-documents/rules/preview - how many waiting orders a save would re-evaluate. */
-export type PreviewSalesDocumentRuleInput = UpdateSalesDocumentRuleInput & {
-  /** Set when previewing an edit; absent for a new rule. */
-  ruleId?: string;
+/** POST /sales-documents/rules/preview - the overlap-check body plus who would issue. */
+export type PreviewSalesDocumentRuleInput = CheckSalesDocumentRuleOverlapInput & {
+  documentKind: ConcreteDocumentKind;
+  connectionId: string;
 };
-
-export interface SalesDocumentRulePreviewSample {
-  orderId: string;
-  orderNumber: string | null;
-  placedAt: string;
-  totalGross: string;
-  currency: string;
-  sourceConnectionId: string | null;
-}
 
 export interface SalesDocumentRulePreview {
-  /** Waiting orders of the last 30 days the save would re-evaluate. */
+  /** Orders of the last 30 days still waiting for a document the draft would route; a lower bound when capped. */
   count: number;
-  /** `count` stopped at the server's cap; show it as "more than". */
+  /** `count` stopped at the server's cap; show it as "N+". */
   capped: boolean;
-  /** Up to five of them. */
-  sample: SalesDocumentRulePreviewSample[];
+  /** Up to five order ids, oldest first. */
+  sample: string[];
 }
 
 /* ── Routing trace (S2, read through S4) ─────────────────────────── */

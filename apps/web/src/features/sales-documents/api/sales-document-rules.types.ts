@@ -72,6 +72,8 @@ export interface CreateSalesDocumentRuleInput {
   effectiveFrom: string;
   effectiveTo?: string | null;
   provenance?: string | null;
+  /** `draft` never routes; absent keeps the server default (active) (#4488). */
+  status?: 'draft' | 'active';
 }
 
 export interface SalesDocumentCountryDefault {

@@ -30,7 +30,7 @@ import type {
 } from './sales-document-rules.types';
 
 export interface SalesDocumentRulesApi {
-  listRules: (country: string) => Promise<SalesDocumentRule[]>;
+  listRules: (country: string) => Promise<SalesDocumentChannelRule[]>;
   createRule: (input: CreateSalesDocumentRuleInput) => Promise<SalesDocumentRule>;
   /**
    * POST /sales-documents/rules/dry-run (#3191) — "what would this order
@@ -68,7 +68,7 @@ export interface SalesDocumentRulesApi {
   listMarkets: () => Promise<SalesDocumentMarketsResponse>;
   /** PATCH /sales-documents/rules/:id (#4437 S3). */
   updateRule: (id: string, input: UpdateSalesDocumentRuleInput) => Promise<SalesDocumentChannelRule>;
-  /** POST /sales-documents/rules/:id/enable (#4437 S3); 409 with `collidingRuleIds` on a clash. */
+  /** POST /sales-documents/rules/:id/enable (#4437 S3); 409 `SALES_DOCUMENT_RULE_OVERLAP` with `overlapsWith` on a clash. */
   enableRule: (id: string) => Promise<SalesDocumentChannelRule>;
   /** POST /sales-documents/rules/:id/disable (#4437 S3); the rule becomes a draft. */
   disableRule: (id: string) => Promise<SalesDocumentChannelRule>;
@@ -94,8 +94,8 @@ interface ApiRequest {
 
 export function createSalesDocumentRulesApi(request: ApiRequest): SalesDocumentRulesApi {
   return {
-    listRules(country): Promise<SalesDocumentRule[]> {
-      return request<SalesDocumentRule[]>(`/sales-documents/rules?country=${encodeURIComponent(country)}`);
+    listRules(country): Promise<SalesDocumentChannelRule[]> {
+      return request<SalesDocumentChannelRule[]>(`/sales-documents/rules?country=${encodeURIComponent(country)}`);
     },
     createRule(input): Promise<SalesDocumentRule> {
       return request<SalesDocumentRule>('/sales-documents/rules', {
