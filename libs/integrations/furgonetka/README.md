@@ -25,6 +25,11 @@ prepaid balance.
 - Refresh runs under a per-connection lock in Redis. A process that loses the lock adopts the token its
   peer stored instead of spending the refresh token a second time.
 - `invalid_grant` on refresh moves the connection to *needs re-authorization*.
+- The app's `OL_FURGONETKA_CLIENT_ID` / `OL_FURGONETKA_CLIENT_SECRET` are copied into each connection's
+  encrypted credentials at authorization, and the refresh request authenticates with that copy (the
+  worker, which refreshes too, does not read these env vars). Rotating the app secret therefore does not
+  reach existing connections: their next refresh is refused and every Furgonetka connection must be
+  authorized again. Plan a secret rotation as a re-authorization of all Furgonetka connections.
 
 ## Session cap
 
