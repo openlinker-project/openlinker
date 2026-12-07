@@ -10,7 +10,7 @@ describe('ConnectionConfigPanel', () => {
     const config = { baseUrl: 'https://example.com', apiKey: 'test' };
     renderWithProviders(<ConnectionConfigPanel config={config} />);
 
-    expect(screen.getByText(/Connection config/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Saved configuration' })).toBeInTheDocument();
     expect(screen.getByText(/example\.com/)).toBeInTheDocument();
     expect(screen.getByText('2 keys')).toBeInTheDocument();
   });
@@ -31,6 +31,15 @@ describe('ConnectionConfigPanel', () => {
     expect(container.querySelector('select')).toBeNull();
     expect(container.querySelector('form')).toBeNull();
     expect(screen.queryByRole('button', { name: /save/i })).toBeNull();
+  });
+
+  it('should link to the settings when an edit path is given', () => {
+    renderWithProviders(<ConnectionConfigPanel config={{ a: 1 }} editPath="/connections/c1/edit" />);
+
+    expect(screen.getByRole('link', { name: 'Open settings' })).toHaveAttribute(
+      'href',
+      '/connections/c1/edit',
+    );
   });
 
 });

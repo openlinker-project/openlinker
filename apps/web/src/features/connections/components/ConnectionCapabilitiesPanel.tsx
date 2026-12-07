@@ -250,10 +250,7 @@ export function ConnectionCapabilitiesPanel({
          * otherwise be told to reconnect an agent it cannot have, over a control
          * it cannot operate — hence a content gate, not a `ReadOnlyLock`. */}
         {backsMcpTools ? (
-          <AccessGate require="connections:write">
-            {' '}
-            {mcpConnectionChangeHint}
-          </AccessGate>
+          <AccessGate require="connections:write"> {mcpConnectionChangeHint}</AccessGate>
         ) : null}
       </p>
 

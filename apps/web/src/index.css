@@ -4773,7 +4773,7 @@ body.side-panel-sheet-open .dashboard-glow {
 .edit-connection__dirty { margin-right: auto; font-size: 0.8125rem; color: var(--text-muted); }
 .form-rows > .form-field > .form-value { grid-area: control; font-size: 0.875rem; color: var(--text-primary); }
 
-/* Health: each error once with a count, full text behind a disclosure (#4451). */
+/* Action rows: an icon tile beside what the action does (#4451). */
 .action-list__icon { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--radius-md); background: var(--bg-surface-muted); color: var(--text-secondary); align-self: flex-start; }
 .action-list__icon + div { flex: 1; min-width: 0; }
 /* On a phone the button moves under the text, so neither is squeezed. */
@@ -4782,21 +4782,8 @@ body.side-panel-sheet-open .dashboard-glow {
   .action-list__item:has(> .action-list__icon) > .action-list__icon + div { flex-basis: calc(100% - 3.25rem); }
   .action-list__item:has(> .action-list__icon) > :last-child { margin-left: 3.25rem; }
 }
-.action-danger .action-list__icon { color: var(--status-error-fg, var(--status-error)); background: var(--status-error-soft, var(--bg-surface-muted)); }
-.diagnostics-errors__remedy { display: block; flex-basis: 100%; margin-top: var(--space-1); color: var(--text-secondary); font-size: 0.8125rem; }
-.diagnostics-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--space-3); }
-@media (max-width: 640px) { .diagnostics-tiles { grid-template-columns: minmax(0, 1fr); } }
 
-.diagnostics-errors__title { margin: 0 0 var(--space-2); font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); }
-.diagnostics-errors__message { overflow-wrap: anywhere; }
-.diagnostics-errors__count { margin-left: var(--space-2); font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; }
-.diagnostics-errors__raw { margin-top: var(--space-2); font-size: 0.8125rem; }
-.diagnostics-errors__raw > summary { cursor: pointer; color: var(--text-link); }
-.diagnostics-errors__raw > summary:focus-visible { outline: none; box-shadow: var(--shadow-focus); border-radius: 2px; }
 
-/* Actions: destructive actions in their own card at the bottom (#4451). */
-.action-danger { margin-top: var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--status-error-border); border-radius: var(--radius-lg); }
-.action-danger__title { margin: 0 0 var(--space-2); font-size: 0.875rem; font-weight: 600; color: var(--status-error-strong, var(--text-primary)); }
 
 /* Overview (#4451): roles as switches beside their description; details in a side column. */
 /* Doubled class: the base .capability-list__item rule sits later in the file. */
@@ -4813,6 +4800,9 @@ body.side-panel-sheet-open .dashboard-glow {
 .connection-card__head h3 { margin: 0; font-size: 1.0625rem; font-weight: 650; color: var(--text-primary); }
 .connection-card__count { font-size: 0.8125rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .connection-card__hint { margin: 0; max-width: 72ch; font-size: 0.875rem; line-height: 1.5; color: var(--text-muted); }
+.connection-config__json { margin: 0; padding: 14px 16px; border-radius: var(--radius-surface); background: var(--ink); color: var(--on-ink); font: 0.8125rem/1.65 var(--font-mono); overflow: auto; max-height: 360px; }
+:root[data-theme='dark'] .connection-config__json { background: var(--bg-muted); color: var(--text-primary); }
+.connection-config__open { justify-self: start; }
 .connection-card .capability-list { margin: 0; }
 .connection-card .capability-list__item.capability-list__item--switch { padding: 12px 0; border-top: 1px solid var(--border-subtle); border-bottom: 0; }
 .connection-card .capability-list__item.capability-list__item--switch:first-child { border-top: 0; }
@@ -4828,16 +4818,64 @@ body.side-panel-sheet-open .dashboard-glow {
 .connection-card__action { justify-self: start; height: auto; min-height: 0; padding: 0; border: 0; border-radius: var(--radius-control); background: none; box-shadow: none; color: var(--text-link); font: 600 0.9375rem var(--font-sans); text-decoration: underline; text-decoration-color: color-mix(in oklab, currentColor 35%, transparent); text-underline-offset: 3px; cursor: pointer; }
 .connection-card__action:hover { text-decoration-color: currentColor; }
 .connection-card__action:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.connection-facts--stack > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.connection-facts--stack dt { font-size: 0.9375rem; font-weight: 600; color: var(--text-primary); }
+.connection-facts--stack dd { color: var(--text-secondary); line-height: 1.5; }
+.connection-health { display: grid; gap: var(--space-4); }
+.connection-cols { display: grid; gap: var(--space-4); align-items: start; }
+.connection-cols--even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.connection-cols--one { grid-template-columns: minmax(0, 1fr); }
+.connection-tiles { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-3); }
+.connection-tiles > div { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--border-subtle); border-radius: var(--radius-surface); background: var(--bg-surface); }
+.connection-tiles dt { font-size: 0.8125rem; color: var(--text-muted); }
+.connection-tiles dd { margin: 0; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.connection-tiles .is-bad { border-color: var(--status-error-border); background: var(--status-error-soft); }
+.connection-tiles .is-bad dd { color: var(--status-error-fg); }
+.connection-tiles .is-warn dd { color: var(--status-warning-fg); }
+.connection-card--error { border-color: var(--status-error-border); }
+.connection-errors { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+.connection-error { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: var(--space-3); }
+.connection-error__ico { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-control-lg); background: var(--status-error-soft); color: var(--status-error-fg); }
+.connection-error b { font-weight: 650; color: var(--text-primary); }
+.connection-error p { margin: 4px 0 6px; max-width: 72ch; line-height: 1.55; color: var(--text-secondary); overflow-wrap: anywhere; }
+.connection-error small { display: block; font-size: 0.8125rem; color: var(--text-muted); }
+.connection-error__disclose { display: inline-flex; align-items: center; gap: 6px; height: auto; min-height: 0; margin-top: 10px; padding: 2px 4px 2px 0; border: 0; border-radius: var(--radius-control); background: transparent; box-shadow: none; color: var(--text-secondary); font: 600 0.8125rem var(--font-sans); cursor: pointer; }
+.connection-error__disclose svg { transition: transform var(--duration-fast) var(--ease-out); }
+.connection-error__disclose[aria-expanded='true'] svg { transform: rotate(90deg); }
+.connection-error__disclose:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.connection-error__raw { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--duration-normal) var(--ease-out); }
+.connection-error__raw[data-open='true'] { grid-template-rows: 1fr; }
+.connection-error__raw > code { display: block; min-height: 0; overflow: hidden; font: 0.8125rem/1.5 var(--font-mono); color: var(--text-secondary); }
+.connection-error__raw[data-open='true'] > code { margin-top: 8px; padding: 10px 12px; border-radius: var(--radius-control-lg); background: var(--bg-surface-muted); overflow-wrap: anywhere; }
+.connection-table-wrap { overflow-x: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-surface); }
+.connection-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.connection-table th { padding: 10px 14px; text-align: left; white-space: nowrap; background: var(--bg-surface-muted); color: var(--text-secondary); font-size: 0.8125rem; font-weight: 600; }
+.connection-table td { padding: 10px 14px; border-top: 1px solid var(--border-subtle); vertical-align: middle; color: var(--text-primary); }
+.connection-table .connection-table__r { text-align: right; }
+.connection-table__num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.connection-table td.connection-table__quiet { color: var(--text-muted); }
+@media (prefers-reduced-motion: reduce) { .connection-error__disclose svg, .connection-error__raw { transition: none; } }
+@media (max-width: 1100px) { .connection-cols--even { grid-template-columns: minmax(0, 1fr); } }
+.connection-card--danger { border-color: var(--border-subtle); }
+.connection-card .action-list { gap: 0; }
+.connection-card .action-list__item:has(> .action-list__icon) { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: var(--space-3) var(--space-4); align-items: center; padding: 14px 0; border-top: 1px solid var(--border-subtle); border-bottom: 0; }
+.connection-card .action-list__item:has(> .action-list__icon):first-child { border-top: 0; padding-top: 0; }
+.connection-card .action-list__item:has(> .action-list__icon):last-child { padding-bottom: 0; }
+.connection-card .action-list__icon { width: 36px; height: 36px; border-radius: var(--radius-control-lg); }
+.connection-card .action-list__item strong { font-weight: 600; color: var(--text-primary); }
+.connection-card .action-list__item p { margin: 2px 0 0; max-width: 64ch; font-size: 0.9375rem; line-height: 1.5; color: var(--text-secondary); }
+.connection-card--danger .action-list__icon { color: var(--status-error-fg); background: var(--status-error-soft); }
+@media (max-width: 640px) {
+  .connection-card .action-list__item:has(> .action-list__icon) { grid-template-columns: 36px minmax(0, 1fr); }
+  .connection-card .action-list__item:has(> .action-list__icon) > :last-child { grid-column: 2; justify-self: start; margin-left: 0; }
+}
 @media (max-width: 1100px) { .connection-overview { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) { .connection-card { padding: var(--space-4); } }
 .connection-overview__main, .connection-overview__side { display: grid; gap: var(--space-4); min-width: 0; }
-@media (max-width: 1100px) {
-  .connection-overview { grid-template-columns: minmax(0, 1fr); }
-}
 
 .shoper-actions__endpoint { margin: var(--space-1) 0 0; font-size: 0.8125rem; color: var(--text-muted); overflow-wrap: anywhere; }
 .shoper-actions__endpoint code { font-family: var(--font-mono); color: var(--text-secondary); }
-.shoper-actions__endpoint--missing { color: var(--status-warning-strong); }
+.shoper-actions__endpoint--missing { font-weight: 600; color: var(--status-warning-fg); }
 
 /* ── Shoper credentials panel (#4447): the connection-screen mockup's token row, opening in place ── */
 .shoper-token { display: grid; min-width: 0; margin-top: var(--space-4); padding: 14px 16px; border: 1px solid var(--border-subtle); border-radius: var(--radius-surface); background: var(--bg-surface); transition: border-color var(--duration-normal) var(--ease-out), box-shadow var(--duration-normal) var(--ease-out); }
@@ -43148,38 +43186,50 @@ button.followers-count:focus-visible {
 /* ── Order import health detail (#4228) ── */
 .order-import-health {
   display: grid;
-  gap: var(--space-6, 2rem);
-  margin-top: var(--space-5, 1.5rem);
+  gap: var(--space-3);
 }
+/* The numbers sit in one bordered strip, as on the connection-screen mockup (#4447). */
 .order-import-health__stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: var(--space-4) var(--space-6, 2rem);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   margin: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
 }
 .order-import-health__stat {
   display: grid;
   align-content: start;
-  gap: var(--space-1);
+  gap: 4px;
   min-width: 0;
+  padding: 14px 16px;
 }
-@media (min-width: 640px) {
+.order-import-health__stat + .order-import-health__stat {
+  border-left: 1px solid var(--border-subtle);
+}
+@media (max-width: 640px) {
   .order-import-health__stat + .order-import-health__stat {
-    padding-left: var(--space-6, 2rem);
-    border-left: 1px solid var(--border-subtle);
+    border-left: 0;
+    border-top: 1px solid var(--border-subtle);
   }
 }
 .order-import-health__stat dt {
-  font-size: 0.75rem;
-  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  color: var(--text-muted);
 }
 .order-import-health__stat dd {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 1.375rem;
   line-height: 1.2;
-  font-weight: 600;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
+}
+.order-import-health__stat dd.order-import-health__stat-link {
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+.order-import-health__stat-link .connection-card__action {
+  font-weight: 400;
 }
 .order-import-health__stat--attention dd {
   color: var(--status-warning-fg);
@@ -43227,31 +43277,11 @@ button.followers-count:focus-visible {
 
 /* Two classes: `.order-import-health__stat dd` would otherwise win and render the note as a stat value. */
 .order-import-health__stat dd.order-import-health__stat-note {
-  margin: var(--space-1) 0 0;
+  margin: 0;
   line-height: 1.4;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 400;
   color: var(--text-muted);
-}
-
-.order-import-health__alert {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-.order-import-health__alert-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-warning);
-}
-.order-import-health__alert-text {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  font-weight: 600;
-  color: var(--text-primary);
 }
 .order-import-health__panel-meta {
   font-size: 0.875rem;
@@ -43329,73 +43359,53 @@ button.followers-count:focus-visible {
   gap: var(--space-2);
 }
 
-.order-sync-panel__facts {
+.order-verdict {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-6, 2rem);
+  align-items: flex-start;
+  gap: 10px;
   margin: 0;
-}
-.order-sync-panel__fact {
-  display: grid;
-  gap: var(--space-1);
-}
-.order-sync-panel__fact dt {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-.order-sync-panel__fact dd {
-  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-surface);
+  background: var(--status-success-soft);
+  color: var(--status-success-fg);
   font-weight: 600;
-  color: var(--text-primary);
 }
-
-.order-sync-panel__verdict {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-3);
+.order-verdict svg {
+  flex: none;
+  margin-top: 4px;
 }
-.order-sync-panel__verdict-text,
-.order-sync-panel__start {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--text-secondary);
+.order-verdict--warn {
+  background: var(--status-warning-soft);
+  color: var(--status-warning-fg);
 }
 .order-sync-panel__start-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3) var(--space-4);
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
+  gap: var(--space-3);
+  padding-top: var(--space-3);
   border-top: 1px solid var(--border-subtle);
 }
 .order-sync-panel__start-main {
   display: grid;
-  gap: var(--space-1);
   min-width: 0;
 }
 .order-sync-panel__start-label {
-  font-size: 0.75rem;
-  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  color: var(--text-muted);
 }
 .order-sync-panel__start {
+  margin: 2px 0 0;
   color: var(--text-primary);
 }
-
 .order-sync-panel__start-row .button--ghost {
-  /* The quietest of the three actions, but still readable as a link: not the muted
-     ghost grey, which on this card reads as a disabled control. */
+  /* The quietest action, but readable as one: not the muted ghost grey, which reads as disabled. */
   color: var(--text-primary);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
 }
 
 .order-sync-panel__next {
-  margin: var(--space-2) 0 0;
-  font-size: 0.875rem;
-  color: var(--text-primary);
+  margin: 0;
 }
 
 /* ── Order import motion (#4228): one orchestrated entrance, nothing looping ── */

@@ -160,14 +160,10 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
 
   if (isArchived) {
     return (
-      <div className="panel panel--dense">
-        <div className="panel__header">
-          <div>
-            <p className="eyebrow">{copy.eyebrow}</p>
-            <h3 className="section-title">{copy.title}</h3>
-          </div>
-          <span className="panel__meta">{copy.meta}</span>
-        </div>
+      <section className="connection-card">
+        <header className="connection-card__head">
+          <h3>{copy.title}</h3>
+        </header>
         <div className="action-list">
           {write.visible ? (
             <div className="action-list__item">
@@ -183,19 +179,16 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
             <p className="muted-text">{copy.archived}</p>
           )}
         </div>
-      </div>
+      </section>
     );
   }
 
   return (
-    <div className="panel panel--dense">
-      <div className="panel__header">
-        <div>
-          <p className="eyebrow">{copy.eyebrow}</p>
-          <h3 className="section-title">{copy.title}</h3>
-        </div>
-        <span className="panel__meta">{copy.meta}</span>
-      </div>
+    <div className="connection-health">
+    <section className="connection-card">
+      <header className="connection-card__head">
+        <h3>{copy.title}</h3>
+      </header>
 
       {disableConnection.error ? (
         <Alert tone="error" title={copy.disable.errorTitle}>
@@ -225,7 +218,7 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
                 disabled={testConnection.isPending || write.demoReadOnly}
                 onClick={() => void handleTest()}
               >
-                {testConnection.isPending ? copy.test.testing : copy.test.title}
+                {testConnection.isPending ? copy.test.testing : copy.test.action}
               </Button>
             </ReadOnlyLock>
           </div>
@@ -244,19 +237,6 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
           </div>
         ) : null}
 
-        {write.visible && !settingsLink ? (
-          <div className="action-list__item">
-            <span className="action-list__icon"><EditIcon size={18} /></span>
-            <div>
-              <strong>{copy.edit.title}</strong>
-              <p className="muted-text">{copy.edit.help}</p>
-            </div>
-            <Link className="button button--secondary" to={`/connections/${connection.id}/edit`}>
-              {copy.edit.action}
-            </Link>
-          </div>
-        ) : null}
-
         {write.visible && PluginActions ? (
           <PluginActions connection={connection} readOnly={write.demoReadOnly} />
         ) : null}
@@ -271,7 +251,7 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
               </p>
             </div>
             <Button
-              tone="primary"
+              tone="secondary"
               onClick={() => {
                 captureDemoEvent('demo_connection_sync_dialog_opened', {});
                 setTriggerInitialJob(undefined);
@@ -298,11 +278,15 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
         ) : null}
       </div>
 
-      {/* Destructive actions sit apart, so nothing irreversible shares a row
-          with everyday work (#4451). */}
+    </section>
+
+      {/* Destructive actions sit in their own card, so nothing irreversible shares
+          a row with everyday work (#4451). */}
       {write.visible ? (
-        <div className="action-danger">
-          <h4 className="action-danger__title">{copy.dangerTitle}</h4>
+        <section className="connection-card connection-card--danger">
+          <header className="connection-card__head">
+            <h3>{copy.dangerTitle}</h3>
+          </header>
           <div className="action-list">
             {write.visible && !isDisabled ? (
               <div className="action-list__item">
@@ -313,7 +297,7 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
                 </div>
                 <ReadOnlyLock active={write.demoReadOnly} message={demoReadOnlyActionMessage()}>
                   <Button
-                    tone="danger"
+                    tone="secondary"
                     onClick={() => setIsDisableDialogOpen(true)}
                     disabled={disableConnection.isPending || write.demoReadOnly}
                   >
@@ -344,7 +328,7 @@ export function ConnectionActionsPanel({ connection, settingsLink }: ConnectionA
               </div>
             ) : null}
           </div>
-        </div>
+        </section>
       ) : null}
 
       <TriggerSyncDialog

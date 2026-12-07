@@ -217,7 +217,9 @@ describe('ConnectionDetailPage - order source "Shipping" card', () => {
     });
     await renderDetail(allegro, apiClient);
 
-    expect(await screen.findByRole('heading', { name: 'Who ships the orders' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Who ships the orders' })
+    ).toBeInTheDocument();
     expect(
       await screen.findByText(
         (_content, el) =>

@@ -789,11 +789,20 @@ export function ConnectionDetailPage(): ReactElement {
           ) : null}
 
           <TabsContent value="health">
-            <ConnectionDiagnosticsPanel connectionId={connection.id} />
-            <ConnectionSyncStatusPanel connectionId={connection.id} />
-            {connection.enabledCapabilities.includes('ProductMaster') ? (
-              <CatalogTrustPanel connectionId={connection.id} />
-            ) : null}
+            <div className="connection-health">
+              <ConnectionDiagnosticsPanel connectionId={connection.id} />
+              <div
+                className={
+                  connection.enabledCapabilities.includes('ProductMaster')
+                    ? 'connection-cols connection-cols--even'
+                    : 'connection-cols connection-cols--one'
+                }
+              >
+                <ConnectionSyncStatusPanel connectionId={connection.id} />
+                {connection.enabledCapabilities.includes('ProductMaster') ? (
+                  <CatalogTrustPanel connectionId={connection.id} />
+                ) : null}
+              </div>
             {/* #2407 — install-wide precondition, rendered here because this is
                 where routing gets switched on. Deliberately not capability-gated:
                 the claim lives in config, and `enabledCapabilities` is stamped at
@@ -801,6 +810,7 @@ export function ConnectionDetailPage(): ReactElement {
                 the panel from exactly the connections that need it. Withheld
                 entirely unless the build opts into the OMS routing UI (#3634). */}
             {isOmsRoutingUiEnabled() ? <RouterReadinessPanel /> : null}
+            </div>
           </TabsContent>
 
           <TabsContent value="actions">
@@ -815,7 +825,10 @@ export function ConnectionDetailPage(): ReactElement {
           </TabsContent>
 
           <TabsContent value="config">
-            <ConnectionConfigPanel config={connection.config} />
+            <ConnectionConfigPanel
+              config={connection.config}
+              editPath={`/connections/${connectionId}/edit`}
+            />
           </TabsContent>
 
           {supportsGifts ? (

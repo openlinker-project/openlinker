@@ -126,7 +126,6 @@
     "disabled": "Wyłączony",
     "enabled": "Włączony",
     "errorTitle": "Nie udało się wczytać wiarygodności katalogu",
-    "eyebrow": "Kondycja",
     "lastReconciled": "Ostatnie uzgodnienie usunięć",
     "loadingMessage": "Odczytywanie zadeklarowanej przez system główny możliwości synchronizacji.",
     "loadingTitle": "Wczytywanie wiarygodności katalogu",
@@ -156,10 +155,10 @@
     "archive": {
       "help": "Ukryj je na liście połączeń i usuń zapisane dane uwierzytelniające. Mapowania i historia zostaną zachowane, a połączenie można później przywrócić.",
       "notArchivable": "To połączenie można wyłączyć, ale nie zarchiwizować. Przechowuje ustawienia, na których polegają inne części OpenLinker, więc pozostaje na liście połączeń.",
-      "title": "Archiwizuj połączenie"
+      "title": "Zarchiwizuj połączenie"
     },
     "archived": "To połączenie jest zarchiwizowane.",
-    "dangerTitle": "Wyłączenie i archiwizacja",
+    "dangerTitle": "Zatrzymanie i archiwizacja",
     "disable": {
       "action": "Wyłącz",
       "cancel": "Zostaw aktywne",
@@ -169,20 +168,13 @@
       "doneDescription": "„{name}” zostało wyłączone.",
       "doneTitle": "Połączenie wyłączone",
       "errorTitle": "Nie udało się wyłączyć połączenia",
-      "help": "Zatrzymaj całą synchronizację tego połączenia. Można to cofnąć, włączając je ponownie.",
+      "help": "Zatrzymuje całą synchronizację tego połączenia. Możesz ją wznowić w każdej chwili.",
       "title": "Wyłącz połączenie"
-    },
-    "edit": {
-      "action": "Edytuj",
-      "help": "Zmień nazwę, konfigurację lub ustawienia adaptera.",
-      "title": "Edytuj połączenie"
     },
     "enable": {
       "help": "Wznów synchronizację tego połączenia. Zaplanowane zadania w tle ruszą przy najbliższym przebiegu.",
       "title": "Włącz połączenie"
     },
-    "eyebrow": "Operator",
-    "meta": "Zarządzaj połączeniem",
     "restore": {
       "help": "Przywróć je jako wyłączone połączenie. Dane uwierzytelniające zostały usunięte przy archiwizacji, więc przed włączeniem trzeba je podać ponownie.",
       "title": "Przywróć połączenie"
@@ -192,17 +184,18 @@
       "open": "Otwórz"
     },
     "sync": {
-      "action": "Synchronizuj…",
-      "help": "Ręcznie dodaj do kolejki zadanie synchronizacji dla tego połączenia. Typ zadania i dane wybierzesz w kolejnym kroku.",
+      "action": "Wybierz zakres",
+      "help": "Dodaje do kolejki zadanie synchronizacji. Rodzaj danych i zakres wybierzesz w następnym kroku.",
       "title": "Uruchom synchronizację"
     },
     "test": {
+      "action": "Sprawdź",
       "failed": "Test połączenia nie powiódł się",
       "failedWithStatus": "{message} (HTTP {status})",
-      "help": "Sprawdź integrację prostym uwierzytelnionym zapytaniem. Weryfikuje bazowy adres URL i zapisane dane uwierzytelniające.",
+      "help": "Wysyła do platformy jedno zapytanie z zapisanymi danymi logowania i potwierdza, że jej adres odpowiada.",
       "ok": "Połączenie działa ({ms} ms)",
-      "testing": "Testowanie...",
-      "title": "Przetestuj połączenie"
+      "testing": "Sprawdzanie...",
+      "title": "Sprawdź połączenie"
     },
     "title": "Akcje"
   },
@@ -265,15 +258,15 @@
   },
   "connectionConfigPanel": {
     "empty": "Nie ustawiono żadnych wartości konfiguracji.",
-    "eyebrow": "Konfiguracja",
+    "hint": "Tak wygląda konfiguracja połączenia w bazie. Zmieniasz ją w ustawieniach połączenia.",
     "keyCount": {
       "few": "{n} klucze",
       "many": "{n} kluczy",
       "one": "{n} klucz",
       "other": "{n} klucza"
     },
-    "rawConfig": "Surowa konfiguracja",
-    "title": "Konfiguracja połączenia"
+    "open": "Otwórz ustawienia",
+    "title": "Zapisana konfiguracja"
   },
   "connectionDetailPage": {
     "actions": {
@@ -399,7 +392,6 @@
       "updated": "Zmieniono"
     },
     "errorTitle": "Nie udało się wczytać diagnostyki",
-    "eyebrow": "Kondycja",
     "jobStatuses": {
       "dead": "Nieudane trwale",
       "failed": "Nieudane",
@@ -411,8 +403,8 @@
     "lastSucceeded": "Ostatnie powodzenie",
     "loadingMessage": "Pobieranie ostatniej historii zadań w tle.",
     "loadingTitle": "Wczytywanie diagnostyki",
-    "meta": "Ostatnia aktywność",
     "never": "Nigdy",
+    "noJobs": "Brak ostatnich zadań dla tego połączenia.",
     "queue": "Kolejka",
     "queueEmpty": "Nic nie czeka",
     "queueWaiting": {
@@ -421,24 +413,31 @@
       "one": "{n} zadanie czeka",
       "other": "{n} zadania czeka"
     },
+    "rawLabel": "Treść odpowiedzi platformy",
     "recentErrors": "Ostatnie błędy",
     "recentJobs": "Ostatnie zadania synchronizacji",
+    "recurringError": "Powtarzający się błąd",
     "remedy": {
       "auth": "Platforma odrzuciła zapisane dane logowania: są nieprawidłowe albo wygasły. Zaloguj się ponownie albo wpisz nowe dane w ustawieniach połączenia.",
       "permission": "Platforma odmówiła tej operacji dla zapisanych danych logowania. Nadaj im potrzebny dostęp na platformie, a potem zaloguj się ponownie albo zapisz nowe dane w połączeniu.",
       "rateLimit": "Platforma ogranicza liczbę zapytań. OpenLinker ponowi zadanie sam. Jeśli to się powtarza, zmniejsz limit zapytań w ustawieniach połączenia.",
       "unavailable": "Platforma nie odpowiedziała. Sprawdź, czy działa, a w przypadku sklepu także, czy jego adres jest poprawny. Zadanie ponowi się samo."
     },
+    "remedyTitle": {
+      "auth": "Platforma odrzuca dane logowania",
+      "permission": "Platforma odmawia dostępu",
+      "rateLimit": "Platforma ogranicza liczbę zapytań",
+      "unavailable": "Platforma nie odpowiada"
+    },
     "repeated": "powtórzone {count} razy",
     "retry": "Ponów",
-    "showRaw": "Pokaż pełną treść błędów",
     "sourceLabels": {
       "fiscalRegistrations": "paragonów fiskalnych",
       "invoices": "faktur",
       "syncJobs": "zadań synchronizacji"
     },
-    "title": "Diagnostyka",
     "unknown": "Nieznane",
+    "unknownErrorTitle": "Zadanie kończy się błędem",
     "unreadableMessage": "Nie udało się teraz odczytać danych tego połączenia dotyczących: {sources}, więc poniższe czasy obejmują tylko pozostałe źródła. „Nieznane” oznacza, że tego nie wiemy, a nie że nic się nie wydarzyło. Spróbuj ponownie za chwilę.",
     "unreadableTitle": "Części aktywności nie udało się sprawdzić"
   },
@@ -608,7 +607,6 @@
       "waitingToRetry": "Czeka na ponowienie"
     },
     "errorTitle": "Nie udało się wczytać kolejki synchronizacji",
-    "eyebrow": "Kondycja",
     "headline": {
       "clearance": "Około {wait} do opróżnienia przy obecnym tempie.",
       "empty": "Dla tego połączenia nic nie czeka.",
@@ -1236,15 +1234,14 @@
     "wizardsChip": "Kreatory dla każdej platformy"
   },
   "orderSyncPanel": {
-    "change": "Zmień początek synchronizacji…",
+    "change": "Zmień początek importu",
     "checkNowStartedMessage": "OpenLinker sprawdza teraz w sklepie nowe zamówienia.",
     "checkNowStartedTitle": "Sprawdzanie rozpoczęte",
     "errorTitle": "Nie udało się wczytać importu zamówień",
-    "getPeriod": "Pobierz zamówienia z okresu…",
+    "getPeriod": "Pobierz z wybranego okresu",
     "getPeriodHint": "Jednorazowo pobiera zamówienia z jednego minionego okresu.",
     "health": {
       "failures": {
-        "banner": "{count} nie udało się zaimportować",
         "count": {
           "few": "{n} zamówienia",
           "many": "{n} zamówień",
@@ -1271,16 +1268,17 @@
         "retryAll": "Ponów nieudane zamówienia",
         "retryDone": "Nieudane zamówienia wróciły do kolejki.",
         "retrying": "Ponawianie…",
+        "show": "Pokaż nieudane",
+        "statLabel": "Nieudane importy",
         "syncProducts": "Synchronizuj produkty…",
-        "title": "Zamówienia, które się nie udały",
-        "view": "Zobacz"
+        "title": "Zamówienia, które się nie udały"
       },
       "fromDay": "od {date}",
       "fromStart": "od początku",
       "importRunning": "Trwa import historii",
-      "imported": "Zaimportowane w ostatnich 24 godz.",
-      "importedFailedNote": "Zamówienia, które się nie udały, nie są tu liczone.",
-      "lastChecked": "Ostatnie sprawdzanie nowych zamówień",
+      "imported": "Zaimportowane w ciągu 24 godzin",
+      "importedFailedNote": "Nie liczymy zamówień, których import się nie udał.",
+      "lastChecked": "Ostatnie sprawdzenie",
       "neverChecked": "Jeszcze nie sprawdzano",
       "newestFirst": "Od najnowszych",
       "oldestFirst": "Od najstarszych",
@@ -1372,7 +1370,7 @@
       "behind": "Ostatnie sprawdzenie sklepu: {when}.",
       "behindQueued": "Sprawdzone zamówienia czekają w kolejce na import.",
       "notChecked": "Sklep nie miał jeszcze udanego sprawdzenia.",
-      "ok": "Sklep był niedawno sprawdzany i wszystkie zamówienia wchodzą bez błędów.",
+      "ok": "Import działa. Nowe zamówienia trafiają do OpenLinker na bieżąco.",
       "unknown": "Dane o imporcie zamówień są teraz niedostępne."
     }
   },

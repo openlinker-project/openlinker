@@ -50,6 +50,7 @@ export function OrderImportHealth({
   }
 
   const { lastPolledAt, failures, waiting, activeImport } = orderImport;
+  const failedTotal = failures.reduce((sum, failure) => sum + failure.count, 0);
 
   return (
     <div className="order-import-health">
@@ -71,24 +72,25 @@ export function OrderImportHealth({
             <dd>{format.number(shownWaiting)}</dd>
           </div>
         ) : null}
+        {failures.length > 0 ? (
+          <div className="order-import-health__stat order-import-health__stat--attention">
+            <dt>{copy.failures.statLabel}</dt>
+            <dd>{plural(failedTotal, copy.failures.count)}</dd>
+            <dd className="order-import-health__stat-link">
+              <button
+                type="button"
+                className="connection-card__action"
+                onClick={() => setFailuresOpen(true)}
+              >
+                {copy.failures.show}
+              </button>
+            </dd>
+          </div>
+        ) : null}
       </dl>
 
       {failures.length > 0 ? (
         <>
-          <div className="order-import-health__alert">
-            <span className="order-import-health__alert-dot" aria-hidden="true" />
-            <p className="order-import-health__alert-text">
-              {interpolate(copy.failures.banner, {
-                count: plural(
-                  failures.reduce((sum, failure) => sum + failure.count, 0),
-                  copy.failures.count
-                ),
-              })}
-            </p>
-            <Button tone="secondary" onClick={() => setFailuresOpen(true)}>
-              {copy.failures.view}
-            </Button>
-          </div>
           <SidePanel
             open={failuresOpen}
             onOpenChange={setFailuresOpen}

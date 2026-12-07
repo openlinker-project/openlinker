@@ -36,35 +36,20 @@ import { useDemoMode } from '../../system';
 import { useAdaptersQuery } from '../../adapters';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { Button } from '../../../shared/ui/button';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import { CheckIcon, SyncIcon, WarningIcon } from '../../../shared/ui/icons';
 import type { Connection, ConnectionStatus, OrderStartStatus } from '../api/connections.types';
 import { ORDER_SYNC_START_DEFAULT_MODES } from '../lib/order-sync-start';
 import { computeRipple, GUIDED_PRESS_MS, type RippleGeometry } from '../lib/guided-jump';
 import { prefersMotion } from '../../../shared/ui/prefers-motion';
-import { deriveOrderImportVerdict, type OrderImportVerdict } from '../lib/order-import-verdict';
+import { deriveOrderImportVerdict } from '../lib/order-import-verdict';
 import { CREDENTIALS_FOCUS_STATE } from '../lib/credentials-focus';
 import { OrderImportHealth } from './order-import-health';
 import { OrderSyncRestartDialog } from './order-sync-restart-dialog';
 
 /** How long the press plays before the operator is taken to the Actions tab. */
 
-const VERDICT_TONE: Record<OrderImportVerdict, StatusBadgeTone> = {
-  ok: 'success',
-  behind: 'warning',
-  failing: 'warning',
-  notChecked: 'neutral',
-  unknown: 'neutral',
-};
-
 /** Statuses in which no import job runs, so no action here could succeed. */
 type PausedStatus = Exclude<ConnectionStatus, 'active'>;
-
-const PAUSED_TONE: Record<PausedStatus, StatusBadgeTone> = {
-  needs_reauth: 'warning',
-  error: 'warning',
-  disabled: 'neutral',
-  archived: 'neutral',
-};
 
 interface OrderSyncPanelProps {
   /** `status` defaults to active, so a caller with no status keeps every action available. */
@@ -184,6 +169,10 @@ export function OrderSyncPanel({ connection }: OrderSyncPanelProps): ReactElemen
                   : '',
               });
   const pausedReason = pausedStatus !== null ? copy.paused[pausedStatus].reason : undefined;
+  // One bar says how the import is doing: green only when it is, amber for everything to look at.
+  const verdictLabel =
+    pausedStatus !== null ? copy.paused[pausedStatus].verdict : copy.verdict[verdict];
+  const verdictTone: 'ok' | 'warn' = pausedStatus === null && verdict === 'ok' ? 'ok' : 'warn';
   // The same recovery targets the connection page's re-authentication banner offers.
   const reauthTo =
     platform?.requiresExternalAuthRedirect && platform.setupCard?.to
@@ -218,9 +207,9 @@ export function OrderSyncPanel({ connection }: OrderSyncPanelProps): ReactElemen
   }
 
   return (
-    <div className="panel panel--dense order-sync-panel">
-      <div className="panel__header">
-        <h3 className="section-title">{copy.title}</h3>
+    <section className="connection-card order-sync-panel">
+      <header className="connection-card__head">
+        <h3>{copy.title}</h3>
         <div className="order-sync-panel__actions">
           {sync.visible ? (
             <Button
@@ -229,6 +218,7 @@ export function OrderSyncPanel({ connection }: OrderSyncPanelProps): ReactElemen
               disabled={enqueueCheck.isPending || sync.demoReadOnly || pausedStatus !== null}
               title={pausedReason}
             >
+              <SyncIcon size={15} />
               {copy.syncNow}
             </Button>
           ) : null}
@@ -258,7 +248,7 @@ export function OrderSyncPanel({ connection }: OrderSyncPanelProps): ReactElemen
             </Button>
           ) : null}
         </div>
-      </div>
+      </header>
 
       {statusQuery.isLoading ? (
         <LoadingState title={copy.loadingTitle} message={copy.loadingMessage} />
@@ -280,26 +270,24 @@ export function OrderSyncPanel({ connection }: OrderSyncPanelProps): ReactElemen
         />
       ) : null}
 
-      <div className="order-sync-panel__verdict" role="status">
-        {data ? (
-          <>
-            <StatusBadge
-              tone={pausedStatus !== null ? PAUSED_TONE[pausedStatus] : VERDICT_TONE[verdict]}
-              withDot
-            >
-              {pausedStatus !== null ? copy.paused[pausedStatus].verdict : copy.verdict[verdict]}
-            </StatusBadge>
-            {verdictText !== null ? (
-              <p className="order-sync-panel__verdict-text">{verdictText}</p>
-            ) : null}
-          </>
-        ) : null}
-      </div>
+      {data ? (
+        <p className={`order-verdict order-verdict--${verdictTone}`} role="status">
+          {verdictTone === 'ok' ? <CheckIcon size={16} /> : <WarningIcon size={16} />}
+          {verdictTone === 'ok' && verdictText !== null ? (
+            <span>{verdictText}</span>
+          ) : (
+            <span>
+              <strong>{verdictLabel}</strong>
+              {verdictText !== null ? `. ${verdictText}` : null}
+            </span>
+          )}
+        </p>
+      ) : null}
 
       {data ? (
         <>
           {nextStep !== null ? (
-            <p className="order-sync-panel__next">
+            <p className="connection-card__hint order-sync-panel__next">
               <strong>{copy.nextLabel}</strong> {nextStep}
               {pausedStatus === 'needs_reauth' ? (
                 <>
@@ -311,6 +299,16 @@ export function OrderSyncPanel({ connection }: OrderSyncPanelProps): ReactElemen
               ) : null}
             </p>
           ) : null}
+          <OrderImportHealth
+            orderImport={data.orderImport}
+            onRetry={sync.visible && !sync.demoReadOnly ? () => void retryFailed() : undefined}
+            retrying={retryJobs.isPending}
+            onSyncProducts={
+              sync.visible
+                ? () => void navigate(`/connections/${connectionId}?tab=actions&sync=products`)
+                : undefined
+            }
+          />
           {hasStartChoice ? (
             <div className="order-sync-panel__start-row">
               <div className="order-sync-panel__start-main">
@@ -331,16 +329,6 @@ export function OrderSyncPanel({ connection }: OrderSyncPanelProps): ReactElemen
               ) : null}
             </div>
           ) : null}
-          <OrderImportHealth
-            orderImport={data.orderImport}
-            onRetry={sync.visible && !sync.demoReadOnly ? () => void retryFailed() : undefined}
-            retrying={retryJobs.isPending}
-            onSyncProducts={
-              sync.visible
-                ? () => void navigate(`/connections/${connectionId}?tab=actions&sync=products`)
-                : undefined
-            }
-          />
         </>
       ) : null}
       <OrderSyncRestartDialog
@@ -349,6 +337,6 @@ export function OrderSyncPanel({ connection }: OrderSyncPanelProps): ReactElemen
         onOpenChange={setDialogOpen}
         hasFeedPosition={data?.orderStart != null && !data.orderStart.pending}
       />
-    </div>
+    </section>
   );
 }
