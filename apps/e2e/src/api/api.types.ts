@@ -614,6 +614,40 @@ export interface DispatchResult {
   shipment?: Shipment;
 }
 
+/** POST /connections/:id/test response (`ConnectionTestResultDto`). */
+export interface ConnectionTestResult {
+  success: boolean;
+  message: string;
+  latencyMs?: number;
+  outcome?: string;
+}
+
+/** GET /shipments query (subset of `ListShipmentsQueryDto` the e2e suite filters on). */
+export interface ListShipmentsQuery {
+  orderId?: string;
+  connectionId?: string;
+  status?: ShipmentStatus;
+  limit?: number;
+  offset?: number;
+}
+
+/** GET /pickup-points item (`PickupPointResponseDto`), narrowed to what the e2e suite reads. */
+export interface PickupPoint {
+  providerId: string;
+  name: string;
+  address: { line1: string; city: string; postalCode: string; country: string };
+  status: string;
+}
+
+/** GET /pickup-points query (`ListPickupPointsQueryDto`). */
+export interface PickupPointSearchQuery {
+  connectionId: string;
+  postalCode?: string;
+  city?: string;
+  searchText?: string;
+  limit?: number;
+}
+
 /** A raw (binary) response — used for label PDF / UPO retrieval. */
 export interface RawResponse {
   status: number;
