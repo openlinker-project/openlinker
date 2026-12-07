@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   createAuthenticatedSessionAdapter,
   createMockApiClient,
+  issueModesFromConnections,
   renderWithProviders,
 } from '../../../test/test-utils';
 import type { Connection } from '../../connections';
@@ -190,6 +191,21 @@ describe('SalesDocumentsConnectionsScreen', () => {
     render(api(), true);
     const biuro = await rowOf('Biuro Nowak');
     expect(within(biuro).queryByRole('radiogroup')).toBeNull();
+    expect(within(biuro).getByText('With a button')).toBeTruthy();
+  });
+
+  it('should show a read-only role the same issue mode an admin sees, though its config is redacted', async () => {
+    // The API hands a viewer `config: {}`; the mode reaches it through the issue-modes read.
+    const redacted = [BIURO, KASA].map((c) => ({ ...c, config: {} }));
+    const client = api({ connections: redacted });
+    client.salesDocumentRules.listIssueModes = vi
+      .fn()
+      .mockResolvedValue(issueModesFromConnections([BIURO, KASA]));
+    render(client, true);
+    const kasa = await rowOf('Kasa sklep');
+    expect(within(kasa).getByText('Once paid')).toBeTruthy();
+    expect(within(kasa).queryByText('With a button')).toBeNull();
+    const biuro = await rowOf('Biuro Nowak');
     expect(within(biuro).getByText('With a button')).toBeTruthy();
   });
 

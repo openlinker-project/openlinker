@@ -7,6 +7,7 @@ import { ApiError } from '../../../shared/api/api-error';
 import type {
   PreviewSalesDocumentRuleInput,
   SalesDocumentChannelRule,
+  SalesDocumentIssueModesResponse,
   SalesDocumentOrderCheckPage,
   SalesDocumentOrderCheckParams,
   SalesDocumentRulePreview,
@@ -66,6 +67,8 @@ export interface SalesDocumentRulesApi {
    * resolved through the same evaluator every real order resolves through.
    */
   listMarkets: () => Promise<SalesDocumentMarketsResponse>;
+  /** GET /sales-documents/settings/issue-modes - per-kind issue mode, readable by every read role. */
+  listIssueModes: () => Promise<SalesDocumentIssueModesResponse>;
   /** PATCH /sales-documents/rules/:id (#4437 S3). */
   updateRule: (id: string, input: UpdateSalesDocumentRuleInput) => Promise<SalesDocumentChannelRule>;
   /** POST /sales-documents/rules/:id/enable (#4437 S3); 409 `SALES_DOCUMENT_RULE_OVERLAP` with `overlapsWith` on a clash. */
@@ -172,6 +175,9 @@ export function createSalesDocumentRulesApi(request: ApiRequest): SalesDocumentR
     },
     listMarkets(): Promise<SalesDocumentMarketsResponse> {
       return request<SalesDocumentMarketsResponse>('/sales-documents/markets');
+    },
+    listIssueModes(): Promise<SalesDocumentIssueModesResponse> {
+      return request<SalesDocumentIssueModesResponse>('/sales-documents/settings/issue-modes');
     },
     updateRule(id, input): Promise<SalesDocumentChannelRule> {
       return request<SalesDocumentChannelRule>(`/sales-documents/rules/${encodeURIComponent(id)}`, {

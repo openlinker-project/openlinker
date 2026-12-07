@@ -21,6 +21,7 @@ export const salesDocumentRulesQueryKeys = {
   template: (country: string) => ['sales-document-rules', 'template', country] as const,
   countries: () => ['sales-document-rules', 'countries'] as const,
   markets: () => ['sales-document-rules', 'markets'] as const,
+  issueModes: () => ['sales-document-rules', 'issue-modes'] as const,
   /**
    * The draft IS the key (#3190), passed as an OBJECT rather than a
    * `JSON.stringify`: TanStack's own `hashKey` serialises a key

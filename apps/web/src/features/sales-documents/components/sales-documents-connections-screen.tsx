@@ -30,7 +30,6 @@ import { useSalesDocumentBatchOverviewQuery } from '../hooks/use-sales-document-
 import { useSalesDocumentMarketsQuery } from '../hooks/use-sales-document-markets-query';
 import { useSalesDocumentRulesForCountriesQuery } from '../hooks/use-sales-document-rules-for-countries-query';
 import { useUpdateSalesDocumentMutation } from '../hooks/use-update-sales-document-mutation';
-import { isSalesDocumentKind, issuedDocumentKinds } from '../lib/derive-sales-document-rows';
 import { salesDocumentsPaths } from '../lib/sales-documents-paths';
 import {
   useSalesDocumentConnections,
@@ -45,20 +44,6 @@ import { Seg } from './seg';
 import { SalesDocumentsLoadError } from './sales-documents-load-error';
 
 const MODES: readonly SalesDocumentIssueMode[] = ['auto', 'manual', 'batch'];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
-/** The kinds a connection declares it issues, limited to what its capabilities allow. */
-export function declaredKinds(
-  config: Record<string, unknown> | undefined,
-  capable: readonly ConcreteDocumentKind[]
-): ConcreteDocumentKind[] {
-  const sd = config && isRecord(config.salesDocument) ? config.salesDocument : {};
-  const kind = isSalesDocumentKind(sd.documentKind) ? sd.documentKind : null;
-  return issuedDocumentKinds(kind).filter((k) => capable.includes(k));
-}
 
 function documentKindOf(kinds: readonly ConcreteDocumentKind[]): SalesDocumentKind | '' {
   if (kinds.length === 2) return 'both';
@@ -205,7 +190,7 @@ export function SalesDocumentsConnectionsScreen(): ReactElement {
             <ul className="sd-pconns" aria-label={cc.listAria}>
               {connections.providers.map((p) => {
                 const used = usage(p.id);
-                const declared = declaredKinds(raw.get(p.id)?.config, p.kinds);
+                const declared = p.declaredKinds;
                 const modeKinds = declared.length ? declared : p.kinds;
                 const modes = [...new Set(modeKinds.map((k) => p.modeFor(k)))];
                 const how: SalesDocumentIssueMode | null =

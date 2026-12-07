@@ -45,7 +45,9 @@ export function OrderRoutingTraceSection({ facts, trace, issued }: OrderRoutingT
   const d = trace.decision;
   const pending = !issued && d.kind !== 'unresolved' ? d : null;
   const provider = pending ? connections.providerOf(pending.connectionId) : null;
-  const mode = pending && provider ? provider.modeFor(pending.documentKind) : null;
+  // No line until the issue mode is known: a guessed "manual" would tell the wrong person to act.
+  const mode =
+    pending && provider && connections.query.isSuccess ? provider.modeFor(pending.documentKind) : null;
   const batchTime = pending && provider && mode === 'batch' ? provider.batchTimeFor(pending.documentKind) : '';
   const held = d.kind === 'unresolved' && !issued;
   const rule = useRuleCopy(

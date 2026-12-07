@@ -8,19 +8,21 @@
  * `channelOf` / `providerOf` answer for any id, including one a rule still names after its
  * connection was deleted, so a screen can say "deleted" instead of dropping the row.
  *
+ * Issue modes and declared kinds come from the issue-modes read, never from `connection.config`:
+ * the API redacts the config for read roles, which made every mode read "manual" for a viewer.
+ * `query` therefore also waits on (and fails with) that read, so no screen shows a guessed mode.
+ *
  * @module apps/web/src/features/sales-documents/lib
  */
 import { useMemo } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
-import {
-  resolveTriggerModelForKind,
-  useConnectionsQuery,
-  type Connection,
-} from '../../connections';
+import { useConnectionsQuery, type Connection } from '../../connections';
 import { usePlatforms } from '../../../shared/plugins';
 import type { SalesDocumentIssueMode } from '../api/sales-document-channel.types';
 import type { ConcreteDocumentKind } from '../api/sales-documents.types';
+import { useSalesDocumentIssueModesQuery } from '../hooks/use-sales-document-issue-modes-query';
 import type { SalesDocumentConnectionRef } from './connection-mark';
+import { isSalesDocumentKind, issuedDocumentKinds } from './derive-sales-document-rows';
 import { issueModeOf } from './issue-mode';
 
 export type SalesDocumentConnectionState = 'active' | 'disabled' | 'deleted';
@@ -33,6 +35,8 @@ export interface SalesDocumentChannel {
 
 export interface SalesDocumentProvider extends SalesDocumentChannel {
   kinds: ConcreteDocumentKind[];
+  /** The kinds the connection declares it issues, limited to `kinds`. */
+  declaredKinds: ConcreteDocumentKind[];
   /** When this connection issues the given kind. */
   modeFor: (kind: ConcreteDocumentKind) => SalesDocumentIssueMode;
   /** The daily batch time for a kind, e.g. "23:00"; empty when the batch is not daily. */
@@ -53,26 +57,21 @@ function stateOf(connection: Connection | undefined): SalesDocumentConnectionSta
   return connection.status === 'disabled' ? 'disabled' : 'active';
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
-function batchTime(connection: Connection, kind: ConcreteDocumentKind): string {
-  const sd = isRecord(connection.config.salesDocument) ? connection.config.salesDocument : {};
-  const schedules = isRecord(sd.batchSchedules) ? sd.batchSchedules : {};
-  const schedule = schedules[kind];
-  return isRecord(schedule) && schedule.frequency === 'daily' && typeof schedule.time === 'string'
-    ? schedule.time
-    : '';
-}
-
 export function useSalesDocumentConnections(): SalesDocumentConnections {
-  const query = useConnectionsQuery();
+  const connectionsQuery = useConnectionsQuery();
+  const modesQuery = useSalesDocumentIssueModesQuery();
   const platforms = usePlatforms();
 
   return useMemo(() => {
-    const all = query.data ?? [];
+    const query: UseQueryResult<Connection[]> = {
+      ...connectionsQuery,
+      isLoading: connectionsQuery.isLoading || modesQuery.isLoading,
+      isError: connectionsQuery.isError || modesQuery.isError,
+      isSuccess: connectionsQuery.isSuccess && modesQuery.isSuccess,
+    } as UseQueryResult<Connection[]>;
+    const all = connectionsQuery.data ?? [];
     const byId = new Map(all.map((c) => [c.id, c]));
+    const modesById = new Map((modesQuery.data?.connections ?? []).map((m) => [m.connectionId, m]));
     const ref = (c: Connection | undefined, id: string): SalesDocumentConnectionRef => ({
       // A deleted connection the API no longer lists keeps a short id rather than a blank.
       name: c?.name ?? `#${id.slice(0, 8)}`,
@@ -87,15 +86,17 @@ export function useSalesDocumentConnections(): SalesDocumentConnections {
     };
     const providerOf = (id: string): SalesDocumentProvider => {
       const c = byId.get(id);
+      const modes = modesById.get(id);
       const kinds: ConcreteDocumentKind[] = [];
       if (c?.enabledCapabilities.includes('Fiscalization')) kinds.push('fiscal-receipt');
       if (c?.enabledCapabilities.includes('Invoicing')) kinds.push('invoice');
+      const declared = isSalesDocumentKind(modes?.documentKind) ? modes.documentKind : null;
       return {
         ...channelOf(id),
         kinds,
-        modeFor: (kind) =>
-          c ? issueModeOf(resolveTriggerModelForKind(c.config, kind).model) : 'manual',
-        batchTimeFor: (kind) => (c ? batchTime(c, kind) : ''),
+        declaredKinds: issuedDocumentKinds(declared).filter((k) => kinds.includes(k)),
+        modeFor: (kind) => issueModeOf(modes?.[kind].triggerModel),
+        batchTimeFor: (kind) => modes?.[kind].dailyBatchTime ?? '',
       };
     };
     const live = all.filter((c) => c.status !== 'archived');
@@ -114,5 +115,5 @@ export function useSalesDocumentConnections(): SalesDocumentConnections {
       channelOf,
       providerOf,
     };
-  }, [query, platforms]);
+  }, [connectionsQuery, modesQuery, platforms]);
 }

@@ -236,3 +236,28 @@ export interface SalesDocumentOrderCheckPage {
 
 /** When a connection issues: a property of the connection, never of a rule. */
 export type SalesDocumentIssueMode = 'auto' | 'manual' | 'batch';
+
+/* ── Issue modes (read roles) ────────────────────────────────────── */
+
+/** One kind on one connection: when it is issued, and the daily batch time when the batch is daily. */
+export interface SalesDocumentKindIssueModeView {
+  /** The resolved trigger model, e.g. `auto-on-paid`, `manual`, `batched`. */
+  triggerModel: string;
+  dailyBatchTime: string | null;
+}
+
+/**
+ * GET /sales-documents/settings/issue-modes - what a read role cannot read from the connection
+ * config, which the API redacts for it.
+ */
+export interface SalesDocumentConnectionIssueModes {
+  connectionId: string;
+  /** The declared kind (`invoice`, `fiscal-receipt`, `both`); `null` = none. */
+  documentKind: string | null;
+  invoice: SalesDocumentKindIssueModeView;
+  'fiscal-receipt': SalesDocumentKindIssueModeView;
+}
+
+export interface SalesDocumentIssueModesResponse {
+  connections: SalesDocumentConnectionIssueModes[];
+}
