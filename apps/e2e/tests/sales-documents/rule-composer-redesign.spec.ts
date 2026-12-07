@@ -38,6 +38,11 @@ async function pickInvoices(composer: Locator): Promise<void> {
     .click();
 }
 
+/** A new rule starts with an empty channel condition; drop it for a rule with no condition. */
+async function dropChannel(composer: Locator): Promise<void> {
+  await composer.getByRole('button', { name: 'Usuń warunek: Kanał' }).click();
+}
+
 test.describe('sales documents per channel: rule composer (round 11)', () => {
   test.use({ viewport: DESKTOP });
 
@@ -52,10 +57,11 @@ test.describe('sales documents per channel: rule composer (round 11)', () => {
     await page.goto(PATHS.rules('SK', '&rule=new'));
     const composer = page.getByRole('dialog', { name: 'Nowa reguła' });
     await expect(composer).toBeVisible();
+    await dropChannel(composer);
     await pickInvoices(composer);
-    await expect(
-      composer.getByText(/Pokrywa się z 3 regułami\. Zapiszesz ją jako szkic\./)
-    ).toBeVisible();
+    await expect(composer.locator('#sd-comp-status')).toContainText(
+      /Pokrywa się z 3 regułami\. Zapiszesz ją jako szkic\./
+    );
     await expect(composer.getByRole('button', { name: 'Zapisz i włącz' })).toBeDisabled();
     await expect(composer.getByRole('button', { name: 'Zapisz szkic' })).toBeEnabled();
     await expect(composer.locator('#sd-comp-why')).toBeVisible();
@@ -69,8 +75,9 @@ test.describe('sales documents per channel: rule composer (round 11)', () => {
   }, testInfo) => {
     await page.goto(PATHS.rules('PL', '&rule=new'));
     const composer = page.getByRole('dialog', { name: 'Nowa reguła' });
+    await dropChannel(composer);
     await pickInvoices(composer);
-    await expect(composer.getByText('To pierwsza reguła w Polsce.')).toBeVisible();
+    await expect(composer.locator('#sd-comp-status')).toContainText('To pierwsza reguła w Polsce.');
     await expect(composer.getByRole('button', { name: 'Zapisz i włącz' })).toBeEnabled();
     await capture(page, testInfo, 'composer-first-rule');
   });
@@ -80,6 +87,7 @@ test.describe('sales documents per channel: rule composer (round 11)', () => {
   }, testInfo) => {
     await page.goto(PATHS.rules('PL', '&rule=new'));
     const composer = page.getByRole('dialog', { name: 'Nowa reguła' });
+    await dropChannel(composer);
     await pickInvoices(composer);
     const presets = composer.getByRole('group', { name: 'Przykładowe zamówienia' });
     await expect(presets).toBeVisible();

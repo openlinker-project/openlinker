@@ -36,6 +36,9 @@ const outcomes = (page: Page): Locator =>
 const row = (page: Page, number: string): Locator =>
   page.locator('.sd-t2-list button.sd-t2-row', { hasText: number });
 const pane = (page: Page): Locator => page.locator('.sd-t2-pane');
+/** The rest-of-the-world step: its title shares the line with the note, so match the start. */
+const worldStep = (trace: Locator): Locator =>
+  trace.locator('.sd-steps2__t').filter({ hasText: /^Pozostałe kraje/ });
 
 test.describe('sales documents per channel: Sprawdź zamówienia (round 11)', () => {
   test.use({ viewport: DESKTOP });
@@ -109,7 +112,7 @@ test.describe('sales documents per channel: Sprawdź zamówienia (round 11)', ()
       'Żadna reguła nie pasuje, a pozostałe zamówienia z Litwy są wstrzymywane.'
     );
     await expect(trace).toContainText('wstrzymuje, bo tak ustawiono');
-    await expect(trace.getByText('Pozostałe kraje', { exact: true })).toHaveCount(0);
+    await expect(worldStep(trace)).toHaveCount(0);
     await capture(page, testInfo, 'check-held-no-setting');
   });
 
@@ -120,7 +123,7 @@ test.describe('sales documents per channel: Sprawdź zamówienia (round 11)', ()
     const trace = pane(page);
     await expect(trace).toContainText('Pozostałe zamówienia z Węgier');
     await expect(trace).toContainText('odsyła do pozostałych krajów');
-    await expect(trace.getByText('Pozostałe kraje', { exact: true })).toBeVisible();
+    await expect(worldStep(trace)).toBeVisible();
   });
 
   test("an order the country's last row decides names it and hides the rest of the world [check=last-row]", async ({
@@ -133,7 +136,7 @@ test.describe('sales documents per channel: Sprawdź zamówienia (round 11)', ()
     );
     await expect(trace).toContainText('Wystawi się sam po opłaceniu.');
     await expect(trace).toContainText('użyte, bo żadna reguła nie pasuje');
-    await expect(trace.getByText('Pozostałe kraje', { exact: true })).toHaveCount(0);
+    await expect(worldStep(trace)).toHaveCount(0);
     // The issuer is a circle, a channel a square.
     await expect(trace.locator('.sd-verdict .sd-logo--prov')).toHaveCount(1);
   });
