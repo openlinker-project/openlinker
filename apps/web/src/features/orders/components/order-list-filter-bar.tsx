@@ -368,6 +368,13 @@ export function OrderListFilterBar({
             filtersApi.toggle('onPackBench');
           }}
         />
+        <FilterCheck
+          label={COPY.checks.hideCancelled}
+          checked={state.hideCancelled}
+          onChange={() => {
+            filtersApi.toggle('cancelled');
+          }}
+        />
       </FilterChecks>
     </>
   );

@@ -155,6 +155,8 @@ export function useOrderListFilters(): UseOrderListFiltersResult {
       write((p) => {
         if (on) p.delete(param);
         else p.set(param, ORDER_TOGGLE_FILTER_VALUES[key]);
+        // `cancelled=false` with `phase=cancelled` is a 400 on the server.
+        if (!on && key === 'cancelled' && p.get('phase') === 'cancelled') p.delete('phase');
       });
     },
     [state, write],
@@ -178,6 +180,8 @@ export function useOrderListFilters(): UseOrderListFiltersResult {
       write((p) => {
         if (clearing) p.delete('phase');
         else p.set('phase', next);
+        // `cancelled=false` with `phase=cancelled` is a 400 on the server.
+        if (!clearing && next === 'cancelled') p.delete('cancelled');
       });
     },
     [state.phase, write],

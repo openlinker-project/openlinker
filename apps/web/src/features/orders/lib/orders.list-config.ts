@@ -171,6 +171,8 @@ const ORDER_VIEW_FILTERS: ListRegistry<OrderRecord>['filters'] = [
   { key: 'fulfillmentState', parse: (raw) => (FulfillmentRollupStateValues as readonly string[]).includes(raw) },
   { key: 'packed', parse: (raw) => raw === 'true' || raw === 'false' },
   { key: 'paymentStatus', parse: (raw) => parsePaymentStatusParam(raw) !== undefined },
+  // Only the `false` form: the list offers "Hide cancelled", never "cancelled only".
+  { key: 'cancelled', parse: (raw) => raw === 'false' },
   { key: 'hold', parse: (raw) => isHoldReason(raw) },
   { key: 'invoicing', parse: (raw) => raw === 'blocked' },
   { key: 'routing', parse: (raw) => raw === 'blocked' },

@@ -59,8 +59,9 @@ describe('ORDER_FILTER_DESCRIPTORS', () => {
         'packBench',
         'packed',
         'paymentNotSent',
-        // #4440 - the payment-state filter.
+        // #4440 - the payment-state filter, and "Hide cancelled" for the to-fulfil view.
         'paymentStatus',
+        'cancelled',
         'phase',
         'routing',
         'search',
@@ -116,6 +117,7 @@ describe('ORDER_FILTER_DESCRIPTORS', () => {
       untagged: 'untagged=true',
       paymentNotSent: 'paymentNotSent=true',
       paymentStatus: 'paymentStatus=paid,cod',
+      cancelled: 'cancelled=false',
     };
     for (const key of NARROWING_ORDER_FILTER_KEYS) {
       const qs = qsByKey[key];
@@ -153,6 +155,16 @@ describe('parseOrderListFilterState', () => {
       'paid',
       'cod',
     ]);
+  });
+
+  it('should send cancelled=false only when Hide cancelled is on and the phase is not cancelled', () => {
+    const q = (qs: string) => toOrderQueryFilters(parse(qs), { dueBefore: undefined, search: '' }).cancelled;
+    expect(parse('cancelled=false').hideCancelled).toBe(true);
+    expect(parse('cancelled=true').hideCancelled).toBe(false);
+    expect(q('paymentStatus=paid,cod&packed=false&cancelled=false')).toBe(false);
+    expect(q('')).toBeUndefined();
+    // The API answers 400 for the pair, so a hand-typed URL must not send it.
+    expect(q('cancelled=false&phase=cancelled')).toBeUndefined();
   });
 
   it('should drop an unrecognised enum value when the bookmark is stale', () => {

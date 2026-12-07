@@ -1044,6 +1044,7 @@
     },
     "checks": {
       "buyerNote": "With buyer note",
+      "hideCancelled": "Hide cancelled orders",
       "hidden": "Hidden orders",
       "omsStopped": "OpenLinker stopped",
       "openReturn": "Open return",
@@ -1058,6 +1059,8 @@
       "blocked": "Blocked",
       "buyerNote": "Buyer note",
       "buyerNoteValue": "Present",
+      "cancelled": "Cancelled",
+      "cancelledHidden": "Hidden",
       "conflict": "Conflict",
       "created": "Created",
       "createdFrom": "from {date}",

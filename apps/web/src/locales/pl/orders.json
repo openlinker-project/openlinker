@@ -1108,6 +1108,7 @@
     },
     "checks": {
       "buyerNote": "Z notatką kupującego",
+      "hideCancelled": "Ukryj anulowane zamówienia",
       "hidden": "Ukryte zamówienia",
       "omsStopped": "Zatrzymane przez OpenLinker",
       "openReturn": "Otwarty zwrot",
@@ -1122,6 +1123,8 @@
       "blocked": "Zablokowane",
       "buyerNote": "Notatka klienta",
       "buyerNoteValue": "Jest",
+      "cancelled": "Anulowane",
+      "cancelledHidden": "Ukryte",
       "conflict": "Konflikt",
       "created": "Utworzono",
       "createdFrom": "od {date}",
