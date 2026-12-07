@@ -4794,13 +4794,42 @@ body.side-panel-sheet-open .dashboard-glow {
 .shoper-actions__endpoint code { font-family: var(--font-mono); color: var(--text-secondary); }
 .shoper-actions__endpoint--missing { color: var(--status-warning-strong); }
 
-/* ── Shoper credentials panel (#4447): token fold, rejected note, "where is the token" steps ── */
-.shoper-credentials { padding-top: var(--space-3); min-width: 0; }
-.shoper-credentials__note { margin: 0; font-size: 0.8125rem; font-weight: 600; line-height: 1.5; color: var(--status-warning-strong); }
-.shoper-credentials__how { font-size: 0.8125rem; color: var(--text-secondary); }
-.shoper-credentials__how > summary { width: fit-content; cursor: pointer; color: var(--text-link); font-weight: 500; border-radius: var(--radius-sm); }
-.shoper-credentials__how > summary:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
-.shoper-credentials__how > ol { margin: var(--space-2) 0 0; padding-left: var(--space-5); display: grid; gap: var(--space-1); line-height: 1.5; }
+/* ── Shoper credentials panel (#4447): the connection-screen mockup's token row, opening in place ── */
+.shoper-token { display: grid; min-width: 0; margin-top: var(--space-4); padding: 14px 16px; border: 1px solid var(--border-subtle); border-radius: var(--radius-surface); background: var(--bg-surface); transition: border-color var(--duration-normal) var(--ease-out), box-shadow var(--duration-normal) var(--ease-out); }
+.shoper-token.is-reauth:not(.is-editing) { border-color: var(--status-warning-border); }
+.shoper-token.is-editing { border-color: color-mix(in oklab, var(--accent-primary) 45%, var(--border-subtle)); box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent-primary) 12%, transparent); }
+.shoper-token__head { display: flex; align-items: center; gap: var(--space-3); }
+.shoper-token__ico { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: var(--radius-control-lg); border: 1px solid var(--border-subtle); background: var(--bg-surface); color: var(--text-muted); transition: color var(--duration-normal) var(--ease-out); }
+.shoper-token.is-editing .shoper-token__ico, .shoper-token.is-reauth .shoper-token__ico { color: var(--accent-primary); }
+.shoper-token__t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.shoper-token__t b { font-size: 0.9375rem; font-weight: 600; color: var(--text-primary); }
+.shoper-token__t small { font-size: 0.8125rem; line-height: 1.5; color: var(--text-muted); }
+.shoper-token__val { font-size: 0.875rem; font-weight: 600; color: var(--text-secondary); }
+.shoper-token__note { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 0.8125rem; font-weight: 600; }
+.shoper-token__note svg { flex: none; }
+.shoper-token__note--warn { color: var(--status-warning-fg); }
+.shoper-token__note--ok { color: var(--status-success-fg); }
+.shoper-token__wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--duration-slow) var(--ease-out); }
+.shoper-token.is-editing .shoper-token__wrap { grid-template-rows: 1fr; }
+.shoper-token__inner { min-height: 0; overflow: hidden; display: grid; gap: 8px; }
+.shoper-token.is-editing .shoper-token__inner { padding-top: 14px; overflow: visible; }
+.shoper-token .alert { margin: 0 0 4px; }
+.shoper-token__code { display: block; margin-top: 6px; font: 0.75rem/1.4 var(--font-mono); color: var(--text-secondary); overflow-wrap: anywhere; }
+.shoper-token__lab { font-size: 0.875rem; font-weight: 600; color: var(--text-primary); }
+.shoper-token__hint { margin: 0; font-size: 0.8125rem; color: var(--text-muted); }
+.shoper-token__secret { position: relative; }
+.shoper-token__secret .control { width: 100%; padding-right: 40px; font-family: var(--font-mono); box-sizing: border-box; }
+.shoper-token__eye { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); display: grid; place-items: center; width: 32px; height: 32px; min-height: 0; padding: 0; border: 0; border-radius: var(--radius-control-lg); background: none; box-shadow: none; color: var(--text-muted); cursor: pointer; }
+.shoper-token__eye:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+.shoper-token__eye:focus-visible, .shoper-token__howbtn:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.shoper-token__howbtn { display: inline-flex; align-items: center; gap: 6px; height: auto; min-height: 0; padding: 2px 4px; border: 0; border-radius: var(--radius-control); background: transparent; box-shadow: none; color: var(--text-link); font: 600 0.875rem var(--font-sans); cursor: pointer; }
+.shoper-token__how { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--duration-normal) var(--ease-out); }
+.shoper-token__how > ol { min-height: 0; overflow: hidden; margin: 0; padding: 0 0 0 20px; display: grid; gap: 6px; font-size: 0.8125rem; line-height: 1.5; color: var(--text-secondary); }
+.shoper-token__how.is-open { grid-template-rows: 1fr; }
+.shoper-token__how.is-open > ol { padding-top: 6px; padding-bottom: 2px; }
+.shoper-token__actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+@media (max-width: 640px) { .shoper-token__head { flex-wrap: wrap; } }
+@media (prefers-reduced-motion: reduce) { .shoper-token, .shoper-token__wrap, .shoper-token__how, .shoper-token__ico { transition: none; } }
 
 /* Shoper callback URL fold (#4451): header summary, save-state line, endpoint preview. */
 .shoper-callback__summary { display: inline-flex; align-items: baseline; gap: var(--space-2); min-width: 0; }

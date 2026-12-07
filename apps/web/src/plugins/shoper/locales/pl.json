@@ -42,8 +42,12 @@
     "blank": "Token nie może składać się z samych spacji.",
     "cancel": "Anuluj",
     "description": "Przechowywany bezpiecznie na serwerze. Nie wyświetlamy go po zapisaniu.",
-    "envBacked": "Ustawiony w zmiennej środowiskowej serwera (nie można go tu zmienić)",
-    "hide": "Ukryj",
+    "done": "Token wymieniony przed chwilą. Połączenie znów jest aktywne.",
+    "doneStill": "Token zapisany, ale połączenie nadal czeka na ponowne logowanie.",
+    "env": "Token jest ustawiony w zmiennej środowiskowej serwera. Wymienia go administrator serwera, a potem ponownie uruchamia API.",
+    "envValue": "Ustawiony na serwerze",
+    "errBody": "Serwer odrzucił wartość. Sprawdź, czy wkleiłeś cały token, i spróbuj ponownie.",
+    "errTitle": "Nie udało się zapisać tokenu",
     "hideAria": "Ukryj token",
     "hint": "Zapisujemy tylko token. Pozostałe ustawienia się nie zmieniają.",
     "how": "Gdzie znajdę token?",
@@ -59,15 +63,10 @@
       "rejected": "Shoper odrzucił zapisany token. Wymień go, aby wznowić synchronizację."
     },
     "placeholder": "Wklej token wydany w panelu Shoper",
+    "rotate": "Wymień token",
     "save": "Zapisz token",
     "saving": "Zapisywanie...",
-    "show": "Pokaż",
     "showAria": "Pokaż token",
-    "summary": {
-      "missing": "Brak",
-      "rejected": "Odrzucony",
-      "saved": "Zapisany"
-    },
     "toast": {
       "description": "Shoper będzie używać nowego tokenu od najbliższej synchronizacji.",
       "title": "Token API zapisany"

@@ -42,8 +42,12 @@
     "blank": "The token cannot be only spaces.",
     "cancel": "Cancel",
     "description": "Stored securely on the server and never shown after saving.",
-    "envBacked": "Set in a server environment variable (not editable here)",
-    "hide": "Hide",
+    "done": "Token replaced just now. The connection is active again.",
+    "doneStill": "Token saved, but the connection is still waiting to be signed in again.",
+    "env": "The token is set in a server environment variable. A server administrator replaces it there and restarts the API.",
+    "envValue": "Set on the server",
+    "errBody": "The server rejected the value. Check that you pasted the whole token and try again.",
+    "errTitle": "The token could not be saved",
     "hideAria": "Hide the token",
     "hint": "Only the token is saved. Other settings stay as they are.",
     "how": "Where do I find the token?",
@@ -59,15 +63,10 @@
       "rejected": "Shoper rejected the saved token. Replace it to resume syncing."
     },
     "placeholder": "Paste the token issued in the Shoper admin panel",
+    "rotate": "Replace token",
     "save": "Save token",
     "saving": "Saving...",
-    "show": "Show",
     "showAria": "Show the token",
-    "summary": {
-      "missing": "Missing",
-      "rejected": "Rejected",
-      "saved": "Saved"
-    },
     "toast": {
       "description": "Shoper will use the new token from the next sync.",
       "title": "API token saved"
