@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { useParams } from 'react-router-dom';
 import { useConnectionQuery } from '../../features/connections/hooks/use-connection-query';
 import { EditConnectionForm } from '../../features/connections/components/EditConnectionForm';
+import { ConnectionPlatformMark } from '../../features/connections/components/connection-platform-mark';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback-state';
 import { PageLayout } from '../../shared/ui/page-layout';
 import { useMessages } from '../../shared/i18n';
@@ -23,15 +24,6 @@ const STATUS_TONE: Record<ConnectionStatus, StatusBadgeTone> = {
   archived: 'neutral',
 };
 
-/** Platforms with a hue of their own; the rest get a neutral tile. */
-const KNOWN_HUES = new Set(['allegro', 'prestashop', 'erli', 'woocommerce', 'amazon', 'shopify']);
-
-function initials(label: string): string {
-  const words = label.split(/[\s-]+/).filter(Boolean);
-  const letters = words.length > 1 ? words.slice(0, 2).map((w) => w[0]) : [label.slice(0, 2)];
-  return letters.join('').toUpperCase();
-}
-
 export function EditConnectionPage(): ReactElement {
   const { connectionId = '' } = useParams();
   const connectionQuery = useConnectionQuery(connectionId);
@@ -47,15 +39,7 @@ export function EditConnectionPage(): ReactElement {
   const status = connection ? describeConnectionStatus(connection, STATUS_TONE[connection.status]) : null;
 
   if (connection && status && canWrite) {
-    const mark = (
-      <span
-        className="settings-page__mark"
-        data-channel={KNOWN_HUES.has(connection.platformType) ? connection.platformType : undefined}
-        aria-hidden="true"
-      >
-        {initials(platformLabel)}
-      </span>
-    );
+    const mark = <ConnectionPlatformMark platformType={connection.platformType} label={platformLabel} />;
     return (
       <EditConnectionForm
         connection={connection}

@@ -159,6 +159,7 @@
       "title": "Archiwizuj połączenie"
     },
     "archived": "To połączenie jest zarchiwizowane.",
+    "dangerTitle": "Wyłączenie i archiwizacja",
     "disable": {
       "action": "Wyłącz",
       "cancel": "Zostaw aktywne",
@@ -239,7 +240,6 @@
       },
       "title": "Włączenie roli niczego do niej nie kieruje"
     },
-    "supported": "Obsługiwane możliwości",
     "title": "Włączone role",
     "updatedTitle": "Zaktualizowano możliwości"
   },
@@ -280,6 +280,7 @@
       "categoryMappings": "Mapowania kategorii",
       "edit": "Edytuj połączenie",
       "mappings": "Mapowania",
+      "more": "Więcej",
       "pricingSync": "Ceny i synchronizacja"
     },
     "archivedBanner": {
@@ -318,7 +319,6 @@
     "error": {
       "title": "Nie udało się wczytać połączenia"
     },
-    "eyebrow": "Szczegóły integracji",
     "fallbackTitle": "Połączenie {id}",
     "loading": {
       "message": "Pobieranie najnowszego podsumowania i diagnostyki połączenia.",
@@ -336,10 +336,11 @@
       "credentialsServer": "Ustawione na serwerze",
       "credentialsStored": "Zapisane w OpenLinker",
       "defaultAdapter": "adapter domyślny",
-      "eyebrow": "Podsumowanie połączenia",
+      "details": "Dane połączenia",
       "lastUpdated": "Ostatnia zmiana",
       "name": "Nazwa",
-      "platform": "Platforma"
+      "platform": "Platforma",
+      "shop": "Adres sklepu"
     },
     "packingSettings": "Ustawienia pakowania",
     "pausedBanner": {
@@ -353,12 +354,39 @@
       "updateCredentials": "Zaktualizuj dane uwierzytelniające"
     },
     "reauthenticate": "Uwierzytelnij ponownie",
+    "summary": {
+      "catalog": {
+        "name": "Katalog",
+        "sub": "ostatnie uzgodnienie"
+      },
+      "jobs": {
+        "name": "Zadania",
+        "sub": "ostatnie udane zadanie"
+      },
+      "never": "Jeszcze nie",
+      "orders": {
+        "name": "Zamówienia",
+        "sub": "ostatni import"
+      },
+      "paused": "Wstrzymane",
+      "pausedSub": "połączenie zmieniono <date></date>",
+      "title": "Wymiana danych ze sklepem",
+      "webhooks": {
+        "action": "Włącz",
+        "name": "Webhooki",
+        "off": "Wyłączone",
+        "offSub": "zmiany docierają przy kolejnym odpytaniu",
+        "on": "Włączone",
+        "onSub": "zmiany docierają od razu"
+      }
+    },
     "tabs": {
       "actions": "Akcje",
       "config": "Konfiguracja",
       "gifts": "Gratisy na dokumentach",
       "health": "Kondycja",
-      "orders": "Synchronizacja",
+      "healthAttention": "Są nieudane zadania",
+      "orders": "Zamówienia",
       "overview": "Przegląd"
     }
   },
@@ -385,9 +413,25 @@
     "loadingTitle": "Wczytywanie diagnostyki",
     "meta": "Ostatnia aktywność",
     "never": "Nigdy",
+    "queue": "Kolejka",
+    "queueEmpty": "Nic nie czeka",
+    "queueWaiting": {
+      "few": "{n} zadania czekają",
+      "many": "{n} zadań czeka",
+      "one": "{n} zadanie czeka",
+      "other": "{n} zadania czeka"
+    },
     "recentErrors": "Ostatnie błędy",
     "recentJobs": "Ostatnie zadania synchronizacji",
+    "remedy": {
+      "auth": "Platforma odrzuciła zapisane dane logowania: są nieprawidłowe albo wygasły. Zaloguj się ponownie albo wpisz nowe dane w ustawieniach połączenia.",
+      "permission": "Platforma odmówiła tej operacji dla zapisanych danych logowania. Nadaj im potrzebny dostęp na platformie, a potem zaloguj się ponownie albo zapisz nowe dane w połączeniu.",
+      "rateLimit": "Platforma ogranicza liczbę zapytań. OpenLinker ponowi zadanie sam. Jeśli to się powtarza, zmniejsz limit zapytań w ustawieniach połączenia.",
+      "unavailable": "Platforma nie odpowiedziała. Sprawdź, czy działa, a w przypadku sklepu także, czy jego adres jest poprawny. Zadanie ponowi się samo."
+    },
+    "repeated": "powtórzone {count} razy",
     "retry": "Ponów",
+    "showRaw": "Pokaż pełną treść błędów",
     "sourceLabels": {
       "fiscalRegistrations": "paragonów fiskalnych",
       "invoices": "faktur",
@@ -915,6 +959,15 @@
       "stockPricing": "Stany i ceny"
     },
     "someNeedAttention": "Niektóre pola wymagają uwagi. Zobacz listę na górze formularza.",
+    "unsaved": {
+      "none": "Brak niezapisanych zmian",
+      "some": {
+        "few": "{n} niezapisane zmiany",
+        "many": "{n} niezapisanych zmian",
+        "one": "{n} niezapisana zmiana",
+        "other": "{n} niezapisanej zmiany"
+      }
+    },
     "updatedDescription": "Ustawienia połączenia zostały zapisane.",
     "updatedTitle": "Połączenie zaktualizowane",
     "warningsTitle": "Zapisano, ale coś wymaga sprawdzenia"

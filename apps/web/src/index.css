@@ -4588,6 +4588,173 @@ body.side-panel-sheet-open .dashboard-glow {
   font-size: 0.75rem;
 }
 
+/* Fold (#4451): a titled settings group that collapses to one header line. */
+.fold {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  transition: border-color var(--duration-normal) var(--ease-out);
+}
+.fold--attention { border-color: var(--status-warning-border); }
+.fold .fold__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.fold .fold__head:hover { background: var(--bg-surface-hover); }
+.fold .fold__head:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.fold__text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.fold__title { font-size: 1rem; font-weight: 650; color: var(--text-primary); }
+.fold__description { font-size: 0.8125rem; line-height: 1.5; color: var(--text-muted); }
+.fold__meta { display: inline-flex; align-items: center; gap: var(--space-3); flex: none; min-width: 0; color: var(--text-muted); font-size: 0.8125rem; }
+.fold__chevron { display: inline-grid; place-items: center; }
+.fold__body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--duration-slow) var(--ease-out); }
+.fold__body[data-open='true'] { grid-template-rows: 1fr; }
+.fold__inner { min-height: 0; overflow: hidden; padding: 0 16px; display: grid; gap: var(--space-3); }
+.fold__body[data-open='true'] > .fold__inner { padding-top: 12px; padding-bottom: 12px; border-top: 1px solid var(--border-subtle); }
+@media (max-width: 640px) {
+  .fold .fold__head { flex-wrap: wrap; row-gap: var(--space-2); }
+  .fold__text, .fold__meta { flex: 1 1 100%; }
+  .fold__meta { justify-content: space-between; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fold, .fold__body, .fold .fold__head { transition: none; }
+}
+
+/* Connection detail header and exchange summary (#4451). */
+.settings-page__mark--sm { width: 2.25rem; height: 2.25rem; font-size: 0.8125rem; }
+.connection-title { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.connection-meta { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-4); row-gap: var(--space-1); }
+.connection-meta a { color: var(--text-link, var(--accent-primary)); overflow-wrap: anywhere; }
+.connection-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+.connection-summary__cell { display: grid; gap: 2px; padding: var(--space-3) var(--space-4); border-left: 1px solid var(--border-subtle); min-width: 0; }
+.connection-summary__cell:first-child { border-left: 0; }
+.connection-summary__name { font-size: 0.8125rem; color: var(--text-muted); }
+.connection-summary__value { font-size: 1rem; font-weight: 600; color: var(--text-primary); }
+.connection-summary__cell[data-paused] .connection-summary__value { color: var(--status-warning-strong); }
+.connection-summary__sub { font-size: 0.8125rem; color: var(--text-muted); }
+.connection-summary .connection-summary__link { display: inline; height: auto; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--accent-primary); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.connection-summary .connection-summary__link:focus-visible { outline: none; box-shadow: var(--shadow-focus); border-radius: 2px; }
+@media (max-width: 640px) {
+  .connection-summary { grid-template-columns: minmax(0, 1fr); }
+  .connection-summary__cell { border-left: 0; border-top: 1px solid var(--border-subtle); }
+  .connection-summary__cell:first-child { border-top: 0; }
+}
+/* A small dot on a tab that needs a look, e.g. Health with failed jobs. */
+.tabs__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--status-error); flex: none; }
+/* Panels fade in on a tab change; opacity only, so the page height never jumps. */
+.tabs--fade > .tabs__content[data-state='active'] { animation: tabs-panel-fade 180ms var(--ease-out); }
+@keyframes tabs-panel-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .tabs--fade > .tabs__content[data-state='active'] { animation: none; }
+}
+
+/* Connection edit: the save bar stays in view and says whether anything changed (#4451). */
+.settings-page__actions:has(.edit-connection__savebar) {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  border-top: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-md);
+}
+.edit-connection__savebar { align-items: center; width: 100%; }
+.edit-connection__dirty { margin-right: auto; font-size: 0.8125rem; color: var(--text-muted); }
+.form-rows > .form-field > .form-value { grid-area: control; font-size: 0.875rem; color: var(--text-primary); }
+
+/* Health: each error once with a count, full text behind a disclosure (#4451). */
+.action-list__icon { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--radius-md); background: var(--bg-surface-muted); color: var(--text-secondary); align-self: flex-start; }
+.action-list__icon + div { flex: 1; min-width: 0; }
+/* On a phone the button moves under the text, so neither is squeezed. */
+@media (max-width: 640px) {
+  .action-list__item:has(> .action-list__icon) { flex-wrap: wrap; align-items: flex-start; }
+  .action-list__item:has(> .action-list__icon) > .action-list__icon + div { flex-basis: calc(100% - 3.25rem); }
+  .action-list__item:has(> .action-list__icon) > :last-child { margin-left: 3.25rem; }
+}
+.action-danger .action-list__icon { color: var(--status-error-fg, var(--status-error)); background: var(--status-error-soft, var(--bg-surface-muted)); }
+.diagnostics-errors__remedy { display: block; flex-basis: 100%; margin-top: var(--space-1); color: var(--text-secondary); font-size: 0.8125rem; }
+.diagnostics-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--space-3); }
+@media (max-width: 640px) { .diagnostics-tiles { grid-template-columns: minmax(0, 1fr); } }
+
+.diagnostics-errors__title { margin: 0 0 var(--space-2); font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); }
+.diagnostics-errors__message { overflow-wrap: anywhere; }
+.diagnostics-errors__count { margin-left: var(--space-2); font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; }
+.diagnostics-errors__raw { margin-top: var(--space-2); font-size: 0.8125rem; }
+.diagnostics-errors__raw > summary { cursor: pointer; color: var(--text-link); }
+.diagnostics-errors__raw > summary:focus-visible { outline: none; box-shadow: var(--shadow-focus); border-radius: 2px; }
+
+/* Actions: destructive actions in their own card at the bottom (#4451). */
+.action-danger { margin-top: var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--status-error-border); border-radius: var(--radius-lg); }
+.action-danger__title { margin: 0 0 var(--space-2); font-size: 0.875rem; font-weight: 600; color: var(--status-error-strong, var(--text-primary)); }
+
+/* Overview (#4451): roles as switches beside their description; details in a side column. */
+/* Doubled class: the base .capability-list__item rule sits later in the file. */
+.capability-list__item.capability-list__item--switch { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.capability-list__item--switch .capability-list__help { padding-left: 0; }
+.capability-list__text { display: grid; gap: 2px; min-width: 0; }
+.capability-list__item--switch .capability-list__label { cursor: default; flex-wrap: wrap; }
+.capability-list__item--switch .ol-switch { flex: none; }
+.connection-overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 22rem); gap: var(--space-4); align-items: start; }
+.connection-overview__main, .connection-overview__side { display: grid; gap: var(--space-4); min-width: 0; }
+@media (max-width: 1100px) {
+  .connection-overview { grid-template-columns: minmax(0, 1fr); }
+}
+
+.shoper-actions__endpoint { margin: var(--space-1) 0 0; font-size: 0.8125rem; color: var(--text-muted); overflow-wrap: anywhere; }
+.shoper-actions__endpoint code { font-family: var(--font-mono); color: var(--text-secondary); }
+.shoper-actions__endpoint--missing { color: var(--status-warning-strong); }
+
+/* Shoper callback URL fold (#4451): header summary, save-state line, endpoint preview. */
+.shoper-callback__summary { display: inline-flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+.shoper-callback__summary code { font-family: var(--font-mono); font-size: 0.8125rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.shoper-callback__note { margin: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--text-muted); }
+.shoper-callback__note--saved { color: var(--status-success-strong); }
+.shoper-callback__note--empty, .shoper-callback__note--app { color: var(--status-warning-strong); }
+.shoper-callback__endpoint { display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px dashed var(--border-default); border-radius: var(--radius-md); background: var(--bg-surface-muted); min-width: 0; overflow-wrap: anywhere; }
+.shoper-callback__endpoint-label { font-size: 0.75rem; color: var(--text-muted); }
+.shoper-defaults__state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; font-size: 0.8125rem; color: var(--text-muted); }
+
+/* Settings rows inside a fold: label and hint on the left, control on the right. */
+.form-rows { display: grid; gap: 0; margin: 0; padding: 0; border: 0; min-width: 0; }
+.form-rows > legend { padding: 0; margin-bottom: var(--space-2); font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); }
+.form-rows > .form-field {
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem);
+  grid-template-areas: 'label control' 'desc control' 'error error';
+  column-gap: var(--space-5);
+  row-gap: 2px;
+  align-items: center;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.form-rows > .form-field:first-of-type { border-top: 0; }
+.form-rows > .form-field > .form-field__label { grid-area: label; }
+.form-rows > .form-field > .form-field__description { grid-area: desc; align-self: start; }
+.form-rows > .form-field > .form-field__error { grid-area: error; }
+.form-rows > .form-field > .control { grid-area: control; }
+@media (max-width: 640px) {
+  .form-rows > .form-field { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'label' 'desc' 'control' 'error'; row-gap: var(--space-2); }
+}
+
 /* #632 — success-tinted variant for "matched from EAN / mapping" hints. */
 .form-field__description--match {
   color: var(--status-success-strong);
@@ -6800,7 +6967,7 @@ a.delivery-rider-banner__button:focus-visible {
   bottom: 1rem;
   display: grid;
   gap: 0.75rem;
-  width: min(24rem, calc(calc(100 * var(--ui-vw)) - 2rem));
+  width: min(26rem, calc(calc(100 * var(--ui-vw)) - 2rem));
   z-index: 70;
 }
 
@@ -6809,10 +6976,13 @@ a.delivery-rider-banner__button:focus-visible {
  * and alerts share visual vocabulary across the cockpit.
  */
 .toast {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
+  /* Message on the left, dismiss top-right, actions on their own row below
+     (#4451): one non-wrapping row squeezed a long title into ~9rem. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--space-3);
+  row-gap: var(--space-2);
   border: 1px solid var(--border-subtle);
   border-left: 3px solid var(--status-disabled-border);
   border-radius: var(--radius-lg);
@@ -6846,16 +7016,26 @@ a.delivery-rider-banner__button:focus-visible {
    inline action button (#3148's "Undo") sits crushed up against it rather
    than the dismiss button at the far end (#3148 review, finding 11). */
 .toast__content {
-  flex: 1;
+  grid-column: 1;
+  grid-row: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
+/* The controls dissolve into the toast grid: dismiss beside the message,
+   action on the row below, aligned right. */
 .toast__controls {
-  display: flex;
-  align-items: center;
-  flex: none;
-  gap: var(--space-1);
-  align-self: center;
+  display: contents;
+}
+.toast .toast__dismiss {
+  grid-column: 2;
+  grid-row: 1;
+}
+.toast .toast__action {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: end;
+  height: auto;
 }
 
 /* Quiet by design: the message is the content, the controls only answer it.
@@ -6907,6 +7087,8 @@ a.delivery-rider-banner__button:focus-visible {
 /* Release center confirmation toast (ADR-086): the mockup's dark pill under the
    topbar. It is fixed to the screen rather than stacked in the corner region. */
 .toast.toast--inverse {
+  /* A one-line pill: keep the row layout the default toast grid replaced (#4451). */
+  display: flex;
   position: fixed;
   left: 50%;
   top: calc(var(--shell-topbar-height) + 12px);
@@ -6955,6 +7137,8 @@ a.delivery-rider-banner__button:focus-visible {
 
 /* The pack bench's done toast (the mockup's `b7-toast`): bottom centre, rises in. */
 .toast.toast--bench {
+  /* A one-line pill: keep the row layout the default toast grid replaced (#4451). */
+  display: flex;
   position: fixed;
   left: 50%;
   top: auto;
@@ -9396,13 +9580,6 @@ html:has(.login-stage) {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-}
-
-.capability-list__pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
 }
 
 .capability-list__item {
@@ -12182,10 +12359,27 @@ a.kpi-card:focus-visible {
   border: none;
   border-bottom: 2px solid transparent;
   border-radius: 0;
+  /* The global button rule sets a height and a shadow; a tab is neither (#4451). */
+  position: relative;
+  height: auto;
+  min-height: 0;
+  box-shadow: none;
   cursor: pointer;
   transition:
     color var(--duration-fast) var(--ease-out),
     border-color var(--duration-fast) var(--ease-out);
+}
+
+/* The active underline is one element that slides between tabs (tabs.tsx). */
+.tabs__underline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent-primary);
+  pointer-events: none;
 }
 
 /* Optional count badge inside a tab trigger. The page renders it as
@@ -12267,9 +12461,14 @@ a.kpi-card:focus-visible {
 .tabs__trigger[data-state='active'] {
   background: transparent;
   color: var(--text-primary);
-  border-bottom-color: var(--accent-primary);
+  border-bottom-color: transparent;
   box-shadow: none;
   font-weight: 600;
+}
+
+/* A trigger outside the shared Tabs root has no sliding underline: keep the border. */
+.tabs__trigger[data-state='active']:not(:has(.tabs__underline)) {
+  border-bottom-color: var(--accent-primary);
 }
 
 .tabs__trigger:focus-visible {
@@ -43216,6 +43415,8 @@ button.followers-count:focus-visible {
 }
 /* While the ink travels the target's own underline waits (hidden) and its label has not yet
    switched; removing this class on landing is the hand-off, in the same commit as the ink. */
+/* The guided jump draws its own travelling ink; hide the regular underline meanwhile. */
+.tabs--guided-travel .tabs__underline { opacity: 0; }
 .tabs--guided-travel .tabs__trigger[data-state='active'] {
   border-bottom-color: transparent;
   color: var(--text-secondary);

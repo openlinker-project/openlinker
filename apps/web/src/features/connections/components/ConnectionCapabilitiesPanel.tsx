@@ -36,7 +36,7 @@ import { MCP_TOOL_CAPABILITIES, useMcpConnectionChangeHint } from '../../mcp-tok
 import { AccessGate } from '../../../shared/ui/access-gate';
 import { Alert } from '../../../shared/ui/alert';
 import { Button } from '../../../shared/ui/button';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { Switch } from '../../../shared/ui/switch';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { CapabilityName } from './capability-name';
@@ -256,21 +256,6 @@ export function ConnectionCapabilitiesPanel({
         </AccessGate>
       ) : null}
 
-      {supported.length > 0 ? (
-        <div className="capability-list__pills" aria-label={copy.supported}>
-          {supported.map((capability) => (
-            <StatusBadge
-              key={`pill-${capability}`}
-              tone={enabled.has(capability) ? 'success' : 'neutral'}
-              withDot
-              compact
-            >
-              {capability}
-            </StatusBadge>
-          ))}
-        </div>
-      ) : null}
-
       {supported.length === 0 ? (
         <p className="muted-text">{copy.none}</p>
       ) : (
@@ -289,35 +274,39 @@ export function ConnectionCapabilitiesPanel({
             return (
               <li
                 key={capability}
-                className="capability-list__item"
+                className="capability-list__item capability-list__item--switch"
                 data-testid={capabilityRowTestId(capability)}
               >
-                <label htmlFor={id} className="capability-list__label">
-                  <input
-                    id={id}
-                    type="checkbox"
-                    data-testid={capabilityToggleTestId(capability)}
-                    checked={isChecked}
-                    disabled={
-                      readOnly || isBlocked || pending === capability || updateMutation.isPending
-                    }
-                    onChange={(e) => void handleToggle(capability, e.target.checked)}
-                  />
-                  <CapabilityName capability={capability} />
-                </label>
-                <p
-                  className="capability-list__help muted-text"
-                  data-testid={catalogueElsewhere ? 'capability-catalogue-elsewhere' : undefined}
-                >
-                  {isBlocked && conflict
-                    ? capabilityConflictMessage(conflict)
-                    : catalogueElsewhere
-                      ? interpolate(copy.catalogueElsewhereHelp, { connection: connection.name })
-                      : CAPABILITY_HELP[capability]}
-                </p>
-                {capability === 'OrderSource' && !readOnly ? (
-                  <OwnShopPackingSection connection={connection} omsRoutingOn={omsRoutingOn} />
-                ) : null}
+                {/* A role reads as a switch with what it does, not a checkbox
+                    beside a technical name (#4451). */}
+                <div className="capability-list__text">
+                  <span id={`${id}-label`} className="capability-list__label">
+                    <CapabilityName capability={capability} />
+                  </span>
+                  <p
+                    className="capability-list__help muted-text"
+                    data-testid={catalogueElsewhere ? 'capability-catalogue-elsewhere' : undefined}
+                  >
+                    {isBlocked && conflict
+                      ? capabilityConflictMessage(conflict)
+                      : catalogueElsewhere
+                        ? interpolate(copy.catalogueElsewhereHelp, { connection: connection.name })
+                        : CAPABILITY_HELP[capability]}
+                  </p>
+                  {capability === 'OrderSource' && !readOnly ? (
+                    <OwnShopPackingSection connection={connection} omsRoutingOn={omsRoutingOn} />
+                  ) : null}
+                </div>
+                <Switch
+                  id={id}
+                  aria-labelledby={`${id}-label`}
+                  data-testid={capabilityToggleTestId(capability)}
+                  checked={isChecked}
+                  disabled={
+                    readOnly || isBlocked || pending === capability || updateMutation.isPending
+                  }
+                  onCheckedChange={(next) => void handleToggle(capability, next)}
+                />
               </li>
             );
           })}
