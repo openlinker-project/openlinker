@@ -30,10 +30,9 @@ import {
   SlaStateValues,
   FulfillmentRollupStateValues,
   PaymentStatusValues,
+  type PaymentStatus,
 } from '@openlinker/core/orders';
 import { HoldReasonValues, type HoldReason } from '@openlinker/core/order-lifecycle';
-import type {
-  PaymentStatus} from '@openlinker/core/orders';
 import {
   OrderSyncStatusFilter,
   OrderRecordStatus,
@@ -41,7 +40,7 @@ import {
   OrderRecordSort,
   OrderRecordSortDirection,
   SlaState,
-  FulfillmentRollupState
+  FulfillmentRollupState,
 } from '@openlinker/core/orders';
 import {
   OrderLifecyclePhaseValues,
