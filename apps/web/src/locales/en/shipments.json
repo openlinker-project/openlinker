@@ -35,7 +35,8 @@
     "loading": "Loading parcels…",
     "open": "Prepare protocol",
     "title": "Handover protocol",
-    "to": "To"
+    "to": "To",
+    "truncated": "Showing the first {n} of {total} parcels. Narrow the dates to see the rest."
   },
   "labelCard": {
     "actions": {

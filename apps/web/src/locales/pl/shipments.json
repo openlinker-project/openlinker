@@ -35,7 +35,8 @@
     "loading": "Wczytywanie paczek…",
     "open": "Przygotuj protokół",
     "title": "Protokół nadania",
-    "to": "Do"
+    "to": "Do",
+    "truncated": "Pokazujemy pierwsze {n} z {total} paczek. Zawęź daty, żeby zobaczyć resztę."
   },
   "labelCard": {
     "actions": {

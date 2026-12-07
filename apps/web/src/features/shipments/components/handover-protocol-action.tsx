@@ -33,6 +33,8 @@ export interface HandoverProtocolActionProps {
 }
 
 const OUT_OF_PROTOCOL = new Set(['cancelled', 'failed', 'draft']);
+/** The list endpoint's own maximum page size. */
+const PAGE_SIZE = 100;
 
 function todayLocal(): string {
   const d = new Date();
@@ -73,7 +75,7 @@ function HandoverProtocolDialog(props: { connectionId: string; carrierLabel?: st
       createdFrom: new Date(`${from}T00:00:00`).toISOString(),
       createdTo: new Date(`${to}T23:59:59.999`).toISOString(),
     },
-    { limit: 200, offset: 0 },
+    { limit: PAGE_SIZE, offset: 0 },
   );
   const parcels = useMemo(
     () => (query.data?.items ?? []).filter((s) => !OUT_OF_PROTOCOL.has(s.status)),
@@ -121,6 +123,11 @@ function HandoverProtocolDialog(props: { connectionId: string; carrierLabel?: st
             ))}
           </ul>
         )}
+        {query.data && query.data.total > query.data.items.length ? (
+          <p className="muted-text">
+            {interpolate(copy.truncated, { n: String(query.data.items.length), total: String(query.data.total) })}
+          </p>
+        ) : null}
         {protocol.error ? <Alert tone="error">{describeApiError(protocol.error)}</Alert> : null}
         <div className="handover-protocol__footer">
           <Button tone="secondary" onClick={props.onClose} disabled={protocol.isDownloading}>

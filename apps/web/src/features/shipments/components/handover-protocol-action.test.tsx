@@ -41,7 +41,7 @@ describe('HandoverProtocolAction', () => {
     const list = vi.fn().mockResolvedValue({
       items: [parcel('a', 'generated', 'WB-A'), parcel('b', 'dispatched', 'WB-B'), parcel('c', 'cancelled', 'WB-C')],
       total: 3,
-      limit: 200,
+      limit: 100,
       offset: 0,
     });
     const apiClient = createMockApiClient({ shipments: { list, downloadProtocol } });
@@ -54,7 +54,8 @@ describe('HandoverProtocolAction', () => {
     const rows = await screen.findByTestId('handover-protocol-list');
     expect(list).toHaveBeenCalledWith(
       expect.objectContaining({ connectionId: 'conn-fg', hasProviderShipmentId: true }),
-      expect.anything(),
+      // The list endpoint refuses a page larger than 100 with a 400.
+      expect.objectContaining({ limit: 100 }),
     );
     expect(within(rows).getByText('WB-A')).toBeInTheDocument();
     expect(within(rows).queryByText('WB-C')).not.toBeInTheDocument();
