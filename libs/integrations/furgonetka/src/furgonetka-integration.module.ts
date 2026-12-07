@@ -6,6 +6,8 @@
  * the `HostServices` bag does not carry: the credentials service (to write the
  * rotated token pair back) and the host `SyncLockPort` (so two processes never
  * spend the same single-use refresh token). The Shopify module is the model.
+ * The webhook provisioner is registered here for the same reason: it needs the
+ * connection port and the webhook-secret service.
  *
  * Wired into `apps/api/src/plugins.ts` and `apps/worker/src/plugins.ts`.
  *
@@ -17,6 +19,8 @@ import {
   IdentifierMappingModule,
   IDENTIFIER_MAPPING_PORT_TOKEN,
   IdentifierMappingPort,
+  CONNECTION_PORT_TOKEN,
+  ConnectionPort,
   type Connection,
 } from '@openlinker/core/identifier-mapping';
 import type { AdapterFactoryPort } from '@openlinker/core/integrations';
@@ -48,6 +52,8 @@ import {
   CredentialsResolverPort,
   CREDENTIALS_SERVICE_TOKEN,
   type ICredentialsService,
+  WEBHOOK_SECRET_SERVICE_TOKEN,
+  IWebhookSecretService,
 } from '@openlinker/core/integrations';
 import {
   SyncModule,
@@ -66,6 +72,8 @@ import type { HostServices } from '@openlinker/plugin-sdk';
 import { RateLimitModule, HTTP_TRANSPORT_FACTORY_TOKEN } from '@openlinker/plugin-sdk';
 import { HttpTransportFactoryPort } from '@openlinker/shared/http';
 
+import { FURGONETKA_ADAPTER_KEY } from './furgonetka.constants';
+import { FurgonetkaWebhookProvisioningAdapter } from './infrastructure/adapters/furgonetka-webhook-provisioning.adapter';
 import { FurgonetkaCredentialsWriterAdapter } from './infrastructure/adapters/furgonetka-credentials-writer.adapter';
 import { FurgonetkaClientRuntime } from './infrastructure/http/furgonetka-client.builder';
 import { createFurgonetkaPlugin } from './furgonetka-plugin';
@@ -125,6 +133,10 @@ export class FurgonetkaIntegrationModule implements OnModuleInit {
     private readonly http: HttpTransportFactoryPort,
     @Inject(FURGONETKA_CLIENT_RUNTIME_TOKEN)
     private readonly runtime: FurgonetkaClientRuntime,
+    @Inject(CONNECTION_PORT_TOKEN)
+    private readonly connectionPort: ConnectionPort,
+    @Inject(WEBHOOK_SECRET_SERVICE_TOKEN)
+    private readonly webhookSecretService: IWebhookSecretService,
     @Inject(CACHE_PORT_TOKEN)
     private readonly cache?: CachePort,
   ) {}
@@ -171,6 +183,16 @@ export class FurgonetkaIntegrationModule implements OnModuleInit {
     };
     host.factoryResolver.registerFactory(plugin.manifest.adapterKey, factoryAdapter);
     plugin.register?.(host);
+    host.webhookProvisioningRegistry.register(
+      FURGONETKA_ADAPTER_KEY,
+      new FurgonetkaWebhookProvisioningAdapter(
+        this.connectionPort,
+        this.webhookSecretService,
+        this.credentialsResolver,
+        this.http,
+        this.runtime,
+      ),
+    );
 
     this.logger.log('Furgonetka plugin registered successfully');
   }

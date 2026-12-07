@@ -1,13 +1,14 @@
 /**
  * Furgonetka plugin descriptor - unit tests
  *
- * Pins the manifest other tasks build on and that every side registration
- * lands under the adapter key.
+ * Pins the manifest, that every side registration lands under the right key,
+ * and that `ShippingProviderManager` resolves the shipping adapter.
  */
 import { Connection } from '@openlinker/core/identifier-mapping';
 import type { HostServices } from '@openlinker/plugin-sdk';
 
 import { createFurgonetkaPlugin, furgonetkaAdapterManifest } from '../furgonetka-plugin';
+import { FurgonetkaShippingAdapter } from '../infrastructure/adapters/furgonetka-shipping.adapter';
 
 function registry(): { register: jest.Mock } {
   return { register: jest.fn() };
@@ -21,7 +22,7 @@ describe('createFurgonetkaPlugin', () => {
       platformType: 'furgonetka',
       displayName: 'Furgonetka.pl',
       isDefault: true,
-      supportedCapabilities: [],
+      supportedCapabilities: ['ShippingProviderManager'],
     });
   });
 
@@ -34,6 +35,9 @@ describe('createFurgonetkaPlugin', () => {
       retryClassifierRegistry: registry(),
       authFailureClassifierRegistry: registry(),
       oauthCompletionRegistry: registry(),
+      inboundWebhookDecoderRegistry: registry(),
+      webhookEventTranslatorRegistry: registry(),
+      schedulerTaskRegistry: registry(),
     } as unknown as HostServices;
 
     createFurgonetkaPlugin().register?.(host);
@@ -51,10 +55,18 @@ describe('createFurgonetkaPlugin', () => {
         expect.anything(),
       );
     }
+    const decoders = host.inboundWebhookDecoderRegistry as unknown as { register: jest.Mock };
+    const translators = host.webhookEventTranslatorRegistry as unknown as { register: jest.Mock };
+    const tasks = host.schedulerTaskRegistry as unknown as { register: jest.Mock };
+    expect(decoders.register).toHaveBeenCalledWith('furgonetka', expect.anything());
+    expect(translators.register).toHaveBeenCalledWith('furgonetka.api.v1', expect.anything());
+    expect(tasks.register).toHaveBeenCalledWith(
+      expect.objectContaining({ taskId: 'furgonetka-shipment-status-sync', requiredCapability: 'ShippingProviderManager' }),
+    );
   });
 
-  it('should refuse every capability until the shipping adapter is added', async () => {
-    const connection = new Connection(
+  function connection(): Connection {
+    return new Connection(
       'c1',
       'furgonetka',
       'F',
@@ -66,9 +78,38 @@ describe('createFurgonetkaPlugin', () => {
       'furgonetka.api.v1',
       [],
     );
+  }
 
+  it('should refuse a capability it does not offer without reading credentials', async () => {
+    const credentialsResolver = { get: jest.fn() };
     await expect(
-      createFurgonetkaPlugin().createCapabilityAdapter(connection, 'ShippingProviderManager', {} as HostServices),
+      createFurgonetkaPlugin().createCapabilityAdapter(connection(), 'OfferManager', {
+        credentialsResolver,
+      } as unknown as HostServices),
     ).rejects.toThrow(/does not support capability/);
+    expect(credentialsResolver.get).not.toHaveBeenCalled();
+  });
+
+  it('should resolve ShippingProviderManager to the shipping adapter', async () => {
+    const host = {
+      http: { forConnection: jest.fn().mockReturnValue(jest.fn()) },
+      credentialsResolver: {
+        get: jest.fn().mockResolvedValue({
+          accessToken: 'a',
+          refreshToken: 'r',
+          expiresAt: new Date(Date.now() + 30 * 24 * 3600_000).toISOString(),
+          clientId: 'id',
+          clientSecret: 'secret',
+        }),
+      },
+    } as unknown as HostServices;
+
+    const adapter = await createFurgonetkaPlugin().createCapabilityAdapter(
+      connection(),
+      'ShippingProviderManager',
+      host,
+    );
+
+    expect(adapter).toBeInstanceOf(FurgonetkaShippingAdapter);
   });
 });

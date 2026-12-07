@@ -38,3 +38,30 @@ and will ask for re-authorization.
 A user with several companies can pin one with `companyId` in the connection config. It is sent as
 `X-Company-Id`. A wrong id answers 401 "Error company authentication". That is a configuration error,
 so the connection is not marked for re-authorization.
+
+## Labels
+
+Connection config used by the shipping adapter:
+
+- `senderAddress` - required before the first label (`{ name?, company?, street, postcode, city,
+  countryCode, email, phone }`).
+- `defaultServices` - `{ kurier, pickup }`, each a Furgonetka service id (or code such as `dpd`), used
+  when the routing rule names no service. With neither, a label fails with `preflight.missing-service`.
+- `codIban` - required for cash on delivery.
+
+Methods are `kurier` and `pickup`; the service decides the carrier and the point network. ORLEN Paczka is
+point only. A label is bought in three steps (cart, order command, read); the order command id is derived
+from the shipment, so a retry after a lost answer adopts the package the first attempt ordered instead of
+paying twice. Dimensions are always required; the declared value is sent only when given.
+
+Cancelling an ordered package makes Furgonetka put a `waiting` copy in the cart; the adapter deletes it.
+
+## Tracking
+
+- Status poll `furgonetka-shipment-status-sync` every 30 minutes
+  (`OL_FURGONETKA_SHIPMENT_STATUS_SYNC_SCHEDULER_ENABLED`, `..._INTERVAL_CRON`, `..._PAGE_LIMIT`).
+- Webhook at `/webhooks/furgonetka/<connectionId>`, verified by the `control` md5. *Install webhooks* needs
+  `openlinkerCallbackBaseUrl` in the connection config. Furgonetka holds one webhook per account, so a
+  second connection on the same account takes it over. The sandbox answered 405 to writes on
+  `/account/settings/notification/webhook` (2026-12-07), so install is unverified; when it fails, the
+  status poll still records every status change, only later.

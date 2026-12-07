@@ -5,10 +5,10 @@
  * broker with many carriers behind one account and one balance. This is the
  * connection foundation (#4498): OAuth completion, the token refresh runtime,
  * the connection tester, config + credentials shape validators, and the retry
- * and auth-failure classifiers. `supportedCapabilities` is empty until the
- * shipping adapter lands: a capability name enters the manifest together with
- * the adapter that delivers it (the #980 rule), and the dispatch table below
- * is the seam it plugs into.
+ * and auth-failure classifiers. #4499 adds the shipping adapter
+ * (`ShippingProviderManager`) and #4500 the tracking webhook decoder,
+ * translator and status poll; the webhook provisioner needs host services the
+ * bag does not carry, so `FurgonetkaIntegrationModule` registers it.
  *
  * No manifest `defaultRateLimit`: Furgonetka documents no limit and the
  * sandbox showed no 429 at ~80 req/s, so a guessed figure would only slow bulk
@@ -27,6 +27,11 @@ import type { Connection } from '@openlinker/core/identifier-mapping';
 import { FURGONETKA_ADAPTER_KEY, FURGONETKA_BRAND, FURGONETKA_PLATFORM_TYPE } from './furgonetka.constants';
 import type { FurgonetkaClientRuntime } from './infrastructure/http/furgonetka-client.builder';
 import { FurgonetkaAuthFailureClassifierAdapter } from './infrastructure/adapters/furgonetka-auth-failure-classifier.adapter';
+import { FurgonetkaInboundWebhookDecoderAdapter } from './infrastructure/adapters/furgonetka-inbound-webhook-decoder.adapter';
+import { FurgonetkaShippingAdapter } from './infrastructure/adapters/furgonetka-shipping.adapter';
+import { FurgonetkaWebhookEventTranslatorAdapter } from './infrastructure/adapters/furgonetka-webhook-event-translator.adapter';
+import { buildFurgonetkaClient } from './infrastructure/http/furgonetka-client.builder';
+import { buildFurgonetkaSchedulerTasks } from './infrastructure/scheduler/furgonetka-scheduler-tasks';
 import { FurgonetkaConnectionConfigShapeValidatorAdapter } from './infrastructure/adapters/furgonetka-connection-config-shape-validator.adapter';
 import { FurgonetkaConnectionCredentialsShapeValidatorAdapter } from './infrastructure/adapters/furgonetka-connection-credentials-shape-validator.adapter';
 import { FurgonetkaConnectionTesterAdapter } from './infrastructure/adapters/furgonetka-connection-tester.adapter';
@@ -37,7 +42,7 @@ import { FurgonetkaRetryClassifierAdapter } from './infrastructure/adapters/furg
 export const furgonetkaAdapterManifest: AdapterMetadata = {
   adapterKey: FURGONETKA_ADAPTER_KEY,
   platformType: FURGONETKA_PLATFORM_TYPE,
-  supportedCapabilities: [],
+  supportedCapabilities: ['ShippingProviderManager'],
   displayName: 'Furgonetka.pl',
   version: '1.0.0',
   isDefault: true,
@@ -72,14 +77,35 @@ export function createFurgonetkaPlugin(deps: CreateFurgonetkaPluginDeps = {}): A
         new FurgonetkaAuthFailureClassifierAdapter(),
       );
       host.oauthCompletionRegistry.register(FURGONETKA_ADAPTER_KEY, new FurgonetkaOAuthCompletionAdapter());
+      // Tracking webhook: the decoder is keyed by provider (the ingress route),
+      // the translator by adapter key.
+      host.inboundWebhookDecoderRegistry.register(
+        FURGONETKA_PLATFORM_TYPE,
+        new FurgonetkaInboundWebhookDecoderAdapter(),
+      );
+      host.webhookEventTranslatorRegistry.register(FURGONETKA_ADAPTER_KEY, new FurgonetkaWebhookEventTranslatorAdapter());
+      for (const task of buildFurgonetkaSchedulerTasks()) {
+        host.schedulerTaskRegistry.register(task);
+      }
     },
 
-    createCapabilityAdapter<T>(_connection: Connection, capability: string, _host: HostServices): Promise<T> {
-      // The shipping adapter adds `ShippingProviderManager` here, building its
-      // client with `buildFurgonetkaClient(connection, host.credentialsResolver,
-      // host.http.forConnection(connection), runtime)`.
+    createCapabilityAdapter<T>(connection: Connection, capability: string, host: HostServices): Promise<T> {
+      const shipping = async (): Promise<FurgonetkaShippingAdapter> => {
+        const { client, config } = await buildFurgonetkaClient(
+          connection,
+          host.credentialsResolver,
+          host.http.forConnection(connection),
+          runtime,
+        );
+        return new FurgonetkaShippingAdapter(client, config);
+      };
+      // Dispatch first, so an unsupported capability fails before any credential is read.
       try {
-        return dispatchCapability<Promise<T>>(capability, {}, FURGONETKA_BRAND);
+        return dispatchCapability<Promise<T>>(
+          capability,
+          { ShippingProviderManager: shipping },
+          FURGONETKA_BRAND,
+        );
       } catch (error) {
         return Promise.reject(error instanceof Error ? error : new Error(String(error)));
       }

@@ -3,8 +3,7 @@
  *
  * Furgonetka.pl shipping broker plugin. The host composes
  * `FurgonetkaIntegrationModule`; the API's OAuth controller reads the
- * constants; the shipping capability (a later task) builds its client with
- * `buildFurgonetkaClient`.
+ * constants.
  *
  * @module libs/integrations/furgonetka/src
  */
@@ -47,6 +46,14 @@ export { FurgonetkaHttpClient } from './infrastructure/http/furgonetka-http-clie
 export { FurgonetkaAccessTokenProvider } from './infrastructure/http/furgonetka-access-token.provider';
 export { buildFurgonetkaClient } from './infrastructure/http/furgonetka-client.builder';
 export type { FurgonetkaClientRuntime, BuiltFurgonetkaClient } from './infrastructure/http/furgonetka-client.builder';
+
+// Shipping capability + tracking webhook
+export { FurgonetkaShippingAdapter } from './infrastructure/adapters/furgonetka-shipping.adapter';
+export type { FurgonetkaShippingAdapterOptions } from './infrastructure/adapters/furgonetka-shipping.adapter';
+export { FurgonetkaInboundWebhookDecoderAdapter } from './infrastructure/adapters/furgonetka-inbound-webhook-decoder.adapter';
+export { FurgonetkaWebhookEventTranslatorAdapter } from './infrastructure/adapters/furgonetka-webhook-event-translator.adapter';
+export { FurgonetkaWebhookProvisioningAdapter } from './infrastructure/adapters/furgonetka-webhook-provisioning.adapter';
+export { buildFurgonetkaSchedulerTasks } from './infrastructure/scheduler/furgonetka-scheduler-tasks';
 
 // Plugin descriptor + host wiring
 export { furgonetkaAdapterManifest, createFurgonetkaPlugin } from './furgonetka-plugin';
