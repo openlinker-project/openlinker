@@ -84,6 +84,7 @@ import {
   nonDerivedCategoryIdOf,
   bundleStock,
   recomputeVariantBlockers,
+  variantMissingParameterNames,
   type PreflightContext,
 } from './bulk-policy';
 import type {
@@ -432,6 +433,21 @@ export function BulkWizard({
       bundlePreview.bundles,
     ],
   );
+
+  // What the platform's missing-parameter blocker counts, per variant (#4456),
+  // read from the same schema and merged values the blocker was decided on.
+  const missingParameterNames = useMemo(() => {
+    const namesFor = batchPlatform?.offerValidation?.missingParameterNames;
+    const out = new Map<string, readonly string[]>();
+    if (!namesFor) return out;
+    for (const row of rows) {
+      for (const variant of row.variants) {
+        const names = variantMissingParameterNames(row, variant, preflightContext, namesFor);
+        if (names && names.length > 0) out.set(variant.variantId, names);
+      }
+    }
+    return out;
+  }, [batchPlatform, rows, preflightContext]);
 
   // A bundle lists at the whole sets it can make and, with no category chosen,
   // under the first component's card category - the one Allegro requires the
@@ -1133,6 +1149,7 @@ export function BulkWizard({
             {step === 'review' && config && !isShop && (
               <BulkReviewStep
                 rows={rows}
+                missingParameterNames={missingParameterNames}
                 connection={batchConnection}
                 config={config}
                 paramsResolving={paramsResolving}

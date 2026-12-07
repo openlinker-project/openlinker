@@ -21,6 +21,7 @@ export type {
   BulkGenerateLabelsInput,
   BulkDispatchResult,
   PerOrderDispatchResult,
+  ShippingServiceOption,
 } from './api/shipments.types';
 export {
   KNOWN_CARRIER_VALUES,
@@ -49,6 +50,10 @@ export { useOrderShipmentsQuery } from './hooks/use-order-shipments-query';
 export { useGenerateLabelMutation } from './hooks/use-generate-label-mutation';
 export { useCancelShipmentMutation } from './hooks/use-cancel-shipment-mutation';
 export { useNotifyDispatchedMutation } from './hooks/use-notify-dispatched-mutation';
+export {
+  useShippingServicesQuery,
+  isShippingServiceCatalogUnsupported,
+} from './hooks/use-shipping-services-query';
 export { useLabelDownload } from './hooks/use-label-download';
 export type { LabelDownloadResult } from './hooks/use-label-download';
 // Shared blob-download trigger (#3534) — orders' export dialog downloads a
@@ -61,6 +66,8 @@ export { useBulkGenerateLabelsMutation } from './hooks/use-bulk-generate-labels-
 export { useProtocolDownload } from './hooks/use-protocol-download';
 export { ShipmentStatusBadge } from './components/shipment-status-badge';
 export { buildCarrierTrackingUrl, getCarrierDisplayName } from './lib/carrier-tracking-url';
+export { resolveShipmentCarrierName } from './lib/shipment-carrier-name';
+export type { ShipmentCarrierNameInput } from './lib/shipment-carrier-name';
 export { pickActiveShipment } from './lib/pick-active-shipment';
 export { extractShippingFieldErrors } from './lib/extract-shipping-field-errors';
 export { extractShippingTraceId } from './lib/extract-shipping-trace-id';

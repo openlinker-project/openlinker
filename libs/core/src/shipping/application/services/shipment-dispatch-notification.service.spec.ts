@@ -223,6 +223,22 @@ describe('ShipmentDispatchNotificationService', () => {
     });
   });
 
+  it('should carry the shipment carrier-of-record next to the platformType (#4496)', async () => {
+    shipments.findById.mockResolvedValue(makeShipment({ carrier: 'ups' }));
+
+    await service.notifyDispatched({ shipmentId: 'ol_shipment_1' });
+
+    expect(relay.relay).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: {
+          type: 'dispatched',
+          trackingNumber: '6800000001',
+          carrier: { platformType: 'inpost', carrier: 'ups' },
+        },
+      }),
+    );
+  });
+
   it('should re-label relay targets into {source, destinations} and advance on source applied', async () => {
     shipments.findById.mockResolvedValue(makeShipment());
 

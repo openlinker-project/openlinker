@@ -133,12 +133,26 @@ export function BulkBatchProgressTable({
               return <span className="dim">-</span>;
             }
             const url = buildExternalOfferUrl?.(record.externalOfferId);
-            return url ? (
+            const offer = url ? (
               <a className="bulk-batch__ext-link" href={url} target="_blank" rel="noreferrer">
                 {record.externalOfferId} ↗
               </a>
             ) : (
               <span className="mono-text">{record.externalOfferId}</span>
+            );
+            // A created offer can still carry notes, e.g. a parameter the
+            // destination could not take (#4456). Shown, not dropped: the offer
+            // looks finished otherwise.
+            const notes = record.errors ?? [];
+            if (notes.length === 0) return offer;
+            const all = notes.map((n) => n.message).join('\n');
+            return (
+              <span>
+                {offer}
+                <span className="bulk-batch__note" title={all}>
+                  {notes[0]?.message}
+                </span>
+              </span>
             );
           }
           if (record.status === 'failed') {
@@ -282,6 +296,9 @@ interface ProductGroup {
   failedLabel: string | null;
 }
 
+/** Errors listed per record before 'show more'. */
+const ERRORS_PAGE = 5;
+
 function groupByProduct(
   records: BulkBatchRecordSummary[],
   productFallback: string,
@@ -396,6 +413,7 @@ function RecordFailureDetail({
   buildExternalOfferUrl?: (externalOfferId: string) => string;
 }): ReactElement {
   const copy = useMessages('listings').bulkBatchProgressTable.detail;
+  const [errorsShown, setErrorsShown] = useState(ERRORS_PAGE);
   const offerUrl = record.externalOfferId
     ? buildExternalOfferUrl?.(record.externalOfferId)
     : undefined;
@@ -446,7 +464,7 @@ function RecordFailureDetail({
           <dd>
             {record.errors && record.errors.length > 0 ? (
               <ul className="bulk-batch__err-list">
-                {record.errors.map((err, i) => (
+                {record.errors.slice(0, errorsShown).map((err, i) => (
                   <li key={`${err.code}-${i}`} className="bulk-batch__err-item">
                     <span className="bulk-batch__err-code">{err.code}</span>
                     {err.field ? (
@@ -456,6 +474,13 @@ function RecordFailureDetail({
                     <span className="bulk-batch__err-msg">{err.message}</span>
                   </li>
                 ))}
+                {record.errors.length > errorsShown ? (
+                  <li>
+                    <button type="button" className="button button--ghost button--sm" onClick={() => setErrorsShown((n) => n + ERRORS_PAGE)}>
+                      {interpolate(copy.showMoreErrors, { count: record.errors.length - errorsShown })}
+                    </button>
+                  </li>
+                ) : null}
               </ul>
             ) : (
               <span className="dim">{copy.noErrors}</span>

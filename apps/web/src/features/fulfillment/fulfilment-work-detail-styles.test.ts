@@ -174,7 +174,7 @@ describe('fulfilment work detail stylesheet coverage', () => {
       const body = ruleBody(stripComments(readCss()), '.detail-card');
 
       expect(body).toMatch(/border:\s*1px solid var\(--border-default\)/);
-      expect(body).toMatch(/border-radius:\s*var\(--radius-lg\)/);
+      expect(body).toMatch(/border-radius:\s*var\(--radius-surface\)/);
       expect(body).toMatch(/box-shadow:\s*var\(--shadow-xs\)/);
       expect(body).toMatch(/background:\s*var\(--bg-surface\)/);
       expect(body).toMatch(/padding:\s*1\.25rem var\(--space-5\)/);

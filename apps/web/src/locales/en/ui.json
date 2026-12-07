@@ -167,6 +167,7 @@
     "ariaLabelVersion": "Environment {env}, version {version}",
     "names": {
       "custom": "Custom",
+      "demo": "Demo",
       "development": "Development",
       "developmentShort": "Dev",
       "preview": "Preview",
@@ -223,6 +224,13 @@
     "betaHint": "Some content may not be translated yet.",
     "current": "Language: {name}",
     "label": "Language"
+  },
+  "overflowList": {
+    "more": "+{count} more",
+    "moreAria": "Show all {total}",
+    "noMatches": "No matches",
+    "search": "Search…",
+    "showing": "{shown} of {total}"
   },
   "pagination": {
     "countUnavailable": "(count unavailable)",

@@ -299,8 +299,9 @@ export function useProductCells() {
   );
 
   const renderCoveragePills = useCallback(
-    (product: Product): ReactNode => (
+    (product: Product, layout: 'chips' | 'accordion' = 'chips'): ReactNode => (
       <ListingsCoveragePills
+        layout={layout}
         coverage={product.listingsCoverage}
         variantCount={product.variantCount ?? 0}
         connections={coveragePillConnections}
@@ -345,7 +346,7 @@ export function useProductCells() {
       price: formatPrice(product.price, product.currency, copy.price.currencyUnknown, format),
       stockBadge: renderStockBadge(product),
       stock: renderStockCell(product),
-      listings: renderCoveragePills(product),
+      listings: renderCoveragePills(product, 'accordion'),
       taxRate: (
         <>
           <ProductTaxRateBadge product={product} />

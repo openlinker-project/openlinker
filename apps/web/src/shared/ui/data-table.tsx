@@ -39,6 +39,9 @@ function layoutWidth(el: HTMLElement): number {
 
 export type DataTableHideBreakpoint = 480 | 768 | 1024 | 1280;
 
+/** A controlled sort (`sort` + `manualSorting`), so a page can sort before it pages. */
+export type DataTableSort = SortingState;
+
 export interface DataTableColumn<Row> {
   align?: 'left' | 'right';
   cell: (row: Row) => ReactNode;

@@ -38,6 +38,7 @@ export function resolveTourStop(step: TourStepInput): TourStop | null {
       ? { id: step.connectionId, platformType: '', capabilities: [], config: {} }
       : null,
     unassignedCarrierMethods: null,
+    omsRouting: 'unknown',
   });
   return {
     path: generatePath(`/${entry.routePattern}`, params),

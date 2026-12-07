@@ -20,7 +20,17 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { SNAPPY_SPRING } from '../../../../shared/ui/motion-presets';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../../shared/i18n';
-import { Alert, Button, CheckboxCell, Input, ProductThumbnail } from '../../../../shared/ui';
+import {
+  Alert,
+  Button,
+  CheckboxCell,
+  ErrorIcon,
+  ErrorPopoverTooltip,
+  Input,
+  ProductThumbnail,
+  WarningIcon,
+  WarningPopoverTooltip,
+} from '../../../../shared/ui';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../../shared/ui/tooltip';
 import { StatusBadge, type StatusBadgeTone } from '../../../../shared/ui';
 import type { OfferBatchIssue, OfferBlockerDescriptor } from '../../../../shared/plugins';
@@ -76,6 +86,11 @@ import { BulkCardCategoryDialog } from './bulk-card-category-dialog';
 
 interface BulkReviewStepProps {
   rows: BulkWizardRow[];
+  /**
+   * Per variant, the category parameters the platform's own blocker counts as
+   * missing (#4456), so the Review popover can name them. Absent = not named.
+   */
+  missingParameterNames?: ReadonlyMap<string, readonly string[]>;
   connection: Connection | null;
   config: BulkWizardConfig;
   paramsResolving: boolean;
@@ -200,8 +215,10 @@ function blockerCopyContext(
   config: BulkWizardConfig,
   chips: Record<string, ChipDescriptor>,
   bundle?: BundleOfferPreviewOk,
+  missingParameterNames?: readonly string[],
 ): BlockerCopyContext {
   return {
+    ...(missingParameterNames ? { missingParameterNames } : {}),
     ...(bundle
       ? {
           bundle: {
@@ -224,6 +241,7 @@ function blockerCopyContext(
 
 export function BulkReviewStep({
   rows,
+  missingParameterNames,
   connection,
   config,
   paramsResolving,
@@ -494,7 +512,11 @@ export function BulkReviewStep({
         <StatusBadge tone="success" withDot data-testid="bulk-summary-ready">
           {copy.summary.ready}: <span className="n">{counts.includedReady}</span>
         </StatusBadge>
-        <StatusBadge tone="warning" withDot data-testid="bulk-summary-attn">
+        <StatusBadge
+          tone={counts.anyError ? 'error' : 'warning'}
+          withDot
+          data-testid="bulk-summary-attn"
+        >
           {copy.summary.needAttention}: <span className="n">{counts.includedNeedsAttention}</span>
         </StatusBadge>
         <StatusBadge tone="neutral" withDot data-testid="bulk-summary-excluded">
@@ -676,6 +698,7 @@ export function BulkReviewStep({
             alreadyListedVariantIds={alreadyListedVariantIds}
             destinationName={destinationName}
             projectionSummaries={projectionSummaries}
+            missingParameterNames={missingParameterNames}
             open={expanded.has(row.productId)}
             onToggleExpand={() => {
               toggleExpand(row.productId);
@@ -831,6 +854,7 @@ interface ProductRowProps {
   alreadyListedVariantIds: ReadonlySet<string>;
   destinationName: string;
   projectionSummaries: ReadonlyMap<string, ProjectionSummary>;
+  missingParameterNames?: ReadonlyMap<string, readonly string[]>;
   open: boolean;
   onToggleExpand: () => void;
   onSetVariantIncluded: (productId: string, variantId: string, included: boolean) => void;
@@ -845,6 +869,9 @@ interface ProductRowProps {
   onUseBundleCategory?: (productId: string, categoryId: string) => void;
 }
 
+/** Variants rendered under a product before 'show more'. */
+const VARIANT_PAGE = 10;
+
 function ProductRow({
   row,
   config,
@@ -852,6 +879,7 @@ function ProductRow({
   alreadyListedVariantIds,
   destinationName,
   projectionSummaries,
+  missingParameterNames,
   open,
   onToggleExpand,
   onSetVariantIncluded,
@@ -868,6 +896,7 @@ function ProductRow({
   const plural = usePlural();
   const format = useFormat();
   const productName = row.product?.name ?? copy.row.productFallback;
+  const [variantsShown, setVariantsShown] = useState(VARIANT_PAGE);
   const isMulti = row.variants.length > 1;
   const isSimple = row.variants.length === 1;
   const noVariants = row.variants.length === 0;
@@ -1105,7 +1134,8 @@ function ProductRow({
                 destinationName,
                 config,
                 chips,
-                bundle
+                bundle,
+                missingParameterNames?.get(row.variants[0].variantId),
               )}
               customFix={bundle ? bundleFix : undefined}
               onFix={(focusField) => {
@@ -1128,16 +1158,23 @@ function ProductRow({
           {noVariants ? (
             <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>{copy.row.noVariant}</span>
           ) : (
-            <Button
-              tone="secondary"
-              className="button--sm bulk-review__edit"
-              onClick={(e) => {
-                e.stopPropagation();
-                onEdit(isSimple ? row.variants[0].variantId : undefined);
-              }}
-            >
-              {copy.row.edit}
-            </Button>
+            (() => {
+              // A blocked simple row says what the click does: Fix opens the
+              // editor on the first cause's field instead of at the top.
+              const fixTarget = isSimple ? rowFixTarget(row.variants[0], chips) : null;
+              return (
+                <Button
+                  tone={fixTarget ? 'primary' : 'secondary'}
+                  className="button--sm bulk-review__edit"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEdit(isSimple ? row.variants[0].variantId : undefined, fixTarget?.field);
+                  }}
+                >
+                  {fixTarget ? copy.row.fix : copy.row.edit}
+                </Button>
+              );
+            })()
           )}
         </div>
       </div>
@@ -1173,7 +1210,7 @@ function ProductRow({
 
       {isMulti && open ? (
         <div className="bulk-review__vrows">
-          {row.variants.map((variant, index) => (
+          {row.variants.slice(0, variantsShown).map((variant, index) => (
             <VariantRow
               key={variant.variantId}
               row={row}
@@ -1184,6 +1221,7 @@ function ProductRow({
               alreadyListed={alreadyListedVariantIds.has(variant.variantId)}
               destinationName={destinationName}
               projection={projectionSummaries.get(variant.variantId) ?? null}
+              missingParameterNames={missingParameterNames?.get(variant.variantId)}
               hold={holdOf(unsettled, variant.variantId)}
               onSetVariantIncluded={onSetVariantIncluded}
               onEdit={(focusField) => {
@@ -1192,6 +1230,15 @@ function ProductRow({
               category={category}
             />
           ))}
+          {row.variants.length > variantsShown ? (
+            <button
+              type="button"
+              className="button button--ghost button--sm"
+              onClick={() => setVariantsShown((n) => n + VARIANT_PAGE)}
+            >
+              {interpolate(copy.row.showMoreVariants, { count: row.variants.length - variantsShown })}
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -1285,6 +1332,7 @@ interface VariantRowProps {
   alreadyListed: boolean;
   destinationName: string;
   projection: ProjectionSummary | null;
+  missingParameterNames?: readonly string[];
   hold?: 'pending';
   onSetVariantIncluded: (productId: string, variantId: string, included: boolean) => void;
   onEdit: (focusField?: OfferBlockerField) => void;
@@ -1300,6 +1348,7 @@ function VariantRow({
   alreadyListed,
   destinationName,
   projection,
+  missingParameterNames,
   hold,
   onSetVariantIncluded,
   onEdit,
@@ -1308,6 +1357,7 @@ function VariantRow({
   const copy = useMessages('listings').bulkReviewStep;
   const format = useFormat();
   const label = distinguishingLabel(variant, index);
+  const fixTarget = hold ? null : rowFixTarget(variant, chips);
   const catBlocked = variant.blockers.some(
     (b) => b === 'no-ean' || b === 'no-match' || b === 'multi-match',
   );
@@ -1367,20 +1417,28 @@ function VariantRow({
           alreadyListed={alreadyListed}
           destinationName={destinationName}
           projection={projection}
-          copyContext={blockerCopyContext(row, variant, destinationName, config, chips)}
+          copyContext={blockerCopyContext(
+            row,
+            variant,
+            destinationName,
+            config,
+            chips,
+            undefined,
+            missingParameterNames,
+          )}
         />
       </div>
       <div className="bulk-review__c-action">
         <Button
-          tone="secondary"
+          tone={fixTarget ? 'primary' : 'secondary'}
           className="button--sm bulk-review__edit"
           onClick={() => {
-            // No field: the plain Edit button is not about one, and passing the
-            // click event as a field would route the modal nowhere.
-            onEdit();
+            // Never pass the click event as a field: it would route the modal
+            // nowhere. Fix names its field; plain Edit names none.
+            onEdit(fixTarget?.field);
           }}
         >
-          {copy.row.edit}
+          {fixTarget ? copy.row.fix : copy.row.edit}
         </Button>
       </div>
     </div>
@@ -1452,42 +1510,156 @@ function VariantChips({
       </>
     );
   }
-  const gating = visible.filter((b) => !(chips[b]?.advisory === true));
   return (
     <>
-      {gating.length > 0 ? (
-        <Chip
-          descriptor={{ tone: 'warning', label: copy.summary.needAttention, fixable: false }}
-          head
-        />
-      ) : null}
-      {visible.map((b) => {
-        const descriptor = chipFor(b, chips);
-        // The cause sentence rides on the chip (#2240). One chip per row keeps
-        // the identity column at its documented two lines; the explanation is a
-        // hover/focus away rather than a second constant chip.
-        const cause = describeBlocker(b, copyContext);
-        return (
-          <Chip
-            key={b}
-            descriptor={descriptor}
-            onFix={
-              descriptor.fixable
-                ? (customFix?.(b) ?? (() => onFix(descriptor.field)))
-                : undefined
-            }
-            fixLabel={interpolate(copy.chips.fixLabel, {
-              chip: descriptor.label,
-              variant: label,
-              cause: cause.title,
-            })}
-            title={cause.title}
-          />
-        );
-      })}
+      <BlockerIcons
+        blockers={visible}
+        chips={chips}
+        label={label}
+        copyContext={copyContext}
+        onFix={onFix}
+        customFix={customFix}
+      />
       {rulesChips}
       {dupChip}
     </>
+  );
+}
+
+/** Whether a blocker stops the batch AND reads as an error rather than a caution. */
+function isErrorBlocker(descriptor: ChipDescriptor): boolean {
+  return descriptor.tone === 'error' && descriptor.advisory !== true;
+}
+
+/**
+ * The field the row's Fix button opens the editor on: the first gating cause
+ * that names one. `null` when nothing gates the row, so the button stays Edit.
+ */
+export function rowFixTarget(
+  variant: BulkVariantRow,
+  chips: Record<string, ChipDescriptor>,
+): { field: OfferBlockerField | undefined } | null {
+  if (!variant.included) return null;
+  const gating = variant.blockers.filter((b) => chips[b]?.advisory !== true);
+  if (gating.length === 0) return null;
+  const withField = gating.find((b) => chips[b]?.field !== undefined);
+  return { field: withField ? chips[withField]?.field : undefined };
+}
+
+/**
+ * What blocks a row, said in the space of one chip (#4456 follow-up): an error
+ * mark with how many causes stop the offer, a warning mark with how many only
+ * deserve a look, and behind each a list of the causes in plain words with a
+ * Fix action. A row of chips named the causes in ten-character labels and kept
+ * the sentence in a native tooltip; this keeps the row narrow and puts the
+ * whole sentence one hover or focus away.
+ */
+function BlockerIcons({
+  blockers,
+  chips,
+  label,
+  copyContext,
+  onFix,
+  customFix,
+}: {
+  blockers: readonly string[];
+  chips: Record<string, ChipDescriptor>;
+  label: string;
+  copyContext: BlockerCopyContext;
+  onFix: (focusField?: OfferBlockerField) => void;
+  customFix?: (blocker: string) => (() => void) | undefined;
+}): ReactElement {
+  const copy = useMessages('listings').bulkReviewStep.status;
+  const chipCopy = useMessages('listings').bulkReviewStep.chips;
+  const plural = usePlural();
+  // The mark's name says the count AND the causes, so a screen reader hears
+  // what blocks the row without opening the panel.
+  const markLabel = (ids: readonly string[], counted: string): string =>
+    interpolate(copy.markLabel, {
+      summary: counted,
+      causes: ids.map((b) => chipFor(b, chips).label).join(', '),
+    });
+  const errors = blockers.filter((b) => isErrorBlocker(chipFor(b, chips)));
+  const warnings = blockers.filter((b) => !isErrorBlocker(chipFor(b, chips)));
+  // `close` shuts the panel before Fix opens the editor; otherwise the panel,
+  // still under the pointer, would stay open above the dialog.
+  const list = (
+    ids: readonly string[],
+    tone: 'error' | 'warning',
+    close: () => void,
+  ): ReactElement => (
+    <ul className="review-blockers">
+      {ids.map((b) => {
+        const descriptor = chipFor(b, chips);
+        const cause = describeBlocker(b, copyContext);
+        const fix = descriptor.fixable
+          ? (customFix?.(b) ?? (() => onFix(descriptor.field)))
+          : undefined;
+        return (
+          <li key={b} className={`review-blockers__item review-blockers__item--${tone}`}>
+            <span className="review-blockers__icon" aria-hidden="true">
+              {tone === 'error' ? <ErrorIcon /> : <WarningIcon />}
+            </span>
+            <div className="review-blockers__text">
+              <p className="review-blockers__title">{cause.title}</p>
+              {cause.items && cause.items.length > 0 ? (
+                <p className="review-blockers__items">{cause.items.join(', ')}</p>
+              ) : cause.detail ? (
+                <p className="review-blockers__detail">{cause.detail}</p>
+              ) : null}
+            </div>
+            {fix ? (
+              <Button
+                tone="ghost"
+                type="button"
+                className="button--sm review-blockers__fix"
+                aria-label={interpolate(chipCopy.fixLabel, {
+                  chip: descriptor.label,
+                  variant: label,
+                  cause: cause.title,
+                })}
+                onClick={() => {
+                  close();
+                  fix();
+                }}
+              >
+                {copy.fix}
+              </Button>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+  return (
+    <span className="blocker-icons">
+      {errors.length > 0 ? (
+        <ErrorPopoverTooltip
+          count={errors.length}
+          label={markLabel(errors, plural(errors.length, copy.errorsLabel))}
+          title={copy.errorsTitle}
+          width={340}
+          align="start"
+          // Up: the row sits above the sticky action bar, and a panel opened
+          // downward from a low row would land behind it or off screen.
+          placement="up"
+        >
+          {({ close }) => list(errors, 'error', close)}
+        </ErrorPopoverTooltip>
+      ) : null}
+      {warnings.length > 0 ? (
+        <WarningPopoverTooltip
+          count={warnings.length}
+          label={markLabel(warnings, plural(warnings.length, copy.warningsLabel))}
+          title={copy.warningsTitle}
+          width={340}
+          align="start"
+          placement="up"
+        >
+          {({ close }) => list(warnings, 'warning', close)}
+        </WarningPopoverTooltip>
+      ) : null}
+    </span>
   );
 }
 
@@ -1642,6 +1814,8 @@ interface BatchCounts {
   includedReady: number;
   includedNeedsAttention: number;
   excluded: number;
+  /** Some flagged row has an error-toned cause, so the count reads as an error. */
+  anyError: boolean;
 }
 
 function holdOf(unsettled: UnsettledBundles, variantId: string): 'pending' | undefined {
@@ -1670,6 +1844,7 @@ function countBatch(
   let includedReady = 0;
   let includedNeedsAttention = 0;
   let excluded = 0;
+  let anyError = false;
   for (const row of rows) {
     for (const v of row.variants) {
       // An already-listed variant is skipped at intake (`filterAlreadyListed`), so
@@ -1680,11 +1855,15 @@ function countBatch(
       }
       // Bundle composition not known yet: neither ready nor flagged.
       if (held.has(v.variantId)) continue;
-      if (gatingBlockers(v.blockers, chips).length === 0) includedReady += 1;
-      else includedNeedsAttention += 1;
+      const gating = gatingBlockers(v.blockers, chips);
+      if (gating.length === 0) includedReady += 1;
+      else {
+        includedNeedsAttention += 1;
+        if (gating.some((b) => isErrorBlocker(chipFor(b, chips)))) anyError = true;
+      }
     }
   }
-  return { includedReady, includedNeedsAttention, excluded };
+  return { includedReady, includedNeedsAttention, excluded, anyError };
 }
 
 export { countBatch as countBatchForTest };
