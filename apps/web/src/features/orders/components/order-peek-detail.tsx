@@ -12,7 +12,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { CopyableId, DataTable, KeyValueList, ProductThumbnail, TimeDisplay } from '@openlinker/ui';
 import type { DataTableColumn } from '@openlinker/ui';
-import { VariantThumbnail } from '../../products';
+import { productImageProxyPath, VariantThumbnail } from '../../products';
 import { parseOrderSnapshot, type ParsedAddress } from '../api/order-snapshot.schema';
 import type { OrderBundleComponent } from '../api/orders.types';
 import { GiftLineTag, OrderGiftAttention } from '../../gifts';
@@ -116,7 +116,7 @@ export function OrderPeekDetail({ order, thumbLabel, onOpenProduct, glance }: Or
               // Through the API's image proxy: the order's own image url is
               // the channel's, and a catalogue url can be an internal host.
               <VariantThumbnail
-                src={`/products/${encodeURIComponent(item.productId)}/images/0`}
+                src={productImageProxyPath(item.productId)}
                 name={name}
                 size="sm"
               />
