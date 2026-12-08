@@ -21,7 +21,7 @@
 import { useMemo, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { AbsentValue, Button, DataTable, EmptyState, StatusBadge } from '@openlinker/ui';
+import { AbsentValue, Button, DataTable, EmptyState, Infotip, StatusBadge } from '@openlinker/ui';
 import type { DataTableColumn } from '@openlinker/ui';
 import { OrderLineItemIdentity } from './order-line-item-identity';
 import { formatTaxRate } from '../../../shared/format/format-tax-rate';
@@ -312,7 +312,7 @@ export function OrderLineItemsPanel({
   return (
     <div className="order-line-items" ref={tableRef}>
       {flagged.length > 0 ? (
-        <div className="ds-row" style={{ gap: 'var(--space-2)', marginBottom: 'var(--space-2)' }}>
+        <div className="ds-row order-pricing__flagged" style={{ gap: 'var(--space-2)' }}>
           <Button
             tone="secondary"
             aria-pressed={onlyFlagged}
@@ -545,7 +545,7 @@ function provenanceCaption(
   if (!Number.isFinite(readAt.getTime())) return from;
   const days = Math.floor((Date.now() - readAt.getTime()) / 86_400_000);
   const read = days >= 1 ? plural(days, copy.readDaysAgo) : copy.readToday;
-  return `${from} \u00b7 ${read}`;
+  return `${from}, ${read}`;
 }
 
 /**
@@ -567,6 +567,11 @@ function costForItem(
   return line;
 }
 
+/**
+ * Cost and margin in one column (#4526): the margin is the answer, the cost it
+ * came from sits under it, and why the cost never moves is one click away in
+ * the header instead of a sentence under every table.
+ */
 function buildCostColumns(
   items: ParsedOrderItem[],
   costs: OrderLineCostsState,
@@ -575,25 +580,35 @@ function buildCostColumns(
 ): DataTableColumn<ParsedOrderItem>[] {
   return [
     {
-      id: 'costAtOrderTime',
-      header: copy.columns.costAtOrderTime,
-      align: 'right',
-      hideBelow: 768,
-      cell: (item) => (
-        <CostCell line={costForItem(items, costs, item)} fromComponents={bundleLineIds.has(item.id)} />
+      id: 'costAndMargin',
+      header: (
+        <span className="order-pricing__th">
+          {copy.columns.costAndMargin}
+          <Infotip
+            align="end"
+            ariaLabel={copy.cost.infoLabel}
+            definitions={[
+              {
+                term: copy.columns.costAtOrderTime,
+                text: `${copy.cost.footnoteFrozen} ${copy.cost.footnoteNextOrder}`,
+              },
+            ]}
+          />
+        </span>
       ),
-    },
-    {
-      id: 'lineMargin',
-      header: copy.columns.margin,
       align: 'right',
-      cell: (item) => (
-        <MarginCell
-          line={costForItem(items, costs, item)}
-          currency={costs.currency}
-          fromComponents={bundleLineIds.has(item.id)}
-        />
-      ),
+      cell: (item) => {
+        const line = costForItem(items, costs, item);
+        const fromComponents = bundleLineIds.has(item.id);
+        return (
+          <span className="order-line-money">
+            <MarginCell line={line} currency={costs.currency} fromComponents={fromComponents} />
+            <span className="order-line-money__sub">
+              <CostCell line={line} fromComponents={fromComponents} prefix={copy.cost.costPrefix} />
+            </span>
+          </span>
+        );
+      },
     },
   ];
 }
@@ -601,9 +616,12 @@ function buildCostColumns(
 function CostCell({
   line,
   fromComponents = false,
+  prefix,
 }: {
   line: OrderLineCost | null;
   fromComponents?: boolean;
+  /** Names the figure when it sits under the margin ("cost PLN 605.00"). */
+  prefix?: string;
 }): ReactElement {
   const copy = useMessages('orders').orderLineItems.cost;
   const format = useFormat();
@@ -615,7 +633,12 @@ function CostCell({
   }
   if (!line) return <AbsentValue label={copy.notAvailable} />;
   if (line.costOfGoods !== null) {
-    return <span className="mono-text">{format.money(line.costOfGoods, line.unitCostCurrency ?? undefined)}</span>;
+    return (
+      <span>
+        {prefix ? `${prefix} ` : null}
+        <span className="mono-text">{format.money(line.costOfGoods, line.unitCostCurrency ?? undefined)}</span>
+      </span>
+    );
   }
   if (line.gapReason === 'currency-mismatch' && line.unitCostNet !== null) {
     return (
@@ -669,11 +692,16 @@ function MarginCell({
   return <span className="text-muted">{copy.notInMargin}</span>;
 }
 
-function CostFootnote({ lines }: { lines: OrderLineCost[] }): ReactElement {
+/**
+ * The one thing to do about cost, when there is one: a link to add the missing
+ * cost. Why a cost never changes lives in the column header's infotip (#4526).
+ */
+function CostFootnote({ lines }: { lines: OrderLineCost[] }): ReactElement | null {
   const copy = useMessages('orders').orderLineItems.cost;
   const plural = usePlural();
   const missingLines = lines.filter((line) => line.gapReason === 'no-cost' && line.variantId !== null);
   const missing = new Set(missingLines.map((line) => line.variantId)).size;
+  if (missing === 0) return null;
   // Naming the product is what makes the link actionable: "for 1 variant" does
   // not say which of the order's lines (or bundle components) lacks a cost.
   const missingSkus = [...new Set(missingLines.map((line) => line.sku).filter((sku): sku is string => !!sku))];
@@ -682,16 +710,10 @@ function CostFootnote({ lines }: { lines: OrderLineCost[] }): ReactElement {
       ? interpolate(copy.addCostFor, { names: missingSkus.slice(0, 3).join(', ') + (missingSkus.length > 3 ? '...' : '') })
       : plural(missing, copy.addCost);
   return (
-    <p className="data-table__footnote" data-testid="order-line-cost-note">
-      {copy.footnoteFrozen} {copy.footnoteNextOrder}
-      {missing > 0 ? (
-        <>
-          {' '}
-          <Link to="/products/cost-prices" data-testid="order-line-add-cost">
-            {addCostLabel}
-          </Link>
-        </>
-      ) : null}
+    <p className="order-pricing__action" data-testid="order-line-cost-note">
+      <Link to="/products/cost-prices" data-testid="order-line-add-cost">
+        {addCostLabel}
+      </Link>
     </p>
   );
 }

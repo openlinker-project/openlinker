@@ -118,41 +118,126 @@
   margin-top: 2px;
 }
 
-/* Pricing & tax */
+/* Pricing & tax (#4526): one card. The lines table sits flush inside it (no
+   second bordered box), every block keeps the same side inset, and the footer
+   pairs what the figures are (left) with the totals (right, under the money
+   columns). */
 .order-pricing {
+  --order-pricing-inset: var(--space-5);
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-surface);
   box-shadow: var(--shadow-xs);
   overflow: hidden;
 }
-.order-pricing__summary {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-  padding: var(--space-4);
-  border-top: 1px solid var(--border-subtle);
+.order-pricing .order-line-items {
+  gap: 0;
 }
-.order-pricing__treatment {
-  text-transform: none;
-  letter-spacing: 0;
-  font-family: var(--font-sans);
+.order-pricing .data-table__container {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.order-pricing .data-table :is(th, td):first-child {
+  padding-left: var(--order-pricing-inset);
+}
+.order-pricing .data-table :is(th, td):last-child {
+  padding-right: var(--order-pricing-inset);
+}
+.order-pricing .data-table tbody td {
+  padding-top: var(--space-4);
+  padding-bottom: var(--space-4);
+  vertical-align: top;
+}
+.order-pricing__flagged {
+  padding: var(--space-3) var(--order-pricing-inset);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.order-pricing__th {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.order-line-money {
+  display: inline-grid;
+  justify-items: end;
+  gap: 2px;
+}
+.order-line-money__sub {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.order-pricing__action {
+  margin: 0;
+  padding: var(--space-3) var(--order-pricing-inset);
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.8125rem;
+}
+.order-pricing__summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-4) var(--space-6);
+  padding: var(--space-4) var(--order-pricing-inset) var(--space-5);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface-muted);
+}
+.order-pricing__basis {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.order-pricing__basis-line {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
 }
 .order-pricing__note {
-  display: block;
   margin: 0;
-  font-size: 0.75rem;
-  color: var(--text-secondary);
+  max-width: 64ch;
+  font-size: 0.8125rem;
   line-height: 1.5;
-  padding: var(--space-3) var(--space-4);
-  background: var(--bg-surface-muted);
-  border-top: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
 }
 .order-pricing__note b {
   color: var(--text-primary);
   font-weight: 600;
+}
+.order-pricing .order-totals {
+  grid-column: 2;
+  min-width: 16rem;
+  justify-items: stretch;
+}
+.order-pricing .order-totals__row dt {
+  min-width: 0;
+  text-align: left;
+}
+@media (max-width: 640px) {
+  .order-pricing__summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .order-pricing .order-totals {
+    grid-column: 1;
+    min-width: 0;
+  }
+}
+
+/* Overview: the sales document at a glance, under delivery (#4526). */
+.order-detail__doc-box-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-4);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-xs);
 }
 
 /* Detail grid: summary/sync (left) + delivery/shipment/customer (right) */

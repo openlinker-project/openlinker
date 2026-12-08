@@ -780,6 +780,7 @@
 
 .order-totals__row {
   display: flex;
+  justify-content: space-between;
   gap: 1.5rem;
   font-size: 0.875rem;
   color: var(--text-secondary);
@@ -801,10 +802,8 @@
 }
 
 .order-totals__row--total dt {
-  color: var(--text-secondary);
-  font-size: 0.8125rem;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  color: var(--text-primary);
+  font-size: 0.875rem;
 }
 
 /* Grand-total amount as typographic anchor — larger tabular-mono numeral

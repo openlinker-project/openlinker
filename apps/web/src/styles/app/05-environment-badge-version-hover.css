@@ -18,6 +18,10 @@
   font-weight: 600;
 }
 
+/* Rolled up behind the badge at rest and unrolled to the right on hover, the
+   motion the connection chip's reveal uses (#4526): clip-path on the layer,
+   the text easing in from the left a beat after. Only clip-path, opacity and
+   transform move, so the bar never reflows. */
 .environment-badge__version-clip {
   position: absolute;
   top: -1px;
@@ -34,25 +38,44 @@
   border: 1px solid;
   border-color: inherit;
   border-left-width: 0;
-  opacity: 0;
+  box-shadow: var(--shadow-sm);
+  clip-path: inset(-12px 100% -12px 0);
   pointer-events: none;
-  transition: opacity var(--duration-fast) var(--ease-out);
+  transition: clip-path var(--duration-fast) var(--ease-standard);
 }
 
 .environment-badge__version {
   white-space: nowrap;
   font-size: 0.75rem;
   font-weight: 400;
+  opacity: 0;
+  transform: translateX(-6px);
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
 
-.environment-badge--reveal:hover .environment-badge__version-clip,
-.environment-badge--reveal:focus-visible .environment-badge__version-clip {
+.environment-badge--reveal:is(:hover, :focus-visible) .environment-badge__version-clip {
+  clip-path: inset(-12px -12px -12px 0);
+  transition: clip-path var(--duration-slow) var(--ease-out);
+}
+
+.environment-badge--reveal:is(:hover, :focus-visible) .environment-badge__version {
   opacity: 1;
+  transform: none;
+  transition-delay: 40ms;
+}
+
+.environment-badge--reveal:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .environment-badge__version-clip {
+  .environment-badge__version-clip,
+  .environment-badge__version {
     transition: none;
+    transform: none;
   }
 }
 

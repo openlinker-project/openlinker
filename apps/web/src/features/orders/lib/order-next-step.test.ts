@@ -20,7 +20,7 @@ describe('deriveOrderNextStep', () => {
   });
   it('should put failed destinations before everything else', () => {
     const step = deriveOrderNextStep({ ...quiet, failedDestinationCount: 2, activeHoldLabel: 'Fraud check', fulfillment: 'not-shipped' });
-    expect(step).toMatchObject({ kind: 'failed-destinations', tone: 'error', tab: 'history', value: 2 });
+    expect(step).toMatchObject({ kind: 'failed-destinations', tone: 'error', tab: 'technical', value: 2 });
   });
   it('should point a hold at the Overview tab with its reason', () => {
     expect(deriveOrderNextStep({ ...quiet, activeHoldLabel: 'Fraud check' })).toMatchObject({ kind: 'on-hold', tab: 'overview', value: 'Fraud check' });

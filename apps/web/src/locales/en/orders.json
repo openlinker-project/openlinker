@@ -1679,6 +1679,10 @@
     "retryQueuedTitle": "Retry queued",
     "retrying": "Retrying…",
     "routedNote": "This order is handled by OMS routing, so it is not copied to destinations and cannot be retried here.",
+    "salesDocumentBox": {
+      "open": "Show details",
+      "title": "Sales document"
+    },
     "shipTo": {
       "pickupPoint": "Pickup point",
       "title": "Ship to"
@@ -1724,6 +1728,7 @@
       "ariaLabel": "Order sections",
       "history": "History",
       "needsAttention": "Needs attention",
+      "notes": "Notes",
       "overview": "Overview",
       "returns": "Returns",
       "seeMore": "See more",
@@ -2278,8 +2283,8 @@
   "orderLineItems": {
     "caption": "Order line items",
     "columns": {
+      "costAndMargin": "Cost and margin",
       "costAtOrderTime": "Cost at order time",
-      "margin": "Margin",
       "product": "Product",
       "qty": "Qty",
       "taxRate": "Tax rate",
@@ -2292,11 +2297,13 @@
         "other": "Add cost for {n} variants"
       },
       "addCostFor": "Add cost for: {names}",
+      "costPrefix": "cost",
       "currencyMismatchTitle": "The cost is in a different currency than the order, so it is not used in margin.",
       "enteredAfterSaleTitle": "Ordered before the cost was entered",
       "footnoteFrozen": "Cost is taken from the product when the order arrives and never changes afterwards.",
       "footnoteNextOrder": "Adding a cost now will not change this order; it counts from the next one.",
       "fromComponents": "calculated from components",
+      "infoLabel": "How cost and margin are counted",
       "marginFromComponents": "not calculated for a bundle",
       "marginNotAvailable": "margin not available",
       "noVariant": "no variant",
@@ -2395,15 +2402,20 @@
     }
   },
   "orderPricing": {
+    "basis": {
+      "gross": "Gross prices, as the source reports them",
+      "net": "Net prices, as the source reports them"
+    },
     "buyerPaidOnChannel": "The buyer paid <b>{paid}</b> on {channel}; the label, invoice and pack bench use the edited order (<b>{total}</b>).",
     "buyerPaidOnSalesChannel": "The buyer paid <b>{paid}</b> on the sales channel; the label, invoice and pack bench use the edited order (<b>{total}</b>).",
     "editedOn": "Edited in OpenLinker on <time></time>.",
+    "infoLabel": "How OpenLinker uses these prices",
     "pinsBuyerPaidPrice": "OpenLinker pins the <b>buyer-paid ({treatment}) price</b> onto the destination - it does not use the destination’s catalogue price.",
+    "priceTerm": "Price sent to the destination",
     "treatment": {
       "gross": "gross",
       "net": "net"
-    },
-    "treatmentBadge": "{treatment} · source-authoritative"
+    }
   },
   "orderRow": {
     "invoice": {

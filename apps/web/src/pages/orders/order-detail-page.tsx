@@ -41,7 +41,6 @@ import {
   shouldShowShippingNotice,
 } from '../../features/orders/lib/shipping-notice-rows';
 import { OrderShippingDocumentsTab } from '../../features/orders/components/order-shipping-documents-tab';
-import { OrderTechnicalSection } from '../../features/orders/components/order-technical-section';
 import { useToast } from '../../shared/ui/toast-provider';
 import { formatShipBy, type ShipByLevel } from '../../shared/format/format-ship-by';
 import { useOrderQuery } from '../../features/orders/hooks/use-order-query';
@@ -93,6 +92,7 @@ import { OrderShipmentPanel } from '../../features/orders/components/order-shipm
 import { BenchChangeParcelDialog } from '../../features/bench';
 import { SHIPMENT_LOCKER_TEMPLATE_VALUES } from '../../features/shipments';
 import { SalesDocumentPanel } from '../../features/orders/components/sales-document-panel';
+import { SalesDocumentCell } from '../../features/orders/components/sales-document-cell';
 import { ORDER_CHECK_FROM, salesDocumentsPaths } from '../../features/sales-documents';
 import { OrderConnectionChip } from '../../features/orders/components/order-connection-chip';
 import { UnlinkedCatalogueLinesBadge } from '../../features/orders/components/unlinked-catalogue-lines-badge';
@@ -222,7 +222,7 @@ export function OrderDetailPage(): ReactElement {
   const [retryTabConsumed, setRetryTabConsumed] = useState(false);
   const [pendingAnchor, setPendingAnchor] = useState<string | null>(null);
   const [productPeekId, setProductPeekId] = useState<string | null>(null);
-  // Where SalesDocumentPanel puts its technical key/value list: the History tab's "Technical data" section (#4380).
+  // Where SalesDocumentPanel puts its technical key/value list: the "Technical data" tab (#4380, its own tab since #4526).
   const [technicalSlot, setTechnicalSlot] = useState<HTMLDivElement | null>(null);
   const [cancelOutcome, setCancelOutcome] = useState<{
     internalOrderId: string;
@@ -290,9 +290,6 @@ export function OrderDetailPage(): ReactElement {
     hasRetryShipmentId: retryShipmentId !== undefined && !retryTabConsumed,
   });
   const activeTab: OrderDetailTabId = resolvedTab;
-  // "Technical data" is closed unless the URL points at something inside it: the failed-destinations "view raw" link or the legacy `?tab=technical` (#4379).
-  const technicalTargeted =
-    searchParams.get('tab') === 'technical' || location.hash === `#${RAW_SNAPSHOT_ANCHOR_ID}`;
   const tabForTarget = (anchorId: string): OrderDetailTabId | null => tabForAnchor(anchorId);
   const [labelFormSignal, setLabelFormSignal] = useState(0);
   const handleTabChange = useCallback(
@@ -704,14 +701,16 @@ export function OrderDetailPage(): ReactElement {
     overview: copy.tabs.overview,
     shipping: copy.tabs.shippingAndDocuments,
     returns: copy.tabs.returns,
+    notes: copy.tabs.notes,
     history: copy.tabs.history,
+    technical: copy.tabs.technical,
   };
 
   // Packing and hold always live on Overview (#4378).
   const packingPanels = (
     <>
           {/* Packing is a fact about EVERY order, so this sits in the always
-              rendered left stack rather than inside the capability-gated
+              rendered overview (under delivery) rather than inside the capability-gated
               shipment panel — an order with no shipping-capable connection
               still gets packed. */}
           {/* #2118 - hidden for an order routed to a destination the operator
@@ -804,7 +803,9 @@ export function OrderDetailPage(): ReactElement {
     { id: 'overview', label: copy.tabs.overview, flag: issueTabs.has('overview') },
     { id: 'shipping', label: copy.tabs.shippingAndDocuments, flag: issueTabs.has('shipping') },
     { id: 'returns', label: copy.tabs.returns },
+    { id: 'notes', label: copy.tabs.notes },
     { id: 'history', label: copy.tabs.history, flag: issueTabs.has('history') },
+    { id: 'technical', label: copy.tabs.technical, flag: issueTabs.has('technical') },
   ];
 
   const canGenerateLabel =
@@ -1189,7 +1190,9 @@ export function OrderDetailPage(): ReactElement {
       ) : null}
         <div className="order-detail__overview-grid" data-tour="order-detail">
           <div className="order-detail__overview-main">
-          
+          {/* #4526 - who bought it first, then what was bought. */}
+          <OrderCustomerCard customerId={order.customerId} sourceConnectionId={order.sourceConnectionId} />
+
           <section className="detail-section">
             <h3 className="detail-section__title">{summary.title}</h3>
             <KeyValueList items={summaryItems} />
@@ -1202,7 +1205,6 @@ export function OrderDetailPage(): ReactElement {
             sourceName={cancelSourceName}
             amountLabel={cancelTotalLabel}
           />
-          {packingPanels}
           </div>
           <div className="order-detail__overview-side">
           <OrderDeliveryPanel
@@ -1223,7 +1225,30 @@ export function OrderDetailPage(): ReactElement {
             channelName={cancelSourceName}
           />
 
-          <OrderCustomerCard customerId={order.customerId} sourceConnectionId={order.sourceConnectionId} />
+          {/* #4526 - packing sits under delivery: where it goes, then whether it is packed. */}
+          {packingPanels}
+
+          {/* #4526 - the sales document at a glance; the full panel stays on
+              Shipping and documents, one click away. */}
+          <section className="detail-section order-detail__doc-box" data-testid="order-overview-sales-document">
+            <h3 className="detail-section__title">{copy.salesDocumentBox.title}</h3>
+            <div className="order-detail__doc-box-body">
+              <SalesDocumentCell
+                internalOrderId={order.internalOrderId}
+                view={order.salesDocument}
+                layout="row"
+                hasIssuingCapability={connections.some(
+                  (c) =>
+                    c.enabledCapabilities.includes('Invoicing') ||
+                    c.enabledCapabilities.includes('Fiscalization'),
+                )}
+                connectionNames={new Map(connections.map((c) => [c.id, c.name] as const))}
+              />
+              <Button tone="ghost" className="button--sm" onClick={() => goToAnchor('invoicing')}>
+                {copy.salesDocumentBox.open}
+              </Button>
+            </div>
+          </section>
           </div>
         </div>
       </TabsContent>
@@ -1293,9 +1318,9 @@ export function OrderDetailPage(): ReactElement {
 
       </TabsContent>
 
-      <TabsContent value="history" forceMount className="order-detail__tab">
-          {/* #3531/#3533 — beside Hold and Packing: notes are a fact about
-              every order, independent of which integration it came through. */}
+      <TabsContent value="notes" forceMount className="order-detail__tab">
+          {/* #3531/#3533 - notes are a fact about every order, independent of
+              which integration it came through. Their own tab since #4526. */}
           <div id="order-notes" tabIndex={-1}>
             <OrderNotesPanel
               key={order.internalOrderId}
@@ -1303,6 +1328,9 @@ export function OrderDetailPage(): ReactElement {
               channelNames={orderChannelNames}
             />
           </div>
+      </TabsContent>
+
+      <TabsContent value="history" forceMount className="order-detail__tab">
 
       <section className="detail-section">
         <h3 className="detail-section__title">{copy.activityTitle}</h3>
@@ -1342,10 +1370,9 @@ export function OrderDetailPage(): ReactElement {
         />
       </section>
 
-      <OrderTechnicalSection
-        title={copy.tabs.technical}
-        forceOpen={technicalTargeted}
-      >
+      </TabsContent>
+
+      <TabsContent value="technical" forceMount className="order-detail__tab">
         {/* The sales document's key/value list is portalled here by SalesDocumentPanel (#4380). */}
         <div ref={setTechnicalSlot} />
           <section className="detail-section">
@@ -1411,8 +1438,6 @@ export function OrderDetailPage(): ReactElement {
       <section className="detail-section" id={RAW_SNAPSHOT_ANCHOR_ID}>
         <RawPayloadPanel title={copy.rawSnapshotTitle} payload={order.orderSnapshot} />
       </section>
-      </OrderTechnicalSection>
-
       </TabsContent>
 
       </Tabs>

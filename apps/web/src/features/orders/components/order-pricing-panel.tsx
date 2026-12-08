@@ -11,8 +11,8 @@
  */
 import type { ReactElement, ReactNode } from 'react';
 
-import { StatusBadge, TimeDisplay } from '@openlinker/ui';
-import { interpolate, renderRich, useFormat, useMessages } from '../../../shared/i18n';
+import { Infotip, TimeDisplay } from '@openlinker/ui';
+import { renderRich, useFormat, useMessages } from '../../../shared/i18n';
 import type { OrderEditsView } from '../api/order-edit.types';
 import type { OrderBundleLine } from '../api/orders.types';
 import type { ParsedOrderItem, ParsedOrderTotals } from '../api/order-snapshot.schema';
@@ -82,39 +82,51 @@ export function OrderPricingPanel({
         />
       ) : null}
 
-      {totals ? (
+      {totals || grossNet || (edits && editedTotals) ? (
         <div className="order-pricing__summary">
-          <OrderTotalsPanel totals={totals} editedTotals={editedTotals} />
-          {grossNet ? (
-            <StatusBadge tone="neutral" className="order-pricing__treatment">
-              {interpolate(copy.treatmentBadge, { treatment: copy.treatment[grossNet] })}
-            </StatusBadge>
-          ) : null}
+          {/* What the figures are and what OpenLinker does with them, said once
+              beside the totals rather than in two bands under the table (#4526). */}
+          <div className="order-pricing__basis">
+            {grossNet ? (
+              <p className="order-pricing__basis-line">
+                {copy.basis[grossNet]}
+                <Infotip
+                  ariaLabel={copy.infoLabel}
+                  definitions={[
+                    {
+                      term: copy.priceTerm,
+                      text: renderRich(
+                        copy.pinsBuyerPaidPrice,
+                        { b: bold },
+                        { treatment: copy.treatment[grossNet] },
+                      ),
+                    },
+                  ]}
+                />
+              </p>
+            ) : null}
+            {edits && editedTotals ? (
+              <p className="order-pricing__note" data-testid="order-edit-pricing-note">
+                {hasEditInstant(edits.editedAt)
+                  ? renderRich(copy.editedOn, {
+                      time: () => <TimeDisplay iso={edits.editedAt} format="datetime" />,
+                    })
+                  : null}
+                {hasEditInstant(edits.editedAt) ? ' ' : null}
+                {renderRich(
+                  channelName ? copy.buyerPaidOnChannel : copy.buyerPaidOnSalesChannel,
+                  { b: bold },
+                  {
+                    paid: format.money(editedTotals.channelTotal, editedTotals.currency),
+                    total: format.money(editedTotals.total, editedTotals.currency),
+                    channel: channelName ?? '',
+                  },
+                )}
+              </p>
+            ) : null}
+          </div>
+          {totals ? <OrderTotalsPanel totals={totals} editedTotals={editedTotals} /> : null}
         </div>
-      ) : null}
-
-      {edits && editedTotals ? (
-        <p className="order-pricing__note" data-testid="order-edit-pricing-note">
-          {hasEditInstant(edits.editedAt)
-            ? renderRich(copy.editedOn, {
-                time: () => <TimeDisplay iso={edits.editedAt} format="datetime" />,
-              })
-            : null}
-          {hasEditInstant(edits.editedAt) ? ' ' : null}
-          {renderRich(
-            channelName ? copy.buyerPaidOnChannel : copy.buyerPaidOnSalesChannel,
-            { b: bold },
-            {
-              paid: format.money(editedTotals.channelTotal, editedTotals.currency),
-              total: format.money(editedTotals.total, editedTotals.currency),
-              channel: channelName ?? '',
-            },
-          )}
-        </p>
-      ) : grossNet ? (
-        <p className="order-pricing__note">
-          {renderRich(copy.pinsBuyerPaidPrice, { b: bold }, { treatment: copy.treatment[grossNet] })}
-        </p>
       ) : null}
     </div>
   );

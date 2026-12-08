@@ -224,7 +224,7 @@ describe('OrderDetailPage', () => {
     it('surfaces the tax treatment as gross for tax-inclusive totals', async () => {
       const api = createMockApiClient({ orders: { getById: vi.fn().mockResolvedValue(richOrder) } });
       renderDetail(api);
-      expect(await screen.findByText(/gross · source-authoritative/i)).toBeInTheDocument();
+      expect(await screen.findByText(/Gross prices, as the source reports them/)).toBeInTheDocument();
       expect(screen.getAllByText('Camera').length).toBeGreaterThan(0);
     });
 
@@ -1002,15 +1002,17 @@ describe('OrderDetailPage - tabs (#4286)', () => {
       'Overview',
       'Shipping and documents',
       'Returns',
+      'Notes',
       'History',
+      'Technical data',
     ]);
     expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('data-state', 'active');
   });
 
   it.each([
     ['?tab=history', 'History'],
-    ['?tab=notes', 'History'],
-    ['?tab=technical', 'History'],
+    ['?tab=notes', 'Notes'],
+    ['?tab=technical', 'Technical data'],
     ['?tab=documents', 'Shipping and documents'],
     ['?tab=packing', 'Overview'],
   ])('should open the tab that holds the content of %s', async (query, label) => {
@@ -1034,22 +1036,18 @@ describe('OrderDetailPage - tabs (#4286)', () => {
     ).not.toBeNull();
   });
 
-  it('should put the notes above the timeline on History and keep technical data closed (#4379)', async () => {
+  it('should give the notes and the technical data their own tabs (#4526)', async () => {
     renderAt('/orders/ol_order_abc123');
     await screen.findByText('ol_order_abc123');
-    const history = tabPanel('history');
-    expect(history?.querySelector('#order-notes')).not.toBeNull();
-    expect(history?.querySelector('details#order-technical')).not.toHaveAttribute('open');
+    expect(tabPanel('notes')?.querySelector('#order-notes')).not.toBeNull();
+    expect(tabPanel('history')?.querySelector('#order-notes')).toBeNull();
+    expect(tabPanel('technical')?.querySelector('#order-raw-snapshot')).not.toBeNull();
   });
 
-  it('should open the technical section for #order-raw-snapshot and the legacy ?tab=technical (#4379)', async () => {
+  it('should open Technical data for #order-raw-snapshot (#4526)', async () => {
     renderAt('/orders/ol_order_abc123#order-raw-snapshot');
     await screen.findByText('ol_order_abc123');
-    expect(tabPanel('history')?.querySelector('details#order-technical')).toHaveAttribute('open');
-    cleanup();
-    renderAt('/orders/ol_order_abc123?tab=technical');
-    await screen.findByText('ol_order_abc123');
-    expect(tabPanel('history')?.querySelector('details#order-technical')).toHaveAttribute('open');
+    expect(screen.getByRole('tab', { name: /^Technical data/ })).toHaveAttribute('data-state', 'active');
   });
 
   it('should keep inactive panels mounted so their state survives a tab change', async () => {

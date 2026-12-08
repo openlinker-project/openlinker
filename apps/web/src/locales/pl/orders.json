@@ -1775,6 +1775,10 @@
     "retryQueuedTitle": "Ponowienie w kolejce",
     "retrying": "Ponawianie…",
     "routedNote": "To zamówienie obsługuje routing OMS, więc nie jest kopiowane do miejsc docelowych i nie można go tu ponowić.",
+    "salesDocumentBox": {
+      "open": "Pokaż szczegóły",
+      "title": "Dokument sprzedaży"
+    },
     "shipTo": {
       "pickupPoint": "Punkt odbioru",
       "title": "Dostawa do"
@@ -1820,6 +1824,7 @@
       "ariaLabel": "Sekcje zamówienia",
       "history": "Historia",
       "needsAttention": "Wymaga uwagi",
+      "notes": "Notatki",
       "overview": "Przegląd",
       "returns": "Zwroty",
       "seeMore": "Więcej",
@@ -2406,8 +2411,8 @@
   "orderLineItems": {
     "caption": "Pozycje zamówienia",
     "columns": {
+      "costAndMargin": "Koszt i marża",
       "costAtOrderTime": "Koszt w chwili zamówienia",
-      "margin": "Marża",
       "product": "Produkt",
       "qty": "Ilość",
       "taxRate": "Stawka VAT",
@@ -2422,11 +2427,13 @@
         "other": "Dodaj koszt dla {n} wariantu"
       },
       "addCostFor": "Dodaj koszt dla: {names}",
+      "costPrefix": "koszt",
       "currencyMismatchTitle": "Koszt jest w innej walucie niż zamówienie, więc nie jest uwzględniany w marży.",
       "enteredAfterSaleTitle": "Zamówione przed wpisaniem kosztu",
       "footnoteFrozen": "Koszt jest pobierany z produktu w chwili otrzymania zamówienia i później się nie zmienia.",
       "footnoteNextOrder": "Dodanie kosztu teraz nie zmieni tego zamówienia; będzie liczony od następnego.",
       "fromComponents": "liczony ze składników",
+      "infoLabel": "Jak liczone są koszt i marża",
       "marginFromComponents": "nie liczona dla zestawu",
       "marginNotAvailable": "marża niedostępna",
       "noVariant": "brak wariantu",
@@ -2527,15 +2534,20 @@
     }
   },
   "orderPricing": {
+    "basis": {
+      "gross": "Ceny brutto, tak jak podaje źródło",
+      "net": "Ceny netto, tak jak podaje źródło"
+    },
     "buyerPaidOnChannel": "Kupujący zapłacił <b>{paid}</b> w {channel}; etykieta, faktura i stanowisko pakowania korzystają ze zmienionego zamówienia (<b>{total}</b>).",
     "buyerPaidOnSalesChannel": "Kupujący zapłacił <b>{paid}</b> w kanale sprzedaży; etykieta, faktura i stanowisko pakowania korzystają ze zmienionego zamówienia (<b>{total}</b>).",
     "editedOn": "Zmieniono w OpenLinker <time></time>.",
+    "infoLabel": "Jak OpenLinker używa tych cen",
     "pinsBuyerPaidPrice": "OpenLinker przenosi do kanału docelowego <b>cenę zapłaconą przez kupującego ({treatment})</b> - nie używa ceny z katalogu kanału docelowego.",
+    "priceTerm": "Cena wysyłana do kanału docelowego",
     "treatment": {
       "gross": "brutto",
       "net": "netto"
-    },
-    "treatmentBadge": "{treatment} · według źródła"
+    }
   },
   "orderRow": {
     "invoice": {
