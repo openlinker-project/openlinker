@@ -242,10 +242,9 @@
 
   /* ── Spacing scale (strict 4px grid) ─────────────────────────────── */
   /* ── Layout heights (#2227) ────────────────────────────────────────
-   * The two pinned strips at the top of the shell, named once instead of
-   * repeated as a literal `52px` in `.shell-topbar` and `.demo-banner`. Height,
-   * not padding, so the value stays true: the banner carries a matching
-   * `min-height`.
+   * The pinned top bar's height, named once instead of repeated as a
+   * literal `52px`. The demo-mode notice used to add a second pinned strip
+   * with its own height token; it lives in the bar now (#4526).
    */
   --shell-topbar-height: 52px;
   /* The widest the app's layout block gets on an ultrawide screen: from the
@@ -259,7 +258,6 @@
      `@media (min-width: 2560px)` block below must follow this value by hand.
      (Panels become a centred modal earlier, from 1920px - WIDE_QUERY in
      shared/ui/side-panel.tsx.) */
-  --demo-banner-height: 48px;
 
   --space-1: 0.25rem; /* 4px */
   --space-2: 0.5rem; /* 8px */

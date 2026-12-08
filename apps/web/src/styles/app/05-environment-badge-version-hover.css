@@ -561,14 +561,6 @@
   flex-direction: column;
 }
 
-/* The demo banner wraps to two lines on narrow viewports; from tablet up it is
-   one line, so the offset a sticky sub-header must clear gets smaller (#2227). */
-@media (min-width: 768px) {
-  :root {
-    --demo-banner-height: 32px;
-  }
-}
-
 .shell-topbar {
   position: sticky;
   top: 0;
