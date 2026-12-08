@@ -409,21 +409,15 @@ describe('ProductsListPage', () => {
   });
 
   describe('with a stubbed object-url api', () => {
-    const originalUrlApi = {
-      createObjectURL: URL.createObjectURL,
-      revokeObjectURL: URL.revokeObjectURL,
-    };
-
     beforeEach(() => {
-      Object.assign(URL, {
-        createObjectURL: vi.fn(() => 'blob:proxied-thumb'),
-        revokeObjectURL: vi.fn(),
-      });
+      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:proxied-thumb');
+      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
     });
 
     // Restored so later tests in this file do not depend on running after this one.
     afterEach(() => {
-      Object.assign(URL, originalUrlApi);
+      vi.mocked(URL.createObjectURL).mockRestore();
+      vi.mocked(URL.revokeObjectURL).mockRestore();
     });
 
     it('should load the thumbnail through the API image proxy when a product has a picture', async () => {

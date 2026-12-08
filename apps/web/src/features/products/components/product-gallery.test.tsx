@@ -6,17 +6,13 @@ import { getMessages } from '../../../shared/i18n';
 import { ProductGallery } from './product-gallery';
 
 describe('ProductGallery', () => {
-  const createObjectURL = vi.fn(() => 'blob:proxied-0');
-  const originalUrlApi = {
-    createObjectURL: URL.createObjectURL,
-    revokeObjectURL: URL.revokeObjectURL,
-  };
   beforeEach(() => {
-    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:proxied-0');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
   });
   afterEach(() => {
-    createObjectURL.mockClear();
-    Object.assign(URL, originalUrlApi);
+    vi.mocked(URL.createObjectURL).mockRestore();
+    vi.mocked(URL.revokeObjectURL).mockRestore();
   });
 
   it('should read the picture through the API image proxy when a product id is given', async () => {
