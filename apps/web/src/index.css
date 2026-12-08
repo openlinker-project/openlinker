@@ -4672,7 +4672,7 @@ body.side-panel-sheet-open .dashboard-glow {
 /* Fold (#4451): a titled settings group that collapses to one header line. */
 .fold {
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-surface);
   background: var(--bg-surface);
   transition: border-color var(--duration-normal) var(--ease-out);
 }
@@ -4686,7 +4686,7 @@ body.side-panel-sheet-open .dashboard-glow {
   min-height: 0;
   padding: 14px 16px;
   border: 0;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-surface);
   background: transparent;
   box-shadow: none;
   color: inherit;
@@ -4775,7 +4775,7 @@ body.side-panel-sheet-open .dashboard-glow {
 .form-rows > .form-field > .form-value { grid-area: control; font-size: 0.875rem; color: var(--text-primary); }
 
 /* Action rows: an icon tile beside what the action does (#4451). */
-.action-list__icon { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--radius-md); background: var(--bg-surface-muted); color: var(--text-secondary); align-self: flex-start; }
+.action-list__icon { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--radius-control-lg); background: var(--bg-surface-muted); color: var(--text-secondary); align-self: flex-start; }
 .action-list__icon + div { flex: 1; min-width: 0; }
 /* On a phone the button moves under the text, so neither is squeezed. */
 @media (max-width: 640px) {
@@ -4921,7 +4921,7 @@ body.side-panel-sheet-open .dashboard-glow {
 .shoper-callback__note { margin: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--text-muted); }
 .shoper-callback__note--saved { color: var(--status-success-strong); }
 .shoper-callback__note--empty, .shoper-callback__note--app { color: var(--status-warning-strong); }
-.shoper-callback__endpoint { display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px dashed var(--border-default); border-radius: var(--radius-md); background: var(--bg-surface-muted); min-width: 0; overflow-wrap: anywhere; }
+.shoper-callback__endpoint { display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px dashed var(--border-default); border-radius: var(--radius-control-lg); background: var(--bg-surface-muted); min-width: 0; overflow-wrap: anywhere; }
 .shoper-callback__endpoint-label { font-size: 0.75rem; color: var(--text-muted); }
 .shoper-defaults__off { display: grid; gap: 6px; justify-items: start; padding: var(--space-4); border: 1px dashed var(--border-default); border-radius: var(--radius-surface); }
 .shoper-defaults__off b { color: var(--text-primary); }
@@ -12596,7 +12596,7 @@ a.kpi-card:focus-visible {
   right: 0;
   bottom: -2px;
   height: 2px;
-  border-radius: 2px 2px 0 0;
+  border-radius: 1px 1px 0 0;
   background: var(--accent-primary);
   pointer-events: none;
 }
@@ -20601,7 +20601,7 @@ input.bulk-dispatch__num--wide {
   align-items: start;
   gap: var(--space-2);
   padding: 6px 8px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control-lg);
 }
 .review-blockers__item + .review-blockers__item { border-top: 1px solid var(--border-subtle); }
 .review-blockers__icon { display: inline-grid; place-items: center; margin-top: 2px; }
@@ -21685,7 +21685,7 @@ textarea.bulk-editor__input { resize: vertical; min-height: 66px; font-family: i
  * dialog; boxed rows with a primary-coloured title make them read as controls. */
 .generate-label-dialog .provider-details {
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control-lg);
   background: var(--bg-surface-muted);
   padding: 0;
 }
@@ -49556,7 +49556,7 @@ html[data-density='compact'] .shell--bench .bench-station .bench-closed__hero { 
   gap: var(--space-2);
   margin: var(--space-2) 0 var(--space-1) 1.5rem;
   padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control-lg);
   background: var(--bg-surface-muted);
 }
 .own-shop-field__legend { margin: 0; font-weight: 600; font-size: 0.875rem; }
@@ -49570,7 +49570,7 @@ html[data-density='compact'] .shell--bench .bench-station .bench-closed__hero { 
   min-height: 36px;
   padding: 0 var(--space-3);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control-lg);
   background: var(--bg-surface);
   font-size: 0.875rem;
   cursor: pointer;
@@ -49602,7 +49602,7 @@ html[data-density='compact'] .shell--bench .bench-station .bench-closed__hero { 
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-surface);
   overflow: hidden;
   background: var(--bg-surface);
 }
@@ -49634,7 +49634,7 @@ html[data-density='compact'] .shell--bench .bench-station .bench-closed__hero { 
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control-lg);
   background: var(--bg-surface-muted);
   border: 1px solid var(--border-subtle);
   font-size: 0.8125rem;
