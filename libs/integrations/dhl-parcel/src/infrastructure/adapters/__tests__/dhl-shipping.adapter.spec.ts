@@ -4,7 +4,9 @@
  * Every capability against a mocked `IDhlSoapClient`: create (incl. the
  * holiday date retry and the no-second-shipment guarantee), label, tracking,
  * pickup points, cancel (per-item `result=false`), handover protocol (one day,
- * several days, nothing to report) and the reference reconciler.
+ * several days, nothing to report) and the reference reconciler. A second
+ * block drives the adapter through the real SOAP client over the recorded
+ * sandbox responses, so DHL's own texts keep matching the adapter's rules.
  *
  * @module libs/integrations/dhl-parcel/src/infrastructure/adapters/__tests__
  */
@@ -18,6 +20,7 @@ import {
   isShipmentReferenceReconciler,
   type GenerateLabelCommand,
 } from '@openlinker/core/shipping';
+import { loadFixture } from '../../../__tests__/fixtures/load-fixture';
 import { DhlNetworkException } from '../../../domain/exceptions/dhl-network.exception';
 import {
   DhlNothingToReportException,
@@ -27,6 +30,7 @@ import {
 import type { DhlConnectionConfig } from '../../../domain/types/dhl-config.types';
 import type { DhlSoapMethod } from '../../../domain/types/dhl-soap.types';
 import type { DhlCallOptions, IDhlSoapClient } from '../../http/dhl-soap-client.interface';
+import { DhlSoapClient } from '../../http/dhl-soap-client';
 import { DhlShippingAdapter } from '../dhl-shipping.adapter';
 
 const CONFIG: DhlConnectionConfig = {
@@ -381,6 +385,114 @@ describe('DhlShippingAdapter', () => {
       const { adapter, call } = reconcileAdapter({});
       await expect(adapter.findShipmentByReference({ reference: 'ol_shipment_abc' })).resolves.toBeNull();
       expect(methods(call)).toEqual(['getMyShipments']);
+    });
+  });
+});
+
+describe('DhlShippingAdapter on recorded sandbox responses', () => {
+  /**
+   * Each method answers with its fixtures in order, the last one repeating.
+   * DHL sends a fault with HTTP 500, as the sandbox did.
+   */
+  function fixtureAdapter(
+    responses: Partial<Record<DhlSoapMethod, string[]>>,
+    now: Date = NOW,
+  ): { adapter: DhlShippingAdapter; fetchMock: jest.Mock; sentBodies: (method: DhlSoapMethod) => string[] } {
+    const served: Partial<Record<DhlSoapMethod, number>> = {};
+    const fetchMock = jest.fn((_url: string, init: RequestInit) => {
+      const soapAction = (init.headers as Record<string, string>).SOAPAction;
+      const method = soapAction.slice(soapAction.lastIndexOf('#') + 1, -1) as DhlSoapMethod;
+      const queue = responses[method];
+      if (!queue) {
+        return Promise.reject(new Error(`unexpected DHL call ${method}`));
+      }
+      const index = Math.min(served[method] ?? 0, queue.length - 1);
+      served[method] = index + 1;
+      const body = loadFixture(queue[index]);
+      const status = body.includes('<SOAP-ENV:Fault>') ? 500 : 200;
+      return Promise.resolve({
+        ok: status === 200,
+        status,
+        text: () => Promise.resolve(body),
+      } as unknown as Response);
+    });
+    const soap = new DhlSoapClient(
+      'sandbox',
+      { username: 'OPENLINKER_test', password: 'pw' },
+      { initialDelayMs: 1, maxRetries: 0 },
+      fetchMock as unknown as typeof fetch,
+    );
+    const sentBodies = (method: DhlSoapMethod): string[] =>
+      (fetchMock.mock.calls as [string, RequestInit][])
+        .filter(([, init]) => (init.headers as Record<string, string>).SOAPAction.endsWith(`#${method}"`))
+        .map(([, init]) => String(init.body));
+    return { adapter: new DhlShippingAdapter(soap, CONFIG, () => now), fetchMock, sentBodies };
+  }
+
+  it('should rebook on the first date listed in the recorded past-date fault', async () => {
+    // Friday 4 Dec: OL books that day, the recorded fault lists 7-9 Dec.
+    const { adapter, sentBodies } = fixtureAdapter(
+      { createShipments: ['resp-err-pastdate.xml', 'resp-create-cod.xml'] },
+      new Date('2026-12-04T09:00:00Z'),
+    );
+
+    const result = await adapter.generateLabel(cmd());
+
+    expect(result.providerShipmentId).toBe('90041427041');
+    const bodies = sentBodies('createShipments');
+    expect(bodies).toHaveLength(2);
+    expect(bodies[0]).toContain('<shipmentDate>2026-12-04</shipmentDate>');
+    expect(bodies[1]).toContain('<shipmentDate>2026-12-07</shipmentDate>');
+  });
+
+  it('should book a pickup-point shipment from the recorded response', async () => {
+    const { adapter } = fixtureAdapter({ createShipments: ['resp-create-sp.xml'] });
+    const result = await adapter.generateLabel(cmd({ shippingMethod: 'pickup', paczkomatId: '4501493' }));
+    expect(result.providerShipmentId).toBe('90041425314');
+  });
+
+  it('should not rebook when the recorded fault is about the service point', async () => {
+    const { adapter, sentBodies } = fixtureAdapter({ createShipments: ['resp-err-badsp.xml'] });
+    await expect(adapter.generateLabel(cmd({ shippingMethod: 'pickup', paczkomatId: '1' }))).rejects.toBeInstanceOf(
+      DhlShipmentValidationException,
+    );
+    expect(sentBodies('createShipments')).toHaveLength(1);
+  });
+
+  it.each(['resp-delete.xml', 'resp-delete-after-cancel.xml'])(
+    'should accept the recorded deletion %s',
+    async (fixture) => {
+      const { adapter } = fixtureAdapter({ deleteShipments: [fixture] });
+      await expect(adapter.cancelShipment({ providerShipmentId: '90041427052' })).resolves.toBeUndefined();
+    },
+  );
+
+  it('should explain the recorded booked-courier refusal', async () => {
+    const { adapter } = fixtureAdapter({ deleteShipments: ['resp-delete-booked.xml'] });
+    await expect(adapter.cancelShipment({ providerShipmentId: '90041427052' })).rejects.toMatchObject({
+      providerCode: 'dhl.courier-booked',
+    });
+  });
+
+  it('should report the recorded empty day as nothing to report', async () => {
+    const { adapter } = fixtureAdapter({
+      getLabelsData: ['resp-labelsdata.xml'],
+      getPnp: ['resp-pnp-DR.xml'],
+    });
+    const error = await adapter.generateProtocol({ providerShipmentIds: ['90041427041'] }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(DhlNothingToReportException);
+    expect((error as Error).message).toContain('nothing to report for 2026-12-08');
+  });
+
+  it('should adopt the shipment whose recorded reference matches', async () => {
+    // The second page repeats the first, which ends the listing.
+    const { adapter } = fixtureAdapter({
+      getMyShipments: ['resp-my.xml'],
+      getLabelsData: ['resp-labelsdata.xml'],
+    });
+    await expect(adapter.findShipmentByReference({ reference: 'OL-TEST-COD' })).resolves.toEqual({
+      providerShipmentId: '90041427041',
+      trackingNumber: '90041427041',
     });
   });
 });
