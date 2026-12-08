@@ -178,6 +178,7 @@ export type { FulfillmentWorkRoutePayloadV1 } from './domain/types/fulfillment-j
 export type { FulfillmentWorkTimeoutSweepPayloadV1 } from './domain/types/fulfillment-job-payloads.types';
 export type {
   SalesDocumentBatchRunPayloadV1,
+  SalesDocumentRulesReevaluatePayloadV1,
   SalesDocumentBatchTickPayloadV1,
 } from './domain/types/sales-document-batch-job-payloads.types';
 export type { FulfillmentWorkRelaySweepPayloadV1 } from './domain/types/fulfillment-job-payloads.types';

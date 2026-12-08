@@ -77,6 +77,49 @@ export function InfoIcon(props: IconProps): ReactElement {
   );
 }
 
+/** A play mark in a circle: check this against real orders, nothing is issued. */
+export function TestRunIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph {...props}>
+      <circle cx="8" cy="8" r="6" />
+      <path d="M6.8 5.6 10.4 8l-3.6 2.4z" />
+    </Glyph>
+  );
+}
+
+/** A bin: remove for good. */
+export function TrashIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph {...props}>
+      <path d="M2.8 4.3h10.4" />
+      <path d="M6.3 4.3V2.8h3.4v1.5" />
+      <path d="M4 4.3l.7 8.9h6.6l.7-8.9" />
+      <path d="M6.7 6.9v3.8M9.3 6.9v3.8" />
+    </Glyph>
+  );
+}
+
+/** A power mark: switch something on. */
+export function EnableIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph {...props}>
+      <path d="M8 2.2v5" />
+      <path d="M4.6 4.2a5 5 0 1 0 6.8 0" />
+    </Glyph>
+  );
+}
+
+/** A globe: every country that has no settings of its own. */
+export function RestOfWorldIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph {...props}>
+      <circle cx="8" cy="8" r="6" />
+      <path d="M2 8h12" />
+      <path d="M8 2c1.7 1.7 2.5 3.7 2.5 6S9.7 12.3 8 14C6.3 12.3 5.5 10.3 5.5 8S6.3 3.7 8 2z" />
+    </Glyph>
+  );
+}
+
 /** A right-pointing chevron: a disclosure that opens downward when rotated. */
 export function ChevronRightIcon(props: IconProps): ReactElement {
   return (
@@ -223,6 +266,45 @@ export function BoltIcon(props: IconProps): ReactElement {
   return (
     <Glyph24 {...props}>
       <path d="M13 3 5 14h6l-1 7 8-11h-6z" />
+    </Glyph24>
+  );
+}
+
+/** A key: a stored credential such as an API token. */
+export function KeyIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph24 {...props}>
+      <circle cx="8" cy="15" r="4" />
+      <path d="m11 12 9-9M17 6l3 3M15 8l2 2" />
+    </Glyph24>
+  );
+}
+
+/** An open eye: show a hidden value. */
+export function EyeIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph24 {...props}>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </Glyph24>
+  );
+}
+
+/** A struck-through eye: hide a value shown in the clear. */
+export function EyeOffIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph24 {...props}>
+      <path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.9M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6" />
+      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+    </Glyph24>
+  );
+}
+
+/** A check mark: something finished as intended. */
+export function CheckIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph24 {...props}>
+      <path d="m5 12 5 5 9-10" />
     </Glyph24>
   );
 }

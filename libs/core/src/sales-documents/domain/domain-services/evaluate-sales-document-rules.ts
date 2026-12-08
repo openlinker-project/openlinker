@@ -9,10 +9,14 @@
  * `(documentKind, connectionId)` pair through the four-tier fallback ladder:
  *
  *   1. A rule match for the order's own country.
- *   2. No match → the country's own default (when exactly one is configured).
- *   3. The country carries NO rules and NO defaults at all → fall through to
+ *   2. No match → the country's LAST ROW (#4507): `document` routes to its
+ *      kind and connection, `hold` holds the order (`country-set-to-hold`).
+ *   3. The last row is `inherit`, or the country has NO row (which reads the
+ *      same, so adding a rule never changes the last row) → fall through to
  *      `★ Rest of world`, evaluated by the identical two tiers.
- *   4. Nothing above applies → `unresolved`, `no-configuration-for-country`.
+ *   4. Nothing above applies → `unresolved`: `no-matching-rule` when either
+ *      scope carries a rule or a row, `no-configuration-for-country` when
+ *      neither does.
  *
  * Plain function, no NestJS, no I/O — the caller (a future application
  * service) is responsible for loading the country's rules/defaults, `★ Rest of
@@ -31,18 +35,31 @@
  * has no tax id" and "order country is PL" could both be true at once), and
  * that is exactly the runtime ambiguity this reason exists to catch.
  *
- * NEVER A SILENT FX CONVERSION: an `orderTotalGross` condition's referenced
- * condition's own `currency` is compared against the order's OWN `currency` with
- * no conversion step. A mismatch resolves `unresolved`/`threshold-currency-mismatch`
- * — the existing FX stamp (ADR-040) is analytics-only and explicitly forbidden
- * as a fiscal-document rate source, so this evaluator must never reach for it
- * (and does not import anything that could).
+ * NEVER A SILENT FX CONVERSION: an `orderTotalGross` condition's own
+ * `currency` is compared against the order's OWN `currency` with no
+ * conversion step. Since #4437 a mismatch reads `no` - the order falls to the
+ * next rule or the default - instead of holding it as
+ * `threshold-currency-mismatch` (that reason stays in the vocabulary for
+ * historic rows only). The FX stamp (ADR-040) is analytics-only and
+ * explicitly forbidden as a fiscal-document rate source, so this evaluator
+ * must never reach for it (and does not import anything that could).
+ *
+ * TRI-STATE (#4437): every condition reads `yes`, `no` or `unknown`, and a
+ * rule matches only when all read `yes`. An absent fact is `unknown`, which
+ * never matches - also for `sourceConnection notIn`.
  *
  * @module libs/core/src/sales-documents/domain/domain-services
  * @see docs/architecture/adrs/041-sales-document-routing-policy.md
  */
 import type { SalesDocumentDecision } from '../types/sales-document-decision.types';
 import type { SalesDocumentCondition } from '../types/sales-document-condition.types';
+import type {
+  SalesDocumentConditionTrace,
+  SalesDocumentRoutingTrace,
+  SalesDocumentRuleTrace,
+  SalesDocumentTraceScope,
+  SalesDocumentTraceTier,
+} from '../types/sales-document-routing-trace.types';
 import {
   SALES_DOCUMENT_REST_OF_WORLD_COUNTRY,
   type SalesDocumentCountryDefaultFact,
@@ -60,7 +77,12 @@ export interface SalesDocumentRuleEngineInput {
   readonly restOfWorldRules: readonly SalesDocumentRuleFact[];
   /** Country defaults for `★ Rest of world`. */
   readonly restOfWorldDefaults: readonly SalesDocumentCountryDefaultFact[];
-  /** Evaluation instant for effective-date filtering — never read from the system clock inside this function. */
+  /**
+   * Fallback instant for effective-date filtering, used only when the order
+   * carries no `placedAt` - never read from the system clock inside this
+   * function. Since #4488 a rule's dates are compared with when the ORDER was
+   * placed, so a re-evaluated order answers as it would have when it arrived.
+   */
   readonly now: Date;
 }
 
@@ -73,115 +95,105 @@ type ScopeResult =
   | { kind: 'ambiguous-rules' }
   | { kind: 'ambiguous-defaults' }
   | { kind: 'net-priced' }
-  | { kind: 'currency-mismatch' };
+  | { kind: 'hold' };
 
-function isEffective(rule: SalesDocumentRuleFact, now: Date): boolean {
-  if (rule.effectiveFrom.getTime() > now.getTime()) return false;
-  if (rule.effectiveTo !== null && rule.effectiveTo.getTime() < now.getTime()) return false;
+function isEffective(rule: SalesDocumentRuleFact, at: Date): boolean {
+  if (rule.effectiveFrom.getTime() > at.getTime()) return false;
+  if (rule.effectiveTo !== null && rule.effectiveTo.getTime() < at.getTime()) return false;
   return true;
 }
 
-/** Terminal signal from evaluating a single `orderTotalGross` condition, or `null` when it evaluates cleanly. */
-function checkAmountConditionDataProblem(
-  order: SalesDocumentOrderFacts,
-  condition: Extract<SalesDocumentCondition, { field: 'orderTotalGross' }>,
-): 'net-priced' | 'currency-mismatch' | null {
-  // A missing `taxTreatment` is NOT "known to be inclusive" — the type's own
-  // doc comment (`SalesDocumentOrderFacts.taxTreatment`) says a missing OR
-  // `exclusive` treatment resolves the same way, and this codebase's stance
-  // is to never guess on a figure feeding a legal-document decision (review
-  // finding 11). Only an EXPLICIT `'inclusive'` clears this check.
-  if (order.taxTreatment !== 'inclusive') {
-    return 'net-priced';
-  }
-  // NEVER a conversion (#3189 keeps ADR-041's rule, only the amount moved
-  // inline): a rule written in one currency simply does not match an order
-  // priced in another, and a second currency is a second rule.
-  if (condition.currency !== order.currency) {
-    return 'currency-mismatch';
-  }
-  return null;
+/** #4488: a draft never routes, never collides, and is never traced. */
+function activeOnly(rules: readonly SalesDocumentRuleFact[]): SalesDocumentRuleFact[] {
+  return rules.filter((rule) => rule.status !== 'draft');
 }
 
+type ConditionReading = Omit<SalesDocumentConditionTrace, 'index' | 'field'>;
+
+function known<T>(fact: T | null | undefined, test: (value: T) => boolean): ConditionReading {
+  if (fact === null || fact === undefined) return { result: 'unknown' };
+  return { result: test(fact) ? 'yes' : 'no' };
+}
+
+/** Read one condition against the order: `yes`, `no`, or `unknown` (never matches). */
 function evaluateCondition(
   condition: SalesDocumentCondition,
   order: SalesDocumentOrderFacts,
-): { matches: boolean; dataProblem: 'net-priced' | 'currency-mismatch' | null } {
-  if (condition.field === 'buyerHasTaxId') {
-    return { matches: order.buyerHasTaxId === condition.value, dataProblem: null };
+): ConditionReading {
+  switch (condition.field) {
+    case 'buyerHasTaxId':
+      return known(order.buyerHasTaxId, (value) => value === condition.value);
+    case 'buyerWantsInvoice':
+      return known(order.buyerWantsInvoice, (value) => value === condition.value);
+    case 'orderCountry':
+      // Case-insensitive by design (#3176, review finding 2). `createRule` folds
+      // a NEW rule's condition value to uppercase, but an install that authored
+      // `orderCountry eq 'pl'` before this release still carries the stray-case
+      // value, and folding here rather than rewriting the jsonb keeps
+      // `conditions_hash` consistent with the row it describes.
+      return { result: order.country.toUpperCase() === condition.value.toUpperCase() ? 'yes' : 'no' };
+    case 'orderCurrency':
+      return { result: order.currency.toUpperCase() === condition.value ? 'yes' : 'no' };
+    case 'sourceConnection':
+      // Unknown stays unknown for `notIn` too: "any channel but X" is a claim
+      // about a channel, and an order with no channel is not evidence for it.
+      return known(order.sourceConnectionId, (value) =>
+        condition.values.includes(value) === (condition.op === 'in'),
+      );
+    case 'paymentMethod':
+      return known(order.paymentMethod, (value) => condition.values.includes(value));
+    case 'orderTotalGross': {
+      // NEVER a conversion: a rule priced in one currency simply does not match
+      // an order priced in another, so the order falls to the next rule or the
+      // default (#4437, replacing the `threshold-currency-mismatch` hold). Read
+      // before the tax treatment, because a rule that cannot match is no reason
+      // to hold an order as net-priced.
+      if (condition.currency !== order.currency.toUpperCase()) {
+        return { result: 'no', note: 'currency-mismatch' };
+      }
+      // Only an EXPLICIT `'inclusive'` makes the total comparable (review
+      // finding 11): a missing treatment is not "known to be gross".
+      if (order.taxTreatment !== 'inclusive') {
+        return { result: 'unknown', note: 'net-priced' };
+      }
+      // Compared as NUMBERS: `order.totalGross` is already a JS number, so no
+      // comparison can be more exact than that operand, and
+      // `isDecimalAmountString` has already rejected anything `Number()` could misread.
+      const amount = Number(condition.amount);
+      const matches = condition.op === 'gte' ? order.totalGross >= amount : order.totalGross < amount;
+      return { result: matches ? 'yes' : 'no' };
+    }
   }
-  if (condition.field === 'orderCountry') {
-    // Case-insensitive by design (#3176, review finding 2). `createRule` folds
-    // a NEW rule's condition value to uppercase, but an install that authored
-    // `orderCountry eq 'pl'` before this release still carries the stray-case
-    // value — and `SalesDocumentRulesService.resolveRouting` now always hands
-    // this function an uppercased `order.country`, so a strict compare would
-    // make that stored condition permanently and silently unmatchable. Folding
-    // HERE rather than rewriting the `conditions` jsonb is what keeps
-    // `sales_document_rules.conditions_hash` consistent with the row it
-    // describes: that hash is a SHA-256 over the canonical JSON computed in
-    // application code, so a migration could rewrite the value but could not
-    // recompute the hash, and the hash is a column of
-    // `UQ_sales_document_rules_country_hash_from`.
-    return {
-      matches: order.country.toUpperCase() === condition.value.toUpperCase(),
-      dataProblem: null,
-    };
-  }
-  // condition.field === 'orderTotalGross'
-  const dataProblem = checkAmountConditionDataProblem(order, condition);
-  if (dataProblem !== null) {
-    return { matches: false, dataProblem };
-  }
-  // Compared as NUMBERS even though the rule stores a decimal STRING, and that
-  // is not an oversight. `order.totalGross` is already a JS number by the time
-  // it reaches here, so no comparison can be more exact than that operand; the
-  // string exists so the amount survives a jsonb round-trip unchanged and is
-  // shown back to the operator verbatim, which a JSON number would not do
-  // (`450.10` is not representable). `isDecimalAmountString` has already
-  // rejected anything `Number()` could misread.
-  const amount = Number(condition.amount);
-  const matches = condition.op === 'gte' ? order.totalGross >= amount : order.totalGross < amount;
-  return { matches, dataProblem: null };
+}
+
+function traceRule(
+  rule: SalesDocumentRuleFact,
+  scope: SalesDocumentTraceScope,
+  order: SalesDocumentOrderFacts,
+  now: Date,
+): SalesDocumentRuleTrace {
+  const inForce = isEffective(rule, now);
+  const conditions = rule.conditions.map((condition, index) => ({
+    index,
+    field: condition.field,
+    ...evaluateCondition(condition, order),
+  }));
+  return {
+    ruleId: rule.id,
+    scope,
+    inForce,
+    matched: inForce && conditions.every((condition) => condition.result === 'yes'),
+    conditions,
+  };
 }
 
 /** Tiers 1 + 2 for ONE scope (a real country, or `★ Rest of world`). */
 function evaluateScope(
+  traces: readonly SalesDocumentRuleTrace[],
   rules: readonly SalesDocumentRuleFact[],
   defaults: readonly SalesDocumentCountryDefaultFact[],
-  order: SalesDocumentOrderFacts,
-  now: Date,
 ): ScopeResult {
-  const matched: SalesDocumentRuleFact[] = [];
-  // The first order-data problem encountered across ALL rules in this scope,
-  // kept aside rather than returned immediately (review finding 3): a rule
-  // ordered AFTER a clean match must never discard that match just because
-  // ITS OWN condition carries a currency mismatch, or the
-  // order is net-priced. The problem is only surfaced if the scope ends up
-  // with no clean match at all — see below.
-  let dataProblemFound: 'net-priced' | 'currency-mismatch' | null = null;
-  for (const rule of rules) {
-    if (!isEffective(rule, now)) continue;
-
-    let allTrue = true;
-    for (const condition of rule.conditions) {
-      const { matches, dataProblem } = evaluateCondition(condition, order);
-      if (dataProblem !== null) {
-        // This rule cannot be reliably evaluated — it does not match, but
-        // the problem is remembered in case nothing else in the scope does
-        // either.
-        dataProblemFound ??= dataProblem;
-        allTrue = false;
-        break;
-      }
-      if (!matches) {
-        allTrue = false;
-        break;
-      }
-    }
-    if (allTrue) matched.push(rule);
-  }
-
+  const matched = rules.filter((_, index) => traces[index].matched);
   if (matched.length === 1) {
     return {
       kind: 'route',
@@ -193,97 +205,135 @@ function evaluateScope(
   if (matched.length > 1) {
     return { kind: 'ambiguous-rules' };
   }
-  if (dataProblemFound !== null) {
-    return { kind: dataProblemFound };
+  // A rule that would have matched but for a net-priced total holds the order
+  // rather than letting it fall to the default: the default would be a guess
+  // about a figure this engine cannot read. Every OTHER condition must be a
+  // plain `yes`: an `unknown` never matches, so that rule would not have
+  // matched with a gross total either and has no claim to hold the order.
+  const netPricedHold = traces.some(
+    (trace) =>
+      trace.inForce &&
+      trace.conditions.some((condition) => condition.note === 'net-priced') &&
+      trace.conditions.every(
+        (condition) => condition.result === 'yes' || condition.note === 'net-priced',
+      ),
+  );
+  if (netPricedHold) {
+    return { kind: 'net-priced' };
   }
 
-  // Tier 2: the scope's own default, but only when exactly one documentKind
-  // has one configured. Two simultaneously-configured defaults (one per
-  // kind) with no rule to discriminate between them is a genuine ambiguity
-  // this mechanism does not silently resolve — reusing the existing
-  // "several candidates, no primary" reason rather than inventing a new one,
-  // since the shape is the same: N candidates, no discriminator.
-  if (defaults.length === 1) {
-    return { kind: 'route', documentKind: defaults[0].documentKind, connectionId: defaults[0].connectionId };
+  return readLastRow(defaults);
+}
+
+/**
+ * Tier 2: the scope's last row (#4507). No row and `inherit` both read
+ * `no-match`, which sends a country on to `★ Rest of world`. Two rows (only a
+ * pre-#3177 install can hold them) stay a genuine ambiguity this mechanism
+ * does not silently resolve.
+ */
+function readLastRow(defaults: readonly SalesDocumentCountryDefaultFact[]): ScopeResult {
+  if (defaults.length > 1) return { kind: 'ambiguous-defaults' };
+  const row = defaults[0];
+  if (row === undefined) return { kind: 'no-match' };
+  const mode = row.mode ?? 'document';
+  if (mode === 'inherit') return { kind: 'no-match' };
+  if (mode === 'document' && row.documentKind !== null && row.connectionId !== null) {
+    return { kind: 'route', documentKind: row.documentKind, connectionId: row.connectionId };
   }
-  if (defaults.length > 1) {
-    return { kind: 'ambiguous-defaults' };
+  // `hold`, or a `document` row missing its target (the CHECK forbids it):
+  // fail closed - a fiscal document is never routed on a guess.
+  return { kind: 'hold' };
+}
+
+/** Map a scope's non-route result to the decision it produces. */
+function unresolvedFor(result: Exclude<ScopeResult, { kind: 'route' }>, configured: boolean): SalesDocumentDecision {
+  if (result.kind === 'net-priced') return { kind: 'unresolved', reason: 'net-priced-order' };
+  if (result.kind === 'hold') return { kind: 'unresolved', reason: 'country-set-to-hold' };
+  if (result.kind === 'ambiguous-rules') {
+    return { kind: 'unresolved', reason: 'conflicting-rules-equal-priority' };
   }
-  return { kind: 'no-match' };
+  if (!configured) return { kind: 'unresolved', reason: 'no-configuration-for-country' };
+  if (result.kind === 'ambiguous-defaults') {
+    return { kind: 'unresolved', reason: 'ambiguous-connection-no-primary' };
+  }
+  return { kind: 'unresolved', reason: 'no-matching-rule' };
+}
+
+function routeFrom(result: Extract<ScopeResult, { kind: 'route' }>): SalesDocumentDecision {
+  return {
+    kind: 'route',
+    documentKind: result.documentKind,
+    connectionId: result.connectionId,
+    ...(result.ruleId !== undefined ? { ruleId: result.ruleId } : {}),
+  };
+}
+
+function heldTier(decision: SalesDocumentDecision): SalesDocumentTraceTier {
+  return decision.kind === 'unresolved' && decision.reason === 'conflicting-rules-equal-priority'
+    ? 'held-two'
+    : 'held-none';
+}
+
+/**
+ * Resolve the decision for one order AND explain it: the tier that decided,
+ * whether `★ Rest of world` was skipped, and every consulted rule's
+ * per-condition reading. See the module doc comment for the ladder.
+ */
+export function traceSalesDocumentRules(input: SalesDocumentRuleEngineInput): SalesDocumentRoutingTrace {
+  const { order, restOfWorldDefaults } = input;
+  // An order with no delivery country carries `'*'`: its own country IS Rest of
+  // world, so the country tier is skipped rather than evaluating `'*'` twice.
+  const noCountry = order.country === SALES_DOCUMENT_REST_OF_WORLD_COUNTRY;
+  const countryDefaults = noCountry ? [] : input.countryDefaults;
+  const countryRules = noCountry ? [] : activeOnly(input.countryRules);
+  const restOfWorldRules = activeOnly(input.restOfWorldRules);
+  const now = order.placedAt ?? input.now;
+
+  const countryTraces = countryRules.map((rule) => traceRule(rule, 'country', order, now));
+  const countryResult = evaluateScope(countryTraces, countryRules, countryDefaults);
+
+  if (countryResult.kind === 'route') {
+    return {
+      decision: routeFrom(countryResult),
+      tier: countryResult.ruleId !== undefined ? 'rule' : 'default',
+      restOfWorldSkipped: true,
+      rules: countryTraces,
+    };
+  }
+  // Anything but a plain no-match is a decision this country made (two rules,
+  // a net-priced total, the last row's `hold`): `★ Rest of world` must not
+  // override it.
+  if (countryResult.kind !== 'no-match') {
+    const decision = unresolvedFor(countryResult, true);
+    return { decision, tier: heldTier(decision), restOfWorldSkipped: true, rules: countryTraces };
+  }
+
+  // Tier 3: no rule matched and the last row inherits (or there is none) -
+  // evaluate `★ Rest of world` by the identical ladder.
+  const rowTraces = restOfWorldRules.map((rule) => traceRule(rule, 'rest-of-world', order, now));
+  // An `inherit` row configures nothing: it only says "ask Rest of world".
+  const configured =
+    countryRules.length > 0 ||
+    countryDefaults.some((row) => row.mode !== 'inherit') ||
+    restOfWorldRules.length > 0 ||
+    restOfWorldDefaults.some((row) => row.mode !== 'inherit');
+  const rowResult = evaluateScope(rowTraces, restOfWorldRules, restOfWorldDefaults);
+  const rules = [...countryTraces, ...rowTraces];
+  if (rowResult.kind === 'route') {
+    return { decision: routeFrom(rowResult), tier: 'world', restOfWorldSkipped: false, rules };
+  }
+  // Tier 4 is the unconfigured arm of `unresolvedFor`.
+  const decision = unresolvedFor(rowResult, configured);
+  return { decision, tier: heldTier(decision), restOfWorldSkipped: false, rules };
 }
 
 /**
  * Resolve the sales-document routing decision for one order via the
- * country-agnostic rule engine. See the module doc comment for the full
- * four-tier ladder and the reasoning behind each `unresolved` mapping.
+ * country-agnostic rule engine. One code path with the trace, so the answer
+ * and its explanation cannot drift.
  */
 export function evaluateSalesDocumentRules(input: SalesDocumentRuleEngineInput): SalesDocumentDecision {
-  const { order, countryRules, countryDefaults, restOfWorldRules, restOfWorldDefaults, now } =
-    input;
-
-  const countryConfigured = countryRules.length > 0 || countryDefaults.length > 0;
-  const countryResult = evaluateScope(countryRules, countryDefaults, order, now);
-
-  if (countryResult.kind === 'route') {
-    return {
-      kind: 'route',
-      documentKind: countryResult.documentKind,
-      connectionId: countryResult.connectionId,
-      ...(countryResult.ruleId !== undefined ? { ruleId: countryResult.ruleId } : {}),
-    };
-  }
-  if (countryResult.kind === 'net-priced') {
-    return { kind: 'unresolved', reason: 'net-priced-order' };
-  }
-  if (countryResult.kind === 'currency-mismatch') {
-    return { kind: 'unresolved', reason: 'threshold-currency-mismatch' };
-  }
-  if (countryResult.kind === 'ambiguous-rules') {
-    return { kind: 'unresolved', reason: 'conflicting-rules-equal-priority' };
-  }
-
-  if (countryConfigured) {
-    // Tier 3 does NOT apply — the country carries SOME configuration, it
-    // simply didn't resolve. Falling through to `★ Rest of world` here would
-    // silently override what the operator DID configure for this country.
-    if (countryResult.kind === 'ambiguous-defaults') {
-      return { kind: 'unresolved', reason: 'ambiguous-connection-no-primary' };
-    }
-    return { kind: 'unresolved', reason: 'no-matching-rule' };
-  }
-
-  // Tier 3: the country carried NOTHING at all — evaluate `★ Rest of world`
-  // by the identical ladder.
-  const rowConfigured = restOfWorldRules.length > 0 || restOfWorldDefaults.length > 0;
-  const rowResult = evaluateScope(restOfWorldRules, restOfWorldDefaults, order, now);
-
-  if (rowResult.kind === 'route') {
-    return {
-      kind: 'route',
-      documentKind: rowResult.documentKind,
-      connectionId: rowResult.connectionId,
-      ...(rowResult.ruleId !== undefined ? { ruleId: rowResult.ruleId } : {}),
-    };
-  }
-  if (rowResult.kind === 'net-priced') {
-    return { kind: 'unresolved', reason: 'net-priced-order' };
-  }
-  if (rowResult.kind === 'currency-mismatch') {
-    return { kind: 'unresolved', reason: 'threshold-currency-mismatch' };
-  }
-  if (rowResult.kind === 'ambiguous-rules') {
-    return { kind: 'unresolved', reason: 'conflicting-rules-equal-priority' };
-  }
-  if (rowConfigured) {
-    if (rowResult.kind === 'ambiguous-defaults') {
-      return { kind: 'unresolved', reason: 'ambiguous-connection-no-primary' };
-    }
-    return { kind: 'unresolved', reason: 'no-matching-rule' };
-  }
-
-  // Tier 4: neither the order's own country nor `★ Rest of world` carries any
-  // configuration at all.
-  return { kind: 'unresolved', reason: 'no-configuration-for-country' };
+  return traceSalesDocumentRules(input).decision;
 }
 
 // Re-exported for callers that only need the scoping constant, mirroring the

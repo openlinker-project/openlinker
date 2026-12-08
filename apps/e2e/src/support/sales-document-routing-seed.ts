@@ -117,7 +117,7 @@ function orderSnapshot(orderId: string, customerName: string): string {
     lastName: customerName.split(' ').slice(1).join(' ') || 'Silva',
     address1: 'Rua Augusta 100',
     city: 'Lisboa',
-    postcode: '1100-053',
+    postalCode: '1100-053',
     countryIso2: ROUTING_SEED_COUNTRY,
     country: ROUTING_SEED_COUNTRY,
   };

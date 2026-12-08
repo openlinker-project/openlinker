@@ -23,7 +23,8 @@ export interface SalesDocumentCountryDefaultRepositoryPort {
   findAll(): Promise<SalesDocumentCountryDefault[]>;
 
   /**
-   * Insert, or replace the existing row's `documentKind` + `connectionId`.
+   * Insert, or replace the existing row's `mode` + `documentKind` +
+   * `connectionId` (#4507: an `inherit` / `hold` row stores neither).
    * The conflict target is `country` ALONE (#3177) — upserting under a
    * DIFFERENT `documentKind` for a country that already has a default
    * overwrites it rather than inserting a sibling row.

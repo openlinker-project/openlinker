@@ -8,7 +8,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import type { SalesDocumentCountryDefaultRepositoryPort } from '../../../domain/ports/sales-document-country-default-repository.port';
 import { SalesDocumentCountryDefault } from '../../../domain/entities/sales-document-country-default.entity';
-import type { SalesDocumentCountryDefaultInput } from '../../../domain/types/sales-document-rule-write.types';
+import {
+  SalesDocumentCountryDefaultModeValues,
+  type SalesDocumentCountryDefaultInput,
+  type SalesDocumentCountryDefaultMode,
+} from '../../../domain/types/sales-document-rule-write.types';
 import { SalesDocumentCountryDefaultOrmEntity } from '../entities/sales-document-country-default.orm-entity';
 
 @Injectable()
@@ -57,13 +61,20 @@ export class SalesDocumentCountryDefaultRepository
    * ever hold one default now, so a second upsert for the same country
    * under a DIFFERENT `documentKind` overwrites the first rather than
    * inserting a sibling row.
+   *
+   * `mode` (#4507) is written on every upsert, and an `inherit` / `hold` row
+   * clears the kind and connection, so a row switching modes never keeps a
+   * stale target the CHECK would refuse.
    */
   async upsert(input: SalesDocumentCountryDefaultInput): Promise<SalesDocumentCountryDefault> {
+    const mode = input.mode ?? 'document';
+    const document = mode === 'document';
     await this.ormRepository.upsert(
       {
         country: input.country,
-        documentKind: input.documentKind,
-        connectionId: input.connectionId,
+        mode,
+        documentKind: document ? (input.documentKind ?? null) : null,
+        connectionId: document ? (input.connectionId ?? null) : null,
       },
       { conflictPaths: ['country'] },
     );
@@ -85,6 +96,15 @@ export class SalesDocumentCountryDefaultRepository
       entity.connectionId,
       entity.createdAt,
       entity.updatedAt,
+      readMode(entity.mode),
     );
   }
+}
+
+/** A value this build does not know reads `hold`: fail closed, never route on a guess. */
+function readMode(value: string | undefined): SalesDocumentCountryDefaultMode {
+  if (value === undefined) return 'document';
+  return (SalesDocumentCountryDefaultModeValues as readonly string[]).includes(value)
+    ? (value as SalesDocumentCountryDefaultMode)
+    : 'hold';
 }

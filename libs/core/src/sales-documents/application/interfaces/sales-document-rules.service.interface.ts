@@ -11,12 +11,17 @@ import type {
   SalesDocumentCountryDefaultInput,
   SalesDocumentRuleInput,
   SalesDocumentRuleOverlapCheckInput,
+  SalesDocumentRuleUpdateInput,
 } from '../../domain/types/sales-document-rule-write.types';
 import type { SalesDocumentDecision } from '../../domain/types/sales-document-decision.types';
 import type { SalesDocumentOrderFacts } from '../../domain/types/sales-document-order-facts.types';
 import type { SalesDocumentCountrySummary } from '../../domain/types/sales-document-country-summary.types';
 import type { SalesDocumentRuleOverlapVerdict } from '../../domain/domain-services/detect-sales-document-rule-overlap';
-import type { SalesDocumentDryRunCandidate } from '../../domain/types/sales-document-dry-run.types';
+import type {
+  SalesDocumentDryRunCandidate,
+  SalesDocumentPreviewCandidate,
+} from '../../domain/types/sales-document-dry-run.types';
+import type { SalesDocumentRoutingTrace } from '../../domain/types/sales-document-routing-trace.types';
 
 export interface ISalesDocumentRulesService {
   listRules(country: string): Promise<SalesDocumentRule[]>;
@@ -28,11 +33,40 @@ export interface ISalesDocumentRulesService {
    * `isSalesDocumentCondition` before persisting, so a malformed one is refused
    * at authoring time rather than silently reading as "never matches" at
    * evaluation time. The threshold-ref resolution check this used to run went
-   * with the refs themselves (#3189 inlined the amount). Auto-clears any existing no-document
+   * with the refs themselves (#3189 inlined the amount). An `active` rule (the
+   * default) also passes the overlap gate {@link enableRule} runs (#4488), so
+   * no way of making a rule active skips it; a draft skips both. Auto-clears any existing no-document
    * acknowledgment for `input.country` as part of the same write (#2186) — a
    * real configuration and an acknowledgment can never coexist.
    */
   createRule(input: SalesDocumentRuleInput): Promise<SalesDocumentRule>;
+
+  /** One rule by id; throws `SalesDocumentRuleNotFoundException` when absent (#4488). */
+  getRule(id: string): Promise<SalesDocumentRule>;
+
+  /**
+   * Edit a saved rule (#4488). Absent fields keep their stored value. A rule
+   * that is (or becomes) `active` passes the same gate {@link enableRule}
+   * does, so an edit can never leave two active rules colliding.
+   */
+  updateRule(id: string, input: SalesDocumentRuleUpdateInput): Promise<SalesDocumentRule>;
+
+  /**
+   * Make a draft route (#4488). Throws `SalesDocumentRuleOverlapException`
+   * naming every active rule it would collide with; enabling an active rule
+   * is a no-op that returns it unchanged.
+   */
+  enableRule(id: string): Promise<SalesDocumentRule>;
+
+  /** Back to draft (#4488): the rule stops routing and stops colliding. */
+  disableRule(id: string): Promise<SalesDocumentRule>;
+
+  /**
+   * For each rule, the ids of the ACTIVE rules it can match an order with
+   * (#4488). A draft is reported too ("would collide if enabled"); a rule is
+   * never reported against itself.
+   */
+  findOverlapsWith(rules: readonly SalesDocumentRule[]): Promise<Map<string, string[]>>;
 
   /**
    * Would this draft rule match the same order as one already saved (#3190)?
@@ -49,7 +83,8 @@ export interface ISalesDocumentRulesService {
     input: SalesDocumentRuleOverlapCheckInput
   ): Promise<SalesDocumentRuleOverlapVerdict>;
 
-  deleteRule(id: string): Promise<void>;
+  /** Returns the deleted rule, so the caller can re-decide what it routed (#4488). */
+  deleteRule(id: string): Promise<SalesDocumentRule>;
 
   /**
    * Batch lookup by id (#3186) — every rule named by `ids`, in no particular
@@ -69,7 +104,8 @@ export interface ISalesDocumentRulesService {
     input: SalesDocumentCountryDefaultInput
   ): Promise<SalesDocumentCountryDefault>;
 
-  deleteCountryDefault(id: string): Promise<void>;
+  /** Returns the deleted default, so the caller can re-decide its country (#4488). */
+  deleteCountryDefault(id: string): Promise<SalesDocumentCountryDefault>;
 
   listThresholds(): Promise<SalesDocumentThreshold[]>;
 
@@ -96,10 +132,28 @@ export interface ISalesDocumentRulesService {
    * batch is evaluated against one instant - pass it explicitly in tests.
    * Returns `[]` for an empty input.
    */
+  /**
+   * `candidate` (#4488) folds an unsaved rule into its country's rules under
+   * {@link SALES_DOCUMENT_DRY_RUN_CANDIDATE_RULE_ID}, so a decision routed by
+   * it carries that id - the preview counts those. A candidate SET (#4507)
+   * folds several unsaved rules and, optionally, a replacement last row.
+   */
   resolveRoutingBatch(
     orders: readonly SalesDocumentOrderFacts[],
-    now?: Date
+    now?: Date,
+    candidate?: SalesDocumentPreviewCandidate
   ): Promise<SalesDocumentDecision[]>;
+
+  /**
+   * {@link resolveRoutingBatch} with each order's trace kept (#4437): the
+   * same reads and the same evaluation, so `trace.decision` is exactly what
+   * `resolveRoutingBatch` returns for that entry, `candidate` included.
+   */
+  traceRoutingBatch(
+    orders: readonly SalesDocumentOrderFacts[],
+    now?: Date,
+    candidate?: SalesDocumentPreviewCandidate
+  ): Promise<SalesDocumentRoutingTrace[]>;
 
   /**
    * Every country carrying any rule, country default, or no-document
@@ -143,10 +197,12 @@ export interface ISalesDocumentRulesService {
    * `SALES_DOCUMENT_DRY_RUN_CANDIDATE_RULE_ID` so a caller can tell "the
    * candidate itself matched" apart from "an already-saved rule matched".
    * `now` defaults to the system clock — pass it explicitly in tests.
+   *
+   * Returns the full trace (#4437); the decision is `trace.decision`.
    */
   dryRunRule(
     candidate: SalesDocumentDryRunCandidate,
     sampleOrder: SalesDocumentOrderFacts,
     now?: Date,
-  ): Promise<SalesDocumentDecision>;
+  ): Promise<SalesDocumentRoutingTrace>;
 }

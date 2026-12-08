@@ -36,12 +36,11 @@ describe('ConnectionActionsPanel', () => {
   });
   afterEach(cleanup);
 
-  it('renders edit, trigger sync, and disable actions for an active connection', async () => {
+  it('renders test, sync, and disable actions for an active connection', async () => {
     renderWithProviders(<ConnectionActionsPanel connection={sampleConnection} />, adminSession);
 
     // findByRole waits for the session to hydrate (canWrite starts false)
-    expect(await screen.findByRole('link', { name: 'Edit' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /trigger sync/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /choose a range/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Disable' })).toBeInTheDocument();
   });
 
@@ -49,8 +48,8 @@ describe('ConnectionActionsPanel', () => {
     const disabledConnection = { ...sampleConnection, status: 'disabled' as const };
     renderWithProviders(<ConnectionActionsPanel connection={disabledConnection} />, adminSession);
 
-    expect(await screen.findByRole('link', { name: 'Edit' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /trigger sync/i })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Enable' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /choose a range/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Disable' })).not.toBeInTheDocument();
     // #1940 — the recovery control the panel used to omit entirely.
     expect(screen.getByRole('button', { name: 'Enable' })).toBeInTheDocument();
@@ -90,7 +89,7 @@ describe('ConnectionActionsPanel', () => {
 
       expect(await screen.findByRole('button', { name: 'Restore' })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /test connection/i })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /trigger sync/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /choose a range/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Disable' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Enable' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument();
@@ -152,18 +151,12 @@ describe('ConnectionActionsPanel', () => {
     expect(screen.queryByText('Connection enabled')).not.toBeInTheDocument();
   });
 
-  it('links edit action to the correct URL', async () => {
-    renderWithProviders(<ConnectionActionsPanel connection={sampleConnection} />, adminSession);
-
-    const editLink = await screen.findByRole('link', { name: 'Edit' });
-    expect(editLink).toHaveAttribute('href', `/connections/${sampleConnection.id}/edit`);
-  });
 
   it('shows trigger sync button for non-prestashop connections too', async () => {
     const allegroConnection = { ...sampleConnection, platformType: 'allegro' };
     renderWithProviders(<ConnectionActionsPanel connection={allegroConnection} />, adminSession);
 
-    expect(await screen.findByRole('button', { name: /trigger sync/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /choose a range/i })).toBeInTheDocument();
   });
 
   it('renders the PrestaShop plugin\'s "Configure webhooks" action for prestashop connections', async () => {
@@ -175,22 +168,21 @@ describe('ConnectionActionsPanel', () => {
     const allegroConnection = { ...sampleConnection, platformType: 'allegro' };
     renderWithProviders(<ConnectionActionsPanel connection={allegroConnection} />, adminSession);
     // Wait for session to hydrate, then confirm no webhook button
-    await screen.findByRole('button', { name: /trigger sync/i });
+    await screen.findByRole('button', { name: /choose a range/i });
     expect(screen.queryByRole('button', { name: /configure webhooks/i })).not.toBeInTheDocument();
   });
 
   it('renders no plugin-specific actions for an unregistered platformType', async () => {
     const unknownConnection = { ...sampleConnection, platformType: 'unregistered-platform' };
     renderWithProviders(<ConnectionActionsPanel connection={unknownConnection} />, adminSession);
-    expect(await screen.findByRole('link', { name: 'Edit' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /choose a range/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /configure webhooks/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /trigger sync/i })).toBeInTheDocument();
   });
 
   it('opens the TriggerSyncDialog when "Trigger sync…" is clicked', async () => {
     renderWithProviders(<ConnectionActionsPanel connection={sampleConnection} />, adminSession);
 
-    fireEvent.click(await screen.findByRole('button', { name: /trigger sync/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /choose a range/i }));
 
     // Dialog is now open — job type select should be visible
     expect(screen.getByRole('combobox', { name: /job type/i })).toBeInTheDocument();
@@ -327,7 +319,7 @@ describe('ConnectionActionsPanel', () => {
     it('opens when the tab underline lands, not before', async () => {
       vi.stubGlobal('matchMedia', () => ({ matches: true }));
       renderWithProviders(<GuidedArrival />, { ...adminSession, apiClient: api() });
-      await screen.findByRole('button', { name: /trigger sync/i });
+      await screen.findByRole('button', { name: /choose a range/i });
       await new Promise((resolve) => setTimeout(resolve, 50));
 
       expect(screen.queryByRole('combobox', { name: /what to sync/i })).not.toBeInTheDocument();
@@ -340,7 +332,7 @@ describe('ConnectionActionsPanel', () => {
     it('opens after the fallback when no landing signal ever comes', async () => {
       vi.stubGlobal('matchMedia', () => ({ matches: true }));
       renderWithProviders(<GuidedArrival />, { ...adminSession, apiClient: api() });
-      await screen.findByRole('button', { name: /trigger sync/i });
+      await screen.findByRole('button', { name: /choose a range/i });
 
       expect(await screen.findByRole('combobox', { name: /what to sync/i }, { timeout: 2500 })).toHaveValue(
         'range'
@@ -350,7 +342,7 @@ describe('ConnectionActionsPanel', () => {
     it('does not open after the panel unmounts mid-sequence', async () => {
       vi.stubGlobal('matchMedia', () => ({ matches: true }));
       const view = renderWithProviders(<GuidedArrival />, { ...adminSession, apiClient: api() });
-      await screen.findByRole('button', { name: /trigger sync/i });
+      await screen.findByRole('button', { name: /choose a range/i });
       view.unmount();
       await act(async () => {
         announceGuidedLanded();
@@ -379,9 +371,8 @@ describe('ConnectionActionsPanel', () => {
         ...viewerSession,
       });
 
-      expect(await screen.findByRole('button', { name: 'Test connection' })).toBeDisabled();
-      expect(screen.getByRole('link', { name: 'Edit' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /trigger sync/i })).not.toBeDisabled();
+      expect(await screen.findByRole('button', { name: 'Test' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /choose a range/i })).not.toBeDisabled();
       expect(screen.getByRole('button', { name: 'Disable' })).toBeDisabled();
       expect(screen.getByRole('button', { name: /configure webhooks/i })).toBeDisabled();
 
@@ -407,7 +398,7 @@ describe('ConnectionActionsPanel', () => {
         ...viewerSession,
       });
 
-      fireEvent.click(await screen.findByRole('button', { name: /trigger sync/i }));
+      fireEvent.click(await screen.findByRole('button', { name: /choose a range/i }));
 
       const jobTypeSelect = screen.getByRole('combobox', { name: /job type/i });
       expect(jobTypeSelect).not.toBeDisabled();
@@ -419,10 +410,9 @@ describe('ConnectionActionsPanel', () => {
 
       // Wait for the session to hydrate before asserting absence.
       await waitFor(() => {
-        expect(screen.queryByRole('button', { name: 'Test connection' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Test' })).not.toBeInTheDocument();
       });
-      expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /trigger sync/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /choose a range/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Disable' })).not.toBeInTheDocument();
     });
   });

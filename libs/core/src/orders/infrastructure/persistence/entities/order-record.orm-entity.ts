@@ -441,6 +441,14 @@ export class OrderRecordOrmEntity {
   paymentMethod!: string | null;
 
   /**
+   * Whether the buyer asked for an invoice at checkout (#4437). `NULL` = the
+   * source did not say (every row that predates the column). Written only on
+   * the `'ready'` path, like `paymentMethod`.
+   */
+  @Column({ type: 'boolean', nullable: true })
+  buyerWantsInvoice!: boolean | null;
+
+  /**
    * The buyer's checkout note (#3538), three states in one column like
    * `buyerTaxId`: `NULL` = not asserted or not stored, `''` = asserted none,
    * otherwise the text. Round-trip through `encodeBuyerNoteColumn` /

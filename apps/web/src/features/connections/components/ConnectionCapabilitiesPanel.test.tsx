@@ -21,8 +21,8 @@ describe('ConnectionCapabilitiesPanel', () => {
     };
     renderWithProviders(<ConnectionCapabilitiesPanel connection={connection} />);
 
-    expect(screen.getByRole('switch', { name: /ProductMaster/ })).toBeChecked();
-    expect(screen.getByRole('switch', { name: /OrderSource/ })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: /^Product catalog$/ })).toBeChecked();
+    expect(screen.getByRole('switch', { name: /^Order source$/ })).not.toBeChecked();
     expect(screen.getByText(/1 of 2 enabled/)).toBeInTheDocument();
   });
 
@@ -59,7 +59,7 @@ describe('ConnectionCapabilitiesPanel', () => {
     };
     renderWithProviders(<ConnectionCapabilitiesPanel connection={connection} />);
 
-    expect(screen.getByRole('switch', { name: /ProductPublisher/ })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: /^Shop listings$/ })).toBeDisabled();
     expect(screen.getByText(/published products would be read back/)).toBeInTheDocument();
     expect(screen.queryByTestId('capability-legacy-conflict')).not.toBeInTheDocument();
   });
@@ -73,8 +73,8 @@ describe('ConnectionCapabilitiesPanel', () => {
     renderWithProviders(<ConnectionCapabilitiesPanel connection={connection} />);
 
     expect(screen.getByTestId('capability-legacy-conflict')).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: /ProductPublisher/ })).toBeEnabled();
-    expect(screen.getByRole('switch', { name: /ProductMaster/ })).toBeEnabled();
+    expect(screen.getByRole('switch', { name: /^Shop listings$/ })).toBeEnabled();
+    expect(screen.getByRole('switch', { name: /^Product catalog$/ })).toBeEnabled();
   });
 
   it('does not show the master/publisher warning for a legacy InventoryMaster + OfferManager pair', () => {
@@ -101,7 +101,7 @@ describe('ConnectionCapabilitiesPanel', () => {
       apiClient,
     });
 
-    fireEvent.click(screen.getByRole('switch', { name: /OrderSource/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /^Order source$/ }));
     // Enabling order reading asks where to start first.
     fireEvent.click(await screen.findByRole('button', { name: 'Enable order reading' }));
 
@@ -138,7 +138,7 @@ describe('ConnectionCapabilitiesPanel', () => {
     };
     renderWithProviders(<ConnectionCapabilitiesPanel connection={connection} />, { apiClient });
 
-    fireEvent.click(screen.getByRole('switch', { name: /OrderSource/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /^Order source$/ }));
     fireEvent.click(await screen.findByRole('radio', { name: /Every order the shop has/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Enable order reading' }));
 
@@ -174,7 +174,7 @@ describe('ConnectionCapabilitiesPanel', () => {
 
     await waitFor(() => expect(apiClient.adapters.list).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 0));
-    fireEvent.click(screen.getByRole('switch', { name: /OrderSource/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /^Order source$/ }));
 
     await waitFor(() => expect(update).toHaveBeenCalled());
     expect(update.mock.calls[0][1]).not.toHaveProperty('orderSyncStart');
@@ -190,7 +190,7 @@ describe('ConnectionCapabilitiesPanel', () => {
 
     expect(screen.queryByLabelText('Supported capabilities')).toBeNull();
     expect(screen.getAllByRole('switch')).toHaveLength(2);
-    expect(screen.getByRole('switch', { name: /ProductMaster/ })).toBeChecked();
+    expect(screen.getByRole('switch', { name: /^Product catalog$/ })).toBeChecked();
   });
 
   it('shows a warning when no capabilities are enabled', () => {
@@ -217,7 +217,7 @@ describe('ConnectionCapabilitiesPanel', () => {
       apiClient,
     });
 
-    fireEvent.click(screen.getByRole('switch', { name: /OrderSource/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /^Order source$/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Enable order reading' }));
 
     expect(await screen.findByText(/Unable to update capabilities/)).toBeInTheDocument();
@@ -243,7 +243,7 @@ describe('ConnectionCapabilitiesPanel', () => {
     };
     renderWithProviders(<ConnectionCapabilitiesPanel connection={connection} />);
 
-    expect(screen.getByRole('switch', { name: /Invoicing/ })).toBeChecked();
+    expect(screen.getByRole('switch', { name: /^Invoice issuing$/ })).toBeChecked();
     expect(screen.getByText(/1 of 1 enabled/)).toBeInTheDocument();
     expect(screen.queryByText(/no capabilities available to toggle/)).not.toBeInTheDocument();
   });
@@ -256,10 +256,10 @@ describe('ConnectionCapabilitiesPanel', () => {
     };
     renderWithProviders(<ConnectionCapabilitiesPanel connection={connection} />);
 
-    expect(screen.getByRole('switch', { name: /OfferManager/ })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: /^Marketplace offers$/ })).toBeDisabled();
     expect(screen.getByText(/Unavailable while InventoryMaster is selected/)).toBeInTheDocument();
     // The non-conflicting switches stay operable.
-    expect(screen.getByRole('switch', { name: /ProductMaster/ })).toBeEnabled();
+    expect(screen.getByRole('switch', { name: /^Product catalog$/ })).toBeEnabled();
   });
 
   it('disables InventoryMaster with an explanation while OfferManager is enabled', () => {
@@ -270,9 +270,9 @@ describe('ConnectionCapabilitiesPanel', () => {
     };
     renderWithProviders(<ConnectionCapabilitiesPanel connection={connection} />);
 
-    expect(screen.getByRole('switch', { name: /InventoryMaster/ })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: /^Stock levels$/ })).toBeDisabled();
     expect(screen.getByText(/Unavailable while OfferManager is selected/)).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: /OfferManager/ })).toBeEnabled();
+    expect(screen.getByRole('switch', { name: /^Marketplace offers$/ })).toBeEnabled();
   });
 
   it('keeps both pair members enabled for unchecking when neither is enabled', () => {
@@ -283,8 +283,8 @@ describe('ConnectionCapabilitiesPanel', () => {
     };
     renderWithProviders(<ConnectionCapabilitiesPanel connection={connection} />);
 
-    expect(screen.getByRole('switch', { name: /InventoryMaster/ })).toBeEnabled();
-    expect(screen.getByRole('switch', { name: /OfferManager/ })).toBeEnabled();
+    expect(screen.getByRole('switch', { name: /^Stock levels$/ })).toBeEnabled();
+    expect(screen.getByRole('switch', { name: /^Marketplace offers$/ })).toBeEnabled();
   });
 
   it('renders togglable switches for ProductPublisher and CategoryProvisioner (shop-listing caps)', () => {
@@ -295,8 +295,8 @@ describe('ConnectionCapabilitiesPanel', () => {
     };
     renderWithProviders(<ConnectionCapabilitiesPanel connection={connection} />);
 
-    expect(screen.getByRole('switch', { name: /ProductPublisher/ })).toBeChecked();
-    expect(screen.getByRole('switch', { name: /CategoryProvisioner/ })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: /^Shop listings$/ })).toBeChecked();
+    expect(screen.getByRole('switch', { name: /^Category setup$/ })).not.toBeChecked();
     expect(screen.getByText(/1 of 2 enabled/)).toBeInTheDocument();
     expect(screen.queryByText(/no capabilities available to toggle/)).not.toBeInTheDocument();
   });
@@ -537,12 +537,12 @@ describe('ConnectionCapabilitiesPanel', () => {
         apiClient: createMockApiClient({ connections: { update } }),
       });
 
-      fireEvent.click(screen.getByRole('switch', { name: /OrderSource/ }));
+      fireEvent.click(screen.getByRole('switch', { name: /^Order source$/ }));
       expect(await screen.findByText('Stop reading orders?')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
       expect(screen.queryByText('Stop reading orders?')).not.toBeInTheDocument();
-      expect(screen.getByRole('switch', { name: /OrderSource/ })).toBeChecked();
+      expect(screen.getByRole('switch', { name: /^Order source$/ })).toBeChecked();
       expect(update).not.toHaveBeenCalled();
     });
 
@@ -552,7 +552,7 @@ describe('ConnectionCapabilitiesPanel', () => {
         apiClient: createMockApiClient({ connections: { update } }),
       });
 
-      fireEvent.click(screen.getByRole('switch', { name: /OrderSource/ }));
+      fireEvent.click(screen.getByRole('switch', { name: /^Order source$/ }));
       await screen.findByText('Stop reading orders?');
       expect(update).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
@@ -571,7 +571,7 @@ describe('ConnectionCapabilitiesPanel', () => {
         apiClient: createMockApiClient({ connections: { update } }),
       });
 
-      fireEvent.click(screen.getByRole('switch', { name: /ProductMaster/ }));
+      fireEvent.click(screen.getByRole('switch', { name: /^Product catalog$/ }));
 
       await waitFor(() => expect(update).toHaveBeenCalled());
       expect(screen.queryByText('Stop reading orders?')).not.toBeInTheDocument();

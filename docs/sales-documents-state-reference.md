@@ -77,7 +77,7 @@ These states mean OpenLinker chose not to issue, and each one has a different fi
 | State | What it means | What to do |
 |---|---|---|
 | **Issued on request** | This provider only issues when you ask. Nothing is wrong | Issue it when you are ready, or change when the provider issues |
-| **Waiting for the batch** | This connection is set to issue in batches, and OpenLinker does not collect batches yet, so nothing will pick this order up on its own | Issue it by hand, or set the connection to issue automatically |
+| **Waiting for the batch** | This connection issues invoices in batches, so the order waits for the next batch run. Batches are for invoices only: a fiscal receipt is issued at the sale | Nothing, or issue it by hand if it cannot wait |
 | **Tax rate missing** | A line has no tax rate. Nothing is guessed | Set the rate in your shop catalogue, then try again |
 | **No routing** | Routing could not decide what this order needs | See [How OpenLinker decides](./sales-documents-how-routing-decides.md) |
 | **Provider offline** | The provider's connection needs signing in again | Reconnect it. The order waits; it is not moved to another provider |

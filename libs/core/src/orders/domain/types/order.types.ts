@@ -136,6 +136,8 @@ export interface Order {
   paymentMethod?: PaymentMethod;
   /** Carried through from `IncomingOrder` (#4368); only ever `true`. */
   isGiftOrder?: true;
+  /** Whether the buyer asked for an invoice (#4437); see `IncomingOrder.buyerWantsInvoice`. Absent = not reported. */
+  buyerWantsInvoice?: boolean;
   /**
    * Carried through from `IncomingOrder`. The buyer's checkout message to the seller (#3538). Three states, like
    * `buyerTaxId` (#2599): a string is the note verbatim, `null` means the

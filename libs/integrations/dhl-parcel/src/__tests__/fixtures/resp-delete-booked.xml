@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ns1="https://sandbox.dhl24.com.pl/webapi2/provider/service.html?ws=1"><SOAP-ENV:Body><ns1:deleteShipmentsResponse><deleteShipmentsResult><item><id>90041427052</id><result>false</result><error>Nie można usunąć przesyłki, ponieważ po przesyłkę został zamówiony już kurier (zlecenie jest w trakcie realizacji)</error></item></deleteShipmentsResult></ns1:deleteShipmentsResponse></SOAP-ENV:Body></SOAP-ENV:Envelope>

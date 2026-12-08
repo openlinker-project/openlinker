@@ -111,6 +111,10 @@ export const SALES_DOCUMENT_BATCH_RUN_REPOSITORY_TOKEN = Symbol(
   'SalesDocumentBatchRunRepositoryPort'
 );
 export const SALES_DOCUMENT_BATCH_SERVICE_TOKEN = Symbol('ISalesDocumentBatchService');
+// Rule re-evaluation and the composer preview (#4488).
+export const SALES_DOCUMENT_RULE_REEVALUATION_SERVICE_TOKEN = Symbol(
+  'ISalesDocumentRuleReevaluationService'
+);
 // Data Coverage tax A/B/C detector (#2465).
 export const TAX_COVERAGE_DETECTION_SERVICE_TOKEN = Symbol('ITaxCoverageDetectionService');
 // Margin reads on net revenue + the no-cost coverage count (#3588, D27).

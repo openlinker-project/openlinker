@@ -9,29 +9,21 @@
  * (#1585/#3192).
  *
  * ── SELECTORS ─────────────────────────────────────────────────────────────
- * Every assertion below selects by a `data-testid` the mockups under
- * `docs/plans/mockups/` declare - never by copy, never by a CSS class. The
- * hooks this spec needed and the shipped components did not emit were added to
- * those components first (the preceding commit), using the mockups' literal
- * strings, so the acceptance criterion is met by the PRODUCT rather than by a
- * spec that works around it.
+ * The order, invoice and connection screens are read by the `data-testid`
+ * hooks the mockups under `docs/plans/mockups/` declare. The round-11 rules
+ * screen and its composer drawer (#4492) carry no such hooks, so scenario B
+ * reads them the way `rule-composer-redesign.spec.ts` does: by role and
+ * accessible name, plus the drawer's own `#sd-comp-status` / `#sd-comp-why`
+ * lines and its `.sd-sentence` readback.
  *
- * Four hooks the mockups name are deliberately absent from the product and
- * therefore from this spec, because no element exists to carry them and
- * inventing one would assert a feature nobody built:
- *   - `rule-test-sample-order` - the composer's dry run. There is no endpoint
- *     behind it (`POST /sales-documents/rules/overlap-check` answers a
- *     different question), so scenario B proves "matched" through the overlap
- *     engine and the panel's `sales-document-matched-rule` instead. Stated
- *     rather than glossed: this spec does NOT fire `AutoIssueTriggerService`,
- *     which runs on an order TRANSITION produced by real ingestion.
- *   - `rule-condition-remove-{i}` - the composer has no per-row remove control.
- *   - `rule-market` - the country is carried by the parent routing dialog's
- *     heading, not repeated as a pill inside the composer.
- *   - `sales-document-buyer-tax-id` - the order-detail panel renders no tax-id
- *     row. Scenario A reads the SAME fact through `order-buyer-tax-id{,-none,
- *     -unknown}`, which are that mockup's own hooks for it and which the
- *     product does emit.
+ * The composer's dry run (the "Try it on an example" presets) is covered by
+ * `rule-composer-redesign.spec.ts`; this spec proves "matched" through the
+ * overlap engine and the order card's `sales-document-matched-rule` instead.
+ * Stated rather than glossed: this spec does NOT fire
+ * `AutoIssueTriggerService`, which runs on an order TRANSITION produced by real
+ * ingestion. The buyer tax number is read on the order's Overview tab through
+ * `order-buyer-tax-id{,-none,-unknown}`; the sales-document panel lives on the
+ * "Shipping and documents" tab (#4288).
  *
  * ── WHAT IS REAL, AND WHAT IS FIXTURE ─────────────────────────────────────
  * The rule is authored through the browser and read back over HTTP. Both 409s
@@ -84,46 +76,43 @@ async function shot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, `${name}.png`), fullPage: true });
 }
 
+/** The order page on its "Shipping and documents" tab, where the panel lives (#4288). */
 async function gotoOrder(page: Page, orderId: string): Promise<Locator> {
-  await page.goto(`/orders/${orderId}`);
+  await page.goto(`/orders/${orderId}?tab=shipping`);
   const panel = page.getByTestId('sales-document-panel');
   await expect(panel).toBeVisible({ timeout: 30_000 });
   return panel;
 }
 
 /**
- * The market row, matched on its own name span with an EXACT regex.
- *
- * A `hasText` filter on the whole row is case-insensitive, so a two-letter
- * code like `PT` also matches unrelated copy in a sibling row - the lesson
- * `settings-market-list.spec.ts` records after `SE` matched "**Se**t up".
+ * The order page on its default "Overview" tab, which carries the buyer tax
+ * number row; the sales-document panel is mounted but hidden there.
  */
-function marketRow(page: Page, country: string): Locator {
-  return page.locator('.sales-document-market-row').filter({
-    has: page.locator('.sales-document-market-row__name', { hasText: new RegExp(`^${country}$`) }),
-  });
-}
-
-async function openRoutingDialog(page: Page): Promise<void> {
-  await page.goto('/settings/sales-documents');
-  // "Sales documents routing", not "Sales documents": #3307 (then #3656) renamed this page
-  // precisely so it stops sharing a name with the merged /sales-documents LIST
-  // page it is unrelated to. (The two older specs in this directory still
-  // assert the pre-#3307 name and are stale against it.)
-  await expect(page.getByRole('heading', { name: 'Sales documents routing' })).toBeVisible({
+async function gotoOrderOverview(page: Page, orderId: string): Promise<void> {
+  await page.goto(`/orders/${orderId}`);
+  await expect(page.getByRole('tab', { name: 'Overview', selected: true })).toBeVisible({
     timeout: 30_000,
   });
-  await expect(
-    page.getByRole('list', { name: 'Sales-document markets' }).or(page.getByText('No markets yet')),
-  ).toBeVisible({ timeout: 30_000 });
-
-  const row = marketRow(page, ROUTING_SEED_COUNTRY);
-  await expect(row).toHaveCount(1);
-  await row.getByRole('button', { name: /Configure/ }).click();
-  await expect(
-    page.getByRole('heading', { name: `Sales-document routing · ${ROUTING_SEED_COUNTRY}` }),
-  ).toBeVisible();
 }
+
+/** The country's rules screen (round 11, #4492): the country rides in the URL. */
+async function openCountryRules(page: Page): Promise<void> {
+  await page.goto(`/settings/sales-documents?country=${ROUTING_SEED_COUNTRY}`);
+  await expect(
+    page.getByRole('heading', { level: 2, name: /^Rules for orders from Portugal/ }),
+  ).toBeVisible({ timeout: 30_000 });
+}
+
+/** "Add rule" -> "New rule" opens the composer drawer, an empty dialog. */
+async function openNewRule(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Add rule' }).click();
+  await page.getByRole('menuitem', { name: /New rule/ }).click();
+  const composer = page.getByRole('dialog', { name: 'New rule' });
+  await expect(composer).toBeVisible();
+  return composer;
+}
+
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * Fill the composer with the walkthrough's rule: a buyer WITH a tax ID gets an
@@ -134,17 +123,29 @@ async function openRoutingDialog(page: Page): Promise<void> {
  * a positively asserted "has none", which no shipped order source produces - so
  * a rule this spec wrote on `no` could never match anything and the walkthrough
  * would be asserting against a dead rule.
+ *
+ * A new rule starts with an empty channel condition; the walkthrough's rule has
+ * none, so that row is removed first.
  */
-async function fillComposer(page: Page): Promise<Locator> {
-  const composer = page.getByTestId('rule-composer');
-  await expect(composer).toBeVisible();
-  await composer.getByTestId('rule-condition-field-0').selectOption('buyerHasTaxId');
-  await composer.getByTestId('rule-condition-value-0').selectOption('true');
-  await composer.getByTestId('rule-document-kind').selectOption('invoice');
+async function fillComposer(composer: Locator): Promise<void> {
+  await composer.getByRole('button', { name: 'Remove condition: Channel' }).click();
+  await composer.getByRole('button', { name: 'Add condition' }).click();
+  await composer.getByRole('button', { name: 'Tax number', exact: true }).click();
+  // Scoped to the conditions list: the "Try it on an example" order below
+  // carries a "Tax number" switch of its own.
   await composer
-    .getByTestId('rule-connection')
-    .selectOption({ label: ROUTING_SEED_CONNECTION_NAME });
-  return composer;
+    .locator('.sd-conds')
+    .getByRole('radiogroup', { name: 'Tax number' })
+    .getByRole('radio', { name: 'Given', exact: true })
+    .click();
+  await composer
+    .getByRole('radiogroup', { name: 'Document' })
+    .getByRole('radio', { name: 'Invoice' })
+    .click();
+  await composer
+    .getByRole('radiogroup', { name: 'Who issues the invoice' })
+    .getByRole('radio', { name: new RegExp(escapeRegExp(ROUTING_SEED_CONNECTION_NAME)) })
+    .click();
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -161,7 +162,7 @@ test.describe('sales documents: routing full path (#3196)', () => {
   // ══════════════════ A — the buyer tax number, three states ══════════════
 
   test('A1 — a tax number the source asserted renders as the number itself', async ({ page }) => {
-    await gotoOrder(page, ROUTING_SEED_ORDER_IDS.taxIdAsserted);
+    await gotoOrderOverview(page, ROUTING_SEED_ORDER_IDS.taxIdAsserted);
 
     await expect(page.getByTestId('order-buyer-tax-id')).toHaveText(ROUTING_SEED_BUYER_TAX_ID);
     // The three renderings are mutually exclusive by construction
@@ -175,7 +176,7 @@ test.describe('sales documents: routing full path (#3196)', () => {
   });
 
   test('A2 — "the buyer has none" is its own rendering, never an empty value', async ({ page }) => {
-    await gotoOrder(page, ROUTING_SEED_ORDER_IDS.taxIdAssertedNone);
+    await gotoOrderOverview(page, ROUTING_SEED_ORDER_IDS.taxIdAssertedNone);
 
     await expect(page.getByTestId('order-buyer-tax-id-none')).toBeVisible();
     await expect(page.getByTestId('order-buyer-tax-id')).toHaveCount(0);
@@ -187,7 +188,7 @@ test.describe('sales documents: routing full path (#3196)', () => {
   test('A3 — "not asserted" is distinct from "has none", and carries the PII caveat', async ({
     page,
   }) => {
-    await gotoOrder(page, ROUTING_SEED_ORDER_IDS.taxIdNotAsserted);
+    await gotoOrderOverview(page, ROUTING_SEED_ORDER_IDS.taxIdNotAsserted);
 
     const unknown = page.getByTestId('order-buyer-tax-id-unknown');
     await expect(unknown).toBeVisible();
@@ -212,39 +213,38 @@ test.describe('sales documents: routing full path (#3196)', () => {
   // ══════════════ B — a rule written, read back, saved, matched ═══════════
 
   test('B1 — the composer opens empty, withholds the save, and states why', async ({ page }) => {
-    await openRoutingDialog(page);
-    await shot(page, '04-market-routing-dialog');
+    await openCountryRules(page);
+    await shot(page, '04-market-rules');
 
-    await page.getByTestId('rules-add').click();
-    const composer = page.getByTestId('rule-composer');
-    await expect(composer).toBeVisible();
+    const composer = await openNewRule(page);
 
-    // No connection picked yet, so the save is inert. Asserting `rule-save`
-    // (not `rule-save-blocked`) matters: the testid swaps with the state, and
-    // an unpicked connection is NOT an overlap conflict.
-    await expect(composer.getByTestId('rule-save')).toBeDisabled();
+    // Nothing chosen yet (an empty channel, no issuer), so neither save is
+    // offered, and the footer says why rather than leaving a dead button.
+    await expect(composer.getByRole('button', { name: 'Save and enable' })).toBeDisabled();
+    await expect(composer.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+    await expect(composer.locator('#sd-comp-why')).toHaveText('Complete the rule to save it.');
 
     await shot(page, '05-composer-empty');
   });
 
   test('B2 — the composer reads the draft back, then saves it', async ({ page, api }) => {
-    await openRoutingDialog(page);
-    await page.getByTestId('rules-add').click();
-    const composer = await fillComposer(page);
+    await openCountryRules(page);
+    const composer = await openNewRule(page);
+    await fillComposer(composer);
 
-    // The readback is the composer's own sentence assembled from all three
-    // sections (#3189). It must name the resolved connection - a rule whose
-    // destination is unset reads differently, and that is the state this
-    // assertion rules out.
-    await expect(composer.getByTestId('rule-readback')).toContainText(
-      ROUTING_SEED_CONNECTION_NAME,
-    );
+    // The readback is the composer's own sentence assembled from every section
+    // (#3189). It must name the resolved connection - a rule whose issuer is
+    // unset reads differently, and that is the state this assertion rules out.
+    await expect(composer.locator('.sd-sentence')).toContainText(ROUTING_SEED_CONNECTION_NAME);
     await shot(page, '06-composer-filled-readback');
 
-    // Nothing to collide with yet, so the overlap gate must have ANSWERED and
-    // left the save available under its available-state testid.
-    const save = composer.getByTestId('rule-save');
-    await expect(save).toBeEnabled({ timeout: 20_000 });
+    // Nothing to collide with yet, so the overlap check must have ANSWERED
+    // (the first rule of the country) before the save becomes available.
+    await expect(composer.locator('#sd-comp-status')).toContainText('This is the first rule', {
+      timeout: 20_000,
+    });
+    const save = composer.getByRole('button', { name: 'Save and enable' });
+    await expect(save).toBeEnabled();
     await save.click();
     await expect(composer).toBeHidden({ timeout: 20_000 });
 
@@ -256,7 +256,9 @@ test.describe('sales documents: routing full path (#3196)', () => {
     expect(rules[0].connectionId).toBe(ROUTING_SEED_CONNECTION_ID);
     savedRuleId = rules[0].id;
 
-    await expect(page.getByTestId('rule-row-0')).toBeVisible();
+    await expect(
+      page.getByRole('list', { name: 'Rules, from the top' }).getByRole('listitem'),
+    ).toHaveCount(1);
     await shot(page, '07-rule-saved-in-list');
   });
 
@@ -265,49 +267,45 @@ test.describe('sales documents: routing full path (#3196)', () => {
   }) => {
     expect(savedRuleId, 'B2 must have saved a rule').not.toBeNull();
 
-    await openRoutingDialog(page);
-    await expect(page.getByTestId('rule-row-0')).toBeVisible();
+    await openCountryRules(page);
+    await expect(
+      page.getByRole('list', { name: 'Rules, from the top' }).getByRole('listitem'),
+    ).toHaveCount(1);
     await shot(page, '08-rule-persisted-after-reload');
 
     // "Matched" against a rule that is genuinely live: an IDENTICAL draft is
-    // one the engine can prove would match the same order, so it answers
-    // `rule-conflict` and the save swaps to its blocked testid. That is the
-    // overlap engine reading the saved rule back and reasoning about it - the
-    // closest real backend confirmation available, since the composer's own
-    // dry run (`rule-test-sample-order`) has no endpoint behind it.
-    await page.getByTestId('rules-add').click();
-    const composer = await fillComposer(page);
+    // one the overlap engine recognises as the saved rule, so it answers
+    // "already exists" and the save stays withheld. That is the engine reading
+    // the saved rule back and reasoning about it.
+    const composer = await openNewRule(page);
+    await fillComposer(composer);
 
-    await expect(composer.getByTestId('rule-conflict')).toBeVisible({ timeout: 20_000 });
-    await expect(composer.getByTestId('rule-save-blocked')).toBeDisabled();
-    await expect(composer.getByTestId('rule-save')).toHaveCount(0);
+    await expect(composer.locator('#sd-comp-status')).toContainText('This rule already exists.', {
+      timeout: 20_000,
+    });
+    await expect(composer.locator('#sd-comp-why')).toHaveText(
+      'Cannot save: such a rule already exists.',
+    );
+    await expect(composer.getByRole('button', { name: 'Save and enable' })).toBeDisabled();
     await shot(page, '09-composer-overlap-refused');
 
-    await composer.getByTestId('rule-cancel').click();
+    await composer.getByRole('button', { name: 'Close' }).click();
     await expect(composer).toBeHidden();
   });
 
   test('B4 — an order routed by that rule says which rule decided it', async ({ page }) => {
     expect(savedRuleId, 'B2 must have saved a rule').not.toBeNull();
-    // Attributed to an order that already carries a document: the panel renders
-    // `sales-document-why-kind` inside a FILLED document slot only. On an order
-    // with nothing issued there is no kind to explain, so the disclosure is
-    // correctly absent - asserting it there would be asserting against a state
-    // the panel does not have.
+    // Attributed to an order that already carries a document: the card states
+    // "Why this document" on a filled slot.
     await attributeOrderToRule(ROUTING_SEED_ORDER_IDS.invoiceIssued, savedRuleId as string);
 
     const panel = await gotoOrder(page, ROUTING_SEED_ORDER_IDS.invoiceIssued);
 
-    // `sales-document-why-kind` is a `<details>`; the sentence inside it is
-    // resolved against the LIVE rules table, so a rule that had not really
-    // saved would render no disclosure at all.
-    const whyKind = panel.getByTestId('sales-document-why-kind');
-    await expect(whyKind).toBeVisible();
-    await whyKind.click();
-    await expect(panel.getByTestId('sales-document-matched-rule')).toBeVisible();
-    await expect(panel.getByTestId('sales-document-matched-rule')).toContainText(
-      ROUTING_SEED_CONNECTION_NAME,
-    );
+    // The rule is resolved against the LIVE rules table, so a rule that had
+    // not really saved would render no `sales-document-matched-rule` at all.
+    const matched = panel.getByTestId('sales-document-matched-rule');
+    await expect(matched).toBeVisible();
+    await expect(matched).toContainText(ROUTING_SEED_CONNECTION_NAME);
 
     await shot(page, '10-order-matched-rule');
   });
@@ -335,11 +333,13 @@ test.describe('sales documents: routing full path (#3196)', () => {
   }) => {
     const panel = await gotoOrder(page, ROUTING_SEED_ORDER_IDS.receiptIssued);
 
-    await expect(panel.getByTestId('sales-document-status')).toContainText('Fiscal receipt');
-    // The card's "registration is final" callout renders only on a registered
+    const card = panel.getByTestId('sales-document-card-panel');
+    await expect(card.getByRole('heading', { level: 3 })).toHaveText('Receipt');
+    await expect(card).toContainText('Registered');
+    // The card's "cannot be corrected" note renders only on a registered
     // record, so its presence IS the assertion that this is a settled receipt
     // rather than one mid-flight.
-    await expect(panel.getByText(/A receipt registration is final/)).toBeVisible();
+    await expect(card.getByText(/A registered receipt cannot be corrected/)).toBeVisible();
 
     const records = await api.fiscalRegistrations.listForOrder(
       ROUTING_SEED_ORDER_IDS.receiptIssued,
@@ -356,7 +356,9 @@ test.describe('sales documents: routing full path (#3196)', () => {
     api,
   }) => {
     const panel = await gotoOrder(page, ROUTING_SEED_ORDER_IDS.invoiceIssued);
-    await expect(panel.getByTestId('sales-document-status')).toContainText('Invoice');
+    const card = panel.getByTestId('sales-document-card-panel');
+    await expect(card.getByRole('heading', { level: 3 })).toHaveText('Invoice');
+    await expect(card).toContainText('Issued');
 
     const invoice = await api.invoices.getForOrder(
       ROUTING_SEED_ORDER_IDS.invoiceIssued,
@@ -395,7 +397,7 @@ test.describe('sales documents: routing full path (#3196)', () => {
     // "This order already has a document" warning: it simply offers no
     // invoice action, which is what makes the refusal unreachable from here.
     const panel = await gotoOrder(page, ROUTING_SEED_ORDER_IDS.receiptIssued);
-    await expect(panel.getByTestId('one-document-guard')).toHaveCount(0);
+    await expect(panel.getByTestId('sales-document-card-panel')).toContainText('Registered');
     await expect(panel.getByRole('button', { name: 'Issue invoice' })).toHaveCount(0);
     await shot(page, '14-cross-kind-refusal-invoice-blocked');
   });
@@ -455,11 +457,17 @@ test.describe('sales documents: routing full path (#3196)', () => {
     const waitingBadges = page.getByTestId('sales-document-status-waiting');
     await expect(waitingBadges.first()).toBeVisible({ timeout: 20_000 });
 
-    // The row, and its age. `invoice-row-waiting-0` is emitted only on a row
+    // The row, and its age. `invoice-row-waiting-{i}` is emitted only on a row
     // that really is awaiting submission, and carries the instant the document
-    // has been waiting since.
-    await expect(page.getByTestId('invoice-row-0')).toBeVisible();
-    const age = page.getByTestId('invoice-row-waiting-0');
+    // has been waiting since. The row is found by its order link, not by its
+    // position: other suites on the shared stack seed younger
+    // awaiting-submission invoices that sort above it.
+    const row = page
+      .getByTestId('invoices-table')
+      .locator('tbody tr')
+      .filter({ has: page.locator(`a[href$="/orders/${ROUTING_SEED_ORDER_IDS.awaitingSubmission}"]`) });
+    await expect(row).toHaveCount(1);
+    const age = row.locator('[data-testid^="invoice-row-waiting-"]');
     await expect(age).toBeVisible();
 
     // A real elapsed age, not today's date: the fixture backdated the issuance.
@@ -572,12 +580,28 @@ test.describe('sales documents: routing full path (#3196)', () => {
     }
 
     await expect(issueButton).toBeEnabled({ timeout: 20_000 });
-    const live = page.locator('.sales-document-panel [role="status"][aria-live="polite"]');
+    // The panel's one visually hidden live region (#2562).
+    const live = page.locator('.sales-document-panel > p.sr-only[role="status"]');
+    // Hold the real POST until the "issuing" announcement has been read, then
+    // let it through to the backend: a fast failure would otherwise replace
+    // the in-flight text before it is ever observed.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      (url) => url.pathname.endsWith('/invoices'),
+      async (route) => {
+        if (route.request().method() === 'POST') await held;
+        await route.continue();
+      },
+    );
     await issueButton.click();
 
     // The live region announces the mutation starting — real state driven by
     // a real click.
     await expect(live).toHaveText('Issuing the invoice.');
+    release();
 
     // A resolved outcome (success or an honest failure toast) is the proof
     // the click reached the real adapter rather than a decorative toggle.
@@ -617,7 +641,9 @@ test.describe('sales documents: routing full path (#3196)', () => {
     // content-only, the host owns the chrome.
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('heading', { name: 'Issue correction' })).toBeVisible();
+    await expect(
+      dialog.getByRole('heading', { level: 2, name: 'Issue correction' }),
+    ).toBeVisible();
 
     // One line: the seeded order carries a single line (`SKU-3196`), quantity
     // 1 at 100.00. Correcting to a reduced gross of 80.00 is a real,

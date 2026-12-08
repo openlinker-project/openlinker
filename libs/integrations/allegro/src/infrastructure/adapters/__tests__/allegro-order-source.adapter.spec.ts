@@ -354,6 +354,7 @@ describe('AllegroOrderSourceAdapter', () => {
       ['orlen', 'ORLEN'],
       ['allegro-one-box', 'ALLEGRO'],
       ['ambro-express', 'AMBRO_EXPRESS'],
+      ['meest', 'MEEST'],
       ['packeta', 'PACKETA'],
     ])(
       'dispatched: a broker shipment with carrier %s reaches Allegro as %s, not OTHER (#4496)',
@@ -376,12 +377,12 @@ describe('AllegroOrderSourceAdapter', () => {
         type: 'dispatched',
         externalOrderId: 'cf-1',
         trackingNumber: '680',
-        carrier: { platformType: 'furgonetka', carrier: 'meest' },
+        carrier: { platformType: 'furgonetka', carrier: 'novapost' },
       });
       expect(httpClient.post).toHaveBeenCalledWith('/order/checkout-forms/cf-1/shipments', {
         carrierId: 'OTHER',
         waybill: '680',
-        carrierName: 'Meest',
+        carrierName: 'Nova Post',
       });
     });
 
@@ -779,6 +780,40 @@ describe('AllegroOrderSourceAdapter', () => {
         const incoming = await adapter.getOrder({ externalOrderId: 'checkout-note' });
 
         expect(incoming.buyerNote).toBe(expected);
+      }
+    );
+
+    it.each([
+      ['asked for one', { required: true }, true],
+      ['declined one', { required: false }, false],
+      ['said nothing', undefined, undefined],
+      ['sent an address but no flag', { address: { company: { name: 'Acme' } } }, undefined],
+    ])(
+      'should report whether the buyer wants an invoice when the buyer %s (#4437)',
+      async (_label, invoice, expected) => {
+        const checkoutForm: AllegroCheckoutForm = {
+          id: 'checkout-wants-invoice',
+          status: 'READY_FOR_PROCESSING',
+          updatedAt: '2024-01-02T00:00:00Z',
+          buyer: { id: 'b7', email: 'b7@example.com', login: 'b7' },
+          lineItems: [
+            {
+              id: 'l1',
+              offer: { id: 'o1', name: 'O1' },
+              quantity: 1,
+              price: { amount: '10.00', currency: 'PLN' },
+            },
+          ],
+          summary: { totalToPay: { amount: '10.00', currency: 'PLN' } },
+          payment: { type: 'ONLINE', finishedAt: '2024-01-02T00:00:00Z' },
+          ...(invoice === undefined ? {} : { invoice }),
+        };
+        httpClient.get.mockResolvedValueOnce({ data: checkoutForm, status: 200, headers: {} });
+
+        const incoming = await adapter.getOrder({ externalOrderId: 'checkout-wants-invoice' });
+
+        expect(incoming.buyerWantsInvoice).toBe(expected);
+        expect('buyerWantsInvoice' in incoming).toBe(expected !== undefined);
       }
     );
 

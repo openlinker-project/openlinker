@@ -1,5 +1,5 @@
 /**
- * GiftsOnDocumentsPanel and GiftDocumentsDefaultPanel tests (#3941)
+ * GiftsOnDocumentsPanel tests (#3941)
  *
  * @module apps/web/src/features/gift-documents/components
  */
@@ -13,7 +13,6 @@ import {
 } from '../../../test/test-utils';
 import type { ApiClient } from '../../../app/api/api-client';
 import type { Connection } from '../../connections';
-import { GiftDocumentsDefaultPanel } from './gift-documents-default-panel';
 import { GiftsOnDocumentsPanel } from './gifts-on-documents-panel';
 
 const RECEIPT_ONLY = [
@@ -175,68 +174,5 @@ describe('GiftsOnDocumentsPanel', () => {
     expect(await screen.findByTestId('doc-gift-set-readonly-notice')).toBeInTheDocument();
     expect(screen.getByTestId('promotion-doc-priced-in')).toBeDisabled();
     expect(screen.queryByTestId('doc-gift-set-save')).not.toBeInTheDocument();
-  });
-});
-
-describe('GiftDocumentsDefaultPanel', () => {
-  afterEach(cleanup);
-  const renderDefault = (api: ReturnType<typeof buildApi>, session = createAuthenticatedSessionAdapter()) =>
-    renderWithProviders(<GiftDocumentsDefaultPanel />, {
-      apiClient: api,
-      sessionAdapter: session,
-    });
-
-  it('should show technical-cent as the default and the bundle info', async () => {
-    renderDefault(buildApi({}));
-    expect(await screen.findByTestId('promotion-doc-technical-cent')).toBeChecked();
-    expect(screen.getByTestId('doc-gift-set-bundle-info')).toHaveTextContent(
-      'one line when all its components have the same VAT rate',
-    );
-  });
-
-  it('should name the provider that refuses a zero line in a note', async () => {
-    renderDefault(buildApi({ providers: [...ACCEPTS_ZERO, ...RECEIPT_ONLY] }));
-    expect(await screen.findByTestId('gift-provider-note')).toHaveTextContent('eparagony.pl does not accept it');
-  });
-
-  it('should save the chosen default', async () => {
-    const saveSettings = vi.fn().mockResolvedValue({
-      giftDocumentForm: 'omit',
-      giftDocumentFormSource: 'setting',
-      updatedAt: null,
-    });
-    renderDefault(buildApi({ saveSettings }));
-    fireEvent.click(await screen.findByTestId('promotion-doc-omit'));
-    fireEvent.click(screen.getByTestId('doc-gift-set-save'));
-    await waitFor(() => expect(saveSettings).toHaveBeenCalledWith('omit', undefined));
-  });
-
-  it('should send the amount with an own-price default', async () => {
-    const saveSettings = vi.fn().mockResolvedValue({
-      giftDocumentForm: 'custom-price',
-      giftDocumentUnitPrice: '2.50',
-      giftDocumentFormSource: 'setting',
-      updatedAt: null,
-    });
-    renderDefault(buildApi({ saveSettings }));
-    fireEvent.click(await screen.findByTestId('promotion-doc-custom-price'));
-    fireEvent.click(screen.getByTestId('doc-gift-set-save'));
-    await waitFor(() => expect(saveSettings).toHaveBeenCalledWith('custom-price', '2.50'));
-  });
-
-  it('should be read-only for a viewer', async () => {
-    renderDefault(
-      buildApi({}),
-      createAuthenticatedSessionAdapter({
-        id: 'u',
-        username: 'v',
-        email: 'v@example.com',
-        role: 'viewer',
-        permissions: [],
-        analyticsConsent: true,
-      }),
-    );
-    expect(await screen.findByTestId('doc-gift-set-readonly-notice')).toBeInTheDocument();
-    expect(screen.getByTestId('promotion-doc-omit')).toBeDisabled();
   });
 });

@@ -128,6 +128,7 @@ export const JOB_TYPE_VALUES = [
   'invoicing.marketplaceUpload', // Internal job — attaches an issued invoice to its marketplace order (#3549).
   'salesDocument.batch.tick', // Internal job — finds due batch-issuing slots (#3583).
   'salesDocument.batch.run', // Internal job — issues one connection's batch queue (#3583).
+  'invoicing.salesDocumentRules.reevaluate', // Internal job - re-decides waiting orders a changed rule covers (#4488).
   'invoicing.regulatoryStatus.reconcile', // Internal job — KSeF regulatory-status sweep (#1121).
   'invoicing.paymentStatus.refreshByExternalId', // Internal job — payment-status refresh from a provider webhook (#1354).
   'invoicing.offlineSubmission.resubmit', // Internal job — degraded-mode offline resubmission sweep (#1702).

@@ -2,7 +2,10 @@
  * SalesDocumentBatchTickHandler tests (#3583)
  */
 import type { Connection, ConnectionPort } from '@openlinker/core/identifier-mapping';
-import type { ISalesDocumentBatchService } from '@openlinker/core/orders';
+import type {
+  ISalesDocumentBatchService,
+  ISalesDocumentRuleReevaluationService,
+} from '@openlinker/core/orders';
 import type { JobEnqueuePort, SyncJob } from '@openlinker/core/sync';
 import {
   SalesDocumentBatchTickHandler,
@@ -82,12 +85,14 @@ const batchedDaily = {
 describe('SalesDocumentBatchTickHandler', () => {
   let jobEnqueue: { enqueueJob: jest.Mock };
   let batches: { requeueUntargetedBatched: jest.Mock };
+  let reevaluation: { requeueRetiredUnresolvedReasons: jest.Mock };
 
   const runTick = async (connections: Connection[]): Promise<void> => {
     const handler = new SalesDocumentBatchTickHandler(
       { list: jest.fn().mockResolvedValue(connections) } as unknown as ConnectionPort,
       jobEnqueue as unknown as JobEnqueuePort,
       batches as unknown as ISalesDocumentBatchService,
+      reevaluation as unknown as ISalesDocumentRuleReevaluationService,
     );
     jest.useFakeTimers().setSystemTime(NOW);
     try {
@@ -101,6 +106,9 @@ describe('SalesDocumentBatchTickHandler', () => {
     jobEnqueue = { enqueueJob: jest.fn().mockResolvedValue({ jobId: 'j', isExisting: false }) };
     batches = {
       requeueUntargetedBatched: jest.fn().mockResolvedValue({ evaluated: 0, indeterminate: 0 }),
+    };
+    reevaluation = {
+      requeueRetiredUnresolvedReasons: jest.fn().mockResolvedValue({ evaluated: 0, indeterminate: 0 }),
     };
   });
 
@@ -141,6 +149,19 @@ describe('SalesDocumentBatchTickHandler', () => {
 
   it('should keep the slots it enqueued when the untargeted requeue fails', async () => {
     batches.requeueUntargetedBatched.mockRejectedValue(new Error('db down'));
+
+    await expect(runTick([connection(batchedDaily)])).resolves.toBeUndefined();
+    expect(jobEnqueue.enqueueJob).toHaveBeenCalledTimes(1);
+  });
+
+  it('should re-decide orders held under a retired routing reason on every tick (#4488)', async () => {
+    await runTick([]);
+
+    expect(reevaluation.requeueRetiredUnresolvedReasons).toHaveBeenCalledTimes(1);
+  });
+
+  it('should keep the slots it enqueued when the retired-reason requeue fails', async () => {
+    reevaluation.requeueRetiredUnresolvedReasons.mockRejectedValue(new Error('db down'));
 
     await expect(runTick([connection(batchedDaily)])).resolves.toBeUndefined();
     expect(jobEnqueue.enqueueJob).toHaveBeenCalledTimes(1);

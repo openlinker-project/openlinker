@@ -155,7 +155,7 @@ describe('SalesDocumentCell (#2552/#2553)', () => {
 
       expect(
         screen.getByText(
-          /more than one setup could issue this document/i,
+          /this country has both an invoice default and a receipt default/i,
         ),
       ).toBeInTheDocument();
     });

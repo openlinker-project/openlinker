@@ -297,5 +297,42 @@ describe('SyncController', () => {
         controller.lookupJobForWebhookEvent('prestashop', 'conn-1', 'evt_unknown'),
       ).rejects.toThrow(NotFoundException);
     });
+
+    it('should look the job up by the raw key when idempotencyKey is passed alone', async () => {
+      syncJobRepository.findByIdempotencyKey.mockResolvedValue(makeSyncJob({ id: 'job-2' }));
+
+      const result = await controller.lookupJobForWebhookEvent(
+        undefined,
+        undefined,
+        undefined,
+        'manual:conn-1:master.product.syncAll:intent-1',
+      );
+
+      expect(syncJobRepository.findByIdempotencyKey).toHaveBeenCalledWith(
+        'manual:conn-1:master.product.syncAll:intent-1',
+      );
+      expect(result.id).toBe('job-2');
+    });
+
+    it('should throw BadRequestException when idempotencyKey is blank or mixed with the webhook form', async () => {
+      await expect(
+        controller.lookupJobForWebhookEvent(undefined, undefined, undefined, '  '),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        controller.lookupJobForWebhookEvent('prestashop', 'conn-1', 'evt_42', 'manual:k'),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        controller.lookupJobForWebhookEvent(undefined, 'conn-1', undefined, 'manual:k'),
+      ).rejects.toThrow(BadRequestException);
+      expect(syncJobRepository.findByIdempotencyKey).not.toHaveBeenCalled();
+    });
+
+    it('should throw NotFoundException when no job carries the idempotencyKey yet', async () => {
+      syncJobRepository.findByIdempotencyKey.mockResolvedValue(null);
+
+      await expect(
+        controller.lookupJobForWebhookEvent(undefined, undefined, undefined, 'manual:k'),
+      ).rejects.toThrow(NotFoundException);
+    });
   });
 });

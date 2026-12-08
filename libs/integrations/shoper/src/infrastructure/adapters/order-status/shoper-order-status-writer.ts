@@ -11,10 +11,12 @@
  * - `dispatched` -> a parcel carrying the tracking number (#3643), written under
  *   the order's own shipping method first so it carries the carrier the buyer
  *   chose. Shoper's API refuses a parcel for some methods (the carrier-integrated
- *   ones) with "Nie znaleziono wartości"; on exactly that answer the parcel falls
- *   back to `defaults.parcelShippingId`, else the shop's first plain method, and
- *   the refusal is remembered so it costs one rejected call per method, not one
- *   per dispatch.
+ *   ones) with "Nie znaleziono wartości"; on exactly that answer the parcel goes
+ *   under the method's hidden plain twin (same name and tracking link, created
+ *   once if the shop has none), so the panel and the buyer still see the carrier.
+ *   Only when no twin can be used does it fall back to `defaults.parcelShippingId`,
+ *   else the shop's first plain method. The refusal is remembered so it costs one
+ *   rejected call per method, not one per dispatch.
  * - `cancelled` -> the order moves to a cancelled-type status (`PUT /orders/:id`).
  * - `in-progress` -> the order moves to an in-progress-type status.
  * - `delivered` -> unsupported: Shoper has no delivered status.
@@ -53,6 +55,8 @@ import { SHOPER_MAX_PAGE_SIZE, fetchAllShoperRows } from '../../http/shoper-pagi
 import { readDefaults, toPositiveInt } from '../../mappers/shoper-order-input.mapper';
 import {
   buildShoperParcelCreateRequest,
+  buildShoperParcelTwinRequest,
+  findShoperParcelTwin,
   normalizeTrackingNumber,
   planShoperParcelWrite,
   selectShoperParcelFallbackShipping,
@@ -256,9 +260,35 @@ export class ShoperOrderStatusWriter implements OrderStatusWriteback {
       }
     }
 
+    // Read at most once per parcel: the twin lookup and the fallback share it.
+    let shippings: readonly ShoperShippingRow[] | null = null;
+    const loadShippings = async (): Promise<readonly ShoperShippingRow[]> =>
+      (shippings ??= await fetchAllShoperRows<ShoperShippingRow>(this.client, '/shippings', {
+        order: 'shipping_id ASC',
+      }));
+
+    if (refusedOrderMethod && orderShippingId !== null) {
+      const twin = await this.resolveTwinShipping(orderShippingId, loadShippings);
+      if (twin !== null) {
+        const attempt = await this.postParcel(externalOrderId, twin, trackingNumber);
+        if (attempt.kind === 'created') {
+          return { outcome: 'applied' };
+        }
+        if (attempt.kind === 'rejected') {
+          return { outcome: 'rejected', detail: describeParcelFailure(attempt.error, twin) };
+        }
+        this.logger.warn(
+          `Shoper refused a parcel under shipping method ${twin.shippingId}, the twin of method ` +
+            `${orderShippingId} (${attempt.error.message}); using the fallback method ` +
+            `(connection: ${this.connection.id})`
+        );
+      }
+    }
+
     const fallback = await this.chooseFallbackShipping(
       externalOrderId,
       refusedOrderMethod ? orderShippingId : null,
+      loadShippings,
     );
     if ('refusal' in fallback) {
       return { outcome: 'rejected', detail: fallback.refusal };
@@ -308,14 +338,13 @@ export class ShoperOrderStatusWriter implements OrderStatusWriteback {
   private async chooseFallbackShipping(
     externalOrderId: string,
     refusedShippingId: number | null,
+    loadShippings: () => Promise<readonly ShoperShippingRow[]>,
   ): Promise<ShoperParcelShippingChoice | { readonly refusal: string }> {
     const configured = readDefaults(this.connection).parcelShippingId;
     if (configured !== undefined) {
       return { shippingId: configured, source: 'config' };
     }
-    const shippings = await fetchAllShoperRows<ShoperShippingRow>(this.client, '/shippings', {
-      order: 'shipping_id ASC',
-    });
+    const shippings = await loadShippings();
     const choice = selectShoperParcelFallbackShipping({
       configuredShippingId: undefined,
       shippings,
@@ -330,6 +359,53 @@ export class ShoperOrderStatusWriter implements OrderStatusWriteback {
       };
     }
     return choice;
+  }
+
+  /**
+   * The hidden plain twin of the order's method: an existing one, else a new one.
+   * Null when the twin cannot be had - the source method is gone, lacks what a
+   * create needs, or the token may not write shipping methods - so the caller
+   * falls back exactly as before twins existed; never a refused dispatch.
+   *
+   * shortcut: two dispatches racing on a shop with no twin yet can each create
+   * one (identical, both hidden); harmless, and later lookups pick the first.
+   * Upgrade to a per-shop lock if duplicates show up in practice.
+   */
+  private async resolveTwinShipping(
+    orderShippingId: number,
+    loadShippings: () => Promise<readonly ShoperShippingRow[]>
+  ): Promise<ShoperParcelShippingChoice | null> {
+    try {
+      const shippings = await loadShippings();
+      const source = shippings.find((row) => toPositiveInt(row.shipping_id) === orderShippingId);
+      if (source === undefined) {
+        return null;
+      }
+      const existing = findShoperParcelTwin(source, shippings);
+      if (existing !== null) {
+        return { shippingId: existing, source: 'twin' };
+      }
+      const body = buildShoperParcelTwinRequest(source);
+      if (body === null) {
+        return null;
+      }
+      const created = toPositiveInt((await this.client.post<unknown>('/shippings', body)).data);
+      if (created === null) {
+        return null;
+      }
+      this.logger.log(
+        `Created hidden Shoper shipping method ${created} ("${String(source.name)}") as the parcel twin ` +
+          `of method ${orderShippingId} (connection: ${this.connection.id})`
+      );
+      return { shippingId: created, source: 'twin' };
+    } catch (error) {
+      this.logger.warn(
+        `Could not use a parcel twin of Shoper shipping method ${orderShippingId}: ` +
+          `${error instanceof Error ? error.message : String(error)}; using the fallback method ` +
+          `(connection: ${this.connection.id})`
+      );
+      return null;
+    }
   }
 
   // ─── cancelled / in-progress ───────────────────────────────────────────────

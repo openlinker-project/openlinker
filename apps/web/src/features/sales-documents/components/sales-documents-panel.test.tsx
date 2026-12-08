@@ -294,7 +294,7 @@ describe('SalesDocumentsPanel', () => {
     const link = await screen.findByRole('link', {
       name: 'Configure batch issuing for eparagony.pl',
     });
-    expect(link).toHaveAttribute('href', '/settings/sales-documents/batches/conn_eparagony');
+    expect(link).toHaveAttribute('href', '/settings/sales-documents/connections/conn_eparagony/batches');
     expect(
       screen.queryByRole('link', { name: 'Configure batch issuing for inFakt' }),
     ).not.toBeInTheDocument();

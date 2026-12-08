@@ -88,8 +88,12 @@ describe('ShoperOrderDefaultsSection', () => {
     renderWithProviders(<Harness caps={['ProductMaster']} />);
 
     expect(screen.queryByRole('combobox')).toBeNull();
-    expect(screen.getByText(/only when this shop receives orders/i)).toBeTruthy();
+    expect(screen.getByText(/only when the Order destination role is on/i)).toBeTruthy();
     expect(useMappingOptionsMock).toHaveBeenCalledWith('', expect.any(Set));
+    // Roles are turned on in the connection overview, so the note leads there.
+    expect(screen.getByRole('link', { name: 'Turn the role on in the overview' }).getAttribute('href')).toBe(
+      '/connections/shoper_1',
+    );
   });
 
   it('should list the shop\'s own names for delivery, payment and status', () => {

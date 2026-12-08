@@ -139,3 +139,28 @@ export const Minimal = () => (
     <p className="muted-text">No jobs are queued right now.</p>
   </PageLayout>
 );
+
+export const WithMedia = () => (
+  <PageLayout
+    media={
+      <span className="settings-page__mark settings-page__mark--lg" data-channel="allegro" aria-hidden="true">
+        A
+      </span>
+    }
+    title="Allegro · Main store"
+    description="Allegro · Active · Created 11 Feb 2026"
+    backTo={{ to: '/connections', label: 'Connections' }}
+    actions={
+      <div className="button-group">
+        <Button tone="primary" className="button--sm">
+          Edit connection
+        </Button>
+      </div>
+    }
+  >
+    <p className="muted-text">
+      Adapter <span className="mono">allegro.publicapi.v1</span> · capabilities OrderSource,
+      OfferManager.
+    </p>
+  </PageLayout>
+);

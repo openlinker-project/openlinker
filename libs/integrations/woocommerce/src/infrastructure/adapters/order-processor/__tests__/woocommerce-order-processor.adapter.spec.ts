@@ -13,6 +13,7 @@ import {
   isValidEmail,
   wooCommerceOrderReducedStock,
 } from '../woocommerce-order-processor.adapter';
+import type { OrderWritebackResult } from '@openlinker/core/orders';
 import { toPositiveInt } from '../../../utils/woocommerce-utils';
 import { WC_ORDER_STATUS_MAP, WC_ORDER_STATUS_VALUES } from '../woocommerce-order.types';
 import {
@@ -1461,24 +1462,62 @@ describe('WooCommerceOrderProcessorAdapter — OrderStatusWriteback', () => {
     expect(httpClient.put).not.toHaveBeenCalled();
   });
 
-  it('should NOT report plain applied when a trackingNumber cannot be stored (#3471 / #1947)', async () => {
-    const httpClient = makeHttpClient();
-    httpClient.get.mockResolvedValue({ id: 55, status: 'processing' });
-    httpClient.put.mockResolvedValue({ id: 55, status: 'completed' });
-    const adapter = makeAdapter(httpClient, makeIdentifierMapping());
+  describe('tracking number as a customer note (#4448)', () => {
+    const dispatch = (adapter: ReturnType<typeof makeAdapter>): Promise<OrderWritebackResult> =>
+      adapter.write({
+        type: 'dispatched',
+        externalOrderId: '55',
+        trackingNumber: '0000906019809Q',
+        carrier: { platformType: 'furgonetka', carrier: 'dpd' },
+      });
+    const withNotes = (notes: unknown): ReturnType<typeof makeHttpClient> => {
+      const httpClient = makeHttpClient();
+      httpClient.get.mockImplementation((path: string) =>
+        Promise.resolve(path.endsWith('/notes') ? notes : { id: 55, status: 'processing' }),
+      );
+      httpClient.put.mockResolvedValue({ id: 55, status: 'completed' });
+      httpClient.post.mockResolvedValue({ id: 1 });
+      return httpClient;
+    };
 
-    const result = await adapter.write({
-      type: 'dispatched',
-      externalOrderId: '55',
-      trackingNumber: 'TRACK123',
+    it('should add the real carrier, the number and its link as a customer note and report applied', async () => {
+      const httpClient = withNotes([]);
+      const result = await dispatch(makeAdapter(httpClient, makeIdentifierMapping()));
+
+      expect(httpClient.put).toHaveBeenCalledWith('/wp-json/wc/v3/orders/55', { status: 'completed' });
+      expect(httpClient.post).toHaveBeenCalledWith('/wp-json/wc/v3/orders/55/notes', {
+        note: 'DPD: 0000906019809Q\nhttps://tracktrace.dpd.com.pl/parcelDetails?typ=1&p1=0000906019809Q',
+        customer_note: true,
+      });
+      expect(result).toEqual({ outcome: 'applied' });
     });
 
-    // The status write still applies — only the tracking write is unsupported.
-    expect(httpClient.put).toHaveBeenCalledWith('/wp-json/wc/v3/orders/55', { status: 'completed' });
-    const [, payload] = httpClient.put.mock.calls[0];
-    expect(payload).not.toHaveProperty('tracking_number');
-    expect(result.outcome).not.toBe('applied');
-    expect(result).toEqual({ outcome: 'unsupported', detail: expect.any(String) });
+    it('should not add a second note on a relay retry', async () => {
+      const httpClient = withNotes([{ note: 'DPD: 0000906019809Q' }]);
+      const result = await dispatch(makeAdapter(httpClient, makeIdentifierMapping()));
+
+      expect(httpClient.post).not.toHaveBeenCalled();
+      expect(result).toEqual({ outcome: 'applied' });
+    });
+
+    it('should NOT report plain applied when the note cannot be added (#3471 / #1947)', async () => {
+      const httpClient = withNotes([]);
+      httpClient.post.mockRejectedValue(new Error('403'));
+      const result = await dispatch(makeAdapter(httpClient, makeIdentifierMapping()));
+
+      expect(result).toEqual({ outcome: 'unsupported', detail: expect.any(String) });
+    });
+
+    it.each([
+      ['a timeout', new WooCommerceNetworkException('WooCommerce request timed out')],
+      ['a 5xx', new WooCommerceHttpResponseException(503, 'unavailable')],
+    ])('should report a transient rejection when the note fails with %s, so the relay retries', async (_label, error) => {
+      const httpClient = withNotes([]);
+      httpClient.post.mockRejectedValue(error);
+      const result = await dispatch(makeAdapter(httpClient, makeIdentifierMapping()));
+
+      expect(result).toEqual({ outcome: 'rejected', transient: true, detail: expect.any(String) });
+    });
   });
 
   // ── cancelled ──

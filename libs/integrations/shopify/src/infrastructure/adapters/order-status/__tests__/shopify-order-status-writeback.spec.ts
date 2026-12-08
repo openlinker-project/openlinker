@@ -63,7 +63,7 @@ describe('ShopifyOrderStatusWriteback', () => {
           lineItemsByFulfillmentOrder: [{ fulfillmentOrderId: 'gid://shopify/FulfillmentOrder/1' }],
           trackingInfo: {
             number: '602222296611036022304742',
-            company: 'InPost',
+            company: 'Inpost',
             url: 'https://inpost.pl/sledzenie-przesylek?number=602222296611036022304742',
           },
           notifyCustomer: false,
@@ -155,7 +155,7 @@ describe('ShopifyOrderStatusWriteback', () => {
           fulfillmentId: 'gid://shopify/Fulfillment/2',
           trackingInfoInput: {
             number: NUMBER,
-            company: 'InPost',
+            company: 'Inpost',
             url: `https://inpost.pl/sledzenie-przesylek?number=${NUMBER}`,
           },
           notifyCustomer: false,

@@ -138,6 +138,31 @@ const DetailPageRender = () => (
   </PageLayout>
 );
 
+const WithMediaRender = () => (
+  <PageLayout
+    media={
+      <span className="settings-page__mark settings-page__mark--lg" data-channel="allegro" aria-hidden="true">
+        A
+      </span>
+    }
+    title="Allegro · Main store"
+    description="Allegro · Active · Created 11 Feb 2026"
+    backTo={{ to: '/connections', label: 'Connections' }}
+    actions={
+      <div className="button-group">
+        <Button tone="primary" className="button--sm">
+          Edit connection
+        </Button>
+      </div>
+    }
+  >
+    <p className="muted-text">
+      Adapter <span className="mono">allegro.publicapi.v1</span> · capabilities OrderSource,
+      OfferManager.
+    </p>
+  </PageLayout>
+);
+
 const MinimalRender = () => (
   <PageLayout title="Sync jobs" description="Queued, running, and dead jobs across every worker.">
     <p className="muted-text">No jobs are queued right now.</p>
@@ -156,3 +181,4 @@ type Story = StoryObj;
 export const ListPage: Story = { render: () => <ListPageRender /> };
 export const DetailPage: Story = { render: () => <DetailPageRender /> };
 export const Minimal: Story = { render: () => <MinimalRender /> };
+export const WithMedia: Story = { render: () => <WithMediaRender /> };

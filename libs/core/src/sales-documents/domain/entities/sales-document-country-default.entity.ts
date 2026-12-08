@@ -13,13 +13,21 @@
  *
  * @module libs/core/src/sales-documents/domain/entities
  */
+import type { SalesDocumentCountryDefaultMode } from '../types/sales-document-rule-write.types';
+
+/**
+ * Since #4507 the row is the country's LAST ROW and carries a `mode`:
+ * `documentKind` and `connectionId` are set for `document` and null for
+ * `inherit` / `hold` (a CHECK constraint holds the pairing).
+ */
 export class SalesDocumentCountryDefault {
   constructor(
     public readonly id: string,
     public readonly country: string,
-    public readonly documentKind: string,
-    public readonly connectionId: string,
+    public readonly documentKind: string | null,
+    public readonly connectionId: string | null,
     public readonly createdAt: Date,
     public readonly updatedAt: Date,
+    public readonly mode: SalesDocumentCountryDefaultMode = 'document',
   ) {}
 }

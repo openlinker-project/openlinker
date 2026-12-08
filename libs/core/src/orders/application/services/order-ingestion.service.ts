@@ -3353,6 +3353,7 @@ export class OrderIngestionService implements IOrderIngestionService {
       paymentStatus: incoming.paymentStatus,
       paymentMethod: incoming.paymentMethod,
       ...(incoming.isGiftOrder === true && { isGiftOrder: true as const }),
+      ...(incoming.buyerWantsInvoice !== undefined && { buyerWantsInvoice: incoming.buyerWantsInvoice }),
       buyerNote: incoming.buyerNote,
       sourcePaymentMethod: incoming.sourcePaymentMethod,
       codToCollect: incoming.codToCollect,

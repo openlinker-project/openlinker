@@ -138,6 +138,13 @@ export function orderFromReadySnapshot(
   if (paymentMethod !== null && paymentMethod !== undefined) {
     order.paymentMethod = paymentMethod;
   }
+  // #4437: the auto-issue gate rehydrates through here too, so dropping the
+  // fact would make a `buyerWantsInvoice` rule silently stop matching.
+  const buyerWantsInvoice =
+    typeof snapshot.buyerWantsInvoice === 'boolean' ? snapshot.buyerWantsInvoice : record.buyerWantsInvoice;
+  if (buyerWantsInvoice !== null && buyerWantsInvoice !== undefined) {
+    order.buyerWantsInvoice = buyerWantsInvoice;
+  }
   // #3583: a batch run rebuilds each queued order from its snapshot and asks
   // the auto-issue gate again, which issues a batched order only when it is
   // paid. Dropping the status made every queued order read as "not paid yet",
@@ -345,6 +352,20 @@ function readTotals(value: unknown): OrderTotals {
 
 function asString(value: unknown, fallback: string): string {
   return typeof value === 'string' ? value : fallback;
+}
+
+/**
+ * The instant a sales-document rule's dates are compared with (#4488): the
+ * source's `placedAt`, else the source's `createdAt` - read off the snapshot
+ * exactly as {@link orderFromReadySnapshot} rehydrates them, so the routing
+ * facts built from a record (job, preview, order check) and the gate's facts
+ * built from the `Order` (`placedAt ?? createdAt`) name the same instant. The
+ * record's own `createdAt` (when OpenLinker stored the row) stands in only
+ * when the snapshot carries no usable time, as it does in the rehydration.
+ */
+export function salesDocumentPlacedAt(record: Pick<OrderRecord, 'orderSnapshot' | 'createdAt'>): Date {
+  const snapshot = record.orderSnapshot;
+  return asOptionalDate(snapshot['placedAt']) ?? asDate(snapshot['createdAt'], record.createdAt);
 }
 
 /**

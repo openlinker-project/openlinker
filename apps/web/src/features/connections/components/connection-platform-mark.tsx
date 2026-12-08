@@ -25,15 +25,19 @@ export function ConnectionPlatformMark({
 }: {
   platformType: string;
   label: string;
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'lg';
 }): ReactElement {
+  const className = ['settings-page__mark', size === 'md' ? '' : `settings-page__mark--${size}`]
+    .filter(Boolean)
+    .join(' ');
   return (
     <span
-      className={size === 'sm' ? 'settings-page__mark settings-page__mark--sm' : 'settings-page__mark'}
+      className={className}
       data-channel={KNOWN_HUES.has(platformType) ? platformType : undefined}
       aria-hidden="true"
     >
-      {initials(label)}
+      {/* The header tile reads as a logo: one letter, not an abbreviation. */}
+      {size === 'lg' ? initials(label).slice(0, 1) : initials(label)}
     </span>
   );
 }

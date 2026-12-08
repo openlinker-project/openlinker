@@ -149,7 +149,8 @@ describe('CorrectionLineGrid', () => {
     const { onChange } = renderGrid({ lines: [line({ quantity: 2, gross: 100 })] });
 
     await screen.findByLabelText('Quantity after correction, line 1');
-    expect(onChange).toHaveBeenLastCalledWith([]);
+    // The emit runs in an effect after the inputs render, so it can land a tick later.
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith([]));
   });
 
   it('emits a quantity delta only for the row that changed', async () => {

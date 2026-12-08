@@ -66,7 +66,10 @@ export class OrderShippingNoticeService implements IOrderShippingNoticeService {
         const state = shippingNoticeStateFor(target);
         return {
           connectionId: target.connectionId,
-          entry: this.entry(state, state === 'rejected' ? target.detail : undefined),
+          entry: {
+            ...this.entry(state, state === 'rejected' ? target.detail : undefined),
+            ...(state === 'ok' && target.warning ? { warning: target.warning } : {}),
+          },
         };
       })
     );
