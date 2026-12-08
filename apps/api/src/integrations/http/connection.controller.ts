@@ -243,6 +243,7 @@ export class ConnectionController {
       ...(dto.name !== undefined && { name: dto.name }),
       ...(dto.status !== undefined && { status: dto.status }),
       ...(dto.config !== undefined && { config: dto.config }),
+      ...(dto.configPatch !== undefined && { configPatch: dto.configPatch }),
       ...(dto.adapterKey !== undefined && { adapterKey: dto.adapterKey }),
       ...(dto.enabledCapabilities !== undefined && {
         enabledCapabilities: dto.enabledCapabilities,
@@ -296,8 +297,14 @@ export class ConnectionController {
   @Roles('admin')
   @Put(':id/credentials')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Rotate the credentials stored for this connection' })
-  @ApiResponse({ status: 204, description: 'Credentials rotated' })
+  @ApiOperation({
+    summary: 'Rotate the credentials stored for this connection',
+    description:
+      'Merges the payload onto the stored credentials. A connection flagged `needs_reauth` ' +
+      'is set back to `active`; a `disabled` connection stays disabled. The new credentials ' +
+      'are not tested here: a wrong one fails the next sync job, which flags the connection again.',
+  })
+  @ApiResponse({ status: 204, description: 'Credentials rotated; `needs_reauth` cleared' })
   @ApiResponse({
     status: 400,
     description:

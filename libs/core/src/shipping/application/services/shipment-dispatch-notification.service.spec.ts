@@ -115,6 +115,7 @@ describe('ShipmentDispatchNotificationService', () => {
       getOrderRecord: jest.fn().mockResolvedValue(makeRecord()),
       findMany: jest.fn(),
       findByIds: jest.fn(),
+      findInternalIdsByOrderNumber: jest.fn(),
       updateFulfillmentState: jest.fn(),
       markItemResolutionFailure: jest.fn(),
       getFailedSyncValueSummary: jest.fn(),
@@ -128,6 +129,7 @@ describe('ShipmentDispatchNotificationService', () => {
       listOrderIdsHeldForVariant: jest.fn(),
       markPacked: jest.fn(),
       markBuyerNoteRead: jest.fn(),
+      setGiftOrder: jest.fn(),
       clearPacked: jest.fn(),
       applyOrderEdit: jest.fn(),
       recordAmendment: jest.fn(),
@@ -217,7 +219,24 @@ describe('ShipmentDispatchNotificationService', () => {
         trackingNumber: '6800000001',
         carrier: { platformType: 'inpost' },
       },
+      recordShippingNotice: true, // the operator-dispatch path leaves a shipping notice (#4384)
     });
+  });
+
+  it('should carry the shipment carrier-of-record next to the platformType (#4496)', async () => {
+    shipments.findById.mockResolvedValue(makeShipment({ carrier: 'ups' }));
+
+    await service.notifyDispatched({ shipmentId: 'ol_shipment_1' });
+
+    expect(relay.relay).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: {
+          type: 'dispatched',
+          trackingNumber: '6800000001',
+          carrier: { platformType: 'inpost', carrier: 'ups' },
+        },
+      }),
+    );
   });
 
   it('should re-label relay targets into {source, destinations} and advance on source applied', async () => {

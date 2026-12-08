@@ -138,6 +138,7 @@
     "selectMarketplaceTitle": "Select a marketplace",
     "sharedMapping": "Shared by every catalogue",
     "sharedMappingHint": "Used for every catalogue without its own mapping. Pick a category below to set one just for this catalogue.",
+    "showMoreRows": "Show more ({count} remaining)",
     "sourceColumn": "{platform} categories",
     "targetColumn": "{marketplace} category",
     "thisConnection": "This connection",
@@ -270,6 +271,13 @@
     "processorSelectLabel": "Fulfilment processor for {method}",
     "save": "Save assignment",
     "saving": "Saving…",
+    "service": {
+      "connectionDefault": "Connection default service",
+      "loadFailed": "Carrier services could not be loaded. The saved choice is kept.",
+      "option": "{carrier} · {name}",
+      "selectLabel": "Carrier service for {method}",
+      "unavailable": "{id} (no longer offered)"
+    },
     "title": "Who ships each delivery method",
     "tryAgain": "Try again",
     "unavailableBucket": "{name} (unavailable)",

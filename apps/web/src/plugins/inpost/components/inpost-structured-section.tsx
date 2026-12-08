@@ -25,9 +25,7 @@
  * @module plugins/inpost/components
  */
 import type { ReactElement } from 'react';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
+import { FormField, Input, Select } from '@openlinker/ui';
 import { IconWithOnHoverPopoverTooltip, InfoIcon, PopoverCard } from '../../../shared/ui';
 import type { StructuredConfigSectionProps } from '../../../shared/plugins';
 import { useInpostMessages } from '../messages';

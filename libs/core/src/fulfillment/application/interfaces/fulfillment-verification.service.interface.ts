@@ -126,6 +126,9 @@ export interface IFulfillmentVerificationService {
   /** The label sibling of `markInvoicePrinted` (pack-bench completion). Same contract. */
   markLabelPrinted(workId: string, at: Date): Promise<boolean>;
 
+  /** The packing-slip sibling of `markInvoicePrinted` (#4369). Same contract. */
+  markSlipPrinted(workId: string, at: Date): Promise<boolean>;
+
   /**
    * Record the first acknowledgement of the buyer note on this parcel (#3538).
    * A passthrough to the repository's fill-once claim: `false` = already

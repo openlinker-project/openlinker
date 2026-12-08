@@ -14,7 +14,7 @@ import { useApiClient } from '../../../app/api/api-client-provider';
 import { formatAmount } from '../../../shared/format/format-amount';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { ComposerSection } from '../../../shared/ui/composer-section';
-import { Input } from '../../../shared/ui/input';
+import { Input } from '@openlinker/ui';
 import { readGiftCost } from '../../gifts';
 import { PromotionField } from './promotion-field';
 import { PromotionProductPicker } from './promotion-product-picker';

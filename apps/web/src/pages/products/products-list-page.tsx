@@ -39,23 +39,14 @@ import { resolveSelectionBundle } from './selection-bundle';
 import { BundleGuide } from '../../features/bundles/components/bundle-guide';
 import { GuideButton } from '../../shared/ui/guide-drawer';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
-import { ErrorState, EmptyState } from '../../shared/ui/feedback-state';
+import { Alert, BulkActionBar, Button, CheckboxCell, DataTable, EmptyState, ErrorState, ListPagination, PageLayout, SortField, SortStack, StatusBadge, TimeDisplay } from '@openlinker/ui';
+import type { DataTableColumn } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
-import { Button } from '../../shared/ui/button';
-import { Alert } from '../../shared/ui/alert';
-import { StatusBadge } from '../../shared/ui/status-badge';
-import { TimeDisplay } from '../../shared/ui/time-display';
-import { BulkActionBar } from '../../shared/ui/bulk-action-bar';
-import { CheckboxCell } from '../../shared/ui/checkbox-cell';
-import { SortField, SortStack } from '../../shared/ui/sort-field';
 import { PeekArrow } from '../../shared/ui/capped-badges';
 import { usePlatforms } from '../../shared/plugins';
 import { resolvePlatformLabel } from '../../features/mappings';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { useDemoMode } from '../../features/system';
-import { ListPagination } from '../../shared/ui/list-pagination';
 import { ConnectionCell, ConnectionFold } from '../../features/connections';
 import { useProductsQuery } from '../../features/products/hooks/use-products-query';
 import { useProductsListFilters } from '../../features/products/hooks/use-products-list-filters';
@@ -579,6 +570,15 @@ function ProductsListPageBody(): ReactElement {
                       <StatusBadge tone="neutral" compact>
                         {plural(product.variantCount ?? 0, copy.row.variantsBadge)}
                       </StatusBadge>
+                    ) : null}
+                    {product.hasPackingSteps === true ? (
+                      <span
+                        className="cx-tag cx-tag--quiet"
+                        data-testid={`product-has-packing-steps-${product.sku ?? product.id}`}
+                        title={copy.row.packingStepsTitle}
+                      >
+                        {copy.row.packingStepsMark}
+                      </span>
                     ) : null}
                     {renderStalenessBadge(product)}
                   </span>

@@ -34,6 +34,7 @@ import { FulfillmentDispatchRelayService } from './application/services/fulfillm
 import { OrderCancellationEffectsService } from './application/services/order-cancellation-effects.service';
 import { OrderSourceAmendmentEffectsService } from './application/services/order-source-amendment-effects.service';
 import { OrderLifecycleRelayService } from './application/services/order-lifecycle-relay.service';
+import { OrderShippingNoticeService } from './application/services/order-shipping-notice.service';
 import { PaymentWritebackService } from './application/services/payment-writeback.service';
 import { OrderRecordRepository } from './infrastructure/persistence/repositories/order-record.repository';
 import { OrderLineItemRepository } from './infrastructure/persistence/repositories/order-line-item.repository';
@@ -91,6 +92,7 @@ import {
   INVOICE_MARKETPLACE_UPLOAD_SERVICE_TOKEN,
   ORDER_ITEM_REF_RESOLVER_SERVICE_TOKEN,
   ORDER_LIFECYCLE_RELAY_SERVICE_TOKEN,
+  ORDER_SHIPPING_NOTICE_SERVICE_TOKEN,
   PAYMENT_WRITEBACK_SERVICE_TOKEN,
   ORDER_CANCELLATION_EFFECTS_SERVICE_TOKEN,
   ORDER_SOURCE_AMENDMENT_EFFECTS_SERVICE_TOKEN,
@@ -245,6 +247,7 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     OrderProvisioningResumeService,
     OrderLifecycleRelayService,
     PaymentWritebackService,
+    OrderShippingNoticeService,
     OrderCancellationEffectsService,
     OrderSourceAmendmentEffectsService,
     FulfillmentDispatchRelayService,
@@ -340,6 +343,10 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     {
       provide: ORDER_LIFECYCLE_RELAY_SERVICE_TOKEN,
       useExisting: OrderLifecycleRelayService,
+    },
+    {
+      provide: ORDER_SHIPPING_NOTICE_SERVICE_TOKEN,
+      useExisting: OrderShippingNoticeService,
     },
     {
       provide: PAYMENT_WRITEBACK_SERVICE_TOKEN,
@@ -521,6 +528,7 @@ export { ORDER_SYNC_SERVICE_TOKEN } from './orders.tokens';
     // resolve it by token (#3549).
     INVOICE_MARKETPLACE_UPLOAD_SERVICE_TOKEN,
     ORDER_LIFECYCLE_RELAY_SERVICE_TOKEN,
+    ORDER_SHIPPING_NOTICE_SERVICE_TOKEN,
     // Exported for the worker's writeback handler and the API's retry routes (#3963).
     PAYMENT_WRITEBACK_SERVICE_TOKEN,
     ORDER_CANCELLATION_EFFECTS_SERVICE_TOKEN,

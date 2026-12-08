@@ -319,6 +319,104 @@ describe('ConnectionService', () => {
       expect(credentials.create).not.toHaveBeenCalled();
     });
 
+    describe('master catalogue default (#4457)', () => {
+      const allegro: ConnectionCreateInput = {
+        name: 'Allegro',
+        platformType: 'allegro',
+        config: { environment: 'sandbox' },
+        credentialsRef: 'db:allegro-ref',
+      };
+      const shop = (id: string): Connection =>
+        new Connection(id, 'prestashop', id, 'active', {}, 'db:x', new Date(), new Date(), undefined, [
+          'ProductMaster',
+        ]);
+
+      beforeEach(() => {
+        integrationsService.resolveAdapterMetadata.mockResolvedValue({
+          adapterKey: 'allegro.publicapi.v1',
+          platformType: 'allegro',
+          supportedCapabilities: ['OrderSource', 'OfferManager'],
+        } as never);
+        connectionPort.create.mockResolvedValue(mockConnection);
+      });
+
+      it('should link the only active catalogue when the key is absent', async () => {
+        connectionPort.list.mockResolvedValue([shop('11111111-1111-4111-8111-111111111111')]);
+
+        await service.create(allegro);
+
+        expect(connectionPort.list).toHaveBeenCalledWith({ status: 'active' });
+        expect(connectionPort.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            config: { environment: 'sandbox', masterCatalogConnectionId: '11111111-1111-4111-8111-111111111111' },
+          })
+        );
+      });
+
+      it('should leave the key unset when two catalogues compete', async () => {
+        connectionPort.list.mockResolvedValue([shop('11111111-1111-4111-8111-111111111111'), shop('22222222-2222-4222-8222-222222222222')]);
+
+        await service.create(allegro);
+
+        expect(connectionPort.create).toHaveBeenCalledWith(
+          expect.objectContaining({ config: { environment: 'sandbox' } })
+        );
+      });
+
+      it('should keep a catalogue the caller already chose', async () => {
+        connectionPort.list.mockResolvedValue([shop('11111111-1111-4111-8111-111111111111')]);
+
+        await service.create({
+          ...allegro,
+          config: { environment: 'sandbox', masterCatalogConnectionId: '22222222-2222-4222-8222-222222222222' },
+        });
+
+        expect(connectionPort.list).not.toHaveBeenCalledWith({ status: 'active' });
+        expect(connectionPort.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            config: { environment: 'sandbox', masterCatalogConnectionId: '22222222-2222-4222-8222-222222222222' },
+          })
+        );
+      });
+
+      it('should not link a connection that declares it has no catalogue', async () => {
+        connectionPort.list.mockResolvedValue([shop('11111111-1111-4111-8111-111111111111')]);
+
+        await service.create({
+          ...allegro,
+          config: { environment: 'sandbox', catalogueMode: 'none' },
+        });
+
+        expect(connectionPort.list).not.toHaveBeenCalledWith({ status: 'active' });
+        expect(connectionPort.create).toHaveBeenCalledWith(
+          expect.objectContaining({ config: { environment: 'sandbox', catalogueMode: 'none' } })
+        );
+      });
+
+      it('should create the connection unlinked when the catalogue lookup fails', async () => {
+        connectionPort.list.mockRejectedValue(new Error('db down'));
+
+        await service.create(allegro);
+
+        expect(connectionPort.create).toHaveBeenCalledWith(
+          expect.objectContaining({ config: { environment: 'sandbox' } })
+        );
+      });
+
+      it('should not link a connection that does not publish', async () => {
+        integrationsService.resolveAdapterMetadata.mockResolvedValue({
+          adapterKey: 'allegro.publicapi.v1',
+          platformType: 'allegro',
+          supportedCapabilities: ['OrderSource'],
+        } as never);
+        connectionPort.list.mockResolvedValue([shop('11111111-1111-4111-8111-111111111111')]);
+
+        await service.create(allegro);
+
+        expect(connectionPort.list).not.toHaveBeenCalled();
+      });
+    });
+
     it('should reject raw-key credentialsRef without db: prefix', async () => {
       await expect(service.create({ ...payload, credentialsRef: 'RAW_KEY_XYZ' })).rejects.toThrow(
         /must start with "db:"/
@@ -1898,6 +1996,50 @@ describe('ConnectionService', () => {
       expect(connectionPort.update).toHaveBeenCalledWith('connection-123', patch);
     });
 
+    describe('configPatch (#4387)', () => {
+      it('should hand the port the keys to merge, never a whole config built from this read', async () => {
+        connectionPort.get.mockResolvedValue(mockConnection);
+        connectionPort.update.mockResolvedValue(mockConnection);
+
+        await service.update('connection-123', { configPatch: { packPolicy: { shelf: 'report' } } });
+
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', {
+          config: undefined,
+          configPatch: { packPolicy: { shelf: 'report' } },
+        });
+      });
+
+      it('should validate the merged whole config, so a stored key still counts', async () => {
+        connectionPort.get.mockResolvedValue(
+          new Connection(
+            'connection-123',
+            'prestashop',
+            'Test Connection',
+            'active',
+            { baseUrl: 'https://example.com', rateLimit: { requestsPerMinute: 0 } },
+            'cred_123',
+            new Date(),
+            new Date(),
+            undefined,
+            ['ProductMaster']
+          )
+        );
+
+        await expect(
+          service.update('connection-123', { configPatch: { packPolicy: { shelf: 'report' } } })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+
+      it('should refuse config and configPatch together and write nothing', async () => {
+        await expect(
+          service.update('connection-123', { config: {}, configPatch: { packPolicy: {} } })
+        ).rejects.toThrow(BadRequestException);
+        expect(connectionPort.get).not.toHaveBeenCalled();
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+    });
+
     describe('unique config keys (#3391)', () => {
       const subiektMetadata = {
         adapterKey: 'subiekt.invoicing.v1',
@@ -2658,6 +2800,58 @@ describe('ConnectionService', () => {
 
       expect(credentials.update).toHaveBeenCalledWith('cred-ref-1', {
         credentialsJson: { webserviceApiKey: 'NEW', otherField: 'keep-me' },
+      });
+    });
+
+    describe('needs_reauth recovery (#4446)', () => {
+      const connectionWithStatus = (status: Connection['status']): Connection =>
+        new Connection(
+          'connection-123',
+          'prestashop',
+          'Test Connection',
+          status,
+          {},
+          'db:cred-ref-1',
+          new Date(),
+          new Date(),
+          undefined,
+          ['ProductMaster']
+        );
+
+      it('should set a needs_reauth connection back to active when credentials are rotated', async () => {
+        connectionPort.get.mockResolvedValue(connectionWithStatus('needs_reauth'));
+
+        await service.updateCredentials('connection-123', { webserviceApiKey: 'NEW' });
+
+        expect(credentials.update).toHaveBeenCalled();
+        expect(connectionPort.update).toHaveBeenCalledWith('connection-123', { status: 'active' });
+      });
+
+      it('should leave a disabled connection disabled when credentials are rotated', async () => {
+        connectionPort.get.mockResolvedValue(connectionWithStatus('disabled'));
+
+        await service.updateCredentials('connection-123', { webserviceApiKey: 'NEW' });
+
+        expect(credentials.update).toHaveBeenCalled();
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+
+      it('should not write the status when the connection is already active', async () => {
+        connectionPort.get.mockResolvedValue(connectionWithStatus('active'));
+
+        await service.updateCredentials('connection-123', { webserviceApiKey: 'NEW' });
+
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+
+      it('should leave the status unchanged when shape validation fails', async () => {
+        connectionPort.get.mockResolvedValue(connectionWithStatus('needs_reauth'));
+
+        await expect(
+          service.updateCredentials('connection-123', { webserviceApiKey: '' })
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(credentials.update).not.toHaveBeenCalled();
+        expect(connectionPort.update).not.toHaveBeenCalled();
       });
     });
 

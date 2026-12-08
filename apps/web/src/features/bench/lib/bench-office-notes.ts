@@ -35,7 +35,7 @@ function calendarDaysBetween(earlier: Date, later: Date): number {
 }
 
 /**
- * `today 12:40` / `yesterday 11:31` / the absolute date beyond that.
+ * `12:40` (today) / `yesterday 11:31` / the absolute date beyond that.
  *
  * A time in the future (the office's clock ahead of this bench's) falls to the
  * absolute form rather than to "today", because "today" would be a claim the
@@ -50,7 +50,8 @@ export function describeBenchNoteTime(iso: string, now: Date = new Date()): Benc
   const copy = getMessages('bench').parcel.officeNotes;
   const days = calendarDaysBetween(at, now);
   if (days === 0 && at.getTime() <= now.getTime()) {
-    return { label: interpolate(copy.today, { time: formatAbsoluteTime(iso) }), full };
+    // The mock shows today's note as the bare clock time.
+    return { label: formatAbsoluteTime(iso), full };
   }
   if (days === 1) {
     return { label: interpolate(copy.yesterday, { time: formatAbsoluteTime(iso) }), full };

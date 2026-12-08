@@ -10,7 +10,7 @@
 import type { ReactElement } from 'react';
 
 import { usePlatform } from '../../../shared/plugins';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
 import type { Connection } from '../../connections';
 import { useOmsOnboardingCopy } from '../hooks/use-oms-onboarding-copy';
 

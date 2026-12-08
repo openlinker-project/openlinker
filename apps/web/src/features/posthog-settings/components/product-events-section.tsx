@@ -13,7 +13,7 @@ import type { ReactElement } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { DemoEventCatalog, useDemoEventDescriptions, type DemoEventGroup } from '../../demo';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert } from '@openlinker/ui';
 import { deriveEventGroups } from '../lib/derive-event-groups';
 import type { PosthogSettingsFormValues } from './posthog-settings-form.schema';
 

@@ -104,6 +104,7 @@ export type {
   ShipmentParcel,
   ShipmentDimensions,
 } from './domain/types/shipment-parcel.types';
+export type { ShipmentParcelRecord } from './domain/types/shipment-parcel-record.types';
 export type { ShipmentCod } from './domain/types/shipment-cod.types';
 export type { ShipmentInsuredValue } from './domain/types/shipment-insured-value.types';
 
@@ -129,8 +130,13 @@ export type {
 } from './domain/auto-dispatch';
 export { resolveCarrierMethod } from './domain/delivery-intent-resolution';
 
-export type { TrackingSnapshot, KnownCarrier } from './domain/types/tracking-snapshot.types';
-export { KnownCarrierValues } from './domain/types/tracking-snapshot.types';
+export type { TrackingSnapshot, KnownCarrier, TrackingException } from './domain/types/tracking-snapshot.types';
+export {
+  KnownCarrierValues,
+  TrackingExceptionValues,
+  TRACKING_EXCEPTION_CODE_PREFIX,
+  trackingExceptionProviderCode,
+} from './domain/types/tracking-snapshot.types';
 export type { KnownProviderRejectionCode } from './domain/types/shipping-provider-rejection.types';
 export { KnownProviderRejectionCodeValues } from './domain/types/shipping-provider-rejection.types';
 export type { RetryabilityClass } from './domain/types/shipping-provider-rejection.types';
@@ -179,6 +185,9 @@ export type { DispatchProtocolReader } from './domain/ports/capabilities/dispatc
 export { isDispatchProtocolReader } from './domain/ports/capabilities/dispatch-protocol-reader.capability';
 export type { ShipmentReferenceReconciler } from './domain/ports/capabilities/shipment-reference-reconciler.capability';
 export { isShipmentReferenceReconciler } from './domain/ports/capabilities/shipment-reference-reconciler.capability';
+export type { ShippingServiceCatalogReader } from './domain/ports/capabilities/shipping-service-catalog-reader.capability';
+export { isShippingServiceCatalogReader } from './domain/ports/capabilities/shipping-service-catalog-reader.capability';
+export type { ShippingServiceOption } from './domain/types/shipping-service.types';
 export type { ReconciledShipment } from './domain/types/reconciled-shipment.types';
 export type { LabelDocument } from './domain/types/label-document.types';
 

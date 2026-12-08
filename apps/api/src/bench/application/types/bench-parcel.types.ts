@@ -48,14 +48,20 @@ import {
   type ParcelUndoRefusal,
   ParcelVerificationRefusalValues,
 } from '@openlinker/core/fulfillment';
+import type { BenchChannelView } from './bench-channel.types';
 import type { FulfillmentProcessorKind } from '@openlinker/core/mappings';
 import type { HoldReason } from '@openlinker/core/order-lifecycle';
+import type { PackAfterDone, PackDoneCheck, PackShelf } from '@openlinker/oms';
 import type {
   FiscalArtefactSummary,
   FiscalRegistrationFailureMode,
   FiscalRegistrationStatus,
 } from '@openlinker/core/fiscalization';
-import type { InvoiceFailureMode, InvoiceStatus } from '@openlinker/core/invoicing';
+import type {
+  InvoiceFailureMode,
+  InvoiceStatus,
+  RegulatoryStatus,
+} from '@openlinker/core/invoicing';
 import type {
   SalesDocumentGateBlockReason,
   SalesDocumentKind,
@@ -79,6 +85,11 @@ export type BenchParcelRefusal = (typeof BenchParcelRefusalValues)[number];
 /** One line of the box, and how much of it is verified in. */
 export interface BenchParcelLineView {
   readonly workLineId: string;
+  /**
+   * The packing steps from the product card (#4371), variant overriding product, each
+   * with whether somebody ticked it at THIS parcel. Empty when the product has none.
+   */
+  readonly packingSteps: readonly { readonly index: number; readonly text: string; readonly tickedAt: string | null }[];
   /**
    * The bundle this line is a component of (#3624): the commercial line id and
    * the name the buyer saw. `null` for an ordinary line. Components of one
@@ -148,6 +159,15 @@ export interface BenchParcelLineView {
   readonly heightMm: number | null;
 }
 
+/** The pack policy as a packer's bench reads it (#4394). */
+export interface BenchPackingPolicyView {
+  readonly doneCheck: PackDoneCheck;
+  readonly afterDone: PackAfterDone;
+  readonly shelf: PackShelf;
+  /** `autoDispatch.enabled` of the holder connection: labels are bought at acceptance. */
+  readonly labelAtAcceptance: boolean;
+}
+
 /**
  * Who ships this box, as the order's delivery method is routed (#3958).
  *
@@ -195,6 +215,8 @@ export interface BenchParcelView {
   readonly workId: string;
   /** The optimistic token. Required on a reopen; a stale one is refused. */
   readonly version: number;
+  /** The internal order id, so staff can open the order from the bench (#4340). */
+  readonly orderId: string;
   readonly orderReference: string;
   readonly buyerName: string | null;
   /**
@@ -228,6 +250,23 @@ export interface BenchParcelView {
    * alone says, rather than stating a route nobody read.
    */
   readonly route: BenchParcelRouteView | null;
+  /** The sales channel the order came from (#4367); `null` when its connection is gone. */
+  readonly channel: BenchChannelView | null;
+  /**
+   * What each connection answered to "this order shipped" (#4383), the source channel first. Empty
+   * until something was relayed. Never carries the platform's error text: a packer cannot act on it.
+   */
+  readonly channels: readonly BenchShippingNoticeEntryView[];
+  /** The order is a present (#4368): a gift chip and a priceless slip. */
+  readonly isGiftOrder: boolean;
+  /**
+   * The company's packing rules for this box's OMS connection (#4394, ADR-045
+   * amendment). The values only, plus whether a label is bought when the order
+   * is accepted; never a connection id or any autoDispatch size, weight or box.
+   * The defaults (with `labelAtAcceptance: false`) when the connection could not
+   * be read, so a packer's parcel never goes blank over a policy.
+   */
+  readonly packingPolicy: BenchPackingPolicyView;
   /** The order's dispatch deadline, mirroring the same field on `BenchWorkView`. */
   readonly dispatchByAt: string | null;
   /** `null` when the parcel may be packed. See `BenchParcelRefusal`. */
@@ -246,6 +285,8 @@ export interface BenchParcelView {
   readonly closedAt: string | null;
   /** The last verifier (D13). `null` while the box is open. */
   readonly packedByUserId: string | null;
+  /** The packer's display name (#4372), same source as the user chip; `null` when unknown. */
+  readonly packedByName: string | null;
   /**
    * When this parcel's invoice was FIRST printed (pack-bench completion), or `null` if never.
    * A reprint never moves it — see `FulfillmentWorkView.invoicePrintedAt`.
@@ -264,6 +305,8 @@ export interface BenchParcelView {
 
   /** The label sibling of `invoicePrintedAt` (pack-bench completion). Same reading. */
   readonly labelPrintedAt: string | null;
+  /** When the packing slip was first fetched for printing (#4369), or `null`. */
+  readonly slipPrintedAt: string | null;
   /**
    * When an operator declared this parcel finished and off the bench
    * (pack-bench completion), or `null` until that act — a distinct, later completion instant
@@ -290,6 +333,11 @@ export interface BenchParcelView {
    * It is the ORDER's note, so it shows on every parcel of a split order.
    */
   readonly buyerNote: string | null;
+  /**
+   * When OpenLinker last saw the buyer's note change (`order_records.buyerNoteChangedAt`), or `null`.
+   * The time the note reached OpenLinker, not the instant the buyer typed it, which no source reports.
+   */
+  readonly buyerNoteAt: string | null;
   /**
    * Whether the order has a buyer note at all, independent of whether its text
    * is stored (B-12). Not PII: it lets the bench say a note exists when
@@ -348,6 +396,8 @@ export interface BenchPackerNoteView {
 export const BenchVerificationRefusalValues = [
   ...ParcelVerificationRefusalValues,
   'not-claimable-by-viewer',
+  // #4371: a line still has packing steps nobody ticked.
+  'steps-pending',
 ] as const;
 
 export type BenchVerificationRefusal = (typeof BenchVerificationRefusalValues)[number];
@@ -450,19 +500,48 @@ export type BenchInvoiceView =
       readonly unresolvedReason: SalesDocumentUnresolvedReason | null;
     };
 
+/**
+ * The pickup point a label was bought (or asked) for (#4340). The card names it
+ * the way the order page does, and a refusal coded against the point
+ * (`target_point`) can say which point the carrier did not accept. `null` for a
+ * door delivery.
+ */
+export interface BenchLabelPickupPoint {
+  readonly id: string;
+  /** The shipment's own method (`paczkomat` | `pickup`), which decides the word for the point. */
+  readonly method: string;
+}
+
 /** The label (stories F3, F4). */
 export type BenchLabelView =
   | {
       readonly state: 'ready';
       readonly shipmentId: string;
       readonly carrier: string | null;
+      /** The carrier connection and its platform, for the chip's dot; `null` when unreadable. */
+      readonly carrierConnectionId?: string | null;
+      readonly carrierPlatformType?: string | null;
       readonly trackingNumber: string | null;
+      /** What the label was bought with (#4336); `null` for one that predates the columns. */
+      readonly parcel: {
+        readonly template: string | null;
+        readonly lengthMm: number | null;
+        readonly widthMm: number | null;
+        readonly heightMm: number | null;
+        readonly weightGrams: number | null;
+      } | null;
+      /** The sizes the routed carrier accepts; `[]` for a courier. */
+      readonly parcelTemplates: readonly string[];
+      readonly pickupPoint?: BenchLabelPickupPoint | null;
     }
   | {
       /** Packed and unlabelled — the state Surface F exists for. */
       readonly state: 'unavailable';
       readonly shipmentId: string;
       readonly carrier: string | null;
+      /** The carrier connection and its platform, for the chip's dot; `null` when unreadable. */
+      readonly carrierConnectionId?: string | null;
+      readonly carrierPlatformType?: string | null;
       /**
        * The carrier's own short discriminator. NOT redacted, because it is a
        * code rather than prose — the distinction `ShipmentResponseDto` already
@@ -488,11 +567,37 @@ export type BenchLabelView =
        * the one boolean it takes to avoid.
        */
       readonly carrierMessageRedacted: boolean;
+      readonly pickupPoint?: BenchLabelPickupPoint | null;
       readonly failedAt: string | null;
     }
   | {
       /** No shipment for this parcel yet — the ordinary state before dispatch. */
       readonly state: 'none';
+    }
+  | {
+      /**
+       * The label has not arrived yet (#4333): auto-dispatch will buy it
+       * (`awaiting-purchase`) or is buying it now (`purchasing`). Neither is a
+       * refusal, so neither is `unavailable`.
+       */
+      readonly state: 'pending';
+      readonly phase: 'awaiting-purchase' | 'purchasing';
+      readonly carrier: string | null;
+      /** The carrier connection and its platform, for the chip's dot; `null` when unreadable. */
+      readonly carrierConnectionId?: string | null;
+      readonly carrierPlatformType?: string | null;
+      readonly pickupPoint?: BenchLabelPickupPoint | null;
+    }
+  | {
+      /**
+       * The newest label was cancelled and nothing replaced it (#4334).
+       * `in-doubt` means the carrier did not confirm the void, so the old label
+       * may still be live: it must not be stuck on a parcel either way.
+       */
+      readonly state: 'voided';
+      readonly voidState: 'confirmed' | 'in-doubt';
+      readonly shipmentId: string;
+      readonly trackingNumber: string | null;
     };
 
 /**
@@ -529,6 +634,10 @@ export type BenchSalesDocumentView =
       readonly kind: 'invoice';
       readonly recordId: string;
       readonly connectionId: string;
+      /** The issuing integration (`InvoiceRecord.providerType`), for its presentation. */
+      readonly platformType: string | null;
+      /** The connection's own name; `null` when it could not be read. */
+      readonly connectionName: string | null;
       readonly status: InvoiceStatus;
       /**
        * `null` unless `failed`. An ABSENT mode on a failed row means the same as
@@ -536,6 +645,13 @@ export type BenchSalesDocumentView =
        */
       readonly failureMode: InvoiceFailureMode | null;
       readonly documentNumber: string | null;
+      /**
+       * The authority-assigned number (KSeF number); `null` until the authority
+       * assigns one. Not personal data: a document identifier, safe on every role.
+       */
+      readonly clearanceReference: string | null;
+      /** Where the authority's clearance stands (#4338). */
+      readonly regulatoryStatus: RegulatoryStatus;
       readonly completedAt: string | null;
       /**
        * Issued AND the provider can render something to put in the box - the
@@ -560,6 +676,8 @@ export type BenchSalesDocumentView =
        * the surface then falls back to its neutral default.
        */
       readonly platformType: string | null;
+      /** The connection's own name; `null` when it could not be read. */
+      readonly connectionName: string | null;
       readonly status: FiscalRegistrationStatus;
       readonly failureMode: FiscalRegistrationFailureMode | null;
       /** The number the receipt bears; `null` until one is assigned. */
@@ -586,6 +704,15 @@ export interface BenchNoSalesDocumentView {
   readonly unresolvedReason: SalesDocumentUnresolvedReason | null;
 }
 
+/** One connection's answer to a shipping notice, as the bench shows it (#4383). */
+export interface BenchShippingNoticeEntryView {
+  readonly connectionId: string;
+  readonly role: 'source' | 'mirror';
+  /** `pending | ok | rejected | retry | unsupported`, or a state a newer build invented. */
+  readonly state: string;
+  readonly at: string;
+}
+
 /** What goes INSIDE the box, and what goes ON it. */
 export interface BenchDocumentsView {
   readonly workId: string;
@@ -600,6 +727,11 @@ export interface BenchDocumentsView {
   /** Present exactly when {@link document} is `null`. */
   readonly noDocument: BenchNoSalesDocumentView | null;
   readonly label: BenchLabelView;
+  /**
+   * The priceless packing slip (#4369): `ready` for a gift order, `none` otherwise. A slip
+   * is OpenLinker's own sheet, so unlike the label there is no provider state to report.
+   */
+  readonly slip: { readonly state: 'ready' | 'none' };
 }
 
 /**
@@ -613,10 +745,12 @@ export interface BenchActivityEntryView {
   /** `null` when the line's variant is not in the catalogue — matches `BenchParcelLineView.name`. */
   readonly name: string | null;
   /** `'verified'` while active, `'undone'` once voided — see `ParcelVerificationEvent.voidedAt`. */
-  readonly kind: 'verified' | 'undone';
+  readonly kind: 'verified' | 'undone' | 'step-ticked';
   /** The instant of the event THIS ENTRY reports — `voidedAt` for `'undone'`, `verifiedAt` otherwise. */
   readonly at: string;
   readonly byUserId: string | null;
+  /** `step-ticked` only (#4371): the text of the step that was ticked. */
+  readonly detail?: string | null;
 }
 
 /**

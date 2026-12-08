@@ -20,7 +20,7 @@ import { Link } from 'react-router-dom';
 
 import { interpolate, usePlural, useMessages } from '../../../../shared/i18n';
 import { StatusBadge, type StatusBadgeTone } from '../../../../shared/ui';
-import { ENTRANCE_GROUP, ENTRANCE_ITEM } from '../../../../shared/ui/motion-presets';
+import { ENTRANCE_GROUP, ENTRANCE_ITEM } from '@openlinker/ui';
 import { packSizeOf } from './bundle-kind';
 import { VariantThumbnail } from '../../../products';
 import type { BundleComponentMode } from '../../api/listings.types';

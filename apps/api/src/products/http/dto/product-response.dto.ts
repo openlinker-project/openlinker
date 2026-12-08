@@ -183,6 +183,9 @@ export class ProductResponseDto {
   @ApiPropertyOptional({ description: 'Number of variants of the product (#1720, list only)' })
   variantCount?: number;
 
+  @ApiPropertyOptional({ description: 'The product, or any of its variants, has packing steps (#4363, list only)' })
+  hasPackingSteps?: boolean;
+
   @ApiPropertyOptional({
     type: [ProductListingsCoverageDto],
     description: 'Per-connection listed-variant counts (#1720, list only)',

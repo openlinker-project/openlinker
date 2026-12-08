@@ -16,7 +16,7 @@
 import { Fragment, useState, type ReactElement, type ReactNode } from 'react';
 import { useMessages } from '../i18n/use-messages';
 import { usePlural } from '../i18n/use-plural';
-import { Popover, PopoverContent, PopoverTrigger } from './popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@openlinker/ui';
 
 export type AttentionTone = 'error' | 'warning';
 

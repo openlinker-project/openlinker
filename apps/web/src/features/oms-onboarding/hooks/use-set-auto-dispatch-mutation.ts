@@ -2,8 +2,10 @@
  * Save the label defaults, or switch buying labels on or off (#3958)
  *
  * Writes `config.autoDispatch` on the OMS connection, which is where the
- * worker reads it when a packer accepts a parcel. `PATCH` replaces `config`
- * whole, so the config is read fresh first and only this one key changes.
+ * worker reads it when a packer accepts a parcel. The write is a `configPatch`
+ * of this one key, merged by the server under a row lock, so a concurrent save
+ * of another key (the pack policy, #4387) is never reverted. The connection is
+ * still read fresh, to keep the saved size and weight when only `enabled` moves.
  *
  * Switching off keeps the size, box and weight: the operator's choice is to
  * stop buying, not to forget how to buy, and turning it back on should not
@@ -41,7 +43,7 @@ export function useSetAutoDispatchMutation(): UseMutationResult<Connection, Erro
           ? input.settings
           : { ...(readAutoDispatch(fresh.config) ?? {}), enabled: input.enabled };
       return apiClient.connections.update(input.packingConnectionId, {
-        config: withAutoDispatch(fresh.config, settings),
+        configPatch: withAutoDispatch({}, settings),
       });
     },
     onSettled: async () => {

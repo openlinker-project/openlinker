@@ -12,7 +12,7 @@
 import { useMemo, useState, type ReactElement } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { interpolate } from '../../../shared/i18n';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
 import type { InventoryMovementRow } from '../api/inventory-movements.types';
 import { presentMovementType } from '../lib/stock-movement-presentation';
 import {

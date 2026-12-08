@@ -30,17 +30,8 @@
  */
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { DataTable } from '../../shared/ui/data-table';
-import { ErrorState, EmptyState } from '../../shared/ui/feedback-state';
+import { Button, CopyableId, DataTable, EmptyState, EmptyValue, ErrorState, Input, ListPagination, PageLayout, shortenId, TimeDisplay } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
-import { Button } from '../../shared/ui/button';
-import { ListPagination } from '../../shared/ui/list-pagination';
-import { CopyableId } from '../../shared/ui/copyable-id';
-import { EmptyValue } from '../../shared/ui/empty-value';
-import { shortenId } from '../../shared/ui/entity-label';
-import { Input } from '../../shared/ui/input';
-import { TimeDisplay } from '../../shared/ui/time-display';
 import { useDebouncedValue } from '../../shared/hooks/use-debounced-value';
 import { ConnectionCell, useConnectionsQuery } from '../../features/connections';
 import type { ConnectionCellFacts } from '../../features/connections';

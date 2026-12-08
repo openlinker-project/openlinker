@@ -26,18 +26,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useForm } from 'react-hook-form';
 
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
+import { Alert, Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, FormField, Input, Select } from '@openlinker/ui';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import type { ParsedOrderSnapshot } from '../api/order-snapshot.schema';
 import type { OrderEditsView } from '../api/order-edit.types';
@@ -176,6 +165,14 @@ export function OrderEditDialog({
   const refusalCode: OrderEditErrorCode | null =
     failureView === 'blocked' ? failureCode : failure === null ? predictedRefusal : null;
   const locked = lockedSectionsFor(refusalCode, failure?.section ?? null);
+  // The review button sits at the bottom of a scrolled dialog; a refusal shown at
+  // the top would leave the operator looking at locked fields with no reason (#4517).
+  const refusalRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (failure !== null && failureView === 'blocked') {
+      refusalRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    }
+  }, [failure, failureView]);
   const needsAck = (acceptedWork && changed.has('lines')) || failureView === 'needs-ack';
   const reviewDisabled =
     busy !== null || changed.size === 0 || [...changed].some((section) => locked.has(section));
@@ -334,23 +331,25 @@ export function OrderEditDialog({
         <DialogDescription>{interpolate(copy.description, { channel })}</DialogDescription>
 
         {refusalCode !== null ? (
-          <OrderEditRefusal
-            code={refusalCode}
-            reason={
-              failure && failureView === 'blocked'
-                ? describeApiError(failure.error, 'orders')
-                : null
-            }
-            savedSectionLabels={(failure?.saved ?? []).map(orderEditSectionLabel)}
-            onGoTo={
-              onGoTo
-                ? (target) => {
-                    onOpenChange(false);
-                    onGoTo(target);
-                  }
-                : undefined
-            }
-          />
+          <div ref={refusalRef}>
+            <OrderEditRefusal
+              code={refusalCode}
+              reason={
+                failure && failureView === 'blocked'
+                  ? describeApiError(failure.error, 'orders')
+                  : null
+              }
+              savedSectionLabels={(failure?.saved ?? []).map(orderEditSectionLabel)}
+              onGoTo={
+                onGoTo
+                  ? (target) => {
+                      onOpenChange(false);
+                      onGoTo(target);
+                    }
+                  : undefined
+              }
+            />
+          </div>
         ) : null}
         {failure && failureView !== 'blocked' ? <FailureAlert failure={failure} /> : null}
         {quantitiesSaved ? (

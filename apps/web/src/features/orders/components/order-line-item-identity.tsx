@@ -20,7 +20,7 @@
  */
 import type { ReactElement, ReactNode } from 'react';
 
-import { ProductThumbnail } from '../../../shared/ui/product-thumbnail';
+import { ProductThumbnail } from '@openlinker/ui';
 
 export interface OrderLineItemIdentityProps {
   /** The product's display name. Absent renders no name line, never a placeholder. */

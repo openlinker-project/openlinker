@@ -2,7 +2,7 @@
  * Automation Deadline Sweep Handler (#2360, Wave-2 spec §5.2)
  *
  * The `deadline-sweep` half of automation v1. T4 `order.dispatch_deadline_near`
- * is its only consumer today; T3 joins it unchanged once `order_holds` lands.
+ * handles T4 and, since #4413, T3 `order.on_hold_for` as a second pass.
  *
  * ## Why the composition lives HERE and not in `libs/core/src/automation`
  *
@@ -54,8 +54,10 @@ import {
   type IAutomationTriggerEmissionService,
 } from '@openlinker/core/automation';
 import {
+  ORDER_HOLD_SERVICE_TOKEN,
   ORDER_RECORD_SERVICE_TOKEN,
   buildOrderAutomationFacts,
+  type IOrderHoldService,
   type IOrderRecordService,
   type OrderRecord,
 } from '@openlinker/core/orders';
@@ -76,6 +78,8 @@ const DEFAULT_PAGE_LIMIT = 200;
 /** Covers one RUN, never one cycle — the #2218 rule. */
 const LOCK_TTL_MS = 5 * 60 * 1000;
 const CURSOR_KEY = 'automation.deadlineSweep.scanOffset';
+/** T3's own scan offset: the two passes page independently (#4413). */
+const ON_HOLD_CURSOR_KEY = 'automation.onHoldForSweep.scanOffset';
 /** The master sweeps' "cycle complete" sentinel — `ISyncCursorsService` exposes no delete. */
 const CURSOR_CLEARED = '';
 
@@ -91,19 +95,21 @@ const CURSOR_CLEARED = '';
  * suppressed by the claim the wrong crossing took.
  */
 function groupRulesByThreshold(
-  rules: readonly AutomationRule[]
+  rules: readonly AutomationRule[],
+  configKey: 'hoursBefore' | 'withinHours' = 'hoursBefore'
 ): ReadonlyMap<number, readonly AutomationRule[]> {
   const groups = new Map<number, AutomationRule[]>();
   for (const rule of rules) {
-    const config = rule.triggerConfig as { hoursBefore?: unknown };
+    const config = rule.triggerConfig as Record<string, unknown>;
     // A T3/T4 rule can read back with `{}` when its config did not narrow
     // (#2358's read path degrades rather than dropping the row), so a missing or
     // non-positive threshold is skipped rather than defaulted — the safe
     // direction, and #2359 reports the same rule as `trigger-config-invalid`.
-    if (typeof config.hoursBefore !== 'number' || config.hoursBefore <= 0) continue;
-    const group = groups.get(config.hoursBefore);
+    const hours = config[configKey];
+    if (typeof hours !== 'number' || hours <= 0) continue;
+    const group = groups.get(hours);
     if (group === undefined) {
-      groups.set(config.hoursBefore, [rule]);
+      groups.set(hours, [rule]);
     } else {
       group.push(rule);
     }
@@ -131,6 +137,8 @@ export class AutomationTriggerDeadlineSweepHandler implements SyncJobHandler {
     private readonly cursors: ISyncCursorsService,
     @Inject(SYNC_LOCK_TOKEN)
     private readonly locks: SyncLockPort,
+    @Inject(ORDER_HOLD_SERVICE_TOKEN)
+    private readonly holds: IOrderHoldService,
   ) {}
 
   async execute(job: SyncJob): Promise<SyncJobHandlerResult> {
@@ -145,6 +153,7 @@ export class AutomationTriggerDeadlineSweepHandler implements SyncJobHandler {
 
     try {
       await this.sweep(job);
+      await this.sweepOnHold(job);
       return { outcome: 'ok' };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -212,6 +221,67 @@ export class AutomationTriggerDeadlineSweepHandler implements SyncJobHandler {
   }
 
   /**
+   * T3 `order.on_hold_for` (#4413): fire once per (rule, order) when an open hold
+   * has been open for the rule's `withinHours`.
+   *
+   * Same shape as the T4 pass - rules grouped by threshold, `occurredAt` is the
+   * CROSSING (`placedAt + withinHours`, never `now`, so a rule created today does
+   * not fire for holds that crossed its threshold before it existed), the firing
+   * claim gives once-per-order - with one difference: the candidate set is open
+   * HOLDS, read through the hold service (never the `activeHoldReason` display
+   * cache), scoped to this job's connection, paged by its own rolling offset
+   * because a notify-only pass never removes a row from the set.
+   */
+  private async sweepOnHold(job: SyncJob): Promise<void> {
+    const rules = await this.rules.listRulesByTrigger('order.on_hold_for');
+    const groups = groupRulesByThreshold(rules, 'withinHours');
+    const shortest = groups.size === 0 ? 0 : Math.min(...groups.keys());
+    if (shortest <= 0) {
+      await this.cursors.advanceCursor(job.connectionId, ON_HOLD_CURSOR_KEY, CURSOR_CLEARED);
+      return;
+    }
+
+    const now = new Date();
+    // Every hold older than the SHORTEST threshold may have crossed some group.
+    const before = new Date(now.getTime() - shortest * 60 * 60 * 1000);
+    const offset = await this.readOffset(job.connectionId, ON_HOLD_CURSOR_KEY);
+    const holds = await this.holds.listOpenHoldsPlacedBefore(before, DEFAULT_PAGE_LIMIT, {
+      offset,
+      sourceConnectionId: job.connectionId,
+    });
+
+    const records = holds.length === 0
+      ? []
+      : await this.orderRecords.findByIds(holds.map((hold) => hold.internalOrderId));
+    const recordsById = new Map(records.map((record) => [record.internalOrderId, record] as const));
+
+    for (const hold of holds) {
+      const record = recordsById.get(hold.internalOrderId);
+      if (record === undefined) continue;
+      for (const [withinHours, groupRules] of groups) {
+        const crossing = new Date(hold.placedAt.getTime() + withinHours * 60 * 60 * 1000);
+        if (crossing.getTime() > now.getTime()) continue;
+        await this.emission.emit({
+          trigger: 'order.on_hold_for',
+          facts: buildOrderAutomationFacts(record, crossing, hold.reason),
+          now,
+          rules: groupRules,
+        });
+      }
+    }
+
+    if (holds.length < DEFAULT_PAGE_LIMIT) {
+      await this.cursors.advanceCursor(job.connectionId, ON_HOLD_CURSOR_KEY, CURSOR_CLEARED);
+    } else {
+      await this.cursors.advanceCursor(
+        job.connectionId,
+        ON_HOLD_CURSOR_KEY,
+        String(offset + holds.length)
+      );
+    }
+  }
+
+  /**
    * Emit T4 for one order, once per distinct `hoursBefore` among the armed rules.
    *
    * The evaluator is per-(trigger, facts), and `occurredAt` depends on the
@@ -250,8 +320,8 @@ export class AutomationTriggerDeadlineSweepHandler implements SyncJobHandler {
     }
   }
 
-  private async readOffset(connectionId: string): Promise<number> {
-    const raw = await this.cursors.getCursor(connectionId, CURSOR_KEY);
+  private async readOffset(connectionId: string, key: string = CURSOR_KEY): Promise<number> {
+    const raw = await this.cursors.getCursor(connectionId, key);
     // `''` is the cleared value the master sweeps use to mean "cycle complete";
     // there is no delete on the service interface.
     if (raw === null || raw === CURSOR_CLEARED) return 0;

@@ -5,10 +5,14 @@
  * source-side `marketplace.order.sync` job with a fresh idempotency key
  * (the original key would still match the now-dead job and short-circuit).
  *
+ * Also the "Check again" action for a `skipped_unmapped` row (#4455): mapping or
+ * publishing a product starts no order sync, so without this the row would only
+ * be re-checked when the source order happens to change.
+ *
  * Concurrency model: claim-then-enqueue. The destination's sync-status row
- * is flipped from `failed` → `pending` *before* enqueue, acting as the
- * de-facto lock. A concurrent click reads `pending` and 409s. On enqueue
- * failure, the row is reverted to `failed` with the original error preserved.
+ * is flipped from `failed` / `skipped_unmapped` → `pending` *before* enqueue,
+ * acting as the de-facto lock. A concurrent click reads `pending` and 409s. On
+ * enqueue failure, the row is reverted to its original status and error.
  *
  * @module libs/core/src/orders/application/services
  * @implements {IOrderDestinationRetryService}
@@ -72,7 +76,7 @@ export class OrderDestinationRetryService implements IOrderDestinationRetryServi
       throw new OrderDestinationNotFoundException(internalOrderId, destinationConnectionId);
     }
 
-    if (destinationRow.status !== 'failed') {
+    if (destinationRow.status !== 'failed' && destinationRow.status !== 'skipped_unmapped') {
       throw new OrderDestinationNotRetryableException(
         internalOrderId,
         destinationConnectionId,
@@ -102,10 +106,11 @@ export class OrderDestinationRetryService implements IOrderDestinationRetryServi
       throw new MissingSourceExternalIdException(internalOrderId, order.sourceConnectionId);
     }
 
-    // Snapshot the original failure so we can revert with it on enqueue failure.
+    // Snapshot the original row so we can revert to it on enqueue failure.
+    const originalStatus = destinationRow.status;
     const originalError = destinationRow.error;
 
-    // Claim the slot: flip failed → pending. From here a concurrent click 409s.
+    // Claim the slot: flip failed / skipped_unmapped → pending. From here a concurrent click 409s.
     await this.orderRecordService.updateSyncStatus(internalOrderId, destinationConnectionId, {
       destinationConnectionId,
       status: 'pending',
@@ -133,7 +138,7 @@ export class OrderDestinationRetryService implements IOrderDestinationRetryServi
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.error(
-        `Retry enqueue failed; reverting destination back to 'failed'. order=${internalOrderId} destination=${destinationConnectionId}: ${message}`,
+        `Retry enqueue failed; reverting destination back to '${originalStatus}'. order=${internalOrderId} destination=${destinationConnectionId}: ${message}`,
         error instanceof Error ? error.stack : undefined
       );
       // Revert: restore failed state with the original error preserved. If the revert
@@ -143,14 +148,14 @@ export class OrderDestinationRetryService implements IOrderDestinationRetryServi
       try {
         await this.orderRecordService.updateSyncStatus(internalOrderId, destinationConnectionId, {
           destinationConnectionId,
-          status: 'failed',
+          status: originalStatus,
           error: originalError,
         });
       } catch (revertError) {
         const revertMessage =
           revertError instanceof Error ? revertError.message : String(revertError);
         this.logger.error(
-          `Revert to 'failed' also failed; destination row stuck in 'pending'. order=${internalOrderId} destination=${destinationConnectionId}: ${revertMessage}`,
+          `Revert to '${originalStatus}' also failed; destination row stuck in 'pending'. order=${internalOrderId} destination=${destinationConnectionId}: ${revertMessage}`,
           revertError instanceof Error ? revertError.stack : undefined
         );
       }

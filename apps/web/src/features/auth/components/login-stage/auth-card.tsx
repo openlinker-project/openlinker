@@ -15,7 +15,7 @@
  * @module features/auth/components/login-stage
  */
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   useCallback,
   useEffect,
@@ -26,14 +26,11 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type ReactElement,
-  type ReactNode,
 } from 'react';
 import { Controller, useForm, type Resolver } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import type { Messages, ResolvedCopy } from '../../../../shared/i18n';
-import { Alert } from '../../../../shared/ui/alert';
-import { Button } from '../../../../shared/ui/button';
-import { Input } from '../../../../shared/ui/input';
+import { Alert, Button, Input } from '@openlinker/ui';
 import type { LoginStageCopy } from '../../lib/login-stage-copy';
 import {
   loginStageSchema,
@@ -43,10 +40,10 @@ import {
   type AuthStageFormValues,
 } from './auth-card.schema';
 import { AuthField, type AuthFieldControlProps } from './auth-field';
-import { LOGIN_STAGE_EASE, LOGIN_STAGE_SPRING } from './login-stage-motion';
-import { handleLoginFormTab } from './login-focus-order';
+import { LOGIN_STAGE_SPRING } from './login-stage-motion';
 import { PasswordInput } from './password-input';
 import { RecordingPopover } from './recording-popover';
+import { AuthSubmit, FailureAlert, SignInForm } from './sign-in-form';
 import { StackView, SuccessCheck } from './stack-view';
 
 export type AuthTab = 'register' | 'login';
@@ -241,16 +238,6 @@ export function AuthCard({
   };
 
   const pending = isSubmitting;
-  const submitLabel = (idle: string, busy: string): ReactNode =>
-    pending ? (
-      <>
-        <span className="auth-card__spinner" aria-hidden="true" />
-        {busy}
-      </>
-    ) : (
-      idle
-    );
-  const tap = reduce ? undefined : { scale: 0.985 };
   const pwLabels = { show: ui.show, hide: ui.hide, showPw: ui.showPw, hidePw: ui.hidePw };
   const values = form.watch();
   const control = form.control;
@@ -390,11 +377,11 @@ export function AuthCard({
                 >
                   {(fp) => passwordInput('confirm', 'new-password', fp)}
                 </AuthField>
-                <motion.div whileTap={tap} transition={LOGIN_STAGE_SPRING} tabIndex={-1}>
-                  <Button type="submit" className="auth-card__submit" disabled={pending}>
-                    {submitLabel(copy.register.submit, copy.register.pending)}
-                  </Button>
-                </motion.div>
+                <AuthSubmit
+                  pending={pending}
+                  idle={copy.register.submit}
+                  busy={copy.register.pending}
+                />
               </form>
               <FailureAlert title={ui.registerFailedTitle} message={registerFailed} collapsed />
               {copy.register.recording && copy.recorded ? (
@@ -438,34 +425,23 @@ export function AuthCard({
             <h2 className="auth-card__title">{copy.login.title}</h2>
             <p className="auth-card__lead">{copy.login.lead}</p>
           </div>
-          <form
-            className="auth-card__form"
+          <SignInForm
+            usernameId={ids.lu}
+            passwordId={ids.lp}
+            usernameLabel={ui.usernameOrEmail}
+            passwordLabel={ui.password}
+            usernameError={tab === 'login' ? errorText('username') : undefined}
+            passwordError={tab === 'login' ? errorText('password') : undefined}
+            passwordAside={<Link to="/forgot-password">{ui.forgot}</Link>}
+            renderUsername={(fp) => textInput('username', { autoComplete: 'username' }, fp)}
+            renderPassword={(fp) => passwordInput('password', 'current-password', fp)}
+            submitLabel={copy.login.submit}
+            pendingLabel={copy.login.pending}
+            pending={pending}
+            failureTitle={ui.loginFailedTitle}
+            failureMessage={loginFailed}
             onSubmit={submitLogin}
-            onKeyDown={handleLoginFormTab}
-            noValidate
-          >
-            <AuthField
-              id={ids.lu}
-              label={ui.usernameOrEmail}
-              error={tab === 'login' ? errorText('username') : undefined}
-            >
-              {(fp) => textInput('username', { autoComplete: 'username' }, fp)}
-            </AuthField>
-            <AuthField
-              id={ids.lp}
-              label={ui.password}
-              aside={<Link to="/forgot-password">{ui.forgot}</Link>}
-              error={tab === 'login' ? errorText('password') : undefined}
-            >
-              {(fp) => passwordInput('password', 'current-password', fp)}
-            </AuthField>
-            <motion.div whileTap={tap} transition={LOGIN_STAGE_SPRING} tabIndex={-1}>
-              <Button type="submit" className="auth-card__submit" disabled={pending}>
-                {submitLabel(copy.login.submit, copy.login.pending)}
-              </Button>
-            </motion.div>
-          </form>
-          <FailureAlert title={ui.loginFailedTitle} message={loginFailed} />
+          />
           {copy.support ? (
             <div className="auth-card__fine auth-card__support">{copy.support}</div>
           ) : null}
@@ -523,46 +499,6 @@ export function AuthCard({
       </motion.div>
 
       {showTrackingFootnote ? <p className="auth-card__fine">{ui.tracking}</p> : null}
-    </div>
-  );
-}
-
-/**
- * Sign-in keeps a 16px slot under the form even when empty (the card's height for that view);
- * sign-up has no such slot, so its empty slot collapses.
- */
-function FailureAlert({
-  title,
-  message,
-  collapsed = false,
-}: {
-  title: string;
-  message: string | null;
-  collapsed?: boolean;
-}): ReactElement {
-  return (
-    <div
-      className={
-        collapsed
-          ? 'auth-card__alert-slot auth-card__alert-slot--collapsed'
-          : 'auth-card__alert-slot'
-      }
-    >
-      <AnimatePresence initial={false}>
-        {message ? (
-          <motion.div
-            key="failure"
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2, ease: LOGIN_STAGE_EASE }}
-          >
-            <Alert tone="error" title={title}>
-              {message}
-            </Alert>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
     </div>
   );
 }

@@ -23,11 +23,9 @@
  */
 import type { ReactElement } from 'react';
 import { useSession } from '../../shared/auth/use-session';
-import { ErrorState } from '../../shared/ui/feedback-state';
+import { ErrorState, PageLayout, SettingsPageFrame } from '@openlinker/ui';
 import { GuideButton, PageGuide } from '../../shared/ui/guide-drawer';
 import { HelpLink } from '../../shared/ui/help-link';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { SettingsPageFrame } from '../../shared/ui/settings-page-frame';
 import { GiftDocumentsDefaultPanel, useGiftDocumentsGuide } from '../../features/gift-documents';
 import { useMessages } from '../../shared/i18n';
 import { SalesDocumentRuleEnginePanel, SalesDocumentsPanel } from '../../features/sales-documents';

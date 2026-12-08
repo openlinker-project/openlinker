@@ -9,7 +9,7 @@
  * @module apps/web/src/features/cursors/lib
  */
 import type { Messages } from '../../../shared/i18n';
-import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
+import type { StatusBadgeTone } from '@openlinker/ui';
 
 interface ItemMeta {
   id: string;

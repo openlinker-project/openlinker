@@ -39,7 +39,7 @@ import {
   type AuthorityAttentionBadge,
   type AuthorityAttentionReason,
 } from './attention-reason';
-import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
+import type { StatusBadgeTone } from '@openlinker/ui';
 
 /**
  * One inert state as a row carries it.

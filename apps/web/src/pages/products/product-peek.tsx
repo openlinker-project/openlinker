@@ -18,8 +18,8 @@ import { renderRich, useMessages } from '../../shared/i18n';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { useDemoMode } from '../../features/system';
 import { PeekPanel, PeekStateCard } from '../../shared/ui/peek-panel';
+import { StatusBadge } from '@openlinker/ui';
 import { ProductGallery } from '../../features/products/components/product-gallery';
-import { StatusBadge } from '../../shared/ui/status-badge';
 import { productImagePath, VariantThumbnail, type Product } from '../../features/products';
 
 export interface ProductPeekView {

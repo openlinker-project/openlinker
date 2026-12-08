@@ -26,9 +26,7 @@
  */
 import type { ReactElement, ReactNode } from 'react';
 import { useConnectionsQuery } from '../../connections';
-import { Select } from '../../../shared/ui/select';
-import { Alert } from '../../../shared/ui/alert';
-import { LoadingState, ErrorState } from '../../../shared/ui/feedback-state';
+import { Alert, ErrorState, LoadingState, Select } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';

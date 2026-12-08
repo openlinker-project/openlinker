@@ -25,7 +25,7 @@
  */
 import { interpolate } from '../../../shared/i18n';
 import type { OrderReservationShortfall } from '../api/orders.types';
-import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import type { StockAtRiskText } from './stock-at-risk.types';
 
 /** What to call the short item: its sku, else its variant id, never a blank. */

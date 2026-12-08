@@ -14,7 +14,7 @@ import type { SessionAdapter } from '../shared/auth/session-adapter';
 import { SessionProvider } from '../shared/auth/session-provider';
 import { PermissionValues, type Session, type SessionUser } from '../shared/auth/session.types';
 import { ToastProvider } from '../shared/ui/toast-provider';
-import { TooltipProvider } from '../shared/ui/tooltip';
+import { TooltipProvider } from '@openlinker/ui';
 import { LocaleProvider } from '../shared/i18n';
 import type { OpenLinkerPlugin } from '../shared/plugins';
 import { PluginRegistryProvider } from '../shared/plugins';
@@ -24,6 +24,8 @@ import { IN_TREE_MOCK_API_NAMESPACES, type PluginMockApiNamespacesFactory } from
 interface RenderWithProvidersOptions extends Omit<RenderOptions, 'wrapper'> {
   apiClient?: ApiClient;
   route?: string;
+  /** Location state for `route`, as a `<Link state>` would carry it. */
+  routeState?: unknown;
   sessionAdapter?: SessionAdapter;
   /**
    * Override the in-tree plugin manifest visible to `usePlatform()` /
@@ -1102,6 +1104,7 @@ export function createMockApiClient(
     // `vi.fn<BenchApi['x']>()` parameter is what turns a future drift into a
     // compile error rather than a payload that merely looks plausible.
     bench: {
+      classifyScan: vi.fn<BenchApi['classifyScan']>().mockResolvedValue({ kind: 'unknown', productName: null }),
       listWork: vi.fn<BenchApi['listWork']>().mockResolvedValue({
         works: [],
         executorName: null,
@@ -1164,14 +1167,33 @@ export function createMockApiClient(
       downloadReceipt: vi
         .fn<BenchApi['downloadReceipt']>()
         .mockRejectedValue(new Error('bench.downloadReceipt not stubbed')),
+      placeBenchHold: vi
+        .fn<BenchApi['placeBenchHold']>()
+        .mockRejectedValue(new Error('bench.placeBenchHold not stubbed')),
+      reportProductNotFound: vi
+        .fn<BenchApi['reportProductNotFound']>()
+        .mockRejectedValue(new Error('bench.reportProductNotFound not stubbed')),
+      tickPackingStep: vi
+        .fn<BenchApi['tickPackingStep']>()
+        .mockRejectedValue(new Error('bench.tickPackingStep not stubbed')),
+      downloadPackingSlip: vi
+        .fn<BenchApi['downloadPackingSlip']>()
+        .mockRejectedValue(new Error('bench.downloadPackingSlip not stubbed')),
       // #3340 — the ONLY print call that stamps `labelPrintedAt`. Reachable
       // through the work, never the shipment id.
       downloadLabel: vi
         .fn<BenchApi['downloadLabel']>()
         .mockRejectedValue(new Error('bench.downloadLabel not stubbed')),
+      // #4335 — looks at the label without marking it printed.
+      downloadLabelPreview: vi
+        .fn<BenchApi['downloadLabelPreview']>()
+        .mockRejectedValue(new Error('bench.downloadLabelPreview not stubbed')),
       replaceLabel: vi
         .fn<BenchApi['replaceLabel']>()
         .mockRejectedValue(new Error('bench.replaceLabel not stubbed')),
+      replaceShipmentLabel: vi
+        .fn<BenchApi['replaceShipmentLabel']>()
+        .mockRejectedValue(new Error('bench.replaceShipmentLabel not stubbed')),
       listUnlabelledParcels: vi
         .fn<BenchApi['listUnlabelledParcels']>()
         .mockResolvedValue({ parcels: [], total: 0, truncated: false }),
@@ -1389,6 +1411,8 @@ export function createMockApiClient(
       downloadLabel: vi.fn().mockResolvedValue(new Blob([new Uint8Array([0x25, 0x50])])),
       bulkGenerateLabels: vi.fn().mockResolvedValue({ results: [] }),
       downloadProtocol: vi.fn().mockResolvedValue(new Blob([new Uint8Array([0x25, 0x50])])),
+      // An empty catalog: the service picker renders nothing unless a test supplies one.
+      listShippingServices: vi.fn().mockResolvedValue([]),
       ...overrides.shipments,
     } as ApiClient['shipments'],
     syncJobs: {
@@ -1600,6 +1624,7 @@ export function renderWithProviders(
   const {
     apiClient = createMockApiClient(),
     route = '/',
+    routeState,
     sessionAdapter = createNoopSessionAdapter(),
     plugins = inTreePlugins,
     dataRouter = false,
@@ -1609,7 +1634,7 @@ export function renderWithProviders(
   // reach it through context rather than through a route element captured once.
   const router = dataRouter
     ? createMemoryRouter([{ path: '*', element: <DataRouterChildrenSlot /> }], {
-        initialEntries: [route],
+        initialEntries: [routeState === undefined ? route : { pathname: route, state: routeState }],
       })
     : null;
   const queryClient = new QueryClient({
@@ -1650,7 +1675,9 @@ export function renderWithProviders(
           <RouterProvider router={router} />
         </DataRouterChildrenContext.Provider>
       ) : (
-        <MemoryRouter initialEntries={[route]}>{withProviders(children)}</MemoryRouter>
+        <MemoryRouter initialEntries={[routeState === undefined ? route : { pathname: route, state: routeState }]}>
+          {withProviders(children)}
+        </MemoryRouter>
       ),
     ...renderOptions,
   });

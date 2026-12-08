@@ -24,7 +24,7 @@
  */
 import { useMemo, useState, type ReactElement } from 'react';
 import { Button, Input, SegmentedControl, Select } from '../../../../shared/ui';
-import { ErrorState, LoadingState } from '../../../../shared/ui/feedback-state';
+import { ErrorState, LoadingState } from '@openlinker/ui';
 import { useShopAttributesQuery } from '../../hooks/use-shop-attributes-query';
 import { useShopAttributeTermsQuery } from '../../hooks/use-shop-attribute-terms-query';
 import type { OfferParameter } from '../../api/listings.types';

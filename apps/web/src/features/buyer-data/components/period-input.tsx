@@ -10,8 +10,7 @@
  */
 import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { useMessages } from '../../../shared/i18n';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
+import { Input, Select } from '@openlinker/ui';
 import { daysToPeriod, periodToDays, type PeriodUnit } from '../lib/buyer-data-config';
 
 export interface PeriodInputProps {

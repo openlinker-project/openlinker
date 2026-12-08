@@ -3,18 +3,16 @@
  *
  * The tag pill measured 38 px instead of 22 px on the live order header: its
  * `×` is a `<button>`, and every `<button>` inherits the global button box
- * (`height: 2rem`, padding, border, fill, shadow). A rendered jsdom tree has no
+ * (`height: var(--control-h)`, padding, border, fill, shadow). A rendered jsdom tree has no
  * cascade, so — the `responsive-containment-styles.test.ts` precedent — a test
  * over the stylesheet text is the only gate this can have. Asserted per
  * selector, never file-wide.
  *
  * @module apps/web/src/features/orders/components
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readAppStylesheet } from '../../../test/read-app-stylesheet';
 
-const CSS_PATH = join(__dirname, '..', '..', '..', 'index.css');
 
 /** Rule bodies whose selector list contains `selector` as a WHOLE token (#2589). */
 function ruleBodiesFor(css: string, selector: string): string[] {
@@ -36,7 +34,7 @@ function declaredValues(css: string, selector: string, property: string): string
 }
 
 describe('order tag pill stylesheet contract (#3507)', () => {
-  const css = readFileSync(CSS_PATH, 'utf8');
+  const css = readAppStylesheet();
 
   it('should keep the pill at the mockup height when it carries a remove button', () => {
     expect(declaredValues(css, '.order-tag', 'height')).toContain('22px');

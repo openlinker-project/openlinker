@@ -28,6 +28,7 @@ export { ProductVariant } from './domain/entities/product-variant.entity';
 // Domain Exceptions
 export { MasterProductNotFoundError } from './domain/exceptions/master-product-not-found.error';
 export { ProductVariantNotFoundError } from './domain/exceptions/product-variant-not-found.error';
+export { ProductNotFoundError } from './domain/exceptions/product-not-found.error';
 export { InvalidVariantCostError } from './domain/exceptions/invalid-variant-cost.error';
 
 // Bundle definitions and the pure component expansion (#3607, ADR-083)
@@ -94,6 +95,15 @@ export { resolveVariantDefaultImages } from './domain/utils/variant-images';
 
 // Application Services
 export { IProductsService } from './application/services/products.service.interface';
+export type { IPackingStepsService } from './application/services/packing-steps.service.interface';
+export {
+  InvalidPackingStepsError,
+  PACKING_STEPS_MAX,
+  PACKING_STEP_TEXT_MAX,
+  normalizePackingSteps,
+  resolvePackingSteps,
+  type PackingStep,
+} from './domain/types/packing-step.types';
 export { ProductsService } from './application/services/products.service';
 export {
   IMasterProductSyncService,

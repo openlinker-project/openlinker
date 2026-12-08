@@ -20,6 +20,7 @@ import type {
   BenchParcel,
 } from '../api/bench-parcel.types';
 import { BenchBuyerNote } from './bench-buyer-note';
+import { getMessages, interpolate } from '../../../shared/i18n';
 
 const NOTE = 'Proszę o kubki w kolorze czerwonym. Nie wkładać paragonu do paczki.';
 const LONG = `${'Dzień dobry, mam kilka próśb dotyczących tej paczki.\n'.repeat(6)}Anna`;
@@ -34,6 +35,7 @@ function parcel(over: Partial<BenchParcel> = {}): BenchParcel {
     currency: null,
     carrierName: null,
     route: null,
+    packingPolicy: { doneCheck: 'printed', afterDone: 'stay', shelf: 'hold', labelAtAcceptance: false },
     dispatchByAt: null,
     parcelIndex: 1,
     parcelTotal: 1,
@@ -108,13 +110,25 @@ function mockClampOverflow(testId: string): () => void {
 afterEach(cleanup);
 
 describe('BenchBuyerNote (#3539)', () => {
-  it('should show the note with an "I have read the note" action when it is not yet acknowledged', () => {
+  it('should show the note with a "Mark as read" action when it is not yet acknowledged', () => {
     renderNote(parcel());
 
     expect(screen.getByTestId('bench-buyer-note')).toHaveAttribute('data-state', 'unread');
     expect(screen.getByTestId('bench-buyer-note-text')).toHaveTextContent(NOTE);
-    expect(screen.getByRole('button', { name: 'I have read the note' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Mark as read' })).toBeEnabled();
     expect(screen.getByText(/Scanning works either way/)).toBeInTheDocument();
+  });
+
+  it('should put the time OpenLinker saw the note in the title when the parcel carries it', () => {
+    renderNote(parcel({ buyerNoteAt: '2026-12-01T12:52:00Z' }));
+
+    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(/\d{2}:\d{2}$/);
+  });
+
+  it('should leave the time out when the parcel carries none', () => {
+    renderNote(parcel({ buyerNoteAt: null }));
+
+    expect(screen.getByRole('heading', { level: 3 })).not.toHaveTextContent(/\d{2}:\d{2}/);
   });
 
   it('should render nothing when the parcel carries no note text', () => {
@@ -130,7 +144,7 @@ describe('BenchBuyerNote (#3539)', () => {
     renderNote(parcel(), acknowledge);
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole('button', { name: 'I have read the note' }));
+    await user.click(screen.getByRole('button', { name: 'Mark as read' }));
 
     await waitFor(() => {
       expect(acknowledge).toHaveBeenCalledWith('w-1');
@@ -150,7 +164,7 @@ describe('BenchBuyerNote (#3539)', () => {
     renderNote(parcel(), acknowledge);
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole('button', { name: 'I have read the note' }));
+    await user.click(screen.getByRole('button', { name: 'Mark as read' }));
 
     expect(await screen.findByRole('button', { name: 'Saving...' })).toBeDisabled();
     resolve({ outcome: 'acknowledged', reason: null, parcel: parcel() });
@@ -166,7 +180,7 @@ describe('BenchBuyerNote (#3539)', () => {
 
     expect(screen.getByTestId('bench-buyer-note')).toHaveAttribute('data-state', 'read');
     expect(await screen.findByText(/Read by you at/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'I have read the note' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mark as read' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show the whole note' }));
     expect(screen.getByRole('button', { name: 'Show less' })).toBeInTheDocument();
     restore();
@@ -179,13 +193,13 @@ describe('BenchBuyerNote (#3539)', () => {
     renderNote(parcel(), acknowledge);
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole('button', { name: 'I have read the note' }));
+    await user.click(screen.getByRole('button', { name: 'Mark as read' }));
 
     expect(await screen.findByTestId('bench-buyer-note-error')).toHaveTextContent(
       'That did not save. The note stays open - press it again.',
     );
     expect(screen.getByTestId('bench-buyer-note')).toHaveAttribute('data-state', 'unread');
-    expect(screen.getByRole('button', { name: 'I have read the note' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Mark as read' })).toBeEnabled();
   });
 
   it('should say the box is assigned elsewhere when the server refuses the reading', async () => {
@@ -195,7 +209,7 @@ describe('BenchBuyerNote (#3539)', () => {
     renderNote(parcel(), acknowledge);
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole('button', { name: 'I have read the note' }));
+    await user.click(screen.getByRole('button', { name: 'Mark as read' }));
 
     expect(await screen.findByTestId('bench-buyer-note-error')).toHaveTextContent(
       /assigned to another packer/,
@@ -247,12 +261,19 @@ describe('BenchBuyerNote (#3539)', () => {
     );
 
     expect(screen.getByText(/It is about the whole order/)).toBeInTheDocument();
-    expect(screen.getByTestId('bench-buyer-note-others')).toHaveTextContent(
-      /Another packer read it on parcel 1 of 2 at .*Each box records its own reading\./,
+    const noteCopy = getMessages('bench').parcel.buyerNote;
+    const others = screen.getByTestId('bench-buyer-note-others');
+    expect(others).toHaveTextContent(
+      interpolate(noteCopy.otherRead.slice(0, noteCopy.otherRead.indexOf('{time}')), {
+        who: noteCopy.otherReadSomeone,
+        parcel: 1,
+        total: 2,
+      }).trim(),
     );
+    expect(others).toHaveTextContent(noteCopy.eachBoxOwn);
     // The other packer's reading does NOT satisfy this box.
     expect(screen.getByTestId('bench-buyer-note')).toHaveAttribute('data-state', 'unread');
-    expect(screen.getByRole('button', { name: 'I have read the note' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Mark as read' })).toBeEnabled();
   });
 
   it('should say the text is not stored and still offer the acknowledgement (B-12)', async () => {
@@ -265,7 +286,7 @@ describe('BenchBuyerNote (#3539)', () => {
     expect(screen.getByTestId('bench-buyer-note-text-not-stored')).toHaveTextContent(
       'does not store its text',
     );
-    await user.click(screen.getByRole('button', { name: 'I have read the note' }));
+    await user.click(screen.getByRole('button', { name: 'Mark as read' }));
     await waitFor(() => {
       expect(acknowledge).toHaveBeenCalledWith('w-1');
     });
@@ -289,7 +310,7 @@ describe('BenchBuyerNote (#3539)', () => {
     renderNote(parcel(), acknowledge);
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole('button', { name: 'I have read the note' }));
+    await user.click(screen.getByRole('button', { name: 'Mark as read' }));
 
     expect(await screen.findByTestId('bench-buyer-note-error')).toHaveTextContent(/cancelled/);
   });

@@ -9,17 +9,24 @@
  *
  * @module apps/web/src/features/gifts/components
  */
-import { useMemo, type ReactElement } from 'react';
+import { useMemo, type ReactElement, type ReactNode } from 'react';
 import { useMessages } from '../../../shared/i18n';
-import { GuideButton, PageGuide, type GuideSection } from '../../../shared/ui/guide-drawer';
+import { DropdownMenuItem } from '@openlinker/ui';
+import { GuideButton, PageGuide, useGuide, type GuideSection } from '../../../shared/ui/guide-drawer';
 
 export type GiftsGuideVariant = 'list' | 'detail' | 'returns' | 'bench' | 'stock';
 
 export interface GiftsGuideProps {
   variant: GiftsGuideVariant;
+  /**
+   * When given, the guide wraps these children and renders no button of its
+   * own: the caller opens it with `useGuide()` (the bench's account menu item,
+   * #4344).
+   */
+  children?: ReactNode;
 }
 
-export function GiftsGuide({ variant }: GiftsGuideProps): ReactElement {
+export function GiftsGuide({ variant, children }: GiftsGuideProps): ReactElement {
   const copy = useMessages('gifts').guide;
   const text = copy.variants[variant];
   const sections = useMemo<GuideSection[]>(
@@ -51,7 +58,24 @@ export function GiftsGuide({ variant }: GiftsGuideProps): ReactElement {
       sections={sections}
       {...(firstId === undefined ? {} : { defaultOpen: [firstId] })}
     >
-      <GuideButton label={text.button} data-testid="gifts-guide-open" />
+      {children ?? <GuideButton label={text.button} data-testid="gifts-guide-open" />}
     </PageGuide>
+  );
+}
+
+/** A menu row that opens the surrounding `GiftsGuide` (rendered with children). */
+export function GiftsGuideMenuItem({ variant }: { variant: GiftsGuideVariant }): ReactElement | null {
+  const openGuide = useGuide();
+  const label = useMessages('gifts').guide.variants[variant].button;
+  if (openGuide === null) return null;
+  return (
+    <DropdownMenuItem
+      data-testid="gifts-guide-menu-item"
+      onSelect={() => {
+        openGuide(null);
+      }}
+    >
+      {label}
+    </DropdownMenuItem>
   );
 }

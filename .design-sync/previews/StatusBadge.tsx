@@ -1,4 +1,4 @@
-import { StatusBadge } from '@openlinker/web';
+import { StatusBadge } from '@openlinker/ui';
 
 /**
  * Ported from /dev/ui (primitives-section.tsx). The house rule the cards must

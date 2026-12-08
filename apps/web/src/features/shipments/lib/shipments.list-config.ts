@@ -14,7 +14,7 @@
  * @module apps/web/src/features/shipments/lib
  */
 import { createElement, type ReactNode } from 'react';
-import { SortField } from '../../../shared/ui/sort-field';
+import { SortField } from '@openlinker/ui';
 import type { ListRegistry, SystemViewDef, ViewHeaderContext } from '../../saved-views';
 import {
   SHIPMENT_STATUS_VALUES,

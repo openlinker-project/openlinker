@@ -253,6 +253,7 @@
       "errors": "Errors",
       "noErrors": "No structured error detail was recorded.",
       "offer": "Offer",
+      "showMoreErrors": "Show {count} more errors",
       "status": "Status",
       "title": "Record failure detail",
       "updated": "Updated"
@@ -423,6 +424,17 @@
       }
     },
     "erli": {
+      "missingCategoryParameters": {
+        "listDetail": "Erli accepts the category only with these filled in. Select one to go to its field.",
+        "listTitle": {
+          "one": "Erli needs {n} category parameter before this offer can be bought:",
+          "other": "Erli needs {n} category parameters before this offer can be bought:"
+        },
+        "notCheckedDetail": "Erli accepts the category only when they are filled in. The list appears in the editor once the category's parameters have loaded.",
+        "notCheckedTitle": "Erli needs the required parameters of this category before the offer can be bought.",
+        "notLoadedDetail": "So OpenLinker cannot say which ones are missing. Reload the parameters, or pick the category again.",
+        "notLoadedTitle": "Erli needs the required parameters of this category, but the parameter list could not be loaded."
+      },
       "missingImage": {
         "detail": "Erli needs at least one. Add one in the images section.",
         "title": "This offer has no image."
@@ -699,6 +711,7 @@
       "manualLabel": "{platform} category ID",
       "manualPlaceholder": "e.g. 12345",
       "notSet": "Not set",
+      "pathNotSynced": "path not synced yet",
       "requiredAria": "Category is required",
       "requiredTooltip": "Category is required. Choose one with the change button.",
       "setAction": "set category ↱",
@@ -776,6 +789,8 @@
       "inheritHint": "Everything inherits from base. Override only the parameters that differ for this variant.",
       "loadFailed": "Could not load category parameters. You can still save - it may be rejected in the background if required parameters are missing.",
       "loading": "Loading category parameters…",
+      "missingReason": "{platform} needs these values before the offer can be bought.",
+      "missingReasonCategory": "{platform} needs these for the category \"{category}\" before the offer can be bought.",
       "noneRequired": "No category parameters required for this category.",
       "ownCategoryHint": "Resolved from this variant's own category.",
       "prefilled": "Filled from the variant's attributes - save to keep it.",
@@ -1117,6 +1132,7 @@
       "collapseVariants": "Collapse {name} variants",
       "edit": "Edit",
       "expandVariants": "Expand {name} variants",
+      "fix": "Fix",
       "includeAllVariants": "Include all {name} variants",
       "includeVariant": "Include {label}",
       "loading": "Loading...",
@@ -1125,11 +1141,26 @@
       "noVariants": "no variants",
       "perVariant": "per variant",
       "productFallback": "product",
+      "showMoreVariants": "Show {count} more variants",
       "variantCount": {
         "one": "{n} variant",
         "other": "{n} variants"
       },
       "zoomImage": "Zoom image of {name}"
+    },
+    "status": {
+      "errorsLabel": {
+        "one": "{n} error stops this offer",
+        "other": "{n} errors stop this offer"
+      },
+      "errorsTitle": "What stops this offer",
+      "fix": "Fix",
+      "markLabel": "{summary}: {causes}",
+      "warningsLabel": {
+        "one": "{n} thing to check",
+        "other": "{n} things to check"
+      },
+      "warningsTitle": "Worth a look before you publish"
     },
     "sticky": {
       "missingLabel": "To fix",
@@ -1429,6 +1460,11 @@
   "categoryParametersStep": {
     "autoFilled": "Auto-filled from variant data",
     "filteredByParent": "Filtered by parent: {visible} of {total} options available",
+    "missingCount": {
+      "one": "{n} missing",
+      "other": "{n} missing"
+    },
+    "missingRequired": "Required to publish",
     "optional": "Optional",
     "pickPlaceholder": "Pick {name}",
     "rangeFrom": "{name} from",
@@ -1565,6 +1601,7 @@
   },
   "erliOfferValidation": {
     "blockers": {
+      "missingCategoryParameters": "missing category parameters",
       "noImage": "no image"
     }
   },
@@ -2335,6 +2372,7 @@
         "one": "{n} running",
         "other": "{n} running"
       },
+      "showMore": "Show {count} more",
       "title": "Bulk publish"
     },
     "single": {

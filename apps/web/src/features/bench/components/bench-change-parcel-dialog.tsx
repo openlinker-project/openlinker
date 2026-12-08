@@ -23,20 +23,16 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { useMessages, type Messages, type ResolvedCopy } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { BenchIcon } from './bench-icons';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, FormField, Input } from '@openlinker/ui';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
+  LOCKER_TEMPLATE_DIMENSIONS_CM,
+  LOCKER_TEMPLATE_GABARYT,
+  isLockerTemplate,
+} from '../../shipments';
 import type { BenchLabelReplaceResult } from '../api/bench-parcel.types';
 import { useBenchReplaceLabelMutation } from '../hooks/use-bench-replace-label-mutation';
+import { useShipmentReplaceLabelMutation } from '../hooks/use-shipment-replace-label-mutation';
 import {
   MAX_SIDE_CM,
   MAX_WEIGHT_KG,
@@ -95,6 +91,9 @@ function createChangeSizeSchema(copy: ChangeSizeCopy) {
     });
 }
 
+const dimensionsOf = (code: string): string | null =>
+  isLockerTemplate(code) ? `${LOCKER_TEMPLATE_DIMENSIONS_CM[code]} cm` : null;
+
 function refusalCopy(copy: ChangeSizeCopy, reason: string): string | undefined {
   const byReason: Record<string, string> = {
     'cannot-cancel': copy.refusedCannotCancel,
@@ -110,11 +109,18 @@ function refusalCopy(copy: ChangeSizeCopy, reason: string): string | undefined {
 }
 
 export interface BenchChangeParcelDialogProps {
-  readonly workId: string;
+  /** The work the box belongs to (the bench's door). Exactly one of `workId` and `shipmentId` is given. */
+  readonly workId?: string;
+  /** The shipment whose label is replaced (the order page's door). */
+  readonly shipmentId?: string;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   /** Size codes the carrier offers; empty hides the "Pick a size" mode. */
   readonly templates: readonly string[];
+  /** The size the current label was bought in (#4336): marked "current" in the cards. */
+  readonly currentTemplate?: string | null;
+  /** The current label's tracking number, named in the notice. */
+  readonly currentTracking?: string | null;
   /** Called for `replaced` and `cancelled-not-replaced`; the dialog is closed by the caller. */
   readonly onResolved: (result: BenchLabelReplaceResult) => void;
 }
@@ -130,14 +136,20 @@ const DEFAULTS: ChangeSizeFormValues = {
 
 export function BenchChangeParcelDialog({
   workId,
+  shipmentId,
   open,
   onOpenChange,
   templates,
+  currentTemplate = null,
+  currentTracking = null,
   onResolved,
 }: BenchChangeParcelDialogProps): ReactElement {
   const copy = useMessages('bench').parcel.changeSize;
   const schema = useMemo(() => createChangeSizeSchema(copy), [copy]);
-  const mutation = useBenchReplaceLabelMutation();
+  const workMutation = useBenchReplaceLabelMutation();
+  const shipmentMutation = useShipmentReplaceLabelMutation();
+  // One request either way; which door it goes through is the only difference.
+  const mutation = shipmentId !== undefined ? shipmentMutation : workMutation;
   const inFlight = useRef(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -153,6 +165,9 @@ export function BenchChangeParcelDialog({
     defaultValues: { ...DEFAULTS, mode: templates.length > 0 ? 'template' : 'box' },
   });
   const mode = watch('mode');
+  const template = watch('template');
+  const submitted = errors.template !== undefined;
+  const noticeParts = copy.confirmNoticeTracking.split('{tracking}');
   const pending = mutation.isPending;
 
   const modes: ReadonlyArray<{ id: ChangeSizeMode; label: string }> = [
@@ -168,16 +183,28 @@ export function BenchChangeParcelDialog({
     inFlight.current = true;
     setRefusal(null);
     setFailed(false);
-    mutation.mutate(
-      { workId, input: toReplaceInput(values) },
-      {
+    const options: {
+      onSuccess: (result: BenchLabelReplaceResult) => void;
+      onError: () => void;
+      onSettled: () => void;
+    } = {
         onSuccess: (result) => {
           if (result.outcome === 'refused') {
             setRefusal(refusalCopy(copy, result.reason ?? '') ?? copy.refusedUnknown);
             return;
           }
           reset();
-          onResolved(result);
+          // A size picked in the dialog is named in the answer, as the size bought.
+          onResolved(
+            result.outcome === 'replaced' && result.keptTemplate === null && values.mode === 'template'
+              ? {
+                  ...result,
+                  keptTemplate: isLockerTemplate(values.template)
+                    ? LOCKER_TEMPLATE_GABARYT[values.template]
+                    : values.template,
+                }
+              : result
+          );
         },
         onError: () => {
           setFailed(true);
@@ -185,8 +212,11 @@ export function BenchChangeParcelDialog({
         onSettled: () => {
           inFlight.current = false;
         },
-      }
-    );
+      };
+    const input = toReplaceInput(values);
+    if (shipmentId !== undefined) shipmentMutation.mutate({ shipmentId, input }, options);
+    else if (workId !== undefined) workMutation.mutate({ workId, input }, options);
+    else inFlight.current = false;
   });
 
   return (
@@ -197,8 +227,21 @@ export function BenchChangeParcelDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="bench-change-size" data-testid="bench-change-size">
-        <DialogTitle>{copy.title}</DialogTitle>
+      <DialogContent className="bench-change-size" overlayClassName="bench-change-size__overlay" data-testid="bench-change-size">
+        <div className="bench-dialog__head">
+          <DialogTitle>{copy.title}</DialogTitle>
+          <button
+            type="button"
+            className="bench-icon-btn"
+            disabled={pending}
+            aria-label={copy.closeAction}
+            onClick={() => {
+              onOpenChange(false);
+            }}
+          >
+            <BenchIcon.X size={18} />
+          </button>
+        </div>
         <DialogDescription>{copy.description}</DialogDescription>
 
         <form
@@ -210,80 +253,112 @@ export function BenchChangeParcelDialog({
         >
           <fieldset className="bench-change-size__modes" disabled={pending}>
             <legend>{copy.modeLegend}</legend>
-            {modes.map((option) => (
-              <Button
-                key={option.id}
-                type="button"
-                tone={mode === option.id ? 'primary' : 'secondary'}
-                aria-pressed={mode === option.id}
-                className="bench-change-size__mode"
-                onClick={() => {
-                  setValue('mode', option.id);
-                }}
-              >
-                {option.label}
-              </Button>
-            ))}
+            <div role="radiogroup" aria-label={copy.modeLegend} className="bench-hseg">
+              {modes.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === option.id}
+                  onClick={() => {
+                    setValue('mode', option.id);
+                  }}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
           </fieldset>
 
           {mode === 'template' ? (
-            <FormField label={copy.templateLabel} name="template" error={errors.template?.message}>
-              <Select className="bench-change-size__control" {...register('template')}>
-                <option value="">{copy.templatePlaceholder}</option>
+            <div className="bench-change-size__sizes">
+              <div role="radiogroup" aria-label={copy.templateLabel} className="bench-sizes">
                 {templates.map((code) => (
-                  <option key={code} value={code}>
-                    {code}
-                  </option>
+                  <button
+                    key={code}
+                    type="button"
+                    role="radio"
+                    aria-checked={template === code}
+                    disabled={pending}
+                    className={`bench-size${template === code ? ' is-on' : ''}`}
+                    onClick={() => {
+                      setValue('template', code, { shouldValidate: refusal !== null || submitted });
+                    }}
+                  >
+                    <b>{isLockerTemplate(code) ? LOCKER_TEMPLATE_GABARYT[code] : code}</b>
+                    {dimensionsOf(code) === null ? null : <small>{dimensionsOf(code)}</small>}
+                    {code === currentTemplate ? <em>{copy.currentSize}</em> : null}
+                  </button>
                 ))}
-              </Select>
-            </FormField>
-          ) : null}
-
-          {mode === 'box' ? (
-            <>
-              <FormField label={copy.lengthLabel} name="lengthCm" error={errors.lengthCm?.message}>
-                <Input inputMode="decimal" className="bench-change-size__control" {...register('lengthCm')} />
-              </FormField>
-              <FormField label={copy.widthLabel} name="widthCm" error={errors.widthCm?.message}>
-                <Input inputMode="decimal" className="bench-change-size__control" {...register('widthCm')} />
-              </FormField>
-              <FormField label={copy.heightLabel} name="heightCm" error={errors.heightCm?.message}>
-                <Input inputMode="decimal" className="bench-change-size__control" {...register('heightCm')} />
-              </FormField>
-            </>
+              </div>
+              {errors.template?.message ? (
+                <p className="bench-change-size__error" role="alert">
+                  {errors.template.message}
+                </p>
+              ) : null}
+            </div>
           ) : null}
 
           {mode === 'box' || mode === 'weight' ? (
-            <FormField label={copy.weightKgLabel} name="weightKg" error={errors.weightKg?.message}>
-              <Input inputMode="decimal" className="bench-change-size__control" {...register('weightKg')} />
-            </FormField>
+            <div className={mode === 'box' ? 'bench-dims' : undefined}>
+              {mode === 'box' ? (
+                <>
+                  <FormField label={copy.lengthLabel} name="lengthCm" error={errors.lengthCm?.message}>
+                    <Input inputMode="decimal" className="bench-change-size__control" {...register('lengthCm')} />
+                  </FormField>
+                  <FormField label={copy.widthLabel} name="widthCm" error={errors.widthCm?.message}>
+                    <Input inputMode="decimal" className="bench-change-size__control" {...register('widthCm')} />
+                  </FormField>
+                  <FormField label={copy.heightLabel} name="heightCm" error={errors.heightCm?.message}>
+                    <Input inputMode="decimal" className="bench-change-size__control" {...register('heightCm')} />
+                  </FormField>
+                </>
+              ) : null}
+              <FormField label={copy.weightKgLabel} name="weightKg" error={errors.weightKg?.message}>
+                <Input inputMode="decimal" className="bench-change-size__control" {...register('weightKg')} />
+              </FormField>
+            </div>
           ) : null}
 
-          <p className="bench-change-size__notice">{copy.confirmNotice}</p>
+          {refusal === null && !failed ? (
+          <p className="bench-kiosk">
+            <BenchIcon.Alert size={16} />
+            <span>
+              {currentTracking === null ? (
+                copy.confirmNotice
+              ) : (
+                <>
+                  {noticeParts[0]}
+                  <code>{currentTracking}</code>
+                  {noticeParts[1]}
+                </>
+              )}
+            </span>
+          </p>
+          ) : null}
 
-          {refusal === null ? null : (
-            <Alert tone="warning" data-testid="bench-change-size-refusal">
-              {refusal}
-            </Alert>
+          {refusal === null && !failed ? null : (
+            <p className="bench-dlg-msg bench-dlg-msg--err" role="alert" data-testid="bench-change-size-refusal">
+              <BenchIcon.Alert size={16} />
+              <span>{refusal ?? copy.failed}</span>
+            </p>
           )}
-          {failed ? <Alert tone="error">{copy.failed}</Alert> : null}
 
-          <DialogFooter>
-            <Button
+          <div className="bench-dialog__foot">
+            <button
               type="button"
-              tone="secondary"
+              className="bench-btn bench-btn--ghost"
               disabled={pending}
-              className="bench-change-size__action"
               onClick={() => {
                 onOpenChange(false);
               }}
             >
               {copy.cancelAction}
-            </Button>
-            <Button type="submit" tone="primary" disabled={pending} className="bench-change-size__action">
-              {pending ? copy.pendingAction : copy.confirmAction}
-            </Button>
-          </DialogFooter>
+            </button>
+            <button type="submit" className="bench-btn bench-btn--primary" disabled={pending}>
+              {pending ? copy.pendingAction : refusal === null && !failed ? copy.confirmAction : copy.retryAction}
+            </button>
+          </div>
         </form>
       </DialogContent>
     </Dialog>

@@ -12,6 +12,25 @@ From `0.2.0` onward this file is generated automatically by
 Commits. The `0.1.0` entry below is the hand-curated baseline of what shipped
 before automated releases began.
 
+## [0.22.0](https://github.com/openlinker-project/openlinker/compare/v0.21.0...v0.22.0) (2026-12-02)
+
+
+### Features
+
+* **packing:** packing rules page and the bench pack policy ([#4426](https://github.com/openlinker-project/openlinker/issues/4426)) ([d80925e](https://github.com/openlinker-project/openlinker/commit/d80925efd5872635c3862f8ea19460c13a8cf335))
+* **web,api:** order page shipping and documents tab with a per-connection shipping notice ([#4424](https://github.com/openlinker-project/openlinker/issues/4424)) ([0d3dfd3](https://github.com/openlinker-project/openlinker/commit/0d3dfd35c76cc49b256fa4fdd870c06a4afa011a))
+* **web,api:** pack bench and automations redesigned, with the visual update follow-ups ([#4425](https://github.com/openlinker-project/openlinker/issues/4425)) ([9d24630](https://github.com/openlinker-project/openlinker/commit/9d246309946f91152d4b64a9aabe4f4e88012575))
+* **web,api:** shared label and sales document cards for the bench and the order page ([#4423](https://github.com/openlinker-project/openlinker/issues/4423)) ([aeeaf86](https://github.com/openlinker-project/openlinker/commit/aeeaf86d665436e91e8ef2cf9aba9beca31a813f))
+* **web:** one shared CopyButton for copy-to-clipboard controls ([#4318](https://github.com/openlinker-project/openlinker/issues/4318)) ([d6ee111](https://github.com/openlinker-project/openlinker/commit/d6ee11134bdf53d322fe8941ad0cfbd4b9605784)), closes [#4317](https://github.com/openlinker-project/openlinker/issues/4317)
+* **web:** subtle brand glow and a floating shell in the signed-in app ([#4306](https://github.com/openlinker-project/openlinker/issues/4306)) ([863ce5f](https://github.com/openlinker-project/openlinker/commit/863ce5fedeeb612b058e586b17bd848437ad9cb7))
+
+
+### Bug Fixes
+
+* **release-center:** the bell panel and the tour ring follow the text-size zoom ([#4315](https://github.com/openlinker-project/openlinker/issues/4315)) ([c299806](https://github.com/openlinker-project/openlinker/commit/c29980671fc2bcf8d689e2dc1aadb6c7d9537c0f)), closes [#4309](https://github.com/openlinker-project/openlinker/issues/4309)
+* **web:** Polish translation - fix misleading copy and translate remaining strings ([#4308](https://github.com/openlinker-project/openlinker/issues/4308)) ([7bdc558](https://github.com/openlinker-project/openlinker/commit/7bdc5586dc7b784033a6953539157310df6849b6))
+* **web:** stop the order card from clipping the "See more" menu ([#4316](https://github.com/openlinker-project/openlinker/issues/4316)) ([9833b2a](https://github.com/openlinker-project/openlinker/commit/9833b2af0f8333ad4c37bdc80b84d7214c7ed212)), closes [#4314](https://github.com/openlinker-project/openlinker/issues/4314)
+
 ## [0.21.0](https://github.com/openlinker-project/openlinker/compare/v0.20.0...v0.21.0) (2026-11-26)
 
 

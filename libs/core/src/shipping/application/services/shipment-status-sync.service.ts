@@ -75,6 +75,10 @@ import type { Shipment } from '../../domain/entities/shipment.entity';
 import { ShipmentRepositoryPort } from '../../domain/ports/shipment-repository.port';
 import type { ShippingProviderManagerPort } from '../../domain/ports/shipping-provider-manager.port';
 import type { TrackingSnapshot } from '../../domain/types/tracking-snapshot.types';
+import {
+  TRACKING_EXCEPTION_CODE_PREFIX,
+  trackingExceptionProviderCode,
+} from '../../domain/types/tracking-snapshot.types';
 import type {
   ShipmentStatus} from '../../domain/types/shipment-status.types';
 import {
@@ -352,6 +356,23 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
       }
     }
 
+    // 1b. Forward progress short of terminal (#4517): `dispatched -> in-transit`
+    //     only. `generated -> dispatched` stays with #837, which pairs it with
+    //     the source notice, so a `generated` row is never advanced here.
+    if (shipment.status === SHIPMENT_STATUS.Dispatched && snapshot.status === SHIPMENT_STATUS.InTransit) {
+      patch.status = SHIPMENT_STATUS.InTransit;
+    }
+
+    // 1c. Tracking exception (#4517) - set while the carrier reports it, cleared
+    //     when it stops. A label refusal's own code (no prefix) is never touched.
+    const currentCode = shipment.providerCode;
+    if (currentCode === null || currentCode.startsWith(TRACKING_EXCEPTION_CODE_PREFIX)) {
+      const nextCode = snapshot.exception ? trackingExceptionProviderCode(snapshot.exception) : null;
+      if (nextCode !== currentCode) {
+        patch.providerCode = nextCode;
+      }
+    }
+
     // #3526 — relay `delivered` to every participant the moment THIS call
     // discovers the transition, independent of whatever the waybill logic
     // below decides (a shipment can be delivered with its waybill already
@@ -430,8 +451,14 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
     //    adapter implements neither, so the waybill could never reach it, which
     //    is the whole defect. Destinations lose nothing — both shop adapters'
     //    `write({type:'dispatched'})` delegates verbatim to
-    //    `updateFulfillment({status:'shipped', trackingNumber})`.
-    const relayedToSource = await this.relayWaybillToParticipants(shipment, newTrackingNumber);
+    //    `updateFulfillment({status:'shipped', trackingNumber})`. The carrier
+    //    this same tick backfilled (2a) counts: the row was loaded before it,
+    //    and a broker's waybill should name the real carrier (#4496).
+    const relayedToSource = await this.relayWaybillToParticipants(
+      shipment,
+      newTrackingNumber,
+      patch.carrier ?? shipment.carrier,
+    );
 
     // 6. `trackingNumber` is pure DATA and is persisted whenever the source
     //    relay did not fail — at-most-once for the source lives on
@@ -451,7 +478,7 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
    * The claim, the failure accounting (#2073) and the give-up bound (#3506)
    * live in `relayWaybillUnderClaim`, shared with the source-side fulfilment
    * read-back so both producers of a waybill honour one rule. The carrier hint
-   * is this shipment's own provider connection.
+   * is this shipment's own provider connection plus its carrier-of-record.
    *
    * @returns `'relayed'` on success, `'failed'` when the source could not be
    *          told (claim released, `trackingNumber` withheld so the next tick
@@ -462,6 +489,7 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
   private relayWaybillToParticipants(
     shipment: Shipment,
     trackingNumber: string,
+    carrier: string | null,
   ): Promise<WaybillRelayOutcome> {
     return relayWaybillUnderClaim(
       {
@@ -471,7 +499,7 @@ export class ShipmentStatusSyncService implements IShipmentStatusSyncService {
       },
       shipment,
       trackingNumber,
-      () => resolveCarrierHint(this.integrations, shipment.connectionId, this.logger),
+      () => resolveCarrierHint(this.integrations, shipment.connectionId, this.logger, carrier),
     );
   }
 

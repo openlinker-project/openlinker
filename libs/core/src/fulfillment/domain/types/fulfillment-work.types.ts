@@ -287,6 +287,8 @@ export interface FulfillmentWork {
    * fail or delay the label download.
    */
   readonly labelPrintedAt: Date | null;
+  /** When the packing slip was FIRST fetched for printing (#4369), or `null`. Same reading as `labelPrintedAt`. */
+  readonly slipPrintedAt?: Date | null;
 
   /**
    * When an operator declared this parcel finished and off the bench — the

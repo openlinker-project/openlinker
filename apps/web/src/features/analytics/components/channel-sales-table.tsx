@@ -71,14 +71,10 @@
  *
  * @module features/analytics/components
  */
-import { useMemo, type ReactElement } from 'react';
+import { useMemo, useState, type ReactElement } from 'react';
 import { describeApiError } from '../../../shared/api/describe-api-error';
-import { DataTable, type DataTableColumn } from '../../../shared/ui/data-table';
-import { Chip } from '../../../shared/ui/chip';
-import { Button } from '../../../shared/ui/button';
-import { EmptyValue } from '../../../shared/ui/empty-value';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
-import { Sparkline } from '../../../shared/ui/sparkline';
+import { Button, Chip, DataTable, EmptyValue, ErrorState, LoadingState, Sparkline } from '@openlinker/ui';
+import type { DataTableColumn } from '@openlinker/ui';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
 import { ConnectionCell, useConnectionsQuery, type Connection } from '../../connections';
 import { ConnectionDot } from '../../orders';
@@ -259,6 +255,9 @@ interface ChannelSalesTableProps {
   netGrossBasis?: NetGrossBasis;
 }
 
+/** Channel rows shown before the rest sit behind a "show all" toggle. */
+const CHANNEL_ROW_LIMIT = 10;
+
 export function ChannelSalesTable({
   filters,
   coverage,
@@ -272,6 +271,7 @@ export function ChannelSalesTable({
   const format = useFormat();
   const query = useSalesAnalyticsQuery(filters);
   const connectionsQuery = useConnectionsQuery();
+  const [showAllChannels, setShowAllChannels] = useState(false);
 
   // One request for every cross-referenceable category together (#2713/
   // #2714) — `enabled` only when the `coverage` prop (the unfiltered
@@ -357,7 +357,13 @@ export function ChannelSalesTable({
     kind: 'total',
     total,
   }));
-  const rows: ChannelRow[] = [...channelRows, ...totalRows];
+  const hiddenChannelCount = showAllChannels
+    ? 0
+    : Math.max(0, channelRows.length - CHANNEL_ROW_LIMIT);
+  const rows: ChannelRow[] = [
+    ...(hiddenChannelCount > 0 ? channelRows.slice(0, CHANNEL_ROW_LIMIT) : channelRows),
+    ...totalRows,
+  ];
 
   // Same "in-flight recalculation" signal the KPI strip reads — see
   // `isCurrencyRecalculating`'s doc comment. Without it, a channel's Net
@@ -559,6 +565,17 @@ export function ChannelSalesTable({
         }
         emptyState={<EmptyValue label={copy.empty} />}
       />
+      {channelRows.length > CHANNEL_ROW_LIMIT ? (
+        <Button
+          type="button"
+          tone="secondary"
+          onClick={() => setShowAllChannels((v) => !v)}
+        >
+          {showAllChannels
+            ? copy.showFewer
+            : interpolate(copy.showAllChannels, { count: channelRows.length })}
+        </Button>
+      ) : null}
       {unconvertedCount > 0 ? (
         <p className="data-table__footnote">
           {plural(unconvertedCount, copy.unconverted)}

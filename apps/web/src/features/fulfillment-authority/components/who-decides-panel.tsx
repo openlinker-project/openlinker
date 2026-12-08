@@ -42,9 +42,7 @@
  */
 import { useMemo, useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert } from '../../../shared/ui/alert';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
+import { Alert, ConfirmDialog, ErrorState, LoadingState } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';

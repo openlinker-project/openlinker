@@ -52,18 +52,8 @@ import { useMemo, type FormEvent, type ReactElement } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
+import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, FormField, Input, Select } from '@openlinker/ui';
+import { SearchableSelect } from '../../../shared/ui/searchable-select';
 // Cross-feature imports go through each feature's own barrel — the
 // `match-return-dialog.tsx` / `return-money-panel.tsx` precedent.
 import { useConnectionsQuery } from '../../connections';
@@ -231,7 +221,7 @@ export function RecordReturnDialog({
             description={COPY.connectionFieldDescription}
             error={form.formState.errors.sourceConnectionId?.message}
           >
-            <Select disabled={connectionsQuery.isPending || connectionsUnavailable} {...form.register('sourceConnectionId')}>
+            <SearchableSelect disabled={connectionsQuery.isPending || connectionsUnavailable} {...form.register('sourceConnectionId')}>
               <option value="">
                 {connectionsQuery.isPending ? COPY.connectionLoadingPlaceholder : COPY.connectionPlaceholder}
               </option>
@@ -240,7 +230,7 @@ export function RecordReturnDialog({
                   {connection.name}
                 </option>
               ))}
-            </Select>
+            </SearchableSelect>
           </FormField>
 
           {connectionsUnavailable ? <Alert tone="error">{COPY.connectionsLoadFailed}</Alert> : null}

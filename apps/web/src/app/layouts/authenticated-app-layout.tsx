@@ -2,9 +2,8 @@ import type { ReactElement } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { BENCH_PATH, resolveSessionSurface } from '../../shared/auth/session-surface';
 import { useSession } from '../../shared/auth/use-session';
-import { LoadingState } from '../../shared/ui/feedback-state';
+import { LoadingState, PageLayout } from '@openlinker/ui';
 import { AppShell } from '../app-shell';
-import { PageLayout } from '../../shared/ui/page-layout';
 import { useMessages } from '../../shared/i18n';
 import { useSystemConfigQuery } from '../../features/system';
 import {

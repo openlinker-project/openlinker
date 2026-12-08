@@ -8,12 +8,9 @@
  */
 import { useState, type ReactElement } from 'react';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
-import { EmptyState } from '../../../shared/ui/feedback-state';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { Alert, Button, ConfirmDialog, EmptyState, StatusBadge, TimeDisplay } from '@openlinker/ui';
+import { ClientListNoMatches, ClientListPager, ClientListSearch } from '../../../shared/ui/client-list-controls';
+import { useClientList } from '../../../shared/hooks/use-client-list';
 import type { McpToken } from '../api/mcp-tokens.types';
 
 interface McpTokenListProps {
@@ -26,6 +23,7 @@ export function McpTokenList({ tokens, onRevoke, isRevoking }: McpTokenListProps
   const [pendingRevoke, setPendingRevoke] = useState<McpToken | null>(null);
   const copy = useMessages('mcp-tokens').mcpTokenList;
   const plural = usePlural();
+  const list = useClientList(tokens, (t) => `${t.name} ${t.userId} ${t.scopes.join(' ')}`);
 
   if (tokens.length === 0) {
     return (
@@ -43,6 +41,8 @@ export function McpTokenList({ tokens, onRevoke, isRevoking }: McpTokenListProps
       {mismatched.length > 0 ? (
         <Alert tone="warning">{plural(mismatched.length, copy.wrongResourceWarning)}</Alert>
       ) : null}
+      <ClientListSearch list={list} total={tokens.length} />
+      <ClientListNoMatches list={list} />
       <table className="data-table data-table--stackable">
         <thead>
           <tr>
@@ -58,7 +58,7 @@ export function McpTokenList({ tokens, onRevoke, isRevoking }: McpTokenListProps
           </tr>
         </thead>
         <tbody>
-          {tokens.map((token) => (
+          {list.pageItems.map((token) => (
             <tr key={token.id}>
               <td data-label={copy.columns.name}>{token.name}</td>
               <td data-label={copy.columns.owner} className="mono-text">
@@ -110,6 +110,7 @@ export function McpTokenList({ tokens, onRevoke, isRevoking }: McpTokenListProps
           ))}
         </tbody>
       </table>
+      <ClientListPager list={list} />
 
       <ConfirmDialog
         open={pendingRevoke !== null}

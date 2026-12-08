@@ -1,0 +1,833 @@
+/* ── Duplicate-position group detail table (#3074, #3071, #3256 review) ──
+   A per-row nested table of raw inventory_items rows inside the duplicate
+   position group's expandable detail drawer. Reuses the detail-drawer's own
+   muted surface rather than adding a second background.
+
+   Page-owned block (`duplicate-positions-detail-table`), deliberately NOT
+   `data-table__detail-table` / `data-table__detail-row--stale` — those names
+   would squat on the shared `data-table` BEM block, and
+   `.data-table__detail-row` is a REAL class owned by `data-table.tsx` (the
+   accordion's own detail `<tr>`), a different element from this nested
+   table's rows. A `--stale` modifier under that shared name would read as
+   belonging to the shared component and silently collide with it later. */
+.duplicate-positions-detail-table__scroll {
+  overflow-x: auto;
+}
+
+/* Matches `.data-table__container:focus-visible` (index.css:3887) — this
+   div carries the same `tabIndex={0}` / `role="region"` scrollable-region
+   treatment, so it needs the same visible focus ring (#3255 review). */
+.duplicate-positions-detail-table__scroll:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.duplicate-positions-detail-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.duplicate-positions-detail-table th,
+.duplicate-positions-detail-table td {
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.duplicate-positions-detail-table th {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.duplicate-positions-detail-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.duplicate-positions-detail-table__row--stale {
+  opacity: 0.6;
+}
+
+/* ── Duplicate-positions product cell (#3074, #3239) ──
+   productName stacked over its sku, both display-enriched fields — falls
+   back to the raw mono-text id when the product could not be resolved. */
+.duplicate-positions-product-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.duplicate-positions-product-cell__sku {
+  font-size: 0.75rem;
+}
+
+/* ── Duplicate-positions mockup-parity additions (#3077-v2, #3071) ──
+   Header meta row (generatedAt + re-run-before-acting caution). */
+.duplicate-positions-meta-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.duplicate-positions-meta-row__timestamp {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+}
+
+.duplicate-positions-meta-row__caution {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  max-width: 64ch;
+  margin: 0;
+}
+
+/* A generic muted dash / label — scoped to this feature rather than a bare
+   `.text-muted` utility, which this codebase does not define globally. */
+.duplicate-positions-muted {
+  color: var(--text-muted);
+}
+
+/* `locationId === null` / `sourceConnectionId === null | 'legacy'` sentinel
+   labels (ADR-058 decision 2 / #2317) — styled distinctly from a plain
+   missing value so an operator reads them as a real, permanent fact rather
+   than absent data. The dotted underline + `title` tooltip mirrors the
+   mockup's `.provenance-flag`. */
+.duplicate-positions-provenance-flag {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  border-bottom: 1px dotted var(--border-strong);
+  cursor: help;
+}
+
+/* Group detail panel (survivor hint, distortion/reservation alerts, table,
+   remediation link) — replaces the bare `<table>` the expandable detail used
+   to render directly. */
+.duplicate-positions-detail {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.duplicate-positions-detail__hint {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.duplicate-positions-detail__neutral-note {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.duplicate-positions-detail__neutral-note strong {
+  color: var(--text-primary);
+}
+
+.duplicate-positions-detail__remediation-link {
+  margin: 0;
+}
+
+/* The detail table's Row ID + badges wrapped to 3 lines and crushed together
+   on a narrow mobile card, since a plain <table> has no reflow of its own.
+   The table is already scrolled horizontally by the pre-existing
+   `.duplicate-positions-detail-table__scroll` wrapper (#3074) — keep the id
+   on one line here so the scrollbar is what handles overflow, not word-wrap. */
+.duplicate-positions-detail__row-id {
+  white-space: nowrap;
+}
+
+/* Per-row badges inside the group detail table — survivor pick vs a loser
+   still holding an open reservation. Two distinct tones so neither reads as
+   the other at a glance. */
+.duplicate-positions-survivor-badge,
+.duplicate-positions-reserved-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: var(--space-2);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-inner);
+  font-family: var(--font-mono);
+  /* 0.6875rem (11px) is the smallest step on the documented type scale
+     (frontend-ui-style-guide.md § typography) — was 0.5625rem (9px),
+     below it (#3264 review). */
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.duplicate-positions-survivor-badge {
+  background: var(--status-success-soft);
+  border: 1px solid var(--status-success-border);
+  color: var(--status-success-fg);
+}
+
+.duplicate-positions-reserved-badge {
+  background: var(--status-error-soft);
+  border: 1px solid var(--status-error-border);
+  color: var(--status-error-fg);
+}
+
+/* Truncated-report maxGroups control (#3075 follow-up). */
+.duplicate-positions-maxgroups-form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.duplicate-positions-maxgroups-form label {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.duplicate-positions-maxgroups-form input {
+  width: 4.5rem;
+}
+
+/* Remediation modal (duplicate-positions-remediation-modal.tsx). */
+.duplicate-positions-remediation-steps {
+  margin: 0;
+  padding-left: 1.15rem;
+  display: grid;
+  gap: var(--space-2);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.duplicate-positions-remediation-steps strong {
+  color: var(--text-primary);
+}
+
+.duplicate-positions-remediation-steps__note {
+  font-size: 0.8125rem;
+  margin: 0;
+}
+
+.duplicate-positions-remediation-steps__sql-label {
+  font-size: 0.6875rem;
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.duplicate-positions-remediation-steps__sql-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.duplicate-positions-remediation-steps__sql-hint {
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+}
+
+.duplicate-positions-remediation-steps__footer-hint {
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+}
+
+.duplicate-positions-remediation-steps__footer-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* Detail field grid — shared by the desktop accordion and the mobile card.
+   Inset "drawer" (#1713): a recessed panel (the muted surface token reads
+   recessed in both light and dark, matching the mobile facts grid) with side
+   padding, set apart from the row above. */
+/* The accordion/row detail-grid cluster. Shared by the orders list's row
+   detail and the shipments list's (#1826) — each feature uses its own class
+   names so neither is styled by the other's selector, but they share one rule
+   set so the two accordions can't visually drift. */
+.orders-detail,
+.shipment-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-4) var(--space-5);
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+/* Full-width detail row (the itemised line list) spanning the auto-fill grid. */
+.orders-detail__field--wide,
+.shipment-detail-grid__field--wide {
+  grid-column: 1 / -1;
+}
+
+.orders-detail__field,
+.shipment-detail-grid__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.orders-detail__label,
+.shipment-detail-grid__label {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.orders-detail__value,
+.shipment-detail-grid__value {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.orders-detail__address,
+.orders-detail__items {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+/* ── Mobile card select + detail (#1620) ─────────────────────────────── */
+
+/* Grid (not flex row) so the badge/meta row (#1662) drops onto its own line
+   under the id/title, indented to column 2 - the same column the title
+   starts in, whether or not a select checkbox occupies column 1. A plain
+   flex row here forces select + title + badges to share one non-wrapping
+   line, which overlaps at narrow (~375px) mobile widths. */
+
+/* DataTableSkeleton — shimmer placeholder that mirrors .data-table shape. */
+
+.data-table-skeleton {
+  display: block;
+}
+
+.data-table-skeleton__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.data-table-skeleton__table th,
+.data-table-skeleton__table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--border-subtle);
+  text-align: left;
+  vertical-align: middle;
+  line-height: 1.35;
+}
+
+.data-table-skeleton__table thead th {
+  border-top: none;
+  border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
+}
+
+/* A floor, not a fixed height (#2538): the stacked bars a multi-line column
+   declares are what make the row as tall as the loaded one. Pinning `height`
+   was what made a two-line table grow on load. */
+.data-table-skeleton__row {
+  min-height: 36px;
+}
+
+/* Reserved on every row, because a table where only some rows carry an action
+   must not resize when it turns out that they do. */
+.data-table-skeleton__row--action td {
+  padding-bottom: 20px;
+}
+
+.data-table-skeleton__stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* The second and further lines of a cell are the meta line: shorter, matching
+   the identity cells this reserves room for. */
+.data-table-skeleton__bar--meta {
+  width: 60%;
+}
+
+.data-table-skeleton__bar--action {
+  height: 24px;
+  width: 30%;
+  border-radius: var(--radius-control);
+}
+
+.data-table-skeleton__bar,
+.sales-document-market-row .skeleton-bar,
+.sales-document-market-section__summary-skeleton {
+  display: block;
+  height: 10px;
+  width: 100%;
+  border-radius: var(--radius-inner);
+  background-color: var(--bg-surface-muted);
+  background-image: linear-gradient(
+    90deg,
+    var(--bg-surface-muted) 0%,
+    var(--bg-surface-hover) 50%,
+    var(--bg-surface-muted) 100%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: data-table-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.data-table-skeleton__bar--header {
+  height: 8px;
+  width: 60%;
+}
+
+.data-table-skeleton__bar--title {
+  height: 12px;
+  width: 70%;
+  margin-bottom: 8px;
+}
+
+.data-table-skeleton__bar--subtitle {
+  height: 10px;
+  width: 45%;
+}
+
+.data-table-skeleton__cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.data-table-skeleton__card {
+  padding: 14px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+}
+
+@keyframes data-table-skeleton-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .data-table-skeleton__bar,
+  .sales-document-market-row .skeleton-bar,
+  .sales-document-market-section__summary-skeleton {
+    animation: none;
+    background-image: none;
+  }
+}
+
+.variant-photo-source {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.variant-drawer__cost {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+
+.variant-cost__form {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 24rem;
+}
+
+.variant-cost__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: stretch;
+}
+
+.variant-cost__row .field__price-input {
+  flex: 1 1 9rem;
+}
+
+.variant-cost__row select {
+  flex: 0 0 6rem;
+}
+
+.variant-cost__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.variant-cost__provenance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.variant-cost__value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1rem;
+  color: var(--text-primary);
+}
+
+.variant-cost__unit {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.variant-cost__hint {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.variant-cost__missing {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--status-warning-fg);
+}
+
+.variant-photo-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.product-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.product-row__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Mobile card title (#1720 review): no fixed column width to truncate
+   against, so wrap the full product name onto further lines instead of
+   hard-clipping it with no visible "...". */
+.product-row__name--wrap {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.product-row__name--link {
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.product-row__name--link:hover {
+  color: var(--text-link);
+  text-decoration: underline;
+}
+
+.timeline-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.timeline-list li {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 0.75rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.timeline-list li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.timeline-list__time {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+}
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: rgba(22, 32, 43, 0.38);
+  z-index: 30;
+}
+
+/* Only render the dialog when `open` is set. Without this, base `.dialog`
+   styles override the native <dialog> user-agent `display: none` and the
+   modal becomes visible on page load (see #160). */
+
+.toast__content {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.dialog__body {
+  color: var(--text-secondary);
+}
+
+.dialog__body p {
+  margin: 0;
+}
+
+.trigger-sync-dialog {
+  width: min(36rem, calc(92 * var(--ui-vw)));
+}
+
+.trigger-sync-dialog__body {
+  display: grid;
+  gap: 1rem;
+  margin: 12px 0;
+}
+
+/* `.dialog__content` has no gap of its own (#2189 review) — sibling
+   `<section class="page-section">` tiers and `Alert` banners rendered
+   directly inside it stacked with zero space between them. This wrapper
+   gives the routing dialog's body the same grid+gap treatment every other
+   multi-section dialog body already has (mirrors `.trigger-sync-dialog__body`
+   above). */
+.sales-document-country-routing-dialog__body {
+  display: grid;
+  gap: var(--space-5);
+}
+
+/* ── Per-kind trigger control (#3582) ── a connection issuing both kinds
+   stacks a labelled trigger select per kind in one table cell. */
+.sales-documents-panel__trigger {
+  display: grid;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+/* ── Batch issuing screen (#3584, mockup M15) ── */
+.sales-documents-panel__configure {
+  display: inline-block;
+  font-size: 0.8125rem;
+}
+
+.batch-screen,
+.batch-schedule,
+.batch-queue,
+.batch-history {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.batch-screen > .tabs,
+.batch-screen [role='tabpanel'] {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.batch-schedule__forms {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.batch-schedule-form {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 34rem;
+}
+
+.batch-schedule-form__title {
+  margin: 0;
+}
+
+.batch-schedule-form__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.batch-queue__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.batch-queue__run {
+  margin-left: auto;
+}
+
+.batch-queue__reason {
+  display: block;
+  margin-top: 2px;
+}
+
+.batch-progress {
+  height: 8px;
+  margin: var(--space-2) 0;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-muted);
+}
+
+.batch-progress__fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--status-info);
+  transition: width var(--duration-slow) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .batch-progress__fill {
+    transition: none;
+  }
+}
+
+.batch-history__row--current td {
+  background: var(--bg-surface-muted);
+}
+
+.batch-history__metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+
+@media (max-width: 599.98px) {
+  .batch-history__metrics {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* #3657 — the archive confirmation stacks a consequence list, the typed-name
+   field and an error alert; same grid+gap shape as the dialog bodies above. */
+.archive-connection-dialog__body {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.archive-connection-dialog__list {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+/* ── Per-tier cards (review finding: tiers read as one unbroken block) ──
+ * Each fallback-ladder tier is a discrete decision an operator can act on
+ * independently, but a bare heading + content with only vertical `gap`
+ * between siblings gave no visual boundary — the numbered "Tier N" title,
+ * a component's own internal eyebrow label, and its body all read as one
+ * continuous wall of small-caps text. A bordered card per tier, with the
+ * step number pulled out as its own badge, is what makes "these are four
+ * separate steps" legible at a glance rather than something the operator
+ * has to parse from the prose. */
+.sales-document-tier {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  padding: var(--space-4);
+  display: grid;
+  gap: var(--space-3);
+}
+.sales-document-tier__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.sales-document-tier__number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary-soft);
+  color: var(--accent-primary);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.sales-document-tier__title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.sales-document-tier__content {
+  display: grid;
+  gap: var(--space-3);
+  padding-left: calc(1.5rem + var(--space-2));
+}
+
+/* ── Rule composer sections (review finding: no visual grouping at all) ──
+ * Mirrors `.sales-document-tier`'s bordered-card treatment for the "Add
+ * rule" dialog, minus the numbered badge — these aren't a fallback ladder,
+ * just grouped fields, so a plain eyebrow heading is enough to separate
+ * "Conditions" from "Document & destination" from "Effective window". */
+.rule-composer-section {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  padding: var(--space-4);
+  display: grid;
+  gap: var(--space-3);
+}
+.rule-composer-section__header {
+  display: grid;
+  gap: 2px;
+}
+.rule-composer-section__header .eyebrow {
+  margin: 0;
+}
+.rule-composer-section__footnote {
+  margin: 0;
+}
+
+/* One row per colliding rival (#3190), each with its own reveal control -
+   so the sentence and the button it sits beside are about the same rule. */
+.rule-conflict-list {
+  list-style: none;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.rule-conflict-list__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+

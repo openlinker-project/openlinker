@@ -136,7 +136,7 @@ One pointer per section, identical format every time.
 | [ADR-042](./042-fiscalization-capability.md) | Fiscalization as a capability distinct from invoicing | Proposed | 2026-08-13 |
 | [ADR-043](./043-order-lifecycle-derived-from-fact-ledger.md) | Order lifecycle as a derived projection over a per-axis fact ledger | Proposed | 2026-08-14 |
 | [ADR-044](./044-order-changeset-proposed-then-confirmed.md) | Order mutations as proposed-then-confirmed changes (proposal record; composition machinery deferred) | Proposed | 2026-08-14 |
-| [ADR-045](./045-pack-policy-per-connection-config.md) | Pack policy as a validated per-connection config pair (flow entity deferred) | Proposed — not scheduled | 2026-08-14 |
+| [ADR-045](./045-pack-policy-per-connection-config.md) | Pack policy as a validated per-connection config pair (flow entity deferred) | Proposed - partly shipped (bench `packPolicy`, #4387) | 2026-08-14 |
 | [ADR-046](./046-adapter-declared-description-format.md) | Adapter-declared description format - the destination declares its HTML contract, core enforces it, the frontend composes from it | Accepted | 2026-08-19 |
 | [ADR-047](./047-streamed-per-variant-progress.md) | Streamed per-variant progress for long marketplace fan-outs - NDJSON over POST, a sibling streaming capability, retry only before the first event | Proposed | 2026-08-20 |
 | [ADR-048](./048-incremental-catalog-replication.md) | Incremental catalog replication - adapter-declared master capability ladder, two cadences with prune authority on the reconciliation pass, budget-bounded resumable runs | Accepted | 2026-08-20 |
@@ -179,6 +179,8 @@ One pointer per section, identical format every time.
 | [ADR-085](./085-connection-archive-hook-port.md) | A plugin may drop its own per-connection state when a connection is archived | Accepted | 2026-11-17 |
 | [ADR-086](./086-release-center.md) | Release center is a leaf context with two-scope database state and a catalog of setup steps | Proposed | 2026-11-17 |
 | [ADR-087](./087-order-sync-start-and-window-import.md) | Order sync start and window import | Accepted | 2026-11-23 |
+| [ADR-088](./088-order-number-scan-opens-a-parcel.md) | An order-number scan opens a parcel, a waybill scan never does | Accepted | 2026-11-30 |
+| [ADR-089](./089-bench-back-to-dashboard-for-staff.md) | The bench links back to the dashboard for operator and admin | Accepted | 2026-11-30 |
 
 > *Dates for pre-trail ADRs (001, 004) are approximate to the month — the underlying decisions predate the project's current git history. Other dates are merge-date of the cited PR.*
 

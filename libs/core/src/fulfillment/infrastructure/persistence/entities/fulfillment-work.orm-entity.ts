@@ -455,6 +455,14 @@ export class FulfillmentWorkOrmEntity {
   labelPrintedAt!: Date | null;
 
   /**
+   * When the parcel's packing slip (a gift order's priceless slip) was FIRST fetched for
+   * printing at the bench (#4369), or `null`. Same fill-in-when-NULL, display-only,
+   * no-version-bump reading as `labelPrintedAt`. Sole writer `markSlipPrinted`.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  slipPrintedAt!: Date | null;
+
+  /**
    * When this parcel's buyer note was FIRST acknowledged at the bench (#3538,
    * D12), or `null`. Fill-in-when-NULL - `acknowledgeBuyerNote` writes it
    * `WHERE "buyerNoteAcknowledgedAt" IS NULL` together with the actor - and, like

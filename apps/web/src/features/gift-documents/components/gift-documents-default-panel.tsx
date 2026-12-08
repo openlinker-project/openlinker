@@ -13,9 +13,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
+import { Alert, Button, ErrorState, LoadingState } from '@openlinker/ui';
 import { HelpHint } from '../../../shared/ui/help-hint';
 import { SaveButton, type SaveButtonState } from '../../../shared/ui/save-button';
 import { StickyActionBar } from '../../../shared/ui/sticky-action-bar';

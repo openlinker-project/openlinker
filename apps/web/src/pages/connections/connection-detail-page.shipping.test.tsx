@@ -120,7 +120,7 @@ async function renderDetail(
     </Routes>,
     { apiClient, route: `/connections/${connection.id}${search}`, sessionAdapter: adminSession }
   );
-  await screen.findByRole('heading', { name: 'Overview' });
+  await screen.findByRole('heading', { name: 'Connection details' });
 }
 
 describe('ConnectionDetailPage - carrier "Ships for" card', () => {
@@ -237,7 +237,7 @@ describe('ConnectionDetailPage - order source "Shipping" card', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows one muted line instead of the card when the source cannot list delivery methods', async () => {
+  it('keeps the card and says why there is nothing to route when the source cannot list delivery methods (#4451)', async () => {
     await renderDetail(allegro, apiFor({ connection: allegro, deliveryMethodsFail: true }));
 
     expect(
@@ -245,7 +245,7 @@ describe('ConnectionDetailPage - order source "Shipping" card', () => {
         'This sales channel cannot list its delivery methods, so there is nothing to route here.'
       )
     ).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Shipping' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Shipping' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Change who ships what' })).toBeNull();
   });
 });

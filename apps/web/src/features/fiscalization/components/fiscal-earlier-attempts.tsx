@@ -12,7 +12,7 @@
 import type { ReactElement } from 'react';
 
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
 import type { FiscalRegistrationRecord } from '../api/fiscalization.types';
 import { FiscalFailureDetails } from './fiscal-failure-details';
 

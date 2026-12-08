@@ -44,13 +44,7 @@ import {
   type SubiektSetupFormSubmission,
   type SubiektSetupFormValues,
 } from './subiekt-setup.schema';
-import { Alert } from '../../../shared/ui/alert';
-import { BackLink } from '../../../shared/ui/back-link';
-import { Button } from '../../../shared/ui/button';
-import { FormErrorSummary } from '../../../shared/ui/form-error-summary';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
+import { Alert, BackLink, Button, FormErrorSummary, FormField, Input, Select } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { interpolate, renderRich, useFormat, useMessages } from '../../../shared/i18n';
 import { describeApiError } from '../../../shared/api/describe-api-error';

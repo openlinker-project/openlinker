@@ -71,6 +71,12 @@ export interface OrderLifecycleRelayInput {
    * exclusion set alone it would have to enumerate every other connection.
    */
   onlyConnectionIds?: readonly string[];
+  /**
+   * Store each target's outcome as the order's shipping notice (#4384). Honoured
+   * only for a `dispatched` event; any other event ignores it, so no other relay
+   * can write the column. Recording is best effort and never changes the result.
+   */
+  recordShippingNotice?: true;
   event: OrderLifecycleRelayEvent;
 }
 

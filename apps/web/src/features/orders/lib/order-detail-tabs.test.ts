@@ -1,24 +1,50 @@
 import { describe, expect, it } from 'vitest';
-import { resolveOrderDetailTab, tabForAnchor } from './order-detail-tabs';
+import { ORDER_DETAIL_TAB_IDS, resolveOrderDetailTab, tabForAnchor } from './order-detail-tabs';
+
+const resolve = (tabParam: string | null, hash = '', hasRetryShipmentId = false) =>
+  resolveOrderDetailTab({ tabParam, hash, hasRetryShipmentId });
 
 describe('resolveOrderDetailTab', () => {
-  it('should use the tab param when it names a known tab', () => {
-    expect(resolveOrderDetailTab({ tabParam: 'documents', hash: '', hasRetryShipmentId: false })).toBe('documents');
+  it('should have exactly four tabs', () => {
+    expect(ORDER_DETAIL_TAB_IDS).toEqual(['overview', 'shipping', 'returns', 'history']);
+  });
+  it('should use the tab param when it names a current tab', () => {
+    expect(resolve('shipping')).toBe('shipping');
+    expect(resolve('history')).toBe('history');
   });
   it('should ignore an unknown tab param and fall back to the default', () => {
-    expect(resolveOrderDetailTab({ tabParam: 'nope', hash: '', hasRetryShipmentId: false })).toBe('overview');
+    expect(resolve('nope')).toBe('overview');
   });
-  it('should map each legacy anchor onto the tab that holds it', () => {
-    expect(tabForAnchor('shipment')).toBe('shipping');
-    expect(tabForAnchor('packing')).toBe('packing');
-    expect(tabForAnchor('invoicing')).toBe('documents');
-    expect(tabForAnchor('order-raw-snapshot')).toBe('technical');
+  it.each([
+    ['documents', 'shipping'],
+    ['packing', 'overview'],
+    ['notes', 'history'],
+    ['technical', 'history'],
+  ])('should send the legacy ?tab=%s to %s', (legacy, expected) => {
+    expect(resolve(legacy)).toBe(expected);
+  });
+  it('should not treat an object prototype key as a legacy alias', () => {
+    expect(resolve('constructor')).toBe('overview');
+  });
+  it.each([
+    ['shipment', 'shipping'],
+    ['invoicing', 'shipping'],
+    ['packing', 'overview'],
+    ['hold', 'overview'],
+    ['order-notes', 'history'],
+    ['order-raw-snapshot', 'history'],
+  ])('should map the anchor #%s onto %s', (anchor, expected) => {
+    expect(tabForAnchor(anchor)).toBe(expected);
+    expect(resolve(null, `#${anchor}`)).toBe(expected);
+  });
+  it('should return null for an unknown anchor', () => {
     expect(tabForAnchor('unknown')).toBeNull();
   });
   it('should let the tab param win over a legacy anchor', () => {
-    expect(resolveOrderDetailTab({ tabParam: 'notes', hash: '#shipment', hasRetryShipmentId: false })).toBe('notes');
+    expect(resolve('notes', '#shipment')).toBe('history');
+    expect(resolve('returns', '#shipment')).toBe('returns');
   });
   it('should land a retryShipmentId link on shipping', () => {
-    expect(resolveOrderDetailTab({ tabParam: null, hash: '', hasRetryShipmentId: true })).toBe('shipping');
+    expect(resolve(null, '', true)).toBe('shipping');
   });
 });

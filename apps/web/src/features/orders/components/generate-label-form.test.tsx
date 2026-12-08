@@ -362,6 +362,32 @@ describe('GenerateLabelForm — happy path', () => {
     );
   });
 
+  it('should prefill the insured value with the order total when the order is in PLN (#4450)', async () => {
+    const base = makeOrder();
+    const order = makeOrder({
+      orderSnapshot: {
+        ...(base.orderSnapshot as Record<string, unknown>),
+        totals: { subtotal: 249.95, tax: 0, shipping: 10, total: 259.95, currency: 'PLN' },
+      },
+    });
+    renderWithProviders(<GenerateLabelForm order={order} onSuccess={vi.fn()} onCancel={vi.fn()} />);
+
+    expect(screen.getByLabelText(/Declared value to insure/i)).toHaveValue('259.95');
+  });
+
+  it('should leave the insured value blank when the order is in a currency insurance does not take (#4450)', async () => {
+    const base = makeOrder();
+    const order = makeOrder({
+      orderSnapshot: {
+        ...(base.orderSnapshot as Record<string, unknown>),
+        totals: { subtotal: 100, tax: 0, shipping: 0, total: 100, currency: 'EUR' },
+      },
+    });
+    renderWithProviders(<GenerateLabelForm order={order} onSuccess={vi.fn()} onCancel={vi.fn()} />);
+
+    expect(screen.getByLabelText(/Declared value to insure/i)).toHaveValue('');
+  });
+
   it('should omit the insured value when the amount is left blank (#1542)', async () => {
     const generateLabel = vi.fn().mockResolvedValue({ kind: 'dispatched', shipment: null });
     const apiClient = createMockApiClient({ shipments: { generateLabel } });
@@ -549,6 +575,37 @@ describe('GenerateLabelForm — happy path', () => {
     expect(screen.queryByText(/Could not download the label\. Try again\./i)).not.toBeInTheDocument();
   });
 
+  it('should unlock the buyer-selected point when the carrier refuses it inside the form (#4517)', async () => {
+    const apiClient = createMockApiClient({
+      shipments: {
+        generateLabel: vi.fn().mockRejectedValue(
+          new ApiError('/receiver/point: Wybierz poprawny punkt.', 502, {
+            statusCode: 502,
+            code: 'SHIPPING_PROVIDER_REJECTED',
+            providerCode: 'target_point',
+            message: '/receiver/point: Wybierz poprawny punkt.',
+          }),
+        ),
+      },
+    });
+
+    renderWithProviders(
+      <GenerateLabelForm order={makeOrder()} onSuccess={vi.fn()} onCancel={vi.fn()} />,
+      { apiClient },
+    );
+    const field = await screen.findByLabelText('Paczkomat');
+    expect(field).toHaveAttribute('readonly');
+
+    fireEvent.change(screen.getByLabelText(/Length in millimetres/i), { target: { value: '100' } });
+    fireEvent.change(screen.getByLabelText(/Width in millimetres/i), { target: { value: '100' } });
+    fireEvent.change(screen.getByLabelText(/Height in millimetres/i), { target: { value: '100' } });
+    fireEvent.change(screen.getByLabelText(/^Weight \(g\)$/i), { target: { value: '500' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Generate label$/ }));
+
+    await waitFor(() => expect(screen.getByLabelText('Paczkomat')).not.toHaveAttribute('readonly'));
+    expect(screen.getByText(/The buyer chose POZ08A and the carrier refused it/)).toBeInTheDocument();
+  });
+
   it('captures demo_label_generate_attempted with the routed carrier on submit (#1788)', async () => {
     const generateLabel = vi.fn().mockResolvedValue({ kind: 'dispatched', shipment: null });
     const apiClient = createMockApiClient({ shipments: { generateLabel } });
@@ -620,6 +677,17 @@ describe('GenerateLabelForm — initialPaczkomatId precedence (#1826)', () => {
     expect(field).toHaveValue('POZ08A');
     expect(field).toHaveAttribute('readonly');
     expect(screen.queryByDisplayValue('POZ99Z')).toBeNull();
+  });
+
+  it('should let the operator replace a buyer-selected point the carrier refused (#4517)', async () => {
+    renderWithProviders(
+      <GenerateLabelForm order={makeOrder()} pickupPointEditable onSuccess={vi.fn()} onCancel={vi.fn()} />,
+    );
+
+    const field = await screen.findByLabelText('Paczkomat');
+    expect(field).toHaveValue('POZ08A');
+    expect(field).not.toHaveAttribute('readonly');
+    expect(screen.getByText(/The buyer chose POZ08A and the carrier refused it/)).toBeInTheDocument();
   });
 
   it('pre-fills the editable InPost field with initialPaczkomatId when the snapshot has no buyer-selected pickup point', async () => {

@@ -56,25 +56,75 @@
  *
  * @module app/layouts
  */
-import { useCallback, type PropsWithChildren, type ReactElement } from 'react';
+import { useCallback, useLayoutEffect, useState, type PropsWithChildren, type ReactElement } from 'react';
+import { BenchSettingsSheet } from '../../features/bench/components/bench-settings-sheet';
 import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, useNavigate } from 'react-router-dom';
 
 import { useSession } from '../../shared/auth/use-session';
 import { useMessages } from '../../shared/i18n';
-import { useDensity } from '../../shared/ui/density-toggle';
+import { DropdownMenuItem, useDensity } from '@openlinker/ui';
+import { GiftsGuide, GiftsGuideMenuItem } from '../../features/gifts';
 import { useToast } from '../../shared/ui/toast-provider';
+import { DashboardGlow } from '../dashboard-glow';
+import { isAppShellMounted, registerBenchShell } from '../shell-handover';
+import { isBenchPathname, useShellHandoverMarker } from '../shell-motion';
 import { ShellTopbar } from '../app-shell';
+import { BenchIcon } from '../../features/bench/components/bench-icons';
+import { TourProvider, useTour } from '../../features/release-center';
+import { BenchTourPreviewNote } from '../../features/bench/components/bench-tour-preview';
+import { BENCH_PATH } from '../../shared/auth/session-surface';
 import { CommandPaletteProvider } from '../command-palette-provider';
 import { navRoleOf } from '../nav-registry';
+import {
+  BenchBackButton,
+  BenchOpenBoxProvider,
+  BenchReachabilityProvider,
+  BenchTopbarStatus,
+  useBenchLeave,
+  useBenchParcelClosed,
+  useBenchQueueDrawer,
+  useBenchStationLayout,
+} from '../../features/bench';
 
 export function BenchAppLayout({ children }: PropsWithChildren): ReactElement {
+  // Both providers sit ABOVE the layout's own hooks: the leave confirm reads the
+  // open box and the topbar status reads reachability, and the parcel pane
+  // beneath publishes into both without being lifted or remounted.
+  // The guide that walks the bench crosses into this layout, so it needs a tour provider here too
+  // (the provider carries the running walk over from the app's).
+  return (
+    <TourProvider>
+      <BenchOpenBoxProvider>
+        <BenchReachabilityProvider>
+          <BenchAppLayoutInner>{children}</BenchAppLayoutInner>
+        </BenchReachabilityProvider>
+      </BenchOpenBoxProvider>
+    </TourProvider>
+  );
+}
+
+function BenchAppLayoutInner({ children }: PropsWithChildren): ReactElement {
   const { session, clearSession } = useSession();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { showToast } = useToast();
   const copy = useMessages('app');
+  const benchCopy = useMessages('bench');
+  const settingsCopy = benchCopy.stage.settings;
+  const [settingsOpen, setSettingsOpen] = useState(false);
   useDensity();
+  const leave = useBenchLeave();
+  const stationLayout = useBenchStationLayout();
+  const parcelClosed = useBenchParcelClosed();
+  const [, setQueueDrawerOpen] = useBenchQueueDrawer();
+  const touring = useTour().stopPaths.includes(BENCH_PATH);
+  // Tells `AppShell` it is replacing the bench, so leaving does not replay its first-load fade.
+  useLayoutEffect(registerBenchShell, []);
+  // And the other way: arriving from the app is a handover, not a first load, so no fade.
+  const [fromApp] = useState(isAppShellMounted);
+  // Keeps the shell's parts named while the handover to or from the app animates.
+  useShellHandoverMarker(isBenchPathname);
 
   const handleLogout = useCallback((): void => {
     void (async (): Promise<void> => {
@@ -100,20 +150,70 @@ export function BenchAppLayout({ children }: PropsWithChildren): ReactElement {
   }
 
   const role = navRoleOf(session);
-  const showSearch = role !== undefined && role !== 'packer';
+  // A guide walking the bench shows its preview note in the bar on a desk, where the search would be.
+  const floatingLayout = stationLayout === 'narrow' || stationLayout === 'desk' || stationLayout === 'wide';
+  const previewNote = touring && floatingLayout && role !== undefined ? <BenchTourPreviewNote /> : null;
+  const showSearch = role !== undefined && role !== 'packer' && previewNote === null;
+
+  // Never for a packer, and never under the idle lock (anonymous, so `role` is
+  // undefined): the session is cleared there and a link out would bounce a
+  // half-verified parcel to /login (ADR-089).
+  // A viewer is turned away by the page, and the mockup's refusal bar is plain: no way-back button.
+  const staff = role === 'admin' || role === 'operator';
+  // A viewer is turned away by the page, and the status reads bench data the API refuses it, so the
+  // bar carries no status or sound for that role (the mockup's no-access page shows a plain bar).
+  // Nobody signed in is the idle lock: the mockup's locked bar is the brand alone.
+  const locked = role === undefined;
+  const hasBench = role === 'admin' || role === 'operator' || role === 'packer';
+  const status = hasBench ? <BenchTopbarStatus staff={staff} /> : null;
+  const slots = {
+    alerts: previewNote,
+    beforeProfile: status,
+    afterBrand: staff ? <BenchBackButton onLeave={leave.requestLeave} /> : null,
+    onGroup: staff ? leave.requestLeave : undefined,
+    // Tablet and phone keep the queue in a drawer / sheet; the bar's menu
+    // button is what opens it (#4344). Wider stations show the queue as a
+    // floating column, so there is nothing to open.
+    menuIcon: <BenchIcon.Layers size={18} />,
+    onOpenMenu:
+      hasBench && (stationLayout === 'tablet' || stationLayout === 'phone')
+        ? (): void => {
+            setQueueDrawerOpen(true);
+          }
+        : undefined,
+    // The gifts guide used to sit in the page header; the header is gone, so it
+    // lives in the account menu (#4344).
+    menuExtra: (): ReactElement => (
+      <>
+        <GiftsGuideMenuItem variant="bench" />
+        <DropdownMenuItem onSelect={() => { setSettingsOpen(true); }}>
+          {settingsCopy.menu}
+        </DropdownMenuItem>
+        {staff ? (
+          <DropdownMenuItem onSelect={leave.requestLeave}>{benchCopy.leave.back}</DropdownMenuItem>
+        ) : null}
+      </>
+    ),
+  };
 
   return (
-    <div className="shell shell--no-sidebar shell--bench">
-      <div className="shell-main">
-        {showSearch ? (
-          <CommandPaletteProvider>
-            <ShellTopbar showBrand onLogout={handleLogout} />
-          </CommandPaletteProvider>
-        ) : (
-          <ShellTopbar showBrand showSearch={false} onLogout={handleLogout} />
-        )}
-        <main className="shell-content shell-content--flush">{children}</main>
+    <GiftsGuide variant="bench">
+      <BenchSettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} />
+      {/* The brand light behind the bench; it settles on a closed parcel. */}
+      {hasBench ? <DashboardGlow closed={parcelClosed} /> : null}
+      <div className={`shell shell--no-sidebar shell--bench${fromApp ? ' shell--handover' : ''}`}>
+        <div className="shell-main">
+          {showSearch ? (
+            <CommandPaletteProvider>
+              <ShellTopbar showBrand showCrumbs={!locked} {...slots} onLogout={handleLogout} />
+            </CommandPaletteProvider>
+          ) : (
+            <ShellTopbar showBrand showSearch={false} showCrumbs={!locked} {...slots} onLogout={handleLogout} />
+          )}
+          <main className="shell-content shell-content--flush">{children}</main>
+        </div>
       </div>
-    </div>
+      {leave.dialog}
+    </GiftsGuide>
   );
 }

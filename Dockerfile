@@ -34,6 +34,7 @@ COPY libs/integrations/allegro/package.json ./libs/integrations/allegro/
 COPY libs/integrations/dpd-polska/package.json ./libs/integrations/dpd-polska/
 COPY libs/integrations/eparagony/package.json ./libs/integrations/eparagony/
 COPY libs/integrations/erli/package.json ./libs/integrations/erli/
+COPY libs/integrations/furgonetka/package.json ./libs/integrations/furgonetka/
 COPY libs/integrations/fx/package.json ./libs/integrations/fx/
 COPY libs/integrations/infakt/package.json ./libs/integrations/infakt/
 COPY libs/integrations/inpost/package.json ./libs/integrations/inpost/
@@ -51,6 +52,7 @@ COPY libs/integrations/subiekt-nexo/package.json ./libs/integrations/subiekt-nex
 COPY libs/integrations/woocommerce/package.json ./libs/integrations/woocommerce/
 COPY apps/worker/package.json ./apps/worker/
 COPY apps/web/package.json ./apps/web/
+COPY libs/ui/package.json ./libs/ui/
 
 # Install dependencies
 # pnpm-lock.yaml ensures consistent dependency resolution
@@ -92,6 +94,7 @@ COPY libs/integrations/allegro/package.json ./libs/integrations/allegro/
 COPY libs/integrations/dpd-polska/package.json ./libs/integrations/dpd-polska/
 COPY libs/integrations/eparagony/package.json ./libs/integrations/eparagony/
 COPY libs/integrations/erli/package.json ./libs/integrations/erli/
+COPY libs/integrations/furgonetka/package.json ./libs/integrations/furgonetka/
 COPY libs/integrations/fx/package.json ./libs/integrations/fx/
 COPY libs/integrations/infakt/package.json ./libs/integrations/infakt/
 COPY libs/integrations/inpost/package.json ./libs/integrations/inpost/
@@ -109,6 +112,7 @@ COPY libs/integrations/subiekt-nexo/package.json ./libs/integrations/subiekt-nex
 COPY libs/integrations/woocommerce/package.json ./libs/integrations/woocommerce/
 COPY apps/worker/package.json ./apps/worker/
 COPY apps/web/package.json ./apps/web/
+COPY libs/ui/package.json ./libs/ui/
 
 # Install production dependencies only
 # Skip prepare scripts to avoid husky installation in Docker
@@ -137,6 +141,7 @@ COPY --from=base --chown=node:node /app/libs/integrations/dpd-polska/dist ./libs
 COPY --from=base --chown=node:node /app/libs/integrations/eparagony/dist ./libs/integrations/eparagony/dist
 COPY --from=base --chown=node:node /app/libs/integrations/erli/dist ./libs/integrations/erli/dist
 COPY --from=base --chown=node:node /app/libs/integrations/fx/dist ./libs/integrations/fx/dist
+COPY --from=base --chown=node:node /app/libs/integrations/furgonetka/dist ./libs/integrations/furgonetka/dist
 COPY --from=base --chown=node:node /app/libs/integrations/infakt/dist ./libs/integrations/infakt/dist
 COPY --from=base --chown=node:node /app/libs/integrations/inpost/dist ./libs/integrations/inpost/dist
 COPY --from=base --chown=node:node /app/libs/integrations/ksef/dist ./libs/integrations/ksef/dist

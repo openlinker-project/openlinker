@@ -8,7 +8,7 @@
  * @module apps/web/src/features/orders/components
  */
 import type { ReactElement } from 'react';
-import { BareIconButton } from '../../../shared/ui/bare-icon-button';
+import { BareIconButton } from '@openlinker/ui';
 import type { OrderTag } from '../api/orders.types';
 import { interpolate, useMessages } from '../../../shared/i18n';
 

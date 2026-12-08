@@ -77,6 +77,8 @@ export const ApiErrorCodeValues = [
   'CREDENTIALS_NOT_ACCEPTED',
   /** `adapterKey` cannot change after creation. params: `current` (empty when derived). */
   'CONNECTION_ADAPTER_KEY_IMMUTABLE',
+  /** Send `config` (the whole config) or `configPatch` (keys to merge), not both (#4387). */
+  'CONNECTION_CONFIG_INPUT_AMBIGUOUS',
   /** Archiving goes through its own endpoint, not a status change. */
   'CONNECTION_ARCHIVE_NOT_BY_STATUS',
   /** The connection is archived; restore it first. params: `connectionId`. */
@@ -260,6 +262,14 @@ export const ApiErrorCodeValues = [
   'BENCH_INVOICE_NOT_PRINTABLE',
   /** The parcel's order has no receipt to open. params: `workId`. */
   'BENCH_RECEIPT_NOT_FOUND',
+  /** The order is not a gift, so it has no packing slip. params: `workId`. */
+  'BENCH_SLIP_NOT_AVAILABLE',
+  /** A packer's hold or office note was refused. params: `reason`. */
+  'BENCH_SHORTFALL_REFUSED',
+  /** A packing-step tick was refused. params: `reason`. */
+  'BENCH_STEP_REFUSED',
+  /** The packing steps broke a rule. params: `reason` (too-many | empty-text | text-too-long | not-a-list). */
+  'PACKING_STEPS_INVALID',
   /** The parcel has no label yet. params: `workId`. */
   'BENCH_LABEL_NOT_READY',
   /** The label could not be retrieved; check with dispatch. params: `workId`. */
@@ -320,6 +330,10 @@ export const ApiErrorCodeValues = [
   'PICKUP_POINT_LOOKUP_UNSUPPORTED',
   /** The pickup-point search failed at the provider; its words are logged only. params: `connectionId`. */
   'PICKUP_POINT_SEARCH_FAILED',
+  /** The connection's shipping adapter has no service catalog. params: `connectionId`. */
+  'SHIPPING_SERVICE_CATALOG_UNSUPPORTED',
+  /** Reading the service catalog failed at the provider; its words are logged only. params: `connectionId`. */
+  'SHIPPING_SERVICE_CATALOG_FAILED',
 
   // ── Customers (#3865) ──
   /** No customer has this id. params: `customerId`. */
@@ -398,6 +412,8 @@ export const ApiErrorCodeValues = [
   'ROUTING_RULE_DUPLICATE',
   /** A routing rule's parcel profile is invalid. params: `sourceDeliveryMethodId`. */
   'ROUTING_PARCEL_PROFILE_INVALID',
+  /** A routing rule names a provider service its processor does not offer. params: `sourceDeliveryMethodId`, `processorConnectionId`, `providerServiceId`. */
+  'ROUTING_PROVIDER_SERVICE_UNKNOWN',
   /** No attribute mapping rule has this id. params: `ruleId` (when the request named one). */
   'ATTRIBUTE_MAPPING_RULE_NOT_FOUND',
   /** The connection has no source connection paired to it for the mappings page. params: `connectionId`, `connectionName`. */

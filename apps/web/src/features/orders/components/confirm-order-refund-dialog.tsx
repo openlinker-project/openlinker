@@ -17,13 +17,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
+import { Alert, Dialog, DialogContent, DialogDescription, DialogTitle } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useRecordOrderRefundMutation } from '../hooks/use-record-order-refund-mutation';
 import { useRefundSendTarget } from '../lib/refund-send-target';

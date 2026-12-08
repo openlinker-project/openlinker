@@ -9,10 +9,10 @@
  *
  * @module apps/web/src/pages/products
  */
-import type { ReactElement } from 'react';
-import { LoadingState, ErrorState } from '../../shared/ui/feedback-state';
-import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
-import { StatusBadge } from '../../shared/ui/status-badge';
+import { useState, type ReactElement } from 'react';
+import { OverflowChips } from '../../shared/ui/overflow-list';
+import { DataTable, ErrorState, LoadingState, StatusBadge } from '@openlinker/ui';
+import type { DataTableColumn } from '@openlinker/ui';
 import { useProductQuery } from '../../features/products/hooks/use-product-query';
 import { useInventoryQuery } from '../../features/inventory/hooks/use-inventory-query';
 import { useListingsQuery } from '../../features/listings/hooks/use-listings-query';
@@ -32,6 +32,9 @@ import { findPlatformDisplayName } from '../../features/mappings';
 import { interpolate, useFormat, useMessages } from '../../shared/i18n';
 import { describeApiError } from '../../shared/api/describe-api-error';
 
+/** Past this many variants the peek shows a prefix and a toggle. */
+const VARIANT_LIMIT = 10;
+
 export interface ProductRowDetailProps {
   product: Product;
   /** Active OfferCreator connections - the per-variant pill set is derived from these. */
@@ -49,6 +52,7 @@ export function ProductRowDetail({
 }: ProductRowDetailProps): ReactElement {
   const copy = useMessages('products').productRowDetail;
   const format = useFormat();
+  const [showAllVariants, setShowAllVariants] = useState(false);
   const productQuery = useProductQuery(product.id);
   const inventoryQuery = useInventoryQuery({ productId: product.id });
 
@@ -135,7 +139,7 @@ export function ProductRowDetail({
             className="peek-table"
             caption={copy.variantsHeading}
             columns={variantColumns}
-            rows={variants}
+            rows={showAllVariants ? variants : variants.slice(0, VARIANT_LIMIT)}
             rowKey={(variant) => variant.id}
             cardView={{
               title: (variant) => <VariantIdentity variant={variant} />,
@@ -143,6 +147,19 @@ export function ProductRowDetail({
             }}
           />
         )}
+        {variants.length > VARIANT_LIMIT ? (
+          <button
+            type="button"
+            className="button button--ghost button--sm"
+            onClick={() => {
+              setShowAllVariants((v) => !v);
+            }}
+          >
+            {showAllVariants
+              ? interpolate(copy.showFewerVariants, { n: VARIANT_LIMIT })
+              : interpolate(copy.showAllVariants, { n: format.number(variants.length) })}
+          </button>
+        ) : null}
       </section>
       )}
       {/* #3624 - what a bundle row is made of; mounted only while the peek is open. */}
@@ -264,17 +281,23 @@ function VariantListedOn({
 
   return (
     <span className="products-variant-row__listings">
-      {listed.map((connection) => {
-        const soleOfPlatform = connections.filter((c) => c.platformType === connection.platformType).length === 1;
-        const label = soleOfPlatform
-          ? (findPlatformDisplayName(platforms, connection) ?? connection.name)
-          : connection.name;
-        return (
-          <span key={connection.id} className="coverage-pill coverage-pill--full" data-channel={connection.platformType}>
-            {label}
-          </span>
-        );
-      })}
+      <OverflowChips
+        items={listed.map((connection) => {
+          const soleOfPlatform = connections.filter((c) => c.platformType === connection.platformType).length === 1;
+          const label = soleOfPlatform
+            ? (findPlatformDisplayName(platforms, connection) ?? connection.name)
+            : connection.name;
+          return {
+            key: connection.id,
+            searchText: `${label} ${connection.name}`,
+            node: (
+              <span className="coverage-pill coverage-pill--full" data-channel={connection.platformType}>
+                {label}
+              </span>
+            ),
+          };
+        })}
+      />
       {listed.length === 0 && !(canCreateOffers && connections.length > 0) ? (
         <span className="text-muted">-</span>
       ) : null}

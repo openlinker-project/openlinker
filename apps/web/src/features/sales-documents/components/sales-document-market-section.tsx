@@ -32,7 +32,7 @@
  * @module apps/web/src/features/sales-documents/components
  */
 import { useState, type ReactElement, type ReactNode } from 'react';
-import { EmptyState, ErrorState } from '../../../shared/ui/feedback-state';
+import { EmptyState, ErrorState } from '@openlinker/ui';
 import { useSalesDocumentMarketsQuery } from '../hooks/use-sales-document-markets-query';
 import { orderSalesDocumentMarkets } from '../lib/order-sales-document-markets';
 import { summarizeSalesDocumentMarkets } from '../lib/summarize-sales-document-markets';

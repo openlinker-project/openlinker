@@ -7,13 +7,7 @@ import {
 } from 'react';
 import { useApiClient } from '../../../app/api/api-client-provider';
 import { useAuthenticatedImage } from '../../../shared/hooks/use-authenticated-image';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-} from '../../../shared/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@openlinker/ui';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { productImageProxyPath } from '../lib/product-image-path';
 
@@ -101,7 +95,7 @@ export function ProductGallery({ images, name, productId }: ProductGalleryProps)
       {/* Dialog gives the lightbox focus trap, initial focus, focus
           restoration to the trigger button, background scroll-lock, and a
           portal — for free, matching the a11y bar every other modal in this
-          app meets (shared/ui/dialog.tsx wraps Radix Dialog). The trigger
+          app meets (@openlinker/ui's Dialog wraps Radix Dialog). The trigger
           button is a real DialogTrigger (not a manual onClick) so Radix can
           track it and return focus to it on close. */}
       <Dialog open={isLightboxOpen} onOpenChange={setLightboxOpen}>

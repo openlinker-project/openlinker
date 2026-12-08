@@ -12,10 +12,7 @@
 import { useEffect, useMemo, type ReactElement } from 'react';
 
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { CheckboxCell } from '../../../shared/ui/checkbox-cell';
-import { ProductThumbnail } from '../../../shared/ui/product-thumbnail';
+import { Alert, Button, CheckboxCell, ProductThumbnail } from '@openlinker/ui';
 import { useProductQuery, VariantThumbnail } from '../../products';
 import type { Product, ProductVariant } from '../../products';
 import {

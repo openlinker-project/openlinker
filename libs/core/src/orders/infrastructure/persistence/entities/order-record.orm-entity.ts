@@ -99,6 +99,12 @@ export interface SyncAttemptJson {
   ['salesDocumentBlockConnectionId', 'internalOrderId'],
   { where: `"salesDocumentBlockReason" = 'trigger-model-batched'` }
 )
+// Payment-state filter (#4440): an EXPRESSION index the migration creates over
+// the snapshot `paymentStatus` with cash on delivery folded in. TypeORM cannot
+// declare an expression, so this is `synchronize: false`: it only stops
+// `migration:generate` from dropping the real index, and the `synchronize`-built
+// test schema does not get one (slower there, never wrong).
+@Index('IDX_order_records_payment_state', { synchronize: false })
 export class OrderRecordOrmEntity {
   @PrimaryColumn({ type: 'text' })
   internalOrderId!: string;
@@ -197,6 +203,15 @@ export class OrderRecordOrmEntity {
    */
   @Column({ type: 'timestamptz', nullable: true })
   buyerDataRedactedAt!: Date | null;
+
+  /**
+   * This order is a present (#4368): the bench shows a gift chip and prints a
+   * packing slip without prices. Named `isGiftOrder` so it cannot be confused
+   * with the free-item "gift" line. Sole writer `setGiftOrder`; never part of
+   * the ingestion upsert, so re-ingestion cannot clear an operator's choice.
+   */
+  @Column({ type: 'boolean', default: false })
+  isGiftOrder!: boolean;
 
   /**
    * Per-order fulfillment rollup (#1108) — denormalized projection of the
@@ -711,6 +726,15 @@ export class OrderRecordOrmEntity {
    */
   @Column({ type: 'jsonb', nullable: true })
   paymentWriteback!: Record<string, unknown> | null;
+
+  /**
+   * What each connection answered to "this order shipped" (#4383), keyed by
+   * connection id. Display state only. Sole writer `recordShippingNotice` (a
+   * single-key `jsonb_set`); deliberately NOT round-tripped through `toOrm`, so
+   * a re-ingestion can never overwrite it.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  shippingNotice!: Record<string, unknown> | null;
 
   /**
    * Denormalised "a shop still shows this order unpaid and OpenLinker gave up"

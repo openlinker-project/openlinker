@@ -34,6 +34,7 @@ import {
 } from '../../domain/types/offer-quantity-write-order.types';
 import type { IInventorySyncService } from './inventory-sync.service.interface';
 import { Logger } from '@openlinker/shared/logging';
+import { getEnvBoolean } from '@openlinker/shared/config';
 
 @Injectable()
 export class InventorySyncService implements IInventorySyncService {
@@ -64,6 +65,17 @@ export class InventorySyncService implements IInventorySyncService {
     cmd: UpdateOfferQuantitiesBatchCommand
   ): Promise<UpdateOfferQuantitiesBatchResult> {
     if (!cmd.items || cmd.items.length === 0) {
+      return { succeeded: [], failed: [] };
+    }
+
+    // #4517 - a deployment switch for a stack that must not touch live
+    // listings (a copy restored from a real database). Nothing is written and
+    // nothing is reported failed, so the job does not retry a write it was told
+    // not to make.
+    if (!getEnvBoolean('OL_OUTBOUND_STOCK_WRITES_ENABLED', true)) {
+      this.logger.warn(
+        `Skipped ${cmd.items.length} stock write(s) to connection ${connectionId}: OL_OUTBOUND_STOCK_WRITES_ENABLED=false`,
+      );
       return { succeeded: [], failed: [] };
     }
 

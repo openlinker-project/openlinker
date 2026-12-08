@@ -156,6 +156,13 @@ export interface IOrderRecordService {
   findByIds(internalOrderIds: string[]): Promise<OrderRecord[]>;
 
   /**
+   * Internal ids of the orders whose source order number is exactly
+   * `orderNumber` (#4416) - the automation run log's exact-number search.
+   * Blank input answers `[]`, never every order.
+   */
+  findInternalIdsByOrderNumber(orderNumber: string, limit?: number): Promise<string[]>;
+
+  /**
    * Batch earliest-order-date lookup by source connection (#2083). The
    * cross-context surface `analytics-trust`'s coverage-window read uses —
    * repository ports are forbidden across context boundaries per
@@ -457,6 +464,12 @@ export interface IOrderRecordService {
    * unknown order.
    */
   markBuyerNoteRead(internalOrderId: string, readByUserId: string): Promise<OrderRecord>;
+
+  /**
+   * Mark or unmark this order as a present (#4368). Throws
+   * `OrderRecordNotFoundException` for an unknown order; returns the fresh record.
+   */
+  setGiftOrder(internalOrderId: string, isGiftOrder: boolean): Promise<OrderRecord>;
 
   /**
    * Clear this order's packed fact (#2287), nulling both columns together.
