@@ -5,6 +5,7 @@
  * 449 PLN collide, the same pair in different currencies provably cannot, and
  * nothing this build fails to read is ever reported as "no conflict".
  */
+import type { SalesDocumentCondition } from '../types/sales-document-condition.types';
 import {
   detectSalesDocumentRuleOverlap,
   salesDocumentRuleWindowsOverlap,
@@ -230,5 +231,81 @@ describe('salesDocumentRuleWindowsOverlap', () => {
         new Date('2026-06-30T00:00:00Z'),
       ),
     ).toBe(false);
+  });
+});
+
+describe('detectSalesDocumentRuleOverlap - #4437 fields', () => {
+  function verdictFor(a: SalesDocumentCondition[], b: SalesDocumentCondition[]): string {
+    const verdict = detectSalesDocumentRuleOverlap(
+      { conditions: a, effectiveFrom: FROM, effectiveTo: null },
+      [subject({ conditions: b })],
+    );
+    if (verdict.overlapping.length > 0) return 'overlap';
+    if (verdict.undecided.length > 0) return `undecided:${verdict.undecided[0].reason}`;
+    return `disjoint:${verdict.disjoint[0].reason}`;
+  }
+  const inSet = (...values: string[]): SalesDocumentCondition => ({ field: 'sourceConnection', op: 'in', values });
+  const notIn = (...values: string[]): SalesDocumentCondition => ({ field: 'sourceConnection', op: 'notIn', values });
+
+  it.each<[string, SalesDocumentCondition[], SalesDocumentCondition[], string]>([
+    ['in vs in, shared id', [inSet('a', 'b')], [inSet('b', 'c')], 'overlap'],
+    ['in vs in, no shared id', [inSet('a')], [inSet('b')], 'disjoint:source-connection'],
+    ['in vs notIn, something left', [inSet('a', 'b')], [notIn('a')], 'overlap'],
+    ['in vs notIn, nothing left', [inSet('a')], [notIn('a', 'b')], 'disjoint:source-connection'],
+    ['notIn vs notIn always overlap', [notIn('a')], [notIn('b')], 'overlap'],
+    ['channel vs no channel condition', [inSet('a')], [{ field: 'buyerHasTaxId', op: 'eq', value: true }], 'overlap'],
+    [
+      'payment, shared method',
+      [{ field: 'paymentMethod', op: 'in', values: ['online', 'bank_transfer'] }],
+      [{ field: 'paymentMethod', op: 'in', values: ['online'] }],
+      'overlap',
+    ],
+    [
+      'payment, no shared method',
+      [{ field: 'paymentMethod', op: 'in', values: ['online'] }],
+      [{ field: 'paymentMethod', op: 'in', values: ['cash_on_delivery'] }],
+      'disjoint:payment-method',
+    ],
+    [
+      'wants invoice, same answer',
+      [{ field: 'buyerWantsInvoice', op: 'eq', value: true }],
+      [{ field: 'buyerWantsInvoice', op: 'eq', value: true }],
+      'overlap',
+    ],
+    [
+      'wants invoice, different answer',
+      [{ field: 'buyerWantsInvoice', op: 'eq', value: true }],
+      [{ field: 'buyerWantsInvoice', op: 'eq', value: false }],
+      'disjoint:buyer-wants-invoice',
+    ],
+    [
+      'currency vs currency',
+      [{ field: 'orderCurrency', op: 'eq', value: 'EUR' }],
+      [{ field: 'orderCurrency', op: 'eq', value: 'PLN' }],
+      'disjoint:currency',
+    ],
+    [
+      'currency vs amount currency',
+      [{ field: 'orderCurrency', op: 'eq', value: 'EUR' }],
+      [{ field: 'orderTotalGross', op: 'lt', amount: '450.00', currency: 'PLN' }],
+      'disjoint:currency',
+    ],
+    [
+      'currency matches amount currency',
+      [{ field: 'orderCurrency', op: 'eq', value: 'PLN' }],
+      [{ field: 'orderTotalGross', op: 'lt', amount: '450.00', currency: 'PLN' }],
+      'overlap',
+    ],
+    [
+      'one rule pins two currencies',
+      [
+        { field: 'orderCurrency', op: 'eq', value: 'EUR' },
+        { field: 'orderTotalGross', op: 'lt', amount: '450.00', currency: 'PLN' },
+      ],
+      [{ field: 'buyerHasTaxId', op: 'eq', value: true }],
+      'undecided:multi-currency-rule',
+    ],
+  ])('%s', (_label, a, b, expected) => {
+    expect(verdictFor(a, b)).toBe(expected);
   });
 });

@@ -9,7 +9,6 @@
 export { useDocumentCardCopy, useRegulatoryAuthorityName } from './lib/use-document-card-copy';
 export { SalesDocumentsPanel } from './components/sales-documents-panel';
 export { SalesDocumentsTile } from './components/sales-documents-tile';
-export { SalesDocumentRuleEnginePanel } from './components/sales-document-rule-engine-panel';
 
 export type {
   SalesDocumentCapability,
@@ -64,8 +63,7 @@ export type {
 } from './api/sales-document-list.types';
 
 // #3584 — batch issuing screen (mockup M15) and the one spelling of its URL.
-export { SalesDocumentBatchScreen } from './components/sales-document-batch-screen';
-export { BATCH_SCREEN_ROUTE_PATH, batchScreenPath } from './lib/batch-screen-path';
+export { BATCH_SCREEN_ROUTE_PATH } from './lib/batch-screen-path';
 
 // #4321 - the one resolver every sales document card reads (bench and order detail).
 export { resolveSalesDocumentCardState } from './lib/sales-document-card-state';
@@ -94,3 +92,63 @@ export type {
 export { isKsefPlatform, toRegulatoryStatus } from './lib/regulatory-status';
 export { SalesDocumentCard } from './components/sales-document-card';
 export type { SalesDocumentCardProps } from './components/sales-document-card';
+
+// #4437 - sales documents per channel: shared pieces, API shapes and hooks for the screens.
+export { ConnectionLogo, ConnectionName } from './components/connection-name';
+export type { ConnectionLogoProps, ConnectionNameProps } from './components/connection-name';
+export { DocumentKindChip } from './components/document-kind-chip';
+export type { DocumentKindChipProps, DocumentKindChipSize } from './components/document-kind-chip';
+export { SalesDocumentTag } from './components/sales-document-tag';
+export type { SalesDocumentTagProps, SalesDocumentTagTone } from './components/sales-document-tag';
+export { Seg } from './components/seg';
+export type { SegProps } from './components/seg';
+export { IssueMode } from './components/issue-mode';
+export type { IssueModeProps } from './components/issue-mode';
+export { DecisionLine } from './components/decision-line';
+export type { DecisionLineProps } from './components/decision-line';
+export { Reveal } from './components/reveal';
+export type { RevealProps } from './components/reveal';
+export { CodeTile } from './components/code-tile';
+export type { CodeTileProps } from './components/code-tile';
+export { CountryPicker, SUGGESTED_COUNTRY_CODES } from './components/country-picker';
+export type { CountryPickerMode, CountryPickerProps } from './components/country-picker';
+export { ScopeSwitch } from './components/scope-switch';
+export type { ScopeSwitchChannel, ScopeSwitchProps } from './components/scope-switch';
+export { SalesDocumentsSubNav, SALES_DOCUMENTS_SUB_NAV_VALUES } from './components/sales-documents-sub-nav';
+export type { SalesDocumentsSubNavId, SalesDocumentsSubNavProps } from './components/sales-documents-sub-nav';
+export { SalesDocumentsMarketScreen } from './components/sales-documents-market-screen';
+export type { SalesDocumentsMarketScreenProps } from './components/sales-documents-market-screen';
+export * from './components/sales-document-glyphs';
+export { connectionMark } from './lib/connection-mark';
+export type { ConnectionMark, SalesDocumentConnectionRef } from './lib/connection-mark';
+export { issueModeOf } from './lib/issue-mode';
+export { useCountryPhrase } from './lib/use-country-phrase';
+export type { CountryPhrase } from './lib/use-country-phrase';
+export { SALES_DOCUMENTS_ROUTE_PATHS, salesDocumentsPaths } from './lib/sales-documents-paths';
+export * from './api/sales-document-channel.types';
+export { useUpdateSalesDocumentRuleMutation } from './hooks/use-update-sales-document-rule-mutation';
+export type { UpdateSalesDocumentRuleVariables } from './hooks/use-update-sales-document-rule-mutation';
+export { useEnableSalesDocumentRuleMutation } from './hooks/use-enable-sales-document-rule-mutation';
+export { useDisableSalesDocumentRuleMutation } from './hooks/use-disable-sales-document-rule-mutation';
+export { useSalesDocumentRulePreviewQuery } from './hooks/use-sales-document-rule-preview-query';
+export { useSalesDocumentOrderCheckQuery } from './hooks/use-sales-document-order-check-query';
+export { SalesDocumentsFrame, useSalesDocumentsToast } from './components/sales-documents-frame';
+export type { SalesDocumentsFrameProps, SalesDocumentsToast } from './components/sales-documents-frame';
+export { SalesDocumentsCountriesScreen } from './components/sales-documents-countries-screen';
+export { SalesDocumentsConnectionsScreen } from './components/sales-documents-connections-screen';
+export { SalesDocumentsBatchesScreen } from './components/sales-documents-batches-screen';
+export type { SalesDocumentsBatchesScreenProps } from './components/sales-documents-batches-screen';
+export { SalesDocumentsGiftsScreen } from './components/sales-documents-gifts-screen';
+
+// #4437 S7 - the order check, the routing trace (order check and order page) and the help guide.
+export { SalesDocumentOrderCheck, ORDER_CHECK_FROM } from './components/sales-document-order-check';
+export { RoutingTrace } from './components/routing-trace';
+export type { RoutingTraceProps } from './components/routing-trace';
+export { SALES_DOCUMENTS_GUIDE_ANCHORS, useSalesDocumentsGuide } from './lib/use-sales-documents-guide';
+export type { SalesDocumentsGuideAnchor } from './lib/use-sales-documents-guide';
+export { OrderRoutingTraceSection } from './components/order-routing-trace-section';
+export { heldStateOf } from './lib/routing-trace-text';
+export { useRuleCopy } from './lib/use-rule-copy';
+export type { OrderRoutingTraceSectionProps } from './components/order-routing-trace-section';
+export { parseOrderCheckSearch, toOrderCheckSearch } from './lib/order-check-search';
+export type { OrderCheckFilters } from './lib/order-check-search';

@@ -267,6 +267,12 @@ export const JobTypeValues = [
   'salesDocument.batch.tick',
   'salesDocument.batch.run',
 
+  // Re-evaluate the orders still waiting for a document that a rule which was
+  // just enabled or edited now covers (#4488): 30-day window, keyset chunks of
+  // 200, through the same gate ingestion calls. `connectionId` is the rule's
+  // own connection; idempotency `sd-reeval:{ruleId}:{updatedAt}`.
+  'invoicing.salesDocumentRules.reevaluate',
+
   // Tax-rate backfill sweep for pre-#2245 order_line_items rows (#2440).
   // Connection-scoped for the same reason `marketplace.order.fxStampSweep` is:
   // the fact is connection-agnostic, but `SyncJob.connectionId` is

@@ -126,6 +126,14 @@ export interface IncomingOrder {
    */
   isGiftOrder?: true;
   /**
+   * Whether the buyer asked for an invoice at checkout (#4437). Three states
+   * like `buyerTaxId`: `true` / `false` only when the source states it
+   * explicitly, absent otherwise. Never inferred from a tax id or a company
+   * name - a buyer can carry a tax id and want a receipt. Only Allegro reports
+   * it today (`invoice.required`); every other source leaves it absent.
+   */
+  buyerWantsInvoice?: boolean;
+  /**
    * The buyer's checkout message to the seller (#3538). Three states, like
    * `buyerTaxId` (#2599): a string is the note verbatim, `null` means the
    * source asserted the buyer left none, absent means the adapter could not

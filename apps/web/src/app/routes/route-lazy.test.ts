@@ -171,8 +171,11 @@ const lazyRoutes = collectLazyRoutes([
  * Furgonetka's setup page (`connections/new/furgonetka`) and OAuth callback
  * (`integrations/furgonetka/connect/callback`, #4501) take it from 93 to 95.
  * DHL Parcel's setup page (`connections/new/dhl`, #4508) takes it to 96.
+ *
+ * #4437 adds the six sales-documents-per-channel screens (channel, countries, check, connections,
+ * a connection's batches, gifts), from 96 to 102.
  */
-const EXPECTED_LAZY_ROUTE_COUNT = 96;
+const EXPECTED_LAZY_ROUTE_COUNT = 102;
 
 describe('route lazy contract', () => {
   it(`the registered route tree contains exactly ${EXPECTED_LAZY_ROUTE_COUNT} lazy routes`, () => {

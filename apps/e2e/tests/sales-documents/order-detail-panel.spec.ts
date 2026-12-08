@@ -61,12 +61,24 @@ const VIEWPORTS = [
 ] as const;
 
 async function gotoOrder(page: Page, orderId: string): Promise<void> {
-  await page.goto(`/orders/${orderId}?tab=documents`);
+  // The panel lives on the "Shipping and documents" tab (#4288); the other
+  // tabs keep it mounted but hidden, so the tab must be named.
+  await page.goto(`/orders/${orderId}?tab=shipping`);
   await expect(page.locator('.sales-document-panel')).toBeVisible({ timeout: 30_000 });
 }
 
 function panel(page: Page): Locator {
   return page.locator('.sales-document-panel');
+}
+
+/** The shared document card (`SalesDocumentCard`, #4423) inside a filled slot. */
+function card(page: Page): Locator {
+  return panel(page).getByTestId('sales-document-card-panel');
+}
+
+/** The panel's one visually hidden live region (#2562); `role="status"` is polite. */
+function liveRegion(page: Page): Locator {
+  return panel(page).locator(':scope > p.sr-only[role="status"]');
 }
 
 test.beforeAll(async () => {
@@ -81,18 +93,18 @@ test.describe('sales documents: order-detail panel (#2563 M10)', () => {
     await gotoOrder(page, SEED_ORDER_IDS.invoiceIssued);
     const slot = panel(page).locator('.doc-slot--filled');
     await expect(slot).toBeVisible();
-    await expect(slot.locator('.doc-slot__kind')).toHaveText('invoice');
+    await expect(card(page).getByRole('heading', { level: 3 })).toHaveText('Invoice');
 
-    // Regulatory badge renders only when `regulatoryStatus !== 'not-applicable'`
-    // — this order's seeded `'accepted'` clears that bar. Matched against the
-    // KV row's own `<dt>` exactly: `getByText('Clearance')` also matches the
-    // unrelated "Clearance status" / "Proof of clearance" copy elsewhere on
-    // the order-detail page (measured live — a substring match is too loose
-    // here).
-    await expect(slot.getByText('Clearance', { exact: true })).toBeVisible();
-    await expect(slot.getByText('Number', { exact: true })).toBeVisible();
-    await expect(slot.getByText('Document', { exact: true })).toBeVisible();
-    await expect(slot.getByText('Issued', { exact: true })).toBeVisible();
+    // The regulatory state is the KSeF stage rail on the card (#4423): this
+    // order's seeded `'accepted'` puts every stage behind it, Accepted
+    // included.
+    const stages = card(page).getByRole('list', { name: 'Stages' });
+    await expect(stages.getByRole('listitem')).toHaveText(['Issued', 'Sent to KSeF', 'Accepted']);
+    await expect(stages.getByRole('listitem').last()).toHaveClass(/is-done/);
+    // The full field list, matched on the `<dt>` terms exactly.
+    for (const term of ['Issued by', 'Number', 'KSeF number', 'Issued', 'To the buyer']) {
+      await expect(card(page).getByRole('term').filter({ hasText: new RegExp(`^${term}$`) })).toHaveCount(1);
+    }
 
     // No rejection alert, no duplicate warning, no cross-kind block — this is
     // the plain "everything worked" filled state.
@@ -130,7 +142,8 @@ test.describe('sales documents: order-detail panel (#2563 M10)', () => {
   }) => {
     await gotoOrder(page, SEED_ORDER_IDS.fiscalRegistering);
     const slot = panel(page).locator('.doc-slot--filled');
-    await expect(slot.locator('.doc-slot__kind')).toHaveText('fiscal receipt');
+    await expect(card(page).getByRole('heading', { level: 3 })).toHaveText('Receipt');
+    await expect(card(page)).toContainText('Registering');
 
     // DIVERGENCE FROM WHAT THE `registering` STATUS ALONE SUGGESTS, measured
     // live: this order's ONE active connection with `Invoicing` enabled
@@ -150,18 +163,29 @@ test.describe('sales documents: order-detail panel (#2563 M10)', () => {
     // action in the filled receipt slot.
     await expect(slot.getByTestId('one-document-guard')).toHaveCount(0);
     await expect(slot.getByRole('button', { name: 'Issue invoice' })).toHaveCount(0);
-    // Nothing to click while a registration is genuinely in flight — the
-    // exactly-once guarantee (ADR-042) means a second attempt can only be a
-    // 409, so the UI offers no button here at all.
-    await expect(slot.getByRole('button', { name: 'Register receipt' })).toHaveCount(0);
+    // The card itself never offers a second registration (ADR-042
+    // exactly-once). The seed writes a `registering` record with no job behind
+    // it, so the progress read answers `interrupted`, and the ONLY register
+    // control on the panel is that state's resume, which says it continues
+    // the same registration rather than starting a new one.
+    await expect(card(page).getByRole('button', { name: 'Register receipt' })).toHaveCount(0);
+    const interrupted = panel(page)
+      .getByRole('status')
+      .filter({ hasText: 'An attempt stopped without an answer' });
+    await expect(interrupted).toContainText(
+      'Asking again resumes the same registration rather than starting a new one.',
+    );
+    await expect(panel(page).getByRole('button', { name: 'Register receipt' })).toHaveCount(1);
+    await expect(interrupted.getByRole('button', { name: 'Register receipt' })).toBeVisible();
   });
 
   test('filled — an unconfirmed receipt never offers a blind retry', async ({ page }) => {
     await gotoOrder(page, SEED_ORDER_IDS.fiscalUnconfirmed);
     const slot = panel(page).locator('.doc-slot--filled');
+    await expect(card(page)).toContainText('Not confirmed');
     await expect(slot.getByText(/did not answer in time/)).toBeVisible();
     await expect(
-      slot.getByText('Registering again could produce a second fiscal receipt', {
+      slot.getByText('Check with the provider before registering another, to avoid a duplicate.', {
         exact: false,
       }),
     ).toBeVisible();
@@ -181,22 +205,23 @@ test.describe('sales documents: order-detail panel (#2563 M10)', () => {
     // is safe to override per order) — the manual-issue disclosure is not
     // offered at all, matching the mockup's own no-routing screenshot, which
     // shows no per-order override either.
+    //
+    // Since the held card (#4488 rest-of-the-world row), the fix it leads
+    // with is the rest-of-the-world row for this order's country, CZ.
     await gotoOrder(page, SEED_ORDER_IDS.noRouting);
-    const slot = panel(page).locator('.doc-slot').filter({ hasNot: page.locator('.doc-slot--filled') });
-    await expect(slot.locator('.doc-slot__kind')).toHaveText('nothing issued');
-
-    const block = page.locator('.sales-document-panel__routing-block');
-    await expect(block).toBeVisible();
+    await expect(panel(page).locator('.doc-slot--filled')).toHaveCount(0);
+    await expect(panel(page).getByRole('heading', { name: 'Order held' })).toBeVisible();
     await expect(
-      block.getByText('Not issued: no rules configured for this country.'),
+      panel(page).getByText('No rule matches, and the rest of the world is set to hold.'),
     ).toBeVisible();
-    await expect(
-      page.getByRole('link', { name: 'Fix routing settings' }),
-    ).toBeVisible();
+    const fix = panel(page).getByRole('link', { name: 'Set the rest of the world' });
+    await expect(fix).toBeVisible();
+    await expect(fix).toHaveAttribute('href', /\/settings\/sales-documents\?country=CZ/);
 
     // No manual per-order override for THIS reason — a zero-candidate
     // country has no connection a click could safely issue on.
     await expect(page.getByText('Issue or register manually instead')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Issue by hand' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Issue invoice' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Register receipt' })).toHaveCount(0);
   });
@@ -206,20 +231,19 @@ test.describe('sales documents: order-detail panel (#2563 M10)', () => {
   }) => {
     await gotoOrder(page, SEED_ORDER_IDS.fiscalRegistered);
     const slot = panel(page).locator('.doc-slot--filled');
-    await expect(slot.locator('.doc-slot__kind')).toHaveText('fiscal receipt');
+    await expect(card(page).getByRole('heading', { level: 3 })).toHaveText('Receipt');
+    await expect(card(page)).toContainText('Registered');
     await expect(slot.getByText('PAR/2026/09/0009', { exact: false }).first()).toBeVisible();
     await expect(
-      slot.getByText('This registration is final and cannot be corrected here.'),
+      slot.getByText('A registered receipt cannot be corrected. Handle a return in Returns.'),
     ).toBeVisible();
     // A registered receipt is TERMINAL, so no retry/register affordance
     // belongs beside it, and this order's active `Invoicing`-capable
     // connection (ksef, seeded for a different order's routing default) makes
-    // it ALSO a cross-kind candidate — the same real guard exercised by the
-    // `fiscalRegistering` state above, now against a settled record.
+    // it ALSO a cross-kind candidate. Since #3766 that guard shows as the
+    // absence of any invoice action rather than a warning of its own.
     await expect(slot.getByRole('button', { name: 'Register receipt' })).toHaveCount(0);
-    await expect(
-      slot.getByText('This order already has a fiscal receipt.', { exact: false }),
-    ).toBeVisible();
+    await expect(slot.getByRole('button', { name: 'Issue invoice' })).toHaveCount(0);
   });
 
   test('real UX: opening the manual-override disclosure and clicking Issue invoice actually performs the issue request', async ({
@@ -267,12 +291,28 @@ test.describe('sales documents: order-detail panel (#2563 M10)', () => {
     }
 
     await expect(issueButton).toBeEnabled();
-    const live = page.locator('.sales-document-panel [role="status"][aria-live="polite"]');
+    const live = liveRegion(page);
+    // Hold the real POST until the "issuing" announcement has been read: the
+    // seeded connection fails fast, so without the hold the failure can land
+    // before the in-flight text is ever observed. The request still goes
+    // through to the real backend once released.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      (url) => url.pathname.endsWith('/invoices'),
+      async (route) => {
+        if (route.request().method() === 'POST') await held;
+        await route.continue();
+      },
+    );
     await issueButton.click();
 
     // The live region announces "issuing" the instant the mutation starts —
     // real state driven by a real click, not a static fixture.
     await expect(live).toHaveText('Issuing the invoice.');
+    release();
 
     // The seeded `ksef` connection carries a fake `credentialsRef`
     // ('seed-ksef'), so the real adapter call is expected to fail — that
@@ -287,7 +327,7 @@ test.describe('sales documents: order-detail panel (#2563 M10)', () => {
 
   test('the live region announces state changes for assistive tech', async ({ page }) => {
     await gotoOrder(page, SEED_ORDER_IDS.invoiceIssued);
-    const live = page.locator('.sales-document-panel [role="status"][aria-live="polite"]');
+    const live = liveRegion(page);
     await expect(live).toBeAttached();
     // Empty at rest — nothing has been announced yet on a page that performed
     // no action.

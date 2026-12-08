@@ -219,6 +219,17 @@ describe('SalesDocumentCard, panel variant', () => {
   const root = (): HTMLElement => screen.getByTestId('sales-document-card-panel');
   const badge = (): string => root().querySelector('.status-card__badge')?.textContent ?? '';
 
+  it('should leave out the why row instead of a dash when no rule is on record for the document', () => {
+    panel({}, { whyText: undefined, connection: 'Biuro' });
+    expect(within(root()).queryByText(cardCopy.panel.facts.why)).toBeNull();
+    expect(within(root()).queryByText('—')).toBeNull();
+  });
+
+  it('should name the rule in the why row when one is on record', () => {
+    panel({}, { connection: 'Biuro' });
+    expect(within(root()).getByText(cardCopy.panel.facts.why)).toBeInTheDocument();
+  });
+
   it.each([
     [{ status: 'issuing' }, 'Issuing'],
     [{ ksefTracked: true, regulatoryStatus: 'submitted', printable: false }, 'Awaiting acceptance'],

@@ -32,7 +32,7 @@ function resolveCapability(connection: Connection): SalesDocumentCapability | nu
   return null;
 }
 
-function isSalesDocumentKind(value: unknown): value is SalesDocumentKind {
+export function isSalesDocumentKind(value: unknown): value is SalesDocumentKind {
   return (SALES_DOCUMENT_KIND_VALUES as readonly unknown[]).includes(value);
 }
 

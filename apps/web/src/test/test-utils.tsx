@@ -8,6 +8,11 @@ import { ApiClientProvider } from '../app/api/api-client-provider';
 import { ApiError } from '../shared/api/api-error';
 import type { BenchApi } from '../features/bench/api/bench-work.api';
 import type { Connection } from '../features/connections/api/connections.types';
+import { resolveTriggerModelForKind } from '../features/connections/lib/resolve-trigger-model-for-kind';
+import type {
+  SalesDocumentIssueModesResponse,
+  SalesDocumentKindIssueModeView,
+} from '../features/sales-documents/api/sales-document-channel.types';
 import type { EanCategoryMatchStreamEvent } from '../features/listings/api/listings.types';
 import { createNoopSessionAdapter } from '../shared/auth/noop-session-adapter';
 import type { SessionAdapter } from '../shared/auth/session-adapter';
@@ -178,6 +183,43 @@ function withTwoStageReads<T extends Record<string, unknown>>(namespace: T): T {
         return rest;
       }),
     ...namespace,
+  };
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+/**
+ * What `GET /sales-documents/settings/issue-modes` answers for these connections: the server reads
+ * the UNREDACTED config, so a test listing connections with a config gets the matching modes by
+ * default. A test about a read role overrides it, since that role's listed config is `{}`.
+ */
+export function issueModesFromConnections(
+  connections: readonly Connection[]
+): SalesDocumentIssueModesResponse {
+  const modeOf = (config: unknown, kind: string): SalesDocumentKindIssueModeView => {
+    const sd = isPlainRecord(config) && isPlainRecord(config.salesDocument) ? config.salesDocument : {};
+    const schedules = isPlainRecord(sd.batchSchedules) ? sd.batchSchedules : {};
+    const schedule = schedules[kind];
+    return {
+      triggerModel: resolveTriggerModelForKind(config, kind).model,
+      dailyBatchTime:
+        isPlainRecord(schedule) && schedule.frequency === 'daily' && typeof schedule.time === 'string'
+          ? schedule.time
+          : null,
+    };
+  };
+  return {
+    connections: connections.map((c) => {
+      const sd = isPlainRecord(c.config?.salesDocument) ? c.config.salesDocument : {};
+      return {
+        connectionId: c.id,
+        documentKind: typeof sd.documentKind === 'string' ? sd.documentKind : null,
+        invoice: modeOf(c.config, 'invoice'),
+        'fiscal-receipt': modeOf(c.config, 'fiscal-receipt'),
+      };
+    }),
   };
 }
 
@@ -1286,10 +1328,23 @@ export function createMockApiClient(
         acknowledgedAt: '2026-01-01T00:00:00.000Z',
       }),
       clearAcknowledgment: vi.fn().mockResolvedValue(undefined),
+      listIssueModes: vi.fn(async () =>
+        issueModesFromConnections((await core.connections.list()) ?? [])
+      ),
       listMarkets: vi.fn().mockResolvedValue({
         windowDays: 30,
         since: '2026-01-01T00:00:00.000Z',
         markets: [],
+      }),
+      // #4437. Nothing waiting and no orders is the honest empty state a test opts out of.
+      updateRule: vi.fn().mockResolvedValue(null),
+      enableRule: vi.fn().mockResolvedValue(null),
+      disableRule: vi.fn().mockResolvedValue(null),
+      previewRule: vi.fn().mockResolvedValue({ count: 0, capped: false, sample: [] }),
+      orderCheck: vi.fn().mockResolvedValue({
+        items: [],
+        summary: { waiting: 0, issued: 0, outcomes: [] },
+        nextCursor: null,
       }),
       ...overrides.salesDocumentRules,
     } as ApiClient['salesDocumentRules'],

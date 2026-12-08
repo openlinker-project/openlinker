@@ -43,6 +43,12 @@ import {
   SalesDocumentBatchRunOrmEntity,
 } from '../entities/sales-document-batch-run.orm-entity';
 import { OrderRecordOrmEntity } from '../entities/order-record.orm-entity';
+import {
+  SALES_DOCUMENT_PLACED_AT_KEY_SQL,
+  SALES_DOCUMENT_PLACED_AT_SQL,
+  SALES_DOCUMENT_ROUTING_COUNTRY_SQL,
+  WAITING_FOR_SALES_DOCUMENT_SQL,
+} from './sales-document-order-scope.sql';
 
 const RUN_ID_PREFIX = 'ol_sd_batch_';
 const RUNNING_INDEX = 'UQ_sales_document_batch_runs_running';
@@ -250,6 +256,57 @@ export class SalesDocumentBatchRunRepository implements SalesDocumentBatchRunRep
       .select(['rec.internalOrderId'])
       .where('rec.salesDocumentBlockReason = :reason', { reason: BATCHED_REASON })
       .andWhere('rec.salesDocumentBlockConnectionId IS NULL');
+    if (page.afterOrderId !== undefined) {
+      query.andWhere('rec.internalOrderId > :after', { after: page.afterOrderId });
+    }
+    const rows = await query.orderBy('rec.internalOrderId', 'ASC').take(page.limit).getMany();
+    return rows.map((row) => row.internalOrderId);
+  }
+
+  async listAwaitingSalesDocument(filter: {
+    placedFrom: Date;
+    countries?: readonly string[];
+    after?: { placedAtKey: string; orderId: string };
+    limit: number;
+  }): Promise<Array<{ orderId: string; placedAtKey: string }>> {
+    const placedAt = SALES_DOCUMENT_PLACED_AT_SQL;
+    const query = this.orders
+      .createQueryBuilder('rec')
+      .select('rec.internalOrderId', 'orderId')
+      .addSelect(SALES_DOCUMENT_PLACED_AT_KEY_SQL, 'placedAtKey')
+      .where('rec.recordStatus = :ready', { ready: 'ready' })
+      .andWhere(`${placedAt} >= :placedFrom`, { placedFrom: filter.placedFrom })
+      // The order check's own definition: no document that blocks issuance, not cancelled.
+      .andWhere(WAITING_FOR_SALES_DOCUMENT_SQL);
+    if (filter.countries !== undefined) {
+      query.andWhere(`${SALES_DOCUMENT_ROUTING_COUNTRY_SQL} IN (:...countries)`, {
+        countries: filter.countries.length > 0 ? [...filter.countries] : [''],
+      });
+    }
+    if (filter.after !== undefined) {
+      // Full precision: a `Date` cursor would re-read same-millisecond rows forever.
+      query.andWhere(
+        `(${placedAt}, rec."internalOrderId") > (CAST(:afterAt AS timestamptz), :afterId)`,
+        { afterAt: filter.after.placedAtKey, afterId: filter.after.orderId },
+      );
+    }
+    return query
+      .orderBy(placedAt, 'ASC')
+      .addOrderBy('rec.internalOrderId', 'ASC')
+      .limit(filter.limit)
+      .getRawMany<{ orderId: string; placedAtKey: string }>();
+  }
+
+  async listByUnresolvedReason(
+    reason: string,
+    page: { afterOrderId?: string; limit: number },
+  ): Promise<string[]> {
+    const query = this.orders
+      .createQueryBuilder('rec')
+      .select(['rec.internalOrderId'])
+      .where('rec.salesDocumentUnresolvedReason = :reason', { reason })
+      // Only a ready record can be re-decided (`orderFromReadySnapshot`).
+      .andWhere('rec.recordStatus = :ready', { ready: 'ready' });
     if (page.afterOrderId !== undefined) {
       query.andWhere('rec.internalOrderId > :after', { after: page.afterOrderId });
     }

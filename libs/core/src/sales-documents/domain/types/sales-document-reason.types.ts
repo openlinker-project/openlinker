@@ -67,6 +67,10 @@ export const SalesDocumentUnresolvedReasonValues = [
    * Never silently converted — the existing FX stamp (ADR-040) is
    * analytics-only and explicitly forbidden as a fiscal-document rate source,
    * so a currency mismatch here is exactly as terminal as `net-priced-order`.
+   *
+   * NO LONGER PRODUCED since #4437: a mismatch now reads as a plain non-match
+   * and the order falls through to the next rule or the default. Kept so rows
+   * persisted before that change still render.
    */
   'threshold-currency-mismatch',
   /**
@@ -108,6 +112,12 @@ export const SalesDocumentUnresolvedReasonValues = [
    * unconfigured install looks like.
    */
   'routed-connection-unavailable',
+  /**
+   * No rule matched and the country's last row says `hold` (#4507): the
+   * operator chose to issue nothing automatically in this country. A choice,
+   * not a gap - the remedy, if any, is a rule or a different last row.
+   */
+  'country-set-to-hold',
 ] as const;
 
 export type SalesDocumentUnresolvedReason = (typeof SalesDocumentUnresolvedReasonValues)[number];

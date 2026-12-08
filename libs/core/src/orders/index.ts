@@ -492,6 +492,19 @@ export type {
   RequestSalesDocumentBatchRunResult,
 } from './application/interfaces/sales-document-batch.service.interface';
 export { batchedDocumentKinds, documentKindsIssuedBy } from './domain/batched-document-kinds';
+// Rule re-evaluation and the composer preview (#4488).
+export {
+  SALES_DOCUMENT_REEVALUATION_WINDOW_DAYS,
+  SALES_DOCUMENT_REEVALUATION_PAGE_SIZE,
+  SALES_DOCUMENT_RULE_PREVIEW_CAP,
+  SALES_DOCUMENT_RULE_PREVIEW_SAMPLE_SIZE,
+  type ISalesDocumentRuleReevaluationService,
+  type SalesDocumentRulePreview,
+  type SalesDocumentRuleSetPreview,
+  type SalesDocumentRuleSetPreviewOutcome,
+  type SalesDocumentRuleReevaluationResult,
+  type RequeueRetiredUnresolvedResult,
+} from './application/interfaces/sales-document-rule-reevaluation.service.interface';
 export {
   SalesDocumentBatchRun,
   SalesDocumentBatchRunItem,
@@ -529,6 +542,24 @@ export type {
   SalesDocumentListPage,
   SalesDocumentListPagination,
 } from './domain/types/sales-document-list.types';
+export {
+  SALES_DOCUMENT_ORDER_CHECK_OUTCOME_CAP,
+  SalesDocumentFactFilterValues,
+  SalesDocumentOrderCheckTabValues,
+} from './domain/types/sales-document-order-check.types';
+export type {
+  SalesDocumentFactFilter,
+  SalesDocumentOrderCheckCursor,
+  SalesDocumentOrderCheckRow,
+  SalesDocumentOrderCheckFilters,
+  SalesDocumentOrderCheckIssuedRef,
+  SalesDocumentOrderCheckItem,
+  SalesDocumentOrderCheckOutcome,
+  SalesDocumentOrderCheckPage,
+  SalesDocumentOrderCheckPagination,
+  SalesDocumentOrderCheckSummary,
+  SalesDocumentOrderCheckTab,
+} from './domain/types/sales-document-order-check.types';
 export type { IOrderFxStampService } from './application/interfaces/order-fx-stamp.service.interface';
 export type { IOrderFxRestatementService } from './application/interfaces/order-fx-restatement.service.interface';
 export type {
