@@ -1,0 +1,721 @@
+/* ── Source connection pricing rollup (#3150, ADR-072) ──────────────
+ * The read-only "how your prices get adjusted" list on a SOURCE
+ * connection's page, pointing at each destination that adjusts its prices.
+ * Its own block rather than reusing `.pricing-sync__*`: that one styles the
+ * editable settings on a DESTINATION's page, in another feature, and the two
+ * must be free to diverge. It shipped with no rules at all (#3167 round-3
+ * review, BLOCKING) — the component rendered `.settings-section` /
+ * `.source-list` / `.source-row`, none of which existed anywhere, so the
+ * surface rendered unstyled.
+ */
+.pricing-rollup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.pricing-rollup__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.pricing-rollup__desc {
+  margin: 0;
+  max-width: 60ch;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.pricing-rollup__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* ~52 px — registered in `docs/frontend-ui-style-guide.md`
+   § Density & Row Heights. Two lines: destination name + Manage, then the
+   rule summary. */
+.pricing-rollup__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+}
+
+.pricing-rollup__row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.pricing-rollup__row-name {
+  font-weight: 500;
+  font-size: 0.8125rem;
+  color: var(--text-primary);
+}
+
+.pricing-rollup__row-summary {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.toast__title {
+  color: var(--text-primary);
+}
+
+.toast__description {
+  color: var(--text-secondary);
+}
+
+.toast__description {
+  margin: 0;
+}
+
+/*
+ * Mono-treated counts inside alert bodies (#517). Used by the carrier-
+ * fallback banner to render the unmapped-method count in IBM Plex Mono
+ * so the number scans as data, matching the cockpit treatment of counts
+ * in tables and badges. Inherits color from the alert tone.
+ */
+
+/* ── Fiscal earlier attempts (#3960) ──
+   Refused attempts kept on record under the current one, collapsed by default
+   so the receipt's own state stays the first thing read. */
+.fiscal-earlier-attempts {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-default);
+  font-size: 0.875rem;
+}
+
+.fiscal-earlier-attempts summary {
+  cursor: pointer;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.fiscal-earlier-attempts__list {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fiscal-earlier-attempts__item {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.fiscal-earlier-attempts__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.fiscal-earlier-attempts__name {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+/* ── Fiscal failure details (#3843) ──
+   The provider's identifiers inside a failed-receipt alert, under its
+   sentence. The rule above them takes the alert's own tone so they read as
+   part of this failure, not as a second notice. */
+.fiscal-failure-details {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-default);
+}
+
+.alert--error .fiscal-failure-details {
+  border-top-color: var(--status-error-border);
+}
+
+.alert--warning .fiscal-failure-details {
+  border-top-color: var(--status-warning-border);
+}
+
+.fiscal-failure-details__hint {
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.fiscal-failure-details__list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: 0.75rem;
+}
+
+/* `display: contents` keeps each dt/dd pair in its own wrapper for markup
+   while the grid still lines labels and values up across rows. */
+.fiscal-failure-details__row {
+  display: contents;
+}
+
+.fiscal-failure-details__row dt {
+  align-self: center;
+  color: var(--text-muted);
+}
+
+.fiscal-failure-details__row dd {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+}
+
+.fiscal-failure-details__row .copyable-id {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 480px) {
+  .fiscal-failure-details__list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .fiscal-failure-details__row dd {
+    margin-bottom: var(--space-2);
+  }
+}
+
+/* ── Duplicate-positions two-condition readiness checklist (#3073, #3240) ──
+   Two independent conditions (no duplicate groups AND the #2317 provenance
+   backfill drained) rendered as a list inside the readiness Alert, each
+   carrying its own StatusBadge rather than one combined sentence. */
+.duplicate-positions-checklist {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.duplicate-positions-checklist li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.duplicate-positions-checklist__footnote {
+  margin: var(--space-2) 0 0;
+  color: var(--text-secondary);
+}
+
+/*
+ * Carrier-fallback banner — surface-scoped margin between the banner
+ * and the MappingPanel below it (#517). The banner is the same Alert
+ * primitive used elsewhere; this class only owns spacing in the
+ * mapping-panel context, not visual treatment.
+ */
+.mapping-panel__fallback-alert {
+  margin-bottom: 1rem;
+}
+
+/*
+ * Save-time warning banner under the connection-edit fallback-carrier
+ * field (#517). Tightens the gap below the field so the warning visibly
+ * couples to the field that triggered it.
+ */
+.edit-connection__fallback-warning {
+  margin-top: -0.5rem;
+  margin-bottom: 1rem;
+}
+
+/* Order detail — failed-destinations banner list */
+.order-detail__failed-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.order-detail__failed-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.order-detail__failed-error {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--status-error-strong);
+  word-break: break-word;
+}
+
+.connection-list,
+.activity-list,
+.check-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.connection-list,
+.activity-list,
+.check-list,
+.workspace-grid,
+.status-strip,
+.form-card,
+.definition-list,
+.field {
+  display: grid;
+  gap: 0.75rem;
+}
+
+/* `.page-section` gets no `grid-template-columns` above, so its single
+   implicit column uses the default `auto` track-sizing function — which
+   sizes to the MAX-CONTENT of the widest descendant across every row, not
+   the container's own width (#1646). A wide-enough child (e.g. the orders
+   page's 5-segment health-summary row) can blow that column out past the
+   page's actual width; downstream `.shell-content`'s `overflow-x: hidden`
+   then clips the excess invisibly instead of showing a scrollbar, so the
+   card silently loses its right edge at narrow viewports. `minmax(0, 1fr)`
+   makes the column a real stretchy track capped at the container's width,
+   which every `.page-section` consumer needs regardless of what it renders. */
+
+/* Content width, once for every screen (#4026 follow-up): whatever a route
+   renders into the shell is capped, so an ultrawide monitor does not stretch it
+   edge to edge and a new page cannot forget to opt in. The cap is the layout
+   block minus the sidebar box (240px) and the content padding (32px). The
+   flush layout (pack bench) and the login scenes are full-bleed on purpose.
+   `.page-layout` stays as the same rule for markup rendered outside a shell. */
+.shell-content:not(.shell-content--flush):not(.login-backdrop__scenes) > * {
+  width: 100%;
+  max-width: calc(var(--layout-max-width) - 272px);
+  margin-inline: auto;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text, var(--accent-primary-hover));
+}
+
+.status-strip {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.panel,
+.list-card,
+.form-card {
+  padding: 1rem;
+}
+
+.workspace-grid {
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+}
+
+.workspace-grid--primary {
+  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 0.9fr);
+}
+
+.panel--dense {
+  gap: 1rem;
+}
+
+.panel__header {
+  justify-content: space-between;
+  /* Breathing room below the eyebrow + section-title block so panel titles
+     don't sit flush against their content. Single shared rule so every panel
+     header (dashboard sections, connection config, etc.) stays consistent;
+     eyebrow -> title stays tight (both margin: 0), the gap is title -> content. */
+  margin-bottom: var(--space-3);
+}
+
+.activity-list__item,
+.check-list li,
+.connection-list__item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.activity-list__item:first-child,
+.check-list li:first-child,
+.connection-list__item:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.activity-list__item:last-child,
+.check-list li:last-child,
+.connection-list__item:last-child {
+  padding-bottom: 0;
+}
+
+.activity-list__item p,
+.check-list li span {
+  margin: 0.25rem 0 0;
+}
+
+.list-card__header {
+  justify-content: space-between;
+}
+
+.connection-list__item p {
+  color: var(--text-muted);
+}
+
+.connection-list__meta {
+  align-items: flex-end;
+  flex-direction: column;
+}
+
+.toolbar {
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-shell);
+}
+
+.toolbar--compact {
+  gap: var(--space-2);
+}
+
+/* Filter selects inside a `.toolbar` cap their width so the table
+   stays the visual focus and doesn't fight a 1200 px-wide select. */
+.toolbar select,
+.toolbar .control--select,
+.toolbar .control {
+  max-width: 17.5rem;
+  width: 17.5rem;
+  min-width: 0;
+}
+
+@media (max-width: 599.98px) {
+  .toolbar select,
+  .toolbar .control--select,
+  .toolbar .control {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+/* ── Two-stage paginated total (#2945) ────────────────────────────────── */
+
+/* The `N+` placeholder shown while the count is still in flight, or after it
+   failed. Deliberately quiet: the rows are already on screen and only a number
+   is missing, so this must not read as an error or as missing content. */
+
+/* A count that FAILED, said in visible text rather than only in a `title`.
+   `pending` and `unavailable` both keep the `N+` placeholder, and a tooltip
+   cannot tell them apart for a screen reader or on touch. */
+
+/* Shown only once the count has been in flight past the delay window, so a
+   count that resolves in ~11 ms never flickers one into view. */
+
+.status-pill {
+  border-radius: var(--radius-pill);
+  padding: 0.22rem 0.6rem;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+
+.status-pill--active {
+  border-color: var(--status-success-border);
+  background: var(--status-success-soft);
+  color: var(--status-success-fg);
+}
+
+.status-pill--disabled {
+  border-color: var(--status-disabled-border);
+  background: var(--status-disabled-soft);
+  color: var(--status-disabled-fg);
+}
+
+.status-pill--warning {
+  border-color: var(--status-warning-border);
+  background: var(--status-warning-soft);
+  color: var(--status-warning-fg);
+}
+
+.status-pill--error {
+  border-color: var(--status-error-border);
+  background: var(--status-error-soft);
+  color: var(--status-error-fg);
+}
+
+.status-pill--review {
+  border-color: var(--status-review-border);
+  background: var(--status-review-soft);
+  color: var(--status-review-fg);
+}
+
+.status-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+  background: var(--status-warning);
+}
+
+.status-dot--authenticated {
+  background: var(--status-success);
+}
+
+.status-dot--anonymous {
+  background: var(--status-warning);
+}
+
+.form-grid {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.field {
+  gap: 0.45rem;
+}
+
+/* ── FormField (#775) ───────────────────────────────────────────────
+ * Label + control + (optional) description + (optional) error rows on
+ * a tight 8px stack. Label weight stops at 500 so it reads as UI text,
+ * not a heading.
+ */
+
+/* #632 — success-tinted variant for "matched from EAN / mapping" hints. */
+
+/* A description inside an inline row (a checkbox or radio label), where a
+   block `<p>` is not allowed: shown on its own line under the label text. */
+
+/* Connection detail header and exchange summary (#4451). */
+.connection-title { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.connection-meta { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-4); row-gap: var(--space-1); }
+.connection-meta a { color: var(--text-link, var(--accent-primary)); overflow-wrap: anywhere; }
+.connection-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+.connection-summary__cell { display: grid; gap: 2px; padding: var(--space-3) var(--space-4); border-left: 1px solid var(--border-subtle); min-width: 0; }
+.connection-summary__cell:first-child { border-left: 0; }
+.connection-summary__name { font-size: 0.8125rem; color: var(--text-muted); }
+.connection-summary__value { font-size: 1rem; font-weight: 600; color: var(--text-primary); }
+.connection-summary__cell[data-paused] .connection-summary__value { color: var(--status-warning-strong); }
+.connection-summary__sub { font-size: 0.8125rem; color: var(--text-muted); }
+.connection-summary .connection-summary__link { display: inline; height: auto; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--accent-primary); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.connection-summary .connection-summary__link:focus-visible { outline: none; box-shadow: var(--shadow-focus); border-radius: var(--radius-inner); }
+@media (max-width: 640px) {
+  .connection-summary { grid-template-columns: minmax(0, 1fr); }
+  .connection-summary__cell { border-left: 0; border-top: 1px solid var(--border-subtle); }
+  .connection-summary__cell:first-child { border-top: 0; }
+}
+/* Connection edit: the save bar stays in view and says whether anything changed (#4451). */
+.settings-page__actions:has(.edit-connection__savebar) {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  border-top: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-md);
+}
+.edit-connection__savebar { align-items: center; width: 100%; }
+.edit-connection__dirty { margin-right: auto; font-size: 0.8125rem; color: var(--text-muted); }
+.form-rows > .form-field > .form-value { grid-area: control; font-size: 0.875rem; color: var(--text-primary); }
+
+/* Health: each error once with a count, full text behind a disclosure (#4451). */
+.action-list__icon { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--radius-control-lg); background: var(--bg-surface-muted); color: var(--text-secondary); align-self: flex-start; }
+.action-list__icon + div { flex: 1; min-width: 0; }
+/* On a phone the button moves under the text, so neither is squeezed. */
+@media (max-width: 640px) {
+  .action-list__item:has(> .action-list__icon) { flex-wrap: wrap; align-items: flex-start; }
+  .action-list__item:has(> .action-list__icon) > .action-list__icon + div { flex-basis: calc(100% - 3.25rem); }
+  .action-list__item:has(> .action-list__icon) > :last-child { margin-left: 3.25rem; }
+}
+.action-danger .action-list__icon { color: var(--status-error-fg, var(--status-error)); background: var(--status-error-soft, var(--bg-surface-muted)); }
+.diagnostics-errors__remedy { display: block; flex-basis: 100%; margin-top: var(--space-1); color: var(--text-secondary); font-size: 0.8125rem; }
+.diagnostics-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--space-3); }
+@media (max-width: 640px) { .diagnostics-tiles { grid-template-columns: minmax(0, 1fr); } }
+
+.diagnostics-errors__title { margin: 0 0 var(--space-2); font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); }
+.diagnostics-errors__message { overflow-wrap: anywhere; }
+.diagnostics-errors__count { margin-left: var(--space-2); font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; }
+.diagnostics-errors__raw { margin-top: var(--space-2); font-size: 0.8125rem; }
+.diagnostics-errors__raw > summary { cursor: pointer; color: var(--text-link); }
+.diagnostics-errors__raw > summary:focus-visible { outline: none; box-shadow: var(--shadow-focus); border-radius: var(--radius-inner); }
+
+/* Actions: destructive actions in their own card at the bottom (#4451). */
+.action-danger { margin-top: var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--status-error-border); border-radius: var(--radius-surface); }
+.action-danger__title { margin: 0 0 var(--space-2); font-size: 0.875rem; font-weight: 600; color: var(--status-error-strong, var(--text-primary)); }
+
+/* Overview (#4451): roles as switches beside their description; details in a side column. */
+/* Doubled class: the base .capability-list__item rule sits later in the file. */
+.capability-list__item.capability-list__item--switch { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.capability-list__item--switch .capability-list__help { padding-left: 0; }
+.capability-list__text { display: grid; gap: 2px; min-width: 0; }
+.capability-list__item--switch .capability-list__label { cursor: default; flex-wrap: wrap; }
+.capability-list__item--switch .ol-switch { flex: none; }
+.connection-overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 22rem); gap: var(--space-4); align-items: start; }
+.connection-overview__main, .connection-overview__side { display: grid; gap: var(--space-4); min-width: 0; }
+@media (max-width: 1100px) {
+  .connection-overview { grid-template-columns: minmax(0, 1fr); }
+}
+
+.shoper-actions__endpoint { margin: var(--space-1) 0 0; font-size: 0.8125rem; color: var(--text-muted); overflow-wrap: anywhere; }
+.shoper-actions__endpoint code { font-family: var(--font-mono); color: var(--text-secondary); }
+.shoper-actions__endpoint--missing { color: var(--status-warning-strong); }
+
+/* ── Shoper credentials panel (#4447): token fold, rejected note, "where is the token" steps ── */
+.shoper-credentials { padding-top: var(--space-3); min-width: 0; }
+.shoper-credentials__note { margin: 0; font-size: 0.8125rem; font-weight: 600; line-height: 1.5; color: var(--status-warning-strong); }
+.shoper-credentials__how { font-size: 0.8125rem; color: var(--text-secondary); }
+.shoper-credentials__how > summary { width: fit-content; cursor: pointer; color: var(--text-link); font-weight: 500; border-radius: var(--radius-control); }
+.shoper-credentials__how > summary:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.shoper-credentials__how > ol { margin: var(--space-2) 0 0; padding-left: var(--space-5); display: grid; gap: var(--space-1); line-height: 1.5; }
+
+/* Shoper callback URL fold (#4451): header summary, save-state line, endpoint preview. */
+.shoper-callback__summary { display: inline-flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+.shoper-callback__summary code { font-family: var(--font-mono); font-size: 0.8125rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.shoper-callback__note { margin: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--text-muted); }
+.shoper-callback__note--saved { color: var(--status-success-strong); }
+.shoper-callback__note--empty, .shoper-callback__note--app { color: var(--status-warning-strong); }
+.shoper-callback__endpoint { display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px dashed var(--border-default); border-radius: var(--radius-control-lg); background: var(--bg-surface-muted); min-width: 0; overflow-wrap: anywhere; }
+.shoper-callback__endpoint-label { font-size: 0.75rem; color: var(--text-muted); }
+.shoper-defaults__state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; font-size: 0.8125rem; color: var(--text-muted); }
+
+/* Settings rows inside a fold: label and hint on the left, control on the right. */
+.form-rows { display: grid; gap: 0; margin: 0; padding: 0; border: 0; min-width: 0; }
+.form-rows > legend { padding: 0; margin-bottom: var(--space-2); font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); }
+.form-rows > .form-field {
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem);
+  grid-template-areas: 'label control' 'desc control' 'error error';
+  column-gap: var(--space-5);
+  row-gap: 2px;
+  align-items: center;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.form-rows > .form-field:first-of-type { border-top: 0; }
+.form-rows > .form-field > .form-field__label { grid-area: label; }
+.form-rows > .form-field > .form-field__description { grid-area: desc; align-self: start; }
+.form-rows > .form-field > .form-field__error { grid-area: error; }
+.form-rows > .form-field > .control { grid-area: control; }
+@media (max-width: 640px) {
+  .form-rows > .form-field { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'label' 'desc' 'control' 'error'; row-gap: var(--space-2); }
+}
+
+/* ── Form layout utilities (#793) ───────────────────────────────────
+ * Lay sibling FormFields out on a shared subgrid so their label /
+ * input / description / error rows align across columns even when only
+ * some cells carry a description. Without this each FormField is its
+ * own grid context, so a cell with a description grows taller than its
+ * neighbours and the row's bottom edge breaks alignment.
+ *
+ * Mobile-first: a single-column stack by default (three side-by-side
+ * inputs are unreadable < 768px); the shared-subgrid multi-column
+ * layout layers in at the tablet breakpoint. Column count comes from
+ * `--form-field-row-cols` (default 2), set to 3 by the `--cols-3` modifier. The row-gap MUST
+ * stay var(--space-2): subgrid children inherit the parent's row-gap,
+ * and that value reproduces FormField's own internal 8px stack.
+ *
+ * Alignment is by child *index* (label→1, input→2, description→3,
+ * error→4), not semantic role — a cell with an error but no description
+ * would place that error in the description track. Fine for rows that
+ * mix description / no-description cells (today's only consumer); a
+ * future row mixing error-only and description-only cells would not
+ * align those two.
+ */
+.form-field-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+}
+
+/* #2436 — a component-private parameter, not a design token: it is read only by
+   `.form-field-row` below, so its name says so. It was `--cols`, which reads as
+   a global token while only resolving inside this subtree. */
+.form-field-row--cols-3 {
+  --form-field-row-cols: 3;
+}
+
+@media (min-width: 768px) {
+  .form-field-row {
+    grid-template-columns: repeat(var(--form-field-row-cols, 2), 1fr);
+    grid-template-rows: auto auto auto auto; /* label · input · description · error */
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .form-field-row .form-field {
+    grid-template-rows: subgrid;
+    grid-row: span 4;
+  }
+}
+
+.field span {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.field small {
+  min-height: 1.2rem;
+  color: var(--status-error);
+}
+
+.success-text {
+  color: var(--status-success);
+}
+
+.error-text {
+  color: var(--status-error);
+}
+
+/* ── Status badge (#775) ────────────────────────────────────────────
+ * Mono + caps treatment so status communication reads as a label rather
+ * than a generic pill. Status colour is paired with a leading dot so
+ * colour is never the only signal. `--pulse` animates the dot for
+ * live/syncing states; `--solid` is the high-emphasis variant (Draft,
+ * Outbox, …) — currentColor-on-text-primary for inverted contrast.
+ */
+
+/*
+ * The conflict family has no `-fg` member, so text reads from `-strong`.
+ * The ramp base gives roughly 2.5:1 here and fails contrast; the token
+ * checker is one-directional and would not catch a missing `-fg`, it would
+ * simply resolve to nothing.
+ */
+
+@keyframes status-badge-pulse {
+  0% {
+    box-shadow: 0 0 0 0 currentColor;
+    opacity: 0.95;
+  }
+  70% {
+    box-shadow: 0 0 0 6px transparent;
+    opacity: 0.55;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+    opacity: 0.95;
+  }
+}
+
+/* Honour reduced-motion (#1585 S7): the pulse is decorative — the tone-tinted
+   dot + mono label already carry the status without animation. */
+

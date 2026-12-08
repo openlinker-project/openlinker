@@ -11,11 +11,7 @@
  */
 import { useId, useRef, type KeyboardEvent, type ReactElement } from 'react';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { IconWithOnHoverPopoverTooltip } from '../../../shared/ui/icon-with-popover-tooltip';
-import { InfoIcon, WarningIcon } from '../../../shared/ui/icons';
-import { PopoverCard } from '../../../shared/ui/popover-card';
+import { FormField, IconWithOnHoverPopoverTooltip, InfoIcon, Input, PopoverCard, WarningIcon } from '@openlinker/ui';
 import type { OrderImportOrder, OrderSyncStartMode } from '../api/connections.types';
 import {
   earliestOrderSyncStartDate,

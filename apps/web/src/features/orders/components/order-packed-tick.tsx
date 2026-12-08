@@ -19,7 +19,7 @@
  * @module apps/web/src/features/orders/components
  */
 import type { ReactNode } from 'react';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { TimeDisplay } from '@openlinker/ui';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 
 export interface OrderPackedTickProps {

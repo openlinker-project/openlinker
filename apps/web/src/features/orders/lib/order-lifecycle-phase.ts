@@ -27,7 +27,7 @@
  * @module apps/web/src/features/orders/lib
  * @see docs/architecture/adrs/059-order-lifecycle-derived-phase.md
  */
-import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { getMessages, type Messages, type ResolvedCopy } from '../../../shared/i18n';
 import {
   OrderLifecyclePhaseValues,

@@ -15,7 +15,7 @@ import type {
   UseFormRegister,
   UseFormSetValue,
 } from 'react-hook-form';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { usePlural, useMessages } from '../../../shared/i18n';
 import type { Connection } from '../../connections';
 import type { AutomationVocabulary } from '../api/automation.types';

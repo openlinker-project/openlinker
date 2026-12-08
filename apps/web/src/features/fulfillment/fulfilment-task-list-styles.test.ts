@@ -8,11 +8,10 @@
  *
  * @module apps/web/src/features/fulfillment
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readAppStylesheet } from '../../test/read-app-stylesheet';
 
-const CSS = readFileSync(join(__dirname, '..', '..', 'index.css'), 'utf8');
+const CSS = readAppStylesheet();
 
 function ruleBody(selector: string): string {
   const start = CSS.indexOf(`${selector} {`);

@@ -10,7 +10,7 @@
 import { useState, type ReactElement } from 'react';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useMessages } from '../../../shared/i18n';
-import { SettingsIndexRow } from '../../../shared/ui/settings-index-row';
+import { SettingsIndexRow } from '@openlinker/ui';
 import { useMailerSettingsQuery } from '../hooks/use-mailer-settings-query';
 import { MailerSettingsDialog } from './mailer-settings-dialog';
 

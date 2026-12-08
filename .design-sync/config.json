@@ -1,10 +1,10 @@
 {
   "projectId": "9811a593-63ff-4c9d-95bc-e80fe2651c8d",
   "shape": "package",
-  "pkg": "@openlinker/web",
+  "pkg": "@openlinker/ui",
   "globalName": "OpenLinkerUI",
-  "srcDir": "src/shared/ui",
-  "cssEntry": "src/index.css",
+  "srcDir": "src/components",
+  "cssEntry": "dist/design-sync.css",
   "tsconfig": "tsconfig.json",
   "extraFonts": [
     "../../.design-sync/fonts.css"
@@ -13,7 +13,10 @@
     "react-router-dom"
   ],
   "provider": {
-    "component": "MemoryRouter"
+    "component": "MemoryRouter",
+    "inner": {
+      "component": "TooltipProvider"
+    }
   },
   "overrides": {
     "DataTable": {
@@ -43,7 +46,64 @@
     },
     "CheckboxCell": {
       "viewport": "320x120"
+    },
+    "MetricCard": {
+      "cardMode": "column"
+    },
+    "KpiCard": {
+      "cardMode": "column"
+    },
+    "Tabs": {
+      "cardMode": "column"
+    },
+    "DropdownMenu": {
+      "cardMode": "single",
+      "viewport": "720x520"
+    },
+    "Popover": {
+      "cardMode": "single",
+      "viewport": "720x520"
+    },
+    "FilterSheet": {
+      "cardMode": "single",
+      "viewport": "720x520"
+    },
+    "SidePanel": {
+      "cardMode": "single",
+      "viewport": "720x520"
+    },
+    "SegmentedControl": {
+      "cardMode": "column"
+    },
+    "SettingsPageFrame": {
+      "cardMode": "column"
+    },
+    "SettingsPageTemplate": {
+      "cardMode": "column"
+    },
+    "StructuredErrorList": {
+      "cardMode": "column"
+    },
+    "SettingsIndexRow": {
+      "cardMode": "column"
+    },
+    "MotionPopover": {
+      "cardMode": "single",
+      "viewport": "720x520"
+    },
+    "PopoverOnHover": {
+      "cardMode": "single",
+      "viewport": "720x520"
+    },
+    "IconWithOnHoverPopoverTooltip": {
+      "cardMode": "single",
+      "viewport": "720x520"
     }
   },
-  "readmeHeader": ".design-sync/conventions.md"
+  "readmeHeader": "libs/ui/dist/design-sync-readme.md",
+  "buildCmd": "pnpm --filter @openlinker/ui build && node .design-sync/build-css.mjs && node .design-sync/build-readme.mjs",
+  "componentSrcMap": {
+    "MetricCardToneValues": null,
+    "SegmentedSwitchSizeValues": null
+  }
 }

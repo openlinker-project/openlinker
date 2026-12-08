@@ -14,7 +14,8 @@
  */
 import type { ReactElement, ReactNode } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { STOCK_STATUS_LABEL } from '../../products';
 import { deriveRowStatus, type StockRowModel, type StockRowStatus } from '../lib/stock-row';
 

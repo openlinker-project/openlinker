@@ -22,7 +22,7 @@ import { useForm } from 'react-hook-form';
 
 import { interpolate, renderRich, useMessages } from '../../../../shared/i18n';
 import { Alert, Button, FormField, Input } from '../../../../shared/ui';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../../../shared/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../../shared/ui/read-only-lock';
 import { demoReadOnlyActionMessage } from '../../../../shared/config/demo-mode';
 import { useWriteAccess } from '../../../../shared/auth/use-permission';

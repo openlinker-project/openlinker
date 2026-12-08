@@ -1,4 +1,4 @@
-import { Textarea } from '@openlinker/web';
+import { Textarea } from '@openlinker/ui';
 
 /**
  * Ported from the "Form controls" group at /dev/ui

@@ -31,12 +31,8 @@
  */
 import { useState, type ReactElement } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { Button } from '../../shared/ui/button';
-import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback-state';
-import { KeyValueList, type KeyValueItem } from '../../shared/ui/key-value-list';
-import { StatusBadge } from '../../shared/ui/status-badge';
-import { TimeDisplay } from '../../shared/ui/time-display';
+import { Button, EmptyState, ErrorState, KeyValueList, LoadingState, PageLayout, shortenId, StatusBadge, TimeDisplay } from '@openlinker/ui';
+import type { KeyValueItem } from '@openlinker/ui';
 import { ApiError } from '../../shared/api/api-error';
 import { ReadOnlyLock } from '../../shared/ui/read-only-lock';
 import { useWriteAccess } from '../../shared/auth/use-permission';
@@ -48,7 +44,6 @@ import { ConnectionEntityLabel, useConnectionsQuery } from '../../features/conne
 import { useDemoMode } from '../../features/system';
 import { GiftsGuide } from '../../features/gifts';
 import { parseOrderSnapshot, useOrderQuery } from '../../features/orders';
-import { shortenId } from '../../shared/ui/entity-label';
 import { useMessages, type Messages, type ResolvedCopy } from '../../shared/i18n';
 import {
   ReturnCustodyPanel,

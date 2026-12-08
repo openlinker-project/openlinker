@@ -1,0 +1,42 @@
+/* detail-section: moved verbatim from the app stylesheet, original order kept. */
+.detail-card {
+  min-width: 0;
+  padding: 1.25rem var(--space-5);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-xs);
+}
+.detail-card--hero {
+  padding: 1.375rem var(--space-5);
+}
+.detail-card--actions {
+  padding: 1.125rem var(--space-5);
+}
+.detail-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.detail-card__title {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.detail-card__aside {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+@media (max-width: 479.98px) {
+.detail-card,
+  .detail-card--hero,
+  .detail-card--actions {
+    padding: var(--space-4) 1.25rem;
+  }
+}

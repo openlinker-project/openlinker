@@ -20,9 +20,8 @@ import {
 import type { ReactElement } from 'react';
 import { useConnectionSyncStatusQuery } from '../hooks/use-connection-sync-status-query';
 import type { ConnectionBacklogStatus, ConnectionSyncStatus } from '../api/connections.types';
-import { LoadingState, ErrorState } from '../../../shared/ui/feedback-state';
-import { Alert } from '../../../shared/ui/alert';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import { Alert, ErrorState, LoadingState, StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 
 /**

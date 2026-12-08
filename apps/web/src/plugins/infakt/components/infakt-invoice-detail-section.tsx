@@ -18,8 +18,7 @@
  * @module plugins/infakt/components
  */
 import type { ReactElement } from 'react';
-import { CopyableId } from '../../../shared/ui/copyable-id';
-import { Button } from '../../../shared/ui/button';
+import { Button, CopyableId } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import type { InvoiceDetailSectionProps } from '../../../shared/plugins/plugin.types';
 import {

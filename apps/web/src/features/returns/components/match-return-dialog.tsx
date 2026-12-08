@@ -46,19 +46,9 @@
  * @module apps/web/src/features/returns/components
  */
 import { useMemo, useState, type FormEvent, type ReactElement } from 'react';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, FormField, Input } from '@openlinker/ui';
 import { isUnmappedApiError } from '../../../shared/api/api-error';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import type { WriteAccess } from '../../../shared/auth/use-permission';
 // Cross-feature import goes through the orders barrel — the same route

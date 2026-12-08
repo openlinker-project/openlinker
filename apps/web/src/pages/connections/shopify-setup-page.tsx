@@ -7,8 +7,7 @@ import type { ReactElement } from 'react';
 import { ShopifySetupForm } from '../../features/shopify';
 import { useMessages } from '../../shared/i18n';
 import { AccessGate } from '../../shared/ui/access-gate';
-import { EmptyState } from '../../shared/ui/feedback-state';
-import { PageLayout } from '../../shared/ui/page-layout';
+import { EmptyState, PageLayout } from '@openlinker/ui';
 
 export function ShopifySetupPage(): ReactElement {
   const copy = useMessages('shopify').setup;

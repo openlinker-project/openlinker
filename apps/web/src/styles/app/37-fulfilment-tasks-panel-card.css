@@ -1,0 +1,983 @@
+/* --------------------------------------------------------------------------
+   Fulfilment tasks panel (#2411)
+
+   Card-per-task rather than a table: a task carries a variable number of holds
+   and lines, and a table row that has to grow vertically for both stops being a
+   table. Every horizontal run is allowed to wrap and every id may break inside
+   itself, so the panel never forces the PAGE to scroll sideways on a phone —
+   the ids here are `ol_*` opaque strings with no natural break point.
+   -------------------------------------------------------------------------- */
+.fulfilment-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  /* The list is a grid item of `.detail-section`, whose implicit column is
+     `auto`: with the default `min-width: auto` the column grows to the cards'
+     min-content width (381px on a 390px phone) and the whole panel runs off
+     the screen. Letting it shrink keeps the column at the section's width so
+     the wrapping rules below actually get to wrap. */
+  min-width: 0;
+}
+
+.fulfilment-task {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  min-width: 0;
+}
+
+.fulfilment-task[data-held='true'],
+.fulfilment-task[data-attention='true'] {
+  border-color: var(--status-warning-border);
+}
+
+.fulfilment-task__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.fulfilment-task__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.fulfilment-task__id {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.fulfilment-task__holds,
+.fulfilment-task__lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: 0.8125rem;
+  min-width: 0;
+}
+
+.fulfilment-task__holds > li,
+.fulfilment-task__lines > li {
+  overflow-wrap: anywhere;
+}
+
+/* #3763 - the explanation under the status badge reads as secondary. */
+.fulfilment-task__notes {
+  color: var(--text-muted);
+}
+
+.fulfilment-task__lines > li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+}
+
+/* A line is a product card since #3096 (`FulfillmentLineIdentity`): the card
+   shrinks, the count stays on the same row rather than wrapping beneath it. */
+.fulfilment-task__lines > li > .order-line-item__product {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.fulfilment-task__lines > li > .fulfilment-task__count {
+  flex: none;
+}
+
+.fulfilment-task__count {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.fulfilment-task__facts {
+  display: grid;
+  /* `auto-fit` + a minimum collapses to one column on a phone with no media
+     query, so there is one rule rather than one rule per breakpoint. */
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  min-width: 0;
+}
+
+.fulfilment-task__facts dt {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+}
+
+.fulfilment-task__facts dd {
+  margin: 0;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.fulfilment-task__note {
+  font-size: 0.75rem;
+  margin: 0;
+}
+
+.fulfilment-task__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}
+
+.fulfilment-task-dialog__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* ── Assign Packing Work board (#3340) ──────────────────────────────────── */
+
+/* #3428 — the metric row, on `.kpi-grid` since #3096. It was a wrapped flex
+   row of `MetricCard`s, whose `height: 100%` resolved against the wrapped
+   line at 390 px and overlapped the lanes beneath (cards 192 x 296 px). The
+   mockup's `.metric-row` margin: one `--space-5` above the lanes. */
+.assign-packing-work-metrics {
+  margin-bottom: var(--space-5);
+}
+
+/* The board is paged, so a lane holds only this page's tasks. Stated once
+   above the lanes, and only when there IS a second page — see the page. */
+.assign-packing-work-scope-note {
+  margin: 0 0 var(--space-3);
+  font-size: 0.8125rem;
+}
+
+/* The board's one toolbar row: the grouping switch (multi-location installs
+   only) and the order filter. No grey `.toolbar` band — the mockup has none —
+   and no `flex-basis` on the filter: `.toolbar` turns into a column below
+   900 px, where a basis is a HEIGHT, and `flex: 0 1 20rem` drew the inputs
+   as 324 x 320 px squares on a phone (#3096, M1). A width does what the basis
+   was meant to and means the same thing in either direction. */
+.assign-packing-work-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.assign-packing-work-toolbar__filter {
+  flex: none;
+  width: min(20rem, 100%);
+}
+
+.assign-packing-work-groupby__note {
+  font-size: 0.8125rem;
+}
+
+.assign-packing-work-pagination {
+  margin-top: var(--space-5);
+}
+
+/* The lane skeleton's own bars — sized to the rows they stand in for. */
+.assign-packing-work-skeleton {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.assign-packing-work-skeleton__value {
+  height: 22px;
+  width: 40%;
+}
+
+.assign-packing-work-skeleton__avatar {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--bg-surface-hover);
+}
+
+.assign-packing-work-skeleton__title {
+  width: 9rem;
+}
+
+.assign-packing-work-skeleton__ref {
+  flex: 0 0 6rem;
+}
+
+.assign-packing-work-skeleton__text {
+  flex: 1 1 auto;
+  max-width: 16rem;
+}
+
+.assign-packing-work-board {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* ── Assign-board task card (#3340; column-aligned rebuild, epic #3401) ───
+ * The mockup's `.lane-card`: a table-like row inside ONE bordered lane,
+ * separated from its neighbours by a hairline rather than each being its
+ * own bordered box. Wide, every column has a FIXED flex-basis, which is
+ * what makes `__ref`, `__buyer` and `__meta` line up from row to row
+ * regardless of what any one row's badge or summary text happens to say -
+ * a `flex: 1 1 <basis>` column still grows to fill leftover space, but its
+ * STARTING edge, and every fixed column after it, never moves.
+ *
+ * The ref+badge pair is grouped into one fixed-width cell (`__ref-cell`)
+ * rather than letting the badge float free after the ref text: a badge is
+ * free-width content, so if it sat directly in the row's flex flow the
+ * column after it would shift with every row's badge length. Boxing them
+ * together and letting the BOX wrap internally (badge onto its own line)
+ * keeps every sibling column's x-position constant no matter how long one
+ * row's badge text is.
+ *
+ * Narrow, the mockup's own `@media` rule takes over: the row wraps and the
+ * meta line drops to its own full-width row. That reflow is kept exactly
+ * where the mockup puts it and nowhere else - desktop does not wrap. */
+.assign-packing-work-lane__table {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The "nothing here" sentence, which sat flush against the card's left edge
+   once the list stopped padding it. The mockup's `.lane__empty` shape. */
+.assign-packing-work-lane > .text-muted {
+  padding: var(--space-4);
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.assign-packing-work-card-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  /* No border of its own any more: the lane above is a real card with
+     `overflow: hidden`, so the list's own box drew a second frame a hair
+     inside the first. */
+}
+
+.assign-packing-work-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  /* Was `--space-2` top and bottom, which put ~49px rows of mixed type sizes
+     hard against each other and read as one grey block rather than as a list
+     somebody could scan. A supervisor triages this page by eye, so the row
+     needs enough height to be a target and enough air to be a unit. */
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.assign-packing-work-card-list > .assign-packing-work-card:last-child {
+  border-bottom: none;
+}
+
+.assign-packing-work-card:hover {
+  background: var(--bg-surface-muted);
+}
+
+/* Decorative only - the `<li>` itself is the real drag source (see
+ * `assign-packing-work-draggable`). Absent whenever drag is off.
+ *
+ * A FIXED box, not an auto-sized one — the col-heads row renders an
+ * invisible stand-in of this exact class (`__col-head-spacer`) so the
+ * heads line up with the columns they name, and an auto-sized glyph
+ * measures a different width depending on which container's inherited
+ * font it renders under (the heads' own mono/uppercase font vs the row's
+ * plain one). A fixed width removes the font as a variable entirely. */
+.assign-packing-work-card__grip {
+  flex: 0 0 0.875rem;
+  font-size: 0.8125rem;
+  line-height: 1;
+  text-align: center;
+  color: var(--text-disabled);
+  user-select: none;
+}
+
+/* Truncate, never wrap - the `.bench-work-row__reference` treatment. A real
+ * reference here is a 36-char internal id when the order carries no source
+ * reference, and a fixed-width cell that wraps it to two lines - three with
+ * the badge below - makes THAT row the tallest in the lane for no reason a
+ * reader needs: a reference is recognisable from its first characters, and
+ * `title` carries the full value for the hover a desk surface affords. */
+.assign-packing-work-card__ref {
+  /* The mockup's `.lane-card__ref` is `flex: 0 0 72px`, sized for `OL-4471`.
+     Ours is wider because a real reference here is frequently the order's
+     internal id — 36 characters — where the source supplied none, and 72px
+     would ellipsise every one of those to `ec6e…`. Fixed rather than
+     growable for the mockup's own reason: a column that sizes to its own
+     row's content puts every row's next column at a different x. */
+  flex: 0 0 9rem;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  /* The mockup's `.lane-card__ref`: primary ink, no underline until hovered.
+     It used to be a `.link` - an orange underlined body link on every row,
+     the loudest thing on the board for the least changing fact. */
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.assign-packing-work-card__ref:hover {
+  text-decoration: underline;
+}
+
+/* A FIXED slot, so every column after it starts at the same x.
+   The mockup's own data carries a badge on every card, so its markup needs no
+   slot - ours does not, and matching the markup on data the mockup never had
+   left the buyer column jumping left wherever a row had no deadline. The
+   ragged edge is what reads as unfinished. `justify-content: flex-start` keeps
+   a short badge from stretching. */
+.assign-packing-work-card__flag {
+  flex: 0 0 7.5rem;
+  display: flex;
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.assign-packing-work-card__buyer {
+  /* No grow, unlike the mockup's own `flex: 1 1 160px` - a growable column
+     between two fixed ones takes a DIFFERENT width on every row (whatever
+     that row's own actions/badge content leaves as "remaining space"),
+     which moves `__meta`'s left edge exactly as much as a free-floating
+     badge would have. `__actions`' own `margin-left: auto` is what absorbs
+     the row's leftover space instead, so every fixed column keeps the
+     same x on every row. */
+  flex: 0 0 10rem;
+  min-width: 0;
+  font-size: 0.8125rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assign-packing-work-card__meta {
+  flex: 0 0 13rem;
+  min-width: 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  /* One line, like every other column. A location name long enough to wrap
+     ("2 items, 9 units · E2E bench warehouse") made that row 5px taller than
+     its neighbours — the last of the raggedness, and invisible until a lane
+     happened to hold one. */
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The controls keep their own width on a desk and take the full row on a
+   phone, where a 44 px select beside a checkbox beside a button does not
+   fit and splitting them across two lines reads as two decisions. */
+.assign-packing-work-card__actions {
+  flex: 0 0 auto;
+  min-width: 0;
+  margin-left: auto;
+}
+
+@media (max-width: 599.98px) {
+  .assign-packing-work-card {
+    align-items: stretch;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  .assign-packing-work-card__ref,
+  .assign-packing-work-card__buyer {
+    flex: 1 1 auto;
+  }
+
+  .assign-packing-work-card__meta,
+  .assign-packing-work-card__actions {
+    flex: 1 1 100%;
+  }
+
+}
+
+/* ── Lane column heads (the mockup's `.lane__col-heads`) ──────────────────
+ * One per lane, above its rows, naming the three fixed columns above. It
+ * shares `.assign-packing-work-lane__table` with the card list below it
+ * (no gap between them, borders that meet edge-to-edge) so the two read as
+ * one bordered surface rather than a caption floating over nothing. */
+.assign-packing-work-card__menu-trigger {
+  /* The mockup's `.btn--sm`: 28px, bordered, sitting on the row's own line
+     beside the assignment control — not a bare glyph floating at the edge,
+     which is what it read as. The set behind it is the server's, so it
+     cannot be named for one action the way the mockup's static `Hold`
+     button is; the shape is what carries over. */
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: var(--control-h-sm);
+  padding: 0;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.assign-packing-work-card__menu-trigger:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+/* A row with no server action keeps the trigger's footprint (#3096, B12), so
+   the checkbox and the menu button sit at the same x on every row instead of
+   sliding right on a closed or cancelled task. */
+.assign-packing-work-card__menu-slot {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+
+/* Touch: every control on the row is a 44 px target (style guide § Responsive). */
+@media (pointer: coarse) {
+  .assign-packing-work-card__menu-trigger,
+  .assign-packing-work-card__menu-slot {
+    width: 44px;
+    height: 44px;
+  }
+
+  .assign-packing-work-actions .fulfilment-assignment__trigger {
+    min-height: 44px;
+  }
+
+  .assign-packing-work-actions__self-serve {
+    min-height: 44px;
+  }
+}
+
+/* The assignment menu (`FulfillmentAssignmentControls`): the mockup's
+   `.lane-card__menu` width, and "Pull back" in the warning ink it uses to set
+   the way back apart from the destinations above the separator. */
+.fulfilment-assignment__menu {
+  min-width: 200px;
+}
+
+.fulfilment-assignment__pull-back {
+  color: var(--status-warning-fg);
+}
+
+.assign-packing-work-card__menu {
+  min-width: 200px;
+  padding: 4px;
+}
+
+.assign-packing-work-card__menu .fulfilment-task__actions {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding-top: 0;
+}
+
+.assign-packing-work-card__menu .fulfilment-task__actions .button {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+
+/* A CARD, matching the mockup's own `.lane` - a real border, a surface, and
+   nothing between its head and its rows.
+   It used to carry `border: 1px dashed transparent` and no background, so the
+   2px accent bar below was drawn on nothing at all: a bare rule floating above
+   a heading it touched, with the rows drifting beneath it on a flex `gap`.
+   That stray line is what broke the page.
+   The drag highlight still lives on this border - style and colour change, the
+   1px width does not, so nothing shifts when it activates, which is the
+   property the dashed-transparent version was reaching for. */
+.assign-packing-work-lane {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  transition: border-color 0.1s ease, background-color 0.1s ease;
+}
+
+.assign-packing-work-lane__head {
+  align-items: center;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  gap: var(--space-3);
+  /* Real padding on all four sides, the mockup's `--space-3 --space-4`. It
+     had `padding-bottom` alone, so the heading was pinned to the accent bar
+     above it and to the card's left edge. */
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-surface-muted);
+}
+
+.assign-packing-work-lane__title {
+  align-items: center;
+  display: flex;
+  gap: var(--space-2);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.assign-packing-work-lane__count {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  min-width: 2ch;
+  text-align: right;
+}
+
+/* #3427 — avatar, "no longer a packer" icon, load bar, top accent. */
+.assign-packing-work-lane::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: var(--border-strong);
+}
+
+.assign-packing-work-lane--unassigned::before {
+  background: var(--status-warning);
+}
+
+.assign-packing-work-lane__avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent-primary), var(--status-review));
+  color: var(--text-inverse);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.65625rem;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.assign-packing-work-lane__icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--status-warning-soft);
+  border: 1px solid var(--status-warning-border);
+  color: var(--status-warning-fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.875rem;
+  flex-shrink: 0;
+}
+
+.assign-packing-work-lane__identity {
+  /* Grows, so the count stays pinned at the trailing edge on EVERY lane —
+     the mockup uses a dedicated `.lane__spacer` for this, which only works
+     while something else in the head is there to be pushed against. The
+     unassigned lane has no load bar (it is not a person), and without a
+     grower here its count jumped back against the subtitle while every
+     other lane's sat at the right. */
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.assign-packing-work-lane__subtitle {
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  margin: 0;
+}
+
+.assign-packing-work-lane__load {
+  display: flex;
+  align-items: center;
+  width: 140px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.assign-packing-work-lane__load-bar {
+  flex: 1;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-canvas);
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+}
+
+.assign-packing-work-lane__load-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+}
+
+.assign-packing-work-lane__load-fill--normal {
+  background: var(--status-success);
+}
+
+.assign-packing-work-lane__load-fill--busy {
+  background: var(--status-warning);
+}
+
+.assign-packing-work-lane__load-fill--over {
+  background: var(--status-error);
+}
+
+/* #3426 — the drag-over highlight, and the drag source's cursor. Additive
+   to the "Move to" select; drag is never the only way to reassign a row. */
+.assign-packing-work-lane--drag-over {
+  background: var(--accent-primary-soft);
+  border-color: var(--accent-primary-border);
+}
+
+.assign-packing-work-draggable {
+  cursor: grab;
+}
+
+.assign-packing-work-draggable:active {
+  cursor: grabbing;
+}
+
+/* #3429 — "pulled out of self-serve": the mockup's own
+   `.lane-card--assignment-only`, muted background + dimmed self-serve label. */
+.assign-packing-work-lane-card--assignment-only {
+  background: var(--bg-surface-muted);
+}
+
+.assign-packing-work-lane-card--assignment-only .assign-packing-work-actions__self-serve {
+  color: var(--text-disabled);
+}
+
+.assign-packing-work-actions {
+  align-items: center;
+  display: flex;
+  /* The mockup keeps `__pickable` inline at a fixed `flex: 0 0 168px`
+   * beside the select and the actions - one line. `flex-wrap: wrap` here
+   * used to let the select's own global `width: 100%` rule (`.control,
+   * select { width: 100% }`, meant for a stacked form field) claim the
+   * whole row and push the checkbox and the "More actions" trigger onto a
+   * line of their own - every card on the board two rows tall, and a
+   * packer lane's cards (no checkbox) shorter than the Unassigned lane's.
+   * The select is bounded below instead, so this never has to wrap on a
+   * desk; it wraps again at phone width, alongside the rest of the card. */
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+.assign-packing-work-actions__self-serve {
+  align-items: center;
+  display: flex;
+  /* The mockup's `.lane-card__pickable { flex: 0 0 168px }`: a fixed slot, so
+     the menu button after it starts at the same x on every row whichever of
+     the two label lengths the row carries. */
+  flex: 0 0 11rem;
+  /* Quieter than the row it sits on, deliberately. It renders on EVERY card,
+     and on a board of fourteen unassigned parcels it was fourteen identical
+     ticks and fourteen copies of the same five words running down the page -
+     louder than the products, the buyer and the deadline it sits beside, and
+     none of it changing. It is a per-row setting an operator changes rarely,
+     so it recedes until they look for it. The control itself is untouched:
+     same size, same hit area, same keyboard behaviour. */
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+/* The mockup's phone row: the checkbox on its own line, then the menu button
+   and the overflow trigger right-aligned beneath it. AFTER the base rules
+   above on purpose - a media block earlier in the file loses to them on
+   source order, which is how this row used to stay `nowrap` on a phone. */
+@media (max-width: 599.98px) {
+  .assign-packing-work-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .assign-packing-work-actions .assign-packing-work-actions__self-serve {
+    flex: 1 1 100%;
+  }
+}
+
+/* ── Fulfilment work detail (#3096) ───────────────────────────────────────
+   One block for the routed detail page. Declares no new custom properties —
+   every `var(--x)` here already exists, because `tokens.ts` is a second
+   shared file and `check-design-tokens.mjs` asserts the pair.
+
+   The block prefix is `fulfilment-work-detail` (British, like every other
+   class in this slice, while the folder and the route stay American), and it
+   is covered by `features/fulfillment/fulfilment-work-detail-styles.test.ts`. */
+
+/* ── #3096 layout: the order page's grid, the mockup's 22 px card rhythm ──
+   `.order-detail__primary-grid--split` + `.order-detail__stack` supply the
+   two columns (60/40 at >= 1024 px). The mockup stacks its cards 22 px apart
+   (`.detail-section { margin-top: 22px }`); the stacks' gap carries that here,
+   so no card has an outer margin. */
+.fulfilment-work-detail__layout,
+.fulfilment-work-detail__layout > .order-detail__stack {
+  gap: 1.375rem;
+}
+
+/* Below desktop the grid is one column and the stacks dissolve, so the cards
+   can take the mobile reading order: the task first, then who packs it and
+   the order's own modules, then the reference facts and the actions. */
+@media (max-width: 1023.98px) {
+  .fulfilment-work-detail__main,
+  .fulfilment-work-detail__rail {
+    display: contents;
+  }
+
+  .fulfilment-work-detail__slot--hero { order: 1; }
+  .fulfilment-work-detail__slot--holds { order: 2; }
+  .fulfilment-work-detail__slot--lines { order: 3; }
+  .fulfilment-work-detail__slot--packer { order: 4; }
+  .fulfilment-work-detail__slot--shipment { order: 5; }
+  .fulfilment-work-detail__slot--invoicing { order: 6; }
+  .fulfilment-work-detail__slot--payment { order: 7; }
+  .fulfilment-work-detail__slot--facts { order: 8; }
+  .fulfilment-work-detail__slot--actions { order: 9; }
+}
+
+/* A capability-gated panel renders nothing inside its anchor wrapper; an empty
+   wrapper must not cost the stack a gap. */
+.fulfilment-work-detail__slot--shipment:empty,
+.fulfilment-work-detail__slot--invoicing:empty {
+  display: none;
+}
+
+/* The order page lays the sales-document title beside its headline across a
+   wide column; the rail is ~40 % of that, where the side-by-side squeezes the
+   title onto two lines, so the header stacks here instead. */
+.fulfilment-work-detail__slot--invoicing .sales-document-panel__header {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+/* The order page's Shipment and Sales document panels are reused here as they
+   are, because they own their actions, but they bring that page's chrome: a
+   16 px inset, the subtle border and a 15 px title-case heading. Beside the
+   DetailSection cards that read as two systems on one page (e2e v2), so on
+   this page alone they take the card's box and its 12 px uppercase title. The
+   order page itself is untouched. */
+.fulfilment-work-detail__slot--shipment .order-shipment-panel,
+.fulfilment-work-detail__slot--invoicing .sales-document-panel {
+  padding: 1.25rem var(--space-5);
+  border-color: var(--border-default);
+}
+
+@media (max-width: 479.98px) {
+  .fulfilment-work-detail__slot--shipment .order-shipment-panel,
+  .fulfilment-work-detail__slot--invoicing .sales-document-panel {
+    padding: var(--space-4) 1.25rem;
+  }
+}
+
+.fulfilment-work-detail__slot--shipment .order-shipment-panel__header > .detail-section__title,
+.fulfilment-work-detail__slot--invoicing .sales-document-panel__header > .detail-section__title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* ── hero (the mockup's `.detail-hero`) ── */
+.fulfilment-work-detail__hero-sub {
+  margin: 0 0 0.625rem;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.fulfilment-work-detail__hero-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+/* The two axis labels joined, at the mockup's 22 px / 700: the page's answer
+   to "what is happening to this task", so it is the largest thing in it. */
+.fulfilment-work-detail__headline {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+
+/* The mockup's `.expedite-badge`: an accent pill beside the headline. */
+.fulfilment-work-detail__expedited {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  padding: 2px 9px;
+  border: 1px solid var(--accent-primary-border);
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary-soft);
+  color: var(--accent-primary-hover);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The derived sentence. Body-weight and uncoloured on purpose - colour on this
+   page marks attention, and attention here is the hold banners. */
+.fulfilment-work-detail__summary {
+  margin: var(--space-2) 0 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+/* ── #3100 lines / holds / facts ── */
+
+/* Holds stack 8 px apart, the mockup's `.hold-banner:not(:last-child)`. Each
+   banner is `Alert density="compact"`, the shared form of that shape. */
+.fulfilment-work-detail__holds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* The note and the "since" line inside one banner. A wrapper rather than two
+   paragraphs, because `.alert__description p` is margin-zeroed, so stacked
+   paragraphs would touch. */
+.fulfilment-work-detail__hold-body {
+  display: grid;
+  gap: 0.1875rem;
+  overflow-wrap: anywhere;
+}
+
+.fulfilment-work-detail__lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+/* The mockup's `.item-row`: 11 px of air above and below, a hairline between
+   rows (not around them — the card already carries the boundary). One row at
+   every width: the product card shrinks, the count never wraps under it. */
+.fulfilment-work-detail__line {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0.6875rem 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.fulfilment-work-detail__line:first-child {
+  padding-top: 0;
+}
+
+.fulfilment-work-detail__line:last-child {
+  border-bottom: none;
+}
+
+.fulfilment-work-detail__line .order-line-item__product {
+  flex: 1 1 auto;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+/* The mockup's 15 px / 500 item name, allowed to wrap: a long product name is
+   the identity, and an ellipsis would hide the half that tells two apart. */
+.fulfilment-work-detail__line .order-line-item__name {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.fulfilment-work-detail__line-count {
+  flex: none;
+  padding-top: 0.125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  font-size: 0.8125rem;
+}
+
+/* The variant's distinguishing attributes, under its codes ("Kolor: srebrny ·
+   Rozmiar: L") — shared by the task detail and the order page's task panel. */
+.fulfilment-line-identity__attributes {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* Reinforcement only - the two equal numbers beside it already say the line is
+   complete, so colour is never the sole signal here. */
+.fulfilment-work-detail__line-done {
+  color: var(--status-success-fg);
+}
+
+.fulfilment-work-detail__note {
+  margin: var(--space-2) 0 0;
+  font-size: 0.75rem;
+}
+
+/* The mockup's `.fact-grid`: two columns at EVERY width (its phone render has
+   two as well), 14 px between rows and 24 px between columns; a label in
+   small muted case-as-written over a 15 px / 500 value. */
+.fulfilment-work-detail__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.875rem var(--space-5);
+  margin: 0;
+  min-width: 0;
+}
+
+.fulfilment-work-detail__fact {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fulfilment-work-detail__fact dt {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.fulfilment-work-detail__fact dd {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* Closed but not yet settled with the channel — attention, not alarm. */
+.fulfilment-work-detail__fact-warning {
+  color: var(--status-warning-fg);
+  font-size: 0.875rem;
+}
+

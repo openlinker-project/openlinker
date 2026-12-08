@@ -15,7 +15,7 @@
  */
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert } from '@openlinker/ui';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import { selectDegradedConnections } from '../lib/ingestion-trust.lib';
 import type { ConnectionIngestionTrust } from '../api/analytics-trust.types';

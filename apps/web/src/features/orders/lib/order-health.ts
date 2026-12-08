@@ -27,7 +27,7 @@ import {
   type SlaStateValue,
   type FulfillmentRollupStateValue,
 } from '../api/orders.types';
-import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { getMessages, interpolate, type Messages, type ResolvedCopy } from '../../../shared/i18n';
 import { resolveDestinationRoutingCopy } from './destination-routing';
 import { isHandledInOpenLinker } from './handled-in-openlinker';

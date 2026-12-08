@@ -16,8 +16,7 @@
  */
 import { useId, useState, type ReactElement } from 'react';
 
-import { Input } from '../../../../shared/ui/input';
-import { Select } from '../../../../shared/ui/select';
+import { Input, Select } from '@openlinker/ui';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../../shared/i18n';
 import {
   ERLI_DISPATCH_PERIOD_PRESETS,

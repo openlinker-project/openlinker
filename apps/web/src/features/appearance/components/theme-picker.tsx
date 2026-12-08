@@ -10,11 +10,8 @@
 import type { ReactElement } from 'react';
 import { useMessages } from '../../../shared/i18n/use-messages';
 import { useTheme } from '../../../shared/theme/use-theme';
-import {
-  SegmentedSwitch,
-  type SegmentedSwitchLabels,
-  type SegmentedSwitchSize,
-} from '../../../shared/ui/segmented-switch';
+import { SegmentedSwitch } from '@openlinker/ui';
+import type { SegmentedSwitchLabels, SegmentedSwitchSize } from '@openlinker/ui';
 import { useThemeOptions } from '../hooks/use-theme-options';
 
 export interface ThemePickerProps {

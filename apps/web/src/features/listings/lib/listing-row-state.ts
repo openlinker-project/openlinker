@@ -15,7 +15,7 @@
  * @module apps/web/src/features/listings/lib
  */
 import { formatPlural, getLocale, getMessages } from '../../../shared/i18n';
-import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import type { OfferLifecycle, OfferMapping } from '../api/listings.types';
 import {
   problemLine,

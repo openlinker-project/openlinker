@@ -21,9 +21,7 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { useMessages } from '../../../shared/i18n';
-import { CopyableId } from '../../../shared/ui/copyable-id';
-import { KeyValueList } from '../../../shared/ui/key-value-list';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { CopyableId, KeyValueList, TimeDisplay } from '@openlinker/ui';
 import type { Product } from '../api/products.types';
 
 export interface ProductDetailLinksProps {

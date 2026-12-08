@@ -11,8 +11,7 @@
  * @module plugins/shoper/components
  */
 import type { ReactElement } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Button } from '../../../shared/ui/button';
+import { Button, BoltIcon } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { useToast } from '../../../shared/ui/toast-provider';
@@ -21,7 +20,7 @@ import { useConfigureWebhooksMutation } from '../../../features/connections';
 import type { Connection } from '../../../features/connections';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { SHOPER_CALLBACK_FOCUS_STATE } from '../callback-focus';
-import { BoltIcon } from '../../../shared/ui/icons';
+import { Link, useNavigate } from 'react-router-dom';
 
 interface ShoperConnectionActionsProps {
   connection: Connection;

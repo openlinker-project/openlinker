@@ -26,7 +26,7 @@
  */
 import type { ReactElement } from 'react';
 
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
 import {
   ATTENTION_BADGE_COPY,
   ATTENTION_UNKNOWN_COPY,

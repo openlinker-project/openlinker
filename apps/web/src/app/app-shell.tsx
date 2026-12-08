@@ -43,25 +43,14 @@ import { DashboardGlow } from './dashboard-glow';
 import { isBenchShellMounted, registerAppShell } from './shell-handover';
 import { isBenchPathname, useShellHandoverMarker } from './shell-motion';
 import { BackgroundGlowToggle } from './background-glow-toggle';
-import { Button } from '../shared/ui/button';
+import { Button, CommandPaletteTrigger, DensityPicker, DropdownMenu, DropdownMenuAnimatedContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, FontSizeToggle, useDensity, useFontSize } from '@openlinker/ui';
 import { MenuDrillIn, type MenuDrillDirection } from '../shared/ui/menu-drill-in';
 import { useTheme } from '../shared/theme/use-theme';
 import { LanguageMenuList, restoreFocusAfterLanguageChange } from '../features/language';
 import { EnvironmentBadge } from '../shared/ui/environment-badge';
-import {
-  DropdownMenu,
-  DropdownMenuAnimatedContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '../shared/ui/dropdown-menu';
 import { ThemePicker, useThemeOptions } from '../features/appearance';
-import { DensityPicker, useDensity } from '../shared/ui/density-toggle';
-import { FontSizeToggle, useFontSize } from '../shared/ui/font-size-toggle';
 import { useToast } from '../shared/ui/toast-provider';
 import { CommandPaletteProvider, useCommandPalette } from './command-palette-provider';
-import { CommandPaletteTrigger } from '../shared/ui/command-palette';
 import { DemoBanner } from '../shared/ui/demo-banner';
 import { useSystemConfigQuery } from '../features/system';
 import { ReleaseBell } from '../features/release-center';

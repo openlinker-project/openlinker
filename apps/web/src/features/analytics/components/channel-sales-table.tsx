@@ -73,12 +73,8 @@
  */
 import { useMemo, useState, type ReactElement } from 'react';
 import { describeApiError } from '../../../shared/api/describe-api-error';
-import { DataTable, type DataTableColumn } from '../../../shared/ui/data-table';
-import { Chip } from '../../../shared/ui/chip';
-import { Button } from '../../../shared/ui/button';
-import { EmptyValue } from '../../../shared/ui/empty-value';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
-import { Sparkline } from '../../../shared/ui/sparkline';
+import { Button, Chip, DataTable, EmptyValue, ErrorState, LoadingState, Sparkline } from '@openlinker/ui';
+import type { DataTableColumn } from '@openlinker/ui';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
 import { ConnectionCell, useConnectionsQuery, type Connection } from '../../connections';
 import { ConnectionDot } from '../../orders';

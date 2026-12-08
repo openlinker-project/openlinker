@@ -21,8 +21,8 @@
  * @module apps/web/src/features/returns/components
  */
 import { useMemo, type ReactElement, type ReactNode } from 'react';
-import { DataTable, type DataTableColumn } from '../../../shared/ui/data-table';
-import { KeyValueList } from '../../../shared/ui/key-value-list';
+import { DataTable, KeyValueList } from '@openlinker/ui';
+import type { DataTableColumn } from '@openlinker/ui';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { describeLineQuantity } from '../lib/return-detail-text';
 import { ReturnLineStateChip } from './return-line-state-chips';

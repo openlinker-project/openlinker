@@ -5,7 +5,7 @@
  */
 import type { ReactElement } from 'react';
 import { InfaktSetupForm } from './infakt-setup-form';
-import { PageLayout } from '../../../shared/ui/page-layout';
+import { PageLayout } from '@openlinker/ui';
 import { useInfaktMessages } from '../messages';
 
 export function InfaktSetupPage(): ReactElement {

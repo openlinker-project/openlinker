@@ -63,9 +63,8 @@ import { Navigate, useNavigate } from 'react-router-dom';
 
 import { useSession } from '../../shared/auth/use-session';
 import { useMessages } from '../../shared/i18n';
-import { useDensity } from '../../shared/ui/density-toggle';
+import { DropdownMenuItem, useDensity } from '@openlinker/ui';
 import { GiftsGuide, GiftsGuideMenuItem } from '../../features/gifts';
-import { DropdownMenuItem } from '../../shared/ui/dropdown-menu';
 import { useToast } from '../../shared/ui/toast-provider';
 import { DashboardGlow } from '../dashboard-glow';
 import { isAppShellMounted, registerBenchShell } from '../shell-handover';

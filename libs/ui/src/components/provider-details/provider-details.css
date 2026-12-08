@@ -1,0 +1,39 @@
+/* provider-details: moved verbatim from the app stylesheet, original order kept. */
+.provider-details {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 10px;
+}
+.provider-details summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--text-secondary);
+}
+.provider-details summary::-webkit-details-marker {
+  display: none;
+}
+.provider-details summary svg {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.provider-details[open] summary svg {
+  transform: rotate(90deg);
+}
+.provider-details summary:hover {
+  color: var(--text-primary);
+}
+.provider-details__from {
+  margin-left: auto;
+  font: 500 10.5px/1 var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+.provider-details summary svg {
+    transition: none;
+  }
+}

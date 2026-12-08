@@ -1,0 +1,938 @@
+/* ── Grouped publish-destination rail (#1828) — shared PublishDestinationRail ── */
+.publish-dest-rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+.publish-dest-rail__kind {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.publish-dest-rail__group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 var(--space-1);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-disabled);
+}
+.publish-dest-rail__group::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-subtle);
+}
+.publish-dest-rail__option {
+  /* height + box-shadow reset - the global `button, .button {}` base (fixed
+     2rem height, accent box-shadow) otherwise survives and collapses this
+     two-line (name + kind-hint) option so its content overflows the padded
+     box. Mirrors the .variant-card__header reset (#1720). */
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+  font: inherit;
+  height: auto;
+  padding: var(--space-4) var(--space-4);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  box-shadow: none;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.publish-dest-rail__option:hover {
+  background: var(--bg-surface-hover);
+}
+.publish-dest-rail__option--selected {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 1px var(--accent-primary);
+  background: var(--accent-primary-soft);
+}
+/* `--selected`'s own background always wins the cascade over the plain
+   :hover rule above (same specificity, declared later), so hovering an
+   already-selected option showed no feedback at all. A relative
+   filter (not a new token) keeps this correct in both themes without
+   depending on --accent-primary-soft / --bg-surface-hover happening to
+   differ enough in lightness - in dark mode they sit at the identical
+   OKLCH lightness (28%), which made the effect invisible there while
+   still reading fine in light mode (96% vs 93%, near white). */
+.publish-dest-rail__option--selected:hover {
+  filter: brightness(0.93);
+}
+.publish-dest-rail__option:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+.publish-dest-rail__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.publish-dest-rail__name {
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+.publish-dest-rail__kind-hint {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+.publish-dest-rail__radio {
+  margin-left: auto;
+  width: 15px;
+  height: 15px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--border-strong);
+  flex: none;
+  position: relative;
+}
+.publish-dest-rail__option--selected .publish-dest-rail__radio {
+  border-color: var(--accent-primary);
+}
+.publish-dest-rail__option--selected .publish-dest-rail__radio::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-primary);
+}
+.offer-product-picker__rail-summary {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  margin: 0;
+}
+.offer-product-picker__rail-summary b,
+.offer-product-picker__rail-summary strong {
+  color: var(--text-primary);
+}
+.offer-product-picker__rail-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+.offer-product-picker__rail-actions > .button,
+.offer-product-picker__rail-actions > .offer-product-picker__continue-wrap {
+  flex: 1 1 auto;
+}
+.offer-product-picker__continue-wrap {
+  display: inline-flex;
+}
+.offer-product-picker__continue-wrap > .button {
+  width: 100%;
+}
+/* Let hover fall through the disabled button to the span so its tooltip fires. */
+.offer-product-picker__continue-wrap > .button:disabled {
+  pointer-events: none;
+}
+
+/* ── Tablet + mobile (<=1023px): two-step wizard ──────────────────
+   Side-by-side list + rail is a desktop-only affordance. Below that,
+   one focused screen at a time: step 1 = list, step 2 = review. */
+@media (max-width: 1023px) {
+  .offer-product-picker.dialog__content {
+    width: min(720px, calc(96 * var(--ui-vw)));
+  }
+  .offer-product-picker__body {
+    display: block;
+    overflow: hidden;
+  }
+  .offer-product-picker__list-region,
+  .offer-product-picker__rail {
+    height: 100%;
+    border-right: 0;
+  }
+  .offer-product-picker[data-mstep='1'] .offer-product-picker__rail {
+    display: none;
+  }
+  .offer-product-picker[data-mstep='1'] .offer-product-picker__list-region {
+    display: flex;
+  }
+  .offer-product-picker[data-mstep='1'] .offer-product-picker__mstep-next {
+    display: flex;
+    position: sticky;
+    bottom: 0;
+  }
+  .offer-product-picker[data-mstep='2'] .offer-product-picker__list-region {
+    display: none;
+  }
+  .offer-product-picker[data-mstep='2'] .offer-product-picker__rail {
+    display: flex;
+  }
+  .offer-product-picker__rail {
+    background: var(--bg-surface);
+  }
+  .offer-product-picker__rail-back {
+    display: inline-flex;
+  }
+  .offer-product-picker__rail-foot {
+    position: sticky;
+    bottom: 0;
+    background: var(--bg-surface);
+  }
+}
+
+/* ── Phone (<=600px): full-screen sheet ─────────────────────────── */
+@media (max-width: 600px) {
+  .offer-product-picker.dialog__content {
+    width: calc(100 * var(--ui-vw));
+    max-width: calc(100 * var(--ui-vw));
+    height: calc(100 * var(--ui-dvh));
+    max-height: calc(100 * var(--ui-dvh));
+    top: 0;
+    left: 0;
+    transform: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .offer-product-picker__hint {
+    display: none;
+  }
+}
+
+/*
+ * Structured error rows (#448 / #486 / #607). Forensic-log aesthetic:
+ * the panel context already implies error, so we don't drench every row
+ * in `--status-error-soft`. A single 6 px severity dot + subtle border
+ * carries the tone; the dotted field path renders as a breadcrumb chain
+ * with the terminal segment (the actual offending field) at foreground
+ * weight. The whole trail is one button — click to copy the full path,
+ * which operators paste into platform docs.
+ */
+
+/* 6 px filled dot — subtle severity affordance that doesn't compete with
+ * the message text for attention. */
+
+.structured-error-list__body {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+/*
+ * Field path button. The whole breadcrumb is one focusable target — copies
+ * the full dotted path on click. Looks like a path label, not a button,
+ * until hovered.
+ */
+
+/* Chevron separator — `›` rendered as a tiny disabled-text glyph. */
+
+/* Leaf segment — the actual offending field name. Foreground weight so the
+ * eye lands here first. */
+
+/* Single-segment paths (no breadcrumb). The JSX renders the segment as a
+ * bare text node, so the rule applies via the parent selector and the
+ * visual hierarchy matches multi-segment rows. */
+
+/*
+ * Code chip — kbd-style. Small, mono, tinted background so operators can
+ * grep the page for codes without the chip fighting the message for
+ * attention.
+ */
+
+/*
+ * Collapsible "Original message" disclosure shown when a translator
+ * rewrites the platform's raw message. Kept visually quiet — muted summary,
+ * no chevron icon; the friendly translated message above is the primary
+ * affordance.
+ */
+
+.structured-error-list__raw-body {
+  display: block;
+  margin-top: 0.25rem;
+  padding: 0.375rem 0.5rem;
+  border-left: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+/* Inline card that polls status after wizard submit. */
+.offer-creation-tracker {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.875rem 1rem;
+  margin: 0 0 1rem;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-soft);
+}
+
+.offer-creation-tracker--pending {
+  border-color: var(--status-info-border);
+  background: var(--status-info-soft);
+}
+
+.offer-creation-tracker--draft {
+  border-color: var(--status-review-border);
+  background: var(--status-review-soft);
+}
+
+.offer-creation-tracker--validating {
+  border-color: var(--status-warning-border);
+  background: var(--status-warning-soft);
+}
+
+.offer-creation-tracker--active,
+.offer-creation-tracker--reused {
+  border-color: var(--status-success-border);
+  background: var(--status-success-soft);
+}
+
+.offer-creation-tracker--failed {
+  border-color: var(--status-error-border);
+  background: var(--status-error-soft);
+}
+
+.offer-creation-tracker--error {
+  border-color: var(--status-error-border);
+}
+
+.offer-creation-tracker__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.offer-creation-tracker__label {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.offer-creation-tracker__id {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 260px;
+  white-space: nowrap;
+}
+
+.offer-creation-tracker__body {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.offer-creation-tracker__body--muted {
+  color: var(--text-muted);
+}
+
+/*
+ * ── Listing detail — Offer creation section (#306) ────────────────
+ * Header row (title + status badge) for the embedded OfferCreation
+ * surface. Visual parity with sibling detail sections — the outer
+ * `.detail-section` already owns spacing, so this only styles the
+ * header row itself plus its sibling gap.
+ */
+.listing-detail-offer-creation__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.listing-detail-offer-creation__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/*
+ * ── Variant-picker pagination (#308) ──────────────────────────────
+ * Prev/Next footer inside the variant-picker scroll box. Renders only
+ * when total > VARIANT_PICKER_PAGE_SIZE.
+ */
+.create-offer-variant-picker__pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.125rem 0.125rem;
+  border-top: 1px solid var(--border-subtle);
+  margin-top: 0.375rem;
+  font-size: 0.75rem;
+}
+
+.create-offer-variant-picker__pagination-actions {
+  display: flex;
+  gap: 0.375rem;
+}
+
+/*
+ * ── Category Tree Browser (shared primitive, #304) ───────────────
+ * Hierarchical tree navigation with breadcrumb + per-row Select/Browse
+ * actions. Consumed by `AllegroCategorySearch` (mappings, any-level staged
+ * mode). Density `compact` enables overflow-x scroll + tighter spacing for
+ * dialog-bounded usage.
+ */
+.category-tree-browser {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.category-tree-browser--invalid {
+  border-color: var(--status-error-border);
+  background: var(--status-error-soft);
+}
+
+.category-tree-browser--disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.category-tree-browser__breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.125rem;
+  padding: 0.375rem 0;
+  margin-bottom: 0.25rem;
+  font-size: 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.category-tree-browser--density-compact .category-tree-browser__breadcrumb {
+  overflow-x: auto;
+  padding: 0.25rem 0;
+  flex-wrap: nowrap;
+}
+
+.category-tree-browser__crumb-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.category-tree-browser__crumb {
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--accent-primary);
+  padding: 0.125rem 0.375rem;
+  border-radius: var(--radius-inner);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.category-tree-browser__crumb:hover:not(:disabled) {
+  background: var(--accent-primary-soft);
+}
+
+.category-tree-browser__crumb:disabled {
+  color: var(--text-primary);
+  cursor: default;
+  font-weight: 600;
+}
+
+.category-tree-browser__separator {
+  color: var(--text-muted);
+  padding: 0 0.125rem;
+}
+
+.category-tree-browser__list-container {
+  max-height: 20rem;
+  overflow-y: auto;
+}
+
+.category-tree-browser__list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.category-tree-browser__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.375rem 0.5rem;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 0.8125rem;
+}
+
+.category-tree-browser__item:last-child {
+  border-bottom: none;
+}
+
+.category-tree-browser__item--selected {
+  background: var(--accent-primary-soft);
+  border-radius: var(--radius-control);
+}
+
+/*
+ * `__item--leaf` and `__item--non-leaf` modifiers are emitted as
+ * intentional styling hooks but currently have no rules. Kept so future
+ * differentiated styling (icons, indent, dividers) can attach without
+ * markup changes.
+ */
+
+.category-tree-browser__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.category-tree-browser__actions {
+  display: flex;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+/*
+ * ── Order detail page (#330) ──────────────────────────────────────
+ * Enriched order detail: primary two-column grid (summary + sync),
+ * address two-column grid, line items, and activity timeline.
+ */
+
+/* detail-section: vertical spacing between named content blocks */
+.detail-section {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.detail-section__title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.detail-section__muted {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+/* Listing marketplace offer section (#464) — surfaces live Allegro offer
+ * state above the raw mapping fields on the listing detail page.
+ */
+.listing-marketplace-offer__header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.listing-marketplace-offer__heading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.listing-marketplace-offer__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.listing-marketplace-offer__description {
+  margin-top: 0.25rem;
+}
+
+.listing-marketplace-offer__description summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+
+.listing-marketplace-offer__description-body {
+  margin: 0.5rem 0 0;
+  white-space: pre-wrap;
+  font-size: 0.875rem;
+  color: var(--text-primary);
+}
+
+/* Inline SKU/EAN tags rendered next to the Internal ID link on the
+ * listing detail page (#464). Quiet treatment — the linked id is the
+ * primary affordance, the tags are supplementary.
+ */
+.listing-detail-variant-tags {
+  display: inline-flex;
+  gap: 0.5rem;
+  margin-left: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* Primary grid: summary left, sync status right (desktop) */
+.order-detail__primary-grid {
+  display: grid;
+  gap: 1.25rem;
+}
+
+@media (min-width: 768px) {
+  .order-detail__primary-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    align-items: start;
+  }
+}
+
+/* Line items */
+.order-line-items {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.order-line-item__product {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.order-line-item__product-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.order-line-item__name {
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.order-line-item__sku {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+/* Raw-snapshot anchor (#382): parse-warning chip scroll-links here. Offset the
+   scroll so the section heading clears the sticky topbar on jump. */
+#order-raw-snapshot {
+  scroll-margin-top: 4rem;
+}
+
+/* Standalone warning breadcrumb row — quiet, diagnostic, links to raw snapshot. */
+.order-detail__parse-warning-row {
+  margin: 0;
+}
+
+.order-detail__parse-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--status-warning-strong);
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  border-bottom: 1px dotted var(--status-warning-border);
+  padding-bottom: 1px;
+}
+
+.order-detail__parse-warning:hover,
+.order-detail__parse-warning:focus-visible {
+  color: var(--text-primary);
+  border-bottom-color: var(--text-primary);
+  outline: none;
+}
+
+/* Order customer card (#382) — quieter treatment than .detail-section chrome. */
+.order-customer-card {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.75rem 0 0.75rem 1rem;
+  border-left: 2px solid var(--border-subtle);
+  min-width: 0;
+}
+
+.order-customer-card--empty {
+  border-left-color: var(--border-subtle);
+}
+
+.order-customer-card__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.order-customer-card__label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.order-customer-card__view {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+
+.order-customer-card__view:hover,
+.order-customer-card__view:focus-visible {
+  color: var(--text-primary);
+  outline: none;
+}
+
+.order-customer-card__name {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.order-customer-card__name--loading,
+.order-customer-card__email--loading {
+  color: var(--text-disabled);
+}
+
+.order-customer-card__email {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.order-customer-card__hash {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.order-customer-card__meta {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.25rem 0 0;
+}
+
+.order-customer-card__meta-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.order-customer-card__meta-row dt {
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.order-customer-card__meta-row dd {
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.order-customer-card__meta-link {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 2px;
+}
+
+.order-customer-card__error {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.order-customer-card__empty-body {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.order-customer-card__empty-link {
+  display: inline-flex;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  text-decoration: none;
+  border-bottom: 1px dotted var(--border-default);
+  padding-bottom: 1px;
+  align-self: flex-start;
+}
+
+.order-customer-card__empty-link:hover,
+.order-customer-card__empty-link:focus-visible {
+  color: var(--text-primary);
+  border-bottom-color: var(--text-primary);
+  outline: none;
+}
+
+/* Order totals summary (moved to OrderTotalsPanel in #382) */
+.order-totals {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  justify-items: end;
+}
+
+.order-totals__row {
+  display: flex;
+  gap: 1.5rem;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.order-totals__row dt {
+  min-width: 5rem;
+  text-align: right;
+  color: var(--text-muted);
+}
+
+.order-totals__row--total {
+  align-items: baseline;
+  font-weight: 600;
+  color: var(--text-primary);
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.order-totals__row--total dt {
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+/* Grand-total amount as typographic anchor — larger tabular-mono numeral
+   pulls the eye to the bottom of the rollup without using colour. */
+.order-totals__row--total dd {
+  font-size: 1.25rem;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* Activity timeline */
+.order-activity {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0;
+}
+
+.order-activity__item {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: baseline;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.order-activity__item:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.order-activity__item:last-child {
+  padding-bottom: 0;
+}
+
+.order-activity__dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  margin-top: 0.25rem;
+  flex-shrink: 0;
+  justify-self: center;
+}
+
+.order-activity__dot--default {
+  background: var(--border-default);
+}
+
+.order-activity__dot--success {
+  background: var(--status-success);
+}
+
+.order-activity__dot--error {
+  background: var(--status-error);
+}
+
+.order-activity__dot--warning {
+  background: var(--status-warning);
+}
+
+.order-activity__dot--conflict {
+  background: var(--status-conflict);
+}
+
+.order-activity__body {
+  min-width: 0;
+}
+
+.order-activity__title {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+
+.order-activity__description {
+  margin: 0.25rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.order-activity__error {
+  color: var(--status-error-strong);
+  word-break: break-word;
+}
+
+.order-activity__footer {
+  margin: 0.375rem 0 0;
+  font-size: 0.75rem;
+}
+
+.order-activity__cap-link {
+  color: var(--text-muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.order-activity__cap-link:hover,
+.order-activity__cap-link:focus-visible {
+  color: var(--text-primary);
+}
+
+.order-activity__time {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.order-activity__time--pending {
+  font-style: italic;
+  font-family: inherit;
+  color: var(--text-disabled);
+}
+
+@media (max-width: 599px) {
+  .order-activity__item {
+    grid-template-columns: 1.25rem minmax(0, 1fr);
+  }
+
+  .order-activity__time {
+    grid-column: 2;
+    margin-top: -0.375rem;
+  }
+}
+

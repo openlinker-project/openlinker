@@ -21,7 +21,7 @@ import {
   type NumberingSeqStatus,
   type ResetPolicy,
 } from '../../../features/invoicing';
-import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { getKsefMessages } from '../messages';
 
 /**

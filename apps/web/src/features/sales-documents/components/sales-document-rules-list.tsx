@@ -13,9 +13,7 @@ import { ClientListNoMatches, ClientListPager, ClientListSearch } from '../../..
 import { OverflowChips } from '../../../shared/ui/overflow-list';
 import { useEffect, useState, type ReactElement } from 'react';
 import { useConnectionsQuery } from '../../connections';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { LoadingState, ErrorState } from '../../../shared/ui/feedback-state';
+import { Alert, Button, ErrorState, LoadingState } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';

@@ -8,7 +8,7 @@
  * @module apps/web/src/features/settings/components
  */
 import type { ReactElement } from 'react';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import type { OperationalSettingsView } from '../api/operational-settings.types';
 import type { InventoryMovementRetentionDraft } from '../hooks/use-inventory-movement-retention-draft';
 import { limitsFor } from '../lib/resolve-value-limits';

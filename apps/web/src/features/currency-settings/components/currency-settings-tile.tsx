@@ -21,9 +21,7 @@
 import { useState, type ReactElement } from 'react';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
-import { SettingsIndexRow } from '../../../shared/ui/settings-index-row';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../../shared/ui/tooltip';
+import { Button, SettingsIndexRow, Tooltip, TooltipContent, TooltipTrigger } from '@openlinker/ui';
 import { useCurrencySettingsQuery } from '../hooks/use-currency-settings-query';
 import { CurrencyCoverageDialog } from './currency-coverage-dialog';
 import { CurrencySettingsDialog } from './currency-settings-dialog';

@@ -29,7 +29,7 @@
  */
 import { type ReactElement, useRef, useState } from 'react';
 import { interpolate, renderRich, useFormat } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import type { InvoiceCorrectionFlowProps } from '../../../shared/plugins/plugin.types';
 import {
