@@ -39,7 +39,7 @@ import { resolveSelectionBundle } from './selection-bundle';
 import { BundleGuide } from '../../features/bundles/components/bundle-guide';
 import { GuideButton } from '../../shared/ui/guide-drawer';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Alert, BulkActionBar, Button, CheckboxCell, DataTable, EmptyState, ErrorState, ListPagination, PageLayout, ProductThumbnail, SortField, SortStack, StatusBadge, TimeDisplay } from '@openlinker/ui';
+import { Alert, BulkActionBar, Button, CheckboxCell, DataTable, EmptyState, ErrorState, ListPagination, PageLayout, SortField, SortStack, StatusBadge, TimeDisplay } from '@openlinker/ui';
 import type { DataTableColumn } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
 import { PeekArrow } from '../../shared/ui/capped-badges';
@@ -75,6 +75,8 @@ import {
   type ProductCountProbe,
   type ProductFilters,
   type ProductListSort,
+  productImagePath,
+  VariantThumbnail,
 } from '../../features/products';
 import { deriveAtpStatus } from '../../features/inventory';
 import {
@@ -536,7 +538,11 @@ function ProductsListPageBody(): ReactElement {
                     <i className="t-c" />
                   </span>
                 ) : (
-                  <ProductThumbnail src={product.images?.[0]} name={product.name} />
+                  <VariantThumbnail
+                    src={productImagePath(product)}
+                    name={product.name}
+                    size="md"
+                  />
                 )}
                 <span className="products-cell-stack">
                   <span className="ds-row products-name-row">
@@ -1164,7 +1170,11 @@ function ProductsListPageBody(): ReactElement {
               select: (product) => renderSelectCheckbox(product),
               title: (product) => (
                 <span className="product-row">
-                  <ProductThumbnail src={product.images?.[0]} name={product.name} size="sm" />
+                  <VariantThumbnail
+                    src={productImagePath(product)}
+                    name={product.name}
+                    size="sm"
+                  />
                   {/* Unlike the desktop column cell, the card has no fixed
                       width to truncate against - wrap the full name instead
                       of clipping it with no visible ellipsis (#1720 review). */}
