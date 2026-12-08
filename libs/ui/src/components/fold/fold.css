@@ -1,0 +1,47 @@
+/* fold: moved verbatim from the app stylesheet, original order kept. */
+/* Fold (#4451): a titled settings group that collapses to one header line. */
+.fold {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  transition: border-color var(--duration-normal) var(--ease-out);
+}
+.fold--attention { border-color: var(--status-warning-border); }
+.fold .fold__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--radius-surface);
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.fold .fold__head:hover { background: var(--bg-surface-hover); }
+.fold .fold__head:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.fold__text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.fold__title { font-size: 1rem; font-weight: 650; color: var(--text-primary); }
+.fold__description { font-size: 0.8125rem; line-height: 1.5; color: var(--text-muted); }
+.fold__meta { display: inline-flex; align-items: center; gap: var(--space-3); flex: none; min-width: 0; color: var(--text-muted); font-size: 0.8125rem; }
+.fold__chevron { display: inline-grid; place-items: center; }
+.fold__body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--duration-slow) var(--ease-out); }
+.fold__body[data-open='true'] { grid-template-rows: 1fr; }
+.fold__inner { min-height: 0; overflow: hidden; padding: 0 16px; display: grid; gap: var(--space-3); }
+.fold__body[data-open='true'] > .fold__inner { padding-top: 12px; padding-bottom: 12px; border-top: 1px solid var(--border-subtle); }
+@media (max-width: 640px) {
+  .fold .fold__head { flex-wrap: wrap; row-gap: var(--space-2); }
+  .fold__text, .fold__meta { flex: 1 1 100%; }
+  .fold__meta { justify-content: space-between; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fold, .fold__body, .fold .fold__head { transition: none; }
+}

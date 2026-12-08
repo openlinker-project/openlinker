@@ -25,7 +25,7 @@ import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useIsAdmin } from '../../../shared/auth/use-permission';
 import { interpolate } from '../../../shared/i18n/interpolate';
 import { useMessages } from '../../../shared/i18n/use-messages';
-import type { DataTableColumn } from '../../../shared/ui/data-table';
+import type { DataTableColumn } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import type { ColumnsPanelProps } from '../components/columns-panel';
 import type { EditedBarProps } from '../components/edited-bar';

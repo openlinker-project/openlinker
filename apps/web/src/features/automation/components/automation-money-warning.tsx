@@ -9,7 +9,7 @@
  */
 import type { ReactElement } from 'react';
 import { useMessages } from '../../../shared/i18n';
-import { WarningPopoverTooltip } from '../../../shared/ui/warning-popover-tooltip';
+import { WarningPopoverTooltip } from '@openlinker/ui';
 
 export interface AutomationMoneyWarningProps {
   /** The irreversible action the mark is about. */

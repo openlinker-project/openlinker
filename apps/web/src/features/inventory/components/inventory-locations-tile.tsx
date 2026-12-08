@@ -8,7 +8,7 @@
  */
 import type { ReactElement } from 'react';
 import { useMessages } from '../../../shared/i18n';
-import { SettingsIndexRow } from '../../../shared/ui/settings-index-row';
+import { SettingsIndexRow } from '@openlinker/ui';
 
 export function InventoryLocationsTile({ locked = false }: { locked?: boolean }): ReactElement {
   const copy = useMessages('inventory').inventoryLocationsTile;

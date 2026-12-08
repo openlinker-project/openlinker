@@ -28,10 +28,15 @@ import { useConnectionDiagnosticsQuery } from '../hooks/use-connection-diagnosti
 import { useConnectionSyncStatusQuery } from '../hooks/use-connection-sync-status-query';
 import { errorRemedyOf } from '../lib/error-remedy';
 import type { ConnectionDiagnosticsSource, RecentJobSummary } from '../api/connections.types';
-import { Alert } from '../../../shared/ui/alert';
-import { ChevronRightIcon, WarningIcon } from '../../../shared/ui/icons';
-import { LoadingState, ErrorState } from '../../../shared/ui/feedback-state';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import {
+  Alert,
+  ChevronRightIcon,
+  ErrorState,
+  LoadingState,
+  StatusBadge,
+  WarningIcon,
+} from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { jobTypeLabel } from '../../sync-jobs';
 

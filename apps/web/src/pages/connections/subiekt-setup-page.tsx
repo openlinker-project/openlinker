@@ -5,7 +5,7 @@
  */
 import type { ReactElement } from 'react';
 import { SubiektSetupForm } from '../../features/connections/components/subiekt-setup-form';
-import { PageLayout } from '../../shared/ui/page-layout';
+import { PageLayout } from '@openlinker/ui';
 import { interpolate, useMessages } from '../../shared/i18n';
 import type { SubiektProductIdentity } from '../../features/connections/components/subiekt-setup.schema';
 

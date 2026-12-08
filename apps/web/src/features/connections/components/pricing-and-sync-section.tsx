@@ -67,13 +67,8 @@ import {
 } from '../../../shared/i18n';
 import { useEffect, useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
-import { Button } from '../../../shared/ui/button';
-import { Select } from '../../../shared/ui/select';
-import { Input } from '../../../shared/ui/input';
-import { SegmentedControl } from '../../../shared/ui/segmented-control';
-import { LoadingState, ErrorState } from '../../../shared/ui/feedback-state';
+import { Button, ConfirmDialog, ErrorState, Input, LoadingState, SegmentedControl, Select } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { useDemoMode } from '../../system';

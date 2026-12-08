@@ -11,7 +11,8 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 
 export interface BulkResultRow {
   orderId: string;

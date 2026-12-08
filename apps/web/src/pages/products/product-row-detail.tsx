@@ -11,9 +11,8 @@
  */
 import { useState, type ReactElement } from 'react';
 import { OverflowChips } from '../../shared/ui/overflow-list';
-import { LoadingState, ErrorState } from '../../shared/ui/feedback-state';
-import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
-import { StatusBadge } from '../../shared/ui/status-badge';
+import { DataTable, ErrorState, LoadingState, StatusBadge } from '@openlinker/ui';
+import type { DataTableColumn } from '@openlinker/ui';
 import { useProductQuery } from '../../features/products/hooks/use-product-query';
 import { useInventoryQuery } from '../../features/inventory/hooks/use-inventory-query';
 import { useListingsQuery } from '../../features/listings/hooks/use-listings-query';

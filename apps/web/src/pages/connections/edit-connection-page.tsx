@@ -4,8 +4,7 @@ import { useConnectionQuery } from '../../features/connections/hooks/use-connect
 import { EditConnectionForm } from '../../features/connections/components/EditConnectionForm';
 import { hostOf, shopUrlOf } from '../../features/connections/lib/connection-shop-url';
 import { ConnectionPlatformMark } from '../../features/connections/components/connection-platform-mark';
-import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback-state';
-import { PageLayout } from '../../shared/ui/page-layout';
+import { EmptyState, ErrorState, LoadingState, PageLayout } from '@openlinker/ui';
 import { useMessages } from '../../shared/i18n';
 import { usePermission } from '../../shared/auth/use-permission';
 import { describeApiError } from '../../shared/api/describe-api-error';

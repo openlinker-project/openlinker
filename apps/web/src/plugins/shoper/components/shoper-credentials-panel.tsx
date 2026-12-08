@@ -27,17 +27,17 @@ import {
 } from '../../../features/connections';
 import { ApiError } from '../../../shared/api/api-error';
 import { describeApiError } from '../../../shared/api/describe-api-error';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
 import {
+  Alert,
+  Button,
   CheckIcon,
   EyeIcon,
   EyeOffIcon,
   InfoIcon,
+  Input,
   KeyIcon,
   WarningIcon,
-} from '../../../shared/ui/icons';
-import { Input } from '../../../shared/ui/input';
+} from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useShoperMessages } from '../messages';
 

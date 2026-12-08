@@ -16,7 +16,6 @@ import { OrderSyncPanel } from '../../features/connections/components/order-sync
 import { ConnectionSyncStatusPanel } from '../../features/connections/components/connection-sync-status-panel';
 import { ConnectionSyncSummary } from '../../features/connections/components/connection-sync-summary';
 import { useConnectionSyncStatusQuery } from '../../features/connections/hooks/use-connection-sync-status-query';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../shared/ui/dropdown-menu';
 import { RouterReadinessPanel } from '../../features/connections/components/router-readiness-panel';
 import {
   CarrierCreatedNotice,
@@ -36,18 +35,31 @@ import {
 import type { Connection, ConnectionStatus } from '../../features/connections/api/connections.types';
 import { hasMissingCredentials } from '../../features/connections/api/connections.types';
 import { CREDENTIALS_FOCUS_STATE } from '../../features/connections/lib/credentials-focus';
-import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback-state';
-import { PageLayout } from '../../shared/ui/page-layout';
+import {
+  Alert,
+  EditIcon,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  MoreIcon,
+  PageLayout,
+  StatusBadge,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  TimeDisplay,
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { hostOf, shopUrlOf } from '../../features/connections/lib/connection-shop-url';
 import { useGuidedTabTravel } from '../../features/connections/hooks/use-guided-tab-travel';
 import { GUIDED_FLAG_FALLBACK_MS, readLiveLocation } from '../../features/connections/lib/guided-jump';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../shared/ui/tabs';
-import { TimeDisplay } from '../../shared/ui/time-display';
 import { isOmsRoutingUiEnabled } from '../../shared/config/oms-routing-ui';
-import { StatusBadge, type StatusBadgeTone } from '../../shared/ui/status-badge';
-import { EditIcon, MoreIcon } from '../../shared/ui/icons';
-import { Alert } from '../../shared/ui/alert';
-import { Button } from '../../shared/ui/button';
 import { CataloguePickerDialog } from '../../features/connections/components/catalogue-picker-dialog';
 import { readCatalogueMode } from '../../features/connections/lib/catalogue-mode';
 import { usePlatform, usePlatforms } from '../../shared/plugins';
@@ -63,6 +75,8 @@ import {
 } from '../../features/gift-documents';
 import { usePromotionsQuery } from '../../features/promotions';
 import { describeApiError } from '../../shared/api/describe-api-error';
+import { CREDENTIALS_FOCUS_STATE } from '../../features/connections/lib/credentials-focus';
+import { CataloguePickerDialog } from '../../features/connections/components/catalogue-picker-dialog';
 
 function toStatusTone(status: ConnectionStatus): StatusBadgeTone {
   switch (status) {

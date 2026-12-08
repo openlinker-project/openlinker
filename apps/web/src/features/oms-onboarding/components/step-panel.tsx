@@ -11,7 +11,7 @@
  */
 import { useEffect, useRef, type ReactElement, type ReactNode } from 'react';
 
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { useWizardSteps } from '../hooks/use-wizard-steps';
 import { useOmsOnboardingCopy } from '../hooks/use-oms-onboarding-copy';
 import { TOTAL_STEPS } from '../lib/onboarding-state';

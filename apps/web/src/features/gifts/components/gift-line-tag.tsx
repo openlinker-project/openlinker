@@ -16,8 +16,7 @@
 import type { ReactElement } from 'react';
 import { formatAmount } from '../../../shared/format/format-amount';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Popover, PopoverContent, PopoverTrigger } from '../../../shared/ui/popover';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { Popover, PopoverContent, PopoverTrigger, StatusBadge } from '@openlinker/ui';
 import { useConnectionsQuery } from '../../connections';
 import {
   readGiftConnectionOverride,

@@ -15,7 +15,7 @@
  */
 import type { ReactElement } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { useReleaseActions } from '../hooks/use-release-actions';
 import { requestReleaseTour } from '../lib/release-center-requests';
 import { showcaseSeenOf, showcaseTally, type ShowcaseInstance } from '../lib/release-notifications';

@@ -27,13 +27,7 @@
  */
 import { useState, type ReactElement } from 'react';
 import { Button, Input } from '../../../../shared/ui';
-import { ErrorState, LoadingState } from '../../../../shared/ui/feedback-state';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '../../../../shared/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, ErrorState, LoadingState } from '@openlinker/ui';
 import {
   CategorySearchResults,
   type CategorySearchResultHit,

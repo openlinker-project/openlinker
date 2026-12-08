@@ -11,14 +11,8 @@
 import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
-import { Switch } from '../../../shared/ui/switch';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Switch } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '../../../shared/ui/dropdown-menu';
 import type { AutomationRule, AutomationVocabulary } from '../api/automation.types';
 import { describeActionReason, findFirstStoppingStep } from '../lib/action-availability';
 import {

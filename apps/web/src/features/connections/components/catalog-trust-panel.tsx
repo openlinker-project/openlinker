@@ -2,8 +2,8 @@ import type { ReactElement } from 'react';
 import { useFormat, useMessages } from '../../../shared/i18n';
 import { useCatalogTrustQuery } from '../hooks/use-catalog-trust-query';
 import type { MasterCatalogRung } from '../api/connections.types';
-import { LoadingState, ErrorState } from '../../../shared/ui/feedback-state';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import { ErrorState, LoadingState, StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 
 /**

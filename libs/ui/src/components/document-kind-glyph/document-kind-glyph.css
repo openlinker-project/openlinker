@@ -1,0 +1,5 @@
+/* document-kind-glyph: moved verbatim from the app stylesheet, original order kept. */
+.document-glyph {
+  flex: none;
+  color: inherit;
+}

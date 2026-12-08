@@ -12,8 +12,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { Alert, StatusBadge } from '@openlinker/ui';
 import type { Connection } from '../api/connections.types';
 import { useConnectionQuery } from '../hooks/use-connection-query';
 import { useConnectionsQuery } from '../hooks/use-connections-query';

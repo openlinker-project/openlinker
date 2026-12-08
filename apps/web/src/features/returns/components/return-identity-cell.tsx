@@ -15,8 +15,7 @@
  * @module apps/web/src/features/returns/components
  */
 import type { ReactElement } from 'react';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { shortenId } from '../../../shared/ui/entity-label';
+import { shortenId, StatusBadge } from '@openlinker/ui';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import type { ReturnListItem } from '../api/returns.types';
 

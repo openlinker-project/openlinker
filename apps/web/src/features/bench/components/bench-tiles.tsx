@@ -17,8 +17,7 @@
 import type { ReactElement } from 'react';
 
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { PopoverCard } from '../../../shared/ui/popover-card';
-import { PopoverOnHover } from '../../../shared/ui/popover-on-hover';
+import { PopoverCard, PopoverOnHover } from '@openlinker/ui';
 import { BenchIcon } from './bench-icons';
 
 export interface BenchTilesProps {

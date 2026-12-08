@@ -13,15 +13,7 @@
  */
 import type { ReactElement } from 'react';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
+import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@openlinker/ui';
 import type { SyncPacingDiff } from '../lib/sync-pacing-changes';
 
 interface SyncPacingConfirmDialogProps {

@@ -19,10 +19,8 @@ import { Link } from 'react-router-dom';
 import { ConnectionChip, readConnectionEnvironment } from '../../features/connections';
 import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/mappings';
 import { usePlatforms } from '../../shared/plugins';
-import { DataTable, type DataTableColumn, type DataTableSort } from '../../shared/ui/data-table';
-import { Input } from '../../shared/ui/input';
-import { ListPagination } from '../../shared/ui/list-pagination';
-import { StatusBadge } from '../../shared/ui/status-badge';
+import { DataTable, Input, ListPagination, StatusBadge } from '@openlinker/ui';
+import type { DataTableColumn, DataTableSort } from '@openlinker/ui';
 import { StatusTabs, type StatusTab } from '../../shared/ui/status-tabs';
 import { renderRich, useFormat, useMessages, usePlural } from '../../shared/i18n';
 import {

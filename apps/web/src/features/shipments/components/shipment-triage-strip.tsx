@@ -51,7 +51,7 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 
 import { renderRich, useMessages, usePlural } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert } from '@openlinker/ui';
 import {
   isExactProviderCode,
   type FailedShipmentCauseGroup,

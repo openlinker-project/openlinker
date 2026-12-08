@@ -23,8 +23,7 @@ import {
   useRoutingRulesForConnections,
   useRoutingRulesQuery,
 } from '../../mappings';
-import { Alert } from '../../../shared/ui/alert';
-import { EmptyState } from '../../../shared/ui/feedback-state';
+import { Alert, EmptyState } from '@openlinker/ui';
 import type { Connection } from '../api/connections.types';
 import { useConnectionsQuery } from '../hooks/use-connections-query';
 import { useConnectionShippingCopy } from '../hooks/use-connection-shipping-copy';

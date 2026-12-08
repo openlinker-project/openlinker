@@ -20,7 +20,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { PageLayout } from '../../shared/ui/page-layout';
+import { Alert, Button, Chip, ConfirmDialog, Dialog, DialogContent, DialogDescription, DialogTitle, EmptyState, ErrorState, Input, LoadingState, PageLayout, SegmentedControl } from '@openlinker/ui';
 import { CategoryMappingTree } from '../../features/mappings/components/CategoryMappingTree';
 import { AllegroCategorySearch } from '../../features/mappings/components/AllegroCategorySearch';
 import {
@@ -34,14 +34,6 @@ import { resolvePlatformLabel } from '../../features/mappings/lib/platform-label
 import { CategoryMappingContextBar } from '../../features/mappings/components/category-mapping-context-bar';
 import { useConnectionsQuery } from '../../features/connections/hooks/use-connections-query';
 import type { Connection } from '../../features/connections/api/connections.types';
-import { LoadingState, ErrorState, EmptyState } from '../../shared/ui/feedback-state';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../shared/ui/dialog';
-import { Alert } from '../../shared/ui/alert';
-import { Button } from '../../shared/ui/button';
-import { Chip } from '../../shared/ui/chip';
-import { Input } from '../../shared/ui/input';
-import { SegmentedControl } from '../../shared/ui/segmented-control';
-import { ConfirmDialog } from '../../shared/ui/confirm-dialog';
 import { usePlatforms } from '../../shared/plugins';
 import { interpolate, useMessages, usePlural } from '../../shared/i18n';
 import type { AllegroCategory } from '../../features/mappings/api/mappings.types';

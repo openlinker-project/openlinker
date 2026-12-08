@@ -24,7 +24,7 @@ import { Link } from 'react-router-dom';
 import { AccessGate } from '../../shared/ui/access-gate';
 import { useMessages, usePlural } from '../../shared/i18n';
 import { useWriteAccess } from '../../shared/auth/use-permission';
-import { Button } from '../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../shared/ui/read-only-lock';
 import { useDemoMode } from '../../features/system/hooks/use-demo-mode';
 import { navDemoRestrictedMessage } from '../../shared/config/demo-mode';

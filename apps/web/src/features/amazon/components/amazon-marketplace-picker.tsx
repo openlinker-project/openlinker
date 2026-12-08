@@ -14,7 +14,8 @@
  * @module features/amazon/components
  */
 import { forwardRef, type ReactElement } from 'react';
-import { Combobox, type ComboboxOption } from '../../../shared/ui/combobox';
+import { Combobox } from '@openlinker/ui';
+import type { ComboboxOption } from '@openlinker/ui';
 import type { AmazonMarketplace } from '../lib/amazon-marketplaces';
 
 export interface AmazonMarketplacePickerProps {

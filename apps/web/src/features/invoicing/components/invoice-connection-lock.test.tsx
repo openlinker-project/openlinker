@@ -11,17 +11,16 @@
  *
  * @module apps/web/src/features/invoicing/components
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { renderWithProviders } from '../../../test/test-utils';
 import { InvoiceConnectionLock } from './invoice-connection-lock';
+import { readAppStylesheet } from '../../../test/read-app-stylesheet';
 
 const LONG_NAME = 'Subiekt GT (DEMO) - Invoicing - warehouse two';
 
-const css = readFileSync(join(__dirname, '..', '..', '..', 'index.css'), 'utf8');
+const css = readAppStylesheet();
 
 /** The declaration block of the first rule whose selector is exactly `selector`. */
 function ruleBody(selector: string): string {

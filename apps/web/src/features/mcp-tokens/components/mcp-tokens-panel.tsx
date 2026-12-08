@@ -16,8 +16,7 @@
  */
 import { useState, type ReactElement } from 'react';
 import { describeApiError } from '../../../shared/api/describe-api-error';
-import { Alert } from '../../../shared/ui/alert';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
+import { Alert, ErrorState, LoadingState } from '@openlinker/ui';
 import { useMessages } from '../../../shared/i18n';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useMcpTokensQuery } from '../hooks/use-mcp-tokens-query';

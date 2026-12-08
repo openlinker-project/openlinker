@@ -1,4 +1,4 @@
-import { Button } from '@openlinker/web';
+import { Button } from '@openlinker/ui';
 
 /**
  * Ported from the repo's own design system at /dev/ui

@@ -12,9 +12,7 @@ import { useParams } from 'react-router-dom';
 import { useIsAdmin } from '../../shared/auth/use-permission';
 import { useSession } from '../../shared/auth/use-session';
 import { interpolate, useMessages } from '../../shared/i18n';
-import { ErrorState } from '../../shared/ui/feedback-state';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { SettingsPageFrame } from '../../shared/ui/settings-page-frame';
+import { ErrorState, PageLayout, SettingsPageFrame } from '@openlinker/ui';
 import { useConnectionQuery } from '../../features/connections';
 import { SalesDocumentBatchScreen } from '../../features/sales-documents';
 

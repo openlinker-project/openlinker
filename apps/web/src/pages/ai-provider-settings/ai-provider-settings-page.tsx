@@ -13,11 +13,7 @@ import type { ReactElement } from 'react';
 import { describeApiError } from '../../shared/api/describe-api-error';
 import { useSession } from '../../shared/auth/use-session';
 import { useMessages } from '../../shared/i18n';
-import { Alert } from '../../shared/ui/alert';
-import { Button } from '../../shared/ui/button';
-import { ErrorState, LoadingState } from '../../shared/ui/feedback-state';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { SettingsPageFrame } from '../../shared/ui/settings-page-frame';
+import { Alert, Button, ErrorState, LoadingState, PageLayout, SettingsPageFrame } from '@openlinker/ui';
 import { AiProviderTable } from '../../features/ai-provider-settings/components/ai-provider-table';
 import { useAiProviderSettingsQuery } from '../../features/ai-provider-settings/hooks/use-ai-provider-settings-query';
 

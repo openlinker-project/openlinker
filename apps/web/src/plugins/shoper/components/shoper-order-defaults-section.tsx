@@ -25,19 +25,14 @@
  */
 import { useEffect, useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { Fold } from '../../../shared/ui/fold';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { describeApiError } from '../../../shared/api/describe-api-error';
-import { FormField } from '../../../shared/ui/form-field';
-import { Select } from '../../../shared/ui/select';
+import { Alert, FormField, Select, Button, Fold, StatusBadge } from '@openlinker/ui';
 import { useMappingOptions } from '../../../features/mappings';
 import type { MappingOption } from '../../../features/mappings';
 import type { StructuredConfigSectionProps } from '../../../shared/plugins';
 import { interpolate } from '../../../shared/i18n';
 import { useShoperMessages } from '../messages';
 import { SHOPER_DEFAULT_FIELDS } from '../shoper-connection-config';
+import { describeApiError } from '../../../shared/api/describe-api-error';
 
 type MappingBundle = ReturnType<typeof useMappingOptions>['options'];
 

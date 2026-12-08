@@ -1,4 +1,4 @@
-import { Button, EmptyState } from '@openlinker/web';
+import { Button, EmptyState } from '@openlinker/ui';
 
 export const Default = () => (
   <EmptyState

@@ -10,7 +10,7 @@
  */
 import { useState, type ReactElement } from 'react';
 import { AutomationConfirm } from '../components/automation-confirm';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import type { AutomationRule } from '../api/automation.types';

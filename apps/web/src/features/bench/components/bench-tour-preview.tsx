@@ -17,7 +17,7 @@
  */
 import { useMemo, type ReactElement } from 'react';
 
-import { Alert } from '../../../shared/ui/alert';
+import { Alert } from '@openlinker/ui';
 import { useMessages } from '../../../shared/i18n';
 import type { BenchParcelLine } from '../api/bench-parcel.types';
 import type { BenchWork } from '../api/bench-work.types';
