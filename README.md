@@ -18,7 +18,7 @@ By default OpenLinker mirrors each marketplace order into your shop and keeps th
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/plans/371-dashboard-dark.png">
-    <img alt="OpenLinker admin dashboard — jobs, connections, and recent orders at a glance" src="docs/plans/371-dashboard-light.png" width="900">
+    <img alt="OpenLinker system health - connections, failed and queued jobs, and infrastructure checks at a glance" src="docs/plans/371-dashboard-light.png" width="900">
   </picture>
 </p>
 
