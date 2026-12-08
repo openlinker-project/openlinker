@@ -75,8 +75,6 @@ import {
 } from '../../features/gift-documents';
 import { usePromotionsQuery } from '../../features/promotions';
 import { describeApiError } from '../../shared/api/describe-api-error';
-import { CREDENTIALS_FOCUS_STATE } from '../../features/connections/lib/credentials-focus';
-import { CataloguePickerDialog } from '../../features/connections/components/catalogue-picker-dialog';
 
 function toStatusTone(status: ConnectionStatus): StatusBadgeTone {
   switch (status) {
