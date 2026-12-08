@@ -35,6 +35,11 @@
  *                      purchase) — self-configuring, skips per-scenario when
  *                      the stack lacks the order/connection a test needs.
  *                      `retries: 0` (each spec dispatches real ShipX calls).
+ *   - `dhl`          - DHL Parcel Polska against the live DHL24 sandbox (#4512):
+ *                      wizard, courier/service-point/COD labels, ZPL, protocol,
+ *                      cancel, reconcile, preflight, tracking poll. Skips
+ *                      without DHL_SANDBOX_* env. `retries: 0` (books real
+ *                      sandbox shipments).
  *   - `invoicing`    — inFakt provider run, payment marking, bulk issue/resend/
  *                      e-mail, KOR corrections, FA(3) field parity + preview,
  *                      and Transfer bank accounts (#1573). Unattended — orders
@@ -288,6 +293,16 @@ export default defineConfig({
       // double-dispatch against the shared sandbox order.
       name: 'shipping',
       testMatch: /shipping\/.*\.spec\.ts/,
+      retries: 0,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    },
+    {
+      // DHL Parcel Polska against the live DHL24 sandbox (#4512). Opt-in: skips
+      // without DHL_SANDBOX_* env. `retries: 0` - every case books, renders or
+      // deletes a real sandbox shipment, so a retry would book a second one.
+      name: 'dhl',
+      testMatch: /dhl\/.*\.spec\.ts/,
       retries: 0,
       dependencies: ['setup'],
       use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },

@@ -1,0 +1,13 @@
+{
+  "dhlCredentialsPanel.cancel": 10,
+  "dhlCredentialsPanel.rotate": 32,
+  "dhlCredentialsPanel.save": 28,
+  "dhlSetupForm.create": 28,
+  "dhlSetupForm.creating": 18,
+  "dhlSetupForm.steps.account": 34,
+  "dhlSetupForm.steps.review": 28,
+  "dhlSetupForm.steps.sender": 24,
+  "dhlSetupForm.test.test": 28,
+  "dhlSetupPage.chip": 25,
+  "plugin.setupCard.badge": 24
+}
