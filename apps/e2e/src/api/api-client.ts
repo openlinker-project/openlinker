@@ -34,6 +34,7 @@ import type {
   ApproveUserInput,
   UserSummary,
   BulkBatchSummary,
+  ProductOfferStatus,
   DescriptionFormatView,
   BulkIssueInvoicesInput,
   BulkIssueInvoicesResult,
@@ -44,6 +45,7 @@ import type {
   Connection,
   ConnectionFilters,
   CreateConnectionInput,
+  ShippingServiceOption,
   ConnectionSyncStatus,
   UpdateConnectionInput,
   InstallWebhooksResult,
@@ -665,6 +667,19 @@ export class ApiClient {
       ),
 
     /**
+     * The persisted live status of every offer mapped to a product's variants,
+     * with the refusals the channel reported (#1760/#2231). Read after
+     * `refreshOfferStatus` to see what the channel said, not only its status.
+     */
+    productOfferStatus: (
+      productId: string,
+      connectionId: string,
+    ): Promise<ProductOfferStatus[]> =>
+      this.request<ProductOfferStatus[]>(
+        `/listings/products/${encodeURIComponent(productId)}/offer-status?connectionId=${connectionId}`,
+      ),
+
+    /**
      * A bulk offer-creation batch and its per-record failure reasons.
      *
      * A batch whose every job is rejected still exists and reports its reason
@@ -1159,6 +1174,12 @@ export class ApiClient {
      */
     getDestinationOrderStatuses: (connectionId: string): Promise<unknown[]> =>
       this.request<unknown[]>(`/connections/${connectionId}/mappings/options/destination/order-statuses`),
+  };
+
+  // ── Broker carrier services (#4497) ─────────────────────────────────────
+  shippingServices = {
+    list: (connectionId: string): Promise<{ services: ShippingServiceOption[] }> =>
+      this.request<{ services: ShippingServiceOption[] }>(`/connections/${connectionId}/shipping-services`),
   };
 
   // ── Routing rules ───────────────────────────────────────────────────────

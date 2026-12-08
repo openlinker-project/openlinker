@@ -237,6 +237,14 @@ module.exports = {
       __dirname,
       '../../../libs/integrations/shopify/src/$1',
     ),
+    '^@openlinker/integrations-furgonetka$': path.resolve(
+      __dirname,
+      '../../../libs/integrations/furgonetka/src/index.ts',
+    ),
+    '^@openlinker/integrations-furgonetka/(.*)$': path.resolve(
+      __dirname,
+      '../../../libs/integrations/furgonetka/src/$1',
+    ),
     '^@openlinker/test-kit$': path.resolve(__dirname, '../../../libs/test-kit/src/index.ts'),
     '^@openlinker/test-kit/(.*)$': path.resolve(__dirname, '../../../libs/test-kit/src/$1'),
   },

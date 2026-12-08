@@ -47,6 +47,7 @@ import { dhlPlugin } from './dhl';
 import { dpdPlugin } from './dpd';
 import { eparagonyPlugin } from './eparagony';
 import { erliPlugin } from './erli';
+import { furgonetkaPlugin } from './furgonetka';
 import { infaktPlugin } from './infakt';
 import { inpostPlugin } from './inpost';
 import { ksefPlugin } from './ksef';
@@ -65,6 +66,7 @@ export const plugins: readonly OpenLinkerPlugin[] = [
   dpdPlugin,
   dhlPlugin,
   inpostPlugin,
+  furgonetkaPlugin,
   woocommercePlugin,
   erliPlugin,
   amazonPlugin,

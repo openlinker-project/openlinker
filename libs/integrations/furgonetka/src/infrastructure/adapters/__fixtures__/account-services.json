@@ -1,0 +1,247 @@
+{
+ "http": 200,
+ "body": {
+  "services": [
+   {
+    "id": 12283095,
+    "service": "dpd",
+    "name": "DPD",
+    "owner": "furgonetka",
+    "configuration": {
+     "additional_services": {
+      "cod_enabled": true,
+      "insurance_set_default_override_enabled": false
+     },
+     "national_only": false
+    },
+    "pricelist_id": 957,
+    "is_upgraded_pricelist": false
+   },
+   {
+    "id": 12283096,
+    "service": "fedex",
+    "name": "FedEx",
+    "owner": "furgonetka",
+    "configuration": {
+     "additional_services": {
+      "cod_enabled": true,
+      "insurance_set_default_override_enabled": false
+     },
+     "national_only": false
+    },
+    "pricelist_id": 5146,
+    "is_upgraded_pricelist": false
+   },
+   {
+    "id": 12283097,
+    "service": "ups",
+    "name": "UPS",
+    "owner": "furgonetka",
+    "configuration": {
+     "additional_services": {
+      "cod_enabled": true,
+      "insurance_set_default_override_enabled": false
+     },
+     "national_only": false
+    },
+    "pricelist_id": 1141,
+    "is_upgraded_pricelist": false
+   },
+   {
+    "id": 12283098,
+    "service": "gls",
+    "name": "GLS",
+    "owner": "furgonetka",
+    "configuration": {
+     "additional_services": {
+      "cod_enabled": true,
+      "insurance_set_default_override_enabled": false
+     },
+     "national_only": false
+    },
+    "pricelist_id": 971,
+    "is_upgraded_pricelist": false
+   },
+   {
+    "id": 12283099,
+    "service": "poczta",
+    "name": "Poczta Polska",
+    "owner": "furgonetka",
+    "configuration": {
+     "additional_services": {
+      "cod_enabled": true,
+      "insurance_set_default_override_enabled": false
+     },
+     "national_only": false
+    },
+    "pricelist_id": 4976,
+    "is_upgraded_pricelist": false
+   },
+   {
+    "id": 12283100,
+    "service": "inpost",
+    "name": "InPost",
+    "owner": "furgonetka",
+    "configuration": {
+     "additional_services": {
+      "cod_enabled": true,
+      "insurance_set_default_override_enabled": false
+     },
+     "national_only": false
+    },
+    "pricelist_id": 857,
+    "is_upgraded_pricelist": false
+   },
+   {
+    "id": 12283101,
+    "service": "orlen",
+    "name": "ORLEN Paczka",
+    "owner": "furgonetka",
+    "configuration": {
+     "additional_services": {
+      "cod_enabled": true,
+      "insurance_set_default_override_enabled": false
+     },
+     "national_only": false
+    },
+    "pricelist_id": 858,
+    "is_upgraded_pricelist": false
+   },
+   {
+    "id": 12283102,
+    "service": "dhl",
+    "name": "DHL",
+    "owner": "furgonetka",
+    "configuration": {
+     "additional_services": {
+      "cod_enabled": true,
+      "insurance_set_default_override_enabled": false
+     },
+     "national_only": false
+    },
+    "pricelist_id": 5145,
+    "is_upgraded_pricelist": false
+   },
+   {
+    "id": 12283103,
+    "service": "meest",
+    "name": "Meest",
+    "owner": "furgonetka",
+    "configuration": {
+     "additional_services": {
+      "cod_enabled": true,
+      "insurance_set_default_override_enabled": false
+     },
+     "national_only": false
+    },
+    "pricelist_id": 4412,
+    "is_upgraded_pricelist": false
+   },
+   {
+    "id": 12283104,
+    "service": "ambroexpress",
+    "name": "Ambro Express",
+    "owner": "furgonetka",
+    "configuration": {
+     "additional_services": {
+      "cod_enabled": true,
+      "insurance_set_default_override_enabled": false
+     },
+     "national_only": false
+    },
+    "pricelist_id": 5212,
+    "is_upgraded_pricelist": false
+   },
+   {
+    "id": 12283106,
+    "service": "deligoo",
+    "name": "DeliGoo",
+    "owner": "furgonetka",
+    "configuration": {
+     "additional_services": {
+      "cod_enabled": false,
+      "insurance_set_default_override_enabled": false
+     },
+     "national_only": true
+    },
+    "pricelist_id": 6833,
+    "is_upgraded_pricelist": false
+   },
+   {
+    "id": 12283107,
+    "service": "xpressdelivery",
+    "name": "Xpress Delivery",
+    "owner": "furgonetka",
+    "configuration": {
+     "additional_services": {
+      "cod_enabled": false,
+      "insurance_set_default_override_enabled": false
+     },
+     "national_only": true
+    },
+    "pricelist_id": 6829,
+    "is_upgraded_pricelist": false
+   },
+   {
+    "id": 12283108,
+    "service": "swiatprzesylek",
+    "name": "SPX",
+    "owner": "furgonetka",
+    "configuration": {
+     "additional_services": {
+      "cod_enabled": true,
+      "insurance_set_default_override_enabled": false
+     },
+     "national_only": false
+    },
+    "pricelist_id": 10035,
+    "is_upgraded_pricelist": false
+   },
+   {
+    "id": 12283109,
+    "service": "postivo",
+    "name": "Postivo",
+    "owner": "furgonetka",
+    "configuration": {
+     "additional_services": {
+      "cod_enabled": false,
+      "insurance_set_default_override_enabled": false
+     },
+     "national_only": false
+    },
+    "pricelist_id": 12164,
+    "is_upgraded_pricelist": false
+   },
+   {
+    "id": 12283110,
+    "service": "furgonetka_gielda",
+    "name": "Furgonetka Giełda",
+    "owner": "furgonetka",
+    "configuration": {
+     "additional_services": {
+      "cod_enabled": false,
+      "insurance_set_default_override_enabled": false
+     },
+     "national_only": false
+    },
+    "pricelist_id": 0,
+    "is_upgraded_pricelist": false
+   },
+   {
+    "id": 12283111,
+    "service": "novapost",
+    "name": "Nova Post",
+    "owner": "furgonetka",
+    "configuration": {
+     "additional_services": {
+      "cod_enabled": false,
+      "insurance_set_default_override_enabled": false
+     },
+     "national_only": false
+    },
+    "pricelist_id": 14890,
+    "is_upgraded_pricelist": false
+   }
+  ]
+ }
+}

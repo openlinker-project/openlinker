@@ -18,6 +18,7 @@ import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-r
 import { interpolate, useFormat, useMessages, usePlural } from '../../shared/i18n';
 import { PageLayout } from '../../shared/ui/page-layout';
 import { Alert } from '../../shared/ui/alert';
+import { CollapsibleList } from '../../shared/ui/overflow-list';
 import { StockAtRiskCallout } from '../../features/orders/components/stock-at-risk-callout';
 import { LoadingState, ErrorState } from '../../shared/ui/feedback-state';
 import { Button } from '../../shared/ui/button';
@@ -54,7 +55,11 @@ import { useOrderQuery } from '../../features/orders/hooks/use-order-query';
 import { useRetryOrderDestinationMutation } from '../../features/orders/hooks/use-retry-order-destination-mutation';
 import type { OrderSyncStatusValue } from '../../features/orders/api/orders.types';
 import { ConnectionEntityLabel } from '../../features/connections/components/ConnectionEntityLabel';
-import { useConnectionsQuery } from '../../features/connections';
+import {
+  OWN_SHOP_PACKING_ANCHOR,
+  readOwnShopOrdersBypassRouting,
+  useConnectionsQuery,
+} from '../../features/connections';
 import {
   useOrderShipmentsQuery,
   pickActiveShipment,
@@ -156,6 +161,8 @@ const SYNC_STATUS_TONES: Record<OrderSyncStatusValue, StatusBadgeTone> = {
   failed: 'error',
   // #2284 — provisioning withheld because the source cancelled; never an error.
   skipped_cancelled: 'neutral',
+  // #4455 — the destination has none of the order's products; never an error.
+  skipped_unmapped: 'neutral',
 };
 
 /** Ship-by urgency level (#927) → StatusBadge tone. */
@@ -286,6 +293,7 @@ export function OrderDetailPage(): ReactElement {
   const technicalTargeted =
     searchParams.get('tab') === 'technical' || location.hash === `#${RAW_SNAPSHOT_ANCHOR_ID}`;
   const tabForTarget = (anchorId: string): OrderDetailTabId | null => tabForAnchor(anchorId);
+  const [labelFormSignal, setLabelFormSignal] = useState(0);
   const handleTabChange = useCallback(
     (value: string): void => {
       setRetryTabConsumed(true);
@@ -425,11 +433,17 @@ export function OrderDetailPage(): ReactElement {
   const documentEmailEvents = mapDocumentEmailsToEvents(documentEmailsQuery.data ?? []);
   const buyerEmailEvents = mapBuyerEmailsToEvents(buyerEmailsQuery.data ?? []);
   const failedDestinations = order.syncStatus.filter((s) => s.status === 'failed');
+  // #4455 - destinations that have none of this order's products. Not an error.
+  // Publishing the products starts no order sync, so the row offers "Check again"
+  // (the destination retry endpoint, which accepts this status).
+  const notApplicableDestinations = order.syncStatus.filter((s) => s.status === 'skipped_unmapped');
   // Mirrors the backend refusal (#3990): a live work object or a persisted routing
   // block means routing owns the order, so a destination retry is a 409. The 409
   // stays the backstop for the one case this cannot see (a router decision with
   // neither a work nor a block yet).
   const isRoutedOrder = Boolean(order.handledInOpenLinker) || Boolean(order.fulfillmentBlockReason);
+  // #4452 - the shop an own-shop order came from, for its notice and its link.
+  const ownShopSource = connectionsQuery.data?.find((c) => c.id === order.sourceConnectionId);
 
   // #3541 - cancel action inputs. All derived from data the page already holds.
   const sessionCancelResult =
@@ -710,6 +724,14 @@ export function OrderDetailPage(): ReactElement {
                 internalOrderId={internalOrderId}
                 packedAt={order.packedAt}
                 packedByUserId={order.packedByUserId}
+                packedInShop={
+                  order.fulfillmentRoutingSkipReason === 'own-shop-order' && !order.packedAt
+                    ? {
+                        connectionName: ownShopSource?.name ?? null,
+                        changeHref: `/connections/${order.sourceConnectionId}#${OWN_SHOP_PACKING_ANCHOR}`,
+                      }
+                    : null
+                }
               />
             )}
           </div>
@@ -757,6 +779,15 @@ export function OrderDetailPage(): ReactElement {
         key={`fulfilment-tasks:${order.internalOrderId}`}
         internalOrderId={internalOrderId}
         hideWhenEmpty={omsRouting !== 'on'}
+        ownShopSkip={
+          order.fulfillmentRoutingSkipReason === 'own-shop-order'
+            ? {
+                connectionName: ownShopSource?.name ?? null,
+                // Unknown connections read as still marked: the note asserts a change.
+                stillMarked: ownShopSource ? readOwnShopOrdersBypassRouting(ownShopSource.config) : true,
+              }
+            : null
+        }
       />
 
     </>
@@ -821,6 +852,7 @@ export function OrderDetailPage(): ReactElement {
         title={order.activeHold ? copy.nextStep.onHold.replace('{reason}', holdReasonLabel(order.activeHold.reason)) : undefined}
         onClick={() => {
           handleTabChange('shipping');
+          setLabelFormSignal((n) => n + 1);
         }}
       >
         {copy.generateLabel}
@@ -983,9 +1015,12 @@ export function OrderDetailPage(): ReactElement {
             </Link>
           }
         >
-          <ul className="order-detail__failed-list">
-            {failedDestinations.map((status) => (
-              <li key={status.destinationConnectionId} className="order-detail__failed-row">
+          {(() => {
+            const rows = failedDestinations.map((status) => ({
+              key: status.destinationConnectionId,
+              searchText: `${status.destinationConnectionId} ${status.error ?? ''}`,
+              node: (
+                <div className="order-detail__failed-row" style={{ flex: 1 }}>
                 <div className="order-detail__failed-main">
                   <OrderConnectionChip connectionId={status.destinationConnectionId} />
                   {status.error ? (
@@ -1007,6 +1042,47 @@ export function OrderDetailPage(): ReactElement {
                     disabled={pendingDestinationId === status.destinationConnectionId}
                   >
                     {pendingDestinationId === status.destinationConnectionId ? copy.retrying : copy.retry}
+                  </Button>
+                )}
+                </div>
+              ),
+            }));
+            return rows.length > 5 ? (
+              <CollapsibleList title={copy.syncStatus.title} items={rows} />
+            ) : (
+              <ul className="order-detail__failed-list">
+                {rows.map((r) => (
+                  <li key={r.key}>{r.node}</li>
+                ))}
+              </ul>
+            );
+          })()}
+        </Alert>
+      ) : null}
+
+      {notApplicableDestinations.length > 0 ? (
+        <Alert
+          tone="info"
+          title={plural(notApplicableDestinations.length, copy.notApplicableDestinations)}
+          data-testid="order-not-applicable-destinations"
+        >
+          <ul className="order-detail__failed-list">
+            {notApplicableDestinations.map((status) => (
+              <li key={status.destinationConnectionId} className="order-detail__failed-row">
+                <div className="order-detail__failed-main">
+                  <OrderConnectionChip connectionId={status.destinationConnectionId} />
+                  <span>{copy.notApplicableReason}</span>
+                </div>
+                {isRoutedOrder ? null : (
+                  <Button
+                    tone="secondary"
+                    className="button--sm"
+                    onClick={() => handleRetry(status.destinationConnectionId)}
+                    disabled={pendingDestinationId === status.destinationConnectionId}
+                  >
+                    {pendingDestinationId === status.destinationConnectionId
+                      ? copy.retrying
+                      : copy.notApplicableRecheck}
                   </Button>
                 )}
               </li>
@@ -1072,7 +1148,8 @@ export function OrderDetailPage(): ReactElement {
             placedAt: snapshot.placedAt ?? null,
             paid: snapshot.paymentStatus === 'paid',
             syncedCount: order.syncStatus.filter((x) => x.status === 'synced').length,
-            syncTotal: order.syncStatus.length,
+            // #4455 — a destination the order does not apply to is not owed a copy.
+            syncTotal: order.syncStatus.length - notApplicableDestinations.length,
             packedAt: order.packedAt ?? null,
             dispatched: fulfillment === 'dispatched' || fulfillment === 'delivered',
             delivered: fulfillment === 'delivered',
@@ -1168,8 +1245,7 @@ export function OrderDetailPage(): ReactElement {
                 />
               )}
               autoOpenForShipmentId={retryShipmentId}
-              // A held order's Generate button is disabled, so its form must not open by itself either.
-              defaultFormOpen={!isCancelledOrder && !order.activeHold}
+              openFormSignal={labelFormSignal}
             />
           }
           document={
@@ -1277,9 +1353,12 @@ export function OrderDetailPage(): ReactElement {
                 : copy.syncStatus.title}
             </h3>
             {order.syncStatus.length > 0 ? (
-              <ul className="order-sync-list">
-                {order.syncStatus.map((status) => (
-                  <li key={status.destinationConnectionId} className="order-sync-row">
+              (() => {
+                const rows = order.syncStatus.map((status) => ({
+                  key: status.destinationConnectionId,
+                  searchText: `${status.destinationConnectionId} ${status.externalOrderId ?? ''} ${status.status}`,
+                  node: (
+                    <div className="order-sync-row">
                     <ConnectionEntityLabel connectionId={status.destinationConnectionId} showId={false} />
                     <StatusBadge tone={SYNC_STATUS_TONES[status.status]} compact>
                       {syncStatusLabel(status.status)}
@@ -1291,9 +1370,19 @@ export function OrderDetailPage(): ReactElement {
                         <span className="text-muted">{copy.syncStatus.noDestinationOrderId}</span>
                       )}
                     </span>
-                  </li>
-                ))}
-              </ul>
+                    </div>
+                  ),
+                }));
+                return rows.length > 10 ? (
+                  <CollapsibleList title={copy.syncStatus.title} items={rows} defaultOpen />
+                ) : (
+                  <ul className="order-sync-list">
+                    {rows.map((r) => (
+                      <li key={r.key}>{r.node}</li>
+                    ))}
+                  </ul>
+                );
+              })()
             ) : (
               <p className="text-muted">{copy.syncStatus.noDestinations}</p>
             )}

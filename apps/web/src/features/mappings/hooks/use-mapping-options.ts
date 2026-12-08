@@ -22,6 +22,8 @@ export type MappingOptionsErrors = Partial<Record<keyof MappingOptions, Error>>;
 
 interface UseMappingOptionsResult {
   options: MappingOptions;
+  /** Re-reads every enabled list, e.g. after the operator fixed what made it fail (#4451). */
+  refetch: () => void;
   isLoading: boolean;
   errors: MappingOptionsErrors;
 }
@@ -106,5 +108,13 @@ export function useMappingOptions(
     }
   });
 
-  return { options, isLoading, errors };
+  const refetch = (): void => {
+    results.forEach((result, index) => {
+      if (enabledKeys === undefined || enabledKeys.has(QUERY_SPEC[index].bundleKey)) {
+        void result.refetch();
+      }
+    });
+  };
+
+  return { options, isLoading, errors, refetch };
 }

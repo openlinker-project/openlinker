@@ -50,9 +50,10 @@ export function measureZoom(el: HTMLElement): number {
  * Which edge of the trigger the panel lines up with. `center` is the switch
  * family's default; `end` puts the panel's right edge on the trigger's, for a
  * trigger that sits at the right edge of a card or a dialog and would otherwise
- * push a centred panel out past it.
+ * push a centred panel out past it; `start` is its mirror, for a trigger at the
+ * left edge.
  */
-export type PopoverAlign = 'center' | 'end';
+export type PopoverAlign = 'center' | 'start' | 'end';
 
 /**
  * Centred on the trigger (or lined up with its end edge), moved inwards only as
@@ -69,7 +70,11 @@ export function anchoredPosition(
 ): CSSProperties {
   const half = width / 2;
   const centre =
-    align === 'end' ? trigger.right / zoom - half : (trigger.left + trigger.width / 2) / zoom;
+    align === 'end'
+      ? trigger.right / zoom - half
+      : align === 'start'
+        ? trigger.left / zoom + half
+        : (trigger.left + trigger.width / 2) / zoom;
   const viewportWidth = window.innerWidth / zoom;
   const left = Math.min(Math.max(centre, GAP + half), viewportWidth - GAP - half);
   return placement === 'down'

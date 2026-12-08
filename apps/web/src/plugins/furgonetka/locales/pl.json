@@ -1,0 +1,137 @@
+{
+  "actions": {
+    "description": "Pozwala Furgonetka wysyłać zmiany statusu paczek do OpenLinker na bieżąco.",
+    "install": "Zainstaluj webhook śledzenia",
+    "installed": "Webhook śledzenia jest zainstalowany.",
+    "installing": "Instalowanie...",
+    "reinstall": "Zainstaluj ponownie",
+    "title": "Webhook śledzenia",
+    "toast": {
+      "failedTitle": "Webhook niezainstalowany",
+      "installed": "Furgonetka będzie teraz wysyłać zmiany statusu paczek.",
+      "installedTitle": "Webhook śledzenia zainstalowany",
+      "notAccepted": "Furgonetka nie przyjęła webhooka."
+    }
+  },
+  "apiErrors": {
+    "OAUTH_ADAPTER_NOT_REGISTERED": "Logowanie do Furgonetka nie jest skonfigurowane na tym serwerze OpenLinker. Poproś administratora o dodanie danych aplikacji OAuth Furgonetka.",
+    "OAUTH_CODE_EXCHANGE_FAILED": "Furgonetka nie potwierdziła autoryzacji. Spróbuj ponownie.",
+    "OAUTH_CODE_EXCHANGE_REJECTED": "Furgonetka odrzuciła kod autoryzacji. Kod jest ważny tylko 30 sekund, więc rozpocznij łączenie od nowa."
+  },
+  "callback": {
+    "alreadyUsed": "Ta autoryzacja została już użyta lub wygasła. Jeśli połączenie powstało, znajdziesz je na liście połączeń.",
+    "alreadyUsedTitle": "Autoryzacja nieważna",
+    "description": "Kończenie połączenia z kontem Furgonetka.",
+    "expired": "Furgonetka odrzuciła kod autoryzacji. Kod jest ważny tylko 30 sekund, więc spróbuj ponownie.",
+    "failedPrefix": "Nie udało się dokończyć połączenia: {message}",
+    "failedTitle": "Połączenie niedokończone",
+    "loading": "Potwierdzanie autoryzacji w Furgonetka.",
+    "loadingTitle": "Łączenie",
+    "missing": "Adres powrotu z Furgonetka nie zawiera kodu autoryzacji. Rozpocznij łączenie od nowa.",
+    "missingTitle": "Brak kodu autoryzacji",
+    "startOver": "Spróbuj ponownie",
+    "title": "Autoryzacja Furgonetka",
+    "viewAll": "Wszystkie połączenia"
+  },
+  "callbackRoute": {
+    "crumb": "Autoryzacja Furgonetka"
+  },
+  "configForm": {
+    "callbackUrl": {
+      "description": "Publiczny adres, na który Furgonetka wysyła zmiany statusu.",
+      "label": "Publiczny adres API OpenLinker"
+    },
+    "codIban": {
+      "description": "Konto, na które wypłacane są pobrania.",
+      "label": "Konto pobraniowe (IBAN)"
+    },
+    "companyId": {
+      "description": "Tylko gdy konto obsługuje kilka firm.",
+      "label": "Id firmy"
+    },
+    "defaultServices": {
+      "catalogFailed": "Nie udało się wczytać listy usług. Wpisz kod usługi.",
+      "courier": "Domyślna usługa dla kuriera",
+      "description": "Używana, gdy reguła kierowania nie wskazuje usługi.",
+      "none": "Brak domyślnej",
+      "pickup": "Domyślna usługa dla punktów odbioru",
+      "title": "Domyślne usługi przewoźników",
+      "unavailable": "{id} (już niedostępna)"
+    },
+    "sender": {
+      "city": "Miasto",
+      "company": "Firma",
+      "countryCode": "Kod kraju",
+      "description": "Drukowany na każdej etykiecie jako nadawca. Zostaw wszystkie pola puste, aby użyć adresu zapisanego w Furgonetka.",
+      "email": "E-mail",
+      "name": "Osoba kontaktowa",
+      "phone": "Telefon",
+      "postcode": "Kod pocztowy",
+      "street": "Ulica i numer",
+      "title": "Adres nadawcy"
+    }
+  },
+  "connectionConfig": {
+    "companyIdInvalid": "Wpisz liczbę całkowitą większą od 0.",
+    "countryCode": "Użyj dwuliterowego kodu kraju, np. PL.",
+    "emailInvalid": "Wpisz adres e-mail.",
+    "senderPartRequired": "Wymagane w adresie nadawcy."
+  },
+  "credentials": {
+    "authorized": "Autoryzowano w Furgonetka",
+    "description": "Furgonetka loguje OpenLinker przez OAuth. Hasło nie jest tu przechowywane; aby zalogować się ponownie, użyj ponownej autoryzacji.",
+    "label": "Konto Furgonetka",
+    "missing": "Brak autoryzacji. Autoryzuj ponownie, aby się zalogować.",
+    "reauthorize": "Autoryzuj ponownie"
+  },
+  "plugin": {
+    "setupCard": {
+      "badge": "OAuth 2.0",
+      "description": "Kupuj etykiety DPD, UPS, InPost i innych przewoźników przez jedno konto Furgonetka."
+    }
+  },
+  "settings": {
+    "sectionTitle": "Ustawienia Furgonetka"
+  },
+  "setup": {
+    "backLabel": "Wszystkie platformy",
+    "companyId": {
+      "description": "Tylko gdy konto Furgonetka obsługuje kilka firm. W innym przypadku zostaw puste.",
+      "invalid": "Wpisz liczbę całkowitą większą od 0.",
+      "label": "Id firmy"
+    },
+    "description": "Zaloguj się do Furgonetka, aby OpenLinker kupował etykiety i śledził paczki przewoźników dostępnych na Twoim koncie.",
+    "environment": {
+      "description": "Sandbox to testowy system Furgonetka. Nie zamawia prawdziwych przesyłek.",
+      "label": "Środowisko",
+      "production": "Produkcja",
+      "sandbox": "Sandbox"
+    },
+    "eyebrow": "Wysyłka",
+    "name": {
+      "description": "Pod tą nazwą połączenie występuje w OpenLinker.",
+      "label": "Nazwa połączenia",
+      "placeholder": "Furgonetka"
+    },
+    "reauth": {
+      "body": "Zaloguj się ponownie na to samo konto Furgonetka. Połączenie zachowa ustawienia i historię.",
+      "title": "Ponowna autoryzacja połączenia"
+    },
+    "redirectNote": "Zalogujesz się na stronie Furgonetka i wrócisz tutaj.",
+    "startFailed": "Nie udało się rozpocząć łączenia",
+    "submit": "Połącz z Furgonetka",
+    "submitting": "Otwieranie Furgonetka...",
+    "title": "Połącz Furgonetka"
+  },
+  "setupRoute": {
+    "crumb": "Połącz Furgonetka"
+  },
+  "shipmentDetails": {
+    "cod": "Pobranie",
+    "none": "brak",
+    "notStored": "nie zapisano",
+    "packageId": "Paczka Furgonetka",
+    "service": "Usługa",
+    "waybill": "Numer listu przewozowego"
+  }
+}

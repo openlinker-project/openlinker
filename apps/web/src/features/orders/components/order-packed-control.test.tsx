@@ -107,4 +107,21 @@ describe('OrderPackedControl (#2288)', () => {
     const button = await screen.findByRole('button', { name: 'Mark packed' });
     expect(button).toBeDisabled();
   });
+
+  it('says the order is packed in the shop, links to the answer and demotes the button (#4452)', async () => {
+    renderControl({
+      packedInShop: { connectionName: 'My Shoper', changeHref: '/connections/conn-1#own-shop-packing' },
+    });
+
+    expect(screen.getByTestId('packed-in-shop')).toHaveTextContent(
+      'You pack this order in the My Shoper panel.'
+    );
+    expect(screen.getByRole('link', { name: 'Change where you pack' })).toHaveAttribute(
+      'href',
+      '/connections/conn-1#own-shop-packing'
+    );
+    expect(screen.queryByText('Not packed yet.')).not.toBeInTheDocument();
+    const button = await screen.findByRole('button', { name: 'Mark packed' });
+    expect(button).toHaveClass('button--secondary');
+  });
 });

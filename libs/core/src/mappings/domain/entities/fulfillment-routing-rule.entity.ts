@@ -31,5 +31,7 @@ export class FulfillmentRoutingRule {
     public readonly updatedAt: Date,
     /** Optional parcel shape for auto-dispatch / label prefill (#3651). */
     public readonly parcelProfile: FulfillmentParcelProfile | null = null,
+    /** Broker service id from the processor's catalog (#4497). */
+    public readonly providerServiceId: string | null = null,
   ) {}
 }

@@ -16,7 +16,7 @@ import type {
   FormParameterValue,
 } from '../components/category-parameter-form.types';
 
-function hasValue(value: FormParameterValue): boolean {
+export function hasParameterValue(value: FormParameterValue): boolean {
   if (value === undefined) return false;
   if (typeof value === 'string') return value.trim() !== '';
   if (Array.isArray(value)) return value.some((v) => v.trim() !== '');
@@ -34,6 +34,6 @@ export function missingRequiredProductParameterNames(
 ): string[] {
   return schema
     .filter((p) => p.required && p.section === 'product' && !p.dependsOn)
-    .filter((p) => !hasValue(values[p.id]))
+    .filter((p) => !hasParameterValue(values[p.id]))
     .map((p) => p.name);
 }

@@ -48,6 +48,7 @@ export { useConnectionsQuery } from './hooks/use-connections-query';
 export { useConnectionQuery } from './hooks/use-connection-query';
 export { useCreateConnectionMutation } from './hooks/use-create-connection-mutation';
 // #4228 - the order-history choice, shared with the Allegro wizard (its flow leaves for OAuth).
+export { ConnectionPlatformMark } from './components/connection-platform-mark';
 export { OrderSyncStartField } from './components/order-sync-start-field';
 export { OrderSyncStartSection } from './components/order-sync-start-section';
 export { collectFormErrorMessages } from './lib/collect-form-error-messages';
@@ -70,6 +71,7 @@ export { useWebhookStatusQuery } from './hooks/use-webhook-status-query';
 export { useRateLimitStatusQuery } from './hooks/use-rate-limit-status-query';
 // #2118 - which connections the operator declared as packing and shipping by themselves.
 export { readFulfilmentOwnedByDestination } from './lib/fulfilment-ownership';
+export { OWN_SHOP_PACKING_ANCHOR, readOwnShopOrdersBypassRouting } from './lib/own-shop-packing';
 export { useUpdateConnectionCredentialsMutation } from './hooks/use-update-connection-credentials-mutation';
 export {
   useUpdateConnectionMutation,
@@ -85,6 +87,8 @@ export {
   createdConnectionLandingPath,
 } from './lib/oms-setup-return';
 export { describeConnectionTestFailure } from './lib/describe-connection-test-failure';
+export { CREDENTIALS_FOCUS_STATE, isCredentialsFocusRequested } from './lib/credentials-focus';
+export { hasMissingCredentials } from './api/connections.types';
 export { useBankAccountsQuery } from './hooks/use-bank-accounts-query';
 export { useSetDefaultBankAccountMutation } from './hooks/use-set-default-bank-account-mutation';
 export { usePickBankAccount } from './hooks/use-pick-bank-account';

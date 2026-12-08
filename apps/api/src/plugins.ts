@@ -43,6 +43,7 @@ import { EparagonyIntegrationModule } from '@openlinker/integrations-eparagony';
 import { ShoperIntegrationModule } from '@openlinker/integrations-shoper';
 import { AmazonIntegrationModule } from '@openlinker/integrations-amazon';
 import { ShopifyIntegrationModule } from '@openlinker/integrations-shopify';
+import { FurgonetkaIntegrationModule } from '@openlinker/integrations-furgonetka';
 import { FxIntegrationModule } from '@openlinker/integrations-fx';
 import { OmsModule } from '@openlinker/oms';
 
@@ -86,6 +87,10 @@ export const apiPlugins: PluginEntry[] = [
   // OrderSource, OrderProcessorManager, ProductPublisher, CategoryProvisioner
   // and OfferManager, and signed webhooks.
   ShopifyIntegrationModule,
+  // #4498: Furgonetka.pl shipping broker - OAuth connection with a rotating,
+  // single-use refresh token (refreshed under a lock), tester and classifiers.
+  // The shipping capability joins with its adapter.
+  FurgonetkaIntegrationModule,
   // #2123: reference exchange-rate providers (NBP, ECB). NOT a plugin - it
   // registers no adapter manifest and exposes no capability; it appears here
   // purely as a module-composition seam, exactly as AiIntegrationModule does.

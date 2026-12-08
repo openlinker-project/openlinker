@@ -44,6 +44,8 @@
  *
  * @module apps/web/src/features/oms/components
  */
+import { useClientList } from '../../../shared/hooks/use-client-list';
+import { ClientListNoMatches, ClientListPager, ClientListSearch } from '../../../shared/ui/client-list-controls';
 import { useEffect, useMemo, useRef } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
@@ -175,6 +177,8 @@ export function SourcingRulesTable({
   /** The reorder set, in the order the table shows it. */
   const liveIds = rules.filter((rule) => isLiveSourcingRule(rule, now)).map((rule) => rule.id);
 
+  const list = useClientList(rules, (r) => `${sourcingRuleNameLabel(r.name)} ${r.name}`, 25);
+
   const arrowsRef = useRef(new Map<string, HTMLButtonElement | null>());
   const pendingFocusRef = useRef<{ ruleId: string; direction: MoveDirection } | null>(null);
 
@@ -226,6 +230,8 @@ export function SourcingRulesTable({
 
   return (
     <div className="data-table__container">
+      <ClientListSearch list={list} total={rules.length} />
+      <ClientListNoMatches list={list} />
       <table className="data-table">
         {/* A real <caption> rather than `title` on two <th>s: a `title` is not
             reliably announced, never appears on touch, and needs a hover-and-
@@ -251,7 +257,7 @@ export function SourcingRulesTable({
           </tr>
         </thead>
         <tbody>
-          {rules.map((rule) => {
+          {list.pageItems.map((rule) => {
             const status = resolveSourcingRuleStatus(rule, now);
             const live = isLiveSourcingRule(rule, now);
             const liveIndex = liveIds.indexOf(rule.id);
@@ -370,6 +376,7 @@ export function SourcingRulesTable({
           })}
         </tbody>
       </table>
+      <ClientListPager list={list} />
     </div>
   );
 }

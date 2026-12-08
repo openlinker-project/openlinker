@@ -16,6 +16,8 @@ import {
   IsDateString,
   IsBoolean,
   IsIn,
+  IsArray,
+  ArrayMaxSize,
 } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
@@ -27,6 +29,8 @@ import {
   OrderRecordSortDirectionValues,
   SlaStateValues,
   FulfillmentRollupStateValues,
+  PaymentStatusValues,
+  type PaymentStatus,
 } from '@openlinker/core/orders';
 import { HoldReasonValues, type HoldReason } from '@openlinker/core/order-lifecycle';
 import {
@@ -47,6 +51,17 @@ import {
   type AuthorityAttentionReason,
 } from '@openlinker/core/fulfillment-authority';
 import { PaginatedReadQueryDto } from '../../../common/dto/paginated-read-query.dto';
+
+/** Accepts `?x=a,b` and repeated `?x=a&x=b` alike. */
+function toStringList(value: unknown): unknown {
+  if (typeof value === 'string') {
+    return value
+      .split(',')
+      .map((part) => part.trim())
+      .filter((part) => part !== '');
+  }
+  return value;
+}
 
 export class ListOrdersQueryDto extends PaginatedReadQueryDto {
   @ApiPropertyOptional({ description: 'Filter by source connection ID (UUID)' })
@@ -368,6 +383,24 @@ export class ListOrdersQueryDto extends PaginatedReadQueryDto {
   @Transform(({ value }): unknown => (value === 'true' ? true : value === 'false' ? false : value))
   @IsBoolean()
   paymentNotSent?: boolean;
+
+  @ApiPropertyOptional({
+    enum: PaymentStatusValues,
+    isArray: true,
+    description:
+      'Payment-state filter (#4440), comma-separated or repeated: keeps only orders whose ' +
+      'effective payment state is one of these. `cod` also matches an order paid by cash on ' +
+      'delivery (`paymentMethod = cash_on_delivery`) even when the source reported another ' +
+      'status. An order whose source reported no payment state matches no value. Combine ' +
+      '`paid,cod` with `packed=false&cancelled=false` for "paid or cash on delivery, to fulfil". ' +
+      'NOT `paymentNotSent`, which is about OpenLinker declining to send a payment to a shop.',
+  })
+  @IsOptional()
+  @Transform(({ value }) => toStringList(value))
+  @IsArray()
+  @ArrayMaxSize(PaymentStatusValues.length)
+  @IsIn(PaymentStatusValues, { each: true })
+  paymentStatus?: PaymentStatus[];
 
   @ApiPropertyOptional({ default: 0, minimum: 0, description: 'Number of items to skip' })
   @IsOptional()
