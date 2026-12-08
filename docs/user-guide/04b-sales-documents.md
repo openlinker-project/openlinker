@@ -4,7 +4,7 @@ OpenLinker never decides what a sale legally requires — that stays your call a
 your accountant's. What it does is **execute the routing you configure**: given
 an order, decide which document (an invoice, or a fiscal receipt) it gets and
 through which connection, automatically, the moment the order settles. This
-section walks through the Settings → **Sales documents routing** screen where you
+section walks through the Settings → **Sales documents** screens where you
 configure that routing, and the per-order **Sales document** panel that shows
 what happened (or explains why nothing did).
 
@@ -23,245 +23,144 @@ sit alongside it and go deeper on one question each:
 
 ## The idea in one sentence
 
-For every **market** (a country your orders are delivered to), you tell
-OpenLinker: *"an order like this gets that document, through that connection."*
-OpenLinker re-evaluates this on every order and issues automatically — no daily
-review, no manual clicking, unless you want it that way.
+For every delivery country, and if you want for every sales channel, you tell
+OpenLinker: *"an order like this gets that document, from that issuer."*
+OpenLinker decides this for every order and issues automatically, unless you
+choose to issue by hand.
 
 ---
 
 ## Prerequisites
 
 - At least one **active** connection with `Invoicing` and/or `Fiscalization`
-  enabled (KSeF, inFakt, Subiekt GT, Subiekt nexo, or eparagony.pl — see the two
+  enabled (KSeF, inFakt, Subiekt GT, Subiekt nexo, or eparagony.pl - see the two
   guides linked above).
 - Knowing which of your order sources actually reports a **buyer tax ID**, if
   you plan to write rules that read one. All four sources can report it, but
   each only under its own condition: PrestaShop when the buyer filled in a VAT
   number on the address; Allegro and Erli when the buyer requested a VAT
   invoice; WooCommerce only if the store runs a supported VAT-number plugin. An
-  order whose source asserted nothing is treated as **not asserting** a tax ID —
-  never as "known to have none" — so a rule reading that condition neither
-  matches nor rejects it. It simply never fires for that order.
+  order whose source said nothing has the tax number **unknown**: it matches
+  neither "tax number given" nor "not given", so the country's last row decides
+  for it. The rule composer marks the channels that never send it.
 
 ---
 
-## Settings → Sales documents routing
+## The Sales documents screens
 
-Open **Settings → Sales documents routing**. Under the heading **What each market
-issues** sits one list — a row per country you have configured, plus every
-country that has had recent order activity.
+Open **Settings → Sales documents**. The page has three tabs: **Rules**,
+**Countries** and **Connections**. **Check orders** in the header opens the list
+of orders waiting for a document.
 
-![Sales documents routing settings: a summary line, four filter chips with counts (All markets, Recent orders, Configured no recent orders, Needs a decision), eight highlighted rows reading "Nothing issued" with a short reason and a Configure button, a plain PL row reading "Invoice", the country search with its Add a market button, and a ★ Rest of world row with its own Configure action](./images/04b-sales-documents-market-list.png)
+<!-- screenshot: Sales documents - Rules tab for Poland, with the header counters, the country picker, the channel switch, the rules card and the "Other orders from Poland" row -->
 
-- The **summary line** above the list says how many markets currently issue
-  nothing, and states plainly that nothing is lost while they are unconfigured.
-- **Four filter chips**, each with a count, decide which rows are shown:
-  **All markets**, **Recent orders**, **Configured, no recent orders**, and
-  **Needs a decision**.
-- Within whichever filter is active, rows are also **ordered and highlighted**:
-  markets needing a decision come first and are drawn with a warning outline;
-  markets that are already routing follow, plain.
-- Each row shows the market, a plain-sentence line such as *4 orders in the last
-  30 days, 1 rule configured*, what it **currently issues** (or *Nothing
-  issued*), and — when it issues nothing — a short reason such as *No routing
-  anywhere* or *Order is net-priced*. Where OpenLinker ships a template for that
-  country the reason line ends *· Starter setup available*.
-- The row's action is always **Configure**, whatever state the market is in —
-  one label for one action.
-- Below the list, a **country search** plus **Add a market** opens the routing
-  dialog for a country that has no orders and no configuration yet. It is a real
-  ISO 3166-1 dictionary, not a free-text code field, and a country already in the
-  list above is shown disabled rather than offered twice.
-- **★ Rest of world** has its own row at the bottom of the section, described as
-  *the catch-all every unconfigured market above falls through to*, with a
-  **Configure →** action of its own.
+The header also shows two counters: how many orders **wait for a document** and
+how many are **held**. Click either to open **Check orders** filtered to them.
 
-Further down the same page, **Connected providers** lists each connection: what
-it may issue, whether it goes first, and when. That table is where the "primary"
-flag in [How auto-issue actually decides](#how-auto-issue-actually-decides-so-you-can-predict-it)
-is set — it is a per-connection setting, not a per-market one.
+### Rules
 
-Where OpenLinker ships a **starter template** for a country (Poland is the only
-one today), it is offered **inside that market's routing dialog**, at the top,
-as a collapsed **Suggested starter template** accordion — not on the list page.
-Open it to see the template's rules with a connection picker each, its cited
-public source, and a plain statement that this is not legal advice; nothing is
-written until you press **Review & adopt**, and **Start from scratch instead**
-dismisses it.
+Pick a delivery country with the country picker. The rules card lists that
+country's rules, top to bottom, and ends with the country's last row.
+
+- **View** switches between the rule list and the **view by channel**. Both show
+  the same rules. The list says what is set; the view by channel says what an
+  order from each of your sales channels gets. Click a line to see an example
+  order and the path of the decision.
+- **Channel** narrows the page to one sales channel (one connection, for example
+  one Allegro account). "No channel" covers orders added by hand or from a
+  channel OpenLinker does not know; only rules with no channel condition match
+  them.
+- **Show only problems** hides the lines that work.
+
+#### A rule
+
+**Add rule → New rule** opens the composer. A rule has conditions, a document
+(invoice or receipt) and its issuer, and a start date.
+
+- **All conditions must match at once.** A condition you do not add matches every
+  order. You can use: sales channel (one or more connections, or all except
+  some), payment method, buyer asked for an invoice, buyer gave a tax number,
+  currency, and gross order amount in a range.
+- **An unknown fact never matches.** If the channel did not say whether the buyer
+  gave a tax number or asked for an invoice, a condition on it does not match,
+  and the order falls to the next rule or the last row.
+- **An amount is compared in its own currency, never converted.** An order in
+  another currency does not match the amount condition and falls to the next
+  rule.
+- **Since when.** A rule covers orders placed from its start date, including
+  earlier ones still waiting for a document. Before you save, the composer says
+  how many waiting orders it will cover. Issued documents never change.
+- **Overlaps.** If two rules can match the same order, the composer says so
+  before you save. Such a rule can be saved only as a **draft**: it does not work
+  yet and does not block other rules. You enable it once nothing overlaps.
+  Disabling a rule turns it back into a draft.
+
+#### Template for Poland
+
+**Add rule → From the template for Poland** asks three questions: who issues
+receipts, who issues invoices, and what a business buyer gets under 450 PLN.
+Before you accept, it shows how many waiting orders would get a receipt, an
+invoice, or be held. Rules that would overlap with yours are accepted as drafts.
+The template cites its public source and is not legal advice.
+
+#### The last row: "Other orders from {country}"
+
+The row under a country's rules decides for orders no rule matches. It has three
+settings:
+
+| Setting | What happens |
+|---|---|
+| A document and its issuer | Every unmatched order gets it |
+| As the other countries | The order gets what **Other countries** gets (set on the Countries tab) |
+| Hold | The order waits without a document until you change something. Before you save, you see how many orders would stop |
+
+A new country starts on **as the other countries**. Adding a rule does not
+change this row. Countries that had rules but no default before this release
+were set to **Hold** on upgrade, so they behave exactly as before.
+
+### Countries
+
+One row per delivery country: its rules, its last row, and its orders in the
+last 30 days. **Other countries** at the bottom is one setting that covers every
+country with nothing set, and every country whose last row is "as the other
+countries". Click a country to open its rules.
+
+### Connections
+
+One row per issuer (invoicing or fiscal receipt connection) with **when** it
+issues:
+
+| Mode | Meaning |
+|---|---|
+| By hand | The document waits in the order until someone clicks **Issue** |
+| Once paid | The issuer issues the document once the order is paid |
+| In batches | Invoices only: once a day at a set time, all at once. A receipt goes out at the sale, so it has no batches |
+
+A change applies to all documents of that issuer. The confirmation says how many
+waiting orders it affects before you save.
 
 ---
 
-## The routing dialog: four tiers
+## Check orders
 
-Every market's dialog follows the same four-tier ladder. An order is evaluated
-top to bottom; the first tier that resolves it wins. Every control saves as you
-change it — there is nothing to submit.
+**Check orders** lists the orders that have no document yet, with filters for
+country, channel, payment, tax number, invoice request, currency and amount.
+Open an order to see the path of the decision: the facts OpenLinker had, each
+rule of the order's channel and why it matched or not, and which row decided.
 
-### Tier 1 — Rules
+An order is in one of two states:
 
-Rules are the sharpest tool: conditions you author yourself, each pointing at a
-document type and a connection.
+- **Waiting for a document** - it will get one: it waits for payment, for a batch
+  or for someone to issue it by hand.
+- **Held** - without a change to the settings it gets nothing. There are two
+  reasons, each with its own fix:
+  - **Rules overlap** - the order matches two enabled rules. **Fix the rule**
+    opens one of them with the other marked beside it; narrow a condition.
+  - **Nothing set** - no rule matches and the last row (or Other countries) says
+    **Hold**. Set the last row, or add a rule that covers the order.
 
-![Add rule dialog with three bordered groups: Conditions (a "Buyer has a tax ID / yes" condition row with a small warning glyph beside it, and an Add condition button), Document & destination (Document type = Invoice, Integration = KSeF (direct, test)), and Effective window (Effective from filled, Effective to (optional) empty), with Cancel and Save rule](./images/04b-sales-documents-rule-composer.png)
-
-The dialog is grouped into three blocks, so you can tell what a rule *matches*
-from what it *does* from *when it applies*:
-
-- **Conditions** are AND-combined — every one you add must be true for the rule
-  to match. Three condition fields exist today: **Buyer has a tax ID**
-  (yes/no), **Order country is**, and **Order total (gross)** (a comparison
-  against a *named threshold*, never a free number, so the same threshold can be
-  reused and reasoned about across rules). The threshold picker shows each
-  threshold's name with its amount and currency.
-- **Document & destination** holds **Document type** (Invoice or Receipt) and
-  **Integration** — the connection that issues it, filtered to connections that
-  actually support the chosen document type.
-- **Effective window** holds **Effective from** and **Effective to (optional)**,
-  which let a rule apply only from a given date, optionally until another —
-  useful when a threshold or a provider changes and you don't want to rewrite
-  history.
-- **Exactly one rule may match an order.** Rules have no priority and no order.
-  If two rules both match, the order is **held**, not guessed at — you'll see
-  this reported on the order itself.
-
-A **buyer-tax-ID** condition carries a small warning glyph beside it. Hover or
-focus it for the caveat: this fact reaches OpenLinker only when the order's own
-source recorded it, so such a condition never matches an order whose source
-asserted nothing — that order falls through to the next tier instead. The glyph
-appears whenever you author the condition; it is a standing caveat about sources,
-not a check against your own order history.
-
-#### Worked example: three rules for Poland
-
-Here is a genuine three-rule configuration for Poland that a company seller
-might use — route by whether the buyer asserted a tax ID and how large the order
-is:
-
-![Poland's routing dialog, tier 1: the "3 rules read the buyer's tax ID" banner above three rule cards, each rendered as its condition chips, an arrow, and its document and connection — Invoice · KSeF (direct, test), Invoice · inFakt, Receipt · eparagony — each with a "tax-ID-aware sources only" tag, its end date or "no end date", and a Delete button, followed by the start of the Country default tier](./images/04b-sales-documents-pl-rules-example.png)
-
-Read together, these three rules say:
-
-| Buyer has tax ID | Order total | → | Document | Connection | Ends |
-|---|---|---|---|---|---|
-| Yes | below `pl-simplified-invoice-2026` (450 PLN) | → | Receipt | eparagony | 2026-12-31 |
-| Yes | at or above `pl-simplified-invoice-2026`, below `pl-full-invoice-1000-2026` (450–999.99 PLN) | → | Invoice | KSeF (direct, test) | — |
-| Yes | at or above `pl-full-invoice-1000-2026` (1000 PLN) | → | Invoice | inFakt | — |
-
-Each rule renders as its condition chips, an arrow, and *document · connection*,
-with its own meta line beneath: a `tax-ID-aware sources only` tag where it reads
-that condition, its effective window (`ends 2026-12-31`, or `no end date`), and
-a **Delete** button.
-
-The rule cards show the threshold **names**, not the amounts, because a name is
-what a rule stores — on this install `pl-simplified-invoice-2026` is 450 PLN and
-`pl-full-invoice-1000-2026` is 1000 PLN. Only the receipt rule here carries an
-end date; the two invoice rules run indefinitely.
-
-A threshold is defined in one currency, and amounts are **never converted** when
-routing decides. An order priced in a different currency therefore matches no
-amount-based rule and is reported as a currency mismatch — see
-[How routing decides](../sales-documents-how-routing-decides.md) for that state
-and its remedy.
-
-An order where the buyer asserted no tax ID matches none of them and falls to
-Tier 2.
-
-The banner above the rule list — **"3 rules read the buyer's tax ID"** — is a
-standing count, not an error, and it carries the caveat that matters: a
-buyer-tax-ID condition only matches an order whose source actually recorded that
-fact. On an install whose sources rarely report one, a market built entirely out
-of tax-ID rules will fall to its default on almost every order, so keep a
-default in place beneath them.
-
-**Note (a known limitation as of this writing):** an `Order total (gross)`
-condition needs the order to be reported with a **gross** total. Some order
-sources report totals net of tax even when the buyer paid the gross amount — an
-order from such a source can never match an amount-based rule. If a market's
-orders are consistently landing as **Order is net-priced**, this is why; the
-remedy is a condition that does not depend on the total.
-
-### Tier 2 — Country default
-
-If no rule matches (or the country has no rules at all), the **country default**
-applies — one connection, no conditions.
-
-You can set an invoice default and a receipt default separately. **Setting both
-disables the fallback**: the tier then has nothing to choose between, so every
-order that no rule matched is held instead of issued. The dialog says so under
-the pickers — a warning headed *Both an Invoice and a Receipt default are set*
-— and this is the single most common way a market ends up issuing nothing while
-looking configured. Set one, not two — or add a rule that decides between them.
-With one default set you get the quieter reminder instead.
-
-The default's pickers are filtered exactly like a rule's: the invoice default
-lists `Invoicing`-capable connections, the receipt default `Fiscalization`-capable
-ones.
-
-### Tier 3 — depends on whether the market is configured
-
-Tier 3 is the one tier whose meaning changes, and reading it wrong is the
-easiest way to misconfigure a market:
-
-- On a market with **no rules and no default at all**, Tier 3 reads *Falls
-  through to ★ Rest of world* — the order goes to Rest of world's own rules and
-  defaults, and the tier carries an **Open ★ Rest of world's routing →** button
-  that switches the dialog straight there (with a *← Back to {country}* link to
-  return).
-- On a market that carries **any** rule or default of its own, Tier 3 reads *An
-  unmatched order is held*. A configured market never falls through. If its own
-  rules and default produce no answer, the order stops there.
-
-![FR's routing dialog, an unconfigured market: Tier 1 Rules empty, Tier 2 Country default with both pickers reading "Not set", Tier 3 headed "Falls through to ★ Rest of world" with an "Open ★ Rest of world's routing →" button, and Tier 4 Unresolved](./images/04b-sales-documents-unconfigured-market.png)
-
-That distinction matters when you are debugging: setting up Rest of world does
-not rescue a configured market that is not working.
-
-![★ Rest of world's routing dialog, reached from its own row: the same Rules and Country default tiers as any market, ending at Tier 3 Unresolved with no fall-through tier, plus the Reset country footer action](./images/04b-sales-documents-rest-of-world.png)
-
-This is what makes Rest of world useful: set an invoice default there once, and
-every market you have not touched auto-issues through it — you don't have to
-configure every country you might ever sell to in advance.
-
-Its own dialog is the one place with only **three** tiers (Rules, Country
-default, Unresolved). There is no fall-through tier because Rest of world *is*
-the fall-through, and it cannot fall through to itself.
-
-### Tier 4 — Unresolved
-
-If nothing above resolved the order, it is reported **unresolved**. Nothing is
-issued, nothing is silently guessed, and the reason is persisted on the order
-itself (see the next section).
-
-### "No sales document, by design"
-
-Not every market needs a document at all — maybe you don't sell there, or a
-local rule puts it out of scope. OpenLinker asks you to say so explicitly, so
-that a deliberate decision can be told apart from a market nobody has looked at
-yet — and it asks **on the way out**, not up front.
-
-Close a market's dialog (with **Done**, Escape, or by clicking outside) while it
-carries no rules and no defaults and has not been acknowledged, and this
-confirmation appears instead of the dialog simply closing:
-
-![A confirmation headed "Leave FR unconfigured?", explaining that every FR order is held with nothing issued and that confirming only stops flagging FR for review, with "Go back" and "Confirm - nothing needed here" actions](./images/04b-sales-documents-leave-unconfigured.png)
-
-**Go back** returns you to the dialog, unchanged, so you can configure the
-market instead. **Confirm - nothing needed here** records the acknowledgment and
-closes.
-
-The acknowledgment is a statement you are making today, not a permanent lock.
-Re-open that market and its dialog carries a green **No sales document, by
-design** notice with when you acknowledged it and an **Undo** button; add a rule
-or a default and the notice goes on its own.
-
-### Resetting a market
-
-Each market's dialog carries a **Reset country** action in its footer, which
-deletes every rule and default configured for that market in OpenLinker. It is
-disabled when there is nothing to reset, and it asks for confirmation naming
-exactly what will go. It touches nothing at the provider — no invoice or receipt
-already issued is affected.
+Orders already held as "no matching rule" before you add a last row keep that
+reason until they are decided again.
 
 ---
 
@@ -272,24 +171,18 @@ Every order's detail page ([Orders](./06-orders.md#order-detail)) carries a
 [Sales document states](../sales-documents-state-reference.md) is the full
 reference; the states below are the ones you will meet most.
 
-### Unresolved — no routing anywhere
+### Held - no document without a settings change
 
-If the order's market has no rule and no default, and ★ Rest of world doesn't
-resolve it either, the panel says so plainly:
+If routing cannot give the order a document, the panel says it is held and why:
+**Rules overlap** or **Nothing set** (see [Check orders](#check-orders)). Below
+it, the path of the decision lists the facts OpenLinker had and each rule of the
+order's channel with the reason it matched or not.
 
-![Sales document panel headed "No document · Not issued", with a "nothing issued" block whose title reads "Not issued: no rules configured for this country.", the body naming both this country and ★ Rest of world, and two actions: Fix routing settings and Set a primary](./images/04b-order-panel-unresolved.png)
+**Fix routing settings** goes to Settings → Sales documents. For overlapping
+rules it opens the composer on one of them; for "Nothing set" it opens the
+country's last row.
 
-Two actions are offered:
-
-- **Fix routing settings** (the primary one) goes straight to
-  Settings → Sales documents routing, where the market's routing is configured.
-- **Set a primary** goes to a connection's own edit page, where marking it
-  primary makes it the last-resort issuer so orders like this one start issuing
-  without full rules. It is only offered when there is an `Invoicing`-capable
-  connection to name; on an install with none, the block renders with the one
-  action.
-
-Issuing this particular order by hand is still available, one disclosure down —
+Issuing this particular order by hand is still available, one disclosure down -
 see the next section.
 
 ### Not issued — issuing by hand
@@ -377,31 +270,20 @@ correction, the same flow documented in
 
 ## How auto-issue actually decides (so you can predict it)
 
-Put together, this is the decision an order goes through the moment it settles:
+Put together, this is the decision an order goes through:
 
-1. Does this order's own **market** have a rule that matches it? → issue there.
-2. No rule matched (or none exist) — does the market have a **country default**?
-   → issue there.
-3. The market has **nothing configured at all** — does **★ Rest of world**
-   resolve it (its own rules, then its own default)? → issue there.
-4. Nothing above resolved it → the order is **unresolved**, and the reason is
-   persisted and shown on the order.
+1. The **rules of the delivery country**, only those that apply to the order's
+   channel. Exactly one matches → its document, from its issuer.
+2. Two or more match → the order is **held** (rules overlap). A wrong pick on a
+   fiscal document is a legal event, so OpenLinker never picks one.
+3. None matches → the country's **last row**: its document, or **Other
+   countries**, or **hold**.
+4. **Other countries** gives its document, or holds.
+5. The issuer's mode decides **when**: by hand, once paid, or in a batch.
 
-Two things are worth stating plainly, because both surprise people:
-
-- **Two matching rules never mean "pick one."** If a market's rules are
-  ambiguous for an order, that order is held exactly like an unresolved one — a
-  wrong pick on a fiscal document is a legal event, not a UX inconvenience.
-- **A connection's "primary" flag is a last resort, not a routing input.** It
-  has no effect on rule or default evaluation at all. It is consulted only when
-  the market, *and* Rest of world, have nothing configured: if exactly one
-  connection could issue, that one is used; if several could, the one marked
-  primary wins; if several could and none is primary, the order is held. So an
-  install with a primary set and no routing anywhere still issues — which is
-  usually what you want, and worth knowing before you conclude that an
-  unconfigured market issues nothing. It is set per connection, in the
-  **Connected providers** table further down the same Settings → Sales documents routing
-  page, alongside what that connection may issue and when.
+A connection marked "primary" before this release no longer takes part. On
+upgrade it became the document of **Other countries**, so orders that relied on
+it keep getting the same document.
 
 ---
 

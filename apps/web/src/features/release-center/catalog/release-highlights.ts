@@ -36,7 +36,7 @@ export const RELEASE_HIGHLIGHTS: Readonly<Record<string, readonly string[]>> = {
     'd6ee111', // one shared copy button (#4318)
   ],
   '0.23': [
-    // Pending, added with their merge hash: sales documents per channel (#4437), first.
+    // Pending, added with their merge hash: sales documents per channel (#4521), first.
     'b53b55d', // Furgonetka.pl shipping broker (#4504)
     // Pending, added with their merge hash: DHL Parcel Polska (#4515), carrier and tracking in every channel (#4519).
     '5386e87', // filter the order list by payment status (#4443)
