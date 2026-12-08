@@ -67,20 +67,22 @@ describe('GET /sales-documents/order-check (#4489)', () => {
     const repo = harness.getDataSource().getRepository(OrderRecordOrmEntity);
     for (const row of rows) {
       const placedAt = new Date(Date.now() - (row.daysAgo ?? 1) * 24 * 60 * 60 * 1000);
-      await repo.insert({
-        internalOrderId: row.id,
-        sourceConnectionId: row.sourceConnectionId ?? sourceId,
-        orderSnapshot:
-          row.country === null ? {} : { orderNumber: row.id, shippingAddress: { country: row.country ?? 'PL' } },
-        totalAmount: row.total === undefined ? 100 : row.total,
-        currency: row.currency ?? 'PLN',
-        placedAt,
-        buyerTaxId: row.buyerTaxId === undefined ? null : row.buyerTaxId,
-        buyerWantsInvoice: row.wants === undefined ? null : row.wants,
-        paymentMethod: row.payment === undefined ? null : row.payment,
-        cancelledAt: row.cancelled ? placedAt : null,
-        searchText: row.searchText ?? row.id,
-      } as Partial<OrderRecordOrmEntity>);
+      await repo.save(
+        repo.create({
+          internalOrderId: row.id,
+          sourceConnectionId: row.sourceConnectionId ?? sourceId,
+          orderSnapshot:
+            row.country === null ? {} : { orderNumber: row.id, shippingAddress: { country: row.country ?? 'PL' } },
+          totalAmount: row.total === undefined ? 100 : row.total,
+          currency: row.currency ?? 'PLN',
+          placedAt,
+          buyerTaxId: row.buyerTaxId === undefined ? null : row.buyerTaxId,
+          buyerWantsInvoice: row.wants === undefined ? null : row.wants,
+          paymentMethod: row.payment === undefined ? null : row.payment,
+          cancelledAt: row.cancelled ? placedAt : null,
+          searchText: row.searchText ?? row.id,
+        } as Partial<OrderRecordOrmEntity>),
+      );
     }
   }
 

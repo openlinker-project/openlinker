@@ -240,8 +240,6 @@ export const tokens = {
   'sd-mark-fg': 'var(--sd-mark-fg)',
   'sd-on-color': 'var(--sd-on-color)',
   'sd-line-img': 'var(--sd-line-img)',
-  'sd-card': 'var(--sd-card)',
-  'sd-row': 'var(--sd-row)',
   'sd-ease': 'var(--sd-ease)',
   'sd-t2-t0': 'var(--sd-t2-t0)',
   'sd-t2-t1': 'var(--sd-t2-t1)',

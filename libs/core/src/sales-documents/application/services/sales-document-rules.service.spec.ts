@@ -1110,6 +1110,7 @@ describe('SalesDocumentRulesService (#2170, #2186)', () => {
           ruleCount: 3,
           invoiceDefaultConnectionId: 'conn-infakt',
           receiptDefaultConnectionId: null,
+          lastRowMode: 'document',
           acknowledgedNoDocumentAt: '2027-01-01T00:00:00.000Z',
         },
       ]);
