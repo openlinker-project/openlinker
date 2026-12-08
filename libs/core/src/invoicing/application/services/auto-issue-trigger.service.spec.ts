@@ -78,12 +78,8 @@ function makeOrder(overrides: Partial<Order> = {}): Order {
 }
 
 /**
- * `makeOrder()` plus a delivery (shipping) address — the one fact
- * `toSalesDocumentOrderFacts` (#2173) needs to build a non-null order-facts
- * projection at all. Every PRE-#2173 test in this file uses the plain
- * `makeOrder()` (billing address only), which keeps `resolveRouting` from
- * ever being called — this helper is for the new rule-engine-wiring tests
- * that need it to be reachable.
+ * `makeOrder()` with the delivery (shipping) address pinned to `country`, for
+ * the rule-engine-wiring tests that assert which country reaches the facts.
  */
 function makeOrderWithDelivery(overrides: Partial<Order> = {}, country = 'PL'): Order {
   return makeOrder({
@@ -1821,16 +1817,21 @@ describe('AutoIssueTriggerService', () => {
       });
     });
 
-    it('does NOT call the rule engine when the order carries no delivery address at all', async () => {
+    it('asks the rule engine about Rest of world when the order carries no delivery address at all', async () => {
       connectionPort.list.mockResolvedValue([makeConnection('auto-on-paid')]);
-      await service.onOrderTransition(
+      const outcome = await service.onOrderTransition(
         makeOrder({ paymentStatus: 'paid', shippingAddress: undefined }),
         'src-1',
       );
 
-      expect(salesDocumentRules.resolveRouting).not.toHaveBeenCalled();
-      // #4488: no fallback to a connection - the order is held.
-      expect(syncJobs.schedule).not.toHaveBeenCalled();
+      // A country-less order reads as '*', so Rest of world decides it.
+      expect(salesDocumentRules.resolveRouting).toHaveBeenCalledTimes(1);
+      expect(salesDocumentRules.resolveRouting).toHaveBeenCalledWith(
+        expect.objectContaining({ country: '*' }),
+      );
+      expect(syncJobs.schedule).toHaveBeenCalledTimes(1);
+      expect(syncJobs.schedule.mock.calls[0][0].connectionId).toBe('conn-inv-1');
+      expect(outcome).not.toMatchObject({ kind: 'blocked' });
     });
 
     it('routes to the rule engine\'s decision, even when the winning connection has no config.salesDocument.documentKind set', async () => {
