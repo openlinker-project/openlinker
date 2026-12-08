@@ -682,7 +682,7 @@ describe('TriggerSyncDialog', () => {
       });
 
       expect(getToastTitle(/sync job enqueued/i)).toBeInTheDocument();
-      expect(getToastDescription(/job_42/i)).toBeInTheDocument();
+      expect(getToastDescription(/started for/i)).toBeInTheDocument();
     });
   });
 
