@@ -119,7 +119,7 @@ import {
   serializeOrderSyncStart,
 } from '@openlinker/core/sync';
 import { parseAuthorityConfig } from '@openlinker/core/fulfillment-authority';
-import { describeInvalidTriggerModels } from '@openlinker/core/invoicing';
+import { describeInvalidTriggerModels, resolveTriggerModelForKind } from '@openlinker/core/invoicing';
 import { describeInvalidBatchSchedules } from '@openlinker/core/sales-documents';
 import { ILocationService, LOCATION_SERVICE_TOKEN } from '@openlinker/core/inventory';
 import { IDestinationTaxonomyService } from '@openlinker/core/listings';
@@ -972,28 +972,40 @@ export class ConnectionService implements IConnectionService {
    *
    * Never defaults a value in; absent keys stay absent.
    */
-  private validateSalesDocumentBatchConfig(
-    config: Record<string, unknown>,
-    existingConfig: Record<string, unknown> | undefined
-  ): void {
+  private validateSalesDocumentBatchConfig(config: Record<string, unknown>): void {
     const problem = describeInvalidTriggerModels(config) ?? describeInvalidBatchSchedules(config);
     if (problem !== null) {
       throw new BadRequestException(problem);
     }
-    // #4507: a fiscal receipt must exist at the sale, so it is never batched.
-    // Refused on the TRANSITION only (the #2407 rule): `config` is replaced
-    // wholesale, so a connection saved before this release would otherwise
-    // refuse every unrelated save until somebody found the old value.
-    if (
-      receiptTriggerModel(config) === 'batched' &&
-      receiptTriggerModel(existingConfig) !== 'batched'
-    ) {
-      throw connectionConfigInvalid(
-        RECEIPT_TRIGGER_MODEL_FIELD,
-        'not-batched-for-receipt',
-        `${RECEIPT_TRIGGER_MODEL_FIELD} cannot be batched: a fiscal receipt must be issued at the sale`
-      );
+  }
+
+  /**
+   * #4507: a fiscal receipt must exist at the sale, so it is never batched.
+   * Reads the model the auto-issue gate reads (`resolveTriggerModelForKind`),
+   * so the legacy kind-agnostic `config.invoicing.triggerModel` cannot batch
+   * receipts behind the kind-scoped key's back. The legacy key also batches
+   * invoices, so it is refused only where the connection can register
+   * receipts at all.
+   *
+   * Refused on the TRANSITION only (the #2407 rule): `config` is replaced
+   * wholesale, so a connection saved before this release would otherwise
+   * refuse every unrelated save until somebody found the old value.
+   */
+  private assertReceiptNotBatched(
+    config: Record<string, unknown>,
+    capabilities: readonly string[],
+    existingConfig: Record<string, unknown> | undefined,
+    existingCapabilities: readonly string[] | undefined
+  ): void {
+    const next = batchedReceiptField(config, capabilities);
+    if (next === null || batchedReceiptField(existingConfig, existingCapabilities ?? []) !== null) {
+      return;
     }
+    throw connectionConfigInvalid(
+      next,
+      'not-batched-for-receipt',
+      `${next} cannot be batched: a fiscal receipt must be issued at the sale`
+    );
   }
 
   /**
@@ -1654,7 +1666,8 @@ export class ConnectionService implements IConnectionService {
         await this.validateDeliveryOnDocumentsConfig(config);
         this.validateGiftOnDocumentsConfig(config);
         this.validateBuyerEmailsConfig(config, enabledCapabilities, undefined);
-        this.validateSalesDocumentBatchConfig(config, undefined);
+        this.validateSalesDocumentBatchConfig(config);
+        this.assertReceiptNotBatched(config, enabledCapabilities, undefined, undefined);
         await this.validateStockLocationOverride(config, undefined);
         await this.validateConfigShape(metadata.adapterKey, config);
         // #2407 — above the credential-persistence block below, which requires
@@ -2032,6 +2045,16 @@ export class ConnectionService implements IConnectionService {
       // may be undefined when the connection was created without an explicit
       // override, so the resolved adapterKey above falls back to the
       // platform default via `resolveAdapterMetadata`.
+      // Turning Fiscalization on can make a stored legacy batched model apply
+      // to receipts, with no config in the patch.
+      if (patch.config === undefined && patch.enabledCapabilities !== undefined) {
+        this.assertReceiptNotBatched(
+          existing.config,
+          patch.enabledCapabilities,
+          existing.config,
+          existing.enabledCapabilities
+        );
+      }
       if (patch.config !== undefined && metadata) {
         this.validateRateLimitConfig(patch.config);
         this.validateStockAndPricingConfig(patch.config);
@@ -2047,7 +2070,13 @@ export class ConnectionService implements IConnectionService {
           patch.enabledCapabilities ?? existing.enabledCapabilities,
           existing.config
         );
-        this.validateSalesDocumentBatchConfig(patch.config, existing.config);
+        this.validateSalesDocumentBatchConfig(patch.config);
+        this.assertReceiptNotBatched(
+          patch.config,
+          patch.enabledCapabilities ?? existing.enabledCapabilities,
+          existing.config,
+          existing.enabledCapabilities
+        );
         await this.validateStockLocationOverride(patch.config, existing.config);
         await this.validateConfigShape(metadata.adapterKey, patch.config, existing.config);
         // #2407 — inside this branch, which is correct ONLY because a patch
@@ -2344,13 +2373,17 @@ export class ConnectionService implements IConnectionService {
   }
 }
 
-const RECEIPT_TRIGGER_MODEL_FIELD = 'config.salesDocument.triggerModels.fiscal-receipt';
-
-/** The kind-scoped fiscal-receipt trigger model as stored, or `undefined`. */
-function receiptTriggerModel(config: Record<string, unknown> | undefined): unknown {
-  const salesDocument = config?.salesDocument;
-  if (typeof salesDocument !== 'object' || salesDocument === null) return undefined;
-  const byKind = (salesDocument as Record<string, unknown>).triggerModels;
-  if (typeof byKind !== 'object' || byKind === null) return undefined;
-  return (byKind as Record<string, unknown>)['fiscal-receipt'];
+/**
+ * The config field that makes this connection batch fiscal receipts, or `null`
+ * when it does not. The kind-scoped key always counts; the legacy key only on a
+ * connection that registers receipts (see `assertReceiptNotBatched`).
+ */
+function batchedReceiptField(
+  config: Record<string, unknown> | undefined,
+  capabilities: readonly string[]
+): string | null {
+  const resolved = resolveTriggerModelForKind(config, 'fiscal-receipt');
+  if (resolved.model !== 'batched') return null;
+  if (resolved.source === 'kind') return 'config.salesDocument.triggerModels.fiscal-receipt';
+  return capabilities.includes('Fiscalization') ? 'config.invoicing.triggerModel' : null;
 }

@@ -1582,6 +1582,56 @@ describe('ConnectionService', () => {
           service.update('connection-123', { config: { ...stored.config, baseUrl: 'https://other.example.com' } })
         ).resolves.toBeDefined();
       });
+
+      // The auto-issue gate falls back to the legacy kind-agnostic key, so the
+      // guard has to read the same resolution.
+      it('should refuse the legacy batched trigger model on a connection that registers receipts', async () => {
+        connectionPort.get.mockResolvedValue({
+          ...mockConnection,
+          enabledCapabilities: [...mockConnection.enabledCapabilities, 'Fiscalization'],
+        });
+
+        const error = await service
+          .update('connection-123', {
+            config: { baseUrl: 'https://shop.example.com', invoicing: { triggerModel: 'batched' } },
+          })
+          .catch((caught: unknown) => caught);
+
+        expect(error).toBeInstanceOf(BadRequestException);
+        expect((error as BadRequestException).getResponse()).toMatchObject({
+          params: { field: 'config.invoicing.triggerModel', rule: 'not-batched-for-receipt' },
+        });
+        expect(connectionPort.update).not.toHaveBeenCalled();
+      });
+
+      it('should keep the legacy batched trigger model on a connection that issues no receipts', async () => {
+        connectionPort.get.mockResolvedValue(mockConnection);
+        connectionPort.update.mockResolvedValue(mockConnection);
+
+        await expect(
+          service.update('connection-123', {
+            config: { baseUrl: 'https://shop.example.com', invoicing: { triggerModel: 'batched' } },
+          })
+        ).resolves.toBeDefined();
+      });
+
+      it('should accept the legacy batched trigger model when the receipt key overrides it', async () => {
+        connectionPort.get.mockResolvedValue({
+          ...mockConnection,
+          enabledCapabilities: [...mockConnection.enabledCapabilities, 'Fiscalization'],
+        });
+        connectionPort.update.mockResolvedValue(mockConnection);
+
+        await expect(
+          service.update('connection-123', {
+            config: {
+              baseUrl: 'https://shop.example.com',
+              invoicing: { triggerModel: 'batched' },
+              salesDocument: { triggerModels: { 'fiscal-receipt': 'auto-on-paid' } },
+            },
+          })
+        ).resolves.toBeDefined();
+      });
     });
 
     describe('catalogue mode validation (#4280)', () => {
