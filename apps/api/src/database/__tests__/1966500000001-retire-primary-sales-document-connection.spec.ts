@@ -100,6 +100,19 @@ describe('RetirePrimarySalesDocumentConnection1966500000001', () => {
     expect(qr.query).toHaveBeenCalledTimes(1);
   });
 
+  it('should be a no-op when an active Rest of world rule exists without a default', async () => {
+    // On main a '*' rule with no '*' default made an unconfigured country answer
+    // `no-matching-rule` (held), so the primary was never reached.
+    const query = jest.fn((sql: string, _params?: unknown[]): Promise<unknown[]> => {
+      if (sql.includes('FROM "sales_document_rules"')) return Promise.resolve([{}]);
+      if (sql.includes('FROM "connections"')) return Promise.resolve([primary('b')]);
+      return Promise.resolve([]);
+    });
+    await new RetirePrimarySalesDocumentConnection1966500000001().up({ query } as unknown as QueryRunner);
+    expect(query.mock.calls[0][0]).toContain(`"country" = '*' AND "status" = 'active'`);
+    expect(query.mock.calls.some(([sql]) => String(sql).startsWith('INSERT'))).toBe(false);
+  });
+
   it('should be a no-op on an install without a primary to carry over', async () => {
     const qr = runner(false, [row({ id: 'a' }), row({ id: 'b' })]);
     await new RetirePrimarySalesDocumentConnection1966500000001().up(qr as unknown as QueryRunner);

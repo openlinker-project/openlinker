@@ -8,8 +8,11 @@
  * install keeps issuing, this migration writes the connection the old router
  * would have picked as the `'*'` default, with the document kind it issues.
  *
- * It is a no-op when a `'*'` default already exists (the operator chose one)
- * or when the old router would not have picked anything (no connection, two
+ * It is a no-op when a `'*'` default already exists (the operator chose one),
+ * when an active `'*'` rule exists (the old evaluator then answered
+ * `no-matching-rule` for an unconfigured country and held the order, so the
+ * primary was never reached and writing it would start issuing documents
+ * those orders never got), or when the old router would not have picked anything (no connection, two
  * without a single primary, a dual-role connection, an open-world kind). The
  * `isPrimary` key stays in config and is no longer read.
  *
@@ -36,7 +39,10 @@ export class RetirePrimarySalesDocumentConnection1966500000001 implements Migrat
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     const existing = (await queryRunner.query(
-      `SELECT 1 FROM "sales_document_country_defaults" WHERE "country" = '*' LIMIT 1`,
+      `SELECT 1 FROM "sales_document_country_defaults" WHERE "country" = '*'
+       UNION ALL
+       SELECT 1 FROM "sales_document_rules" WHERE "country" = '*' AND "status" = 'active'
+       LIMIT 1`,
     )) as unknown[];
     if (existing.length > 0) {
       return;
