@@ -39,7 +39,7 @@ By default OpenLinker mirrors each marketplace order into your shop and keeps th
 <p align="center">
   <img alt="Connections page — multi-store, multi-marketplace from one instance" src="docs/plans/371-connections-light.png" width="430">
   &nbsp;
-  <img alt="Create-offer wizard — category, parameters, GPSR, policies in one flow" src="docs/plans/371-wizard-light.png" width="430">
+  <img alt="Analytics - revenue, orders and order value across every connected channel" src="docs/plans/readme-analytics-light.png" width="430">
 </p>
 
 ---

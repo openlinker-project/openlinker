@@ -52,7 +52,7 @@ Open **Settings → Sales documents**. The page has four tabs: **Rules**,
 **Countries**, **Connections** and **Gifts**. **Check orders** in the header
 opens a preview of what orders get under the current rules.
 
-<!-- screenshot: Sales documents - Rules tab for Poland, with the header counters, the country picker, the channel switch, the rules card and the "Other orders from Poland" row -->
+![Sales documents - the Rules tab for Poland: the order counters, the country and channel pickers, four rules with their document and issuer, and the "Other orders from Poland" row](./images/04b-sales-documents-rules.png)
 
 The header also shows two counters: how many orders **wait for a document** and
 how many are **held**. Click either to open **Check orders** filtered to them.
