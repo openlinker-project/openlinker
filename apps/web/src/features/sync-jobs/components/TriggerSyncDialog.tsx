@@ -11,6 +11,8 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useEnqueueSyncJobMutation } from '../hooks/use-enqueue-sync-job-mutation';
+import { resolveEnqueuedJobHref } from '../lib/enqueued-job-href';
+import { useApiClient } from '../../../app/api/api-client-provider';
 import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, FormField, Input, Select } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
@@ -209,6 +211,7 @@ export function TriggerSyncDialog({
   const [intentKey, setIntentKey] = useState<string | null>(null);
 
   const enqueueSyncJob = useEnqueueSyncJobMutation();
+  const apiClient = useApiClient();
   const navigate = useNavigate();
   const { showToast } = useToast();
 
@@ -327,12 +330,14 @@ export function TriggerSyncDialog({
       if (key) payload.cursorKey = key;
     }
 
+    const jobType = submittedJobType ?? selectedJob.jobType;
+    const idempotencyKey = `manual:${connection.id}:${jobType}:${intentKey}`;
     try {
-      const result = await enqueueSyncJob.mutateAsync({
+      await enqueueSyncJob.mutateAsync({
         connectionId: connection.id,
-        jobType: submittedJobType ?? selectedJob.jobType,
+        jobType,
         payload,
-        idempotencyKey: `manual:${connection.id}:${submittedJobType ?? selectedJob.jobType}:${intentKey}`,
+        idempotencyKey,
       });
 
       onOpenChange(false);
@@ -342,11 +347,15 @@ export function TriggerSyncDialog({
         description: interpolate(copy.toast.description, {
           job: selectedJob.label,
           connection: connection.name,
-          jobId: result.jobId,
         }),
         action: {
           label: copy.toast.viewJob,
-          onClick: () => void navigate(`/jobs-logs/${result.jobId}`),
+          onClick: () =>
+            resolveEnqueuedJobHref(apiClient.syncJobs, {
+              idempotencyKey,
+              connectionId: connection.id,
+              jobType,
+            }).then((href) => navigate(href)),
         },
       });
     } catch {

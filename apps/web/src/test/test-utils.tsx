@@ -1428,6 +1428,8 @@ export function createMockApiClient(
       }),
       getById: vi.fn().mockResolvedValue(null),
       lookupJobForWebhookEvent: vi.fn().mockResolvedValue(null),
+      // Default: the worker has not created the row yet.
+      lookupJobByIdempotencyKey: vi.fn().mockRejectedValue(new Error('not found')),
       retry: vi.fn().mockResolvedValue(null),
       listGrouped: vi.fn().mockResolvedValue({
         groups: [],
