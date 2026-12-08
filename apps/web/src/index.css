@@ -49260,6 +49260,9 @@ button.sd-olist__row { cursor: pointer; transition: background-color 160ms var(-
   .sd-root .sd-filter button { height: 44px; }
   .sd-root select { height: 44px; font-size: 16px; }
   .sd-amount input, .sd-input input, .sd-search input, .sd-date input { font-size: 16px; }
+  /* the anchor sits beside the hit area: a container query on the page cannot reach the drawer,
+     a portal, where an unanchored hit area covered the whole sheet and swallowed its taps */
+  .sd-root :is(.sd-disclose, .sd-linkbtn, .sd-backbtn, .sd-namebtn) { position: relative; }
   .sd-root :is(.sd-disclose, .sd-linkbtn, .sd-backbtn, .sd-namebtn)::after { content: ''; position: absolute; inset: -12px -6px; }
   .sd-root .sd-page { padding: 0 0 env(safe-area-inset-bottom, 0px); gap: 16px; }
   .sd-toast { left: 16px; right: 16px; translate: none; justify-content: center; text-align: center; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
@@ -49272,7 +49275,6 @@ button.sd-olist__row { cursor: pointer; transition: background-color 160ms var(-
   .sd-rule__act { grid-row: auto; grid-column: 1; justify-content: flex-start; margin-left: -6px; }
   .sd-card { padding: 18px 16px; }
   .sd-head h1 { font-size: 20px; }
-  .sd-root :is(.sd-disclose, .sd-linkbtn, .sd-backbtn, .sd-namebtn) { position: relative; }
   .sd-scope__pop { right: 0; width: auto; }
   .sd-total { justify-items: start; }
   .sd-default__edit .sd-seg { min-width: 0; justify-self: stretch; }
@@ -49983,6 +49985,13 @@ html[data-theme='dark'] .sd-root .sd-seg button[aria-checked='true'] { backgroun
 }
 @container sd-page (max-width: 608px) { .sd-rtools__q { flex: 1 1 100%; margin-left: 0; } .sd-root .sd-head__stats { gap: 4px 14px; } }
 @media (prefers-reduced-motion: reduce) { .sd-menu__pop { transition: none; } }
+/* The order page's card lives outside `.sd-page`, so the narrow-page container query never
+   reaches it; on a phone it takes the mockup's card padding and lets the badge drop under the
+   title by the viewport instead. */
+@media (max-width: 640px) {
+  .sd-order-trace.sd-card { padding: 18px 16px; }
+  .sd-order-trace .sd-card__head { flex-wrap: wrap; }
+}
 /* ── end Sales documents per channel (#4437) ── */
 
 /* ── ActionIcon (shared/ui/action-icon.tsx): row actions with 32px targets, 18px marks, a lift that answers the pointer ── */

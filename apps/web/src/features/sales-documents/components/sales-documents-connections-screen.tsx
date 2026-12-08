@@ -158,6 +158,7 @@ export function SalesDocumentsConnectionsScreen(): ReactElement {
     <SalesDocumentsFrame
       title={copy.common.pageTitle}
       lead={cc.lead}
+      withHelp
       subNav="connections"
       toast={toast}
     >
