@@ -15,6 +15,7 @@ import type {
   OrderLifecycleEvent,
   OrderWritebackOutcome,
   OrderWritebackScope,
+  OrderWritebackWarning,
 } from '../../domain/types/order-lifecycle-event.types';
 
 /**
@@ -112,6 +113,8 @@ export interface OrderLifecycleRelayTargetResult {
   connectionId: string;
   outcome: OrderWritebackOutcome;
   detail?: string;
+  /** Echoed from an `applied` adapter result (#4448). */
+  warning?: OrderWritebackWarning;
   /** Echoed from the adapter's result (#3540); absent means the channel carries the fact. */
   scope?: OrderWritebackScope;
   /**

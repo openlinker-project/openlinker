@@ -206,6 +206,7 @@ export class OrderLifecycleRelayService implements IOrderLifecycleRelayService {
         connectionId,
         outcome: result.outcome,
         detail: result.detail,
+        ...(result.outcome === 'applied' && result.warning ? { warning: result.warning } : {}),
         ...(result.outcome === 'rejected' && result.transient ? { adapterThrew: true } : {}),
         ...(result.scope ? { scope: result.scope } : {}),
         // #3526: an adapter's own `default:` decline for an event kind it does

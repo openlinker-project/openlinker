@@ -25,10 +25,17 @@ export const AMAZON_OTHER_CARRIER_CODE = 'Other';
  * vocabulary, so one table serves both. The DPD plugin's platformType is
  * `'dpd'`; `'dpd-polska'` stays for any hint that still carries it.
  */
+// Codes from Amazon's CarrierCode enumeration (amzn-base.xsd, release_1_9).
+// Poczta Polska, ORLEN, Meest and Nova Post have no code there, so they keep
+// `Other` + their name rather than a guessed one.
 export const AMAZON_CARRIER_CODE_BY_PLATFORM_TYPE: Readonly<Record<string, string>> = {
   inpost: 'InPost',
   dpd: 'DPD',
   'dpd-polska': 'DPD',
+  dhl: 'DHL',
+  ups: 'UPS',
+  gls: 'GLS',
+  fedex: 'FedEx',
 };
 
 /**

@@ -273,6 +273,15 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE, screenshot: 'on' },
     },
     {
+      // Which delivery method a Shoper parcel carries, per carrier. `retries: 0`:
+      // every case creates a Shoper order and buys a real sandbox label.
+      name: 'shoper-parcels',
+      testMatch: /tests\/shoper-parcels\/.*\.spec\.ts/,
+      retries: 0,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+    },
+    {
       // Unattended InPost shipping coverage (#1572) — independent of the
       // golden-path/full-flow projects. `retries: 0`: each spec dispatches a
       // real ShipX label/cancel/protocol call, and a silent retry would
