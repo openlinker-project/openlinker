@@ -2,6 +2,8 @@ import type { ShoperParcel, ShoperShippingRow } from '../../../domain/types/shop
 import {
   acceptsShoperManualParcel,
   buildShoperParcelCreateRequest,
+  buildShoperParcelTwinRequest,
+  findShoperParcelTwin,
   normalizeTrackingNumber,
   planShoperParcelWrite,
   readShoperDispatched,
@@ -80,12 +82,83 @@ describe('shoper-parcel.mapper', () => {
   });
 
   describe('acceptsShoperManualParcel', () => {
-    it('should accept only the plain personal engine, whatever its case', () => {
+    it('should accept only the plain engines (personal, or none at all), whatever their case', () => {
       expect(acceptsShoperManualParcel({ shipping_id: '8', engine: 'personal' })).toBe(true);
+      expect(acceptsShoperManualParcel({ shipping_id: '10', engine: '' })).toBe(true);
       expect(acceptsShoperManualParcel({ shipping_id: '8', engine: ' Personal ' })).toBe(true);
       expect(acceptsShoperManualParcel({ shipping_id: '1', engine: 'inpost' })).toBe(false);
       expect(acceptsShoperManualParcel({ shipping_id: '2', engine: null })).toBe(false);
       expect(acceptsShoperManualParcel({ shipping_id: '3' })).toBe(false);
+    });
+  });
+
+  describe('findShoperParcelTwin', () => {
+    const SOURCE: ShoperShippingRow = {
+      shipping_id: '2',
+      engine: 'inpost',
+      active: '1',
+      name: 'InPost Kurier',
+      url: 'u/{tracking_number}',
+    };
+    const twin = (over: Partial<ShoperShippingRow>): ShoperShippingRow => ({
+      shipping_id: '12',
+      engine: '',
+      active: '0',
+      name: 'InPost Kurier',
+      url: 'u/{tracking_number}',
+      ...over,
+    });
+
+    it('should find a disabled plain method with the same name and tracking link', () => {
+      expect(findShoperParcelTwin(SOURCE, [SOURCE, twin({})])).toBe(12);
+      expect(
+        findShoperParcelTwin(SOURCE, [twin({ engine: 'personal', name: ' InPost Kurier ' })])
+      ).toBe(12);
+    });
+
+    it('should not take a method the cart offers, another carrier engine, or a different name or link', () => {
+      expect(findShoperParcelTwin(SOURCE, [twin({ active: '1' })])).toBeNull();
+      expect(findShoperParcelTwin(SOURCE, [twin({ engine: 'inpost' })])).toBeNull();
+      expect(findShoperParcelTwin(SOURCE, [twin({ name: 'Kurier' })])).toBeNull();
+      expect(findShoperParcelTwin(SOURCE, [twin({ url: '' })])).toBeNull();
+      expect(findShoperParcelTwin({ ...SOURCE, name: null }, [twin({})])).toBeNull();
+    });
+  });
+
+  describe('buildShoperParcelTwinRequest', () => {
+    it('should copy every translation switched off, with bare payment ids and no cost', () => {
+      expect(
+        buildShoperParcelTwinRequest({
+          shipping_id: '2',
+          name: 'InPost Kurier',
+          url: 'u',
+          tax_id: '1',
+          zone_id: '3',
+          payments: [{ payment_id: '1' }, { payment_id: '18' }],
+          translations: {
+            pl_PL: { name: 'InPost Kurier', url: 'u', active: '1' },
+            en_GB: { name: 'InPost Courier', url: 'u' },
+          },
+        })
+      ).toEqual({
+        tax_id: 1,
+        zone_id: 3,
+        cost: 0,
+        payments: [1, 18],
+        translations: {
+          pl_PL: { name: 'InPost Kurier', url: 'u', active: 0 },
+          en_GB: { name: 'InPost Courier', url: 'u', active: 0 },
+        },
+      });
+    });
+
+    it('should give up when the source lacks a name, tax rate or zone', () => {
+      expect(
+        buildShoperParcelTwinRequest({ shipping_id: '2', tax_id: '1', zone_id: '1' })
+      ).toBeNull();
+      expect(
+        buildShoperParcelTwinRequest({ shipping_id: '2', name: 'X', zone_id: '1' })
+      ).toBeNull();
     });
   });
 

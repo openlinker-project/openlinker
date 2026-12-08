@@ -12,6 +12,7 @@
 import type {
   ShoperParcel,
   ShoperParcelCreateRequest,
+  ShoperShippingCreateRequest,
   ShoperShippingRow,
 } from '../../domain/types/shoper-api.types';
 import type { ShoperOrderStatusInfo } from '../../domain/types/shoper-order-status.types';
@@ -27,15 +28,14 @@ import { toPositiveInt } from './shoper-order-input.mapper';
 /**
  * Shipping engines Shoper is known to accept a manually written parcel for.
  * `POST /parcels` answers 400 ("Nie znaleziono wartości") for every
- * carrier-integrated method (InPost, Paczka w Ruchu, DPD, DHL on the trial shop)
- * and accepts the plain `personal` one. This list only decides the FALLBACK
- * method: the order's own method is always tried first and Shoper's own answer
- * decides it, so an engine missing here costs a fallback, never a refused parcel.
- * Only `personal` has been confirmed live; another engine must be confirmed
- * against a real shop before it is added, because a wrong entry here turns into
- * a 400 on the fallback.
+ * carrier-integrated method (`inpost`, `ShoperShipment`: InPost, Poczta Polska,
+ * DPD, DHL) and accepts the plain ones: `personal` (Odbiór osobisty) and a
+ * method created in the panel or over the API with no engine at all (`''`).
+ * Both confirmed live on sklep898736 (2026-12-05 and 2026-12-08), including
+ * a disabled method. Another engine must be confirmed against a real shop
+ * before it is added, because a wrong entry here turns into a 400.
  */
-const PARCEL_WRITABLE_SHIPPING_ENGINES: ReadonlySet<string> = new Set(['personal']);
+const PARCEL_WRITABLE_SHIPPING_ENGINES: ReadonlySet<string> = new Set(['personal', '']);
 
 export function buildShoperParcelCreateRequest(
   orderId: number,
@@ -52,8 +52,85 @@ export function buildShoperParcelCreateRequest(
 
 /** Whether Shoper accepts a parcel written by OpenLinker for this shipping method (see the engine list). */
 export function acceptsShoperManualParcel(shipping: ShoperShippingRow): boolean {
-  const engine = typeof shipping.engine === 'string' ? shipping.engine.trim().toLowerCase() : '';
-  return PARCEL_WRITABLE_SHIPPING_ENGINES.has(engine);
+  // An absent engine is unknown, not the confirmed empty engine of a plain method.
+  if (typeof shipping.engine !== 'string') {
+    return false;
+  }
+  return PARCEL_WRITABLE_SHIPPING_ENGINES.has(shipping.engine.trim().toLowerCase());
+}
+
+/**
+ * Parcel twins. Shoper refuses a parcel under a carrier-integrated method, so
+ * the parcel is written under a hidden plain copy of it instead: same name and
+ * same tracking link, no engine, switched off so the cart never offers it. The
+ * order itself keeps its own method; the twin only labels the parcel, which is
+ * what the panel's "Forma dostawy" column and the buyer's tracking link read.
+ *
+ * A twin is recognised by what it looks like, not by a marker: the API stores no
+ * merchant-only field on a method (`vendor_description` reads back empty), and a
+ * buyer-facing description is the wrong place for one. So any disabled plain
+ * method with the source's name and link counts, including one the operator made
+ * by hand, which is the method they would want used anyway.
+ */
+export function findShoperParcelTwin(
+  source: ShoperShippingRow,
+  shippings: readonly ShoperShippingRow[]
+): number | null {
+  const sourceId = toPositiveInt(source.shipping_id);
+  const name = trimmed(source.name);
+  if (sourceId === null || name === undefined) {
+    return null;
+  }
+  for (const row of shippings) {
+    const id = toPositiveInt(row.shipping_id);
+    if (
+      id !== null &&
+      id !== sourceId &&
+      acceptsShoperManualParcel(row) &&
+      readShoperFlag(row.active) === false &&
+      trimmed(row.name) === name &&
+      (trimmed(row.url) ?? '') === (trimmed(source.url) ?? '')
+    ) {
+      return id;
+    }
+  }
+  return null;
+}
+
+/**
+ * `POST /shippings` body for the source method's twin, or null when the source
+ * lacks what the create needs (a name, a tax rate, a zone). Every language the
+ * source is translated into gets the same name and link, switched off.
+ */
+export function buildShoperParcelTwinRequest(
+  source: ShoperShippingRow
+): ShoperShippingCreateRequest | null {
+  const name = trimmed(source.name);
+  const taxId = toPositiveInt(source.tax_id);
+  const zoneId = toPositiveInt(source.zone_id);
+  if (name === undefined || taxId === null || zoneId === null) {
+    return null;
+  }
+  const url = trimmed(source.url) ?? '';
+  const languages = Object.keys(source.translations ?? {});
+  const translations = Object.fromEntries(
+    (languages.length > 0 ? languages : ['pl_PL']).map((lang) => {
+      const t = source.translations?.[lang];
+      return [
+        lang,
+        { name: trimmed(t?.name) ?? name, url: trimmed(t?.url) ?? url, active: 0 as const },
+      ];
+    })
+  );
+  const payments = (source.payments ?? [])
+    .map((p) => toPositiveInt(p.payment_id))
+    .filter((id): id is number => id !== null);
+  return { tax_id: taxId, zone_id: zoneId, cost: 0, payments, translations };
+}
+
+function trimmed(value: string | null | undefined): string | undefined {
+  const t = value?.trim();
+  return t ? t : undefined;
 }
 
 /**

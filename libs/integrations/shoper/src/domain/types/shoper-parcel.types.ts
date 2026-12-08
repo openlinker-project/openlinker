@@ -26,13 +26,13 @@ export type ShoperParcelPlan =
 
 /**
  * The shipping method a new parcel is written under, and why that one: the
- * order's own method (always tried first), else the operator's
- * `defaults.parcelShippingId`, else the shop's first plain (non-integrated)
- * method.
+ * order's own method (always tried first), else its hidden plain twin (same
+ * name and tracking link), else the operator's `defaults.parcelShippingId`,
+ * else the shop's first plain (non-integrated) method.
  */
 export interface ShoperParcelShippingChoice {
   readonly shippingId: number;
-  readonly source: 'config' | 'order' | 'fallback';
+  readonly source: 'config' | 'order' | 'twin' | 'fallback';
 }
 
 /** What one `POST /parcels` attempt came to; any other failure is thrown and surfaces as `rejected`. */
