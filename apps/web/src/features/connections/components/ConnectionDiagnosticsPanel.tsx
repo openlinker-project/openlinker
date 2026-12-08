@@ -23,18 +23,21 @@
  * @module features/connections/components
  */
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
-import { useMemo, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { useConnectionDiagnosticsQuery } from '../hooks/use-connection-diagnostics-query';
 import { useConnectionSyncStatusQuery } from '../hooks/use-connection-sync-status-query';
 import { errorRemedyOf } from '../lib/error-remedy';
 import type { ConnectionDiagnosticsSource, RecentJobSummary } from '../api/connections.types';
 import {
   Alert,
+  ChevronRightIcon,
   DataTable,
   ErrorState,
+  KpiCard,
+  KpiGrid,
   LoadingState,
   StatusBadge,
-  MetricCard,
+  WarningIcon,
 } from '@openlinker/ui';
 import type { DataTableColumn, StatusBadgeTone } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
@@ -49,6 +52,7 @@ function toJobStatusTone(status: string): StatusBadgeTone {
     case 'succeeded':
       return 'success';
     case 'failed':
+    case 'dead':
       return 'error';
     case 'running':
       return 'info';
@@ -87,55 +91,60 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
   const describeUnreadable = (sources: ConnectionDiagnosticsSource[]): string =>
     format.list(sources.map((source) => copy.sourceLabels[source] ?? source));
 
-  const jobColumns = useMemo<DataTableColumn<RecentJobSummary>[]>(
-    () => [
-      {
-        id: 'jobType',
-        header: copy.columns.jobType,
-        // The readable name, with the code kept as a tooltip for support tickets (#4451).
-        cell: (row) => <span title={row.jobType}>{jobTypeLabel(row.jobType)}</span>,
-      },
-      {
-        id: 'status',
-        header: copy.columns.status,
-        cell: (row) => (
-          <StatusBadge tone={toJobStatusTone(row.status)}>
-            {(copy.jobStatuses as Record<string, string>)[row.status] ?? row.status}
-          </StatusBadge>
-        ),
-      },
-      { id: 'attempts', header: copy.columns.attempts, align: 'right', cell: (row) => row.attempts },
-      { id: 'lastError', header: copy.columns.lastError, cell: (row) => row.lastError ?? '-' },
-      {
-        id: 'updatedAt',
-        header: copy.columns.updated,
-        // Today's jobs need only the hour; the date is noise until it differs (#4451).
-        cell: (row) =>
-          row.updatedAt === null
-            ? copy.never
-            : new Date(row.updatedAt).toDateString() === new Date().toDateString()
-              ? format.time(row.updatedAt)
-              : format.dateTime(row.updatedAt),
-      },
-    ],
-    [copy, format],
-  );
+  // Today's jobs need only the hour; the date is noise until it differs (#4451).
+  const formatJobTime = (job: RecentJobSummary): string =>
+    job.updatedAt === null
+      ? copy.never
+      : new Date(job.updatedAt).toDateString() === new Date().toDateString()
+        ? format.time(job.updatedAt)
+        : format.dateTime(job.updatedAt);
 
   // Absent means the API reported nothing to degrade, which is how every
   // response looked before #3179 — not an unknown of its own.
   const unreadableSources = diagnosticsQuery.data?.unreadableSources ?? [];
   const hasUnreadableSources = unreadableSources.length > 0;
 
-  return (
-    <div className="panel panel--dense">
-      <div className="panel__header">
-        <div>
-          <p className="eyebrow">{copy.eyebrow}</p>
-          <h3 className="section-title">{copy.title}</h3>
-        </div>
-        <span className="panel__meta">{copy.meta}</span>
-      </div>
+  const data = diagnosticsQuery.data;
+  const errorGroups = data ? groupErrors(data.recentErrors) : [];
 
+  const jobColumns: DataTableColumn<RecentJobSummary>[] = [
+    {
+      id: 'jobType',
+      header: copy.columns.jobType,
+      // The readable name, with the code kept as a tooltip for support tickets (#4451).
+      cell: (job) => <span title={job.jobType}>{jobTypeLabel(job.jobType)}</span>,
+    },
+    {
+      id: 'status',
+      header: copy.columns.status,
+      cell: (job) => (
+        <StatusBadge tone={toJobStatusTone(job.status)} compact>
+          {(copy.jobStatuses as Record<string, string>)[job.status] ?? job.status}
+        </StatusBadge>
+      ),
+    },
+    {
+      id: 'attempts',
+      header: copy.columns.attempts,
+      align: 'right',
+      cell: (job) => <span className="connection-table__num">{job.attempts}</span>,
+    },
+    {
+      id: 'lastError',
+      header: copy.columns.lastError,
+      cell: (job) =>
+        job.lastError ?? <span className="connection-table__quiet">-</span>,
+    },
+    {
+      id: 'updated',
+      header: copy.columns.updated,
+      align: 'right',
+      cell: (job) => <span className="connection-table__num">{formatJobTime(job)}</span>,
+    },
+  ];
+
+  return (
+    <div className="connection-health">
       {diagnosticsQuery.isLoading ? (
         <LoadingState title={copy.loadingTitle} message={copy.loadingMessage} />
       ) : null}
@@ -152,7 +161,7 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
         />
       ) : null}
 
-      {diagnosticsQuery.data ? (
+      {data ? (
         <>
           {hasUnreadableSources ? (
             <Alert tone="warning" title={copy.unreadableTitle}>
@@ -162,67 +171,98 @@ export function ConnectionDiagnosticsPanel({ connectionId }: ConnectionDiagnosti
             </Alert>
           ) : null}
 
-          <div className="diagnostics-tiles">
-            <MetricCard
+          <KpiGrid className="connection-tiles">
+            <KpiCard
+              density="compact"
               label={copy.lastSucceeded}
-              value={formatActivityDate(diagnosticsQuery.data.lastSucceededAt, hasUnreadableSources)}
-              tone={diagnosticsQuery.data.lastSucceededAt ? 'success' : 'neutral'}
+              value={formatActivityDate(data.lastSucceededAt, hasUnreadableSources)}
             />
-            <MetricCard
+            <KpiCard
+              density="compact"
+              tone={data.lastFailedAt ? 'error' : 'neutral'}
               label={copy.lastFailed}
-              value={formatActivityDate(diagnosticsQuery.data.lastFailedAt, hasUnreadableSources)}
-              tone={diagnosticsQuery.data.lastFailedAt ? 'error' : 'neutral'}
+              value={formatActivityDate(data.lastFailedAt, hasUnreadableSources)}
             />
             {/* Only once the queue is read: a missing read must not look like an empty queue. */}
             {waiting !== null ? (
-              <MetricCard
+              <KpiCard
+                density="compact"
+                tone={syncStatus.data?.alerting ? 'warning' : 'neutral'}
                 label={copy.queue}
                 value={waiting === 0 ? copy.queueEmpty : plural(waiting, copy.queueWaiting, { n: waiting })}
-                tone={syncStatus.data?.alerting ? 'warning' : 'neutral'}
               />
             ) : null}
-          </div>
+          </KpiGrid>
 
-          {diagnosticsQuery.data.recentErrors.length > 0 ? (
-            <div className="diagnostics-errors">
-              <p className="diagnostics-errors__title">{copy.recentErrors}</p>
-              {/* The same failure usually repeats; show each message once with a
-                  count, and keep the full list one click away (#4451). */}
-              <ul className="error-list">
-                {groupErrors(diagnosticsQuery.data.recentErrors).map(({ message, count }) => {
-                  const remedy = errorRemedyOf(message);
-                  return (
-                    <li key={message}>
-                      <span className="diagnostics-errors__message">{message}</span>
-                      {count > 1 ? (
-                        <span className="diagnostics-errors__count">
-                          {interpolate(copy.repeated, { count })}
-                        </span>
-                      ) : null}
-                      {remedy ? <span className="diagnostics-errors__remedy">{copy.remedy[remedy]}</span> : null}
-                    </li>
-                  );
-                })}
+          {errorGroups.length > 0 ? (
+            <section className="connection-card connection-card--error">
+              <header className="connection-card__head">
+                <h3>{errorGroups.length === 1 ? copy.recurringError : copy.recentErrors}</h3>
+              </header>
+              {/* The same failure usually repeats; each message once, with a count,
+                  what it means and what to do, and the platform's words one click away (#4451). */}
+              <ul className="connection-errors">
+                {errorGroups.map(({ message, count }) => (
+                  <ErrorGroup key={message} message={message} count={count} />
+                ))}
               </ul>
-              <details className="diagnostics-errors__raw">
-                <summary>{copy.showRaw}</summary>
-                <ul className="error-list">
-                  {diagnosticsQuery.data.recentErrors.map((error, index) => (
-                    <li key={`${index}-${error.slice(0, 20)}`} className="mono-text">{error}</li>
-                  ))}
-                </ul>
-              </details>
-            </div>
+            </section>
           ) : null}
 
-          <DataTable
-            caption={copy.recentJobs}
-            columns={jobColumns}
-            rows={diagnosticsQuery.data.recentJobs}
-            rowKey={(job) => job.id}
-          />
+          <section className="connection-card">
+            <header className="connection-card__head">
+              <h3>{copy.recentJobs}</h3>
+            </header>
+            {data.recentJobs.length === 0 ? (
+              <p className="connection-card__hint">{copy.noJobs}</p>
+            ) : (
+              <DataTable
+                className="connection-table"
+                caption={copy.recentJobs}
+                columns={jobColumns}
+                rows={data.recentJobs}
+                rowKey={(job) => job.id}
+              />
+            )}
+          </section>
         </>
       ) : null}
     </div>
+  );
+}
+
+/** One recurring failure: what it means, what to do, how often, and the platform's own words on demand. */
+function ErrorGroup({ message, count }: { message: string; count: number }): ReactElement {
+  const copy = useMessages('connections').connectionDiagnosticsPanel;
+  const [raw, setRaw] = useState(false);
+  const remedy = errorRemedyOf(message);
+  return (
+    <li className="connection-error">
+      <span className="connection-error__ico">
+        <WarningIcon size={18} />
+      </span>
+      <div>
+        <b>{remedy ? copy.remedyTitle[remedy] : copy.unknownErrorTitle}</b>
+        <p>{remedy ? copy.remedy[remedy] : message}</p>
+        {count > 1 ? <small>{interpolate(copy.repeated, { count })}</small> : null}
+        {remedy ? (
+          <>
+            <button
+              type="button"
+              className="connection-error__disclose"
+              aria-expanded={raw}
+              onClick={() => setRaw((value) => !value)}
+            >
+              <ChevronRightIcon size={13} />
+              {copy.rawLabel}
+            </button>
+            {/* Collapsed by grid rows alone, so keep the raw text out of the accessibility tree. */}
+            <div className="connection-error__raw" data-open={raw} inert={!raw} aria-hidden={!raw || undefined}>
+              <code>{message}</code>
+            </div>
+          </>
+        ) : null}
+      </div>
+    </li>
   );
 }

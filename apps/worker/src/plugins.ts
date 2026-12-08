@@ -33,6 +33,7 @@ import { AllegroIntegrationModule } from '@openlinker/integrations-allegro';
 import { AiIntegrationModule } from '@openlinker/integrations-ai';
 import { InpostIntegrationModule } from '@openlinker/integrations-inpost';
 import { WooCommerceIntegrationModule } from '@openlinker/integrations-woocommerce';
+import { DhlIntegrationModule } from '@openlinker/integrations-dhl-parcel';
 import { DpdIntegrationModule } from '@openlinker/integrations-dpd-polska';
 import { ErliIntegrationModule } from '@openlinker/integrations-erli';
 import { KsefIntegrationModule } from '@openlinker/integrations-ksef';
@@ -57,6 +58,7 @@ export const workerPlugins: PluginEntry[] = [
   // runs `marketplace.shipment.statusSync` for DPD connections (tracking via
   // SOAP DPDInfoServices, ADR-022). Scheduler runs api-side; worker only drains.
   DpdIntegrationModule,
+  DhlIntegrationModule,
   ErliIntegrationModule,
   KsefIntegrationModule,
   // #753: resolve the Subiekt GT 'Invoicing' capability when issuance is

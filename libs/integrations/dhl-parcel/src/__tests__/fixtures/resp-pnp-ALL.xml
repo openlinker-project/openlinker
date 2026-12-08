@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ns1="https://sandbox.dhl24.com.pl/webapi2/provider/service.html?ws=1"><SOAP-ENV:Body><ns1:getPnpResponse><getPnpResult><fileName>pnp_2026-12-08_all.pdf</fileName><fileData>JVBERi0xLjUKJeLjz9MKOCAwIG9iago8PC9GaWx0ZXIvRmxhdGVEZWNvZGUvTGVu</fileData><fileMimeType>application/pdf</fileMimeType></getPnpResult></ns1:getPnpResponse></SOAP-ENV:Body></SOAP-ENV:Envelope>

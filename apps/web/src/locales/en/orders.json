@@ -1612,6 +1612,7 @@
   "orderDetailPage": {
     "activityTitle": "Activity",
     "backToOrders": "Orders",
+    "backToSalesDocumentsCheck": "Check orders",
     "backToShipments": "Shipments",
     "eyebrow": "Orders",
     "failedDestinations": {
@@ -2816,11 +2817,10 @@
     "kindUnsupported": "Connection {connectionId} is set to a document kind OpenLinker cannot issue ({documentKind}).",
     "linesWithoutRate": "Lines without a tax rate: {lineCount} of {totalLines}.",
     "noKindDeclared": "Connections that can issue documents: {n}. None says which kind it issues.",
-    "nonePrimary": "Connections that could issue it: {n}. None is marked primary.",
     "routed": "Routing sends this order to connection {connectionId}.",
     "routedByRule": "Rule {ruleId} sends this order to connection {connectionId}.",
-    "severalPrimary": "Connections that could issue it: {n}. More than one is marked primary.",
-    "shippingWithoutRate": "The shipping charge cannot be given a tax rate."
+    "shippingWithoutRate": "The shipping charge cannot be given a tax rate.",
+    "twoDefaults": "This country has both an invoice default and a receipt default, and no rule chooses between them."
   },
   "salesDocumentCell": {
     "action": {
@@ -3190,7 +3190,11 @@
       "stale": "no answer recorded · status unknown",
       "unsupported": "does not accept shipping notices"
     },
-    "title": "Shipping notice"
+    "title": "Shipping notice",
+    "warnings": {
+      "carrier-not-mapped": "The tracking number is on the order, but with no carrier and no tracking link, because this delivery method has no carrier mapped. Map it in the connection's mappings.",
+      "tracking-not-recorded": "The status changed, but the order has nowhere to keep the tracking number. Enter it in the shop by hand."
+    }
   },
   "shippingRouteOrigin": {
     "aCarrier": "a carrier",

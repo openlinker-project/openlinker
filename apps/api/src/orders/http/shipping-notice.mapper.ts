@@ -23,6 +23,7 @@ export function toShippingNoticeDtos(
     state: entry.state,
     at: entry.at,
     ...(isAdmin && entry.detail ? { errorDetail: entry.detail } : {}),
+    ...(entry.warning ? { warning: entry.warning } : {}),
   }));
   // Source first; the rest keep their stored order, which is stable per record.
   return [

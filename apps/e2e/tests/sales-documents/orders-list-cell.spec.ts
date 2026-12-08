@@ -112,7 +112,9 @@ const STATES: readonly StateFixture[] = [
     hasTick: false,
     hasLiveDot: false,
     hasDupeBadge: false,
-    popoverContains: /Authority[\s\S]*Rejected/,
+    // The popover's regulatory fact is labelled "Clearance" (the neutral word,
+    // `orders.salesDocumentCell.fact.clearance`), never a provider name.
+    popoverContains: /Clearance\s*Rejected/,
   },
   {
     key: 'fiscalRegistering',
@@ -137,15 +139,15 @@ const STATES: readonly StateFixture[] = [
   {
     key: 'noRouting',
     slug: 'no-document-no-routing',
-    ariaLabel: 'No document: No routing',
+    ariaLabel: 'No document: No routing anywhere',
     tone: 'error',
     hasTick: false,
     hasLiveDot: false,
     hasDupeBadge: false,
-    // documentKind === null skips straight to the hardcoded word; there is no
-    // persisted reason to quote because routing itself, not a gate, is what
-    // could not decide.
-    popoverContains: /No document · No routing/,
+    // documentKind === null with the persisted `no-configuration-for-country`
+    // reason the seed writes (CZ has no rule, no country default and no rest
+    // of the world row), so the word is that reason's own short copy.
+    popoverContains: /No document · No routing anywhere/,
   },
   {
     key: 'invoiceNotIssued',
@@ -160,7 +162,10 @@ const STATES: readonly StateFixture[] = [
   {
     key: 'invoiceAtAuthorityDuplicate',
     slug: 'invoice-at-authority-duplicate',
-    ariaLabel: 'Invoice: At clearance',
+    // A second record rides in the accessible name too (#2761 review): the
+    // trigger's `aria-label` overrides its content, so the duplicate sentence
+    // is spoken as part of it rather than from a hidden span.
+    ariaLabel: 'Invoice: At clearance. A second document exists for this order',
     tone: 'progress',
     hasTick: false,
     hasLiveDot: true,
@@ -168,6 +173,8 @@ const STATES: readonly StateFixture[] = [
     popoverContains: /also holds a document for this\s*\n?\s*sale/,
   },
 ];
+
+const DUPLICATE_ARIA_LABEL = 'Invoice: At clearance. A second document exists for this order';
 
 async function loginAndGoToOrders(page: Page): Promise<void> {
   await page.goto('/orders');
@@ -331,9 +338,10 @@ test.describe('sales documents: /orders money-cluster document line (#2563 M10)'
       await loginAndGoToOrders(page);
       const trigger = triggerFor(page, SEED_ORDER_IDS.invoiceIssued, 'Invoice: Issued');
 
-      // `sr-only` text carries the kind ("Invoice: "); the glyph itself is
-      // `aria-hidden` so it is never announced twice.
-      await expect(trigger.locator('.sr-only')).toHaveText('Invoice: ');
+      // The trigger's `aria-label` carries the kind ("Invoice: ") - it
+      // overrides the button's content, so no `sr-only` span is needed - and
+      // the glyph itself is `aria-hidden` so it is never announced twice.
+      await expect(trigger).toHaveAttribute('aria-label', 'Invoice: Issued');
       await expect(trigger.locator('.sales-doc__glyph')).toHaveAttribute('aria-hidden', 'true');
     });
 
@@ -356,7 +364,7 @@ test.describe('sales documents: /orders money-cluster document line (#2563 M10)'
     await loginAndGoToOrders(page);
 
     await expect(triggerFor(page, SEED_ORDER_IDS.invoiceAuthorityRejected, 'Invoice: Rejected at clearance')).toBeVisible();
-    await expect(triggerFor(page, SEED_ORDER_IDS.invoiceAtAuthorityDuplicate, 'Invoice: At clearance')).toBeVisible();
+    await expect(triggerFor(page, SEED_ORDER_IDS.invoiceAtAuthorityDuplicate, DUPLICATE_ARIA_LABEL)).toBeVisible();
     await expect(page.getByText('KSeF rejected', { exact: true })).toHaveCount(0);
     await expect(page.getByText('At KSeF', { exact: true })).toHaveCount(0);
 
@@ -372,7 +380,7 @@ test.describe('sales documents: /orders money-cluster document line (#2563 M10)'
     page,
   }) => {
     await loginAndGoToOrders(page);
-    const trigger = triggerFor(page, SEED_ORDER_IDS.invoiceAtAuthorityDuplicate, 'Invoice: At clearance');
+    const trigger = triggerFor(page, SEED_ORDER_IDS.invoiceAtAuthorityDuplicate, DUPLICATE_ARIA_LABEL);
 
     const popover = await openPopover(page, async () => {
       await trigger.focus();

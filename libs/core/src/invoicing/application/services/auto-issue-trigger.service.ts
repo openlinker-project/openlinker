@@ -25,19 +25,18 @@
  *          facts. Any decision OTHER than `unresolved`/
  *          `'no-configuration-for-country'` is used AS-IS (including a
  *          `route`, an `aggregate`, or a different `unresolved` reason such as
- *          `'threshold-currency-mismatch'` — surfaced via the SAME
+ *          `'net-priced-order'` — surfaced via the SAME
  *          `SalesDocumentBlockOutcome` reporting seam below, never silently
  *          dropped).
- *       c. Only when the engine reports `'no-configuration-for-country'` (the
- *          operator never touched the rule-engine UI for this order's
- *          country) — or when no order facts could be built at all — fall
- *          back to the pre-#2170, `operator-configured` single-primary model,
- *          the `sales-documents` context's pure `resolveSalesDocumentRouting`
- *          (#2155). This is what keeps an untouched install's behaviour
- *          byte-identical to before #2170 shipped its authoring surface.
- *     (That selection logic is INSIDE the resolvers; this service only calls
- *     them, and feeds whichever decision won into the SAME dispatch pipeline
- *     below regardless of which resolver produced it.)
+ *       c. When the engine reports `'no-configuration-for-country'` (it
+ *          already tried the `'*'` Rest of world default) - or when no order
+ *          facts could be built at all - the order is HELD. Before #4488 this
+ *          step fell back to the `config.invoicing.isPrimary` connection; that
+ *          key is no longer read (the migration that retired it turned each
+ *          install's primary into a `'*'` default).
+ *     (That selection logic is INSIDE `chooseSalesDocumentDecision`; this
+ *     service only calls it and feeds the decision into the dispatch pipeline
+ *     below.)
  *  3. Validates the resolved connection actually supports the resolved
  *     `documentKind` before dispatch (decision 7). First structurally: the
  *     connection must be among the active candidates from (1) and carry the
@@ -389,8 +388,8 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     // conditional UPDATE in `updateSalesDocumentBlock` gives back more than it.
     @Inject(INVOICE_SERVICE_TOKEN)
     private readonly invoices: IInvoiceService,
-    // #2173: the country-agnostic rule engine, consulted BEFORE the
-    // single-primary resolver — see the file-level docstring point 2. A
+    // #2173: the country-agnostic rule engine - the only router since #4488
+    // retired the single-primary fallback (file-level docstring point 2). A
     // `sales-documents`-context dependency (zero outbound core-context edges
     // of its own), so this neither forms a module cycle nor touches the F3
     // one-way edge above.
@@ -555,11 +554,10 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
       // Cost, for a profiler reader: this adds ONE rule-engine read per order
       // transition on an install with no capable connection (four
       // country-scoped lookups run in parallel, sized by the operator's own
-      // rule count rather than by order volume), and none for an order with
-      // no delivery country. Accepted because the rules are the only place
+      // rule count rather than by order volume). Accepted because the rules are the only place
       // that can say this order should still get a document, and skipping the
       // read would bring back the silent decline ADR-041 §54 forbids.
-      return this.reportWhenNothingCanIssue(order, sourceEventId);
+      return this.reportWhenNothingCanIssue(order, sourceConnectionId, sourceEventId);
     }
 
     // `selfRoutesDocumentKind` is hardcoded `false`: per #2158's own doc
@@ -580,7 +578,8 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
       return expandSalesDocumentRoutingCandidates({
         connectionId: connection.id,
         documentKind: routing.documentKind,
-        isPrimary: routing.isPrimary,
+        // #4488: routing no longer reads `config.invoicing.isPrimary`.
+        isPrimary: false,
         enabledCapabilities: connection.enabledCapabilities,
         selfRoutesDocumentKind: false,
       });
@@ -588,7 +587,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
 
     const eligibleCount = candidates.filter((candidate) => candidate.documentKind !== null).length;
 
-    const decision = await this.resolveSalesDocumentDecision(order, candidates);
+    const decision = await this.resolveSalesDocumentDecision(order, sourceConnectionId, candidates);
     if (decision === null) {
       // Connections that CAN issue exist - the zero-connections arm above
       // already returned - but not one of them declares
@@ -651,31 +650,27 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
    * Resolve EXACTLY ONE `SalesDocumentDecision` (or `null` for "nothing to
    * route with at all") via the #2173 two-step precedence:
    *
-   *  1. Build order facts (`toSalesDocumentOrderFacts`) and, when a delivery
-   *     country could be determined, call the country-agnostic rule engine
+   *  1. Build order facts (`toSalesDocumentOrderFacts`; an order with no
+   *     delivery country reads as `'*'`, Rest of world) and call the
+   *     country-agnostic rule engine
    *     (`ISalesDocumentRulesService.resolveRouting`, #2170). ANY decision
    *     other than `unresolved`/`'no-configuration-for-country'` is returned
    *     AS-IS — a `route`, an `aggregate`, or a different `unresolved` reason
-   *     (e.g. `'threshold-currency-mismatch'`) all flow into the SAME
+   *     (e.g. `'net-priced-order'`) all flow into the SAME
    *     dispatch switch in `onOrderTransition`, which is what makes the
    *     "surface it, never silently fall back" rule automatic rather than a
    *     second thing to remember.
-   *  2. Only when the engine reports `'no-configuration-for-country'` — the
-   *     operator never touched the rule-engine UI for this order's country —
-   *     or when no order facts could be built at all (no delivery address),
-   *     fall back to the pre-#2170 `resolveSalesDocumentRouting`. That
-   *     resolver's own zero-eligible-candidate short-circuit (since #2516
-   *     inside `chooseSalesDocumentDecision`) is preserved verbatim, so an
-   *     untouched install's behaviour is byte-identical to before #2170
-   *     shipped its authoring surface.
+   *  2. When the engine reports `'no-configuration-for-country'`, the order is
+   *     held - the primary-connection fallback was retired by #4488.
    */
   private async resolveSalesDocumentDecision(
     order: Order,
+    sourceConnectionId: string,
     candidates: readonly SalesDocumentRoutingCandidate[],
   ): Promise<SalesDocumentDecision | null> {
-    const orderFacts = toSalesDocumentOrderFacts(order);
-    const ruleDecision =
-      orderFacts === null ? null : await this.salesDocumentRules.resolveRouting(orderFacts);
+    const ruleDecision = await this.salesDocumentRules.resolveRouting(
+      toSalesDocumentOrderFacts(order, sourceConnectionId),
+    );
 
     // The precedence itself lives in `sales-documents` (#2516) because the
     // per-order sales-document projection (ADR-065) states which document an
@@ -735,7 +730,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
         `Auto-issue skipped: sales-document routing unresolved (reason=${reason}) — issuing nothing ` +
           `rather than issuing on an ambiguous or unsupported pick. orderId=${order.id} ` +
           `candidateConnectionIds=${candidateIds.join(',')} sourceEventId=${sourceEventId ?? 'n/a'}. ` +
-          `Set config.salesDocument.documentKind and config.invoicing.isPrimary appropriately.`,
+          `Configure a rule or a country default on Settings -> Sales documents.`,
       );
     }
 
@@ -776,10 +771,10 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
       return `${candidates.length} capable ${noun}, none declaring a document kind`;
     }
     if (reason === 'ambiguous-connection-no-primary') {
-      const primaryCount = eligible.filter((candidate) => candidate.isPrimary).length;
-      const qualifier = primaryCount === 0 ? 'none marked primary' : 'more than one marked primary';
+      // #4488: only the engine produces this now - one country default per
+      // kind and no rule to choose between them. `isPrimary` is not read.
       const noun = this.describeEligiblePoolNoun(eligible);
-      return `${eligible.length} ${noun}, ${qualifier}`;
+      return `${eligible.length} ${noun}, an invoice and a receipt default with no rule to choose`;
     }
     return `${eligible.length} sales-document candidates, reason=${reason}`;
   }
@@ -799,7 +794,6 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     if (reason === 'ambiguous-connection-no-primary') {
       return {
         eligibleCount: eligible.length,
-        primaryCount: eligible.filter((candidate) => candidate.isPrimary).length,
         poolKind: this.describeEligiblePoolKind(eligible),
       };
     }
@@ -845,17 +839,14 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
    * counts here; every other answer keeps the old `none`, because with nothing
    * able to issue there is no other routing outcome an operator could act on.
    *
-   * Costs one rule-engine read per transition on such an install, and none on
-   * an order without a delivery country (no facts, so nothing to evaluate).
+   * Costs one rule-engine read per transition on such an install.
    */
   private async reportWhenNothingCanIssue(
     order: Order,
+    sourceConnectionId: string,
     sourceEventId?: string,
   ): Promise<SalesDocumentBlockOutcome> {
-    const orderFacts = toSalesDocumentOrderFacts(order);
-    if (orderFacts === null) {
-      return { kind: 'none' };
-    }
+    const orderFacts = toSalesDocumentOrderFacts(order, sourceConnectionId);
 
     let ruleDecision: SalesDocumentDecision;
     try {
@@ -1515,8 +1506,8 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
         `'${documentKind}', so NO connection auto-issues that kind on this install ` +
         `(${eligibleCount} candidates). Routing resolves ` +
         `the winner before the trigger model is read — a sibling candidate set to auto-on-paid is ` +
-        `deliberately not consulted. Set the primary on the connection that should auto-issue, or ` +
-        `leave this one the winner if manual issuing is intended.`,
+        `deliberately not consulted. Point the rule or default at the connection that should ` +
+        `auto-issue, or leave this one the winner if manual issuing is intended.`,
     );
   }
 

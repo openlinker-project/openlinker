@@ -36,7 +36,7 @@ export const ApiErrorCodeValues = [
    * A `config` value is refused. params: `field` (dotted path), `rule` (what the
    * value must be: `object`, `boolean`, `string`, `email`, `one-of`, `min`,
    * `range`, `greater-than-zero`, `below-100`, `required-with`, `set-together`,
-   * `known-template`, `shop-only-template`), plus the rule's `min`, `max`,
+   * `known-template`, `shop-only-template`, `not-batched-for-receipt`), plus the rule's `min`, `max`,
    * `allowed`, `with` or `template`.
    */
   'CONNECTION_CONFIG_INVALID',
@@ -714,10 +714,14 @@ export const ApiErrorCodeValues = [
   'DELIVERY_LINE_SUGGESTION_NOT_FOUND',
   /** A submitted rule condition lacks a valid value. params: `field`, `property`. */
   'SALES_DOCUMENT_CONDITION_INVALID',
+  /** A `sourceConnection` condition names a connection that does not exist (#4437). params: `connectionIds` (comma-separated). */
+  'SALES_DOCUMENT_SOURCE_CONNECTION_UNKNOWN',
   /** A rule condition is malformed. params: `conditionIndex`. */
   'SALES_DOCUMENT_CONDITION_MALFORMED',
   /** A rule with identical conditions already routes this country in an overlapping period. params: `ruleId`, `connectionId`. */
   'SALES_DOCUMENT_RULE_CONFLICT',
+  /** Enabling or editing would leave two active rules able to match one order (#4488). params: `ruleId`, `overlapCount`; body field `overlapsWith` lists the rival rule ids. */
+  'SALES_DOCUMENT_RULE_OVERLAP',
   /** The country already has a rule or default, so it cannot be acknowledged as unconfigured. params: `country`. */
   'SALES_DOCUMENT_COUNTRY_ALREADY_CONFIGURED',
   /** No sales-document threshold is registered for the ref. params: `thresholdRef`. */

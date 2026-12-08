@@ -15,9 +15,13 @@ import {
   INTEGRATIONS_SERVICE_TOKEN,
   type IIntegrationsService,
 } from '@openlinker/core/integrations';
+import { resolveTriggerModelForKind } from '@openlinker/core/invoicing';
 import {
   InvalidGiftDocumentFormError,
+  readBatchSchedule,
+  readSalesDocumentRouting,
   readZeroValueLineSupport,
+  type SalesDocumentKind,
   SALES_DOCUMENT_SETTINGS_SERVICE_TOKEN,
   type ISalesDocumentSettingsService,
 } from '@openlinker/core/sales-documents';
@@ -25,6 +29,8 @@ import { AuthenticatedUser } from '../../auth/auth.types';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import {
+  SalesDocumentIssueModesResponseDto,
+  type SalesDocumentKindIssueModeDto,
   SalesDocumentProvidersResponseDto,
   SalesDocumentSettingsResponseDto,
   SetSalesDocumentSettingsDto,
@@ -86,6 +92,43 @@ export class SalesDocumentSettingsController {
           acceptsZeroValueLine: false,
         })),
       ],
+    };
+  }
+
+  @Roles('admin', 'operator', 'viewer')
+  @Get('issue-modes')
+  @ApiOperation({
+    summary: 'When each document provider issues each kind',
+    description:
+      'The per-kind issue mode (trigger model) and daily batch time of every connection that can issue a ' +
+      'sales document, plus the kind it declares. Read roles see the connection config redacted, so this ' +
+      'is how they learn the mode: it is not a secret, and without it a viewer is told issuing is manual ' +
+      'when it is automatic. Disabled connections are included; changing a mode stays admin-only.',
+  })
+  @ApiResponse({ status: 200, type: SalesDocumentIssueModesResponseDto })
+  async issueModes(): Promise<SalesDocumentIssueModesResponseDto> {
+    const [invoicing, fiscal] = await Promise.all(
+      (['Invoicing', 'Fiscalization'] as const).map((capability) =>
+        this.integrations
+          .listCapabilityAdapters<unknown>({ capability, lazy: true, includeAllStatuses: true })
+          .catch(() => [])
+      )
+    );
+    const byId = new Map([...invoicing, ...fiscal].map((e) => [e.connectionId, e.connection]));
+    const modeOf = (config: unknown, kind: SalesDocumentKind): SalesDocumentKindIssueModeDto => {
+      const schedule = readBatchSchedule(config, kind);
+      return {
+        triggerModel: resolveTriggerModelForKind(config, kind).model,
+        dailyBatchTime: schedule?.frequency === 'daily' ? schedule.time : null,
+      };
+    };
+    return {
+      connections: [...byId].map(([connectionId, connection]) => ({
+        connectionId,
+        documentKind: readSalesDocumentRouting(connection.config).documentKind,
+        invoice: modeOf(connection.config, 'invoice'),
+        'fiscal-receipt': modeOf(connection.config, 'fiscal-receipt'),
+      })),
     };
   }
 

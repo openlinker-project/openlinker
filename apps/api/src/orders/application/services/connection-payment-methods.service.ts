@@ -18,6 +18,7 @@ import {
   IOrderRecordService,
   ORDER_RECORD_SERVICE_TOKEN,
   isPlatformPaymentMethodClassifier,
+  normalizeSourcePaymentMethodKey,
   readPaymentMethodMap,
   resolveSourcePaymentMethod,
   type OrderSourcePort,
@@ -92,7 +93,7 @@ export class ConnectionPaymentMethodsService implements IConnectionPaymentMethod
       return {
         ...row,
         platformMethod,
-        operatorMethod: map.get(row.sourcePaymentMethod) ?? null,
+        operatorMethod: map.get(normalizeSourcePaymentMethodKey(row.sourcePaymentMethod)) ?? null,
         resolvedMethod: resolved.method,
         resolvedBy: resolved.resolvedBy,
       };

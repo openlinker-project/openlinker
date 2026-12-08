@@ -4,7 +4,7 @@ describe('buildShopifyTrackingInfo', () => {
   it('should send a known carrier with its own tracking page', () => {
     expect(buildShopifyTrackingInfo(' 6200123456 ', { platformType: 'inpost' })).toEqual({
       number: '6200123456',
-      company: 'InPost',
+      company: 'Inpost',
       url: 'https://inpost.pl/sledzenie-przesylek?number=6200123456',
     });
     expect(buildShopifyTrackingInfo('0000123', { platformType: 'dpd' })).toMatchObject({
@@ -43,7 +43,7 @@ describe('buildShopifyTrackingInfo', () => {
   it('should fall back to the platformType when the carrier has no Shopify company (#4496)', () => {
     expect(
       buildShopifyTrackingInfo('6200123456', { platformType: 'inpost', carrier: 'meest' })
-    ).toMatchObject({ company: 'InPost' });
+    ).toMatchObject({ company: 'Inpost' });
     expect(
       buildShopifyTrackingInfo('ABC', { platformType: 'furgonetka', carrier: 'meest' })
     ).toMatchObject({ company: 'Other' });

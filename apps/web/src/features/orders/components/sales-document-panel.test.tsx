@@ -311,7 +311,7 @@ describe('SalesDocumentPanel — "Why this kind?" (#3186)', () => {
 
     // The card's "why" row names the rule; the full sentence is its hover title.
     const row = screen.getByTestId('sales-document-matched-rule');
-    expect(row.textContent).toMatch(/^rule “.*→ receipt”$/i);
+    expect(row.textContent).toMatch(/^rule “Every channel, .*: receipt, .*”$/i);
     const sentence = { textContent: row.getAttribute('title') ?? '' };
     expect(sentence.textContent).toMatch(/Matched the PL rule/i);
     expect(sentence.textContent).toMatch(/has a tax ID/i);

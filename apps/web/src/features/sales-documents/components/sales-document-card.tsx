@@ -351,12 +351,16 @@ function PanelCard(
       ),
     });
   }
-  rows.push({
-    key: 'why',
-    label: p.facts.why,
-    value: f.why === 'rule' ? (props.whyText ?? '—') : p.facts.noRule,
-    muted: true,
-  });
+  // No rule is on record for a document issued by hand or before rules existed: the row is left
+  // out rather than answered with a dash; "Dlaczego ten dokument" below explains the current rules.
+  if (f.why === 'no-rule' || props.whyText) {
+    rows.push({
+      key: 'why',
+      label: p.facts.why,
+      value: f.why === 'rule' ? props.whyText : p.facts.noRule,
+      muted: true,
+    });
+  }
   if (f.number !== null) {
     rows.push({
       key: 'number',

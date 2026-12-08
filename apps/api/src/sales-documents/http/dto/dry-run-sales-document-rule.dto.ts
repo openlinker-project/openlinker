@@ -28,8 +28,10 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   CoreSalesDocumentKindValues,
   SalesDocumentOrderTaxTreatmentValues,
+  SalesDocumentPaymentMethodValues,
   type SalesDocumentKind,
   type SalesDocumentOrderTaxTreatment,
+  type SalesDocumentPaymentMethod,
 } from '@openlinker/core/sales-documents';
 import { SalesDocumentConditionDto } from './sales-document-condition.dto';
 
@@ -67,6 +69,29 @@ export class SalesDocumentDryRunSampleOrderDto {
   @IsOptional()
   @IsBoolean()
   buyerHasTaxId?: boolean;
+
+  @ApiProperty({ required: false, description: 'The source connection. Absent means unknown (#4437).' })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  sourceConnectionId?: string;
+
+  @ApiProperty({
+    required: false,
+    enum: SalesDocumentPaymentMethodValues,
+    description: 'How the buyer pays. Absent means unknown (#4437).',
+  })
+  @IsOptional()
+  @IsIn(SalesDocumentPaymentMethodValues)
+  paymentMethod?: SalesDocumentPaymentMethod;
+
+  @ApiProperty({
+    required: false,
+    description: 'Whether the buyer asked for an invoice. Absent means unknown - never defaulted (#4437).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  buyerWantsInvoice?: boolean;
 }
 
 export class DryRunSalesDocumentRuleDto {

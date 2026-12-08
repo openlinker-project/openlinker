@@ -107,4 +107,41 @@ describe('PageLayout', () => {
     // Summary sits outside the header content, not inside it.
     expect((headerContent as HTMLElement).contains(summary)).toBe(false);
   });
+  it('renders media beside the title with the back link above the row', () => {
+    const { container } = renderWithRouter(
+      <PageLayout
+        media={<span data-testid="mark">A</span>}
+        backTo={{ to: '/connections', label: 'Connections' }}
+        title="Main store"
+        description="Allegro · Active"
+        actions={<button type="button">Edit</button>}
+      >
+        <p>body</p>
+      </PageLayout>,
+    );
+
+    const header = container.querySelector('.page-header--media');
+    const row = container.querySelector('.page-header__row');
+    expect(header).not.toBeNull();
+    expect(row).not.toBeNull();
+    // The back link sits above the row, not inside the title block.
+    expect(within(row as HTMLElement).queryByRole('link', { name: 'Connections' })).toBeNull();
+    expect(within(header as HTMLElement).getByRole('link', { name: 'Connections' })).toBeDefined();
+    // Media, then the title block, then the actions, in one row.
+    const children = Array.from((row as HTMLElement).children);
+    expect(children[0]).toHaveClass('page-header__media');
+    expect(within(children[0] as HTMLElement).getByTestId('mark')).toBeDefined();
+    expect(within(children[1] as HTMLElement).getByRole('heading', { name: 'Main store' })).toBeDefined();
+    expect(within(children[2] as HTMLElement).getByRole('button', { name: 'Edit' })).toBeDefined();
+  });
+
+  it('keeps the plain header when no media is given', () => {
+    const { container } = renderWithRouter(
+      <PageLayout title="Order #1">
+        <p>body</p>
+      </PageLayout>,
+    );
+    expect(container.querySelector('.page-header--media')).toBeNull();
+    expect(container.querySelector('.page-header__media')).toBeNull();
+  });
 });

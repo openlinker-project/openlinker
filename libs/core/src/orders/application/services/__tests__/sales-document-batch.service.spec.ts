@@ -83,6 +83,8 @@ describe('SalesDocumentBatchService', () => {
       countQueue: jest.fn(),
       findOrderLabels: jest.fn().mockResolvedValue(new Map()),
       listUntargetedBatched: jest.fn().mockResolvedValue([]),
+      listAwaitingSalesDocument: jest.fn().mockResolvedValue([]),
+      listByUnresolvedReason: jest.fn().mockResolvedValue([]),
     };
     connections = {
       get: jest.fn().mockResolvedValue({ id: CONNECTION, status: 'active' } as Connection),

@@ -28,6 +28,7 @@
  */
 import type {
   SalesDocumentCondition,
+  SalesDocumentPaymentMethod,
   SalesDocumentThresholdComparisonOp,
 } from './sales-document-condition.types';
 
@@ -47,7 +48,11 @@ export type SalesDocumentOrderTaxTreatment = (typeof SalesDocumentOrderTaxTreatm
  * projection the evaluator reads as a value parameter.
  */
 export interface SalesDocumentOrderFacts {
-  /** Delivery country, ISO 3166-1 alpha-2 (ADR-041 decision 5's own choice of address). */
+  /**
+   * Delivery country, ISO 3166-1 alpha-2 (ADR-041 decision 5's own choice of
+   * address), or `SALES_DOCUMENT_REST_OF_WORLD_COUNTRY` when the order has no
+   * delivery country - such an order is decided by Rest of world alone.
+   */
   readonly country: string;
   /** The order's gross (tax-inclusive) total, in `currency`. */
   readonly totalGross: number;
@@ -67,6 +72,41 @@ export interface SalesDocumentOrderFacts {
    * contract — never defaulted to `false`.
    */
   readonly buyerHasTaxId: boolean | undefined;
+  /**
+   * The connection the order arrived from (#4437). Absent or `null` means
+   * unknown - a manual or system-created order has no real source - and an
+   * unknown source never satisfies a `sourceConnection` condition, not even
+   * `notIn`. Build it with {@link toSalesDocumentSourceConnectionId}.
+   */
+  readonly sourceConnectionId?: string | null;
+  /** How the buyer pays (#4437). Absent means unknown; the orders context's `'unknown'` maps to absent. */
+  readonly paymentMethod?: SalesDocumentPaymentMethod;
+  /**
+   * Whether the buyer asked for an invoice at checkout (#4437). Three states
+   * like `buyerHasTaxId`: absent = the source did not say, never `false`.
+   */
+  readonly buyerWantsInvoice?: boolean;
+  /** When the buyer placed the order (#4437); absent when the source did not report it. */
+  readonly placedAt?: Date;
+}
+
+/**
+ * The all-zero placeholder a system-created job or order carries instead of a
+ * real connection id. Held to the other copies by
+ * `scripts/check-system-connection-id-mirror.mjs`.
+ */
+const SYSTEM_CONNECTION_ID = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * The `sourceConnectionId` fact for an order: the id itself, or `null` when
+ * the order has no real source (absent, blank, or the system placeholder).
+ * One rule for both facts builders, so a channel condition cannot match a
+ * system order through one of them and not the other.
+ */
+export function toSalesDocumentSourceConnectionId(id: string | null | undefined): string | null {
+  if (id === null || id === undefined) return null;
+  const trimmed = id.trim();
+  return trimmed.length === 0 || trimmed === SYSTEM_CONNECTION_ID ? null : trimmed;
 }
 
 /** One rule, reduced to what the evaluator needs (mirrors `SalesDocumentRoutingCandidate`'s reduction style). */
@@ -77,12 +117,17 @@ export interface SalesDocumentRuleFact {
   readonly connectionId: string;
   readonly effectiveFrom: Date;
   readonly effectiveTo: Date | null;
+  /** #4488: absent means `active`; a `draft` is skipped by the engine entirely. */
+  readonly status?: 'draft' | 'active';
 }
 
 /** One country (or `*`) default, reduced to what the evaluator needs. */
 export interface SalesDocumentCountryDefaultFact {
-  readonly documentKind: string;
-  readonly connectionId: string;
+  /** #4507: absent reads `document` (a fact built before the mode existed). */
+  readonly mode?: 'document' | 'inherit' | 'hold';
+  /** Set for `document`, null for `inherit` and `hold`. */
+  readonly documentKind: string | null;
+  readonly connectionId: string | null;
 }
 
 /** One threshold ("regime pack" row), reduced to what the evaluator needs. */

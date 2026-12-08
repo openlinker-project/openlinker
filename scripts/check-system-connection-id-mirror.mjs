@@ -3,17 +3,18 @@
  * check-system-connection-id-mirror.mjs
  *
  * Lint-time invariant for the all-zero `SYSTEM_CONNECTION_ID` placeholder
- * (#2745). It is independently hardcoded in three places with no shared
+ * (#2745). It is independently hardcoded in four places with no shared
  * source:
  *
  *   libs/core/src/inventory/application/services/inventory.service.ts
  *   apps/worker/src/events/master-deletion-to-job.handler.ts
+ *   libs/core/src/sales-documents/domain/types/sales-document-order-facts.types.ts
  *   apps/web/src/features/connections/api/connections.types.ts   (frontend mirror)
  *
  * The two backend copies exist because they're private/module-scoped
  * fallback constants in different packages; the frontend copy exists because
- * the browser bundle does not depend on `@openlinker/core` (#591). If any of
- * the three ever changes, the others silently stop matching — the frontend
+ * the browser bundle does not depend on `@openlinker/core` (#591). If any
+ * copy ever changes, the others silently stop matching — the frontend
  * special-case in `ConnectionEntityLabel` would stop firing and the row would
  * revert to "Unknown" with zero build-time signal.
  *
@@ -35,6 +36,11 @@ const SOURCES = [
   },
   {
     file: 'apps/worker/src/events/master-deletion-to-job.handler.ts',
+    name: 'SYSTEM_CONNECTION_ID',
+  },
+  {
+    // #4437: an order carrying it has no real source for a channel rule to match.
+    file: 'libs/core/src/sales-documents/domain/types/sales-document-order-facts.types.ts',
     name: 'SYSTEM_CONNECTION_ID',
   },
   {

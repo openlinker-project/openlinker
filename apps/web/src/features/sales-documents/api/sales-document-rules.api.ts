@@ -4,6 +4,17 @@
  * @module apps/web/src/features/sales-documents/api
  */
 import { ApiError } from '../../../shared/api/api-error';
+import type {
+  PreviewSalesDocumentRuleInput,
+  PreviewSalesDocumentRuleSetInput,
+  SalesDocumentChannelRule,
+  SalesDocumentIssueModesResponse,
+  SalesDocumentOrderCheckPage,
+  SalesDocumentOrderCheckParams,
+  SalesDocumentRulePreview,
+  SalesDocumentRuleSetPreview,
+  UpdateSalesDocumentRuleInput,
+} from './sales-document-channel.types';
 import type { SalesDocumentMarketsResponse } from './sales-document-markets.types';
 import type {
   AdoptSalesDocumentTemplateInput,
@@ -22,7 +33,7 @@ import type {
 } from './sales-document-rules.types';
 
 export interface SalesDocumentRulesApi {
-  listRules: (country: string) => Promise<SalesDocumentRule[]>;
+  listRules: (country: string) => Promise<SalesDocumentChannelRule[]>;
   createRule: (input: CreateSalesDocumentRuleInput) => Promise<SalesDocumentRule>;
   /**
    * POST /sales-documents/rules/dry-run (#3191) — "what would this order
@@ -58,6 +69,30 @@ export interface SalesDocumentRulesApi {
    * resolved through the same evaluator every real order resolves through.
    */
   listMarkets: () => Promise<SalesDocumentMarketsResponse>;
+  /** GET /sales-documents/settings/issue-modes - per-kind issue mode, readable by every read role. */
+  listIssueModes: () => Promise<SalesDocumentIssueModesResponse>;
+  /** PATCH /sales-documents/rules/:id (#4437 S3). */
+  updateRule: (id: string, input: UpdateSalesDocumentRuleInput) => Promise<SalesDocumentChannelRule>;
+  /** POST /sales-documents/rules/:id/enable (#4437 S3); 409 `SALES_DOCUMENT_RULE_OVERLAP` with `overlapsWith` on a clash. */
+  enableRule: (id: string) => Promise<SalesDocumentChannelRule>;
+  /** POST /sales-documents/rules/:id/disable (#4437 S3); the rule becomes a draft. */
+  disableRule: (id: string) => Promise<SalesDocumentChannelRule>;
+  /** POST /sales-documents/rules/preview (#4437 S3) - a READ: persists nothing. */
+  previewRule: (input: PreviewSalesDocumentRuleInput) => Promise<SalesDocumentRulePreview>;
+  /** POST /sales-documents/rules/preview-set (#4507) - a READ: how the waiting orders would split. */
+  previewRuleSet: (input: PreviewSalesDocumentRuleSetInput) => Promise<SalesDocumentRuleSetPreview>;
+  /** GET /sales-documents/order-check (#4437 S4). */
+  orderCheck: (params: SalesDocumentOrderCheckParams) => Promise<SalesDocumentOrderCheckPage>;
+}
+
+function toOrderCheckQuery(params: SalesDocumentOrderCheckParams): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === '' || value === false) continue;
+    search.set(key, String(value));
+  }
+  const query = search.toString();
+  return query ? `?${query}` : '';
 }
 
 interface ApiRequest {
@@ -66,8 +101,8 @@ interface ApiRequest {
 
 export function createSalesDocumentRulesApi(request: ApiRequest): SalesDocumentRulesApi {
   return {
-    listRules(country): Promise<SalesDocumentRule[]> {
-      return request<SalesDocumentRule[]>(`/sales-documents/rules?country=${encodeURIComponent(country)}`);
+    listRules(country): Promise<SalesDocumentChannelRule[]> {
+      return request<SalesDocumentChannelRule[]>(`/sales-documents/rules?country=${encodeURIComponent(country)}`);
     },
     createRule(input): Promise<SalesDocumentRule> {
       return request<SalesDocumentRule>('/sales-documents/rules', {
@@ -144,6 +179,40 @@ export function createSalesDocumentRulesApi(request: ApiRequest): SalesDocumentR
     },
     listMarkets(): Promise<SalesDocumentMarketsResponse> {
       return request<SalesDocumentMarketsResponse>('/sales-documents/markets');
+    },
+    listIssueModes(): Promise<SalesDocumentIssueModesResponse> {
+      return request<SalesDocumentIssueModesResponse>('/sales-documents/settings/issue-modes');
+    },
+    updateRule(id, input): Promise<SalesDocumentChannelRule> {
+      return request<SalesDocumentChannelRule>(`/sales-documents/rules/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      });
+    },
+    enableRule(id): Promise<SalesDocumentChannelRule> {
+      return request<SalesDocumentChannelRule>(`/sales-documents/rules/${encodeURIComponent(id)}/enable`, {
+        method: 'POST',
+      });
+    },
+    disableRule(id): Promise<SalesDocumentChannelRule> {
+      return request<SalesDocumentChannelRule>(`/sales-documents/rules/${encodeURIComponent(id)}/disable`, {
+        method: 'POST',
+      });
+    },
+    previewRule(input): Promise<SalesDocumentRulePreview> {
+      return request<SalesDocumentRulePreview>('/sales-documents/rules/preview', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      });
+    },
+    previewRuleSet(input): Promise<SalesDocumentRuleSetPreview> {
+      return request<SalesDocumentRuleSetPreview>('/sales-documents/rules/preview-set', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      });
+    },
+    orderCheck(params): Promise<SalesDocumentOrderCheckPage> {
+      return request<SalesDocumentOrderCheckPage>(`/sales-documents/order-check${toOrderCheckQuery(params)}`);
     },
   };
 }

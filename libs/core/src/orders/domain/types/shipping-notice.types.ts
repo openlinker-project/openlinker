@@ -14,6 +14,7 @@
  *
  * @module libs/core/src/orders/domain/types
  */
+import { OrderWritebackWarningValues, type OrderWritebackWarning } from './order-lifecycle-event.types';
 
 /**
  * - `pending`     - the relay is writing to the connection now.
@@ -35,10 +36,16 @@ export interface ShippingNoticeEntry {
   at: string;
   /** Platform error text for `rejected`; shown to admins only. */
   detail?: string;
+  /** `ok` only: what the channel still lacks (#4448); shown to every role. */
+  warning?: OrderWritebackWarning;
 }
 
 /** Keyed by connection id. */
 export type ShippingNotice = Readonly<Record<string, ShippingNoticeEntry>>;
+
+function isWarning(value: unknown): value is OrderWritebackWarning {
+  return typeof value === 'string' && (OrderWritebackWarningValues as readonly string[]).includes(value);
+}
 
 function isState(value: unknown): value is ShippingNoticeState {
   return typeof value === 'string' && (ShippingNoticeStateValues as readonly string[]).includes(value);
@@ -65,6 +72,7 @@ export function readShippingNotice(raw: unknown): ShippingNotice {
       state: v.state,
       at: typeof v.at === 'string' ? v.at : new Date(0).toISOString(),
       ...(typeof v.detail === 'string' ? { detail: truncateShippingNoticeDetail(v.detail) } : {}),
+      ...(isWarning(v.warning) ? { warning: v.warning } : {}),
     };
   }
   return out;

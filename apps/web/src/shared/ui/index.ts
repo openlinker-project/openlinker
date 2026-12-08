@@ -186,11 +186,13 @@ export type {
 } from '@openlinker/ui';
 export { WarningPopoverTooltip } from '@openlinker/ui';
 export type { WarningPopoverTooltipProps } from '@openlinker/ui';
+export { ActionIcon } from './action-icon';
+export type { ActionIconProps, ActionIconTone } from './action-icon';
 export { ErrorPopoverTooltip } from '@openlinker/ui';
 export type { ErrorPopoverTooltipProps } from '@openlinker/ui';
 export { PopoverCard } from '@openlinker/ui';
 export type { PopoverCardProps, PopoverCardTone } from '@openlinker/ui';
-export { WarningIcon, ErrorIcon, InfoIcon, ChevronRightIcon, MoreIcon, LabelTagIcon, NoteIcon, PrinterIcon, TruckIcon, EditIcon } from '@openlinker/ui';
+export { WarningIcon, ErrorIcon, InfoIcon, TestRunIcon, TrashIcon, EnableIcon, RestOfWorldIcon, ChevronRightIcon, MoreIcon, LabelTagIcon, NoteIcon, PrinterIcon, TruckIcon, EditIcon } from '@openlinker/ui';
 export type { IconProps } from '@openlinker/ui';
 export { OptionList } from '@openlinker/ui';
 export type { OptionListItem, OptionListProps } from '@openlinker/ui';

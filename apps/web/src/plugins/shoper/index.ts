@@ -15,7 +15,10 @@ import { definePlugin } from '../define-plugin';
 import { getShoperMessages, shoperMessages } from './messages';
 import { ShoperConnectionActions } from './components/shoper-connection-actions';
 import { ShoperCredentialsPanel } from './components/shoper-credentials-panel';
-import { ShoperStructuredSection } from './components/shoper-structured-section';
+import {
+  ShoperStructuredSection,
+  ShoperWebhooksBadge,
+} from './components/shoper-structured-section';
 import { shoperConnectionConfig } from './shoper-connection-config';
 import { shoperSetupRoute } from './shoper-setup.route';
 
@@ -44,6 +47,10 @@ export const shoperPlugin: OpenLinkerPlugin = definePlugin({
     get reauthActionLabel(): string {
       return getShoperMessages().plugin.reauthAction;
     },
+    get sectionTitle(): string {
+      return getShoperMessages().plugin.sectionTitle;
+    },
+    SectionBadge: ShoperWebhooksBadge,
     getCallbackUrlDefault: publicApiBaseUrl,
     StructuredConfigSection: ShoperStructuredSection,
     connectionConfig: shoperConnectionConfig,

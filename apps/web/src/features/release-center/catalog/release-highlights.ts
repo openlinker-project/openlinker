@@ -35,6 +35,16 @@ export const RELEASE_HIGHLIGHTS: Readonly<Record<string, readonly string[]>> = {
     '863ce5f', // subtle brand glow and a floating shell (#4306)
     'd6ee111', // one shared copy button (#4318)
   ],
+  '0.23': [
+    'b2d3cd8', // sales documents per channel, with an order check (#4521)
+    'b53b55d', // Furgonetka.pl shipping broker (#4504)
+    '2224e5e', // DHL Parcel Polska (#4515)
+    'd4bd88d', // the real carrier and tracking number in every sales channel (#4519)
+    '5386e87', // filter the order list by payment status (#4443)
+    '8e6c38b', // replace the Shoper API token from the connection page (#4503)
+    '6d40c25', // Furgonetka cash on delivery, default insurance, handover protocol from the connection (#4513)
+    'c12ae04', // clearer connection page (#4514)
+  ],
 };
 
 /** Minors before this predate the release center and need no highlights. */

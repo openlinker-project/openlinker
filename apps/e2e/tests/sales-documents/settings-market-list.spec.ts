@@ -1,325 +1,345 @@
 /**
- * Sales documents: the settings market list + routing dialog, end to end
- * (#2563 M10)
+ * Sales documents per channel: Reguły, Kraje and Połączenia, round 11 (#4492)
  *
- * Verifies `SalesDocumentMarketSection` and `SalesDocumentCountryRoutingDialog`
- * (`apps/web/src/features/sales-documents/components/`) against the "Settings"
- * page of `docs/plans/mockups/sales-document-routing.html`.
+ * The settings half of the round-11 mockup (`docs/plans/mockups/sales-documents-per-channel.html`,
+ * MockPanel states named in each test): one rules card per country read from the top, ending in
+ * the explicit last row "Pozostałe zamówienia z <kraj>" (a document, "jak pozostałe kraje" or
+ * "wstrzymaj"); overlapping rules with "Popraw regułę"; a draft whose "Włącz" stays visible with its
+ * reason; the per-channel view and "Tylko z problemami"; 18 and 120 channels; an empty country
+ * that offers the Poland template; Kraje with a country on hold; Połączenia, where a mode change
+ * asks first and says what it does, and batches are offered only to an issuer of invoices.
  *
- * REAL PAGE STRUCTURE DIVERGES FROM THE MOCKUP, and this matters for what
- * "verified against the mockup" can mean here: the mockup shows a bare market
- * list + a routing dialog with numbered fallback tiers. The SHIPPED page adds
- * the "Add a market" row and the standing ★ Rest of world row below the
- * market section. Those extra surfaces are real, shipped, and NOT part of
- * the mockup's proposal, so this spec verifies only the two pieces the
- * mockup actually depicts: the market section (mockup's four "Show state"
- * variants) and the per-country routing dialog it opens.
+ * Rewritten for round 11 from the #2563 M10 market list, whose market section, routing dialog and
+ * acknowledgement no longer exist.
  *
- * The "Connected providers" table (`SalesDocumentsPanel`) is DEMOTED below the
- * market list rather than removed — it is the only surface that sets a
- * connection's document kind, "goes first" and trigger model, and it is the
- * mockup's own second section. This spec asserts the market half only.
- *
- * THE FOUR MOCKUP STATES map onto the shipped code's pure rules exactly
- * (`summarize-sales-document-markets.ts` + `sales-document-market-section.tsx`):
- *   - "Brand new"                    → zero detected/configured markets at all
- *                                      (`SalesDocumentMarketSection`'s empty state).
- *   - "Orders arriving, nothing set up" → `tone: 'fresh-install'` (every market
- *                                      blocked, none ever configured).
- *   - "Partly set up"                → `tone: 'attention'` (a mix).
- *   - "Everything issuing"           → `tone: 'all-set'` (nothing blocked).
- *
- * The first two are GLOBAL properties of the WHOLE install's order history —
- * unreachable to force on a stack another spec (or a real operator) has
- * already touched. Rather than assert a canned scenario that only holds on a
- * pristine database, `sales-document-market-summary.ts` mirrors the shipped
- * pure rule and computes the EXPECTED summary from the live
- * `GET /sales-documents/markets` read, so the "which of the four states is
- * this stack in" assertion is always real — never a skip, never a hardcoded
- * assumption about history — whichever tone the real data happens to produce.
- * "Partly set up" is ADDITIONALLY forced deterministically (seeding one
- * configured + one unconfigured-with-orders market always produces a mix,
- * whatever else exists), so that state is guaranteed to be exercised by name
- * at least once, not just incidentally matched by the mirror.
- *
- * FIXTURE: `seedSalesDocumentMarketOrders` (src/support/sales-document-market-seed.ts)
- * writes three fixed orders (FI/SE/NO — deliberately not the
- * orders-list-cell task's PL/DE/CZ, so the two seeds can coexist) directly
- * into Postgres, since no HTTP API can manufacture "an order from a country
- * nobody has ordered from yet" on demand. ROUTING itself — country defaults,
- * acknowledgments — is set through the REAL write API/UI, never SQL: unlike
- * an exotic invoice state, that has an ordinary, cheap, always-available path.
+ * FIXTURE: `seedSalesDocumentChannelFixture` (SK overlap, LT on hold, HU inherit, PL empty). Every
+ * test re-seeds, so a last row changed by one test never leaks into the next.
  *
  * @module tests/sales-documents
  */
 import { test, expect } from '../../src/fixtures/test';
-import type { Page } from '@playwright/test';
 import {
-  seedSalesDocumentMarketOrders,
-  MARKET_SEED_CONNECTION_IDS,
-  MARKET_SEED_COUNTRIES,
-} from '../../src/support/sales-document-market-seed';
-import { summarizeSalesDocumentMarkets } from '../../src/support/sales-document-market-summary';
-import { mkdir } from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+  provisionViewer,
+  seedBrowserSession,
+  sweepProvisionedAccounts,
+} from '../../src/support/access-control';
+import {
+  CHANNEL_SEED_CONNECTIONS,
+  removeManyChannels,
+  seedManyChannels,
+  seedSalesDocumentChannelFixture,
+} from '../../src/support/sales-document-channel-seed';
+import { DESKTOP, PATHS, PHONE, capture, setTheme, usePolish } from './per-channel.helpers';
 
-const SCREENSHOT_DIR = path.join(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '__screenshots__',
-);
+const C = CHANNEL_SEED_CONNECTIONS;
 
-const VIEWPORTS = [
-  { label: 'desktop-1440', width: 1440, height: 2200 },
-  { label: 'tablet-768', width: 768, height: 2600 },
-  { label: 'mobile-360', width: 360, height: 3200 },
-] as const;
+test.describe('sales documents per channel: rules page (round 11)', () => {
+  test.use({ viewport: DESKTOP });
 
-async function gotoSettings(page: Page): Promise<void> {
-  await page.goto('/settings/sales-documents');
-  // 'Sales documents routing', not 'Sales documents' - #3309 (then #3656) renamed this heading when
-  // it introduced the `/sales-documents` LIST page, so the SETTINGS page needed
-  // a name that could not be confused with it. These specs were not updated,
-  // and nobody noticed because the whole suite could not start (the `pg`
-  // named-import defect) - so a deliberate product rename sat on four broken
-  // tests for a week without a red run anywhere.
-  await expect(page.getByRole('heading', { name: 'Sales documents routing' })).toBeVisible({
-    timeout: 30_000,
-  });
-  // The market section loads via its own query — wait for its list, not just
-  // the static page chrome, before reading anything from it.
-  await expect(
-    page.getByRole('list', { name: 'Sales-document markets' }).or(page.getByText('No markets yet')),
-  ).toBeVisible({ timeout: 30_000 });
-}
-
-function marketRow(page: Page, country: string): ReturnType<Page['locator']> {
-  // NOT `.filter({ hasText: country })` on the whole row — that substring
-  // match is case-insensitive, so a two-letter code like "SE" or "NO" also
-  // matches "**Se**t up" / "**No**thing issued" on an unrelated row (measured
-  // live: 'SE' matched the alphabetically-first blocked row instead). Match
-  // the row's own name span, exactly.
-  return page.locator('.sales-document-market-row').filter({
-    has: page.locator('.sales-document-market-row__name', { hasText: new RegExp(`^${country}$`) }),
-  });
-}
-
-test.describe('sales documents: settings market list + routing dialog (#2563 M10)', () => {
-  test.beforeAll(async () => {
-    await mkdir(SCREENSHOT_DIR, { recursive: true });
-    await seedSalesDocumentMarketOrders();
+  test.beforeEach(async ({ page }) => {
+    await seedSalesDocumentChannelFixture();
+    await usePolish(page);
   });
 
-  test('the section summary matches the live-data mirror, whatever tone the stack is in', async ({
+  test('the rules list reads from the top and ends with the last row set to a document [last-row=doc]', async ({
     page,
-    api,
+  }, testInfo) => {
+    await page.goto(PATHS.rules('SK'));
+    await expect(
+      page.getByRole('heading', { level: 2, name: /Reguły dla zamówień ze Słowacji/ })
+    ).toBeVisible();
+    const list = page.getByRole('list', { name: 'Reguły, od góry' });
+    await expect(list.locator('li.sd-rule')).toHaveCount(4);
+    const lastRow = page.locator('#sd-fallback');
+    await expect(lastRow).toContainText('Pozostałe zamówienia ze Słowacji');
+    await expect(lastRow).toContainText('Paragon');
+    await expect(lastRow).toContainText(C.receipts.name);
+    await capture(page, testInfo, 'rules-last-row-document');
+  });
+
+  test('the header counts the waiting and the held orders and opens the held ones in Sprawdź zamówienia', async ({
+    page,
   }) => {
-    const live = await api.salesDocuments.markets();
-    const expected = summarizeSalesDocumentMarkets(live.markets);
+    await page.goto(PATHS.rules('SK'));
+    const held = page.locator('.sd-head__stats .sd-stat.is-held');
+    await expect(held).toContainText('1');
+    await expect(held).toContainText('wstrzymane');
+    await held.click();
+    await expect(page).toHaveURL(/\/settings\/sales-documents\/check\?.*outcome=held/);
+  });
 
-    await gotoSettings(page);
+  test('two enabled rules that overlap say so, and "Popraw regułę" opens the composer with the other marked [held=two-rules]', async ({
+    page,
+  }, testInfo) => {
+    await page.goto(PATHS.rules('SK'));
+    const clashing = page.locator('li.sd-rule.is-clash');
+    await expect(clashing.first()).toBeVisible();
+    await expect(clashing.first()).toContainText('pokrywa się');
+    await expect(clashing.first()).toContainText('To samo zamówienie pasuje też do');
+    await capture(page, testInfo, 'rules-overlap');
+    await clashing.first().getByRole('button', { name: 'Popraw regułę' }).click();
+    await expect(page).toHaveURL(/rule=[^&]+&hl=|hl=[^&]+.*rule=/);
+    const composer = page.getByRole('dialog', { name: /Edytuj regułę|Edytuj szkic|Nowa reguła/ });
+    await expect(composer).toBeVisible();
+    await expect(composer.getByText('ta reguła zatrzymała zamówienie')).toBeVisible();
+    await capture(page, testInfo, 'composer-fix-highlight');
+  });
 
-    if (expected === null) {
-      // Only reachable on a stack with literally zero order history — this
-      // spec's own seed guarantees at least FI/SE/NO exist, so this branch
-      // only fires if a prior run's cleanup somehow removed them.
-      await expect(page.getByText('No markets yet')).toBeVisible();
-      return;
-    }
+  test('a draft is drawn as a draft and keeps "Włącz" visible with the reason it cannot be enabled [rule=draft]', async ({
+    page,
+  }) => {
+    await page.goto(PATHS.rules('SK'));
+    const draft = page.locator('li.sd-rule.is-draft');
+    await expect(draft).toHaveCount(1);
+    await expect(draft).toContainText('Szkic');
+    const enable = draft.getByRole('button', { name: 'Włącz' });
+    await expect(enable).toBeVisible();
+    await expect(enable).toHaveAttribute('aria-disabled', 'true');
+    await expect(draft).toContainText(/Nie można włączyć: to samo zamówienie pasowałoby też do/);
+  });
 
-    const summary = page.locator('.sales-document-market-section__summary');
-    await expect(summary).toBeVisible();
-    await expect(summary).toHaveText(expected.sentence);
-    await expect(summary).toHaveClass(
-      new RegExp(`sales-document-market-section__summary--${expected.tone}`),
+  test('the last row changes to "jak pozostałe kraje" and says what that gives [last-row=inherit]', async ({
+    page,
+  }, testInfo) => {
+    await page.goto(PATHS.rules('SK'));
+    const lastRow = page.locator('#sd-fallback');
+    await lastRow.getByRole('button', { name: 'Zmień' }).click();
+    await lastRow.getByRole('radio', { name: 'Jak pozostałe kraje' }).click();
+    await expect(lastRow).toContainText('Dostaną to samo co pozostałe kraje');
+    await capture(page, testInfo, 'rules-last-row-inherit-edit');
+    await lastRow.getByRole('button', { name: 'Zapisz' }).click();
+    await expect(lastRow).not.toHaveClass(/is-open/);
+    await expect(lastRow).toContainText('Jak pozostałe kraje');
+  });
+
+  test('"wstrzymaj" warns with the number of orders it would stop and says it on its button [last-row=hold]', async ({
+    page,
+  }, testInfo) => {
+    await page.goto(PATHS.rules('SK'));
+    const lastRow = page.locator('#sd-fallback');
+    await lastRow.getByRole('button', { name: 'Zmień' }).click();
+    await lastRow.getByRole('radio', { name: 'Wstrzymaj' }).click();
+    const warn = lastRow.getByRole('note');
+    // The shop order and the order with no channel fall to the last row today: both would stop.
+    await expect(warn).toContainText(/2 zamówienia zatrzymają się bez dokumentu/);
+    await expect(lastRow.getByRole('button', { name: 'Wstrzymaj 2 zamówienia' })).toBeVisible();
+    await capture(page, testInfo, 'rules-last-row-hold-warn');
+    await lastRow.getByRole('button', { name: 'Anuluj' }).click();
+    await expect(lastRow).toContainText(C.receipts.name);
+  });
+
+  test('"?lastRow=1" lands on the open last-row editor, the fix a held order links to', async ({
+    page,
+  }) => {
+    await page.goto(PATHS.rules('LT', '&lastRow=1'));
+    const lastRow = page.locator('#sd-fallback');
+    await expect(lastRow).toHaveClass(/is-open/);
+    await expect(lastRow.getByRole('radio', { name: 'Wstrzymaj' })).toHaveAttribute(
+      'aria-checked',
+      'true'
     );
   });
 
-  test('FI (detected, unconfigured) needs a decision and offers "Configure"', async ({ page }) => {
-    await gotoSettings(page);
-    const row = marketRow(page, MARKET_SEED_COUNTRIES.unconfigured);
-
-    await expect(row).toHaveClass(/sales-document-market-row--attention/);
-    await expect(row.getByText('Nothing issued')).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Configure' })).toBeVisible();
-  });
-
-  test('opening the dialog for an unconfigured country states there is nothing configured yet', async ({
+  test('the per-channel view and "Tylko z problemami" show the same rules another way [view=channels]', async ({
     page,
-  }) => {
-    await gotoSettings(page);
-    await marketRow(page, MARKET_SEED_COUNTRIES.unconfigured)
-      .getByRole('button', { name: 'Configure' })
-      .click();
-
-    const dialog = page.getByRole('dialog', {
-      name: `Sales-document routing · ${MARKET_SEED_COUNTRIES.unconfigured}`,
-    });
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByText(/orders currently get no invoice or receipt/)).toBeVisible();
-    await expect(dialog.getByText('Tier 1 · Rules')).toBeVisible();
-    await expect(dialog.getByText(/Tier 2 · /)).toBeVisible();
-
-    for (const viewport of VIEWPORTS) {
-      await page.setViewportSize({ width: viewport.width, height: viewport.height });
-      await page.screenshot({
-        path: path.join(SCREENSHOT_DIR, `${viewport.label}-dialog-unconfigured.png`),
-      });
-    }
-
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
+  }, testInfo) => {
+    await page.goto(PATHS.rules('SK'));
+    await page.getByRole('radio', { name: 'Co dostanie zamówienie (po kanałach)' }).click();
+    await expect(
+      page.getByRole('list', { name: 'Co dostanie zamówienie, po kanałach' })
+    ).toBeVisible();
+    await capture(page, testInfo, 'rules-view-channels');
+    await page.getByRole('radio', { name: 'Lista reguł' }).click();
+    const problems = page.getByRole('button', { name: /Tylko z problemami/ });
+    await problems.click();
+    await expect(problems).toHaveAttribute('aria-pressed', 'true');
+    // Only the overlapping rules and the blocked draft remain.
+    await expect(page.locator('li.sd-rule:not(.is-clash):not(.is-draft)')).toHaveCount(0);
   });
 
-  test('setting an Invoice default updates the row to Configure/Invoice, matching the real vocabulary', async ({
+  test('a country with no rules says the last row decides and offers the Poland template [country=empty]', async ({
     page,
-  }) => {
-    await gotoSettings(page);
-    await marketRow(page, MARKET_SEED_COUNTRIES.toConfigure)
-      .getByRole('button', { name: 'Configure' })
-      .click();
-
-    const dialog = page.getByRole('dialog', {
-      name: `Sales-document routing · ${MARKET_SEED_COUNTRIES.toConfigure}`,
-    });
-    await expect(dialog).toBeVisible();
-
-    await dialog.getByLabel('Invoice').selectOption({ label: 'Ksef Nordics (M10 seed)' });
-    // Every control saves on change — wait for the save to land rather than
-    // asserting on the client-side optimistic value.
-    await expect(dialog.getByLabel('Invoice')).toHaveValue(MARKET_SEED_CONNECTION_IDS.invoicing);
-    await expect(dialog.getByText(/orders currently get no invoice or receipt/)).toBeHidden();
-
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-
-    const row = marketRow(page, MARKET_SEED_COUNTRIES.toConfigure);
-    await expect(row).not.toHaveClass(/sales-document-market-row--attention/);
-    await expect(row.getByText('Invoice', { exact: true })).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Configure' })).toBeVisible();
-
-    // No platform name leaks into the row word — mirrors the identical rule
-    // pinned for the orders-list cell (task 1): the connection is named
-    // "Ksef Nordics (M10 seed)", never rendered on the row itself.
-    await expect(row.getByText('Ksef Nordics', { exact: false })).toHaveCount(0);
+  }, testInfo) => {
+    await page.goto(PATHS.rules('PL'));
+    await expect(
+      page.getByText(
+        /Polska nie ma jeszcze reguł\. Każde zamówienie dostaje to, co ustawiono w ostatnim wierszu\./
+      )
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ustaw w trzech pytaniach' })).toBeVisible();
+    await expect(page.locator('#sd-fallback')).toContainText('Jak pozostałe kraje');
+    await capture(page, testInfo, 'rules-empty-country');
   });
 
-  test('acknowledging "no document, by choice" for NO, then undoing it', async ({ page }) => {
-    await gotoSettings(page);
-    await marketRow(page, MARKET_SEED_COUNTRIES.toAcknowledge)
-      .getByRole('button', { name: 'Configure' })
-      .click();
-
-    const dialog = page.getByRole('dialog', {
-      name: `Sales-document routing · ${MARKET_SEED_COUNTRIES.toAcknowledge}`,
-    });
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: 'Confirm - nothing needed here' }).click();
-
-    await expect(dialog.getByText('No sales document, by design')).toBeVisible();
-    const undo = dialog.getByRole('button', { name: 'Undo' });
-    await expect(undo).toBeVisible();
-
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-
-    const row = marketRow(page, MARKET_SEED_COUNTRIES.toAcknowledge);
-    // Acknowledged is a SETTLED state — never the warning tint a genuine
-    // outstanding decision gets (mirrors #2540's "colour marks exceptions
-    // only" rule already confirmed for the orders-list cell).
-    await expect(row).not.toHaveClass(/sales-document-market-row--attention/);
-    await expect(row.getByText('No document, by choice')).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Configure' })).toBeVisible();
-
-    // Undo it so the fixture is idempotent across runs.
-    await row.getByRole('button', { name: 'Configure' }).click();
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: 'Undo' }).click();
-    await expect(dialog.getByText(/orders currently get no invoice or receipt/)).toBeVisible();
-    await page.keyboard.press('Escape');
+  test('the channel page is the same page filtered to one channel', async ({ page }) => {
+    await page.goto(`/settings/sales-documents/channels/${C.erli.id}?country=SK`);
+    await expect(page.getByRole('heading', { level: 2, name: /kanał Erli 4492/ })).toBeVisible();
+    // The Erli rule, the rule with no channel condition and the draft reach Erli; the Allegro rule does not.
+    await expect(page.locator('li.sd-rule')).toHaveCount(3);
   });
 
-  test('resetting a configured country via the danger-zone confirm reverts it', async ({
+  test('the rules page holds at a phone width, in dark [phone, dark]', async ({
     page,
-    api,
-  }) => {
-    // Idempotent re-arm: earlier tests may or may not have left SE
-    // configured depending on run order, so set it directly through the same
-    // write API the dialog itself uses before exercising Reset.
-    await api.salesDocuments.upsertCountryDefault({
-      country: MARKET_SEED_COUNTRIES.toConfigure,
-      documentKind: 'invoice',
-      connectionId: MARKET_SEED_CONNECTION_IDS.invoicing,
-    });
+  }, testInfo) => {
+    await setTheme(page, 'dark');
+    await page.setViewportSize(PHONE);
+    await page.goto(PATHS.rules('SK'));
+    await expect(page.getByRole('list', { name: 'Reguły, od góry' })).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
+    );
+    expect(overflow, 'nothing scrolls sideways at 390 px').toBeLessThanOrEqual(1);
+    await capture(page, testInfo, 'rules-phone-dark');
+  });
+});
 
-    await gotoSettings(page);
-    await marketRow(page, MARKET_SEED_COUNTRIES.toConfigure)
-      .getByRole('button', { name: 'Configure' })
-      .click();
+test.describe('sales documents per channel: many channels (round 11)', () => {
+  test.use({ viewport: DESKTOP });
 
-    const dialog = page.getByRole('dialog', {
-      name: `Sales-document routing · ${MARKET_SEED_COUNTRIES.toConfigure}`,
-    });
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: 'Reset country' }).click();
-
-    const confirm = page.getByRole('dialog', {
-      name: `Reset ${MARKET_SEED_COUNTRIES.toConfigure}?`,
-    });
-    await expect(confirm).toBeVisible();
-    await confirm.getByRole('button', { name: 'Yes, reset' }).click();
-
-    await expect(confirm).toBeHidden();
-    await expect(dialog.getByText(/orders currently get no invoice or receipt/)).toBeVisible();
-    await page.keyboard.press('Escape');
-
-    const row = marketRow(page, MARKET_SEED_COUNTRIES.toConfigure);
-    await expect(row.getByRole('button', { name: 'Configure' })).toBeVisible();
+  test.beforeEach(async ({ page }) => {
+    await seedSalesDocumentChannelFixture();
+    await usePolish(page);
   });
 
-  test('keyboard operability: the dialog opens via Enter and closes via Escape (focus-restore gap pinned)', async ({
-    page,
-  }) => {
-    await gotoSettings(page);
-    const trigger = marketRow(page, MARKET_SEED_COUNTRIES.unconfigured).getByRole('button', {
-      name: 'Configure',
-    });
-    await trigger.focus();
-    await expect(trigger).toBeFocused();
-
-    await page.keyboard.press('Enter');
-    const dialog = page.getByRole('dialog', {
-      name: `Sales-document routing · ${MARKET_SEED_COUNTRIES.unconfigured}`,
-    });
-    await expect(dialog).toBeVisible();
-
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-
-    // DIVERGENCE FROM THE MOCKUP'S IMPLIED CONTRACT (and from WAI-ARIA APG's
-    // dialog pattern, which the mockup's own copy assumes): closing this
-    // dialog with Escape does NOT return focus to the button that opened it.
-    // Measured live: `document.activeElement` lands on `<body>`, not the
-    // trigger. Task 1's popover (a different primitive, `shared/ui/popover`)
-    // restores focus correctly on dismiss - this Radix `Dialog` usage does
-    // not, most likely because `SalesDocumentCountryRoutingDialog` is opened
-    // from lifted state in `SalesDocumentRuleEnginePanel` with no
-    // `Dialog.Trigger` wrapping the row's own button, so Radix's FocusScope
-    // has no trigger element to hand focus back to. Pinned here as the
-    // ACTUAL behavior (a real accessibility gap to report), not the correct
-    // one - see the M10 task report.
-    await expect(page.locator('body')).toBeFocused();
+  test.afterAll(async () => {
+    await removeManyChannels();
   });
 
-  for (const viewport of VIEWPORTS) {
-    test(`the market section renders at ${viewport.label}`, async ({ page }) => {
-      await page.setViewportSize({ width: viewport.width, height: viewport.height });
-      await gotoSettings(page);
-      await expect(marketRow(page, MARKET_SEED_COUNTRIES.unconfigured)).toBeVisible();
-
-      await page.screenshot({
-        path: path.join(SCREENSHOT_DIR, `${viewport.label}-market-section.png`),
-      });
+  for (const extra of [15, 117] as const) {
+    test(`with ${String(extra + 3)}+ channels the channel switch searches and the per-channel view pages [channels=${String(extra + 3)}]`, async ({
+      page,
+    }, testInfo) => {
+      await seedManyChannels(extra);
+      await page.goto(PATHS.rules('SK'));
+      await page.locator('.sd-viewbar .sd-scope:not(.sd-cpick) .sd-scope__btn').click();
+      const search = page.getByRole('textbox', { name: 'Szukaj kanału' });
+      await expect(search).toBeVisible();
+      await search.fill('partnerski 007');
+      await expect(page.getByRole('button', { name: 'Sklep partnerski 007' })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await page.getByRole('radio', { name: 'Co dostanie zamówienie (po kanałach)' }).click();
+      await expect(
+        page.getByRole('list', { name: 'Co dostanie zamówienie, po kanałach' })
+      ).toBeVisible();
+      await capture(page, testInfo, `rules-channels-${String(extra + 3)}`);
     });
   }
+});
+
+test.describe('sales documents per channel: a read-only role (round 11)', () => {
+  test.use({ viewport: DESKTOP });
+
+  test('a viewer reads the rules and the last row but changes nothing [role=viewer]', async ({
+    page,
+    api,
+    env,
+  }) => {
+    await seedSalesDocumentChannelFixture();
+    const viewer = await provisionViewer(env, api);
+    test.skip(viewer === null, 'this stack hands out no viewer account');
+    try {
+      await usePolish(page);
+      await seedBrowserSession(page.context(), env, viewer!.creds);
+      await page.goto(PATHS.rules('SK'));
+      await expect(page.getByRole('button', { name: 'Dodaj regułę' })).toBeDisabled();
+      await expect(
+        page.locator('#sd-fallback').getByRole('button', { name: 'Zmień' })
+      ).toBeDisabled();
+      await expect(page.locator('li.sd-rule.is-clash').first()).toBeVisible();
+    } finally {
+      await sweepProvisionedAccounts(api);
+    }
+  });
+});
+
+test.describe('sales documents per channel: Kraje (round 11)', () => {
+  test.use({ viewport: DESKTOP });
+
+  test.beforeEach(async ({ page }) => {
+    await seedSalesDocumentChannelFixture();
+    await usePolish(page);
+  });
+
+  test('Kraje lists each configured country with its last row, one of them on hold [kraje=hold]', async ({
+    page,
+  }, testInfo) => {
+    await page.goto(PATHS.countries);
+    const table = page.getByRole('table', { name: 'Kraje z ustawieniami' });
+    await expect(table).toBeVisible();
+    const lithuania = table.getByRole('button', { name: 'Litwa: otwórz reguły' });
+    await expect(lithuania).toContainText('Wstrzymaj');
+    await expect(lithuania).toContainText('bez dokumentu, świadomie');
+    await expect(table.getByRole('button', { name: 'Słowacja: otwórz reguły' })).toContainText(
+      C.receipts.name
+    );
+    await expect(table.getByRole('button', { name: 'Węgry: otwórz reguły' })).toContainText(
+      'Jak pozostałe kraje'
+    );
+    // "Pozostałe kraje" lives here and only here.
+    await expect(page.locator('.sd-kraje__world')).toContainText('Pozostałe kraje');
+    await capture(page, testInfo, 'kraje-hold');
+    await lithuania.click();
+    await expect(page).toHaveURL(/\/settings\/sales-documents\?country=LT/);
+  });
+});
+
+test.describe('sales documents per channel: Połączenia (round 11)', () => {
+  test.use({ viewport: DESKTOP });
+
+  test.beforeEach(async ({ page }) => {
+    await seedSalesDocumentChannelFixture();
+    await usePolish(page);
+  });
+
+  test('batches are offered only to an issuer of invoices, with the reason beside the refused one [batches=invoices-only]', async ({
+    page,
+  }, testInfo) => {
+    await page.goto(PATHS.connections);
+    const receipts = page.getByRole('radiogroup', { name: `Kiedy wystawia ${C.receipts.name}` });
+    await expect(receipts.getByRole('radio', { name: 'Partiami' })).toBeDisabled();
+    await expect(
+      page
+        .getByText(
+          'Partie są tylko dla faktur, a ten wystawca daje też paragony, które powstają przy sprzedaży.'
+        )
+        .first()
+    ).toBeVisible();
+    const invoices = page.getByRole('radiogroup', { name: `Kiedy wystawia ${C.invoices.name}` });
+    await expect(invoices.getByRole('radio', { name: 'Partiami' })).toBeEnabled();
+    await capture(page, testInfo, 'connections-batches-invoices-only');
+  });
+
+  test('switching an issuer to "ręcznie" asks first and says what waits for the button [mode-dialog=manual]', async ({
+    page,
+  }, testInfo) => {
+    await page.goto(PATHS.connections);
+    const receipts = page.getByRole('radiogroup', { name: `Kiedy wystawia ${C.receipts.name}` });
+    await receipts.getByRole('radio', { name: 'Ręcznie' }).click();
+    const dialog = page.getByRole('dialog', { name: `${C.receipts.name}: ręcznie?` });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText(`Od teraz ${C.receipts.name} nie wystawi nic samo.`);
+    await capture(page, testInfo, 'connections-mode-dialog-manual');
+    await dialog.getByRole('button', { name: 'Anuluj' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(receipts.getByRole('radio', { name: 'Po opłaceniu' })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    );
+  });
+
+  test('switching an issuer of invoices to "partiami" says how many invoices wait for the batch [mode-dialog=batch]', async ({
+    page,
+  }, testInfo) => {
+    await page.goto(PATHS.connections);
+    const invoices = page.getByRole('radiogroup', { name: `Kiedy wystawia ${C.invoices.name}` });
+    await invoices.getByRole('radio', { name: 'Partiami' }).click();
+    const dialog = page.getByRole('dialog', { name: `${C.invoices.name}: partiami?` });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText(
+      /Najbliższa partia (dziś|jutro) o \d{2}:\d{2}(: |\. Teraz nic na nią nie czeka\.)/
+    );
+    await expect(dialog.getByRole('button', { name: 'Zmień na: partiami' })).toBeVisible();
+    await capture(page, testInfo, 'connections-mode-dialog-batch');
+    await dialog.getByRole('button', { name: 'Anuluj' }).click();
+  });
 });

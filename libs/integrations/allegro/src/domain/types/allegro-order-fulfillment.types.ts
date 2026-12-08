@@ -54,7 +54,8 @@ export const ALLEGRO_CARRIER_BY_PLATFORM_TYPE: Readonly<Record<string, string>> 
  * Allegro `carrierId` (#4496). Consulted before
  * {@link ALLEGRO_CARRIER_BY_PLATFORM_TYPE}, because a broker connection's
  * platformType names the broker while the hint's `carrier` names the courier.
- * Ids are from Allegro's public `GET /order/carriers` list.
+ * Ids are from Allegro's public `GET /order/carriers` list; every one was
+ * confirmed present on the sandbox list (73 carriers, 2026-12-08, #4448).
  */
 export const ALLEGRO_CARRIER_BY_CANONICAL_CARRIER: Readonly<Record<string, string>> = {
   inpost: 'INPOST',
@@ -70,6 +71,7 @@ export const ALLEGRO_CARRIER_BY_CANONICAL_CARRIER: Readonly<Record<string, strin
   'allegro-one-kurier': 'ALLEGRO',
   'ambro-express': 'AMBRO_EXPRESS',
   packeta: 'PACKETA',
+  meest: 'MEEST',
 };
 
 /**
@@ -77,7 +79,6 @@ export const ALLEGRO_CARRIER_BY_CANONICAL_CARRIER: Readonly<Record<string, strin
  * `carrierName` next to `OTHER` so the buyer sees the courier, not a slug.
  */
 export const ALLEGRO_OTHER_CARRIER_NAME_BY_CANONICAL_CARRIER: Readonly<Record<string, string>> = {
-  meest: 'Meest',
   novapost: 'Nova Post',
 };
 

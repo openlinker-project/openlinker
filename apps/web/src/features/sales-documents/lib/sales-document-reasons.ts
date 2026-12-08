@@ -118,6 +118,7 @@ export const SALES_DOCUMENT_UNRESOLVED_REASON_COPY = {
   'threshold-currency-mismatch': unresolvedEntry('threshold-currency-mismatch'),
   'no-connection-declares-document-kind': unresolvedEntry('no-connection-declares-document-kind'),
   'routed-connection-unavailable': unresolvedEntry('routed-connection-unavailable'),
+  'country-set-to-hold': unresolvedEntry('country-set-to-hold'),
 } satisfies Record<SalesDocumentUnresolvedReasonValue, SalesDocumentReasonCopy>;
 
 /**

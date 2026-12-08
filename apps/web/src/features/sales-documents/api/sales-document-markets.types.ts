@@ -12,6 +12,7 @@
  *
  * @module apps/web/src/features/sales-documents/api
  */
+import type { SalesDocumentCountryDefaultMode } from './sales-document-rules.types';
 import type { SalesDocumentKind } from './sales-documents.types';
 
 export const SALES_DOCUMENT_MARKET_OUTCOME_KIND_VALUES = [
@@ -55,6 +56,16 @@ export interface SalesDocumentMarketRow {
   receiptDefaultConnectionId: string | null;
   acknowledgedNoDocumentAt: string | null;
   outcome: SalesDocumentMarketOutcome;
+  /**
+   * Orders of the last 30 days still waiting for a document (#4437 S4). Optional: absent on an API
+   * without it, and the screens then show no count rather than a zero.
+   */
+  waitingCount?: number;
+  /**
+   * The country's last row (#4507); a country with no row is `inherit`. Optional: absent on an API
+   * without it, and Kraje then reads the default connections instead.
+   */
+  lastRowMode?: SalesDocumentCountryDefaultMode;
 }
 
 export interface SalesDocumentMarketsResponse {

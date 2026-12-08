@@ -4,6 +4,7 @@ import {
   InvalidGiftDocumentFormError,
   type ISalesDocumentSettingsService,
 } from '@openlinker/core/sales-documents';
+import { ROLES_KEY } from '../../auth/decorators/roles.decorator';
 import { SalesDocumentSettingsController } from './sales-document-settings.controller';
 
 describe('SalesDocumentSettingsController', () => {
@@ -102,5 +103,62 @@ describe('SalesDocumentSettingsController', () => {
       ['b', 'invoice', null],
       ['c', 'fiscal-receipt', false],
     ]);
+  });
+
+  describe('issueModes', () => {
+    it('should be readable by every read role and not only an admin', () => {
+      const roles = Reflect.getMetadata(
+        ROLES_KEY,
+        SalesDocumentSettingsController.prototype.issueModes
+      ) as string[];
+      expect(roles).toEqual(expect.arrayContaining(['admin', 'operator', 'viewer']));
+      const writeRoles = Reflect.getMetadata(
+        ROLES_KEY,
+        SalesDocumentSettingsController.prototype.set
+      ) as string[];
+      expect(writeRoles).toEqual(['admin']);
+    });
+
+    it('should report each kind mode from the stored config, once per connection, disabled included', async () => {
+      const config = {
+        salesDocument: {
+          documentKind: 'both',
+          triggerModels: { 'fiscal-receipt': 'batched' },
+          batchSchedules: { 'fiscal-receipt': { frequency: 'daily', time: '23:00' } },
+        },
+        invoicing: { triggerModel: 'auto-on-paid' },
+      };
+      const both = { connectionId: 'a', connection: { config, status: 'disabled' } };
+      integrations.listCapabilityAdapters.mockImplementation((({
+        capability,
+      }: {
+        capability: string;
+      }) =>
+        Promise.resolve(
+          capability === 'Invoicing'
+            ? [both, { connectionId: 'b', connection: { config: {} } }]
+            : [both]
+        )) as never);
+
+      const { connections } = await controller.issueModes();
+
+      expect(integrations.listCapabilityAdapters).toHaveBeenCalledWith(
+        expect.objectContaining({ lazy: true, includeAllStatuses: true })
+      );
+      expect(connections).toEqual([
+        {
+          connectionId: 'a',
+          documentKind: 'both',
+          invoice: { triggerModel: 'auto-on-paid', dailyBatchTime: null },
+          'fiscal-receipt': { triggerModel: 'batched', dailyBatchTime: '23:00' },
+        },
+        {
+          connectionId: 'b',
+          documentKind: null,
+          invoice: { triggerModel: 'manual', dailyBatchTime: null },
+          'fiscal-receipt': { triggerModel: 'manual', dailyBatchTime: null },
+        },
+      ]);
+    });
   });
 });

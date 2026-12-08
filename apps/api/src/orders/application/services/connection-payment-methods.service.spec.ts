@@ -57,6 +57,26 @@ describe('ConnectionPaymentMethodsService', () => {
     });
   });
 
+  it('should look the operator method up with the same normaliser the resolver uses', async () => {
+    orderRecords.listObservedSourcePaymentMethods.mockResolvedValue([
+      { sourcePaymentMethod: ' PayU\t', orderCount: 1, lastSeenAt: new Date('2026-07-01T00:00:00Z') },
+    ]);
+    integrations.getAdapter.mockResolvedValue(
+      connection({ paymentMethodMap: { payu: 'online' } }) as never
+    );
+    integrations.getCapabilityAdapter.mockResolvedValue({
+      classifyPlatformPaymentMethod: () => 'unknown',
+    } as never);
+
+    const view = await service.listObserved('c1');
+
+    expect(view.items[0]).toMatchObject({
+      operatorMethod: 'online',
+      resolvedMethod: 'online',
+      resolvedBy: 'operator',
+    });
+  });
+
   it('should report unsupported, with null resolved fields, when the adapter has no classifier', async () => {
     integrations.getAdapter.mockResolvedValue(connection() as never);
     integrations.getCapabilityAdapter.mockResolvedValue({} as never);

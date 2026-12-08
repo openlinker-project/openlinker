@@ -15,6 +15,7 @@ import type { HoldReason, ProvisioningResume } from '../lib/order-hold.types';
 import type { PaymentMethod } from '../../../shared/types/payment-method.types';
 import type { PaymentStatus } from './order-snapshot.schema';
 import type { OrderEditsView } from './order-edit.types';
+import type { SalesDocumentOrderFacts, SalesDocumentRoutingTrace } from '../../sales-documents';
 
 // Re-exported so a consumer of the orders transport types can name a hold's
 // reason and the release outcome without also reaching into `lib/`.
@@ -174,6 +175,8 @@ export const SalesDocumentUnresolvedReasonValues = [
   'no-connection-declares-document-kind',
   // A rule names a connection that is disabled, gone, or can no longer issue.
   'routed-connection-unavailable',
+  // #4507: no rule matched and the country's last row holds on purpose.
+  'country-set-to-hold',
 ] as const;
 export type SalesDocumentUnresolvedReasonValue =
   (typeof SalesDocumentUnresolvedReasonValues)[number];
@@ -287,10 +290,19 @@ export interface SalesDocumentOtherRecord {
  * by `scripts/check-sales-document-condition-field-mirror.mjs`.
  */
 export interface SalesDocumentMatchedRuleCondition {
-  readonly field: 'buyerHasTaxId' | 'orderCountry' | 'orderTotalGross';
-  readonly op: 'eq' | 'gte' | 'lt';
+  readonly field:
+    | 'buyerHasTaxId'
+    | 'orderCountry'
+    | 'orderTotalGross'
+    | 'sourceConnection'
+    | 'paymentMethod'
+    | 'buyerWantsInvoice'
+    | 'orderCurrency';
+  readonly op: 'eq' | 'gte' | 'lt' | 'in' | 'notIn';
   readonly boolValue?: boolean;
   readonly stringValue?: string;
+  /** The set on a `sourceConnection` / `paymentMethod` condition (#4437). */
+  readonly values?: readonly string[];
   /**
    * Decimal string (`'450.00'`) on an `orderTotalGross` condition (#3189).
    * Never a number: it round-trips through jsonb and is shown back verbatim.
@@ -335,7 +347,6 @@ export type RoutedConnectionState = (typeof RoutedConnectionStateValues)[number]
 export interface SalesDocumentBlockParams {
   readonly candidateCount?: number;
   readonly eligibleCount?: number;
-  readonly primaryCount?: number;
   readonly poolKind?: 'invoice' | 'fiscal-receipt' | 'mixed';
   readonly connectionId?: string;
   readonly ruleId?: string;
@@ -380,6 +391,13 @@ export interface SalesDocumentView {
    * so a payload from an older API reads as "nothing to flag".
    */
   readonly afterIssueAttention?: SalesDocumentAfterIssueAttention | null;
+  /**
+   * How routing reached `documentKind` (#4437 S4): which tier answered and every rule's condition
+   * results. Optional so a payload from an API without it reads as "no trace to show".
+   */
+  readonly trace?: SalesDocumentRoutingTrace | null;
+  /** The facts `trace` was evaluated on (#4437); absent from an older API. */
+  readonly traceFacts?: SalesDocumentOrderFacts | null;
 }
 
 /** Mirror of the backend's `SalesDocumentAfterIssueAttentionValues` (DEF-26). */
@@ -1744,7 +1762,12 @@ export interface OrderShippingNoticeEntry {
   at: string;
   /** Platform error text; the server sends it to admins only. */
   errorDetail?: string;
+  /** `ok` only: the channel took the notice but still lacks part of it (#4448). */
+  warning?: ShippingNoticeWarning;
 }
+
+export const ShippingNoticeWarningValues = ['carrier-not-mapped', 'tracking-not-recorded'] as const;
+export type ShippingNoticeWarning = (typeof ShippingNoticeWarningValues)[number];
 
 export interface OrderPaymentWritebackEntry {
   destinationConnectionId: string;
