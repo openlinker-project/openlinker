@@ -142,18 +142,15 @@ export function ConnectionSyncStatusPanel({
   const data = statusQuery.data;
 
   return (
-    <div className="panel panel--dense">
-      <div className="panel__header">
-        <div>
-          <p className="eyebrow">{copy.eyebrow}</p>
-          <h3 className="section-title">{copy.title}</h3>
-        </div>
+    <section className="connection-card">
+      <header className="connection-card__head">
+        <h3>{copy.title}</h3>
         {data ? (
-          <span className="panel__meta">
-            <StatusBadge tone={STATUS_TONE[data.status]}>{copy.statusLabels[data.status]}</StatusBadge>
-          </span>
+          <StatusBadge tone={STATUS_TONE[data.status]} compact>
+            {copy.statusLabels[data.status]}
+          </StatusBadge>
         ) : null}
-      </div>
+      </header>
 
       {statusQuery.isLoading ? (
         <LoadingState
@@ -265,6 +262,6 @@ export function ConnectionSyncStatusPanel({
           </details>
         </>
       ) : null}
-    </div>
+    </section>
   );
 }

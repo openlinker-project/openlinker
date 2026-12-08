@@ -73,7 +73,7 @@ describe('ConnectionDiagnosticsPanel', () => {
     renderWithProviders(<ConnectionDiagnosticsPanel connectionId="conn_1" />, { apiClient });
 
     expect(await screen.findByText('repeated 2 times')).toBeInTheDocument();
-    expect(screen.getByText('Show the full error text')).toBeInTheDocument();
+    expect(screen.getByText("The platform's response")).toBeInTheDocument();
     expect(screen.getByTitle('marketplace.orders.poll')).not.toHaveTextContent('marketplace.orders.poll');
   });
 

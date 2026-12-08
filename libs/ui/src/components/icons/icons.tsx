@@ -226,3 +226,42 @@ export function BoltIcon(props: IconProps): ReactElement {
     </Glyph24>
   );
 }
+
+/** A key: a stored credential such as an API token. */
+export function KeyIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph24 {...props}>
+      <circle cx="8" cy="15" r="4" />
+      <path d="m11 12 9-9M17 6l3 3M15 8l2 2" />
+    </Glyph24>
+  );
+}
+
+/** An open eye: show a hidden value. */
+export function EyeIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph24 {...props}>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </Glyph24>
+  );
+}
+
+/** A struck-through eye: hide a value shown in the clear. */
+export function EyeOffIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph24 {...props}>
+      <path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.9M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6" />
+      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+    </Glyph24>
+  );
+}
+
+/** A check mark: something finished as intended. */
+export function CheckIcon(props: IconProps): ReactElement {
+  return (
+    <Glyph24 {...props}>
+      <path d="m5 12 5 5 9-10" />
+    </Glyph24>
+  );
+}
