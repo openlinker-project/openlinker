@@ -214,6 +214,10 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
   const { state, copy, input } = props;
   const rows: FactRow[] = [];
   const { facts } = state;
+  const exception = readTrackingException(props.failure?.providerCode);
+  // A parcel sent back or not delivered is not a label the carrier refused (#4517):
+  // it went the whole way, so its number and its place on the rail stay.
+  const failedAfterTransit = state.stage === 'failed' ? exception : null;
 
   // The order page states what the buyer chose; which connection buys the label,
   // and why, sits under "More details" (operators rarely need it to act).
@@ -285,7 +289,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
     key: 'tracking',
     label: copy.facts.tracking,
     value:
-      facts.tracking === 'value' && input.trackingNumber !== null ? (
+      (facts.tracking === 'value' || failedAfterTransit !== null) && input.trackingNumber !== null ? (
         <span className="fact-list__row">
           <CopyCode text={input.trackingNumber} />
           {props.trackUrl == null ? null : (
@@ -362,9 +366,6 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
   );
   const failure = props.failure ?? null;
   const panelRefusal = describeCarrierRefusal(failure?.providerCode, input.pickupPoint, copy.refusal, failure?.carrierMessage);
-  const exception = readTrackingException(failure?.providerCode);
-  // A parcel sent back or not delivered is not a label the carrier refused (#4517).
-  const failedAfterTransit = state.stage === 'failed' ? exception : null;
 
   return (
     <>
@@ -372,7 +373,7 @@ function PanelBody(props: LabelCardProps & { state: LabelCardState; copy: LabelC
         <StageRail
           ariaLabel={copy.rail.label}
           steps={rail.steps.map((step) => ({ key: step, label: railLabels[step] ?? step }))}
-          at={rail.at}
+          at={failedAfterTransit === null ? rail.at : rail.steps.indexOf('delivered')}
           stop={
             rail.stop === null
               ? undefined
