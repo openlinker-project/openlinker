@@ -170,6 +170,11 @@ export function ProductGallery({ images, name, productId }: ProductGalleryProps)
               ✕
             </button>
             <div className="lightbox__frame">
+              {/* Same placeholder as the main button: a picture the proxy cannot
+                  serve (or one still loading) must not leave an empty frame. */}
+              <span className="product-gallery__placeholder" aria-hidden="true">
+                {initial}
+              </span>
               <GalleryImg src={activeImage} productId={productId} index={activeIndex} alt={interpolate(copy.lightboxAlt, {
                   name,
                   index: activeIndex + 1,

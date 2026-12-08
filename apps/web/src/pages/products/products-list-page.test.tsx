@@ -408,30 +408,45 @@ describe('ProductsListPage', () => {
     expect(screen.getAllByText(getMessages('errors').status.other).length).toBeGreaterThan(0);
   });
 
-  it('should load the thumbnail through the API image proxy when a product has a picture', async () => {
-    Object.assign(URL, {
-      createObjectURL: vi.fn(() => 'blob:proxied-thumb'),
-      revokeObjectURL: vi.fn(),
-    });
-    const requestBlob = vi.fn().mockResolvedValue(new Blob(['x']));
-    const mockApi = createMockApiClient({
-      products: {
-        list: vi.fn().mockResolvedValue(sampleProducts),
-      },
-      requestBlob,
+  describe('with a stubbed object-url api', () => {
+    const originalUrlApi = {
+      createObjectURL: URL.createObjectURL,
+      revokeObjectURL: URL.revokeObjectURL,
+    };
+
+    beforeEach(() => {
+      Object.assign(URL, {
+        createObjectURL: vi.fn(() => 'blob:proxied-thumb'),
+        revokeObjectURL: vi.fn(),
+      });
     });
 
-    const { container } = renderWithProviders(<ProductsListPage />, { apiClient: mockApi });
-
-    await within(container).findByText('Test Product');
-    await waitFor(() => {
-      expect(container.querySelector('img[src="blob:proxied-thumb"]')).not.toBeNull();
+    // Restored so later tests in this file do not depend on running after this one.
+    afterEach(() => {
+      Object.assign(URL, originalUrlApi);
     });
-    expect(requestBlob).toHaveBeenCalledWith('/products/ol_product_abc123/images/0');
-    // The stored shop url never reaches an <img> (#3915).
-    expect(
-      container.querySelector('img[src="https://cdn.example.com/test-product.jpg"]'),
-    ).toBeNull();
+
+    it('should load the thumbnail through the API image proxy when a product has a picture', async () => {
+      const requestBlob = vi.fn().mockResolvedValue(new Blob(['x']));
+      const mockApi = createMockApiClient({
+        products: {
+          list: vi.fn().mockResolvedValue(sampleProducts),
+        },
+        requestBlob,
+      });
+
+      const { container } = renderWithProviders(<ProductsListPage />, { apiClient: mockApi });
+
+      await within(container).findByText('Test Product');
+      await waitFor(() => {
+        expect(container.querySelector('img[src="blob:proxied-thumb"]')).not.toBeNull();
+      });
+      expect(requestBlob).toHaveBeenCalledWith('/products/ol_product_abc123/images/0');
+      // The stored shop url never reaches an <img> (#3915).
+      expect(
+        container.querySelector('img[src="https://cdn.example.com/test-product.jpg"]'),
+      ).toBeNull();
+    });
   });
 
   it('should show the placeholder when the image proxy fails', async () => {

@@ -237,6 +237,8 @@ a.sales-channels__offer:hover { color: var(--text-link); text-decoration: underl
 }
 
 .lightbox__frame img {
+  /* Positioned so it paints over the absolute placeholder underneath. */
+  position: relative;
   width: 100%;
   height: 100%;
   object-fit: contain;

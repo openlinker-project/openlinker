@@ -1,15 +1,22 @@
 import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApiClient, renderWithProviders } from '../../../test/test-utils';
+import { getMessages } from '../../../shared/i18n';
 import { ProductGallery } from './product-gallery';
 
 describe('ProductGallery', () => {
   const createObjectURL = vi.fn(() => 'blob:proxied-0');
+  const originalUrlApi = {
+    createObjectURL: URL.createObjectURL,
+    revokeObjectURL: URL.revokeObjectURL,
+  };
   beforeEach(() => {
     Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
   });
   afterEach(() => {
     createObjectURL.mockClear();
+    Object.assign(URL, originalUrlApi);
   });
 
   it('should read the picture through the API image proxy when a product id is given', async () => {
@@ -46,6 +53,30 @@ describe('ProductGallery', () => {
     expect(screen.queryByAltText('Mug')).toBeNull();
     expect(container.querySelector('img[src="http://prestashop/img/1.jpg"]')).toBeNull();
     expect(container.querySelector('.product-gallery__placeholder')).toHaveTextContent('M');
+  });
+
+  it('should show the placeholder in the viewer when the proxy cannot serve the picture', async () => {
+    const requestBlob = vi.fn().mockRejectedValue(new Error('404'));
+    renderWithProviders(
+      <ProductGallery
+        images={['http://prestashop/img/1.jpg']}
+        name="Kettle"
+        productId="ol_product_4"
+      />,
+      { apiClient: createMockApiClient({ requestBlob }) }
+    );
+
+    await userEvent.click(
+      screen.getByRole('button', { name: getMessages('products').productGallery.openViewer })
+    );
+
+    const frame = await waitFor(() => {
+      const found = document.querySelector('.lightbox__frame');
+      expect(found).not.toBeNull();
+      return found as HTMLElement;
+    });
+    expect(frame.querySelector('.product-gallery__placeholder')).toHaveTextContent('K');
+    expect(frame.querySelector('img')).toBeNull();
   });
 
   it('should not render the stored url while the proxy is still loading', () => {
