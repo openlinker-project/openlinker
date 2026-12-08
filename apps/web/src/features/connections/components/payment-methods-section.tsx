@@ -17,8 +17,7 @@
  */
 import type { ReactElement } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
-import { Alert } from '../../../shared/ui/alert';
-import { Select } from '../../../shared/ui/select';
+import { Alert, Select } from '@openlinker/ui';
 import { formatDateTime } from '../../../shared/format/format-date';
 import { useObservedPaymentMethodsQuery } from '../hooks/use-observed-payment-methods-query';
 import type { ObservedPaymentMethod } from '../api/connections.types';
