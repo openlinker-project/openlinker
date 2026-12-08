@@ -886,13 +886,17 @@ describe('ErliOrderSourceAdapter', () => {
     });
 
     it.each([
-      ['ups', 'ups'],
-      ['gls', 'gls'],
-      ['poczta-polska', 'pocztaPolska'],
-      ['ambro-express', 'ambroExpress'],
+      ['ups', 'ups', {}],
+      ['gls', 'gls', {}],
+      ['poczta-polska', 'pocztaPolska', {}],
+      ['dhl', 'dhl', {}],
+      ['orlen', 'orlen', {}],
+      // Erli's swagger requires `status` for these vendors (#4448).
+      ['ambro-express', 'ambroExpress', { status: 'sent' }],
+      ['fedex', 'fedex', { status: 'sent' }],
     ])(
       'registers a broker shipment with carrier %s under Erli vendor %s (#4496)',
-      async (carrier, vendor) => {
+      async (carrier, vendor, extra) => {
         client.patch.mockResolvedValue(ok(undefined, 200));
         client.post.mockResolvedValue(ok(undefined, 202));
 
@@ -905,13 +909,16 @@ describe('ErliOrderSourceAdapter', () => {
 
         expect(client.post).toHaveBeenCalledWith(
           '/shipping/external',
-          [{ vendor, orderId: ORDER_ID, trackingNumber: 'WB-FAKE-123' }],
+          [{ vendor, orderId: ORDER_ID, trackingNumber: 'WB-FAKE-123', ...extra }],
           { idempotent: true },
         );
       },
     );
 
-    it('keeps sending the platformType when Erli has no vendor token for the carrier (#4496)', async () => {
+    it.each([
+      ['meest', { platformType: 'furgonetka', carrier: 'meest' }],
+      ['a broker with no carrier yet', { platformType: 'furgonetka' }],
+    ])('sends a carrier Erli does not know (%s) as ownTransport with a status (#4448)', async (_label, hint) => {
       client.patch.mockResolvedValue(ok(undefined, 200));
       client.post.mockResolvedValue(ok(undefined, 202));
 
@@ -919,12 +926,12 @@ describe('ErliOrderSourceAdapter', () => {
         type: 'dispatched',
         externalOrderId: ORDER_ID,
         trackingNumber: 'WB-FAKE-123',
-        carrier: { platformType: 'furgonetka', carrier: 'meest' },
+        carrier: hint,
       });
 
       expect(client.post).toHaveBeenCalledWith(
         '/shipping/external',
-        [{ vendor: 'furgonetka', orderId: ORDER_ID, trackingNumber: 'WB-FAKE-123' }],
+        [{ vendor: 'ownTransport', orderId: ORDER_ID, trackingNumber: 'WB-FAKE-123', status: 'sent' }],
         { idempotent: true },
       );
     });

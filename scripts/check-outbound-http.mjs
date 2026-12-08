@@ -53,6 +53,7 @@ const ROOT = resolve(__dirname, '..');
 const SCAN_ROOTS = [
   'libs/integrations/prestashop',
   'libs/integrations/allegro',
+  'libs/integrations/dhl-parcel',
   'libs/integrations/dpd-polska',
   'libs/integrations/erli',
   'libs/integrations/fx',

@@ -78,6 +78,14 @@ export {
   UPDATE_CONNECTION_MUTATION_KEY,
 } from './hooks/use-update-connection-mutation';
 export { useTestConnectionMutation } from './hooks/use-test-connection-mutation';
+// Carrier wizards that live in a plugin end the same way as the in-feature ones.
+export { WizardCreatedScreen } from './components/wizard-created-screen';
+export { CarrierNextStep } from './components/carrier-next-step';
+export {
+  OMS_SETUP_RETURN_PATH,
+  isFromOmsSetup,
+  createdConnectionLandingPath,
+} from './lib/oms-setup-return';
 export { describeConnectionTestFailure } from './lib/describe-connection-test-failure';
 export { CREDENTIALS_FOCUS_STATE, isCredentialsFocusRequested } from './lib/credentials-focus';
 export { hasMissingCredentials } from './api/connections.types';

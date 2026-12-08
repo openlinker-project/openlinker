@@ -84,10 +84,14 @@ import type {
   StockMovement,
   OrderRecord,
   Paginated,
+  PickupPoint,
+  PickupPointSearchQuery,
   Product,
   ProductVariant,
   RawResponse,
   RawTextResponse,
+  ConnectionTestResult,
+  ListShipmentsQuery,
   RegisterInput,
   RotateWebhookSecretResponse,
   RoutingRule,
@@ -524,6 +528,12 @@ export class ApiClient {
       ),
     getById: (connectionId: string): Promise<Connection> =>
       this.request<Connection>(`/connections/${connectionId}`),
+    /** Probe the connection (`POST /connections/:id/test`); a failed probe is a 200 with `success: false`. */
+    test: (connectionId: string): Promise<ConnectionTestResult> =>
+      this.request<ConnectionTestResult>(`/connections/${connectionId}/test`, { method: 'POST' }),
+    /** Disable a connection (`PATCH /connections/:id/disable`); `archive` requires it first. */
+    disable: (connectionId: string): Promise<Connection> =>
+      this.request<Connection>(`/connections/${connectionId}/disable`, { method: 'PATCH' }),
     /** Create a connection (admin). Throws `ApiError` (400) on an invalid config/capability set. */
     create: (input: CreateConnectionInput): Promise<Connection> =>
       this.request<Connection>('/connections', {
@@ -559,11 +569,6 @@ export class ApiClient {
         { method: 'POST' },
       ),
     /** Auto-provision webhook config on the external platform for this connection (#168, #583). */
-    /** `POST /connections/:id/test`: the adapter's own reachability check. */
-    test: (connectionId: string): Promise<{ success: boolean; message: string }> =>
-      this.request<{ success: boolean; message: string }>(`/connections/${connectionId}/test`, {
-        method: 'POST',
-      }),
     installWebhooks: (connectionId: string): Promise<InstallWebhooksResult> =>
       this.request<InstallWebhooksResult>(`/connections/${connectionId}/webhooks/install`, {
         method: 'POST',
@@ -1058,6 +1063,22 @@ export class ApiClient {
       }
     },
     getById: (id: string): Promise<Shipment> => this.request<Shipment>(`/shipments/${id}`),
+    list: (query: ListShipmentsQuery = {}): Promise<Paginated<Shipment>> =>
+      this.request<Paginated<Shipment>>(
+        `/shipments${buildQuery({
+          orderId: query.orderId,
+          connectionId: query.connectionId,
+          status: query.status,
+          limit: query.limit,
+          offset: query.offset,
+        })}`,
+      ),
+    /** The label as text, for formats whose bytes are text (ZPL). */
+    getLabelText: (id: string): Promise<RawTextResponse> =>
+      this.requestRawText(`/shipments/${id}/label`),
+    /** Every shipment of an order, newest first (cancelled and delivered ones too). */
+    listForOrder: async (orderId: string): Promise<Shipment[]> =>
+      (await this.request<{ items: Shipment[] }>(`/shipments${buildQuery({ orderId, limit: '50' })}`)).items,
     /** Retrieve the generated label bytes (PDF/ZPL/PNG). */
     getLabel: (id: string): Promise<RawResponse> => this.requestRaw(`/shipments/${id}/label`),
     /** Generate a carrier label for an order (mutating — attended run only). */
@@ -1084,6 +1105,21 @@ export class ApiClient {
      */
     generateProtocol: (shipmentIds: string[]): Promise<RawResponse> =>
       this.requestRawPost('/shipments/bulk/protocol', { shipmentIds }),
+  };
+
+  // ── Pickup points ───────────────────────────────────────────────────────
+  pickupPoints = {
+    /** `GET /pickup-points` - a carrier connection's points near a postcode or city. */
+    search: (query: PickupPointSearchQuery): Promise<PickupPoint[]> =>
+      this.request<PickupPoint[]>(
+        `/pickup-points${buildQuery({
+          connectionId: query.connectionId,
+          postalCode: query.postalCode,
+          city: query.city,
+          searchText: query.searchText,
+          limit: query.limit,
+        })}`,
+      ),
   };
 
   // ── Sync jobs ───────────────────────────────────────────────────────────

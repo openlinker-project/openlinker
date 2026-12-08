@@ -354,6 +354,7 @@ describe('AllegroOrderSourceAdapter', () => {
       ['orlen', 'ORLEN'],
       ['allegro-one-box', 'ALLEGRO'],
       ['ambro-express', 'AMBRO_EXPRESS'],
+      ['meest', 'MEEST'],
       ['packeta', 'PACKETA'],
     ])(
       'dispatched: a broker shipment with carrier %s reaches Allegro as %s, not OTHER (#4496)',
@@ -376,12 +377,12 @@ describe('AllegroOrderSourceAdapter', () => {
         type: 'dispatched',
         externalOrderId: 'cf-1',
         trackingNumber: '680',
-        carrier: { platformType: 'furgonetka', carrier: 'meest' },
+        carrier: { platformType: 'furgonetka', carrier: 'novapost' },
       });
       expect(httpClient.post).toHaveBeenCalledWith('/order/checkout-forms/cf-1/shipments', {
         carrierId: 'OTHER',
         waybill: '680',
-        carrierName: 'Meest',
+        carrierName: 'Nova Post',
       });
     });
 

@@ -27,6 +27,7 @@
     "@openlinker/core": "workspace:*",
     "@openlinker/integrations-ai": "workspace:*",
     "@openlinker/integrations-allegro": "workspace:*",
+    "@openlinker/integrations-dhl-parcel": "workspace:*",
     "@openlinker/integrations-dpd-polska": "workspace:*",
     "@openlinker/integrations-eparagony": "workspace:*",
     "@openlinker/integrations-erli": "workspace:*",

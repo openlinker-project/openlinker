@@ -30,7 +30,6 @@ export type ConnectionShippingMessages = ResolvedCopy<Messages['connections']>['
 
 export interface ConnectionShippingCopy {
   readonly shipsForTitle: string;
-  readonly shipsForEyebrow: string;
   readonly shipsForIntro: (carrier: string) => string;
   readonly shipsForEmpty: (carrier: string) => string;
   /** Method names that could not be read are counted, never shown as raw ids. */
@@ -49,7 +48,6 @@ export interface ConnectionShippingCopy {
   readonly createdBody: (carrier: string) => string;
   readonly createdAction: string;
   readonly shippingTitle: string;
-  readonly shippingEyebrow: string;
   /**
    * The coverage sentence on the source card. The count is the part an
    * operator scans for, so `emphasise` wraps it - inside one translated
@@ -75,7 +73,6 @@ export function buildConnectionShippingCopy(
 ): ConnectionShippingCopy {
   return {
     shipsForTitle: m.shipsForTitle,
-    shipsForEyebrow: m.shipsForEyebrow,
     shipsForIntro: (carrier) => interpolate(m.shipsForIntro, { carrier }),
     shipsForEmpty: (carrier) => interpolate(m.shipsForEmpty, { carrier }),
     shipsForUnnamed: (count) => formatPlural(count, m.shipsForUnnamed, locale),
@@ -93,7 +90,6 @@ export function buildConnectionShippingCopy(
     createdBody: (carrier) => interpolate(m.createdBody, { carrier }),
     createdAction: m.createdAction,
     shippingTitle: m.shippingTitle,
-    shippingEyebrow: m.shippingEyebrow,
     shippingCoverage: (labelled, total, emphasise) =>
       renderRich(
         selectPluralForm(total, m.shippingCoverage, locale),

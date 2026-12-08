@@ -5,6 +5,7 @@
   "shoperConnectionActions.configuring": 24,
   "shoperConnectionActions.reconfigure": 30,
   "shoperCredentialsPanel.cancel": 12,
+  "shoperCredentialsPanel.rotate": 24,
   "shoperCredentialsPanel.save": 24,
   "shoperCredentialsPanel.saving": 24
 }

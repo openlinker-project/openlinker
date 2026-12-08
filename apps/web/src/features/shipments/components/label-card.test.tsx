@@ -53,17 +53,27 @@ describe('LabelCard, panel variant', () => {
     expect(within(card).getByText(/19 × 38 × 64 cm/)).toBeInTheDocument();
   });
 
-  it('should name a broker\'s real carrier beside the chip instead of the delivery method', () => {
+  it('should start the parcel row with the dimensions when there is no size template', () => {
+    render(<LabelCard variant="panel" input={input({ parcel: { template: null, lengthMm: 200, widthMm: 150, heightMm: 100, weightGrams: null } })} />);
+    expect(screen.getByText('20 × 15 × 10 cm')).toBeInTheDocument();
+  });
+
+  it('should show the buyer\'s delivery method and the real carrier, and fold the connection away', () => {
     render(
       <LabelCard
         variant="panel"
-        input={input({ methodLabel: 'InPost Kurier', pickupPoint: null })}
+        input={input({ methodLabel: 'Allegro Kurier DPD', pickupPoint: null, fromRule: true })}
         connection={<span>Furgonetka</span>}
         carrierDetail="DPD"
       />,
     );
-    const carrierRow = screen.getByText('Furgonetka').parentElement;
-    expect(carrierRow?.textContent).toBe('FurgonetkaDPD');
+    const card = screen.getByTestId('label-card-panel');
+    expect(within(card).getByText('Allegro Kurier DPD')).toBeInTheDocument();
+    expect(within(card).getByText('DPD')).toBeInTheDocument();
+    const more = within(card).getByTestId('label-card-more');
+    expect(more).not.toHaveAttribute('open');
+    expect(within(more).getByText('Furgonetka')).toBeInTheDocument();
+    expect(more.textContent).toContain('a shipping rule');
   });
 
   it('should show the carrier text on a failed label to the office and hide it from a viewer', () => {
@@ -81,6 +91,50 @@ describe('LabelCard, panel variant', () => {
     );
     expect(screen.getByRole('alert')).not.toHaveTextContent('Phone invalid');
     expect(screen.getByRole('alert')).toHaveTextContent('The error text is on the order in the OpenLinker app.');
+  });
+
+  it('should say the sales channel still shows the number of a cancelled label it was told about (#4517)', () => {
+    render(
+      <LabelCard
+        variant="panel"
+        input={input({ status: 'cancelled' })}
+        channelName="Allegro"
+        handedOverAt="7 Dec, 21:05"
+      />,
+    );
+    expect(screen.getByTestId('label-card-panel').textContent ?? '').toContain(
+      'Allegro still shows tracking number 620123456789. OpenLinker cannot remove it there',
+    );
+  });
+
+  it('should not mention the sales channel for a label cancelled before it was handed over', () => {
+    render(<LabelCard variant="panel" input={input({ status: 'cancelled' })} channelName="Allegro" />);
+    expect(screen.getByTestId('label-card-panel').textContent ?? '').not.toContain('still shows tracking number');
+  });
+
+  it('should call a parcel the carrier sent back returned, not a failed label (#4517)', () => {
+    render(
+      <LabelCard
+        variant="panel"
+        input={input({ status: 'failed' })}
+        failure={{ carrierMessage: null, providerCode: 'tracking.returned', redacted: false }}
+      />,
+    );
+    const card = screen.getByTestId('label-card-panel');
+    expect(within(card).getAllByText('Returned to sender').length).toBeGreaterThan(0);
+    expect(within(card).getByText('The parcel came back')).toBeInTheDocument();
+    expect(within(card).queryByText(/rejected the label/)).toBeNull();
+  });
+
+  it('should warn about a delivery problem on a parcel still on its way (#4517)', () => {
+    render(
+      <LabelCard
+        variant="panel"
+        input={input({ status: 'in-transit' })}
+        failure={{ carrierMessage: null, providerCode: 'tracking.delivery-problem', redacted: false }}
+      />,
+    );
+    expect(screen.getByText('Delivery problem')).toBeInTheDocument();
   });
 
   it('should say a void was not confirmed instead of showing a live label', () => {

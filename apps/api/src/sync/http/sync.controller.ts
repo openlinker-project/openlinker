@@ -207,18 +207,25 @@ export class SyncController {
   @Get('jobs/lookup')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Look up the sync job an inbound webhook event enqueued',
+    summary: 'Look up a sync job by the key it was enqueued under',
     description:
-      'Resolves the persisted SyncJob for a webhook trigger, keyed by the inbound-job idempotency key the server assembles from (platformType, connectionId, eventId) — the same key InboundRoutingPolicy stamps on the enqueued job (#1366). Callers pass the raw components (a webhook delivery holds all three) rather than re-encoding the key format. Returns 404 if no job with that key exists yet — the enqueue and the worker-side row creation happen at different times. Open to any authenticated role, matching its sibling read endpoints (jobs, jobs/grouped, jobs/:id) — only job mutation (enqueue, retry) is admin-gated.',
+      'Two forms, exactly one per request. (1) `idempotencyKey` alone: resolves the job a caller enqueued under that key, e.g. a manual trigger from POST /sync/jobs, whose response carries a stream entry id rather than the job UUID because the row is created later by the worker (#4516). (2) The webhook form: resolves the persisted SyncJob for a webhook trigger, keyed by the inbound-job idempotency key the server assembles from (platformType, connectionId, eventId) — the same key InboundRoutingPolicy stamps on the enqueued job (#1366). Callers pass the raw components (a webhook delivery holds all three) rather than re-encoding the key format. Returns 404 if no job with that key exists yet — the enqueue and the worker-side row creation happen at different times. Open to any authenticated role, matching its sibling read endpoints (jobs, jobs/grouped, jobs/:id) — only job mutation (enqueue, retry) is admin-gated.',
   })
   @ApiResponse({ status: 200, description: 'Job detail', type: SyncJobResponseDto })
-  @ApiResponse({ status: 400, description: 'Missing platformType, connectionId, or eventId' })
+  @ApiResponse({
+    status: 400,
+    description: 'Neither form supplied, both forms supplied, or a webhook component missing',
+  })
   @ApiResponse({ status: 404, description: 'Job not found' })
   async lookupJobForWebhookEvent(
     @Query('platformType') platformType?: string,
     @Query('connectionId') connectionId?: string,
-    @Query('eventId') eventId?: string
+    @Query('eventId') eventId?: string,
+    @Query('idempotencyKey') enqueuedKey?: string
   ): Promise<SyncJobResponseDto> {
+    if (enqueuedKey !== undefined) {
+      return this.lookupJobByIdempotencyKey(enqueuedKey, [platformType, connectionId, eventId]);
+    }
     if (
       !platformType?.trim() ||
       !connectionId?.trim() ||
@@ -318,6 +325,36 @@ export class SyncController {
       }
       throw error;
     }
+  }
+
+  /**
+   * The `idempotencyKey` form of the lookup. Mixing it with the webhook
+   * components is refused rather than resolved, so a caller can never get a
+   * job for a different key than the one it believes it asked about.
+   */
+  private async lookupJobByIdempotencyKey(
+    idempotencyKey: string,
+    webhookComponents: Array<string | undefined>
+  ): Promise<SyncJobResponseDto> {
+    if (!idempotencyKey.trim() || webhookComponents.some((value) => value !== undefined)) {
+      throw codedHttpError(
+        HttpStatus.BAD_REQUEST,
+        'VALIDATION_FAILED',
+        'Pass either idempotencyKey alone, or platformType, connectionId and eventId',
+        undefined,
+        { fields: [{ path: 'idempotencyKey', code: 'exclusiveForm' }] }
+      );
+    }
+    const job = await this.syncJobRepository.findByIdempotencyKey(idempotencyKey);
+    if (!job) {
+      throw codedHttpError(
+        HttpStatus.NOT_FOUND,
+        'SYNC_JOB_NOT_FOUND',
+        `Sync job not found for idempotency key: ${idempotencyKey}`,
+        { idempotencyKey }
+      );
+    }
+    return this.toDto(job);
   }
 
   private toDto(job: SyncJob): SyncJobResponseDto {
