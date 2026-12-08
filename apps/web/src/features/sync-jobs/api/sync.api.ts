@@ -61,6 +61,12 @@ export interface SyncJobsApi {
    * the caller treats as "not resolvable".
    */
   lookupJobForWebhookEvent: (input: WebhookJobLookupInput) => Promise<SyncJob>;
+  /**
+   * Resolve the persisted SyncJob enqueued under `idempotencyKey` (#4516).
+   * The enqueue response carries a stream entry id, not the job UUID, because
+   * the worker creates the row later. Rejects with a 404 `ApiError` until then.
+   */
+  lookupJobByIdempotencyKey: (idempotencyKey: string) => Promise<SyncJob>;
   retry: (id: string) => Promise<SyncJob>;
   /**
    * List sync jobs aggregated by (connectionId, jobType). Server caps the
@@ -120,6 +126,10 @@ export function createSyncJobsApi(request: ApiRequest): SyncJobsApi {
         connectionId: input.connectionId,
         eventId: input.eventId,
       });
+      return request<SyncJob>(`/sync/jobs/lookup?${params.toString()}`);
+    },
+    lookupJobByIdempotencyKey(idempotencyKey): Promise<SyncJob> {
+      const params = new URLSearchParams({ idempotencyKey });
       return request<SyncJob>(`/sync/jobs/lookup?${params.toString()}`);
     },
     retry(id): Promise<SyncJob> {

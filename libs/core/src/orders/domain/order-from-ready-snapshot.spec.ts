@@ -102,6 +102,18 @@ describe('orderFromReadySnapshot', () => {
     });
   });
 
+  describe('buyer wants invoice (#4437)', () => {
+    it.each([true, false])('should carry %p from the snapshot onto the order', (value) => {
+      expect(
+        orderFromReadySnapshot(makeRecord({ ...READY_SNAPSHOT, buyerWantsInvoice: value })).buyerWantsInvoice,
+      ).toBe(value);
+    });
+
+    it('should leave it absent when nothing says it', () => {
+      expect(orderFromReadySnapshot(makeRecord(READY_SNAPSHOT))).not.toHaveProperty('buyerWantsInvoice');
+    });
+  });
+
   describe('payment status (#3583)', () => {
     it('should carry a recognised paymentStatus, which a batch run gates on', () => {
       expect(

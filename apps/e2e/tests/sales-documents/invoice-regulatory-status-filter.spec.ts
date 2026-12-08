@@ -4,10 +4,14 @@
  *
  * Before this spec the invoice list's regulatory-status filter and its
  * "Awaiting submission" chip had NO e2e coverage at all: nothing drove the
- * two values #3194 RESTORED to the filter after they were deliberately
- * excluded — `not-applicable` and `cleared` (see the filter's own doc
- * comment in `invoices-list-page.tsx`) — and nothing asserted the
- * `invoices-chip-awaiting` testid.
+ * value #3194 RESTORED to the filter after it was deliberately excluded -
+ * `not-applicable` - and nothing asserted the `invoices-chip-awaiting` testid.
+ *
+ * `cleared` is deliberately NOT offered (#3320, see the filter's own comment
+ * in `invoices-list-page.tsx`): no provider adapter writes it (eparagony,
+ * KSeF and inFakt never emit it; Subiekt marks it reserved), so a filter for
+ * it could only ever return an empty list that reads as "you have no cleared
+ * documents". This spec pins that exclusion instead of the option.
  *
  * FIXTURE: `seedInvoiceRegulatoryStatuses` (`invoice-regulatory-status-
  * seed.ts`) writes two `pending-submission` invoices (one ~2h older, for the
@@ -34,7 +38,7 @@ test.describe('invoices list: regulatory-status filter (#3194)', () => {
     await seedInvoiceRegulatoryStatuses();
   });
 
-  test('the regulatory-status filter offers all six statuses, including the two #3194 restored', async ({
+  test('the regulatory-status filter offers every reachable status, including the one #3194 restored', async ({
     page,
   }) => {
     await page.goto('/invoices');
@@ -44,19 +48,13 @@ test.describe('invoices list: regulatory-status filter (#3194)', () => {
     const values = await select.locator('option').evaluateAll((opts) =>
       opts.map((o) => (o as HTMLOptionElement).value),
     );
-    // '' (All) + the six `RegulatoryStatusValues` — `not-applicable` and
-    // `cleared` are the two #3194 reinstated; the other four predate it.
+    // '' (All) + the five `RegulatoryStatusValues` a provider can produce:
+    // `not-applicable` is the one #3194 reinstated, and `cleared` stays out
+    // because nothing writes it (#3320).
     expect(values.sort()).toEqual(
-      [
-        '',
-        'not-applicable',
-        'pending-submission',
-        'submitted',
-        'cleared',
-        'accepted',
-        'rejected',
-      ].sort(),
+      ['', 'not-applicable', 'pending-submission', 'submitted', 'accepted', 'rejected'].sort(),
     );
+    expect(values).not.toContain('cleared');
   });
 
   test('selecting a regulatory status narrows the list to that status', async ({ page }) => {
@@ -68,7 +66,7 @@ test.describe('invoices list: regulatory-status filter (#3194)', () => {
 
     for (const [value, label] of [
       ['not-applicable', 'N/A'],
-      ['cleared', 'Clearing'],
+      ['pending-submission', 'Awaiting submission'],
     ] as const) {
       await select.selectOption(value);
       await expect(page).toHaveURL(new RegExp(`regulatoryStatus=${value}`));
@@ -90,13 +88,13 @@ test.describe('invoices list: regulatory-status filter (#3194)', () => {
     }
   });
 
-  test('a direct-linked "cleared" filter reaches the seeded row on load, not only after a client-side select', async ({
+  test('a direct-linked "not-applicable" filter reaches the seeded row on load, not only after a client-side select', async ({
     page,
   }) => {
-    await page.goto('/invoices?regulatoryStatus=cleared');
+    await page.goto('/invoices?regulatoryStatus=not-applicable');
     await expect(page.getByRole('heading', { name: 'Invoices' })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId('invoices-filter-regulatory')).toHaveValue('cleared');
-    await expect(page.locator('.data-table tbody tr', { hasText: 'Clearing' }).first()).toBeVisible();
+    await expect(page.getByTestId('invoices-filter-regulatory')).toHaveValue('not-applicable');
+    await expect(page.locator('.data-table tbody tr', { hasText: 'N/A' }).first()).toBeVisible();
   });
 
   test('the "Awaiting submission" chip renders a count and an elapsed age, and toggles the filter', async ({

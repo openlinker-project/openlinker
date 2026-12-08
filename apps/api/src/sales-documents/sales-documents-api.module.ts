@@ -30,6 +30,8 @@ import { SalesDocumentCapabilityGuardService } from './sales-document-capability
 import { IdentifierMappingModule } from '@openlinker/core/identifier-mapping';
 import { SyncModule } from '@openlinker/core/sync';
 import { SalesDocumentBatchController } from './http/sales-document-batch.controller';
+// #4489: the order check reads ISalesDocumentViewService, which CoreOrdersModule exports.
+import { SalesDocumentOrderCheckController } from './http/sales-document-order-check.controller';
 
 @Module({
   imports: [
@@ -48,6 +50,7 @@ import { SalesDocumentBatchController } from './http/sales-document-batch.contro
     DeliveryCountryFactsController,
     SalesDocumentSettingsController,
     SalesDocumentBatchController,
+    SalesDocumentOrderCheckController,
   ],
   providers: [SalesDocumentCapabilityGuardService],
 })

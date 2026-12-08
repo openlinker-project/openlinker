@@ -59,6 +59,9 @@ import {
   chooseSalesDocumentDecision,
   expandSalesDocumentRoutingCandidates,
   readSalesDocumentRouting,
+  SALES_DOCUMENT_MARKET_DISCOVERY_WINDOW_DAYS,
+  SALES_DOCUMENT_REST_OF_WORLD_COUNTRY,
+  toSalesDocumentSourceConnectionId,
 } from '@openlinker/core/sales-documents';
 import type {
   SalesDocumentDecision,
@@ -69,6 +72,7 @@ import type {
   SalesDocumentOtherRecord,
   SalesDocumentRecordView,
   SalesDocumentRoutingCandidate,
+  SalesDocumentRoutingTrace,
   SalesDocumentRule,
   SalesDocumentView,
 } from '@openlinker/core/sales-documents';
@@ -81,12 +85,21 @@ import { IOrderRefundService } from '../interfaces/order-refund.service.interfac
 import { toLiveOrderIssuanceFacts } from '../../domain/live-order-issuance-facts';
 import { PriceTaxTreatmentValues } from '../../domain/types/order.types';
 import { buyerHasTaxId } from '../../domain/types/buyer-tax-id.types';
+import { salesDocumentPlacedAt } from '../../domain/order-from-ready-snapshot';
 import type {
   SalesDocumentListFilters,
   SalesDocumentListItem,
   SalesDocumentListPage,
   SalesDocumentListPagination,
 } from '../../domain/types/sales-document-list.types';
+import {
+  SALES_DOCUMENT_ORDER_CHECK_OUTCOME_CAP,
+  type SalesDocumentOrderCheckFilters,
+  type SalesDocumentOrderCheckItem,
+  type SalesDocumentOrderCheckOutcome,
+  type SalesDocumentOrderCheckPage,
+  type SalesDocumentOrderCheckPagination,
+} from '../../domain/types/sales-document-order-check.types';
 import {
   mergeSalesDocumentPages,
   type MergeCandidate,
@@ -96,6 +109,8 @@ import {
 /** Capability names a connection must enable to be a routing candidate at all. */
 const INVOICING_CAPABILITY = 'Invoicing';
 const FISCALIZATION_CAPABILITY = 'Fiscalization';
+
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /**
  * One record of either kind, reduced to what ordering and grouping need.
@@ -292,6 +307,11 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
     const matchedRulesById = includeMatchedRule
       ? await this.loadMatchedRules(records)
       : new Map<string, SalesDocumentMatchedRuleView>();
+    // DETAIL-ONLY like the matched rule (#4489): the current rules' answer for
+    // every order on the page, with or without a document.
+    const traces = includeMatchedRule
+      ? await this.traceOrders(records)
+      : new Map<string, SalesDocumentRoutingTrace>();
 
     const views = new Map<string, SalesDocumentView>();
     for (const record of records) {
@@ -329,6 +349,9 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
           ),
           winner?.blocksFurtherIssuance === true,
         ),
+        ...(includeMatchedRule
+          ? { trace: traces.get(record.internalOrderId) ?? null, traceFacts: toOrderFacts(record) }
+          : {}),
       });
     }
     return views;
@@ -356,6 +379,117 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
     }
     const rules = await this.salesDocumentRules.getRulesByIds(ruleIds);
     return new Map(rules.map((rule) => [rule.id, toMatchedRuleView(rule)]));
+  }
+
+  /**
+   * What real orders get under the CURRENT rules, and why (#4489) - see the
+   * interface docblock. A fixed number of queries per call: the page, the
+   * counts and the capped waiting set in parallel, then the page's records of
+   * both kinds and ONE batched trace over the page plus the waiting set.
+   */
+  async checkOrders(
+    filters: SalesDocumentOrderCheckFilters,
+    pagination: SalesDocumentOrderCheckPagination,
+    now: Date = new Date(),
+  ): Promise<SalesDocumentOrderCheckPage> {
+    const since = new Date(now.getTime() - SALES_DOCUMENT_MARKET_DISCOVERY_WINDOW_DAYS * MILLISECONDS_PER_DAY);
+    const tab = filters.tab ?? 'waiting';
+    const [pageRows, counts, waitingRows] = await Promise.all([
+      this.orderRecords.findSalesDocumentOrderCheckPage({
+        filters,
+        since,
+        limit: pagination.limit + 1,
+        cursor: pagination.cursor,
+      }),
+      this.orderRecords.countSalesDocumentOrderCheck(filters, since),
+      this.orderRecords.findSalesDocumentOrderCheckPage({
+        filters: { ...filters, tab: 'waiting' },
+        since,
+        limit: SALES_DOCUMENT_ORDER_CHECK_OUTCOME_CAP + 1,
+      }),
+    ]);
+
+    const pageSlice = pageRows.slice(0, pagination.limit);
+    const page = pageSlice.map((row) => row.record);
+    const waiting = waitingRows.slice(0, SALES_DOCUMENT_ORDER_CHECK_OUTCOME_CAP).map((row) => row.record);
+    const pageIds = page.map((record) => record.internalOrderId);
+    // A waiting order holds no document by definition, so that tab skips both reads.
+    const [invoiceRecords, fiscalRecords, traces] = await Promise.all([
+      tab === 'waiting' ? Promise.resolve([]) : this.invoices.listInvoicesForOrders(pageIds),
+      tab === 'waiting' ? Promise.resolve([]) : this.fiscalRegistrations.getByOrderIds(pageIds),
+      this.traceOrders([...page, ...waiting], now),
+    ]);
+    const rankedByOrderId = groupRankedRecords(invoiceRecords, fiscalRecords);
+
+    const items: SalesDocumentOrderCheckItem[] = [];
+    for (const record of page) {
+      const facts = toOrderFacts(record);
+      const trace = traces.get(record.internalOrderId);
+      // The repository scope guarantees both; a record that still lacks them
+      // cannot be explained, so it is left out rather than shown half-empty.
+      if (facts === null || trace === undefined) continue;
+      // Only a record that blocks issuance is a document: a rejected failure
+      // left none, and the repository counts that order as waiting.
+      const issuedRecord = rankedByOrderId
+        .get(record.internalOrderId)
+        ?.find((ranked) => ranked.blocksFurtherIssuance);
+      items.push({
+        orderId: record.internalOrderId,
+        orderNumber: record.orderNumber ?? null,
+        buyer: record.buyerName ?? null,
+        placedAt: salesDocumentPlacedAt(record),
+        facts,
+        trace,
+        issued:
+          issuedRecord === undefined
+            ? null
+            : {
+                number: issuedRecord.view.identity.documentNumber,
+                kind: issuedRecord.view.kind,
+                connectionId: issuedRecord.connectionId,
+              },
+      });
+    }
+
+    const last = pageSlice[pageSlice.length - 1];
+    return {
+      items,
+      summary: {
+        waiting: counts.waiting,
+        issued: counts.issued,
+        outcomes: countOutcomes(
+          waiting.flatMap((record) => {
+            const trace = traces.get(record.internalOrderId);
+            return trace === undefined ? [] : [trace.decision];
+          }),
+        ),
+        outcomesCapped: waitingRows.length > SALES_DOCUMENT_ORDER_CHECK_OUTCOME_CAP,
+      },
+      nextCursor:
+        pageRows.length > pagination.limit && last !== undefined
+          ? { at: last.cursorAt, id: last.record.internalOrderId }
+          : null,
+      windowDays: SALES_DOCUMENT_MARKET_DISCOVERY_WINDOW_DAYS,
+      since,
+    };
+  }
+
+  /**
+   * The current rules' trace for every record that carries routing facts,
+   * in ONE batched evaluation (#4489). A record without facts is absent.
+   */
+  private async traceOrders(
+    records: readonly OrderRecord[],
+    now?: Date,
+  ): Promise<Map<string, SalesDocumentRoutingTrace>> {
+    const entries = new Map<string, SalesDocumentOrderFacts>();
+    for (const record of records) {
+      const facts = toOrderFacts(record);
+      if (facts !== null) entries.set(record.internalOrderId, facts);
+    }
+    const orderIds = [...entries.keys()];
+    const traces = await this.salesDocumentRules.traceRoutingBatch([...entries.values()], now);
+    return new Map(orderIds.map((orderId, index) => [orderId, traces[index]]));
   }
 
   async getForOrder(orderId: string): Promise<SalesDocumentView | null> {
@@ -468,7 +602,8 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
         return expandSalesDocumentRoutingCandidates({
           connectionId: connection.id,
           documentKind: routing.documentKind,
-          isPrimary: routing.isPrimary,
+          // #4488: routing no longer reads `config.invoicing.isPrimary`.
+          isPrimary: false,
           enabledCapabilities: connection.enabledCapabilities,
           selfRoutesDocumentKind: false,
         });
@@ -487,6 +622,29 @@ export class SalesDocumentViewService implements ISalesDocumentViewService {
  */
 function toDocumentKind(decision: SalesDocumentDecision | null): SalesDocumentKind | null {
   return decision !== null && decision.kind === 'route' ? decision.documentKind : null;
+}
+
+/**
+ * Group decisions into outcome buckets, biggest first (#4489). A route keys
+ * on kind and connection, never on the rule that matched, so two rules
+ * sending orders to the same place are one bucket; a held order keys on its
+ * reason.
+ */
+function countOutcomes(decisions: readonly SalesDocumentDecision[]): SalesDocumentOrderCheckOutcome[] {
+  const buckets = new Map<string, SalesDocumentOrderCheckOutcome>();
+  for (const decision of decisions) {
+    const bucket: SalesDocumentDecision =
+      decision.kind === 'route'
+        ? { kind: 'route', documentKind: decision.documentKind, connectionId: decision.connectionId }
+        : decision;
+    const key =
+      bucket.kind === 'unresolved'
+        ? `unresolved:${bucket.reason}`
+        : `${bucket.kind}:${bucket.kind === 'route' ? bucket.documentKind : ''}:${bucket.connectionId}`;
+    const existing = buckets.get(key);
+    buckets.set(key, { decision: bucket, count: (existing?.count ?? 0) + 1 });
+  }
+  return [...buckets.values()].sort((left, right) => right.count - left.count);
 }
 
 /**
@@ -517,18 +675,23 @@ function toDocumentKind(decision: SalesDocumentDecision | null): SalesDocumentKi
  * while the gate itself resolves it as gross, and the two must agree - see
  * the country-address comment above, whose argument binds identically here.
  */
-function toOrderFacts(record: OrderRecord): SalesDocumentOrderFacts | null {
-  const country = readDeliveryCountry(record.orderSnapshot);
-  if (country === null || record.totalAmount === null || record.currency === null) {
+export function toOrderFacts(record: OrderRecord): SalesDocumentOrderFacts | null {
+  if (record.totalAmount === null || record.currency === null) {
     return null;
   }
   const totalTaxTreatment = record.totalTaxTreatment ?? record.taxTreatment;
   return {
-    country,
+    // No delivery country reads as Rest of world, as in `toSalesDocumentOrderFacts`.
+    country: readDeliveryCountry(record.orderSnapshot) ?? SALES_DOCUMENT_REST_OF_WORLD_COUNTRY,
     totalGross: record.totalAmount,
     currency: record.currency,
     ...(isTaxTreatment(totalTaxTreatment) ? { taxTreatment: totalTaxTreatment } : {}),
     buyerHasTaxId: buyerHasTaxId(record.buyerTaxIdState),
+    sourceConnectionId: toSalesDocumentSourceConnectionId(record.sourceConnectionId),
+    ...(record.paymentMethodOrUnknown !== 'unknown' ? { paymentMethod: record.paymentMethodOrUnknown } : {}),
+    ...(record.buyerWantsInvoice !== null ? { buyerWantsInvoice: record.buyerWantsInvoice } : {}),
+    // #4488: the instant the gate's facts builder reads off the `Order`.
+    placedAt: salesDocumentPlacedAt(record),
   };
 }
 

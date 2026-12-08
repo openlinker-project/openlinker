@@ -73,10 +73,8 @@ function sentenceFromParams(
         ? null
         : interpolate(c.noKindDeclared, { n: params.candidateCount });
     case 'ambiguous-connection-no-primary':
-      if (params.eligibleCount === undefined) return null;
-      return interpolate(params.primaryCount === 0 ? c.nonePrimary : c.severalPrimary, {
-        n: params.eligibleCount,
-      });
+      // #4488: only the rule engine writes this now - an invoice and a receipt default, no rule to choose.
+      return c.twoDefaults;
     case 'routed-connection-unavailable':
       return routedSentence(params, c);
     case 'unsupported-document-kind-on-connection':

@@ -36,6 +36,8 @@ import type {
   SalesDocumentCountryDefaultInput,
   SalesDocumentRuleInput,
   SalesDocumentRuleOverlapCheckInput,
+  SalesDocumentRuleStatus,
+  SalesDocumentRuleUpdateInput,
 } from '../../domain/types/sales-document-rule-write.types';
 import {
   computeSalesDocumentConditionsHash,
@@ -44,6 +46,7 @@ import {
 } from '../../domain/types/sales-document-condition.types';
 import {
   SALES_DOCUMENT_REST_OF_WORLD_COUNTRY,
+  type SalesDocumentCountryDefaultFact,
   type SalesDocumentOrderFacts,
   type SalesDocumentRuleFact,
 } from '../../domain/types/sales-document-order-facts.types';
@@ -51,21 +54,36 @@ import type { SalesDocumentDecision } from '../../domain/types/sales-document-de
 import type { SalesDocumentCountrySummary } from '../../domain/types/sales-document-country-summary.types';
 import {
   SALES_DOCUMENT_DRY_RUN_CANDIDATE_RULE_ID,
+  isSalesDocumentRuleSetCandidate,
   type SalesDocumentDryRunCandidate,
+  type SalesDocumentPreviewCandidate,
+  type SalesDocumentRulePreviewCandidate,
 } from '../../domain/types/sales-document-dry-run.types';
-import { evaluateSalesDocumentRules } from '../../domain/domain-services/evaluate-sales-document-rules';
+import {
+  evaluateSalesDocumentRules,
+  traceSalesDocumentRules,
+} from '../../domain/domain-services/evaluate-sales-document-rules';
+import type { SalesDocumentRoutingTrace } from '../../domain/types/sales-document-routing-trace.types';
 import {
   detectSalesDocumentRuleOverlap,
   salesDocumentRuleWindowsOverlap,
 } from '../../domain/domain-services/detect-sales-document-rule-overlap';
-import type { SalesDocumentRuleOverlapVerdict } from '../../domain/domain-services/detect-sales-document-rule-overlap';
+import type {
+  SalesDocumentRuleOverlapSubject,
+  SalesDocumentRuleOverlapVerdict,
+} from '../../domain/domain-services/detect-sales-document-rule-overlap';
 import { SalesDocumentRuleConflictException } from '../../domain/exceptions/sales-document-rule-conflict.exception';
+import { SalesDocumentRuleOverlapException } from '../../domain/exceptions/sales-document-rule-overlap.exception';
 import { SalesDocumentInvalidConditionException } from '../../domain/exceptions/sales-document-invalid-condition.exception';
 import {
   SalesDocumentCountryDefaultNotFoundException,
   SalesDocumentRuleNotFoundException,
 } from '../../domain/exceptions/sales-document-rule-not-found.exception';
 import { SalesDocumentCountryAlreadyConfiguredException } from '../../domain/exceptions/sales-document-country-already-configured.exception';
+import { assertSalesDocumentCountryDefaultHoldsTogether } from '../../domain/domain-services/assert-sales-document-country-default';
+
+type ScopedRuleFact = SalesDocumentRuleFact & { readonly country: string };
+type ScopedDefaultFact = SalesDocumentCountryDefaultFact & { readonly country: string };
 
 /** One country default's contribution to a `SalesDocumentCountrySummary`. */
 interface CountryDefaultSlots {
@@ -194,15 +212,14 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
     // own amount now, so there is no ref left to resolve.
 
     const conditionsHash = computeSalesDocumentConditionsHash(input.conditions);
-    await this.assertNoConflict(
-      input.country,
-      conditionsHash,
-      input.effectiveFrom,
-      input.effectiveTo,
-      input.connectionId
-    );
+    const status: SalesDocumentRuleStatus = input.status ?? 'active';
+    // A draft never collides (#4488), so only an active rule meets the gate -
+    // the same one enable and PATCH run, so no path to `active` skips it.
+    if (status === 'active') {
+      await this.assertCanBeActive(undefined, input.country, { ...input, conditionsHash });
+    }
 
-    const rule = await this.ruleRepository.create({ ...input, conditionsHash });
+    const rule = await this.ruleRepository.create({ ...input, conditionsHash, status });
     // A real configuration and a "no document, by design" acknowledgment can
     // never coexist (#2186) — clear only after the write succeeds, so a
     // rejected create (conflict / unresolved threshold ref) never clears a
@@ -212,12 +229,136 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
     return rule;
   }
 
-  async deleteRule(id: string): Promise<void> {
+  async getRule(id: string): Promise<SalesDocumentRule> {
+    const rule = await this.ruleRepository.findById(id);
+    if (rule === null) {
+      throw new SalesDocumentRuleNotFoundException(id);
+    }
+    return rule;
+  }
+
+  async updateRule(id: string, input: SalesDocumentRuleUpdateInput): Promise<SalesDocumentRule> {
+    const existing = await this.getRule(id);
+    if (input.conditions !== undefined) {
+      // Same two-pass guard `createRule` runs - see its own comments.
+      this.assertConditionsWellFormed(input.conditions);
+    }
+    const conditions =
+      input.conditions === undefined
+        ? existing.conditions
+        : this.normaliseConditionCountries(input.conditions);
+    this.assertConditionsWellFormed(conditions);
+    const write = {
+      conditions,
+      conditionsHash: computeSalesDocumentConditionsHash(conditions),
+      documentKind: input.documentKind ?? existing.documentKind,
+      connectionId: input.connectionId ?? existing.connectionId,
+      effectiveFrom: input.effectiveFrom ?? existing.effectiveFrom,
+      effectiveTo: input.effectiveTo === undefined ? existing.effectiveTo : input.effectiveTo,
+      status: input.status ?? existing.status,
+    };
+    if (write.status === 'active') {
+      await this.assertCanBeActive(id, existing.country, write);
+    }
+    return this.saveRule(id, write);
+  }
+
+  async enableRule(id: string): Promise<SalesDocumentRule> {
+    const existing = await this.getRule(id);
+    if (existing.status === 'active') {
+      return existing;
+    }
+    await this.assertCanBeActive(id, existing.country, existing);
+    return this.saveRule(id, { ...existing, status: 'active' });
+  }
+
+  async disableRule(id: string): Promise<SalesDocumentRule> {
+    const existing = await this.getRule(id);
+    if (existing.status === 'draft') {
+      return existing;
+    }
+    return this.saveRule(id, { ...existing, status: 'draft' });
+  }
+
+  async findOverlapsWith(rules: readonly SalesDocumentRule[]): Promise<Map<string, string[]>> {
+    const countries = [...new Set(rules.map((rule) => rule.country))];
+    const peers = groupByCountry(await this.ruleRepository.findByCountries(countries));
+    const result = new Map<string, string[]>();
+    for (const rule of rules) {
+      result.set(rule.id, this.overlappingActiveRuleIds(rule.id, rule, peers.get(rule.country) ?? []));
+    }
+    return result;
+  }
+
+  /**
+   * The gate every write to `active` passes (#4488): no active rule may match
+   * an order this one matches, and the exact-duplicate guard `createRule`
+   * already runs. A draft skips both - that is what a draft is for.
+   *
+   * Check-then-write with no lock and no DB constraint: two concurrent writes
+   * to `active` can both pass. Accepted because it fails safe - the engine
+   * holds any order both rules match as `conflicting-rules-equal-priority`,
+   * and the rules page lists the pair as overlapping. A per-country advisory
+   * lock would close it if that ever stops being enough.
+   */
+  private async assertCanBeActive(
+    id: string | undefined,
+    country: string,
+    rule: Pick<
+      SalesDocumentRule,
+      'conditions' | 'conditionsHash' | 'connectionId' | 'effectiveFrom' | 'effectiveTo'
+    >
+  ): Promise<void> {
+    const peers = await this.ruleRepository.findByCountry(country);
+    const overlapsWith = this.overlappingActiveRuleIds(id, rule, peers);
+    if (overlapsWith.length > 0) {
+      throw new SalesDocumentRuleOverlapException(id ?? null, overlapsWith);
+    }
+    await this.assertNoConflict(
+      country,
+      rule.conditionsHash,
+      rule.effectiveFrom,
+      rule.effectiveTo,
+      rule.connectionId,
+      id
+    );
+  }
+
+  private overlappingActiveRuleIds(
+    id: string | undefined,
+    rule: Pick<SalesDocumentRule, 'conditions' | 'effectiveFrom' | 'effectiveTo'>,
+    peers: readonly SalesDocumentRule[]
+  ): string[] {
+    const verdict = detectSalesDocumentRuleOverlap(
+      {
+        conditions: rule.conditions,
+        effectiveFrom: rule.effectiveFrom,
+        effectiveTo: rule.effectiveTo,
+        excludeRuleId: id,
+      },
+      peers.filter((peer) => peer.status === 'active').map(toOverlapSubject)
+    );
+    return verdict.overlapping.map((hit) => hit.ruleId);
+  }
+
+  private async saveRule(
+    id: string,
+    write: Parameters<SalesDocumentRuleRepositoryPort['update']>[1]
+  ): Promise<SalesDocumentRule> {
+    const saved = await this.ruleRepository.update(id, write);
+    if (saved === null) {
+      throw new SalesDocumentRuleNotFoundException(id);
+    }
+    return saved;
+  }
+
+  async deleteRule(id: string): Promise<SalesDocumentRule> {
     const existing = await this.ruleRepository.findById(id);
     if (existing === null) {
       throw new SalesDocumentRuleNotFoundException(id);
     }
     await this.ruleRepository.delete(id);
+    return existing;
   }
 
   async getRulesByIds(ids: readonly string[]): Promise<SalesDocumentRule[]> {
@@ -232,18 +373,20 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
     rawInput: SalesDocumentCountryDefaultInput
   ): Promise<SalesDocumentCountryDefault> {
     const input = { ...rawInput, country: this.normaliseCountry(rawInput.country) };
+    assertSalesDocumentCountryDefaultHoldsTogether(input);
     const countryDefault = await this.countryDefaultRepository.upsert(input);
     // Same auto-clear rule as `createRule` (#2186) — see its own comment.
     await this.clearAcknowledgment(input.country);
     return countryDefault;
   }
 
-  async deleteCountryDefault(id: string): Promise<void> {
+  async deleteCountryDefault(id: string): Promise<SalesDocumentCountryDefault> {
     const existing = await this.countryDefaultRepository.findById(id);
     if (existing === null) {
       throw new SalesDocumentCountryDefaultNotFoundException(id);
     }
     await this.countryDefaultRepository.delete(id);
+    return existing;
   }
 
   async listThresholds(): Promise<SalesDocumentThreshold[]> {
@@ -293,8 +436,18 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
    */
   async resolveRoutingBatch(
     rawOrders: readonly SalesDocumentOrderFacts[],
-    now: Date = new Date()
+    now: Date = new Date(),
+    candidate?: SalesDocumentPreviewCandidate
   ): Promise<SalesDocumentDecision[]> {
+    return (await this.traceRoutingBatch(rawOrders, now, candidate)).map((trace) => trace.decision);
+  }
+
+  /** {@link resolveRoutingBatch} with the trace kept (#4437): same reads, same evaluation. */
+  async traceRoutingBatch(
+    rawOrders: readonly SalesDocumentOrderFacts[],
+    now: Date = new Date(),
+    candidate?: SalesDocumentPreviewCandidate
+  ): Promise<SalesDocumentRoutingTrace[]> {
     if (rawOrders.length === 0) {
       return [];
     }
@@ -313,10 +466,11 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
     countries.add(SALES_DOCUMENT_REST_OF_WORLD_COUNTRY);
     const countryList = [...countries];
 
-    const [rules, defaults] = await Promise.all([
+    const [storedRules, storedDefaults] = await Promise.all([
       this.ruleRepository.findByCountries(countryList),
       this.countryDefaultRepository.findByCountries(countryList),
     ]);
+    const { rules, defaults } = this.foldCandidate(storedRules, storedDefaults, candidate);
 
     const rulesByCountry = groupByCountry(rules);
     const defaultsByCountry = groupByCountry(defaults);
@@ -324,7 +478,7 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
     const restOfWorldDefaults = defaultsByCountry.get(SALES_DOCUMENT_REST_OF_WORLD_COUNTRY) ?? [];
 
     return orders.map((order) =>
-      evaluateSalesDocumentRules({
+      traceSalesDocumentRules({
         order,
         countryRules: rulesByCountry.get(order.country) ?? [],
         countryDefaults: defaultsByCountry.get(order.country) ?? [],
@@ -333,6 +487,58 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
         now,
       })
     );
+  }
+
+  /**
+   * Fold a preview candidate into the stored configuration: one unsaved rule
+   * (#4488), or a whole set plus an optional replacement last row (#4507).
+   * Reads nothing and writes nothing.
+   */
+  private foldCandidate(
+    storedRules: readonly ScopedRuleFact[],
+    storedDefaults: readonly ScopedDefaultFact[],
+    candidate: SalesDocumentPreviewCandidate | undefined
+  ): { rules: ScopedRuleFact[]; defaults: ScopedDefaultFact[] } {
+    if (candidate === undefined) return { rules: [...storedRules], defaults: [...storedDefaults] };
+    if (!isSalesDocumentRuleSetCandidate(candidate)) {
+      return {
+        rules: [
+          ...storedRules.filter((rule) => rule.id !== candidate.excludeRuleId),
+          this.toPreviewRule(candidate),
+        ],
+        defaults: [...storedDefaults],
+      };
+    }
+    const country = this.normaliseCountry(candidate.country);
+    const candidateRules = candidate.rules.map((rule) =>
+      this.toPreviewRule({ ...rule, country, effectiveFrom: new Date(0), effectiveTo: null })
+    );
+    return {
+      rules: [...storedRules, ...candidateRules],
+      defaults:
+        candidate.lastRow === null
+          ? [...storedDefaults]
+          : [
+              ...storedDefaults.filter((row) => this.normaliseCountry(row.country) !== country),
+              { ...candidate.lastRow, country },
+            ],
+    };
+  }
+
+  /** The unsaved rule the preview folds in, as an active rule under the sentinel id. */
+  private toPreviewRule(
+    candidate: SalesDocumentRulePreviewCandidate
+  ): SalesDocumentRuleFact & { readonly country: string } {
+    this.assertConditionsWellFormed(candidate.conditions);
+    return {
+      id: SALES_DOCUMENT_DRY_RUN_CANDIDATE_RULE_ID,
+      country: this.normaliseCountry(candidate.country),
+      conditions: this.normaliseConditionCountries(candidate.conditions),
+      documentKind: candidate.documentKind,
+      connectionId: candidate.connectionId,
+      effectiveFrom: candidate.effectiveFrom,
+      effectiveTo: candidate.effectiveTo,
+    };
   }
 
   /**
@@ -345,7 +551,7 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
     rawCandidate: SalesDocumentDryRunCandidate,
     rawSampleOrder: SalesDocumentOrderFacts,
     now: Date = new Date(),
-  ): Promise<SalesDocumentDecision> {
+  ): Promise<SalesDocumentRoutingTrace> {
     // Same defense-in-depth guard `createRule` runs, on the same raw
     // (pre-normalisation) conditions, for the same reason: a condition this
     // build cannot narrow through `isSalesDocumentCondition` must be refused
@@ -392,7 +598,7 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
         ? [...restOfWorldRules, candidateRule]
         : restOfWorldRules;
 
-    return evaluateSalesDocumentRules({
+    return traceSalesDocumentRules({
       order,
       countryRules: candidateCountryRules,
       countryDefaults,
@@ -431,8 +637,10 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
     }
 
     const defaultSlotsByCountry = new Map<string, CountryDefaultSlots>();
+    const lastRowModeByCountry = new Map<string, SalesDocumentCountryDefault['mode']>();
     for (const countryDefault of defaults) {
       const key = this.normaliseCountry(countryDefault.country);
+      lastRowModeByCountry.set(key, countryDefault.mode);
       const slots =
         defaultSlotsByCountry.get(key) ??
         ({
@@ -470,6 +678,7 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
         invoiceDefaultConnectionId: slots?.invoiceDefaultConnectionId ?? null,
         receiptDefaultConnectionId: slots?.receiptDefaultConnectionId ?? null,
         acknowledgedNoDocumentAt: acknowledgedAt ? acknowledgedAt.toISOString() : null,
+        ...(lastRowModeByCountry.has(country) ? { lastRowMode: lastRowModeByCountry.get(country) } : {}),
       };
     });
   }
@@ -564,14 +773,8 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
         effectiveTo: input.effectiveTo,
         excludeRuleId: input.excludeRuleId,
       },
-      existing.map((rule) => ({
-        id: rule.id,
-        connectionId: rule.connectionId,
-        documentKind: rule.documentKind,
-        conditions: rule.conditions,
-        effectiveFrom: rule.effectiveFrom,
-        effectiveTo: rule.effectiveTo,
-      }))
+      // A draft never collides (#4488): only active rules are rivals.
+      existing.filter((rule) => rule.status === 'active').map(toOverlapSubject)
     );
   }
 
@@ -604,13 +807,15 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
     conditionsHash: string,
     effectiveFrom: Date,
     effectiveTo: Date | null,
-    connectionId: string
+    connectionId: string,
+    excludeRuleId?: string
   ): Promise<void> {
     const candidates = await this.ruleRepository.findByCountryAndConditionsHash(
       country,
       conditionsHash
     );
     for (const candidate of candidates) {
+      if (candidate.status !== 'active' || candidate.id === excludeRuleId) continue;
       if (candidate.connectionId === connectionId) continue;
       if (
         salesDocumentRuleWindowsOverlap(
@@ -624,6 +829,17 @@ export class SalesDocumentRulesService implements ISalesDocumentRulesService {
       }
     }
   }
+}
+
+function toOverlapSubject(rule: SalesDocumentRule): SalesDocumentRuleOverlapSubject {
+  return {
+    id: rule.id,
+    connectionId: rule.connectionId,
+    documentKind: rule.documentKind,
+    conditions: rule.conditions,
+    effectiveFrom: rule.effectiveFrom,
+    effectiveTo: rule.effectiveTo,
+  };
 }
 
 /**
@@ -644,3 +860,4 @@ function groupByCountry<T extends { readonly country: string }>(
   }
   return byCountry;
 }
+

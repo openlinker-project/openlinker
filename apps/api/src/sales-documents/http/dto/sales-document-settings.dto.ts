@@ -5,6 +5,7 @@
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, Matches, ValidateIf } from 'class-validator';
+import { InvoiceTriggerModelValues, type InvoiceTriggerModel } from '@openlinker/core/invoicing';
 import {
   GiftDocumentFormChoiceValues,
   type GiftDocumentFormChoice,
@@ -72,4 +73,43 @@ export class SalesDocumentProviderZeroSupportDto {
 export class SalesDocumentProvidersResponseDto {
   @ApiProperty({ type: [SalesDocumentProviderZeroSupportDto] })
   providers!: SalesDocumentProviderZeroSupportDto[];
+}
+
+export class SalesDocumentKindIssueModeDto {
+  @ApiProperty({
+    enum: InvoiceTriggerModelValues,
+    description:
+      'When this kind is issued, resolved the way the issuing gate resolves it: the kind-scoped model, ' +
+      'then the legacy invoicing model, then manual.',
+  })
+  triggerModel!: InvoiceTriggerModel;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The batch time ("HH:MM") when the batch schedule for this kind is daily, otherwise null.',
+  })
+  dailyBatchTime!: string | null;
+}
+
+export class SalesDocumentConnectionIssueModeDto {
+  @ApiProperty() connectionId!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The document kind the connection declares (`invoice`, `fiscal-receipt`, `both`); null = none.',
+  })
+  documentKind!: string | null;
+
+  @ApiProperty({ type: SalesDocumentKindIssueModeDto })
+  invoice!: SalesDocumentKindIssueModeDto;
+
+  @ApiProperty({ type: SalesDocumentKindIssueModeDto })
+  'fiscal-receipt'!: SalesDocumentKindIssueModeDto;
+}
+
+export class SalesDocumentIssueModesResponseDto {
+  @ApiProperty({ type: [SalesDocumentConnectionIssueModeDto] })
+  connections!: SalesDocumentConnectionIssueModeDto[];
 }

@@ -52,6 +52,17 @@ describe('OrderShippingNoticeService', () => {
     expect(details).toEqual(['Allegro 422', undefined]);
   });
 
+  it('should keep the warning of an applied write so the operator sees what is still missing (#4448)', async () => {
+    await service.recordResults('ol_order_1', [
+      { connectionId: 'ps', outcome: 'applied', warning: 'carrier-not-mapped' },
+      { connectionId: 'r', outcome: 'rejected', detail: 'x', warning: 'carrier-not-mapped' },
+    ]);
+    const warnings = repository.recordShippingNotice.mock.calls.map(
+      (c: unknown[]) => (c[2] as { warning?: string }).warning
+    );
+    expect(warnings).toEqual(['carrier-not-mapped', undefined]);
+  });
+
   it('should write a retry entry per connection', async () => {
     await service.markRetrying('ol_order_1', ['a']);
     expect(stateWritten()).toEqual([['a', 'retry']]);

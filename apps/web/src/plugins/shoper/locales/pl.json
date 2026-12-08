@@ -1,6 +1,7 @@
 {
   "plugin": {
     "reauthAction": "Wklej nowy token",
+    "sectionTitle": "Webhooki i zamówienia",
     "setupCard": {
       "badge": "Token API",
       "description": "Połącz sklep Shoper za pomocą jego tokenu API."
@@ -42,8 +43,13 @@
     "blank": "Token nie może składać się z samych spacji.",
     "cancel": "Anuluj",
     "description": "Przechowywany bezpiecznie na serwerze. Nie wyświetlamy go po zapisaniu.",
-    "envBacked": "Ustawiony w zmiennej środowiskowej serwera (nie można go tu zmienić)",
-    "hide": "Ukryj",
+    "done": "Token wymieniony przed chwilą. Połączenie znów jest aktywne.",
+    "doneReplaced": "Token wymieniony przed chwilą.",
+    "doneStill": "Token zapisany, ale połączenie nadal czeka na ponowne logowanie.",
+    "env": "Token jest ustawiony w zmiennej środowiskowej serwera. Wymienia go administrator serwera, a potem ponownie uruchamia API.",
+    "envValue": "Ustawiony na serwerze",
+    "errBody": "Serwer odrzucił wartość. Sprawdź, czy wkleiłeś cały token, i spróbuj ponownie.",
+    "errTitle": "Nie udało się zapisać tokenu",
     "hideAria": "Ukryj token",
     "hint": "Zapisujemy tylko token. Pozostałe ustawienia się nie zmieniają.",
     "how": "Gdzie znajdę token?",
@@ -59,15 +65,10 @@
       "rejected": "Shoper odrzucił zapisany token. Wymień go, aby wznowić synchronizację."
     },
     "placeholder": "Wklej token wydany w panelu Shoper",
+    "rotate": "Wymień token",
     "save": "Zapisz token",
     "saving": "Zapisywanie...",
-    "show": "Pokaż",
     "showAria": "Pokaż token",
-    "summary": {
-      "missing": "Brak",
-      "rejected": "Odrzucony",
-      "saved": "Zapisany"
-    },
     "toast": {
       "description": "Shoper będzie używać nowego tokenu od najbliższej synchronizacji.",
       "title": "Token API zapisany"
@@ -121,8 +122,9 @@
     },
     "needsAttention": "Wymaga uwagi",
     "notReceivingOrders": {
-      "body": "Domyślne ustawienia dostawy, płatności i statusu są potrzebne tylko wtedy, gdy ten sklep przyjmuje zamówienia. Włącz możliwość Obsługa zamówień, aby je ustawić.",
-      "title": "Domyślne ustawienia zamówień"
+      "action": "Włącz rolę w przeglądzie połączenia",
+      "body": "Domyślne ustawienia dostawy, płatności i statusu są potrzebne tylko wtedy, gdy włączona jest rola Odbiorca zamówień.",
+      "title": "Ten sklep nie przyjmuje zamówień z innych kanałów"
     },
     "notSet": "Nie ustawiono",
     "storedId": "Zapisane ID {id} (brak na liście sklepu)",
@@ -154,6 +156,10 @@
     "noWebhookCapability": {
       "body": "Webhooki dostarczają zamówienia, gdy w tym połączeniu włączono Źródło zamówień, a zmiany produktów, gdy włączono Główny katalog produktów. Najpierw włącz jedną z tych możliwości, a potem skonfiguruj webhooki.",
       "title": "Nic tutaj nie korzysta z webhooków"
+    },
+    "webhooksBadge": {
+      "off": "Webhooki wyłączone",
+      "on": "Webhooki działają"
     }
   }
 }

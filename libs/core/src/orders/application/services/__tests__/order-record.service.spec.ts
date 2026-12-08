@@ -548,6 +548,27 @@ describe('OrderRecordService', () => {
       expect(callArg.fulfillmentBlock).toBeNull();
     });
 
+    it.each([
+      [true, true],
+      [false, false],
+      [undefined, null],
+    ])('should persist buyerWantsInvoice %p as %p, leaving the slots before it at their defaults (#4437)', async (value, expected) => {
+      const order = createMockOrder();
+      if (value !== undefined) order.buyerWantsInvoice = value;
+
+      repository.upsertWithLineItems.mockResolvedValue({} as OrderRecord);
+
+      await service.persistOrder(order, 'source-connection-123', 'event-456');
+
+      const [callArg] = repository.upsertWithLineItems.mock.calls[0];
+      expect(callArg.buyerWantsInvoice).toBe(expected);
+      expect('buyerWantsInvoice' in callArg.orderSnapshot).toBe(value !== undefined);
+      expect(callArg.isGiftOrder).toBe(false);
+      expect(callArg.shippingNotice).toEqual({});
+      expect(callArg.paymentWriteback).toEqual({});
+      expect(callArg.hiddenAt).toBeNull();
+    });
+
     it('should leave the payment method absent when the source reported none (#3294)', async () => {
       const order = createMockOrder();
       expect(order.paymentMethod).toBeUndefined();
@@ -1840,9 +1861,9 @@ describe('OrderRecordService', () => {
 
     it('returns configured and unconfigured markets alike, most orders first', async () => {
       repository.countOrdersByRoutingCountrySince.mockResolvedValue([
-        { country: 'PL', orderCount: 47 },
-        { country: 'DE', orderCount: 12 },
-        { country: 'CZ', orderCount: 6 },
+        { country: 'PL', orderCount: 47, waitingCount: 5 },
+        { country: 'DE', orderCount: 12, waitingCount: 0 },
+        { country: 'CZ', orderCount: 6, waitingCount: 2 },
       ]);
 
       const result = await service.discoverSalesDocumentMarkets(new Date());
@@ -1850,9 +1871,9 @@ describe('OrderRecordService', () => {
       // No `configured` / `hasTemplate` flag: classification is the caller's
       // job, so this read cannot become a second source of truth for it.
       expect(result.markets).toEqual([
-        { country: 'PL', orderCount: 47 },
-        { country: 'DE', orderCount: 12 },
-        { country: 'CZ', orderCount: 6 },
+        { country: 'PL', orderCount: 47, waitingCount: 5 },
+        { country: 'DE', orderCount: 12, waitingCount: 0 },
+        { country: 'CZ', orderCount: 6, waitingCount: 2 },
       ]);
     });
 
@@ -1867,8 +1888,8 @@ describe('OrderRecordService', () => {
 
     it('issues ONE read, never one per country', async () => {
       repository.countOrdersByRoutingCountrySince.mockResolvedValue([
-        { country: 'PL', orderCount: 47 },
-        { country: 'DE', orderCount: 12 },
+        { country: 'PL', orderCount: 47, waitingCount: 5 },
+        { country: 'DE', orderCount: 12, waitingCount: 0 },
       ]);
 
       await service.discoverSalesDocumentMarkets(new Date());

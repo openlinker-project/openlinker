@@ -37,11 +37,11 @@ describe('OrderImportHealth', () => {
   it('shows the figures and no waiting, failure or run block for a quiet connection', async () => {
     renderWithProviders(<OrderImportHealth orderImport={makeImport()} />);
 
-    expect(screen.getByText('Last check for new orders')).toBeInTheDocument();
+    expect(screen.getByText('Last check')).toBeInTheDocument();
     expect(await screen.findByText('12')).toBeInTheDocument();
     expect(screen.queryByText('Waiting to import')).not.toBeInTheDocument();
     expect(screen.queryByText('History import in progress')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'View' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show failed' })).not.toBeInTheDocument();
   });
 
   it('says the shop was never checked', () => {
@@ -94,8 +94,8 @@ describe('OrderImportHealth', () => {
       const user = userEvent.setup();
       renderWithProviders(<OrderImportHealth orderImport={failing} />);
 
-      expect(screen.getByText('2 orders could not be imported')).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'View' }));
+      expect(screen.getByText('2 orders')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Show failed' }));
 
       expect(await screen.findByText('Orders that failed')).toBeInTheDocument();
       expect(screen.getByText(/unknown product/)).toBeInTheDocument();
@@ -113,7 +113,7 @@ describe('OrderImportHealth', () => {
         />
       );
 
-      await user.click(screen.getByRole('button', { name: 'View' }));
+      await user.click(screen.getByRole('button', { name: 'Show failed' }));
       await user.click(await screen.findByRole('button', { name: 'Sync products…' }));
       expect(onSyncProducts).toHaveBeenCalledTimes(1);
 
@@ -125,7 +125,7 @@ describe('OrderImportHealth', () => {
       const user = userEvent.setup();
       renderWithProviders(<OrderImportHealth orderImport={failing} />);
 
-      await user.click(screen.getByRole('button', { name: 'View' }));
+      await user.click(screen.getByRole('button', { name: 'Show failed' }));
       await screen.findByText('Orders that failed');
 
       expect(screen.queryByRole('button', { name: 'Retry failed orders' })).not.toBeInTheDocument();
@@ -149,7 +149,7 @@ describe('OrderImportHealth', () => {
         />
       );
 
-      await user.click(screen.getByRole('button', { name: 'View' }));
+      await user.click(screen.getByRole('button', { name: 'Show failed' }));
 
       await waitFor(() => expect(screen.getByText(/other error/)).toBeInTheDocument());
       expect(screen.getByText('Boom')).toBeInTheDocument();

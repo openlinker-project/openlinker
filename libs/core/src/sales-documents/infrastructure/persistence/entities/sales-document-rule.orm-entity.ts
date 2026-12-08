@@ -16,6 +16,7 @@
  * @module libs/core/src/sales-documents/infrastructure/persistence/entities
  */
 import {
+  Check,
   Column,
   CreateDateColumn,
   Entity,
@@ -25,8 +26,13 @@ import {
 } from 'typeorm';
 
 @Entity('sales_document_rules')
+@Check('CHK_sales_document_rules_status', `"status" IN ('draft', 'active')`)
+// Partial on `status = 'active'` since #4488: a draft never collides, so an
+// operator can save a draft identical to an active rule and enable it once the
+// active one is gone.
 @Index('UQ_sales_document_rules_country_hash_from', ['country', 'conditionsHash', 'effectiveFrom'], {
   unique: true,
+  where: `"status" = 'active'`,
 })
 // Non-unique — the FK join target. Now mirrored here (review, optional
 // improvements: the migration created it without a matching entity
@@ -62,6 +68,10 @@ export class SalesDocumentRuleOrmEntity {
 
   @Column({ type: 'varchar', length: 255, name: 'provenance', nullable: true })
   provenance!: string | null;
+
+  /** #4488: `draft` | `active`. Existing rows became `active` in the migration. */
+  @Column({ type: 'varchar', length: 16, name: 'status', default: 'active' })
+  status!: string;
 
   @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
   createdAt!: Date;

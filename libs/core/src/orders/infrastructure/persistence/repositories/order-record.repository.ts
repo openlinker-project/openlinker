@@ -151,6 +151,18 @@ import type { OrderAmendmentChange } from '../../../domain/order-amendment-diff'
 import type { DeliveryCountryFact } from '../../../domain/types/delivery-country-facts.types';
 import { toDeliveryCountryExample } from '../../../domain/delivery-country-example';
 import type {
+  SalesDocumentOrderCheckCursor,
+  SalesDocumentOrderCheckFilters,
+  SalesDocumentOrderCheckRow,
+} from '../../../domain/types/sales-document-order-check.types';
+import {
+  HAS_SALES_DOCUMENT_SQL,
+  SALES_DOCUMENT_PLACED_AT_KEY_SQL,
+  SALES_DOCUMENT_PLACED_AT_SQL,
+  SALES_DOCUMENT_ROUTING_COUNTRY_SQL,
+  WAITING_FOR_SALES_DOCUMENT_SQL,
+} from './sales-document-order-scope.sql';
+import type {
   DailyOrderAggregateRow,
   SalesAnalyticsFilters,
 } from '../../../domain/types/order-sales-analytics.types';
@@ -203,6 +215,9 @@ const BUYER_DATA_PROTECTED_SQL = `(
 
 /** Orders at or past this many 30-day months share the last histogram bucket. */
 const BUYER_DATA_HISTOGRAM_CAP_MONTHS = 120;
+
+/** The placeholder source an order with no real source carries (`toSalesDocumentSourceConnectionId`). */
+const SYSTEM_SOURCE_CONNECTION_ID = '00000000-0000-0000-0000-000000000000';
 
 /**
  * Empty defaults for the columns whose "unwritten" value is not `null`, keyed
@@ -469,7 +484,7 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
 
   async countOrdersByRoutingCountrySince(
     since: Date
-  ): Promise<{ country: string; orderCount: number }[]> {
+  ): Promise<{ country: string; orderCount: number; waitingCount: number }[]> {
     // ONE grouped query for every market, never one per country. The country
     // expression reads the DELIVERY address, matching what the rule engine
     // routes on (#2518, ADR-066); `#>>` yields NULL rather than throwing when
@@ -479,6 +494,12 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       .createQueryBuilder('rec')
       .select(OrderRecordRepository.ROUTING_COUNTRY_EXPR, 'country')
       .addSelect('COUNT(*)', 'order_count')
+      // #4489: the SAME scope the order check counts as waiting, so a market's
+      // number and the order-check list it links to agree.
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${OrderRecordRepository.ORDER_CHECK_SCOPE_SQL} AND ${WAITING_FOR_SALES_DOCUMENT_SQL})`,
+        'waiting_count'
+      )
       .where(`COALESCE(rec."placedAt", rec."createdAt") >= :since`, { since })
       .andWhere(`${OrderRecordRepository.ROUTING_COUNTRY_EXPR} IS NOT NULL`)
       .groupBy(OrderRecordRepository.ROUTING_COUNTRY_EXPR)
@@ -486,11 +507,123 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       // Deterministic tiebreak so two markets with equal counts do not swap
       // places between page loads.
       .addOrderBy(OrderRecordRepository.ROUTING_COUNTRY_EXPR, 'ASC')
-      .getRawMany<{ country: string; order_count: string }>();
+      .getRawMany<{ country: string; order_count: string; waiting_count: string }>();
 
     // pg returns COUNT(*) as a string at the driver level, mirroring the
     // Number() the money columns already get in `toDomain`.
-    return rows.map((row) => ({ country: row.country, orderCount: Number(row.order_count) }));
+    return rows.map((row) => ({
+      country: row.country,
+      orderCount: Number(row.order_count),
+      waitingCount: Number(row.waiting_count),
+    }));
+  }
+
+  async findSalesDocumentOrderCheckPage(input: {
+    filters: SalesDocumentOrderCheckFilters;
+    since: Date;
+    limit: number;
+    cursor?: SalesDocumentOrderCheckCursor;
+  }): Promise<SalesDocumentOrderCheckRow[]> {
+    const qb = this.buildSalesDocumentOrderCheckQuery(input.filters, input.since);
+    const tab = input.filters.tab ?? 'waiting';
+    if (tab === 'waiting') {
+      qb.andWhere(WAITING_FOR_SALES_DOCUMENT_SQL);
+    } else if (tab === 'issued') {
+      qb.andWhere(HAS_SALES_DOCUMENT_SQL);
+    } else {
+      qb.andWhere(`(${HAS_SALES_DOCUMENT_SQL} OR ${WAITING_FOR_SALES_DOCUMENT_SQL})`);
+    }
+    if (input.cursor) {
+      // Compared at full precision, so same-millisecond rows are neither
+      // skipped nor repeated (see SALES_DOCUMENT_PLACED_AT_KEY_SQL).
+      const at = OrderRecordRepository.ORDER_CHECK_AT_EXPR;
+      qb.andWhere(
+        `(${at}, rec."internalOrderId") < (CAST(:cursorAt AS timestamptz), :cursorId)`,
+        { cursorAt: input.cursor.at, cursorId: input.cursor.id }
+      );
+    }
+    const { entities, raw } = await qb
+      .addSelect(SALES_DOCUMENT_PLACED_AT_KEY_SQL, 'order_check_at')
+      .orderBy(OrderRecordRepository.ORDER_CHECK_AT_EXPR, 'DESC')
+      .addOrderBy('rec."internalOrderId"', 'DESC')
+      .limit(input.limit)
+      .getRawAndEntities<{ order_check_at: string }>();
+    // No join, so the raw rows line up one to one with the entities.
+    return entities.map((entity, index) => ({
+      record: this.toDomain(entity),
+      cursorAt: raw[index].order_check_at,
+    }));
+  }
+
+  async countSalesDocumentOrderCheck(
+    filters: SalesDocumentOrderCheckFilters,
+    since: Date
+  ): Promise<{ waiting: number; issued: number }> {
+    const row = await this.buildSalesDocumentOrderCheckQuery(filters, since)
+      .select(`COUNT(*) FILTER (WHERE ${WAITING_FOR_SALES_DOCUMENT_SQL})`, 'waiting')
+      .addSelect(`COUNT(*) FILTER (WHERE ${HAS_SALES_DOCUMENT_SQL})`, 'issued')
+      .getRawOne<{ waiting: string; issued: string }>();
+    return { waiting: Number(row?.waiting ?? 0), issued: Number(row?.issued ?? 0) };
+  }
+
+  /** Every order-check filter except `tab` (#4489); the caller adds the tab and the order. */
+  private buildSalesDocumentOrderCheckQuery(
+    filters: SalesDocumentOrderCheckFilters,
+    since: Date
+  ): SelectQueryBuilder<OrderRecordOrmEntity> {
+    const qb = this.repository
+      .createQueryBuilder('rec')
+      .where(`${OrderRecordRepository.ORDER_CHECK_AT_EXPR} >= :since`, { since })
+      .andWhere(OrderRecordRepository.ORDER_CHECK_SCOPE_SQL);
+
+    if (filters.country !== undefined) {
+      qb.andWhere(`${OrderRecordRepository.ROUTING_COUNTRY_EXPR} = :country`, {
+        country: filters.country.trim().toUpperCase(),
+      });
+    }
+    if (filters.connectionId !== undefined) {
+      qb.andWhere('rec."sourceConnectionId" = :sourceConnectionId', {
+        sourceConnectionId: filters.connectionId,
+      });
+    }
+    if (filters.sourceUnknown === true) {
+      qb.andWhere('rec."sourceConnectionId" = :systemSourceConnectionId', {
+        systemSourceConnectionId: SYSTEM_SOURCE_CONNECTION_ID,
+      });
+    }
+    if (filters.q !== undefined) {
+      // The orders list search: the same normalised `searchText` column.
+      const normalized = normalizeOrderSearchText(filters.q);
+      if (normalized.length > 0) {
+        qb.andWhere(`rec."searchText" LIKE :orderCheckSearch ESCAPE '\\'`, {
+          orderCheckSearch: `%${OrderRecordRepository.escapeLikePattern(normalized)}%`,
+        });
+      }
+    }
+    // `buyerTaxId`: NULL = not asserted, '' = asserted none, otherwise the id.
+    if (filters.tax === 'yes') qb.andWhere(`rec."buyerTaxId" <> ''`);
+    else if (filters.tax === 'no') qb.andWhere(`rec."buyerTaxId" = ''`);
+    else if (filters.tax === 'unknown') qb.andWhere('rec."buyerTaxId" IS NULL');
+
+    if (filters.wants === 'yes') qb.andWhere('rec."buyerWantsInvoice" = true');
+    else if (filters.wants === 'no') qb.andWhere('rec."buyerWantsInvoice" = false');
+    else if (filters.wants === 'unknown') qb.andWhere('rec."buyerWantsInvoice" IS NULL');
+
+    if (filters.amountFrom !== undefined) {
+      qb.andWhere('rec."totalAmount" >= :amountFrom', { amountFrom: filters.amountFrom });
+    }
+    if (filters.amountBelow !== undefined) {
+      qb.andWhere('rec."totalAmount" < :amountBelow', { amountBelow: filters.amountBelow });
+    }
+    if (filters.currency !== undefined) {
+      qb.andWhere('rec."currency" = :currency', { currency: filters.currency.trim().toUpperCase() });
+    }
+    if (filters.payment === 'unknown') {
+      qb.andWhere(`(rec."paymentMethod" IS NULL OR rec."paymentMethod" = 'unknown')`);
+    } else if (filters.payment !== undefined) {
+      qb.andWhere('rec."paymentMethod" = :paymentMethod', { paymentMethod: filters.payment });
+    }
+    return qb;
   }
 
   async getDeliveryCountryFacts(
@@ -2599,7 +2732,17 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
    * scope `SalesDocumentRulesService.normaliseCountry` applies on the
    * configured side, so the two stay comparable without touching stored data.
    */
-  private static readonly ROUTING_COUNTRY_EXPR = `NULLIF(upper(btrim(rec."orderSnapshot"#>>'{shippingAddress,country}')), '')`;
+  private static readonly ROUTING_COUNTRY_EXPR = SALES_DOCUMENT_ROUTING_COUNTRY_SQL;
+
+  /** The order-check instant and keyset column (#4489). */
+  private static readonly ORDER_CHECK_AT_EXPR = SALES_DOCUMENT_PLACED_AT_SQL;
+
+  /**
+   * Orders the order check can evaluate at all (#4489): a delivery country, a
+   * total and a currency - what the routing facts need - and not hidden by
+   * buyer-data retention.
+   */
+  private static readonly ORDER_CHECK_SCOPE_SQL = `(${OrderRecordRepository.ROUTING_COUNTRY_EXPR} IS NOT NULL AND rec."totalAmount" IS NOT NULL AND rec."currency" IS NOT NULL AND rec."hiddenAt" IS NULL)`;
 
   private static readonly CUSTOMER_EXPR = `lower(rec."orderSnapshot"#>>'{shippingAddress,lastName}')`;
   // Guarded so a malformed (non-array) `items` value sorts as NULL rather than
@@ -4656,6 +4799,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       // Ready-path only, so an `awaiting_mapping` re-ingestion cannot null a
       // value a previous ready-path write settled.
       add('paymentMethod', entity.paymentMethod ?? null);
+      // #4437, ready-path only for the same reason as `paymentMethod`.
+      add('buyerWantsInvoice', entity.buyerWantsInvoice ?? null);
       // #3538, ready-path only for the same reason as `paymentMethod`. The text
       // is already PII-gated by the caller (null under hash-only mode) while
       // `hasBuyerNote` is always written. `buyerNoteReadAt` /
@@ -4826,6 +4971,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
     // `awaiting_mapping` re-ingestion, which would write `null` over a value a
     // previous ready-path ingestion had settled.
     entity.paymentMethod = orderRecord.paymentMethod;
+    // #4437 - same single-writer reason as `paymentMethod`.
+    entity.buyerWantsInvoice = orderRecord.buyerWantsInvoice;
     // #3538 - the buyer-note columns and the derived country / order-count
     // scalars, stamped here and not in the shared `toOrm` for the same reason.
     entity.buyerNote = orderRecord.buyerNote;
@@ -5117,7 +5264,8 @@ export class OrderRecordRepository implements OrderRecordRepositoryPort, OrderGi
       entity.personalDataErasedAt ?? null,
       entity.buyerDataRedactedAt ?? null,
       readShippingNotice(entity.shippingNotice),
-      entity.isGiftOrder ?? false
+      entity.isGiftOrder ?? false,
+      typeof entity.buyerWantsInvoice === 'boolean' ? entity.buyerWantsInvoice : null
     );
   }
 

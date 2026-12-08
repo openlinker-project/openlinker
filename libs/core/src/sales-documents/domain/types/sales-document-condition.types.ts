@@ -52,6 +52,12 @@
  *
  * `buyerHasTaxId` / `orderCountry` compare against an inline `value`.
  *
+ * #4437 adds four fields. `sourceConnection` (`in` / `notIn` over connection
+ * ids) and `paymentMethod` (`in`) carry a `values` SET; `buyerWantsInvoice`
+ * and `orderCurrency` an inline `value`. A set is sorted and de-duplicated
+ * before hashing, so two authorings of one set share one `conditionsHash`;
+ * the four pre-#4437 fields canonicalize exactly as before.
+ *
  * This is a dependency-free leaf file (no imports) — see the `sales-documents`
  * barrel doc comment and `libs/core/src/__tests__/barrel-purity.spec.ts` for why
  * that property matters for this whole concern.
@@ -66,6 +72,10 @@ export const SalesDocumentConditionFieldValues = [
   'buyerHasTaxId',
   'orderCountry',
   'orderTotalGross',
+  'sourceConnection',
+  'paymentMethod',
+  'buyerWantsInvoice',
+  'orderCurrency',
 ] as const;
 
 export type SalesDocumentConditionField = (typeof SalesDocumentConditionFieldValues)[number];
@@ -74,6 +84,23 @@ export type SalesDocumentConditionField = (typeof SalesDocumentConditionFieldVal
 export const SalesDocumentThresholdComparisonOpValues = ['gte', 'lt'] as const;
 export type SalesDocumentThresholdComparisonOp =
   (typeof SalesDocumentThresholdComparisonOpValues)[number];
+
+/** Set operators a `sourceConnection` condition may use (#4437). */
+export const SalesDocumentSetOpValues = ['in', 'notIn'] as const;
+export type SalesDocumentSetOp = (typeof SalesDocumentSetOpValues)[number];
+
+/**
+ * The payment methods a `paymentMethod` condition may name (#4437). Mirrors
+ * the orders context's `PaymentMethodValues` WITHOUT `unknown`, declared here
+ * rather than imported to keep this concern free of sibling-context edges
+ * (the `SalesDocumentOrderTaxTreatmentValues` precedent). `unknown` is not a
+ * value a rule may match on: an unknown fact never matches.
+ */
+export const SalesDocumentPaymentMethodValues = ['online', 'bank_transfer', 'cash_on_delivery'] as const;
+export type SalesDocumentPaymentMethod = (typeof SalesDocumentPaymentMethodValues)[number];
+
+/** Upper bound on a condition's `values` set, matching the HTTP DTO. */
+export const SALES_DOCUMENT_CONDITION_MAX_VALUES = 500;
 
 /**
  * One condition inside a rule's `conditions` array. A discriminated union on
@@ -91,6 +118,24 @@ export type SalesDocumentCondition =
       readonly amount: string;
       /** ISO 4217 alphabetic code, uppercase. Compared, never converted. */
       readonly currency: string;
+    }
+  | {
+      readonly field: 'sourceConnection';
+      readonly op: SalesDocumentSetOp;
+      /** Connection ids. An order with no real source connection never matches, not even `notIn`. */
+      readonly values: readonly string[];
+    }
+  | {
+      readonly field: 'paymentMethod';
+      readonly op: 'in';
+      readonly values: readonly SalesDocumentPaymentMethod[];
+    }
+  | { readonly field: 'buyerWantsInvoice'; readonly op: 'eq'; readonly value: boolean }
+  | {
+      readonly field: 'orderCurrency';
+      readonly op: 'eq';
+      /** ISO 4217 alphabetic code, uppercase. */
+      readonly value: string;
     };
 
 /**
@@ -167,7 +212,36 @@ export function isSalesDocumentCondition(value: unknown): value is SalesDocument
       isCurrencyCode(value.currency)
     );
   }
+  if (field === 'sourceConnection') {
+    return (
+      (SalesDocumentSetOpValues as readonly string[]).includes(op as string) &&
+      isNonEmptyValueSet(value.values, (item) => typeof item === 'string' && item.length > 0)
+    );
+  }
+  if (field === 'paymentMethod') {
+    return (
+      op === 'in' &&
+      isNonEmptyValueSet(value.values, (item) =>
+        (SalesDocumentPaymentMethodValues as readonly unknown[]).includes(item),
+      )
+    );
+  }
+  if (field === 'buyerWantsInvoice') {
+    return op === 'eq' && typeof value.value === 'boolean';
+  }
+  if (field === 'orderCurrency') {
+    return op === 'eq' && isCurrencyCode(value.value);
+  }
   return false;
+}
+
+function isNonEmptyValueSet(values: unknown, isItem: (item: unknown) => boolean): boolean {
+  return (
+    Array.isArray(values) &&
+    values.length > 0 &&
+    values.length <= SALES_DOCUMENT_CONDITION_MAX_VALUES &&
+    values.every(isItem)
+  );
 }
 
 /**
@@ -187,7 +261,10 @@ export function canonicalizeSalesDocumentConditions(
       const keys = Object.keys(condition).sort();
       const ordered: Record<string, unknown> = {};
       for (const key of keys) {
-        ordered[key] = (condition as unknown as Record<string, unknown>)[key];
+        const raw = (condition as unknown as Record<string, unknown>)[key];
+        // A set's order and repeats carry no meaning, so they must not split one rule into two hashes.
+        ordered[key] =
+          key === 'values' && Array.isArray(raw) ? [...new Set(raw as string[])].sort() : raw;
       }
       return ordered;
     }),

@@ -35,7 +35,6 @@
     "fieldLabel": "Gratis na dokumencie w tym kanale",
     "inheritDescription": "Ten kanał stosuje ustawienie z OpenLinker.",
     "inheritLabel": "Jak w OpenLinker ({form})",
-    "inheritLabelUnknown": "Jak w OpenLinkerze (jeszcze nieznane)",
     "loadFailed": "Nie udało się wczytać ustawień gratisów",
     "loadFailedMessage": "Nie udało się wczytać połączenia.",
     "loading": "Wczytywanie ustawień gratisów",
@@ -80,7 +79,6 @@
     "unknown": "Brak deklaracji"
   },
   "default": {
-    "bundleInfo": "Zestawy na dokumentach: jedna pozycja, gdy wszystkie elementy mają tę samą stawkę VAT, w przeciwnym razie każdy element w swojej stawce.",
     "fieldHelp": "To jest domyślne ustawienie dla całego OpenLinker.",
     "fieldLabel": "Gratis na dokumencie",
     "levels": "Wygrywa ustawienie najbardziej szczegółowe: sam gratis (reguła gratisu, miejsce na gratis w zestawie, ręczne dodanie), potem kanał sprzedaży, potem to domyślne ustawienie OpenLinker. Przy każdym gratisie widać, skąd pochodzi jego forma: \"z reguły\", \"z ustawień kanału\" lub \"domyślne w OpenLinker\".",
@@ -92,16 +90,6 @@
     "saved": "Ustawienia zapisane.",
     "taxNote": "Forma gratisu to decyzja podatkowa. Porozmawiaj z księgowym lub doradcą podatkowym.",
     "title": "Gratisy i zestawy"
-  },
-  "example": {
-    "book": "Książka",
-    "caption": "Przykład: książka za 100,00 i kubek za 20,00 jako gratis",
-    "form": "Forma",
-    "intro": "Klient płaci {total} za książkę (cena {book}) i dostaje kubek (cena {mug}).",
-    "mug": "Kubek (gratis)",
-    "mugName": "Kubek",
-    "noLine": "brak pozycji",
-    "title": "Przykład"
   },
   "forms": {
     "customPrice": {
@@ -142,25 +130,9 @@
     "asInSettings": "Jak w ustawieniach",
     "label": "Na dokumencie"
   },
-  "preview": {
-    "equalsPaid": "Suma równa się temu, co zapłacił klient.",
-    "giftSuffix": "(gratis)",
-    "invoiceTitle": "Na fakturze",
-    "line": "{quantity} x {price} ({rate}%)",
-    "receiptTitle": "Na paragonie",
-    "title": "Podgląd dokumentu",
-    "total": "Razem"
-  },
   "settings": {
-    "acceptingMany": "{providers} pokażą pozycję 0,00 tak, jak ją dostały.",
-    "acceptingOne": "{provider} pokaże pozycję 0,00 tak, jak ją dostał.",
-    "barAria": "Niezapisane zmiany ustawień",
     "barMessage": "Masz niezapisane zmiany",
-    "bundleText": "Zestaw trafia na dokument jako jedna pozycja, gdy wszystkie jego elementy mają tę samą stawkę VAT. W przeciwnym razie każdy element jest w swojej stawce. Gratis w zestawie bierze formę z tego ustawienia, chyba że jego miejsce w zestawie mówi inaczej.",
     "bundleTitle": "Zestawy na dokumentach",
-    "documentsInvoices": "faktury",
-    "documentsMixed": "dokumenty",
-    "documentsReceipts": "paragony",
     "fieldHelp": "Tak gratis wygląda na fakturze lub paragonie. Przykład: zamówienie za 203,98 zł z kubkiem jako gratisem.",
     "fieldLabel": "Gratis na dokumencie",
     "guide": {
@@ -206,7 +178,6 @@
     "guideLede": "Gratis zawsze trafia do zamówienia z ceną 0,00 zł. To, jak widać go na fakturze lub paragonie, wybierasz tutaj.",
     "guideTitle": "Jak gratis trafia na dokument",
     "helpForm": "O: gratis na dokumencie",
-    "helpPrecedence": "O: kolejność ustawień",
     "nodeChannel": {
       "key": "2 · Kanał",
       "text": "Forma ustawiona na karcie „Gratisy na dokumentach” połączenia.",
@@ -222,25 +193,11 @@
       "text": "Forma ustawiona w promocji, w miejscu na gratis w zestawie albo przy ręcznym dodaniu.",
       "title": "Promocja"
     },
-    "precedenceAria": "Kolejność ustawień",
-    "precedenceHelp": "Wygrywa ustawienie najbardziej szczegółowe. To domyślne działa tylko wtedy, gdy nic wyżej nie ustawiło formy.",
     "precedenceTitle": "Skąd gratis bierze swoją formę",
-    "providerNoteLead": "Nie każdy dostawca przyjmie każdą formę.",
-    "refusingMany": "{providers} jej nie przyjmują, więc „Pokazany jako 0,00” będzie niedostępny w kanałach, które wystawiają {documents} przez nich.",
-    "refusingOne": "{provider} jej nie przyjmuje, więc „Pokazany jako 0,00” będzie niedostępny w kanałach, które wystawiają {documents} przez niego.",
     "save": "Zapisz ustawienia",
     "saved": "Zapisano",
     "savedLive": "Ustawienia zapisane.",
     "saving": "Zapisuję",
-    "saysChannel": "Wygrywa ustawienie kanału. Promocja nie ustawia formy, więc gratis bierze ją z karty połączenia.",
-    "saysDefault": "Wygrywa domyślne. Ani gratis, ani kanał nic nie ustawiają, więc forma jest taka, jaką wybrałeś powyżej.",
-    "saysRule": "Wygrywa promocja. Gratis z promocji, która ma własną formę, ignoruje ustawienia kanału i to domyślne.",
-    "scenarioAria": "Przykładowy gratis",
-    "scenarioChannel": "Tylko ustawienie kanału",
-    "scenarioDefault": "Nic nie ustawione",
-    "scenarioLabel": "Sprawdź",
-    "scenarioRule": "Promocja ustawia formę",
-    "sectionLead": "Domyślna forma dla całego OpenLinker.",
     "sectionTitle": "Gratisy na dokumentach",
     "taxNote": "Forma gratisu to decyzja podatkowa. Porozmawiaj z księgowym lub doradcą podatkowym. Zmiana działa na dokumenty wystawiane od teraz.",
     "undo": "Cofnij"

@@ -1700,6 +1700,7 @@
   "orderDetailPage": {
     "activityTitle": "Aktywność",
     "backToOrders": "Zamówienia",
+    "backToSalesDocumentsCheck": "Sprawdź zamówienia",
     "backToShipments": "Przesyłki",
     "eyebrow": "Zamówienia",
     "failedDestinations": {
@@ -2974,11 +2975,10 @@
     "kindUnsupported": "Połączenie {connectionId} ma ustawiony rodzaj dokumentu, którego OpenLinker nie obsługuje ({documentKind}).",
     "linesWithoutRate": "Pozycje bez stawki VAT: {lineCount} z {totalLines}.",
     "noKindDeclared": "Połączenia, które mogą wystawiać dokumenty: {n}. Żadne nie określa rodzaju dokumentu.",
-    "nonePrimary": "Połączenia, które mogą go wystawić: {n}. Żadne nie jest oznaczone jako główne.",
     "routed": "Routing kieruje to zamówienie do połączenia {connectionId}.",
     "routedByRule": "Reguła {ruleId} kieruje to zamówienie do połączenia {connectionId}.",
-    "severalPrimary": "Połączenia, które mogą go wystawić: {n}. Więcej niż jedno jest oznaczone jako główne.",
-    "shippingWithoutRate": "Nie można przypisać stawki VAT do kosztu dostawy."
+    "shippingWithoutRate": "Nie można przypisać stawki VAT do kosztu dostawy.",
+    "twoDefaults": "Ten kraj ma dokument domyślny zarówno dla faktury, jak i dla paragonu, a żadna reguła nie wybiera między nimi."
   },
   "salesDocumentCell": {
     "action": {
@@ -3356,7 +3356,11 @@
       "stale": "brak zapisanej odpowiedzi · stan nieznany",
       "unsupported": "nie przyjmuje informacji o wysyłce"
     },
-    "title": "Informacja o wysyłce"
+    "title": "Informacja o wysyłce",
+    "warnings": {
+      "carrier-not-mapped": "Numer przesyłki jest w zamówieniu, ale bez przewoźnika i linku śledzenia, bo ta metoda dostawy nie ma przypisanego przewoźnika. Przypisz go w mapowaniach połączenia.",
+      "tracking-not-recorded": "Status zmieniony, ale zamówienie nie ma miejsca na numer przesyłki. Wpisz go ręcznie w sklepie."
+    }
   },
   "shippingRouteOrigin": {
     "aCarrier": "przewoźnika",

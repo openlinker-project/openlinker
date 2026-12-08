@@ -27,6 +27,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useMessages } from '../i18n/use-messages';
+import { holdInert } from '../lib/hold-inert';
 
 export interface GuideItem {
   id: string;
@@ -132,7 +133,9 @@ export function GuideProvider({ content, children }: GuideProviderProps): ReactE
     (entryId) => {
       lastFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       if (entryId) {
-        const section = content.sections.find((s) => s.items.some((i) => i.id === entryId));
+        const section = content.sections.find(
+          (s) => s.id === entryId || s.items.some((i) => i.id === entryId),
+        );
         if (section) setOpenSections(new Set([section.id]));
       }
       setFocused(entryId ?? null);
@@ -162,9 +165,8 @@ export function GuideProvider({ content, children }: GuideProviderProps): ReactE
 
   // The page behind is inert while the drawer is open; focus moves in and back out.
   useEffect(() => {
-    const root = document.getElementById('root');
     if (!open) return undefined;
-    root?.setAttribute('inert', '');
+    const release = holdInert(document.getElementById('root'));
     document.body.classList.add('pm-guide-open');
     const timer = window.setTimeout(
       () => {
@@ -179,7 +181,7 @@ export function GuideProvider({ content, children }: GuideProviderProps): ReactE
     );
     return () => {
       window.clearTimeout(timer);
-      root?.removeAttribute('inert');
+      release();
       document.body.classList.remove('pm-guide-open');
       lastFocus.current?.focus({ preventScroll: true });
     };

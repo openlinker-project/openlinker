@@ -8,15 +8,15 @@ import { describe, expect, it } from 'vitest';
 import { describeSalesDocumentBlockDetail } from './sales-document-block-detail';
 
 describe('describeSalesDocumentBlockDetail', () => {
-  it('should phrase an ambiguity with no primary from the counts', () => {
+  it('should explain two country defaults with no rule to choose between them', () => {
     expect(
       describeSalesDocumentBlockDetail({
         reason: 'unresolved-routing',
         unresolvedReason: 'ambiguous-connection-no-primary',
-        detail: '2 invoicing connections, none marked primary',
-        params: { eligibleCount: 2, primaryCount: 0, poolKind: 'invoice' },
+        detail: '2 sales-document connections, an invoice and a receipt default with no rule to choose',
+        params: { eligibleCount: 2, poolKind: 'mixed' },
       }),
-    ).toBe('Connections that could issue it: 2. None is marked primary.');
+    ).toBe('This country has both an invoice default and a receipt default, and no rule chooses between them.');
   });
 
   it('should name the rule, the connection and why it cannot issue', () => {
