@@ -1031,3 +1031,182 @@ button.followers-count:focus-visible {
 }
 
 
+
+/* ── Order detail, pass 3 (#4526): the pack bench's card language ────────
+   Every block is one StatusCard-style panel (shell surface, subtle border,
+   panel radius, 18/20/16 inset, a 15/650 title). Nothing nests a second card:
+   key/value lists read as the bench's FactList (muted sentence-case term,
+   hairline rows), the pricing table sits flush, and the progress rail and the
+   three health facts share one card. */
+.order-detail__tab:not(.order-detail__tab--bare) > *:not(:empty):not(.order-detail__parse-warning-row):not(.order-detail__overview-grid),
+.order-detail__overview-main > *:not(:empty),
+.order-detail__overview-side > *:not(:empty) {
+  background: var(--bg-shell);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-sm);
+  padding: 18px 20px 16px;
+}
+.order-detail__tab .detail-section {
+  gap: 12px;
+}
+.order-detail__tab .detail-section__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-primary);
+}
+
+/* Inner boxes become plain content of their card. */
+.order-detail__tab .order-delivery__card,
+.order-detail__tab .order-detail__doc-box-body {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Key/value lists read as the bench's FactList. */
+.order-detail__tab .key-value-list {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--border-subtle);
+}
+@media (min-width: 768px) {
+  .order-detail__tab .key-value-list {
+    grid-template-columns: minmax(110px, 34%) minmax(0, 1fr);
+  }
+}
+.order-detail__tab .key-value-list__label,
+.order-detail__tab .key-value-list__value {
+  padding: 9px 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.order-detail__tab .key-value-list__label {
+  padding-right: 12px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-muted);
+  background: transparent;
+}
+.order-detail__tab .key-value-list__value {
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+/* Customer: the same title as every other card. */
+.order-detail__tab .order-customer-card__label {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-primary);
+}
+
+/* Progress: the rail across the card, then three facts split by hairlines. */
+.order-detail__tab > .order-detail__progress-card {
+  display: grid;
+  gap: 18px;
+  padding: 22px 20px 0;
+}
+.order-detail__progress-card .order-progress {
+  padding: 0 !important;
+}
+.order-detail__progress-card .order-progress__step::before {
+  top: 6px;
+}
+.order-detail__progress-card .order-progress__dot {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+  font-size: 0;
+  background: var(--bg-shell);
+}
+.order-detail__progress-card .order-progress__step--done .order-progress__dot {
+  background: var(--status-success);
+}
+.order-detail__progress-card .order-progress__step--current .order-progress__dot {
+  box-shadow: 0 0 0 5px color-mix(in oklab, var(--accent-primary) 22%, transparent);
+}
+.order-detail__progress-card .order-progress__label {
+  margin-top: 6px;
+  font-size: 12.5px;
+}
+.order-detail__progress-card .order-progress__detail {
+  font-family: var(--font-sans);
+  font-size: 12px;
+}
+.order-detail__progress-card .order-detail__flat {
+  margin: 0 -20px;
+  border-top: 1px solid var(--border-subtle) !important;
+}
+.order-detail__progress-card .order-health {
+  gap: 0;
+  margin: 0;
+}
+.order-detail__progress-card .order-health__cell {
+  padding: 14px 20px 16px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.order-detail__progress-card .order-health__cell + .order-health__cell {
+  border-left: 1px solid var(--border-subtle);
+}
+.order-detail__progress-card .order-health__k {
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.order-detail__progress-card .order-health__v {
+  font-size: 15px;
+  font-weight: 650;
+}
+.order-detail__progress-card .order-health__hint {
+  font-size: 12.5px;
+}
+@media (max-width: 767px) {
+  .order-detail__progress-card .order-health__cell + .order-health__cell {
+    border-left: 0;
+    border-top: 1px solid var(--border-subtle);
+  }
+}
+
+/* Pricing: one card, the table flush with the title, plain headers. */
+.order-detail__tab .order-pricing {
+  --order-pricing-inset: 0px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.order-detail__tab .order-pricing .data-table thead th {
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-muted);
+  background: transparent;
+}
+.order-detail__tab .order-pricing__summary {
+  background: transparent;
+  padding-bottom: 2px;
+}
+
+/* Packing and hold: a state line at the card's reading size, action at its end. */
+.order-detail__tab :is(.order-packed-control, .order-hold-panel) {
+  justify-content: space-between;
+  font-size: 13.5px;
+}

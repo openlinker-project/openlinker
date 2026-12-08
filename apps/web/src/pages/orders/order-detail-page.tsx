@@ -710,7 +710,7 @@ export function OrderDetailPage(): ReactElement {
   const packingPanels = (
     <>
           {/* Packing is a fact about EVERY order, so this sits in the always
-              rendered overview (under delivery) rather than inside the capability-gated
+              rendered overview rather than inside the capability-gated
               shipment panel — an order with no shipping-capable connection
               still gets packed. */}
           {/* #2118 - hidden for an order routed to a destination the operator
@@ -1148,6 +1148,8 @@ export function OrderDetailPage(): ReactElement {
         />
 
       <TabsContent value="overview" forceMount className="order-detail__tab">
+        {/* #4526 - where the order is and how it stands, in one card. */}
+        <section className="order-detail__progress-card" aria-label={copy.tabs.overview}>
         <OrderProgressLine
           input={{
             placedAt: snapshot.placedAt ?? null,
@@ -1172,6 +1174,7 @@ export function OrderDetailPage(): ReactElement {
           handledInOpenLinker={order.handledInOpenLinker}
         />
         </div>
+        </section>
         {snapshot.items.length > 0 || snapshot.totals ? (
         <section className="detail-section">
           <h3 className="detail-section__title">{copy.pricingTitle}</h3>
@@ -1205,6 +1208,8 @@ export function OrderDetailPage(): ReactElement {
             sourceName={cancelSourceName}
             amountLabel={cancelTotalLabel}
           />
+          {/* #4526 - packing and hold are what the operator does to the order, beside its facts. */}
+          {packingPanels}
           </div>
           <div className="order-detail__overview-side">
           <OrderDeliveryPanel
@@ -1224,9 +1229,6 @@ export function OrderDetailPage(): ReactElement {
             edits={order.edits}
             channelName={cancelSourceName}
           />
-
-          {/* #4526 - packing sits under delivery: where it goes, then whether it is packed. */}
-          {packingPanels}
 
           {/* #4526 - the sales document at a glance; the full panel stays on
               Shipping and documents, one click away. */}
