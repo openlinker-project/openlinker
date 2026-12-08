@@ -1,0 +1,52 @@
+/* key-value-list: moved verbatim from the app stylesheet, original order kept. */
+.key-value-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+@media (min-width: 768px) {
+.key-value-list {
+    grid-template-columns: minmax(160px, max-content) 1fr;
+  }
+}
+.key-value-list__label,
+.key-value-list__value {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+  margin: 0;
+}
+.key-value-list__label {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  background: var(--bg-shell);
+}
+.key-value-list__value {
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  word-break: break-word;
+}
+.key-value-list__label,
+.key-value-list__value {
+  min-width: 0;
+}
+.key-value-list__value > * {
+  max-width: 100%;
+}
+.key-value-list__value--mono {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+.key-value-list__label:first-of-type,
+.key-value-list > :nth-child(-n + 2) {
+  border-top: 0;
+}

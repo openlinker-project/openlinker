@@ -11,7 +11,7 @@
 import type { ReactElement } from 'react';
 
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert } from '@openlinker/ui';
 import type { BenchPackerNote } from '../api/bench-parcel.types';
 import { describeBenchNoteTime, orderBenchOfficeNotes } from '../lib/bench-office-notes';
 

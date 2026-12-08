@@ -30,15 +30,10 @@
  */
 import { useMemo, useState, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
+import { Button, Chip, DataTable, EmptyState, ErrorState, KeyValueList, PageLayout, Select } from '@openlinker/ui';
+import type { DataTableColumn } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
-import { KeyValueList } from '../../shared/ui/key-value-list';
-import { EmptyState, ErrorState } from '../../shared/ui/feedback-state';
-import { Button } from '../../shared/ui/button';
-import { Chip } from '../../shared/ui/chip';
 import { ReadOnlyLock } from '../../shared/ui/read-only-lock';
-import { Select } from '../../shared/ui/select';
 import { useWriteAccess } from '../../shared/auth/use-permission';
 import { ConnectionEntityLabel, useConnectionsQuery } from '../../features/connections';
 import { useDemoMode } from '../../features/system';

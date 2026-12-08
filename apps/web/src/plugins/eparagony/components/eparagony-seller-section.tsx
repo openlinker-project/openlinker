@@ -27,10 +27,7 @@
  * @module plugins/eparagony/components
  */
 import { useState, type ReactElement } from 'react';
-import { Alert } from '../../../shared/ui/alert';
-import { InlineDisclosure } from '../../../shared/ui/inline-disclosure';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
+import { Alert, FormField, InlineDisclosure, Input } from '@openlinker/ui';
 import type { StructuredConfigSectionProps } from '../../../shared/plugins';
 import {
   SELLER_ADDRESS_FORM_FIELDS,

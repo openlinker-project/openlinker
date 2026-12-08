@@ -1,0 +1,239 @@
+/* ── Radix Tooltip wrapper (#775) ───────────────────────────────────
+ * Solid inverted surface for terse inline labels.
+ */
+
+/* ── Radix Popover wrapper (#775) ───────────────────────────────────
+ * Elevated surface with subtle border + larger radius. Larger min-width
+ * than tooltips because they typically host interactive content.
+ */
+
+/* ── Analytics coverage alert badge (title-adjacent) ─────────────────── */
+.analytics-coverage-alert-badge__trigger {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin-left: var(--space-2);
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.analytics-coverage-alert-badge__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 280px;
+}
+
+.analytics-coverage-alert-badge__content p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+/* ── Command Palette (#333) ──────────────────────────────────────────
+ * Overlay mounted via Radix Dialog; cmdk handles keyboard navigation.
+ * The .dialog__content card is overridden to top-centre positioning so
+ * the palette drops from the topbar rather than appearing mid-screen.
+ */
+.command-palette.dialog__content {
+  top: 72px;
+  bottom: auto;
+  transform: none;
+  left: 50%;
+  translate: -50% 0;
+  width: min(640px, calc(calc(100 * var(--ui-vw)) - var(--space-8)));
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-overlay);
+}
+
+/* Group heading */
+[cmdk-group-heading] {
+  padding: var(--space-2) var(--space-4) var(--space-1);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Category Parameters Step (#410) ---------------------------------- */
+
+.category-parameters-step {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.category-parameters-step__group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.category-parameters-step__group-legend {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 0;
+  margin-bottom: 0.25rem;
+}
+/* The count of required fields still empty (#4456), beside the heading. Its
+   tip lists them by name and says why they stop the offer. */
+.category-parameters-step__missing {
+  display: inline-flex;
+  margin-left: var(--space-2);
+  vertical-align: middle;
+  letter-spacing: normal;
+  text-transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .category-parameters-step input,
+  .category-parameters-step select,
+  .category-parameters-step .combobox__trigger {
+    transition: border-color 150ms ease-out;
+  }
+}
+
+.category-parameters-step__group--optional {
+  margin-top: 0.5rem;
+}
+
+.category-parameters-step__expander {
+  margin-top: 0.5rem;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 0.75rem;
+}
+
+.category-parameters-step__expander-summary {
+  list-style: none;
+  cursor: pointer;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  padding: 0.25rem 0;
+  user-select: none;
+}
+
+.category-parameters-step__expander-summary::-webkit-details-marker {
+  display: none;
+}
+
+.category-parameters-step__expander-summary::before {
+  content: '▸';
+  display: inline-block;
+  margin-right: 0.5rem;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.category-parameters-step__expander[open] > .category-parameters-step__expander-summary::before {
+  transform: rotate(90deg);
+}
+
+.category-parameters-step__expander-summary:hover {
+  color: var(--text-primary);
+}
+
+.category-parameters-step__unit {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.6875rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.category-parameters-step__range {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.category-parameters-step__range > .control {
+  width: 9rem;
+}
+
+.category-parameters-step__range-sep {
+  color: var(--text-muted);
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.875rem;
+}
+
+.category-parameters-step__range-unit {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+}
+
+/* Combobox (virtualized typeahead, wraps Popover) ------------------ */
+
+/* Radix Tabs wrapper ----------------------------------------------- */
+
+/* Optional count badge inside a tab trigger. The page renders it as
+ * `<span className="tabs__count">…</span>` next to the label.
+ */
+
+/* ── Lifecycle tab count skeleton (#2029) ──────────────────────────────
+   Reuses the shimmer keyframe already defined for `.data-table-skeleton__bar`
+   so a loading count never snaps from a skeleton straight to a real number
+   using two different animation curves. */
+
+/* ── Listings background-refetch indicator (#2032 review round 2) ──────
+   `keepPreviousData` shows the prior filter's rows while a new fetch is in
+   flight - this is the only visible cue that a new request is running,
+   reusing the same pulse the StatusBadge tone dot already uses elsewhere so
+   "something live is happening" reads consistently across the page. */
+.listings-refetch-indicator {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: var(--space-2);
+  border-radius: 50%;
+  background: var(--accent-primary);
+  animation: status-badge-pulse 1.6s var(--ease-out) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .listings-refetch-indicator {
+    animation: none;
+  }
+}
+
+/* An inactive Radix panel renders an empty `<div hidden>`, and the
+   `display: flex` above beat the UA `[hidden]` rule, so each one still took a
+   16px gap in the parent `.tabs` flex column - six hidden tabs pushed the
+   last tab's content ~100px down (#3912). */
+
+/* ── forceMount'd panel that exists only as an `aria-controls` target
+   (#2448 / #2450 review) ────────────────────────────────────────────
+   A `forceMount`ed, non-selected Radix panel keeps `present === true`, so
+   Radix never sets the native `hidden` attribute on it - it stays an
+   ordinary flex item (dead gap under the tab bar) and a focusable
+   `tabIndex=0` stop with no content. This takes it out of both. Declared
+   after `.tabs__content` on purpose: same specificity, so source order is
+   what makes the override win. */
+
+/* ── Listings lifecycle tab bar: scroll, don't wrap, at phone widths
+   (#2029 / #2042 round 1) ───────────────────────────────────────────
+   Five buckets (the original four plus Unsynced) no longer fit unwrapped at
+   360px, so this bar scrolls horizontally instead of wrapping each trigger
+   onto two lines. Scoped to this page's own aria-label, not a shared rule -
+   the mapping tab bar's own mobile treatment (`aria-label='Mapping types'`,
+   above) targets the wrong element there and isn't a working reference. */
+
+/*
+ * ── Phase 5 primitives — SetupStepper ────────────────────────────────
+ * Horizontal stepper used by multi-step setup wizards. The full list
+ * shows on tablet + desktop; < 768 px collapses to a compact indicator.
+ */
+

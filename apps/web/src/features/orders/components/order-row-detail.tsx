@@ -16,7 +16,7 @@
  */
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { TimeDisplay } from '@openlinker/ui';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import { isSafeHttpUrl } from '../../../shared/lib/is-safe-http-url';
 import {

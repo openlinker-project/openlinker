@@ -25,7 +25,7 @@ import { ShippingNoticeList } from '../../orders';
 import { LabelPreview, resolveShipmentCarrierName } from '../../shipments';
 import { useBenchLabelPreviewQuery } from '../hooks/use-bench-label-preview-query';
 import { toNoticeRows } from '../lib/bench-notice-rows';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert } from '@openlinker/ui';
 import { BenchConfirm } from './bench-confirm';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
 import type { BenchParcel } from '../api/bench-parcel.types';

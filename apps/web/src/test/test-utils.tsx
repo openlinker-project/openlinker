@@ -14,7 +14,7 @@ import type { SessionAdapter } from '../shared/auth/session-adapter';
 import { SessionProvider } from '../shared/auth/session-provider';
 import { PermissionValues, type Session, type SessionUser } from '../shared/auth/session.types';
 import { ToastProvider } from '../shared/ui/toast-provider';
-import { TooltipProvider } from '../shared/ui/tooltip';
+import { TooltipProvider } from '@openlinker/ui';
 import { LocaleProvider } from '../shared/i18n';
 import type { OpenLinkerPlugin } from '../shared/plugins';
 import { PluginRegistryProvider } from '../shared/plugins';

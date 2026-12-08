@@ -16,7 +16,7 @@
  * @module apps/web/src/features/returns/components
  */
 import type { ReactElement } from 'react';
-import { MetricCard } from '../../../shared/ui/metric-card';
+import { MetricCard } from '@openlinker/ui';
 import {
   RETURN_SEGMENT_LABELS,
   RETURN_SEGMENT_TONES,

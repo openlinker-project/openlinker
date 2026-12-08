@@ -16,10 +16,7 @@
 import { useEffect, type ReactElement } from 'react';
 
 import { useMessages } from '../../../../shared/i18n';
-import { Alert } from '../../../../shared/ui/alert';
-import { FormField } from '../../../../shared/ui/form-field';
-import { Input } from '../../../../shared/ui/input';
-import { Select } from '../../../../shared/ui/select';
+import { Alert, FormField, Input, Select } from '@openlinker/ui';
 import type { BulkOfferConfigSectionProps } from '../../../../shared/plugins';
 import { useSellerPoliciesQuery } from '../../hooks/use-seller-policies-query';
 

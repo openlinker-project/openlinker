@@ -74,12 +74,8 @@
 import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { Dialog, DialogContent, DialogTitle } from '../../../shared/ui/dialog';
+import { Alert, Button, Dialog, DialogContent, DialogTitle, MetricCard, StatusBadge } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { MetricCard } from '../../../shared/ui/metric-card';
 import { formatAmount } from '../../../shared/format/format-amount';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import { useToast } from '../../../shared/ui/toast-provider';

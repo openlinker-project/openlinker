@@ -31,16 +31,8 @@
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useIsAdmin } from '../../shared/auth/use-permission';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { DataTable } from '../../shared/ui/data-table';
-import { ErrorState, EmptyState } from '../../shared/ui/feedback-state';
+import { Button, DataTable, DocumentKindGlyph, EmptyState, EmptyValue, ErrorState, Input, PageLayout, Select, TimeDisplay } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
-import { Button } from '../../shared/ui/button';
-import { Input } from '../../shared/ui/input';
-import { Select } from '../../shared/ui/select';
-import { TimeDisplay } from '../../shared/ui/time-display';
-import { EmptyValue } from '../../shared/ui/empty-value';
-import { DocumentKindGlyph } from '../../shared/ui/document-kind-glyph';
 import { useDebouncedValue } from '../../shared/hooks/use-debounced-value';
 import {
   useSalesDocumentsListQuery,

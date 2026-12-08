@@ -7,7 +7,7 @@
  * @module apps/web/src/features/orders/lib
  */
 import type { Messages, ResolvedCopy } from '../../../shared/i18n';
-import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
+import type { StatusBadgeTone } from '@openlinker/ui';
 
 /** The `orders.bulkActions` copy, in the language the list renders in. */
 export type BulkActionsCopy = ResolvedCopy<Messages['orders']>['bulkActions'];

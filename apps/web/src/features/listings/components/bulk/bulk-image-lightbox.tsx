@@ -19,12 +19,7 @@
  * @module apps/web/src/features/listings/components/bulk
  */
 import type { ReactElement } from 'react';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTitle,
-} from '../../../../shared/ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '@openlinker/ui';
 import { interpolate, useMessages } from '../../../../shared/i18n';
 
 export function BulkImageLightbox({

@@ -16,7 +16,7 @@
  */
 import { memo, useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { SegmentedControl } from '../../../shared/ui/segmented-control';
+import { SegmentedControl } from '@openlinker/ui';
 import { useShortPeriod } from '../hooks/use-short-period';
 import type { BuyerDataPlan } from '../hooks/use-buyer-data-plan';
 import type { BuyerDataEraseMode } from '../api/buyer-data.types';

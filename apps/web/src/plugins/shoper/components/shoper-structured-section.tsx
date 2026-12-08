@@ -13,19 +13,14 @@
  * @module plugins/shoper/components
  */
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { useLocation } from 'react-router-dom';
-import { Alert } from '../../../shared/ui/alert';
-import { CopyButton } from '../../../shared/ui/copy-button';
-import { Fold } from '../../../shared/ui/fold';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { interpolate } from '../../../shared/i18n';
+import { Alert, FormField, Input, CopyButton, Fold, StatusBadge } from '@openlinker/ui';
 import type { StructuredConfigSectionProps } from '../../../shared/plugins';
 import { publicApiBaseUrl } from '../../../shared/config/public-api-base-url';
 import { useShoperMessages } from '../messages';
 import { SHOPER_CALLBACK_FOCUS_STATE } from '../callback-focus';
 import { ShoperOrderDefaultsSection } from './shoper-order-defaults-section';
+import { useLocation } from 'react-router-dom';
+import { interpolate } from '../../../shared/i18n';
 
 
 type CallbackNote = 'empty' | 'app' | 'saved' | 'seeded' | 'unsaved';

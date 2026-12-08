@@ -19,7 +19,7 @@
  * @module apps/web/src/features/invoicing/components
  */
 import type { ReactElement } from 'react';
-import { Select } from '../../../shared/ui/select';
+import { Select } from '@openlinker/ui';
 import { getMessages, useMessages } from '../../../shared/i18n';
 
 /** The only document type any shipped `InvoicingPort` adapter actually issues. */

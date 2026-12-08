@@ -11,7 +11,7 @@
 import type { ReactElement } from 'react';
 import type { UseFormRegister } from 'react-hook-form';
 import { Link } from 'react-router-dom';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { useMessages } from '../../../shared/i18n';
 import type { Connection } from '../../connections';
 import type { AutomationVocabulary } from '../api/automation.types';

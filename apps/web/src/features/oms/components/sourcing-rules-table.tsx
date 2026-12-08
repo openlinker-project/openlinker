@@ -57,7 +57,7 @@ import {
   type Messages,
   type ResolvedCopy,
 } from '../../../shared/i18n';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
 import type { SourcingRule } from '../api/sourcing-rules.types';
 import { resolveSplitCeiling } from '../lib/sourcing-rule-ceiling';
 import {

@@ -35,7 +35,7 @@
  */
 import { useMessages } from '../../../shared/i18n';
 import type { ReactElement, ReactNode } from 'react';
-import { shortenId } from '../../../shared/ui/entity-label';
+import { shortenId } from '@openlinker/ui';
 import type { ConnectionCellFacts } from './ConnectionCell';
 import { ConnectionChip, type ConnectionChipChannel } from './ConnectionChip';
 import { ConnectionEntityLabel } from './ConnectionEntityLabel';

@@ -15,7 +15,7 @@
  */
 import type { ReactElement } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Select } from '../../../shared/ui/select';
+import { Select } from '@openlinker/ui';
 import {
   getCarrierDisplayName,
   isShippingServiceCatalogUnsupported,

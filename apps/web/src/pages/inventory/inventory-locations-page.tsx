@@ -16,15 +16,10 @@
  */
 import { useMemo, useState, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { SettingsPageFrame } from '../../shared/ui/settings-page-frame';
+import { Button, DataTable, EmptyState, EmptyValue, ErrorState, Select, SettingsPageFrame, StatusBadge } from '@openlinker/ui';
+import type { DataTableColumn, StatusBadgeTone } from '@openlinker/ui';
 import { getMessages, interpolate, useMessages, usePlural, type PluralFn } from '../../shared/i18n';
-import { DataTable, type DataTableColumn } from '../../shared/ui/data-table';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
-import { ErrorState, EmptyState } from '../../shared/ui/feedback-state';
-import { StatusBadge, type StatusBadgeTone } from '../../shared/ui/status-badge';
-import { Button } from '../../shared/ui/button';
-import { Select } from '../../shared/ui/select';
-import { EmptyValue } from '../../shared/ui/empty-value';
 import { ReadOnlyLock } from '../../shared/ui/read-only-lock';
 import { useToast } from '../../shared/ui/toast-provider';
 import { useWriteAccess } from '../../shared/auth/use-permission';

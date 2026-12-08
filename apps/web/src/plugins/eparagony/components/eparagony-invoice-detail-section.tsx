@@ -37,7 +37,7 @@
  */
 import type { ReactElement } from 'react';
 import { useEparagonyMessages } from '../messages';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert } from '@openlinker/ui';
 import { isSafeHttpUrl } from '../../../shared/lib/is-safe-http-url';
 import type { InvoiceDetailSectionProps } from '../../../shared/plugins';
 import { regCardToneFor } from '../../../features/invoicing';

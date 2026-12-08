@@ -16,8 +16,7 @@
  * @module shared/ui
  */
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
-import { Input } from './input';
-import { Popover, PopoverContent, PopoverTrigger } from './popover';
+import { Input, Popover, PopoverContent, PopoverTrigger } from '@openlinker/ui';
 import { useMessages } from '../i18n/use-messages';
 import { interpolate } from '../i18n/interpolate';
 import { CLIENT_SEARCH_THRESHOLD, filterByQuery } from '../lib/client-search';

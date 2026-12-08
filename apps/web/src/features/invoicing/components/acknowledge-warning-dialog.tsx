@@ -17,7 +17,7 @@
  */
 import { type ReactElement, useRef, useState } from 'react';
 import { useMessages } from '../../../shared/i18n';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
+import { ConfirmDialog } from '@openlinker/ui';
 import { readAcknowledgementRequest, type AcknowledgementRequest } from '../lib/issue-error-message';
 
 export interface WarningAcknowledgement {

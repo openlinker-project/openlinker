@@ -8,8 +8,8 @@
  */
 import type { ReactElement } from 'react';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
-import { Infotip, type InfotipDefinition } from '../../../shared/ui/infotip';
+import { Button, Infotip } from '@openlinker/ui';
+import type { InfotipDefinition } from '@openlinker/ui';
 import type { DeliveryCountryFact } from '../api/delivery-on-documents.types';
 import {
   countryName,

@@ -16,7 +16,7 @@ import type {
   InvoiceMarketplaceUploadEntry,
   InvoiceMarketplaceUploadStatus,
 } from '../api/invoicing.types';
-import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
+import type { StatusBadgeTone } from '@openlinker/ui';
 
 export interface MarketplaceUploadCopy {
   label: string;

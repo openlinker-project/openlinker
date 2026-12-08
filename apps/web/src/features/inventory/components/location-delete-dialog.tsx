@@ -18,8 +18,7 @@
  */
 import { useEffect, useState, type ReactElement } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
+import { Alert, ConfirmDialog } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { ApiError, isUnmappedApiError } from '../../../shared/api/api-error';
 import { useDeleteInventoryLocationMutation } from '../hooks/use-delete-inventory-location-mutation';

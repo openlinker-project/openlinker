@@ -10,8 +10,8 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import { Alert, StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import type { PromotionHistoryItem } from '../api/promotions.types';
 import { usePromotionHistoryQuery } from '../hooks/use-promotions';
 

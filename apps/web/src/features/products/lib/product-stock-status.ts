@@ -16,8 +16,7 @@
  * @module apps/web/src/features/products/lib
  */
 import { getMessages } from '../../../shared/i18n';
-import type { KpiCardTone } from '../../../shared/ui/kpi-card';
-import type { StatusBadgeTone } from '../../../shared/ui/status-badge';
+import type { KpiCardTone, StatusBadgeTone } from '@openlinker/ui';
 
 export type StockStatus = 'oversold' | 'out-of-stock' | 'low-stock' | 'in-stock';
 

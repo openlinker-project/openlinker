@@ -16,9 +16,7 @@
  */
 import type { ReactElement, ReactNode } from 'react';
 
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
+import { FormField, Input, Select } from '@openlinker/ui';
 import { PARCEL_TEMPLATE_OPTIONS, type ParcelProfileDraft } from '../lib/parcel-profile';
 import { useMessages } from '../../../shared/i18n';
 

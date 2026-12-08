@@ -10,7 +10,7 @@
  * @module apps/web/src/pages/products
  */
 import { useCallback, useMemo, type ReactNode } from 'react';
-import { StatusBadge } from '../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
 import { usePlatforms } from '../../shared/plugins';
 import { resolvePlatformLabel, resolvePlatformShortLabel } from '../../features/mappings';
 import { formatAmount } from '../../shared/format/format-amount';

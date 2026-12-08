@@ -1,0 +1,35 @@
+/* quick-filters: moved verbatim from the app stylesheet, original order kept. */
+.quick-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.quick-filters__label {
+  margin-right: var(--space-1);
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.quick-filters__sep { flex: none; width: 1px; height: 16px; margin: 0 var(--space-1); background: var(--border-default); }
+.quick-filters__end { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
+@media (max-width: 767.98px) {
+.quick-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+}
+@media (max-width: 767.98px) {
+.quick-filters > * { flex: none; }
+}
+@media (max-width: 767.98px) {
+.quick-filters__end { display: none; }
+}

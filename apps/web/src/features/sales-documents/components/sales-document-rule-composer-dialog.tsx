@@ -61,12 +61,7 @@
  * @module apps/web/src/features/sales-documents/components
  */
 import { useState, type ReactElement } from 'react';
-import { Dialog, DialogContent, DialogTitle } from '../../../shared/ui/dialog';
-import { Button } from '../../../shared/ui/button';
-import { Select } from '../../../shared/ui/select';
-import { Input } from '../../../shared/ui/input';
-import { Alert } from '../../../shared/ui/alert';
-import { Tooltip, TooltipTrigger, TooltipContent } from '../../../shared/ui/tooltip';
+import { Alert, Button, Dialog, DialogContent, DialogTitle, Input, Select, Tooltip, TooltipContent, TooltipTrigger } from '@openlinker/ui';
 import { useConnectionsQuery } from '../../connections';
 import { selectInvoicingCandidates } from '../../invoicing';
 import { selectFiscalizationCandidates } from '../../fiscalization';

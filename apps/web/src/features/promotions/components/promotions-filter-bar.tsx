@@ -10,9 +10,9 @@
  */
 import { useEffect, useRef, type ReactElement } from 'react';
 import { useMessages, usePlural } from '../../../shared/i18n';
-import { ActiveFilterChips, type ActiveFilterChip } from '../../../shared/ui/active-filter-chips';
+import { ActiveFilterChips, Input } from '@openlinker/ui';
+import type { ActiveFilterChip } from '@openlinker/ui';
 import { FilterDropdown, FilterGroup } from '../../../shared/ui/filter-dropdown';
-import { Input } from '../../../shared/ui/input';
 
 export type PromotionBenefitFilter = 'gift';
 

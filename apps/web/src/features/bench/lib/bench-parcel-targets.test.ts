@@ -19,15 +19,10 @@
  *
  * @module apps/web/src/features/bench/lib
  */
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readAppStylesheet } from '../../../test/read-app-stylesheet';
 
-const stylesheet = readFileSync(
-  resolve(dirname(fileURLToPath(import.meta.url)), '../../../index.css'),
-  'utf8'
-);
+const stylesheet = readAppStylesheet();
 
 /**
  * The stylesheet with every `@media` block removed.

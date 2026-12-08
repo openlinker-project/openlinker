@@ -7,7 +7,7 @@
  * @module apps/web/src/features/cursors/components
  */
 import type { ReactElement } from 'react';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
 import type { CursorHealth, CursorProgress } from '../lib/read-cursor-health';
 import type { CursorOverviewItem } from '../api/cursors.types';
 import type { SyncProgressCopy } from '../lib/sync-progress-copy';

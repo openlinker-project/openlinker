@@ -10,7 +10,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { ReadOnlyLock } from '../../../shared/ui/read-only-lock';
 import type { AutomationTrigger, AutomationVocabulary } from '../api/automation.types';
 import { isTriggerEmitted } from '../lib/automation-trigger-emission';
