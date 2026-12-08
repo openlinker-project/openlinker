@@ -13,7 +13,7 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { interpolate, useFormat, useMessages } from '../../../shared/i18n';
 import { SegmentedControl } from '@openlinker/ui';
-import { VariantThumbnail } from '../../products';
+import { productImageProxyPath, VariantThumbnail } from '../../products';
 import type { GiftReportGroup } from '../api/gift-report.types';
 import { groupByGiftProduct } from '../lib/gift-report-view';
 import { GiftChannelChips } from './gift-channel-chips';
@@ -95,7 +95,7 @@ function GiftCell({
   return (
     <span className="gift-gift">
       <VariantThumbnail
-        src={variantId === null ? `/products/${productId}/images/0` : `/products/variants/${variantId}/images/0`}
+        src={variantId === null ? productImageProxyPath(productId) : `/products/variants/${variantId}/images/0`}
         name={label}
         size="sm"
       />
