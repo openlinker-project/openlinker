@@ -48,7 +48,11 @@ export type SalesDocumentOrderTaxTreatment = (typeof SalesDocumentOrderTaxTreatm
  * projection the evaluator reads as a value parameter.
  */
 export interface SalesDocumentOrderFacts {
-  /** Delivery country, ISO 3166-1 alpha-2 (ADR-041 decision 5's own choice of address). */
+  /**
+   * Delivery country, ISO 3166-1 alpha-2 (ADR-041 decision 5's own choice of
+   * address), or `SALES_DOCUMENT_REST_OF_WORLD_COUNTRY` when the order has no
+   * delivery country - such an order is decided by Rest of world alone.
+   */
   readonly country: string;
   /** The order's gross (tax-inclusive) total, in `currency`. */
   readonly totalGross: number;

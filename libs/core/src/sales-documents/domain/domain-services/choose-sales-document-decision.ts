@@ -27,8 +27,10 @@
  *     fell back to the `config.invoicing.isPrimary` connection; that key is no
  *     longer read, and the migration that retired it turned each install's
  *     primary into a `'*'` default so existing installs keep issuing. An order
- *     with no country to evaluate (no rule-engine answer at all) is held the
- *     same way rather than guessed at.
+ *     with no delivery country is evaluated as `'*'` (Rest of world) by the
+ *     engine, so it reaches that default too; a `null` answer here means the
+ *     engine was not consulted at all (a record without routing facts, e.g. no
+ *     total yet) and is held the same way rather than guessed at.
  *
  * @module libs/core/src/sales-documents/domain/domain-services
  * @see docs/architecture/adrs/041-sales-document-routing-policy.md
@@ -44,7 +46,7 @@ const NO_CONFIGURATION_FOR_COUNTRY: SalesDocumentDecision = {
 export interface ChooseSalesDocumentDecisionInput {
   /**
    * What the country-agnostic rule engine answered, or `null` when it was not
-   * consulted at all (the order carries no country to evaluate against).
+   * consulted at all (the record carries no routing facts to evaluate).
    * `null` and `'no-configuration-for-country'` are treated identically here.
    */
   readonly ruleDecision: SalesDocumentDecision | null;

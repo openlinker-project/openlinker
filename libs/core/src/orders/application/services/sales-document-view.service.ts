@@ -60,6 +60,7 @@ import {
   expandSalesDocumentRoutingCandidates,
   readSalesDocumentRouting,
   SALES_DOCUMENT_MARKET_DISCOVERY_WINDOW_DAYS,
+  SALES_DOCUMENT_REST_OF_WORLD_COUNTRY,
   toSalesDocumentSourceConnectionId,
 } from '@openlinker/core/sales-documents';
 import type {
@@ -675,13 +676,13 @@ function countOutcomes(decisions: readonly SalesDocumentDecision[]): SalesDocume
  * the country-address comment above, whose argument binds identically here.
  */
 export function toOrderFacts(record: OrderRecord): SalesDocumentOrderFacts | null {
-  const country = readDeliveryCountry(record.orderSnapshot);
-  if (country === null || record.totalAmount === null || record.currency === null) {
+  if (record.totalAmount === null || record.currency === null) {
     return null;
   }
   const totalTaxTreatment = record.totalTaxTreatment ?? record.taxTreatment;
   return {
-    country,
+    // No delivery country reads as Rest of world, as in `toSalesDocumentOrderFacts`.
+    country: readDeliveryCountry(record.orderSnapshot) ?? SALES_DOCUMENT_REST_OF_WORLD_COUNTRY,
     totalGross: record.totalAmount,
     currency: record.currency,
     ...(isTaxTreatment(totalTaxTreatment) ? { taxTreatment: totalTaxTreatment } : {}),

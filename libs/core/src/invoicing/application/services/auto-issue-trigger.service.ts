@@ -554,8 +554,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
       // Cost, for a profiler reader: this adds ONE rule-engine read per order
       // transition on an install with no capable connection (four
       // country-scoped lookups run in parallel, sized by the operator's own
-      // rule count rather than by order volume), and none for an order with
-      // no delivery country. Accepted because the rules are the only place
+      // rule count rather than by order volume). Accepted because the rules are the only place
       // that can say this order should still get a document, and skipping the
       // read would bring back the silent decline ADR-041 §54 forbids.
       return this.reportWhenNothingCanIssue(order, sourceConnectionId, sourceEventId);
@@ -651,8 +650,9 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
    * Resolve EXACTLY ONE `SalesDocumentDecision` (or `null` for "nothing to
    * route with at all") via the #2173 two-step precedence:
    *
-   *  1. Build order facts (`toSalesDocumentOrderFacts`) and, when a delivery
-   *     country could be determined, call the country-agnostic rule engine
+   *  1. Build order facts (`toSalesDocumentOrderFacts`; an order with no
+   *     delivery country reads as `'*'`, Rest of world) and call the
+   *     country-agnostic rule engine
    *     (`ISalesDocumentRulesService.resolveRouting`, #2170). ANY decision
    *     other than `unresolved`/`'no-configuration-for-country'` is returned
    *     AS-IS — a `route`, an `aggregate`, or a different `unresolved` reason
@@ -660,18 +660,17 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
    *     dispatch switch in `onOrderTransition`, which is what makes the
    *     "surface it, never silently fall back" rule automatic rather than a
    *     second thing to remember.
-   *  2. When the engine reports `'no-configuration-for-country'`, or no order
-   *     facts could be built (no delivery address), the order is held - the
-   *     primary-connection fallback was retired by #4488.
+   *  2. When the engine reports `'no-configuration-for-country'`, the order is
+   *     held - the primary-connection fallback was retired by #4488.
    */
   private async resolveSalesDocumentDecision(
     order: Order,
     sourceConnectionId: string,
     candidates: readonly SalesDocumentRoutingCandidate[],
   ): Promise<SalesDocumentDecision | null> {
-    const orderFacts = toSalesDocumentOrderFacts(order, sourceConnectionId);
-    const ruleDecision =
-      orderFacts === null ? null : await this.salesDocumentRules.resolveRouting(orderFacts);
+    const ruleDecision = await this.salesDocumentRules.resolveRouting(
+      toSalesDocumentOrderFacts(order, sourceConnectionId),
+    );
 
     // The precedence itself lives in `sales-documents` (#2516) because the
     // per-order sales-document projection (ADR-065) states which document an
@@ -840,8 +839,7 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
    * counts here; every other answer keeps the old `none`, because with nothing
    * able to issue there is no other routing outcome an operator could act on.
    *
-   * Costs one rule-engine read per transition on such an install, and none on
-   * an order without a delivery country (no facts, so nothing to evaluate).
+   * Costs one rule-engine read per transition on such an install.
    */
   private async reportWhenNothingCanIssue(
     order: Order,
@@ -849,9 +847,6 @@ export class AutoIssueTriggerService implements IAutoIssueTriggerService {
     sourceEventId?: string,
   ): Promise<SalesDocumentBlockOutcome> {
     const orderFacts = toSalesDocumentOrderFacts(order, sourceConnectionId);
-    if (orderFacts === null) {
-      return { kind: 'none' };
-    }
 
     let ruleDecision: SalesDocumentDecision;
     try {

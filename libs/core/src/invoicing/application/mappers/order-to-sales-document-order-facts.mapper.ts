@@ -9,11 +9,11 @@
  *
  * - `country` — the DELIVERY address's country (`order.shippingAddress.country`),
  *   per ADR-041 decision 5's own stated choice of which address decides
- *   jurisdiction (delivery, not billing) — not re-litigated here. Returns
- *   `null` when no delivery-address country can be determined at all, so the
- *   caller treats this exactly like "no rule-engine configuration for this
- *   order" and falls back to the pre-#2170 single-primary resolver rather than
- *   guessing a jurisdiction.
+ *   jurisdiction (delivery, not billing) — not re-litigated here. An order
+ *   with no delivery country (pickup, digital, POS) reads as `'*'`, so it is
+ *   decided by `★ Rest of world` alone rather than by a guessed country (#4521
+ *   review: before #4488 the lone or primary connection issued these, and the
+ *   retire migration turned that connection into the `'*'` default).
  * - `totalGross` / `currency` — read verbatim from `order.totals`.
  * - `taxTreatment` — `order.totals.totalTaxTreatment ?? order.totals.taxTreatment`
  *   (#2829). `totals.taxTreatment` is source-uniform and also governs the
@@ -51,13 +51,13 @@
 import type { Order } from '@openlinker/core/orders';
 import { buyerHasTaxId, readBuyerTaxId } from '@openlinker/core/orders/types';
 import {
+  SALES_DOCUMENT_REST_OF_WORLD_COUNTRY,
   toSalesDocumentSourceConnectionId,
   type SalesDocumentOrderFacts,
 } from '@openlinker/core/sales-documents';
 
 /**
- * Build the rule-engine's order-facts projection from `order`, or `null` when
- * the order carries no delivery-address country to route on.
+ * Build the rule-engine's order-facts projection from `order`.
  *
  * `sourceConnectionId` is required (pass `null` when there is no source) so a
  * caller cannot forget it and silently disable every channel rule.
@@ -65,14 +65,12 @@ import {
 export function toSalesDocumentOrderFacts(
   order: Order,
   sourceConnectionId: string | null,
-): SalesDocumentOrderFacts | null {
+): SalesDocumentOrderFacts {
   const country = order.shippingAddress?.country;
-  if (country === undefined || country.trim().length === 0) {
-    return null;
-  }
 
   return {
-    country,
+    country:
+      country === undefined || country.trim().length === 0 ? SALES_DOCUMENT_REST_OF_WORLD_COUNTRY : country,
     totalGross: order.totals.total,
     currency: order.totals.currency,
     taxTreatment: order.totals.totalTaxTreatment ?? order.totals.taxTreatment,

@@ -1165,7 +1165,9 @@ describe('AutoIssueTriggerService', () => {
       });
     });
 
-    it('should hold an order with no delivery country instead of picking the primary (#4488)', async () => {
+    // #4521 review: the retire migration made the old primary the '*' default,
+    // so a country-less order (pickup, digital, POS) must still reach it.
+    it('should route an order with no delivery country through Rest of world (#4488)', async () => {
       connectionPort.list.mockResolvedValue([
         makeConnection('auto-on-paid', {
           id: 'conn-b',
@@ -1181,11 +1183,12 @@ describe('AutoIssueTriggerService', () => {
         'src-1',
       );
 
-      expect(salesDocumentRules.resolveRouting).not.toHaveBeenCalled();
-      expect(syncJobs.schedule).not.toHaveBeenCalled();
-      expect(outcome).toMatchObject({
-        block: { unresolvedReason: 'no-configuration-for-country' },
-      });
+      expect(salesDocumentRules.resolveRouting).toHaveBeenCalledWith(
+        expect.objectContaining({ country: '*' }),
+      );
+      expect(syncJobs.schedule).toHaveBeenCalledTimes(1);
+      expect(syncJobs.schedule.mock.calls[0][0].connectionId).toBe('conn-b');
+      expect(outcome).not.toMatchObject({ kind: 'blocked' });
     });
 
     it('should keep issuing on the lone connection even when it is not marked primary', async () => {
@@ -2158,7 +2161,7 @@ describe('AutoIssueTriggerService', () => {
         expect(outcome).toMatchObject({ kind: 'none' });
       });
 
-      it('does not consult the rules for an order with no delivery country', async () => {
+      it('consults Rest of world for an order with no delivery country', async () => {
         connectionPort.list.mockResolvedValue([]);
 
         const outcome = await service.onOrderTransition(
@@ -2166,7 +2169,9 @@ describe('AutoIssueTriggerService', () => {
           'src-1',
         );
 
-        expect(salesDocumentRules.resolveRouting).not.toHaveBeenCalled();
+        expect(salesDocumentRules.resolveRouting).toHaveBeenCalledWith(
+          expect.objectContaining({ country: '*' }),
+        );
         expect(outcome).toMatchObject({ kind: 'none' });
       });
 

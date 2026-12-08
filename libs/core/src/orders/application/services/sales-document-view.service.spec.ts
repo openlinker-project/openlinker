@@ -767,7 +767,8 @@ describe('SalesDocumentViewService', () => {
 
       expect(view?.trace).toEqual(trace);
       // The facts the trace was evaluated on travel with it, so the order page quotes the same ones.
-      expect(view?.traceFacts).toEqual(rules.traceRoutingBatch.mock.calls[0][0][0]);
+      const [[tracedFacts]] = rules.traceRoutingBatch.mock.calls as [[unknown[]]];
+      expect(view?.traceFacts).toEqual(tracedFacts[0]);
       expect(rules.traceRoutingBatch).toHaveBeenCalledWith(
         [expect.objectContaining({ country: 'PL', totalGross: 123, currency: 'PLN' })],
         undefined,
@@ -775,7 +776,8 @@ describe('SalesDocumentViewService', () => {
     });
 
     it('should report a null trace for an order routing cannot read, and none on the batch read (#4489)', async () => {
-      orderRecords.findByIds.mockResolvedValue([orderRecord({ orderSnapshot: {} })]);
+      // No total yet: nothing to route on. (No delivery country is NOT this case - it reads as Rest of world.)
+      orderRecords.findByIds.mockResolvedValue([orderRecord({ totalAmount: null })]);
 
       const [single, batched] = await Promise.all([
         service.getForOrder('ol_order_1'),

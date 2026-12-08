@@ -58,7 +58,7 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
     });
   });
 
-  it('should return null when the order has no shipping address at all (never falls back to billing)', () => {
+  it('should read Rest of world when the order has no shipping address at all (never falls back to billing)', () => {
     const order = makeOrder({
       billingAddress: {
         address1: 'ul. Inna 2',
@@ -68,10 +68,10 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       },
     });
 
-    expect(toSalesDocumentOrderFacts(order, null)).toBeNull();
+    expect(toSalesDocumentOrderFacts(order, null).country).toBe('*');
   });
 
-  it('should return null when the shipping address country is a blank string', () => {
+  it('should read Rest of world when the shipping address country is a blank string', () => {
     const order = makeOrder({
       shippingAddress: {
         address1: 'ul. Testowa 1',
@@ -81,7 +81,7 @@ describe('toSalesDocumentOrderFacts (#2173)', () => {
       },
     });
 
-    expect(toSalesDocumentOrderFacts(order, null)).toBeNull();
+    expect(toSalesDocumentOrderFacts(order, null).country).toBe('*');
   });
 
   it('should leave buyerHasTaxId undefined when no address asserted a tax id, even for a company buyer (#2599)', () => {

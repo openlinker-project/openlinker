@@ -280,8 +280,12 @@ function heldTier(decision: SalesDocumentDecision): SalesDocumentTraceTier {
  * per-condition reading. See the module doc comment for the ladder.
  */
 export function traceSalesDocumentRules(input: SalesDocumentRuleEngineInput): SalesDocumentRoutingTrace {
-  const { order, countryDefaults, restOfWorldDefaults } = input;
-  const countryRules = activeOnly(input.countryRules);
+  const { order, restOfWorldDefaults } = input;
+  // An order with no delivery country carries `'*'`: its own country IS Rest of
+  // world, so the country tier is skipped rather than evaluating `'*'` twice.
+  const noCountry = order.country === SALES_DOCUMENT_REST_OF_WORLD_COUNTRY;
+  const countryDefaults = noCountry ? [] : input.countryDefaults;
+  const countryRules = noCountry ? [] : activeOnly(input.countryRules);
   const restOfWorldRules = activeOnly(input.restOfWorldRules);
   const now = order.placedAt ?? input.now;
 

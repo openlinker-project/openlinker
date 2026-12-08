@@ -190,6 +190,25 @@ describe('traceSalesDocumentRules (#4437)', () => {
       expect(trace).toMatchObject({ tier: 'world', restOfWorldSkipped: false, rules: [] });
     });
 
+    it('world: an order with no delivery country (`*`) is decided by Rest of world alone', () => {
+      // The service hands the '*' rows in as BOTH scopes for such an order;
+      // evaluating them twice would trace the rule twice and report it as a
+      // country decision.
+      const worldDefault = { documentKind: 'invoice', connectionId: 'conn-world' };
+      const trace = traceSalesDocumentRules(
+        input({
+          order: order({ country: '*' }),
+          countryRules: [matching],
+          countryDefaults: [worldDefault],
+          restOfWorldRules: [matching],
+          restOfWorldDefaults: [worldDefault],
+        }),
+      );
+      expect(trace).toMatchObject({ tier: 'world', restOfWorldSkipped: false });
+      expect(trace.rules).toHaveLength(1);
+      expect(trace.rules[0].scope).toBe('rest-of-world');
+    });
+
     it('held-two: two rules matched', () => {
       const trace = traceSalesDocumentRules(
         input({ countryRules: [matching, { ...matching, id: 'rule-2' }] }),
