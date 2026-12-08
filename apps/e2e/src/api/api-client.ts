@@ -1076,6 +1076,9 @@ export class ApiClient {
     /** The label as text, for formats whose bytes are text (ZPL). */
     getLabelText: (id: string): Promise<RawTextResponse> =>
       this.requestRawText(`/shipments/${id}/label`),
+    /** Every shipment of an order, newest first (cancelled and delivered ones too). */
+    listForOrder: async (orderId: string): Promise<Shipment[]> =>
+      (await this.request<{ items: Shipment[] }>(`/shipments${buildQuery({ orderId, limit: '50' })}`)).items,
     /** Retrieve the generated label bytes (PDF/ZPL/PNG). */
     getLabel: (id: string): Promise<RawResponse> => this.requestRaw(`/shipments/${id}/label`),
     /** Generate a carrier label for an order (mutating — attended run only). */

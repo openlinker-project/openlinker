@@ -183,11 +183,11 @@ describe('AmazonOrderSourceAdapter.write', () => {
       type: 'dispatched',
       externalOrderId: 'x',
       trackingNumber: 'T1',
-      carrier: { platformType: 'gls' },
+      carrier: { platformType: 'meest' },
     });
     expect((post.mock.calls[0] as [string, { packageDetail: unknown }])[1].packageDetail).toMatchObject({
       carrierCode: 'Other',
-      carrierName: 'gls',
+      carrierName: 'meest',
     });
   });
 

@@ -424,6 +424,37 @@ export interface ShoperShippingRow {
   readonly engine?: string | null;
   /** `"1"` / `"0"` on the wire like every other flag; absent reads as active. */
   readonly active?: string | number | boolean | null;
+  /** Name in the shop's default language; the buyer and the panel see it on a parcel. */
+  readonly name?: string | null;
+  /** Tracking link template, `{tracking_number}` substituted by Shoper. */
+  readonly url?: string | null;
+  readonly tax_id?: string | number | null;
+  readonly zone_id?: string | number | null;
+  readonly payments?: readonly { readonly payment_id: string | number }[] | null;
+  /** Per-language name, link and the `active` flag the panel reads. */
+  readonly translations?: Readonly<Record<string, ShoperShippingTranslation>> | null;
+}
+
+export interface ShoperShippingTranslation {
+  readonly name?: string | null;
+  readonly url?: string | null;
+  readonly active?: string | number | boolean | null;
+}
+
+/**
+ * Body of `POST /shippings` for a parcel twin (verified live 2026-12-08): no
+ * `engine` makes it a plain method Shoper accepts a parcel for, `payments` are
+ * bare ids, and only `translations.<lang>.active` decides whether the method is
+ * offered in the cart (top-level `active`/`visible` are ignored on create).
+ */
+export interface ShoperShippingCreateRequest {
+  readonly tax_id: number;
+  readonly zone_id: number;
+  readonly cost: number;
+  readonly payments: readonly number[];
+  readonly translations: Readonly<
+    Record<string, { readonly name: string; readonly url: string; readonly active: 0 }>
+  >;
 }
 
 /** Row of `GET /parcels`. `shipping_code` is the carrier tracking number. */

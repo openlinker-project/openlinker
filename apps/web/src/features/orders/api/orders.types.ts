@@ -1743,7 +1743,12 @@ export interface OrderShippingNoticeEntry {
   at: string;
   /** Platform error text; the server sends it to admins only. */
   errorDetail?: string;
+  /** `ok` only: the channel took the notice but still lacks part of it (#4448). */
+  warning?: ShippingNoticeWarning;
 }
+
+export const ShippingNoticeWarningValues = ['carrier-not-mapped', 'tracking-not-recorded'] as const;
+export type ShippingNoticeWarning = (typeof ShippingNoticeWarningValues)[number];
 
 export interface OrderPaymentWritebackEntry {
   destinationConnectionId: string;

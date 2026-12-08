@@ -14,14 +14,16 @@ import type { CoreCapability } from '../api/connections.types';
 
 interface CapabilityNameProps {
   capability: CoreCapability;
+  /** The connection page names a role in plain words only; setup forms keep the code beside it. */
+  showCode?: boolean;
 }
 
-export function CapabilityName({ capability }: CapabilityNameProps): ReactElement {
+export function CapabilityName({ capability, showCode = true }: CapabilityNameProps): ReactElement {
   const labels = useMessages('connections').capabilityLabel;
   return (
     <>
       <span className="capability-list__name">{labels[capability]}</span>
-      <span className="capability-list__code mono-text">{capability}</span>
+      {showCode ? <span className="capability-list__code mono-text">{capability}</span> : null}
     </>
   );
 }

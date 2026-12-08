@@ -108,7 +108,7 @@ describe('EditConnectionForm', () => {
     renderAsAdmin(<EditConnectionForm connection={sampleConnection} />);
 
     expect(screen.getByDisplayValue(sampleConnection.name)).toBeInTheDocument();
-    expect(screen.getByLabelText('Platform type')).toHaveTextContent('PrestaShop');
+    expect(screen.getByLabelText('Platform')).toHaveTextContent('PrestaShop');
     expect(screen.getByText('Rotate webservice key')).toBeInTheDocument();
   });
 
@@ -117,7 +117,7 @@ describe('EditConnectionForm', () => {
 
     // The platform cannot change, so it is a value, not a disabled input (#4451).
     expect(screen.queryByDisplayValue(sampleConnection.platformType)).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Platform type').tagName).toBe('OUTPUT');
+    expect(screen.getByLabelText('Platform').tagName).toBe('OUTPUT');
     expect(screen.getByText('Rotate webservice key')).toBeInTheDocument();
     // The internal credential reference must not be exposed in the UI.
     expect(screen.queryByDisplayValue('db:')).not.toBeInTheDocument();
@@ -168,12 +168,18 @@ describe('EditConnectionForm', () => {
     expect(screen.getByText('1 unsaved change')).toBeInTheDocument();
   });
 
-  it('counts a pre-filled callback URL that is not stored yet as unsaved (#4451)', () => {
+  it('names a pre-filled callback URL that is not stored yet instead of claiming nothing is written (#4451)', () => {
     renderAsAdmin(<EditConnectionForm connection={sampleConnection} />);
 
-    expect(screen.getByText('1 unsaved change')).toBeInTheDocument();
+    // Not an operator change, so it is not counted, but the bar still says Save writes it.
+    expect(screen.getByText('No changes of yours. Saving also stores the default callback URL.')).toBeInTheDocument();
+    expect(screen.queryByText('No unsaved changes')).not.toBeInTheDocument();
+    // Styled as unsaved too, or the bar looks clean while Save would still write something.
+    expect(
+      screen.getByText('No changes of yours. Saving also stores the default callback URL.').closest('.edit-connection__savebar'),
+    ).toHaveAttribute('data-dirty', 'true');
     fireEvent.change(screen.getByDisplayValue(sampleConnection.name), { target: { value: 'Renamed' } });
-    expect(screen.getByText('2 unsaved changes')).toBeInTheDocument();
+    expect(screen.getByText('1 unsaved change')).toBeInTheDocument();
   });
 
   it('saves the pre-filled callback URL even when the operator never touches the field (#4451)', async () => {

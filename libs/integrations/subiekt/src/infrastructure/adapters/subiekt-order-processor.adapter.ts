@@ -542,8 +542,9 @@ export class SubiektOrderProcessorAdapter
             trackingNumber: event.trackingNumber,
             // The neutral carrier identity the relay already carries. Sent so
             // the remarks block names WHO is carrying the parcel, which is the
-            // first thing an operator looks for when a buyer calls.
-            carrier: event.carrier?.platformType,
+            // first thing an operator looks for when a buyer calls. A broker
+            // (Furgonetka) is not a carrier, so the real one wins when known.
+            carrier: event.carrier?.carrier ?? event.carrier?.platformType,
           });
           return { outcome: 'applied' };
         }

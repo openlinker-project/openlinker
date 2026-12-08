@@ -708,6 +708,7 @@
     "pickup": {
       "buyerSelected": "Buyer-selected - read-only.",
       "buyerSelectedVia": "Buyer-selected via {provider} - read-only.",
+      "replaceRefused": "The buyer chose {id} and the carrier refused it. Type a {pointKind} code the carrier accepts.",
       "typeCode": "Type the {pointKind} code (e.g. POZ08A)."
     },
     "pickupRemoved": {
@@ -3189,7 +3190,11 @@
       "stale": "no answer recorded · status unknown",
       "unsupported": "does not accept shipping notices"
     },
-    "title": "Shipping notice"
+    "title": "Shipping notice",
+    "warnings": {
+      "carrier-not-mapped": "The tracking number is on the order, but with no carrier and no tracking link, because this delivery method has no carrier mapped. Map it in the connection's mappings.",
+      "tracking-not-recorded": "The status changed, but the order has nowhere to keep the tracking number. Enter it in the shop by hand."
+    }
   },
   "shippingRouteOrigin": {
     "aCarrier": "a carrier",

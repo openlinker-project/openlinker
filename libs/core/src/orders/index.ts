@@ -65,11 +65,13 @@ export type {
   OrderWritebackOutcome,
   OrderWritebackResult,
   OrderWritebackScope,
+  OrderWritebackWarning,
 } from './domain/types/order-lifecycle-event.types';
 export {
   OrderLifecycleEventTypeValues,
   OrderWritebackOutcomeValues,
   OrderWritebackScopeValues,
+  OrderWritebackWarningValues,
 } from './domain/types/order-lifecycle-event.types';
 
 // Billing-document uploader (#3549): attaches an issued sales document to the

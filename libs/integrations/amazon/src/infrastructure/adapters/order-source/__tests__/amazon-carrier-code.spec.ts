@@ -19,16 +19,25 @@ describe('resolveAmazonCarrier', () => {
   });
 
   it('should send an unmapped real carrier as Other named after the carrier, not the broker', () => {
-    expect(resolveAmazonCarrier({ platformType: 'furgonetka', carrier: 'gls' })).toEqual({
+    expect(resolveAmazonCarrier({ platformType: 'furgonetka', carrier: 'poczta-polska' })).toEqual({
       carrierCode: 'Other',
-      carrierName: 'gls',
+      carrierName: 'poczta-polska',
     });
   });
 
+  it.each([
+    ['dhl', 'DHL'],
+    ['ups', 'UPS'],
+    ['gls', 'GLS'],
+    ['fedex', 'FedEx'],
+  ])('should send %s through a broker under its Amazon carrier code %s', (carrier, code) => {
+    expect(resolveAmazonCarrier({ platformType: 'furgonetka', carrier })).toEqual({ carrierCode: code });
+  });
+
   it('should keep the platformType fallback when no carrier is known', () => {
-    expect(resolveAmazonCarrier({ platformType: 'gls' })).toEqual({
+    expect(resolveAmazonCarrier({ platformType: 'meest' })).toEqual({
       carrierCode: 'Other',
-      carrierName: 'gls',
+      carrierName: 'meest',
     });
     expect(resolveAmazonCarrier(undefined)).toEqual({
       carrierCode: 'Other',

@@ -130,8 +130,13 @@ export type {
 } from './domain/auto-dispatch';
 export { resolveCarrierMethod } from './domain/delivery-intent-resolution';
 
-export type { TrackingSnapshot, KnownCarrier } from './domain/types/tracking-snapshot.types';
-export { KnownCarrierValues } from './domain/types/tracking-snapshot.types';
+export type { TrackingSnapshot, KnownCarrier, TrackingException } from './domain/types/tracking-snapshot.types';
+export {
+  KnownCarrierValues,
+  TrackingExceptionValues,
+  TRACKING_EXCEPTION_CODE_PREFIX,
+  trackingExceptionProviderCode,
+} from './domain/types/tracking-snapshot.types';
 export type { KnownProviderRejectionCode } from './domain/types/shipping-provider-rejection.types';
 export { KnownProviderRejectionCodeValues } from './domain/types/shipping-provider-rejection.types';
 export type { RetryabilityClass } from './domain/types/shipping-provider-rejection.types';

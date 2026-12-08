@@ -139,7 +139,7 @@ describe('ConnectionDetailPage', () => {
       'aria-selected',
       'true',
     );
-    expect(screen.getByText('Connection config')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Saved configuration' })).toBeInTheDocument();
   });
 
   it('lets a demo/read-only viewer session open the Config tab and see real config in demo mode (#1616)', async () => {
@@ -174,7 +174,7 @@ describe('ConnectionDetailPage', () => {
 
     await user.click(configTab);
     expect(configTab).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByText('Connection config')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Saved configuration' })).toBeInTheDocument();
     expect(screen.queryByText('No configuration values set.')).toBeNull();
     // The header also links the shop host (#4451), so read the Config panel itself.
     const configPanel = screen.getByRole('tabpanel');
@@ -427,7 +427,7 @@ describe('ConnectionDetailPage', () => {
       await user.click(screen.getByRole('tab', { name: 'Health' }));
 
       expect(screen.getByRole('tab', { name: 'Health' })).toHaveAttribute('aria-selected', 'true');
-      expect(await screen.findByRole('heading', { name: 'Diagnostics' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Recent sync jobs' })).toBeInTheDocument();
       expect(screen.getByText('Last succeeded')).toBeInTheDocument();
       expect(screen.getByText('Last failed')).toBeInTheDocument();
 
@@ -522,7 +522,7 @@ describe('ConnectionDetailPage', () => {
       });
       await renderDetailPage(sampleConnection, apiClient);
       await user.click(screen.getByRole('tab', { name: 'Health' }));
-      await screen.findByRole('heading', { name: 'Diagnostics' });
+      await screen.findByRole('heading', { name: 'Recent sync jobs' });
     }
 
     it('should not render the panel, nor read locations, when the OMS routing UI flag is off', async () => {

@@ -144,7 +144,7 @@ export { ErrorPopoverTooltip } from './components/error-popover-tooltip/error-po
 export type { ErrorPopoverTooltipProps } from './components/error-popover-tooltip/error-popover-tooltip';
 export { PopoverCard } from './components/popover-card/popover-card';
 export type { PopoverCardProps, PopoverCardTone } from './components/popover-card/popover-card';
-export { WarningIcon, ErrorIcon, InfoIcon, ChevronRightIcon, MoreIcon, LabelTagIcon, NoteIcon, PrinterIcon, TruckIcon, EditIcon, PlugIcon, SyncIcon, PauseIcon, PlayIcon, ArchiveIcon, BoltIcon } from './components/icons/icons';
+export { WarningIcon, ErrorIcon, InfoIcon, ChevronRightIcon, MoreIcon, LabelTagIcon, NoteIcon, PrinterIcon, TruckIcon, EditIcon, PlugIcon, SyncIcon, PauseIcon, PlayIcon, ArchiveIcon, BoltIcon, KeyIcon, EyeIcon, EyeOffIcon, CheckIcon } from './components/icons/icons';
 export type { IconProps } from './components/icons/icons';
 export { OptionList } from './components/option-list/option-list';
 export type { OptionListItem, OptionListProps } from './components/option-list/option-list';

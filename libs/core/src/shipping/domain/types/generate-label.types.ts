@@ -65,6 +65,13 @@ export interface GenerateLabelCommand {
    * don't support insurance ignore it; insurance-capable adapters (InPost ShipX
    * #1542) translate it to their provider's wire format. */
   insuredValue?: ShipmentInsuredValue;
+  /**
+   * The order's value, from the order itself. A parcel is insured for its order
+   * value by default: an insurance-capable adapter declares this when
+   * `insuredValue` is absent, and quietly skips it in a currency it cannot
+   * insure (a default must never block a label the operator did not configure).
+   */
+  orderValue?: ShipmentInsuredValue;
   /** Broker service the label should be bought for (#4497) - an id from the
    * processor's `ShippingServiceCatalogReader` catalog, taken from the matched
    * routing rule. Absent when the rule names none; own-contract carriers ignore
