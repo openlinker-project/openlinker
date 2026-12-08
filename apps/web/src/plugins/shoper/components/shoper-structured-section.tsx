@@ -15,6 +15,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Alert, FormField, Input, CopyButton, Fold, StatusBadge } from '@openlinker/ui';
 import type { StructuredConfigSectionProps } from '../../../shared/plugins';
+import type { Connection } from '../../../features/connections';
 import { publicApiBaseUrl } from '../../../shared/config/public-api-base-url';
 import { useShoperMessages } from '../messages';
 import { SHOPER_CALLBACK_FOCUS_STATE } from '../callback-focus';
@@ -69,6 +70,17 @@ export function ShoperStructuredSection({
         syncStructuredToJson={syncStructuredToJson}
       />
     </>
+  );
+}
+
+/** Beside the section heading: whether Shoper was told where to send events. */
+export function ShoperWebhooksBadge({ connection }: { connection: Connection }): ReactElement {
+  const copy = useShoperMessages().shoperStructuredSection.webhooksBadge;
+  const on = connection.config.webhooksConfigured === true;
+  return (
+    <StatusBadge tone={on ? 'success' : 'neutral'} compact>
+      {on ? copy.on : copy.off}
+    </StatusBadge>
   );
 }
 

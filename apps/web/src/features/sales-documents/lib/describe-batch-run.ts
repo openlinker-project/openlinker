@@ -50,7 +50,7 @@ export function joinSentences(...sentences: string[]): string {
   return sentences.join(' ');
 }
 
-function failureReasonCopy(copy: BatchCopy, reason: string | null): string | undefined {
+export function failureReasonCopy(copy: BatchCopy, reason: string | null): string | undefined {
   switch (reason) {
     case 'connection-not-found':
       return copy.failureReason.connectionNotFound;

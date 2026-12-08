@@ -267,10 +267,59 @@ describe('ShipmentStatusSyncService', () => {
       expect(shipments.update).not.toHaveBeenCalled();
     });
 
-    it('does NOT advance dispatched → in-transit (non-terminal forward)', async () => {
+    it('should advance dispatched -> in-transit so a moving parcel is not shown as just handed over (#4517)', async () => {
       const s = makeShipment({ status: 'dispatched', trackingNumber: '6800000001' });
       shipments.findMany.mockResolvedValue({ items: [s], total: 1 });
       getTracking.mockResolvedValue(snapshot({ status: 'in-transit' }));
+      await service.sync(CARRIER, { limit: 50 });
+      expect(shipments.update).toHaveBeenCalledWith(s.id, { status: 'in-transit' });
+    });
+
+    it('should not advance a generated shipment to in-transit (the handover stays with #837)', async () => {
+      const s = makeShipment({ status: 'generated', trackingNumber: '6800000001' });
+      shipments.findMany.mockResolvedValue({ items: [s], total: 1 });
+      getTracking.mockResolvedValue(snapshot({ status: 'in-transit' }));
+      await service.sync(CARRIER, { limit: 50 });
+      expect(shipments.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('tracking exceptions (#4517)', () => {
+    it('should record a delivery problem the carrier reports', async () => {
+      const s = makeShipment({ status: 'in-transit', trackingNumber: '6800000001' });
+      shipments.findMany.mockResolvedValue({ items: [s], total: 1 });
+      getTracking.mockResolvedValue(snapshot({ status: 'in-transit', exception: 'delivery-problem' }));
+      await service.sync(CARRIER, { limit: 50 });
+      expect(shipments.update).toHaveBeenCalledWith(s.id, { providerCode: 'tracking.delivery-problem' });
+    });
+
+    it('should clear the delivery problem once the carrier stops reporting it', async () => {
+      const s = makeShipment({
+        status: 'in-transit',
+        trackingNumber: '6800000001',
+        providerCode: 'tracking.delivery-problem',
+      });
+      shipments.findMany.mockResolvedValue({ items: [s], total: 1 });
+      getTracking.mockResolvedValue(snapshot({ status: 'in-transit' }));
+      await service.sync(CARRIER, { limit: 50 });
+      expect(shipments.update).toHaveBeenCalledWith(s.id, { providerCode: null });
+    });
+
+    it('should mark a returned parcel as returned, not as a refused label', async () => {
+      const s = makeShipment({ status: 'in-transit', trackingNumber: '6800000001' });
+      shipments.findMany.mockResolvedValue({ items: [s], total: 1 });
+      getTracking.mockResolvedValue(snapshot({ status: 'failed', exception: 'returned' }));
+      await service.sync(CARRIER, { limit: 50 });
+      expect(shipments.update).toHaveBeenCalledWith(
+        s.id,
+        expect.objectContaining({ status: 'failed', providerCode: 'tracking.returned' }),
+      );
+    });
+
+    it('should never overwrite a label refusal code', async () => {
+      const s = makeShipment({ status: 'in-transit', trackingNumber: '6800000001', providerCode: 'target_point' });
+      shipments.findMany.mockResolvedValue({ items: [s], total: 1 });
+      getTracking.mockResolvedValue(snapshot({ status: 'in-transit', exception: 'delivery-problem' }));
       await service.sync(CARRIER, { limit: 50 });
       expect(shipments.update).not.toHaveBeenCalled();
     });

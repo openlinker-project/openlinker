@@ -195,10 +195,10 @@ describe('OrderSyncPanel', () => {
     renderPanel(vi.fn<GetSyncStatus>().mockResolvedValue(makeStatus()));
 
     expect(await screen.findByRole('button', { name: 'Check for new orders' })).toHaveClass('button--primary');
-    expect(screen.getByRole('button', { name: 'Get orders from a period…' })).toHaveClass(
+    expect(screen.getByRole('button', { name: 'Get a chosen period' })).toHaveClass(
       'button--secondary'
     );
-    expect(screen.getByRole('button', { name: 'Change where syncing starts…' })).toHaveClass(
+    expect(screen.getByRole('button', { name: 'Change the import start' })).toHaveClass(
       'button--ghost'
     );
   });
@@ -206,7 +206,7 @@ describe('OrderSyncPanel', () => {
   it('should explain the period read in a tooltip when the connection is active', async () => {
     renderPanel(vi.fn<GetSyncStatus>().mockResolvedValue(makeStatus()));
 
-    expect(await screen.findByRole('button', { name: 'Get orders from a period…' })).toHaveAttribute(
+    expect(await screen.findByRole('button', { name: 'Get a chosen period' })).toHaveAttribute(
       'title',
       'Reads the orders of one past period, once.'
     );
@@ -304,16 +304,16 @@ describe('OrderSyncPanel', () => {
       expect(await screen.findByText('Imported in the last 24 hours')).toBeInTheDocument();
       expect(await screen.findByText('42')).toBeInTheDocument();
       expect(screen.getByText('Needs attention')).toBeInTheDocument();
-      expect(screen.getByText('2 orders could not be imported')).toBeInTheDocument();
+      expect(screen.getByText('2 orders')).toBeInTheDocument();
       expect(screen.queryByText('Some orders could not be imported.')).not.toBeInTheDocument();
       expect(screen.queryByText(/unknown product/)).not.toBeInTheDocument();
 
       expect(
-        screen.getByRole('button', { name: 'Change where syncing starts…' })
+        screen.getByRole('button', { name: 'Change the import start' })
       ).toBeInTheDocument();
       expect(screen.getByText('History import in progress')).toBeInTheDocument();
 
-      await user.click(screen.getByRole('button', { name: 'View' }));
+      await user.click(screen.getByRole('button', { name: 'Show failed' }));
 
       expect(await screen.findByText(/2 orders · unknown product/)).toBeInTheDocument();
       expect(screen.getByText(/Latest: order 37/)).toBeInTheDocument();
@@ -326,14 +326,14 @@ describe('OrderSyncPanel', () => {
     it('should say failed orders are not counted when nothing was imported next to a failure', async () => {
       renderHealth(makeStatus({ orderImport: { ...importFigures, importedLast24h: 0 } }));
 
-      expect(await screen.findByText('Orders that failed are not counted here.')).toBeInTheDocument();
+      expect(await screen.findByText('Orders whose import failed are not counted.')).toBeInTheDocument();
     });
 
     it('should not add the note when orders were imported', async () => {
       renderHealth(makeStatus({ orderImport: importFigures }));
 
       await screen.findByText('Imported in the last 24 hours');
-      expect(screen.queryByText('Orders that failed are not counted here.')).not.toBeInTheDocument();
+      expect(screen.queryByText('Orders whose import failed are not counted.')).not.toBeInTheDocument();
     });
 
     it('should send the operator to Actions on the product sync from the failure card', async () => {
@@ -353,7 +353,7 @@ describe('OrderSyncPanel', () => {
         { apiClient, sessionAdapter: createAuthenticatedSessionAdapter() }
       );
 
-      await user.click(await screen.findByRole('button', { name: 'View' }));
+      await user.click(await screen.findByRole('button', { name: 'Show failed' }));
       await user.click(await screen.findByRole('button', { name: 'Sync products…' }));
 
       expect(screen.getByTestId('location')).toHaveTextContent(
@@ -379,7 +379,7 @@ describe('OrderSyncPanel', () => {
         })
       );
 
-      await userEvent.setup().click(await screen.findByRole('button', { name: 'View' }));
+      await userEvent.setup().click(await screen.findByRole('button', { name: 'Show failed' }));
 
       expect(await screen.findByText(/1 order · other error/)).toBeInTheDocument();
       expect(screen.getByText(/boom/)).toBeInTheDocument();
@@ -410,7 +410,7 @@ describe('OrderSyncPanel', () => {
       );
 
       expect(
-        await screen.findByText('There is no successful check of the shop yet.')
+        await screen.findByText(/There is no successful check of the shop yet\./)
       ).toBeInTheDocument();
     });
 
@@ -431,7 +431,7 @@ describe('OrderSyncPanel', () => {
       renderHealth(makeStatus({ orderImport: null }));
 
       expect(
-        await screen.findByText('Order import figures are not available right now.')
+        await screen.findByText(/Order import figures are not available right now\./)
       ).toBeInTheDocument();
       expect(screen.getByText('Unknown')).toBeInTheDocument();
       expect(screen.queryByText('Imported in the last 24 hours')).not.toBeInTheDocument();
@@ -455,7 +455,7 @@ describe('OrderSyncPanel', () => {
       )
     );
 
-    expect(await screen.findByText('Up to date')).toBeInTheDocument();
+    expect(await screen.findByText('The import works. New orders reach OpenLinker as they come in.')).toBeInTheDocument();
     expect(screen.queryByText('Waiting to import')).not.toBeInTheDocument();
   });
 
@@ -481,7 +481,7 @@ describe('OrderSyncPanel', () => {
     expect(await screen.findByRole('button', { name: 'Check for new orders' })).toBeInTheDocument();
     await waitFor(() => {
       expect(
-        screen.queryByRole('button', { name: 'Change where syncing starts…' })
+        screen.queryByRole('button', { name: 'Change the import start' })
       ).not.toBeInTheDocument();
     });
     expect(screen.queryByText('Import start')).not.toBeInTheDocument();
@@ -513,7 +513,7 @@ describe('OrderSyncPanel', () => {
         { apiClient, sessionAdapter: createAuthenticatedSessionAdapter() }
       );
 
-      await user.click(await screen.findByRole('button', { name: 'Get orders from a period…' }));
+      await user.click(await screen.findByRole('button', { name: 'Get a chosen period' }));
 
       await waitFor(() =>
         expect(screen.getByTestId('location')).toHaveTextContent(
@@ -539,7 +539,7 @@ describe('OrderSyncPanel', () => {
           { apiClient, sessionAdapter: createAuthenticatedSessionAdapter() }
         );
 
-        const button = await screen.findByRole('button', { name: 'Get orders from a period…' });
+        const button = await screen.findByRole('button', { name: 'Get a chosen period' });
         await user.click(button);
         await user.click(button);
 
@@ -571,7 +571,7 @@ describe('OrderSyncPanel', () => {
         await screen.findByRole('button', { name: 'Check for new orders' })
       ).toBeInTheDocument();
       expect(
-        screen.queryByRole('button', { name: 'Get orders from a period…' })
+        screen.queryByRole('button', { name: 'Get a chosen period' })
       ).not.toBeInTheDocument();
     });
   });
@@ -581,7 +581,7 @@ describe('OrderSyncPanel', () => {
       const user = userEvent.setup();
       renderPanel(vi.fn<GetSyncStatus>().mockResolvedValue(makeStatus()));
 
-      await user.click(await screen.findByRole('button', { name: 'Change where syncing starts…' }));
+      await user.click(await screen.findByRole('button', { name: 'Change the import start' }));
 
       expect(
         await screen.findByText('OpenLinker keeps importing new orders from the last check.')
@@ -612,7 +612,7 @@ describe('OrderSyncPanel', () => {
         sessionAdapter: createAuthenticatedSessionAdapter(),
       });
 
-      await user.click(await screen.findByRole('button', { name: 'Change where syncing starts…' }));
+      await user.click(await screen.findByRole('button', { name: 'Change the import start' }));
       await user.click(await screen.findByRole('radio', { name: /Every order the shop has/ }));
       await user.click(screen.getByRole('button', { name: 'Apply change' }));
 
@@ -642,7 +642,7 @@ describe('OrderSyncPanel', () => {
         sessionAdapter: createAuthenticatedSessionAdapter(),
       });
 
-      await user.click(await screen.findByRole('button', { name: 'Change where syncing starts…' }));
+      await user.click(await screen.findByRole('button', { name: 'Change the import start' }));
       await user.click(await screen.findByRole('radio', { name: /Orders since a date/ }));
 
       expect(screen.getByRole('button', { name: 'Apply change' })).toBeDisabled();
@@ -680,8 +680,8 @@ describe('OrderSyncPanel', () => {
         expect(screen.queryByText('Behind')).not.toBeInTheDocument();
         expect(screen.queryByText(/Click Check for new orders/)).not.toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Check for new orders' })).toBeDisabled();
-        expect(screen.getByRole('button', { name: /Get orders from a period/ })).toBeDisabled();
-        expect(screen.getByRole('button', { name: /Change where syncing starts/ })).toBeDisabled();
+        expect(screen.getByRole('button', { name: /Get a chosen period/ })).toBeDisabled();
+        expect(screen.getByRole('button', { name: /Change the import start/ })).toBeDisabled();
       }
     );
 

@@ -147,12 +147,31 @@ describe('buildCreatePackageRequest', () => {
 
   it('should map COD with the connection IBAN and the sender company', () => {
     const body = buildCreatePackageRequest(courierCommand({ cod: { amount: '39.99', currency: 'PLN' } }), config, 1);
-    expect(body.cod).toEqual({
+    expect(body).not.toHaveProperty('cod');
+    expect(body.additional_services?.cod).toEqual({
       amount: 39.99,
       express: false,
       iban: 'PL61109010140000071219812874',
       name: 'Sklep Testowy Sp. z o.o.',
     });
+  });
+
+  it('should declare a COD parcel at no less than its COD amount', () => {
+    const cod = { amount: '55.29', currency: 'PLN' };
+    const valueOf = (overrides: Partial<GenerateLabelCommand>): number | undefined =>
+      buildCreatePackageRequest(courierCommand(overrides), config, 1).parcels[0]?.value;
+    expect(valueOf({ cod, insuredValue: undefined })).toBe(55.29);
+    expect(valueOf({ cod, insuredValue: { amount: '20', currency: 'PLN' } })).toBe(55.29);
+    expect(valueOf({ cod, insuredValue: { amount: '300', currency: 'PLN' } })).toBe(300);
+    expect(valueOf({ insuredValue: undefined })).toBeUndefined();
+  });
+
+  it('should insure for the order value by default, in PLN only', () => {
+    const valueOf = (overrides: Partial<GenerateLabelCommand>): number | undefined =>
+      buildCreatePackageRequest(courierCommand(overrides), config, 1).parcels[0]?.value;
+    expect(valueOf({ insuredValue: undefined, orderValue: { amount: '54.89', currency: 'PLN' } })).toBe(54.89);
+    expect(valueOf({ insuredValue: undefined, orderValue: { amount: '20.00', currency: 'EUR' } })).toBeUndefined();
+    expect(valueOf({ orderValue: { amount: '54.89', currency: 'PLN' } })).toBe(100);
   });
 
   it('should refuse COD without an IBAN, in another currency, or a missing sender', () => {
@@ -295,6 +314,21 @@ describe('tracking', () => {
     const pkg = fixture<FurgonetkaPackage>('package-ordered-dpd.json');
     const events = fixture<FurgonetkaTrackingResponse>('tracking-empty.json').tracking ?? [];
     expect(toTrackingSnapshot(pkg, events).status).toBe('generated');
+  });
+
+  it.each([
+    ['delivery-problem', 'in-transit'],
+    ['returned', 'failed'],
+  ])('should report %s as an exception on top of the %s status (#4517)', (state, status) => {
+    const pkg = fixture<FurgonetkaPackage>('package-ordered-dpd.json');
+    const snapshot = toTrackingSnapshot(pkg, [{ state }]);
+    expect(snapshot.status).toBe(status);
+    expect(snapshot.exception).toBe(state);
+  });
+
+  it('should report no exception for an ordinary transit event', () => {
+    const pkg = fixture<FurgonetkaPackage>('package-ordered-dpd.json');
+    expect(toTrackingSnapshot(pkg, [{ state: 'transit' }]).exception).toBeUndefined();
   });
 
   it('should read a cancelled package as cancelled even without a canceled event', () => {

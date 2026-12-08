@@ -31,6 +31,7 @@
 .connection-chip[data-channel='shopify']     { --chip-hue: var(--channel-shopify); }
 .connection-chip[data-channel='inpost']        { --chip-hue: oklch(78% 0.15 85); }
 .connection-chip[data-channel='dpd']           { --chip-hue: oklch(55% 0.2 25); }
+.connection-chip[data-channel='dhl']           { --chip-hue: oklch(84% 0.17 95); }
 .connection-chip[data-channel='furgonetka']    { --chip-hue: oklch(62% 0.17 45); }
 .connection-chip[data-channel='eparagony']     { --chip-hue: oklch(62% 0.12 200); }
 .connection-chip[data-channel='infakt']        { --chip-hue: oklch(60% 0.15 280); }

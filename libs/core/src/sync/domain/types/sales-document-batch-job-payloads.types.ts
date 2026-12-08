@@ -26,3 +26,17 @@ export interface SalesDocumentBatchRunPayloadV1 {
   readonly slotAt?: string;
   readonly startedByUserId?: string;
 }
+
+/**
+ * `invoicing.salesDocumentRules.reevaluate` (#4488): which waiting orders are
+ * re-decided. Exactly one of the two is set.
+ *
+ * - `ruleId`: an active rule was created, edited or enabled. The rule is
+ *   re-read when the job runs, so an edit made meanwhile is what applies.
+ * - `country`: a rule stopped routing (disabled, deleted) or a country
+ *   default changed. Every waiting order of that country (`'*'` = every
+ *   country) whose decision changed is re-decided - a held order included.
+ */
+export type SalesDocumentRulesReevaluatePayloadV1 =
+  | { readonly schemaVersion: 1; readonly ruleId: string; readonly country?: undefined }
+  | { readonly schemaVersion: 1; readonly country: string; readonly ruleId?: undefined };

@@ -1,128 +1,164 @@
 /**
- * Sales documents: rule-composer modal redesign + retired providers page
- * (#2189/#2806 review, session follow-up to #2563 M10)
+ * Sales documents per channel: the rule composer and the Poland template, round 11 (#4492)
  *
- * Covers two surfaces the M10 suite (`settings-market-list.spec.ts` /
- * `order-detail-panel.spec.ts`) does not exercise:
+ * The composer drawer and the three-question template wizard of the round-11 mockup
+ * (`docs/plans/mockups/sales-documents-per-channel.html`): a new rule checked against the enabled
+ * ones while it is written (clean for a country's first rule, "pokrywa się" otherwise, when only a
+ * draft can be saved and the reason sits beside the blocked button); the last row repeated at the
+ * end of the sentence; the example-order presets; and the template wizard on an empty country and
+ * on a country whose enabled rule its rules overlap.
  *
- *  1. The "Add rule" composer modal (`sales-document-rule-composer-dialog.tsx`)
- *     was redesigned into three bordered sections (Conditions / Document &
- *     destination / Effective window) and the buyer-tax-ID coverage caveat
- *     moved from a big repeated warning box into a small tooltip-triggered
- *     glyph beside the condition row. This spec asserts the sectioned
- *     structure exists and that the glyph — not a large inline banner —
- *     is what renders next to a `Buyer has a tax ID` condition.
- *  2. `/settings/sales-documents/providers` — the "Connected providers" table
- *     is a SECTION of `/settings/sales-documents`, never a sub-route, so this
- *     path must 404 rather than silently render a second, stale copy of it.
+ * Rewritten for round 11 from the #2189 modal redesign; the modal, its sectioned cards and the
+ * retired providers page are gone.
  *
- * SEEDING (#2809 review): this spec used to `test.skip()` when the live stack
- * reported zero markets, so on a fresh stack both tests reported GREEN having
- * asserted nothing at all. It now seeds the same fixture
- * `settings-market-list.spec.ts` does, so "no markets" is a FAILURE rather
- * than a skip. It still only opens and closes dialogs — nothing is saved — so
- * it stays safe to re-run against any stack.
+ * FIXTURE: `seedSalesDocumentChannelFixture` (SK has three enabled rules, PL none).
  *
  * @module tests/sales-documents
  */
+import type { Locator } from '@playwright/test';
 import { test, expect } from '../../src/fixtures/test';
 import {
-  seedSalesDocumentMarketOrders,
-  MARKET_SEED_COUNTRIES,
-} from '../../src/support/sales-document-market-seed';
+  CHANNEL_SEED_CONNECTIONS,
+  seedPolandOverlapRule,
+  seedSalesDocumentChannelFixture,
+} from '../../src/support/sales-document-channel-seed';
+import { DESKTOP, PATHS, PHONE, capture, usePolish } from './per-channel.helpers';
 
-test.describe('sales documents: rule-composer modal redesign', () => {
-  test.beforeAll(async () => {
-    await seedSalesDocumentMarketOrders();
+const C = CHANNEL_SEED_CONNECTIONS;
+
+/** An invoice from the seed's invoice issuer: the document half of the composer. */
+async function pickInvoices(composer: Locator): Promise<void> {
+  await composer
+    .getByRole('radiogroup', { name: 'Dokument' })
+    .getByRole('radio', { name: 'Faktura' })
+    .click();
+  await composer
+    .getByRole('radiogroup', { name: 'Kto wystawi fakturę' })
+    .getByRole('radio', { name: new RegExp(C.invoices.name) })
+    .click();
+}
+
+/** A new rule starts with an empty channel condition; drop it for a rule with no condition. */
+async function dropChannel(composer: Locator): Promise<void> {
+  await composer.getByRole('button', { name: 'Usuń warunek: Kanał' }).click();
+}
+
+test.describe('sales documents per channel: rule composer (round 11)', () => {
+  test.use({ viewport: DESKTOP });
+
+  test.beforeEach(async ({ page }) => {
+    await seedSalesDocumentChannelFixture();
+    await usePolish(page);
   });
 
-  test('the Add rule modal renders three sectioned cards, not a flat form', async ({
+  test('a rule with no condition overlaps every enabled rule and can only be saved as a draft [composer=overlap]', async ({
     page,
-    api,
-  }) => {
-    // The seed guarantees this country has a detected order, so an empty
-    // market list is a real failure rather than a reason to skip.
-    const live = await api.salesDocuments.markets();
-    expect(live.markets.map((m) => m.country)).toContain(MARKET_SEED_COUNTRIES.unconfigured);
-    const country = MARKET_SEED_COUNTRIES.unconfigured;
-
-    await page.goto('/settings/sales-documents');
-    // 'Sales documents routing', not 'Sales documents' - #3309 (then #3656) renamed this heading when
-    // it introduced the `/sales-documents` LIST page, so the SETTINGS page needed
-    // a name that could not be confused with it. These specs were not updated,
-    // and nobody noticed because the whole suite could not start (the `pg`
-    // named-import defect) - so a deliberate product rename sat on four broken
-    // tests for a week without a red run anywhere.
-    await expect(page.getByRole('heading', { name: 'Sales documents routing' })).toBeVisible({
-      timeout: 30_000,
-    });
-
-    const row = page
-      .locator('.sales-document-market-row')
-      .filter({ has: page.locator('.sales-document-market-row__name', { hasText: country }) });
-    await row.getByRole('button', { name: /Configure/ }).click();
-
-    await expect(page.getByRole('heading', { name: `Sales-document routing · ${country}` })).toBeVisible();
-
-    await page.getByRole('button', { name: 'Add rule' }).click();
-    // `.dialog__content--elevated` is the composer's own nested-dialog
-    // container (`sales-document-rule-composer-dialog.tsx`) — the routing
-    // dialog it opens ON TOP OF is not a portal, so a generic DOM-ancestor
-    // walk from the "Add rule" heading also captures the underlying page's
-    // rules-list caveat banner. Scope to this class instead.
-    const modal = page.locator('.dialog__content--elevated');
-
-    await expect(modal.getByText('CONDITIONS')).toBeVisible();
-    await expect(modal.getByText('DOCUMENT & DESTINATION')).toBeVisible();
-    await expect(modal.getByText('EFFECTIVE WINDOW')).toBeVisible();
-
-    // The old design rendered one giant warning box per buyer-tax-ID
-    // condition, repeated once per row — the review finding this redesign
-    // fixes. There must be no such large block INSIDE THE MODAL (the
-    // pre-existing rules-LIST-level caveat, e.g. "2 of these rules read the
-    // buyer's tax ID", is a different, unrelated element that legitimately
-    // sits behind the open modal and must not be matched here); the glyph
-    // mechanism (an inline triangle, tooltip-triggered) replaces it.
-    const bigWarningBox = modal.locator('text=/reads? the buyer.?s tax id/i');
-    await expect(bigWarningBox).toHaveCount(0);
+  }, testInfo) => {
+    await page.goto(PATHS.rules('SK', '&rule=new'));
+    const composer = page.getByRole('dialog', { name: 'Nowa reguła' });
+    await expect(composer).toBeVisible();
+    await dropChannel(composer);
+    await pickInvoices(composer);
+    await expect(composer.locator('#sd-comp-status')).toContainText(
+      /Pokrywa się z 3 regułami\. Możesz ją zapisać tylko jako szkic\. Zawęź kanał albo zmień tamte reguły, żeby ją włączyć\./
+    );
+    await expect(composer.getByRole('button', { name: 'Zapisz i włącz' })).toBeDisabled();
+    await expect(composer.getByRole('button', { name: 'Zapisz szkic' })).toBeEnabled();
+    await expect(composer.locator('#sd-comp-why')).toBeVisible();
+    // The last row is repeated at the end of the sentence: what the rest of the orders get.
+    await expect(composer).toContainText('Pozostałe zamówienia ze Słowacji dostaną:');
+    await capture(page, testInfo, 'composer-overlap');
   });
 
-  test('a buyer-tax-ID condition shows a small warning glyph beside the row, not inline prose', async ({
+  test('the first rule of a country checks clean and can be saved and enabled [composer=ok]', async ({
     page,
-    api,
-  }) => {
-    const live = await api.salesDocuments.markets();
-    expect(live.markets.map((m) => m.country)).toContain(MARKET_SEED_COUNTRIES.unconfigured);
-    const country = MARKET_SEED_COUNTRIES.unconfigured;
+  }, testInfo) => {
+    await page.goto(PATHS.rules('PL', '&rule=new'));
+    const composer = page.getByRole('dialog', { name: 'Nowa reguła' });
+    await dropChannel(composer);
+    await pickInvoices(composer);
+    await expect(composer.locator('#sd-comp-status')).toContainText('To pierwsza reguła w Polsce.');
+    await expect(composer.getByRole('button', { name: 'Zapisz i włącz' })).toBeEnabled();
+    await capture(page, testInfo, 'composer-first-rule');
+  });
 
-    await page.goto('/settings/sales-documents');
-    await expect(page.getByRole('heading', { name: 'Sales documents routing' })).toBeVisible({
-      timeout: 30_000,
-    });
-    const row = page
-      .locator('.sales-document-market-row')
-      .filter({ has: page.locator('.sales-document-market-row__name', { hasText: country }) });
-    await row.getByRole('button', { name: /Configure/ }).click();
-    await page.getByRole('button', { name: 'Add rule' }).click();
+  test('an example order from the presets says whether the rule matches it [composer=try]', async ({
+    page,
+  }, testInfo) => {
+    await page.goto(PATHS.rules('PL', '&rule=new'));
+    const composer = page.getByRole('dialog', { name: 'Nowa reguła' });
+    await dropChannel(composer);
+    await pickInvoices(composer);
+    const presets = composer.getByRole('group', { name: 'Przykładowe zamówienia' });
+    await expect(presets).toBeVisible();
+    await presets.getByRole('button').first().click();
+    // A rule with no condition matches every order.
+    await expect(composer.getByText('Reguła pasuje')).toBeVisible();
+    await expect(composer.getByText(/Zamówienie dostanie/)).toBeVisible();
+    await capture(page, testInfo, 'composer-try');
+  });
 
-    const fieldSelect = page.locator('select, [role="combobox"]').first();
-    await fieldSelect.selectOption({ label: 'Buyer has a tax ID' }).catch(() => {});
-
-    // The glyph is a small inline element (an svg/button) placed beside the
-    // condition row's value control — it must exist, and its accessible
-    // affordance must be a tooltip trigger (hover/focus), not static text
-    // dumped into the layout.
-    const glyph = page.locator('.rule-composer-condition-row svg, .rule-composer-condition-row button[aria-describedby]');
-    await expect(glyph.first()).toBeVisible();
+  test('the composer fits a phone: its footer is one row [composer, phone]', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize(PHONE);
+    await page.goto(PATHS.rules('SK', '&rule=new'));
+    const composer = page.getByRole('dialog', { name: 'Nowa reguła' });
+    await expect(composer.getByRole('button', { name: 'Zapisz i włącz' })).toBeVisible();
+    await capture(page, testInfo, 'composer-phone');
   });
 });
 
-test.describe('sales documents: retired "Connected providers" page', () => {
-  test('/settings/sales-documents/providers no longer resolves to a route', async ({ page }) => {
-    await page.goto('/settings/sales-documents/providers');
-    // No HTTP-status assertion (#2809 review): a Vite SPA serves 200 for every
-    // path, so `expect([200, 404]).toContain(status)` can never fail and
-    // asserts nothing. The rendered client-side 404 is the only real evidence.
-    await expect(page.getByText(/404|not found/i)).toBeVisible({ timeout: 10_000 });
+test.describe('sales documents per channel: Poland template (round 11)', () => {
+  test.use({ viewport: DESKTOP });
+
+  test.beforeEach(async ({ page }) => {
+    await seedSalesDocumentChannelFixture();
+    await usePolish(page);
+  });
+
+  test('on an empty country the wizard asks three questions and previews the waiting orders [template=empty]', async ({
+    page,
+  }, testInfo) => {
+    await page.goto(PATHS.rules('PL'));
+    await page.getByRole('button', { name: 'Ustaw w trzech pytaniach' }).click();
+    const wizard = page.getByRole('dialog', { name: 'Szablon dla Polski' });
+    await expect(wizard).toBeVisible();
+    await expect(wizard.getByRole('heading', { name: /Kto wystawia paragony\?/ })).toBeVisible();
+    await expect(wizard.getByRole('heading', { name: /Kto wystawia faktury\?/ })).toBeVisible();
+    await expect(
+      wizard.getByRole('heading', { name: /Firma kupuje za mniej niż 450 zł\. Co dostaje\?/ })
+    ).toBeVisible();
+    await expect(wizard.getByRole('heading', { name: 'Wynik' })).toBeVisible();
+    await expect(wizard).toContainText('Pozostałe zamówienia z Polski');
+    // The seed's two Polish orders wait, so the preview has something to split.
+    await expect(wizard.getByRole('status')).toContainText(
+      /(zamówienie dostanie|zamówienia dostaną|zamówień dostanie):/
+    );
+    await expect(wizard.getByRole('button', { name: /^Przyjmij/ })).toBeVisible();
+    await capture(page, testInfo, 'template-empty-country');
+  });
+
+  test('the template is also reachable from "Dodaj regułę" once the country has rules', async ({
+    page,
+  }) => {
+    await seedPolandOverlapRule();
+    await page.goto(PATHS.rules('PL'));
+    await page.getByRole('button', { name: 'Dodaj regułę' }).click();
+    await page.getByRole('menuitem', { name: /Z szablonu dla Polski/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Szablon dla Polski' })).toBeVisible();
+  });
+
+  test('rules that overlap an enabled rule are marked as drafts before anything is saved [template=overlap]', async ({
+    page,
+  }, testInfo) => {
+    await seedPolandOverlapRule();
+    await page.goto(PATHS.rules('PL', '&template=1'));
+    const wizard = page.getByRole('dialog', { name: 'Szablon dla Polski' });
+    await expect(wizard).toBeVisible();
+    await expect(wizard.getByText(/pokrywa(ją)? się z regułami, które już działają/)).toBeVisible();
+    await expect(wizard.getByText('zapisze się jako szkic').first()).toBeVisible();
+    await expect(wizard.getByRole('button', { name: /^Przyjmij/ })).toBeVisible();
+    await capture(page, testInfo, 'template-overlap');
   });
 });

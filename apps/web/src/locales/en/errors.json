@@ -342,6 +342,8 @@
     "SALES_DOCUMENT_ISSUED": "A sales document has already been issued, so the quantities cannot be changed.",
     "SALES_DOCUMENT_RULE_CONFLICT": "A rule with the same conditions already applies in this period.",
     "SALES_DOCUMENT_RULE_NOT_FOUND": "This sales document rule no longer exists.",
+    "SALES_DOCUMENT_RULE_OVERLAP": "This rule would match the same orders as another active rule. Keep it as a draft until they no longer collide.",
+    "SALES_DOCUMENT_SOURCE_CONNECTION_UNKNOWN": "The rule names a sales channel that does not exist: {connectionIds}. Choose channels from the list.",
     "SALES_DOCUMENT_TEMPLATE_NOT_FOUND": "There is no starter template for {country}.",
     "SALES_DOCUMENT_TEMPLATE_SLOT_UNSELECTED": "Choose a connection for every document in the template.",
     "SALES_DOCUMENT_THRESHOLD_NOT_FOUND": "This amount threshold no longer exists.",

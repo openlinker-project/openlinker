@@ -232,6 +232,19 @@ export const tokens = {
   // ── Login stage (#4029) ─────────────────────────────────────────
   'login-brand-word': 'var(--login-brand-word)',
   'login-backdrop-opacity': 'var(--login-backdrop-opacity)',
+
+  // ── Sales documents per channel (#4437) ─────────────────────────
+  'sd-prov-eparagony': 'var(--sd-prov-eparagony)',
+  'sd-prov-infakt': 'var(--sd-prov-infakt)',
+  'sd-mark-bg': 'var(--sd-mark-bg)',
+  'sd-mark-fg': 'var(--sd-mark-fg)',
+  'sd-on-color': 'var(--sd-on-color)',
+  'sd-line-img': 'var(--sd-line-img)',
+  'sd-ease': 'var(--sd-ease)',
+  'sd-t2-t0': 'var(--sd-t2-t0)',
+  'sd-t2-t1': 'var(--sd-t2-t1)',
+  'sd-t2-t2': 'var(--sd-t2-t2)',
+  'sd-t2-t3': 'var(--sd-t2-t3)',
 } as const satisfies Record<string, `var(--${string})`>;
 
 /**

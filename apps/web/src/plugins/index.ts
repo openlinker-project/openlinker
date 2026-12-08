@@ -43,6 +43,7 @@ import type { OpenLinkerPlugin } from '../shared/plugins';
 import { allegroPlugin } from './allegro';
 import { amazonPlugin } from './amazon';
 import { assertUniquePluginInvariants } from './assert-unique-plugin-invariants';
+import { dhlPlugin } from './dhl';
 import { dpdPlugin } from './dpd';
 import { eparagonyPlugin } from './eparagony';
 import { erliPlugin } from './erli';
@@ -63,6 +64,7 @@ export const plugins: readonly OpenLinkerPlugin[] = [
   prestashopPlugin,
   allegroPlugin,
   dpdPlugin,
+  dhlPlugin,
   inpostPlugin,
   furgonetkaPlugin,
   woocommercePlugin,

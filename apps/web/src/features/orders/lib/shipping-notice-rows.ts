@@ -9,7 +9,11 @@
  *
  * @module features/orders/lib
  */
-import type { OrderShippingNoticeEntry, ShippingNoticeState } from '../api/orders.types';
+import type {
+  OrderShippingNoticeEntry,
+  ShippingNoticeState,
+  ShippingNoticeWarning,
+} from '../api/orders.types';
 
 /**
  * How long a stored `pending` counts as still being sent. The relay marks the
@@ -30,6 +34,7 @@ export interface ShippingNoticeRow {
   state: ShippingNoticeRowState | null;
   at?: string;
   errorDetail?: string;
+  warning?: ShippingNoticeWarning;
 }
 
 export function buildShippingNoticeRows(input: {
@@ -47,6 +52,7 @@ export function buildShippingNoticeRows(input: {
         state: entry.state === 'pending' && !isLivePending(entry, now) ? 'stale' : entry.state,
         at: entry.at,
         ...(entry.errorDetail ? { errorDetail: entry.errorDetail } : {}),
+        ...(entry.warning ? { warning: entry.warning } : {}),
       })
     );
     return [...stored.filter((r) => r.role === 'source'), ...stored.filter((r) => r.role === 'mirror')];

@@ -210,7 +210,7 @@ describe('OrderActivityTimeline', () => {
 
       expect(screen.getByText('No invoice issued')).toBeInTheDocument();
       expect(
-        screen.getByText(/nothing chooses between them/i),
+        screen.getByText(/no rule chooses between them/i),
       ).toBeInTheDocument();
       expect(
         screen.getByText(/2 invoicing connections, none marked primary/),

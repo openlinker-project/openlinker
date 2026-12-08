@@ -330,7 +330,7 @@
     "requiredField": "{field} *",
     "title": "Uruchom synchronizację",
     "toast": {
-      "description": "Uruchomiono „{job}” dla „{connection}”. ID zadania w tle: {jobId}",
+      "description": "Uruchomiono „{job}” dla „{connection}”.",
       "title": "Zadanie synchronizacji dodane do kolejki",
       "viewJob": "Pokaż zadanie"
     },

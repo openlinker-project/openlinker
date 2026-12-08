@@ -24,10 +24,12 @@ export interface ShopifyTrackingInfo {
 
 // Keyed by carrier name: the canonical carrier-of-record (`KnownCarrier`) and
 // an own-contract connection's platformType share one vocabulary. `company` is
-// the name Shopify lists among its supported tracking companies.
+// the name Shopify lists among its supported tracking companies, spelt exactly
+// as listed (capitalisation matters: InPost is "Inpost"). A carrier Shopify does
+// not list keeps its own name plus a tracking URL, which Shopify accepts.
 const CARRIERS: Readonly<Record<string, { company: string; url: (n: string) => string }>> = {
   inpost: {
-    company: 'InPost',
+    company: 'Inpost',
     url: (n) => `https://inpost.pl/sledzenie-przesylek?number=${encodeURIComponent(n)}`,
   },
   dpd: {
@@ -49,6 +51,10 @@ const CARRIERS: Readonly<Record<string, { company: string; url: (n: string) => s
   fedex: {
     company: 'FedEx',
     url: (n) => `https://www.fedex.com/fedextrack/?trknbr=${encodeURIComponent(n)}`,
+  },
+  orlen: {
+    company: 'ORLEN Paczka',
+    url: (n) => `https://nadaj.orlenpaczka.pl/?numer=${encodeURIComponent(n)}`,
   },
   'poczta-polska': {
     company: 'Poczta Polska',

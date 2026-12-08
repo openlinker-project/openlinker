@@ -106,6 +106,9 @@ import {
   resolveSalesDocumentCardState,
   resolveSalesDocumentReasonCopy,
   useDocumentCardCopy,
+  heldStateOf,
+  OrderRoutingTraceSection,
+  useRuleCopy,
   SalesDocumentCard,
   type SalesDocumentCardActionId,
   type SalesDocumentCardInput,
@@ -115,7 +118,6 @@ import { toCardRole } from '../../../shared/types/card-role.types';
 import { PlatformChip, ProviderDetails } from '../../../shared/ui';
 import {
   describeMatchedSalesDocumentRule,
-  describeMatchedSalesDocumentRuleName,
 } from '../lib/describe-matched-sales-document-rule';
 import { resolveAfterIssueAttentionCopy } from '../lib/after-issue-attention';
 
@@ -172,6 +174,7 @@ import type { ResolvedDeliveryLine } from '../../delivery-on-documents/lib/deliv
 import type { OrderRecord } from '../api/orders.types';
 import { parseOrderSnapshot } from '../api/order-snapshot.schema';
 import { humanizeExtraKey } from '../lib/humanize-extra-key';
+import { issuedRefOf, orderRoutingFacts } from '../lib/order-routing-facts';
 import type { ParsedOrderItem, ParsedOrderTotals } from '../api/order-snapshot.schema';
 
 interface SalesDocumentPanelProps {
@@ -426,7 +429,12 @@ export function SalesDocumentPanel({ order, technicalSlot }: SalesDocumentPanelP
     matchedRule !== null
       ? (allConnections.find((c) => c.id === matchedRule.connectionId)?.name ?? matchedRule.connectionId)
       : '';
-  // The card's "why" row names the rule by what it tests and issues.
+  // The card's "why" row names the rule in the rules page's own words (channel, conditions, kind, issuer).
+  const connectionName = useCallback(
+    (id: string): string => allConnections.find((c) => c.id === id)?.name ?? id,
+    [allConnections],
+  );
+  const ruleCopy = useRuleCopy(connectionName, connectionName);
   const whyText =
     matchedRule !== null
       ? (
@@ -439,7 +447,16 @@ export function SalesDocumentPanel({ order, technicalSlot }: SalesDocumentPanelP
               ordersCopy.matchedSalesDocumentRule,
             )}
           >
-            {describeMatchedSalesDocumentRuleName(matchedRule, ordersCopy.matchedSalesDocumentRule)}
+            {interpolate(ordersCopy.matchedSalesDocumentRule.name.rule, {
+              name: ruleCopy.ruleText({
+                conditions: matchedRule.conditions.map(({ values, ...c }) => ({
+                  ...c,
+                  ...(values ? { values: [...values] } : {}),
+                })),
+                documentKind: matchedRule.documentKind === 'invoice' ? 'invoice' : 'fiscal-receipt',
+                connectionId: matchedRule.connectionId,
+              }),
+            })}
           </span>
         )
       : null;
@@ -578,6 +595,14 @@ export function SalesDocumentPanel({ order, technicalSlot }: SalesDocumentPanelP
       contended ||
       fiscalProgress === 'stalled');
   const showEmptyState = !showInvoiceSlot && !showFiscalSlot;
+  // #4437: a held order is told by the routing section's one red card (state, sentence, fix); the
+  // empty card's "no document / issue by hand" would contradict it.
+  const routingTrace = order.salesDocument?.trace ?? null;
+  const routingHeld =
+    showEmptyState &&
+    routingTrace !== null &&
+    issuedRefOf(order.salesDocument) === null &&
+    heldStateOf(routingTrace.decision) !== null;
 
   const showConnectionPicker = !invoice && invoicingConnections.length > 1;
   const requiresConnectionPick = showConnectionPicker && issuableConnection === null;
@@ -1559,7 +1584,7 @@ export function SalesDocumentPanel({ order, technicalSlot }: SalesDocumentPanelP
       ) : null}
 
       {/* ══════════════════════ EMPTY: reason + available actions ══════════════════════ */}
-      {showEmptyState ? (
+      {showEmptyState && !routingHeld ? (
         <div className="doc-slot">
           {invoicingConnections.length === 0 && reauthConnections.length > 0 ? (
             <Alert tone="warning" title={copy.invoice.panel.reauthTitle}>
@@ -1848,6 +1873,14 @@ export function SalesDocumentPanel({ order, technicalSlot }: SalesDocumentPanelP
             </details>
           ) : null}
         </div>
+      ) : null}
+      {/* #4437 - who issues the document and when, and why this document (the routing trace). */}
+      {order.salesDocument?.trace ? (
+        <OrderRoutingTraceSection
+          facts={order.salesDocument.traceFacts ?? orderRoutingFacts(order)}
+          trace={order.salesDocument.trace}
+          issued={issuedRefOf(order.salesDocument)}
+        />
       ) : null}
       {issueAcknowledgement.dialog}
       <Dialog open={emailOpen} onOpenChange={setEmailOpen}>

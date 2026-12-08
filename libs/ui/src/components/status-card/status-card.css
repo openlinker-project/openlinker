@@ -163,6 +163,20 @@
   margin: 4px 0 0;
   overflow-wrap: anywhere;
 }
+/* Who buys the label and why: kept for the curious, folded away by default. */
+.status-card__more {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: var(--space-2);
+}
+.status-card__more summary {
+  cursor: pointer;
+  width: fit-content;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.status-card__more[open] summary {
+  margin-bottom: var(--space-2);
+}
 .status-card__dot {
   width: 8px;
   height: 8px;

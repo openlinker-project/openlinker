@@ -106,7 +106,8 @@ import { ErliApiException } from '../../domain/exceptions/erli-api.exception';
 import { ErliOrderDispatchRejectedException } from '../../domain/exceptions/erli-order-dispatch-rejected.exception';
 import {
   ERLI_EXTERNAL_SHIPPING_PATH,
-  ERLI_VENDOR_BY_CANONICAL_CARRIER,
+  ERLI_VENDORS_REQUIRING_STATUS,
+  resolveErliVendor,
   ERLI_OL_TO_ORDER_STATUS,
   erliOrderStatusPath,
   type ErliExternalShipmentBody,
@@ -770,13 +771,16 @@ export class ErliOrderSourceAdapter
     //    tracking is the natural Erli-managed case - nothing to register. A
     //    broker's platformType is not an Erli vendor, so the real carrier wins
     //    when Erli has a token for it (#4496).
-    const vendor =
-      (carrier?.carrier ? ERLI_VENDOR_BY_CANONICAL_CARRIER[carrier.carrier] : undefined) ??
-      carrier?.platformType;
+    const vendor = resolveErliVendor(carrier);
     if (trackingNumber && vendor) {
       // Body is an ARRAY of shipment entries (#992).
       const shipmentBody: ErliExternalShipmentBody[] = [
-        { vendor, orderId: externalOrderId, trackingNumber },
+        {
+          vendor,
+          orderId: externalOrderId,
+          trackingNumber,
+          ...(ERLI_VENDORS_REQUIRING_STATUS.has(vendor) ? { status: 'sent' as const } : {}),
+        },
       ];
       try {
         await this.httpClient.post(ERLI_EXTERNAL_SHIPPING_PATH, shipmentBody, { idempotent: true });

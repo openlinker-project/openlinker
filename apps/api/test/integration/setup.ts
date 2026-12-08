@@ -417,6 +417,7 @@ const harness = createIntegrationTestHarness({
     OL_WOOCOMMERCE_POLL_SCHEDULER_ENABLED: 'false',
     OL_INPOST_SHIPMENT_STATUS_SYNC_SCHEDULER_ENABLED: 'false',
     OL_DPD_SHIPMENT_STATUS_SYNC_SCHEDULER_ENABLED: 'false',
+    OL_DHL_SHIPMENT_STATUS_SYNC_SCHEDULER_ENABLED: 'false',
     // Erli offer-status reconciliation scheduler (#989). Explicitly disabled to
     // match the file's "disable all background schedulers" intent (#991); the
     // offers int-spec drives OfferStatusSyncService directly regardless.

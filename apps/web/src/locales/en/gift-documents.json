@@ -35,7 +35,6 @@
     "fieldLabel": "Gift on the document in this channel",
     "inheritDescription": "This channel follows the OpenLinker-wide setting.",
     "inheritLabel": "As in OpenLinker ({form})",
-    "inheritLabelUnknown": "As in OpenLinker (not known yet)",
     "loadFailed": "Unable to load the gift settings",
     "loadFailedMessage": "The connection could not be loaded.",
     "loading": "Loading the gift settings",
@@ -80,7 +79,6 @@
     "unknown": "No declaration"
   },
   "default": {
-    "bundleInfo": "Bundles on documents: one line when all items share a VAT rate, otherwise each item at its own rate.",
     "fieldHelp": "This is the OpenLinker-wide default.",
     "fieldLabel": "Gift on the document",
     "levels": "The most specific setting wins: the gift itself (gift rule, gift slot in a bundle, manual add), then the sales channel, then this OpenLinker-wide default. Every gift shows where its form came from: \"from the rule\", \"from the channel settings\" or \"OpenLinker default\".",
@@ -92,16 +90,6 @@
     "saved": "Settings saved.",
     "taxNote": "The form of the gift is a tax decision. Talk to your accountant or tax adviser.",
     "title": "Gifts and bundles"
-  },
-  "example": {
-    "book": "Book",
-    "caption": "Example: a book for 100.00 and a mug for 20.00 as a gift",
-    "form": "Form",
-    "intro": "A customer pays {total} for a book (price {book}) and gets a mug (price {mug}).",
-    "mug": "Mug (gift)",
-    "mugName": "Mug",
-    "noLine": "no line",
-    "title": "Example"
   },
   "forms": {
     "customPrice": {
@@ -142,25 +130,9 @@
     "asInSettings": "As in settings",
     "label": "On the document"
   },
-  "preview": {
-    "equalsPaid": "The total equals what the customer paid.",
-    "giftSuffix": "(gift)",
-    "invoiceTitle": "On an invoice",
-    "line": "{quantity} x {price} ({rate}%)",
-    "receiptTitle": "On a receipt",
-    "title": "Document preview",
-    "total": "Total"
-  },
   "settings": {
-    "acceptingMany": "{providers} show a 0.00 line as they received it.",
-    "acceptingOne": "{provider} shows a 0.00 line as it received it.",
-    "barAria": "Unsaved changes to the settings",
     "barMessage": "You have unsaved changes",
-    "bundleText": "A bundle goes on the document as one line when all its components have the same VAT rate. Otherwise each component is in its own rate. A gift in a bundle takes its form from this setting, unless its place in the bundle says otherwise.",
     "bundleTitle": "Bundles on documents",
-    "documentsInvoices": "invoices",
-    "documentsMixed": "documents",
-    "documentsReceipts": "receipts",
     "fieldHelp": "How a gift looks on an invoice or receipt. Example: an order for 203.98 PLN with a mug as the gift.",
     "fieldLabel": "Gift on the document",
     "guide": {
@@ -206,7 +178,6 @@
     "guideLede": "A gift always reaches the order at 0.00. How it shows on the invoice or receipt is what you choose here.",
     "guideTitle": "How a gift gets on the document",
     "helpForm": "About: gift on the document",
-    "helpPrecedence": "About: order of settings",
     "nodeChannel": {
       "key": "2 · Channel",
       "text": "The form set on the connection's \"Gifts on documents\" tab.",
@@ -222,25 +193,11 @@
       "text": "The form set in the promotion, in the gift slot of a bundle, or when added by hand.",
       "title": "Promotion"
     },
-    "precedenceAria": "Order of settings",
-    "precedenceHelp": "The most specific setting wins. This default applies only when nothing above it set a form.",
     "precedenceTitle": "Where a gift gets its form",
-    "providerNoteLead": "Not every provider accepts every form.",
-    "refusingMany": "{providers} do not accept it, so \"Shown at 0.00\" is unavailable in channels that issue {documents} through them.",
-    "refusingOne": "{provider} does not accept it, so \"Shown at 0.00\" is unavailable in channels that issue {documents} through it.",
     "save": "Save settings",
     "saved": "Saved",
     "savedLive": "Settings saved.",
     "saving": "Saving",
-    "saysChannel": "The channel setting wins. The promotion sets no form, so the gift takes it from the connection's tab.",
-    "saysDefault": "The default wins. Neither the gift nor the channel sets anything, so the form is the one you chose above.",
-    "saysRule": "The promotion wins. A gift from a promotion that has its own form ignores the channel setting and this default.",
-    "scenarioAria": "Example gift",
-    "scenarioChannel": "Only the channel setting",
-    "scenarioDefault": "Nothing set",
-    "scenarioLabel": "Try",
-    "scenarioRule": "A promotion sets the form",
-    "sectionLead": "The default form for all of OpenLinker.",
     "sectionTitle": "Gifts on documents",
     "taxNote": "The form of a gift is a tax decision. Talk to your accountant or tax adviser. A change applies to documents issued from now on.",
     "undo": "Undo"

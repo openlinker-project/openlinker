@@ -31,11 +31,11 @@ import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
 import { useDemoMode } from '../../system';
 import { useDocumentProvidersQuery } from '../../gift-documents';
 import { INVOICE_TRIGGER_MODEL_VALUES, INVOICE_TRIGGER_MODEL_LABELS } from '../../connections';
+import { salesDocumentsPaths } from '../lib/sales-documents-paths';
 import { useSalesDocumentRows } from '../hooks/use-sales-document-rows';
 import { useUpdateSalesDocumentMutation } from '../hooks/use-update-sales-document-mutation';
 import { detectSalesDocumentConflict } from '../lib/detect-sales-document-conflict';
 import { issuedDocumentKinds } from '../lib/derive-sales-document-rows';
-import { batchScreenPath } from '../lib/batch-screen-path';
 import {
   getSalesDocumentIssuesOptions,
   type ConcreteDocumentKind,
@@ -330,7 +330,7 @@ export function SalesDocumentsPanel(): ReactElement {
                       // "When it issues" is Batch, and only from there.
                       <Link
                         className="sales-documents-panel__configure"
-                        to={batchScreenPath(row.connectionId)}
+                        to={salesDocumentsPaths.connectionBatches(row.connectionId)}
                         aria-label={interpolate(copy.configureBatchLabel, { name: row.name })}
                       >
                         {copy.configureBatch}

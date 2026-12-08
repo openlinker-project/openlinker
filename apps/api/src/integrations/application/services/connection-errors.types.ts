@@ -18,4 +18,6 @@ export type ConnectionConfigRule =
   | 'required-with'
   | 'set-together'
   | 'known-template'
-  | 'shop-only-template';
+  | 'shop-only-template'
+  // #4507: a fiscal receipt must exist at the sale, so it is never batched.
+  | 'not-batched-for-receipt';

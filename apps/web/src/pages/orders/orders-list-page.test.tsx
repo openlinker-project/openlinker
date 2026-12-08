@@ -1584,7 +1584,7 @@ describe('OrdersListPage', () => {
       // The reason is the ONLY statement of why on this surface, and it now
       // lives inside the popover body, not a `title` attribute nobody without
       // a mouse could reach.
-      expect(screen.getByText(/nothing chooses between them/i)).toBeInTheDocument();
+      expect(screen.getByText(/no rule chooses between them/i)).toBeInTheDocument();
     });
 
     it('should render the block word on the mobile card path too', async () => {

@@ -440,6 +440,20 @@ describe('SubiektOrderProcessorAdapter', () => {
       expect(body).toMatchObject({ status: 'Wysłane', trackingNumber: '6800000001', carrier: 'inpost' });
     });
 
+    it('names the real carrier, not the broker, for a parcel bought through Furgonetka', async () => {
+      let body: unknown;
+      const adapter = buildAdapter((_u, b) => (body = b));
+
+      await adapter.write({
+        type: 'dispatched',
+        externalOrderId: '7',
+        trackingNumber: '0000906019809Q',
+        carrier: { platformType: 'furgonetka', carrier: 'dpd' },
+      });
+
+      expect(body).toMatchObject({ trackingNumber: '0000906019809Q', carrier: 'dpd' });
+    });
+
     it('omits the carrier entirely when the event carries none', async () => {
       let body: Record<string, unknown> | undefined;
       const adapter = buildAdapter((_u, b) => (body = b as Record<string, unknown>));

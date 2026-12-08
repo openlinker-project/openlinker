@@ -598,7 +598,14 @@ export class OrderRecord {
      * This order is a present (#4368). Sole writer `setGiftOrder`; `false`
      * for every order that predates the column. Appended LAST.
      */
-    public readonly isGiftOrder: boolean = false
+    public readonly isGiftOrder: boolean = false,
+    /**
+     * Whether the buyer asked for an invoice at checkout (#4437). `null` = the
+     * source did not say - every row that predates the column, and every
+     * source but the ones that state it. Never read as `false`. Written only
+     * on the `'ready'` path, like {@link paymentMethod}. Appended LAST.
+     */
+    public readonly buyerWantsInvoice: boolean | null = null
   ) {}
 
   /**

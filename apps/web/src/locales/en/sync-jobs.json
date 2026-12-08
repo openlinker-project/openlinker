@@ -328,7 +328,7 @@
     "requiredField": "{field} *",
     "title": "Trigger sync",
     "toast": {
-      "description": "\"{job}\" started for \"{connection}\". Job ID: {jobId}",
+      "description": "\"{job}\" started for \"{connection}\".",
       "title": "Sync job enqueued",
       "viewJob": "View job"
     },

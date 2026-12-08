@@ -49,14 +49,20 @@ export async function seedDualRoleConnection(): Promise<void> {
       `INSERT INTO connections
          (id, "platformType", name, status, config, "credentialsRef", "enabledCapabilities", "adapterKey")
        VALUES
-         ($1, 'eparagony', $2, 'active', '{}'::jsonb, 'seed-eparagony-dualrole', '["Invoicing","Fiscalization"]'::jsonb, 'eparagony.documents.v3')
+         ($1, 'eparagony', $2, 'active', $3::jsonb, 'seed-eparagony-dualrole', '["Invoicing","Fiscalization"]'::jsonb, 'eparagony.documents.v3')
        ON CONFLICT (id) DO UPDATE SET
          name = EXCLUDED.name,
          status = 'active',
-         config = '{}'::jsonb,
+         config = EXCLUDED.config,
          "enabledCapabilities" = EXCLUDED."enabledCapabilities",
          "adapterKey" = EXCLUDED."adapterKey"`,
-      [DUAL_ROLE_CONNECTION_ID, DUAL_ROLE_CONNECTION_NAME],
+      // The eparagony config validator re-checks the whole config on every save, so the role the
+      // spec writes is refused unless the connection's own required keys are there.
+      [
+        DUAL_ROLE_CONNECTION_ID,
+        DUAL_ROLE_CONNECTION_NAME,
+        JSON.stringify({ environment: 'sandbox', posId: 'seed-pos-dualrole' }),
+      ],
     );
   } finally {
     await client.end();

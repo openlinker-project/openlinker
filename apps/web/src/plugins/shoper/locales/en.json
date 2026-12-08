@@ -1,6 +1,7 @@
 {
   "plugin": {
     "reauthAction": "Paste a new token",
+    "sectionTitle": "Webhooks and orders",
     "setupCard": {
       "badge": "API token",
       "description": "Connect your Shoper shop with its API token."
@@ -42,8 +43,13 @@
     "blank": "The token cannot be only spaces.",
     "cancel": "Cancel",
     "description": "Stored securely on the server and never shown after saving.",
-    "envBacked": "Set in a server environment variable (not editable here)",
-    "hide": "Hide",
+    "done": "Token replaced just now. The connection is active again.",
+    "doneReplaced": "Token replaced just now.",
+    "doneStill": "Token saved, but the connection is still waiting to be signed in again.",
+    "env": "The token is set in a server environment variable. A server administrator replaces it there and restarts the API.",
+    "envValue": "Set on the server",
+    "errBody": "The server rejected the value. Check that you pasted the whole token and try again.",
+    "errTitle": "The token could not be saved",
     "hideAria": "Hide the token",
     "hint": "Only the token is saved. Other settings stay as they are.",
     "how": "Where do I find the token?",
@@ -59,15 +65,10 @@
       "rejected": "Shoper rejected the saved token. Replace it to resume syncing."
     },
     "placeholder": "Paste the token issued in the Shoper admin panel",
+    "rotate": "Replace token",
     "save": "Save token",
     "saving": "Saving...",
-    "show": "Show",
     "showAria": "Show the token",
-    "summary": {
-      "missing": "Missing",
-      "rejected": "Rejected",
-      "saved": "Saved"
-    },
     "toast": {
       "description": "Shoper will use the new token from the next sync.",
       "title": "API token saved"
@@ -121,8 +122,9 @@
     },
     "needsAttention": "Needs attention",
     "notReceivingOrders": {
-      "body": "Delivery, payment and status defaults are needed only when this shop receives orders. Enable the Order processor capability to set them.",
-      "title": "Order defaults"
+      "action": "Turn the role on in the overview",
+      "body": "Delivery, payment and status defaults are needed only when the Order destination role is on.",
+      "title": "This shop does not receive orders from other channels"
     },
     "notSet": "Not set",
     "storedId": "Saved id {id} (not in the shop's list)",
@@ -154,6 +156,10 @@
     "noWebhookCapability": {
       "body": "Webhooks deliver orders when Order source is enabled on this connection and product changes when Product master is. Enable one of them first, then configure webhooks.",
       "title": "Nothing here uses webhooks"
+    },
+    "webhooksBadge": {
+      "off": "Webhooks off",
+      "on": "Webhooks on"
     }
   }
 }
