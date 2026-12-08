@@ -1,5 +1,5 @@
 import { createRef } from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { DemoModePill } from './demo-mode-pill';
@@ -38,7 +38,22 @@ describe('DemoModePill', () => {
     await screen.findByRole('note');
 
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    const pill = screen.getByRole('button', { name: /demo: view only/i });
+    expect(pill).toHaveAttribute('aria-expanded', 'false');
+    expect(pill).toHaveFocus();
+    // The panel leaves with the shared popover's exit motion, so it goes a beat later.
+    await waitFor(() => expect(screen.queryByRole('note')).not.toBeInTheDocument());
+  });
+
+  it('should close the notice when the pill is clicked again', async () => {
+    const user = userEvent.setup();
+    render(<DemoModePill />);
+    const pill = screen.getByRole('button', { name: /demo: view only/i });
+    await user.click(pill);
+    await screen.findByRole('note');
+
+    await user.click(pill);
+    expect(pill).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('should merge a custom className', () => {

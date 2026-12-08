@@ -682,11 +682,15 @@
   }
 }
 
-.demo-pop.popover__content {
+/* The panel is the shared MotionPopover (same motion as the language and theme
+   switches); only its inner layout is this notice's own. */
+.motion-popover.demo-pop {
+  padding: var(--space-4);
+}
+
+.demo-pop__body {
   display: flex;
   gap: var(--space-3);
-  width: min(340px, calc(calc(100 * var(--ui-vw)) - 1rem));
-  padding: var(--space-4);
   color: var(--text-secondary);
   font-size: 0.875rem;
   line-height: 1.5;
