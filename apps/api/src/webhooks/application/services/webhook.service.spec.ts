@@ -152,6 +152,38 @@ describe('WebhookService (ADR-021 decoder dispatch + #2280 durable-spine gate)',
     });
   });
 
+  describe('provider acknowledgement', () => {
+    it('should return the provider acknowledgement for a routed delivery', async () => {
+      const ackDecoder: jest.Mocked<InboundWebhookDecoderPort> = {
+        ...decoder,
+        acknowledgement: jest.fn().mockReturnValue({ status: 'ok' }),
+      };
+      decoderRegistry.get.mockReturnValue(ackDecoder);
+
+      await expect(service.processWebhook(provider, connectionId, rawBody, headers)).resolves.toEqual({
+        status: 'ok',
+      });
+      expect(jobGate.insertDeliveryWithJobs).toHaveBeenCalled();
+    });
+
+    it('should return the provider acknowledgement for a duplicate, so the provider stops resending', async () => {
+      const ackDecoder: jest.Mocked<InboundWebhookDecoderPort> = {
+        ...decoder,
+        acknowledgement: jest.fn().mockReturnValue({ status: 'ok' }),
+      };
+      decoderRegistry.get.mockReturnValue(ackDecoder);
+      jobGate.insertDeliveryWithJobs.mockResolvedValueOnce({ isNew: false, jobId: 'job-uuid-1', jobIds: ['job-uuid-1'] });
+
+      await expect(service.processWebhook(provider, connectionId, rawBody, headers)).resolves.toEqual({
+        status: 'ok',
+      });
+    });
+
+    it('should return nothing (the default 202) for a provider without an acknowledgement', async () => {
+      await expect(service.processWebhook(provider, connectionId, rawBody, headers)).resolves.toBeUndefined();
+    });
+  });
+
   describe('URL query for token-authenticated providers', () => {
     it('should hand the delivery URL query to the decoder verify, beside the headers and the secret', async () => {
       await service.processWebhook(provider, connectionId, rawBody, headers, { token: 'abc' });

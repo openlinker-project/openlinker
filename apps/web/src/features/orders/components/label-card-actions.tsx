@@ -54,6 +54,8 @@ export interface LabelCardActionsProps {
   paymentStatus: PaymentStatus | undefined;
   routeUnavailable: boolean;
   onGenerateLabelClick: () => void;
+  /** Opens the label form with the pickup point editable; falls back to `onGenerateLabelClick`. */
+  onChangePickupClick?: () => void;
   /** The sales channel's name, for the confirms that tell it something. */
   channelName: string | null;
   /** The host's own nodes for the two fix-it actions (they deep-link elsewhere). */
@@ -122,7 +124,7 @@ export function LabelCardActions(props: LabelCardActionsProps): ReactElement | n
         key: action.id,
         label: copy.changePickup,
         tone: 'quiet',
-        onClick: props.onGenerateLabelClick,
+        onClick: props.onChangePickupClick ?? props.onGenerateLabelClick,
         disabledReason: generateBlock === null ? undefined : generateLabelBlockReason(generateBlock, ordersCopy),
       });
       continue;

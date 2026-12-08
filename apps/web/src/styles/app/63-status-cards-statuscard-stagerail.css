@@ -16,7 +16,42 @@
    share beyond the primitives above. */
 /* #4340: a refusal the app can name reads as the reason, not as small print. */
 /* The carrier's own words behind a refusal the app already named: kept, but quiet. */
-
+/* Handover protocol dialog (connection actions): a date range and a tickable parcel list. */
+.handover-protocol__range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.handover-protocol__list {
+  list-style: none;
+  margin: var(--space-3) 0;
+  padding: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  border-top: 1px solid var(--border-subtle);
+}
+.handover-protocol__list label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 1px solid var(--border-subtle);
+  cursor: pointer;
+}
+.handover-protocol__list code {
+  overflow-wrap: anywhere;
+}
+.handover-protocol__list .muted-text {
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.handover-protocol__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
 /* ── The stage: order line, product, tiles, answer row, scan line (#4348, #4349) ── */
 .bench-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .bench-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--text-muted); }

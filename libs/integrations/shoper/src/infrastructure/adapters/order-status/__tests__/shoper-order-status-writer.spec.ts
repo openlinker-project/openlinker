@@ -112,7 +112,8 @@ describe('ShoperOrderStatusWriter', () => {
       expect(h.get).not.toHaveBeenCalledWith('/shippings', expect.anything());
     });
 
-    it('should fall back to the configured method when Shoper refuses the order carrier', async () => {
+    it('should fall back to the configured method when Shoper refuses the order carrier and no twin can be made', async () => {
+      // The fixture's methods carry no name, so no twin can be built for 1.
       const h = setup({ config: { defaults: { parcelShippingId: 8 } } });
       h.post.mockRejectedValueOnce(methodRefused());
 
@@ -121,7 +122,89 @@ describe('ShoperOrderStatusWriter', () => {
       ).resolves.toEqual({ outcome: 'applied' });
 
       expect(postedShippingIds(h.post)).toEqual([1, 8]);
-      expect(h.get).not.toHaveBeenCalledWith('/shippings', expect.anything());
+      expect(h.get).toHaveBeenCalledTimes(3); // parcels, order, shippings - read once for twin + fallback
+    });
+
+    describe('parcel twin of a refused carrier method', () => {
+      const INPOST = {
+        shipping_id: '1',
+        engine: 'inpost',
+        active: '1',
+        name: 'InPost Kurier',
+        url: 'https://inpost.pl/sledzenie?number={tracking_number}',
+        tax_id: '1',
+        zone_id: '1',
+        payments: [{ payment_id: '1' }, { payment_id: '4' }],
+        translations: {
+          pl_PL: {
+            name: 'InPost Kurier',
+            url: 'https://inpost.pl/sledzenie?number={tracking_number}',
+            active: '1',
+          },
+        },
+      };
+      const parcelPosts = (post: jest.Mock): unknown[] =>
+        post.mock.calls
+          .filter(([path]) => path === '/parcels')
+          .map(([, body]) => (body as { shipping_id: number }).shipping_id);
+
+      it('should write the parcel under an existing hidden twin with the same name and tracking link', async () => {
+        const twin = {
+          shipping_id: '12',
+          engine: '',
+          active: '0',
+          name: 'InPost Kurier',
+          url: INPOST.url,
+        };
+        const h = setup({
+          shippings: [INPOST, { shipping_id: '8', engine: 'personal', active: '1' }, twin],
+        });
+        h.post.mockRejectedValueOnce(methodRefused());
+
+        await expect(
+          h.writer.write({ type: 'dispatched', externalOrderId: '10', trackingNumber: 'T1' })
+        ).resolves.toEqual({ outcome: 'applied' });
+
+        expect(parcelPosts(h.post)).toEqual([1, 12]);
+        expect(h.post).not.toHaveBeenCalledWith('/shippings', expect.anything());
+      });
+
+      it('should create a hidden twin when the shop has none and write the parcel under it', async () => {
+        const h = setup({
+          shippings: [INPOST, { shipping_id: '8', engine: 'personal', active: '1' }],
+        });
+        h.post
+          .mockRejectedValueOnce(methodRefused())
+          .mockResolvedValueOnce({ status: 200, data: 15 });
+
+        await expect(
+          h.writer.write({ type: 'dispatched', externalOrderId: '10', trackingNumber: 'T1' })
+        ).resolves.toEqual({ outcome: 'applied' });
+
+        expect(h.post).toHaveBeenCalledWith('/shippings', {
+          tax_id: 1,
+          zone_id: 1,
+          cost: 0,
+          payments: [1, 4],
+          translations: { pl_PL: { name: 'InPost Kurier', url: INPOST.url, active: 0 } },
+        });
+        expect(parcelPosts(h.post)).toEqual([1, 15]);
+      });
+
+      it('should fall back to the plain method when the twin cannot be created', async () => {
+        const h = setup({
+          shippings: [INPOST, { shipping_id: '8', engine: 'personal', active: '1' }],
+        });
+        h.post
+          .mockRejectedValueOnce(methodRefused())
+          .mockRejectedValueOnce(new ShoperApiError(403, 'access_denied', 'scope'));
+
+        await expect(
+          h.writer.write({ type: 'dispatched', externalOrderId: '10', trackingNumber: 'T1' })
+        ).resolves.toEqual({ outcome: 'applied' });
+
+        expect(parcelPosts(h.post)).toEqual([1, 8]);
+      });
     });
 
     it('should fall back to the first active plain method when the order carrier is refused and nothing is configured', async () => {

@@ -85,6 +85,17 @@ describe('canRegenerateLabel', () => {
     }
   });
 
+  it('should allow a new label for a parcel the carrier sent back or could not deliver (#4517)', () => {
+    for (const providerCode of ['tracking.returned', 'tracking.delivery-problem']) {
+      expect(
+        canRegenerateLabel(
+          makeShipment({ status: 'failed', providerShipmentId: '680000000012345', providerCode }),
+          true,
+        ),
+      ).toBe(true);
+    }
+  });
+
   it('should refuse a failed shipment that still holds a providerShipmentId - regenerating would buy a second label while the first stays live', () => {
     expect(
       canRegenerateLabel(

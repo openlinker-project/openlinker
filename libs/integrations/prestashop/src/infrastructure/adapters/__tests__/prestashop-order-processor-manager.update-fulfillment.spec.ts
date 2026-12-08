@@ -11,6 +11,7 @@ import {
   type OrderProcessorHarness,
 } from '../../../__tests__/mocks/prestashop-order-processor-manager.factory';
 import { PrestashopApiException } from '@openlinker/integrations-prestashop';
+import type { OrderWritebackResult } from '@openlinker/core/orders';
 
 describe('PrestashopOrderProcessorManagerAdapter — updateFulfillment', () => {
   let adapter: OrderProcessorHarness['adapter'];
@@ -199,6 +200,53 @@ describe('PrestashopOrderProcessorManagerAdapter — updateFulfillment', () => {
         expect.anything()
       );
       expect(mockHttpClient.updateResource).not.toHaveBeenCalled();
+    });
+
+    describe('writeback warnings (#4448)', () => {
+      const DYNAMIC_CARRIER_ID = 31;
+      const carriersAnd = (orderCarriers: unknown[]): jest.Mock =>
+        jest.fn().mockImplementation((resource: string) =>
+          resource === 'order_carriers'
+            ? Promise.resolve(orderCarriers)
+            : resource === 'carriers'
+              ? Promise.resolve([{ id: String(DYNAMIC_CARRIER_ID), active: '1', deleted: '0' }])
+              : Promise.resolve([])
+        );
+      const dispatch = (): Promise<OrderWritebackResult> =>
+        adapter.write({ type: 'dispatched', externalOrderId: PS_ORDER_ID, trackingNumber: 'TRACK-9' });
+
+      beforeEach(() => {
+        mockHttpClient.getResource = jest
+          .fn()
+          .mockResolvedValue({ id: PS_ORDER_ID, current_state: '2', id_carrier: 7 });
+      });
+
+      it('should report carrier-not-mapped when the order sits under the OL Dynamic carrier', async () => {
+        mockHttpClient.listResources = carriersAnd([
+          { id: '900', id_order: PS_ORDER_ID, id_carrier: DYNAMIC_CARRIER_ID, tracking_number: '' },
+        ]);
+
+        await expect(dispatch()).resolves.toEqual({ outcome: 'applied', warning: 'carrier-not-mapped' });
+        expect(mockHttpClient.updateResource).toHaveBeenCalledWith(
+          'order_carriers',
+          '900',
+          expect.objectContaining({ tracking_number: 'TRACK-9' })
+        );
+      });
+
+      it('should report no warning when the order carries a real (mapped) carrier', async () => {
+        mockHttpClient.listResources = carriersAnd([
+          { id: '900', id_order: PS_ORDER_ID, id_carrier: 7, tracking_number: '' },
+        ]);
+
+        await expect(dispatch()).resolves.toEqual({ outcome: 'applied' });
+      });
+
+      it('should report tracking-not-recorded when the order has no order_carriers row', async () => {
+        mockHttpClient.listResources = carriersAnd([]);
+
+        await expect(dispatch()).resolves.toEqual({ outcome: 'applied', warning: 'tracking-not-recorded' });
+      });
     });
 
     it('should wrap a WebService failure in PrestashopApiException', async () => {
