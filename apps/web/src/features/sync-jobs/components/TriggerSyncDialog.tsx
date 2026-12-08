@@ -351,7 +351,7 @@ export function TriggerSyncDialog({
         action: {
           label: copy.toast.viewJob,
           onClick: () =>
-            void resolveEnqueuedJobHref(apiClient.syncJobs, {
+            resolveEnqueuedJobHref(apiClient.syncJobs, {
               idempotencyKey,
               connectionId: connection.id,
               jobType,

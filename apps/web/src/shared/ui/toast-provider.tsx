@@ -16,13 +16,19 @@ import { interpolate } from '../i18n/interpolate';
 
 export interface ToastAction {
   label: string;
-  onClick: () => void;
+  /**
+   * Returning a promise keeps the toast open with the action disabled and a
+   * spinner shown until it settles, so a slow action (e.g. a lookup before
+   * navigating, #4516) gives feedback and cannot be clicked twice.
+   */
+  onClick: () => void | Promise<unknown>;
   /** A small icon drawn before the label. Decorative: the label names the action. */
   icon?: ReactNode;
 }
 
 interface Toast {
   action?: ToastAction;
+  actionPending?: boolean;
   description: string;
   durationMs: number;
   id: number;
@@ -121,12 +127,28 @@ export function ToastProvider({ children }: PropsWithChildren): ReactElement {
                   <button
                     type="button"
                     className="toast__action"
-                    onClick={() => {
-                      toast.action?.onClick();
-                      removeToast(toast.id);
+                    disabled={toast.actionPending}
+                    aria-busy={toast.actionPending || undefined}
+                    onClick={(event) => {
+                      const result = toast.action?.onClick();
+                      if (!(result instanceof Promise)) {
+                        removeToast(toast.id);
+                        return;
+                      }
+                      // Stops Radix closing the toast so the pending state stays visible.
+                      event.preventDefault();
+                      setToasts((current) =>
+                        current.map((t) => (t.id === toast.id ? { ...t, actionPending: true } : t)),
+                      );
+                      const done = (): void => removeToast(toast.id);
+                      void result.then(done, done);
                     }}
                   >
-                    {toast.action.icon ? <>{toast.action.icon} </> : null}
+                    {toast.actionPending ? (
+                      <span className="button__spinner" aria-hidden="true" />
+                    ) : toast.action.icon ? (
+                      <>{toast.action.icon} </>
+                    ) : null}
                     {toast.action.label}
                   </button>
                 </RadixToast.Action>

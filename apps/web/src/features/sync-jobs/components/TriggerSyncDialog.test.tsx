@@ -447,6 +447,34 @@ describe('TriggerSyncDialog', () => {
           );
         });
 
+        it('should show View job as busy and ignore a second click while the lookup runs', async () => {
+          let resolveLookup: (job: { id: string }) => void = () => undefined;
+          const lookup = vi.fn().mockReturnValue(
+            new Promise<{ id: string }>((resolve) => {
+              resolveLookup = resolve;
+            })
+          );
+          renderGuided(true, lookup);
+          fireEvent.change(await screen.findByLabelText('First day'), { target: { value: '2026-10-01' } });
+
+          fireEvent.click(screen.getByRole('button', { name: 'Get orders' }));
+
+          const action = await screen.findByText('View job', { selector: '.toast__action' });
+          fireEvent.click(action);
+          await waitFor(() => expect(action).toBeDisabled());
+          expect(action).toHaveAttribute('aria-busy', 'true');
+          expect(action.querySelector('.button__spinner')).not.toBeNull();
+
+          fireEvent.click(action);
+          expect(lookup).toHaveBeenCalledTimes(1);
+          expect(navigateMock).not.toHaveBeenCalledWith('/jobs-logs/6f1c2b0e-0000-4000-8000-000000000078');
+
+          resolveLookup({ id: '6f1c2b0e-0000-4000-8000-000000000078' });
+          await waitFor(() =>
+            expect(navigateMock).toHaveBeenCalledWith('/jobs-logs/6f1c2b0e-0000-4000-8000-000000000078')
+          );
+        });
+
         it('should open the filtered jobs list when View job runs before the worker created the row', async () => {
           renderGuided(true, vi.fn().mockRejectedValue(new Error('not found')));
           fireEvent.change(await screen.findByLabelText('First day'), { target: { value: '2026-10-01' } });
