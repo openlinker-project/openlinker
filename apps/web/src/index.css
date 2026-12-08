@@ -49170,8 +49170,10 @@ button.sd-olist__row { cursor: pointer; transition: background-color 160ms var(-
 /* round 3: many connections, a page per channel */
 .sd-conn { max-width: 100%; }
 /* the platform label gives way first; a name too long for the row truncates (title holds it) */
-.sd-conn b { flex-shrink: 0; max-width: calc(100% - 32px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sd-conn > span:last-child:not(.sd-logo) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Shrink weights, not a percentage cap: a % max-width on the name resolved against the
+   shrink-to-fit row it sizes, so it cut every name short even with room to spare. */
+.sd-conn b { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sd-conn > span:last-child:not(.sd-logo) { flex: 0 9999 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sd-head__ctl { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
 .sd-h1-ch { display: flex; align-items: center; gap: 12px; }
 .sd-scope { position: relative; display: grid; gap: 4px; }
@@ -49886,7 +49888,8 @@ html[data-theme='dark'] .sd-root .sd-seg button[aria-checked='true'] { backgroun
 .sd-fb__edit > .sd-seg { justify-self: start; min-width: 360px; }
 .sd-fb__act { display: flex; justify-content: flex-end; gap: 8px; margin: 0; }
 @container sd-page (max-width: 608px) { .sd-fb__row { grid-template-columns: minmax(0, 1fr) auto; } .sd-fb__row > .sd-fb__v { grid-column: 1 / -1; grid-row: 2; padding-left: 48px; } .sd-fb__edit { padding-left: 0; } .sd-fb__edit > .sd-seg { min-width: 0; justify-self: stretch; } .sd-rest__note { margin-left: 0; } }
-.sd-ctable__head, .sd-krow { grid-template-columns: 36px minmax(0, 1.3fr) 112px minmax(0, 1fr) 16px; }
+/* (no second desktop grid here: repeating it after the narrow-page query above undid the
+   query's three columns, so a phone row sat in the first ~120 px of the card) */
 .sd-root .sd-krow--plain { grid-template-columns: 36px minmax(0, 1fr) 16px; min-height: 52px; }
 @container sd-page (max-width: 608px) { .sd-root .sd-krow--plain { grid-template-areas: 't n c'; } }
 
