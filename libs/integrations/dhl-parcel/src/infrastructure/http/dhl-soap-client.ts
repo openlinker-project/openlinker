@@ -23,6 +23,7 @@ import { XMLParser } from 'fast-xml-parser';
 import { ShippingProviderRejectionException } from '@openlinker/core/shipping';
 import type { FetchLike } from '@openlinker/shared/http';
 import { Logger } from '@openlinker/shared/logging';
+import { DhlAmbiguousWriteException } from '../../domain/exceptions/dhl-ambiguous-write.exception';
 import { DhlNetworkException } from '../../domain/exceptions/dhl-network.exception';
 import { toDhlFaultException } from '../../domain/exceptions/dhl-soap-fault.exception';
 import { DhlUnauthorizedException } from '../../domain/exceptions/dhl-unauthorized.exception';
@@ -108,7 +109,7 @@ export class DhlSoapClient implements IDhlSoapClient {
         if (!options.idempotent) {
           // No retry: DHL does not deduplicate, so a re-send could create a
           // second shipment. The caller reconciles by reference instead.
-          throw new DhlNetworkException(
+          throw new DhlAmbiguousWriteException(
             `DHL ${method} failed and may or may not have reached DHL: ${error.message}`,
             error,
           );

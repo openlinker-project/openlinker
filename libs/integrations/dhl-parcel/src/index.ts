@@ -10,6 +10,7 @@
 
 // Domain exceptions
 export { DhlConfigException } from './domain/exceptions/dhl-config.exception';
+export { DhlAmbiguousWriteException } from './domain/exceptions/dhl-ambiguous-write.exception';
 export { DhlNetworkException } from './domain/exceptions/dhl-network.exception';
 export { DhlUnauthorizedException } from './domain/exceptions/dhl-unauthorized.exception';
 export {

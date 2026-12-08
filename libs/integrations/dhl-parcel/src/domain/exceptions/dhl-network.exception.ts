@@ -2,10 +2,9 @@
  * DHL Network Exception
  *
  * Thrown for transient DHL24 failures - transport errors, timeouts, `5xx`
- * without a SOAP fault, `429` - after the client's retry budget. Also thrown
- * for an indeterminate CREATE: `createShipments` is never retried (DHL does
- * not deduplicate on `reference`), so a lost response surfaces here and the
- * dispatch retry adopts the orphan through `findShipmentByReference`.
+ * without a SOAP fault, `429` - after the client's retry budget. A lost
+ * non-idempotent call (`createShipments`) is the `DhlAmbiguousWriteException`
+ * subclass, which the retry classifier makes terminal at the job level.
  *
  * @module libs/integrations/dhl-parcel/src/domain/exceptions
  */

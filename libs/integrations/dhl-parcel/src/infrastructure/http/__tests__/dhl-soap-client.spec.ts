@@ -10,6 +10,7 @@
  */
 import { ShippingProviderRejectionException } from '@openlinker/core/shipping';
 import { loadFixture } from '../../../__tests__/fixtures/load-fixture';
+import { DhlAmbiguousWriteException } from '../../../domain/exceptions/dhl-ambiguous-write.exception';
 import { DhlNetworkException } from '../../../domain/exceptions/dhl-network.exception';
 import {
   DhlCourierOrderValidationException,
@@ -205,9 +206,23 @@ describe('DhlSoapClient', () => {
     const { client, fetchMock } = makeClient();
     fetchMock.mockRejectedValue(new Error('socket hang up'));
 
-    await expect(client.call('createShipments', '<shipments/>')).rejects.toBeInstanceOf(DhlNetworkException);
+    await expect(client.call('createShipments', '<shipments/>')).rejects.toBeInstanceOf(
+      DhlAmbiguousWriteException,
+    );
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['resp-cancel.xml', 'resp-cancel-2.xml'])(
+    'should read the per-item result of the recorded courier-booking cancellation %s',
+    async (fixture) => {
+      const { client, fetchMock } = makeClient();
+      fetchMock.mockResolvedValue(respond(loadFixture(fixture)));
+
+      const result = await client.call<{ item: { result: string }[] }>('cancelCourierBooking', '');
+
+      expect(result.item[0].result).toBe('true');
+    },
+  );
 
   it('should retry an idempotent call after a transport failure', async () => {
     const { client, fetchMock } = makeClient();

@@ -3,7 +3,7 @@
  *
  * Framework-neutral `AdapterPlugin` for DHL24 WebAPI v2: the static manifest,
  * the side registrations (config-shape validator, connection tester,
- * auth-failure classifier, tracking poll) and the per-connection
+ * auth-failure classifier, retry classifier, tracking poll) and the per-connection
  * `createCapabilityAdapter` factory. No plugin-specific NestJS providers, so
  * the host wires it through `createNestAdapterModule` (see
  * `dhl-integration.module.ts`).
@@ -16,6 +16,7 @@ import type { Connection } from '@openlinker/core/identifier-mapping';
 import { createDhlShippingAdapter } from './application/dhl-adapter.factory';
 import { DhlAuthFailureClassifierAdapter } from './infrastructure/adapters/dhl-auth-failure-classifier.adapter';
 import { DhlConnectionConfigShapeValidatorAdapter } from './infrastructure/adapters/dhl-connection-config-shape-validator.adapter';
+import { DhlRetryClassifierAdapter } from './infrastructure/adapters/dhl-retry-classifier.adapter';
 import { DhlConnectionTesterAdapter } from './infrastructure/adapters/dhl-connection-tester.adapter';
 import { buildDhlSchedulerTasks } from './infrastructure/scheduler/dhl-scheduler-tasks';
 
@@ -55,6 +56,11 @@ export function createDhlPlugin(): AdapterPlugin {
       host.authFailureClassifierRegistry.register(
         dhlAdapterManifest.adapterKey,
         new DhlAuthFailureClassifierAdapter(),
+      );
+      // A lost createShipments must not be re-run by the job runner: that buys a second label.
+      host.retryClassifierRegistry.register(
+        dhlAdapterManifest.adapterKey,
+        new DhlRetryClassifierAdapter(),
       );
       for (const task of buildDhlSchedulerTasks()) {
         host.schedulerTaskRegistry.register(task);
