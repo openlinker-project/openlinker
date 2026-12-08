@@ -31,7 +31,7 @@
  * @module apps/web/src/features/returns/components
  */
 import type { ReactElement } from 'react';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
 import { interpolate, useMessages } from '../../../shared/i18n';
 
 interface ReturnLineStateChipProps {

@@ -13,7 +13,7 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert } from '@openlinker/ui';
 import { shippingAssignmentPath } from './shipping-assignment-path';
 
 export interface ShippingNextStepProps {

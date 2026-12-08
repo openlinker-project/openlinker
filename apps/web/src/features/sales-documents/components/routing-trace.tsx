@@ -16,7 +16,7 @@
  */
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import { HelpHint } from '../../../shared/ui/help-hint';
 import { useGuide } from '../../../shared/ui/guide-drawer';
 import type {

@@ -11,8 +11,7 @@ import { useHandleShopifyCallback } from '../../features/shopify';
 import { ApiError } from '../../shared/api/api-error';
 import { describeApiError } from '../../shared/api/describe-api-error';
 import { interpolate, useMessages } from '../../shared/i18n';
-import { ErrorState, LoadingState } from '../../shared/ui/feedback-state';
-import { PageLayout } from '../../shared/ui/page-layout';
+import { ErrorState, LoadingState, PageLayout } from '@openlinker/ui';
 
 function errorCode(error: unknown): string | null {
   return error instanceof ApiError ? (error.code ?? null) : null;

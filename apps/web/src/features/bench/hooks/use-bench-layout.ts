@@ -27,7 +27,7 @@
  *
  * @module apps/web/src/features/bench/hooks
  */
-import { useMediaQuery } from '../../../shared/ui/use-media-query';
+import { useMediaQuery } from '@openlinker/ui';
 
 export type BenchLayout = 'phone' | 'tablet' | 'desktop';
 

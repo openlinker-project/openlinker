@@ -15,8 +15,9 @@
  * kbd 5, control-lg 8, callout 12, panel 14, dialog 16, 2xl 18, stage 20.
  *
  * The deprecated aliases `--radius-xs` ... `--radius-xl` stay declared in
- * index.css for plugin stylesheets built against v0.22.0, but are rejected
- * here, so code under apps/web cannot reach for them again.
+ * @openlinker/ui's tokens.css for plugin stylesheets built against v0.22.0,
+ * but are rejected here, so code under apps/web and libs/ui cannot reach for
+ * them again.
  *
  * The raw size steps behind them (`--radius-2` ... `--radius-20`) are legal
  * too, because every radius that already shipped needed an exact token, but
@@ -44,8 +45,9 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const SCAN_ROOT = resolve(ROOT, 'apps/web/src');
-const REQUIRED_STYLESHEET = 'apps/web/src/index.css';
+// The app's stylesheets and the design system's (@openlinker/ui) both carry radii.
+const SCAN_ROOTS = [resolve(ROOT, 'apps/web/src'), resolve(ROOT, 'libs/ui/src')];
+const REQUIRED_STYLESHEETS = ['apps/web/src/index.css', 'libs/ui/src/styles/tokens.css'];
 
 /**
  * The walk is filesystem-based, not `git ls-files`: the CI runner that runs
@@ -159,10 +161,11 @@ function selfCheck() {
 }
 
 function main() {
-  const files = listStylesheets(SCAN_ROOT).sort();
-  if (files.length === 0 || !files.includes(REQUIRED_STYLESHEET)) {
+  const files = SCAN_ROOTS.flatMap((dir) => listStylesheets(dir)).sort();
+  const missing = REQUIRED_STYLESHEETS.filter((f) => !files.includes(f));
+  if (files.length === 0 || missing.length) {
     console.error(
-      `check-css-radius: ${REQUIRED_STYLESHEET} not found by the walk of apps/web/src - refusing to report green over nothing`,
+      `check-css-radius: ${missing.join(', ')} not found by the walk of ${SCAN_ROOTS.map((d) => d.slice(ROOT.length + 1)).join(' and ')} - refusing to report green over nothing`,
     );
     process.exit(1);
   }

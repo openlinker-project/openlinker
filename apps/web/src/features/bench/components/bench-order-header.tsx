@@ -15,7 +15,7 @@ import { useSession } from '../../../shared/auth/use-session';
 import { formatAmount } from '../../../shared/format/format-amount';
 import { isOfficeRole, toCardRole } from '../../../shared/types/card-role.types';
 import { PlatformChip } from '../../../shared/ui';
-import { CopyCode } from '../../../shared/ui/copy-code';
+import { CopyCode } from '@openlinker/ui';
 import { interpolate, useMessages } from '../../../shared/i18n';
 import type { BenchParcel } from '../api/bench-parcel.types';
 import { describeQueueDeadline } from '../lib/bench-queue-deadline';

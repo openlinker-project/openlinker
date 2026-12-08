@@ -8,8 +8,8 @@ import { useOmsRoutingState } from '../../fulfillment-authority';
 import { useWriteAccess, useIsAdmin } from '../../../shared/auth/use-permission';
 import { useDemoMode } from '../../system';
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
-import { LoadingState, ErrorState } from '../../../shared/ui/feedback-state';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import { ErrorState, LoadingState, StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 
 /**

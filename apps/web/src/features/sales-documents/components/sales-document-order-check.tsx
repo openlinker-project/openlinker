@@ -19,10 +19,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { PaymentMethodValues, type PaymentMethod } from '../../orders';
 import { useDebouncedValue } from '../../../shared/hooks/use-debounced-value';
 import { interpolate, useFormat, useMessages, usePlural, type Messages, type ResolvedCopy } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button, ErrorState, LoadingState, Select } from '@openlinker/ui';
 import { GuideButton, PageGuide } from '../../../shared/ui/guide-drawer';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
-import { Select } from '../../../shared/ui/select';
 import type {
   SalesDocumentDecision,
   SalesDocumentFactFilter,

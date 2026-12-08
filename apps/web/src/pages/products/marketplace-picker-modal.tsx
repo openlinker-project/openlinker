@@ -12,12 +12,7 @@
 import { useEffect, useState, type ReactElement } from 'react';
 
 import { Button } from '../../shared/ui';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '../../shared/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@openlinker/ui';
 import { PublishDestinationRail, type PublishDestination } from '../../features/listings';
 import { captureDemoEvent } from '../../features/demo';
 import {

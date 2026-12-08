@@ -17,11 +17,8 @@
  *
  * Run with --self-check to exercise the scanner on synthetic sources.
  */
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, resolve } from 'node:path';
+import { readAppStylesheet } from './lib/read-app-stylesheet.mjs';
 
-const FILE = resolve(dirname(fileURLToPath(import.meta.url)), '../apps/web/src/index.css');
 
 function stripComments(s) {
   return s.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -89,7 +86,8 @@ if (process.argv.includes('--self-check')) {
   process.exit(0);
 }
 
-const src = readFileSync(FILE, 'utf8');
+// index.css is a list of imports; read it with them inlined, in cascade order.
+const src = readAppStylesheet();
 if (topBlocks(src).length === 0) {
   console.error('check-duplicate-css-rules: no blocks parsed from index.css (empty corpus)');
   process.exit(1);

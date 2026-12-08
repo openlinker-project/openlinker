@@ -13,14 +13,10 @@
  */
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { interpolate, useMessages, usePlural } from '../../shared/i18n';
-import { ActiveFilterChips, type ActiveFilterChip } from '../../shared/ui/active-filter-chips';
-import { Button } from '../../shared/ui/button';
-import { FilterCheck, FilterChecks } from '../../shared/ui/filter-check';
+import { ActiveFilterChips, Button, FilterCheck, FilterChecks, FilterSection, Input, SidePanel } from '@openlinker/ui';
+import type { ActiveFilterChip } from '@openlinker/ui';
 import { FilterDropdown, FilterGroup } from '../../shared/ui/filter-dropdown';
-import { FilterSection } from '../../shared/ui/filter-sheet';
-import { Input } from '../../shared/ui/input';
 import { SearchableSelect } from '../../shared/ui/searchable-select';
-import { SidePanel } from '../../shared/ui/side-panel';
 import type { ProductGapConnection, ProductStockFilter } from '../../features/products';
 
 export type ProductTaxFilter = 'missing' | 'not-checked';

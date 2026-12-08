@@ -1,0 +1,112 @@
+/* ========================================================================
+   Gifts on documents: settings section, cards, precedence (#3935)
+   ======================================================================== */
+.gift-anchor { scroll-margin-top: var(--space-4); }
+.gift-section__head { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; }
+.gift-section__head h2 { margin: 0; font-size: 1rem; font-weight: 600; letter-spacing: var(--tracking-tight); }
+.gift-section__head p { margin: 0; color: var(--text-muted); font-size: 0.8125rem; }
+.gift-settings { display: grid; gap: var(--space-3); scroll-margin-top: var(--space-4); margin-top: var(--space-4); }
+.gift-settings__card {
+  border: 1px solid color-mix(in oklab, var(--accent-primary) 38%, var(--border-subtle));
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  padding: var(--space-4);
+  display: grid;
+  gap: var(--space-4);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent-primary) 7%, transparent);
+}
+.gift-label-row { display: flex; align-items: center; gap: 6px; font-size: 0.8125rem; font-weight: 500; color: var(--text-primary); }
+.gift-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: var(--bg-surface);
+  padding: var(--space-3) var(--space-4);
+  display: grid;
+  gap: var(--space-2);
+}
+.gift-card h3 {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.gift-card p { margin: 0; font-size: 0.8125rem; color: var(--text-secondary); line-height: 1.5; }
+.gift-note {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+.gift-note b { color: var(--text-primary); }
+.gift-note--warn { background: var(--status-warning-soft); border-color: var(--status-warning-border); color: var(--status-warning-strong); }
+.gift-note--warn b { color: inherit; }
+.gift-note svg { width: 16px; height: 16px; flex: none; margin-top: 2px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* precedence diagram */
+.gift-precedence { display: grid; gap: var(--space-2); }
+.gift-precedence__nodes { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: stretch; gap: var(--space-2); }
+.gift-precedence__cell { display: contents; }
+.gift-precedence__node {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  padding: var(--space-3);
+  display: grid;
+  gap: 4px;
+  background: var(--bg-surface);
+  opacity: 0.5;
+  transition:
+    border-color 0.24s var(--ease-out),
+    background 0.24s var(--ease-out),
+    box-shadow 0.24s var(--ease-out),
+    opacity 0.24s var(--ease-out);
+}
+.gift-precedence__node b { font-size: 0.8125rem; }
+.gift-precedence__node > span:last-child { font-size: 0.75rem; color: var(--text-muted); line-height: 1.45; }
+.gift-precedence__node[data-win='true'] {
+  opacity: 1;
+  border-color: var(--accent-primary);
+  background: var(--accent-primary-soft);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent-primary) 14%, transparent);
+}
+.gift-precedence__key { font-family: var(--font-mono); font-size: 0.625rem; letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--text-muted); }
+.gift-precedence__arrow { align-self: center; color: var(--text-muted); font-size: 1rem; }
+.gift-precedence__scenarios { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.gift-precedence__scenarios small { font-family: var(--font-mono); font-size: 0.625rem; letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--text-muted); margin-right: 4px; }
+.gift-precedence__says { margin: 0; font-size: 0.8125rem; color: var(--text-secondary); min-height: 1.2rem; }
+.gift-precedence__says b { color: var(--text-primary); }
+@media (width <= 700px) {
+  .gift-precedence__nodes { grid-template-columns: 1fr; }
+  .gift-precedence__arrow { transform: rotate(90deg); justify-self: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gift-precedence__node { transition: none !important; }
+}
+
+/* Gifts on documents: connection tab (#3935) */
+.gift-conn { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-4); align-items: start; }
+.gift-conn__main { display: grid; gap: var(--space-3); min-width: 0; }
+.gift-conn__aside { position: sticky; top: 73px; display: grid; gap: var(--space-3); }
+.gift-conn__card { border: 1px solid var(--border-subtle); border-radius: var(--radius-surface); background: var(--bg-surface); padding: var(--space-4); display: grid; gap: var(--space-4); }
+.gift-conn__head { display: flex; align-items: baseline; gap: var(--space-3); }
+.gift-conn__head h3 { margin: 0; font-size: 0.9375rem; font-weight: 600; flex: 1; min-width: 0; }
+.gift-conn__n, .gift-conn__tag { font-family: var(--font-mono); font-size: 0.6875rem; color: var(--text-muted); }
+.gift-card__source { font-family: var(--font-mono); font-size: 0.6875rem; letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--text-muted); }
+.gift-prov { border: 1px solid var(--border-subtle); border-radius: var(--radius-control); overflow: hidden; }
+.gift-prov__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) auto; gap: var(--space-3); align-items: center; padding: var(--space-3); background: var(--bg-surface); }
+.gift-prov__row + .gift-prov__row { border-top: 1px solid var(--border-subtle); }
+.gift-prov__name { font-weight: 600; font-size: 0.875rem; }
+.gift-prov__name small { display: block; font-weight: 400; color: var(--text-muted); font-size: 0.75rem; }
+.gift-prov__text { font-size: 0.8125rem; color: var(--text-secondary); }
+@media (max-width: 1000px) { .gift-conn { grid-template-columns: minmax(0, 1fr); } .gift-conn__aside { position: static; } }
+@media (max-width: 640px) { .gift-prov__row { grid-template-columns: 1fr; } }
+.gift-tab-actions { display: flex; justify-content: flex-end; margin-bottom: var(--space-3); }
+

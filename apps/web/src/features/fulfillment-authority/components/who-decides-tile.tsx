@@ -14,7 +14,7 @@
  * @module apps/web/src/features/fulfillment-authority/components
  */
 import type { ReactElement } from 'react';
-import { SettingsIndexRow } from '../../../shared/ui/settings-index-row';
+import { SettingsIndexRow } from '@openlinker/ui';
 import { WHO_DECIDES_TILE_COPY } from '../lib/who-decides-text';
 
 export function WhoDecidesTile(): ReactElement {

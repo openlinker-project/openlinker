@@ -10,7 +10,7 @@
  */
 import { useState, type ReactElement } from 'react';
 import { interpolate, renderRich, useMessages } from '../../../shared/i18n';
-import { Select } from '../../../shared/ui/select';
+import { Select } from '@openlinker/ui';
 import type { SalesDocumentDecision } from '../api/sales-document-channel.types';
 import {
   SALES_DOCUMENT_DRY_RUN_CANDIDATE_RULE_ID,

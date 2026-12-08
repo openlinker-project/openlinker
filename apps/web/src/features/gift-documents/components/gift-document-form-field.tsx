@@ -13,7 +13,7 @@
  */
 import type { ReactElement } from 'react';
 import { useMessages } from '../../../shared/i18n';
-import { Select } from '../../../shared/ui/select';
+import { Select } from '@openlinker/ui';
 import { useDocumentProvidersQuery } from '../hooks/use-gift-documents-queries';
 import { GiftFormPickerValues, type GiftDocumentFormChoice } from '../lib/gift-lines';
 import { useGiftFormLabels } from '../lib/use-gift-form-labels';

@@ -15,7 +15,7 @@
  * @module apps/web/src/features/orders/components
  */
 import type { ReactNode } from 'react';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert } from '@openlinker/ui';
 import { useMessages } from '../../../shared/i18n';
 import {
   DESTINATION_ROUTING_ATTENTION_REASONS,

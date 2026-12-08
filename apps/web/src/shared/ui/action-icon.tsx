@@ -19,8 +19,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import { MotionPopover, useAnchoredPopover } from './motion-popover';
-import { PopoverCard, type PopoverCardTone } from './popover-card';
+import { MotionPopover, PopoverCard, useAnchoredPopover, type PopoverCardTone } from '@openlinker/ui';
 
 /** Hover intent: long enough that sweeping the pointer across a row of icons opens nothing. */
 const SHOW_DELAY_MS = 320;

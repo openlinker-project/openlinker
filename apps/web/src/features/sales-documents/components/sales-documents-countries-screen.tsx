@@ -17,7 +17,7 @@ import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { formatCountryName } from '../../../shared/format/format-country';
 import { interpolate, useActiveLocale, useMessages, usePlural } from '../../../shared/i18n';
-import { LoadingState } from '../../../shared/ui/feedback-state';
+import { LoadingState } from '@openlinker/ui';
 import { HelpHint } from '../../../shared/ui/help-hint';
 import { useDemoMode } from '../../system';
 import type { SalesDocumentMarketRow } from '../api/sales-document-markets.types';

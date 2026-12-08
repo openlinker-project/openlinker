@@ -9,8 +9,8 @@
  * @module apps/web/src/features/saved-views/lib
  */
 import { Fragment, type ReactNode } from 'react';
-import { SortField, SortStack, StaticSortLabel } from '../../../shared/ui/sort-field';
-import type { DataTableColumn } from '../../../shared/ui/data-table';
+import { SortField, SortStack, StaticSortLabel } from '@openlinker/ui';
+import type { DataTableColumn } from '@openlinker/ui';
 import { partsOf } from './column-parts';
 import type { ViewDefinition } from './saved-view.types';
 import type { ColumnDef, ListRegistry, ViewHeaderContext } from './view-registry.types';

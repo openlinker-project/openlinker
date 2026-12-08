@@ -38,7 +38,7 @@
  */
 import { useId, type ReactElement } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert } from '@openlinker/ui';
 import { RangeNumberInput } from '../../../shared/ui/range-number-input';
 import type { OperationalSettingSource } from '../api/operational-settings.types';
 import { isAboveRecommended, type ValueLimits } from '../lib/resolve-value-limits';

@@ -31,7 +31,7 @@
  */
 import type { ReactElement } from 'react';
 
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
 import { useMessages } from '../../../shared/i18n';
 import {
   DESTINATION_ROUTING_ATTENTION_REASONS,

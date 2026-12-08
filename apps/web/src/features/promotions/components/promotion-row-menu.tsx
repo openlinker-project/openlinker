@@ -10,13 +10,7 @@
  */
 import type { ReactElement } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '../../../shared/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@openlinker/ui';
 import type { Promotion } from '../api/promotions.types';
 import { promotionStateKey } from '../lib/promotion-view';
 

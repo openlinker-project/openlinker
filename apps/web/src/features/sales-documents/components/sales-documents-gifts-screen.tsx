@@ -15,8 +15,7 @@ import { useState, type ReactElement } from 'react';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
-import { ErrorState, LoadingState } from '../../../shared/ui/feedback-state';
+import { Button, ErrorState, LoadingState } from '@openlinker/ui';
 import {
   isGiftUnitPriceAmount,
   presentGiftLines,

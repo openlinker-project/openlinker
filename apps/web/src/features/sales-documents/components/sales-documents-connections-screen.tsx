@@ -25,7 +25,7 @@ import { Link } from 'react-router-dom';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 import { useWriteAccess } from '../../../shared/auth/use-permission';
 import { interpolate, renderRich, useActiveLocale, useFormat, useMessages, usePlural } from '../../../shared/i18n';
-import { EmptyState, LoadingState } from '../../../shared/ui/feedback-state';
+import { EmptyState, LoadingState } from '@openlinker/ui';
 import { useDemoMode } from '../../system';
 import type { SalesDocumentIssueMode } from '../api/sales-document-channel.types';
 import { SALES_DOCUMENT_REST_OF_WORLD_COUNTRY } from '../api/sales-document-rules.types';

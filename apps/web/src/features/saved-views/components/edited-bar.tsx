@@ -10,8 +10,7 @@
 import type { ReactElement } from 'react';
 import { interpolate } from '../../../shared/i18n/interpolate';
 import { useMessages } from '../../../shared/i18n/use-messages';
-import { Button } from '../../../shared/ui/button';
-import { useMediaQuery } from '../../../shared/ui/use-media-query';
+import { Button, useMediaQuery } from '@openlinker/ui';
 import type { ViewChangeKind } from '../lib/saved-view.types';
 
 export interface EditedBarProps {

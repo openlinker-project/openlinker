@@ -18,17 +18,8 @@ import {
   useFormat,
   useMessages,
 } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
-import { KeyValueList, type KeyValueItem } from '../../../shared/ui/key-value-list';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, KeyValueList, StatusBadge } from '@openlinker/ui';
+import type { KeyValueItem, StatusBadgeTone } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import { useArchivePromptTemplateMutation } from '../hooks/use-prompt-template-mutations';
 import type {

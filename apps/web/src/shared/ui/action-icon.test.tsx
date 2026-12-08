@@ -4,7 +4,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ActionIcon } from './action-icon';
-import { TrashIcon } from './icons';
+import { TrashIcon } from '@openlinker/ui';
 
 afterEach(cleanup);
 

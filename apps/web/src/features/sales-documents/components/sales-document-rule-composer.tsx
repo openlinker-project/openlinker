@@ -26,9 +26,7 @@ import {
   useMessages,
   usePlural,
 } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
-import { TrashIcon } from '../../../shared/ui/icons';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
+import { Button, ConfirmDialog, TrashIcon } from '@openlinker/ui';
 import { HelpHint } from '../../../shared/ui/help-hint';
 import type {
   SalesDocumentChannelRule,

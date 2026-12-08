@@ -16,7 +16,7 @@
  * @module apps/web/src/features/fulfillment-authority/components
  */
 import type { ReactElement } from 'react';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
 import type { AuthorityPreset, AuthorityPresetId } from '../api/who-decides.types';
 import {
   PRESET_CARD_COPY,

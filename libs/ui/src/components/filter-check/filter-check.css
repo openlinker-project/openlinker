@@ -1,0 +1,24 @@
+/* filter-check: moved verbatim from the app stylesheet, original order kept. */
+.filter-checks { display: grid; gap: 2px; }
+.filter-checks--scroll { max-height: 9.5rem; overflow-y: auto; }
+.filter-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  font-size: 0.8125rem;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.filter-check input { margin: 0; flex: none; accent-color: var(--accent-primary); }
+.filter-check__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filter-check__label--muted { color: var(--text-muted); }
+.filter-check__count {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.filter-check--warning .filter-check__count { color: var(--status-warning-strong); }
+.filter-check--error .filter-check__count { color: var(--status-error-strong); }

@@ -8,7 +8,7 @@
  */
 import { useMemo, useState, type ReactElement } from 'react';
 import { interpolate, renderRich, useMessages } from '../../../shared/i18n';
-import { Select } from '../../../shared/ui/select';
+import { Select } from '@openlinker/ui';
 import type { RuleCopy } from '../lib/use-rule-copy';
 import type { SalesDocumentChannel } from '../lib/use-sales-document-connections';
 import { ConnectionLogo } from './connection-name';

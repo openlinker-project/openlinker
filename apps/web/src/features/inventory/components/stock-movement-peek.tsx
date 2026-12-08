@@ -11,10 +11,8 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert, StatusBadge, TimeDisplay } from '@openlinker/ui';
 import { PeekPanel } from '../../../shared/ui/peek-panel';
-import { StatusBadge } from '../../../shared/ui/status-badge';
-import { TimeDisplay } from '../../../shared/ui/time-display';
 import type { InventoryMovementRow } from '../api/inventory-movements.types';
 import {
   presentMovementStatus,

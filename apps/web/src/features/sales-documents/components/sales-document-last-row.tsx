@@ -10,7 +10,7 @@
  */
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import type { SalesDocumentCountryDefaultMode } from '../api/sales-document-rules.types';
 import type { ConcreteDocumentKind } from '../api/sales-documents.types';
 import type { SalesDocumentLastRowDocument, SalesDocumentLastRowValue } from '../lib/last-row';

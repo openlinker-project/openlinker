@@ -1,4 +1,4 @@
-import { KpiCard } from '@openlinker/web';
+import { KpiCard } from '@openlinker/ui';
 
 /**
  * Ported from /dev/ui (primitives-section.tsx "KPI & metric cards" + the

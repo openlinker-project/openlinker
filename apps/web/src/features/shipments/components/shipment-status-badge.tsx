@@ -10,7 +10,8 @@
  */
 import type { ReactElement } from 'react';
 import { useMessages } from '../../../shared/i18n';
-import { StatusBadge, type StatusBadgeTone } from '../../../shared/ui/status-badge';
+import { StatusBadge } from '@openlinker/ui';
+import type { StatusBadgeTone } from '@openlinker/ui';
 import type { ShipmentStatus } from '../api/shipments.types';
 
 const TONE: Record<ShipmentStatus, StatusBadgeTone> = {

@@ -13,10 +13,7 @@
  * @module plugins/prestashop/components
  */
 import type { ReactElement } from 'react';
-import { Alert } from '../../../shared/ui/alert';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
+import { Alert, FormField, Input, Select } from '@openlinker/ui';
 import { useMappingOptions } from '../../../features/mappings';
 import type { MappingOption, MappingOptions } from '../../../features/mappings';
 import type { StructuredConfigSectionProps } from '../../../shared/plugins';

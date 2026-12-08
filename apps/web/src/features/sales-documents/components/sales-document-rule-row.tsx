@@ -11,7 +11,7 @@
  */
 import { useState, type ReactElement } from 'react';
 import { interpolate, useFormat, useMessages, usePlural } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import type { SalesDocumentChannelRule } from '../api/sales-document-channel.types';
 import { channelCondition } from '../lib/rule-conditions';
 import { capitalize, type RuleCopy } from '../lib/use-rule-copy';

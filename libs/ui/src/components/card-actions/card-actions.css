@@ -1,0 +1,72 @@
+/* card-actions: moved verbatim from the app stylesheet, original order kept. */
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.card-actions__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-surface);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out);
+}
+.card-actions__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.card-actions__btn--primary {
+  background: var(--accent-primary);
+  color: var(--text-on-primary, #fff);
+}
+.card-actions__btn--primary:hover:not(:disabled) {
+  background: var(--accent-primary-hover);
+}
+.card-actions__btn--quiet {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--elev-1);
+}
+.card-actions__btn--quiet:hover:not(:disabled) {
+  background: var(--bg-surface-hover);
+}
+.card-actions__btn--danger {
+  background: transparent;
+  color: var(--status-error-fg);
+  font-weight: 500;
+}
+.card-actions__btn--danger:hover:not(:disabled) {
+  background: var(--bg-surface-hover);
+}
+.card-actions__more {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control-lg);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.card-actions__more:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+.card-actions__menu {
+  min-width: 240px;
+}

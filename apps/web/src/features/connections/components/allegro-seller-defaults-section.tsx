@@ -16,13 +16,8 @@ import {
   POLISH_VOIVODESHIP_VALUES,
 } from '../types/polish-voivodeship.types';
 import type { EditConnectionFormValues } from './edit-connection.schema';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Alert, Button, FormField, Input, Select, Textarea } from '@openlinker/ui';
 import { FileUpload } from '../../../shared/ui/file-upload';
-import { FormField } from '../../../shared/ui/form-field';
-import { Input } from '../../../shared/ui/input';
-import { Select } from '../../../shared/ui/select';
-import { Textarea } from '../../../shared/ui/textarea';
 import { describeApiError } from '../../../shared/api/describe-api-error';
 
 /** Allegro hard cap — max 20 attachments per product (#449). */

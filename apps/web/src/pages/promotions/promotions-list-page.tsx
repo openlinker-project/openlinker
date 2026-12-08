@@ -12,12 +12,8 @@
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMessages } from '../../shared/i18n';
-import { Alert } from '../../shared/ui/alert';
-import { Button } from '../../shared/ui/button';
-import { ConfirmDialog } from '../../shared/ui/confirm-dialog';
+import { Alert, Button, ConfirmDialog, ErrorState, PageLayout } from '@openlinker/ui';
 import { DataTableSkeleton } from '../../shared/ui/data-table-skeleton';
-import { ErrorState } from '../../shared/ui/feedback-state';
-import { PageLayout } from '../../shared/ui/page-layout';
 import { ReadOnlyLock } from '../../shared/ui/read-only-lock';
 import { StatusTabs, type StatusTab } from '../../shared/ui/status-tabs';
 import { GuideButton } from '../../shared/ui/guide-drawer';

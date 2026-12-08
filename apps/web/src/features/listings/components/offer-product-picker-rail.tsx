@@ -12,10 +12,7 @@
 import type { ReactElement, RefObject } from 'react';
 
 import { interpolate, useMessages, usePlural } from '../../../shared/i18n';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import { ProductThumbnail } from '../../../shared/ui/product-thumbnail';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../../shared/ui/tooltip';
+import { Alert, Button, ProductThumbnail, Tooltip, TooltipContent, TooltipTrigger } from '@openlinker/ui';
 import type { PublishDestination, PublishDestinationKind } from '../lib/publish-destinations';
 import { PublishDestinationRail } from './publish-destination-rail';
 import type { RailGroup } from './offer-product-picker.types';

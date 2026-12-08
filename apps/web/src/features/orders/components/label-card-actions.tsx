@@ -37,7 +37,7 @@ import {
   type CardAction,
   type CardOverflowAction,
 } from '../../../shared/ui';
-import { ConfirmDialog } from '../../../shared/ui/confirm-dialog';
+import { ConfirmDialog } from '@openlinker/ui';
 import { useToast } from '../../../shared/ui/toast-provider';
 import {
   generateLabelBlockReason,

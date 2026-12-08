@@ -26,9 +26,8 @@ import { useRef, useState, type ReactElement } from 'react';
 
 import { useSession } from '../../../shared/auth/use-session';
 import { useClampOverflow } from '../../../shared/hooks/use-clamp-overflow';
-import { Button } from '../../../shared/ui/button';
+import { Button, StatusBadge } from '@openlinker/ui';
 import { formatAbsoluteTime } from '../../../shared/format/format-date';
-import { StatusBadge } from '../../../shared/ui/status-badge';
 import type { BenchParcel } from '../api/bench-parcel.types';
 import { useBenchBuyerNoteAcknowledgeMutation } from '../hooks/use-bench-buyer-note-acknowledge-mutation';
 import { interpolate, useMessages } from '../../../shared/i18n';

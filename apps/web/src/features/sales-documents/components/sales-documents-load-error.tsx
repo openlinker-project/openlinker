@@ -10,8 +10,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { useMessages } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
-import { ErrorState } from '../../../shared/ui/feedback-state';
+import { Button, ErrorState } from '@openlinker/ui';
 
 export function SalesDocumentsLoadError(): ReactElement {
   const state = useMessages('sales-documents').perChannel.market.state;

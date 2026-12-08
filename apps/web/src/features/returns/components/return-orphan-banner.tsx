@@ -21,7 +21,7 @@
  * @module apps/web/src/features/returns/components
  */
 import type { ReactElement, ReactNode } from 'react';
-import { Alert } from '../../../shared/ui/alert';
+import { Alert } from '@openlinker/ui';
 import { useMessages } from '../../../shared/i18n';
 
 interface ReturnOrphanBannerProps {

@@ -8,7 +8,7 @@
  * @module apps/web/src/features/orders/components
  */
 import type { ReactElement } from 'react';
-import { TabsList, TabsTrigger } from '../../../shared/ui/tabs';
+import { TabsList, TabsTrigger } from '@openlinker/ui';
 import type { OrderDetailTabId } from '../lib/order-detail-tabs';
 
 export interface OrderDetailTabEntry {

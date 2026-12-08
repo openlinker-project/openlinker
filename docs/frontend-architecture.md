@@ -588,9 +588,15 @@ export type TokenName = keyof typeof tokens;
 
 **Structural guarantee (#2674)**: the token check reads `index.css` by regex and says nothing about whether the file is *well-formed*, so a second guard covers that — `scripts/check-css-structure.mjs`, also chained into `check:invariants`, parses every stylesheet in the repo and fails on an unclosed block, a stray `}`, an unclosed comment or an unterminated string, reporting `file:line:column`. It exists because a merge resolution once dropped a closing brace in `index.css` and the result passed lint, type-check, 4142 web tests and 130 integration suites: under CSS nesting a missing `}` does not error, it silently re-scopes every following rule as a descendant, so the styles are still present in the file and simply never apply. Class-presence assertions cannot catch that — the class still appears.
 
-## Shared UI catalog (`shared/ui/index.ts`)
+## Shared UI catalog (`@openlinker/ui`)
 
-The frontend's public component catalog lives at `apps/web/src/shared/ui/index.ts` (#611). Anything re-exported there is part of the contract plugin authors and host code can compose against. Anything not in the catalog is internal — renaming, moving, or deleting it shouldn't break consumers.
+The shared components live in their own workspace package, `libs/ui` (`@openlinker/ui`, #4436), so other projects and the claude.ai design project use the same components the app does. Its barrel, `libs/ui/src/index.ts`, is the public catalog (#611): anything re-exported there is part of the contract plugin authors and host code can compose against; anything not in it is internal.
+
+- **Consumed from source.** `apps/web` depends on it as `workspace:*` and its `exports` point at `src`, so there is no build step in development. `pnpm --filter @openlinker/ui build` emits `dist` with `.d.ts` for tooling that needs it (design-sync).
+- **`apps/web/src/shared/ui/index.ts` stays** and re-exports the package plus the components that are app-specific (access gate, read-only lock, query error state, environment and demo banners, toast provider, file upload, category pickers). App code keeps importing from `shared/ui`.
+- **Text comes from the host.** Components never read a translation catalog. Content arrives as `children` or props; a component's own mechanics text (a dialog's "Close", pagination's "Next") comes from `UiLabelsProvider`, which `LocaleProvider` fills from the app's `ui` namespace. `default-ui-labels.test.ts` keeps the package's English defaults equal to `locales/en/ui.json`.
+- **CSS ships with the component** and ranks under the app through cascade layers; see `libs/ui/DESIGN.md`.
+- **Design book:** `pnpm --filter @openlinker/ui storybook` (stories next to each component).
 
 **v1 scope** is narrow (~30 primitives covering the cockpit vocabulary documented in `docs/frontend-ui-style-guide.md` § Core Component Patterns). Adding a primitive is a one-line edit — keep the list scannable and add only what real consumers need.
 

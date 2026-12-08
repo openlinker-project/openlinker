@@ -11,7 +11,7 @@
 import { useRef, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { interpolate, renderRich, useFormat, useMessages, usePlural } from '../../../shared/i18n';
-import { Button } from '../../../shared/ui/button';
+import { Button } from '@openlinker/ui';
 import type { SalesDocumentIssueMode } from '../api/sales-document-channel.types';
 import { useSalesDocumentBatchOverviewQuery } from '../hooks/use-sales-document-batch-overview-query';
 import { useSalesDocumentOrderCheckQuery } from '../hooks/use-sales-document-order-check-query';

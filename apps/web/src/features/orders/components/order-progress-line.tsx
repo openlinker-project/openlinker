@@ -9,7 +9,7 @@
  */
 import type { ReactElement } from 'react';
 import { interpolate, useMessages } from '../../../shared/i18n';
-import { TimeDisplay } from '../../../shared/ui/time-display';
+import { TimeDisplay } from '@openlinker/ui';
 
 export interface OrderProgressInput {
   placedAt: string | null;

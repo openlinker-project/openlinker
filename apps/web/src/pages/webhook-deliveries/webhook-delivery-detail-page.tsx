@@ -1,14 +1,8 @@
 import type { ReactElement } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { describeApiError } from '../../shared/api/describe-api-error';
-import { PageLayout } from '../../shared/ui/page-layout';
-import { LoadingState, ErrorState } from '../../shared/ui/feedback-state';
-import { Button } from '../../shared/ui/button';
-import { EmptyValue } from '../../shared/ui/empty-value';
-import { KeyValueList, type KeyValueItem } from '../../shared/ui/key-value-list';
-import { RawPayloadPanel } from '../../shared/ui/raw-payload-panel';
-import { StatusBadge, type StatusBadgeTone } from '../../shared/ui/status-badge';
-import { TimeDisplay } from '../../shared/ui/time-display';
+import { Button, EmptyValue, ErrorState, KeyValueList, LoadingState, PageLayout, RawPayloadPanel, StatusBadge, TimeDisplay } from '@openlinker/ui';
+import type { KeyValueItem, StatusBadgeTone } from '@openlinker/ui';
 import { useWebhookDeliveryQuery } from '../../features/webhook-deliveries/hooks/use-webhook-delivery-query';
 import type {
   WebhookDeliveryDetail,

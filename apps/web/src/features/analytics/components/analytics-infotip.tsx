@@ -12,8 +12,8 @@
  *
  * @module features/analytics/components
  */
-export { Infotip as AnalyticsInfotip } from '../../../shared/ui/infotip';
+export { Infotip as AnalyticsInfotip } from '@openlinker/ui';
 export type {
   InfotipDefinition as AnalyticsInfotipDefinition,
   InfotipProps as AnalyticsInfotipProps,
-} from '../../../shared/ui/infotip';
+} from '@openlinker/ui';

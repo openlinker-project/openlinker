@@ -20,8 +20,7 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 
 import { demoReadOnlyActionMessage } from '../../../shared/config/demo-mode';
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
+import { Alert, Button } from '@openlinker/ui';
 import { useOmsOnboardingCopy } from '../hooks/use-oms-onboarding-copy';
 import { SETUP_STEP_NUMBERS, TURN_ON_STEP, WIZARD_STEPS } from '../lib/onboarding-state';
 import { isRoutingRequiresLocationError } from '../lib/routing-requires-location-error';

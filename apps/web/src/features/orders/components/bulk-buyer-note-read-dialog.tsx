@@ -10,15 +10,7 @@
  */
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 
-import { Alert } from '../../../shared/ui/alert';
-import { Button } from '../../../shared/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '../../../shared/ui/dialog';
+import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@openlinker/ui';
 import type { BulkBuyerNoteReadResult } from '../api/order-bulk-actions.types';
 import type { OrderRecord } from '../api/orders.types';
 import { useBulkMarkBuyerNoteReadMutation } from '../hooks/use-bulk-order-actions';

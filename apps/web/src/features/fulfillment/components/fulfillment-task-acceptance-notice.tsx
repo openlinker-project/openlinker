@@ -10,7 +10,7 @@
  */
 import type { ReactElement } from 'react';
 
-import { Alert } from '../../../shared/ui/alert';
+import { Alert } from '@openlinker/ui';
 import { formatAcceptanceWait, type TaskAcceptance } from '../lib/fulfillment-task-acceptance';
 import { interpolate, useMessages } from '../../../shared/i18n';
 
